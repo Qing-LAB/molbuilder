@@ -1470,7 +1470,13 @@ $\sigma$ grows as $1/\sqrt{\omega}$ and the thermal factor $\sqrt{\coth}$ adds m
 `web/spectra.md` § 4.1), so the outer frames of a torsion can stretch bonds far
 past the harmonic region, where neither the mode nor the average means what it
 says; each frame states its largest atomic displacement against that atom's
-nearest-neighbour distance, the yardstick of `web/spectra.md` § 4.2.
+nearest-neighbour distance, the yardstick of `web/spectra.md` § 4.2, and
+when a set is made what its straight line does to each bond is said — each
+bond's straight-line stretch beyond its first-order change, against that
+bond's own zero-point width
+([`vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
+§ 2b.6), in the writer's notes and the command line's and the page's
+lines; the set's rows carry no bond row.
 *Temperature* enters only through $\sigma$, and a zero-temperature set is the
 zero-point amplitude $Q_{\mathrm{zp}}$ every mode in the result already carries
 (`vibration.md` § 6.3).

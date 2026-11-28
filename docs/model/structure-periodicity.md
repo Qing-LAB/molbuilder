@@ -113,7 +113,7 @@ neighbouring cell intended, or an artefact of the box?*
 | **transport** | the device continuing into its leads — it tiles seamlessly by design | ignore this direction |
 | **isolated** | copies of the molecule that only exist because the box is finite | measure this direction |
 
-Three consumers follow from that one rule:
+The consumers that follow from that one rule:
 
 * **Containment** (§ 6.0, *The checks*, check 1) is required along
   non-periodic axes only — requiring it everywhere would make real crystals
@@ -125,6 +125,14 @@ Three consumers follow from that one rule:
   measures precisely the vacuum gap, and it names the direction it measured. A fully periodic cell has no vacuum direction, so
   the check is *not applicable* there — which is different from a check that
   could not run, and stays quiet rather than reporting itself.
+* **A vibration's bonds** (`chemistry.bonds_of`,
+  [`engines/vibration.md`](?doc=engines/vibration.md) § 5.10 ①) reach
+  across the boundary along every **periodic** and **transport** axis the
+  calculation computes on (§ 2.1: the engine's kinds, so none for a
+  molecule in free space) — the neighbouring cell holds the bonded
+  neighbour — and never along an **isolated** one, by the nearest image.
+  This is the one home of which axes a bond may cross; the bond rule's
+  pages point here.
 * **The cell-volume check** (`cell.volume`, `validation/geometry.py`) compares
   the box's volume with the atoms' bounding volume — a question about all three
   axes at once, so it is asked only of a box that is vacuum on all three: asked
@@ -132,6 +140,19 @@ Three consumers follow from that one rule:
   tight. A slab's or a wire's vacuum
   is measured per axis, by the image-distance check above and
   `cell.vacuum_thin`.
+
+**The one image rule** the image-distance check, a vibration's bonds and
+`cell.measure_fcc` share: the lattice translations of the neighbour shell
+along the axes that may be stepped, `cell.image_shifts(cell, axes)`, the
+identity included — the image-distance check steps them without the
+identity, `measure_fcc` all 27 — and the nearest image of a separation
+along those axes, `cell.nearest_image(vectors, cell, axes)`: its fractional
+parts along them wrapped, then the shortest over the shell, exact on a
+skewed cell — taken a block of separations at a time, so the shell never
+multiplies the memory a large structure's pairs take (a vibration's bonds
+are found each time its result is opened: a 600-atom cell's in tens of
+MB, never the hundreds the whole shell at once would hold). Which axes a
+caller steps is the table above's answer.
 
 ### 2.1 What the engine computes with — the structure's kinds, or a cluster's
 

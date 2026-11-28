@@ -513,6 +513,36 @@ def _es_rows(page) -> dict:
     return dict(zip(names, values))
 
 
+def test_the_probes_sentences_wrap_beside_a_readable_level_diagram(
+        real_water_probed, page, monkeypatch):
+    """`web/spectra.md` § 3.1: what the probe says of itself -- the bond
+    check's line among it, the largest straight-line stretch of a bond
+    against that bond's zero-point width -- is said under the numbers, and
+    the numbers sit beside the diagram: the sentences wrap to the column the
+    number rows set (the stylesheet's ``--es-numbers-min``, "set by the
+    longest row"), never widening it, so the diagram keeps at least the
+    width it stays readable at (``--sp-figure-min``, 22rem).  THE SILENT
+    FAILURE: the bond check's line, one long sentence, widening the numbers'
+    column until the level diagram beside it was 2 px wide, its plot
+    spilling out of its frame and its zoom out of the window."""
+    from support.spectra_page import spectrum_opened
+    page.set_viewport_size({"width": 1400, "height": 900})
+    with spectrum_opened(page, real_water_probed, monkeypatch.setenv):
+        page.wait_for_selector("#modes-tbody tr", state="attached",
+                               timeout=60000)
+        page.locator('#modes-tbody tr[data-mode="1"]').click()
+        page.locator('[aria-controls="mode-tab-es"]').click()
+        said = page.locator("#es-summary > p.status")
+        said.first.wait_for(state="visible")
+        lines = said.all_inner_texts()
+        diagram = page.locator("#es-bar-diagram").bounding_box()
+        rem = page.evaluate("parseFloat(getComputedStyle("
+                            "document.documentElement).fontSize)")
+    assert any(line.startswith("the straight-line move of mode 1 stretches")
+               for line in lines), lines
+    assert diagram["width"] >= 22 * rem, (diagram, rem)
+
+
 def test_each_vibration_chart_exports_what_it_draws(real_water_probed, page,
                                                      monkeypatch, tmp_path):
     """`web/results.md` § 1.2, `model/datafiles.md` § 9.7: the vibration's four
@@ -1066,7 +1096,8 @@ def test_the_load_door_serves_each_probed_modes_view(
     """`engines/vibration.md` § 6.11 § 4, § 9 item 5; `web/spectra.md`
     § 3.1: the load door serves each probed mode's probe -- the record's
     values and the views across the nodes -- as `postprocess.vibration`'s
-    mode answers them, and a mode the run did not probe none; the page
+    mode answers them -- each bond's straight-line stretch at the outer
+    nodes among them -- and a mode the run did not probe none; the page
     draws them and computes nothing.  THE SILENT FAILURE: a page deriving
     a coupling the server never served, or a view of another mode's."""
     from molbuilder.postprocess import vibration
@@ -1085,6 +1116,13 @@ def test_the_load_door_serves_each_probed_modes_view(
             assert view[key] == list(getattr(probe, key)), key
         assert view["harmonicity"] == probe.harmonicity
         assert view["largest_move_ang"] == probe.largest_move_ang
+        # EACH BOND'S STRAIGHT-LINE STRETCH AT THE OUTER NODES, the probe's
+        # (`engines/vibration.md` § 6.11 § 4), one per bond of the bonds
+        # served.
+        assert view["outer_straight_line_stretch_ang"] == \
+            probe.outer_straight_line_stretch_ang
+        assert len(view["outer_straight_line_stretch_ang"]) == len(
+            served["bonds"])
         assert view["temperature_k"] == 300.0
 
 
@@ -1241,7 +1279,9 @@ def test_write_frame_set_asks_the_state_and_writes_it(
     """`web/spectra.md` § 4.3 (the user's decision, `engines/vibration.md`
     § 6.11 § 9 item 2): *Write frame set…* asks which state the frames
     sample -- thermal with its temperature box, n quanta with its number --
-    its note saying what the state in the fields means, a field
+    its note saying what the state in the fields means and what its
+    straight line does to each bond (`engines/vibration-frames.md` § 4.1),
+    the answer the bond check's numbers too, a field
     that holds none said in its words, the dialog anchored at its top; many
     quanta (beyond 1 eV in the mode, the user's choice of 2026-11-24) asked
     to confirm, a No writing nothing; the set written is that state's.  The
@@ -1281,6 +1321,9 @@ def test_write_frame_set_asks_the_state_and_writes_it(
         expect(field("temperature")).to_be_visible()
         expect(field("quanta")).to_be_hidden()
         expect(note).to_contain_text("Thermal at ", timeout=60000)
+        # WHAT THE STRAIGHT LINE DOES TO EACH BOND, the load door's line for
+        # the rule chosen (`engines/vibration-frames.md` § 4.1).
+        expect(note).to_contain_text("The straight-line move of mode 1 ")
         # n QUANTA: its number, no temperature; the note follows it; a
         # number that is none said in the field's words.
         dialog.locator("[data-role='state']").select_option("quanta")
@@ -1330,6 +1373,9 @@ def test_write_frame_set_asks_the_state_and_writes_it(
         where_and_name_answered(page, project, project / "structure", "q2")
         expect(page.locator("#frameset-status")).to_contain_text(
             "frame 1 of 3:", timeout=60000)
+        # THE BOND CHECK'S NUMBERS, in the words the command line prints.
+        expect(page.locator("#frameset-status")).to_contain_text(
+            "The straight-line move of mode 1 ")
         assert str(project / "structure") in page.evaluate(
             "window.__announced"), page.evaluate("window.__announced")
     rows = read(StructureCodec().load(project / "structure" / "q2.xyz",

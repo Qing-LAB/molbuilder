@@ -15,10 +15,93 @@ WHY TYPED (`docs/process/testing.md` § 6, the user's choice of 2026-11-24):
 the closed forms need modes known on paper, and the writer's and reader's
 fast rows stand on the same model; a real computed vibration's road is the
 end-to-end's (`tests/test_vibration_mechanics_e2e.py`).
+
+A second molecule, :func:`model_hydroxyl`, for the bond check
+(`engines/vibration-frames.md` § 4.1): a hydroxyl hydrogen free on a held
+oxygen, its three modes the hydrogen's own moves along x, y and z -- a
+stretch along the O-H bond and two turns across it, each known on paper.
+Both are given their bonds as the result's reader gives them, by the
+vibration's bond rule (`chemistry.bonds_of`).
 """
 from __future__ import annotations
 
 import numpy as np
+
+
+def _bonded(elements, positions):
+    """The bonds, as the result's reader finds them on the host
+    (`SpectraResults.vibration`: `chemistry.bonds_of`)."""
+    from molbuilder.chemistry import bonds_of
+    return bonds_of(elements, np.asarray(positions, dtype=float))
+
+
+#: THE HYDROXYL'S NUMBERS: the held carbon and oxygen and the free hydrogen
+#: along x -- the O-H bond 0.9712345678 Å, beyond a pair's six decimals --
+#: the hydrogen's two turns across the bond (y, z) and its stretch along it
+#: (x), in cm-1.
+HYDROXYL_POSITIONS = ((-1.4312345678, 0.0, 0.0), (0.0, 0.0, 0.0),
+                      (0.9712345678, 0.0, 0.0))
+HYDROXYL_TURNS_CM1 = (400.0, 420.0)
+HYDROXYL_STRETCH_CM1 = 3700.0
+M_H = 1.008
+
+
+def model_hydroxyl(record_temperature_k=300.0):
+    """A hydroxyl hydrogen (atom 2) free on a held oxygen (atom 1), a held
+    carbon (atom 0) beyond: modes 1 and 2 the hydrogen's turns across the
+    O-H bond (y, z), mode 3 its stretch along it (x), each row
+    ``e / sqrt(m_H)`` -- orthonormal with the masses."""
+    from molbuilder import vibration as V
+    from molbuilder.structure import Structure
+    elements = ("C", "O", "H")
+    masses = np.array([12.011, 15.999, M_H])
+    a = 1.0 / np.sqrt(M_H)
+    rows = ((0.0, a, 0.0), (0.0, 0.0, a), (a, 0.0, 0.0))
+    nus = (*HYDROXYL_TURNS_CM1, HYDROXYL_STRETCH_CM1)
+    modes = tuple(V.Mode(index_1based=k + 1, frequency_cm1=nu, has_imag=False,
+                         eigenvector_canonical_per_amu12=np.array([row]))
+                  for k, (nu, row) in enumerate(zip(nus, rows)))
+    xyz = "".join(f"{el} {x!r} {y!r} {z!r}\n" for el, (x, y, z)
+                  in zip(elements, HYDROXYL_POSITIONS))
+    return V.Vibration(
+        modes=modes, free_atom_idxs=(2,), masses_amu=masses,
+        element_symbols=elements,
+        positions_ang=np.array(HYDROXYL_POSITIONS),
+        record_temperature_k=record_temperature_k,
+        structure=Structure.from_xyz(f"3\nhydroxyl\n{xyz}"),
+        bonds=_bonded(elements, HYDROXYL_POSITIONS))
+
+
+#: THE HYDROXYL ACROSS A CELL'S BOUNDARY: the same O-H bond, 0.9712345678 Å,
+#: reached through the 10 Å cubic cell's boundary along x -- the held oxygen
+#: near the cell's far face, the free hydrogen near its near one.
+ACROSS_CELL_ANG = 10.0
+ACROSS_POSITIONS = ((9.5123456789, 5.0, 5.0), (0.4835802467, 5.0, 5.0))
+
+
+def model_hydroxyl_across(axis_kinds, record_temperature_k=300.0):
+    """The hydroxyl's hydrogen (atom 1) free on a held oxygen (atom 0) whose
+    bond crosses a 10 Å cubic cell's boundary along x, the cell's axes of
+    ``axis_kinds`` -- its bonds as the result's reader finds them, by the
+    nearest image along every axis that is not isolated
+    (`chemistry.bonds_of`); modes 1 and 2 the hydrogen's turns across the
+    bond (y, z), mode 3 its stretch along it (x)."""
+    from molbuilder import vibration as V
+    from molbuilder.chemistry import bonds_of
+    elements = ("O", "H")
+    a = 1.0 / np.sqrt(M_H)
+    rows = ((0.0, a, 0.0), (0.0, 0.0, a), (a, 0.0, 0.0))
+    nus = (*HYDROXYL_TURNS_CM1, HYDROXYL_STRETCH_CM1)
+    modes = tuple(V.Mode(index_1based=k + 1, frequency_cm1=nu, has_imag=False,
+                         eigenvector_canonical_per_amu12=np.array([row]))
+                  for k, (nu, row) in enumerate(zip(nus, rows)))
+    return V.Vibration(
+        modes=modes, free_atom_idxs=(1,), masses_amu=np.array([15.999, M_H]),
+        element_symbols=elements, positions_ang=np.array(ACROSS_POSITIONS),
+        record_temperature_k=record_temperature_k,
+        bonds=bonds_of(elements, np.array(ACROSS_POSITIONS),
+                       cell=np.eye(3) * ACROSS_CELL_ANG,
+                       axis_kinds=tuple(axis_kinds)))
 
 
 def model_vibration(record_temperature_k=300.0, *, held: bool = False):
@@ -47,4 +130,5 @@ def model_vibration(record_temperature_k=300.0, *, held: bool = False):
         modes=modes, free_atom_idxs=(0, 1, 2), masses_amu=masses,
         element_symbols=tuple(elements), positions_ang=np.array(positions),
         record_temperature_k=record_temperature_k,
-        structure=Structure.from_xyz(f"{n}\nmodel\n{xyz}"))
+        structure=Structure.from_xyz(f"{n}\nmodel\n{xyz}"),
+        bonds=_bonded(elements, positions))

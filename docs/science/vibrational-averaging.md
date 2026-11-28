@@ -857,6 +857,128 @@ tests the § 2b lead names, with
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 8's,
 hold the calls of § 2b.1–§ 2b.4 to them.
 
+### 2b.6 A straight line across a bond — its first-order change, its straight-line stretch, and the bond's zero-point width *(the user, 2026-11-27: "Numbers + a sentence, next release"; 2026-11-28: "Covalent radii × 1.2")*
+
+**Why.** A normal mode is the straight-line, first-order form of motions
+that are curved: the internal coordinates — bond lengths, angles,
+torsions — are linear in the Cartesian displacements only to first order
+[Wilson1955]. The frames put every atom at $\mathbf R^0 + Q\,\mathbf L$
+(§ 2b.2), a straight line, so an atom pushed across a bond lengthens it,
+where the motion the mode stands for — a turn, a bend — keeps it. The error
+is second order: small for a stiff mode's small push, large for a soft
+mode's far one. The plan for 2.88.0's example notebook put one photon on
+methanol's 338 cm⁻¹ methyl torsion: its three frames moved the hydroxyl H
+0.52 Å and stretched O–H from 0.97 to 1.11 Å (five frames 0.76 and 1.26 Å,
+seven 0.96 and 1.41 Å) while every check held — they test the toolkit
+against the harmonic formulas, never the model against the molecule. The
+user's question, answered *"Numbers + a sentence"*: *state how far the
+straight-line push stretches each bond (the second-order part only), read
+against that bond's own zero-point width … plus one sentence when the
+straight-line stretch exceeds the bond's zero-point width. Said, never
+refused.*
+
+**The bond's length along a straight line.** A bond $a$–$b$ of length
+$r = \lvert\mathbf R_a - \mathbf R_b\rvert$ and direction
+$\hat e = (\mathbf R_a - \mathbf R_b)/r$ — $b$'s nearest image's position
+in place of $\mathbf R_b$ for a bond across the cell's boundary — moved by
+one mode at $Q$ — its
+relative move $Q\,\Delta\mathbf L$, $\Delta\mathbf L = \mathbf L_a - \mathbf
+L_b$ (a held atom's $\mathbf L$ zero), split along the bond, $b = \Delta\mathbf
+L\cdot\hat e$, and across it, $\Delta\mathbf L_\perp = \Delta\mathbf L -
+b\,\hat e$:
+
+$$
+r(Q) \;=\; \big\lvert\, r\,\hat e + Q\,\Delta\mathbf L\,\big\rvert
+\;=\; \sqrt{(r + bQ)^2 + Q^2\lvert\Delta\mathbf L_\perp\rvert^2}
+\;=\; r \;+\; b\,Q \;+\; \frac{Q^2\,\lvert\Delta\mathbf L_\perp\rvert^2}{2r}
+\;+\; O(Q^3).
+$$
+
+- **The first-order part**, $b\,Q$ — the mode's own motion of that bond,
+  the term the harmonic picture's internal coordinates keep; $b$ is the
+  bond's change per unit $Q$ (Å per amu½·Å). A stretch moves along the bond
+  ($\Delta\mathbf L_\perp = 0$): its change is all first order.
+- **The straight-line stretch**, $r(Q) - r - b\,Q$ — the one definition of
+  the term: the straight line leaving the arc a turning or bending atom
+  follows, on which the bond keeps its length; second order. For a move
+  $d = Q\lvert\Delta\mathbf L_\perp\rvert$ across the bond it is
+  $\sqrt{r^2 + d^2} - r \approx d^2/2r$; a turn ($b = 0$) has no first-order
+  part and is all straight-line stretch. **It is never below zero, exactly**:
+  a vector is at least as long as its part along any direction, so
+  $r(Q) = \lvert r\,\hat e + Q\,\Delta\mathbf L\rvert \ge (r\,\hat e +
+  Q\,\Delta\mathbf L)\cdot\hat e = r + b\,Q$ — the straight line only ever
+  stretches a bond beyond its first-order change. molbuilder computes it
+  exactly, from $r(Q)$ at the frame; the expansion says what it is.
+- **Several modes at once** — a snapshot (§ 2c.3): the change less
+  $\sum_k b_k Q_k$, the first-order change every mode moved gives the bond;
+  never below zero by the same bound, $\Delta\mathbf L$ now
+  $\sum_k Q_k\Delta\mathbf L_k$.
+
+**The yardstick: the bond's own zero-point width.** To first order the
+bond's length moves by $\sum_k b_k Q_k$. The modes move independently
+(§ 2c.1), each $Q_k$ of ground-state variance $Q_{\mathrm{zp},k}^2$
+(§ 2b.1), so in the ground state the bond's length has the r.m.s.
+
+$$
+w_{ab} \;=\; \sqrt{\sum_{k\ \mathrm{real}} b_k^2\,Q_{\mathrm{zp},k}^2},
+$$
+
+every real mode of the result — the bond's own quantum spread at rest,
+independent of temperature and of the mode a set moves; for a bond whose
+stretch is one mode, nearly that mode's $\lvert b\rvert\,Q_{\mathrm{zp}}$
+(methanol's O–H, from its 3824 cm⁻¹ stretch alone). A straight-line stretch
+beyond $w_{ab}$ moves the bond further than the molecule's own zero-point
+motion of it: the frame is not a geometry the mode's harmonic picture
+describes. **The sentence** is said there, at $1\times$ the width — the
+user's question — beside the numbers, which are always stated; never a
+refusal. A hydrogen bound to a held oxygen by an O–H of $r = 0.97$ Å, for
+scale: its O–H stretch at 3700 cm⁻¹ gives $w = Q_{\mathrm{zp}}/\sqrt{m_{\mathrm H}}
+= 0.067$ Å; a 400 cm⁻¹ turn of it, three frames, pushes the hydrogen
+$d = 0.41$ Å across the bond at 300 K and stretches it $0.083$ Å — beyond
+the width — and at 0 K $d = 0.35$ Å and $0.063$ Å, within it.
+
+**The bonds** are the vibration's bond rule *(the user, 2026-11-28:
+"Covalent radii × 1.2")*: two atoms are bonded when closer than
+$(r_a + r_b)\times 1.2$, $r$ each element's covalent radius from ASE's table
+[Cordero2008] — its measured cases, [`model/chemistry.md`](?doc=model/chemistry.md)
+§ 4 — every bond with a free atom, a bond to a held atom among them; across
+the cell's boundary along each axis the calculation repeats
+([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)
+§ 2 says which), by the pair's nearest image, whose vector is then the
+bond's — its $\hat e$ and its $r$ above. Why the spectrum page's sentence
+under the viewer keeps its own nearest-neighbour yardstick is
+[`web/spectra.md`](?doc=web/spectra.md) § 4.2's.
+
+**Measured on the carried methanol run** (B3LYP/def2-SVP-D3BJ, the example
+notebook's, [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
+§ 6.1), 300 K thermal, three frames:
+
+| | the torsion, mode 1, 338.1 cm⁻¹ | the C–O stretch, mode 3, 1107.9 cm⁻¹ |
+|---|---|---|
+| outer frame $q_+$ | 0.4725 amu½·Å | 0.2147 amu½·Å |
+| O–H there | 0.965 → 1.058 Å: first order 0.0000, straight-line stretch **0.0929 Å** | straight-line stretch ≈ 0 |
+| C–O there | straight-line stretch ≈ 0 | first order **±0.0720 Å**, straight-line stretch ≈ 0 |
+| the bond's width | O–H 0.0682 Å — the stretch **1.36 ×** it: the sentence | C–O 0.0466 Å; the largest straight-line stretch ≈ 0: no sentence |
+
+The torsion's frames are a turn drawn as a straight line; its outer frame
+holds an O–H bond 1.4 zero-point widths long, all of it from the straight
+line. The stretch's change is its own motion, which the width measures too
+($\pm 0.072 = 1.54$ widths — $\sqrt3$ times the mode's share of the width,
+the frame's place), and the straight line adds nothing. The run example
+that prints these numbers is [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
+§ 4.1's.
+
+**Computed by** — `v.bonds`, `v.bond_zero_point_widths_ang`,
+`m.bond_change_per_q_per_amu12`, `m.bond_stretches(q)`; at a set's frames
+`f.bond_stretches`, `snaps.bond_stretches`; at the probe's nodes
+`m.probe.bond_stretches` — each `said` the line, the sentence where a
+straight-line stretch exceeds its width ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
+§ 4.1, the manual and its printed example; [`engines/vibration.md`](?doc=engines/vibration.md)
+§ 5.10 ①, § 6.11 § 4). **Validated** against the expansion above and
+CODATA on model molecules whose modes are known on paper, and on the
+carried methanol run (the tests [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
+§ 8 names).
+
 ## 2c. The whole molecule — every mode at once
 
 *(The user, 2026-11-23: "(1) correctly generate a full displacement map of
@@ -3494,7 +3616,11 @@ states them ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12).
    asymmetry, the distribution's own, which a harmonic frame set does not
    carry. Each frame's largest single-atom move, stated beside it
    (`normal-modes.md` § 4c.5), is what a person reads to see where it may
-   matter. A mode holding many quanta is where it fails first: its ladder's
+   matter; and when a set is made, what the straight line does to each
+   bond is said — each bond's straight-line stretch against its own
+   zero-point width, a sentence where it exceeds it (§ 2b.6; the set's
+   rows carry no bond row) — the frames of a soft mode that turns leaving
+   the harmonic picture, said. A mode holding many quanta is where it fails first: its ladder's
    gaps shrink as it climbs, so light at one frequency is resonant with one
    rung alone once the shift passes the line's width (§ 2a.2), and its
    positions leave the harmonic shapes. The command line and the spectrum
@@ -3695,6 +3821,15 @@ book against its author's page, 2026-11-23); each is in `references.bib`.
   removes the odd part's variance and doubles the even part's (§ 5.5).
 - [Frederiksen2007], [Galperin2007] — inelastic transport and the
   electron–vibration coupling (`references.bib`).
+- [Wilson1955] E. B. Wilson, Jr., J. C. Decius, P. C. Cross, *Molecular
+  Vibrations* (McGraw-Hill, New York, 1955) — the internal coordinates,
+  linear in the Cartesian displacements to first order (§ 2b.6;
+  `references.bib`, `normal-modes.md`'s).
+- [Cordero2008] B. Cordero, V. Gómez, A. E. Platero-Prats, M. Revés,
+  J. Echeverría, E. Cremades, F. Barragán, S. Alvarez, *Dalton Trans.*
+  2008 (21), 2832–2838, doi:10.1039/B801115J — the covalent radii ASE's
+  table holds, which the vibration's bond rule reads (§ 2b.6); checked
+  against Crossref 2026-11-28.
 - [Kneipp1996] K. Kneipp, Y. Wang, H. Kneipp, I. Itzkan, R. R. Dasari,
   M. S. Feld, *Phys. Rev. Lett.* **76**, 2444–2447 (1996),
   doi:10.1103/PhysRevLett.76.2444 — vibrational pumping by surface-enhanced

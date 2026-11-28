@@ -6,6 +6,7 @@ from typing import List, Optional, Sequence
 
 import numpy as np
 
+from ..cell import image_shifts
 from ..chemistry import NONMETALS, is_atom, resolve_element
 from ..issues import Issue
 from ..structure import Structure
@@ -187,12 +188,10 @@ def _min_image_distance(positions: np.ndarray,
     if not steppable:
         return float("inf")          # nothing vacuum-like: no artificial images
     # Non-identity translations spanning the immediate neighbour shell, but
-    # only along the permitted axes.
-    ranges = [(-1, 0, 1) if i in steppable else (0,) for i in range(3)]
-    shifts = [(a, b, c)
-              for a in ranges[0] for b in ranges[1] for c in ranges[2]
-              if (a, b, c) != (0, 0, 0)]
-    translations = np.asarray(shifts, dtype=float) @ cell
+    # only along the permitted axes -- the one image rule's
+    # (`cell.image_shifts`), its identity left out.
+    shell = image_shifts(cell, steppable)
+    translations = shell[np.any(shell != 0.0, axis=1)]
     best = float("inf")
     for i in range(n):
         # Vector from atom i to every (atom j + every non-zero translation):

@@ -525,6 +525,11 @@
     font-size: var(--text-xs);
     line-height: var(--line-snug);
 }
+/* WHAT THE PROBE SAYS OF ITSELF (`web/spectra.md` § 3.1) wraps to the
+   column the number rows set and never sets it: a sentence's one-line width
+   is no measure of the numbers, and taken as one it squeezes the diagram
+   beside it below its readable width. */
+.es-summary > p.status { contain: inline-size; }
 
 
 

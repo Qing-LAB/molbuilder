@@ -1454,6 +1454,42 @@ def test_what_a_state_means_for_a_mode_before_its_set_is_written(
     assert readout(_with_imaginary_mode_1(_model()).mode(1), chain) is None
 
 
+#: THE HYDROXYL'S TURN, BY THE STATE (`engines/vibration-frames.md` § 4.1;
+#: science § 2b.6): at 300 K its three frames' straight-line stretch passes the O-H
+#: bond's zero-point width, at 0 K it does not.
+_TURN_SAID = {"300 K": (300.0, True), "0 K": (0.0, False)}
+
+
+@pytest.mark.parametrize("case", list(_TURN_SAID))
+def test_the_readout_and_the_writer_say_the_bond_check(case, tmp_path):
+    """`engines/vibration-frames.md` § 4.1, § 5, § 6: the readout states, for
+    each frame count the doors offer, the bond check's line of that count's
+    frames -- the largest straight-line stretch against its bond's zero-point
+    width, the sentence where it exceeds it -- and the writer says the
+    sentence of the frames it writes where a straight-line stretch exceeds
+    the width, the
+    set written as asked.  On the hydroxyl's turn (`support.model_vibration`),
+    whose 300 K frames pass the O-H width and 0 K frames do not.  THE
+    SILENT FAILURE: a dialog or a command line silent about frames that
+    leave the harmonic picture, or saying it of frames it did not write."""
+    from support.model_vibration import model_hydroxyl
+    from molbuilder.postprocess import write_frame_set
+    from molbuilder.vibration import OFFERED_NODES
+    from molbuilder.vibration_frames import readout
+    temperature, beyond = _TURN_SAID[case]
+    m = model_hydroxyl().mode(1)
+    chain = states.thermal(temperature_k=temperature)
+    said = readout(m, chain)
+    lines = {str(n): m.bind(chain).frames(n).bond_stretches.line
+             for n in OFFERED_NODES}
+    assert said["straight_line_stretch"] == lines
+    assert ("leave the harmonic picture" in lines["3"]) is beyond, lines
+    frames = m.bind(chain).frames(3)
+    written = write_frame_set(tmp_path / "oh.xyz", frames)
+    assert [s for s in written.said if "O–H" in s] == (
+        [frames.bond_stretches.said[0]] if beyond else []), written.said
+
+
 @pytest.mark.parametrize("asked, chain", [
     ({"temperature_k": 300.0}, states.thermal(temperature_k=300.0)),
     ({"mean_quanta": 0.5}, states.thermal(mean_quanta=0.5)),

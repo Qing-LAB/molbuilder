@@ -3728,7 +3728,10 @@
         // the state in the set's words (``state``), what it holds -- its
         // quanta and its spread against its zero-point amplitude, in the
         // words the command line prints (``holds``, the server's one
-        // wording) -- and the outermost move for the rule chosen.
+        // wording) -- the outermost move for the rule chosen, and what its
+        // straight line does to each bond (``straight_line_stretch``, the server's
+        // line: the sentence where a straight-line stretch exceeds its
+        // bond's zero-point width).
         const sentence = (s) => s.charAt(0).toUpperCase() + s.slice(1);
         const meaning = (said, nodes) => {
             const f = said && said.f;
@@ -3736,10 +3739,13 @@
                 ? f.outermost_move_ang[nodes] : null;
             if (!f || !f.state || move == null) return "";
             const head = sentence(f.state) + ".  " + sentence(f.holds) + ".";
+            const bonds = f.straight_line_stretch
+                ? f.straight_line_stretch[nodes] : null;
             return head + "  With " + nodes + " frames the outermost frames "
                 + "move the atom that moves most by " + move.toFixed(4) + " Å"
                 + (zp !== null ? " (its largest zero-point move: "
                    + zp.toFixed(4) + " Å)." : ".")
+                + (bonds ? "  " + sentence(bonds) + "." : "")
                 + (f.beyond_harmonic ? "  Note: " + f.beyond_harmonic + "."
                                      : "");
         };
@@ -3877,9 +3883,14 @@
         }
         // IN THE WORDS THE COMMAND LINE PRINTS, the server's one wording
         // (`vibration_frames.ModeFrames.frame_lines`): each frame named as
-        // every message names one.
+        // every message names one, then the bond check's numbers
+        // (``straight_line_stretch``) -- its sentence among what was said.
         const lines = ["wrote " + body.path, sentence(body.holds) + "."]
-            .concat(body.lines, body.said);
+            .concat(body.lines,
+                    body.straight_line_stretch
+                        ? [sentence(body.straight_line_stretch) + "."]
+                        : [],
+                    body.said);
         setStatus(els.framesetStatus, lines.join("\n"),
                   body.said.length ? "warn" : "muted");
     }

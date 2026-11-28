@@ -25,10 +25,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import (Dict, Iterable, List, Optional, Tuple)
+from typing import (Dict, Iterable, List, NamedTuple, Optional, Tuple)
 
 import numpy as np
 
+from .cell import nearest_image
 from .structure import Structure, split_species_label
 
 
@@ -963,6 +964,91 @@ def van_der_waals_radius(label: str) -> Optional[float]:
         from rdkit import Chem
         r = float(Chem.GetPeriodicTable().GetRvdw(z))
     return r
+
+
+#: THE BOND RULE'S FACTOR (the user, 2026-11-28: "Covalent radii × 1.2";
+#: `model/chemistry.md` § 4): two atoms are bonded when closer than the sum
+#: of their covalent radii times this.  1.2, not 1.0: the bulk's Au-Au at
+#: 2.88 Å lies beyond the radii's own sum (2.72) and is a bond.
+BOND_RADII_FACTOR = 1.2
+
+
+def covalent_radius(label: str) -> Optional[float]:
+    """The covalent radius of the element ``label`` names, in Angstrom:
+    ASE's table (``ase.data.covalent_radii``, Cordero et al. 2008 --
+    `Cordero2008`), a name for a table rather than a copy of one, as
+    :func:`atomic_mass` is.  ``None`` for a label that names no element."""
+    from ase.data import atomic_numbers, covalent_radii
+    try:
+        return float(covalent_radii[atomic_numbers[resolve_element(label)]])
+    except KeyError:
+        return None
+
+
+class Bond(NamedTuple):
+    """ONE BOND of :func:`bonds_of`: atoms ``a < b``, and ``image_ang`` the
+    lattice translation of ``b``'s image the bond reaches, Å -- whole
+    lattice steps, ``(0, 0, 0)`` exactly inside the cell; across its
+    boundary, ``b``'s nearest image.  Its vector is ``R_a - R_b -
+    image_ang``."""
+    a: int
+    b: int
+    image_ang: Tuple[float, float, float] = (0.0, 0.0, 0.0)
+
+
+def bonds_of(elements, positions, *, cell=None,
+             axis_kinds=None) -> Tuple[Bond, ...]:
+    """THE VIBRATION'S BOND RULE (`model/chemistry.md` § 4; the user,
+    2026-11-28: "Covalent radii × 1.2") -- the bonds a vibration's bond
+    check reads, not the charge rules' adjacency (:func:`_adjacency`, its
+    own cutoffs): every pair ``a < b`` of atoms closer than ``(r_a + r_b) *
+    BOND_RADII_FACTOR`` -- each ``r`` the element's covalent radius
+    (:func:`covalent_radius`) -- in order, each a :class:`Bond`.  Given a
+    ``cell`` and its ``axis_kinds``, a pair's separation is taken by its
+    nearest image along every axis whose kind is not ``isolated`` -- a
+    periodic or transport axis's images are the structure's own, an
+    isolated one's the box's (`model/structure-periodicity.md` § 2) -- by
+    the one image rule (`cell.nearest_image`), one bond per pair, its
+    image's translation whole lattice steps; none given, the positions as
+    they stand.  Asked where a vibration's
+    result is read, on the host, and handed to `vibration`, which travels
+    beside a job and holds no table (`engines/vibration.md` § 5.10 ①).  A
+    label that names no element is refused by name: it has no radius to
+    bond by."""
+    pos = np.asarray(positions, dtype=float).reshape(-1, 3)
+    labels = list(elements)
+    if len(labels) != len(pos):
+        raise ValueError(f"{len(labels)} elements for {len(pos)} positions: "
+                         f"one element per atom")
+    radii = []
+    for label in labels:
+        r = covalent_radius(label)
+        if r is None:
+            try:
+                resolve_element(label)
+            except KeyError as exc:
+                raise ValueError(f"no covalent radius to bond by: "
+                                 f"{exc.args[0]}") from None
+        radii.append(r)
+    radii = np.asarray(radii, dtype=float)
+    apart = pos[:, None, :] - pos[None, :, :]          # R_a - R_b
+    axes = ([] if cell is None or axis_kinds is None else
+            [i for i, kind in enumerate(axis_kinds) if kind != "isolated"])
+    near = nearest_image(apart, cell, axes) if axes else apart
+    reach = (radii[:, None] + radii[None, :]) * BOND_RADII_FACTOR
+    a, b = np.nonzero(np.triu(np.linalg.norm(near, axis=-1) < reach, k=1))
+    # THE IMAGE OF b THE BOND REACHES, IN WHOLE LATTICE STEPS: R_a - R_b -
+    # image is the separation to the nearest image.  Taken as the steps the
+    # wrap made, rounded, times the lattice -- never the difference itself,
+    # whose fractional round trip leaves a last-digit residue an in-cell
+    # bond would be read across the boundary by.
+    if axes:
+        box = np.asarray(cell, dtype=float).reshape(3, 3)
+        image = np.rint((apart - near) @ np.linalg.inv(box)) @ box + 0.0
+    else:
+        image = np.zeros_like(apart)
+    return tuple(Bond(int(i), int(j), tuple(float(x) for x in image[i, j]))
+                 for i, j in zip(a, b))
 
 
 def quaternary_ammonium(struct: Structure) -> List[int]:

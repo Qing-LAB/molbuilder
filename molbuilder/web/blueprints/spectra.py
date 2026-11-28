@@ -110,7 +110,19 @@ def _temperature_k(body):
     return checked_temperature_k(raw)
 
 
-def _framesets(results, path, asked: Optional[Dict[str, Any]], chain=None):
+def _vibration_of(results, path):
+    """THE RESULT'S MODES AS A SCRIPT HAS THEM, built once per load
+    (`SpectraResults.vibration`, its bonds by the vibration's bond rule) --
+    what the frame-set readout, the probes and the bonds the load door
+    serves are views of; ``None`` before the result holds a geometry
+    (``atoms_weighted``, what its `vibration` is refused on), never a caught
+    refusal."""
+    if results.atoms_weighted() is None:
+        return None
+    return results.vibration(read_path=str(path))
+
+
+def _framesets(v, asked: Optional[Dict[str, Any]], chain=None):
     """EACH MODE'S READOUT FOR THE DIALOG'S STATE (`web/spectra.md` § 4.3)
     -- ``(state, {mode number: block})``: at ``asked``, the dialog's choice
     as it sent it, else at the thermal state at the record's temperature,
@@ -120,13 +132,12 @@ def _framesets(results, path, asked: Optional[Dict[str, Any]], chain=None):
     (`vibration_frames.read_state_ask`, read once by the load door), the
     record's thermal state made one here; each block the motion toolkit's
     readout of the mode bound to it (`vibration_frames.readout`); a choice
-    the doors refuse is a ``ValueError`` (a 400).  A result with no
-    geometry yet is asked as such (``atoms_weighted``, what its `vibration`
-    is refused on), never a caught refusal."""
+    the doors refuse is a ``ValueError`` (a 400).  ``v`` the result's modes
+    the load built once (:func:`_vibration_of`), ``None`` for a result with
+    no geometry yet."""
     from molbuilder.vibration_frames import read_state_ask, readout
-    if results.atoms_weighted() is None:
+    if v is None:
         return None
-    v = results.vibration(read_path=str(path))
     state = asked
     if state is None:
         if v.record_temperature_k is None:
@@ -153,7 +164,7 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
             temperature_k: Optional[float] = None,
             infrared: Optional[Dict[str, Any]] = None,
             framesets=None,
-            raman: Optional[Dict[str, Any]] = None, *, path):
+            raman: Optional[Dict[str, Any]] = None, *, path, vibration=None):
     """The one success reply for /api/spectra/load — the typed results as a
     dict, plus what only the server can work out.
 
@@ -166,6 +177,9 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     frame count (`vibration_frames.readout`, § 4.3) -- at the state the dialog
     asked, else at the record's temperature, ``results.frameset_state``
     the state said back; the tab holds no constant and derives nothing.
+    ``vibration`` the result's modes the load built once
+    (:func:`_vibration_of`) -- each probed mode's probe and the bonds a mode
+    can move (`engines/vibration.md` § 5.10 ①) are its views.
 
     ``infrared`` is what the tab asks of the result's infrared -- the
     light's direction and the partition, along z by Hirshfeld charges when
@@ -240,18 +254,34 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
         for mode in sharing:
             mode["motion_share_by_element"] = shares_by(free_elements,
                                                         mode["motion_share"])
+    # THE RESULT'S MODES AS A SCRIPT HAS THEM, the load's one build
+    # (:func:`_vibration_of`): what the probe and the bonds below are views
+    # of; none before the result holds a geometry.
+    v = vibration
     # EACH PROBED MODE'S PROBE (`engines/vibration.md` § 6.11 § 4, § 9 item
     # 5; `web/spectra.md` § 3.1): the record's values and the views across
     # its nodes -- the slope, g, S, the even share, the harmonicity, the
-    # noise ratio, the gap and its shift -- as `postprocess.vibration`'s mode
-    # answers them; the page draws them and computes nothing.
+    # noise ratio, the gap and its shift, each bond's straight-line stretch
+    # at the outer nodes -- as `postprocess.vibration`'s mode answers them;
+    # the page draws them and computes nothing.
     probed = {m.index_1based for m in results.modes
               if m.electronic_structure is not None}
-    if probed:
-        v = results.vibration(str(path))
+    if probed and v is not None:
         for mode in payload.get("modes") or []:
             if mode.get("index_1based") in probed:
                 mode["probe"] = v.mode(mode["index_1based"]).probe.to_wire()
+    # THE BONDS A MODE CAN MOVE (`engines/vibration.md` § 5.10 ①): each
+    # bond's length and zero-point width, and per mode its change per unit Q
+    # and its r.m.s. stretch at the thermal spread -- at the temperature the
+    # tab asked, else the record's, said -- served, never stored.
+    if v is not None and v.bonds is not None:
+        served = v.bonds_to_wire(temperature_k if temperature_k is not None
+                                 else v.record_temperature_k)
+        payload["bonds"] = served["bonds"]
+        payload["bond_stretches_temperature_k"] = served["temperature_k"]
+        for mode in payload.get("modes") or []:
+            mode["bond_stretches"] = served["modes"].get(
+                mode.get("index_1based"))
     if temperature_k is not None:
         # the temperature the animation's spreads are at, said with them
         payload["temperature_k"] = temperature_k
@@ -406,13 +436,13 @@ def api_spectra_load():
     except SpectraJsonError as exc:
         return _err_load(exc)
     try:
-        framesets = _framesets(results, path, frameset_state,
-                               frameset_chain)
+        v = _vibration_of(results, path)
+        framesets = _framesets(v, frameset_state, frameset_chain)
     except ValueError as exc:
         return err(str(exc), 400, kind="field")
     return _loaded(results, run=run, temperature_k=temperature_k,
                    infrared=infrared, raman=raman, path=path,
-                   framesets=framesets)
+                   framesets=framesets, vibration=v)
 
 
 # ===================================================================== #

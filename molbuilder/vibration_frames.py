@@ -923,6 +923,12 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
                 f"{'moves' if len(moving) == 1 else 'move'} a held atom "
                 f"({atom_words(held, v.element_symbols, limit=4)} held): "
                 f"written as given")
+    # WHAT A RECIPE'S STRAIGHT LINE DOES TO EACH BOND (§ 4.1): the sentence
+    # where a straight-line stretch exceeds its bond's zero-point width, the
+    # set written as asked; a person's frames carry no mode coordinate to
+    # split by.
+    if recipe and frames.bond_stretches is not None:
+        said.extend(frames.bond_stretches.said)
     try:
         StructureCodec().write(built, out)
     except ValueError as exc:
@@ -1102,16 +1108,31 @@ def readout(m, chain, node_counts=OFFERED_NODES) -> Optional[Dict[str, Any]]:
     """WHAT A STATE MEANS FOR MODE ``m`` BEFORE ITS SET IS WRITTEN
     (`web/spectra.md` § 4.3) -- the page's readout under the dialog, the
     load door's ``frameset`` block: ``{mean_quanta, spread_amu12_ang,
-    spread_over_zero_point, outermost_move_ang: {"3": …, …}, state, holds,
-    beyond_harmonic}`` for the mode bound to ``chain`` (:func:`doors_chain`
-    makes it), ``state`` its words, ``holds`` its quanta and spread in words
-    (:func:`_holds_words`), the outermost move for each frame count of
+    spread_over_zero_point, outermost_move_ang: {"3": …, …},
+    straight_line_stretch: {"3": …, …}, state, holds, beyond_harmonic}``
+    for the mode bound to ``chain`` (:func:`doors_chain` makes it),
+    ``state`` its words, ``holds`` its quanta and spread in words
+    (:func:`_holds_words`), the outermost move and the bond check's line
+    (:func:`_straight_line_stretch`) for each frame count of
     ``node_counts``; ``beyond_harmonic`` the words where its quanta put
     more than :data:`HARMONIC_LIMIT_EV` into the mode, else ``None``.
     ``None`` for an imaginary mode, which has no state."""
     if m.has_imag:
         return None
     return _readout_of(m, _bound_of(m, chain), node_counts)
+
+
+def _straight_line_stretch(frames, *, sentence: bool = True) -> Optional[str]:
+    """THE BOND CHECK OF A MODE'S FRAMES IN ONE LINE (§ 4.1): the largest
+    straight-line stretch against its bond's zero-point width -- with
+    ``sentence``, the sentence where it exceeds the width
+    (`vibration.BondStretches.line`), else the numbers alone
+    (``.words``); ``None`` for a vibration that states no bonds, or none a
+    mode can move."""
+    bonds = frames.bond_stretches
+    if bonds is None or not bonds.words:
+        return None
+    return bonds.line if sentence else bonds.words
 
 
 def _readout_of(m, s, node_counts) -> Dict[str, Any]:
@@ -1125,6 +1146,8 @@ def _readout_of(m, s, node_counts) -> Dict[str, Any]:
         "spread_over_zero_point": spread / q_zp,
         "outermost_move_ang": {str(n): s.outermost_move(n)
                                for n in node_counts},
+        "straight_line_stretch": {str(n): _straight_line_stretch(s.frames(n))
+                          for n in node_counts},
         "state": s.words,
         "holds": _holds_words(s.mean_quanta, spread / q_zp),
         "beyond_harmonic": _beyond_harmonic(m, s)}
@@ -1136,15 +1159,20 @@ class ModeFrames:
     (``path``), the mode's state in the set's words (``state``), its mean
     number of quanta and its spread against its zero-point amplitude
     (``spread_over_zero_point``), each frame's coordinate in units of the
-    spread, largest atom move and weight (``frames``), and what was said
-    (``said``): the writer's, and where the quanta are many, the doors'
-    warning (:data:`HARMONIC_LIMIT_EV`)."""
+    spread, largest atom move and weight (``frames``), the bond check's
+    numbers (``straight_line_stretch``, § 4.1: the largest straight-line
+    stretch against its bond's zero-point width; ``None`` for a vibration
+    with no bond), and what was said (``said``): the writer's -- the bond
+    check's sentence among it where a straight-line stretch exceeds its
+    bond's width -- and where the quanta are many, the doors' warning
+    (:data:`HARMONIC_LIMIT_EV`)."""
     path: Path
     state: str
     mean_quanta: float
     spread_over_zero_point: float
     frames: Tuple[Dict[str, float], ...]
     said: Tuple[str, ...]
+    straight_line_stretch: Optional[str] = None
 
     @property
     def holds(self) -> str:
@@ -1173,6 +1201,7 @@ class ModeFrames:
                 "written": str(self.path),
                 "frames": [dict(f) for f in self.frames],
                 "lines": list(self.frame_lines), "holds": self.holds,
+                "straight_line_stretch": self.straight_line_stretch,
                 "said": list(self.said)}
 
 
@@ -1204,26 +1233,31 @@ def frameset_from_mode(run_folder, *, mode, out, chain,
             f"mode {mode} is imaginary ({m.frequency_cm1:g} cm-1): it has no "
             f"amplitude, and the geometry is no minimum along it")
     s = _bound_of(m, chain)
-    written = write_frame_set(out, s.frames(nodes))
+    frames = s.frames(nodes)
+    written = write_frame_set(out, frames)
     # WHAT IT WROTE, as the set states it -- each frame's coordinate in
     # units of the spread, largest move and weight, its rows -- and what the
     # state means, the readout's (one place each).
     from .frameset import read
     from .workingcopy_structure import StructureCodec
     rows = read(StructureCodec().load(written.path, frames=True))
-    frames = tuple({"q_sigma": float(rows.value("node_sigma", f)),
-                    "max_atom_displacement_ang": float(
-                        rows.value("max_atom_displacement_ang", f)),
-                    "weight": float(w)}
-                   for f, w in enumerate(rows.weights))
+    each = tuple({"q_sigma": float(rows.value("node_sigma", f)),
+                  "max_atom_displacement_ang": float(
+                      rows.value("max_atom_displacement_ang", f)),
+                  "weight": float(w)}
+                 for f, w in enumerate(rows.weights))
     said = _readout_of(m, s, (nodes,))
     return ModeFrames(
         path=written.path, state=s.words,
         mean_quanta=said["mean_quanta"],
         spread_over_zero_point=said["spread_over_zero_point"],
-        frames=frames,
+        frames=each,
         said=((said["beyond_harmonic"],) if said["beyond_harmonic"] else ())
-        + tuple(written.said))
+        + tuple(written.said),
+        # THE BOND CHECK'S NUMBERS, printed always; its sentence, where a
+        # straight-line stretch exceeds its bond's width, is the writer's
+        # note above (§ 4.1).
+        straight_line_stretch=_straight_line_stretch(frames, sentence=False))
 
 
 # ----------------------------------------------------------------------- #

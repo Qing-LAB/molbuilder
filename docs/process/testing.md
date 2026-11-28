@@ -46,6 +46,11 @@ output why is it not part of a e2e test?"; 2026-10-08: "when something reads
 the output of \"siesta\" output that's an end to end by definition")*.
 `tests/fixtures/` holds an engine's INPUTS only — the real pseudopotentials a
 live run needs and the screening reads (`tests/fixtures/psml/README.md`).
+**Two named exceptions** *(the user, 2026-11-28: "Widen the exceptions")*,
+§ 6's: the model molecules whose modes are known on paper, built as the
+result's reader builds a vibration (`tests/support/model_vibration.py`), and
+the carried methanol run molbuilder ships with its example notebook, read
+through the doors a person uses (`tests/test_the_bond_check.py`).
 
 **What it never holds** *(user, 2026-10-04, 2026-10-06: "the whole default test set
 should never be based on fabricated text")*:
@@ -967,11 +972,17 @@ These are the durable patterns — follow them and the e2e tests stay stable:
   carry what they read rather than judge it
   ([`model/structure.md`](?doc=model/structure.md) § 2.2d); no code exists
   for older rows. **A typed vibration**, the user's choice at 2.82.0
-  (2026-11-24): the motion toolkit's fast rows stand on one model molecule
-  built by hand as the result's reader builds a `Vibration`
-  (`tests/support/model_vibration.py` — three modes known on paper, which
+  (2026-11-24; widened 2026-11-28, *"Widen the exceptions"*): the motion
+  toolkit's fast rows stand on model molecules built by hand as the result's
+  reader builds a `Vibration`, its bonds by the vibration's bond rule
+  (`tests/support/model_vibration.py` — `model_vibration`, three modes
+  known on paper, which
   the science's closed forms need, its geometry carrying digits beyond a
-  pair's six decimals as a relaxation's does); a real computed vibration's
+  pair's six decimals as a relaxation's does; `model_hydroxyl`, a hydroxyl
+  hydrogen free on a held oxygen, its three modes the hydrogen's own moves
+  along and across the bond, which the bond check's closed forms need;
+  `model_hydroxyl_across`, the same bond across a periodic cell's boundary);
+  a real computed vibration's
   road — its run's folder read, a set written and read back — is the
   end-to-end's (`tests/test_vibration_mechanics_e2e.py`). The science's own
   tables stand on the mode their example names, typed as stated — mode 48
@@ -985,7 +996,13 @@ These are the durable patterns — follow them and the e2e tests stay stable:
   package — made down the road by `tools/make_example_runs.py`, not in the
   test's session — because the notebook a person opens reads that folder,
   and the test is the notebook's. A release whose reader stops reading that
-  result fails it until the tool makes the run again.
+  result fails it until the tool makes the run again. **Fast tests may read
+  it too** *(the user, 2026-11-28: "Widen the exceptions")*, through the
+  doors a person uses — `postprocess.vibration`, `molbuilder frameset
+  from-mode`, the load door — copied into a projects tree of the test's own
+  as the notebook copies it: the bond check reads the model against a real
+  molecule (`tests/test_the_bond_check.py`, its torsion the 2.88.0 lesson's),
+  which no model molecule can stand in for; no engine runs.
 - **API tests check what molbuilder prepares; end-to-end tests make the run**
   *(user, 2026-10-04: "you have to rely on more api and framework test rather
   than fucking e2e test. e2e test is only necessary when i say so";
@@ -1217,9 +1234,9 @@ deliberately not installed there.
   host env finds the checkout from any folder -- `lines`, `run`; and, for a
   test that runs a job's whole work on an env carrying more than the
   bundle's row, `lines_without_molbuilder`, molbuilder alone refused),
-  `model_vibration.py` (the one model vibration the mechanics' and the
-  frame sets' fast tests compute with, `model_vibration`, § 6's named
-  exception), `suite.py` (a small suite
+  `model_vibration.py` (the model vibrations the mechanics' and the
+  frame sets' fast tests compute with, `model_vibration`, `model_hydroxyl`,
+  `model_hydroxyl_across`, § 6's named exception), `suite.py` (a small suite
   run by the suite's own rules, for a test of the harness itself,
   `linked`), `machines.py` (a machine record's scheduler of each kind,
   `SLURM` and `WORKSTATION`, the GPU tool the load monitor asks,

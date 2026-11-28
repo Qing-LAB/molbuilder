@@ -291,7 +291,12 @@ display and computes nothing else. A number the probe's marks leave out is
 the level's line in the diagram, its name and hover; what the probe says of
 itself — a failed node,
 an imaginary mode probed at $|\omega|$'s width, the largest move at the outer
-nodes — is said under the numbers. The header states the probe's
+nodes, the largest straight-line stretch of a bond against that bond's
+zero-point width and, where it exceeds it, that the nodes leave the harmonic
+picture there ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
+§ 4.1) — is said under the numbers, wrapped to the column the number rows
+set, so the diagram beside them keeps the width it stays readable at. The
+header states the probe's
 temperature and its nodes, the input every number depends on. The modes
 table's frontier columns — HOMO, LUMO, gap and the gap's shift over the
 state — the CSV and the filter read the same served values.
@@ -727,6 +732,17 @@ distance, since a C–H bond is short and an Au–Au contact is long. Beyond 3.0
 the line says *nearest contact* rather than *bond*, because calling it a bond
 would be a claim rather than a label.
 
+**This yardstick reads one move; the bonds are another rule, on purpose.**
+Which atoms are bonded — the bonds a mode's frames are checked against and
+the load door serves per mode (`results.bonds`, `modes[].bond_stretches`) —
+is the vibration's bond rule, covalent radii × 1.2 *(the user, 2026-11-28)*,
+`chemistry.bonds_of` ([`engines/vibration.md`](?doc=engines/vibration.md)
+§ 5.10 ①). The nearest neighbour is right for this sentence — the bond the
+moving atom hangs from — and wrong as a list of bonds: methanol's oxygen's
+nearest neighbour is its hydrogen and its carbon's a methyl hydrogen, so the
+C–O bond would be in no atom's reading, nor any ring C–C of benzene. Each
+stays where it is right.
+
 **"drawn exaggerated" — is it real.** § 4.1: exaggerated is a drawing convention;
 the two physical settings are measurements. This is the one thing a reader must
 not get wrong about a number quoted from this panel.
@@ -778,8 +794,8 @@ asked every time — a temperature stated nowhere is never assumed:
 
 | the state | its fields | the note under them |
 |---|---|---|
-| **thermal** (the default) | **the temperature** *(the user, 2026-10-28: the spread, stated as a temperature, replacing the maximum displacement)* — of the motion the frames sample: the junction's, or for a mode pumped at random moments its effective temperature ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2a.1). The box starts at the run's thermochemistry temperature — the result's `thermo.temperature_K` — separate from the animation's (§ 4.1); a result that states none starts it empty, and the dialog does not go on until one is typed | $n$, $\sigma/Q_{\mathrm{zp}}$, the outermost move |
-| **$n$ quanta** | a whole number of quanta, 0 or more; no temperature | $\sigma/Q_{\mathrm{zp}} = \sqrt{2n+1}$, the outermost move of the $n$-quanta rule |
+| **thermal** (the default) | **the temperature** *(the user, 2026-10-28: the spread, stated as a temperature, replacing the maximum displacement)* — of the motion the frames sample: the junction's, or for a mode pumped at random moments its effective temperature ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2a.1). The box starts at the run's thermochemistry temperature — the result's `thermo.temperature_K` — separate from the animation's (§ 4.1); a result that states none starts it empty, and the dialog does not go on until one is typed | $n$, $\sigma/Q_{\mathrm{zp}}$, the outermost move, the bond line |
+| **$n$ quanta** | a whole number of quanta, 0 or more; no temperature | $\sigma/Q_{\mathrm{zp}} = \sqrt{2n+1}$, the outermost move of the $n$-quanta rule, the bond line |
 
 Each state's fields are shown for it alone (the form dialog's `show`,
 `lib/dialog.js`). **The note is the load door's**, asked at the state the
@@ -792,7 +808,13 @@ mean number of quanta (*1 quantum*, *2 quanta*), its spread against the
 zero-point one, and how far the outermost frames move the atom that moves
 most for the rule chosen (the mode's state's `outermost_move`;
 `science/vibrational-averaging.md` § 5), beside this mode's largest zero-point
-atom move (the record's `largest_zero_point_move_ang`). **Many quanta are
+atom move (the record's `largest_zero_point_move_ang`), and **what the
+straight line does to each bond** for that rule — the readout's
+`straight_line_stretch` line: the largest straight-line stretch against its bond's own
+zero-point width, and where it exceeds the width, that the frames leave the
+harmonic picture there
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 4.1) —
+said, never asked to confirm, nothing refused. **Many quanta are
 said and asked to confirm** *(the user, 2026-11-24)*: where the state's quanta
 put more than 1 eV into the mode — $\langle n\rangle h c\tilde\nu$, far up
 its ladder, where the harmonic picture the frames are drawn from may no longer
@@ -819,8 +841,10 @@ through the toolkit's run door and one writer) through
 `POST /api/spectra/frameset` (§ 6), the state's arguments beside the mode, the
 frame count and the pair, and shows its answer — each frame, named from 1
 as every message names one (*frame 1 of 5*, `model/structure.md` § 2.2e),
-its $q/\sigma$, largest atom move and weight, the pair's path, and what the
-writer said. Which electrode atoms the
+its $q/\sigma$, largest atom move and weight, the bond check's line
+(`straight_line_stretch`, the words the command line prints), the pair's path, and
+what the writer said — the bond check's sentence among it where a straight-line stretch
+exceeds its bond's width. Which electrode atoms the
 frames move is a transport calculation's to say when it cites the set
 ([`engines/transport.md`](?doc=engines/transport.md) § 2a.9); the writer
 checks only its held atoms. The animation's amplitude (§ 4.1) is a drawing

@@ -2032,6 +2032,11 @@ def cmd_frameset_from_mode(run, mode, temperature, mean_quanta, quanta,
     click.echo(f"  {got.holds}")
     for line in got.frame_lines:
         click.echo(f"  {line}")
+    # THE BOND CHECK'S NUMBERS (`engines/vibration-frames.md` § 4.1), its
+    # sentence a note below where a straight-line stretch exceeds its
+    # bond's width.
+    if got.straight_line_stretch:
+        click.echo(f"  {got.straight_line_stretch}")
     for line in got.said:
         click.echo(f"note: {line}")
 

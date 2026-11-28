@@ -75,7 +75,7 @@ the frames are.
 
 | module | layer | holds |
 |---|---|---|
-| `vibration` | L2, **travels** beside a job in both vibration bundles — numpy, the constants, the generic tools and the frequency-window rule it imports two ways (`oscillator`, `oscillator_state`, `sampling`, `distribution`, `spectra.selection` — beside a job, the file `mode_selection.py` — its `TRAVELS_WITH`) | the molecule, on the generic tools: `Mode` — its oscillator `m.oscillator` and `m.bind(chain_or_distribution)` → a `ModeDistribution` (§ 2), its draws, frames, weights and moves — `Frames`, `Vibration` — its `displaced({...})`, the one rule $\mathbf R^0 + \sum_k Q_k\mathbf L_k$ ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11 § 2), and its `motion(chain_or_distribution)` — the molecule's motion and its snapshots (`Motion`, `Snapshots`), the modes that move chosen in steps (`ModeSelection`, `v.mode_selection()`), the analyses of a snapshot set's results (§ 7); the oscillator's mechanics asked of `oscillator` |
+| `vibration` | L2, **travels** beside a job in both vibration bundles — numpy, the constants, the generic tools and the frequency-window rule it imports two ways (`oscillator`, `oscillator_state`, `sampling`, `distribution`, `spectra.selection` — beside a job, the file `mode_selection.py` — its `TRAVELS_WITH`) | the molecule, on the generic tools: `Mode` — its oscillator `m.oscillator` and `m.bind(chain_or_distribution)` → a `ModeDistribution` (§ 2), its draws, frames, weights and moves — `Frames`, `Vibration` — its `displaced({...})`, the one rule $\mathbf R^0 + \sum_k Q_k\mathbf L_k$ ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11 § 2), and its `motion(chain_or_distribution)` — the molecule's motion and its snapshots (`Motion`, `Snapshots`), the modes that move chosen in steps (`ModeSelection`, `v.mode_selection()`), the analyses of a snapshot set's results (§ 7), the bond check over the bonds its reader hands it (`v.bonds`, `BondStretches`, § 4.1); the oscillator's mechanics asked of `oscillator` |
 | `oscillator` | L2, travels with `vibration` — numpy, `math` and the constants, imported two ways | **one harmonic oscillator of a frequency** in its own unit $x = Q/Q_{\mathrm{zp}}$ (§ 9.1 module 1): `Oscillator(frequency_cm1)` — `zero_point_amplitude_amu12_ang`, `quantum_ev` ($\hbar\omega$), `bose_einstein_mean_quanta(T)` and `bose_einstein_temperature(mean_quanta)` (Bose–Einstein), `classical_spread(T)` in $x$ — the levels' wavefunctions, densities and averages (a level's distribution function is `distribution.Level`'s), the ladder and position operators on a window of levels; the mechanics every mode's numbers take, `zero_point_amplitude_amu12_ang`, `bose_einstein_mean_quanta`, `bose_einstein_temperature`, `spread_of_quanta`, `thermal_spread_amu12_ang`, `classical_spread_amu12_ang`, `checked_temperature_k` — each with one home, here: read by `vibration`, the record's writers (`spectra.derived`, `spectra.normal_modes`), the spectrum tab's door (`web.blueprints.spectra`) and `vibration_frames`, and handed on to a person's script by `postprocess` as `oscillator` |
 | `oscillator_state` | L2, travels with `vibration` — numpy, `math` and `oscillator`, imported two ways | **chains of steps, and states** (§ 9.1 module 2; [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2e): the starts `ground`, `level`, `thermal`, `classical_thermal`; the events `add_quantum`, `remove_quantum`; `Chain.reduced()`, `Chain.on(oscillator)` → an `OscillatorState` — its list, its mean quanta and words; a chain's record, `to_record()` and `Chain.from_record` |
 | `distribution` | L2, travels with `vibration` — numpy, `math` and `oscillator`, imported two ways | **one coordinate's distribution** in the unit it is given (§ 9.1 module 3): `of_state(state)` by the routes of § 9.1, or a person's own (`Gaussian`, `QuantumAdded`, `Level`, `LevelList`), one in another unit (`d.scaled(s)` → `Scaled`); its density, distribution function, averages, quantile, Gauss rule, draws, words, record (`to_record`, `from_record`) and weights for points placed elsewhere (`points_weights` → `PointWeights`, the one weights result) |
@@ -113,6 +113,7 @@ else), and `v.result_sha256` at the read door, whichever file:
 | `v.structure` | the geometry the modes were taken at, in the user order, its labels, held atoms and box — frame 0, and every frame's atoms | the result's `structure` ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.10.1) |
 | `v.record_temperature_k` | the vibration record's temperature — the one an open thermal or classical start bound to a mode takes, said so (§ 2) | `thermo.temperature_K` |
 | `v.read_path` | the path read, as given | the read |
+| `v.bonds`, `v.bond_images_ang`, `v.bond_zero_point_widths_ang` | the bonds a mode can move — every bond of the structure with a free atom, `(a, b)` atom indices from 0, $a < b$, by the vibration's bond rule (covalent radii × 1.2, `chemistry.bonds_of`, across the cell's boundary by the nearest image, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.10 ①) — the translation of $b$'s image each reaches, and each one's zero-point width (§ 4.1) | the result's reader, on the host (`SpectraResults.vibration`); on a `Vibration` built by hand without them `v.bonds` is `None` and every bond call, the widths among them, refused by name |
 | `v.run`, `v.result_sha256` | the run's folder and **the JSON's sha256** — the `.nc` states it as `json_sha256`, so it is the same whichever file was read: the set's provenance rows (§ 5) | the run door; the file |
 | `v.relaxation_calculation`, `v.relaxation_said` | frame 0's `info.calculation`, the settings a transport citation takes its own from ([`engines/transport.md`](?doc=engines/transport.md) § 3.1, § 2a.7) — **the record of the relaxation frame 0's geometry came from** *(the user, 2026-10-24, on the recommendation)*: where the vibration's own run relaxed it — its `relax` call ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 1) — that run's settings, through the run door's view (`runs.view_of`, `parse.contract.contract_of`); where the structure was stated already relaxed, the record that structure states — its `info.calculation`, written when it was saved from its optimization *(measured on AuBDTAu, 2026-10-24: its vibration ran at a 1×1×1 k-grid and 300 Ry, its relaxation at 5×5×1 and 400 Ry; a transport citing a set stamped with the vibration's settings defaulted to the cheaper ones)*; where there is none, `v.relaxation_said` says why, in words a set written of it says | the run door's view |
 
@@ -417,7 +418,11 @@ and the mode moving it, beside each mode's spread; a soft mode at a high
 temperature can push an atom further than the harmonic picture holds
 ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
 § 7), which the person reads against a bond length — the arrays above give
-every snapshot's.
+every snapshot's — and **the bond check over the set** (§ 4.1,
+`snaps.bond_stretches`): at each snapshot each bond's straight-line
+stretch, its change less the first-order change every mode it moves gives
+it, $\sum_k b_k q_k$, the largest against its bond's zero-point width said
+in one line, the sentence where it exceeds the width.
 
 ### 3.4 A person's own model
 
@@ -503,7 +508,10 @@ mode, chain_or_distribution, nodes=None)` gives it before a set is written,
 a mode by its number, asking the toolkit's
 `vibration_frames.outermost_move_of(v, mode, chain_or_distribution, *,
 nodes=None)` (an imaginary mode's `None`; a refusal `FrameSetError`); the
-set's `max_displacement_ang` row is the same number.
+set's `max_displacement_ang` row is the same number. **And what they do to
+each bond** — each bond's straight-line stretch against its own zero-point
+width, said in one line with the numbers, the sentence where it exceeds
+the width (§ 4.1).
 
 **The order and the symmetry**: the node at $Q = 0$ first,
 then each pair nearest first, its positive side first — $(0, +q_1, -q_1,
@@ -525,6 +533,170 @@ results re-weighted to the other state (`weights_at`, § 7) are exact to degree
 $m - 1$ at least — $m$ for an odd number of symmetric frames and a
 symmetric state (§ 7) — against $2m - 1$ for each state's own rule, so that
 route needs five frames at least.
+
+### 4.1 What a straight line does to each bond — the bond check *(the user, 2026-11-27: "Numbers + a sentence, next release"; the bonds 2026-11-28: "Covalent radii × 1.2"; built 2.90.0)*
+
+**What it is.** A normal mode is the straight-line, first-order form of
+motions in curved coordinates — bonds, angles, torsions (Wilson, Decius
+and Cross; science § 2b.6's [Wilson1955]). A
+frame puts every atom at $\mathbf R^0 + Q\,\mathbf L$, a straight line: an
+atom pushed across a bond lengthens it, where the real motion — a turn —
+keeps it. The check says, at each frame, **the straight-line stretch** of
+each bond — how far the straight line stretches it beyond the mode's own
+first-order motion of it, the user's words *"how far the straight-line push
+stretches each bond"*, defined once in science § 2b.6 — against that
+bond's own zero-point width. It reads the model against the molecule,
+which the checks of the toolkit against the harmonic formulas never did:
+the plan for 2.88.0's example notebook put one photon on methanol's torsion,
+and every check held while its frames stretched O–H from 0.97 Å to 1.11 Å at
+three frames, the hydroxyl H moved 0.52 Å (1.26 Å and 0.76 Å at five, 1.41 Å
+and 0.96 Å at seven; [`archive/audits/2026-11-18-f12-review/fix31-review.md`](?doc=archive/audits/2026-11-18-f12-review/fix31-review.md)).
+Said, never refused; the user's stance on soft modes — *"we never, almost
+never, work with soft modes, that would be inaccurate, error prone, and
+just arbitrary"* — is the person's to apply, this check what shows where.
+The theory, derived: [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
+§ 2b.6.
+
+**The equations.** For a bond $a$–$b$ — $b$'s image $\mathbf R_b + \mathbf t_{ab}$
+the bond reaches, $\mathbf t_{ab}$ zero inside the cell — of length
+$r = \lvert\mathbf R_a - \mathbf R_b - \mathbf t_{ab}\rvert$,
+$\hat e_{ab} = (\mathbf R_a - \mathbf R_b - \mathbf t_{ab})/r$, and modes
+$k$ at coordinates $q_k$ — one mode for a mode's own set and the probe, every
+mode moved for a snapshot:
+
+$$
+\Delta r = \Big\lvert\,\mathbf R_a - \mathbf R_b - \mathbf t_{ab} + \sum_k q_k(\mathbf L_{k,a} - \mathbf L_{k,b})\Big\rvert - r,
+\qquad
+b_k = (\mathbf L_{k,a} - \mathbf L_{k,b})\cdot\hat e_{ab},
+$$
+
+$$
+\underbrace{\textstyle\sum_k b_k\,q_k}_{\text{first-order part}}
+\qquad
+\underbrace{\Delta r - \textstyle\sum_k b_k\,q_k}_{\text{the straight-line stretch}\ \ge\ 0}
+\;\approx\; \frac{d^2}{2r}\ \ (\text{a move } d \text{ across the bond}),
+\qquad
+w_{ab} = \sqrt{\textstyle\sum_{k\ \mathrm{real}} b_k^2\,Q_{\mathrm{zp},k}^2},
+$$
+
+$w_{ab}$ the bond's own zero-point width, over every real mode of the
+result, temperature-independent. The straight-line stretch is never below
+zero, exactly (science § 2b.6), so it is always said as a stretch. **The
+sentence**: where a straight-line stretch exceeds its bond's width
+($1\times$), one sentence — the bond, the stretch, the width, the frame —
+that the frames leave the harmonic picture there.
+
+**The bonds** are the vibration's bond rule, `chemistry.bonds_of` — two
+atoms bonded when closer than $(r_a + r_b)\times 1.2$, ASE's covalent radii
+(Cordero et al. 2008; its measured cases, [`model/chemistry.md`](?doc=model/chemistry.md)
+§ 4) — every bond with a free atom
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.10 ①); why the
+page's sentence under the viewer keeps its nearest-neighbour yardstick is
+[`web/spectra.md`](?doc=web/spectra.md) § 4.2's. **Across the cell's
+boundary by the nearest image**, along each axis the calculation repeats
+(which axes those are: [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)
+§ 2; the engine's, `cell.engine_axis_kinds` — none on PySCF, a molecule in
+free space): a pair's separation is its nearest image's (`cell.nearest_image`,
+the one image rule), and that image's vector is the bond's — its direction
+and the length its change is measured from ($\mathbf t_{ab}$ above, whole
+lattice steps, `v.bond_images_ang`). **One bond per pair**, the nearest
+image's: a pair bonded through two exactly opposite images, as in a 2×2
+layer, loses nothing — the two vectors are $\pm\mathbf s$, so their
+first-order parts are opposite, their widths equal and their straight-line
+stretches agree to second order; a pair bonded through images at another
+angle keeps the nearest one alone. A bond to an atom's own image never changes, its two
+ends moving alike, and is not listed. The rule is found on the host where
+the result is read and handed to the `Vibration` (`v.bonds`); `vibration`,
+which travels beside a job, holds no table.
+
+**What it does** (`vibration.bond_stretches_of`, the one per-bond rule —
+`vibration.bond_rates` its first-order part — and
+`Vibration._bond_stretches`, which every holder of frames asks):
+
+```text
+bonds      ← v.bonds (pairs a < b, every one with a free atom), t_ab ← v.bond_images_ang
+L          ← the modes' patterns over every atom (modes x atoms x 3), held atoms' rows zero
+q          ← the frames' coordinates (frames x modes)
+for each bond a-b:  s ← R_a - R_b - t_ab;  r ← |s|;  e ← s / r
+    b_k ← (L_k,a - L_k,b) . e                       for each mode k        (bond_rates)
+    change ← |s + sum_k q_k (L_k,a - L_k,b)| - r      at each frame
+    first  ← sum_k q_k b_k;   stretch ← change - first      (never below 0)
+    width  ← sqrt(sum over every real mode k of the result: (b_k Q_zp,k)^2)
+the largest ← the frame and bond whose stretch / width is largest (a bond of no width and a stretch, first)
+the line   ← "the straight-line move of <whose> stretches <bond> by <stretch> beyond its first-order
+              change at <frame or node>, <stretch / width> times that bond's zero-point width (<width>)"
+said       ← (the line + ": more than that width, so the <frames or nodes> leave the harmonic picture there")
+              where stretch > width at the largest; () else
+```
+
+**Where it is asked** — one rule, every place a mode's frames or the
+probe's nodes are made or shown:
+
+| holder | the check | where it is said |
+|---|---|---|
+| a mode's own set, `f = d.frames(n)` | `f.bond_stretches`, its frames | `f.said`: the line (the sentence where it exceeds) |
+| a snapshot set, `snaps` | `snaps.bond_stretches`, every snapshot, the first-order part over every mode it moves | `snaps.said`: the line for the largest over the set |
+| the probe, `m.probe` | `p.bond_stretches`, its nodes; `p.outer_straight_line_stretch_ang`, each bond's at the outermost pair | `p.said`, shown on the probe's panel ([`web/spectra.md`](?doc=web/spectra.md) § 3.1) |
+| any coordinates, `m.bond_stretches(q)` | `q` one number or a list, a frame each | its `said` |
+| the writer, `write_frame_set(path, frames)` | a recipe's frames' check | `Written.said`: the sentence where it exceeds; a person's own frames, no mode coordinate to split by, carry none |
+| the readout, `readout(m, chain)` | the outermost frames of each offered rule | `straight_line_stretch`, the line for each frame count (§ 6) |
+| `molbuilder frameset from-mode`, *Write frame set…* | the set written | the line printed, and the sentence as a note where it exceeds (§ 6) |
+| the load door | each mode's `bond_stretches` and `results.bonds` ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.10 ①) | — numbers |
+
+The check is said when a set is made — by these holders, the writer's notes,
+the command line's and the page's lines — and stored nowhere: a set's rows
+carry no bond row.
+
+**`BondStretches`** — what each holder answers:
+
+| `bs.` | answers |
+|---|---|
+| `atoms`, `elements`, `image_ang` | each bond's `(a, b)`, its two elements, and the translation of $b$'s image it reaches, whole lattice steps (zero inside the cell; its words say *across the cell's boundary* otherwise) |
+| `length_ang`, `zero_point_width_ang` | each bond's length at the relaxed geometry and its zero-point width, Å |
+| `change_ang`, `first_order_ang`, `straight_line_stretch_ang` | (frames, bonds): each bond's change at each frame, its first-order part, its straight-line stretch, Å |
+| `largest` | `(frame, bond)` of the largest straight-line stretch against its width; `None` with no bond |
+| `beyond` | whether that stretch exceeds its bond's width |
+| `words`, `said`, `line` | the line with the numbers; the sentence, `()` where nothing exceeds; the sentence where it exceeds, else the words |
+
+**Refused by name**: a bond call on a `Vibration` that states no bonds —
+built by hand without them; the result's reader always states them —
+`v.bond_zero_point_widths_ang` and `m.bond_stretches` among them; the
+holders' `bond_stretches` is then `None`, their `said` without the line. An
+imaginary mode's coordinates are taken as given by `m.bond_stretches`: it
+has a pattern, and no zero-point width of its own to add to any bond's.
+
+**An example**, on the carried methanol run (§ 6.1) at 300 K, its torsion
+(mode 1, 338.1 cm⁻¹) and its C–O stretch (mode 3, 1107.9 cm⁻¹), three
+frames each. Printed by molbuilder 2.90.0, numpy at four decimals
+(`np.set_printoptions(precision=4, suppress=True)`); C is atom 0, O atom 1,
+the hydroxyl H atom 5:
+
+```python
+>>> from molbuilder.postprocess import vibration, states
+>>> v = vibration(run_folder)                    # the carried run, copied into a tree
+>>> v.bonds                                      # C-O, three C-H, O-H
+((0, 1), (0, 2), (0, 3), (0, 4), (1, 5))
+>>> v.bond_zero_point_widths_ang
+array([0.0466, 0.0765, 0.0779, 0.0779, 0.0682])
+>>> f = v.mode(1).bind(states.thermal(temperature_k=300.0)).frames(3)
+>>> bs = f.bond_stretches
+>>> bs.straight_line_stretch_ang[1], bs.first_order_ang[1]       # frame 2 of 3, q = +0.4725
+(array([0.0003, 0.0079, 0.006 , 0.006 , 0.0929]), array([-0.    , -0.    , -0.0019,  0.0019, -0.    ]))
+>>> bs.said[0]
+"the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there"
+>>> v.mode(3).bond_change_per_q_per_amu12        # the C-O stretch: C-O's change per unit Q
+array([-0.3352,  0.0044,  0.0118,  0.0118, -0.0084])
+>>> v.mode(3).bond_stretches([0.2147, -0.2147]).first_order_ang
+array([[-0.072 ,  0.001 ,  0.0025,  0.0025, -0.0018],
+       [ 0.072 , -0.001 , -0.0025, -0.0025,  0.0018]])
+>>> v.mode(3).bind(states.thermal(temperature_k=300.0)).frames(3).bond_stretches.said
+()
+```
+
+The torsion's frames lengthen O–H by 0.0929 Å, none of it first order —
+1.36 times the bond's width, said; the stretch changes C–O by ∓0.072 Å, all
+of it first order, its largest straight-line stretch a C–H's 0.0015 Å, 0.02
+widths, unsaid but stated in its line.
 
 ---
 
@@ -610,7 +782,11 @@ person's frames moving a held atom are written and said, never refused.
 Which atoms are the leads is transport's to know: a calculation citing the
 set says which electrode atoms its frames move beyond the leads' tolerance
 ([`engines/transport.md`](?doc=engines/transport.md) § 2a.9), running as set
-— the writer never says it.
+— the writer never says it. **What a recipe's frames do to each bond** is
+said where a straight-line stretch exceeds its bond's zero-point width —
+the sentence of § 4.1, in `Written.said`, the set written as asked; a
+person's own frames carry no mode coordinate to split a bond's change by,
+and none is said of them.
 
 **A mode at a scaled frequency** (`m.with_frequency(...)`,
 `v.with_frequency_scale(...)`) writes the frequency and $Q_{\mathrm{zp}}$ its
@@ -740,8 +916,8 @@ the formula shown.
 | caller | what it asks |
 |---|---|
 | a person's script or notebook | any of it, through `molbuilder.postprocess` |
-| `molbuilder frameset from-mode RUN --mode M (--temperature T \| --mean-quanta N \| --quanta N) [--nodes 3\|5\|7] --out PAIR.xyz` — `RUN` the vibration run's folder, read by `vibration_of_run` (§ 1), and `PAIR.xyz` the pair, each read from the projects tree as `--bundle` is; it prints the mode's state in the set's words, its mean quanta and $\sigma/Q_{\mathrm{zp}}$, each frame — named from 1 — its $q/\sigma$, largest atom move and weight, and where the pair is | a mode's own set, its state asked every time — the user's decision ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11 § 9 item 2) — as a chain: `vibration_frames.doors_chain(temperature_k=, quanta=, mean_quanta=)` makes the one option given its chain — `--temperature T` `states.thermal(temperature_k=T)`, `--mean-quanta N` `states.thermal(mean_quanta=N)`, `--quanta N` `states.level(N)` — none, two, or a value that is none refused by name (`StateRefused`), never the record's temperature assumed; then `vibration_frames.frameset_from_mode(run, *, mode, out, chain, nodes)` binds it to the mode (§ 2), takes its frames and writes them by the one writer — the frame count one of `OFFERED_NODES` (three, five or seven) and the pair's name refused by name before the run is read, a state refused a usage error (exit 2); many quanta — beyond 1 eV in the mode (`HARMONIC_LIMIT_EV`, the user's choice of 2026-11-24) — said in a note, the set written as asked |
-| the spectrum viewer's *Write frame set…* on the selected mode: its state, the number of frames, and the readout under them ([`web/spectra.md`](?doc=web/spectra.md) § 4.3, the page's own design) | a mode's own set (§ 4) through the doors' set: the page's choice as a chain (`doors_chain`, the write door; `read_state_ask`, the load door's `frameset_state`), `frameset_from_mode`, its run read by `vibration_of_run`; its readout, the load door's, `readout(m, chain)` — the mode's state's mean quanta, its spread against its zero-point one, the outermost move for each offered frame count, its words; many quanta — beyond 1 eV in the mode, ⟨n⟩ h c ν̃ (`HARMONIC_LIMIT_EV`, the user's choice of 2026-11-24) — said in its note and asked to confirm before writing, never refused |
+| `molbuilder frameset from-mode RUN --mode M (--temperature T \| --mean-quanta N \| --quanta N) [--nodes 3\|5\|7] --out PAIR.xyz` — `RUN` the vibration run's folder, read by `vibration_of_run` (§ 1), and `PAIR.xyz` the pair, each read from the projects tree as `--bundle` is; it prints the mode's state in the set's words, its mean quanta and $\sigma/Q_{\mathrm{zp}}$, each frame — named from 1 — its $q/\sigma$, largest atom move and weight, the bond check's numbers (§ 4.1: the largest straight-line stretch against its bond's zero-point width, `ModeFrames.straight_line_stretch`), and where the pair is; the sentence a note where the stretch exceeds the width | a mode's own set, its state asked every time — the user's decision ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11 § 9 item 2) — as a chain: `vibration_frames.doors_chain(temperature_k=, quanta=, mean_quanta=)` makes the one option given its chain — `--temperature T` `states.thermal(temperature_k=T)`, `--mean-quanta N` `states.thermal(mean_quanta=N)`, `--quanta N` `states.level(N)` — none, two, or a value that is none refused by name (`StateRefused`), never the record's temperature assumed; then `vibration_frames.frameset_from_mode(run, *, mode, out, chain, nodes)` binds it to the mode (§ 2), takes its frames and writes them by the one writer — the frame count one of `OFFERED_NODES` (three, five or seven) and the pair's name refused by name before the run is read, a state refused a usage error (exit 2); many quanta — beyond 1 eV in the mode (`HARMONIC_LIMIT_EV`, the user's choice of 2026-11-24) — said in a note, the set written as asked |
+| the spectrum viewer's *Write frame set…* on the selected mode: its state, the number of frames, and the readout under them ([`web/spectra.md`](?doc=web/spectra.md) § 4.3, the page's own design) | a mode's own set (§ 4) through the doors' set: the page's choice as a chain (`doors_chain`, the write door; `read_state_ask`, the load door's `frameset_state`), `frameset_from_mode`, its run read by `vibration_of_run`; its readout, the load door's, `readout(m, chain)` — the mode's state's mean quanta, its spread against its zero-point one, the outermost move for each offered frame count, the bond check's line for each (`straight_line_stretch`, § 4.1), its words; many quanta — beyond 1 eV in the mode, ⟨n⟩ h c ν̃ (`HARMONIC_LIMIT_EV`, the user's choice of 2026-11-24) — said in its note and asked to confirm before writing, never refused |
 | the PySCF probe, at the frame rule's nodes ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.8, § 6.11 § 4) | a mode's own nodes (§ 4) for its thermal state at the probe's temperature, by `vibration.probe_rule` — the state's Gauss rule a mode's own set is made by — at the counts the doors offer (`vibration.OFFERED_NODES`) |
 | the example notebook (§ 6.1) | the pieces § 6.1 lists |
 
@@ -1122,6 +1298,7 @@ notebook's run (§ 6.1):
 | the modes chosen | a selection's steps in order — a window, only, add, drop — each acting on what the step before left, `only` keeping of those only the modes listed; the same steps in another order the same list where they commute; an empty selection, a mode the result has none of, a window backwards, and another vibration's selection refused by name (`test_the_modes_that_move_are_chosen_in_steps`, `test_a_mode_selection_that_moves_nothing_is_refused_by_name`) |
 | re-weighting | frames for one bell curve re-weighted to a wider one (science § 5.4): its averages reproduced to the degree $m$ for an odd number of symmetric frames, the share beyond its closed form $\operatorname{erfc}(q_{\max}/\sigma\sqrt2)$, each weight below zero said with its frame named from 1; a state's own frames weighted for it its own rule — the rule's weights, exact to degree $2m - 1$, nothing said of an odd rule's, no zero weight said below zero (`test_a_states_own_frames_weighted_for_it_are_its_own_rule`); an even rule's set, its written weights given, saying nothing of another motion |
 | a mode's own frames | each rule exact to its stated degree; the bell curve's three at $0, \pm\sqrt3\sigma$; the order; each rule symmetric bit for bit — an odd rule's middle node exactly 0 and its middle frame bit for bit $\mathbf R^0$, $q_- = -q_+$ for every pair, on the thermal, $n$-quanta and one-photon rules; an even rule's set with the relaxed geometry as frame 0; `outermost_move` for each state |
+| the bond check (§ 4.1) | on a hydroxyl hydrogen free on a held oxygen, its three modes known on paper (`tests/support/model_vibration.py`'s `model_hydroxyl`): the stretch's change all first order, its straight-line stretch 0; the turn's first-order part 0, its straight-line stretch $\sqrt{r^2 + d^2} - r$; the bond's width $Q_{\mathrm{zp}}/\sqrt{m_{\mathrm H}}$ from CODATA, the same at 0, 300 and 3000 K; the held oxygen's bond kept and the two held atoms' left out; the sentence at 300 K, none at 0 K; a snapshot's straight-line stretch, its change less every mode's first-order part; the probe's outer nodes; across a cell's boundary by the nearest image along a periodic or transport axis, none along an isolated one (`model_hydroxyl_across`, `test_a_bond_across_the_cells_boundary_is_found_by_its_nearest_image`), and a molecule inside a periodic cell reaching no image; the model molecule's line naming the bond furthest past its own width, not the one stretched most in Å (`model_vibration`); the writer's note and the readout's line (`tests/test_vibration_mechanics.py`, `tests/test_vibration_frames.py`); the bond rule's measured cases (`tests/test_chemistry.py`); and the carried methanol run (§ 6.1) through every door — `postprocess.vibration`, `frameset from-mode`, the load door at the record's temperature and at one asked — the torsion's O–H stretch against its width said, the C–O stretch silent (`tests/test_the_bond_check.py`) |
 | the binding | an open start the record's, the motion's or the set's temperature, said; a chain's own temperature `"given"`; a distribution given the person's; a record stating none, an imaginary mode and anything but a chain or a distribution refused by name; the bound distribution's moments $Q_{\mathrm{zp}}^k\langle x^k\rangle$ against the closed forms |
 | the records | a set written and read back bound again — its state, words, mean, spread and own frames; the § 5 example's `info.state` exactly; a distribution's and a chain's record made again; a set that records none read without its state, said once |
 | the indexing | every analysis on one value per frame, frame 0 first, the same in memory and read back; `standard_error` and `parts` leaving frame 0 out |

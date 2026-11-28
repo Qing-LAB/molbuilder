@@ -1658,3 +1658,324 @@ def test_a_node_whose_scf_failed_leaves_every_number_across_the_nodes_null():
     assert p.slope_eh_per_amu12_ang == [None, None]
     assert p.harmonicity is None
     assert any("node 3 of 3" in s for s in p.said), p.said
+
+
+# --------------------------------------------------------------------- #
+#  What a straight line does to each bond (`engines/vibration-frames.md` #
+#  § 4.1; science § 2b.6)                                                #
+# --------------------------------------------------------------------- #
+
+def _hydroxyl(record_temperature_k=300.0) -> V.Vibration:
+    """A hydroxyl hydrogen free on a held oxygen, its three modes its own
+    moves along x, y and z (`support.model_vibration.model_hydroxyl`):
+    every number of the bond check known on paper."""
+    from support.model_vibration import model_hydroxyl
+    return model_hydroxyl(record_temperature_k)
+
+
+def _oh_length() -> float:
+    from support.model_vibration import HYDROXYL_POSITIONS
+    return float(np.linalg.norm(np.subtract(HYDROXYL_POSITIONS[2],
+                                            HYDROXYL_POSITIONS[1])))
+
+
+def _oh_width() -> float:
+    """The O-H bond's zero-point width from CODATA: only the stretch moves
+    it to first order, the hydrogen by ``Q / sqrt(m_H)`` along it, so
+    ``w = Q_zp(stretch) / sqrt(m_H)`` (science § 2b.6)."""
+    from support.model_vibration import HYDROXYL_STRETCH_CM1
+    return q_zp_codata(HYDROXYL_STRETCH_CM1) / math.sqrt(M_H)
+
+
+#: EACH MODE'S SPLIT OF THE O-H BOND'S CHANGE, on paper (science § 2b.6):
+#: the hydrogen moved ``d = Q / sqrt(m_H)`` along the bond lengthens it by
+#: ``d``, all first order; moved across it, by ``sqrt(r^2 + d^2) - r``, none
+#: first order -- each ``(first-order part, change)`` of ``(r, d)``.
+_SPLITS = {
+    "the stretch": (3, lambda r, d: (d, d)),
+    "a turn": (1, lambda r, d: (0.0, math.hypot(r, d) - r)),
+    "the other turn": (2, lambda r, d: (0.0, math.hypot(r, d) - r)),
+}
+
+
+@pytest.mark.parametrize("case", list(_SPLITS))
+def test_a_straight_line_across_a_bond_splits_its_change(case):
+    """`engines/vibration-frames.md` § 4.1, science § 2b.6: a bond's change
+    at a coordinate is split into its first-order part ``b Q`` and the
+    straight-line stretch -- a stretch's change all first order, its
+    straight-line stretch 0; a turn's first-order part 0 and its straight-line
+    stretch ``sqrt(r^2 + d^2) - r``,
+    ``d^2 / 2r`` to its next order -- every bond a mode can move, the one
+    to a held atom among them, and none between two held atoms.  THE
+    SILENT FAILURE: a straight-line stretch read as the mode's own
+    motion, or a held atom's bond left unchecked."""
+    v = _hydroxyl()
+    # THE BONDS a mode can move: O-H, the oxygen held; C-O, both held,
+    # never moves and is left out.
+    assert v.bonds == ((1, 2),)
+    k, expect = _SPLITS[case]
+    m = v.mode(k)
+    r = _oh_length()
+    q = np.array([0.0, 0.3, -0.3, 0.6])
+    d = q / math.sqrt(M_H)
+    rate = 1.0 / math.sqrt(M_H) if k == 3 else 0.0
+    assert m.bond_change_per_q_per_amu12 == pytest.approx([rate], abs=1e-15)
+    bs = m.bond_stretches(q)
+    assert bs.atoms == ((1, 2),) and bs.elements == (("O", "H"),)
+    assert bs.length_ang == pytest.approx([r], rel=1e-15)
+    for f, dd in enumerate(d):
+        first, change = expect(r, dd)
+        assert bs.first_order_ang[f, 0] == pytest.approx(first, abs=1e-12)
+        assert bs.change_ang[f, 0] == pytest.approx(change, abs=1e-12)
+        assert bs.straight_line_stretch_ang[f, 0] == pytest.approx(change - first, abs=1e-12)
+        if k != 3:
+            # THE EXPANSION'S SECOND ORDER, d^2 / 2r, to its next term,
+            # d^4 / 8 r^3.
+            assert bs.straight_line_stretch_ang[f, 0] == pytest.approx(
+                dd * dd / (2.0 * r), abs=dd ** 4 / (8.0 * r ** 3) + 1e-15)
+
+
+def test_a_bonds_zero_point_width_is_its_first_order_spread_at_rest():
+    """Science § 2b.6: a bond's own zero-point width is ``sqrt(sum_k b_k^2
+    Q_zp,k^2)`` over every real mode -- for the hydroxyl's O-H, which only
+    the stretch moves to first order, ``Q_zp(stretch) / sqrt(m_H)`` from
+    CODATA, whatever the temperature.  THE SILENT FAILURE: a straight-line
+    stretch read against another number than the bond's own spread at
+    rest."""
+    for t in (0.0, 300.0, 3000.0):
+        assert _hydroxyl(t).bond_zero_point_widths_ang == pytest.approx(
+            [_oh_width()], rel=1e-8)
+
+
+#: THE SENTENCE, BY THE STATE (science § 2b.6): the 400 cm-1 turn's three
+#: frames at 300 K push the hydrogen 0.41 Å across the bond, its stretch
+#: beyond the bond's width; at 0 K 0.35 Å, within it.
+_SAID = {"300 K": (300.0, True), "0 K": (0.0, False)}
+
+
+@pytest.mark.parametrize("case", list(_SAID))
+def test_the_bond_check_says_where_the_straight_line_stretch_passes_the_bonds_width(
+        case):
+    """`engines/vibration-frames.md` § 4.1: a mode's own frames state each
+    bond's straight-line stretch against its zero-point width in one line
+    -- the bond, the stretch, the width, the frame -- and where it exceeds
+    the width, the sentence that the frames leave the harmonic picture
+    there; said, never refused.  On the turn's thermal frames: the outer
+    frame at ``sqrt(3) sigma(T)``, the hydrogen ``d = sqrt(3) sigma /
+    sqrt(m_H)`` across the bond, the stretch ``sqrt(r^2 + d^2) - r``,
+    CODATA's.
+    THE SILENT FAILURE: 2.88.0's methanol -- frames stretching a bond far
+    past the molecule's own motion of it while every check held."""
+    from support.model_vibration import HYDROXYL_TURNS_CM1
+    temperature, beyond = _SAID[case]
+    f = _hydroxyl().mode(1).bind(
+        states.thermal(temperature_k=temperature)).frames(3)
+    r, width = _oh_length(), _oh_width()
+    # THE TURN'S SPREAD at the state's temperature, CODATA's: at 0 K its
+    # zero-point amplitude, no quanta (science § 2a).
+    sigma = (q_zp_codata(HYDROXYL_TURNS_CM1[0]) if temperature == 0.0
+             else _sigma_codata(HYDROXYL_TURNS_CM1[0], temperature))
+    d = math.sqrt(3.0) * sigma / math.sqrt(M_H)
+    stretch = math.hypot(r, d) - r
+    assert (stretch > width) is beyond          # the case's premise, on paper
+    bs = f.bond_stretches
+    assert bs.straight_line_stretch_ang[1, 0] == pytest.approx(stretch, rel=1e-6)
+    assert bs.straight_line_stretch_ang[2, 0] == pytest.approx(stretch, rel=1e-6)
+    assert bs.zero_point_width_ang == pytest.approx([width], rel=1e-8)
+    assert bs.beyond is beyond
+    line = f.said[-1]
+    assert line.startswith(
+        f"the straight-line move of mode 1 stretches O–H (atom indices 1 "
+        f"(O), 2 (H)) by {stretch:.4f} Å beyond its first-order change at "
+        f"frame 2 of 3, {stretch / width:.2f} times that bond's zero-point "
+        f"width ({width:.4f} Å)"), line
+    assert ("leave the harmonic picture there" in line) is beyond, line
+    assert bs.said == ((line,) if beyond else ())
+
+
+def test_a_snapshots_straight_line_stretch_is_its_change_less_every_modes_first_order_part():
+    """`engines/vibration-frames.md` § 3.3, § 4.1: at each snapshot a
+    bond's straight-line stretch is its change less the first-order change
+    every mode it
+    moves gives it, ``sum_k b_k q_k`` -- on the hydroxyl, the stretch's
+    ``q / sqrt(m_H)`` alone -- and the set says the largest against the
+    bond's width, its frame named from 1.  THE SILENT FAILURE: a snapshot's
+    stretch counted against one mode, or the worst frame misnamed."""
+    v = _hydroxyl()
+    snaps = v.motion(states.thermal(temperature_k=300.0)).sample(
+        8, seed=20261128, antithetic=False)
+    p = snaps.positions_ang
+    change = np.linalg.norm(p[:, 2] - p[:, 1], axis=1) - _oh_length()
+    stretch = list(snaps.mode_index_1based).index(3)
+    first = snaps.q_amu12_ang[:, stretch] / math.sqrt(M_H)
+    bs = snaps.bond_stretches
+    np.testing.assert_allclose(bs.change_ang[:, 0], change, rtol=0,
+                               atol=1e-12)
+    np.testing.assert_allclose(bs.first_order_ang[:, 0], first, rtol=0,
+                               atol=1e-12)
+    np.testing.assert_allclose(bs.straight_line_stretch_ang[:, 0], change - first, rtol=0,
+                               atol=1e-12)
+    i = int(np.argmax(np.abs(change - first)))
+    assert (f"by {abs(change[i] - first[i]):.4f} Å beyond its first-order "
+            f"change at frame {i + 1} of 9") in snaps.said[-1], snaps.said
+
+
+def test_the_probes_outer_nodes_state_each_bonds_straight_line_stretch():
+    """`engines/vibration.md` § 6.11 § 4: the probe states each bond's
+    straight-line stretch at its outer nodes, and in its ``said`` the line
+    --
+    the sentence where it exceeds the bond's width: on the hydroxyl's turn
+    probed at 300 K, three nodes, ``sqrt(r^2 + d^2) - r`` beyond the O-H
+    width, its first-order part 0.  THE SILENT FAILURE: a probe's orbitals
+    read at a node whose bond the straight line stretched past the
+    molecule's own motion of it, unsaid."""
+    from support.model_vibration import HYDROXYL_TURNS_CM1
+    p = _probed(_hydroxyl().mode(1), lambda x: [0.2, 0.4])
+    r, width = _oh_length(), _oh_width()
+    d = math.sqrt(3.0) * _sigma_codata(HYDROXYL_TURNS_CM1[0],
+                                       300.0) / math.sqrt(M_H)
+    stretch = math.hypot(r, d) - r
+    assert stretch > width                      # the case's premise, on paper
+    assert p.outer_straight_line_stretch_ang == pytest.approx([stretch], rel=1e-6)
+    np.testing.assert_allclose(p.bond_stretches.first_order_ang[:, 0], 0.0,
+                               rtol=0, atol=1e-15)
+    assert any(s.startswith(f"the straight-line move of mode 1 stretches O–H "
+                            f"(atom indices 1 (O), 2 (H)) by {stretch:.4f} Å "
+                            f"beyond its first-order change at node 2 of 3, "
+                            f"{stretch / width:.2f} times that bond's zero-point "
+                            f"width ({width:.4f} Å)")
+               and s.endswith("leave the harmonic picture there")
+               for s in p.said), p.said
+
+
+@pytest.mark.parametrize("count", V.OFFERED_NODES)
+def test_a_pure_stretchs_straight_line_stretch_is_zero_never_below(count):
+    """Science § 2b.6: the straight-line stretch is never below zero --
+    exactly, ``|s + Q dL| >= (s + Q dL) . e = r + b Q`` -- so a mode that
+    moves a bond only along itself stretches it by nothing beyond its
+    first-order change, at every frame and every node, in the numbers a
+    person reads and the load door serves as in the words: on the
+    hydroxyl's stretch, the hydrogen moved along O-H.  THE SILENT FAILURE:
+    a rounding's ``-0`` (or ``-1e-16``) shown where the contract says the
+    stretch is never below zero."""
+    m = _hydroxyl().mode(3)
+    frames = m.bind(states.thermal(temperature_k=300.0)).frames(count)
+    probe = _probed(m, lambda x: [0.2, 0.4], nodes=count)
+    for numbers in (frames.bond_stretches.straight_line_stretch_ang,
+                    probe.bond_stretches.straight_line_stretch_ang,
+                    probe.outer_straight_line_stretch_ang):
+        stretch = np.asarray(numbers, dtype=float)
+        assert np.all(stretch >= 0.0), stretch
+        assert not np.any(np.signbit(stretch)), stretch
+        np.testing.assert_allclose(stretch, 0.0, rtol=0, atol=1e-12)
+
+
+#: A BOND ACROSS THE CELL'S BOUNDARY, BY THE AXIS'S KIND (`engines/vibration.md`
+#: § 5.10 ①; `model/structure-periodicity.md` § 2): along a periodic or a
+#: transport axis the neighbouring cell holds the bonded neighbour, found by
+#: its nearest image; along an isolated one it is a copy of the box, and no
+#: bond.
+_ACROSS = {
+    "periodic along x": (("periodic", "isolated", "isolated"), True),
+    "transport along x": (("transport", "isolated", "isolated"), True),
+    "isolated along x": (("isolated", "isolated", "isolated"), False),
+}
+
+
+@pytest.mark.parametrize("case", list(_ACROSS))
+def test_a_bond_across_the_cells_boundary_is_found_by_its_nearest_image(case):
+    """`engines/vibration.md` § 5.10 ①: a free atom bonded to a neighbour
+    across the cell's boundary along an axis the calculation repeats is
+    found by its nearest image, and the bond's vector -- its direction and
+    the length its change is measured from -- is that image's: on the
+    hydroxyl whose O-H crosses a 10 Å cell along x, the bond reaches the
+    hydrogen's image one cell along x, 0.971 Å away, the stretch's change
+    all first order and the turn's straight-line stretch ``sqrt(r^2 + d^2)
+    - r``; the same
+    geometry with that axis isolated finds no such bond.  THE SILENT
+    FAILURE: a slab's or a junction's free atom bonded across the boundary
+    left out of the check, or read against the 9 Å between the two in the
+    cell."""
+    from support.model_vibration import ACROSS_CELL_ANG, model_hydroxyl_across
+    kinds, found = _ACROSS[case]
+    v = model_hydroxyl_across(kinds)
+    if not found:
+        assert v.bonds == ()
+        return
+    assert v.bonds == ((0, 1),)
+    assert v.bond_images_ang == pytest.approx(
+        np.array([[ACROSS_CELL_ANG, 0.0, 0.0]]), abs=1e-12)
+    r = _oh_length()
+    q = np.array([0.3, -0.3])
+    d = q / math.sqrt(M_H)
+    turn = v.mode(1).bond_stretches(q)
+    assert turn.length_ang == pytest.approx([r], rel=1e-12)
+    np.testing.assert_allclose(turn.first_order_ang[:, 0], 0.0, rtol=0,
+                               atol=1e-12)
+    np.testing.assert_allclose(turn.straight_line_stretch_ang[:, 0], np.hypot(r, d) - r,
+                               rtol=0, atol=1e-12)
+    stretch = v.mode(3).bond_stretches(q)
+    np.testing.assert_allclose(stretch.change_ang[:, 0], d, rtol=0,
+                               atol=1e-12)
+    np.testing.assert_allclose(stretch.straight_line_stretch_ang[:, 0], 0.0, rtol=0,
+                               atol=1e-12)
+
+
+def test_a_molecule_inside_a_periodic_cell_reaches_no_image():
+    """`engines/vibration.md` § 5.10 ①, `model/chemistry.md` § 4: a bond's
+    image is whole lattice steps -- a molecule whose bonds all lie inside a
+    periodic cell, at positions with digits a pair's six decimals do not
+    hold and in a skewed cell, reaches no image: every bond's translation
+    exactly zero, and no bond said to cross the cell's boundary.  THE SILENT
+    FAILURE: the fractional round trip's last-digit residue read as an
+    image, every in-cell bond named across the boundary."""
+    from dataclasses import replace
+    from molbuilder.chemistry import bonds_of
+    v = _model_vibration()
+    cell = np.array([[10.0, 0.0, 0.0], [3.3, 9.1, 0.0], [1.7, 2.9, 11.3]])
+    middle = np.array([0.5, 0.5, 0.5]) @ cell
+    bonds = bonds_of(v.element_symbols, v.positions_ang + middle, cell=cell,
+                     axis_kinds=("periodic",) * 3)
+    assert [b[:2] for b in bonds] == [(0, 1), (0, 2)]
+    assert all(b.image_ang == (0.0, 0.0, 0.0) for b in bonds), bonds
+    inside = replace(v, bonds=bonds, bond_images_ang=None)
+    words = inside.mode(1).bond_stretches([0.3, -0.3]).words
+    assert "across" not in words, words
+
+
+def test_the_line_names_the_bond_furthest_past_its_own_width():
+    """`engines/vibration-frames.md` § 4.1: the line names the bond whose
+    straight-line stretch is furthest past its own zero-point width, not the
+    one stretched most in Å: on the model molecule's 700 cm-1 mode at
+    1000 K, seven frames, C-H stretches more in Å and C-O further past its
+    width -- the line names C-O and its ratio, each computed here from the
+    frames' geometry and the widths from CODATA.  THE SILENT FAILURE: a
+    long, soft bond's large-but-harmless stretch said while a stiff bond
+    pushed past its own spread goes unsaid."""
+    v = _model_vibration()
+    f = v.mode(2).bind(states.thermal(temperature_k=1000.0)).frames(7)
+    r0 = np.asarray(v.positions_ang)
+    rows = {m.index_1based: m.eigenvector_canonical_over_atoms_per_amu12
+            for m in v.modes}
+    stretch, width = [], []
+    for a, b in ((0, 1), (0, 2)):
+        s0 = r0[a] - r0[b]
+        r = float(np.linalg.norm(s0))
+        e = s0 / r
+        width.append(math.sqrt(sum(
+            (float((rows[k][a] - rows[k][b]) @ e) * q_zp_codata(nu)) ** 2
+            for k, nu in ((1, 120.0), (2, 700.0), (3, 1600.0)))))
+        p = f.positions_ang
+        change = np.linalg.norm(p[:, a] - p[:, b], axis=1) - r
+        stretch.append(change - f.q_amu12_ang[:, 0]
+                       * float((rows[2][a] - rows[2][b]) @ e))
+    stretch = np.abs(np.array(stretch).T)
+    ratio = stretch / np.array(width)
+    # THE CASE'S PREMISE: C-H the larger in Å, C-O the further past its own.
+    assert np.unravel_index(stretch.argmax(), stretch.shape)[1] == 0
+    frame, bond = np.unravel_index(ratio.argmax(), ratio.shape)
+    assert bond == 1
+    words = f.bond_stretches.words
+    assert "C–O (atom indices 0 (C), 2 (O))" in words, words
+    assert f"{ratio[frame, bond]:.2f} times that bond's zero-point width" \
+        in words, words

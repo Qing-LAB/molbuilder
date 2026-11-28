@@ -564,3 +564,76 @@ class TestSpeciesLabel:
                   if i.severity == "error"]
         assert "chemistry.species_label" in errors
         assert "config.psml_lib" not in errors, errors
+
+
+# --------------------------------------------------------------------- #
+#  The vibration's bond rule (`model/chemistry.md` § 4)                 #
+# --------------------------------------------------------------------- #
+
+#: THE BOND RULE'S MEASURED CASES, as the contract states them (the user,
+#: 2026-11-28: "Covalent radii × 1.2"; `model/chemistry.md` § 4): each
+#: pair, the distance below which it is bonded (two decimals), and a
+#: distance the contract names with whether it is a bond there.
+_BONDS = {
+    "C–O": ("C", "O", 1.70, (1.41, True)),            # methanol's C-O
+    "Au–S": ("Au", "S", 2.89, None),
+    "Au–Au": ("Au", "Au", 3.26, (2.88, True)),        # the bulk's; 1.0 loses it
+    "H–H on one carbon": ("H", "H", 0.74, (1.78, False)),
+}
+
+
+@pytest.mark.parametrize("case", list(_BONDS))
+def test_two_atoms_are_bonded_closer_than_their_covalent_radii_times_1_2(case):
+    """`model/chemistry.md` § 4: two atoms are bonded when closer than the
+    sum of their covalent radii (ASE's table, Cordero et al. 2008) times
+    1.2 -- each pair bonded 0.01 Å inside the contract's distance and not
+    0.01 Å beyond it, at the distance the contract measures as it says.
+    THE SILENT FAILURE: a vibration's bond check run over the wrong bonds --
+    methanol's C-O missed, or a junction's Au-Au contact lost."""
+    from molbuilder.chemistry import bonds_of
+    a, b, below, measured = _BONDS[case]
+
+    def bonded(d):
+        return [bond[:2] for bond in bonds_of(
+            (a, b), np.array([[0.0, 0.0, 0.0], [d, 0.0, 0.0]]))] == [(0, 1)]
+    assert bonded(below - 0.01) and not bonded(below + 0.01)
+    if measured is not None:
+        assert bonded(measured[0]) is measured[1]
+
+
+def test_a_bond_rule_asked_of_a_label_naming_no_element_is_refused_by_name():
+    """`model/chemistry.md` § 4: a label that names no element has no
+    covalent radius, and the bond rule refuses it by name rather than
+    guess.  THE SILENT FAILURE: an unknown atom bonded to nothing,
+    unsaid."""
+    from molbuilder.chemistry import bonds_of
+    with pytest.raises(ValueError, match="Qq"):
+        bonds_of(("Qq", "H"), np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]))
+
+
+def test_a_large_cells_bonds_are_found_in_tens_of_megabytes():
+    """`model/structure-periodicity.md` § 2: the one image rule takes a
+    block of separations at a time, so a vibration's bonds -- found each
+    time its result is opened -- cost a 600-atom cell tens of MB, never the
+    hundreds the whole neighbour shell at once would hold.  On a 10 x 10 x
+    6 grid of carbons 1.5 Å apart, periodic in the plane and a transport
+    axis across it, each carbon bonded to its six neighbours (1.5 Å within
+    C-C's 1.82, the diagonal's 2.12 beyond), across every boundary: 1800
+    bonds.  THE SILENT FAILURE: a junction's result opened on the page
+    holding 670 MB for its bonds, each load."""
+    import tracemalloc
+    from molbuilder.chemistry import bonds_of
+    step, shape = 1.5, (10, 10, 6)
+    grid = np.array([(i, j, k) for i in range(shape[0])
+                     for j in range(shape[1])
+                     for k in range(shape[2])], dtype=float) * step
+    cell = np.diag(np.array(shape, dtype=float) * step)
+    tracemalloc.start()
+    try:
+        bonds = bonds_of(("C",) * len(grid), grid, cell=cell,
+                         axis_kinds=("periodic", "periodic", "transport"))
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert len(bonds) == len(grid) * 6 // 2
+    assert peak < 100e6, f"{peak / 1e6:.0f} MB"

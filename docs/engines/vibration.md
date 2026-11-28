@@ -1916,13 +1916,14 @@ wavenumbers apart can mix between stages**: a low overlap there is the pair
 turning within its own plane, not a changed motion, and the presenter says
 so beside the table.
 
-### 5.10 From a mode to the current — the response screen *(②, ③ and the PySCF arm built — ③'s sets the motion toolkit's; ①, ④, ⑥ and the `electronic` half of ⑤ decided, not built)*
+### 5.10 From a mode to the current — the response screen *(②, ③, ①'s bond stretches and the PySCF arm built — ③'s sets the motion toolkit's; ①'s `rigid_share`, ④, ⑥ and the `electronic` half of ⑤ decided, not built)*
 
 > **Built and not built.** ② (the charges' infrared) and ③'s sets are built
 > — a mode's own set in any state and the snapshots, the motion toolkit's
 > ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)), and described below — and the PySCF arm, the
 > probe at the frame rule's nodes (2.89.0, § 6.11 § 4); sisl is in every SIESTA env
-> (`envs/recipes.py`). ① each mode's character, ④ the `electronic` kind, its
+> (`envs/recipes.py`); ①'s element shares and its `bond_stretches` (2.90.0)
+> are served. ①'s `rigid_share`, ④ the `electronic` kind, its
 > part of ⑤ and ⑥ the ranking table are decided and not built
 > (the plan's *After the finish line*, M10). The decisions are the table at
 > the end: D1–D8 decided, D6 by the user against the recommendation — one
@@ -1970,11 +1971,44 @@ element, § 6.6) and never stored:
   whole-body: its projection onto the free part's three slides and three
   turns about its centre of mass — the extended molecule sliding or rocking
   as a unit against the held anchor, the molecule's tilt among it;
-- `bond_stretches` — for each bond from a free atom to a held one, and each
-  bond between two elements inside the free part (Au–S), by the viewer's
-  yardstick of a bond (`web/spectra.md` § 4.2): its length, its change per
-  unit $Q$, $(L_a - L_b)\cdot\hat e_{ab}$ (a held atom's $L$ is zero), and its r.m.s.
-  stretch at the thermal amplitude, in Å.
+- `bond_stretches` *(built 2.90.0)* — for **every bond a mode can move**:
+  every bond of the structure with a free atom at one end or both, a bond
+  to a held atom among them (a held atom's $L$ is zero); a bond between two
+  held atoms never moves — its change, its width and its straight-line
+  stretch are zero in every mode — and is left out. **The bonds are the
+  vibration's bond rule** *(the user, 2026-11-28: "Covalent radii × 1.2")*:
+  two atoms are bonded when closer than $(r_a + r_b)\times 1.2$, the radii
+  ASE's table (`ase.data.covalent_radii`, Cordero et al. 2008), the rule's
+  one home `chemistry.bonds_of` — its measured cases there
+  ([`model/chemistry.md`](?doc=model/chemistry.md) § 4) — computed on the
+  host where the result is read (`SpectraResults.vibration`) and handed to
+  `vibration`, which travels beside a job and holds no table. **A bond
+  across the cell's boundary is found by its nearest image** along each
+  axis the calculation repeats — which axes those are,
+  [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)
+  § 2's, on the engine's kinds (`cell.engine_axis_kinds`: none on PySCF,
+  one molecule in free space) — by the one image rule, `cell.nearest_image`;
+  the bond's vector, its direction $\hat e_{ab}$ and the length its change is
+  measured from, are that image's, its translation whole lattice steps.
+  **One bond per pair**, the nearest image's: a pair bonded through two
+  exactly opposite images (a 2×2 layer) loses nothing — their vectors are
+  $\pm\mathbf s$, so their widths are equal and their straight-line
+  stretches agree to second order — and a pair bonded through images at
+  another angle keeps the nearest alone. Why the page's sentence under the viewer keeps its own
+  nearest-neighbour yardstick is [`web/spectra.md`](?doc=web/spectra.md)
+  § 4.2's. Per bond, the load door serves (a
+  view, never stored): its length, its change per unit $Q$,
+  $b = (\mathbf L_a - \mathbf L_b)\cdot\hat e_{ab}$, $\hat e_{ab}$ from $b$
+  to $a$, its r.m.s. stretch at the thermal amplitude, $\lvert b\rvert\,\sigma(T)$,
+  in Å, and **the bond's own zero-point width**,
+  $w_{ab} = \sqrt{\sum_k b_k^2 Q_{\mathrm{zp},k}^2}$ over every real mode —
+  the r.m.s. of that bond's length in the ground state, to first order,
+  temperature-independent: the yardstick each frame's **straight-line
+  stretch** — the bond's change less its first-order part — is read against
+  (science [`vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
+  § 2b.6 defines and derives both; the frames' check is
+  [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 4.1,
+  the probe's § 6.11 § 4).
 
 It says what kind of motion each mode is — internal, at the contact, the
 free part rocking against the anchor, the gold moving — a filter and not a
@@ -3713,7 +3747,8 @@ it**:
 | each atom's move for a mode coordinate the person gives | `vibration.Mode.displacement`, and the coordinate back (`coordinate`), through `postprocess.vibration` (§ 6) | no — a view |
 | the probe's nodes and weights, the levels' average over the state and its shift | `vibration.probe_rule`, `vibration.probe_average`, written by the PySCF deck through `spectra.derived` | **yes**, PySCF, the probed modes (§ 4), checked on read |
 | the probe's marks — `degenerate`, `reordered`, `noise` — a decision, its rule part of the file's definition | `vibration.probe_marks`, written by the PySCF deck through `spectra.derived` | **yes**, checked on read |
-| the probe's slope $\partial\varepsilon/\partial Q$, the coupling $g_\nu$, the Huang–Rhys factor, the even part's share, the harmonicity, the noise ratio, the gap and its shift, the largest move at the outer nodes; the average and shift as a level's, blank beside a mark that says they are not | `vibration.Probe` (`m.probe`, § 6), served by the load door (`modes[].probe`) | no — views |
+| the probe's slope $\partial\varepsilon/\partial Q$, the coupling $g_\nu$, the Huang–Rhys factor, the even part's share, the harmonicity, the noise ratio, the gap and its shift, the largest move at the outer nodes, each bond's straight-line stretch at the outer nodes; the average and shift as a level's, blank beside a mark that says they are not | `vibration.Probe` (`m.probe`, § 6), served by the load door (`modes[].probe`) | no — views |
+| the bonds a mode can move (the vibration's bond rule, `chemistry.bonds_of`), each bond's change per unit $Q$, its r.m.s. stretch at a temperature and its zero-point width $\sqrt{\sum_k b_k^2Q_{\mathrm{zp},k}^2}$; at a frame or a node, each bond's change split into its first-order part $\sum_k b_kq_k$ and its straight-line stretch, and the sentence where a straight-line stretch exceeds its bond's width (§ 5.10 ①) | `vibration` — `Vibration.bonds`, `bond_zero_point_widths_ang`, `bond_stretches_of` (the one per-bond rule) and `bond_rates` (its first-order part), `BondStretches`; asked by a mode's own set, a snapshot set, the probe, the motion toolkit's readout and writer ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 4.1) and the load door (`results.bonds`, `modes[].bond_stretches`) | no — views |
 
 #### 2. One module, `vibration`, on one oscillator's
 
@@ -3734,7 +3769,13 @@ a chain or a distribution of the generic tools bound to a mode — its
 draws on the mode's own stream, its frames as geometries and the weights of
 frames placed elsewhere (`Mode.bind`, `weights_of_frames`) — the molecule's
 motion and its snapshots (`Motion`, `Snapshots`), the states of § 2b of the
-science chapter made by the generic tools' chains, and the probe's derivations (§ 4 below). The activity classes stay `spectra.activity`'s — a spectroscopic
+science chapter made by the generic tools' chains, the probe's derivations (§ 4 below),
+and what a straight line does to each bond — its first-order change, its
+straight-line stretch and the bond's zero-point width (`bond_stretches_of`,
+`bond_rates`, `BondStretches`, § 5.10 ①), over the bonds its caller hands
+it: **which atoms are bonded is `chemistry`'s rule** (`chemistry.bonds_of`,
+covalent radii × 1.2), found on the host where the result is read and given to the
+`Vibration` as `bonds`, so no table of radii travels beside a job. The activity classes stay `spectra.activity`'s — a spectroscopic
 decision, not a mechanical quantity. It travels in both bundles with numpy,
 which both allow, its siblings imported two ways; the masses it weighs by
 are the record's. Each quantity's names are
@@ -3825,9 +3866,23 @@ straight line where the motion turns — methanol's methyl torsion
 (338 cm⁻¹, the carried run) at 300 K, three nodes, moves the hydroxyl H
 0.40 Å at its outer nodes and lengthens O–H from 0.965 to 1.058 Å, all of it
 from the straight path; its C–O stretch (1108 cm⁻¹) moves an atom 0.057 Å.
-On a soft mode the harmonicity below reads the energy the straight-line
-nodes cost against the harmonic one, which a stretched bond raises above 1:
-said with the numbers, never refused.
+**So each bond's change at the nodes is stated with the probe, split**
+(§ 5.10 ①; science [`vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
+§ 2b.6): its first-order part $b\,q$, the mode's own motion of that bond,
+and its straight-line stretch — the actual change less $b\,q$, second
+order, about $d^2/2r$ for a move $d$ across a bond of length $r$ — read
+against that bond's own zero-point width (`p.bond_stretches`, the motion
+toolkit's check, [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
+§ 4.1). The probe's `said` states the largest straight-line stretch against
+its bond's width in one line, and where it exceeds that width the line says
+the nodes leave the harmonic picture there: on the torsion, O–H stretched
+0.093 Å against its width 0.068 Å, said; on the C–O stretch every
+straight-line stretch ≈ 0, its change all first order (±0.072 Å on C–O),
+nothing beyond. The load door serves each bond's straight-line stretch at
+the outer nodes (`outer_straight_line_stretch_ang`, one per bond of
+`results.bonds`). On a soft mode the harmonicity below reads the
+energy the straight-line nodes cost against the harmonic one, which a
+stretched bond raises above 1: said with the numbers, never refused.
 
 **An SCF that fails at a node — not converged, or stopped with an error — is
 recorded as failed and said**, and the other nodes and modes go on (§ 4.8): its orbital energies, its SCF
@@ -3976,7 +4031,12 @@ p.temperature_k, p.q_amu12_ang, p.weights   # its state's temperature, nodes and
 p.average_eh, p.shift_eh, p.marks           # each orbital of the window, the record's
 p.slope_eh_per_amu12_ang, p.coupling_eh, p.huang_rhys, p.even_share, p.noise_ratio
 p.harmonicity, p.largest_move_ang, p.gap_eh, p.gap_shift_eh, p.said
+p.bond_stretches, p.outer_straight_line_stretch_ang   # each bond's change at the nodes, split; at the outer nodes
 p.at(temperature_k=77.0)                    # the node energies re-weighted to 77 K, said
+
+v.bonds, v.bond_zero_point_widths_ang       # the bonds a mode can move (chemistry's rule); each one's width
+m.bond_change_per_q_per_amu12               # each bond's change per unit Q, b = (L_a - L_b) . e_ab
+m.bond_stretches(0.4725)                    # each bond at Q = 0.4725: first order, straight-line stretch, said
 ```
 
 `vibration(path)` reads the vibration run's folder — through the motion
@@ -4029,8 +4089,22 @@ orbitals where it is per orbital, `None` where § 4 says so —
 `slope_eh_per_amu12_ang`, `coupling_eh`, `huang_rhys`, `even_share`,
 `noise_ratio`, `harmonicity`, `largest_move_ang`, the equilibrium gap
 `gap_eh` and its shift `gap_shift_eh`, and `said`, what is said of them (a
-failed node, an imaginary mode, the share beyond the nodes); `at(temperature_k=…)`
-the probe re-weighted (§ 4). `with_masses` is still to come (§ 9 item 3). **A mode's state — a
+failed node, an imaginary mode, the share beyond the nodes, the largest
+straight-line stretch against its bond's width); `bond_stretches`, each
+bond's change at the nodes split into its first-order part and its
+straight-line stretch (`vibration.BondStretches`, [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
+§ 4.1), and `outer_straight_line_stretch_ang`, each bond's at the outermost
+pair of nodes, the larger of the two; `at(temperature_k=…)`
+the probe re-weighted (§ 4). **The bonds** (§ 5.10 ①): `v.bonds`, the bonds
+a mode can move as `(a, b)` pairs of atom indices, $a < b$, from 0 in the
+user's order — `None` for a `Vibration` built by hand without them, whose
+bond calls, the widths among them, are refused by name; `v.bond_images_ang`, the translation of
+$b$'s image each bond reaches, zero inside the cell (§ 5.10 ①, the nearest
+image across a repeating axis); `v.bond_zero_point_widths_ang`, each bond's
+zero-point width; `m.bond_change_per_q_per_amu12`, each bond's change per
+unit $Q$; `m.bond_stretches(q)`, each bond at the coordinate `q` (one number
+or a list of them, a frame each), split and said, as § 4.1 there states.
+`with_masses` is still to come (§ 9 item 3). **A mode's state — a
 chain or a distribution — and which call takes the record's temperature**
 are [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2's, and
 what each release changes in a built call is its row in
@@ -4075,7 +4149,20 @@ temperatures; the probe's nodes and weights (three exact, five and seven
 against science § 5.1's table, an imaginary mode at $|\omega|$), its average
 exact to degree 5, its slope's error, $g$, $S$, the harmonicity on a quartic
 energy, the marks and the noise floor, a marked level's shift blank, the
-re-weighting, the outer move, a failed node;
+re-weighting, the outer move, a failed node; the bond check (§ 5.10 ①) on a
+hydroxyl hydrogen free on a held oxygen, its modes known on paper — the
+stretch's change all first order, the turn's none and its straight-line
+stretch $\sqrt{r^2 + d^2} - r$, the bond's zero-point width from CODATA at
+any temperature, the held atom's bond kept and two held atoms' left out,
+the sentence at 300 K and none at 0 K, a snapshot's straight-line stretch
+less every mode's first-order part, the probe's outer nodes, a bond across
+a cell's boundary by its nearest image
+(`test_a_bond_across_the_cells_boundary_is_found_by_its_nearest_image`) and
+a molecule inside a periodic cell reaching none, the line naming the bond
+furthest past its own width; `tests/test_chemistry.py` — the bond rule's
+measured cases; `tests/test_the_bond_check.py` — the carried methanol run
+through every door, the load door at an asked temperature among them: the
+torsion's O–H stretch against its width said, the C–O stretch silent;
 `tests/spectra/test_methods.py` — each window orbital's partner by overlap;
 `tests/test_spectrum_results_e2e.py` — a real PySCF water's probe: its
 nodes the rule's, the bend's harmonicity ≈ 1, the antisymmetric stretch

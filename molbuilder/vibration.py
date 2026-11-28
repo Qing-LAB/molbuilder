@@ -32,6 +32,13 @@ ROLE    from what a result states of a mode -- its frequency, whether it is
           distribution in the mode's unit, its draws from the mode's own
           stream of a seed, its frames as geometries, the weights of frames
           placed elsewhere and their words (§ 5.4), each atom's move;
+        * what a straight line does to each bond (`engines/vibration-frames.md`
+          § 4.1; `engines/vibration.md` § 5.10 ①): each bond's change per
+          unit ``Q``, its zero-point width, and at a frame its change split
+          into the first-order part and its straight-line stretch, with the
+          sentence where the stretch exceeds the width (:func:`bond_stretches_of`,
+          :class:`BondStretches`) -- over the bonds its reader hands the
+          :class:`Vibration` (`chemistry.bonds_of`, the host's rule);
         * the PySCF probe's (`engines/vibration.md` § 6.11 § 4): its nodes
           and weights, the thermal state's own rule at the probe's
           temperature (:func:`probe_rule`, the counts offered
@@ -72,6 +79,7 @@ from __future__ import annotations
 import math
 import numbers
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
@@ -300,6 +308,206 @@ def force_constant_mdyn_per_ang(frequency_cm1: float,
 
 
 # --------------------------------------------------------------------- #
+#  What a straight line does to each bond (`engines/vibration-frames.md` #
+#  § 4.1; science § 2b.6)                                                #
+# --------------------------------------------------------------------- #
+#
+# WHICH ATOMS ARE BONDED IS NOT DECIDED HERE: the vibration's bond rule is
+# `chemistry.bonds_of` (covalent radii x 1.2, the user's of 2026-11-28),
+# asked on the host where a result is read and handed to the `Vibration` as
+# its ``bonds`` -- this module travels beside a job and holds no table.
+
+def _pairs(bonds) -> np.ndarray:
+    """The bonds as an array of ``(a, b)`` rows -- (bonds, 2) integers."""
+    return np.asarray(list(bonds), dtype=int).reshape(-1, 2)
+
+
+def _separations(pos: np.ndarray, pairs: np.ndarray, images) -> np.ndarray:
+    """Each bond's vector, ``R_a - R_b - t_ab`` -- ``t_ab`` the translation
+    of ``b``'s image the bond reaches, zero inside the cell (`chemistry.Bond`;
+    `engines/vibration.md` § 5.10 ①)."""
+    sep = pos[pairs[:, 0]] - pos[pairs[:, 1]]
+    if images is not None:
+        sep = sep - np.asarray(images, dtype=float).reshape(-1, 3)
+    return sep
+
+
+def bond_rates(positions, bonds, mode_rows, images=None) -> np.ndarray:
+    """EACH BOND'S CHANGE PER UNIT ``Q`` for each mode, in Å per
+    amu^1/2.Å (`engines/vibration.md` § 5.10 ①): ``b = (L_a - L_b) .
+    e_ab``, ``e_ab`` the bond's direction, ``R_a - R_b - t_ab`` over its
+    length -- the bond's first-order change.  ``positions`` a row per atom;
+    ``bonds`` ``(a, b)`` pairs; ``mode_rows`` the modes' patterns over every
+    atom (modes x atoms x 3, a held atom's rows zero); ``images`` each
+    bond's ``t_ab``, the translation of ``b``'s image it reaches (none:
+    every bond inside the cell).  Returns (modes, bonds)."""
+    pos = np.asarray(positions, dtype=float)
+    pairs = _pairs(bonds)
+    rows = np.asarray(mode_rows, dtype=float).reshape(-1, pos.shape[0], 3)
+    a, b = pairs[:, 0], pairs[:, 1]
+    sep = _separations(pos, pairs, images)
+    e = sep / np.linalg.norm(sep, axis=1)[:, None]
+    return np.einsum("kbi,bi->kb", rows[:, a] - rows[:, b], e)
+
+
+def bond_stretches_of(positions, bonds, mode_rows, q_amu12_ang, images=None
+                      ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """THE ONE PER-BOND RULE (`engines/vibration-frames.md` § 4.1; science
+    § 2b.6): at each frame -- each row of coordinates ``q_amu12_ang``
+    (frames x modes) along the modes whose patterns are ``mode_rows``
+    (modes x atoms x 3) -- each bond's change ``|s + sum_k q_k (L_k,a -
+    L_k,b)| - |s|``, ``s = R_a - R_b - t_ab`` the bond's vector (``images``
+    each bond's ``t_ab``, as :func:`bond_rates` takes them), its
+    first-order part ``sum_k b_k q_k`` (:func:`bond_rates`), and the
+    straight-line stretch, the change less that part -- never below zero,
+    about ``d^2 / 2r`` for a move ``d`` across a bond of length ``r``
+    (science § 2b.6).  Returns ``(change, first_order,
+    straight_line_stretch)``, each (frames, bonds), in Å.
+
+    NEVER BELOW ZERO, EXACTLY (science § 2b.6's bound): the change and its
+    first-order part are taken from the same ``s``, ``e`` and image, so
+    ``|s + D| >= (s + D) . e = r + b q`` holds and a difference below zero
+    is the last digit's rounding of an exact zero -- a pure stretch's --
+    taken here, once, as zero, so every view and door reads it so."""
+    pos = np.asarray(positions, dtype=float)
+    pairs = _pairs(bonds)
+    rows = np.asarray(mode_rows, dtype=float).reshape(-1, pos.shape[0], 3)
+    q = np.atleast_2d(np.asarray(q_amu12_ang, dtype=float))
+    a, b = pairs[:, 0], pairs[:, 1]
+    sep = _separations(pos, pairs, images)
+    moved = sep[None] + np.einsum("fk,kbi->fbi", q, rows[:, a] - rows[:, b])
+    change = np.linalg.norm(moved, axis=-1) - np.linalg.norm(sep, axis=1)[None]
+    first = q @ bond_rates(pos, pairs, rows, images)
+    return change, first, np.maximum(change - first, 0.0) + 0.0
+
+
+def _bond_words(atoms: Tuple[int, int], elements: Tuple[str, str],
+                across: bool = False) -> str:
+    """A bond as a message says it: ``O–H (atom indices 1 (O), 5 (H))`` --
+    its atoms in the spelling of `structure.atom_words`, the one spelling
+    of an atom in a message (`model/overview.md` § 2), kept here because
+    this module travels beside a job, where `structure` does not -- and
+    *across the cell's boundary* where it reaches an image."""
+    (a, b), (ea, eb) = atoms, elements
+    return (f"{ea}–{eb} (atom indices {a} ({ea}), {b} ({eb}))"
+            + (" across the cell's boundary" if across else ""))
+
+
+@dataclass(frozen=True, eq=False)
+class BondStretches:
+    """WHAT A STRAIGHT LINE DOES TO EACH BOND at a set's frames
+    (`engines/vibration-frames.md` § 4.1): ``atoms`` and ``elements`` each
+    bond's two; ``length_ang`` its length at the relaxed geometry and
+    ``zero_point_width_ang`` its own zero-point width (bonds,);
+    ``change_ang``, ``first_order_ang`` and ``straight_line_stretch_ang``
+    each bond's change at each frame, its first-order part and its
+    straight-line stretch, never below zero (frames, bonds), Å --
+    :func:`bond_stretches_of`'s; ``image_ang`` each bond's ``t_ab``, the
+    translation of ``b``'s image it reaches (bonds, 3), zero inside the
+    cell.  ``whose`` the motion in words (``mode 1``, ``the snapshots'
+    modes``) and ``noun`` what a frame is called (``frame``, ``node``,
+    each said by its one spelling, :func:`_frame_words`,
+    :func:`_node_words`): what :attr:`words` and :attr:`said` say."""
+    atoms: Tuple[Tuple[int, int], ...]
+    elements: Tuple[Tuple[str, str], ...]
+    length_ang: np.ndarray = field(repr=False)
+    zero_point_width_ang: np.ndarray = field(repr=False)
+    change_ang: np.ndarray = field(repr=False)
+    first_order_ang: np.ndarray = field(repr=False)
+    straight_line_stretch_ang: np.ndarray = field(repr=False)
+    image_ang: Optional[np.ndarray] = field(default=None, repr=False)
+    whose: str = ""
+    noun: str = "frame"
+
+    @property
+    def _ratios(self) -> np.ndarray:
+        """Each straight-line stretch over its bond's width (frames, bonds):
+        infinite for a stretch of a bond of no width, 0 where both are
+        none."""
+        stretch = np.asarray(self.straight_line_stretch_ang, dtype=float)
+        width = np.broadcast_to(self.zero_point_width_ang, stretch.shape)
+        out = np.zeros_like(stretch)
+        has = width > 0.0
+        out[has] = stretch[has] / width[has]
+        out[~has & (stretch > 0.0)] = np.inf
+        return out
+
+    def _across(self, bond: int) -> bool:
+        """Whether bond ``bond`` reaches an image across the cell's
+        boundary -- its translation whole lattice steps, zero inside."""
+        return (self.image_ang is not None
+                and bool(np.any(np.asarray(self.image_ang)[bond] != 0.0)))
+
+    def _where(self, frame: int) -> str:
+        """A frame or a node as every message names it, from 1."""
+        n = self.straight_line_stretch_ang.shape[0]
+        return (_node_words(frame, n) if self.noun == "node"
+                else _frame_words(frame, n))
+
+    @property
+    def largest(self) -> Optional[Tuple[int, int]]:
+        """``(frame, bond)`` of the largest straight-line stretch against
+        its bond's width -- a stretch of a bond of no width first, ties to
+        the larger stretch, then the first frame; ``None`` with no bond or
+        no frame."""
+        if not self.atoms or not self.straight_line_stretch_ang.size:
+            return None
+        ratio = self._ratios.ravel()
+        stretch = np.asarray(self.straight_line_stretch_ang,
+                             dtype=float).ravel()
+        top = np.lexsort((stretch, ratio))[-1]
+        first = int(np.flatnonzero((ratio == ratio[top])
+                                   & (stretch == stretch[top]))[0])
+        f, b = np.unravel_index(first, self.straight_line_stretch_ang.shape)
+        return int(f), int(b)
+
+    @property
+    def beyond(self) -> bool:
+        """Whether the largest straight-line stretch exceeds its bond's
+        zero-point width."""
+        at = self.largest
+        return at is not None and bool(self._ratios[at] > 1.0)
+
+    @property
+    def words(self) -> str:
+        """The bond check's numbers in one line: the largest straight-line
+        stretch, its bond, its frame and its bond's width
+        (`engines/vibration-frames.md` § 4.1) -- always a stretch, never
+        below zero; ``""`` with no bond."""
+        at = self.largest
+        if at is None:
+            return ""
+        f, b = at
+        stretch = float(self.straight_line_stretch_ang[f, b])
+        width = float(self.zero_point_width_ang[b])
+        against = (f"{stretch / width:.2f} times that bond's zero-point "
+                   f"width ({width:.4f} Å)" if width > 0.0 else
+                   "a bond no mode moves to first order, of no zero-point "
+                   "width")
+        bond = _bond_words(self.atoms[b], self.elements[b], self._across(b))
+        return (f"the straight-line move of {self.whose} stretches {bond} by "
+                f"{stretch:.4f} Å beyond its first-order change at "
+                f"{self._where(f)}, {against}")
+
+    @property
+    def said(self) -> Tuple[str, ...]:
+        """THE SENTENCE, where the largest straight-line stretch exceeds its
+        bond's width (the user, 2026-11-27: "Numbers + a sentence") --
+        said, never refused; ``()`` where nothing exceeds."""
+        if not self.beyond:
+            return ()
+        width = float(self.zero_point_width_ang[self.largest[1]])
+        return (f"{self.words}: {'more than that width, so ' if width > 0.0 else ''}"
+                f"the {self.noun}s leave the harmonic picture there",)
+
+    @property
+    def line(self) -> str:
+        """The one line a holder says: the sentence where a straight-line
+        stretch exceeds its width, else the numbers (:attr:`words`)."""
+        return self.said[0] if self.said else self.words
+
+
+# --------------------------------------------------------------------- #
 #  A mode's own frames (`engines/vibration-frames.md` § 4)               #
 # --------------------------------------------------------------------- #
 
@@ -390,18 +598,38 @@ class Frames:
                                       self.mode_index_1based)
 
     @property
+    def bond_stretches(self) -> Optional["BondStretches"]:
+        """What the frames' straight line does to each bond
+        (`engines/vibration-frames.md` § 4.1): each bond's change at each
+        frame, its first-order part and its straight-line stretch, against
+        its zero-point width -- ``None`` for frames with no mode, or of a
+        vibration that states no bonds."""
+        d = self.mode_distribution
+        if d is None or d.mode.vibration is None or d.mode.vibration.bonds \
+                is None:
+            return None
+        k = int(d.mode.index_1based)
+        return d.mode.vibration._bond_stretches(
+            self.mode_index_1based, self.q_amu12_ang, whose=f"mode {k}",
+            noun="frame")
+
+    @property
     def said(self) -> Tuple[str, ...]:
-        """What the frames say (`engines/vibration-frames.md` § 4): the
-        largest single-atom move of the outermost frames -- the check a
-        person reads against a bond length."""
+        """What the frames say (`engines/vibration-frames.md` § 4, § 4.1):
+        the largest single-atom move of the outermost frames -- the check a
+        person reads against a bond length -- and the bond check's line,
+        the sentence where a straight-line stretch exceeds its bond's
+        zero-point width."""
         largest = self.max_atom_displacement_ang
         if largest is None or not len(largest):
             return tuple(self.read_said)
         i = int(np.argmax(largest))
+        bonds = self.bond_stretches
         return (*self.read_said,
                 f"the outermost frames move an atom by at most "
                 f"{largest[i]:.4f} Å ({_frame_words(i, len(largest))}, q = "
-                f"{self.q_amu12_ang[i, 0]:+.4f} amu^1/2·Å)")
+                f"{self.q_amu12_ang[i, 0]:+.4f} amu^1/2·Å)",
+                *(() if bonds is None or not bonds.words else (bonds.line,)))
 
 
 def _largest_of_geometries(positions_ang, numbers
@@ -1053,10 +1281,37 @@ class Probe:
         return float(shift[h + 1]) - float(shift[h])
 
     @property
+    def bond_stretches(self) -> Optional["BondStretches"]:
+        """What the nodes' straight line does to each bond (§ 6.11 § 4;
+        `engines/vibration-frames.md` § 4.1): each bond's change at each
+        node, its first-order part and its straight-line stretch, against
+        its zero-point width -- ``None`` for a mode of a vibration that
+        states no bonds."""
+        v = self.mode.vibration
+        if v is None or v.bonds is None:
+            return None
+        k = int(self.mode.index_1based)
+        return v._bond_stretches([k], self._q[:, None], whose=f"mode {k}",
+                                 noun="node")
+
+    @property
+    def outer_straight_line_stretch_ang(self) -> Optional[List[float]]:
+        """Each bond's straight-line stretch at the outermost pair of nodes,
+        the larger of the two, Å -- never below zero (:func:`bond_stretches_of`)
+        -- ``None`` where :attr:`bond_stretches` is."""
+        bonds = self.bond_stretches
+        if bonds is None:
+            return None
+        q = np.abs(self._q)
+        outer = bonds.straight_line_stretch_ang[q == q.max()]
+        return [float(x) for x in outer.max(axis=0)]
+
+    @property
     def said(self) -> Tuple[str, ...]:
         """What is said of the numbers: an imaginary mode, a node whose SCF
-        failed, what re-weighting said, and the largest move at the outer
-        nodes."""
+        failed, what re-weighting said, the largest move at the outer
+        nodes, and the bond check's line -- the sentence where a node's
+        straight-line stretch exceeds its bond's zero-point width."""
         out: List[str] = []
         if self._imaginary:
             out.append(f"mode {self.mode.index_1based} is imaginary "
@@ -1072,6 +1327,9 @@ class Probe:
         out.extend(self.reweighted)
         out.append(f"the outer nodes move an atom by at most "
                    f"{self.largest_move_ang:.4f} Å")
+        bonds = self.bond_stretches
+        if bonds is not None and bonds.words:
+            out.append(bonds.line)
         return tuple(out)
 
     def at(self, temperature_k: float) -> "Probe":
@@ -1107,6 +1365,8 @@ class Probe:
             "even_share": self.even_share, "noise_ratio": self.noise_ratio,
             "harmonicity": self.harmonicity,
             "largest_move_ang": self.largest_move_ang,
+            "outer_straight_line_stretch_ang":
+                self.outer_straight_line_stretch_ang,
             "gap_eh": self.gap_eh, "gap_shift_eh": self.gap_shift_eh,
             "scf_conv_tol": self.scf_conv_tol,
             "scf_conv_tol_grad": self.scf_conv_tol_grad,
@@ -1296,6 +1556,29 @@ class Mode:
                              self.masses_amu, moves_ang)
 
     @property
+    def bond_change_per_q_per_amu12(self) -> np.ndarray:
+        """Each bond's change per unit ``Q`` in this mode, ``b = (L_a -
+        L_b) . e_ab``, Å per amu^1/2.Å, in the order of the vibration's
+        ``bonds`` (`engines/vibration.md` § 5.10 ①; :func:`bond_rates`) --
+        refused by name for a vibration that states no bonds."""
+        v = self._v
+        return bond_rates(v.positions_ang, v._checked_bonds(),
+                          self.eigenvector_canonical_over_atoms_per_amu12,
+                          v.bond_images_ang)[0]
+
+    def bond_stretches(self, q_amu12_ang) -> "BondStretches":
+        """What the straight line does to each bond at the coordinate
+        ``q_amu12_ang`` -- one number, or a list of them, a frame each
+        (`engines/vibration-frames.md` § 4.1): each bond's change, its
+        first-order part and its straight-line stretch, against its
+        zero-point width -- refused by name for a vibration that states no
+        bonds."""
+        q = np.asarray(q_amu12_ang, dtype=float).reshape(-1, 1)
+        k = int(self.index_1based)
+        return self._v._bond_stretches([k], q, whose=f"mode {k}",
+                                       noun="frame")
+
+    @property
     def probe(self) -> Optional[Probe]:
         """The mode's probe (:class:`Probe`, § 6.11 § 4) -- the record's
         values and the views across its nodes; ``None`` for a mode the run
@@ -1382,7 +1665,17 @@ class Vibration:
     folder and ``relaxation_calculation`` frame 0's record of the relaxation
     its geometry came from -- filled where a run's folder is read
     (`vibration_frames.vibration_of_run`), ``None`` else -- and
-    ``relaxation_said``, why there is none, in words."""
+    ``relaxation_said``, why there is none, in words.  ``bonds`` the bonds
+    a mode can move (`engines/vibration.md` § 5.10 ①): the structure's bonds
+    by the vibration's bond rule, as its reader finds them on the host
+    (`chemistry.bonds_of`), kept here where a free atom is at one end or
+    both -- a bond between two held atoms never moves -- each ``(a, b)``,
+    ``a < b``, in order; ``None`` for a vibration built by hand without
+    them, whose bond calls are refused by name.  ``bonds`` may be given as
+    `chemistry.Bond` records -- ``(a, b, image_ang)`` -- or as pairs
+    beside ``bond_images_ang``: each bond's translation of ``b``'s image it
+    reaches across the cell's boundary, zero inside it, kept here aligned
+    with ``bonds``."""
     modes: Tuple[Mode, ...]
     free_atom_idxs: Tuple[int, ...] = field(repr=False)
     masses_amu: np.ndarray = field(repr=False)
@@ -1401,6 +1694,10 @@ class Vibration:
     relaxation_calculation: Optional[Mapping[str, Any]] = field(
         default=None, repr=False)
     relaxation_said: str = field(default="", repr=False)
+    bonds: Optional[Tuple[Tuple[int, int], ...]] = field(default=None,
+                                                         repr=False)
+    bond_images_ang: Optional[Tuple[Tuple[float, float, float], ...]] = field(
+        default=None, repr=False)
 
     def __post_init__(self):
         object.__setattr__(self, "masses_amu",
@@ -1409,6 +1706,144 @@ class Vibration:
                            np.asarray(self.positions_ang, dtype=float))
         object.__setattr__(self, "modes", tuple(
             replace(m, vibration=self) for m in self.modes))
+        if self.bonds is not None:
+            pairs, images = self._moving(self.bonds, self.bond_images_ang)
+            object.__setattr__(self, "bonds", pairs)
+            object.__setattr__(self, "bond_images_ang", images)
+
+    def _moving(self, bonds, images
+                ) -> Tuple[Tuple[Tuple[int, int], ...],
+                           Tuple[Tuple[float, float, float], ...]]:
+        """The bonds a mode can move -- a free atom at one end or both --
+        each ``(a, b)``, ``a < b``, in order, once, and each one's image
+        translation beside it (a bond's own, ``(a, b, image_ang)``, else
+        ``images``' entry, else none: inside the cell), turned with the bond
+        where ``a > b`` was given; a bond that is not two atoms of this
+        vibration refused by name."""
+        n = len(self.masses_amu)
+        free = set(int(i) for i in self.free_atom_idxs)
+        given = list(bonds)
+        if images is not None and len(list(images)) != len(given):
+            raise ValueError(f"{len(list(images))} bond images for "
+                             f"{len(given)} bonds: one per bond")
+        kept: Dict[Tuple[int, int], Tuple[float, float, float]] = {}
+        for k, bond in enumerate(given):
+            entry = tuple(bond)
+            atoms = tuple(int(i) for i in entry[:2])
+            if len(entry) not in (2, 3) or atoms[0] == atoms[1] or not all(
+                    0 <= i < n for i in atoms):
+                raise ValueError(f"a bond is two atoms of the vibration's "
+                                 f"{n}, by index from 0, and the image it "
+                                 f"reaches; got {bond!r}")
+            image = (entry[2] if len(entry) == 3
+                     else (list(images)[k] if images is not None
+                           else (0.0, 0.0, 0.0)))
+            t = tuple(float(x) for x in image)
+            if atoms[0] > atoms[1]:
+                atoms, t = (atoms[1], atoms[0]), tuple(-x for x in t)
+            if free & set(atoms) and atoms not in kept:
+                kept[atoms] = t
+        pairs = tuple(sorted(kept))
+        return pairs, tuple(kept[p] for p in pairs)
+
+    def _checked_bonds(self) -> Tuple[Tuple[int, int], ...]:
+        """The bonds a mode can move, or refused by name where the
+        vibration states none."""
+        if self.bonds is None:
+            raise ValueError(
+                "this vibration states no bonds -- the result's reader finds "
+                "them by the vibration's bond rule (chemistry.bonds_of); a "
+                "Vibration built by hand is given them as bonds=...")
+        return self.bonds
+
+    @cached_property
+    def bond_zero_point_widths_ang(self) -> np.ndarray:
+        """EACH BOND'S OWN ZERO-POINT WIDTH, Å, in the order of ``bonds``
+        (`engines/vibration.md` § 5.10 ①; science § 2b.6): ``sqrt(sum_k
+        b_k^2 Q_zp,k^2)`` over every real mode -- the r.m.s. of the bond's
+        length in the ground state, to first order, whatever the
+        temperature; the yardstick a straight-line stretch is read against.
+        Refused by name for a vibration that states no bonds."""
+        pairs = self._checked_bonds()
+        real = [m for m in self.modes
+                if m.zero_point_amplitude_amu12_ang is not None]
+        if not pairs or not real:
+            return np.zeros(len(pairs))
+        rates = bond_rates(self.positions_ang, pairs,
+                           self._rows([m.index_1based for m in real]),
+                           self.bond_images_ang)
+        q_zp = np.array([m.zero_point_amplitude_amu12_ang for m in real])
+        return np.sqrt(np.sum((rates * q_zp[:, None]) ** 2, axis=0))
+
+    def _bond_stretches(self, numbers: Sequence[int], q_amu12_ang, *,
+                        whose: str, noun: str) -> "BondStretches":
+        """THE BOND CHECK every holder of frames asks
+        (`engines/vibration-frames.md` § 4.1): at each row of coordinates
+        ``q_amu12_ang`` (frames x modes) along the modes numbered
+        ``numbers``, each bond's change, its first-order part and the
+        straight-line stretch (:func:`bond_stretches_of`), beside its length
+        and its zero-point width -- ``whose`` and ``noun`` what its words
+        call the motion and a frame."""
+        pairs = self._checked_bonds()
+        change, first, stretch = bond_stretches_of(
+            self.positions_ang, pairs, self._rows(numbers), q_amu12_ang,
+            self.bond_images_ang)
+        return BondStretches(
+            atoms=pairs,
+            elements=tuple((self.element_symbols[a], self.element_symbols[b])
+                           for a, b in pairs),
+            length_ang=self._bond_lengths(),
+            zero_point_width_ang=self.bond_zero_point_widths_ang,
+            change_ang=change, first_order_ang=first,
+            straight_line_stretch_ang=stretch,
+            image_ang=np.asarray(self.bond_images_ang,
+                                 dtype=float).reshape(-1, 3),
+            whose=whose, noun=noun)
+
+    def _bond_lengths(self) -> np.ndarray:
+        """Each bond's length, ``|R_a - R_b - t_ab|``, Å."""
+        return np.linalg.norm(_separations(self.positions_ang,
+                                           _pairs(self._checked_bonds()),
+                                           self.bond_images_ang), axis=1)
+
+    def bonds_to_wire(self, temperature_k: Optional[float]) -> Dict[str, Any]:
+        """THE BONDS AS THE LOAD DOOR SERVES THEM (`engines/vibration.md`
+        § 5.10 ①; `web-api.md`): ``bonds``, each ``{atoms, elements,
+        image_ang, length_ang, zero_point_width_ang}`` -- ``image_ang`` the
+        translation of ``b``'s image the bond reaches, whole lattice steps,
+        zero inside the cell; ``modes``, by number, each
+        bond's ``{atoms, change_per_q_per_amu12, rms_stretch_ang}`` -- its
+        change per unit ``Q`` and its r.m.s. stretch at the thermal spread
+        at ``temperature_k``, ``|b| sigma(T)`` (``None`` with no
+        temperature, and for an imaginary mode); ``temperature_k`` the one
+        said.  Views, never stored."""
+        pairs = self._checked_bonds()
+        if temperature_k is not None:
+            temperature_k = checked_temperature_k(temperature_k)
+        lengths = self._bond_lengths()
+        widths = self.bond_zero_point_widths_ang
+        bonds = [{"atoms": [a, b],
+                  "elements": [self.element_symbols[a],
+                               self.element_symbols[b]],
+                  "image_ang": [float(x) for x in t],
+                  "length_ang": float(r), "zero_point_width_ang": float(w)}
+                 for (a, b), t, r, w in zip(pairs, self.bond_images_ang,
+                                             lengths, widths)]
+        modes: Dict[int, List[Dict[str, Any]]] = {}
+        for m in self.modes:
+            q_zp = m.zero_point_amplitude_amu12_ang
+            sigma = (None if q_zp is None or temperature_k is None else
+                     thermal_spread_amu12_ang(q_zp, m.frequency_cm1,
+                                              temperature_k))
+            rates = (m.bond_change_per_q_per_amu12 if pairs
+                     else np.zeros(0))
+            modes[int(m.index_1based)] = [
+                {"atoms": [a, b], "change_per_q_per_amu12": float(r),
+                 "rms_stretch_ang": (None if sigma is None
+                                     else abs(float(r)) * sigma)}
+                for (a, b), r in zip(pairs, rates)]
+        return {"temperature_k": temperature_k, "bonds": bonds,
+                "modes": modes}
 
     def mode(self, number: int) -> Mode:
         """The mode numbered ``number``, as the result counts it
@@ -1934,11 +2369,27 @@ class Snapshots:
         return self._largest[1]
 
     @property
+    def bond_stretches(self) -> Optional[BondStretches]:
+        """What the snapshots' straight lines do to each bond
+        (`engines/vibration-frames.md` § 3.3, § 4.1): at each snapshot each
+        bond's change, its first-order part -- ``sum_k b_k q_k`` over every
+        mode the set moves -- and its straight-line stretch, against its
+        zero-point width; ``None`` for a set read back without its motion,
+        or of a vibration that states no bonds."""
+        if self.motion is None or self.motion.vibration.bonds is None:
+            return None
+        return self.motion.vibration._bond_stretches(
+            self.mode_index_1based, self.q_amu12_ang,
+            whose="the snapshots' modes", noun="frame")
+
+    @property
     def said(self) -> Tuple[str, ...]:
         """Summary sentences (`engines/vibration-frames.md` § 3.3): the
         largest single-atom move over the set, its frame and the mode moving
-        it, beside each mode's spread -- read against a bond length; one
-        pair alone, its error having nothing to be taken from."""
+        it, beside each mode's spread -- read against a bond length; the
+        bond check's line, the largest straight-line stretch over the set
+        against its bond's width, the sentence where it exceeds it (§ 4.1);
+        one pair alone, its error having nothing to be taken from."""
         largest = self.max_atom_displacement_ang
         i = int(np.argmax(largest))
         if self.motion is None:
@@ -1955,6 +2406,9 @@ class Snapshots:
                    f"{_frame_words(i, len(largest))}, mode "
                    f"{int(self.max_atom_mode_index_1based[i])} moving it "
                    f"most; each mode's spread (amu^1/2·Å): {spreads}"]
+        bonds = self.bond_stretches
+        if bonds is not None and bonds.words:
+            out.append(bonds.line)
         if self.antithetic and self.samples == 2:
             out.append("one mirrored pair: its error has nothing to be taken "
                        "from")
@@ -2068,7 +2522,8 @@ __all__ = ["DEFAULT_NODES", "OFFERED_NODES", "PROBE_DERIVED_KEYS",
            "atom_moves", "displaced", "coordinate_of",
            "zero_point_displacement_ang", "largest_zero_point_move_ang",
            "motion_shares_of", "shares_by", "reduced_mass_amu",
-           "force_constant_mdyn_per_ang", "Frames", "weights_of_frames",
+           "force_constant_mdyn_per_ang", "bond_rates", "bond_stretches_of",
+           "BondStretches", "Frames", "weights_of_frames",
            "GIVEN", "THE_RECORDS", "THE_MOTIONS", "THE_SETS",
            "ModeDistribution", "Mode", "Vibration", "ModeSelection",
            "Motion", "Estimate", "Parts", "Snapshots"]

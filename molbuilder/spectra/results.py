@@ -1267,8 +1267,18 @@ class SpectraResults:
         field the `Vibration`'s, its modes bound to it, with the structure the
         result states; ``read_path`` the file it was read from and
         ``result_sha256`` the result JSON's (`sidecars.spectra.
-        result_sha256_of`, the read door's).  Refused by name before any
-        geometry exists."""
+        result_sha256_of`, the read door's); and its bonds, by the
+        vibration's bond rule (`chemistry.bonds_of`, `engines/vibration.md` § 5.10
+        ①) -- across the cell's boundary by the nearest image along each
+        axis the result's engine computes on as repeating
+        (`cell.engine_axis_kinds`: none for a molecule in free space) --
+        found here on the host and handed to the `Vibration`, which travels
+        beside a job and holds no table of radii.  Refused by name before
+        any geometry exists."""
+        # ON THE HOST ALONE, as the vibration's own import below is: this
+        # read is a person's script's and the web layer's, never a job's.
+        from ..cell import engine_axis_kinds
+        from ..chemistry import bonds_of
         from ..vibration import Mode, Vibration
         weighted = self.atoms_weighted()
         if weighted is None:
@@ -1301,7 +1311,19 @@ class SpectraResults:
                          species_labels=labels, regions=regions,
                          mode_temperatures_k=temperatures,
                          read_path=str(read_path), structure=structure,
-                         result_sha256=result_sha256)
+                         result_sha256=result_sha256,
+                         bonds=self._bonds(bonds_of, engine_axis_kinds,
+                                           elements, structure))
+
+    def _bonds(self, bonds_of, engine_axis_kinds, elements, structure):
+        """The structure's bonds as the calculation computed it: the
+        vibration's bond rule (``bonds_of``) over the result's geometry, across the cell's
+        boundary along each axis the result's engine repeats
+        (``engine_axis_kinds``; `model/structure-periodicity.md` § 2.1),
+        the structure's box beside them."""
+        return bonds_of(elements, np.asarray(structure.positions, dtype=float),
+                        cell=structure.resolve_cell(),
+                        axis_kinds=engine_axis_kinds(self.engine, structure))
 
     def atom_index_map_stated(self):
         """THE ATOM INDEX MAP the result states, read by the map's one reader

@@ -912,6 +912,61 @@ class FccMeasurement:
     n_atoms: int
 
 
+#: How many separations :func:`nearest_image` takes at a time: each one's
+#: neighbour shell (up to 27 images) held for its block alone -- a few MB.
+_IMAGE_BLOCK = 8192
+
+
+def image_shifts(cell, axes: Sequence[int]) -> np.ndarray:
+    """THE ONE IMAGE RULE's translations (`model/structure-periodicity.md`
+    § 2): the lattice translations of the neighbour shell along the lattice
+    vectors ``axes`` may step -- -1, 0 or 1 cells along each of them, none
+    along the rest -- the identity included, in the order ``(i, j, k)``
+    with ``i`` outermost; (shifts, 3), Å.  Which axes may be stepped is the
+    caller's question, answered by the axis kinds: an isolated axis's
+    images are the box's artefact, a periodic or transport axis's the
+    structure's own."""
+    box = np.asarray(cell, dtype=float).reshape(3, 3)
+    ranges = [(-1, 0, 1) if i in set(axes) else (0,) for i in range(3)]
+    steps = np.array([(i, j, k) for i in ranges[0] for j in ranges[1]
+                      for k in ranges[2]], dtype=float)
+    return steps @ box
+
+
+def nearest_image(vectors, cell, axes: Sequence[int]) -> np.ndarray:
+    """THE NEAREST IMAGE of each separation along the lattice vectors
+    ``axes`` (`model/structure-periodicity.md` § 2): its fractional parts
+    along those axes wrapped to the nearest image, then the shortest of it
+    over the neighbour shell (:func:`image_shifts`) -- exact rather than
+    merely usually right on a skewed cell; an axis not in ``axes`` never
+    wrapped.  ``vectors`` (..., 3), Å; returns them so, each the separation
+    to the nearest image.  A cell with no volume is refused by name: it has
+    no images."""
+    v = np.asarray(vectors, dtype=float)
+    axes = sorted(set(int(i) for i in axes))
+    if not axes:
+        return v.copy()
+    box = np.asarray(cell, dtype=float).reshape(3, 3)
+    if abs(float(np.linalg.det(box))) < ZERO_VOLUME_TOL:
+        raise ValueError("this cell has no volume, so there are no periodic "
+                         "images to reach")
+    flat = v.reshape(-1, 3)
+    frac = flat @ np.linalg.inv(box)
+    frac[:, axes] -= np.round(frac[:, axes])
+    wrapped = frac @ box
+    shifts = image_shifts(box, axes)
+    out = np.empty_like(wrapped)
+    # A BLOCK OF SEPARATIONS AT A TIME (`model/structure-periodicity.md`
+    # § 2): each separation's shell held for its block alone, so the shell
+    # never multiplies the memory a large structure's pairs take.
+    for start in range(0, len(wrapped), _IMAGE_BLOCK):
+        block = wrapped[start:start + _IMAGE_BLOCK]
+        near = block[:, None, :] + shifts[None, :, :]
+        pick = np.linalg.norm(near, axis=2).argmin(axis=1)
+        out[start:start + _IMAGE_BLOCK] = near[np.arange(len(block)), pick]
+    return out.reshape(v.shape)
+
+
 def measure_fcc(positions, cell) -> FccMeasurement:
     """Measure the fcc lattice constant from ATOMS, not from the cell.
 
@@ -953,10 +1008,7 @@ def measure_fcc(positions, cell) -> FccMeasurement:
             "measure against")
 
     inv = np.linalg.inv(box)
-    whole = np.array([(i, j, k)
-                      for i in (-1, 0, 1)
-                      for j in (-1, 0, 1)
-                      for k in (-1, 0, 1)], dtype=float) @ box   # (27, 3)
+    whole = image_shifts(box, (0, 1, 2))   # (27, 3): the one image rule's
 
     d_nn = float("inf")
     per_atom: List[np.ndarray] = []
