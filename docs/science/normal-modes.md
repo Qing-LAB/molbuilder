@@ -409,6 +409,126 @@ whereas the electron-mass convention would use `HARTREE_CM1` alone. Both are
 correct; mixing them is not. The constant lives in `constants.py`, derived from
 the two it is made of.
 
+### 3.2a Another isotope — the masses change, the force constants do not
+
+> **In short.** Putting another isotope of an element on an atom — deuterium
+> for hydrogen — changes how heavy that atom is and nothing else: the
+> electrons, the bonds, the energy and its second derivatives stay as they
+> were. So one vibration's force constants serve every isotopologue of the
+> molecule, and its modes at other masses are one more diagonalisation —
+> the same one, with the new masses. Heavier atoms vibrate more slowly: a
+> bond between two atoms vibrates at a frequency that goes as
+> $1/\sqrt{\mu}$, $\mu$ the pair's reduced mass.
+
+**Why the force constants stay.** In the Born–Oppenheimer approximation —
+the one every calculation here makes — the electrons are solved for nuclei
+held at fixed positions, and the energy $E(R)$ they give depends on where
+the nuclei are and on their charges, not on how heavy they are. The Hessian
+$H_{I\alpha,J\beta} = \partial^2 E/\partial R_{I\alpha}\,\partial R_{J\beta}$
+(Eh/bohr²) is a property of $E(R)$, so it is the same for every isotopologue
+at the same geometry, and the geometry — the minimum of $E(R)$ — is the same
+too. The masses enter only where § 4b.1 weights the block:
+
+$$
+D'_{AA} = M'^{-1/2}_A\,H_{AA}\,M'^{-1/2}_A ,
+\qquad
+D'_{AA}\,e'_\nu = \omega'^2_\nu\,e'_\nu ,
+\qquad
+\mathbf L'_\nu = M'^{-1/2}_A\,e'_\nu ,
+$$
+
+$M'_A$ the free atoms' new masses (amu, each three times on the diagonal),
+$\omega'_\nu$ the new frequencies and $\mathbf L'_\nu$ the new patterns,
+normalised $\sum_A m'_A\lvert\mathbf L'_{\nu,A}\rvert^2 = 1$. (Beyond
+Born–Oppenheimer the nuclei's own motion adds small, mass-dependent
+corrections to $E(R)$; a harmonic calculation at either mass leaves them
+out alike.)
+
+**The force constants that stay are the block's** — $H$, the bond's own
+stiffness. A mode's force constant as Gaussian prints it beside each
+frequency, $k_\nu = \mu_\nu\omega_\nu^2$ with $\mu_\nu$ the mode's reduced mass
+([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11 § 3), is the
+mode's, and follows the masses as its reduced mass and frequency do: on the
+road's H₂ it is 11.2837 mdyn/Å for H₂ and D₂ alike and 10.1579 for HD,
+while the block is one.
+
+**Three consequences, each a rule the code keeps:**
+
+1. **The whole-body motions removed are the same; what is left of them is
+   not.** The motions of § 3.1 are built from the geometry alone — where the
+   atoms sit and which are held — so an isotopologue removes exactly the
+   motions the run removed. The vibrations are what is orthogonal to them
+   **in the new masses' metric**: $\sum_A m'_A\,\mathbf g_A\cdot\mathbf L'_{\nu,A} = 0$
+   for each such motion $\mathbf g$ — for a free molecule, the new centre of
+   mass held still and the new molecule not turning (Eckart's conditions
+   [Eckart1935] at the new masses). **Why the force constants are kept,
+   not rebuilt from the modes:** the run's modes and frequencies give back
+   $M L\Lambda L^{\mathsf T} M$ — the block with its coupling to the removed
+   motions taken out in the run's own masses' metric. That is the block
+   itself only where the coupling is zero, an exact Hessian at a minimum; a
+   real engine's block keeps some — on the road's SIESTA CO₂, ¹⁸O on the
+   first-listed oxygen moves the bend of ¹⁶O¹²C¹⁸O by 0.312 cm⁻¹ between the
+   two, on the other by 0.006 (the relaxed geometry and the coarse block are
+   not symmetric between the oxygens; measured in the round-1 science
+   reading, 2026-11-28), and off a minimum far more. The stored
+   force constants give the isotopologue exactly as the run's own path
+   would.
+2. **A held atom's mass enters nothing.** The partial Hessian holds the held
+   atoms still, as if infinitely heavy (§ 3's table), so their masses are in
+   neither the block nor the motions: deuterating a held atom changes no
+   mode.
+3. **Every free atom's mass times one factor $s$ divides every frequency by
+   $\sqrt s$.** $M' = sM$ gives $D' = D/s$ over the same complement:
+   $\omega' = \omega/\sqrt s$, each pattern divided by $\sqrt s$. The closed
+   form a real engine's block is held to: CO₂ with its carbon held and both
+   oxygens ¹⁸O (17.99915961286 amu against the standard 15.999),
+   $\sqrt{15.999/17.99916} = 0.942802$ on every mode.
+
+**Worked example — H₂, HD and D₂ from one force constant.** The H₂ of § 4b.2,
+measured by SIESTA: one bond of force constant $k$ = 41.713 eV/Å², both
+atoms free, so one stretch at
+
+$$
+\tilde\nu = \frac{1}{2\pi c}\sqrt{\frac{k}{\mu}} ,
+\qquad
+\mu = \frac{m_a m_b}{m_a + m_b} ,
+$$
+
+$\tilde\nu$ in cm⁻¹, $c$ the speed of light in cm/s. The masses: the
+standard atomic weight the result states for hydrogen, 1.008 amu, and the
+deuterium atom, 2.01410177812 amu (NIST, *Atomic Weights and Isotopic
+Compositions*, read 2026-11-28). Each number below computed from these
+before it was written:
+
+| molecule | $\mu$ (amu) | $\tilde\nu$ (cm⁻¹) | $\tilde\nu/\tilde\nu_{\mathrm{H_2}} = \sqrt{\mu_{\mathrm{H_2}}/\mu}$ | $Q_{\mathrm{zp}}$ (amu½·Å) | each atom's share of the motion |
+|---|---|---|---|---|---|
+| H₂ | 0.504000 | 4744.06 | 1 | 0.05961 | 0.5, 0.5 |
+| HD | 0.671789 | 4109.13 | 0.866161 | 0.06405 | H 0.6665, D 0.3335 — the light atom moves more: $m_{\mathrm D}/(m_{\mathrm H}+m_{\mathrm D})$ |
+| D₂ | 1.007051 | 3356.14 | 0.707440 | 0.07087 | 0.5, 0.5 |
+
+With one atom held (§ 4b.2's second row, $\tilde\nu = \frac{1}{2\pi c}\sqrt{k/m}$
+of the free atom alone): the free atom an H, 3354.56 cm⁻¹; a D, 2373.15 cm⁻¹,
+$\sqrt{m_{\mathrm H}/m_{\mathrm D}}$ = 0.707440 of it; the **held** atom made a
+D, 3354.56 cm⁻¹ still (consequence 2).
+
+**What the masses alone do not carry: the strengths.** An infrared or Raman
+strength is a derivative along the mode (§ 4a.1). The isotopologue's modes
+are new directions, so its strengths would need the derivative along each
+atom's own coordinates, projected on them anew. molbuilder gives none at
+other masses *(the user, 2026-11-28: "none of it would be accurate
+anyway")*: the strengths are the result's, at its own masses
+([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11 § 9 item 3).
+
+**Computed by**:
+`postprocess.vibration(path).with_masses({atom index: mass})` takes the
+masses of the atoms named — indices from 0 in the user's order, masses in
+amu, every other atom keeping its own — and returns the vibration at those
+masses: every mode diagonalised again from the force constants the result
+stores, through the one harmonic path, with every mechanical quantity of
+the record — no strength, and, where a free atom's mass changes, no
+probe. Its manual, pseudocode and run example:
+[`engines/vibration.md`](?doc=engines/vibration.md) § 6.11 § 6.
+
 ### 3.3 What every other code does — checked 2026-09-21, and why the testing weight sits on the rank rule
 
 Before the rule was built, four places were checked for an implementation to

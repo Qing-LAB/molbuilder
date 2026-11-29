@@ -33,7 +33,7 @@ import xarray as xr
 | name | answers |
 |---|---|
 | `read_spectra_data(path)` | `<label>.spectra.nc`: the whole result as data, and its atom index map |
-| `vibration(path)` | the vibration run's folder, or its result file (`.spectra.json` or `.spectra.nc`): the result's modes to compute with: the values the record stores of each — the zero-point amplitude and displacement, the largest zero-point move, each free atom's share of the motion and its sums by element, label or region, Gaussian's reduced mass and force constant, the spread and mean quanta at the file's temperatures — each atom's move for a coordinate and back, a mode's states and their frames, the mode at another frequency (§ 2a); and a PySCF mode's probe, `m.probe` (§ 4) |
+| `vibration(path)` | the vibration run's folder, or its result file (`.spectra.json` or `.spectra.nc`): the result's modes to compute with: the values the record stores of each — the zero-point amplitude and displacement, the largest zero-point move, each free atom's share of the motion and its sums by element, label or region, Gaussian's reduced mass and force constant, the spread and mean quanta at the file's temperatures — each atom's move for a coordinate and back, a mode's states and their frames, the mode at another frequency, and the modes at other masses — an isotope, `v.with_masses({...})`, diagonalised again from the force constants the result stores (§ 2a); and a PySCF mode's probe, `m.probe` (§ 4) |
 | `infrared_view(path, direction=, partition=)` | the infrared the spectrum viewer draws |
 | `raman_view(path, laser_nm=, broaden_ev=)` | a SIESTA vibration's Raman at a laser |
 | `read_optical_data(path)` | `<label>.optical.nc`: the optical calls, each frame's ε₂ |
@@ -147,6 +147,26 @@ An open start (`states.thermal()`) takes the record's temperature and says so
 (`s.temperature_k`, `s.temperature_from`) — one table,
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2. An
 imaginary mode has moves for a coordinate given and no state.
+
+**Another isotope** — the result stores the force constants its modes were
+diagonalised from (`v.hessian_eh_per_bohr2`, from 2.91.0), so the modes at
+other masses are one more diagonalisation, the masses being the person's
+numbers ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11 § 6, its
+manual and example):
+
+```python
+D = 2.01410177812                                 # the deuterium atom, amu (NIST)
+hd = v.with_masses({1: D})                        # atom index 1 a deuterium, every other atom as it was
+hd.mode(1).frequency_cm1, hd.mass_source          # the new frequency; 'standard atomic weights but atom index 1 (H) ...'
+hd.masses_given_amu                               # {1: 2.01410177812}: each atom not at the result's mass
+```
+
+Every call above works on `hd`; it carries no infrared or Raman strength, no
+thermochemistry and, where a free atom's mass changed, no probe — those are
+the result's, at its own masses. A result written before 2.91.0 stores no
+force constants, and `with_masses` on it, where a free atom's mass changes,
+says so, naming the run again; a held atom's mass enters no mode, so a change
+of it alone is given there too.
 
 ## 2b. Frames from the modes — the motion toolkit
 

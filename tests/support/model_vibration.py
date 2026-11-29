@@ -22,6 +22,13 @@ oxygen, its three modes the hydrogen's own moves along x, y and z -- a
 stretch along the O-H bond and two turns across it, each known on paper.
 Both are given their bonds as the result's reader gives them, by the
 vibration's bond rule (`chemistry.bonds_of`).
+
+A molecule of springs, :func:`model_springs`, for the modes at other masses
+(`engines/vibration.md` § 6.11 § 6): any atoms, each spring along its bond,
+diagonalised by the road's own path and carrying the force constants a
+result stores -- a spring's frequency at any masses known on paper, and the
+Teller-Redlich product rule exact, which holds only for a block a slide or
+a turn leaves unchanged, as a spring's at rest is.
 """
 from __future__ import annotations
 
@@ -132,3 +139,80 @@ def model_vibration(record_temperature_k=300.0, *, held: bool = False):
         record_temperature_k=record_temperature_k,
         structure=Structure.from_xyz(f"{n}\nmodel\n{xyz}"),
         bonds=_bonded(elements, positions))
+
+
+def model_springs(positions, springs, masses, held=(), elements=None,
+                  record_temperature_k=300.0):
+    """A molecule of springs at rest -- each ``(a, b, k in N/m)`` along its
+    bond, so its Hessian is exactly unchanged by a slide or a turn --
+    through the road's own diagonalisation (`normal_modes.vibrational_modes`),
+    built as the result's reader builds a `vibration.Vibration`: its modes,
+    the force constants a result stores (`normal_modes.free_block`), the
+    axes it was computed on (a cluster's), its structure with the held
+    atoms as `frozen_atoms` and its bonds.  For the modes at other masses
+    (`engines/vibration.md` § 6.11 § 6): a spring's frequency at any masses
+    is known on paper, ``sqrt(k / mu) / 2 pi c``."""
+    from scipy import constants as codata
+    from molbuilder import vibration as V
+    from molbuilder.spectra.normal_modes import (free_block, frequencies_cm1,
+                                                 vibrational_modes)
+    from molbuilder.structure import Structure
+    bohr_m = codata.physical_constants["Bohr radius"][0]
+    hartree_j = codata.physical_constants["Hartree energy"][0]
+    positions = np.asarray(positions, dtype=float)
+    n = len(positions)
+    elements = tuple(elements or ("H",) * n)
+    hessian = np.zeros((n, n, 3, 3))
+    for a, b, k_si in springs:
+        e = positions[b] - positions[a]
+        e = e / np.linalg.norm(e)
+        block = k_si * bohr_m ** 2 / hartree_j * np.outer(e, e)
+        hessian[a, a] += block
+        hessian[b, b] += block
+        hessian[a, b] -= block
+        hessian[b, a] -= block
+    held = sorted(int(i) for i in held)
+    free = [i for i in range(n) if i not in set(held)]
+    eig, rows, _ = vibrational_modes(hessian, masses, positions, held=held,
+                                     axis_kind=("isolated",) * 3)
+    xyz = "".join(f"{el} {x!r} {y!r} {z!r}\n" for el, (x, y, z)
+                  in zip(elements, positions.tolist()))
+    structure = Structure.from_xyz(f"{n}\nsprings\n{xyz}")
+    if held:
+        structure.frozen_atoms = held
+    return V.Vibration(
+        modes=tuple(V.Mode(index_1based=k + 1, frequency_cm1=float(nu),
+                           has_imag=V.is_imaginary(float(nu)),
+                           eigenvector_canonical_per_amu12=rows[k])
+                    for k, nu in enumerate(frequencies_cm1(eig))),
+        free_atom_idxs=tuple(free), masses_amu=np.asarray(masses, float),
+        element_symbols=elements, positions_ang=positions,
+        record_temperature_k=record_temperature_k, structure=structure,
+        bonds=_bonded(elements, positions),
+        hessian_eh_per_bohr2=free_block(hessian, free),
+        engine_axis_kinds=("isolated",) * 3)
+
+
+#: THE DEUTERIUM ATOM'S MASS, amu (NIST, *Atomic Weights and Isotopic
+#: Compositions*, read 2026-11-28): the person's number, as `with_masses`
+#: takes it -- molbuilder keeps no table of isotopes
+#: (`engines/vibration.md` § 6.11 § 6).
+M_D = 2.01410177812
+
+#: A WATER OF SPRINGS' NUMBERS (:func:`springs_water`): the oxygen at the
+#: origin, its hydrogens at the road's water's 0.9578 Å and 104.5°, two
+#: O-H springs and a weak H-H one (N/m), the standard atomic weights.
+SPRINGS_WATER_POSITIONS = ((0.0, 0.0, 0.0), (0.7572, 0.5865, 0.0),
+                           (-0.7572, 0.5865, 0.0))
+SPRINGS_WATER_SPRINGS = ((0, 1, 800.0), (0, 2, 800.0), (1, 2, 70.0))
+SPRINGS_WATER_MASSES = (15.999, M_H, M_H)
+
+
+def springs_water():
+    """THE one water of springs (:func:`model_springs`), every atom by its
+    element, as the result's reader builds one: its three modes through
+    the road's diagonalisation, its force constants a slide or a turn leaves
+    unchanged -- what the modes at other masses' tests ask of a free
+    molecule (the Teller-Redlich product rule exact on it)."""
+    return model_springs(SPRINGS_WATER_POSITIONS, SPRINGS_WATER_SPRINGS,
+                         SPRINGS_WATER_MASSES, elements=("O", "H", "H"))

@@ -66,7 +66,8 @@ try:                                        # inside molbuilder
                           write_group, write_structure_group)
     from ..persist import FileRefused, unknown_keys, write_bytes
     from .derived import THERMAL_KEY
-    from .result_keys import OLD_PROBE_WORDS, WRITTEN_KEYS
+    from .result_keys import (FORCE_CONSTANTS_KEY, OLD_PROBE_WORDS,
+                              WRITTEN_KEYS)
 except ImportError:                         # beside a job, in a bundle
     from atom_permutation import MAP_KEY, AtomIndexMap  # type: ignore[no-redef]
     from ncdata import (NC_LOCK, Var, as_bytes, axis_values, checked,
@@ -79,23 +80,30 @@ except ImportError:                         # beside a job, in a bundle
                          write_bytes)
     from derived import THERMAL_KEY  # type: ignore[no-redef]
     from result_keys import (  # type: ignore[no-redef]
-        OLD_PROBE_WORDS, WRITTEN_KEYS)
+        FORCE_CONSTANTS_KEY, OLD_PROBE_WORDS, WRITTEN_KEYS)
 
 #: Why a key a data file does not state is refused at its write -- this
 #: one's and the optical calls' (`spectra.optical_data`).
 UNSTATED = (".  A key this data file does not know how to state is refused "
             "rather than dropped")
 
-DATA_SCHEMA = "molbuilder/spectra-data@12"
-#: THE OLDER SCHEMA READ, TRANSLATED: ``@11`` (2.79.0-2.88.0) whose probe's
-#: group holds no mode is ``@12`` with another number -- its result schema
-#: 15, read as 16 (`engines/vibration.md` § 6.10.5); one holding a probed
-#: mode refused by name.
-TRANSLATED_DATA_SCHEMA = "molbuilder/spectra-data@11"
-#: The schemas the reader reads: the one this molbuilder writes and the one
+DATA_SCHEMA = "molbuilder/spectra-data@13"
+#: THE OLDER SCHEMAS READ, TRANSLATED (`engines/vibration.md` § 6.10.5):
+#: ``@12`` (2.89.0-2.90.1) holds no force constants -- read as ``@13`` with
+#: none, its result schema 16 read as 17 (the user, 2026-11-28: "Read them,
+#: isotopes refused"); ``@11`` (2.79.0-2.88.0) whose probe's group holds no
+#: mode reads the same, its result schema 15 -- one holding a probed mode
+#: refused by name.
+WITHOUT_FORCE_CONSTANTS_DATA_SCHEMA = "molbuilder/spectra-data@12"
+#: ``@11`` is set apart by its probe: the fixed push before 2.89.0
+#: (`result_keys.OLD_PROBE_WORDS`), refused where a mode holds one.
+OLD_PROBE_DATA_SCHEMA = "molbuilder/spectra-data@11"
+#: The schemas the reader reads: the one this molbuilder writes and the ones
 #: it translates -- a file of any other is refused by its version, the
-#: vibration run again (the user's decisions, 2026-11-26 and 2026-11-27).
-READABLE_DATA_SCHEMAS = (DATA_SCHEMA, TRANSLATED_DATA_SCHEMA)
+#: vibration run again (the user's decisions, 2026-11-26, 2026-11-27 and
+#: 2026-11-28).
+READABLE_DATA_SCHEMAS = (DATA_SCHEMA, WITHOUT_FORCE_CONSTANTS_DATA_SCHEMA,
+                         OLD_PROBE_DATA_SCHEMA)
 #: The way on a refused file's words name (`persist.check_schema`) -- this
 #: one's and the optical calls' (`spectra.optical_data`).
 REFUSED_WAY = "run the vibration again"
@@ -510,6 +518,35 @@ def _mode_vars() -> Tuple[Var, ...]:
     )
 
 
+def _force_constant_vars() -> Tuple[Var, ...]:
+    """``/modes``' force constants (from ``@13``, `engines/vibration.md`
+    § 6.10.5): the block over the free atoms' coordinates, its columns two
+    axes of their own -- a variable never runs over one axis twice
+    (`model/datafiles.md` § 2a rule 1)."""
+    return (
+        Var("force_free_atom", ("force_free_atom",), "coordinate", "1",
+            "which atom each force constants' column is",
+            "the free atoms again, as the atoms a force acts on, in "
+            "free_atom's order -- their user indices, from 0, counting by "
+            "the file's atom index map, in /structure", dtype="i4",
+            atom_index=True),
+        coordinate("force_xyz"),
+        Var(FORCE_CONSTANTS_KEY,
+            ("free_atom", "xyz", "force_free_atom", "force_xyz"), "derived",
+            "Eh/bohr^2", "the force constants",
+            "the free-free block of the Hessian the modes are diagonalised "
+            "from, d2E/dR_(a alpha) dR_(b beta) = -dF_(b beta)/dR_(a alpha): "
+            "how the force on free atom b along beta changes when free atom "
+            "a moves along alpha, its sign reversed -- as the route handed "
+            "the one harmonic path: symmetric to the engine's precision, "
+            "PySCF's analytic second derivatives as returned, SIESTA's "
+            "central differences of its forces symmetrised and converted; "
+            "take its symmetric part before diagonalising, as the one path "
+            "does (engines/vibration.md 4.5, 6.2); NaN before the modes "
+            "exist"),
+    )
+
+
 def _thermal_vars() -> Tuple[Var, ...]:
     """``/modes/thermal``'s variables (`engines/vibration.md` § 6.11 § 5):
     the ``mode`` coordinate repeated, a group stating its own axes, and its
@@ -733,14 +770,27 @@ def _write_modes(ds, payload: Mapping[str, Any], modes: Sequence[Mapping]):
     g = ds.createGroup("modes")
     free = [int(i) for i in payload["free_atom_idxs"]]
     patterns = stated(payload, MODE["removed_motion"]) or ()
+    # THE FORCE CONSTANTS, their variable and their two axes -- the file's
+    # table of them (:data:`FORCE_CONSTANT_VARS`).  WHY EACH ``if fc``: the
+    # older-file test writes ``@12``'s shape -- no block variable, no
+    # ``force_*`` axes -- by emptying this table, a today's run written down
+    # as the older version stated it (`process/testing.md` § 6's exception,
+    # the user's "Read them, isotopes refused"); every write here has it.
+    fc = tuple(FORCE_CONSTANT_VARS)
     dims = {"mode": len(modes), "free_atom": len(free),
-            "removed": len(patterns), "xyz": 3}
-    vars_ = tuple(MODE.values())
+            "removed": len(patterns), "xyz": 3,
+            **({"force_free_atom": len(free), "force_xyz": 3} if fc else {})}
+    vars_ = tuple(MODE_VARS) + fc
     values = _fill(vars_, dims)
     values["free_atom"][:] = free
     values["xyz"][:] = axis_values("xyz", 3)
     values["removed"][:] = np.arange(len(patterns))
-    copy_stated(payload, (MODE["removed_motion"],), (), values)
+    if fc:
+        values["force_free_atom"][:] = free
+        values["force_xyz"][:] = axis_values("force_xyz", 3)
+    copy_stated(payload, (MODE["removed_motion"],
+                          *(v for v in fc if v.kind != "coordinate")),
+                (), values)
     for k, m in enumerate(modes):
         _refuse_unstated(m, "mode", f"mode {m.get('index_1based')}")
         values["mode"][k] = int(m["index_1based"])
@@ -748,8 +798,9 @@ def _write_modes(ds, payload: Mapping[str, Any], modes: Sequence[Mapping]):
     write_group(g, dims, vars_, values,
                 title="the normal modes: each one's frequency, "
                       "eigenvectors, zero-point motion, strengths, "
-                      "activity and mechanics, and the whole-body "
-                      "motions removed before diagonalising")
+                      "activity and mechanics, the whole-body motions "
+                      "removed before diagonalising, and the force "
+                      "constants they are diagonalised from")
     return g
 
 
@@ -986,6 +1037,13 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
                                       tv[temperature.name]["data"]],
                 key_of(spread): rows[spread.name],
                 key_of(quanta): rows[quanta.name]}
+        # THE FORCE CONSTANTS: none in a file before @13, the fill before
+        # the modes exist -- each null, as the JSON states it.
+        block = (np.asarray(mv[FORCE_CONSTANTS_KEY]["data"], dtype=float)
+                 if FORCE_CONSTANTS_KEY in mv else None)
+        put_at_key(out, MODE[FORCE_CONSTANTS_KEY],
+                   None if block is None or not np.isfinite(block).all()
+                   else block.tolist())
         out["removed_motions"] = {}
         if "removed_motions_count" in attrs:
             out["removed_motions"]["count"] = int(
@@ -1040,7 +1098,7 @@ def _probe_rows(group, path, schema: str) -> Dict[int, Dict[str, Any]]:
     § 6.10.5)."""
     ev = read_variables(group)
     probed = [int(i) for i in ev["probed_mode"]["data"]]
-    if schema == TRANSLATED_DATA_SCHEMA:
+    if schema == OLD_PROBE_DATA_SCHEMA:
         if probed:
             raise SpectraDataUnreadable(
                 f"{Path(path).name}: it says {schema!r}, its modes {probed} "
@@ -1088,7 +1146,9 @@ def json_sha256_of(path) -> str:
         return str(attrs["json_sha256"])
 
 
-__all__ = ["DATA_SCHEMA", "GRID_VARS", "MODE", "MODE_VARS", "RECORD_ATTRS",
+__all__ = ["DATA_SCHEMA", "WITHOUT_FORCE_CONSTANTS_DATA_SCHEMA",
+           "OLD_PROBE_DATA_SCHEMA", "FORCE_CONSTANT_VARS", "GRID_VARS", "MODE",
+           "MODE_VARS", "RECORD_ATTRS",
            "REFUSED_WAY",
            "SpectraDataError", "UNSTATED",
            "json_sha256_of", "write_spectra_data", "read_spectra_data"]
@@ -1097,7 +1157,10 @@ __all__ = ["DATA_SCHEMA", "GRID_VARS", "MODE", "MODE_VARS", "RECORD_ATTRS",
 #: The modes' variables by name -- what the writer and the reader ask a
 #: variable's record key of (`ncdata.key_of`).
 MODE_VARS = _mode_vars()
-MODE = {v.name: v for v in MODE_VARS}
+#: THE FORCE CONSTANTS' VARIABLES, written in ``/modes`` beside its own
+#: (from ``@13``): the one table the writer writes them by.
+FORCE_CONSTANT_VARS = _force_constant_vars()
+MODE = {v.name: v for v in (*MODE_VARS, *FORCE_CONSTANT_VARS)}
 
 #: The modes' and the thermochemistry grid's variables -- the tables
 #: `data/chart_table.toml` points at, as every data file's.
@@ -1113,7 +1176,8 @@ STATED_KEYS = {
     "result": frozenset({
         *_ROOT, "schema_version", "free_atom_idxs", "frozen_atom_idxs",
         "structure", "equilibrium", "modes", "relaxation", "thermo",
-        "removed_motions", MAP_KEY, "partial_charges", THERMAL_KEY}),
+        "removed_motions", MAP_KEY, "partial_charges", THERMAL_KEY,
+        FORCE_CONSTANTS_KEY}),
     "equilibrium": frozenset({*_EQUILIBRIUM, "mo_energies_eh",
                               "masses_amu"}),
     "mode": frozenset({

@@ -1106,8 +1106,9 @@ def test_a_persons_set_read_back_is_written_again_as_it_was(tmp_path):
 @pytest.mark.parametrize("scaled", [1.0, 0.95])
 def test_a_set_at_the_results_own_frequency_states_no_scale(tmp_path, scaled):
     """§ 5.1: ``frequency_scale`` and ``result_frequency_cm1`` are written
-    only where the set's frequencies are not the result's -- a vibration at
-    a scale of 1 is the result's own, and a set read back with a vibration
+    only where the set's frequencies are not the unscaled ones -- the
+    result's own, or at the vibration's masses -- a vibration at a scale of
+    1 is at its unscaled frequencies, and a set read back with a vibration
     at another scale is brought to its own, so written again it states the
     same rows.  The silent failure: a set saying it was scaled when it was
     not, its frequencies off by a rounding."""
@@ -1128,6 +1129,209 @@ def test_a_set_at_the_results_own_frequency_states_no_scale(tmp_path, scaled):
         else:
             assert rows.value("frequency_scale") == scaled
             assert rows.value("result_frequency_cm1") == 700.0
+
+
+def test_a_set_at_other_masses_states_them_and_reads_back_at_them(tmp_path):
+    """§ 1, § 5, § 5.1: a mode's own set written from a vibration at other
+    masses (`v.with_masses`, an isotope -- `engines/vibration.md` § 6.11
+    § 6) states them -- its ``mass_source`` row naming each atom changed
+    and its mass, its ``mass_amu`` channel every atom's -- and its frames
+    were placed for the mode at those masses; read back with the run's
+    vibration, at the result's masses, it is brought to the set's, so its
+    state binds to that mode again -- its frequency, its spread and its
+    pattern (up to its sign) the set's.  A water of springs, both hydrogens
+    deuterium.  THE SILENT FAILURES: a set at other masses saying *standard
+    atomic weights*, and read back bound to the result's own mode -- its
+    frequency, its spread and its pattern not the set's."""
+    from molbuilder.frameset import read
+    from molbuilder.postprocess import read_frame_set, write_frame_set
+    from molbuilder.workingcopy_structure import StructureCodec
+    from support.model_vibration import M_D, springs_water
+    v = springs_water()
+    vd = v.with_masses({1: M_D, 2: M_D})
+    path = write_frame_set(tmp_path / "set.xyz",
+                           vd.mode(3).bind(_WARM).frames(3)).path
+    struct = StructureCodec().load(path, frames=True)
+    rows = read(struct)
+    assert rows.value("mass_source") == (
+        f"standard atomic weights but atom index 1 (H) {M_D!r} amu, atom "
+        f"index 2 (H) {M_D!r} amu")
+    assert struct.get_channel("mass_amu").data == {0: 15.999, 1: M_D, 2: M_D}
+    assert rows.value("frequency_cm1") == vd.mode(3).frequency_cm1
+    back = read_frame_set(path, vibration=v)
+    mode = back.mode_distribution.mode
+    assert mode.frequency_cm1 == pytest.approx(vd.mode(3).frequency_cm1,
+                                               rel=1e-12)
+    assert list(mode.masses_amu) == [15.999, M_D, M_D]
+    assert back.mode_distribution.spread_amu12_ang == pytest.approx(
+        vd.mode(3).bind(_WARM).spread_amu12_ang, rel=1e-12)
+    a = mode.eigenvector_canonical_per_amu12
+    b = vd.mode(3).eigenvector_canonical_per_amu12
+    assert min(np.abs(a - b).max(), np.abs(a + b).max()) < 1e-12
+
+
+def test_a_set_at_other_masses_and_a_scale_says_whose_frequency_it_keeps(
+        tmp_path):
+    """§ 1, § 5.1: a vibration at other masses and a frequency scale -- a
+    water of springs, both hydrogens deuterium, at 0.96 -- writes a mode's
+    own set whose ``frequency_cm1`` is the scaled one and whose
+    ``result_frequency_cm1`` is the harmonic one at the set's masses, never
+    the result's own, each row's meaning saying so; a motion's mode set
+    apart says it in its words too (``set_apart_modes``).  THE SILENT
+    FAILURE: a set's rows calling a frequency the result's where the result
+    states no such frequency -- a person comparing it with the result's
+    reads two numbers for one."""
+    from molbuilder.frameset import read
+    from molbuilder.postprocess import write_frame_set
+    from molbuilder.workingcopy_structure import StructureCodec
+    from support.model_vibration import M_D, springs_water
+    v = springs_water()
+    vd = v.with_frequency_scale(0.96).with_masses({1: M_D, 2: M_D})
+    mode = vd.mode(3)
+    path = write_frame_set(tmp_path / "set.xyz",
+                           mode.bind(_WARM).frames(3)).path
+    rows = read(StructureCodec().load(path, frames=True))
+    assert rows.value("frequency_cm1") == mode.frequency_cm1
+    assert rows.value("result_frequency_cm1") == mode.result_frequency_cm1
+    assert mode.frequency_cm1 == pytest.approx(
+        0.96 * mode.result_frequency_cm1, rel=1e-12)
+    assert abs(mode.result_frequency_cm1 - v.mode(3).frequency_cm1) > 1.0
+    for name in ("frequency_cm1", "result_frequency_cm1"):
+        assert "at the set's masses" in rows.meaning(name), rows.meaning(name)
+    words = vd.motion(_WARM).with_mode(3, states.level(1)).set_apart_modes
+    assert (f"at {mode.frequency_cm1:g} cm-1, the harmonic one at the "
+            f"vibration's masses {mode.result_frequency_cm1:g}") in words, words
+    assert "the result's" not in words, words
+
+
+def _springs_triangle():
+    """A triangle of three equal springs, its three atoms hydrogen
+    (`support.model_vibration.model_springs`): its two lowest modes one
+    degenerate pair, which a turn within it leaves the pair's."""
+    from support.model_vibration import model_springs
+    side = 0.9
+    return model_springs([[0.0, 0.0, 0.0], [side, 0.0, 0.0],
+                          [side / 2, side * math.sqrt(3.0) / 2, 0.0]],
+                         [(0, 1, 500.0), (1, 2, 500.0), (0, 2, 500.0)],
+                         [1.008] * 3)
+
+
+def test_a_snapshot_set_at_other_masses_reads_back_at_them(tmp_path):
+    """§ 5: a snapshot set drawn from a vibration at other masses -- a
+    water of springs, both hydrogens deuterium, every mode thermal at
+    300 K, four snapshots in mirrored pairs -- read back with the run's
+    vibration, at the result's masses, has its motion on the vibration
+    brought to the set's masses: its masses and frequencies the set's, a
+    redraw of it the file's frames, and nothing said of them.  THE SILENT
+    FAILURE: only a mode's own set brought to its masses -- a snapshot
+    set's motion bound to the result's own modes, its redraw another
+    molecule's frames."""
+    from molbuilder.postprocess import read_frame_set, write_frame_set
+    from support.model_vibration import M_D, springs_water
+    vd = springs_water().with_masses({1: M_D, 2: M_D})
+    path = write_frame_set(tmp_path / "set.xyz", vd.motion(_WARM).sample(
+        4, seed=7, antithetic=True)).path
+    back = read_frame_set(path, vibration=springs_water())
+    on = back.motion.vibration
+    assert list(on.masses_amu) == [15.999, M_D, M_D]
+    assert [m.frequency_cm1 for m in on.modes] == pytest.approx(
+        [m.frequency_cm1 for m in vd.modes], rel=1e-12)
+    again = back.motion.sample(4, seed=7, antithetic=True)
+    assert np.allclose(again.positions_ang, back.positions_ang, atol=1e-6)
+    assert not [s for s in back.said if "made again" in s], back.said
+
+
+def _pair_turned(v, angle: float):
+    """``v`` with its modes 1 and 2 -- a degenerate pair -- turned by
+    ``angle`` within themselves: the pair another machine's eigensolver may
+    give, each frequency as it is."""
+    from dataclasses import replace
+    c, s = math.cos(angle), math.sin(angle)
+    l1, l2 = (v.mode(k).eigenvector_canonical_per_amu12 for k in (1, 2))
+    return replace(v, modes=(
+        replace(v.mode(1), eigenvector_canonical_per_amu12=c * l1 + s * l2),
+        replace(v.mode(2), eigenvector_canonical_per_amu12=c * l2 - s * l1),
+        *v.modes[2:]))
+
+
+#: THE TWO KINDS OF A VIBRATION'S SET read back, each drawn from the turned
+#: pair: a snapshot set of the whole motion, and mode 1's own set.
+_TURNED_SETS = {
+    "a snapshot set": lambda v: v.motion(_WARM).sample(4, seed=7,
+                                                       antithetic=True),
+    "a mode's own set": lambda v: v.mode(1).bind(_WARM).frames(3),
+}
+
+
+@pytest.mark.parametrize("kind", list(_TURNED_SETS))
+def test_a_sets_geometries_are_the_files_whatever_its_modes_turn(tmp_path,
+                                                                 kind):
+    """§ 5: a set's geometries are the file's.  A set at other masses read
+    where this machine's eigensolver turns a degenerate pair otherwise than
+    the writer's -- emulated: a triangle of three equal springs, all three
+    atoms deuterium (its two lowest modes one degenerate pair), the set
+    drawn from that vibration with its pair turned by 0.6 rad, and read
+    back with the vibration at the result's masses, which turns it as this
+    machine does -- a snapshot set, and a mode's own set whose state binds.
+    Its ``positions_ang`` are the file's, the frames made again on this
+    machine's modes standing apart from them said in one sentence, and
+    written again it writes the file's geometries.  THE SILENT FAILURES:
+    the written frames replaced by frames made again from another turn of
+    the pair -- a set read back and written again no longer the geometries
+    a calculation was cited on -- and a mode's own set's disagreement
+    left unsaid."""
+    from molbuilder.postprocess import read_frame_set, write_frame_set
+    from molbuilder.workingcopy_structure import StructureCodec
+    from support.model_vibration import M_D
+    vd = _springs_triangle().with_masses({0: M_D, 1: M_D, 2: M_D})
+    assert vd.mode(1).frequency_cm1 == pytest.approx(
+        vd.mode(2).frequency_cm1, rel=1e-9)
+    path = write_frame_set(tmp_path / "set.xyz",
+                           _TURNED_SETS[kind](_pair_turned(vd, 0.6))).path
+    written = np.asarray(StructureCodec().load(path, frames=True).frames,
+                         dtype=float)
+    back = read_frame_set(path, vibration=_springs_triangle())
+    assert np.array_equal(back.positions_ang, written)
+    said = [x for x in back.said if "made again" in x]
+    assert len(said) == 1, back.said
+    assert "from the file's" in said[0], said
+    again = write_frame_set(tmp_path / "again.xyz", back).path
+    assert np.array_equal(np.asarray(StructureCodec().load(
+        again, frames=True).frames, dtype=float), written)
+
+
+def test_a_set_at_other_masses_read_elsewhere_keeps_its_modes_frequency(
+        tmp_path):
+    """§ 5, `engines/vibration.md` § 6.6: a mode's own set written at other
+    masses and read back in another process -- emulated: its mode's
+    frequency one unit in the last place off this process's, as another
+    thread count's eigensolver was measured to give on some hundred free
+    atoms -- binds to the mode at its own frequency, the two one by the
+    check on read's rule: no frequency given beside it, and written again
+    no scale and no unscaled frequency stated.  A water of springs, both
+    hydrogens deuterium.  THE SILENT FAILURE: a set read elsewhere taken as
+    at another frequency -- written again, it states a scale nobody
+    applied."""
+    from dataclasses import replace
+    from molbuilder.frameset import read
+    from molbuilder.postprocess import read_frame_set, write_frame_set
+    from molbuilder.workingcopy_structure import StructureCodec
+    from support.model_vibration import M_D, springs_water
+    vd = springs_water().with_masses({1: M_D, 2: M_D})
+    nu = vd.mode(3).frequency_cm1
+    elsewhere = replace(vd, modes=(*vd.modes[:2], replace(
+        vd.mode(3), frequency_cm1=float(np.nextafter(nu, np.inf)))))
+    path = write_frame_set(tmp_path / "set.xyz",
+                           elsewhere.mode(3).bind(_WARM).frames(3)).path
+    back = read_frame_set(path, vibration=springs_water())
+    mode = back.mode_distribution.mode
+    assert mode.frequency_cm1 == nu
+    assert mode.result_frequency_cm1 is None
+    again = write_frame_set(tmp_path / "again.xyz", back).path
+    rows = read(StructureCodec().load(again, frames=True))
+    assert rows.value("frequency_cm1") == nu
+    assert rows.value("result_frequency_cm1") is None
+    assert rows.value("frequency_scale") is None
 
 
 @pytest.mark.parametrize("call, cls, refused", [

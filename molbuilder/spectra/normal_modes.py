@@ -25,6 +25,13 @@ vibration's `fc` record step runs it from ``mb_vibration.pyz``
 this package is not installed, so it imports only the ``constants`` and the
 oscillator's mechanics (`oscillator`) that travel beside it.
 
+THE FORCE CONSTANTS' LAYOUT lives here too, both ways: the free-free block
+a result states (:func:`free_block`, `engines/vibration.md` § 6.2), the
+full table this path takes from it again (:func:`over_atoms`) and the path
+run on a stored block (:func:`modes_of_block`) -- which the reader's check
+of a result's modes and `Vibration.with_masses` ask -- with each stored
+frequency's eigenvalue (:func:`eigenvalues_of`).
+
 THE MODES' TEMPERATURES live here too, beside the thermochemistry's grid
 they extend (:func:`mode_temperatures`, `engines/vibration.md` § 6.6,
 § 6.11 § 3): the list a result states each mode's spread and mean quanta
@@ -111,8 +118,12 @@ def rigid_motions(positions, held, axis_kind, cell=None, tol_ang=1e-3):
     def _nullspace(M, tol):
         # The columns spanning {x : M x = 0}, to the given tolerance on
         # the singular values.
-        _, s, vt = _np.linalg.svd(_np.asarray(M, dtype=float),
-                                  full_matrices=True)
+        # Vt WHOLE only where M has fewer rows than columns (its null
+        # space then needs Vt's every row); with as many rows or more, Vt
+        # is already the whole m x m matrix -- and U, never read, is not
+        # built at (3 n_held)^2.
+        M = _np.asarray(M, dtype=float)
+        _, s, vt = _np.linalg.svd(M, full_matrices=M.shape[0] < M.shape[1])
         rank = int((s > tol).sum())
         return vt[rank:].T
 
@@ -213,8 +224,7 @@ def vibrational_modes(hessian, masses, positions, held, axis_kind, cell=None):
     patterns = rigid_motions(positions, held_idx, axis_kind, cell)
 
     # The free-free block, mass-weighted: H_ij / sqrt(m_i m_j) per 3x3.
-    Hf = H[free_idx][:, free_idx]
-    h2 = Hf.transpose(0, 2, 1, 3).reshape(3 * nf, 3 * nf)
+    h2 = free_block(H, free_idx).reshape(3 * nf, 3 * nf)
     sqm = _np.sqrt(m[free_idx])
     wgt = _np.repeat(1.0 / sqm, 3)
     hmw = h2 * _np.outer(wgt, wgt)
@@ -237,6 +247,59 @@ def vibrational_modes(hessian, masses, positions, held, axis_kind, cell=None):
     return lam, L_cart, patterns
 
 
+def free_block(hessian, free_rows):
+    """THE FORCE CONSTANTS AS A RESULT STATES THEM (`engines/vibration.md`
+    § 6.2): the free-free block of ``hessian`` -- the full table this path
+    takes, ``(n_atoms, n_atoms, 3, 3)`` -- over the atoms ``free_rows``, in
+    that order, laid out ``(n_free, 3, n_free, 3)``: free atom ``a``, its
+    axis, free atom ``b``, its axis, so it reshapes to the
+    ``3 n_free x 3 n_free`` matrix.  ``free_rows`` are the block's own
+    indices of the free atoms in the order the result lists them (the user
+    order: a sorted copy's rows put back, § 5.2).  As handed to this path:
+    neither symmetrised nor converted here."""
+    import numpy as _np
+    H = _np.asarray(hessian, dtype=float)
+    rows = [int(i) for i in free_rows]
+    return H[_np.ix_(rows, rows)].transpose(0, 2, 1, 3)
+
+
+def over_atoms(block, free_idxs, n_atoms):
+    """THE FULL TABLE THIS PATH TAKES from a result's force constants
+    (:func:`free_block`'s layout, ``(n_free, 3, n_free, 3)``): ``(n_atoms,
+    n_atoms, 3, 3)``, the block at the free atoms ``free_idxs`` and every
+    held atom's rows zero -- never read by :func:`vibrational_modes`, which
+    takes the free-free block -- so a result's modes are diagonalised again
+    by the one path (`engines/vibration.md` § 4.5)."""
+    import numpy as _np
+    B = _np.asarray(block, dtype=float)
+    free = [int(i) for i in free_idxs]
+    n_free = len(free)
+    if B.shape != (n_free, 3, n_free, 3):
+        raise ValueError(
+            f"the force constants are ({n_free}, 3, {n_free}, 3) over the "
+            f"{n_free} free atoms; got {B.shape}")
+    H = _np.zeros((int(n_atoms), int(n_atoms), 3, 3))
+    H[_np.ix_(free, free)] = B.transpose(0, 2, 1, 3)
+    return H
+
+
+def modes_of_block(block, free_idxs, masses, positions, axis_kind,
+                   cell=None):
+    """THE ONE HARMONIC PATH ON A STORED BLOCK (`engines/vibration.md`
+    § 4.5): a result's force constants ``block`` (:func:`free_block`'s
+    layout) at the free atoms ``free_idxs``, every other atom of ``masses``
+    held -- :func:`over_atoms`' table handed to :func:`vibrational_modes`
+    at ``masses``, ``positions``, ``axis_kind`` and ``cell``, its answer
+    returned as it gives it.  Asked by the reader's check of a result's
+    modes at the result's masses (`spectra.derived`, § 6.6) and by
+    `Vibration.with_masses` at others (§ 6.11 § 6)."""
+    n_atoms = len(masses)
+    free = [int(i) for i in free_idxs]
+    held = sorted(set(range(n_atoms)) - set(free))
+    return vibrational_modes(over_atoms(block, free, n_atoms), masses,
+                             positions, held, axis_kind, cell=cell)
+
+
 def signed_omega(eigenvalues):
     """``sign(lambda) * sqrt(|lambda|)`` per mode, in atomic units: a
     negative eigenvalue of the mass-weighted Hessian is an imaginary mode,
@@ -252,6 +315,16 @@ def frequencies_cm1(eigenvalues):
     constant (``constants.CM1_PER_SQRT_HARTREE_BOHR2_AMU``), an imaginary
     mode negative.  Both routes report their modes through it."""
     return signed_omega(eigenvalues) * CM1_PER_SQRT_HARTREE_BOHR2_AMU
+
+
+def eigenvalues_of(freqs_cm1):
+    """:func:`frequencies_cm1`'s inverse -- each wavenumber's eigenvalue of
+    the mass-weighted Hessian, ``sign(nu) (nu / c)^2`` in Eh/(Bohr^2 amu), c
+    the one constant: what a result's stored frequencies are compared with
+    the force constants by (`engines/vibration.md` § 6.6)."""
+    import numpy as _np
+    nu = _np.asarray(freqs_cm1, dtype=float) / CM1_PER_SQRT_HARTREE_BOHR2_AMU
+    return _np.sign(nu) * nu * nu
 
 
 def display_form(canonical):
@@ -418,7 +491,8 @@ def mode_temperatures(temperature_K, stated_k=None) -> list:
     return sorted(set(MODE_TEMPERATURES_BELOW_GRID_K) | set(grid))
 
 
-__all__ = ["rigid_motions", "mode_count", "vibrational_modes", "signed_omega",
+__all__ = ["rigid_motions", "mode_count", "vibrational_modes", "free_block",
+           "over_atoms", "modes_of_block", "signed_omega", "eigenvalues_of",
            "frequencies_cm1", "display_form", "thermo_temperatures",
            "vibrational_thermo", "vibrational_thermo_grid",
            "vibrational_only_thermo", "THERMO_GRID_K",

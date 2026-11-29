@@ -679,7 +679,7 @@ phase.
 # dipole_derivatives, orbital_match, as_numpy, equilibrium_structure,
 # vibrational_modes, probe_state, probe_rule, mode_over_atoms, displaced,
 # largest_move, is_imaginary, projected_on_mode,
-# signed_omega, frequencies_cm1, display_form, thermo_temperatures,
+# signed_omega, frequencies_cm1, display_form, free_block, thermo_temperatures,
 # vibrational_only_thermo, ir_strength_km_mol,
 # write_spectra_payload, finite_or_none, SpectraResults, ModeData,
 # ModeElectronicStructure, equilibrium_block, relaxation_block,
@@ -707,6 +707,7 @@ HESS, DMU_DR, IR_ROUTE = dipole_derivatives(mf_for_hess, FREE_ATOM_IDXS, want_an
 λ, L, patterns = vibrational_modes(HESS, MASSES_AMU, COORDS_EQ_ANG, FROZEN_ATOM_IDXS, axis_kind)
                                    # cell= is optional and omitted: an isolated molecule
 FREQ_CM1 = sign(λ)·√|λ|·5140.487 ;  state['modes'] (ModeData), state['removed_motions'] (removed_motions_of)
+state['hessian_eh_per_bohr2'] = free_block(HESS, FREE_ATOM_IDXS)   # the force constants, as handed to the path (§ 6.2)
 
 # thermochemistry (§ 4.7)
 state['thermo'] = RRHO (nothing held) | vibrational sums above E_eq (atoms held), headline + grid
@@ -925,6 +926,22 @@ The gate this rests on: the rank rule reproduces PySCF's own
 RHF/STO-3G: eigenvalues to 1·10⁻⁸ relative, wavenumbers to 1·10⁻⁴ cm⁻¹,
 water's and HF's vectors to 1·10⁻⁶ in the mass metric (methane's degenerate
 sets compared by frequency only).
+
+**The block is kept, and the path runs on it again** *(from schema 17; the
+user, 2026-11-22, § 6.11 § 9 item 3)*. Each route writes into the result the
+free–free block it handed this function — `hessian_eh_per_bohr2`, § 6.2:
+SIESTA's symmetrised central differences (§ 5.5), PySCF's analytic block as
+PySCF returned it, whose symmetric part the function takes itself (it
+symmetrises the mass-weighted block before diagonalising, so a block and its
+symmetric part give one answer). The same function then runs twice more on
+the stored block, and nowhere else: the result's reader, at the result's
+own masses, to check that the stored modes are the block's (§ 6.6); and
+`Vibration.with_masses`, at masses a person gives (§ 6.11 § 6). The path
+does not depend on the order the atoms are listed in — listing them in
+another order permutes the block's rows and columns, the masses and the
+geometry, and gives the same frequencies and the same pattern on each atom
+— so the block a SIESTA finish diagonalised in its held-first order (§ 5.2)
+and the same block put back in the user order give one set of modes.
 
 ### 4.6 Phase 3 — infrared and Raman strengths
 
@@ -1638,8 +1655,8 @@ runs its steps; every call is brought a copy (§ 5.11 § 2).
 | layer | module | what it answers |
 |---|---|---|
 | the oscillator | `oscillator.py`, `sampling.py`, `distribution.py` | one harmonic oscillator's mechanics — the zero-point amplitude, the occupation the thermo sums take — the seed's streams and one coordinate's distribution ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1); in both bundles, beside `vibration.py` |
-| the mechanics | `vibration.py` | a mode's mechanics (§ 6.11 § 2) on the oscillator's: the mode geometry the SIESTA Raman phases displace by, the states, the motion; in both bundles |
-| the math | `spectra/normal_modes.py` | the harmonic path and the steps after it -- the wavenumbers, the display form, the thermo sums and their grid (§ 4.5, § 4.7) -- which both routes call: the PySCF deck imports them from `mb_pyscf.pyz` |
+| the math | `spectra/normal_modes.py` | the harmonic path and the steps after it -- the wavenumbers, the display form, the thermo sums and their grid (§ 4.5, § 4.7) -- which both routes call: the PySCF deck imports them from `mb_pyscf.pyz`; and the path on a stored block (`modes_of_block`), which the reader's check (§ 6.6) and the mechanics' `with_masses` ask |
+| the mechanics | `vibration.py` | a mode's mechanics (§ 6.11 § 2) on the oscillator's: the mode geometry the SIESTA Raman phases displace by, the states, the motion, and the modes at other masses through the math's one path (`with_masses`, § 6.11 § 6); in both bundles |
 | the analysis, engine-neutral | `spectra/vibrational_analysis.py` | a second-derivative block over the free atoms, the masses, the geometry with its held set and frame → the result (`SpectraResults`): frequencies, both eigenvector forms, the removed motions, the vibrational thermochemistry, the stationarity verdict, and every per-atom row back in the user order through the recorded permutation. The SIESTA finish calls it; the PySCF deck, holding its block in its own process, builds the same blocks from `normal_modes` (§ 4.5, the row below) |
 | the PySCF route | `spectra/pyscf_vibration.py` | the rules the PySCF script calls inside its run, imported from `mb_pyscf.pyz`: the HOMO and its orbital window, the Hessian with $d\mu/dR$ (`dipole_derivatives`), the GPU array bridge |
 | the SIESTA route | `spectra/siesta_vibration.py` | `read_force_constant_run(deck, output)` gathers the inputs above from the attempt the deck sits in; `_finished(deck, output)` runs the analysis and writes the file; `main`, which the bundle's entry runs |
@@ -1654,8 +1671,10 @@ H_AA     = mean over ± of fc[a, α, ·, b, β], a, b ∈ FREE           # the c
 H_AA     = ½ (H_AA + H_AAᵀ);  × Bohr²/Hartree_eV                   # symmetrise; → Hartree/Bohr²
 λ, L, patterns = vibrational_modes(H, masses_amu, R_ref, held, axis_kind, cell)
 rows → user order through Permutation.map_rows_to_user_order          # the deck's order record, inverted once
+hessian_eh_per_bohr2 = H_AA, both atom axes in the free list's order   # the block diagonalised, user order (§ 6.2)
 write <label>.spectra.json at the run's root:  engine 'siesta', the SIESTA version from the output,
-    intensities null, the MO block null, thermo = vibrational_only_thermo (§ 4.7's second regime),
+    hessian_eh_per_bohr2, intensities null, the MO block null,
+    thermo = vibrational_only_thermo (§ 4.7's second regime),
     hessian_scope 'free'|'all', removed_motions, relaxation (the verdict below and the `relax` call's record),
     engine_metadata {fc_file, fc_displacement_ang, fc_range_engine_1based, fc_asymmetry_max_ev_ang2,
     reference_force_criterion_ev_ang}, config {engine, calculation, stage,
@@ -3088,21 +3107,38 @@ at a laser (§ 5.10 ②, § 5.11 § 10). It is
 registered in [`execution/job-contracts.md`](?doc=execution/job-contracts.md)
 § 6.1.
 
-### 6.1 The schema versions — the one this molbuilder writes, and the one it translates
+### 6.1 The schema versions — the one this molbuilder writes, and the ones it translates
 
 The table is the history of the shape, each version's change; the reader
 reads **the version this molbuilder writes** (`spectra.results.SCHEMA_VERSION`,
-16, first written by 2.89.0) **and translates one older one**, 15 (2.79.0,
-2026-11-23), where its translation is known: a schema-15 file whose
-`electronic_structure` is `null` on every mode — every SIESTA result, every
-PySCF run that asked for no probe — is schema 16 with another number, and is
-read as 16 (`spectra.results.translated`; the one translation
-[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1 allows,
-*the user, 2026-11-27: "Read those without an old probe"*). A schema-15 file
-holding a probe on any mode holds the fixed push of § 4.8 before 2.89.0,
-which the record of § 6.11 § 4 cannot be made from: it is refused by name —
-*… its orbital check pushed each mode a fixed length; this molbuilder's
-checks at the nodes of each mode's state -- run the vibration again*.
+17, first written by 2.91.0) **and translates two older ones**, where their
+translation is known (`spectra.results.translated`; the translations
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1
+allows):
+
+- **16** (2.89.0–2.90.1) is 17 without the force constants: read as 17 with
+  `hessian_eh_per_bohr2` `null` — it opens as before on every door, the
+  Results tab, the views, the motion toolkit and the probe — and
+  `with_masses` on it is refused by name where a free atom's mass changes:
+  *the result stores no force constants: it was written before molbuilder
+  2.91.0 kept them -- run the vibration again* *(the user, 2026-11-28:
+  "Read them, isotopes refused")*. Its stored modes cannot stand in for the
+  block: with their frequencies they give back $M L\Lambda L^{\mathsf T}M$,
+  the block with its coupling to the removed motions taken out in its own
+  masses' metric — the block itself only where that coupling is zero, an
+  exact Hessian at a minimum; a real engine's keeps some (the road's SIESTA
+  CO₂: 0.312 cm⁻¹ on ¹⁶O¹²C¹⁸O's bend with ¹⁸O on the first-listed oxygen,
+  0.006 on the other; off a minimum far more), and the
+  stored force constants give the isotopologue as the run's own path would
+  ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 3.2a);
+- **15** (2.79.0, 2026-11-23) whose `electronic_structure` is `null` on every
+  mode — every SIESTA result, every PySCF run that asked for no probe — is
+  16 with another number, and is read as 16 is *(the user, 2026-11-27:
+  "Read those without an old probe")*. A schema-15 file holding a probe on
+  any mode holds the fixed push of § 4.8 before 2.89.0, which the record of
+  § 6.11 § 4 cannot be made from: it is refused by name — *… its orbital
+  check pushed each mode a fixed length; this molbuilder's checks at the
+  nodes of each mode's state -- run the vibration again*.
 
 | version | change |
 |---|---|
@@ -3119,13 +3155,14 @@ checks at the nodes of each mode's state -- run the vibration again*.
 | **14** | **an optical frame's state may be `not run`** — its run's walk ended before it started the call, never `failed`, which is a call that ran and ended with an error — **or `not done`** — it ran to its end and is not done ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.3; *the user, 2026-10-30: "definitely not 'failed'"*) |
 | **15** | **each mode's mechanics, stated** (§ 6.11 § 3) — `motion_share` (each free atom's share of the mode's motion), `largest_zero_point_move_ang`, `reduced_mass_amu` and `force_constant_mdyn_per_ang` on every mode, and the block `modes_thermal` (each mode's spread and mean quanta at the modes' own temperatures), **written by both engines** through the one derivation and checked on read (§ 6.6) |
 | **16** | **the probe at the frame rule's nodes** (§ 6.11 § 4) — each probed mode's `electronic_structure` is the node record: the state, the nodes and their weights, the orbital and SCF energies at each node, each orbital's match across the geometries, the levels' average and shift, the marks and the SCF's tolerances, in place of the push $A$ and its three geometries; a schema-15 file with no probe read as 16 |
+| **17** | **the force constants** — `hessian_eh_per_bohr2`, the free–free block of the Hessian each route handed the one harmonic path, in Eh/bohr², over the free atoms in the user order (§ 4.5, § 6.2), written by both engines with the modes; the modes checked on read against it at the result's own masses (§ 6.6); the modes at other masses a view, `Vibration.with_masses` (§ 6.11 § 6); a schema-16 file, and a schema-15 file with no probe, read as 17 with none stored, `with_masses` refused on it |
 
-`READABLE_SCHEMA_VERSIONS` (`spectra.results`) holds the two; any other
+`READABLE_SCHEMA_VERSIONS` (`spectra.results`) holds the three; any other
 version is refused by name, by the one rule (`readable_version`), in the words
 a person reads — the file, its version, the ones this molbuilder reads and the
 way on: *… the result is schema N, written by a molbuilder before 2.79.0
-(2026-11-23): this molbuilder reads schema 16, and 15 without a probe -- run
-the vibration again* (N the file's version); a later version, *… written by a
+(2026-11-23): this molbuilder reads schema 17 and 16, and 15 without a probe
+-- run the vibration again* (N the file's version); a later version, *… written by a
 later molbuilder than this one … -- open it with the molbuilder that wrote
 it*. *(The user, 2026-11-26, asked
 whether every vibration result before 2026-11-23 should stop opening, with no
@@ -3145,6 +3182,7 @@ rewrites an older file: its run is made again.
 | `modes[]` | both | ascending frequency; every entry a vibration (§ 6.3) |
 | `removed_motions.{count, patterns}` | both | what the harmonic analysis removed before diagonalising: the count and the orthonormal Cartesian patterns over the free atoms; `len(modes) = 3·n_free − count` by construction |
 | `hessian_scope` · `n_atoms_in_hessian` · `hessian_density_fit` | both | `free` (second derivatives for the free atoms only) or `all`; how many; whether the Hessian itself was density-fitted (`false` on the reduced route, `null` on SIESTA) |
+| `hessian_eh_per_bohr2` | both | **the force constants** (v17): the free–free block of the Hessian the route handed the one harmonic path (§ 4.5), $H_{a\alpha,b\beta} = \partial^2E/\partial R_{a\alpha}\,\partial R_{b\beta}$ — a list of shape `(n_free, 3, n_free, 3)`: free atom $a$, its axis $\alpha$ (x, y, z), free atom $b$, its axis $\beta$, both atom axes in the order of `free_atom_idxs`, the user order (SIESTA's put back through its deck's order record, § 5.2), in Eh/bohr² — SIESTA's the two-sided central differences symmetrised (§ 5.5), PySCF's the analytic block as PySCF returned it (§ 4.4). Written with the modes — PySCF's Phase 2, SIESTA's force-constant record step and finish — `null` before them (§ 6.5) and in a file read from schema 16 or 15 (§ 6.1). The modes are checked against it on read (§ 6.6); `with_masses` diagonalises it at other masses (§ 6.11 § 6) |
 | `ir_route` · `ir_fd_step_ang` · `raman_route` · `raman_fd_step_ang` | both | which route produced each strength and the step of a difference (§ 4.6) — on SIESTA `ir_route` `charges` (the infrared derived from the stored charges, § 5.10 ②) and `raman_route` `optical` (§ 5.11 § 10); `none` when not computed |
 | `phase_relaxation` · `phase_frequencies` · `phase_raman` · `phase_ir` · `phase_es` | both | `empty` · `running` · `complete` · `not requested` (§ 4.9); the SIESTA writer writes `complete` for the frequencies, `not requested` for the probe, and for Raman `running` once its optical calls are planned and `complete` at the finish — `not requested` with *Compute Raman* off, `complete` with no call where the range kept no mode (§ 5.11 § 8); for the relaxation `complete` when the run's `relax` call ran (its record's `n_steps` in `relaxation.n_steps`, `enabled` true) or `not requested` when the box was ticked |
 | `relaxation.{enabled, already_relaxed, n_steps, record, max_force_eh_bohr, max_force_all_atoms_eh_bohr, converged, warning}` | both | the tracked precondition; the judged force is over the free atoms, in Eh/Bohr (§ 4.3), and `converged` is its verdict against the criterion on every route — after the relaxation, under the person's statement, at SIESTA's reference step (§ 4.2, § 4.3, § 5.5); SIESTA writes `enabled` true when the run's `relax` call ran, or was taken over from the first stage of a displacement sweep (§ 5.9) — its relaxation record, from the run's index (§ 5.11 § 3), gives `n_steps`, and `record` is that `relax` call's record whole, `null` when no call relaxed — and PySCF's always `null`: it relaxes inside its one deck, whose relaxation the row's other keys state — and false when the box was ticked, `already_relaxed` as the person's statement, the judged force and verdict of § 5.5, and the warning the viewer shows in the phase's row |
@@ -3162,8 +3200,8 @@ rewrites an older file: its run is made again.
 
 | key | meaning |
 |---|---|
-| `index_1based` · `frequency_cm1` | a negative wavenumber **is** an imaginary mode (a saddle, not a minimum), reported, never dropped; `has_imag` says so |
-| `eigenvector_canonical` | `(n_free, 3)` Cartesian, $\sum m_k\lvert L_k\rvert^2 = 1$ in amu — the science form: intensities, the physical amplitudes and the element shares pair with **this** one |
+| `index_1based` · `frequency_cm1` | a negative wavenumber **is** an imaginary mode (a saddle, not a minimum), reported, never dropped; `has_imag` says so. Checked on read against the force constants at the result's masses (v17, § 6.6) |
+| `eigenvector_canonical` | `(n_free, 3)` Cartesian, $\sum m_k\lvert L_k\rvert^2 = 1$ in amu — the science form: intensities, the physical amplitudes and the element shares pair with **this** one. Checked on read against the force constants, up to its sign and, within a degenerate set, a turn among the set (v17, § 6.6) |
 | `eigenvector_display` | the same, rescaled so its **largest absolute Cartesian component** is 1 (not the largest per-atom length: an atom moving off-axis swings up to $\sqrt{3}$ of it) — the animation's exaggerated form only |
 | `ir_intensity_km_mol` · `raman_activity_a4_amu` | `null` when the channel was not computed (not requested, or the engine has none); **`0.0` is a measured absence**, a symmetry-forbidden band's residue |
 | `dipole_derivative_d_per_ang_amu12` | each mode's dipole change $d\mu/dQ$, three components x, y, z in D/(Å·√amu) (PySCF where infrared was computed; `null` otherwise): the vector `ir_intensity_km_mol` is the orientation average of, and every light direction's strength is computed from (§ 4.6) |
@@ -3210,7 +3248,7 @@ tests can meaningfully guard:
 | `removed_motions` | — | **derived** by the one rule (§ 4.5), on both engines | count · (count, n_free, 3) |
 | `thermo` | PySCF's `thermo.thermo` (rrho) or the one home's vibrational sums | the deck computes, the viewer draws; the headline is a row of the grid (§ 4.7) | Eh, Eh/K |
 | `relaxation.max_force_eh_bohr` (PySCF) | the nuclear gradient at the judged geometry | the largest force over the **free** atoms; the all-atom figure beside it | Eh/Bohr |
-| SIESTA's $H_{AA}$ | `.FC` rows in eV/Å² | mean of the two sides, symmetrised, converted (§ 5.5) | Hartree/Bohr² |
+| `hessian_eh_per_bohr2` (v17) | PySCF: `hess_elec` + `hess_nuc` + the dispersion block over the free atoms where atoms are held; with none held, the analytic infrared route's Hessian (IR alone wanted, § 4.6) or `mf.Hessian().kernel()`'s (§ 4.4's three branches); SIESTA: `.FC` rows in eV/Å² | **stored as handed to the one path** (§ 4.5): PySCF's as returned; SIESTA's the mean of the two sides, symmetrised, converted (§ 5.5); both atom axes in the free list's order, SIESTA's put back in the user order (§ 5.2) | Eh/bohr² |
 | `partial_charges.charges_e` (SIESTA) | each step's *Hirshfeld* and *Voronoi Atomic Populations* blocks of the run's output | **read** by the finish through SIESTA's one reading pass, put in the user order through the deck's order record; the free atoms' infrared is **derived** from them when asked (§ 6.6) | e |
 
 **Two rules this table enforces** *(2026-09-09)*: a number molbuilder only
@@ -3243,6 +3281,7 @@ way `homo_index` did.
 | `thermo.regime` | `rrho` or `vibrational-only` | `vibrational-only`, the vibrational contributions alone (no total energy is reported, so `h_eh` and `g_eh` are sums above an electronic minimum taken as zero) |
 | `relaxation` | the tracked phase | the force-constant run relaxes nothing: `enabled` says whether the run's `relax` call did (§ 5.11 § 3), and the verdict is the force at FC step 0 (§ 5.5) |
 | `hessian_density_fit` | `true` / `false` | `null` |
+| `hessian_eh_per_bohr2` | the analytic block as PySCF returned it; the one path takes its symmetric part (§ 4.5) | the central differences, symmetrised by the finish; the asymmetry before it is `engine_metadata.fc_asymmetry_max_ev_ang2` |
 | `equilibrium.masses_amu` | the deck's `MASSES_AMU`, every atom | the deck's `vibration` block, every atom |
 | `modes[].ir_active` · `raman_active` · `activity_class` | from the strengths computed | `partial` — no strength is computed (§ 6.6) |
 | `engine_metadata` | `{}` | `fc_file`, `fc_displacement_ang`, `fc_range_engine_1based` (SIESTA's numbering), `fc_asymmetry_max_ev_ang2`, `reference_force_criterion_ev_ang` |
@@ -3316,6 +3355,70 @@ served by the load door, never stored; beside `degenerate` or `reordered`
 the views leave the average and shift blank too, as a level's, which the
 record keeps as the weights give them.
 
+**The modes are the force constants'** *(v17; § 6.11 § 9 item 3)*. The
+result stores the block its modes were diagonalised from
+(`hessian_eh_per_bohr2`, § 6.2), so the modes themselves — each frequency,
+each canonical eigenvector, the removed motions — are derived values of it,
+and the reader checks them as it checks every other: it runs the one
+harmonic path on the stored block (`normal_modes.modes_of_block`, which
+hands `vibrational_modes` the block, § 4.5)
+at the result's own masses (`equilibrium.masses_amu`), its geometry and held
+atoms (the structure), and the axes its engine computed on
+(`cell.engine_axis_kinds`, the one door, with the structure's cell where an
+axis repeats), and compares. An eigenvector is fixed only up to its sign,
+and the modes of a degenerate set only up to a turn among themselves — two
+machines' eigensolvers may answer either — so the comparison asks only what
+those choices leave alone. With $\lambda_n = \operatorname{sign}(\tilde\nu_n)\,(\tilde\nu_n/c)^2$
+each stored mode's eigenvalue ($c$ = 5140.487…, the wavenumber constant of
+§ 4.5), $\lambda'_k$ and $\mathbf L'_k$ the path's, $\Lambda = \max_k\lvert\lambda'_k\rvert$,
+and each stored mode's overlap with each of the path's in the mass metric,
+
+$$
+O_{nk} = \sum_{A\ \text{free}} m_A\,\mathbf L_{n,A}\cdot\mathbf L'_{k,A},
+$$
+
+the file's modes are the block's when
+
+1. **there are as many**: `len(modes)` is the path's
+   $3N_{\mathrm{free}} - n_{\mathrm{rigid}}$, and `removed_motions` is what
+   the path removes — its count, and its orthonormal patterns $P$ spanning
+   the path's $P'$: $\lvert(PP'^{\mathsf T}P'P^{\mathsf T} - I)_{ij}\rvert \le r$;
+2. **each stored mode lies among the path's, normalised**:
+   $\lvert(OO^{\mathsf T} - I)_{nm}\rvert \le r$;
+3. **each stored frequency is its mode's, and no two stored modes mix**:
+   $\lvert(O\,\mathrm{diag}(\lambda')\,O^{\mathsf T})_{nm} - \delta_{nm}\lambda_n\rvert \le r\,\Lambda$;
+
+$r$ = `derived.DERIVED_RTOL` ($10^{-6}$), the one tolerance of § 6.7. Each
+condition holds whatever sign or turn either side chose: $O$ is then a sign
+or a turn, and $O\,\mathrm{diag}(\lambda')\,O^{\mathsf T}$ over a degenerate
+set is its eigenvalue times the identity. **A frequency is compared through
+its eigenvalue, against the largest**: rounding moves every eigenvalue of a
+symmetric matrix by at most the size of the rounding error (Weyl's
+inequality) — the same amount for a stiff mode and a soft one, so a soft
+mode's frequency moves the most in relative terms. $r\Lambda$ on a spectrum
+reaching 4000 cm⁻¹ is 16 cm⁻² in $\tilde\nu^2$: 0.002 cm⁻¹ at 4000 cm⁻¹,
+0.08 cm⁻¹ at 100 cm⁻¹ — below any meaning a harmonic frequency carries, and
+far above what another machine's eigensolver moves (of order $n\varepsilon\Lambda$
+for $n$ coordinates, $\varepsilon = 2.2\cdot10^{-16}$: about $10^{-13}\Lambda$
+for a few hundred — an estimate from the solver's backward stability, not a
+measurement). The stored derived values of § 3 are checked from the stored
+frequencies and eigenvectors as before, so the chain from the block to every
+per-mode number is checked whole. A disagreement names its mode, as every
+derived value's refusal does (§ 6.7), in these words
+(`spectra.derived.modes_disagreements`): *mode 7: frequency_cm1 is 1595.31,
+the force constants at the result's masses give 1596.02*; *mode 7:
+eigenvector_canonical is not a mode of the force constants at the result's
+masses -- 3.1e-03 of it lies outside them* (or *-- its mass-weighted length
+squared is 1.002, not 1*); *modes 7 and 9 are mixed in the force constants
+at the result's masses*; *the result reports 9 modes, the force constants
+at the result's masses give 7*; *the result removed 2 whole-body motions,
+the force constants at the result's masses remove 3*, or *removed_motions
+are not the motions the force constants at the result's masses remove*. A result that stores no
+block — read from schema 16 or 15 (§ 6.1) — has its modes read as stored,
+unchecked against a block it does not have. The check is one
+diagonalisation of $3N_{\mathrm{free}}$ coordinates per read, on the host:
+the reader's, never beside a job.
+
 **The modes' temperatures are a choice, and the file's own** — the one
 statement of the rule; § 6.2, § 6.7, § 6.11 § 3 and
 [`model/datafiles.md`](?doc=model/datafiles.md) § 9.2 point here. The one
@@ -3358,7 +3461,7 @@ from the mode's zero-point amplitude and its pattern
 ### 6.7 What the reader refuses
 
 `SpectraResults` is built at the boundary and refuses, by name: a schema
-version it neither reads nor translates — any but 16 and 15 — and a
+version it neither reads nor translates — any but 17, 16 and 15 — and a
 schema-15 file holding a probe (`READABLE_SCHEMA_VERSIONS`, `translated`,
 § 6.1), or one written as
 anything but a whole number (`readable_version`, the reader's rule and the
@@ -3369,7 +3472,11 @@ typed decoder's, in the words § 6.1 gives); a phase's state not one of its word
 `partial_charges` whose steps are not the force-constant run's — $1 + 6\,n_{\mathrm{free}}$
 of them, step 0 the reference, then each free atom along x, y, z, side −1
 before +1 — or whose charges are not one finite number per atom at every
-step, or name a partition other than `hirshfeld` and `voronoi`; masses that are not one positive finite
+step, or name a partition other than `hirshfeld` and `voronoi`; a stated
+`hessian_eh_per_bohr2` that is not a `(n_free, 3, n_free, 3)` list, that
+holds a number that is not finite, each said in its own words, or that
+comes without the geometry it was taken at, and modes that are not its own at the result's masses — by the
+three conditions of § 6.6, each disagreement naming its mode; masses that are not one positive finite
 number per atom, or that come without the geometry they belong to; the
 geometry without its masses — `equilibrium.masses_amu` travels with the
 structure, so an in-progress file not yet at its geometry states neither —
@@ -3442,6 +3549,8 @@ atoms = d["atom_index_map"]                 # atoms_listed_by "user_index", each
 xyz = d["structure"]["positions"]           # every atom, the geometry the modes are taken at
 m = d["equilibrium"]["masses_amu"]          # every atom's mass, amu -- what L is weighted by
 q_zp = d["modes"][0]["zero_point_amplitude_amu12_ang"]   # sqrt(hbar / 2 omega), None if imaginary
+H = d["hessian_eh_per_bohr2"]               # the force constants, (n_free, 3, n_free, 3), Eh/bohr^2:
+                                            #   numpy.array(H).reshape(3 * len(free), 3 * len(free))
 ```
 
 With molbuilder importable, a script's one import is the post-processing
@@ -3640,15 +3749,17 @@ Every group states its title, and every number its unit
 ([`model/datafiles.md`](?doc=model/datafiles.md) § 2b–2c): the canonical
 eigenvector in `amu^-1/2`, the dipole change in `D/(angstrom amu^1/2)`.
 
-The reader reads `molbuilder/spectra-data@12`, the schema this molbuilder
-writes, and `@11` where it translates it, as the JSON's 15
-(`spectra.datafile.READABLE_DATA_SCHEMAS`, § 6.1): an `@11` file whose
-`/modes/electronic_structure` holds no probed mode reads as `@12`, its result
-schema 15 then read as 16; one holding a probed mode is refused by name, as
-its JSON is. A file of any other schema is refused by its version, naming it
-and the way on — *… schema mismatch: it says 'molbuilder/spectra-data@10',
-this molbuilder reads molbuilder/spectra-data@12, molbuilder/spectra-data@11
--- run the vibration again*.
+The reader reads `molbuilder/spectra-data@13`, the schema this molbuilder
+writes, and `@12` and `@11` where it translates them, as the JSON's 16 and 15
+(`spectra.datafile.READABLE_DATA_SCHEMAS`, § 6.1): an `@12` file holds no
+force constants and reads as `@13` with none, its result schema 16 then read
+as 17; an `@11` file whose `/modes/electronic_structure` holds no probed mode
+reads the same, its result schema 15; one holding a probed mode is refused
+by name, as its JSON is. A file of any other schema is refused by its
+version, naming it and the way on — *… schema mismatch: it says
+'molbuilder/spectra-data@10', this molbuilder reads
+molbuilder/spectra-data@13, molbuilder/spectra-data@12,
+molbuilder/spectra-data@11 -- run the vibration again*.
 
 **The atoms are listed by user index, and the file says so**
 *([`model/overview.md`](?doc=model/overview.md) § 2.2b)*: `/structure`
@@ -3740,12 +3851,16 @@ zero-point move, the reduced mass and force constant, and each mode's spread
 and mean quanta at the modes' own temperatures (§ 3) — and, on PySCF, the
 probe's node record (§ 4): the orbital and SCF energies at the nodes of each
 probed mode's thermal state, the nodes and weights, the levels' average over
-the state and its shift.
+the state and its shift. From v17 it states the force constants the modes
+were diagonalised from (`hessian_eh_per_bohr2`, § 6.2), so the modes are
+checked against them on read (§ 6.6), and the modes at other masses — an
+isotope — are a view (§ 6).
 **Each per-mode quantity, where it is derived, and whether the file stores
 it**:
 
 | quantity | where it is derived | stored |
 |---|---|---|
+| the modes at other masses — every frequency and canonical eigenvector, and every quantity below derived from them | `Vibration.with_masses`, the one harmonic path (§ 4.5) on the result's force constants at the masses a person gives (§ 6) | no — a view; the force constants it is diagonalised from, from v17 (§ 3) |
 | each free atom's share of a mode's motion, $m_A\lvert L_A\rvert^2/\sum_B m_B\lvert L_B\rvert^2$, and its sums by element, label or region | `vibration.motion_shares_of`, written by both engines; the element shares summed at load | per atom from v15 (§ 3) |
 | the largest single-atom zero-point move, $\max_A\lvert u_{\mathrm{zp},A}\rvert$ | `vibration.largest_zero_point_move_ang`, written by both engines; the spectra page reads it (`onWriteFrameSet`) | from v15 (§ 3) |
 | a mode's spread $\sigma(T) = Q_{\mathrm{zp}}\sqrt{\coth(\hbar\omega/2k_BT)}$ and mean quanta $n(T)$ | `vibration.thermal_row`, written by both engines; `vibration`, at load for the temperature the tab asks | at the modes' own temperatures from v15 (§ 3); at another, no — a view |
@@ -3785,7 +3900,9 @@ covalent radii × 1.2), found on the host where the result is read and given to 
 `Vibration` as `bonds`, so no table of radii travels beside a job. The activity classes stay `spectra.activity`'s — a spectroscopic
 decision, not a mechanical quantity. It travels in both bundles with numpy,
 which both allow, its siblings imported two ways; the masses it weighs by
-are the record's. Each quantity's names are
+are the record's — or those `with_masses` gives (§ 6), its modes then
+diagonalised again through the one harmonic path, `spectra.normal_modes`,
+which travels beside it. Each quantity's names are
 § 5's, its definition and what it depends on in § 3 and § 6.3. The
 page computes none of them: it draws what the record states, and asks the
 load door for a temperature or a state the record does not hold.
@@ -3844,7 +3961,8 @@ toolkit's (`vibration_frames.readout`, [`engines/vibration-frames.md`](?doc=engi
 
 | quantity | unit | definition | depends on | stored |
 |---|---|---|---|---|
-| frequency, `has_imag`, both eigenvectors, strengths, $d\mu/dQ$ | as § 6.3 | the engine's, § 6.4 | — | yes (as today) |
+| **the force constants**, `hessian_eh_per_bohr2` *(the user, 2026-11-22, § 9 item 3)* | Eh/bohr² | § 6.2: the free–free block of the Hessian each route handed the one harmonic path (§ 4.5) | — | **yes**, from v17, (free atom, axis, free atom, axis) |
+| frequency, `has_imag`, both eigenvectors, strengths, $d\mu/dQ$ | as § 6.3 | the engine's, § 6.4; the frequency and canonical eigenvector the force constants' at the result's masses | the masses | yes; from v17 the modes checked against the force constants on read (§ 6.6) |
 | activity classes | — | § 6.6 | — | yes (as today) |
 | $Q_{\mathrm{zp}}$, $u_{\mathrm{zp}}$ | amu^½·Å, Å | § 6.3; science § 2b.1 | — | yes (as today) |
 | **each free atom's share of the motion**, `motion_share` *(the user, 2026-11-23: per atom)* | 1 | § 6.3; per atom, so the shares by element, by species label and by region are its sums, on request (§ 6), each atom's element its species label's name (`Structure.chemical_symbols`), which prep has made an element | — | **yes**, (mode, free_atom), derived and checked on read |
@@ -3853,6 +3971,7 @@ toolkit's (`vibration_frames.readout`, [`engines/vibration-frames.md`](?doc=engi
 | **spread** `thermal_spread_amu12_ang` and **mean quanta** `mean_quanta` | amu^½·Å, 1 | science § 2, § 2a; an imaginary mode's `null` in the JSON and NaN in the data file, a state it has not (`oscillator.bose_einstein_mean_quanta` refuses a frequency that is not positive) | **the modes' temperatures** *(the user, 2026-11-23: "Add 0 K and low ones")* — today's list, `normal_modes.mode_temperatures`: 0, 4, 10, 20, 30 and 40 K below the thermochemistry grid's 50–1500 K (§ 4.7), and the record's temperature where it is not among them — ascending, each once; a file keeps its own list (§ 6.6) | **yes**, (mode, temperature) |
 | a state's distribution, its moments and frames; each atom's move at a coordinate; the spread at another temperature | — | science § 2b; as today | the person's choice | **no** — a view asked with its inputs, derived by the same module; a frame set's outermost move is the motion toolkit's view ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1) |
 | the free atoms' infrared at a direction; the Raman at a laser | — | § 5.11 | the person's choice | **no** — views asked with their inputs, `spectra.infrared`'s and `spectra.raman`'s |
+| every row above at other masses — the modes, $Q_{\mathrm{zp}}$, $u_{\mathrm{zp}}$, the shares, the largest move, the reduced mass and force constant, the spreads and quanta | as above | the one harmonic path on the force constants at the masses given, each row then by its own definition (§ 6) | the masses a person gives | **no** — a view, `v.with_masses`; the probe's record stays the run's modes' (§ 6) |
 | the probe's node energies, nodes, weights, average and shift, each orbital's match and mark (§ 4) | — | § 4 | the probe's state | **yes**, PySCF, the probed modes; its slope, $g_\nu$, $S$ and checks a view, the average and shift blank there beside `degenerate` or `reordered` |
 
 A derived value is written beside what it comes from and checked on read,
@@ -4006,6 +4125,16 @@ the per-mode values in `/modes` on the axes it has — `motion_share` over
 and repeating the `mode` coordinate on its parent's dimension — a group
 states its own axes ([`model/datafiles.md`](?doc=model/datafiles.md) § 3);
 `force_constant_mdyn_per_ang`'s unit, `mdyn/angstrom`, a row of § 2c there.
+**The force constants** (from `@13`) are `/modes`' `hessian_eh_per_bohr2`
+over (`free_atom`, `xyz`, `force_free_atom`, `force_xyz`): its rows the
+coordinate moved, on the axes the eigenvectors run over, its columns two
+axes of their own — the free atom the force acts on and the force's
+component, $H_{a\alpha,b\beta} = -\partial F_{b\beta}/\partial R_{a\alpha}$ —
+because over one axis twice xarray warns that it does not support it, and a
+selection takes both at once — `.sel(free_atom=3)` gives the diagonal entry,
+not atom 3's row (measured with xarray 2026.7.0)
+([`model/datafiles.md`](?doc=model/datafiles.md) § 2a); its unit
+`Eh/bohr^2`, a row of § 2c there.
 A group of its own, so the probe's group, `/modes/electronic_structure`,
 inherits no temperature axis, and no axis named `element` shadows
 `/structure`'s per-atom element ([`model/datafiles.md`](?doc=model/datafiles.md)
@@ -4049,6 +4178,8 @@ w = m.bind(states.thermal(temperature_k=77.0)).weights_at(f.q_amu12_ang[:, 0])  
 
 m.with_frequency(1517.0)                    # Q_zp, u_zp and every spread at a frequency given
 v.mode(7), v.displaced({7: 0.12, 9: -0.05}), v.with_frequency_scale(0.96)
+vd = v.with_masses({3: 2.01410177812})     # atom 3 (from 0, the user's order) a deuterium, the rest
+vd.mode(7).frequency_cm1, vd.mass_source    #   as they were: every mode diagonalised again (below)
 snaps = (v.motion(states.thermal(temperature_k=300.0)).with_mode(7, states.level(1))
          .sample(64, seed=1, antithetic=True))
 snaps.standard_error(values), snaps.parts(values)    # values one per frame, frame 0 first
@@ -4077,14 +4208,21 @@ mode shares — `free_atom_idxs`, every atom's `masses_amu` and element
 (`element_symbols`, its species label's name, `Structure.chemical_symbols`),
 `positions_ang`, the record's temperature, the labels, regions and the
 modes' temperatures, the structure the result states (`v.structure`), the
-path read, as given (`v.read_path`) — and its modes, each a
+path read, as given (`v.read_path`), the force constants the result stores
+(`v.hessian_eh_per_bohr2`, `None` for a result that stores none), the
+axes its engine computed on (`v.engine_axis_kinds` — a cluster's for PySCF)
+and the box where one repeats (`v.engine_cell_ang`), the reader's one
+answer (`spectra.results.computed_on`, `cell.engine_axis_kinds`), which
+`with_masses` diagonalises with — and its
+modes, each a
 `vibration.Mode` — its number, frequency, imaginary flag and
 `eigenvector_canonical_per_amu12` (a row per free atom), the shared fields
 reached through its vibration (`m.vibration`, `m.masses_amu`, …), the
 pattern over every atom (`eigenvector_canonical_over_atoms_per_amu12`, held
 rows zero) — with `displacement`, `coordinate`, `oscillator`, `bind`,
 `with_frequency` and `zero_point_*`; and on the `Vibration`, `mode(n)`,
-`displaced({...})`, `with_frequency_scale(...)` and `motion(...)`. **What `v`,
+`displaced({...})`, `with_frequency_scale(...)`, `with_masses({...})` and
+`motion(...)`. **What `v`,
 `m` and a bound `d` answer, field by field, is
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1's and
 § 2's** — one home; the molecule's motion and its snapshots, their rules the
@@ -4130,7 +4268,8 @@ image across a repeating axis); `v.bond_zero_point_widths_ang`, each bond's
 zero-point width; `m.bond_change_per_q_per_amu12`, each bond's change per
 unit $Q$; `m.bond_stretches(q)`, each bond at the coordinate `q` (one number
 or a list of them, a frame each), split and said, as § 4.1 there states.
-`with_masses` is still to come (§ 9 item 3). **A mode's state — a
+**The modes at other masses**, `v.with_masses({...})`, are the entry below.
+**A mode's state — a
 chain or a distribution — and which call takes the record's temperature**
 are [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2's, and
 what each release changes in a built call is its row in
@@ -4143,6 +4282,152 @@ a temperature or a state the record does not hold is derived by the same
 module. **Every temperature is explicit** (§ 9 item 6). `read_spectra_data`
 stays the whole result as data; frames from the modes are the motion
 toolkit's ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)).
+
+##### `v.with_masses(masses)` — the modes at other masses *(the user's decision of 2026-11-22, § 9 item 3; built 2.91.0)*
+
+**What it is.** The same molecule with other isotopes on some of its atoms:
+the vibration at the masses given, every mode diagonalised again from the
+force constants the result stores — the frequencies, the patterns, and
+every quantity a mode derives from them. Within the Born–Oppenheimer
+approximation the force constants do not depend on the nuclei's masses
+([`science/normal-modes.md`](?doc=science/normal-modes.md) § 3.2a), so the
+result's block is the isotopologue's too. A view: nothing is written.
+
+**Its argument.** `masses`, a mapping from an atom's index — from 0, in the
+user's order, the index every door of the result uses — to its mass in amu,
+`{3: 2.01410177812}`. Every atom not named keeps the mass it has: the
+result's own, or one an earlier `with_masses` gave, so two calls compound as
+two frequency scales do. Any atom may be named, a held one too. **One form**:
+every atom of an element is one line of the script,
+`{i: 2.01410177812 for i, e in enumerate(v.element_symbols) if e == "H"}`.
+The mass is the person's number — molbuilder keeps no table of isotopes;
+the deuterium atom is 2.01410177812 amu, the protium atom 1.00782503223 amu
+(NIST, *Atomic Weights and Isotopic Compositions*, read 2026-11-28), and
+the standard atomic weight the result states for hydrogen 1.008.
+
+**Its equation** — the one harmonic path's (§ 4.5) at the new masses $m'$:
+
+$$
+D'_{AA} = M'^{-1/2}_A\,H_{AA}\,M'^{-1/2}_A ,
+\qquad
+P'D'_{AA}P'\,e'_\nu = \omega'^2_\nu\,e'_\nu ,
+\qquad
+\mathbf L'_\nu = M'^{-1/2}_A\,e'_\nu ,
+\quad \sum_{A} m'_A\,\lvert\mathbf L'_{\nu,A}\rvert^2 = 1 ,
+$$
+
+$H_{AA}$ the result's force constants over the free atoms, $M'_A$ the free
+atoms' new masses three times each on the diagonal, and $P'$ the projection
+onto the complement of the whole-body motions the held geometry permits —
+the same motions as the run's, built from the geometry alone (§ 4.5),
+their complement taken in the new masses' metric. A held atom's mass is in
+neither: the partial Hessian holds it still, as an infinitely heavy atom is
+([`science/normal-modes.md`](?doc=science/normal-modes.md) § 3).
+
+**What it does, in the code's order:**
+
+```text
+with_masses(masses):
+    refuse  masses that are not a mapping {atom index: mass}
+    refuse  an index that is not an atom of the vibration -- a whole number (oscillator._whole: never
+            True/False), at most n_atoms − 1
+    refuse  a mass that is not one positive finite number
+    refuse  v.modes empty -- "the result holds no modes yet -- its vibration is still running, or
+            stopped before its force constants"                       # nothing to diagonalise
+    m' = v.masses_amu, each atom named at its mass                    # every other keeps its own
+    if m'[free] == v.masses_amu[free]:     # THE ONE RULE of "at other masses": no free atom's mass differs
+        modes = v.modes, as they are       #   -- only held atoms', or the masses they have: probe and all
+    else:
+        refuse  v.hessian_eh_per_bohr2 is None -- "the result stores no force constants: it was
+                written before molbuilder 2.91.0 kept them -- run the vibration again"
+        refuse  v.engine_axis_kinds is None -- no axes its engine computed on
+        refuse  v.engine_cell_ang is None where an axis of v.engine_axis_kinds repeats -- no box
+        λ, L, _ = normal_modes.modes_of_block(v.hessian_eh_per_bohr2, free, m', v.positions_ang,
+                                              v.engine_axis_kinds, cell)
+                  # the path on a stored block: H[free, free] = the block, (a, α, b, β) → (a, b, α, β),
+                  # every other atom held (§ 4.5); cell: v.engine_cell_ang (the reader's box, None
+                  # where no axis repeats)
+        ν = normal_modes.frequencies_cm1(λ)                                   # sign(λ)·√|λ|·5140.487…
+        modes = mode k + 1: its pattern L_k, its frequency ν_k, imaginary where ν_k < 0
+                (vibration.is_imaginary), no probe
+        then set at the vibration's scale s = v.frequency_scale by Vibration._at_total, the one place
+                a scale is set: each frequency s·ν_k, ν_k kept beside it where s ≠ 1
+    return v with masses_amu = m', modes   # result_masses_amu kept; masses_given_amu each atom whose
+                                           #   m' is not v.result_masses_amu, with its mass
+```
+
+**What it returns.** A `Vibration`, as `with_frequency_scale` does —
+everything the result's has: the structure, the free atoms, the geometry,
+the bonds, the record's temperature, the modes' temperatures, the run and
+the result's sha256, at the frequency scale it had — at the masses given
+(`masses_amu`), the result's own kept beside them (`result_masses_amu`), and
+saying which: `masses_given_amu`, each atom whose mass is not the result's,
+with its mass in amu (`{}` at the result's own; an atom given its own mass
+again — the result's, exactly — not listed), and `mass_source`, the same in
+words — *standard atomic weights but atom index 3 (H) 2.01410177812 amu*
+(`standard atomic weights` for the result's own, the words a frame set's
+row states, [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
+§ 5.1). Each mode's frequency, pattern, $Q_{\mathrm{zp}}$, $u_{\mathrm{zp}}$,
+shares of the motion, largest zero-point move, reduced mass and force
+constant, spreads and quanta at the modes' temperatures, and each bond's
+change and width are the new modes', by the definitions of § 3 — Gaussian's
+per-mode force constant $\mu\omega^2$ (§ 3) among them, which follows the
+masses as its reduced mass and frequency do (on the road's H₂, 11.2837
+mdyn/Å for H₂ and D₂ alike, 10.1579 for HD) while the block, the bond's own
+constant, is the same in all three: every call
+of `m` and `v` above works on it, `motion`, `bind` and the frame-set writer
+among them. Two things it does not carry: **the probe**, where a free
+atom's mass changes — its nodes were placed along the run's own modes, so
+a mode at other masses has none (`m.probe` is `None`); where no free atom's
+mass changes — held atoms' alone, or an atom given the mass it has — the
+modes are kept, probe and all; and **a mode's number
+across masses** — modes are
+numbered by ascending frequency, so the isotopologue's mode 7 need not be
+the pattern of the result's mode 7. Each mode's sign, and within a
+degenerate set its turn among the set, are the eigensolver's, as for any
+diagonalisation. **No strength and no thermochemistry at other masses**
+(§ 9 item 3): the infrared and Raman strengths and the thermochemistry are
+the result's, at its own masses: a `Vibration` holds neither, and the views
+`infrared_view` and `raman_view` take the result as it was run.
+
+**It refuses**, by name: masses that are not a mapping; an index that is
+not an atom of the vibration; a mass that is not a positive finite number;
+a result that holds no modes yet — a run still going, or stopped before its
+force constants — in words of its own (above);
+a result that stores no force constants, where a free atom's mass changes
+(the words above — the user's *"isotopes refused"* for a result written
+before them, § 6.1); a vibration built by hand that holds force constants
+and states no axes its engine computed on (`engine_axis_kinds`), or no box
+(`engine_cell_ang`) where one of those axes repeats.
+
+**Example** — the road's H₂ (both atoms free; PySCF, 4358.83 cm⁻¹) and its
+isotopologues, HD at 3775.45 and D₂ at 3083.61 cm⁻¹. Every output below was
+printed by molbuilder 2.91.0 running the block on that result; the ratios
+are the closed form's ([`science/normal-modes.md`](?doc=science/normal-modes.md)
+§ 3.2a), whatever H₂'s own frequency is:
+
+```python
+>>> from molbuilder.postprocess import vibration
+>>> v = vibration("01_freq/run-0")
+>>> v.mass_source
+'standard atomic weights'
+>>> D = 2.01410177812                                    # the deuterium atom, amu
+>>> hd, d2 = v.with_masses({1: D}), v.with_masses({0: D, 1: D})
+>>> hd.mass_source
+'standard atomic weights but atom index 1 (H) 2.01410177812 amu'
+>>> round(hd.mode(1).frequency_cm1 / v.mode(1).frequency_cm1, 6)    # sqrt(mu_H2 / mu_HD)
+0.866161
+>>> round(d2.mode(1).frequency_cm1 / v.mode(1).frequency_cm1, 6)    # sqrt(mu_H2 / mu_D2)
+0.70744
+>>> [round(s, 4) for s in hd.mode(1).motion_share.tolist()]   # m_D / (m_H + m_D), m_H / (m_H + m_D)
+[0.6665, 0.3335]
+>>> hd.mode(1).probe is None
+True
+>>> v.with_masses({0: "D"})
+Traceback (most recent call last):
+  ...
+ValueError: a mass is one positive number, in amu -- not 'D' for atom index 0 (H)
+```
 
 #### 7. How it is validated *(the user, 2026-11-22)*
 
@@ -4199,12 +4484,84 @@ torsion's O–H stretch against its width said, the C–O stretch silent;
 `tests/test_spectrum_results_e2e.py` — a real PySCF water's probe: its
 nodes the rule's, the bend's harmonicity ≈ 1, the antisymmetric stretch
 marked `noise`, the load door's view, a stored average its energies
-contradict refused, schema 15 and `@11` read or refused by their probe;
+contradict refused, schema 15 and `@11` read or refused by their probe
+(`test_an_older_file_reads_with_no_force_constants_and_isotopes_refused`, a
+row each, beside 16 and `@12`, a probed result among them);
 `tests/test_vibration_mechanics_e2e.py` — a real PySCF H₂, from both of its
 files, the record's temperature among them, its stored mechanics held to
 CODATA; a file its own inputs contradict refused (one example, a share), the
 file's own temperatures kept and read, a mean quanta one unit away in its
 last place read.
+
+**The force constants and the modes at other masses** (§ 9 item 3) — each
+expectation from the science and the masses NIST lists, never from
+molbuilder's constants; each new one seen failing on the release before or
+on a mutant of this one:
+
+- `tests/test_vibration_mechanics.py`, no engine — a spring between two
+  masses through the one path, then `with_masses`: H₂ at the standard 1.008
+  to HD and D₂, each frequency $\sqrt{\mu/\mu'}$ of H₂'s (0.866161,
+  0.707440), each atom's share of the stretch $m_B/(m_A + m_B)$,
+  $Q_{\mathrm{zp}}$ at $(\mu'/\mu)^{1/4}$ of H₂'s, and $\sum m'\lvert\mathbf L'\rvert^2 = 1$;
+  one atom held — its mass changed, every mode the vibration's own and the
+  masses and `mass_source` saying it; the free atom's changed, the frequency
+  at $\sqrt{m/m'}$; every free atom's mass times one factor $s$, every
+  frequency and pattern over $\sqrt s$, at the vibration's scale kept;
+  **the Teller–Redlich product rule** on a water of three springs at rest
+  (its Hessian exactly unchanged by a slide or a turn):
+  $\prod\tilde\nu'^2/\prod\tilde\nu^2 = \prod_A(m_A/m'_A)^3\,(M'/M)^3\,I'_1I'_2I'_3/I_1I_2I_3$
+  for D₂O and HOD — measured on this design's arithmetic to $7\cdot10^{-15}$
+  — which only a path taking the whole-body motions' complement in the new
+  masses' metric meets; two calls compounding, the masses and their words
+  both; a result with no force constants keeping its modes where only a
+  held atom's mass changes, refusing a free atom's in the run-again words;
+  a result with no modes yet refused in words of its own; an atom given its
+  own mass again at the result's masses, unlisted, its modes kept; masses
+  that are no mapping, a mass that is no number, an index that is no whole
+  number and one past the atoms refused by name (a row each); and, unchanged,
+  the removed motions' span on every geometry of the rank's table
+  (`tests/spectra/test_normal_modes.py`), which holds the null space's
+  change of 2.91.0 to the answer it gave before;
+- `tests/test_vibration_mechanics_e2e.py` — a real PySCF H₂, from both of
+  its files: HD and D₂ from its own stored block at $\sqrt{\mu/\mu'}$ of
+  its own frequency — a block stored in another unit or layout misses; its
+  result reads, so its modes are its block's at its masses (the round trip,
+  on every read), and a copy whose block is scaled by $1 + 10r$ (1.00001)
+  is refused, naming its mode and both frequencies;
+- `tests/test_spectrum_results_e2e.py` — every real run's result it reads
+  passes the check on read (the round trip); its data file gives the block
+  back (the file's round trip); the road's CO₂, its bend pair turned by
+  0.6 rad within itself and a stretch's sign flipped, reads; the SIESTA
+  CO₂'s result and the probed PySCF water's written as schema 16, the CO₂'s
+  as 15, each data file as `@12` or `@11` — as those versions state them,
+  the JSON without the key, the data file without the variable or its two
+  axes — open, the probed water with its probe: the reader, the load door
+  and `vibration` read them, their modes as stored, and `with_masses` on
+  each is refused in the run-again words; the probed water's hydrogen made
+  deuterium leaves no mode with a probe, and given its own mass keeps every
+  probe;
+- `tests/test_siesta_vibration_e2e.py` — the road's CO₂ with its carbon held
+  (listed O O C, the held-first copy a cycle of it, its relaxed geometry
+  asymmetric): its result reads, so its stored block is the one its modes
+  came from; both oxygens at ¹⁸O (17.99915961286 amu), every frequency at
+  $\sqrt{15.999/17.99916} = 0.942802$ of the result's — one factor on every
+  free atom, the masses set by the user's index on the user's atoms, on a
+  real engine's block; a tilted H₂ in a
+  cell repeating along z, nothing held: its result reads with the cell's
+  axes and box (the three slides and the turn about z removed), and both
+  atoms deuterium scale both modes by one root;
+- `tests/test_vibration_frames.py` — a mode's own set written from
+  `v.with_masses(...)` states the atoms and masses in `mass_source` and its
+  mass channel; read back with the run's vibration, it is bound to the mode
+  at the set's masses, its frequency the set's `frequency_cm1`; at other
+  masses and a scale, its `result_frequency_cm1` is the harmonic one at the
+  set's masses and each row's meaning says so, as a motion's
+  `set_apart_modes` does; a snapshot set at other masses read back on its
+  motion at those masses, a redraw giving the file's frames; a set whose
+  writer turned a degenerate pair otherwise — a snapshot set and a mode's
+  own — read back with the file's geometries, the frames made again said;
+  a mode's frequency one unit in the last place off this process's read as
+  the mode's own, no scale written again (vibration-frames § 5).
 
 #### 8. Its documents
 
@@ -4221,6 +4578,18 @@ transport calculation; invariant I16 and § 5.10 ① for the shares stored;
 [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md)
 given a diagram and an `outermost_move` example (its sections on the
 zero-point fields, the states, frame sets and `reaveraged` written, 2.81–2.85).
+The force constants and the modes at other masses (§ 9 item 3): § 4.1's
+Phase 2, § 4.5, § 5.5's pseudocode, § 6.1–§ 6.8, § 6.10.5 and § 6 here; science
+[`normal-modes.md`](?doc=science/normal-modes.md) § 3.2a; the data file's
+table and its two axes and one unit
+([`model/datafiles.md`](?doc=model/datafiles.md) § 2a, § 2c, § 9.2); the
+result's row of [`execution/job-contracts.md`](?doc=execution/job-contracts.md)
+§ 6.1; what `v` answers and a frame set's masses
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1,
+§ 5, § 5.1); the person's guide
+([`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md)
+§ 1, § 2a: `with_masses` and the stored force constants); the changelog's
+row at the build.
 
 #### 9. The user's decisions *(2026-11-22)*
 
@@ -4250,7 +4619,28 @@ zero-point fields, the states, frame sets and `reaveraged` written, 2.81–2.85)
 3. **Isotopes**. **Decided** (the user, 2026-11-22): the result stores the
    force constants over the free atoms, on both engines, and
    `postprocess.vibration`'s `with_masses` recomputes the modes, $Q_{\mathrm{zp}}$
-   and every per-mode quantity for other masses.
+   and every per-mode quantity for other masses. **Decided** (the user,
+   2026-11-28: *"Read them, isotopes refused"*): a result written before the
+   force constants were stored opens as before, `with_masses` on it refused
+   by name (§ 6.1). **Designed** (2026-11-28): the block, its check on read
+   and the versions (§ 4.5, § 6.1, § 6.2, § 6.6), `with_masses` (§ 6), the
+   science ([`science/normal-modes.md`](?doc=science/normal-modes.md)
+   § 3.2a), a frame set at other masses
+   ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1,
+   § 5). The block is $(3N_{\mathrm{free}})^2$ numbers: 81 for a free water,
+   3.3 KB of the JSON; 90,000 for 100 free atoms, 3.5 MB, beside the 10.7 MB
+   the modes' own arrays take there (the JSON as the writer indents it,
+   measured on arrays of these shapes; the data file 8 bytes a number before
+   its compression, 648 B and 720 KB). **Decided** (the user, 2026-11-28):
+   **no strength at other masses** — *"nobody gives a … to the intensity
+   when different mass is there … none of it would be accurate anyway"*: an
+   infrared or Raman strength is the result's, at its own masses, and a
+   `Vibration` at other masses carries none, only its modes — the
+   frequencies, the patterns, $Q_{\mathrm{zp}}$, $u_{\mathrm{zp}}$ and every
+   mechanical number that follows from a frequency, a pattern and the
+   masses; **and no
+   thermochemistry at other masses** — *"Leave it out"*: the result's
+   thermochemistry stays at its own masses, said in the manual (§ 6).
 4. **SIESTA's Raman step**. **Decided** (the user, 2026-11-22, both):
    (i) the step is a choice — the force-constant run's own step, today's
    (2026-10-24), or a fraction of each mode's zero-point width — stated in
@@ -4292,8 +4682,8 @@ Each names where it holds and what pins it.
 | # | invariant | where it holds | pinned by |
 |---|---|---|---|
 | I1 | **One derivation of the surviving motions** (R1): `rigid_motions` is the only place $n_{\mathrm{rigid}}$ is computed; no call site tabulates it, branches on `len(F)`, or asks whether a molecule is straight | `spectra/normal_modes.py`; the deck imports it; the count said before a run is `normal_modes.mode_count`, asked through `validation.spectra.modes_of` by both preflights, prep's size line and the Methods text; the SIESTA finish calls it | `tests/spectra/test_normal_modes.py` (every row of the science § 7 table, three mutations each); review |
-| I2 | **One harmonic path** (R3, R4): both engines hand `vibrational_modes` the block, the masses and the geometry; there is no free-molecule branch and no engine branch after the block | the PySCF deck (imported from `mb_pyscf.pyz`), `spectra/vibrational_analysis.py` (the SIESTA finish) | the rank gate against PySCF on free molecules; the held-water and H₂ end-to-end runs |
-| I3 | **One mass convention, stated once**: isotope-averaged masses, decided at prep by `chemistry.atomic_mass` and written into the deck — the PySCF deck's `MASSES_AMU`, which the deck checks against the masses PySCF's own routines use and refuses to run on a difference; the SIESTA deck's `vibration` block, which the finish reads — weighted by, and stated in the result (`equilibrium.masses_amu`); $\sum m\lvert L\rvert^2 = 1$ in amu; one wavenumber constant derived from its parts — one table for both engines, so their masses cannot come from two | `chemistry.atomic_mass`, the two deck renderers, `constants.CM1_PER_SQRT_HARTREE_BOHR2_AMU` | the BDT pair (C–H stretches equal to 0.001 cm⁻¹ free vs held); the end-to-end runs, SIESTA's and PySCF's, read the result's masses and every mode's $\sum m\lvert L\rvert^2 = 1$ in them |
+| I2 | **One harmonic path** (R3, R4): both engines hand `vibrational_modes` the block, the masses and the geometry; there is no free-molecule branch and no engine branch after the block. From v17 the result keeps that block, and the path runs on it again only through the same function: the reader's check at the result's masses, and `with_masses` at others (§ 4.5) | the PySCF deck (imported from `mb_pyscf.pyz`), `spectra/vibrational_analysis.py` (the SIESTA finish), the reader's check (`spectra/derived.py`), `Vibration.with_masses` | the rank gate against PySCF on free molecules; the held-water and H₂ end-to-end runs; the real runs' results reading (the round trip), and their isotopologues against the closed forms (§ 6.11 § 7) |
+| I3 | **One mass convention, stated once**: isotope-averaged masses, decided at prep by `chemistry.atomic_mass` and written into the deck — the PySCF deck's `MASSES_AMU`, which the deck checks against the masses PySCF's own routines use and refuses to run on a difference; the SIESTA deck's `vibration` block, which the finish reads — weighted by, and stated in the result (`equilibrium.masses_amu`); $\sum m\lvert L\rvert^2 = 1$ in amu; one wavenumber constant derived from its parts — one table for both engines, so their masses cannot come from two. Other masses are a view the person asks after the run (`with_masses`, § 6.11 § 6), stated wherever it travels (`mass_source`) and never written into the result | `chemistry.atomic_mass`, the two deck renderers, `constants.CM1_PER_SQRT_HARTREE_BOHR2_AMU` | the BDT pair (C–H stretches equal to 0.001 cm⁻¹ free vs held); the end-to-end runs, SIESTA's and PySCF's, read the result's masses and every mode's $\sum m\lvert L\rvert^2 = 1$ in them |
 | I4 | **The Hessian is over the free atoms**, and the run says so (R8): `hessian_scope`, `n_atoms_in_hessian`, `hessian_density_fit` | `spectra/pyscf_vibration.dipole_derivatives`; the FC range on SIESTA | the free-atom-block check in `tests/test_vibration_e2e.py`; `tests/test_siesta_vibration_deck.py` |
 | I5 | **Stationarity is judged on the free atoms** (R5), and the number is recorded beside the all-atom one | `_vib_gradient_check`; the relax callback | the held-water run's `relaxation` block |
 | I6 | **The held set has one source** — the structure's `frozen_atoms` region — and reaches every phase from it: the PySCF `$freeze` file, the free-atom Hessian, the SIESTA `Geometry.Constraints` and FC range | `VibrationConfigView.frozen_indices`; `fc_facts` | `tests/test_vibration_render_gate.py`; the wrapper's constraint banner reads the deck's one spelling |
@@ -4306,7 +4696,7 @@ Each names where it holds and what pins it.
 | I13 | **The Methods paragraph is composed once**, route-neutral before the run, the route added at load; the count it states is R2's, and the level of theory `is_dft`'s | `spectra/methods.py`, `_loaded` in `web/blueprints/spectra.py` | `tests/spectra/test_methods.py`; the IR-only and solvated runs assert the text; `tests/data/the_deck.toml` the level of theory |
 | I14 | **Absent is never zero** in the file, on both engines; the equilibrium energy subgroup travels whole or not at all | `SpectraResults.__post_init__`, `spectra/vibrational_analysis.py` | `tests/test_spectrum_results_e2e.py`, on both engines' runs |
 | I15 | **One structure**: the result states its structure through the one serialiser (`Structure.to_dict(view=False)`), each writer building it from what its deck already carries once (§ 6.10.1) — never a hash of a structure kept elsewhere | `spectra/pyscf_vibration.py`, `spectra/siesta_vibration.py` | review; the reader checks the structure against the result's own count, coordinates and held list (§ 6.7) |
-| I16 | **The derived per-mode values are written by one function, beside what they come from, on both engines, and checked on read** — the classes, the zero-point amplitude and displacement, and from v15 each mode's mechanics (§ 6.11 § 3), and from v16 a probed mode's nodes, weights, average, shift and marks (§ 6.11 § 4); the element shares a view over the per-atom shares the result states (§ 6.6) | `spectra/derived.py`, `SpectraResults` (the check), `_loaded` | `tests/spectra/test_activity.py`, `test_motion_share.py`; the probe's derived values `test_vibration_mechanics.py`, and a stored average its energies contradict refused, `test_spectrum_results_e2e.py`; the end-to-end runs read them from each engine's file |
+| I16 | **The derived per-mode values are written by one function, beside what they come from, on both engines, and checked on read** — the classes, the zero-point amplitude and displacement, and from v15 each mode's mechanics (§ 6.11 § 3), and from v16 a probed mode's nodes, weights, average, shift and marks (§ 6.11 § 4), and from v17 the modes themselves against the force constants at the result's masses (§ 6.6); the element shares a view over the per-atom shares the result states (§ 6.6) | `spectra/derived.py`, `SpectraResults` (the check), `_loaded` | `tests/spectra/test_activity.py`, `test_motion_share.py`; the probe's derived values `test_vibration_mechanics.py`, and a stored average its energies contradict refused, `test_spectrum_results_e2e.py`; the end-to-end runs read them from each engine's file |
 | I17 | **Every catalogue citation resolves** in `science/references.bib`, and every key the prose cites is an entry | the catalogue-refs test | `tests/spectra/test_methods.py` |
 | I18 | **No second producer**: a deck is written by `prep` from a description, through `spec_for`; there is no engine verb and the tab renders nothing | [`engines/pyscf.md`](?doc=engines/pyscf.md) § 1 | review |
 | I19 | **A vibration's topic is the kind table's** (`spectrum/`), as every run topic is its kind's; nothing places or refuses a calculation by its folder | `kind_table.toml`, `projects.py` | review |
@@ -4325,14 +4715,14 @@ Each names where it holds and what pins it.
 
 | file | role |
 |---|---|
-| `molbuilder/spectra/normal_modes.py` | `rigid_motions`, `vibrational_modes`, `vibrational_thermo`, `vibrational_thermo_grid`, `thermo_block`, `vibrational_only_thermo`, `THERMO_GRID_K`, `MODE_TEMPERATURES_BELOW_GRID_K`, `mode_temperatures` — the one harmonic path, the thermo sums and the vibrational-only block both routes write, and the modes' temperatures' one door (§ 6.6); travels in both bundles, `mb_pyscf.pyz` and `mb_vibration.pyz` |
+| `molbuilder/spectra/normal_modes.py` | `rigid_motions`, `vibrational_modes`, the force constants' layout both ways, the path on a stored block — which the reader's check and `Vibration.with_masses` ask — and a stored frequency's eigenvalue (`free_block`, `over_atoms`, `modes_of_block`, `eigenvalues_of`, § 6.2, § 6.6, § 6.11 § 6), `vibrational_thermo`, `vibrational_thermo_grid`, `thermo_block`, `vibrational_only_thermo`, `THERMO_GRID_K`, `MODE_TEMPERATURES_BELOW_GRID_K`, `mode_temperatures` — the one harmonic path, the thermo sums and the vibrational-only block both routes write, and the modes' temperatures' one door (§ 6.6); travels in both bundles, `mb_pyscf.pyz` and `mb_vibration.pyz` |
 | `molbuilder/spectra/pyscf_vibration.py` | `homo_index`, `mo_window`, `dipole_derivatives`, `as_numpy` — the PySCF route's rules, which the vibration script calls inside its run, imported from `mb_pyscf.pyz` |
-| `molbuilder/spectra/results.py` | `equilibrium_block`, `removed_motions_of`, `finite_or_none`, `SpectraResults`, `ModeData`, `ModeElectronicStructure`; the schema, the version it writes and the one it translates (`translated`); the reader's gates; the activity classes at serialisation; `atoms_weighted()`, each atom's element and mass as the modes weight it (the species label's name, `Structure.chemical_symbols`, no lookup; the mass the result states), the one reading the load door's shares, the derived values' masses, the free atoms' infrared, a displacement sweep's mode matching and `vibration()` ask; the modes' temperatures the file states (`mode_temperatures_k`); `vibration()`, its modes as `vibration.Mode`s |
+| `molbuilder/spectra/results.py` | `equilibrium_block`, `removed_motions_of`, `finite_or_none`, `SpectraResults`, `ModeData`, `ModeElectronicStructure`; the schema, the version it writes and the two it translates (`translated`: 16, and 15 with no probe, read with no force constants); the force constants (`hessian_eh_per_bohr2`) and the axes the engine computed on (`computed_on`, `cell.engine_axis_kinds`, the host's) the reader's check is run with; the reader's gates; the activity classes at serialisation; `atoms_weighted()`, each atom's element and mass as the modes weight it (the species label's name, `Structure.chemical_symbols`, no lookup; the mass the result states), the one reading the load door's shares, the derived values' masses, the free atoms' infrared, a displacement sweep's mode matching and `vibration()` ask; the modes' temperatures the file states (`mode_temperatures_k`); `vibration()`, its modes as `vibration.Mode`s |
 | `molbuilder/oscillator.py`, `molbuilder/oscillator_state.py`, `molbuilder/distribution.py`, `molbuilder/sampling.py` | the generic tools ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1): one oscillator's mechanics and levels, a state built in steps, one coordinate's distribution, random streams and the statistics of arrays — all four in both bundles, beside `vibration.py` |
-| `molbuilder/vibration.py` | a harmonic mode's numbers (§ 6.11), on the oscillator's mechanics: the zero-point amplitude from any frequency, the mean quanta and spread, the mode's geometry (`mode_over_atoms`, `largest_move`, `q_for_largest_move`, `atom_moves`, `displaced`, `coordinate_of`), each atom's share of the motion and its sums (`motion_shares_of`, `shares_by`), the zero-point displacement and the largest zero-point move (`zero_point_displacement_ang`, `largest_zero_point_move_ang`), the reduced mass and force constant (`reduced_mass_amu`, `force_constant_mdyn_per_ang`), a mode's row of spreads and quanta and its names (`thermal_row`, `THERMAL_ROW_KEYS`), the imaginary flag and the projection of a derivative onto a mode (`is_imaginary`, `projected_on_mode`, § 6.11 § 2), a chain or a distribution bound to a mode — its draws, its own frames and the weights of frames placed elsewhere (`Mode.bind`, `ModeDistribution`, `Frames`, `weights_of_frames`), the probe's rule, its record's derived values and its views (`OFFERED_NODES`, `probe_rule`, `probe_average`, `probe_marks`, `Probe`, `Mode.probe`, § 6.11 § 4), `Mode`, `Vibration` (`mode`, `displaced`, `with_frequency_scale`, `motion`), the molecule's motion and its snapshots (`Motion`, `ModeSelection`, `Snapshots`, `Estimate`, `Parts`); asked by the result's derived values (`spectra/derived.py`), the SIESTA finish's analysis (`spectra/vibrational_analysis.py`) and the PySCF script, the free atoms' infrared (`spectra/infrared.py`), the frame-set maker, the SIESTA Raman phases, the load door, `SpectraResults.vibration` and `postprocess.vibration`; travels in both bundles, `mb_pyscf.pyz` and `mb_vibration.pyz` |
+| `molbuilder/vibration.py` | a harmonic mode's numbers (§ 6.11), on the oscillator's mechanics: the zero-point amplitude from any frequency, the mean quanta and spread, the mode's geometry (`mode_over_atoms`, `largest_move`, `q_for_largest_move`, `atom_moves`, `displaced`, `coordinate_of`), each atom's share of the motion and its sums (`motion_shares_of`, `shares_by`), the zero-point displacement and the largest zero-point move (`zero_point_displacement_ang`, `largest_zero_point_move_ang`), the reduced mass and force constant (`reduced_mass_amu`, `force_constant_mdyn_per_ang`), a mode's row of spreads and quanta and its names (`thermal_row`, `THERMAL_ROW_KEYS`), the imaginary flag and the projection of a derivative onto a mode (`is_imaginary`, `projected_on_mode`, § 6.11 § 2), a chain or a distribution bound to a mode — its draws, its own frames and the weights of frames placed elsewhere (`Mode.bind`, `ModeDistribution`, `Frames`, `weights_of_frames`), the probe's rule, its record's derived values and its views (`OFFERED_NODES`, `probe_rule`, `probe_average`, `probe_marks`, `Probe`, `Mode.probe`, § 6.11 § 4), `Mode`, `Vibration` (`mode`, `displaced`, `with_frequency_scale`, `with_masses` — the modes at other masses through the one harmonic path, `result_masses_amu`, `masses_given_amu`, `mass_source` — `motion`), the molecule's motion and its snapshots (`Motion`, `ModeSelection`, `Snapshots`, `Estimate`, `Parts`); asked by the result's derived values (`spectra/derived.py`), the SIESTA finish's analysis (`spectra/vibrational_analysis.py`) and the PySCF script, the free atoms' infrared (`spectra/infrared.py`), the frame-set maker, the SIESTA Raman phases, the load door, `SpectraResults.vibration` and `postprocess.vibration`; travels in both bundles, `mb_pyscf.pyz` and `mb_vibration.pyz` |
 | `molbuilder/spectra/result_keys.py` | the result's keys, each block's, and what a writer states of each (`WRITTEN_KEYS`) — the reader's refusal and the data file's load check (§ 6.10.5) |
 | `molbuilder/spectra/activity.py` | the active/inactive decision per channel (§ 6.6); travels in both bundles |
-| `molbuilder/spectra/derived.py` | the derived values a result states — each mode's activity classes, zero-point amplitude and displacement (v7), its share of the motion per free atom, largest zero-point move, reduced mass and force constant, and the `modes_thermal` block at the modes' temperatures (v15), and a probed mode's nodes and weights, the levels' average and shift and the marks (v16, `vibration.PROBE_DERIVED_KEYS`) — stated once for both writers and the reader's check, each composed by `vibration`; a block's stated list read one way (`stated_temperatures`), a block that is not one or states a key outside a mode's thermal row's refused (§ 6.7); the masses the file states (`free_masses_of`); the check's tolerance and its floor (`DERIVED_RTOL`, `DERIVED_FLOOR`, § 6.7) (§ 6.6, § 6.11 § 3); travels in both bundles |
+| `molbuilder/spectra/derived.py` | the derived values a result states — each mode's activity classes, zero-point amplitude and displacement (v7), its share of the motion per free atom, largest zero-point move, reduced mass and force constant, and the `modes_thermal` block at the modes' temperatures (v15), and a probed mode's nodes and weights, the levels' average and shift and the marks (v16, `vibration.PROBE_DERIVED_KEYS`), and the modes against the force constants the result stores (v17, `modes_disagreements`: the one harmonic path at the result's masses, § 6.6) — stated once for both writers and the reader's check, each composed by `vibration`; a block's stated list read one way (`stated_temperatures`), a block that is not one or states a key outside a mode's thermal row's refused (§ 6.7); the masses the file states (`free_masses_of`); the check's tolerance and its floor (`DERIVED_RTOL`, `DERIVED_FLOOR`, § 6.7) (§ 6.6, § 6.11 § 3); the one rule of two frequencies (`eigenvalues_agree`, § 6.6), which a frame set read back at other masses asks too ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5); travels in both bundles |
 | `molbuilder/spectra/selection.py` | the mode selectors and the window (§ 4.8) — and a motion's mode selection's window (`vibration.ModeSelection`); travels as `mode_selection` |
 | `molbuilder/spectra/methods.py` | `render_methods_md`, `with_ir_route`, `extract_citation_keys` (§ 4.10); `siesta_methods_text`, the force-constant route's paragraph (§ 5.5), and its Raman sentence, `siesta_raman_sentence`; the views' sentences at load, `with_infrared_view` and `with_raman_view` (§ 5.10 ②, § 5.11 § 10) |
 | `molbuilder/spectra/infrared.py` | the free atoms' infrared from the run's charges, or a PySCF result's from its dipole change — `infrared_view_of`, the one door, over `infrared_view` and `dipole_view`; `read_ask` (§ 5.10 ②) |
@@ -4489,7 +4879,7 @@ only; the δ-convergence comparison run with a mesh rung beside it
 | `tests/test_vibration_e2e.py` · `tests/test_displacement_sweep.py` | matching by shape on free water made on the road (atoms of unequal mass): a rank swap found, a mixed pair's overlap the mass-weighted cosine; a PySCF vibration refused by `summarize task` on the road |
 | `tests/data/the_deck.toml` · `tests/test_vibration_render_gate.py` | the deck runs the science gate; an unknown engine class is refused |
 | `tests/test_every_form_field_reaches_the_deck.py` | every offered parameter changes what the engine runs |
-| `tests/test_spectrum_results_e2e.py` | what a real run's file holds and the load door serves, on each state a run leaves; the round trip; the free-atom invariant; a file of another version refused by that version with the way on — the result, older and later, through the load door, its data file and the optical calls' file through the script's readers — and schema 15 and `@11` read as 16 with no probe, refused with one; the probe at the nodes on a real water (§ 6.11 § 7), its panel and table reading the served view |
+| `tests/test_spectrum_results_e2e.py` | what a real run's file holds and the load door serves, on each state a run leaves; the round trip; the free-atom invariant; a file of another version refused by that version with the way on — the result, older and later, through the load door, its data file and the optical calls' file through the script's readers — and schema 16 and `@12` read as 17 with no force constants, schema 15 and `@11` the same with no probe and refused with one, `with_masses` on each refused; the probe at the nodes on a real water (§ 6.11 § 7), its panel and table reading the served view |
 | `tests/test_vibration_mechanics.py` · `test_vibration_mechanics_e2e.py` | a mode's mechanics and the probe's views against the science's closed forms and CODATA, and a real PySCF H₂ end to end (§ 6.11 § 7) |
 | `tests/spectra/test_activity.py` · `test_motion_share.py` · `test_selection.py` · `test_methods.py` · `test_config.py` · `test_blueprint.py` | the derived classes; the element shares; the selector's four rules -- the one the script imports; the prose, its citations and the provenance rows of § 6.4; the defaults; the page and the door's refusals |
 | `tests/spectra/test_spectrumchart_*.py` · `tests/test_vibrationview_*_js.py` · `test_spectra_transition_js.py` · `test_the_viewers_follow_a_real_run_e2e.py` · `test_spectra_no_spectrum_sentence_e2e.py` · `test_task_setup_tab.py` · `test_spectrum_form_e2e.py` | the chart's maths, seal and box — the mode positions among them, several modes with an imaginary one, and the switch to heights when strengths land; the animation's maths and mount; the viewer's state; the phase indicator; the sentence where no strength is drawn; the send flow, and `dispersion = "none"` reaching the deck as no correction; the form's locks, at load and on each change, and every finding its live check returns drawn on the page |

@@ -93,6 +93,7 @@ from .script_input import (BIBLIOGRAPHY_NAME, CONFIG_NAME, METHODS_NAME,
                            RESULT_VERSION_NAME, RUNTIME_NAME, WORDS_NAME)
 from ..runfiles import PYSCF_BUNDLE
 from ..spectra.methods import frequency_range_words
+from ..spectra.result_keys import FORCE_CONSTANTS_KEY
 from ..spectra.results import (PHASE_COMPLETE, PHASE_EMPTY,
                                PHASE_NOT_REQUESTED, PHASE_RUNNING,
                                ROUTE_FINITE_DIFFERENCE, ROUTE_NONE,
@@ -955,6 +956,11 @@ def _emit_hessian_block(cfg: "VibrationConfigView") -> List[str]:
     out.append("# a mode list of 3*N_FREE - N_RIGID is complete and what the")
     out.append("# difference was.")
     out.append("state['removed_motions'] = _mb_removed_motions_of(RIGID_PATTERNS)")
+    out.append("# THE FORCE CONSTANTS the modes were diagonalised from, as handed to")
+    out.append("# the one path -- the free-free block, (n_free, 3, n_free, 3) in")
+    out.append("# Hartree / Bohr^2 -- so a reader checks the modes against them and")
+    out.append("# finds the modes at other masses (engines/vibration.md 6.2, 6.11 6).")
+    out.append(f"state[{FORCE_CONSTANTS_KEY!r}] = _mb_free_block(HESS, FREE_ATOM_IDXS).tolist()")
     out.append("state['phase_frequencies'] = PHASE_COMPLETE")
     out.append("_mb_write_spectra_payload(state, JSON_PATH)")
     out.append("print(f'Phase 2 done: {len(modes_payload)} modes; "

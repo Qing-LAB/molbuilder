@@ -965,7 +965,16 @@ These are the durable patterns — follow them and the e2e tests stay stable:
   and no work goes into them — save the files the user dropped at 2.87.0
   ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1, the
   one list), each refused by name, which a test holds by stating the version
-  it is refused at. One exception, the user's choice at 2.81.1's
+  it is refused at — and the vibration results the user chose to read
+  (*"Read those without an old probe"*, 2026-11-27; *"Read them, isotopes
+  refused"*, 2026-11-28): a today's run written down as the older version
+  stated it — schema 16 and `@12` with no force constants, 15 and `@11`
+  with no probe, the JSON without the key and the data file without its
+  variable and two axes — and read, each with no force constants
+  (`tests/test_spectrum_results_e2e.py`,
+  `test_an_older_file_reads_with_no_force_constants_and_isotopes_refused`), the data
+  file's writer emptying its table of them for it
+  (`spectra.datafile.FORCE_CONSTANT_VARS`). One exception, the user's choice at 2.81.1's
   commit: `tests/test_row_units.py` hands today's doors a row an earlier
   molbuilder wrote — a count stating no unit, the one row no door makes now
   — to show the save, the download, the hand-over and the codec's write
@@ -981,7 +990,12 @@ These are the durable patterns — follow them and the e2e tests stay stable:
   pair's six decimals as a relaxation's does; `model_hydroxyl`, a hydroxyl
   hydrogen free on a held oxygen, its three modes the hydrogen's own moves
   along and across the bond, which the bond check's closed forms need;
-  `model_hydroxyl_across`, the same bond across a periodic cell's boundary);
+  `model_hydroxyl_across`, the same bond across a periodic cell's boundary;
+  `model_springs`, a molecule of springs at rest through the road's own
+  diagonalisation, carrying the force constants a result stores, which the
+  modes at other masses need: a spring's frequency at any masses is known
+  on paper, and the Teller–Redlich product rule is exact only for a block a
+  slide or a turn leaves unchanged, as a spring's at rest is);
   a real computed vibration's
   road — its run's folder read, a set written and read back — is the
   end-to-end's (`tests/test_vibration_mechanics_e2e.py`). The science's own
@@ -1224,7 +1238,9 @@ deliberately not installed there.
   declaration every fixture that makes a run carries, with what its run
   needs of the machine, `makes_a_real_run`; a run's tree with the engine
   on the road, `road_at`; the one maker of the road's H2 optimization,
-  `h2_optimization`; the one maker of a displacement sweep, `swept`),
+  `h2_optimization`; the one maker of a displacement sweep, `swept`; a
+  SIESTA vibration of a hydrogen wire repeating along z,
+  `periodic_vibration`),
   `tooling.py` (what a test needs beyond the host env -- the opt-in
   tooling, an env, the env manager, a GPU -- and the one reason it skips
   with when that is missing, § 3, § 4: `unmet`, `needs`), `job_python.py`
@@ -1236,7 +1252,9 @@ deliberately not installed there.
   bundle's row, `lines_without_molbuilder`, molbuilder alone refused),
   `model_vibration.py` (the model vibrations the mechanics' and the
   frame sets' fast tests compute with, `model_vibration`, `model_hydroxyl`,
-  `model_hydroxyl_across`, § 6's named exception), `suite.py` (a small suite
+  `model_hydroxyl_across`, a molecule of springs carrying its force
+  constants, `model_springs`, its one water, `springs_water`, and the
+  deuterium atom's mass, `M_D`, § 6's named exception), `suite.py` (a small suite
   run by the suite's own rules, for a test of the harness itself,
   `linked`), `machines.py` (a machine record's scheduler of each kind,
   `SLURM` and `WORKSTATION`, the GPU tool the load monitor asks,

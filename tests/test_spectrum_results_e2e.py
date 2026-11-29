@@ -815,14 +815,14 @@ def test_a_raman_spectrums_bands_are_each_modes_activity(real_water_vibration,
 #: translation reads only those holding none).
 _ANOTHER_VERSION = {
     "a result a later molbuilder wrote": (
-        "co2", ROLE_SPECTRA, 17,
-        ("is schema 17", "written by a later molbuilder",
-         "reads schema 16, and 15 without a probe",
+        "co2", ROLE_SPECTRA, 18,
+        ("is schema 18", "written by a later molbuilder",
+         "reads schema 17 and 16, and 15 without a probe",
          "open it with the molbuilder that wrote it")),
     "a result written before 2.79.0": (
         "co2", ROLE_SPECTRA, 14,
         ("is schema 14", "written by a molbuilder before 2.79.0 (2026-11-23)",
-         "reads schema 16, and 15 without a probe",
+         "reads schema 17 and 16, and 15 without a probe",
          "run the vibration again")),
     "a probed result written at schema 15": (
         "probed", ROLE_SPECTRA, 15,
@@ -830,7 +830,7 @@ _ANOTHER_VERSION = {
          "run the vibration again")),
     "its data file, written before 2.79.0": (
         "co2", ROLE_SPECTRA_DATA, "molbuilder/spectra-data@10",
-        ("molbuilder/spectra-data@10", "molbuilder/spectra-data@12",
+        ("molbuilder/spectra-data@10", "molbuilder/spectra-data@13",
          "run the vibration again")),
     "a probed result's data file written at @11": (
         "probed", ROLE_SPECTRA_DATA, "molbuilder/spectra-data@11",
@@ -850,8 +850,11 @@ def test_a_file_of_another_version_is_refused_by_that_version(
     """`engines/vibration.md` § 6.1, § 6.7, § 6.10.5, § 5.11 § 8: each of a
     vibration's files reads its own version alone (the user's decision,
     2026-11-26: every result before 2.79.0 stops opening, its run made
-    again), and schema 15 and `@11` only where no mode holds a probe (the
-    user, 2026-11-27).  What the run's writer wrote, its version set, is
+    again) -- and schema 16 and `@12`, read with no force constants (the
+    user, 2026-11-28), and 15 and `@11` only where no mode holds a probe
+    (the user, 2026-11-27): those read as
+    `test_an_older_file_reads_with_no_force_constants_and_isotopes_refused`
+    holds.  What the run's writer wrote, its version set, is
     refused by
     name, in words naming its version, the one this molbuilder reads and the
     way on -- the result through the load door, a 422 `schema_mismatch`
@@ -907,7 +910,7 @@ def test_a_file_of_another_version_is_refused_by_that_version(
         # AN `@11` FILE WAS WRITTEN WITH ITS RESULT AT SCHEMA 15.
         payload = {**_read(final), **(
             {"schema_version": 15}
-            if version == datafile.TRANSLATED_DATA_SCHEMA else {})}
+            if version == datafile.OLD_PROBE_DATA_SCHEMA else {})}
         write_spectra_payload(payload, path.with_name(final.name))
     else:
         # THE OPTICAL CALLS' PAYLOAD, as its reader gives it back, and the
@@ -928,47 +931,116 @@ def test_a_file_of_another_version_is_refused_by_that_version(
         assert word in sentence, (word, sentence)
 
 
-#: THE ONE OLDER VERSION READ, a row each (`engines/vibration.md` § 6.1,
-#: § 6.10.5): which of a result's files the SIESTA CO2's run states at it --
-#: no mode probed, as no SIESTA result is.
-_TRANSLATED = {"a result written at schema 15": ROLE_SPECTRA,
-               "its data file written at @11": ROLE_SPECTRA_DATA}
+#: THE OLDER VERSIONS READ, a row each (`engines/vibration.md` § 6.1,
+#: § 6.10.5): which run's result -- the SIESTA CO2's, no mode probed, or the
+#: PySCF water's whose modes the probe ran on -- which of its files, and the
+#: version it states -- the JSON's number, a data file's schema written with
+#: its result's -- with no force constants, as no file before 2.91.0 states:
+#: the JSON without the key, the data file without the variable or its axes.
+_TRANSLATED = {
+    "a result written at schema 16": ("co2", ROLE_SPECTRA, 16, None),
+    "its data file written at @12": (
+        "co2", ROLE_SPECTRA_DATA, 16, "molbuilder/spectra-data@12"),
+    "a probed result written at schema 16": (
+        "probed", ROLE_SPECTRA, 16, None),
+    "a probed result's data file written at @12": (
+        "probed", ROLE_SPECTRA_DATA, 16, "molbuilder/spectra-data@12"),
+    "a result written at schema 15": ("co2", ROLE_SPECTRA, 15, None),
+    "its data file written at @11": (
+        "co2", ROLE_SPECTRA_DATA, 15, "molbuilder/spectra-data@11"),
+}
 
 
 @pytest.mark.parametrize("row", list(_TRANSLATED))
-def test_a_schema_15_file_with_no_probe_reads_as_16(
-        row, real_co2_vibration, web_client, tmp_path, monkeypatch):
+def test_an_older_file_reads_with_no_force_constants_and_isotopes_refused(
+        row, real_co2_vibration, real_water_probed, web_client, tmp_path,
+        monkeypatch):
     """`engines/vibration.md` § 6.1, § 6.10.5, `execution/job-contracts.md`
-    § 6.1, the one translation (the user, 2026-11-27: *"Read those without
-    an old probe"*): a result written at schema 15 -- and its data file at
-    `@11` -- whose every mode states no probe is schema 16 with another
-    number, read as 16 by the result's reader, its data file's and the load
-    door.  The run's own result, its version stated as 2.79.0-2.88.0 wrote
-    it.  THE SILENT FAILURE: every SIESTA result, every PySCF result that
-    asked for no probe and the example molbuilder carries refused for a
-    block they do not hold."""
+    § 6.1, the translations: a result written at schema 16 -- and its data
+    file at `@12` -- states no force constants, and is read as 17 with none
+    (the user, 2026-11-28: *"Read them, isotopes refused"*); one written at
+    15 -- `@11` -- whose every mode states no probe reads the same (the
+    user, 2026-11-27: *"Read those without an old probe"*): by the result's
+    reader, its data file's, the load door and `postprocess.vibration`, its
+    modes as stored -- and the modes at other masses refused by name, in
+    the run-again words; a probed result at 16 read with its probe.  The
+    run's own result, as the older version states it: its force constants
+    taken out -- the JSON's key, the data file's variable and its two axes,
+    the writer's table without them -- its version the one 2.79.0-2.90.1
+    wrote.  THE SILENT FAILURES: every result written before refused for a
+    block it does not hold, or a probed one for the probe 2.89.0 wrote; or
+    its stored modes taken for an isotope's, re-weighted where the
+    whole-body motions removed are its own masses'."""
+    import netCDF4
     from conftest import point_the_one_door_at
+    from molbuilder.postprocess import vibration
     from molbuilder.sidecars.spectra import read_vibration_result
     from molbuilder.spectra import datafile
-    role = _TRANSLATED[row]
-    final = _final(real_co2_vibration)
+    which, role, version, schema = _TRANSLATED[row]
+    final = _final({"co2": real_co2_vibration,
+                    "probed": real_water_probed}[which])
     path = point_the_one_door_at(tmp_path, monkeypatch.setenv) / final.name
-    payload = {**_read(final), "schema_version": 15}
+    payload = {**{k: v for k, v in _read(final).items()
+                  if k != "hessian_eh_per_bohr2"},
+               "schema_version": version}
     if role == ROLE_SPECTRA:
         path.write_text(json.dumps(payload), encoding="utf-8")
     else:
-        monkeypatch.setattr(datafile, "DATA_SCHEMA",
-                            datafile.TRANSLATED_DATA_SCHEMA)
+        monkeypatch.setattr(datafile, "DATA_SCHEMA", schema)
+        monkeypatch.setattr(datafile, "FORCE_CONSTANT_VARS", ())
         write_spectra_payload(payload, path)
         path = _data_file(path)
+        with netCDF4.Dataset(str(path)) as ds:
+            assert not {"hessian_eh_per_bohr2", "force_free_atom",
+                        "force_xyz"} & set(ds["modes"].variables)
     got = read_vibration_result(path)
     assert got.schema_version == SCHEMA_VERSION
+    assert got.hessian_eh_per_bohr2 is None
     assert len(got.modes) == len(payload["modes"])
-    assert all(m.electronic_structure is None for m in got.modes)
+    assert [m.electronic_structure is not None for m in got.modes] == [
+        m.get("electronic_structure") is not None for m in payload["modes"]]
     if role == ROLE_SPECTRA:
         r = web_client.post("/api/spectra/load", json={"path": str(path)})
         assert r.status_code == 200, r.get_json()
         assert r.get_json()["results"]["schema_version"] == SCHEMA_VERSION
+    v = vibration(path)
+    assert [m.frequency_cm1 for m in v.modes] == [
+        m["frequency_cm1"] for m in payload["modes"]]
+    free = v.free_atom_idxs[0]
+    with pytest.raises(ValueError) as refused:
+        v.with_masses({free: 2.0 * float(v.masses_amu[free])})
+    assert str(refused.value) == (
+        "the result stores no force constants: it was written before "
+        "molbuilder 2.91.0 kept them -- run the vibration again")
+
+
+def test_a_results_modes_read_whatever_sign_or_turn_its_solver_gave(
+        real_co2_vibration, tmp_path):
+    """`engines/vibration.md` § 6.6, § 6.7: the check on read compares the
+    stored modes with the force constants' by what neither an eigenvector's
+    sign nor a degenerate set's turn changes -- two machines' eigensolvers
+    may answer either.  The road's CO2, its bend pair (degenerate to the
+    engine's precision) turned by 0.6 rad within itself and a stretch's
+    sign flipped, written by the one writer (its derived values with them):
+    it reads, its modes as written.  THE SILENT FAILURE: a check comparing
+    each eigenvector directly, refusing a result another machine's solver
+    wrote."""
+    from molbuilder.spectra.normal_modes import display_form
+    payload = _read(_final(real_co2_vibration))
+    modes = payload["modes"]
+    a, b = (np.asarray(modes[k]["eigenvector_canonical"]) for k in (0, 1))
+    c, s = math.cos(0.6), math.sin(0.6)
+    turned = {0: c * a + s * b, 1: -s * a + c * b,
+              2: -np.asarray(modes[2]["eigenvector_canonical"])}
+    for k, rows in turned.items():
+        modes[k]["eigenvector_canonical"] = rows.tolist()
+        modes[k]["eigenvector_display"] = display_form([rows])[0].tolist()
+    path = tmp_path / compose("turned", ROLE_SPECTRA)
+    write_spectra_payload(payload, path)
+    got = parse_spectra_json(path)
+    for k, rows in turned.items():
+        np.testing.assert_array_equal(got.modes[k].eigenvector_canonical,
+                                      rows)
 
 
 # --------------------------------------------------------------------- #
@@ -1089,6 +1161,29 @@ def test_a_probes_nodes_are_its_states_and_its_physics_holds(
         assert stretch.noise_ratio[k] < 1.0, stretch.noise_ratio
         assert stretch.slope_eh_per_amu12_ang[k] == pytest.approx(0.0,
                                                                   abs=1e-3)
+
+
+def test_the_probe_stays_with_the_runs_own_modes(real_water_probed):
+    """`engines/vibration.md` § 6.11 § 6: the probe's nodes were placed
+    along the run's own modes, so a mode at other masses has none -- the
+    probed water's hydrogen at index 1 made deuterium, HOD, no mode then
+    with a probe -- while an atom given the mass it has changes no free
+    atom's mass (the one rule of "at other masses"), so every mode is kept
+    as it is, its probe with it.  THE SILENT FAILURES: a probe carried onto
+    a mode it was never computed along, its nodes another pattern's; and
+    the probe dropped where no mode changed."""
+    from molbuilder.postprocess import vibration
+    from support.model_vibration import M_D
+    v = vibration(_final(real_water_probed))
+    probed = [m.index_1based for m in v.modes if m.probe is not None]
+    assert probed == [1, 3]
+    hod = v.with_masses({1: M_D})
+    assert [m.index_1based for m in hod.modes if m.probe is not None] == []
+    same = v.with_masses({1: float(v.masses_amu[1])})
+    assert [m.index_1based for m in same.modes
+            if m.probe is not None] == probed
+    for k in probed:
+        assert same.mode(k).probe.average_eh == v.mode(k).probe.average_eh
 
 
 def test_the_load_door_serves_each_probed_modes_view(

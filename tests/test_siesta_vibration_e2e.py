@@ -50,12 +50,16 @@ in a browser.
 Needs the ``molbuilder-siesta`` env + conda hook on this machine; skipped
 cleanly anywhere else.  Each force-constant call is thirteen single points of
 CO2 on one rank, about a minute and a half here, each optical call some 25 s,
-and the module launches five runs beside the shared one -- the ticked, the
-sweep's second stage, the stopped, and the two launched after it, warm and
-under the wall (`process/testing.md` tier 3: each run made once a pass).
+and the module launches six runs beside the shared one -- the ticked, the
+sweep's second stage, the stopped, the two launched after it, warm and
+under the wall, and a hydrogen wire repeating along z, its force-constant
+call alone (`support.real_runs.periodic_vibration`, some 20 s), whose modes
+read and take other masses in the box the block was computed in
+(`process/testing.md` tier 3: each run made once a pass).
 """
 from __future__ import annotations
 
+import math
 import re
 from pathlib import Path
 
@@ -66,6 +70,7 @@ from support.real_runs import (RealRun, co2_vibration, copy_of,
                                makes_a_real_run, notified, on_the_road,
                                road_at, stage_status, stopped_by_its_line,
                                swept, taken, told, typed)
+from support.model_vibration import M_D
 from support.road import set_by_the_person
 from support.road import CO2, CO2_HELD_FIRST, all_written, group_words
 
@@ -811,6 +816,87 @@ def test_the_finish_by_hand_states_what_the_runs_own_finish_states(
     root = on_label_at(copy.attempt("freq"), ROLE_OPTICAL)
     shared = on_label_at(real_co2_vibration.attempt("freq"), ROLE_OPTICAL)
     assert root.read_bytes() == shared.read_bytes(), "the root was written"
+
+
+#: THE 18O ATOM'S MASS, amu (NIST, *Atomic Weights and Isotopic
+#: Compositions*): the person's number, as `with_masses` takes it.
+M_18O = 17.99915961286
+
+
+def test_co2s_oxygens_at_18o_divide_every_frequency_by_one_root(
+        real_co2_vibration):
+    """science `normal-modes.md` § 3.2a consequence 3, `engines/vibration.md`
+    § 4.5, § 6.6, § 6.11 § 6: SCIENCE, end to end.  The road's CO2, its
+    carbon held and listed last, so its deck is a held-first cycle of the
+    user order (its free oxygens in the same order in both, `engines/
+    vibration.md` § 5.2): its result reads -- its modes are the stored
+    block's at its masses -- and both free oxygens at 18O, every free atom's
+    mass times one factor ``s``, give every mode at ``1/sqrt(s)`` of the
+    result's frequency, its pattern over the same root, the two turns about
+    the carbon still removed.  THE SILENT FAILURES: an index-space mix-up --
+    the masses given by the user's index set on the engine's rows, which
+    the O O C listing makes another atom's (the held carbon first there),
+    one oxygen then left at 16 and every frequency off the one root; and a
+    block stored in another unit than its modes' -- SIESTA's eV/A^2 -- which
+    the check on read catches, the result then refused before any mass is
+    given."""
+    from molbuilder.postprocess import vibration
+    from molbuilder.runfiles import ROLE_SPECTRA
+    from molbuilder.runs import on_label_at
+    d = _the_result(real_co2_vibration)
+    assert np.asarray(d["hessian_eh_per_bohr2"]).shape == (2, 3, 2, 3)
+    _status, folder = _the_run(real_co2_vibration)
+    v = vibration(on_label_at(folder, ROLE_SPECTRA))
+    m_o = float(v.masses_amu[0])
+    iso = v.with_masses({0: M_18O, 1: M_18O})
+    root = math.sqrt(M_18O / m_o)
+    assert len(iso.modes) == len(v.modes) == 4
+    for m, m0 in zip(iso.modes, v.modes):
+        assert m.frequency_cm1 == pytest.approx(m0.frequency_cm1 / root,
+                                                rel=1e-9)
+    # the stretches, along z alone, keep their pattern over the root (a
+    # degenerate bend pair may turn within itself)
+    for k in (2, 3):
+        a = iso.modes[k].eigenvector_canonical_per_amu12
+        b = v.modes[k].eigenvector_canonical_per_amu12 / root
+        assert min(np.abs(a - b).max(), np.abs(a + b).max()) < 1e-9
+
+
+@makes_a_real_run("module", "molbuilder-siesta")
+def periodic_h2(tmp_path_factory):
+    """This module's periodic vibration: a tilted H2 in a cell repeating
+    along z (`support.real_runs.periodic_vibration`), about 20 s here."""
+    from support.real_runs import periodic_vibration
+    return periodic_vibration(tmp_path_factory)
+
+
+def test_a_periodic_vibration_reads_and_takes_other_masses(periodic_h2):
+    """`engines/vibration.md` § 6.6, § 6.11 § 6, science `normal-modes.md`
+    § 3.1a, § 3.2a: SCIENCE, end to end.  A vibration computed in a cell
+    that repeats along z, nothing held: its result reads -- the check on
+    read run with the axes the engine computed on and the box (the three
+    slides and the turn about z removed, its two modes the block's) -- and
+    both atoms deuterium, one factor on every free atom, give both modes at
+    ``1/sqrt(s)`` of the result's.  THE SILENT FAILURE: a cell's axes taken
+    for a free molecule's -- the turns about x and y removed as well -- on
+    the reader's side or `with_masses`'; a periodic result then refused, or
+    its isotopologue's frequencies those of another molecule."""
+    from molbuilder.postprocess import vibration
+    from molbuilder.runfiles import ROLE_SPECTRA
+    from molbuilder.runs import on_label_at
+    from molbuilder.sidecars.spectra import parse_spectra_json
+    path = on_label_at(periodic_h2.attempt("freq"), ROLE_SPECTRA)
+    got = parse_spectra_json(path)
+    assert got.removed_motions["count"] == 4
+    assert len(got.modes) == 2
+    v = vibration(path)
+    assert v.engine_axis_kinds == ("isolated", "isolated", "periodic")
+    m_h = float(v.masses_amu[0])
+    iso = v.with_masses({0: M_D, 1: M_D})
+    assert len(iso.modes) == 2
+    for m, m0 in zip(iso.modes, v.modes):
+        assert m.frequency_cm1 == pytest.approx(
+            m0.frequency_cm1 / math.sqrt(M_D / m_h), rel=1e-9)
 
 
 def test_every_folder_of_the_run_reads_back_as_its_run_and_call(

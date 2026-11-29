@@ -179,6 +179,14 @@ AXES: Dict[str, Axis] = {a.name: a for a in (
          "index the file is listed by is its atoms_listed_by; both indices "
          "beside it (model/overview.md 2.2b)"),
     Axis("free_atom", "the atoms a vibration moves", "1"),
+    # A MATRIX'S COLUMNS OF ITS ROWS' CONCEPT, an axis of their own, named by
+    # what they are of (`model/datafiles.md` § 2a rule 1): a variable never
+    # runs over one axis twice.
+    Axis("force_free_atom", "the atoms a vibration moves, as the atoms a "
+         "force acts on -- the force constants' columns", "1"),
+    Axis("force_xyz", "a Cartesian component of that force -- the force "
+         "constants' columns", "", "x, y, z: the component of the force",
+         ("x", "y", "z")),
     Axis("device_atom", "the atoms of TranSIESTA's device region", "1"),
     Axis("atom_bound", "each atom's first orbital, and one past the last",
          "1"),

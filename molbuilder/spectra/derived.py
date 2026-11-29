@@ -4,9 +4,13 @@ I16).
 
 MODULE  spectra.derived (L2 by the index, `architecture.md`; it imports
         the activity classes, the oscillator's mechanics (`oscillator`), a
-        mode's numbers (`vibration`) and the
-        modes' temperatures (`spectra.normal_modes`), numpy -- nothing that
-        needs the package installed)
+        mode's numbers (`vibration`), and from `spectra.normal_modes` the
+        modes' temperatures and the one harmonic path on a stored block
+        with its wavenumbers both ways (`modes_of_block`,
+        `frequencies_cm1`, `eigenvalues_of`), numpy -- nothing that needs
+        the package installed; the force constants' key from
+        `spectra.result_keys`, asked where it is read, as that module asks
+        this one as it loads)
 ROLE    from what a mode STATES -- its frequency, whether it is imaginary, its
         canonical eigenvector and its two strengths -- and the masses the
         modes were weighted by, the values a result states derived from them:
@@ -18,10 +22,14 @@ ROLE    from what a mode STATES -- its frequency, whether it is imaginary, its
         temperatures, and a probed mode's nodes, weights, average, shift and
         marks (`vibration.probe_derivations`, `engines/vibration.md` § 6.11
         § 4) -- each by its one home (`oscillator`, `vibration`), composed
-        there; this module states them
+        there; this module states them -- and, where a result stores its
+        force constants (v17), the modes themselves checked against them by
+        the one harmonic path (:func:`modes_disagreements`, § 6.6)
 USED-BY the one writer of a result file, every engine's
         (`sidecars.spectra.write_spectra_payload`); `SpectraResults.to_dict`;
-        the reader's check (`SpectraResults.from_dict`)
+        the reader's check (`SpectraResults.from_dict`); the one rule of two
+        frequencies (:func:`eigenvalues_agree`), which a frame set read back
+        at other masses asks too (`vibration_frames._same_frequency`)
 TRAVELS in both bundles -- the PySCF script's and a SIESTA vibration's
         (`runwrap.members`) -- so it imports its siblings two ways and
         nothing else of molbuilder
@@ -55,7 +63,8 @@ try:                                        # inside molbuilder
                              probe_derivations, reduced_mass_amu,
                              thermal_row, zero_point_displacement_ang)
     from .activity import classify_modes
-    from .normal_modes import mode_temperatures
+    from .normal_modes import (eigenvalues_of, frequencies_cm1,
+                               mode_temperatures, modes_of_block)
 except ImportError:                         # beside a job, in a bundle
     from oscillator import (  # type: ignore[no-redef]
         zero_point_amplitude_amu12_ang)
@@ -64,7 +73,8 @@ except ImportError:                         # beside a job, in a bundle
         largest_zero_point_move_ang, motion_shares_of, probe_derivations,
         reduced_mass_amu, thermal_row, zero_point_displacement_ang)
     from activity import classify_modes  # type: ignore[no-redef]
-    from normal_modes import mode_temperatures  # type: ignore[no-redef]
+    from normal_modes import (  # type: ignore[no-redef]
+        eigenvalues_of, frequencies_cm1, mode_temperatures, modes_of_block)
 
 #: THE KEYS A MODE'S ROW CARRIES THAT ARE DERIVED from its other keys
 #: (`engines/vibration.md` § 6.3): what every writer states and the reader
@@ -95,6 +105,22 @@ DERIVED_RTOL = 1e-6
 #: machine -- the job's node writes a mode's mean quanta in the cold, the
 #: server reads it (§ 6.7).  No physical derived value comes near it.
 DERIVED_FLOOR = sys.float_info.min
+
+
+def eigenvalues_agree(a: float, b: float, largest: float) -> bool:
+    """THE ONE RULE OF TWO FREQUENCIES (`engines/vibration.md` § 6.6):
+    two eigenvalues of the mass-weighted Hessian, ``sign(nu) (nu / c)^2``
+    (`normal_modes.eigenvalues_of`), the same where ``|a - b| <= r
+    Lambda`` -- ``r`` :data:`DERIVED_RTOL`, ``Lambda`` the largest
+    eigenvalue's size among the modes (``largest``, floored at
+    :data:`DERIVED_FLOOR`): rounding moves every eigenvalue of a symmetric
+    matrix by the same amount at most, a soft mode's frequency the most in
+    relative terms.  Asked by the check on read (:func:`modes_disagreements`)
+    and by a frame set read back at other masses, its mode's frequency the
+    mode's own where the two agree (`vibration_frames`, `engines/vibration-
+    frames.md` § 5)."""
+    return abs(float(a) - float(b)) <= DERIVED_RTOL * max(float(largest),
+                                                          DERIVED_FLOOR)
 
 
 def mode_derivations(modes: Sequence[Mapping[str, Any]],
@@ -284,6 +310,86 @@ def disagreements(payload: Mapping[str, Any],
     return out
 
 
+def modes_disagreements(payload: Mapping[str, Any], *, masses_amu,
+                        positions_ang, axis_kind: Sequence[str],
+                        cell=None) -> List[str]:
+    """WHAT A FILE'S MODES SAY THAT ITS FORCE CONSTANTS DO NOT
+    (`engines/vibration.md` § 6.6, v17) -- one sentence each: the modes'
+    count, the removed motions', each mode's frequency and eigenvector, each
+    mixed pair's; ``[]`` where the file's modes are the block's.  The force
+    constants the file stores (`result_keys.FORCE_CONSTANTS_KEY`), the one
+    harmonic path on them run again (`normal_modes.modes_of_block`) at
+    ``masses_amu`` (every atom's, the file's), ``positions_ang`` (the
+    geometry it states), its held atoms and the axes the engine computed
+    on (``axis_kind``, with ``cell`` where one repeats), and its modes
+    compared by what neither an eigenvector's sign nor a degenerate set's
+    turn changes -- with ``O`` each stored mode's overlap with each of the
+    path's in the mass metric: as many modes and the same removed motions;
+    ``O O^T = I``; ``O diag(lambda') O^T`` the stored eigenvalues, within
+    :data:`DERIVED_RTOL` of the largest (:func:`eigenvalues_agree`).
+    ``[]`` for a file that stores no block -- the one guard."""
+    import numpy as np
+    # ASKED HERE, NOT AS THIS MODULE LOADS: `result_keys` asks this module's
+    # keys as it loads.
+    try:
+        from .result_keys import FORCE_CONSTANTS_KEY
+    except ImportError:                     # beside a job, in a bundle
+        from result_keys import FORCE_CONSTANTS_KEY  # type: ignore
+    block = payload.get(FORCE_CONSTANTS_KEY)
+    if block is None:
+        return []
+    modes = payload.get("modes") or []
+    free = [int(i) for i in payload["free_atom_idxs"]]
+    masses = np.asarray(masses_amu, dtype=float)
+    lam, L, patterns = modes_of_block(block, free, masses, positions_ang,
+                                      tuple(axis_kind), cell=cell)
+    words = "the force constants at the result's masses"
+    if len(modes) != len(lam):
+        return [f"the result reports {len(modes)} modes, {words} give "
+                f"{len(lam)}"]
+    out: List[str] = []
+    stated = np.asarray((payload.get("removed_motions") or {}).get(
+        "patterns") or [], dtype=float).reshape(-1, 3 * len(free))
+    path_patterns = np.asarray(patterns, dtype=float).reshape(
+        -1, 3 * len(free))
+    if stated.shape[0] != path_patterns.shape[0]:
+        out.append(f"the result removed {stated.shape[0]} whole-body "
+                   f"motions, {words} remove {path_patterns.shape[0]}")
+    elif stated.shape[0]:
+        S = stated @ path_patterns.T
+        if np.abs(S @ S.T - np.eye(S.shape[0])).max() > DERIVED_RTOL:
+            out.append(f"removed_motions are not the motions {words} remove")
+    m_free = masses[free]
+    rows = np.asarray([m["eigenvector_canonical"] for m in modes],
+                      dtype=float).reshape(len(modes), len(free), 3)
+    overlap = np.einsum("a,nai,kai->nk", m_free, rows, L)
+    lam_stated = eigenvalues_of([m["frequency_cm1"] for m in modes])
+    largest = float(np.abs(lam).max()) if len(lam) else 0.0
+    gram = overlap @ overlap.T
+    rayleigh = overlap @ np.diag(lam) @ overlap.T
+    numbers = [m.get("index_1based") for m in modes]
+    for n, number in enumerate(numbers):
+        if not eigenvalues_agree(rayleigh[n, n], lam_stated[n], largest):
+            out.append(f"mode {number}: frequency_cm1 is "
+                       f"{modes[n]['frequency_cm1']!r}, {words} give "
+                       f"{float(frequencies_cm1([rayleigh[n, n]])[0])!r}")
+        if abs(gram[n, n] - 1.0) > DERIVED_RTOL:
+            out.append(
+                f"mode {number}: eigenvector_canonical is not a mode of "
+                f"{words} -- "
+                + (f"{1.0 - gram[n, n]:.1e} of it lies outside them"
+                   if gram[n, n] < 1.0 else
+                   f"its mass-weighted length squared is "
+                   f"{gram[n, n]:.7g}, not 1"))
+    for n in range(len(modes)):
+        for k in range(n + 1, len(modes)):
+            if (abs(gram[n, k]) > DERIVED_RTOL
+                    or not eigenvalues_agree(rayleigh[n, k], 0.0, largest)):
+                out.append(f"modes {numbers[n]} and {numbers[k]} are mixed "
+                           f"in {words}")
+    return out
+
+
 def _probe_disagreements(m: Mapping[str, Any]) -> List[str]:
     """What a probed mode's block states of its derived values that their
     derivation does not (`vibration.PROBE_DERIVED_KEYS`, § 6.11 § 4) -- a key not
@@ -342,4 +448,5 @@ def _same(a: Any, b: Any, rtol: float) -> bool:
 #: imports there by their bare names (`runwrap.bundle_members`).
 TRAVELS_WITH = ("molbuilder.spectra.activity",
                 "molbuilder.oscillator", "molbuilder.vibration",
-                "molbuilder.spectra.normal_modes")
+                "molbuilder.spectra.normal_modes",
+                "molbuilder.spectra.result_keys")

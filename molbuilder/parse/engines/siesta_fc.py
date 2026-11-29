@@ -31,16 +31,14 @@ import numpy as np
 # TWO WAYS: the SIESTA vibration's finish reads the file beside the job
 # (`runwrap.members`), where the package is not installed.
 try:                                        # inside molbuilder
-    from ...constants import BOHR_ANGSTROM, HARTREE_EV
+    from ...constants import EV_PER_ANG2_TO_HARTREE_PER_BOHR2
     from ..errors import FileUnreadable
     from .siesta_grammar import FC_STEP_PATTERN
 except ImportError:                         # beside a job, in mb_vibration.pyz
-    from constants import BOHR_ANGSTROM, HARTREE_EV
+    from constants import (  # type: ignore[no-redef]
+        EV_PER_ANG2_TO_HARTREE_PER_BOHR2)
     from errors import FileUnreadable
     from siesta_grammar import FC_STEP_PATTERN  # type: ignore[no-redef]
-
-#: eV/Å² -> Hartree/Bohr², from the two constants it is made of.
-EV_PER_ANG2_TO_HARTREE_PER_BOHR2 = (BOHR_ANGSTROM ** 2) / HARTREE_EV
 
 
 @dataclass(frozen=True)
@@ -196,8 +194,7 @@ def reference_frame_of(reading, *, name: str = "the output"):
 
 
 __all__ = ["ForceConstantFile", "read_fc", "hessian_from_fc",
-           "fc_block_asymmetry", "reference_frame_of",
-           "EV_PER_ANG2_TO_HARTREE_PER_BOHR2"]
+           "fc_block_asymmetry", "reference_frame_of"]
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it

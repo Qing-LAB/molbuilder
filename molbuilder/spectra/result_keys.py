@@ -60,6 +60,13 @@ MODE_KEYS = frozenset({
 EQUILIBRIUM_KEYS = frozenset({
     "scf_energy_eh", "mo_energies_eh", "homo_idx", "masses_amu",
 })
+#: THE FORCE CONSTANTS' KEY (v17, `engines/vibration.md` § 6.2): the free
+#: atoms' block the modes are diagonalised from, every writer stating it
+#: from the run's first write, ``null`` before the modes -- the reader's
+#: check (`spectra.results`, § 6.6), the data file's variable
+#: (`spectra.datafile`) and the PySCF deck's line ask it here.
+FORCE_CONSTANTS_KEY = "hessian_eh_per_bohr2"
+
 RESULT_KEYS = frozenset({
     "schema_version", "engine", "engine_version", "molbuilder_version",
     "timestamp", "n_atoms_total", "free_atom_idxs",
@@ -71,6 +78,9 @@ RESULT_KEYS = frozenset({
     "ir_fd_step_ang", "raman_route", "raman_fd_step_ang", "phase_raman",
     "phase_ir", "phase_es", "engine_metadata", "runtime_info",
     MAP_KEY, "partial_charges", "optical",
+    # THE FORCE CONSTANTS the modes are diagonalised from (v17), the free
+    # atoms' block -- the modes checked against them on read (§ 6.6).
+    FORCE_CONSTANTS_KEY,
     # DERIVED: each mode's spread and mean quanta at the modes' own
     # temperatures (`engines/vibration.md` § 6.2).
     THERMAL_KEY,
@@ -106,6 +116,7 @@ WRITTEN_KEYS = {
 
 
 __all__ = ["ES_KEYS", "MODE_KEYS", "EQUILIBRIUM_KEYS", "RESULT_KEYS",
+           "FORCE_CONSTANTS_KEY",
            "PARTIAL_CHARGES_KEYS", "CHARGE_STEP_KEYS", "OPTICAL_KEYS",
            "OPTICAL_MODE_KEYS", "WRITTEN_KEYS", "OLD_PROBE_WORDS"]
 

@@ -53,7 +53,7 @@ by a second reader: it is that composition on its grid, for analysis.
 | file | what it is | written by | schema | its chapter · its names |
 |---|---|---|---|---|
 | `<label>.transport.nc` | every result of a transport calculation, in groups: the junction, each stage, each point and its device run, and the summary across the points | `jobset summarize task`; an export composes the same file | `molbuilder/transport-data@14` | `engines/transport.md` § 2a.12 · § 9.1 |
-| `<label>.spectra.nc` | a vibration result, beside its JSON — the same payload, tied by the JSON's sha256 | the result's one writer, at every write on both engines | `molbuilder/spectra-data@12`; `@11` read where it holds no probe, any other refused | `engines/vibration.md` § 6.10, *The data file* · § 9.2 |
+| `<label>.spectra.nc` | a vibration result, beside its JSON — the same payload, tied by the JSON's sha256 | the result's one writer, at every write on both engines | `molbuilder/spectra-data@13`; `@12` read with no force constants, `@11` likewise where it holds no probe, any other refused | `engines/vibration.md` § 6.10, *The data file* · § 9.2 |
 | `<label>.TBT.digest.nc` (`.TBT_UP` / `.TBT_DN`) | a TBtrans data file's DOS per orbital, k-averaged once and kept | the reading of the `.TBT.nc` beside it | `molbuilder/tbt-digest@5` | `model/parse.md` § 5e · § 9.6 |
 | `<label>.optical.nc` | a SIESTA vibration's optical calls — each frame's ε₂ on the photon energies, its mode, side and geometry, the settings the calls read: the record of the Raman phase so far | the run's own record steps — the force constants', every frame pending, then each optical call's — and its finish | `molbuilder/optical-data@5`, any other refused | `engines/vibration.md` § 5.11 § 8 · § 9.3 |
 | `<label>.optimization.nc` · `<label>.steps.nc` | a calculation's runs and their steps (§ 9.5): every step its runs finished on one grid — each atom's position and force, its charges where the run printed them, the energy, the stress, the largest force — each step's SCF cycles, and each run's own record: whether it converged, how it ended; an optimization's data file, and a vibration's runs beside its own data files | an export alone (`stepsdata`, through `optimization.export` and `spectra.export`), never into the calculation | `molbuilder/run-steps@1` | `engines/optimization-postprocessing.md` § 6, `engines/vibration-postprocessing.md` § 1 · § 9.5 |
@@ -190,6 +190,7 @@ page look (`Å`) read as its spelling (`units.unit_spelled`).
 | `Eh^2` | hartree squared | `eh2` | Eₕ² |
 | `Eh/K` | hartree per kelvin | `eh_per_k` | Eₕ/K |
 | `Eh/bohr` | hartree per bohr, the atomic unit of force (1 bohr = 0.529177 Å) | `eh_per_bohr` | Eₕ/bohr |
+| `Eh/bohr^2` | hartree per bohr squared, the atomic unit of a force constant (97.1736 eV/Å²) — a vibration's force constants (§ 9.2, `spectra-data@13`) | `eh_per_bohr2` | Eₕ/bohr² |
 | `atm` | standard atmosphere, 101325 Pa | `atm` | atm |
 | `G0` | the conductance quantum, 2e²/h = 7.748092×10⁻⁵ S | `g0` | G₀ |
 | `nm` | nanometre | `nm` | nm |
@@ -235,7 +236,13 @@ naming this section — in every file, every group, the root's included.
    reader (xarray's DataTree) hands the inherited axis in its place, the
    value lost without an error — the one writer refuses it
    (`ncdata.write_group`), and the transport data file's stage and device
-   energies are `total_energy_ev` for it — the concept's one name.
+   energies are `total_energy_ev` for it — the concept's one name. **A
+   variable never runs over one axis twice**: xarray warns that it does not
+   support it, and a selection takes both at once (`.sel(free_atom=3)` gives
+   a matrix's diagonal entry, not atom 3's row; xarray 2026.7.0). A matrix's
+   columns, where they are of the rows' concept, are an axis of their own,
+   named by what they are of before the concept's name: the force
+   constants' `force_free_atom` and `force_xyz` (§ 9.2).
 2. **How a name is made**: lowercase, words joined by `_`; an axis and a
    variable named for one point (singular), an attribute that lists
    several plural (`spins`, `partitions`); a word whole (`index`, never
@@ -281,8 +288,8 @@ naming this section — in every file, every group, the root's included.
    every row for a concept already named. Until then the writer refuses it.
 5. **A row is never renamed in place.** Renaming an axis is a new `schema`
    of every file that uses it, and every reader reads its own schema — and
-   an older one only where it translates it (the vibration result's `@11`
-   with no probe, § 9.2): a file of another is refused by its version
+   an older one only where it translates it (the vibration result's `@12`,
+   and its `@11` with no probe, § 9.2): a file of another is refused by its version
    (§ 3a), naming both and the way on, and its reader asks only for the names its schema writes. A file
    refused is written again by its command — the vibration result's and the
    optical calls', which a run wrote, by running the vibration again; a kept
@@ -293,6 +300,8 @@ naming this section — in every file, every group, the root's included.
 |---|---|---|---|---|
 | `atom` | the atoms | each atom's index by the file's atom index map — the user index in the transport, vibration, optical and steps files, the engine index in the digest (`atoms_listed_by`), from 0 | 1 | transport, vibration (`/structure`), optical, steps, digest |
 | `free_atom` | the atoms a vibration moves | their atom indices, from 0 | 1 | vibration |
+| `force_free_atom` | the atoms a vibration moves, as the atoms a force acts on — the force constants' columns, whose rows are `free_atom` (from `spectra-data@13`) | their atom indices, from 0 | 1 | vibration |
+| `force_xyz` | a Cartesian component of that force — the force constants' columns, whose rows are `xyz` (from `spectra-data@13`) | `x`, `y`, `z` | — | vibration |
 | `device_atom` | the atoms of TranSIESTA's device region | their atom indices, from 0 | 1 | digest |
 | `atom_bound` | each atom's first orbital, and one past the last | from 0 to the atom count | 1 | digest |
 | `device_orbital` | the device region's orbitals, one DOS column each | each orbital's index in the geometry, from 0; its atom beside it (`device_orbital_atom`) | 1 | digest |
@@ -480,7 +489,8 @@ and the Raman view's do).
 
 Each file moves its schema with this, and its reader reads that one schema
 — and an older one only where it translates it, the vibration result's
-`@11` holding no probe read as `@12` (§ 9.2): the vibration result's and the
+`@12` read as `@13` with no force constants, and its `@11` likewise where it
+holds no probe (§ 9.2): the vibration result's and the
 optical calls', which a run wrote, are otherwise refused by version and made
 again by running the vibration again; the
 transport and steps files and the Raman view, which an export or
@@ -1136,8 +1146,9 @@ Every raw variable here is *from the device point's SIESTA output*.
 The vibration result as data — the same payload as `<label>.spectra.json`
 beside it, tied to it by that JSON's sha256 (`json_sha256`). Written by the
 job at every write of the result, on both engines (the result's one writer,
-`write_spectra_payload`); schema `molbuilder/spectra-data@12`, the one its
-reader reads — and `@11` where its probe group holds no mode, read as `@12`
+`write_spectra_payload`); schema `molbuilder/spectra-data@13`, the one its
+reader reads — and `@12`, read as `@13` with no force constants, and `@11`
+likewise where its probe group holds no mode
 (§ 1; [`engines/vibration.md`](?doc=engines/vibration.md) § 6.10.5). The science is [`engines/vibration.md`](?doc=engines/vibration.md)
 § 4 (PySCF) and § 5 (SIESTA); the result's keys, § 6.2–6.6.
 
@@ -1145,7 +1156,7 @@ reader reads — and `@11` where its probe group holds no mode, read as `@12`
 /                              the result's scalar blocks; four numbers
 /structure                     the geometry the vibration is about (9.0.5)
 /equilibrium                   the equilibrium SCF -- PySCF's; NaN and -1 on SIESTA
-/modes                         the normal modes
+/modes                         the normal modes, and the force constants they are diagonalised from (from @13)
 /modes/thermal                 each mode's spread and mean quanta at the modes' own temperatures -- always there from @11
 /modes/electronic_structure    the probe -- always there, a row per mode PySCF's probe ran on
 /thermo                        the thermochemistry at one temperature
@@ -1218,11 +1229,14 @@ and no HOMO.
 
 #### `/modes` — the normal modes
 
-*Axes* `mode`, `xyz` (9.0.4), `free_atom`, `removed`
+*Axes* `mode`, `xyz` (9.0.4), `free_atom`, `removed`, `force_free_atom`, `force_xyz`
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
 | `free_atom` | free_atom | coordinate | 1 | **atom indices**: which atom each eigenvector row is — the free atoms' user indices, from 0, counting by `/structure`'s map |
+| `force_free_atom` | force_free_atom | coordinate | 1 | **atom indices**: the free atoms again, as the atoms a force acts on — the force constants' columns, in `free_atom`'s order (@13) |
+| `force_xyz` | force_xyz | coordinate | — | the force's Cartesian component, `x`, `y`, `z` — the force constants' columns (@13) |
+| `hessian_eh_per_bohr2` | free_atom, xyz, force_free_atom, force_xyz | derived | Eh/bohr^2 | **the force constants** the modes are diagonalised from: the free–free block of the Hessian, $H_{a\alpha,b\beta} = \partial^2E/\partial R_{a\alpha}\partial R_{b\beta} = -\partial F_{b\beta}/\partial R_{a\alpha}$ — how the force on free atom $b$ along $\beta$ changes when free atom $a$ moves along $\alpha$, its sign reversed; symmetric, so rows and columns read either way — as the route handed the one harmonic path — symmetric to the engine's precision: PySCF's analytic second derivatives over the free atoms as returned, SIESTA's central differences of its forces from `<label>.FC`, symmetrised and converted; a reader takes its symmetric part before diagonalising, as the one path does; both atom axes in the user order ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.4, § 4.5, § 5.5, § 6.2); NaN before the modes exist. An `@12` or `@11` file holds no such variable and reads back with none (@13) |
 | `removed` | removed | coordinate | 1 | a whole-body motion removed before diagonalising, from 0 |
 | `frequency_cm1` | mode | derived | cm-1 | the harmonic frequency, as a wavenumber; negative for an imaginary mode |
 | `has_imag` | mode | derived | 1 | **flag**: 1 for an imaginary frequency |
@@ -1243,7 +1257,7 @@ and no HOMO.
 
 | attribute | what it says |
 |---|---|
-| `title` | *the normal modes …* |
+| `title` | *the normal modes …, and the force constants they are diagonalised from* |
 
 #### `/modes/thermal` — each mode's spread and mean quanta (from @11)
 

@@ -5,9 +5,12 @@ from them (`engines/vibration.md` § 6.11; `engines/vibration-frames.md`
 § 5.5).
 
 MODULE  vibration (L2; numpy, the constants, the generic tools --
-        `oscillator`, `oscillator_state`, `sampling`, `distribution` -- and
-        the frequency-window
-        rule `spectra.selection`, nothing else of molbuilder)
+        `oscillator`, `oscillator_state`, `sampling`, `distribution` --
+        the frequency-window rule `spectra.selection` and the one harmonic
+        path `spectra.normal_modes`, which `Vibration.with_masses` asks; on
+        the host alone `chemistry`'s mass words and `structure`'s spelling
+        of an atom, which `Vibration.mass_source` asks; nothing else of
+        molbuilder)
 ROLE    from what a result states of a mode -- its frequency, whether it is
         imaginary, its canonical eigenvector over the free atoms, the masses
         the modes were weighted by -- every quantity of the mode:
@@ -55,7 +58,10 @@ ROLE    from what a result states of a mode -- its frequency, whether it is
           (:class:`Probe`, ``m.probe``);
         * :class:`Mode` and :class:`Vibration`, the view of a result a person
           computes with (`postprocess.vibration`, § 6.11 § 6) -- the shared
-          fields the vibration's -- and the molecule's motion: the modes that
+          fields the vibration's, the modes at other masses an isotope's
+          (:meth:`Vibration.with_masses`: the result's force constants
+          through the one harmonic path, `spectra.normal_modes`) -- and the
+          molecule's motion: the modes that
           move, a list or chosen in steps (:class:`ModeSelection`), a state
           bound to each mode, each drawn on its own (:class:`Motion`), its
           snapshots and their analyses (:class:`Snapshots`).
@@ -73,12 +79,14 @@ USED-BY the PySCF vibration deck's probe, its imaginary flag and its
         door (`postprocess.vibration`)
 TRAVELS in both bundles -- the PySCF script's and a SIESTA vibration's
         (`runwrap.members`) -- so it imports the constants, the generic
-        tools and the window rule two ways (:data:`TRAVELS_WITH`; the rule
-        beside a job as ``mode_selection``), and nothing else of
-        molbuilder.  The masses and element symbols it takes
-        are its caller's: a result's own (`equilibrium.masses_amu`), or the
-        reader's table for a result that states none (`chemistry`, which
-        does not travel).
+        tools, the window rule and the harmonic path two ways
+        (:data:`TRAVELS_WITH`; the rule beside a job as
+        ``mode_selection``), and nothing else of molbuilder there.  The
+        masses and element symbols it takes are its caller's: a result's
+        own (`equilibrium.masses_amu`), or the reader's table for a result
+        that states none (`chemistry`, which does not travel); the words of
+        its masses (`Vibration.mass_source`) are the host's, asked there
+        alone.
 
 **Every temperature is explicit** (the user, 2026-11-22, § 6.11 § 9 item 6):
 a call given one uses it, and one taken is said -- the rule's one table is
@@ -136,6 +144,18 @@ except ImportError:                         # beside a job, in a bundle
 #: the record's ``modes_thermal`` block's (`engines/vibration.md` § 6.2): the
 #: temperatures, and the spread and mean quanta at each.
 THERMAL_ROW_KEYS = ("temperature_k", "thermal_spread_amu12_ang", "mean_quanta")
+
+#: WHY A VIBRATION GIVES NO MODES AT OTHER MASSES, in the words its refusal
+#: says (`engines/vibration.md` § 6.1, § 6.11 § 6): a result written before
+#: the force constants were stored (the user, 2026-11-28: "Read them,
+#: isotopes refused").
+NO_FORCE_CONSTANTS = ("the result stores no force constants: it was written "
+                      "before molbuilder 2.91.0 kept them -- run the "
+                      "vibration again")
+#: ...and a result that holds no modes yet: a run still going, or stopped
+#: before its force constants -- nothing to diagonalise.
+NO_MODES_YET = ("the result holds no modes yet -- its vibration is still "
+                "running, or stopped before its force constants")
 
 
 def thermal_row(frequency_cm1: float, has_imag: bool,
@@ -1438,8 +1458,10 @@ class Mode:
     comparison), which holds what every mode shares -- the free atoms, the
     masses, the elements, the geometry, the record's temperature, the
     labels and regions, the modes' temperatures -- each reached here by its
-    name; ``result_frequency_cm1`` the result's own frequency where the
-    mode's is scaled or replaced (``None`` otherwise).  The pattern over
+    name; ``result_frequency_cm1`` the mode's unscaled harmonic frequency
+    -- the result's own, or at the vibration's masses where
+    :meth:`Vibration.with_masses` changed a free atom's -- where the mode's
+    is scaled or replaced (``None`` otherwise).  The pattern over
     every atom is :attr:`eigenvector_canonical_over_atoms_per_amu12`;
     ``probe_record`` the PySCF probe's block its result states (§ 6.11 § 4),
     ``None`` for a mode the run did not probe -- :attr:`probe` its view."""
@@ -1669,7 +1691,8 @@ class Mode:
     def with_frequency(self, frequency_cm1: float) -> "Mode":
         """The mode at another frequency -- a scaled or a measured one -- its
         pattern kept (§ 2b.1): ``Q_zp``, its displacement and every spread
-        follow from the new frequency; the result's own frequency kept as
+        follow from the new frequency; its unscaled frequency -- the
+        result's own, or at the vibration's masses -- kept as
         :attr:`result_frequency_cm1`."""
         nu = _checked_frequency(frequency_cm1, "a mode at another frequency")
         return replace(self, frequency_cm1=nu, has_imag=False,
@@ -1705,7 +1728,8 @@ class Vibration:
     temperature (its thermochemistry's, which a state asked without one
     takes), ``species_labels`` and ``regions`` as written, the modes'
     temperatures the record states its spreads at; ``frequency_scale`` the
-    factor every mode's frequency was scaled by (1 for the result's own);
+    factor every mode's frequency was scaled by (1 for the unscaled
+    frequency -- the result's own, or at the vibration's masses);
     and where it came from -- ``read_path`` the path read, as given (the
     result file, or the run's folder);
     ``structure`` the structure the result states (its reader fills it);
@@ -1723,7 +1747,16 @@ class Vibration:
     `chemistry.Bond` records -- ``(a, b, image_ang)`` -- or as pairs
     beside ``bond_images_ang``: each bond's translation of ``b``'s image it
     reaches across the cell's boundary, zero inside it, kept here aligned
-    with ``bonds``."""
+    with ``bonds``.  ``hessian_eh_per_bohr2`` the force constants the result
+    stores, ``(n_free, 3, n_free, 3)`` in Eh/bohr^2 (``None`` for a result
+    written before they were stored), ``engine_axis_kinds`` the axes its
+    engine computed on and ``engine_cell_ang`` the box, where one of them
+    repeats -- what :meth:`with_masses` diagonalises with, the reader's one
+    answer (`spectra.results.computed_on`);
+    ``result_masses_amu`` the masses the result states, its modes' as read
+    -- ``masses_amu`` as given where not given -- which :meth:`with_masses`
+    keeps; :attr:`masses_given_amu` each atom whose mass is not the
+    result's, said in words by :attr:`mass_source`."""
     modes: Tuple[Mode, ...]
     free_atom_idxs: Tuple[int, ...] = field(repr=False)
     masses_amu: np.ndarray = field(repr=False)
@@ -1746,10 +1779,19 @@ class Vibration:
                                                          repr=False)
     bond_images_ang: Optional[Tuple[Tuple[float, float, float], ...]] = field(
         default=None, repr=False)
+    hessian_eh_per_bohr2: Optional[np.ndarray] = field(default=None,
+                                                       repr=False)
+    engine_axis_kinds: Optional[Tuple[str, str, str]] = field(default=None,
+                                                              repr=False)
+    engine_cell_ang: Optional[np.ndarray] = field(default=None, repr=False)
+    result_masses_amu: Optional[np.ndarray] = field(default=None, repr=False)
 
     def __post_init__(self):
         object.__setattr__(self, "masses_amu",
                            np.asarray(self.masses_amu, dtype=float))
+        object.__setattr__(self, "result_masses_amu", np.array(
+            self.masses_amu if self.result_masses_amu is None
+            else self.result_masses_amu, dtype=float))
         object.__setattr__(self, "positions_ang",
                            np.asarray(self.positions_ang, dtype=float))
         object.__setattr__(self, "modes", tuple(
@@ -1956,9 +1998,10 @@ class Vibration:
     def with_frequency_scale(self, factor: float) -> "Vibration":
         """Every mode at ``factor`` times its frequency, each pattern kept
         (science § 2b.1) -- applied to the frequencies it holds, so two scales
-        compound; the result's own frequencies kept on each mode
-        (:attr:`Mode.result_frequency_cm1`) and the factor from the result's
-        stated (``frequency_scale``)."""
+        compound; the unscaled frequency -- the result's own, or at the
+        vibration's masses -- kept on each mode
+        (:attr:`Mode.result_frequency_cm1`) and the factor from it stated
+        (``frequency_scale``)."""
         f = float(factor)
         if not (math.isfinite(f) and f > 0.0):
             raise ValueError(f"a frequency scale is a positive number; got "
@@ -1966,11 +2009,12 @@ class Vibration:
         return self._at_total(f * self.frequency_scale)
 
     def _at_total(self, total: float) -> "Vibration":
-        """The vibration at ``total`` times the result's frequencies -- THE
-        ONE PLACE a vibration is set at a scale (:meth:`with_frequency_scale`
-        and a frame set read back at its own scale ask it): at 1 the
-        result's own modes, as read; else each mode at ``total`` times the
-        result's frequency, the result's own kept."""
+        """The vibration at ``total`` times the unscaled frequencies -- the
+        result's own, or at the vibration's masses -- THE ONE PLACE a
+        vibration is set at a scale (:meth:`with_frequency_scale` and a
+        frame set read back at its own scale ask it): at 1 each mode at its
+        unscaled frequency; else at ``total`` times it, the unscaled one
+        kept."""
         total = float(total)
         if total == 1.0:
             modes = tuple(replace(m, frequency_cm1=m._result_frequency,
@@ -1981,6 +2025,126 @@ class Vibration:
                                   result_frequency_cm1=m._result_frequency)
                           for m in self.modes)
         return replace(self, modes=modes, frequency_scale=total)
+
+    @property
+    def masses_given_amu(self) -> Dict[int, float]:
+        """EACH ATOM WHOSE MASS IS NOT THE RESULT'S -- ``{atom index from 0:
+        mass in amu}``, in order, ``{}`` at the result's own masses
+        (``result_masses_amu``): the atoms :meth:`with_masses` set, an atom
+        given its own mass again, the result's exactly, not among them."""
+        return {i: float(self.masses_amu[i])
+                for i in range(len(self.masses_amu))
+                if self.masses_amu[i] != self.result_masses_amu[i]}
+
+    def _free_masses_differ(self, masses_amu) -> bool:
+        """THE ONE RULE OF "AT OTHER MASSES" (`engines/vibration.md` § 6.11
+        § 6): whether ``masses_amu`` give a free atom a mass other than this
+        vibration's -- a held atom's enters no mode.  Asked by
+        :meth:`with_masses`, its modes kept where none does, and by a
+        mode's frequency's words, the harmonic one at the vibration's masses
+        where the result's masses give one (:func:`_frequency_words`)."""
+        free = [int(i) for i in self.free_atom_idxs]
+        return not np.array_equal(
+            np.asarray(masses_amu, dtype=float)[free], self.masses_amu[free])
+
+    @property
+    def mass_source(self) -> str:
+        """WHICH MASSES THE MODES ARE WEIGHTED BY, in words -- a frame set's
+        ``mass_source`` row (`engines/vibration-frames.md` § 5.1): the
+        standard atomic weights a molbuilder vibration's deck states
+        (`chemistry.MASS_SOURCE`), and each atom whose mass is not the
+        result's (:attr:`masses_given_amu`), in the one spelling of an atom
+        (`structure.atom_words`), with its mass as given."""
+        # ON THE HOST ALONE, as a frame set's writer is: `chemistry` and
+        # `structure` do not travel, and nothing beside a job asks a
+        # vibration's masses' words.
+        from .chemistry import MASS_SOURCE
+        from .structure import atom_words
+        given = self.masses_given_amu
+        if not given:
+            return MASS_SOURCE
+        return MASS_SOURCE + " but " + ", ".join(
+            f"{atom_words(i, self.element_symbols)} {m!r} amu"
+            for i, m in given.items())
+
+    def with_masses(self, masses: Mapping[int, float]) -> "Vibration":
+        """THE MODES AT OTHER MASSES -- an isotope (`engines/vibration.md`
+        § 6.11 § 6): ``masses`` a mapping from an atom's index, from 0 in the
+        user's order, to its mass in amu; every atom not named keeps the
+        mass it has, so two calls compound.  Every mode is diagonalised
+        again from the force constants the result stores, through the one
+        harmonic path on a stored block (`normal_modes.modes_of_block`,
+        § 4.5) at the new masses, the vibration's frequency scale kept;
+        where no free atom's mass changes (:meth:`_free_masses_differ`) --
+        only held atoms', or an atom given the mass it has -- the modes are
+        kept as they are, and keep their probe: a held atom's mass enters
+        no mode.  A view: a new
+        `Vibration`, its strengths none (a vibration holds none: the
+        result's are at its own masses); where a free atom's mass changes,
+        its modes no probe -- the probe's nodes are along the run's own
+        modes.  Refused by name: masses that are not such a
+        mapping, an index that is not an atom of the vibration, a mass that
+        is not one positive number, a result that holds no modes yet
+        (:data:`NO_MODES_YET`), and -- where a free atom's mass changes -- a
+        result that stores no force constants (:data:`NO_FORCE_CONSTANTS`).
+        A person's call on the host, as :attr:`mass_source` is."""
+        if not isinstance(masses, Mapping):
+            raise ValueError(f"masses are a mapping {{atom index from 0: "
+                             f"mass in amu}} -- not {masses!r}")
+        n = len(self.masses_amu)
+        masses_new = np.array(self.masses_amu, dtype=float, copy=True)
+        for key, value in masses.items():
+            i = _whole(key, "an atom's index", 0)
+            if i >= n:
+                raise ValueError(f"an atom's index is at most {n - 1}, the "
+                                 f"vibration's last atom in the user's "
+                                 f"order; got {key!r}")
+            if (isinstance(value, (bool, np.bool_))
+                    or not isinstance(value, (numbers.Real, np.floating))
+                    or not math.isfinite(float(value))
+                    or float(value) <= 0.0):
+                # THE ONE SPELLING of an atom, asked on the host as
+                # `mass_source` asks it.
+                from .structure import atom_words
+                raise ValueError(f"a mass is one positive number, in amu -- "
+                                 f"not {value!r} for "
+                                 f"{atom_words(i, self.element_symbols)}")
+            masses_new[i] = float(value)
+        if not self.modes:
+            raise ValueError(NO_MODES_YET)
+        if not self._free_masses_differ(masses_new):
+            return replace(self, masses_amu=masses_new)
+        if self.hessian_eh_per_bohr2 is None:
+            raise ValueError(NO_FORCE_CONSTANTS)
+        if self.engine_axis_kinds is None:
+            raise ValueError("this vibration states no axes its engine "
+                             "computed on (engine_axis_kinds): its modes "
+                             "cannot be diagonalised again")
+        kinds = tuple(str(k) for k in self.engine_axis_kinds)
+        cell = self.engine_cell_ang
+        if cell is None and any(k != "isolated" for k in kinds):
+            raise ValueError("this vibration states no box (engine_cell_ang): "
+                             "an axis it was computed on repeats, and its box "
+                             "is needed")
+        # THE ONE HARMONIC PATH, both ways: `normal_modes` travels beside
+        # this module, imported here as `mode_selection` is below.
+        try:
+            from .spectra.normal_modes import frequencies_cm1, modes_of_block
+        except ImportError:                 # beside a job, in a bundle
+            from normal_modes import (  # type: ignore[no-redef]
+                frequencies_cm1, modes_of_block)
+        lam, rows, _ = modes_of_block(
+            self.hessian_eh_per_bohr2, self.free_atom_idxs, masses_new,
+            self.positions_ang, kinds, cell=cell)
+        # UNSCALED, then set at the vibration's scale by `_at_total`, the
+        # one place a scale is set.
+        modes = tuple(
+            Mode(index_1based=k + 1, frequency_cm1=float(nu),
+                 has_imag=is_imaginary(float(nu)),
+                 eigenvector_canonical_per_amu12=rows[k])
+            for k, nu in enumerate(frequencies_cm1(lam)))
+        return replace(self, modes=modes, masses_amu=masses_new)._at_total(
+            self.frequency_scale)
 
     def mode_selection(self) -> "ModeSelection":
         """Which modes move, chosen in steps (:class:`ModeSelection`) --
@@ -2192,8 +2356,9 @@ class Motion:
     def set_apart_modes(self) -> str:
         """Each mode given a state of its own, in words
         (`engines/vibration-frames.md` § 5.1's ``set_apart_modes``): its
-        state and its frequency where it is not the result's; ``""`` when
-        none."""
+        state and its frequency where it is not its unscaled one -- the
+        result's, or at the vibration's masses (:func:`_frequency_words`);
+        ``""`` when none."""
         return "; ".join(
             f"mode {k}: {self.distributions[k].words}"
             f"{_frequency_words(self.distributions[k].mode)}"
@@ -2342,9 +2507,12 @@ class Snapshots:
     were drawn with and ``start`` the first of its sequence drawn.
     ``motion``
     ``None`` for a set read back without its vibration, or one whose
-    recorded motion does not bind again (`vibration_frames.read_frame_set`): ``written_positions_ang`` its
-    geometries as written, its analyses whole, its moves from those
-    geometries.  A set read back carries ``written_weights``, the weights
+    recorded motion does not bind again (`vibration_frames.read_frame_set`),
+    its analyses whole, its moves from its geometries.  A set read back
+    holds its geometries as written, ``written_positions_ang``, and they are
+    its geometries (`engines/vibration-frames.md` § 5): its frames made
+    again on its motion's modes are compared with them by the reader, never
+    put in their place.  A set read back carries ``written_weights``, the weights
     its file states, and ``rows``, its rows as written -- the structure's
     own reader's (`frameset.FrameRows`), which the reader fills and this
     module only stores; both ``None`` on a set made in memory, written or
@@ -2392,8 +2560,10 @@ class Snapshots:
     @property
     def positions_ang(self) -> np.ndarray:
         """Each frame's geometry, frame 0 the relaxed one (frames x atoms x
-        3)."""
-        if self.motion is None:
+        3): a set read back, the file's as written
+        (``written_positions_ang``); drawn here, the relaxed geometry and
+        each frame's moves."""
+        if self.written_positions_ang is not None:
             return np.asarray(self.written_positions_ang, dtype=float)
         return self.motion.vibration.positions_ang[None] + self.atom_moves_ang
 
@@ -2555,11 +2725,19 @@ class Snapshots:
 
 
 def _frequency_words(mode: "Mode") -> str:
-    """A mode's frequency where it is not the result's."""
+    """A mode's frequency where it is not its unscaled one -- said beside
+    it as the result's, or, where the vibration's masses changed a free
+    atom's (:meth:`Vibration.with_masses`), as the harmonic one at those
+    masses: the result states no frequency of that mode."""
     if mode.result_frequency_cm1 is None:
         return ""
-    return (f"; mode {mode.index_1based} at {mode.frequency_cm1:g} cm-1, the "
-            f"result's {mode.result_frequency_cm1:g}")
+    v = mode.vibration
+    at_other_masses = (v is not None
+                       and v._free_masses_differ(v.result_masses_amu))
+    whose = ("the harmonic one at the vibration's masses" if at_other_masses
+             else "the result's")
+    return (f"; mode {mode.index_1based} at {mode.frequency_cm1:g} cm-1, "
+            f"{whose} {mode.result_frequency_cm1:g}")
 
 
 __all__ = ["DEFAULT_NODES", "OFFERED_NODES", "PROBE_DERIVED_KEYS",
@@ -2582,4 +2760,5 @@ __all__ = ["DEFAULT_NODES", "OFFERED_NODES", "PROBE_DERIVED_KEYS",
 TRAVELS_WITH = ("molbuilder.constants", "molbuilder.oscillator",
                 "molbuilder.oscillator_state",
                 "molbuilder.sampling", "molbuilder.distribution",
-                "molbuilder.spectra.selection")
+                "molbuilder.spectra.selection",
+                "molbuilder.spectra.normal_modes")

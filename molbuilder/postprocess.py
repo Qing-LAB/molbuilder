@@ -417,9 +417,13 @@ def vibration(path):
     harmonicity, each orbital's mark, and ``m.probe.at(temperature_k=...)``
     re-weighted for another temperature;
     and the vibration itself -- ``v.mode(n)``, ``v.displaced({...})``,
-    ``v.with_frequency_scale(f)``, ``v.motion(...)``, the molecule's motion and
-    its snapshots (`engines/vibration-frames.md` § 1-§ 3); ``v.read_path`` the
-    path read, as given.  A temperature not given: the contract's one table,
+    ``v.with_frequency_scale(f)``, the modes at other masses
+    ``v.with_masses({atom index: mass in amu})`` (an isotope: every mode
+    diagonalised again from the force constants the result stores; which
+    atoms are not at the result's masses, ``v.masses_given_amu``, and the
+    masses in words, ``v.mass_source``), ``v.motion(...)``, the molecule's
+    motion and its snapshots (`engines/vibration-frames.md` § 1-§ 3);
+    ``v.read_path`` the path read, as given.  A temperature not given: the contract's one table,
     `engines/vibration-frames.md` § 2.  Which form a path is, and a path
     that is neither refused naming both, is the motion toolkit's one door
     (`vibration_frames.vibration_of`)."""

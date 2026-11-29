@@ -674,16 +674,18 @@ It can be **recalculated from any frequency** with the mode's pattern kept —
 a scaled frequency (a factor for the harmonic picture's overestimate), a
 measured one — since $\mathbf L$ is unchanged by a scale on $\omega$. **Other
 masses** (an isotope) change both $\omega$ and $\mathbf L$: that needs the
-force constants and a new diagonalisation (`normal-modes.md` § 3), which the
-result is to store (R3d2d; `vibration.md` § 6.11 § 9 item 3).
+force constants and a new diagonalisation (`normal-modes.md` § 3.2a), which
+the result stores from schema 17 ([`vibration.md`](?doc=engines/vibration.md)
+§ 6.2).
 
 **Computed by** — `oscillator.zero_point_amplitude_amu12_ang(ν̃)`, or
 `Oscillator(ν̃).zero_point_amplitude_amu12_ang` → $Q_{\mathrm{zp}}$ from any
 wavenumber; `m.with_frequency(ν̃)` → the mode at another frequency, its
 pattern kept; `v.with_frequency_scale(s)` → every mode at $s$ times its
 frequency ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
-§ 9.1 *The mechanics on a wavenumber*; § 1). Other masses, `m.with_masses`,
-are *to build (R3d2d)*.
+§ 9.1 *The mechanics on a wavenumber*; § 1); `v.with_masses({atom: amu})`
+→ every mode at other masses, diagonalised again from the stored force
+constants ([`vibration.md`](?doc=engines/vibration.md) § 6.11 § 6).
 
 ```python
 >>> from molbuilder.postprocess import Oscillator, oscillator

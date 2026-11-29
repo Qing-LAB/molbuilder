@@ -49,7 +49,7 @@ try:                                        # inside molbuilder
                             launched_way_back,
                             checkpoint_words, launch_as_typed)
     from .methods import extract_citation_keys
-    from .normal_modes import (display_form, frequencies_cm1,
+    from .normal_modes import (display_form, free_block, frequencies_cm1,
                                vibrational_modes, vibrational_only_thermo)
     from .results import (PHASE_COMPLETE, PHASE_NOT_REQUESTED, ROUTE_NONE,
                           SCHEMA_VERSION, ModeData, SpectraResults,
@@ -65,7 +65,7 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
                           launched_way_back,
                           checkpoint_words, launch_as_typed)
     from methods import extract_citation_keys
-    from normal_modes import (display_form, frequencies_cm1,
+    from normal_modes import (display_form, free_block, frequencies_cm1,
                               vibrational_modes, vibrational_only_thermo)
     from results import (PHASE_COMPLETE, PHASE_NOT_REQUESTED, ROUTE_NONE,
                          SCHEMA_VERSION, ModeData, SpectraResults,
@@ -157,6 +157,12 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
     elements_in, _ = map_rows_to_user_order(
         permutation, np.asarray(elements, dtype=object), everyone, n)
     elements_in = [str(e) for e in elements_in]
+    # THE FORCE CONSTANTS AS THE RESULT STATES THEM (§ 6.2): the block this
+    # path took, its free atoms in the free list's order -- the user order,
+    # the block's own rows of them put in it through the record's one
+    # inversion (I7), both atom axes.
+    force_constants = free_block(
+        hessian, map_rows_to_user_order(permutation, free_b, free_b, n)[0])
 
     display = display_form(L)
     modes = []
@@ -236,6 +242,7 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
         # (`engines/vibration.md` § 6.2, I3): what the deck stated.
         equilibrium_masses_amu=np.asarray(masses_in, dtype=float),
         engine_metadata=dict(engine_metadata or {}),
+        hessian_eh_per_bohr2=force_constants,
     )
 
 

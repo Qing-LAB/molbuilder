@@ -105,6 +105,14 @@ DEBYE_E_ANGSTROM: float = AU_DIPOLE_DEBYE / BOHR_ANGSTROM
 #: sits in the wrong place, so whichever a call site needs, it names.
 HARTREE_BOHR_EV_ANGSTROM_ASE: float = 51.42208619
 
+#: 1 eV/Å² in Hartree/Bohr² -- a force constant's conversion, DERIVED from
+#: the two constants it is made of: SIESTA's ``.FC`` speaks eV/Å², a
+#: vibration result's force constants Hartree/Bohr² (`engines/vibration.md`
+#: § 5.5, § 6.2).  Asked by the SIESTA force-constant reader and its sweep
+#: (`parse.engines.siesta_fc`, `spectra.displacement_sweep`) and by the unit
+#: table's words (`units`).
+EV_PER_ANG2_TO_HARTREE_PER_BOHR2: float = (BOHR_ANGSTROM ** 2) / HARTREE_EV
+
 #: Avogadro's number, per mole.  CODATA 2018 (exact by SI definition).
 AVOGADRO: float = 6.02214076e23
 

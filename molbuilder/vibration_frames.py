@@ -6,8 +6,8 @@ in and what each means, and the weights a set's rows give for a state
 MODULE  vibration_frames (L2, the host's; it imports `vibration`, the
         generic tools (`oscillator`, `oscillator_state`, `distribution`),
         the structure and its codec, its sidecar's path (`sidecars.molstruct`),
-        `frameset`, the units table (`units`), the masses' table's name
-        (`chemistry`), the result's reader (`sidecars.spectra`) and its
+        `frameset`, the units table (`units`), the result's reader
+        (`sidecars.spectra`) and its
         files' roles (`runfiles`), the one refusal of an unknown key
         (`persist`), and for a run's folder the
         run door
@@ -103,7 +103,10 @@ ROWS: Tuple[Row, ...] = (
         "masses the coordinate Q is measured with: standard atomic weights, "
         "a molbuilder vibration's -- the isotope-averaged standard atomic "
         "weights (chemistry.atomic_mass) the vibration's deck stated, as its "
-        "result states them; every mode vector L is normalised with them, "
+        "result states them -- and, for a vibration at other masses "
+        "(with_masses), each atom whose mass is not the result's and its "
+        "mass; every mode "
+        "vector L is normalised with the masses the channel holds, "
         "sum_A m_A |L_A|^2 = 1"),
     Row("frequency_scale", "structure", "given",
         "the factor every mode's frequency was scaled by, each pattern kept"),
@@ -144,7 +147,8 @@ ROWS: Tuple[Row, ...] = (
         "a snapshot set: the modes included, by number"),
     Row("set_apart_modes", "structure", "given",
         "a snapshot set: each mode given a state of its own, in words -- its "
-        "state, and its frequency where it is not the result's"),
+        "state, and its frequency where it is not the unscaled one -- the "
+        "result's, or the harmonic one at the set's masses"),
     Row("quantum", "structure", "given",
         "1 when the set's state is quantum -- zero-point motion included "
         "-- 0 when classical: a mode's own set its chain's (absent for a "
@@ -156,11 +160,12 @@ ROWS: Tuple[Row, ...] = (
         "counts it (index_1based)"),
     Row("frequency_cm1", "structure", "given",
         "a mode's own set: the wavenumber its frames were placed for -- the "
-        "result's own, or a scaled one, the result's then in "
-        "result_frequency_cm1"),
+        "result's own, the harmonic one at the set's masses (mass_source), "
+        "or a scaled one, the unscaled then in result_frequency_cm1"),
     Row("result_frequency_cm1", "structure", "given",
-        "a mode's own set at a scaled frequency: the mode's wavenumber as "
-        "the result states it"),
+        "a mode's own set at a scaled frequency: the mode's harmonic "
+        "wavenumber before the scale -- as the result states it, or at the "
+        "set's masses where they are not the result's"),
     Row("zero_point_amplitude_amu12_ang", "structure", "given",
         "a mode's own set: the zero-point amplitude Q_zp = sqrt(hbar / 2 "
         "omega) at frequency_cm1"),
@@ -642,7 +647,6 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
     from, a person's set stating no ``assumptions`` row, a person's frame
     row absent at a prepended frame 0."""
     import numpy as np
-    from .chemistry import MASS_SOURCE
     from .frameset import read
     from .projects import address
     from .structure import (SAME_PLACE_ANG, AtomChannel, atom_words,
@@ -874,7 +878,9 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
     stated.update({
         "vibration_run": None if v.run is None else address(v.run),
         "vibration_result_sha256": v.result_sha256,
-        "mass_source": MASS_SOURCE,
+        # WHICH MASSES, the vibration's own words (`Vibration.mass_source`):
+        # the standard atomic weights, or each atom `with_masses` set.
+        "mass_source": v.mass_source,
         "frequency_scale": (None if float(v.frequency_scale) == 1.0
                             else float(v.frequency_scale))})
     try:
@@ -1331,18 +1337,55 @@ def _bound_again(mode, record):
 
 def _mode_at(v, number: int, frequency_cm1: float):
     """Mode ``number`` of ``v`` at the frequency a set states for it -- the
-    result's own, or another (a measured one) -- the one place a set's
-    frequency is matched to its mode's.  Exactly: the set states the
-    number its mode was at, and a row's number reads back as written."""
+    unscaled one (the result's own, or at the vibration's masses), or
+    another (a measured one) -- the one place a set's frequency is matched
+    to its mode's.  Exactly: the set states the number its mode was at, and
+    a row's number reads back as written -- but at other masses, where this
+    process's diagonalisation may give the last bits otherwise, the mode's
+    own wherever the two agree within the check on read's tolerance
+    (:func:`_same_frequency`, § 5)."""
     mode = v.mode(number)
-    if float(mode.frequency_cm1) != frequency_cm1:
-        mode = mode.with_frequency(frequency_cm1)
-    return mode
+    if float(mode.frequency_cm1) == frequency_cm1:
+        return mode
+    if (v._free_masses_differ(v.result_masses_amu)
+            and _same_frequency(v, mode.frequency_cm1, frequency_cm1)):
+        # AT OTHER MASSES the mode's frequency is this machine's
+        # diagonalisation's: the set's, where the two agree by the check on
+        # read's one rule, is the mode's own, never one given beside it.
+        return mode
+    return mode.with_frequency(frequency_cm1)
+
+
+def _same_frequency(v, a: float, b: float) -> bool:
+    """Whether two of ``v``'s frequencies are one by the check on read's
+    rule (`derived.eigenvalues_agree`, `engines/vibration.md` § 6.6): their
+    eigenvalues within ``r`` of the largest of ``v``'s modes'."""
+    import numpy as np
+    from .spectra.derived import eigenvalues_agree
+    from .spectra.normal_modes import eigenvalues_of
+    largest = float(np.abs(eigenvalues_of(
+        [m.frequency_cm1 for m in v.modes])).max())
+    lam = eigenvalues_of([a, b])
+    return eigenvalues_agree(lam[0], lam[1], largest)
+
+
+def _at_masses(v, struct):
+    """The vibration ``v`` at the masses a set's ``mass_amu`` channel holds
+    (§ 5) -- `Vibration.with_masses` on every atom of the channel, each
+    other one keeping its own, its modes kept where no free atom's mass
+    changes -- so a set written at other masses binds to the modes it was
+    written at; what `with_masses` refuses, an atom the vibration has not
+    among them, its caller says."""
+    channel = struct.get_channel(MASS_CHANNEL)
+    if channel is None:
+        return v
+    return v.with_masses({int(i): float(m) for i, m in channel.data.items()})
 
 
 def _at_scale(v, scale: float):
     """The vibration ``v`` at the frequency scale a set states (1 where it
-    states none) -- set at that total from the result's own frequencies
+    states none) -- set at that total from the unscaled frequencies, the
+    result's own or at the vibration's masses
     (`vibration.Vibration._at_total`, the one place), never compounded on
     ``v``'s, so the frequencies are the very numbers the set was written
     at."""
@@ -1390,11 +1433,18 @@ def read_frame_set(path, *, vibration=None):
     read without its state, said once, its run not reopened), or a
     :class:`FrameSet` for any other -- a person's, said where it names a
     recipe's rows.  The vibration is the one given, or the run the set
-    names reopened (:func:`vibration_of_run`), brought to the set's
-    frequency scale; where neither is had, or the run's result is not the
-    one the set names, the set is read without it -- its geometries,
-    weights, moves and analyses whole -- and said; a recorded state or
-    motion that does not bind again is said, the set read without it.
+    names reopened (:func:`vibration_of_run`), brought to the set's masses
+    -- `Vibration.with_masses` on every atom of its ``mass_amu`` channel
+    (§ 5) -- then to its frequency scale; where neither is had, the run's
+    result is not the one the set names, or ``with_masses`` refuses (a
+    result that stores no force constants, an atom it has not), the
+    set is read without it -- its geometries, weights, moves and analyses
+    whole -- and said; a recorded state or motion that does not bind again
+    is said, the set read without it.  A set's geometries are the file's:
+    its frames made again where its state or motion binds -- a snapshot
+    set's on its vibration's modes, a mode's own set's on its mode -- and
+    standing apart from the file's beyond `structure.SAME_PLACE_ANG` are
+    said, never put in their place.
 
     Refused by name (:class:`FrameSetError`): a pair that does not read,
     one structure, a set whose weights break the rule -- a frame stating
@@ -1500,6 +1550,17 @@ def read_frame_set(path, *, vibration=None):
                             "vibration=v)")
                 v = None
 
+    # A SET AT OTHER MASSES (§ 5): its vibration brought to the set's masses
+    # first -- its mass channel's, through `with_masses` -- then to its
+    # frequency scale below.
+    if v is not None:
+        try:
+            v = _at_masses(v, struct)
+        except ValueError as exc:
+            said.append(f"its vibration is not brought to the set's masses "
+                        f"({exc}): it is read without its vibration")
+            v = None
+
     if kind == _MODE_SET:
         q = np.array([[x] for x in q_rows], dtype=float)
         bound = None
@@ -1515,6 +1576,9 @@ def read_frame_set(path, *, vibration=None):
             except ValueError as exc:
                 said.append(f"its recorded state does not bind again ({exc}): "
                             f"it is read without its state")
+            if bound is not None:
+                said.extend(_made_again_apart(mode.vibration, [int(number)],
+                                              q, positions))
         return Frames(q, weights, _degree_of(nodes), mode_distribution=bound,
                       positions_ang=positions, read_said=tuple(said),
                       read_mode=int(number), rows=rows)
@@ -1529,10 +1593,39 @@ def read_frame_set(path, *, vibration=None):
         except ValueError as exc:
             said.append(f"its recorded motion does not bind again ({exc}): "
                         f"it is read without its motion")
+    if motion is not None:
+        said.extend(_made_again_apart(motion.vibration, modes, q, positions))
     return Snapshots(motion, modes, q, bool(sampling.get("antithetic")),
                      int(rows.value("seed")), int(rows.value("start")),
                      written_positions_ang=positions, read_said=tuple(said),
                      written_weights=weights, rows=rows)
+
+
+def _made_again_apart(v, modes, q, positions) -> List[str]:
+    """A SET'S FRAMES MADE AGAIN against the file's (§ 5) -- a snapshot
+    set's on its motion's modes, a mode's own set's on its mode: each
+    frame's coordinates ``q`` along the modes ``modes`` of ``v`` -- the
+    relaxed geometry and ``sum_k Q_k L_k``, the vibration's one rule --
+    compared with the geometries the file holds, ``positions``, by the one
+    measure (`structure.farthest_apart`); the one sentence where the
+    farthest stands beyond the pair's `structure.SAME_PLACE_ANG`, ``[]``
+    else.  The file's are kept either way."""
+    import numpy as np
+    from .structure import (SAME_PLACE_ANG, atom_words, farthest_apart,
+                            frame_words)
+    made = v.positions_ang[None] + v._moves(modes, q)
+    apart = [farthest_apart(a, b) for a, b in zip(made, positions)]
+    f = int(np.argmax([d for _i, d in apart]))
+    i, d = apart[f]
+    if d <= SAME_PLACE_ANG:
+        return []
+    return [f"its frames made again on its vibration's modes stand up to "
+            f"{d:.2g} Å from the file's ({frame_words(f, len(positions))}, "
+            f"{atom_words(i, v.element_symbols)}) -- as where this "
+            f"machine's eigensolver turns a degenerate set, or a mode's "
+            f"sign, otherwise than the writer's, or a frame was edited: the "
+            f"set's geometries are the file's, its moves and bond check its "
+            f"vibration's modes'"]
 
 
 def _motion_of(v, sampling):

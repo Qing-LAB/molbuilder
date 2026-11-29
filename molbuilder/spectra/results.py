@@ -54,10 +54,12 @@ import numpy as np
 # script (`runwrap.members`).
 try:                                        # inside molbuilder
     from .derived import (THERMAL_KEY, disagreements, free_masses_of,
-                          stated_temperatures, thermal_block, with_derived)
+                          modes_disagreements, stated_temperatures,
+                          thermal_block, with_derived)
     from .normal_modes import mode_temperatures
     from .result_keys import (CHARGE_STEP_KEYS, EQUILIBRIUM_KEYS, ES_KEYS,
-                              MODE_KEYS, OLD_PROBE_WORDS, OPTICAL_KEYS,
+                              FORCE_CONSTANTS_KEY, MODE_KEYS,
+                              OLD_PROBE_WORDS, OPTICAL_KEYS,
                               OPTICAL_MODE_KEYS, PARTIAL_CHARGES_KEYS,
                               RESULT_KEYS)
     from ..atom_permutation import MAP_KEY
@@ -69,12 +71,12 @@ try:                                        # inside molbuilder
     from ..parse.engines._run_ending import FAILED, NOT_DONE, NOT_RUN
 except ImportError:                         # beside a job, in a bundle
     from derived import (  # type: ignore[no-redef]
-        THERMAL_KEY, disagreements, free_masses_of, stated_temperatures,
-        thermal_block, with_derived)
+        THERMAL_KEY, disagreements, free_masses_of, modes_disagreements,
+        stated_temperatures, thermal_block, with_derived)
     from normal_modes import mode_temperatures  # type: ignore[no-redef]
     from result_keys import (  # type: ignore[no-redef]
-        CHARGE_STEP_KEYS, EQUILIBRIUM_KEYS, ES_KEYS, MODE_KEYS,
-        OLD_PROBE_WORDS, OPTICAL_KEYS, OPTICAL_MODE_KEYS,
+        CHARGE_STEP_KEYS, EQUILIBRIUM_KEYS, ES_KEYS, FORCE_CONSTANTS_KEY,
+        MODE_KEYS, OLD_PROBE_WORDS, OPTICAL_KEYS, OPTICAL_MODE_KEYS,
         PARTIAL_CHARGES_KEYS, RESULT_KEYS)
     from atom_permutation import MAP_KEY  # type: ignore[no-redef]
     from persist import LATER_WAY, check_keys  # type: ignore[no-redef]
@@ -86,27 +88,32 @@ except ImportError:                         # beside a job, in a bundle
 
 
 #: THE ON-DISK JSON SHAPE'S VERSION, moved when the shape changes -- each
-#: version's change is `engines/vibration.md` § 6.1's table.  16: the PySCF
-#: probe at the frame rule's nodes -- each probed mode's
-#: `electronic_structure` the node record of § 6.11 § 4, its nodes, weights,
-#: average, shift and marks derived through `spectra.derived` and checked on
-#: read.
-SCHEMA_VERSION = 16
-#: THE OLDER VERSION READ, TRANSLATED (:func:`translated`): 15, which 2.79.0
-#: first wrote (2026-11-23), is 16 with another number wherever no mode holds
-#: a probe -- the one translation (the user, 2026-11-27: "Read those without
-#: an old probe").
-TRANSLATED_VERSION = 15
+#: version's change is `engines/vibration.md` § 6.1's table.  17: the force
+#: constants, `hessian_eh_per_bohr2` -- the free-free block each route handed
+#: the one harmonic path -- the modes checked against it on read.
+SCHEMA_VERSION = 17
+#: THE OLDER VERSIONS READ, TRANSLATED (:func:`translated`): 16 (2.89.0 --
+#: 2.90.1) is 17 with no force constants stored (the user, 2026-11-28: "Read
+#: them, isotopes refused"); 15, which 2.79.0 first wrote (2026-11-23), is
+#: 16 with another number wherever no mode holds a probe (the user,
+#: 2026-11-27: "Read those without an old probe").
+WITHOUT_FORCE_CONSTANTS_VERSION = 16
+#: 15 is set apart by its probe: the fixed push before 2.89.0
+#: (:data:`result_keys.OLD_PROBE_WORDS`), refused where a mode holds one.
+OLD_PROBE_VERSION = 15
 #: THE RELEASE THAT FIRST WROTE THE OLDEST VERSION READ, and its date -- said
 #: to a person whose result is older (:func:`readable_version`).
 SCHEMA_WRITTEN_SINCE = "2.79.0 (2026-11-23)"
-#: The versions the reader reads: the one this molbuilder writes, and the one
-#: it translates -- a result of any other is refused and the vibration run
-#: again (the user's decisions, 2026-11-26 and 2026-11-27).
-READABLE_SCHEMA_VERSIONS = frozenset({SCHEMA_VERSION, TRANSLATED_VERSION})
+#: The versions the reader reads: the one this molbuilder writes, and the
+#: ones it translates -- a result of any other is refused and the vibration
+#: run again (the user's decisions, 2026-11-26, 2026-11-27 and 2026-11-28).
+READABLE_SCHEMA_VERSIONS = frozenset({SCHEMA_VERSION,
+                                      WITHOUT_FORCE_CONSTANTS_VERSION,
+                                      OLD_PROBE_VERSION})
 #: WHAT THIS MOLBUILDER READS, in a refusal's words.
-_READS = (f"this molbuilder reads schema {SCHEMA_VERSION}, and "
-          f"{TRANSLATED_VERSION} without a probe")
+_READS = (f"this molbuilder reads schema {SCHEMA_VERSION} and "
+          f"{WITHOUT_FORCE_CONSTANTS_VERSION}, and {OLD_PROBE_VERSION} "
+          f"without a probe")
 
 
 def readable_version(actual: Any) -> int:
@@ -137,21 +144,23 @@ def readable_version(actual: Any) -> int:
 def translated(d: Mapping[str, Any]) -> Dict[str, Any]:
     """THE RESULT AT THE VERSION THIS MOLBUILDER WRITES -- the one rule of
     what an older file reads as (`engines/vibration.md` § 6.1): a version
-    :func:`readable_version` refuses, refused; a schema-15 file whose every
-    mode states no probe, read as schema 16, its other keys as written; one
+    :func:`readable_version` refuses, refused; a schema-16 file read as 17
+    with no force constants stored (``null``), its other keys as written; a
+    schema-15 file whose every mode states no probe read the same; one
     whose modes hold the fixed push of the probe before 2.89.0 refused by
     name -- :class:`ValueError` in a person's words."""
     version = readable_version(d.get("schema_version"))
     if version == SCHEMA_VERSION:
         return dict(d)
-    probed = [m.get("index_1based") for m in d.get("modes") or []
-              if isinstance(m, Mapping) and m.get("electronic_structure")
-              is not None]
-    if probed:
-        raise ValueError(f"the result is schema {version}, its modes "
-                         f"{probed} probed: {OLD_PROBE_WORDS} -- run the "
-                         f"vibration again")
-    return {**d, "schema_version": SCHEMA_VERSION}
+    if version == OLD_PROBE_VERSION:
+        probed = [m.get("index_1based") for m in d.get("modes") or []
+                  if isinstance(m, Mapping)
+                  and m.get("electronic_structure") is not None]
+        if probed:
+            raise ValueError(f"the result is schema {version}, its modes "
+                             f"{probed} probed: {OLD_PROBE_WORDS} -- run the "
+                             f"vibration again")
+    return {**d, "schema_version": SCHEMA_VERSION, FORCE_CONSTANTS_KEY: None}
 
 
 # Phase status vocabulary -- per-layer flag carried on
@@ -737,6 +746,21 @@ def relaxation_block(*, enabled, already_relaxed, n_steps=0, record=None,
             "converged": converged, "warning": warning}
 
 
+def computed_on(engine: str, structure) -> Tuple[Tuple[str, str, str],
+                                                  Optional[np.ndarray]]:
+    """THE AXES ``engine`` COMPUTED ``structure`` ON, and its box where one
+    of them is not isolated -- what the one harmonic path is handed beside
+    the block (`normal_modes.rigid_motions`): the axes `cell`'s one door
+    answers (`cell.engine_axis_kinds`: a cluster's for an engine in free
+    space), the box the structure's (`Structure.resolve_cell`).  On the host
+    alone: the reader's (`engines/vibration.md` § 6.6), never a job's."""
+    from ..cell import engine_axis_kinds
+    kinds = tuple(str(k) for k in engine_axis_kinds(engine, structure))
+    if all(k == "isolated" for k in kinds):
+        return kinds, None  # type: ignore[return-value]
+    return kinds, np.asarray(structure.resolve_cell(), dtype=float)  # type: ignore[return-value]
+
+
 def removed_motions_of(patterns) -> Dict[str, Any]:
     """What the harmonic analysis removed before diagonalising, as the result
     states it (`engines/vibration.md` § 6.2): the count and the Cartesian
@@ -942,6 +966,14 @@ class SpectraResults:
     #: (`normal_modes.mode_temperatures`), and on a file before its modes
     #: exist, which states none (§ 6.5).
     mode_temperatures_k:       Optional[List[float]] = None
+
+    #: v17: THE FORCE CONSTANTS (engines/vibration.md § 6.2) -- the free-free
+    #: block of the Hessian the route handed the one harmonic path, laid out
+    #: ``(n_free, 3, n_free, 3)`` in Eh/bohr^2 over the free atoms in the
+    #: free list's order (`normal_modes.free_block`); ``None`` before the
+    #: modes exist, and in a result read from schema 16 or 15, which stores
+    #: none.
+    hessian_eh_per_bohr2:      Optional[np.ndarray] = None
 
     __eq__ = _no_equality
 
@@ -1174,6 +1206,31 @@ class SpectraResults:
                         f"size {w}; expected {es_window} to match earlier modes"
                     )
 
+        # THE FORCE CONSTANTS, one finite number in Eh/bohr^2 for each pair
+        # of the free atoms' coordinates (§ 6.2, § 6.7), stated with the
+        # geometry they were taken at.
+        if self.hessian_eh_per_bohr2 is not None:
+            self.hessian_eh_per_bohr2 = _reject_complex_then_asarray(
+                self.hessian_eh_per_bohr2,
+                field=f"SpectraResults.{FORCE_CONSTANTS_KEY}")
+            n_free = len(free_set)
+            want = (n_free, 3, n_free, 3)
+            if self.hessian_eh_per_bohr2.shape != want:
+                raise ValueError(
+                    f"SpectraResults: {FORCE_CONSTANTS_KEY} is {want} numbers "
+                    f"over the {n_free} free atoms' coordinates; got shape "
+                    f"{self.hessian_eh_per_bohr2.shape}")
+            if not np.isfinite(self.hessian_eh_per_bohr2).all():
+                raise ValueError(
+                    f"SpectraResults: {FORCE_CONSTANTS_KEY} holds "
+                    f"{int((~np.isfinite(self.hessian_eh_per_bohr2)).sum())} "
+                    f"numbers that are not finite: each is a finite number "
+                    f"in Eh/bohr^2")
+            if self.equilibrium_positions_ang is None:
+                raise ValueError(
+                    f"SpectraResults: {FORCE_CONSTANTS_KEY} without the "
+                    f"geometry they were taken at")
+
         # THE ATOM INDEX MAP, checked by its one reader over these atoms
         # (`model/overview.md` § 2.2b) -- after the atom count is.
         self.atom_index_map_stated()
@@ -1277,7 +1334,6 @@ class SpectraResults:
         any geometry exists."""
         # ON THE HOST ALONE, as the vibration's own import below is: this
         # read is a person's script's and the web layer's, never a job's.
-        from ..cell import engine_axis_kinds
         from ..chemistry import bonds_of
         from ..vibration import Mode, Vibration
         weighted = self.atoms_weighted()
@@ -1286,6 +1342,10 @@ class SpectraResults:
                              "come with its force constants")
         elements, masses = weighted
         structure = _Structure.from_dict(self.structure_stated())
+        # THE AXES AND THE BOX THE ENGINE COMPUTED ON, the reader's one
+        # answer (:func:`computed_on`), which the check on read and the
+        # bonds ask too.
+        kinds, box = computed_on(self.engine, structure)
         positions = np.asarray(structure.positions, dtype=float)
         free = tuple(int(i) for i in self.free_atom_idxs)
         t = (self.thermo or {}).get("temperature_K")
@@ -1312,18 +1372,23 @@ class SpectraResults:
                          mode_temperatures_k=temperatures,
                          read_path=str(read_path), structure=structure,
                          result_sha256=result_sha256,
-                         bonds=self._bonds(bonds_of, engine_axis_kinds,
-                                           elements, structure))
+                         bonds=self._bonds(bonds_of, kinds, elements,
+                                           structure),
+                         # WHAT `with_masses` DIAGONALISES WITH (§ 6.11 § 6):
+                         # the force constants the result stores, and the
+                         # axes its engine computed on.
+                         hessian_eh_per_bohr2=self.hessian_eh_per_bohr2,
+                         engine_axis_kinds=kinds, engine_cell_ang=box)
 
-    def _bonds(self, bonds_of, engine_axis_kinds, elements, structure):
+    def _bonds(self, bonds_of, kinds, elements, structure):
         """The structure's bonds as the calculation computed it: the
         vibration's bond rule (``bonds_of``) over the result's geometry, across the cell's
-        boundary along each axis the result's engine repeats
-        (``engine_axis_kinds``; `model/structure-periodicity.md` § 2.1),
+        boundary along each axis the result's engine repeats -- ``kinds``,
+        the axes it computed on, the reader's one answer
+        (:func:`computed_on`; `model/structure-periodicity.md` § 2.1) --
         the structure's box beside them."""
         return bonds_of(elements, np.asarray(structure.positions, dtype=float),
-                        cell=structure.resolve_cell(),
-                        axis_kinds=engine_axis_kinds(self.engine, structure))
+                        cell=structure.resolve_cell(), axis_kinds=kinds)
 
     def atom_index_map_stated(self):
         """THE ATOM INDEX MAP the result states, read by the map's one reader
@@ -1414,6 +1479,10 @@ class SpectraResults:
             MAP_KEY:                self.atom_index_map_stated().to_dict(),
             "partial_charges":      self.partial_charges,
             "optical":              self.optical,
+            # THE FORCE CONSTANTS the modes were diagonalised from (v17,
+            # § 6.2) -- null before the modes exist.
+            FORCE_CONSTANTS_KEY:    (None if self.hessian_eh_per_bohr2 is None
+                                     else self.hessian_eh_per_bohr2.tolist()),
         }
 
     @classmethod
@@ -1450,6 +1519,20 @@ class SpectraResults:
         # and states none, as its writer refuses (`derived.free_masses_of`)
         # -- and a file stating another value is refused by name.
         wrong = disagreements(d, free_masses_of(d) if d["modes"] else None)
+        # THE MODES ARE THE FORCE CONSTANTS' (v17, § 6.6): where the file
+        # stores the block, the one harmonic path runs on it again at the
+        # file's masses and its modes are compared -- on the host, the
+        # reader's: the axes its engine computed on are `cell`'s answer.
+        # One guard here, the structure's: a block stated without it is
+        # refused as the result is built (the geometry they were taken at);
+        # one in `modes_disagreements`, a file that stores no block.
+        if isinstance(structure, dict):
+            s = _Structure.from_dict(structure)
+            kinds, cell = computed_on(str(d["engine"]), s)
+            wrong += modes_disagreements(
+                d, masses_amu=d["equilibrium"].get("masses_amu"),
+                positions_ang=np.asarray(s.positions, dtype=float),
+                axis_kind=kinds, cell=cell)
         if wrong:
             raise ValueError(
                 "SpectraResults: the derived values this file states are "
@@ -1516,11 +1599,15 @@ class SpectraResults:
             partial_charges      = _partial_charges_read(d),
             optical              = _optical_read(d),
             mode_temperatures_k  = _stated_mode_temperatures(d),
+            hessian_eh_per_bohr2 = (
+                None if d[FORCE_CONSTANTS_KEY] is None
+                else np.asarray(d[FORCE_CONSTANTS_KEY], dtype=float)),
         )
 
 
 __all__ = [
-    "SCHEMA_VERSION", "TRANSLATED_VERSION", "translated", "OPTICAL_STATES",
+    "SCHEMA_VERSION", "WITHOUT_FORCE_CONSTANTS_VERSION", "OLD_PROBE_VERSION",
+    "translated", "computed_on", "OPTICAL_STATES",
     "checked_optical",
     "ModeElectronicStructure",
     "ModeData",

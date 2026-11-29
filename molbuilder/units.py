@@ -270,6 +270,11 @@ _TABLE: Tuple[Tuple[str, str, str, str], ...] = (
     ("Eh/K", "hartree per kelvin", "eh_per_k", "Eₕ/K"),
     ("Eh/bohr", f"hartree per bohr, the atomic unit of force (1 bohr = "
                 f"{_C.BOHR_ANGSTROM:.6f} angstrom)", "eh_per_bohr", "Eₕ/bohr"),
+    ("Eh/bohr^2", f"hartree per bohr squared, the atomic unit of a force "
+                  f"constant ("
+                  f"{1.0 / _C.EV_PER_ANG2_TO_HARTREE_PER_BOHR2:.4f} "
+                  f"eV/angstrom^2) -- a vibration's force constants",
+     "eh_per_bohr2", "Eₕ/bohr²"),
     ("atm", f"standard atmosphere, {_C.ATM_PA:g} Pa", "atm", "atm"),
     ("G0", f"the conductance quantum, 2e^2/h = "
            f"{_scientific(_C.CONDUCTANCE_QUANTUM_S, 6)} S", "g0", "G₀"),

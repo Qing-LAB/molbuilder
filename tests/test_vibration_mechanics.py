@@ -27,6 +27,9 @@ from molbuilder import vibration as V
 # frames.md` § 9): a mode's state is a chain or a distribution bound to it
 from molbuilder.postprocess import Oscillator, dist, oscillator, states
 from molbuilder.spectra.normal_modes import frequencies_cm1, vibrational_modes
+from support.model_vibration import (M_D, SPRINGS_WATER_MASSES,
+                                     SPRINGS_WATER_POSITIONS, model_springs,
+                                     springs_water)
 
 AMU_KG = codata.physical_constants["atomic mass constant"][0]
 BOHR_M = codata.physical_constants["Bohr radius"][0]
@@ -2070,3 +2073,259 @@ def test_the_line_names_the_bond_furthest_past_its_own_width():
     assert "C–O (atom indices 0 (C), 2 (O))" in words, words
     assert f"{ratio[frame, bond]:.2f} times that bond's zero-point width" \
         in words, words
+
+
+# --------------------------------------------------------------------- #
+#  The modes at other masses -- an isotope (`engines/vibration.md`        #
+#  § 6.11 § 6; science `normal-modes.md` § 3.2a)                          #
+# --------------------------------------------------------------------- #
+
+#: H2's bond (`science/normal-modes.md` § 4b.2, SIESTA's measured .FC), N/m.
+K_HH_SI = 41.713 * codata.e / 1e-20
+_H2_AT = np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 0.741]])
+
+
+def _stretch_cm1(k_si: float, m_a: float, m_b) -> float:
+    """A bond's harmonic wavenumber from CODATA, ``sqrt(k / mu) / 2 pi c``
+    -- ``m_b`` ``None`` for a partner held still (``mu = m_a``)."""
+    mu = m_a if m_b is None else m_a * m_b / (m_a + m_b)
+    return math.sqrt(k_si / (mu * AMU_KG)) / (2 * math.pi * codata.c) / 100.0
+
+
+#: H2 AND ITS ISOTOPOLOGUES, a row each (`science/normal-modes.md` § 3.2a's
+#: worked example): the atom held, the masses given, and the stretch's
+#: masses the closed form takes -- the free atom's alone where its partner
+#: is held still.
+_ISOTOPES = {
+    "HD from H2": ((), {1: M_D}, (M_H, M_D)),
+    "D2 from H2": ((), {0: M_D, 1: M_D}, (M_D, M_D)),
+    "the free atom of a held H2 made a D": ((0,), {1: M_D}, (M_D, None)),
+}
+
+
+@pytest.mark.parametrize("row", list(_ISOTOPES))
+def test_an_isotopes_stretch_is_the_two_body_problems_at_its_masses(row):
+    """science `normal-modes.md` § 3.2a, `engines/vibration.md` § 6.11 § 6:
+    SCIENCE.  H2's bond, its force constant unchanged, at the masses given:
+    the stretch at ``sqrt(k / mu')`` from CODATA -- ``sqrt(mu / mu')`` of
+    H2's (0.866161 HD, 0.707440 D2, the held one's ``sqrt(m_H / m_D)``) --
+    ``Q_zp`` at the new frequency, each free atom's share of the motion the
+    OTHER's mass over the pair's (the light atom moves more), the pattern
+    normalised at the new masses, and the masses said.  THE SILENT FAILURES:
+    the run's own modes re-weighted rather than diagonalised again -- the
+    whole-body motions' complement left in the old masses' metric, HD's
+    centre of mass moving -- and a mass not applied to the block."""
+    held, given, (m_a, m_b) = _ISOTOPES[row]
+    v = model_springs(_H2_AT, [(0, 1, K_HH_SI)], [M_H, M_H], held)
+    iso = v.with_masses(given)
+    assert len(iso.modes) == len(v.modes) == 1
+    m = iso.mode(1)
+    nu = _stretch_cm1(K_HH_SI, m_a, m_b)
+    assert m.frequency_cm1 == pytest.approx(nu, rel=1e-7)
+    assert m.zero_point_amplitude_amu12_ang == pytest.approx(
+        q_zp_codata(nu), rel=1e-7)
+    if m_b is not None:
+        assert m.motion_share == pytest.approx(
+            [m_b / (m_a + m_b), m_a / (m_a + m_b)], rel=1e-9)
+    rows = m.eigenvector_canonical_per_amu12
+    free_masses = iso.masses_amu[list(iso.free_atom_idxs)]
+    assert float(np.sum(free_masses[:, None] * rows ** 2)) == pytest.approx(
+        1.0, rel=1e-12)
+    assert iso.masses_given_amu == given
+    assert iso.mass_source == "standard atomic weights but " + ", ".join(
+        f"atom index {i} (H) {M_D!r} amu" for i in sorted(given))
+
+
+def test_a_held_atoms_mass_enters_no_mode():
+    """`engines/vibration.md` § 6.11 § 6, science `normal-modes.md` § 3.2a
+    consequence 2: the partial Hessian holds a held atom still, so its mass
+    is in no mode -- H2 held at atom 0, atom 0 made a D: every mode the
+    vibration's own, exactly, its masses and their words saying the D.
+    THE SILENT FAILURE: a held atom's mass weighting the block, its
+    deuteration moving a frequency a held atom cannot move."""
+    v = model_springs(_H2_AT, [(0, 1, K_HH_SI)], [M_H, M_H], held=(0,))
+    iso = v.with_masses({0: M_D})
+    assert [m.frequency_cm1 for m in iso.modes] == [
+        m.frequency_cm1 for m in v.modes]
+    assert np.array_equal(iso.mode(1).eigenvector_canonical_per_amu12,
+                          v.mode(1).eigenvector_canonical_per_amu12)
+    assert list(iso.masses_amu) == [M_D, M_H]
+    assert iso.mass_source == f"standard atomic weights but atom index 0 " \
+                              f"(H) {M_D!r} amu"
+
+
+def test_every_free_mass_times_one_factor_divides_every_frequency_by_its_root():
+    """science `normal-modes.md` § 3.2a consequence 3: ``M' = s M`` gives
+    ``D' = D / s`` over the same complement -- every frequency and every
+    pattern over ``sqrt(s)``; a water of three springs, every mass times
+    2.5, at the vibration's frequency scale kept (0.96, each mode's
+    harmonic frequency beside it).  THE SILENT FAILURE: the scale dropped
+    at other masses, or applied twice."""
+    v = springs_water()
+    s = 2.5
+    iso = v.with_frequency_scale(0.96).with_masses(
+        {i: s * m for i, m in enumerate(SPRINGS_WATER_MASSES)})
+    for m, m0 in zip(iso.modes, v.modes):
+        assert m.result_frequency_cm1 == pytest.approx(
+            m0.frequency_cm1 / math.sqrt(s), rel=1e-9)
+        assert m.frequency_cm1 == pytest.approx(
+            0.96 * m0.frequency_cm1 / math.sqrt(s), rel=1e-9)
+        a, b = (m.eigenvector_canonical_per_amu12,
+                m0.eigenvector_canonical_per_amu12 / math.sqrt(s))
+        assert min(np.abs(a - b).max(), np.abs(a + b).max()) < 1e-9
+
+
+def _principal_moments(masses, positions) -> np.ndarray:
+    m = np.asarray(masses, dtype=float)
+    x = positions - (m[:, None] * positions).sum(0) / m.sum()
+    return np.linalg.eigvalsh(sum(
+        mi * (np.dot(r, r) * np.eye(3) - np.outer(r, r))
+        for mi, r in zip(m, x)))
+
+
+@pytest.mark.parametrize("masses", [
+    [15.999, M_D, M_D],                  # D2O
+    [15.999, M_H, M_D],                  # HOD
+], ids=["D2O", "HOD"])
+def test_an_isotopologues_frequencies_keep_the_teller_redlich_product_rule(
+        masses):
+    """science `normal-modes.md` § 3.2a consequence 1: SCIENCE.  A free
+    molecule's isotopologue -- its force constants the same -- holds the
+    Teller-Redlich product rule, ``prod nu'^2 / prod nu^2 = prod_A (m_A /
+    m'_A)^3 (M' / M)^3 I'_1 I'_2 I'_3 / (I_1 I_2 I_3)``, exactly for a
+    Hessian a slide or a turn leaves unchanged (a water of three springs at
+    rest).  THE SILENT FAILURE: the whole-body motions' complement kept in
+    the old masses' metric -- HOD's centre of mass and its turns moving --
+    which no single frequency shows."""
+    v = springs_water()
+    iso = v.with_masses(dict(enumerate(masses)))
+    ratio = np.prod([(a.frequency_cm1 / b.frequency_cm1) ** 2
+                     for a, b in zip(iso.modes, v.modes)])
+    m, mp = np.asarray(SPRINGS_WATER_MASSES), np.asarray(masses)
+    rule = (np.prod((m / mp) ** 3) * (mp.sum() / m.sum()) ** 3
+            * np.prod(_principal_moments(mp, np.asarray(SPRINGS_WATER_POSITIONS)))
+            / np.prod(_principal_moments(m, np.asarray(SPRINGS_WATER_POSITIONS))))
+    assert ratio == pytest.approx(rule, rel=1e-10)
+
+
+#: WHAT `with_masses` REFUSES BY NAME, a row each (`engines/vibration.md`
+#: § 6.11 § 6): the masses given H2, and the words.
+_REFUSED_MASSES = {
+    "masses that are no mapping": (
+        [1.008, 2.014], "masses are a mapping {atom index from 0: mass in "
+                        "amu} -- not [1.008, 2.014]"),
+    "a mass that is no number": (
+        {0: "D"}, "a mass is one positive number, in amu -- not 'D' for "
+                  "atom index 0 (H)"),
+    "an index that is no whole number": (
+        {-1: M_D}, "an atom's index is a whole number, 0 or more; got -1"),
+    "an index outside the atoms": (
+        {2: M_D}, "an atom's index is at most 1, the vibration's last atom "
+                  "in the user's order; got 2"),
+}
+
+
+@pytest.mark.parametrize("row", list(_REFUSED_MASSES))
+def test_masses_that_are_not_the_vibrations_are_refused_by_name(row):
+    """`engines/vibration.md` § 6.11 § 6: masses that are no mapping, an
+    index that is no atom of the vibration -- no whole number, or past the
+    last atom -- and a mass that is not one positive number are refused by
+    name, the atom spelled as every message spells one: never a list read
+    as masses in the atoms' order, a mass read as a text's, nor an index
+    counted from the end or set past the atoms.  THE SILENT FAILURE: an
+    atom that is not the vibration's taken, its mass on another atom or the
+    call dying of an index error."""
+    given, words = _REFUSED_MASSES[row]
+    v = model_springs(_H2_AT, [(0, 1, K_HH_SI)], [M_H, M_H])
+    with pytest.raises(ValueError) as refused:
+        v.with_masses(given)
+    assert str(refused.value) == words
+
+
+def test_a_result_with_no_force_constants_gives_no_isotope_but_a_held_ones():
+    """`engines/vibration.md` § 6.11 § 6, § 6.1: a vibration whose result
+    stores no force constants -- written before 2.91.0 -- refuses a free
+    atom's other mass in the run-again words (the user, 2026-11-28: "Read
+    them, isotopes refused"), and keeps its modes, as they are, where only a
+    held atom's mass changes: no mode depends on it.  THE SILENT FAILURE: a
+    held atom's deuteration refused for a block no mode needs, or a free
+    atom's taken from modes that cannot stand in for the block."""
+    v = model_springs(_H2_AT, [(0, 1, K_HH_SI)], [M_H, M_H], held=(0,))
+    older = replace(v, hessian_eh_per_bohr2=None)
+    kept = older.with_masses({0: M_D})
+    assert [m.frequency_cm1 for m in kept.modes] == [
+        m.frequency_cm1 for m in v.modes]
+    assert list(kept.masses_amu) == [M_D, M_H]
+    with pytest.raises(ValueError) as refused:
+        older.with_masses({1: M_D})
+    assert str(refused.value) == (
+        "the result stores no force constants: it was written before "
+        "molbuilder 2.91.0 kept them -- run the vibration again")
+
+
+def test_an_atom_given_its_own_mass_again_is_at_the_results_masses():
+    """`engines/vibration.md` § 6.11 § 6, `engines/vibration-frames.md` § 1:
+    "at other masses" is one rule -- a free atom's mass not the result's --
+    so an atom given the mass it has keeps every mode as it is, and an atom
+    given its own mass again, the result's exactly, is not listed: a water
+    of springs, a hydrogen given 1.008, and a hydrogen made deuterium and
+    then hydrogen again -- the vibration at the result's masses, said
+    *standard atomic weights*, its modes the result's (the second
+    diagonalised again, the same within 10^-9), a scaled mode's frequency
+    said beside the result's.  THE SILENT FAILURES: an atom given its own
+    mass named in the words a set states, as if it were another isotope,
+    and a frequency at the result's masses called the harmonic one at
+    other masses."""
+    v = springs_water()
+    same = v.with_masses({1: M_H})
+    assert same.masses_given_amu == {}
+    assert same.mass_source == "standard atomic weights"
+    assert [m.frequency_cm1 for m in same.modes] == [
+        m.frequency_cm1 for m in v.modes]
+    back = v.with_frequency_scale(0.96).with_masses({1: M_D}).with_masses(
+        {1: M_H})
+    assert back.masses_given_amu == {}
+    assert back.mass_source == "standard atomic weights"
+    assert list(back.result_masses_amu) == list(SPRINGS_WATER_MASSES)
+    assert [m.result_frequency_cm1 for m in back.modes] == pytest.approx(
+        [m.frequency_cm1 for m in v.modes], rel=1e-9)
+    words = back.motion(states.thermal(temperature_k=300.0)).with_mode(
+        3, states.level(1)).set_apart_modes
+    assert "the result's" in words, words
+    assert "at the vibration's masses" not in words, words
+
+
+def test_a_result_with_no_modes_yet_gives_no_other_masses():
+    """`engines/vibration.md` § 6.11 § 6: a result that holds no modes yet
+    -- a run between its first write and its force constants, or stopped
+    before them -- refuses other masses in words of its own, never the
+    "written before 2.91.0" words its empty block would give: a water of
+    springs with its modes and force constants taken away, as such a
+    result's vibration holds them.  THE SILENT FAILURE: a person told to run
+    again a vibration that is still running, its result as new as the
+    molbuilder reading it."""
+    still = replace(springs_water(), modes=(), hessian_eh_per_bohr2=None)
+    with pytest.raises(ValueError) as refused:
+        still.with_masses({1: M_D})
+    assert str(refused.value) == (
+        "the result holds no modes yet -- its vibration is still running, "
+        "or stopped before its force constants")
+
+
+def test_two_calls_at_other_masses_compound():
+    """`engines/vibration.md` § 6.11 § 6: every atom not named keeps the
+    mass it has -- an earlier call's among them -- so two calls compound as
+    two scales do: a water of springs, one hydrogen deuterium and then the
+    other, is D2O, both atoms in its masses and their words.  THE SILENT
+    FAILURE: the second call starting again from the result's masses, the
+    first deuterium dropped while the words still name it."""
+    v = springs_water()
+    twice = v.with_masses({1: M_D}).with_masses({2: M_D})
+    once = v.with_masses({1: M_D, 2: M_D})
+    assert twice.masses_given_amu == {1: M_D, 2: M_D}
+    assert list(twice.masses_amu) == [15.999, M_D, M_D]
+    assert twice.mass_source == (
+        f"standard atomic weights but atom index 1 (H) {M_D!r} amu, atom "
+        f"index 2 (H) {M_D!r} amu")
+    assert [m.frequency_cm1 for m in twice.modes] == pytest.approx(
+        [m.frequency_cm1 for m in once.modes], rel=1e-12)

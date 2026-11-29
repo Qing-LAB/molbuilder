@@ -66,7 +66,10 @@ Each is the session fixture of its name in `tests/conftest.py`:
   relaxed at its charge, and saved as a pair.
 
 A module's own run is made here too: :func:`h2_vibration`, the vibration
-kind on PySCF on a free H2, `test_vibration_mechanics_e2e.py`'s own fixture.
+kind on PySCF on a free H2, `test_vibration_mechanics_e2e.py`'s own fixture;
+and :func:`periodic_vibration`, a SIESTA vibration of a hydrogen wire
+repeating along z (:data:`WIRE_H2`), stated relaxed, its force-constant call
+alone -- `test_siesta_vibration_e2e.py`'s ``periodic_h2``.
 
 A run with one thing changed is a copy of it beside it (:func:`copy_of`).
 A module that types a command on such a copy, or makes a run of its own,
@@ -881,6 +884,37 @@ def sweep(tmp_path_factory) -> RealRun:
         taken(run, "launch freq", "launch", "task", "--stage", "freq",
               "--mode", "direct", "--foreground", "--yes")
         swept(run)
+    return run
+
+
+#: A TILTED H2 IN A CELL THAT REPEATS ALONG z ALONE -- a wire: nothing held,
+#: so the run removes the three slides and the one turn the lattice permits
+#: (about z; `science/normal-modes.md` § 3.1a), and the bond off every axis.
+WIRE_H2 = {"elements": ["H", "H"],
+           "positions": [[5.0, 5.0, 5.0], [5.5, 5.0, 5.55]],
+           "cell": [10.0, 10.0, 10.0],
+           "axis_kind": ["isolated", "isolated", "periodic"]}
+
+
+def periodic_vibration(tmp_path_factory) -> RealRun:
+    """A SIESTA vibration of :data:`WIRE_H2` -- periodic along z -- stated
+    relaxed, so its run is its force-constant call alone, on :data:`QUICK`'s
+    mesh and basis, one rank, one thread; `freq` prepared and launched."""
+    from support.road import set_by_the_person
+    with on_the_road(tmp_path_factory, "periodic") as tree:
+        bundle = described(tree, "P/spectrum/H2p",
+                           structure=structure_saved(tree, WIRE_H2),
+                           name="H2p", calculation="vibration",
+                           execution={"mpi_np": 1, "omp_threads": 1})
+        set_by_the_person(bundle, {
+            "already_relaxed": True,
+            **{k: QUICK[k] for k in ("mesh_cutoff", "basis_size",
+                                     "pao_energy_shift", "max_scf_iter")}})
+        run = RealRun(tree=tree, bundle=bundle)
+        taken(run, "prep freq", "prep", "task", "--group", "1",
+              "--target", "this")
+        taken(run, "launch freq", "launch", "task", "--stage", "freq",
+              "--mode", "direct", "--foreground", "--yes")
     return run
 
 

@@ -140,7 +140,8 @@ def _vib_constants(cfg, names) -> List[str]:
                                    finite_or_none, relaxation_block,
                                    removed_motions_of)
     from .. import constants
-    from ..spectra.normal_modes import (display_form, frequencies_cm1,
+    from ..spectra.normal_modes import (display_form, free_block,
+                                        frequencies_cm1,
                                         signed_omega, thermo_block,
                                         thermo_temperatures,
                                         vibrational_modes,
@@ -189,7 +190,7 @@ def _vib_constants(cfg, names) -> List[str]:
                homo_index, mo_window, orbital_match, probe_state, probe_rule,
                mode_over_atoms, displaced, largest_move, is_imaginary,
                projected_on_mode,
-               dipole_derivatives, as_numpy, vibrational_modes,
+               dipole_derivatives, as_numpy, vibrational_modes, free_block,
                signed_omega, frequencies_cm1, display_form,
                thermo_temperatures, vibrational_only_thermo,
                equilibrium_structure,

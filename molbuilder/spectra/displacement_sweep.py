@@ -131,14 +131,14 @@ def collect_sweep(calc, *,
     from ..parse.sidecars.fc_sweep import SWEEP_SCHEMA
     from .. import __version__ as _mb_version
     from ..runrecord import stamp
-    from ..constants import HARTREE_BOHR_EV_ANGSTROM_ASE
     from ..engine_atom_index import convert_from_engine_numbering
     from ..jobset.commands import block, launch_lines, rollback
     from ..jobset.materialize import newest_on_label
     from ..jobset.naming import stage_home
     from ..jobset.continuation import stage_run_state
-    from ..parse.engines.siesta_fc import (EV_PER_ANG2_TO_HARTREE_PER_BOHR2,
-                                           hessian_from_fc, read_fc)
+    from ..constants import (EV_PER_ANG2_TO_HARTREE_PER_BOHR2,
+                             HARTREE_BOHR_EV_ANGSTROM_ASE)
+    from ..parse.engines.siesta_fc import hessian_from_fc, read_fc
     from ..parse.errors import ParseError
     from ..runfiles import ROLE_SPECTRA, compose
     from ..runs import on_label_at

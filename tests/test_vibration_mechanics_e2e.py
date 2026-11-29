@@ -25,6 +25,7 @@ from scipy import constants as codata
 from molbuilder.runfiles import ROLE_SPECTRA, ROLE_SPECTRA_DATA, compose, stem_before
 from molbuilder.runs import on_label_at
 from support import real_runs as _real_runs
+from support.model_vibration import M_D
 
 AMU_KG = codata.physical_constants["atomic mass constant"][0]
 
@@ -161,6 +162,70 @@ def test_a_v15_file_whose_stored_values_its_inputs_contradict_is_refused(
     with pytest.raises(SpectraJsonFieldError,
                        match=r"mode 1: motion_share\[0\] is 0.6, its "
                              r"derivation"):
+        parse_spectra_json(path)
+
+
+
+@pytest.mark.parametrize("which", ["json", "data file"])
+def test_h2s_isotopologues_from_its_own_force_constants(real_h2_vibration,
+                                                       which):
+    """`engines/vibration.md` § 6.11 § 6, science `normal-modes.md` § 3.2a:
+    SCIENCE, end to end.  A real H2's stored force constants, at the masses
+    given: HD and D2 each one stretch at ``sqrt(mu / mu')`` of H2's own
+    frequency, ``mu`` from the file's masses and NIST's deuterium; its
+    ``Q_zp`` at the new frequency from CODATA, the light atom's share of
+    the motion the heavy one's mass over the pair's -- from the JSON and
+    from its data file alike.  THE SILENT FAILURE: a block stored in
+    another unit or layout -- or the stored modes re-weighted rather than
+    diagonalised again -- giving an isotope's frequency off by a factor no
+    single run shows (the atom order is the SIESTA CO2's to show, its
+    deck's order not the user's: `test_siesta_vibration_e2e.py`)."""
+    from molbuilder.postprocess import vibration
+    result, data = _files(real_h2_vibration)
+    v = vibration(result if which == "json" else data)
+    nu = v.modes[0].frequency_cm1
+    m_h = float(v.masses_amu[0])
+    for given, (m_a, m_b) in (({1: M_D}, (m_h, M_D)),
+                              ({0: M_D, 1: M_D}, (M_D, M_D))):
+        iso = v.with_masses(given)
+        assert len(iso.modes) == 1
+        mode = iso.modes[0]
+        mu = m_h / 2.0
+        mu_new = m_a * m_b / (m_a + m_b)
+        assert mode.frequency_cm1 == pytest.approx(
+            nu * math.sqrt(mu / mu_new), rel=1e-9)
+        omega = 2.0 * math.pi * codata.c * mode.frequency_cm1 * 100.0
+        assert mode.zero_point_amplitude_amu12_ang == pytest.approx(
+            math.sqrt(codata.hbar / (2.0 * omega) / AMU_KG) * 1e10, rel=1e-7)
+        assert mode.motion_share == pytest.approx(
+            [m_b / (m_a + m_b), m_a / (m_a + m_b)], rel=1e-9)
+
+
+def test_a_result_whose_modes_are_not_its_force_constants_is_refused(
+        real_h2_vibration, tmp_path):
+    """§ 6.6, § 6.7, I16: the reader diagonalises the stored force constants
+    again at the result's masses and refuses, by name, a file whose modes
+    are not theirs -- one example of the one rule, the block scaled by
+    ``1 + 10 r`` (``r`` the stated 10^-6, `derived.DERIVED_RTOL`), the
+    refusal naming the mode and both frequencies; the run's own
+    result as it stands reads (the round trip, on every read).  The run's
+    file edited by hand, the one way to show it: no writer states a block
+    its modes contradict.  THE SILENT FAILURE: modes and force constants
+    that disagree read on trust, the modes at other masses then from a
+    block the file's own modes never came from."""
+    from molbuilder.sidecars.spectra import (SpectraJsonFieldError,
+                                             parse_spectra_json)
+    result, _ = _files(real_h2_vibration)
+    parse_spectra_json(result)
+    payload = json.loads(result.read_text())
+    payload["hessian_eh_per_bohr2"] = (
+        1.00001 * np.asarray(payload["hessian_eh_per_bohr2"])).tolist()
+    path = tmp_path / compose("edited", ROLE_SPECTRA)
+    path.write_text(json.dumps(payload))
+    with pytest.raises(SpectraJsonFieldError,
+                       match=r"mode 1: frequency_cm1 is [0-9.]+, the force "
+                             r"constants at the result's masses give "
+                             r"[0-9.]+"):
         parse_spectra_json(path)
 
 
