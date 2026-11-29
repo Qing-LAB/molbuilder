@@ -13,7 +13,7 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ## ▶ Where we are *(2026-11-28)*
 
-**2.90.1.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.91.0.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -21,7 +21,7 @@ sorted every finding into the releases below. **The finish plan** *(the
 user, 2026-11-19: "a consolidated plan to get things finished, not to drag
 things along")*: five releases, R1–R5, each with its review rounds. R1 and R2
 are done; R3, one home per fact on the server side, grew from one release
-into parts as reviews and the user's decisions added work, twenty-six of them
+into parts as reviews and the user's decisions added work, twenty-seven of them
 shipped:
 
 | version | part | what it did | record |
@@ -55,6 +55,7 @@ shipped:
 | 2.89.0 | R3d2c | PySCF's orbital probe at the Gauss–Hermite nodes of each mode's thermal state — three by default, five or seven — its record what the weights alone give, its slope, coupling, Huang–Rhys factor, harmonicity and noise views, a marked level's shift blank; schema 16, a schema-15 result with no probe read; the PySCF decks' change said | `fix32-review.md` |
 | 2.90.0 | the bond check | a mode's frames and the probe's nodes read against the molecule's bonds — each bond's change split into its first-order part and the straight-line stretch, read against that bond's own zero-point width, one sentence where it exceeds it, said, never refused; the bond rule, covalent radii × 1.2, by the nearest image | `fix33-review.md` |
 | 2.90.1 | R3d2d1 | the imaginary flag and the projection of a derivative onto a mode each one rule in `vibration`; the vibration's data files on the shared writers, read back by their writers' tables — every data file the same data | `fix34-review.md` |
+| 2.91.0 | R3d2d2 | isotopes: the force constants stored (schema 17, `@13`) and checked on read; `v.with_masses({atom: amu})` gives the modes and every per-mode mechanical number at other masses, no strengths or thermochemistry there; older results read, isotopes refused for them — the whole review program run again | `fix35-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -83,11 +84,10 @@ the fundamental data of all modes")*: the calculation and its record the
 foundation, the motion toolkit
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)) making
 frames from the modes, transport reading frames and weights alone — shipped
-in 2.78.0–2.90.1 (the table above; R3d2d's first part, its rules each in one
-home and its data files on the shared writers, in 2.90.1). Left:
+in 2.78.0–2.91.0 (the table above; R3d2d's first part, its rules each in one
+home and its data files on the shared writers, in 2.90.1; its second,
+isotopes, in 2.91.0). Left:
 
-- **The force constants stored** and `with_masses` recomputing for isotopes
-  (§ 6.11 § 9 item 3).
 - **SIESTA's Raman step** a choice — the force-constant step, or a fraction of
   the zero-point width — and its view's per-mode verdict by the relative rule
   (§ 9 item 4).
@@ -103,6 +103,15 @@ home and its data files on the shared writers, in 2.90.1). Left:
   out (Export, the Python API, a frame set into transport);
   [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md)
   given a diagram and an `outermost_move` example.
+- **The baseline review of the vibration area, when R3d2d closes** *(owed: the
+  user asked, 2026-11-28, whether the review discipline was followed — it was
+  not, 2.85.0–2.90.1 ran one round and a reader of its fixes)*: every module,
+  chapter and test of the vibration framework and the motion toolkit read
+  whole by the full program (`release-process`: two rounds of new readers with
+  science and API readers, the full-text pair, a discipline reader), the five
+  things hunted; with it the two module headers 2.91.0's last reader noted
+  (`vibration_frames.py`'s imports, `result_keys.py`'s USED-BY,
+  `fix35-review.md`).
 
 ### 2. R3e — parse, structure and builders
 
@@ -256,8 +265,10 @@ home and its data files on the shared writers, in 2.90.1). Left:
 
 ## Waiting on the user
 
-- **Next**: R3d2d's isotopes — the force constants stored, `with_masses`
-  *(older results read, isotopes refused for them: the user, 2026-11-28)*.
+- **Next**: R3d2d's SIESTA Raman step — a choice of the force-constant step or
+  a fraction of each mode's zero-point width, its view's per-mode verdict, and
+  PySCF's Raman activities held to an outside check; then the vibration
+  documents' diagrams, and the baseline review of the vibration area.
 - At their releases: R3e's bond rule for the charge rules (C-4); R3f's
   Prep-as-a-process design, the side rail's change after measuring, and
   deletions #6, #26; R4's selection-route question; every deletion, listed
