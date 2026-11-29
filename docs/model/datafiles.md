@@ -106,10 +106,16 @@ from one record entry, `engines/transport.md` § 2a.12).
 data file's `transport.datafile.RECORD_ATTRS` — its frames' part's
 `frame_average.RECORD_ATTRS` (`frame_warnings`, `average_assumptions`) among
 them — a chart file's
-`chartdata.RECORD_ATTRS`, the vibration result's block tables' `json`
-entries, `structure_json` the framework's — each marked **record** in § 9,
-written and read back by that list (`ncdata.json_attrs`,
-`ncdata.read_file`).
+`chartdata.RECORD_ATTRS`, the vibration result's
+`spectra.datafile.RECORD_ATTRS` (its block tables' `json` entries, the
+thermochemistry grid's `curves` and the charges' `partitions`), the optical
+calls' `spectra.optical_data.RECORD_ATTRS` and the Raman view's
+`spectra.raman.RECORD_ATTRS`, `structure_json` the framework's — each
+marked **record** in § 9, written by that list (`ncdata.json_attrs`) and
+read back by it — each name's JSON text decoded (`ncdata.unjson_attr`;
+`ncdata.unjson_attrs` over a whole set of attributes): by `ncdata.read_file`
+where a file is read back as variables, by its own reader where that
+rebuilds a record (§ 3a).
 A name on the list is a record the file promises,
 and its reader hands it over as data; any other attribute is text, as written,
 and promises nothing *(the user, 2026-11-04)*.
@@ -340,7 +346,25 @@ count** (`dims={"atom": atoms, …}`, an `AtomIndexMap`): the writer states
 `atoms_listed_by`, `atom_index_base` and, where a column is missing,
 `atom_index_why` as the group's attributes, and `user_atom_index` /
 `engine_atom_index` as variables on the axis — each where it is known — and
-refuses a bare number, or a map over another count. **The file is built in
+refuses a bare number, or a map over another count. **A record's values
+reach the grid by one copy** (`ncdata.copy_stated`): each variable a record
+fills is given, at its cell, the value the record states at the variable's
+record key (`ncdata.Var.key`, a dotted key a path through the record's
+nested blocks) — a flag `1` or `0` from its yes or no — and a value the
+record does not state keeps the variable's fill, as does each gap inside a
+value it states, a `null` at any depth (a failed node's row of orbital
+energies, an orbital whose partner lies outside the window). Which variables
+a record fills is its file's own table: the transport file's points, stages
+and spin channels and the frames' average; the vibration result's blocks,
+modes, thermal rows, probe, grid and charges; the optical calls' settings
+and frames; the Raman view's numbers and modes. A value a writer reshapes —
+the optical calls' ε₂, a record's by spin then photon energy, the file's by
+photon energy then spin — and an axis's own values are its writer's, but
+where a record states the axis itself: the vibration result's two
+temperature axes, `/modes/thermal`'s `temperature_k` and `/thermo/grid`'s
+(from `temperatures_K`), are copied from their record keys with the values
+over them.
+**The file is built in
 memory** (`in_memory`, `as_bytes`) and handed whole to the package's one
 atomic writer (`persist.write_bytes`): a reader sees the old file or the new
 one, never half of either. Every NetCDF call — a write included — holds the
@@ -446,7 +470,13 @@ file stores them — `1` yes, `0` no, `-1` not stated (xarray masks the last
 as NaN, a table leaves its cell empty): **test `== 1`**, which means yes on
 every road. A file whose reader rebuilds a record — the vibration result's
 payload, the optical calls' frames, the Raman view's modes — does that from
-the same doors.
+the same doors and its writer's own tables read the other way: each value at
+its variable's record key — the vibration result's by `ncdata.put_at_key`,
+a dotted key making the blocks it passes through — and each record by the
+file's list, `json_attrs` read back (`ncdata.unjson_attrs` where the reader
+takes a group's attributes whole, as the vibration result's does;
+`ncdata.unjson_attr` name by name where it picks them, as the optical calls'
+and the Raman view's do).
 
 Each file moves its schema with this, and its reader reads that one schema
 — and an older one only where it translates it, the vibration result's
@@ -1179,7 +1209,7 @@ and no HOMO.
 |---|---|---|---|---|
 | `mo` | mo | coordinate | 1 | a molecular orbital, by its index from 0, in ascending energy |
 | `total_energy_eh` | — | raw | Eh | the SCF energy E_SCF at the equilibrium geometry; NaN where the engine reports none, and the orbital energies with it — *from the equilibrium SCF* · *the record's key* `scf_energy_eh` |
-| `mo_energy_eh` | mo | raw | Eh | every molecular orbital's energy at the equilibrium SCF, ascending — *from the equilibrium SCF* |
+| `mo_energy_eh` | mo | raw | Eh | every molecular orbital's energy at the equilibrium SCF, ascending — *from the equilibrium SCF* · *the record's key* `mo_energies_eh` |
 
 | attribute | what it says |
 |---|---|
@@ -1209,7 +1239,7 @@ and no HOMO.
 | `largest_zero_point_move_ang` | mode | derived | angstrom | the largest single atom's move at the zero-point amplitude; NaN for an imaginary mode (@11) |
 | `reduced_mass_amu` | mode | derived | amu | the reduced mass by Gaussian's convention, 1 / Σ_atoms \|L\|² of the canonical eigenvector; NaN for a mode with no motion (@11) |
 | `force_constant_mdyn_per_ang` | mode | derived | mdyn/angstrom | the force constant by Gaussian's convention, the reduced mass times ω² — positive for an imaginary mode, as Gaussian prints it; NaN for a mode with no motion (@11) |
-| `removed_motion` | removed, free_atom, xyz | derived | 1 | a removed whole-body motion: an orthonormal Cartesian pattern over the free atoms |
+| `removed_motion` | removed, free_atom, xyz | derived | 1 | a removed whole-body motion: an orthonormal Cartesian pattern over the free atoms · *the record's key* `removed_motions.patterns` |
 
 | attribute | what it says |
 |---|---|
@@ -1308,10 +1338,10 @@ charges (*Compute IR*); absent on PySCF.
 |---|---|---|---|---|
 | `fc_step` | fc_step | coordinate | 1 | a step of the force-constant run, from 0: 0 the reference geometry, then each displacement in SIESTA's order ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.4) |
 | `fc_displacement_ang` | — | given | angstrom | the force-constant run's displacement: each step but 0 moves its atom by it, either way, along its axis · *the record's key* `displacement_ang` |
-| `displaced_atom` | fc_step | given | 1 | **atom indices**: the atom the step displaces, by user index; `−1` at step 0 |
-| `displaced_axis` | fc_step | given | — | `x`, `y` or `z`, the axis it is displaced along; empty at step 0 |
-| `displaced_side` | fc_step | given | 1 | −1 or +1, the way the step moves it along the axis; 0 at step 0 |
-| `hirshfeld_charge_e` · `voronoi_charge_e` | fc_step, atom | raw | e | each atom's Hirshfeld, Voronoi charge at each step: its valence charge less the electrons the partition gives it — positive where electrons left it — *from the run's output, its Hirshfeld / Voronoi Atomic Populations blocks*; one variable per partition `partitions` names |
+| `displaced_atom` | fc_step | given | 1 | **atom indices**: the atom the step displaces, by user index; `−1` at step 0 · *the record's key* each step's `atom` |
+| `displaced_axis` | fc_step | given | — | `x`, `y` or `z`, the axis it is displaced along; empty at step 0 · *the record's key* each step's `axis` |
+| `displaced_side` | fc_step | given | 1 | −1 or +1, the way the step moves it along the axis; 0 at step 0 · *the record's key* each step's `side` |
+| `hirshfeld_charge_e` · `voronoi_charge_e` | fc_step, atom | raw | e | each atom's Hirshfeld, Voronoi charge at each step: its valence charge less the electrons the partition gives it — positive where electrons left it — *from the run's output, its Hirshfeld / Voronoi Atomic Populations blocks*; one variable per partition `partitions` names · *the record's key* `charges_e.hirshfeld` · `charges_e.voronoi` |
 
 | attribute | what it says |
 |---|---|

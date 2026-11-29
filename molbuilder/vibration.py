@@ -20,6 +20,13 @@ ROLE    from what a result states of a mode -- its frequency, whether it is
           mass-weighted projection ``Q = sum_A m_A L_A . u_A`` (§ 2b.2), the
           displaced geometry ``R + Q L``, the largest move, and the largest
           at the zero-point amplitude;
+        * whether it is imaginary -- its wavenumber negative -- and a
+          quantity's change along it from the quantity's derivative with
+          respect to each atom's coordinates, ``sum_k (dX/dR_k) . L_k``
+          (`engines/vibration.md` § 6.11 § 2: the one flag both engines
+          state, the one projection the PySCF infrared and Raman and the
+          free atoms' infrared view take -- SIESTA's Raman, a difference
+          along the mode itself, is not one);
         * each atom's share of its motion, ``m_A |L_A|^2`` over the total,
           and those shares summed by any grouping -- element, species label,
           region (`engines/vibration.md` § 6.11 § 3);
@@ -52,7 +59,10 @@ ROLE    from what a result states of a mode -- its frequency, whether it is
           move, a list or chosen in steps (:class:`ModeSelection`), a state
           bound to each mode, each drawn on its own (:class:`Motion`), its
           snapshots and their analyses (:class:`Snapshots`).
-USED-BY the PySCF vibration deck's probe (imported from ``mb_pyscf.pyz``),
+USED-BY the PySCF vibration deck's probe, its imaginary flag and its
+        infrared and Raman projections (imported from ``mb_pyscf.pyz``),
+        the SIESTA finish's analysis (`spectra.vibrational_analysis`), the
+        free atoms' infrared view (`spectra.infrared`),
         the result's derived values (`spectra.derived`), the motion
         toolkit's frame sets
         (`vibration_frames`: the writer and reader, the doors' set, the
@@ -221,6 +231,41 @@ def coordinate_of(mode_rows, masses_amu, moves_ang) -> float:
         raise ValueError(f"the moves are a row of x, y, z per atom, every "
                          f"atom's -- shape {rows.shape}; got {moves.shape}")
     return float(np.einsum("a,ai,ai->", masses, rows, moves))
+
+
+def is_imaginary(frequency_cm1: float) -> bool:
+    """WHETHER A MODE IS IMAGINARY -- the one rule (`engines/vibration.md`
+    § 6.11 § 2): its wavenumber negative, ``nu < 0``.  Every route carries a
+    frequency in one sign, ``sign(lambda) sqrt(|lambda|)`` of the
+    mass-weighted Hessian's eigenvalue (`normal_modes.signed_omega`), so a
+    saddle's mode is a negative number, and a zero frequency -- no
+    curvature -- is not imaginary.  Asked for each mode's ``has_imag`` by the
+    SIESTA finish (`spectra.vibrational_analysis`) and the PySCF script, and
+    by a probe's views for a mode set at another frequency."""
+    return bool(float(frequency_cm1) < 0.0)
+
+
+def projected_on_mode(derivative, mode_rows) -> np.ndarray:
+    """A QUANTITY'S CHANGE ALONG A MODE, from its change with each atom's
+    coordinates -- the one projection of a derivative onto a mode
+    (`engines/vibration.md` § 6.11 § 2): ``dX/dQ = sum_k (dX/dR_k) . L_k``.
+    ``derivative`` holds ``dX/dR_k`` with respect to each atom's x, y, z,
+    shape ``(atoms, 3, ...)`` -- the trailing axes the quantity's own: none
+    for a charge, three for a dipole, three by three for a polarizability;
+    ``mode_rows`` the mode's canonical rows over the same atoms, per
+    amu^1/2 (``sum_k m_k |L_k|^2 = 1``), shape ``(atoms, 3)``.  The change
+    is per amu^1/2.Å, in the quantity's shape -- a number, a vector, a
+    tensor.  Asked by the PySCF script for the infrared and the Raman (its
+    ``DMU_DR``, ``DALPHA_DR``) and by the free atoms' infrared view
+    (`spectra.infrared`)."""
+    d = np.asarray(derivative, dtype=float)
+    rows = np.asarray(mode_rows, dtype=float)
+    if rows.ndim != 2 or rows.shape[1] != 3 or d.shape[:2] != rows.shape:
+        raise ValueError(
+            f"a derivative with respect to each atom's x, y, z, shape (atoms, "
+            f"3, ...), and the mode's row of each of those atoms, (atoms, 3): "
+            f"got {d.shape} and {rows.shape}")
+    return np.einsum("ka...,ka->...", d, rows)
 
 
 def motion_shares_of(mode_rows, masses_amu) -> np.ndarray:
@@ -1131,7 +1176,10 @@ class Probe:
 
     @property
     def _imaginary(self) -> bool:
-        return bool(self.mode.has_imag) or self.mode._result_frequency < 0.0
+        # THE RESULT'S OWN FREQUENCY, by the one rule: a mode set at another
+        # frequency is no longer flagged (:meth:`Mode.with_frequency`).
+        return (bool(self.mode.has_imag)
+                or is_imaginary(self.mode._result_frequency))
 
     @property
     def _failed(self) -> List[int]:
@@ -2519,8 +2567,8 @@ __all__ = ["DEFAULT_NODES", "OFFERED_NODES", "PROBE_DERIVED_KEYS",
            "probe_average", "probe_marks", "probe_derivations", "Probe",
            "thermal_spread_of", "THERMAL_ROW_KEYS", "thermal_row",
            "mode_over_atoms", "largest_move", "q_for_largest_move",
-           "atom_moves", "displaced", "coordinate_of",
-           "zero_point_displacement_ang", "largest_zero_point_move_ang",
+           "atom_moves", "displaced", "coordinate_of", "is_imaginary",
+           "projected_on_mode", "zero_point_displacement_ang", "largest_zero_point_move_ang",
            "motion_shares_of", "shares_by", "reduced_mass_amu",
            "force_constant_mdyn_per_ang", "bond_rates", "bond_stretches_of",
            "BondStretches", "Frames", "weights_of_frames",

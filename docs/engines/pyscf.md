@@ -275,7 +275,10 @@ result's record and its non-finite scrub (`spectra/results.py`, and
 (`sidecars/spectra.py`), with the derived values the writer states beside
 every mode and the activity rule they ask (`spectra/derived.py`,
 `spectra/activity.py`, [`vibration.md`](?doc=engines/vibration.md) § 6.6) and
-a mode's mechanics (`vibration`);
+a mode's mechanics (`vibration`), the imaginary flag and the projection of
+a derivative onto a mode among them (`vibration.is_imaginary`,
+`projected_on_mode`; [`vibration.md`](?doc=engines/vibration.md) § 6.11
+§ 2);
 the mode selector ([`vibration.md`](?doc=engines/vibration.md) § 4.8); the
 probe's state, its nodes, each node's geometry and the outer nodes' largest
 move (`vibration.probe_state`, `probe_rule`, `mode_over_atoms`, `displaced`,

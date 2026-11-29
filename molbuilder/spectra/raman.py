@@ -61,6 +61,11 @@ ASK_KEYS = ("laser_nm", "broaden_ev")
 #: The exported view's file, after the label (`model/datafiles.md` § 1).
 RAMAN_FILE = ".raman.nc"
 
+#: THE ATTRIBUTES THE VIEW'S FILE HOLDS AS RECORDS (`model/datafiles.md` § 2;
+#: § 9.4 marks each **record**): the one list they are written as JSON text
+#: by (`ncdata.json_attrs`) and read back by.
+RECORD_ATTRS = ("direction", "spins", "derived_from")
+
 #: A side with no result yet, in the run's words
 #: (`execution/runs-of-points.md` § 1.3) -- a mode's state beside
 #: ``finished`` and ``failed``.
@@ -647,8 +652,8 @@ def raman_data_bytes(view: RamanView, *, label: str) -> Tuple[str, bytes]:
     the run and SIESTA's version; ``/equilibrium`` frame 0's alpha;
     ``/modes`` each mode's numbers."""
     from .. import __version__
-    from ..ncdata import (NC_LOCK, as_bytes, empty, in_memory, json_attr,
-                          key_of, number_attr, state, write_group)
+    from ..ncdata import (NC_LOCK, as_bytes, copy_stated, empty, in_memory,
+                          json_attrs, state, write_group)
     name = f"{label}{RAMAN_FILE}"
     numbers = {**view.__dict__,
                "band_floor_a4_amu": CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU}
@@ -659,31 +664,32 @@ def raman_data_bytes(view: RamanView, *, label: str) -> Tuple[str, bytes]:
               derived_from=", ".join(d["name"] for d in view.derived_from),
               engine=view.engine, engine_version=view.engine_version,
               computed_in=view.run)
-        ds.setncatts({
+        ds.setncatts(json_attrs({
             "label": label,
-            "direction": json_attr(list(view.direction)),
-            "spins": json_attr(list(view.spins)),
+            "direction": list(view.direction),
+            "spins": list(view.spins),
             "run": view.run,
-            "derived_from": json_attr([dict(d) for d in view.derived_from])})
+            "derived_from": [dict(d) for d in view.derived_from]},
+            RECORD_ATTRS))
         for g, vars_, title in (
                 (ds, _view_vars(), None),
                 (ds.createGroup("equilibrium"), _equilibrium_vars(),
                  "frame 0's polarizability, the force-constant run's "
                  "reference geometry: static, and at the laser its real and "
                  "imaginary parts")):
-            write_group(g, {}, vars_,
-                        {v.name: np.asarray(number_attr(numbers[key_of(v)]))
-                         for v in vars_}, title=title)
+            values = {v.name: empty(v, {}) for v in vars_}
+            copy_stated(numbers, vars_, (), values)
+            write_group(g, {}, vars_, values, title=title)
         g = ds.createGroup("modes")
         vars_ = _mode_vars()
         sizes = {"mode": len(view.modes)}
         values = {v.name: empty(v, sizes) for v in vars_}
+        # EACH MODE'S ROW, its fields at their keys: every variable but the
+        # mode's own axis.
+        stated = tuple(v for v in vars_ if v.kind != "coordinate")
         for k, m in enumerate(view.modes):
             values["mode"][k] = m.index_1based
-            for v in _mode_numbers():
-                values[v.name][k] = number_attr(getattr(m, key_of(v)))
-            values["state"][k] = m.state
-            values["why"][k] = m.why
+            copy_stated(vars(m), stated, (k,), values)
         write_group(g, sizes, vars_, values,
                     title="each picked mode's change of the polarizability "
                           "and its Raman strength, at the laser and static")
@@ -702,8 +708,7 @@ def read_raman_data(path) -> Dict[str, Any]:
                  way="export the view again (jobset export)") as (ds, attrs):
         out: Dict[str, Any] = {
             "label": str(attrs.get("label", "")),
-            **{k: unjson_attr(attrs[k])
-               for k in ("direction", "spins", "derived_from")},
+            **{k: unjson_attr(attrs[k]) for k in RECORD_ATTRS},
             **{k: str(attrs.get(k, "")) for k in (
                 "run", "engine_version", "molbuilder_version")}}
         for g, vars_ in ((ds, _view_vars()),

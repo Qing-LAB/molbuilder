@@ -26,8 +26,10 @@ ROLE    :class:`Var` -- one variable: its dimensions, its kind (given, raw,
         memory and handed to the one atomic writer (`persist.write_bytes`)
         once it states itself; :func:`copy_stated` -- a record's facts
         onto a file's grid, each at its record key (:func:`stated`, a
-        dotted key a path); :func:`json_attrs` -- the attributes that hold
-        a record, as JSON text, read back by :func:`read_file`, a file whole;
+        dotted key a path), a gap inside a value its variable's fill, and
+        :func:`put_at_key` its reader's way back; :func:`json_attrs` -- the
+        attributes that hold a record, as JSON text, read back by
+        :func:`unjson_attrs` and by :func:`read_file`, a file whole;
         :func:`reading` -- the one
         door every NetCDF file molbuilder opens goes through, one access and
         one handle at a time under :data:`NC_LOCK` (:class:`OpenedTwice` a
@@ -472,8 +474,16 @@ def json_attrs(attrs: Mapping[str, Any], names: Sequence[str]
     """``attrs`` as a group states them: each of ``names`` -- an attribute
     that holds a record, its file's declared list -- as its JSON text
     (:func:`json_attr`), every other as given; read back by
-    :func:`read_file` given the same ``names``."""
+    :func:`unjson_attrs` -- :func:`read_file`'s too -- given the same
+    ``names``."""
     return {k: json_attr(v) if k in names else v for k, v in attrs.items()}
+
+
+def unjson_attrs(attrs: Mapping[str, Any], names: Sequence[str]
+                 ) -> Dict[str, Any]:
+    """:func:`json_attrs` read back: each of ``names`` the block its JSON
+    text holds (:func:`unjson_attr`), every other as the file holds it."""
+    return {k: unjson_attr(v) if k in names else v for k, v in attrs.items()}
 
 
 def write_group(group, dims: Mapping[str, Any], variables: Sequence[Var],
@@ -708,17 +718,61 @@ def stated(record: Mapping, var: "Var") -> Any:
     return at
 
 
+def put_at_key(record: Dict[str, Any], var: "Var", value: Any) -> None:
+    """``value`` put into ``record`` at ``var``'s record key -- :func:`stated`
+    read the other way, a dotted key making the nested blocks it passes
+    through: what a reader rebuilding a record from a file's variables asks
+    (`model/datafiles.md` § 3a)."""
+    *path, last = key_of(var).split(".")
+    at = record
+    for part in path:
+        at = at.setdefault(part, {})
+    at[last] = value
+
+
 def copy_stated(record: Mapping, variables: Sequence["Var"], cell: tuple,
                 values: Dict[str, Any]) -> None:
     """A RECORD'S FACTS ONTO A FILE'S GRID (`model/datafiles.md` § 2a rule
-    2): each of ``variables`` given, at ``cell``, the value ``record``
+    2, § 3): each of ``variables`` given, at ``cell``, the value ``record``
     states at its record key (:func:`stated`) -- a flag 1 or 0 from the
-    record's yes or no -- one it does not state keeping its fill.  Which
-    variables a record fills is its file's table."""
+    record's yes or no, a record (``json``) as it is -- one it does not
+    state keeping its fill, as each gap inside a value it states does:
+    ``None`` at any depth, a number of a row or a row of a table
+    (:func:`_put_stated`).  ``values`` start as their fills (:func:`empty`);
+    ``cell`` ``()`` is the whole variable.  Which variables a record fills
+    is its file's table."""
     for v in variables:
         got = stated(record, v)
-        if got is not None:
-            values[v.name][cell] = int(bool(got)) if v.flag else got
+        if got is None:
+            continue
+        if v.flag:
+            values[v.name][cell] = int(bool(got))
+        elif v.json:
+            values[v.name][cell] = got
+        else:
+            _put_stated(values[v.name], cell, got)
+
+
+def _put_stated(at: np.ndarray, cell: tuple, value: Any) -> None:
+    """``value`` into ``at`` at ``cell``, each gap in it -- ``None`` at any
+    depth -- left as the cell's fill: a value holding no gap written whole,
+    one holding one part by part, an empty list onto a cell of no points
+    nothing."""
+    if value is None:
+        return
+    if isinstance(value, (list, tuple)) and not value and not np.size(at[cell]):
+        return              # an empty list onto an axis of no points
+    if isinstance(value, (list, tuple)) and _holds_gap(value):
+        for i, part in enumerate(value):
+            _put_stated(at, cell + (i,), part)
+        return
+    at[cell] = value
+
+
+def _holds_gap(value: Sequence) -> bool:
+    """Whether ``value`` holds ``None`` at any depth."""
+    return any(part is None or (isinstance(part, (list, tuple))
+                                and _holds_gap(part)) for part in value)
 
 
 def groups(group, path: str = ""):
@@ -758,8 +812,7 @@ def read_file(path, *, schemas: Sequence[str], error=SchemaMismatch,
     held = (STRUCTURE_JSON, *records)
 
     def decoded(at: Dict[str, Any]) -> Dict[str, Any]:
-        return {k: unjson_attr(v) if k in held else v
-                for k, v in at.items()}
+        return unjson_attrs(at, held)
     with checked(path, schemas=schemas, error=error, way=way) as (ds, attrs):
         out = {}
         for where, g in groups(ds):
@@ -1232,7 +1285,8 @@ __all__ = ["Var", "Axis", "AXES", "CONVENTIONS", "ROOT_FACTS",
            "as_bytes", "read_variables", "EXPORT_FORMATS", "ExportError",
            "coordinate", "axis_values", "scf_cycles_var", "scf_history_vars",
            "scf_history_values", "groups", "checked", "read_file",
-           "key_of", "stated", "copy_stated", "json_attrs",
+           "key_of", "stated", "put_at_key", "copy_stated", "json_attrs",
+           "unjson_attrs",
            "STRUCTURE_JSON",
            "structure_vars", "structure_values", "structure_attrs",
            "write_structure_group", "read_structure_group",

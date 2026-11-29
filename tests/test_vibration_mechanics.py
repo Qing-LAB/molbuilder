@@ -295,6 +295,97 @@ def test_a_mode_at_another_frequency_keeps_its_pattern():
 
 
 # --------------------------------------------------------------------- #
+#  The imaginary flag, and a derivative projected onto a mode            #
+#  (`engines/vibration.md` § 6.11 § 2)                                   #
+# --------------------------------------------------------------------- #
+
+#: A mass-weighted Hessian eigenvalue in Eh/(bohr^2 amu) -- 2e-5 is about
+#: 23 cm-1 -- and whether its mode is imaginary: the science's sign,
+#: omega^2 = lambda, a negative curvature an unstable mode.
+@pytest.mark.parametrize("eigenvalue, imaginary", [
+    (-2.0e-5, True),       # a saddle's mode
+    (0.0, False),          # no curvature, no instability
+    (2.0e-5, False)],      # a minimum's mode
+    ids=["negative", "zero", "positive"])
+def test_a_mode_is_imaginary_where_its_curvature_is_negative(eigenvalue,
+                                                             imaginary):
+    """§ 6.11 § 2: a mode is imaginary where its wavenumber is negative, the
+    sign every route carries it in from the mass-weighted Hessian's
+    eigenvalue -- the road's own conversion here (`frequencies_cm1`), as
+    both engines take it.  THE SILENT FAILURE: an engine's flag read
+    otherwise than its sign -- a saddle's mode taken as real, its zero-point
+    amplitude and thermal row stated, a zero curvature called unstable --
+    each engine's `has_imag` and a probe's view disagreeing for one mode."""
+    nu, = frequencies_cm1(np.array([eigenvalue]))
+    assert V.is_imaginary(nu) is imaginary
+
+
+def _stretch(m_a: float, m_b: float, e: np.ndarray):
+    """A diatomic's stretch along ``e``, canonical (``sum m |L|^2 = 1``):
+    ``L_a = -sqrt(mu)/m_a e``, ``L_b = sqrt(mu)/m_b e`` -- the bond lengthens
+    by ``1/sqrt(mu)`` per unit ``Q`` -- and its reduced mass ``mu``."""
+    mu = m_a * m_b / (m_a + m_b)
+    return np.array([-math.sqrt(mu) / m_a * e, math.sqrt(mu) / m_b * e]), mu
+
+
+#: CO's stretch along no axis, and three quantities whose change with each
+#: atom's x, y, z is known on paper -- a number, a vector, a tensor per
+#: coordinate: ``(derivative over (atom, xyz, ...), its change along the
+#: mode)``, each a function of the bond direction ``e`` and ``mu``.
+_E = np.array([1.0, 2.0, 2.0]) / 3.0
+_KAPPA, _Q, _ALPHA1, _ALPHA0, _R = 0.3, 0.45, 2.5, 1.7, 1.128
+
+
+def _bond_polarizability(sign: int) -> np.ndarray:
+    """``d(alpha_ij)/d(R_a)`` of a bond's polarizability written whole,
+    ``alpha(r) e_i e_j`` with ``alpha(r0) != 0``, for the atom at the bond's
+    end ``sign`` (-1 its start, +1 its end): ``alpha' e_a e_i e_j`` from its
+    length and ``(alpha/r)(P_ia e_j + e_i P_ja)`` from its turn, ``P = I - e
+    e^T`` -- the turn, which a stretch does not feel, makes the derivative
+    other than symmetric between the coordinate's axis and the quantity's."""
+    turn = np.eye(3) - np.outer(_E, _E)
+    return sign * (_ALPHA1 * np.einsum("a,i,j->aij", _E, _E, _E)
+                   + (_ALPHA0 / _R) * (np.einsum("ia,j->aij", turn, _E)
+                                       + np.einsum("i,ja->aij", _E, turn)))
+
+_PROJECTIONS = {
+    # the charge on O, flowing with the bond's length r: q = q0 + kappa r
+    "a charge flowing with the bond's length": (
+        np.array([-_KAPPA * _E, _KAPPA * _E]),
+        lambda mu: _KAPPA / math.sqrt(mu)),
+    # +q on C and -q on O, fixed: d(mu_i)/d(R_k,a) = q_k delta_ai
+    "a point-charge pair's dipole": (
+        np.array([_Q * np.eye(3), -_Q * np.eye(3)]),
+        lambda mu: -(_Q / math.sqrt(mu)) * _E),
+    # a bond's polarizability written whole, alpha(r) e e^T: along the
+    # stretch only its length changes, alpha' per unit length
+    "a bond's polarizability": (
+        np.array([_bond_polarizability(-1), _bond_polarizability(+1)]),
+        lambda mu: (_ALPHA1 / math.sqrt(mu)) * np.outer(_E, _E)),
+}
+
+
+@pytest.mark.parametrize("case", list(_PROJECTIONS))
+def test_a_derivatives_change_along_a_mode_is_its_projection(case):
+    """§ 6.11 § 2: ``dX/dQ = sum_k (dX/dR_k) . L_k`` over the canonical
+    rows -- on CO's stretch along no axis, against the closed form on paper,
+    ``kappa/sqrt(mu)``, ``-(q/sqrt(mu)) e``, ``(alpha'/sqrt(mu)) e e^T`` --
+    the bond's polarizability whole, its turn in the derivative and none
+    along the stretch.
+    THE SILENT FAILURE: the infrared or the Raman of every mode projected
+    otherwise -- an axis of the derivative summed in place of an atom's
+    coordinate, the rows of one atom paired with another's -- every
+    strength wrong with its spectrum's shape intact."""
+    derivative, expected = _PROJECTIONS[case]
+    rows, mu = _stretch(12.000, 15.995, _E)
+    assert np.einsum("a,ai,ai->", np.array([12.000, 15.995]), rows, rows) \
+        == pytest.approx(1.0, rel=1e-12)
+    got = V.projected_on_mode(derivative, rows)
+    assert np.asarray(got) == pytest.approx(expected(mu), rel=1e-12,
+                                            abs=1e-15)
+
+
+# --------------------------------------------------------------------- #
 #  The states (§ 2b.3)                                                   #
 # --------------------------------------------------------------------- #
 

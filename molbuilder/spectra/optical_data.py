@@ -7,7 +7,10 @@ MODULE  spectra.optical_data (L2; numpy, netCDF4 and the shared variable
 ROLE    :func:`write_optical_data` -- the optical calls' payload, composed by
         `spectra.siesta_vibration` from the run's index and each call's own
         files, written as the file: every variable stating itself
-        (:class:`ncdata.Var`); :func:`read_optical_data` -- the file back as
+        (:class:`ncdata.Var`), each value copied from the payload at its
+        record key (`ncdata.copy_stated`), the attributes holding a record
+        by the file's list (:data:`RECORD_ATTRS`, `ncdata.json_attrs`);
+        :func:`read_optical_data` -- the file back as
         the payload, which is the file's test and a person's script's
 USED-BY the record step of each optical call and the run's finish
         (`spectra.siesta_vibration`)
@@ -41,8 +44,8 @@ import numpy as np
 try:                                        # inside molbuilder
     from ..atom_permutation import AtomIndexMap
     from ..ncdata import (NC_LOCK, Var, as_bytes, axis_values, checked,
-                          coordinate, empty, in_memory, key_of,
-                          json_attr, number_attr, read_variables,
+                          coordinate, copy_stated, empty, in_memory, key_of,
+                          json_attrs, read_variables,
                           scf_cycles_var, state, unjson_attr, unnumber_attr,
                           write_group)
     from ..persist import FileRefused, unknown_keys, write_bytes
@@ -53,8 +56,8 @@ try:                                        # inside molbuilder
 except ImportError:                         # beside a job, in mb_vibration.pyz
     from atom_permutation import AtomIndexMap  # type: ignore[no-redef]
     from ncdata import (NC_LOCK, Var, as_bytes,  # type: ignore[no-redef]
-                        axis_values, checked, coordinate, empty, key_of,
-                        in_memory, json_attr, number_attr,
+                        axis_values, checked, coordinate, copy_stated, empty,
+                        key_of, in_memory, json_attrs,
                         read_variables, scf_cycles_var, state,
                         unjson_attr, unnumber_attr, write_group)
     from persist import (FileRefused, unknown_keys,  # type: ignore[no-redef]
@@ -91,6 +94,18 @@ _PAYLOAD_KEYS = ("label", "run", "engine", "engine_version",
                  "photon_energy_ev", "spin", "frames")
 _SETTINGS_KEYS = ("keywords", "direction", "selection", "delta_ang",
                   "deck_name", "deck_text", "deck_sha256")
+#: THE ATTRIBUTES THIS FILE HOLDS AS RECORDS (`model/datafiles.md` § 2;
+#: § 9.3 marks each **record**) -- ``/settings``' keywords, direction and
+#: selection: the one list they are written as JSON text by
+#: (`ncdata.json_attrs`) and read back by.
+RECORD_ATTRS = ("keywords", "direction", "selection")
+#: WHAT A FRAME'S RECORD FILLS, by the variable's name -- each at its record
+#: key (`ncdata.copy_stated`); its eps2, stored by photon energy then spin
+#: where the record holds it by spin then photon energy, is the writer's.
+_FROM_FRAME = ("call", "mode", "frequency_cm1", "side", "dq_amu12_ang",
+               "position_ang", "state", "computed_in", "scf_cycles",
+               "total_energy_ev", "fermi_level_ev", "engine_elapsed_s",
+               "f_sum", "drude_wp2_eh2")
 
 
 class OpticalDataError(ValueError):
@@ -242,16 +257,17 @@ def write_optical_data(payload: Mapping[str, Any], path) -> Path:
               computed_in=run)
         ds.setncatts({"label": label, "run": run})
         g = ds.createGroup("settings")
-        g.setncatts({
-            "keywords": json_attr(settings.get("keywords") or {}),
-            "direction": json_attr(settings.get("direction")),
-            "selection": json_attr(settings.get("selection")),
+        g.setncatts(json_attrs({
+            "keywords": settings.get("keywords") or {},
+            "direction": settings.get("direction"),
+            "selection": settings.get("selection"),
             "deck_name": str(settings.get("deck_name") or ""),
             "deck_text": str(settings.get("deck_text") or ""),
-            "deck_sha256": str(settings.get("deck_sha256") or "")})
-        write_group(g, {}, _SETTINGS_VARS,
-                    {"delta_ang": np.asarray(
-                        number_attr(settings.get("delta_ang")))},
+            "deck_sha256": str(settings.get("deck_sha256") or "")},
+            RECORD_ATTRS))
+        delta = {v.name: empty(v, {}) for v in _SETTINGS_VARS}
+        copy_stated(settings, _SETTINGS_VARS, (), delta)
+        write_group(g, {}, _SETTINGS_VARS, delta,
                     title="what the optical calls were asked: every optical "
                           "keyword as the deck wrote it, the direction, the "
                           "selection, delta, and the deck itself")
@@ -270,22 +286,9 @@ def write_optical_data(payload: Mapping[str, Any], path) -> Path:
             values[axis][:] = axis_values(axis, n_atoms)
         values["photon_energy_ev"][:] = grid
         values["spin"][:] = spins
+        stated = tuple(v for v in vars_ if v.name in _FROM_FRAME)
         for k, f in enumerate(frames):
-            values["call"][k] = str(f["call"])
-            values["mode"][k] = -1 if f.get("mode") is None else int(f["mode"])
-            values["frequency_cm1"][k] = number_attr(f.get("frequency_cm1"))
-            values["side"][k] = int(f.get("side") or 0)
-            values["dq_amu12_ang"][k] = number_attr(f.get("dq_amu12_ang"))
-            values["state"][k] = str(f.get("state") or "")
-            values["computed_in"][k] = str(f.get("computed_in") or "")
-            if f.get("position_ang") is not None:
-                values["position_ang"][k] = np.asarray(f["position_ang"],
-                                                       dtype=float)
-            cycles = key_of(FRAME["scf_cycles"])
-            if f.get(cycles) is not None:
-                values["scf_cycles"][k] = int(f[cycles])
-            for name in ("total_energy_ev", "engine_elapsed_s"):
-                values[name][k] = number_attr(f.get(name))
+            # ONE VALUE PER SPIN CHANNEL the file states, or refused by name.
             for name in ("fermi_level_ev", "f_sum", "drude_wp2_eh2"):
                 key = key_of(FRAME[name])
                 if f.get(key) is not None:
@@ -295,7 +298,7 @@ def write_optical_data(payload: Mapping[str, Any], path) -> Path:
                             f"frame {f['call']}: {key} holds {v.size} "
                             f"value(s); the file states {len(spins)} spin "
                             f"channel(s), one each")
-                    values[name][k] = v
+            copy_stated(f, stated, (k,), values)
             if f.get("eps2") is not None:
                 e = np.asarray(f["eps2"], dtype=float)
                 if e.shape != (len(spins), grid.size):
@@ -330,9 +333,7 @@ def read_optical_data(path, *, data=None) -> Dict[str, Any]:
         sa = {k: g.getncattr(k) for k in g.ncattrs()}
         held = read_variables(g)
         out["settings"] = {
-            "keywords": unjson_attr(sa["keywords"]),
-            "direction": unjson_attr(sa["direction"]),
-            "selection": unjson_attr(sa["selection"]),
+            **{k: unjson_attr(sa[k]) for k in RECORD_ATTRS},
             "delta_ang": unnumber_attr(held["delta_ang"]["data"]),
             "deck_name": str(sa["deck_name"]),
             "deck_text": str(sa["deck_text"]),
@@ -381,8 +382,9 @@ def read_optical_data(path, *, data=None) -> Dict[str, Any]:
     return out
 
 
-__all__ = ["DATA_SCHEMA", "READABLE_DATA_SCHEMAS", "OpticalDataError", "WHAT",
-           "write_optical_data", "read_optical_data"]
+__all__ = ["DATA_SCHEMA", "READABLE_DATA_SCHEMAS", "RECORD_ATTRS",
+           "OpticalDataError", "WHAT", "write_optical_data",
+           "read_optical_data"]
 
 
 #: The frames' variables by name -- what the writer asks a variable's

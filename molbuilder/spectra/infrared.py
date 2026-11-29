@@ -2,7 +2,8 @@
 (`science/vibrational-optical-response.md` § 2; `engines/vibration.md`
 § 5.10 ②, § 6.6).
 
-MODULE  spectra.infrared (L2; numpy, the result and the structure)
+MODULE  spectra.infrared (L2; numpy, the result, the structure and the one
+        projection of a derivative onto a mode, `vibration`)
 ROLE    :func:`infrared_view` -- the ONE derivation of what a person asks of
         the charges a result states (``partial_charges``): for light
         polarized along a direction and a partition, per mode the free
@@ -47,6 +48,7 @@ from .activity import (CHANNEL_PRESENT_FLOOR_IR_KM_MOL, ir_strength_km_mol,
 from ..structure import Structure
 from .results import (PARTITIONS, PHASE_EMPTY, PHASE_NOT_REQUESTED,
                       PHASE_RUNNING, SpectraResults)
+from ..vibration import projected_on_mode
 
 #: The directions a person names by an axis.
 DIRECTIONS: Dict[str, Tuple[float, float, float]] = {
@@ -371,16 +373,19 @@ def infrared_view(result: SpectraResults, *,
         key = (int(steps[i]["atom"]), "xyz".index(steps[i]["axis"]))
         dmu_dR[key] = (mu_p - mu_m) / (2.0 * delta)
         dQ_dR[key] = (Q_p - Q_m) / (2.0 * delta)
+    # OVER THE FREE ATOMS, in the order the modes' rows follow: each atom's
+    # derivatives along x, y, z.
+    d_mu = np.array([[dmu_dR[(k, b)] for b in range(3)] for k in free])
+    d_q = np.array([[dQ_dR[(k, b)] for b in range(3)] for k in free])
 
     orientation = orientation_of(result)
     rows = []
     for m in result.modes:
+        # PROJECTED ON THE MODE'S CANONICAL ROWS, by the one projection
+        # (`vibration.projected_on_mode`, `engines/vibration.md` § 6.11 § 2).
         L = np.asarray(m.eigenvector_canonical, dtype=float)
-        dmu = sum(dmu_dR[(k, b)] * L[r, b]
-                  for r, k in enumerate(free) for b in range(3))
-        dQ = sum(dQ_dR[(k, b)] * L[r, b]
-                 for r, k in enumerate(free) for b in range(3))
-        dmu = np.asarray(dmu, dtype=float)
+        dmu = projected_on_mode(d_mu, L)
+        dQ = projected_on_mode(d_q, L)
         rows.append((m, dmu, _strength(orientation, e, dmu * DEBYE_E_ANGSTROM),
                      float(dQ)))
     held = orientation == ORIENTATION_HELD

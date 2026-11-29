@@ -1016,9 +1016,10 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
 
     MUTATIONS THIS MUST FAIL AGAINST: a mode's derivative taken from
     another mode's side (the together stretch then reads a band); an export
-    holding a number the page does not show; a view citing a file by a
-    checksum that is not its bytes'; an export writing into the
-    calculation's folder."""
+    holding a number the page does not show; the view's file leaving a
+    mode's field, its direction or its spin channels otherwise than the
+    view states them; a view citing a file by a checksum that is not its
+    bytes'; an export writing into the calculation's folder."""
     import csv
     import xarray
     from conftest import point_the_one_door_at
@@ -1130,14 +1131,20 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
         and stated.startswith("derived from "), stated
     assert (data["laser_nm"], data["broaden_ev"]) == (
         view["laser_nm"], view["broaden_ev"])
-    keys = ("strength_laser_a4_amu", "strength_static_a4_amu",
-            "dalpha_dq_laser_real_a2_per_amu12",
-            "dalpha_dq_laser_imag_a2_per_amu12",
-            "dalpha_dq_static_a2_per_amu12")
+    # EACH MODE'S ROW WHOLE, and the light's direction and the spin
+    # channels summed, as the door's view states them: every value the file
+    # copies at its record key and every record it holds as text
+    # (`model/datafiles.md` § 3, § 9.4).  THE SILENT FAILURE: a field the
+    # writer leaves out of the copy -- its fill read back -- or a record
+    # written otherwise than the view states it.
     for row in data["modes"]:
-        for key in keys:
-            assert row[key] == pytest.approx(rows[row["mode"]][key],
-                                             rel=1e-12), (row, key)
+        door = dict(rows[row["mode"]])
+        door["mode"] = door.pop("index_1based")
+        assert row == {k: pytest.approx(v, rel=1e-12)
+                       if isinstance(v, float) else v
+                       for k, v in door.items()}, (row, door)
+    assert (data["direction"], data["spins"]) == (
+        view["direction"], view["spins"]), data
     with xarray.open_dataset(out / f"{label}.raman.nc", group="modes") as ds:
         assert [rows[int(m)]["strength_laser_a4_amu"]
                 for m in ds["mode"].values] == pytest.approx(

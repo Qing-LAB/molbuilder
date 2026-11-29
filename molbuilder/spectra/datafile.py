@@ -4,10 +4,14 @@ same result the JSON holds, in NetCDF-4 groups (`engines/vibration.md`
 
 MODULE  spectra.datafile (L2; numpy, netCDF4 and the shared variable record)
 ROLE    :func:`write_spectra_data` -- the payload the JSON is written from, as
-        the file: every variable stating itself (:class:`ncdata.Var`), the
-        scalar blocks' texts, counts and flags as attributes and their
-        numbers as variables of no dimension, the structure whole as JSON
-        text beside the arrays an analysis reaches for; :func:`read_spectra_data` -- the
+        the file: every variable stating itself (:class:`ncdata.Var`), each
+        value copied from the result at its record key
+        (`ncdata.copy_stated`), the scalar blocks' texts, counts, flags and
+        records as attributes -- the records by the file's one list,
+        :data:`RECORD_ATTRS` (`ncdata.json_attrs`) -- and their numbers as
+        variables of no dimension, the structure whole as JSON text beside
+        the arrays an analysis reaches for, each group by its own writer;
+        :func:`read_spectra_data` -- the
         file back as the payload, which is the file's test;
         :func:`json_sha256_of` -- the sha256 of the JSON it was written with
 USED-BY `sidecars.spectra.write_spectra_payload`, the one writer of the
@@ -47,7 +51,7 @@ checked as it loads against the result's one table of keys
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, Mapping, Sequence, Tuple
+from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -55,10 +59,10 @@ import numpy as np
 try:                                        # inside molbuilder
     from ..atom_permutation import MAP_KEY, AtomIndexMap
     from ..ncdata import (NC_LOCK, Var, as_bytes, axis_values, checked,
-                          coordinate, empty, flag, in_memory,
-                          json_attr, key_of,
-                          number_attr, read_structure_group, read_variables,
-                          state, unflag, unjson_attr, unnumber_attr,
+                          coordinate, copy_stated, empty, flag, in_memory,
+                          json_attrs, key_of, put_at_key,
+                          read_structure_group, read_variables,
+                          state, stated, unflag, unjson_attrs, unnumber_attr,
                           write_group, write_structure_group)
     from ..persist import FileRefused, unknown_keys, write_bytes
     from .derived import THERMAL_KEY
@@ -66,10 +70,10 @@ try:                                        # inside molbuilder
 except ImportError:                         # beside a job, in a bundle
     from atom_permutation import MAP_KEY, AtomIndexMap  # type: ignore[no-redef]
     from ncdata import (NC_LOCK, Var, as_bytes, axis_values, checked,
-                        coordinate, empty, flag, in_memory,
-                        json_attr, key_of,
-                        number_attr, read_structure_group, read_variables,
-                        state, unflag, unjson_attr, unnumber_attr,
+                        coordinate, copy_stated, empty, flag, in_memory,
+                        json_attrs, key_of, put_at_key,
+                        read_structure_group, read_variables,
+                        state, stated, unflag, unjson_attrs, unnumber_attr,
                         write_group, write_structure_group)
     from persist import (FileRefused, unknown_keys,  # type: ignore[no-redef]
                          write_bytes)
@@ -117,11 +121,18 @@ class SpectraDataUnreadable(SpectraDataError, FileRefused):
 # --------------------------------------------------------------------- #
 
 def _number(name: str, kind: str, units: str, long_name: str,
-            definition: str, source: str = "") -> Var:
+            definition: str, source: str = "", key: str = "") -> Var:
     """A block's number: a variable of no dimension, NaN where the result
-    states none (`model/datafiles.md` § 2) -- its record key is the block
-    table's."""
-    return Var(name, (), kind, units, long_name, definition, source=source)
+    states none (`model/datafiles.md` § 2) -- ``key`` the block's key it is
+    written from, where it is not ``name``."""
+    return Var(name, (), kind, units, long_name, definition, source=source,
+               key=key)
+
+
+def _numbers(*numbers: Var) -> Dict[str, Var]:
+    """A block table's numbers, each under its record key -- the one its
+    variable states (`ncdata.key_of`)."""
+    return {key_of(v): v for v in numbers}
 
 
 #: The top-level scalars, as attributes of the root: ``key -> kind`` --
@@ -139,17 +150,17 @@ _ROOT = {
     "phase_frequencies": "text", "phase_relaxation": "text",
     "phase_raman": "text", "phase_ir": "text", "phase_es": "text",
     "ir_route": "text",
-    "ir_fd_step_ang": _number(
+    **_numbers(_number(
         "ir_fd_step_ang", "given", "angstrom",
         "the infrared's finite-difference step",
         "each free atom moved by it either way, where the dipole's "
-        "derivatives were taken by difference (engines/vibration.md 4.6)"),
+        "derivatives were taken by difference (engines/vibration.md 4.6)")),
     "raman_route": "text",
-    "raman_fd_step_ang": _number(
+    **_numbers(_number(
         "raman_fd_step_ang", "given", "angstrom",
         "the Raman's finite-difference step",
         "the step the polarizability's derivatives were taken over, where "
-        "they were taken by difference (engines/vibration.md 4.6)"),
+        "they were taken by difference (engines/vibration.md 4.6)")),
     "hessian_scope": "text", "n_atoms_in_hessian": "int?",
     "hessian_density_fit": "flag?",
     # THE OPTICAL CALLS' CITATION (v13): the data file that holds them.
@@ -159,66 +170,68 @@ _ROOT = {
 #: variables.
 _RELAXATION = {
     "enabled": "flag?", "already_relaxed": "flag?", "n_steps": "int",
-    "max_force_eh_bohr": _number(
-        "relaxation_max_force_eh_per_bohr", "raw", "Eh/bohr",
-        "the largest force component on a free atom",
-        "the largest absolute Cartesian component, at the geometry the "
-        "Hessian is taken at -- the force the relaxation is judged by "
-        "(engines/vibration.md 4.3)",
-        source="the engine's forces at that geometry"),
-    "max_force_all_atoms_eh_bohr": _number(
-        "relaxation_max_force_all_atoms_eh_per_bohr", "raw", "Eh/bohr",
-        "the largest force component on any atom",
-        "the largest absolute Cartesian component, held atoms included, "
-        "at the same geometry", source="the engine's forces at that geometry"),
+    **_numbers(
+        _number("relaxation_max_force_eh_per_bohr", "raw", "Eh/bohr",
+                "the largest force component on a free atom",
+                "the largest absolute Cartesian component, at the geometry "
+                "the Hessian is taken at -- the force the relaxation is "
+                "judged by (engines/vibration.md 4.3)",
+                source="the engine's forces at that geometry",
+                key="max_force_eh_bohr"),
+        _number("relaxation_max_force_all_atoms_eh_per_bohr", "raw",
+                "Eh/bohr", "the largest force component on any atom",
+                "the largest absolute Cartesian component, held atoms "
+                "included, at the same geometry",
+                source="the engine's forces at that geometry",
+                key="max_force_all_atoms_eh_bohr")),
     "converged": "flag?", "warning": "text?", "record": "json",
 }
 #: The ``thermo`` block but its grid, as attributes and variables of
 #: ``/thermo``.
 _THERMO = {
     "regime": "text",
-    "temperature_K": _number("temperature_k", "given", "K",
-                             "the temperature",
-                             "the one the headline values are at"),
-    "pressure_atm": _number("pressure_atm", "given", "atm", "the pressure",
-                            "of the gas-phase translational term; NaN where "
-                            "the regime has none"),
-    "zpe_eh": _number("zpe_eh", "derived", "Eh", "the zero-point energy",
-                      "the harmonic ZPE"),
-    "u_vib_eh": _number("u_vib_eh", "derived", "Eh",
-                        "the vibrational thermal energy",
-                        "U_vib at the temperature, the zero-point energy "
-                        "excluded"),
-    "h_eh": _number("h_eh", "derived", "Eh", "the enthalpy, as the regime "
-                    "sums it",
-                    "rrho: H at the temperature; vibrational-only: the "
-                    "vibrational sums above the electronic energy, no kT -- "
-                    "not an enthalpy, as the note says (engines/vibration.md "
-                    "4.7)"),
-    "s_eh_k": _number("s_eh_per_k", "derived", "Eh/K", "the entropy",
-                      "S at the temperature, as the regime defines it"),
-    "g_eh": _number("g_eh", "derived", "Eh", "the free energy",
-                    "G = H - T*S at the temperature"),
+    **_numbers(
+        _number("temperature_k", "given", "K", "the temperature",
+                "the one the headline values are at", key="temperature_K"),
+        _number("pressure_atm", "given", "atm", "the pressure",
+                "of the gas-phase translational term; NaN where the regime "
+                "has none"),
+        _number("zpe_eh", "derived", "Eh", "the zero-point energy",
+                "the harmonic ZPE"),
+        _number("u_vib_eh", "derived", "Eh",
+                "the vibrational thermal energy",
+                "U_vib at the temperature, the zero-point energy excluded"),
+        _number("h_eh", "derived", "Eh", "the enthalpy, as the regime sums it",
+                "rrho: H at the temperature; vibrational-only: the "
+                "vibrational sums above the electronic energy, no kT -- not "
+                "an enthalpy, as the note says (engines/vibration.md 4.7)"),
+        _number("s_eh_per_k", "derived", "Eh/K", "the entropy",
+                "S at the temperature, as the regime defines it",
+                key="s_eh_k"),
+        _number("g_eh", "derived", "Eh", "the free energy",
+                "G = H - T*S at the temperature")),
     "n_modes": "int",
     "n_imag_excluded": "int", "n_rigid_removed": "int", "note": "text",
 }
+#: The equilibrium's energy, whose absence says the subgroup's (§ 6.2).
+_EQUILIBRIUM_ENERGY = _number(
+    "total_energy_eh", "raw", "Eh", "the total energy",
+    "the converged SCF's total energy, E_SCF, at the equilibrium "
+    "geometry; NaN where the engine reports none -- the orbital "
+    "energies with it", source="the equilibrium SCF",
+    key="scf_energy_eh")
 #: ``/equilibrium``'s block: its energy, a variable, and its HOMO's index,
 #: an attribute (:data:`_ROOT`'s form).
 _EQUILIBRIUM = {
-    "scf_energy_eh": _number(
-        "total_energy_eh", "raw", "Eh", "the total energy",
-        "the converged SCF's total energy, E_SCF, at the equilibrium "
-        "geometry; NaN where the engine reports none -- the orbital "
-        "energies with it", source="the equilibrium SCF"),
+    **_numbers(_EQUILIBRIUM_ENERGY),
     "homo_idx": ("int?", "homo_index"),
 }
 #: ``/partial_charges``' block: the force-constant step, a variable.
-_CHARGES = {
-    "displacement_ang": _number(
-        "fc_displacement_ang", "given", "angstrom",
-        "the force-constant step's displacement",
-        "each step but 0 moves its atom by it, either way, along its axis"),
-}
+_CHARGES = _numbers(_number(
+    "fc_displacement_ang", "given", "angstrom",
+    "the force-constant step's displacement",
+    "each step but 0 moves its atom by it, either way, along its axis",
+    key="displacement_ang"))
 #: The thermo grid's curves (`normal_modes.vibrational_thermo_grid`),
 #: each from its key in the grid block.
 _GRID_CURVES = (
@@ -238,6 +251,9 @@ _GRID_CURVES = (
         "G = H - T*S at this temperature"),
 )
 def _encode(kind: str, value):
+    """An attribute's value as the file states it -- a record as it is,
+    written as JSON text by the file's list (:data:`RECORD_ATTRS`,
+    `ncdata.json_attrs`)."""
     if kind in ("text", "text?"):
         return "" if value is None else str(value)
     if kind == "int":
@@ -247,11 +263,13 @@ def _encode(kind: str, value):
     if kind == "flag?":
         return np.int8(flag(value))
     if kind == "json":
-        return json_attr(value)
+        return value
     raise SpectraDataError(f"no encoding for kind {kind!r}")
 
 
 def _decode(kind: str, value):
+    """An attribute's value back as the result states it -- a record
+    already decoded by the file's list (:func:`_attrs_of`)."""
     if kind == "text":
         return str(value)
     if kind == "text?":
@@ -264,20 +282,22 @@ def _decode(kind: str, value):
     if kind == "flag?":
         return unflag(value)
     if kind == "json":
-        return unjson_attr(value)
+        return value
     raise SpectraDataError(f"no encoding for kind {kind!r}")
 
 
 def _block_attrs(block: Mapping[str, Any], table: Mapping[str, Any],
                  prefix: str, where: str) -> Dict[str, Any]:
     """``block``'s keys but its numbers as typed attributes, ``prefix +
-    key``; a key the table does not know is refused by name."""
+    key``, a record among them JSON text (:data:`RECORD_ATTRS`); a key the
+    table does not know is refused by name."""
     said = unknown_keys(block, table, note=UNSTATED)
     if said:
         raise SpectraDataError(f"{where}: {said}")
-    return {prefix + _attr_name(k, table[k]): _encode(_kind(table[k]),
-                                                      block[k])
-            for k in block if not isinstance(table[k], Var)}
+    return json_attrs({prefix + _attr_name(k, table[k]):
+                       _encode(_kind(table[k]), block[k])
+                       for k in block if not isinstance(table[k], Var)},
+                      RECORD_ATTRS)
 
 
 def _kind(entry) -> str:
@@ -292,12 +312,14 @@ def _attr_name(key: str, entry) -> str:
 
 def _block_numbers(block: Mapping[str, Any], table: Mapping[str, Any]
                    ) -> Tuple[Tuple[Var, ...], Dict[str, np.ndarray]]:
-    """``block``'s numbers as their variables and values -- each key the
-    block holds."""
-    held = [(k, v) for k, v in table.items()
-            if isinstance(v, Var) and k in block]
-    return (tuple(v for _, v in held),
-            {v.name: np.asarray(number_attr(block[k])) for k, v in held})
+    """``block``'s numbers as their variables and values -- a variable for
+    each key the block holds, its value copied at that key
+    (`ncdata.copy_stated`), NaN where it is ``null``."""
+    held = tuple(v for v in table.values()
+                 if isinstance(v, Var) and key_of(v) in block)
+    values = _fill(held, {})
+    copy_stated(block, held, (), values)
+    return held, values
 
 
 def _block_back(attrs: Mapping[str, Any], held: Mapping[str, Any],
@@ -316,9 +338,50 @@ def _block_back(attrs: Mapping[str, Any], held: Mapping[str, Any],
     return out
 
 
+#: THE ATTRIBUTES THIS FILE HOLDS AS RECORDS (`model/datafiles.md` § 2;
+#: § 9.2 marks each **record**): each block table's ``json`` entry, by the
+#: name the file gives it -- the root's, the relaxation's -- the thermochemistry
+#: grid's ``curves`` and the charges' ``partitions``: the one list they are
+#: written as JSON text by (`ncdata.json_attrs`), their reader's
+#: ``json`` kind the same entries.
+RECORD_ATTRS: Tuple[str, ...] = (
+    *(prefix + _attr_name(k, entry)
+      for prefix, table in (("", _ROOT), ("relaxation_", _RELAXATION),
+                            ("", _THERMO), ("", _EQUILIBRIUM))
+      for k, entry in table.items()
+      if not isinstance(entry, Var) and _kind(entry) == "json"),
+    "curves", "partitions")
+
+
+def _attrs_of(group) -> Dict[str, Any]:
+    """A group's attributes as its writer stated them -- each record of the
+    file's list (:data:`RECORD_ATTRS`) the block its JSON text holds
+    (`ncdata.unjson_attrs`), every other as the file holds it."""
+    return unjson_attrs({k: group.getncattr(k) for k in group.ncattrs()},
+                        RECORD_ATTRS)
+
+
 # --------------------------------------------------------------------- #
 #  The variables                                                          #
 # --------------------------------------------------------------------- #
+
+#: What each force-constant step states of itself -- the atom, the axis and
+#: the side, each at the step's own key.
+_STEP_VARS = (
+    Var("displaced_atom", ("fc_step",), "given", "1",
+        "the atom the step displaces",
+        "its user index, from 0; -1 at step 0, which displaces none",
+        dtype="i4", fill=-1, atom_index=True, key="atom"),
+    Var("displaced_axis", ("fc_step",), "given", "",
+        "the axis the step displaces along",
+        "x, y or z; empty at step 0", dtype=str, key="axis"),
+    Var("displaced_side", ("fc_step",), "given", "1",
+        "the side of the displacement",
+        "-1 or +1, the step fc_displacement_ang along the axis; 0 at "
+        "step 0",
+        dtype="i4", key="side"),
+)
+
 
 def _partial_charge_vars(partitions: Sequence[str]) -> Tuple[Var, ...]:
     """``/partial_charges`` -- the force-constant run's charges
@@ -330,26 +393,22 @@ def _partial_charge_vars(partitions: Sequence[str]) -> Tuple[Var, ...]:
             "from 0: 0 the reference geometry, then each displacement in "
             "SIESTA's order (engines/vibration.md 5.4)", dtype="i4"),
         coordinate("atom"),
-        Var("displaced_atom", ("fc_step",), "given", "1",
-            "the atom the step displaces",
-            "its user index, from 0; -1 at step 0, which displaces none",
-            dtype="i4", fill=-1, atom_index=True),
-        Var("displaced_axis", ("fc_step",), "given", "",
-            "the axis the step displaces along",
-            "x, y or z; empty at step 0", dtype=str),
-        Var("displaced_side", ("fc_step",), "given", "1",
-            "the side of the displacement",
-            "-1 or +1, the step fc_displacement_ang along the axis; 0 at "
-            "step 0",
-            dtype="i4"),
-        *(Var(f"{name}_charge_e", ("fc_step", "atom"), "raw", "e",
-              f"the atom's {name.capitalize()} charge",
-              "its valence charge less the electrons the partition gives "
-              "it -- positive where electrons left it -- at each step",
-              source=f"the run's output, its {name.capitalize()} Atomic "
-                     f"Populations blocks")
-          for name in partitions),
+        *_STEP_VARS,
+        *_charge_vars(partitions),
     )
+
+
+def _charge_vars(partitions: Sequence[str]) -> Tuple[Var, ...]:
+    """Every atom's charge at each force-constant step, one variable per
+    partition the result states, each at its partition's key."""
+    return tuple(
+        Var(f"{name}_charge_e", ("fc_step", "atom"), "raw", "e",
+            f"the atom's {name.capitalize()} charge",
+            "its valence charge less the electrons the partition gives "
+            "it -- positive where electrons left it -- at each step",
+            source=f"the run's output, its {name.capitalize()} Atomic "
+                   f"Populations blocks", key=f"charges_e.{name}")
+        for name in partitions)
 
 
 def _equilibrium_vars() -> Tuple[Var, ...]:
@@ -359,7 +418,7 @@ def _equilibrium_vars() -> Tuple[Var, ...]:
                 "from 0, ascending energy", dtype="i4"),
             Var("mo_energy_eh", ("mo",), "raw", "Eh", "the orbital energies",
                 "every MO energy at the equilibrium SCF, ascending",
-                source="the equilibrium SCF"),)
+                source="the equilibrium SCF", key="mo_energies_eh"),)
 
 
 def _mode_vars() -> Tuple[Var, ...]:
@@ -446,7 +505,8 @@ def _mode_vars() -> Tuple[Var, ...]:
         Var("removed_motion", ("removed", "free_atom", "xyz"), "derived", "1",
             "a removed whole-body motion",
             "an orthonormal Cartesian pattern over the free atoms removed "
-            "before diagonalising (removed_motions.patterns)"),
+            "before diagonalising (removed_motions.patterns)",
+            key="removed_motions.patterns"),
     )
 
 
@@ -564,50 +624,21 @@ def write_spectra_data(payload: Mapping[str, Any], path, *,
     """``payload`` -- the result as the JSON is written from, its modes'
     derived values stated -- written to ``path`` as the data file, through
     the one atomic writer (`persist.write_bytes`); returns the path.
-    ``json_sha256`` ties the file to the JSON written with it."""
+    ``json_sha256`` ties the file to the JSON written with it.  Each group
+    by its own writer, in the file's order; every value a block, a mode or
+    a probe states copied at its record key (`ncdata.copy_stated`), every
+    attribute holding a record written by the file's list
+    (:data:`RECORD_ATTRS`)."""
     p = Path(path)
     _refuse_unstated(payload, "result", "the result")
-    structure = payload.get("structure")
     n_atoms = int(payload["n_atoms_total"])
-    free = [int(i) for i in payload["free_atom_idxs"]]
     modes = list(payload.get("modes") or ())
     eq = dict(payload.get("equilibrium") or {})
-    removed = dict(payload.get("removed_motions") or {})
-    patterns = list(removed.get("patterns") or ())
-    thermo = dict(payload.get("thermo") or {})
-    grid = dict(thermo.pop("grid", None) or {})
-    relaxation = dict(payload.get("relaxation") or {})
-
-    top = {k: payload[k] for k in _ROOT if k in payload}
 
     # ONE NETCDF ACCESS AT A TIME IN THE PROCESS (`ncdata.NC_LOCK`).
     with NC_LOCK:
         ds = in_memory(p.name)
-        state(ds, title=f"the vibrational analysis of {label}: its normal "
-                        f"modes, their strengths, its thermochemistry and "
-                        f"the geometry it is about -- the result the JSON "
-                        f"beside it holds, its bytes' sha256 json_sha256",
-              schema=DATA_SCHEMA,
-              molbuilder_version=str(payload.get("molbuilder_version") or ""),
-              engine=str(payload.get("engine") or ""),
-              engine_version=str(payload.get("engine_version") or ""))
-        attrs: Dict[str, Any] = {
-            "json_sha256": str(json_sha256),
-            "spectra_schema_version": int(payload["schema_version"]),
-            "label": str(label),
-            **{k: v for k, v in _block_attrs(top, _ROOT, "",
-                                              "the result").items()
-               if k not in ds.ncattrs()},
-            **_block_attrs(relaxation, _RELAXATION, "relaxation_",
-                           "the relaxation block"),
-        }
-        if "count" in removed:
-            attrs["removed_motions_count"] = int(removed["count"])
-        ds.setncatts(attrs)
-        numbers, values = _block_numbers(top, _ROOT)
-        more, more_values = _block_numbers(relaxation, _RELAXATION)
-        write_group(ds, {}, numbers + more, {**values, **more_values})
-
+        _write_root(ds, payload, json_sha256=json_sha256, label=label)
         # /structure -- the arrays an analysis reaches for, and the structure
         # whole as its one serialiser states it; THE ATOM AXIS AS ITS MAP
         # (`model/overview.md` § 2.2b): the result's own, listed by user
@@ -619,213 +650,231 @@ def write_spectra_data(payload: Mapping[str, Any], path, *,
         atoms = AtomIndexMap.from_dict(payload[MAP_KEY],
                                        n_atoms=n_atoms,
                                        source="the result's atom_index_map")
-        write_structure_group(ds, structure, atoms,
+        write_structure_group(ds, payload.get("structure"), atoms,
                               geometry="the geometry the vibration is "
                                        "about",
                               masses=eq.get("masses_amu"),
                               held=payload.get("frozen_atom_idxs") or ())
-
-        # /equilibrium -- the energy subgroup, whole or not at all (§ 6.2).
-        g = ds.createGroup("equilibrium")
-        _refuse_unstated(eq, "equilibrium", "the equilibrium")
-        mo = eq.get("mo_energies_eh")
-        block = {k: eq.get(k) for k in _EQUILIBRIUM}
-        g.setncatts(_block_attrs(block, _EQUILIBRIUM, "", "the equilibrium"))
-        numbers, held = _block_numbers(block, _EQUILIBRIUM)
-        vars_ = numbers + _equilibrium_vars()
-        values = {**_fill(vars_, {"mo": len(mo or ())}), **held}
-        values["mo"][:] = np.arange(len(mo or ()))
-        if mo:
-            values["mo_energy_eh"][:] = np.asarray(mo, dtype=float)
-        write_group(g, {"mo": len(mo or ())}, vars_, values,
-                    title="the equilibrium SCF: its energy, its orbital "
-                          "energies and the HOMO's index (homo_index, from "
-                          "0; -1 where not stated)")
-
-        # /modes
-        g = ds.createGroup("modes")
-        n_free = len(free)
-        dims = {"mode": len(modes), "free_atom": n_free,
-                "removed": len(patterns), "xyz": 3}
-        vars_ = tuple(MODE.values())
-        values = _fill(vars_, dims)
-        values["free_atom"][:] = free
-        values["xyz"][:] = axis_values("xyz", 3)
-        values["removed"][:] = np.arange(len(patterns))
-        for k, m in enumerate(modes):
-            _refuse_unstated(m, "mode", f"mode {m.get('index_1based')}")
-            values["mode"][k] = int(m["index_1based"])
-            values["frequency_cm1"][k] = float(m["frequency_cm1"])
-            values["eigenvector_canonical_per_amu12"][k] = np.asarray(
-                m[key_of(MODE["eigenvector_canonical_per_amu12"])],
-                dtype=float)
-            values["eigenvector_display"][k] = np.asarray(
-                m["eigenvector_display"], dtype=float)
-            values["has_imag"][k] = flag(m.get("has_imag"))
-            for name in ("ir_intensity_km_per_mol",
-                         "raman_activity_ang4_per_amu",
-                         "zero_point_amplitude_amu12_ang",
-                         "largest_zero_point_move_ang", "reduced_mass_amu",
-                         "force_constant_mdyn_per_ang"):
-                values[name][k] = number_attr(m.get(key_of(MODE[name])))
-            if m.get("motion_share") is not None:
-                values["motion_share"][k] = np.asarray(m["motion_share"],
-                                                       dtype=float)
-            if m.get("zero_point_displacement_ang") is not None:
-                values["zero_point_displacement_ang"][k] = np.asarray(
-                    m["zero_point_displacement_ang"], dtype=float)
-            if m.get("dipole_derivative_d_per_ang_amu12") is not None:
-                values["dipole_derivative_d_per_ang_amu12"][k] = np.asarray(
-                    m["dipole_derivative_d_per_ang_amu12"], dtype=float)
-            values["ir_active"][k] = flag(m.get("ir_active"))
-            values["raman_active"][k] = flag(m.get("raman_active"))
-            values["activity_class"][k] = str(m.get("activity_class") or "")
-        for r, pattern in enumerate(patterns):
-            values["removed_motion"][r] = np.asarray(pattern, dtype=float)
-        write_group(g, dims, vars_, values,
-                    title="the normal modes: each one's frequency, "
-                          "eigenvectors, zero-point motion, strengths, "
-                          "activity and mechanics, and the whole-body "
-                          "motions removed before diagonalising")
-
-        # /modes/thermal -- each mode's spread and mean quanta at the modes'
-        # own temperatures (§ 6.11 § 5), a group of its own axes; always
-        # written, no mode on it before the modes exist (§ 6.5).
-        thermal = payload.get(THERMAL_KEY) or {}
-        tvars = _thermal_vars()
-        _, temperature, spread, quanta = tvars
-        said = unknown_keys(thermal, [key_of(v) for v in tvars[1:]],
-                            note=UNSTATED)
-        if said:
-            raise SpectraDataError(f"the modes' thermal block: {said}")
-        temps = [float(x) for x in thermal.get(key_of(temperature)) or ()]
-        tdims = {"mode": len(modes), "temperature_k": len(temps)}
-        tvalues = _fill(tvars, tdims)
-        tvalues["mode"][:] = [int(m["index_1based"]) for m in modes]
-        tvalues[temperature.name][:] = temps
-        for k, (row_spread, row_quanta) in enumerate(zip(
-                thermal.get(key_of(spread)) or (),
-                thermal.get(key_of(quanta)) or ())):
-            if row_spread is not None:
-                tvalues[spread.name][k] = row_spread
-                tvalues[quanta.name][k] = row_quanta
-        write_group(g.createGroup("thermal"), tdims, tvars, tvalues,
-                    title="each mode's spread and mean quanta at the "
-                          "modes' own temperatures")
-
-        # /modes/electronic_structure -- one row per probed mode, at its
-        # nodes (§ 6.11 § 4).
-        probed = [m for m in modes
-                  if m.get("electronic_structure") is not None]
-        # ONE WINDOW, its size the equilibrium's, and ONE NODE COUNT.
-        windows = {len(m["electronic_structure"]["mo_energies_eh"][0])
-                   for m in probed}
-        counts = {len(m["electronic_structure"]["scf_energies_eh"])
-                  for m in probed}
-        for what, sizes in (("orbital windows", windows),
-                            ("node counts", counts)):
-            if len(sizes) > 1:
-                raise SpectraDataError(
-                    f"the probed modes' {what} differ ({sorted(sizes)}): "
-                    f"one per result")
-        window = windows.pop() if windows else 0
-        nodes = counts.pop() if counts else 0
-        ge = g.createGroup("electronic_structure")
-        vars_ = _es_vars()
-        edims = {"probed_mode": len(probed), "node": nodes, "window": window}
-        values = _fill(vars_, edims)
-        values["node"][:] = np.arange(nodes)
-        values["window"][:] = np.arange(window)
-        for k, m in enumerate(probed):
-            es = m["electronic_structure"]
-            _refuse_unstated(es, "electronic_structure",
-                             f"mode {m['index_1based']}'s electronic "
-                             f"structure")
-            values["probed_mode"][k] = int(m["index_1based"])
-            values["homo_index_in_window"][k] = int(es["homo_index_in_window"])
-            values["state"][k] = dict(es["state"])
-            for name in ("q_amu12_ang", "weights"):
-                values[name][k] = np.asarray(es[name], dtype=float)
-            for name in ("scf_conv_tol_eh", "scf_conv_tol_grad_eh"):
-                values[name][k] = float(es[name[:-len("_eh")]])
-            for j in range(nodes):
-                values["total_energy_eh"][k, j] = number_attr(
-                    es["scf_energies_eh"][j])
-                row, match = es["mo_energies_eh"][j], es["orbital_match"][j]
-                if row is not None:
-                    values["mo_energy_eh"][k, j] = [number_attr(x)
-                                                    for x in row]
-                if match is not None:
-                    values["orbital_match"][k, j] = [-1 if x is None else x
-                                                     for x in match]
-            for name in ("average_eh", "shift_eh"):
-                values[name][k] = [number_attr(x) for x in es[name]]
-            values["marks"][k] = [x or "" for x in es["marks"]]
-        write_group(ge, edims, vars_, values,
-                    title="the electronic-structure probe: per probed mode, "
-                          "the SCF energy and an orbital window at each node "
-                          "of its state, each orbital's average over the "
-                          "state, its shift and its mark")
-
-        # /thermo, and its grid -- an axis of no temperature where the
-        # result draws no curves.
-        g = ds.createGroup("thermo")
-        g.setncatts(_block_attrs(thermo, _THERMO, "", "the thermo block"))
-        numbers, values = _block_numbers(thermo, _THERMO)
-        write_group(g, {}, numbers, values,
-                    title="the harmonic thermochemistry at one temperature, "
-                          "as its regime defines it")
-        gg = g.createGroup("grid")
-        said = unknown_keys(grid, [key_of(v) for v in _grid_vars()],
-                            note=UNSTATED)
-        if said:
-            raise SpectraDataError(f"the thermo grid: {said}")
-        temps = [float(t) for t in grid.get(key_of(_GRID_TEMPERATURE))
-                 or ()]
-        vars_ = _grid_vars()
-        values = _fill(vars_, {"temperature_k": len(temps)})
-        values["temperature_k"][:] = temps
-        for v in _GRID_CURVES:
-            if key_of(v) in grid:
-                values[v.name][:] = np.asarray(grid[key_of(v)], dtype=float)
-        write_group(gg, {"temperature_k": len(temps)}, vars_, values,
-                    title="the thermochemistry drawn over temperature; "
-                          "curves names the ones the result holds")
-        if grid:
-            gg.setncattr("curves", json_attr([v.name for v in _GRID_CURVES
-                                              if key_of(v) in grid]))
-
-        # /partial_charges -- the force-constant run's, when the result
-        # states them (`engines/vibration.md` § 5.10 ②).
-        charges = payload.get("partial_charges")
-        if charges is not None:
-            g = ds.createGroup("partial_charges")
-            steps = list(charges["steps"])
-            partitions = list(charges["charges_e"])
-            numbers, held = _block_numbers(
-                {k: charges[k] for k in _CHARGES}, _CHARGES)
-            vars_ = numbers + _partial_charge_vars(partitions)
-            dims = {"fc_step": len(steps), "atom": atoms}
-            values = {**_fill(vars_, {"fc_step": len(steps), "atom": n_atoms}),
-                      **held}
-            values["fc_step"][:] = np.arange(len(steps))
-            values["atom"][:] = axis_values("atom", n_atoms)
-            for i, s in enumerate(steps):
-                values["displaced_atom"][i] = (-1 if s["atom"] is None
-                                               else int(s["atom"]))
-                values["displaced_axis"][i] = str(s["axis"] or "")
-                values["displaced_side"][i] = int(s["side"])
-            for name in partitions:
-                values[f"{name}_charge_e"][:] = np.asarray(
-                    charges["charges_e"][name], dtype=float)
-            write_group(g, dims, vars_, values,
-                        title="the force-constant run's atomic charges at "
-                              "each of its steps, one variable per "
-                              "partition")
-            g.setncatts({"partitions": json_attr(partitions)})
+        _write_equilibrium(ds, eq)
+        g = _write_modes(ds, payload, modes)
+        _write_thermal(g, payload.get(THERMAL_KEY) or {}, modes)
+        _write_probe(g, modes)
+        _write_thermo(ds, dict(payload.get("thermo") or {}))
+        _write_charges(ds, payload.get("partial_charges"), atoms, n_atoms)
         data = as_bytes(ds)
     write_bytes(p, data)
     return p
+
+
+def _write_root(ds, payload: Mapping[str, Any], *, json_sha256: str,
+                label: str) -> None:
+    """``/``: the file's own statement (`ncdata.state`), the result's scalar
+    blocks -- the root's and the relaxation's -- their texts, counts, flags
+    and records as attributes and their numbers as variables of no
+    dimension, and the count of the motions removed."""
+    top = {k: payload[k] for k in _ROOT if k in payload}
+    relaxation = dict(payload.get("relaxation") or {})
+    removed = dict(payload.get("removed_motions") or {})
+    state(ds, title=f"the vibrational analysis of {label}: its normal "
+                    f"modes, their strengths, its thermochemistry and "
+                    f"the geometry it is about -- the result the JSON "
+                    f"beside it holds, its bytes' sha256 json_sha256",
+          schema=DATA_SCHEMA,
+          molbuilder_version=str(payload.get("molbuilder_version") or ""),
+          engine=str(payload.get("engine") or ""),
+          engine_version=str(payload.get("engine_version") or ""))
+    attrs: Dict[str, Any] = {
+        "json_sha256": str(json_sha256),
+        "spectra_schema_version": int(payload["schema_version"]),
+        "label": str(label),
+        **{k: v for k, v in _block_attrs(top, _ROOT, "",
+                                          "the result").items()
+           if k not in ds.ncattrs()},
+        **_block_attrs(relaxation, _RELAXATION, "relaxation_",
+                       "the relaxation block"),
+    }
+    if "count" in removed:
+        attrs["removed_motions_count"] = int(removed["count"])
+    ds.setncatts(attrs)
+    numbers, values = _block_numbers(top, _ROOT)
+    more, more_values = _block_numbers(relaxation, _RELAXATION)
+    write_group(ds, {}, numbers + more, {**values, **more_values})
+
+
+def _write_equilibrium(ds, eq: Mapping[str, Any]) -> None:
+    """``/equilibrium`` -- the energy subgroup, whole or not at all (§ 6.2):
+    its energy and HOMO's index, and every orbital's energy."""
+    g = ds.createGroup("equilibrium")
+    _refuse_unstated(eq, "equilibrium", "the equilibrium")
+    block = {k: eq.get(k) for k in _EQUILIBRIUM}
+    g.setncatts(_block_attrs(block, _EQUILIBRIUM, "", "the equilibrium"))
+    numbers, held = _block_numbers(block, _EQUILIBRIUM)
+    orbitals = _equilibrium_vars()
+    dims = {"mo": len(stated(eq, orbitals[1]) or ())}
+    values = {**_fill(numbers + orbitals, dims), **held}
+    values["mo"][:] = np.arange(dims["mo"])
+    copy_stated(eq, orbitals[1:], (), values)
+    write_group(g, dims, numbers + orbitals, values,
+                title="the equilibrium SCF: its energy, its orbital "
+                      "energies and the HOMO's index (homo_index, from "
+                      "0; -1 where not stated)")
+
+
+#: WHAT A MODE STATES OF ITSELF -- every variable along ``mode`` but its
+#: axis, each at the mode's key (`ncdata.copy_stated`).
+_MODE_STATED = tuple(v for v in _mode_vars()
+                     if v.dims[:1] == ("mode",) and v.kind != "coordinate")
+
+
+def _write_modes(ds, payload: Mapping[str, Any], modes: Sequence[Mapping]):
+    """``/modes`` -- each mode's frequency, eigenvectors, zero-point motion,
+    strengths, activity and mechanics, and the whole-body motions removed;
+    returns the group, which the thermal rows and the probe go below."""
+    g = ds.createGroup("modes")
+    free = [int(i) for i in payload["free_atom_idxs"]]
+    patterns = stated(payload, MODE["removed_motion"]) or ()
+    dims = {"mode": len(modes), "free_atom": len(free),
+            "removed": len(patterns), "xyz": 3}
+    vars_ = tuple(MODE.values())
+    values = _fill(vars_, dims)
+    values["free_atom"][:] = free
+    values["xyz"][:] = axis_values("xyz", 3)
+    values["removed"][:] = np.arange(len(patterns))
+    copy_stated(payload, (MODE["removed_motion"],), (), values)
+    for k, m in enumerate(modes):
+        _refuse_unstated(m, "mode", f"mode {m.get('index_1based')}")
+        values["mode"][k] = int(m["index_1based"])
+        copy_stated(m, _MODE_STATED, (k,), values)
+    write_group(g, dims, vars_, values,
+                title="the normal modes: each one's frequency, "
+                      "eigenvectors, zero-point motion, strengths, "
+                      "activity and mechanics, and the whole-body "
+                      "motions removed before diagonalising")
+    return g
+
+
+def _write_thermal(g, thermal: Mapping[str, Any],
+                   modes: Sequence[Mapping]) -> None:
+    """``/modes/thermal`` -- each mode's spread and mean quanta at the modes'
+    own temperatures (§ 6.11 § 5), a group of its own axes; always written,
+    no mode on it before the modes exist (§ 6.5); an imaginary mode's row
+    ``null``, its fill."""
+    tvars = _thermal_vars()
+    said = unknown_keys(thermal, [key_of(v) for v in tvars[1:]],
+                        note=UNSTATED)
+    if said:
+        raise SpectraDataError(f"the modes' thermal block: {said}")
+    temperature = tvars[1]
+    tdims = {"mode": len(modes),
+             "temperature_k": len(thermal.get(key_of(temperature)) or ())}
+    tvalues = _fill(tvars, tdims)
+    tvalues["mode"][:] = [int(m["index_1based"]) for m in modes]
+    copy_stated(thermal, tvars[1:], (), tvalues)
+    write_group(g.createGroup("thermal"), tdims, tvars, tvalues,
+                title="each mode's spread and mean quanta at the "
+                      "modes' own temperatures")
+
+
+#: WHAT A PROBED MODE'S PROBE STATES -- every variable of its group but the
+#: axes, each at the probe's key, a failed node's rows ``null``, their fills
+#: (`ncdata.copy_stated`).
+_PROBE_STATED = tuple(v for v in _es_vars() if v.kind != "coordinate")
+
+
+def _write_probe(g, modes: Sequence[Mapping]) -> None:
+    """``/modes/electronic_structure`` -- one row per probed mode, at its
+    nodes (§ 6.11 § 4): one window and one node count per result."""
+    probed = [m for m in modes
+              if m.get("electronic_structure") is not None]
+    # ONE WINDOW, its size the equilibrium's, and ONE NODE COUNT.
+    by = {v.name: v for v in _PROBE_STATED}
+    windows = {len(stated(m["electronic_structure"],
+                          by["mo_energy_eh"])[0]) for m in probed}
+    counts = {len(stated(m["electronic_structure"], by["total_energy_eh"]))
+              for m in probed}
+    for what, sizes in (("orbital windows", windows),
+                        ("node counts", counts)):
+        if len(sizes) > 1:
+            raise SpectraDataError(
+                f"the probed modes' {what} differ ({sorted(sizes)}): "
+                f"one per result")
+    window = windows.pop() if windows else 0
+    nodes = counts.pop() if counts else 0
+    ge = g.createGroup("electronic_structure")
+    vars_ = _es_vars()
+    edims = {"probed_mode": len(probed), "node": nodes, "window": window}
+    values = _fill(vars_, edims)
+    values["node"][:] = np.arange(nodes)
+    values["window"][:] = np.arange(window)
+    for k, m in enumerate(probed):
+        es = m["electronic_structure"]
+        _refuse_unstated(es, "electronic_structure",
+                         f"mode {m['index_1based']}'s electronic "
+                         f"structure")
+        values["probed_mode"][k] = int(m["index_1based"])
+        copy_stated(es, _PROBE_STATED, (k,), values)
+    write_group(ge, edims, vars_, values,
+                title="the electronic-structure probe: per probed mode, "
+                      "the SCF energy and an orbital window at each node "
+                      "of its state, each orbital's average over the "
+                      "state, its shift and its mark")
+
+
+def _write_thermo(ds, thermo: Dict[str, Any]) -> None:
+    """``/thermo`` and its grid -- an axis of no temperature where the
+    result draws no curves; ``curves`` names the ones it holds."""
+    grid = dict(thermo.pop("grid", None) or {})
+    g = ds.createGroup("thermo")
+    g.setncatts(_block_attrs(thermo, _THERMO, "", "the thermo block"))
+    numbers, values = _block_numbers(thermo, _THERMO)
+    write_group(g, {}, numbers, values,
+                title="the harmonic thermochemistry at one temperature, "
+                      "as its regime defines it")
+    gg = g.createGroup("grid")
+    said = unknown_keys(grid, [key_of(v) for v in _grid_vars()],
+                        note=UNSTATED)
+    if said:
+        raise SpectraDataError(f"the thermo grid: {said}")
+    vars_ = _grid_vars()
+    dims = {"temperature_k": len(grid.get(key_of(_GRID_TEMPERATURE)) or ())}
+    values = _fill(vars_, dims)
+    copy_stated(grid, vars_, (), values)
+    write_group(gg, dims, vars_, values,
+                title="the thermochemistry drawn over temperature; "
+                      "curves names the ones the result holds")
+    if grid:
+        gg.setncatts(json_attrs({"curves": [v.name for v in _GRID_CURVES
+                                            if key_of(v) in grid]},
+                                RECORD_ATTRS))
+
+
+def _write_charges(ds, charges: Optional[Mapping[str, Any]],
+                   atoms: AtomIndexMap, n_atoms: int) -> None:
+    """``/partial_charges`` -- the force-constant run's, when the result
+    states them (`engines/vibration.md` § 5.10 ②): each step's atom, axis
+    and side, and every atom's charge at each step, one variable per
+    partition."""
+    if charges is None:
+        return
+    g = ds.createGroup("partial_charges")
+    steps = list(charges["steps"])
+    partitions = list(charges["charges_e"])
+    numbers, held = _block_numbers(
+        {k: charges[k] for k in _CHARGES}, _CHARGES)
+    vars_ = numbers + _partial_charge_vars(partitions)
+    dims = {"fc_step": len(steps), "atom": atoms}
+    values = {**_fill(vars_, {"fc_step": len(steps), "atom": n_atoms}),
+              **held}
+    values["fc_step"][:] = np.arange(len(steps))
+    values["atom"][:] = axis_values("atom", n_atoms)
+    for i, s in enumerate(steps):
+        copy_stated(s, _STEP_VARS, (i,), values)
+    copy_stated(charges, _charge_vars(partitions), (), values)
+    write_group(g, dims, vars_, values,
+                title="the force-constant run's atomic charges at "
+                      "each of its steps, one variable per "
+                      "partition")
+    g.setncatts(json_attrs({"partitions": partitions}, RECORD_ATTRS))
 
 
 # --------------------------------------------------------------------- #
@@ -840,6 +889,7 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
     with checked(path, schemas=READABLE_DATA_SCHEMAS,
                  error=SpectraDataUnreadable,
                  way=REFUSED_WAY, data=data) as (ds, attrs):
+        attrs = unjson_attrs(attrs, RECORD_ATTRS)
         out["schema_version"] = int(attrs["spectra_schema_version"])
         held = read_variables(ds)
         out.update(_block_back(attrs, held, _ROOT, ""))
@@ -860,11 +910,12 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
         # /equilibrium
         g = ds["equilibrium"]
         qv = read_variables(g)
-        eq: Dict[str, Any] = _block_back(
-            {k: g.getncattr(k) for k in g.ncattrs()}, qv, _EQUILIBRIUM, "")
-        eq["mo_energies_eh"] = (
-            None if eq.get("scf_energy_eh") is None
-            else [float(x) for x in qv["mo_energy_eh"]["data"]])
+        eq: Dict[str, Any] = _block_back(_attrs_of(g), qv, _EQUILIBRIUM, "")
+        # ITS ORBITALS, travelling whole with its energy (§ 6.2).
+        energy, orbitals = (_EQUILIBRIUM_ENERGY, _equilibrium_vars()[1])
+        put_at_key(eq, orbitals,
+                   None if eq.get(key_of(energy)) is None
+                   else [float(x) for x in qv[orbitals.name]["data"]])
         if masses is not None:
             eq["masses_amu"] = masses
         out["equilibrium"] = eq
@@ -935,23 +986,23 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
                                       tv[temperature.name]["data"]],
                 key_of(spread): rows[spread.name],
                 key_of(quanta): rows[quanta.name]}
-        removed: Dict[str, Any] = {}
+        out["removed_motions"] = {}
         if "removed_motions_count" in attrs:
-            removed = {"count": int(attrs["removed_motions_count"]),
-                       "patterns": mv["removed_motion"]["data"].tolist()}
-        out["removed_motions"] = removed
+            out["removed_motions"]["count"] = int(
+                attrs["removed_motions_count"])
+            put_at_key(out, MODE["removed_motion"],
+                       mv["removed_motion"]["data"].tolist())
         # /thermo
         g = ds["thermo"]
-        thermo = _block_back({k: g.getncattr(k) for k in g.ncattrs()},
-                             read_variables(g), _THERMO,
-                             "")
+        thermo = _block_back(_attrs_of(g), read_variables(g), _THERMO, "")
         gg = g["grid"]
-        if "curves" in gg.ncattrs():
+        grid_attrs = _attrs_of(gg)
+        if "curves" in grid_attrs:
             gv = read_variables(gg)
-            grid = {key_of(_GRID_TEMPERATURE): [float(t) for t in
-                                       gv["temperature_k"]["data"]]}
+            grid = {key_of(_GRID_TEMPERATURE): [
+                float(t) for t in gv[_GRID_TEMPERATURE.name]["data"]]}
             # THE CURVES THE FILE NAMES.
-            named = set(unjson_attr(gg.getncattr("curves")))
+            named = set(grid_attrs["curves"])
             for v in _GRID_CURVES:
                 if v.name in named:
                     grid[key_of(v)] = [float(x) for x in gv[v.name]["data"]]
@@ -962,20 +1013,22 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
         if "partial_charges" in ds.groups:
             g = ds["partial_charges"]
             pv = read_variables(g)
-            partitions = unjson_attr(g.getncattr("partitions"))
+            charge_attrs = _attrs_of(g)
+            # EACH STEP BY ITS OWN KEYS (:data:`_STEP_VARS`): the atom, -1
+            # none; the axis, empty none; the side as written.
+            atom, axis, side = _STEP_VARS
             steps = []
             for i in range(int(pv["fc_step"]["data"].shape[0])):
-                atom = int(pv["displaced_atom"]["data"][i])
-                steps.append({"atom": None if atom < 0 else atom,
-                              "axis": str(pv["displaced_axis"]["data"][i])
-                              or None,
-                              "side": int(pv["displaced_side"]["data"][i])})
-            out["partial_charges"] = {
-                **_block_back({k: g.getncattr(k) for k in g.ncattrs()}, pv,
-                              _CHARGES, ""),
-                "steps": steps,
-                "charges_e": {name: pv[f"{name}_charge_e"]["data"].tolist()
-                              for name in partitions}}
+                displaced = int(pv[atom.name]["data"][i])
+                steps.append({
+                    key_of(atom): None if displaced < 0 else displaced,
+                    key_of(axis): str(pv[axis.name]["data"][i]) or None,
+                    key_of(side): int(pv[side.name]["data"][i])})
+            charges = {**_block_back(charge_attrs, pv, _CHARGES, ""),
+                       "steps": steps}
+            for v in _charge_vars(charge_attrs["partitions"]):
+                put_at_key(charges, v, pv[v.name]["data"].tolist())
+            out["partial_charges"] = charges
     return out
 
 
@@ -993,30 +1046,34 @@ def _probe_rows(group, path, schema: str) -> Dict[int, Dict[str, Any]]:
                 f"{Path(path).name}: it says {schema!r}, its modes {probed} "
                 f"probed: {OLD_PROBE_WORDS} -- {REFUSED_WAY}")
         return {}
+    # EACH VALUE BY ITS VARIABLE'S RECORD KEY (:data:`_PROBE_STATED`), the
+    # writer's table read the other way.
+    v = {var.name: var for var in _PROBE_STATED}
     rows: Dict[int, Dict[str, Any]] = {}
     for k, idx in enumerate(probed):
         energies = [unnumber_attr(x) for x in ev["total_energy_eh"]["data"][k]]
         rows[idx] = {
-            "state": ev["state"]["data"][k],
-            "q_amu12_ang": [float(x) for x in ev["q_amu12_ang"]["data"][k]],
-            "weights": [float(x) for x in ev["weights"]["data"][k]],
-            "scf_energies_eh": energies,
-            "mo_energies_eh": [
+            key_of(v["state"]): ev["state"]["data"][k],
+            **{key_of(v[name]): [float(x) for x in ev[name]["data"][k]]
+               for name in ("q_amu12_ang", "weights")},
+            key_of(v["total_energy_eh"]): energies,
+            key_of(v["mo_energy_eh"]): [
                 None if e is None else
                 [unnumber_attr(x) for x in ev["mo_energy_eh"]["data"][k, j]]
                 for j, e in enumerate(energies)],
-            "orbital_match": [
+            key_of(v["orbital_match"]): [
                 None if e is None else
                 [None if int(x) < 0 else int(x)
                  for x in ev["orbital_match"]["data"][k, j]]
                 for j, e in enumerate(energies)],
-            "homo_index_in_window": int(
+            key_of(v["homo_index_in_window"]): int(
                 ev["homo_index_in_window"]["data"][k]),
-            **{name: [unnumber_attr(x) for x in ev[name]["data"][k]]
+            **{key_of(v[name]): [unnumber_attr(x) for x in ev[name]["data"][k]]
                for name in ("average_eh", "shift_eh")},
-            "marks": [str(x) or None for x in ev["marks"]["data"][k]],
-            **{name: float(ev[f"{name}_eh"]["data"][k])
-               for name in ("scf_conv_tol", "scf_conv_tol_grad")},
+            key_of(v["marks"]): [str(x) or None
+                                 for x in ev["marks"]["data"][k]],
+            **{key_of(v[name]): float(ev[name]["data"][k])
+               for name in ("scf_conv_tol_eh", "scf_conv_tol_grad_eh")},
         }
     return rows
 
@@ -1031,7 +1088,8 @@ def json_sha256_of(path) -> str:
         return str(attrs["json_sha256"])
 
 
-__all__ = ["DATA_SCHEMA", "GRID_VARS", "MODE", "MODE_VARS", "REFUSED_WAY",
+__all__ = ["DATA_SCHEMA", "GRID_VARS", "MODE", "MODE_VARS", "RECORD_ATTRS",
+           "REFUSED_WAY",
            "SpectraDataError", "UNSTATED",
            "json_sha256_of", "write_spectra_data", "read_spectra_data"]
 

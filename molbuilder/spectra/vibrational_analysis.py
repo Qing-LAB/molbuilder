@@ -56,6 +56,7 @@ try:                                        # inside molbuilder
                           relaxation_block, removed_motions_of)
     from ..runfiles import TASK_FILE
     from ..runrecord import stamp
+    from ..vibration import is_imaginary
 except ImportError:                         # beside a job, in mb_vibration.pyz
     from atom_permutation import (AtomIndexMap, Permutation,  # type: ignore
                                   map_rows_to_user_order, map_to_user_index)
@@ -71,6 +72,7 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
                          relaxation_block, removed_motions_of)
     from runfiles import TASK_FILE  # type: ignore[no-redef]
     from runrecord import stamp  # type: ignore[no-redef]
+    from vibration import is_imaginary  # type: ignore[no-redef]
 
 def vibrational_analysis(hessian, masses_amu: Sequence[float],
                          positions_ang, elements: Sequence[str],
@@ -166,7 +168,9 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
             ir_intensity_km_mol=None,
             eigenvector_canonical=L[k],
             eigenvector_display=display[k],
-            has_imag=bool(f < 0),
+            # IMAGINARY BY THE ONE RULE (`vibration.is_imaginary`), the PySCF
+            # script's too: the wavenumber's sign.
+            has_imag=is_imaginary(f),
         ))
 
     n_rigid = int(len(patterns))
@@ -378,4 +382,5 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.spectra.methods",
                 "molbuilder.runrecord",
                 "molbuilder.spectra.normal_modes",
-                "molbuilder.spectra.results")
+                "molbuilder.spectra.results",
+                "molbuilder.vibration")

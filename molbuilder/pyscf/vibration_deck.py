@@ -149,8 +149,9 @@ def _vib_constants(cfg, names) -> List[str]:
                                            equilibrium_structure, homo_index,
                                            mo_window, orbital_match)
     from ..runrecord import stamp
-    from ..vibration import (displaced, largest_move, mode_over_atoms,
-                             probe_rule, probe_state)
+    from ..vibration import (displaced, is_imaginary, largest_move,
+                             mode_over_atoms, probe_rule, probe_state,
+                             projected_on_mode)
     from ..spectra.activity import ir_strength_km_mol
     from ..spectra.selection import select_modes
     from ..trajectory_log.emitter import MolwatchEmitter
@@ -177,15 +178,17 @@ def _vib_constants(cfg, names) -> List[str]:
            # codec, the progress-log writer, the relaxation, the HOMO and
            # Hessian rules, the harmonic path and the thermochemistry, the
            # structure the result states, the result's writer and its scrub,
-           # the mode selector (§ 4.8), the probe's rule, its geometry and
-           # its orbitals' match (§ 6.11 § 4), the run's one clock
+           # the mode selector (§ 4.8), the imaginary flag and the
+           # projection onto a mode (§ 6.11 § 2), the probe's rule, its
+           # geometry and its orbitals' match (§ 6.11 § 4), the run's one clock
            # (`runrecord.stamp`), and the atom index map the result states
            # (`model/overview.md` § 2.2b).
            *emit_bundle_imports(
                StructureCodec, MolwatchEmitter, relax, wall_deadline,
                stop_if_past_wall, stamp,
                homo_index, mo_window, orbital_match, probe_state, probe_rule,
-               mode_over_atoms, displaced, largest_move,
+               mode_over_atoms, displaced, largest_move, is_imaginary,
+               projected_on_mode,
                dipole_derivatives, as_numpy, vibrational_modes,
                signed_omega, frequencies_cm1, display_form,
                thermo_temperatures, vibrational_only_thermo,

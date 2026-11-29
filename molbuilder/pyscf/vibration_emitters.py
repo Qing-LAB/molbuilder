@@ -22,7 +22,8 @@ land in code form:
     Eh/(Bohr²·amu));
   * Raman activity via finite-difference dα/dR_k (k over
     free Cartesians), projected onto the mass-weighted mode
-    eigenvectors → Raman activity scalar via the standard
+    eigenvectors by the one projection (`vibration.projected_on_mode`,
+    the infrared's dμ/dR too) → Raman activity scalar via the standard
     45·α'² + 7·γ'² formula [Wilson1955, Komornicki1979];
   * per-mode SCFs at the nodes of each selected mode's thermal state at
     the probe's temperature (`vibration.probe_rule`, each geometry
@@ -910,10 +911,11 @@ def _emit_hessian_block(cfg: "VibrationConfigView") -> List[str]:
     out.append("# omega = sign(lambda) * sqrt(|lambda|): a negative eigenvalue of the")
     out.append("# mass-weighted Hessian is an imaginary mode, reported as a negative")
     out.append("# wavenumber -- the steps both routes take after diagonalising, from")
-    out.append("# their one home (spectra/normal_modes).")
+    out.append("# their one home (spectra/normal_modes) -- and each mode's imaginary")
+    out.append("# flag by the one rule both routes ask (vibration.is_imaginary).")
     out.append("_OMEGA_AU = _mb_signed_omega(_LAMBDA)")
     out.append("FREQ_CM1  = _mb_frequencies_cm1(_LAMBDA)")
-    out.append("HAS_IMAG  = [bool(f < 0) for f in FREQ_CM1]")
+    out.append("HAS_IMAG  = [_mb_is_imaginary(f) for f in FREQ_CM1]")
     out.append("print(f'  whole-body motions removed before diagonalising: {N_RIGID}; '")
     out.append("      f'{len(FREQ_CM1)} modes = 3*{N_FREE} - {N_RIGID}')")
     out.append("")
@@ -1094,10 +1096,10 @@ def _emit_ir_projection() -> List[str]:
     out.append("# (spectra.activity.ir_strength_km_mol, the prefactor its constant).")
     out.append("for _n in range(len(modes_payload)):")
     out.append("    _L_canonical = NORM_MODES_CANONICAL[_n]")
-    out.append("    # dμ/dQ_n is a 3-vector; einsum sums DMU_DR over its k (atom)")
-    out.append("    # and α (direction) axes weighted by L_canonical, leaving the")
-    out.append("    # remaining axis i (dipole Cartesian component).")
-    out.append("    _dmudq = np.einsum('kai,ka->i', DMU_DR, _L_canonical)")
+    out.append("    # dμ/dQ_n, a 3-vector: DMU_DR summed over its k (atom) and α")
+    out.append("    # (direction) axes weighted by L_canonical -- the one projection")
+    out.append("    # of a derivative onto a mode (vibration.projected_on_mode).")
+    out.append("    _dmudq = _mb_projected_on_mode(DMU_DR, _L_canonical)")
     out.append("    _ir_intensity = _mb_ir_strength_km_mol(_dmudq)")
     out.append("    modes_payload[_n]['ir_intensity_km_mol'] = _ir_intensity")
     out.append("    # THE VECTOR ITSELF, beside its orientation average: every light")
@@ -1290,10 +1292,10 @@ def _emit_raman_block(cfg: "VibrationConfigView") -> List[str]:
     out.append("    # (sum_k m_k |L_k|² = 1).  Using the *display* form here")
     out.append("    # would give activities in different units per mode.")
     out.append("    _L_canonical = NORM_MODES_CANONICAL[_n]")
-    out.append("    # dα/dQ_n -- the einsum sums DALPHA_DR over its k (atom) and")
-    out.append("    # α (direction) axes, weighted by the eigenvector L_canonical;")
-    out.append("    # remaining axes (i, j) are the polarizability Cartesian pair.")
-    out.append("    _dadq = np.einsum('kaij,ka->ij', DALPHA_DR, _L_canonical)")
+    out.append("    # dα/dQ_n, the polarizability's Cartesian pair (i, j): DALPHA_DR")
+    out.append("    # summed over its k (atom) and α (direction) axes, weighted by")
+    out.append("    # L_canonical -- the one projection (vibration.projected_on_mode).")
+    out.append("    _dadq = _mb_projected_on_mode(DALPHA_DR, _L_canonical)")
     out.append("    _act = _raman_activity(_dadq) * _RAMAN_AU2_TO_A4AMU")
     out.append("    modes_payload[_n]['raman_activity_a4_amu'] = float(_act)")
     if cfg.compute_ir:

@@ -652,6 +652,8 @@ every deck uses — `pyscf.input.spec_for(struct, cfg, calculation="vibration")`
 and no molbuilder function is copied into it: the relaxation, the HOMO rule and
 its orbital window, the Hessian rule, the harmonic path and the steps after it
 (the wavenumbers, the display form, the thermochemistry and its grid), the
+imaginary flag and the projection of a derivative onto a mode
+(`is_imaginary`, `projected_on_mode`, § 6.11 § 2), the
 infrared strength, the structure the result states, the result's record, its
 writer and its scrub, the mode selector (§ 4.8), the probe's state, its
 nodes, each node's geometry, the outer nodes' largest move and each
@@ -676,7 +678,7 @@ phase.
 # from mb_pyscf.pyz, imported as _mb_<name>: relax, homo_index, mo_window,
 # dipole_derivatives, orbital_match, as_numpy, equilibrium_structure,
 # vibrational_modes, probe_state, probe_rule, mode_over_atoms, displaced,
-# largest_move,
+# largest_move, is_imaginary, projected_on_mode,
 # signed_omega, frequencies_cm1, display_form, thermo_temperatures,
 # vibrational_only_thermo, ir_strength_km_mol,
 # write_spectra_payload, finite_or_none, SpectraResults, ModeData,
@@ -948,7 +950,8 @@ I = 42.2561 \times \Bigl\lvert \frac{d\mu}{dQ} \Bigr\rvert^2 \ \mathrm{km/mol},
 \frac{d\mu}{dQ_n} = \sum_{k,\alpha} \frac{d\mu}{dR_{k,\alpha}}\, L^{\mathrm{canonical}}_{k,\alpha,n}
 $$
 
-with $\mu$ in Debye and $Q$ in Å·√amu; and a Raman band scatters when the mode changes the polarizability: $d\alpha/dQ$,
+with $\mu$ in Debye and $Q$ in Å·√amu — the one projection of a derivative onto a
+mode (`vibration.projected_on_mode`, § 6.11 § 2); and a Raman band scatters when the mode changes the polarizability: $d\alpha/dQ$, projected the same way,
 combined by Placzek's formula $S = 45\,a^2 + 7\,\gamma^2$ into an activity in Å⁴/amu.
 The `42.2561` prefactor is derived for modes normalised in **amu** — the
 convention of § 4.5; weighted in electron masses, every intensity would be
@@ -3190,7 +3193,7 @@ tests can meaningfully guard:
 | `modes[].frequency_cm1` | the eigenvalues of § 4.5 | $\operatorname{sign}(\lambda)\cdot\sqrt{\lvert\lambda\rvert}\cdot 5140.487$; imaginary → negative wavenumber, never dropped | cm⁻¹ |
 | `modes[].eigenvector_canonical` | the eigenvectors of § 4.5 | the canonical normalisation, from the one path on both engines — for $\sum m\lvert L\rvert^2 = 1$ in amu, its unit is 1/√amu | 1/√amu |
 | `modes[].eigenvector_display` | — | **derived** — per-mode rescale to its largest absolute Cartesian component 1 | dimensionless |
-| `modes[].ir_intensity_km_mol` | $d\mu/dR$ (analytic response, or dipoles at displaced geometries) | **derived** — $d\mu/dQ = \sum (d\mu/dR)\cdot L_{\mathrm{canonical}}$ (`einsum('kai,ka->i', DMU_DR, L_canonical)`), then $42.2561\cdot\lvert d\mu/dQ\rvert^2$ | km/mol |
+| `modes[].ir_intensity_km_mol` | $d\mu/dR$ (analytic response, or dipoles at displaced geometries) | **derived** — $d\mu/dQ = \sum (d\mu/dR)\cdot L_{\mathrm{canonical}}$ (`vibration.projected_on_mode(DMU_DR, L_canonical)`, § 6.11 § 2), then $42.2561\cdot\lvert d\mu/dQ\rvert^2$ | km/mol |
 | `modes[].dipole_derivative_d_per_ang_amu12` | the same $d\mu/dR$ | **derived** — $d\mu/dQ = \sum (d\mu/dR)\cdot L_{\mathrm{canonical}}$, the vector itself, before it is squared (§ 4.6) | D/(Å·√amu) |
 | `modes[].raman_activity_a4_amu` | polarizabilities at displaced geometries, in Bohr³ | **derived** — central differences, the Placzek scalar, one global $(\mathrm{Bohr}/\text{Å})^6 \approx 0.021959$ | Å⁴/amu |
 | `modes[].zero_point_amplitude_amu12_ang` · `zero_point_displacement_ang` | the mode's frequency and canonical vector | **derived** by the one function both writers call (§ 6.6), each by `vibration`'s own — `zero_point_amplitude_amu12_ang`, `zero_point_displacement_ang`: $\sqrt{16.858/\tilde\nu}$, times $L_{\mathrm{canonical}}$ per free atom (§ 6.3) | amu^½·Å · Å |
@@ -3215,15 +3218,16 @@ passes through is not ours to test — a test asserting the magnitude of
 `scf_energy_eh` asserts PySCF; what is ours is that it reaches the right key in
 the right unit, unrounded. And a number molbuilder **derives** must have its
 rule callable, not embedded in script text: `homo_index`, the harmonic path,
-the thermo sums, the structure the result states (`equilibrium_structure`)
+the thermo sums, the structure the result states (`equilibrium_structure`),
+the imaginary flag and the projection of a derivative onto a mode
+(`vibration.is_imaginary`, `projected_on_mode`, § 6.11 § 2)
 and the infrared strength are imported by the deck from `mb_pyscf.pyz`, so
 one implementation runs and is tested — the infrared strength a callable,
 `activity.ir_strength_km_mol`, since it grew its branch (averaged over
 orientations, or along the light). The Raman scalar is still inline, because
 it has no branch — the trigger `siesta/makov_payne.py` states: copy a branchless
 formula if you must, make it a callable that travels as its module once it has a branch; the same ruling
-covers the sign convention for imaginary modes and the free/held index
-bookkeeping, both branchless. If any of them grows a branch — a second
+covers the free/held index bookkeeping, branchless. If any of them grows a branch — a second
 polarizability convention, a per-mode prefactor — it moves to a callable the
 way `homo_index` did.
 
@@ -3666,10 +3670,13 @@ says so once**, as in the JSON: a fill value where the JSON has `null`, and
 the phase and route attributes that already state what ran (§ 6.5) — no
 second flag beside them. **Every variable states itself** — `units`,
 `long_name`, `definition` and its kind (given, raw, derived) — through the
-variable record and the writing loop the transport data file uses
-(`ncdata.Var`, `ncdata.write_group` — the module both data files and both
-job bundles share); each file keeps its own table of variables
-(`spectra/datafile.py`).  A key of the result, its `relaxation`, its
+variable record, the writing loop, the copy of a record's values onto the
+grid at each variable's record key and the list of the attributes that hold
+a record, which the transport data file uses too (`ncdata.Var`,
+`ncdata.write_group`, `ncdata.copy_stated`, `ncdata.json_attrs` — the
+module both data files and both job bundles share); each file keeps its own
+table of variables and its own list (`spectra/datafile.py`,
+`RECORD_ATTRS`).  A key of the result, its `relaxation`, its
 `thermo`, its `equilibrium`, a mode, a mode's probe or its `modes_thermal`
 that the file's tables do not know is refused by name — a fact the writer thinks it saved and the
 file would drop. **The result's keys are one table** (`spectra/result_keys.py`):
@@ -3791,11 +3798,30 @@ component scale for drawing alone); the thermal
 occupation $n(T)$ (`oscillator.bose_einstein_mean_quanta`, which the thermochemistry's sums ask);
 and $Q_{\mathrm{zp}}$, worked out from the frequency by the one function
 (`oscillator.zero_point_amplitude_amu12_ang`), written beside it in the record
-and checked on read (§ 6.6). **Still two homes each, to come into it in
-R3d2d** ([`plans/plan.md`](?doc=plans/plan.md)): the imaginary flag (the
-SIESTA finish and the PySCF deck, each $\tilde\nu < 0$), and the projection
-of a derivative onto a mode, $\sum_k (\partial X/\partial R_k)\cdot L_k$
-(the infrared, the Raman, the free atoms' infrared view).
+and checked on read (§ 6.6); **the imaginary flag**
+(`vibration.is_imaginary`): a mode is imaginary where its wavenumber is
+negative, $\tilde\nu < 0$ — the sign every route carries a frequency in,
+$\omega = \operatorname{sign}(\lambda)\sqrt{\lvert\lambda\rvert}$ of the
+mass-weighted Hessian's eigenvalue (`normal_modes.signed_omega`), so a
+saddle's mode is a negative number and a zero frequency is not imaginary —
+which the SIESTA finish (`spectra.vibrational_analysis`) and the PySCF deck
+(`HAS_IMAG`) ask for each mode's `has_imag`, and a probe's views for a mode
+set at another frequency, by the result's own (`Probe`, § 4); and **the
+projection of a derivative onto a mode** (`vibration.projected_on_mode`),
+$\partial X/\partial Q = \sum_k (\partial X/\partial R_k)\cdot L_k$ —
+$\partial X/\partial R_k$ the quantity's derivative with respect to each
+free atom's $x$, $y$, $z$, a number, a vector or a tensor per coordinate, and
+$L_k$ that atom's row of the mode's canonical eigenvector, per amu^½
+($\sum_k m_k\lvert L_k\rvert^2 = 1$), so the change is per amu^½·Å —
+which the PySCF deck asks for the infrared ($d\mu/dQ$ from its `DMU_DR`) and
+the Raman ($d\alpha/dQ$ from its `DALPHA_DR`, § 4.6), and the free atoms'
+infrared view for its $\partial\mu/\partial Q$ and $\partial q/\partial Q$
+from SIESTA's charges (`spectra.infrared`, § 5.10 ②). **SIESTA's Raman is
+not this projection**: its $\partial\alpha/\partial Q$ is a central
+difference of the polarizability along the mode itself,
+$[\alpha(+\delta Q) - \alpha(-\delta Q)]/2\delta Q$, from the optical calls
+at $\pm\delta Q$ (§ 5.11 § 10) — no derivative with respect to an atom is
+taken — and stays `spectra.raman`'s.
 
 **What it holds today**: the mechanics, one mode's geometry and several
 modes' at once (`Vibration.displaced`), each atom's share of the motion, the
@@ -4145,7 +4171,13 @@ turning-point weight and limits, Mehler's sum, every rule's
 frames at its degree, the explicit temperature; the largest zero-point move
 on a bond along no axis, Gaussian's reduced mass and force constant, the
 shares by element, label and region, a mode's thermal row over today's
-temperatures; the probe's nodes and weights (three exact, five and seven
+temperatures; the imaginary flag at a negative, a zero and a positive
+wavenumber; the projection onto a diatomic's stretch along no axis, known on
+paper — a charge flowing with the bond's length, $\kappa/\sqrt\mu$; a
+point-charge pair's dipole, $-(q/\sqrt\mu)\,\hat e$; a bond's polarizability
+written whole, $\alpha(r)\,\hat e\hat e^{\mathsf T}$ — its turn in the
+derivative, which the stretch does not feel —
+$(\alpha'/\sqrt\mu)\,\hat e\hat e^{\mathsf T}$; the probe's nodes and weights (three exact, five and seven
 against science § 5.1's table, an imaginary mode at $|\omega|$), its average
 exact to degree 5, its slope's error, $g$, $S$, the harmonicity on a quartic
 energy, the marks and the noise floor, a marked level's shift blank, the
@@ -4297,7 +4329,7 @@ Each names where it holds and what pins it.
 | `molbuilder/spectra/pyscf_vibration.py` | `homo_index`, `mo_window`, `dipole_derivatives`, `as_numpy` — the PySCF route's rules, which the vibration script calls inside its run, imported from `mb_pyscf.pyz` |
 | `molbuilder/spectra/results.py` | `equilibrium_block`, `removed_motions_of`, `finite_or_none`, `SpectraResults`, `ModeData`, `ModeElectronicStructure`; the schema, the version it writes and the one it translates (`translated`); the reader's gates; the activity classes at serialisation; `atoms_weighted()`, each atom's element and mass as the modes weight it (the species label's name, `Structure.chemical_symbols`, no lookup; the mass the result states), the one reading the load door's shares, the derived values' masses, the free atoms' infrared, a displacement sweep's mode matching and `vibration()` ask; the modes' temperatures the file states (`mode_temperatures_k`); `vibration()`, its modes as `vibration.Mode`s |
 | `molbuilder/oscillator.py`, `molbuilder/oscillator_state.py`, `molbuilder/distribution.py`, `molbuilder/sampling.py` | the generic tools ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1): one oscillator's mechanics and levels, a state built in steps, one coordinate's distribution, random streams and the statistics of arrays — all four in both bundles, beside `vibration.py` |
-| `molbuilder/vibration.py` | a harmonic mode's numbers (§ 6.11), on the oscillator's mechanics: the zero-point amplitude from any frequency, the mean quanta and spread, the mode's geometry (`mode_over_atoms`, `largest_move`, `q_for_largest_move`, `atom_moves`, `displaced`, `coordinate_of`), each atom's share of the motion and its sums (`motion_shares_of`, `shares_by`), the zero-point displacement and the largest zero-point move (`zero_point_displacement_ang`, `largest_zero_point_move_ang`), the reduced mass and force constant (`reduced_mass_amu`, `force_constant_mdyn_per_ang`), a mode's row of spreads and quanta and its names (`thermal_row`, `THERMAL_ROW_KEYS`), a chain or a distribution bound to a mode — its draws, its own frames and the weights of frames placed elsewhere (`Mode.bind`, `ModeDistribution`, `Frames`, `weights_of_frames`), the probe's rule, its record's derived values and its views (`OFFERED_NODES`, `probe_rule`, `probe_average`, `probe_marks`, `Probe`, `Mode.probe`, § 6.11 § 4), `Mode`, `Vibration` (`mode`, `displaced`, `with_frequency_scale`, `motion`), the molecule's motion and its snapshots (`Motion`, `ModeSelection`, `Snapshots`, `Estimate`, `Parts`); asked by the result's derived values (`spectra/derived.py`), the frame-set maker, the SIESTA Raman phases, the load door, `SpectraResults.vibration` and `postprocess.vibration`; travels in both bundles, `mb_pyscf.pyz` and `mb_vibration.pyz` |
+| `molbuilder/vibration.py` | a harmonic mode's numbers (§ 6.11), on the oscillator's mechanics: the zero-point amplitude from any frequency, the mean quanta and spread, the mode's geometry (`mode_over_atoms`, `largest_move`, `q_for_largest_move`, `atom_moves`, `displaced`, `coordinate_of`), each atom's share of the motion and its sums (`motion_shares_of`, `shares_by`), the zero-point displacement and the largest zero-point move (`zero_point_displacement_ang`, `largest_zero_point_move_ang`), the reduced mass and force constant (`reduced_mass_amu`, `force_constant_mdyn_per_ang`), a mode's row of spreads and quanta and its names (`thermal_row`, `THERMAL_ROW_KEYS`), the imaginary flag and the projection of a derivative onto a mode (`is_imaginary`, `projected_on_mode`, § 6.11 § 2), a chain or a distribution bound to a mode — its draws, its own frames and the weights of frames placed elsewhere (`Mode.bind`, `ModeDistribution`, `Frames`, `weights_of_frames`), the probe's rule, its record's derived values and its views (`OFFERED_NODES`, `probe_rule`, `probe_average`, `probe_marks`, `Probe`, `Mode.probe`, § 6.11 § 4), `Mode`, `Vibration` (`mode`, `displaced`, `with_frequency_scale`, `motion`), the molecule's motion and its snapshots (`Motion`, `ModeSelection`, `Snapshots`, `Estimate`, `Parts`); asked by the result's derived values (`spectra/derived.py`), the SIESTA finish's analysis (`spectra/vibrational_analysis.py`) and the PySCF script, the free atoms' infrared (`spectra/infrared.py`), the frame-set maker, the SIESTA Raman phases, the load door, `SpectraResults.vibration` and `postprocess.vibration`; travels in both bundles, `mb_pyscf.pyz` and `mb_vibration.pyz` |
 | `molbuilder/spectra/result_keys.py` | the result's keys, each block's, and what a writer states of each (`WRITTEN_KEYS`) — the reader's refusal and the data file's load check (§ 6.10.5) |
 | `molbuilder/spectra/activity.py` | the active/inactive decision per channel (§ 6.6); travels in both bundles |
 | `molbuilder/spectra/derived.py` | the derived values a result states — each mode's activity classes, zero-point amplitude and displacement (v7), its share of the motion per free atom, largest zero-point move, reduced mass and force constant, and the `modes_thermal` block at the modes' temperatures (v15), and a probed mode's nodes and weights, the levels' average and shift and the marks (v16, `vibration.PROBE_DERIVED_KEYS`) — stated once for both writers and the reader's check, each composed by `vibration`; a block's stated list read one way (`stated_temperatures`), a block that is not one or states a key outside a mode's thermal row's refused (§ 6.7); the masses the file states (`free_masses_of`); the check's tolerance and its floor (`DERIVED_RTOL`, `DERIVED_FLOOR`, § 6.7) (§ 6.6, § 6.11 § 3); travels in both bundles |

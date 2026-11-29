@@ -13,7 +13,7 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ## ▶ Where we are *(2026-11-28)*
 
-**2.90.0.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.90.1.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -21,7 +21,7 @@ sorted every finding into the releases below. **The finish plan** *(the
 user, 2026-11-19: "a consolidated plan to get things finished, not to drag
 things along")*: five releases, R1–R5, each with its review rounds. R1 and R2
 are done; R3, one home per fact on the server side, grew from one release
-into parts as reviews and the user's decisions added work, twenty-five of them
+into parts as reviews and the user's decisions added work, twenty-six of them
 shipped:
 
 | version | part | what it did | record |
@@ -54,6 +54,7 @@ shipped:
 | 2.88.0 | R3d2b2c | the example notebook on a carried PySCF methanol vibration — every number computed, every check against the science, one photon on the C–O stretch, the soft torsion left out of every motion; molbuilder's examples in the projects tree's `notebooks/examples/` by every installation and `molbuilder examples`; a frame set read back carrying its rows; a result recording no machine's name | `fix31-review.md` |
 | 2.89.0 | R3d2c | PySCF's orbital probe at the Gauss–Hermite nodes of each mode's thermal state — three by default, five or seven — its record what the weights alone give, its slope, coupling, Huang–Rhys factor, harmonicity and noise views, a marked level's shift blank; schema 16, a schema-15 result with no probe read; the PySCF decks' change said | `fix32-review.md` |
 | 2.90.0 | the bond check | a mode's frames and the probe's nodes read against the molecule's bonds — each bond's change split into its first-order part and the straight-line stretch, read against that bond's own zero-point width, one sentence where it exceeds it, said, never refused; the bond rule, covalent radii × 1.2, by the nearest image | `fix33-review.md` |
+| 2.90.1 | R3d2d1 | the imaginary flag and the projection of a derivative onto a mode each one rule in `vibration`; the vibration's data files on the shared writers, read back by their writers' tables — every data file the same data | `fix34-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -82,21 +83,20 @@ the fundamental data of all modes")*: the calculation and its record the
 foundation, the motion toolkit
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)) making
 frames from the modes, transport reading frames and weights alone — shipped
-in 2.78.0–2.90.0 (the table above). Left:
+in 2.78.0–2.90.1 (the table above; R3d2d's first part, its rules each in one
+home and its data files on the shared writers, in 2.90.1). Left:
 
 - **The force constants stored** and `with_masses` recomputing for isotopes
   (§ 6.11 § 9 item 3).
 - **SIESTA's Raman step** a choice — the force-constant step, or a fraction of
   the zero-point width — and its view's per-mode verdict by the relative rule
   (§ 9 item 4).
-- **One rule each into `vibration`** where two engines hold it today: the
-  imaginary flag and a derivative's projection onto a mode (§ 6.11 § 2).
-- **The SIESTA vibration's data files on the shared writers**
-  (`ncdata.copy_stated`, `ncdata.json_attrs`, as the transport file and a
-  chart's use) — today they copy a record's values by their own `key_of` loops
-  and encode their attributes by hand; the record's and the data file's
-  builders are long functions. The status door's unreadable copy note in its
-  own field, where the transport record says `unreadable`.
+- **The record's builders**: the SIESTA finish's (`vibrational_analysis`) and
+  the PySCF script's are long functions (the data file's writer split in
+  2.90.1).
+- **PySCF's Raman activities held to an outside check** (`fix34-review.md`):
+  on the same water, a central difference of α along a mode against the
+  script's projected $d\alpha/dQ$ — with SIESTA's Raman step.
 - **Its documents**: `engines/vibration.md`'s two diagrams redrawn (§ 6.11
   § 8) — they stop at the Results tab and show neither the Raman optical calls
   (with the run's own copy of their files), nor the data files, nor the ways
@@ -213,6 +213,13 @@ in 2.78.0–2.90.0 (the table above). Left:
   part), T2, T3, T5–T7; `r2-6` T1–T11 with the `gf_files.estimate_from` test;
   `r2-7` T1, T2; `r2-8` T-2…T-9 and `TestJsonSafe`; `r2-9` T1–T4 (T1 now 104
   `create_app(` calls in 62 files).
+- **The status door's unreadable copy note** *(the user, 2026-11-28: "Move it
+  to R4, with the pages")*: a `.copied-from` that does not read is said as
+  where the run was copied from (`jobset/runstatus.py::_copied`, the points'
+  `continuation.point_rows`) — on `jobset status`, the Results ladder and
+  Task setup; *copied from* left blank and the words in a field of their own
+  beside the row's state, as the transport record says `unreadable`
+  (`engines/transport.md` § 2a.12), the three pages showing it.
 - The warning that renaming a file to a name starting with a dot leaves the
   sidebar; the scratch-env maker written twice in the tests
   (`test_envs_install.py`'s `scratch_host_env`, the M6 file's
@@ -249,7 +256,8 @@ in 2.78.0–2.90.0 (the table above). Left:
 
 ## Waiting on the user
 
-- **Next**: R3d2d.
+- **Next**: R3d2d's isotopes — the force constants stored, `with_masses`
+  *(older results read, isotopes refused for them: the user, 2026-11-28)*.
 - At their releases: R3e's bond rule for the charge rules (C-4); R3f's
   Prep-as-a-process design, the side rail's change after measuring, and
   deletions #6, #26; R4's selection-route question; every deletion, listed
