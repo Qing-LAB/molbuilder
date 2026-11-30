@@ -13,13 +13,16 @@ ROLE    :func:`write_optical_data` -- the optical calls' payload, composed by
         :func:`read_optical_data` -- the file back as
         the payload, which is the file's test and a person's script's
 USED-BY the record step of each optical call and the run's finish
-        (`spectra.siesta_vibration`)
+        (`spectra.siesta_vibration`); the Raman view
+        (`spectra.raman`: the file read, δ's and dQ's definitions, the Raman
+        step's variable and attribute for its own file)
 
 **The groups** (`model/datafiles.md`): ``/`` what the calculation is, in
 words, and how it was computed -- SIESTA's version and the run -- with the
 molbuilder that prepared it (§ 2b);
 ``/settings`` every optical keyword as the deck wrote it, the direction, the
-selection as asked and as applied, ``δ``, and the optical deck's whole text
+selection as asked and as applied, ``δ``, the Raman step -- its rule and the
+zero-point fraction under the second -- and the optical deck's whole text
 and sha256; ``/structure`` the reference geometry -- the result's own
 layout (`ncdata.write_structure_group`), its atom axis listed by
 user index; ``/frames`` one row per optical call: its mode, frequency, side
@@ -36,7 +39,7 @@ share one deck -- and a frame on another grid is refused by name.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 import numpy as np
 
@@ -53,6 +56,7 @@ try:                                        # inside molbuilder
     from ..structure import Structure as _Structure
     from ..ncdata import read_structure_group, write_structure_group
     from .datafile import REFUSED_WAY, UNSTATED
+    from ..vibration import STEP_BEFORE_THE_CHOICE
 except ImportError:                         # beside a job, in mb_vibration.pyz
     from atom_permutation import AtomIndexMap  # type: ignore[no-redef]
     from ncdata import (NC_LOCK, Var, as_bytes,  # type: ignore[no-redef]
@@ -69,12 +73,18 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
         read_structure_group, write_structure_group)
     from spectra_datafile import (  # type: ignore[no-redef]
         REFUSED_WAY, UNSTATED)
+    from vibration import STEP_BEFORE_THE_CHOICE  # type: ignore[no-redef]
 
-DATA_SCHEMA = "molbuilder/optical-data@5"
-#: The schemas the reader reads: the one this molbuilder writes -- a file of
-#: an older one is refused by its version, the vibration run again (the
-#: user's decision, 2026-11-26; `engines/vibration.md` § 5.11 § 8).
-READABLE_DATA_SCHEMAS = (DATA_SCHEMA,)
+DATA_SCHEMA = "molbuilder/optical-data@6"
+#: ``@5`` (2.91.0 and before, from 2026-11-23) states no Raman step: every
+#: optical call of it was pushed by the force-constant displacement, the only
+#: rule there was -- read as ``@6`` under it (`engines/vibration.md` § 5.11
+#: § 8, § 6.1).
+BEFORE_RAMAN_STEP_DATA_SCHEMA = "molbuilder/optical-data@5"
+#: The schemas the reader reads: the one this molbuilder writes and the one
+#: it translates -- a file of any other is refused by its version, the
+#: vibration run again (the user's decision, 2026-11-26).
+READABLE_DATA_SCHEMAS = (DATA_SCHEMA, BEFORE_RAMAN_STEP_DATA_SCHEMA)
 
 #: WHAT THE CALCULATION IS, in words -- the file's own title.
 WHAT = ("SIESTA's optical calculation: the imaginary part of the dielectric "
@@ -93,7 +103,7 @@ _PAYLOAD_KEYS = ("label", "run", "engine", "engine_version",
                  "settings", "structure", "atom_index_map", "masses_amu",
                  "photon_energy_ev", "spin", "frames")
 _SETTINGS_KEYS = ("keywords", "direction", "selection", "delta_ang",
-                  "deck_name", "deck_text", "deck_sha256")
+                  "step", "deck_name", "deck_text", "deck_sha256")
 #: THE ATTRIBUTES THIS FILE HOLDS AS RECORDS (`model/datafiles.md` § 2;
 #: § 9.3 marks each **record**) -- ``/settings``' keywords, direction and
 #: selection: the one list they are written as JSON text by
@@ -121,13 +131,54 @@ class OpticalDataUnreadable(OpticalDataError, FileRefused):
     none."""
 
 
-#: The settings' one number, ``/settings``' variable.
+#: HOW A FRAME'S dQ WAS TAKEN, by the Raman step the file states -- the one
+#: wording the optical file's frames and the Raman view's modes define it by
+#: (`model/datafiles.md` § 9.3, § 9.4).
+DQ_DEFINITION = (
+    "dQ in mass-weighted coordinates by the Raman step the file states: "
+    "delta / max_k |L_k| under force_constant_step -- max_k |L_k| the length "
+    "of the largest atom's displacement vector, so the atom that moves most "
+    "moves by delta -- and f Q_zp under zero_point_fraction, an imaginary "
+    "mode delta / max_k |L_k| (engines/vibration.md 5.11 3)")
+
+#: The settings' number, ``/settings``' variable beside the Raman step's.
 _SETTINGS_VARS = (
     Var("delta_ang", (), "given", "angstrom",
-        "the displacement of the atom that moves most",
-        "each displaced frame moves the mode's largest atom by delta: "
-        "dQ = delta / max_k |L_k|, max_k |L_k| the length of the largest atom's displacement vector (engines/vibration.md 5.11 3)"),
+        "the force-constant run's step",
+        "delta, from the force-constant run's .FC header: the move the "
+        "force-constant run gave each free atom; where a frame's dQ is "
+        "taken by it, dq_amu12_ang's definition says"),
 )
+#: THE RAMAN STEP'S VARIABLE in ``/settings`` (from ``@6``), its rule the
+#: attribute :data:`STEP_RULE_ATTR` beside it: the one table the writer
+#: writes the step by.
+RAMAN_STEP_VARS = (
+    Var("zero_point_fraction", (), "given", "1",
+        "the share of each mode's zero-point width",
+        "f under the Raman step zero_point_fraction: each mode's frames "
+        "pushed by dQ = f Q_zp, Q_zp its zero-point amplitude; NaN under "
+        "force_constant_step", key="step.zero_point_fraction"),
+)
+#: THE ATTRIBUTE THE RAMAN STEP'S RULE IS STATED BY, beside
+#: :data:`RAMAN_STEP_VARS`' fraction -- in the optical calls' file and the
+#: Raman view's (`spectra.raman`), both by :func:`step_attrs` and
+#: :func:`step_of`.
+STEP_RULE_ATTR = "step_rule"
+
+
+def step_attrs(step: Mapping[str, Any]) -> Dict[str, str]:
+    """The Raman step's rule as a file's attribute,
+    ``{STEP_RULE_ATTR: rule}``."""
+    return {STEP_RULE_ATTR: str(step["rule"])}
+
+
+def step_of(attrs: Mapping[str, Any],
+            zero_point_fraction: Optional[float]) -> Dict[str, Any]:
+    """The Raman step back from a file -- ``{rule, zero_point_fraction}``,
+    the rule from its attribute (:data:`STEP_RULE_ATTR`), the fraction as
+    :data:`RAMAN_STEP_VARS` read it."""
+    return {"rule": str(attrs[STEP_RULE_ATTR]),
+            "zero_point_fraction": zero_point_fraction}
 
 
 def _frame_vars(label: str) -> Tuple[Var, ...]:
@@ -158,10 +209,7 @@ def _frame_vars(label: str) -> Tuple[Var, ...]:
             "+1 or -1 along the mode; 0 at frame 0", dtype="i4"),
         Var("dq_amu12_ang", ("frame",), "given", "amu^1/2 angstrom",
             "the displacement along the mode",
-            "dQ = delta / max_k |L_k| in mass-weighted coordinates, "
-            "max_k |L_k| the length of the largest atom's displacement vector: the atom "
-            "that moves most moves by delta (engines/vibration.md 5.11 3); "
-            "NaN at frame 0"),
+            DQ_DEFINITION + "; NaN at frame 0"),
         Var("position_ang", ("frame", "atom", "xyz"), "raw", "angstrom",
             "the atom's position",
             "the geometry the call computed at, in the user order; NaN for a "
@@ -257,20 +305,27 @@ def write_optical_data(payload: Mapping[str, Any], path) -> Path:
               computed_in=run)
         ds.setncatts({"label": label, "run": run})
         g = ds.createGroup("settings")
+        # THE RAMAN STEP, by its table (:data:`RAMAN_STEP_VARS`).  WHY ``if
+        # step``: the older-file test writes ``@5``'s shape -- no rule, no
+        # fraction -- by emptying this table; every write here has it.
+        step = tuple(RAMAN_STEP_VARS)
         g.setncatts(json_attrs({
             "keywords": settings.get("keywords") or {},
             "direction": settings.get("direction"),
             "selection": settings.get("selection"),
+            **(step_attrs(settings["step"]) if step else {}),
             "deck_name": str(settings.get("deck_name") or ""),
             "deck_text": str(settings.get("deck_text") or ""),
             "deck_sha256": str(settings.get("deck_sha256") or "")},
             RECORD_ATTRS))
-        delta = {v.name: empty(v, {}) for v in _SETTINGS_VARS}
-        copy_stated(settings, _SETTINGS_VARS, (), delta)
-        write_group(g, {}, _SETTINGS_VARS, delta,
+        vars_ = _SETTINGS_VARS + step
+        delta = {v.name: empty(v, {}) for v in vars_}
+        copy_stated(settings, vars_, (), delta)
+        write_group(g, {}, vars_, delta,
                     title="what the optical calls were asked: every optical "
                           "keyword as the deck wrote it, the direction, the "
-                          "selection, delta, and the deck itself")
+                          "selection, delta, the Raman step -- step_rule and "
+                          "its zero-point fraction -- and the deck itself")
         write_structure_group(ds, structure, atoms,
                               geometry="the geometry the optical calls "
                                        "displace",
@@ -332,9 +387,16 @@ def read_optical_data(path, *, data=None) -> Dict[str, Any]:
         g = ds["settings"]
         sa = {k: g.getncattr(k) for k in g.ncattrs()}
         held = read_variables(g)
+        # THE RAMAN STEP: stated from @6; an @5 file's the force-constant
+        # displacement, the only rule its calls could have been taken by.
+        step = (dict(STEP_BEFORE_THE_CHOICE)
+                if attrs.get("schema") == BEFORE_RAMAN_STEP_DATA_SCHEMA else
+                step_of(sa, unnumber_attr(
+                    held["zero_point_fraction"]["data"])))
         out["settings"] = {
             **{k: unjson_attr(sa[k]) for k in RECORD_ATTRS},
             "delta_ang": unnumber_attr(held["delta_ang"]["data"]),
+            "step": step,
             "deck_name": str(sa["deck_name"]),
             "deck_text": str(sa["deck_text"]),
             "deck_sha256": str(sa["deck_sha256"])}
@@ -382,7 +444,8 @@ def read_optical_data(path, *, data=None) -> Dict[str, Any]:
     return out
 
 
-__all__ = ["DATA_SCHEMA", "READABLE_DATA_SCHEMAS", "RECORD_ATTRS",
+__all__ = ["DATA_SCHEMA", "BEFORE_RAMAN_STEP_DATA_SCHEMA",
+           "READABLE_DATA_SCHEMAS", "RECORD_ATTRS",
            "OpticalDataError", "WHAT", "write_optical_data",
            "read_optical_data"]
 
@@ -391,6 +454,9 @@ __all__ = ["DATA_SCHEMA", "READABLE_DATA_SCHEMAS", "RECORD_ATTRS",
 #: record key of (`ncdata.key_of`), and the reader reads a frame's keys
 #: by.
 FRAME = {v.name: v for v in _frame_vars("label")}
+#: The settings' variables by name -- `delta_ang` and `zero_point_fraction`
+#: the Raman view's file's too.
+SETTINGS = {v.name: v for v in (*_SETTINGS_VARS, *RAMAN_STEP_VARS)}
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
@@ -400,4 +466,5 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.persist",
                 "molbuilder.runfiles",
                 "molbuilder.spectra.datafile",
-                "molbuilder.structure")
+                "molbuilder.structure",
+                "molbuilder.vibration")

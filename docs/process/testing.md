@@ -132,6 +132,29 @@ every check is an assertion on a run the pass already makes. It is slow and
 spends the machine's cores: run it on the person's word, after tiers 1 and 2
 pass.
 
+**Every molbuilder task an e2e test runs goes through the framework** *(the
+user, 2026-11-29: "any e2e test should be designed to use existing framework
+to run any task, make sure of that")*: described, prepared (`jobset prep`)
+and launched (`jobset launch`) as a person does. A run's own steps — a
+vibration's plan, record and finish steps, a report step — are its job's,
+run by its launch, never by hand; a run altered while it goes is altered
+while its launch goes (`tests/test_siesta_vibration_e2e.py`'s `stopped` and
+`prepared_again_while_it_goes`); no hand script stands in for a step. A step
+the contract tells a person to run is the road: the Makov–Payne script prep
+writes beside a charged run's deck (`runfiles.MAKOV_PAYNE_SCRIPT`), and a
+vibration's analysis by hand when its finish fails (`mb_vibration.pyz
+finish`, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.5). **The
+named exceptions** *(the user, 2026-11-29: "Keep them as named
+exceptions")*: an engine's own answer used as an independent reference —
+PySCF alone, its Hessian and thermochemistry, in `tests/test_vibration_e2e.py`;
+probes of the engine binary — `tests/test_siesta_keyword_smoke_e2e.py`,
+and `tests/test_transport_keywords_exist_in_the_binary_e2e.py`'s `strings`;
+and a probe of what ships beside a job — the monitor's files read under a
+job's python with molbuilder absent
+(`tests/test_monitor_watches_a_live_run_e2e.py`,
+`test_every_file_that_ships_beside_a_job_reads_the_run_without_molbuilder`)
+*(the user, 2026-11-29: "Name it an exception")*.
+
 ## 1. The pyramid — pick the lowest layer that covers the contract
 
 Tests are marked by **layer**, and the marker is orthogonal to the directory (a
@@ -974,7 +997,17 @@ These are the durable patterns — follow them and the e2e tests stay stable:
   (`tests/test_spectrum_results_e2e.py`,
   `test_an_older_file_reads_with_no_force_constants_and_isotopes_refused`), the data
   file's writer emptying its table of them for it
-  (`spectra.datafile.FORCE_CONSTANT_VARS`). One exception, the user's choice at 2.81.1's
+  (`spectra.datafile.FORCE_CONSTANT_VARS`, and the polarizability's,
+  `POLARIZABILITY_VARS`, which neither stated either); and schema 17, `@13` and the
+  optical calls' `@5`, which state no Raman step, read under the
+  force-constant displacement — the step before the choice the only rule
+  there was, the one translation the user's rule allows (*"generic is the
+  correct way - with only exceptions where we know some versions can be
+  translated"*, 2026-11-27) — written down as 2.91.0 stated them, the
+  writers emptying their tables of what it did not state
+  (`spectra.datafile.POLARIZABILITY_VARS`, `spectra.optical_data.RAMAN_STEP_VARS`;
+  `test_a_file_before_the_raman_step_reads_under_the_force_constant_step`).
+  One exception, the user's choice at 2.81.1's
   commit: `tests/test_row_units.py` hands today's doors a row an earlier
   molbuilder wrote — a count stating no unit, the one row no door makes now
   — to show the save, the download, the hand-over and the codec's write
@@ -1035,8 +1068,9 @@ These are the durable patterns — follow them and the e2e tests stay stable:
   are supposed to verify mechanism ... a Au-BDT-Au is too much"*), each run
   made once a pass (tier 3: `tests/support/real_runs.py`,
   `tests/test_the_road_on_real_runs_e2e.py`,
-  `tests/test_transport_on_a_real_junction_e2e.py`). A browser or a real
-  engine in a test is for when the user asks for one.
+  `tests/test_transport_on_a_real_junction_e2e.py`), every task in it
+  through the framework (tier 3's rule and its named exceptions). A browser
+  or a real engine in a test is for when the user asks for one.
 - **State-composition tests** — the molview class of bug: a value is correct in
   isolation but wrong once composed with a sibling piece of state. These get an
   explicit test that exercises the *combination*, not each part alone.
@@ -1183,7 +1217,10 @@ by file): `none2e` took 50 minutes, 49 of them outside the engine tests and
 most of that per-test setup, which spreads evenly; its longest file takes 3.4
 minutes, so past ~8 workers that file sets the wall time. `e2e` is bound by its
 engine tests — 15 of its 23 minutes — which run one at a time at any worker
-count. The other three quarters stay with the dev server and the engine
+count. Among its engine modules is `test_siesta_raman_step_e2e.py`: two
+SIESTA CO₂ vibrations at a 500 Ry mesh, Raman for all four modes, on eight
+ranks each — about seven minutes (7:07, measured 2026-11-29), the user's
+choice to keep it in the batch. The other three quarters stay with the dev server and the engine
 tests' own threads. Measured on 2026-09-30: `run all` on eight workers ran all
 9540 tests in 20 minutes, where the two batches took 73 one after the other.
 The 64 engine tests ran one at a time from minute 1.4 to minute 20.0, and the

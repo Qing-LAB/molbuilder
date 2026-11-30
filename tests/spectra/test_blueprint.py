@@ -2,7 +2,8 @@
 `POST /api/spectra/frameset` refuse before they read any result.
 
 What the load door serves of a result is asked of a result a run wrote, in
-`tests/test_spectrum_results_e2e.py`.
+`tests/test_spectrum_results_e2e.py` -- and here of the run molbuilder
+carries, the methanol example (`data/examples/vibration-frames-run`).
 """
 
 from __future__ import annotations
@@ -155,3 +156,30 @@ class TestLoadEndpoint:
         # ...naming it: the poller watches one path and the person picked
         # another, and the sentence is what there is to compare.
         assert str(bad) in body["error"], body
+
+
+def test_a_channel_no_mode_states_has_no_band_answer(web_client,
+                                                     isolated_projects_root,
+                                                     monkeypatch):
+    """`web/web-api.md`, the load route's ``bands``; `spectra/activity.py`:
+    *Not-computed is not silent*.  The carried methanol run asked its
+    infrared and not its Raman: its infrared channel answers whether it
+    holds a band, in the rule's word; its Raman channel, which no mode
+    states, answers nothing -- ``null`` -- so the chart's lane says *not
+    computed*, never a rule's word for strengths that were never computed.
+    THE SILENT FAILURE: a lane of a channel the run never asked saying *no
+    real strength*, as if its modes had been computed imaginary."""
+    import shutil
+    from molbuilder import data_dir
+    from support.pages import spectra_served
+    calc = isolated_projects_root / "P" / "spectrum" / "methanol"
+    shutil.copytree(data_dir() / "examples" / "vibration-frames-run"
+                    / "methanol", calc)
+    served = spectra_served(web_client, monkeypatch, calc / "01_freq"
+                            / "run-0" / "methanol.spectra.json")
+    # ...its infrared's twelve strengths spanning 2.2 decades, the weakest
+    # 6.4e-3 of the strongest (`engines/vibration.md` § 6.6): no gap two
+    # decades wide among them, and a band.
+    assert served["bands"] == {"ir": {"holds_a_band": True,
+                                      "found": "no gap"},
+                               "raman": None}, served["bands"]

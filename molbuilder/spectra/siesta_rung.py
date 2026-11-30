@@ -16,13 +16,14 @@ from ..jobset.rung import Rung, structure_for
 
 def _vibration_block(stage: str, cfg, *, criterion, criterion_from: str,
                      struct) -> dict:
-    """A SIESTA force-constant deck's `vibration` block, format v6: the
+    """A SIESTA force-constant deck's `vibration` block, format v7: the
     facts the run's finish reads and no SIESTA keyword states
     (`engines/vibration.md` § 5.3, § 5.11 § 4), built here because only
     `prep` holds all of them -- the stage, its resolved config, the
     molbuilder rendering the deck -- and *Raman for*, the modes the optical
-    phase applies (`select_modes`), the one fact of that phase no keyword
-    states.  ``criterion`` is the relaxation phase's own ``relax_force_tol``
+    phase applies (`select_modes`), and the *Raman step*, how far each of
+    its calls pushes along its mode -- the two facts of that phase no
+    keyword states.  ``criterion`` is the relaxation phase's own ``relax_force_tol``
     -- the force the reference geometry is relaxed to, and judged by.
     ``struct`` is the structure the deck is written from, whose atoms'
     masses the block states (`chemistry.atomic_mass`, I3).  The relaxation
@@ -52,11 +53,16 @@ def _vibration_block(stage: str, cfg, *, criterion, criterion_from: str,
         temperature_K=float(cfg.temperature_K),
         masses_amu=[atomic_mass(el) for el in struct.elements],
         molbuilder_version=str(_mb_version),
-        # RAMAN FOR, as the optical phase applies it -- none when the
-        # stage runs no optical phase.
+        # RAMAN FOR AND THE RAMAN STEP, as the optical phase applies them
+        # -- none when the stage runs no optical phase; the step's fraction
+        # only where its rule takes one (v7).
         raman=({"modes": str(cfg.raman_modes),
                 "freq_min_cm1": _entering("raman_freq_min_cm1"),
-                "freq_max_cm1": _entering("raman_freq_max_cm1")}
+                "freq_max_cm1": _entering("raman_freq_max_cm1"),
+                "step_rule": str(cfg.raman_step),
+                "zero_point_fraction": (
+                    None if _entering("raman_step_zero_point_fraction")
+                    is None else float(cfg.raman_step_zero_point_fraction))}
                if any(p.name == OPTICAL for p in phases_on(cfg)) else None),
         # WHAT NO OTHER BLOCK OF THE DECK CARRIES of the structure the result
         # states (engines/vibration.md 6.10.1).

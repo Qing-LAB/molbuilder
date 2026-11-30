@@ -4,13 +4,17 @@ optical calls' eps2 (`engines/vibration.md` § 5.11 § 10;
 file holds, `model/datafiles.md` § 9.4).
 
 MODULE  spectra.raman (L2; numpy, the optical calls' data file, the variable
-        record)
+        record, the activity rule, and `vibration`'s Raman step -- its rules,
+        each mode's dQ and its words -- and a mode's largest move)
 ROLE    :func:`raman_view` -- the one derivation: each frame's eps2, the spin
         channels summed, broadened to the width asked (:func:`spreader`),
         its real part by Kramers-Kronig at the laser and static
         (:func:`eps1_minus_one`), the polarizability -- complex at the laser,
         its imaginary part the spectrum itself there (:func:`eps2_at`) --
-        and per picked mode dalpha/dQ and R(e) = |dalpha/dQ|^2, ranked; :func:`raman_view_of` -- the same from a
+        and per picked mode dalpha/dQ and R(e) = |dalpha/dQ|^2, ranked, each
+        mode's verdict by the one relative rule (`activity.channel_cut`) and
+        the cut it took, the step each mode was pushed by and how far it
+        moved its most-moving atom; :func:`raman_view_of` -- the same from a
         result on disk and the data file it cites, the files named with
         their sha256; :func:`read_ask` -- what a page or a script asks;
         :func:`raman_data_bytes` / :func:`read_raman_data` -- the view as
@@ -46,13 +50,17 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 import numpy as np
 
 from ..constants import HC_EV_NM
+from ..units import UNIT_ON_A_PAGE
 from ..persist import FileRefused
 from ..runpoints import FAILED, NOT_DONE, NOT_RUN
-from .activity import CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU, relative_to_strongest
+from .activity import (CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU, FOUND_WORDS,
+                       channel_cut, cut_words, value_words)
 from .results import OPTICAL_FINISHED, OPTICAL_PENDING, ROUTE_OPTICAL
+from ..vibration import (largest_move, modes_the_step_could_not_take,
+                         raman_step_words)
 
 #: The view's data file, written only by an export (`model/datafiles.md` § 1).
-RAMAN_SCHEMA = "molbuilder/raman-view@4"
+RAMAN_SCHEMA = "molbuilder/raman-view@5"
 READABLE_RAMAN_SCHEMAS = (RAMAN_SCHEMA,)
 
 #: What a page or a script asks (:func:`read_ask`).
@@ -65,6 +73,10 @@ RAMAN_FILE = ".raman.nc"
 #: § 9.4 marks each **record**): the one list they are written as JSON text
 #: by (`ncdata.json_attrs`) and read back by.
 RECORD_ATTRS = ("direction", "spins", "derived_from")
+
+#: THE VERDICT'S WORD, the unit it says its cut in (`activity.cut_words`).
+ACTIVE_WORD = "Raman-active"
+UNIT_WORDS = UNIT_ON_A_PAGE["angstrom^4/amu"]
 
 #: A side with no result yet, in the run's words
 #: (`execution/runs-of-points.md` § 1.3) -- a mode's state beside
@@ -251,10 +263,18 @@ class RamanMode:
     #: ``|dalpha/dQ|^2`` at the laser, the two parts' squares summed
     strength_laser_a4_amu: Optional[float]
     #: the laser's strength over the strongest real mode's; ``None`` when
-    #: the strongest is at or below the Raman channel's band floor
+    #: the strongest is at or below the Raman channel's band floor, or with
+    #: no real mode's strength
     relative: Optional[float]
     state: str
     why: str
+    #: how far the mode's two frames push its most-moving atom, Å:
+    #: ``dQ max_k |L_k|``
+    largest_move_ang: float
+    #: the verdict on the strength at the laser by the one relative rule
+    #: (`activity.channel_cut`); ``None`` with a side not done, or with no
+    #: real mode's strength to judge by
+    raman_active: Optional[bool]
 
 
 @dataclass(frozen=True)
@@ -285,6 +305,19 @@ class RamanView:
     engine_version: str
     #: each file the view was derived from, ``{name, sha256}``
     derived_from: Tuple[Dict[str, str], ...]
+    #: the Raman step the optical calls were pushed by, ``{rule,
+    #: zero_point_fraction}`` (the result's ``optical.step``), and in words
+    #: (`vibration.raman_step_words`)
+    step: Dict[str, Any]
+    step_words: str
+    #: the cut the verdicts were given by (`activity.ChannelCut`), in the
+    #: view's keys, and its sentence (`activity.cut_words`)
+    cut: Dict[str, Any]
+    #: whether the strengths at the laser hold a band, and the rule's word
+    #: for what it found -- ``None`` with no strength computed yet
+    #: (`activity.ChannelCut.band`) -- what the chart's
+    #: lane draws by
+    band: Optional[Dict[str, Any]]
 
     def to_wire(self) -> Dict[str, Any]:
         return {"laser_nm": self.laser_nm,
@@ -304,7 +337,17 @@ class RamanView:
                 "spins": list(self.spins),
                 "run": self.run, "engine_version": self.engine_version,
                 "derived_from": [dict(d) for d in self.derived_from],
-                "modes": [dict(m.__dict__) for m in self.modes]}
+                "step": dict(self.step), "step_words": self.step_words,
+                "cut": dict(self.cut),
+                "band": None if self.band is None else dict(self.band),
+                # EACH STRENGTH AS SHOWN, by the one wording the cut's
+                # sentence writes its numbers in (`activity.value_words`).
+                "modes": [{**m.__dict__, **{
+                    f"{key}_words": (None if getattr(m, key) is None
+                                     else value_words(getattr(m, key)))
+                    for key in ("strength_laser_a4_amu",
+                                "strength_static_a4_amu")}}
+                          for m in self.modes]}
 
 
 def run_broaden_ev(optical: Mapping[str, Any]) -> float:
@@ -442,10 +485,18 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
         d_static = (plus[0] - minus[0]) / (2.0 * dq)
         d_laser = (plus[1] - minus[1]) / (2.0 * dq)
         rows.append((m, d_static, d_laser, OPTICAL_FINISHED, ""))
-    relative = relative_to_strongest(
-        [None if dl is None else abs(dl) ** 2 for _m, _s, dl, _st, _w in rows],
-        [real.get(m["mode"], True) for m, *_ in rows],
-        CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU)
+    strengths = [None if dl is None else abs(dl) ** 2
+                 for _m, _s, dl, _st, _w in rows]
+    reals = [real.get(m["mode"], True) for m, *_ in rows]
+    # EACH MODE'S VERDICT, by the rule PySCF's stored classes take, on the
+    # strengths at the laser -- the cut it took, stated, and each mode's
+    # rank against the same strongest real mode, from that one cut
+    # (`engines/vibration.md` § 6.6; the user, 2026-11-22).
+    c = channel_cut(strengths, reals,
+                    present_floor=CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU)
+    relative = c.relative(strengths)
+    by_index = {int(md.index_1based): md for md in result.modes}
+    step = dict(result.optical["step"])
     modes = tuple(RamanMode(
         index_1based=int(m["mode"]), frequency_cm1=float(m["frequency_cm1"]),
         dq_amu12_ang=float(m["dq_amu12_ang"]),
@@ -454,8 +505,12 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
         dalpha_dq_laser_imag_a2_per_amu12=None if dl is None else dl.imag,
         strength_static_a4_amu=None if ds is None else ds * ds,
         strength_laser_a4_amu=None if dl is None else abs(dl) ** 2,
-        relative=rel, state=st, why=why)
-        for (m, ds, dl, st, why), rel in zip(rows, relative))
+        relative=rel, state=st, why=why,
+        largest_move_ang=float(m["dq_amu12_ang"]) * largest_move(
+            by_index[int(m["mode"])].eigenvector_canonical),
+        raman_active=active)
+        for (m, ds, dl, st, why), rel, active
+        in zip(rows, relative, c.active))
     from .infrared import direction_name
     direction = tuple(float(x) for x in result.optical["direction"])
     return RamanView(
@@ -470,7 +525,29 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
         spins=tuple(str(s) for s in optical.get("spin") or ()),
         run=str(optical.get("run") or ""), engine=str(result.engine),
         engine_version=str(optical.get("engine_version") or ""),
-        derived_from=tuple(dict(d) for d in derived_from))
+        derived_from=tuple(dict(d) for d in derived_from),
+        step=step, step_words=step_words_of(result),
+        cut={"cut_a4_amu": c.cut,
+             "strongest_a4_amu": c.strongest,
+             "widest_gap_decades": c.widest_gap_decades,
+             "above_gap_a4_amu": c.above_gap,
+             "below_gap_a4_amu": c.below_gap,
+             "words": cut_words(c, unit=UNIT_WORDS, active_word=ACTIVE_WORD)},
+        band=c.band())
+
+
+def step_words_of(result) -> str:
+    """THE RAMAN STEP A RESULT'S OPTICAL CALLS WERE PUSHED BY, in its one
+    wording (`vibration.raman_step_words`) -- the view's, and the load's
+    before any laser is typed (`web/spectra.md` § 3.3): the rule, ``delta``,
+    the fraction, and the picked modes the rule could not take
+    (`vibration.modes_the_step_could_not_take`)."""
+    optical = result.optical
+    step = optical["step"]
+    return raman_step_words(
+        step["rule"], delta_ang=float(optical["displacement_ang"]),
+        zero_point_fraction=step["zero_point_fraction"],
+        imaginary_modes=modes_the_step_could_not_take(optical, result.modes))
 
 
 def optical_data_of(result_path, result) -> Path:
@@ -489,19 +566,21 @@ def optical_data_of(result_path, result) -> Path:
 def raman_view_of(result_path, *, laser_nm: float,
                   broaden_ev: Optional[float] = None, result=None,
                   optical_bytes: Optional[bytes] = None) -> RamanView:
-    """The view of the result at ``result_path`` (``<label>.spectra.json``)
-    and the optical calls' data file it cites (:func:`optical_data_of`) --
-    the data file read through its reader, or from ``optical_bytes`` where
-    the caller holds them (an export, which copies what it read), and each
-    file named with its sha256.  ``result`` is the result file already
-    read, where the caller holds it.  The one door the load door, the
-    export and `postprocess` ask."""
+    """The view of the result at ``result_path`` -- ``<label>.spectra.json``
+    or its data file ``<label>.spectra.nc``, read through the result's own
+    reader (`sidecars.spectra.read_vibration_result`) -- and the optical
+    calls' data file it cites (:func:`optical_data_of`): the data file read
+    through its reader, or from ``optical_bytes`` where the caller holds
+    them (an export, which copies what it read), and each file named with
+    its sha256.  ``result`` is the result file already read, where the
+    caller holds it.  The one door the load door, the export and
+    `postprocess` ask."""
     from ..persist import sha256_of, sha256_of_bytes
-    from ..sidecars.spectra import parse_spectra_json
+    from ..sidecars.spectra import read_vibration_result
     from .optical_data import read_optical_data
     path = Path(result_path)
     if result is None:
-        result = parse_spectra_json(path)
+        result = read_vibration_result(path)
     data = optical_data_of(path, result)
     if optical_bytes is None:
         optical, data_sha = read_optical_data(data), sha256_of(data)
@@ -550,6 +629,7 @@ def _view_vars():
     """The view's own numbers, on the root -- each the view's field its
     variable's key names (`ncdata.key_of`)."""
     from ..ncdata import Var
+    from .optical_data import SETTINGS as OPTICAL_SETTINGS
     return (
         Var("laser_nm", (), "given", "nm", "the laser's wavelength",
             "as asked"),
@@ -564,18 +644,51 @@ def _view_vars():
         Var("run_broaden_ev", (), "given", "eV", "the run's own width",
             "the optical deck's Optical.Broaden, the spectrum as SIESTA "
             "computed it"),
-        Var("delta_ang", (), "given", "angstrom",
-            "the displacement of the atom that moves most",
-            "each frame moves the mode's largest atom by delta: "
-            "dQ = delta / max_k |L_k|, max_k |L_k| the length of the largest atom's displacement vector"),
+        # δ AS THE OPTICAL CALLS' FILE DEFINES IT (`model/datafiles.md`
+        # § 9.4: "δ, as the optical calls'") -- one text for both files.
+        OPTICAL_SETTINGS["delta_ang"],
         Var("cell_volume_ang3", (), "derived", "angstrom^3",
             "the cell's volume V", "the reference structure's, in "
             "alpha = V/4pi (eps - 1)", key="cell_volume_a3"),
         Var("band_floor_ang4_per_amu", (), "given", "angstrom^4/amu",
             "the Raman channel's band floor",
             "at or below it the strongest mode sets no relative scale: "
-            "relative is NaN -- set on the Placzek activity's scale, which "
-            "runs above the strength R", key="band_floor_a4_amu"),
+            "relative is NaN, and every mode with a strength inactive -- set "
+            "on the Placzek activity's scale, which runs above the strength "
+            "R",
+            key="band_floor_a4_amu"),
+        # f AS THE OPTICAL CALLS' FILE DEFINES IT -- one text for both.
+        OPTICAL_SETTINGS["zero_point_fraction"],
+    )
+
+
+def _verdict_vars():
+    """``/verdict`` -- the cut each mode's verdict was given by, the one
+    relative rule's (`activity.channel_cut`), each the view's ``cut`` key."""
+    from ..ncdata import Var
+    return (
+        Var("cut_ang4_per_amu", (), "derived", "angstrom^4/amu", "the cut",
+            "a mode whose strength at the laser lies above it is "
+            "Raman-active; NaN with no real mode's strength",
+            key="cut.cut_a4_amu"),
+        Var("strongest_ang4_per_amu", (), "derived", "angstrom^4/amu",
+            "the strongest strength",
+            "the strongest strength at the laser among the modes whose "
+            "frequency is real -- the one the cut is a share of; NaN with "
+            "no real mode's strength",
+            key="cut.strongest_a4_amu"),
+        Var("widest_gap_decades", (), "derived", "1", "the widest gap",
+            "between neighbouring strengths at the laser on a log scale, in "
+            "decades -- stated beside the verdict, never deciding it; NaN "
+            "with fewer than two strengths above zero, no band, or no real "
+            "mode's strength",
+            key="cut.widest_gap_decades"),
+        Var("above_gap_ang4_per_amu", (), "derived", "angstrom^4/amu",
+            "the strength above the widest gap", "NaN alike",
+            key="cut.above_gap_a4_amu"),
+        Var("below_gap_ang4_per_amu", (), "derived", "angstrom^4/amu",
+            "the strength below the widest gap", "NaN alike",
+            key="cut.below_gap_a4_amu"),
     )
 
 
@@ -601,14 +714,13 @@ def _equilibrium_vars():
 
 def _mode_vars():
     from ..ncdata import Var, coordinate
+    from .optical_data import DQ_DEFINITION
     return (
         coordinate("mode"),
         Var("frequency_cm1", ("mode",), "given", "cm-1",
             "the mode's frequency", "the harmonic frequency"),
         Var("dq_amu12_ang", ("mode",), "given", "amu^1/2 angstrom",
-            "the displacement along the mode",
-            "dQ = delta / max_k |L_k|, max_k |L_k| the length of the largest atom's displacement vector: the atom that moves most "
-            "moves by delta"),
+            "the displacement along the mode", DQ_DEFINITION),
         Var("dalpha_dq_static_ang2_per_amu12", ("mode",), "derived",
             "angstrom^2/amu^1/2", "the polarizability's change, static",
             "[alpha(+dQ) - alpha(-dQ)] / 2dQ at zero frequency", key="dalpha_dq_static_a2_per_amu12"),
@@ -633,7 +745,17 @@ def _mode_vars():
             "the strength over the strongest mode's",
             "at the laser, over the strongest such strength among the modes "
             "whose frequency is real, not imaginary; NaN for every mode when "
-            "that strongest is at or below band_floor_ang4_per_amu"),
+            "that strongest is at or below band_floor_ang4_per_amu, or with "
+            "no real mode's strength"),
+        Var("largest_move_ang", ("mode",), "derived", "angstrom",
+            "how far its frames push its most-moving atom",
+            "dQ max_k |L_k|: delta for every mode under force_constant_step"),
+        Var("raman_active", ("mode",), "derived", "1",
+            "whether Raman-active",
+            "the verdict on the strength at the laser by the one relative "
+            "rule (engines/vibration.md 6.6), the cut in /verdict; -1 for a "
+            "mode with a side not done, and for every mode with no real "
+            "mode's strength to judge by", dtype="i1", flag=True),
         Var("state", ("mode",), "state", "", "the mode's state",
             "finished; or, a side not done, that side's state -- failed, "
             "not run, not done or not ended -- its numbers then the fill",
@@ -657,6 +779,11 @@ def raman_data_bytes(view: RamanView, *, label: str) -> Tuple[str, bytes]:
     name = f"{label}{RAMAN_FILE}"
     numbers = {**view.__dict__,
                "band_floor_a4_amu": CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU}
+    # THE STEP'S RULE AND ITS WORDS, texts the file states as attributes
+    # beside their numbers -- the rule as the optical calls' file states it
+    # (`optical_data.step_attrs`).
+    from .optical_data import step_attrs
+    texts = {**step_attrs(view.step), "step_words": view.step_words}
     with NC_LOCK:
         ds = in_memory(name)
         state(ds, title=WHAT, schema=RAMAN_SCHEMA,
@@ -669,7 +796,8 @@ def raman_data_bytes(view: RamanView, *, label: str) -> Tuple[str, bytes]:
             "direction": list(view.direction),
             "spins": list(view.spins),
             "run": view.run,
-            "derived_from": [dict(d) for d in view.derived_from]},
+            "derived_from": [dict(d) for d in view.derived_from],
+            **texts},
             RECORD_ATTRS))
         for g, vars_, title in (
                 (ds, _view_vars(), None),
@@ -680,6 +808,25 @@ def raman_data_bytes(view: RamanView, *, label: str) -> Tuple[str, bytes]:
             values = {v.name: empty(v, {}) for v in vars_}
             copy_stated(numbers, vars_, (), values)
             write_group(g, {}, vars_, values, title=title)
+        g = ds.createGroup("verdict")
+        # THE CUT'S WORDS, and the band the strengths hold with the rule's
+        # word for it -- the view's `band`, none where no strength was
+        # computed yet.
+        g.setncatts({"words": str(view.cut["words"]),
+                     **({} if view.band is None else {
+                         "found": str(view.band["found"]),
+                         "holds_a_band": int(view.band["holds_a_band"])})})
+        vars_ = _verdict_vars()
+        values = {v.name: empty(v, {}) for v in vars_}
+        copy_stated(numbers, vars_, (), values)
+        write_group(g, {}, vars_, values,
+                    title="the cut each mode's verdict was given by, and "
+                          "the sentence that says it, words; whether the "
+                          "strengths hold a band, holds_a_band, and what the "
+                          "widest gap among them is, found -- "
+                          f"{', '.join(FOUND_WORDS[:-1])} or "
+                          f"{FOUND_WORDS[-1]} -- neither where no strength "
+                          "was computed")
         g = ds.createGroup("modes")
         vars_ = _mode_vars()
         sizes = {"mode": len(view.modes)}
@@ -701,8 +848,9 @@ def read_raman_data(path) -> Dict[str, Any]:
     """``<label>.raman.nc`` back as data -- its attributes, its numbers,
     frame 0's alpha and each mode's row; a schema it does not read refused
     by name, with the way back: the view exported again."""
-    from ..ncdata import (checked, key_of, read_variables, unjson_attr,
-                          unnumber_attr)
+    from ..ncdata import (checked, key_of, put_at_key, read_variables,
+                          unflag, unjson_attr, unnumber_attr)
+    from .optical_data import step_of
     with checked(path, schemas=READABLE_RAMAN_SCHEMAS,
                  error=RamanDataUnreadable,
                  way="export the view again (jobset export)") as (ds, attrs):
@@ -710,12 +858,19 @@ def read_raman_data(path) -> Dict[str, Any]:
             "label": str(attrs.get("label", "")),
             **{k: unjson_attr(attrs[k]) for k in RECORD_ATTRS},
             **{k: str(attrs.get(k, "")) for k in (
-                "run", "engine_version", "molbuilder_version")}}
+                "run", "engine_version", "molbuilder_version",
+                "step_words")}}
         for g, vars_ in ((ds, _view_vars()),
-                         (ds["equilibrium"], _equilibrium_vars())):
+                         (ds["equilibrium"], _equilibrium_vars()),
+                         (ds["verdict"], _verdict_vars())):
             held = read_variables(g)
-            out.update({key_of(v): unnumber_attr(held[v.name]["data"])
-                        for v in vars_})
+            for v in vars_:
+                put_at_key(out, v, unnumber_attr(held[v.name]["data"]))
+        va = {k: ds["verdict"].getncattr(k) for k in ds["verdict"].ncattrs()}
+        out["cut"]["words"] = str(va["words"])
+        out["band"] = ({"holds_a_band": bool(int(va["holds_a_band"])),
+                        "found": str(va["found"])} if "found" in va else None)
+        out["step"] = step_of(attrs, out["step"]["zero_point_fraction"])
         mv = read_variables(ds["modes"])
         rows: List[Dict[str, Any]] = []
         for k in range(int(mv["mode"]["data"].shape[0])):
@@ -723,6 +878,7 @@ def read_raman_data(path) -> Dict[str, Any]:
                 "mode": int(mv["mode"]["data"][k]),
                 **{key_of(v): unnumber_attr(mv[v.name]["data"][k])
                    for v in _mode_numbers()},
+                "raman_active": unflag(mv["raman_active"]["data"][k]),
                 "state": str(mv["state"]["data"][k]),
                 "why": str(mv["why"]["data"][k])})
         out["modes"] = rows
@@ -737,4 +893,4 @@ __all__ = ["ASK_KEYS", "RAMAN_SCHEMA", "READABLE_RAMAN_SCHEMAS", "RamanError",
            "photon_energy_ev", "polarizability_a3", "raman_data_bytes",
            "require_optical_route",
            "raman_view", "raman_view_of", "read_ask", "read_raman_data",
-           "run_broaden_ev"]
+           "run_broaden_ev", "step_words_of"]

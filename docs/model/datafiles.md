@@ -53,12 +53,12 @@ by a second reader: it is that composition on its grid, for analysis.
 | file | what it is | written by | schema | its chapter · its names |
 |---|---|---|---|---|
 | `<label>.transport.nc` | every result of a transport calculation, in groups: the junction, each stage, each point and its device run, and the summary across the points | `jobset summarize task`; an export composes the same file | `molbuilder/transport-data@14` | `engines/transport.md` § 2a.12 · § 9.1 |
-| `<label>.spectra.nc` | a vibration result, beside its JSON — the same payload, tied by the JSON's sha256 | the result's one writer, at every write on both engines | `molbuilder/spectra-data@13`; `@12` read with no force constants, `@11` likewise where it holds no probe, any other refused | `engines/vibration.md` § 6.10, *The data file* · § 9.2 |
+| `<label>.spectra.nc` | a vibration result, beside its JSON — the same payload, tied by the JSON's sha256 | the result's one writer, at every write on both engines | `molbuilder/spectra-data@14`; `@13`, `@12` and `@11` read as `engines/vibration.md` § 6.1 and § 6.10.5 say, any other refused | `engines/vibration.md` § 6.10, *The data file* · § 9.2 |
 | `<label>.TBT.digest.nc` (`.TBT_UP` / `.TBT_DN`) | a TBtrans data file's DOS per orbital, k-averaged once and kept | the reading of the `.TBT.nc` beside it | `molbuilder/tbt-digest@5` | `model/parse.md` § 5e · § 9.6 |
-| `<label>.optical.nc` | a SIESTA vibration's optical calls — each frame's ε₂ on the photon energies, its mode, side and geometry, the settings the calls read: the record of the Raman phase so far | the run's own record steps — the force constants', every frame pending, then each optical call's — and its finish | `molbuilder/optical-data@5`, any other refused | `engines/vibration.md` § 5.11 § 8 · § 9.3 |
+| `<label>.optical.nc` | a SIESTA vibration's optical calls — each frame's ε₂ on the photon energies, its mode, side and geometry, the settings the calls read — the Raman step among them: the record of the Raman phase so far | the run's own record steps — the force constants', every frame pending, then each optical call's — and its finish | `molbuilder/optical-data@6`; `@5` read as `engines/vibration.md` § 6.1 says, any other refused | `engines/vibration.md` § 5.11 § 8 · § 9.3 |
 | `<label>.optimization.nc` · `<label>.steps.nc` | a calculation's runs and their steps (§ 9.5): every step its runs finished on one grid — each atom's position and force, its charges where the run printed them, the energy, the stress, the largest force — each step's SCF cycles, and each run's own record: whether it converged, how it ended; an optimization's data file, and a vibration's runs beside its own data files | an export alone (`stepsdata`, through `optimization.export` and `spectra.export`), never into the calculation | `molbuilder/run-steps@1` | `engines/optimization-postprocessing.md` § 6, `engines/vibration-postprocessing.md` § 1 · § 9.5 |
 | `<label>.<chart>.nc` | what one chart on the Results page draws, as drawn: each curve of each tag, the thresholds, what the person had chosen | an export alone (`chartdata`, `POST /api/export/chart`), never into the calculation | `molbuilder/chart-data@1` | `web/results.md` § 1.2 · § 9.7 |
-| `<label>.raman.nc` | a SIESTA vibration's Raman view at the laser and width a person named — per picked mode `∂α/∂Q` and the strength, at the laser and static, and the equilibrium `α`; what it was derived from by name and sha256 — the result, `<label>.spectra.json`, and the optical calls' data file | an export alone (`spectra.export`), never into the calculation | `molbuilder/raman-view@4` | `engines/vibration.md` § 5.11 § 10 · § 9.4 |
+| `<label>.raman.nc` | a SIESTA vibration's Raman view at the laser and width a person named — per picked mode `∂α/∂Q` and the strength, at the laser and static, its push and its verdict, the cut and the Raman step, and the equilibrium `α`; what it was derived from by name and sha256 — the result, `<label>.spectra.json`, and the optical calls' data file | an export alone (`spectra.export`), never into the calculation | `molbuilder/raman-view@5` | `engines/vibration.md` § 5.11 § 10 · § 9.4 |
 
 **An engine's NetCDF files molbuilder reads** come through the same door
 (§ 4): TBtrans's `<label>.TBT.nc` (through sisl, `sile=True`) and SIESTA's
@@ -288,8 +288,8 @@ naming this section — in every file, every group, the root's included.
    every row for a concept already named. Until then the writer refuses it.
 5. **A row is never renamed in place.** Renaming an axis is a new `schema`
    of every file that uses it, and every reader reads its own schema — and
-   an older one only where it translates it (the vibration result's `@12`,
-   and its `@11` with no probe, § 9.2): a file of another is refused by its version
+   an older one only where it translates it (§ 9.2 and § 9.3 name each): a
+   file of another is refused by its version
    (§ 3a), naming both and the way on, and its reader asks only for the names its schema writes. A file
    refused is written again by its command — the vibration result's and the
    optical calls', which a run wrote, by running the vibration again; a kept
@@ -302,6 +302,7 @@ naming this section — in every file, every group, the root's included.
 | `free_atom` | the atoms a vibration moves | their atom indices, from 0 | 1 | vibration |
 | `force_free_atom` | the atoms a vibration moves, as the atoms a force acts on — the force constants' columns, whose rows are `free_atom` (from `spectra-data@13`) | their atom indices, from 0 | 1 | vibration |
 | `force_xyz` | a Cartesian component of that force — the force constants' columns, whose rows are `xyz` (from `spectra-data@13`) | `x`, `y`, `z` | — | vibration |
+| `field_xyz` | a Cartesian component of the field a polarizability answers — its columns, whose rows are `xyz` (from `spectra-data@14`) | `x`, `y`, `z` | — | vibration |
 | `device_atom` | the atoms of TranSIESTA's device region | their atom indices, from 0 | 1 | digest |
 | `atom_bound` | each atom's first orbital, and one past the last | from 0 to the atom count | 1 | digest |
 | `device_orbital` | the device region's orbitals, one DOS column each | each orbital's index in the geometry, from 0; its atom beside it (`device_orbital_atom`) | 1 | digest |
@@ -488,9 +489,8 @@ takes a group's attributes whole, as the vibration result's does;
 and the Raman view's do).
 
 Each file moves its schema with this, and its reader reads that one schema
-— and an older one only where it translates it, the vibration result's
-`@12` read as `@13` with no force constants, and its `@11` likewise where it
-holds no probe (§ 9.2): the vibration result's and the
+— and an older one only where it translates it (§ 9.2 and § 9.3 name each,
+and the doors that translate): the vibration result's and the
 optical calls', which a run wrote, are otherwise refused by version and made
 again by running the vibration again; the
 transport and steps files and the Raman view, which an export or
@@ -1146,11 +1146,20 @@ Every raw variable here is *from the device point's SIESTA output*.
 The vibration result as data — the same payload as `<label>.spectra.json`
 beside it, tied to it by that JSON's sha256 (`json_sha256`). Written by the
 job at every write of the result, on both engines (the result's one writer,
-`write_spectra_payload`); schema `molbuilder/spectra-data@13`, the one its
-reader reads — and `@12`, read as `@13` with no force constants, and `@11`
-likewise where its probe group holds no mode
-(§ 1; [`engines/vibration.md`](?doc=engines/vibration.md) § 6.10.5). The science is [`engines/vibration.md`](?doc=engines/vibration.md)
-§ 4 (PySCF) and § 5 (SIESTA); the result's keys, § 6.2–6.6.
+`write_spectra_payload`); schema `molbuilder/spectra-data@14`, the one its
+writer writes — and `@13`, `@12` and `@11`, each read as its result's
+version is ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.1,
+§ 6.10.5) — read so by the typed doors (`sidecars.spectra.read_vibration_result`,
+`postprocess.vibration`, the views and the load door), while
+`postprocess.read_spectra_data` hands an older file's payload back as
+written, its schema and its keys its version's. The science is [`engines/vibration.md`](?doc=engines/vibration.md)
+§ 4 (PySCF) and § 5 (SIESTA); the result's keys, § 6.2–6.6. From `@14` the
+record `optical` states the Raman step, `step` `{rule,
+zero_point_fraction}`; `raman_fd_step_ang` is NaN on SIESTA under the
+zero-point fraction; and `/equilibrium` holds PySCF's static polarizability
+at the run's geometry, `polarizability_ang3`, where its Raman ran
+([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6, the outside
+check's door; the user, 2026-11-29).
 
 ```text
 /                              the result's scalar blocks; four numbers
@@ -1169,7 +1178,7 @@ likewise where its probe group holds no mode
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
 | `ir_fd_step_ang` | — | given | angstrom | the infrared's finite-difference step: each free atom moved by it either way, where the dipole's derivatives were taken by difference ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6); NaN otherwise |
-| `raman_fd_step_ang` | — | given | angstrom | the Raman's finite-difference step — the step the polarizability's derivatives were taken over, where they were taken by difference (on SIESTA the optical calls' δ); NaN otherwise |
+| `raman_fd_step_ang` | — | given | angstrom | the Raman's finite-difference step — the one step the polarizability's derivatives were taken over, where they were taken by difference (on SIESTA the optical calls' δ under the force-constant displacement); NaN otherwise, and on SIESTA under the zero-point fraction, each mode's step its own δQ (`optical`'s `step`) |
 | `relaxation_max_force_eh_per_bohr` | — | raw | Eh/bohr | the largest absolute Cartesian force component on a free atom at the geometry the Hessian is taken at — the force the relaxation is judged by ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.3) — *from the engine's forces at that geometry* · *the record's key* `max_force_eh_bohr` |
 | `relaxation_max_force_all_atoms_eh_per_bohr` | — | raw | Eh/bohr | the same over every atom, held atoms included — *from the engine's forces at that geometry* · *the record's key* `max_force_all_atoms_eh_bohr` |
 
@@ -1188,7 +1197,7 @@ A key is written where the result states it.
 | `config` | **record**: how it was computed — PySCF's description config; on SIESTA the engine, the kind, the stage and the force-constant deck: its name and sha256, every keyword and block it states but the geometry, and each species' pseudopotential by name and sha256 ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2) |
 | `engine_metadata` | **record**: the engine's own facts — `{}` on PySCF; on SIESTA `fc_file`, `fc_displacement_ang`, `fc_range_engine_1based` (SIESTA's numbering, from 1), `fc_asymmetry_max_ev_ang2`, `reference_force_criterion_ev_ang` ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2) |
 | `runtime_info` | **record**: PySCF's CPU, threads and GPU — never the machine's name; one written before states a `hostname`, read as before ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2) |
-| `optical` | **record**: the optical calls' citation — their data file (9.3) and its sha256, the light's direction, δ, the selection asked and applied, frame 0's state and each mode's frequency, δQ and its two sides' states ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2); null on PySCF and where no optical call was planned |
+| `optical` | **record**: the optical calls' citation — their data file (9.3) and its sha256, the light's direction, δ, the Raman step `step` `{rule, zero_point_fraction}` (from `@14`), the selection asked and applied, frame 0's state and each mode's frequency, δQ and its two sides' states ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2); null on PySCF and where no optical call was planned |
 | `phase_frequencies` · `phase_relaxation` · `phase_raman` · `phase_ir` · `phase_es` | each phase's state: `empty`, `running`, `complete` or `not requested` ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9) |
 | `ir_route` | the route the IR strengths came by: `analytic`, `finite-difference`, `charges` (SIESTA: from the stored charges) or `none` |
 | `raman_route` | the route the Raman came by: `finite-difference`, `optical` (SIESTA: its optical calls, the strength a view, 9.4) or `none` |
@@ -1221,6 +1230,8 @@ and no HOMO.
 | `mo` | mo | coordinate | 1 | a molecular orbital, by its index from 0, in ascending energy |
 | `total_energy_eh` | — | raw | Eh | the SCF energy E_SCF at the equilibrium geometry; NaN where the engine reports none, and the orbital energies with it — *from the equilibrium SCF* · *the record's key* `scf_energy_eh` |
 | `mo_energy_eh` | mo | raw | Eh | every molecular orbital's energy at the equilibrium SCF, ascending — *from the equilibrium SCF* · *the record's key* `mo_energies_eh` |
+| `xyz` · `field_xyz` | xyz · field_xyz | coordinate | — | 9.0.4 — the induced dipole's Cartesian component, and the field's: the polarizability's rows and columns (from `@14`) |
+| `polarizability_ang3` | xyz, field_xyz | raw | angstrom^3 | the static polarizability α_ij at the run's geometry — the dipole induced along i by a unit static field along j, a polarizability volume — PySCF's coupled-perturbed one, where its Raman ran ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6); NaN otherwise, and in a file before `@14` no such variable — *from PySCF's polarizability at the equilibrium* (from `@14`) |
 
 | attribute | what it says |
 |---|---|
@@ -1374,7 +1385,7 @@ on the photon energies, its mode, side and geometry, its state and SCF facts,
 and the settings the calls read. Written at the run's root by the run's own
 record steps — the force constants' (every frame pending), each optical
 call's, and the finish — and rewritten as each call ends; cited by the result's
-`optical` (9.2). Schema `molbuilder/optical-data@5`, the one its reader reads (§ 1). The science: [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11
+`optical` (9.2). Schema `molbuilder/optical-data@6`, the one its writer writes, and `@5`, read as [`engines/vibration.md`](?doc=engines/vibration.md) § 6.1 says (§ 1). The science: [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11
 § 8, [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 3.
 
 #### `/`
@@ -1390,11 +1401,13 @@ No variable.
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
-| `delta_ang` | — | given | angstrom | δ: how far each displaced frame moves the mode's most-moving atom — dQ = δ / max_k \|L_k\|, max_k \|L_k\| the length of the largest atom's displacement vector in the mode ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 3) |
+| `delta_ang` | — | given | angstrom | δ, the force-constant run's step, from its `.FC` header: the move it gave each free atom; where a frame's dQ is taken by it, `dq_amu12_ang`'s row says (below) |
+| `zero_point_fraction` | — | given | 1 | f under the Raman step `zero_point_fraction`: each mode's frames pushed by dQ = f Q_zp, Q_zp its zero-point amplitude; NaN under `force_constant_step` (from `@6`) · *the record's key* `step.zero_point_fraction` |
 
 | attribute | what it says |
 |---|---|
 | `title` | *what the optical calls were asked …* |
+| `step_rule` | the Raman step's rule as the run applied it — `force_constant_step` or `zero_point_fraction`, the catalogue's *Raman step* (from `@6`) |
 | `keywords` | **record**: every optical keyword (`OpticalCalculation`, `Optical.*`) as the deck wrote it |
 | `direction` | **record**: the light's polarization direction, three Cartesian components (`Optical.Vector`) |
 | `selection` | **record**: the modes asked (`asked`: `all`, or a frequency `range` and its bounds) and applied (`applied`: their 1-based indices) |
@@ -1419,7 +1432,7 @@ order, with the result's masses.
 | `mode` | frame | given | 1 | the mode the frame is displaced along, by its 1-based index in the result; `−1` at frame 0 |
 | `frequency_cm1` | frame | given | cm-1 | that mode's harmonic frequency; NaN at frame 0 |
 | `side` | frame | given | 1 | +1 or −1, the side of the displacement along the mode; 0 at frame 0 |
-| `dq_amu12_ang` | frame | given | amu^1/2 angstrom | the displacement along the mode in mass-weighted coordinates, dQ = δ / max_k \|L_k\| — the most-moving atom moves by δ; NaN at frame 0 |
+| `dq_amu12_ang` | frame | given | amu^1/2 angstrom | the displacement along the mode in mass-weighted coordinates, by `/settings`' Raman step: dQ = δ / max_k \|L_k\| under `force_constant_step` — the most-moving atom moves by δ — and f Q_zp under `zero_point_fraction`, δ / max_k \|L_k\| for an imaginary mode, which has no Q_zp; NaN at frame 0 |
 | `position_ang` | frame, atom, xyz | raw | angstrom | the geometry the call computed at, in the user order; NaN for a call that wrote none — *from the call's output, `<label>_<stage>.out`* |
 | `state` | frame | state | — | the call's state by the run's one done rule: `finished`; `not done` — it ran to its end and is not done; `failed` — it ran and ended with an error; `not run` — its run's walk ended before starting it; `pending` — not run yet, its row the fill |
 | `computed_in` | frame | state | — | the run that computed the call, its folder below the calculation — this run's, or the one a warm launch took it over from; empty while pending |
@@ -1447,7 +1460,7 @@ optical calls' ε₂ (9.3), independent states, no local field; a strength, not
 an intensity (no laser-frequency or temperature factor). The `title` says the
 derivation step by step. Written only by an export (`spectra.export`,
 `jobset export … --laser-nm`), never into the calculation; schema
-`molbuilder/raman-view@4`, any other refused — export the view again. The
+`molbuilder/raman-view@5`, any other refused — export the view again. The
 science: [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 10,
 [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 3.2a.
 
@@ -1461,7 +1474,8 @@ science: [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 10,
 | `run_broaden_ev` | — | given | eV | the run's own width, the optical deck's `Optical.Broaden` — the spectrum as SIESTA computed it |
 | `delta_ang` | — | given | angstrom | δ, as the optical calls' (9.3 `/settings`) |
 | `cell_volume_ang3` | — | derived | angstrom^3 | V, the reference structure's cell volume, in α = V/4π (ε − 1) · *the record's key* `cell_volume_a3` |
-| `band_floor_ang4_per_amu` | — | given | angstrom^4/amu | the Raman channel's band floor: where the strongest mode's strength is at or below it there is no band, and `relative` is NaN for every mode — set on the Placzek activity's scale, which runs above R · *the record's key* `band_floor_a4_amu` |
+| `band_floor_ang4_per_amu` | — | given | angstrom^4/amu | the Raman channel's band floor: where the strongest mode's strength is at or below it there is no band, `relative` is NaN and every mode with a strength inactive — set on the Placzek activity's scale, which runs above R · *the record's key* `band_floor_a4_amu` |
+| `zero_point_fraction` | — | given | 1 | f under the Raman step `zero_point_fraction`, as the optical calls' (9.3 `/settings`); NaN under `force_constant_step` (from `@5`) · *the record's key* `step.zero_point_fraction` |
 
 | attribute | what it says |
 |---|---|
@@ -1470,6 +1484,7 @@ science: [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 10,
 | `direction` | **record**: the light's direction, three Cartesian components |
 | `spins` | **record**: the spin channels summed |
 | `derived_from` | **record**: each file it was derived from, by name and sha256 |
+| `step_rule` · `step_words` | the Raman step the calls were pushed by — `force_constant_step` or `zero_point_fraction` — and in words, *the force-constant displacement, 0.02117 Å for each mode's most-moving atom* or *half of each mode's zero-point width*, an imaginary mode under the second named as taking the first (from `@5`) |
 
 #### `/equilibrium` — frame 0's polarizability
 
@@ -1478,6 +1493,26 @@ science: [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 10,
 | `alpha_static_ang3` | — | derived | angstrom^3 | frame 0's polarizability, static: V/4π (ε₁ − 1) at zero frequency for light along `direction`, ε₁ by Kramers–Kronig over the stored spectrum, cut at its highest energy · *the record's key* `alpha_static_a3` |
 | `alpha_laser_real_ang3` | — | derived | angstrom^3 | its real part at the laser: V/4π (ε₁ − 1) at the laser's frequency · *the record's key* `alpha_laser_real_a3` |
 | `alpha_laser_imag_ang3` | — | derived | angstrom^3 | its imaginary part at the laser: V/4π ε₂ — zero off any electronic transition · *the record's key* `alpha_laser_imag_a3` |
+
+#### `/verdict` — the cut each mode's verdict was given by (from `@5`)
+
+The one rule's (`spectra.activity.channel_cut`,
+[`engines/vibration.md`](?doc=engines/vibration.md) § 6.6), on the strengths
+at the laser of the modes whose two sides are done, and the widest gap among
+them, stated beside it.
+
+| name | over | kind | units | what it is |
+|---|---|---|---|---|
+| `cut_ang4_per_amu` | — | derived | angstrom^4/amu | the cut: a mode whose strength at the laser lies above it is Raman-active — under no band, the band floor · *the record's key* `cut.cut_a4_amu` |
+| `strongest_ang4_per_amu` | — | derived | angstrom^4/amu | the strongest strength at the laser among the modes whose frequency is real — the one the cut is a share of · *the record's key* `cut.strongest_a4_amu` |
+| `widest_gap_decades` | — | derived | 1 | the widest gap between neighbouring strengths on a log scale, in decades — stated beside the verdict, never deciding it; NaN with fewer than two strengths above zero, no band, or no real mode's strength · *the record's key* `cut.widest_gap_decades` |
+| `above_gap_ang4_per_amu` · `below_gap_ang4_per_amu` | — | derived | angstrom^4/amu | the two strengths that gap lies between; NaN alike · *the record's keys* `cut.above_gap_a4_amu`, `cut.below_gap_a4_amu` |
+
+| attribute | what it says |
+|---|---|
+| `title` | *the cut each mode's verdict was given by, and the sentence that says it, words; whether the strengths hold a band …* |
+| `words` | the cut and the widest gap in the sentence the page shows, as the load door serves it (`activity.cut_words`) · *the record's key* `cut.words` |
+| `holds_a_band` · `found` | the view's `band` (`activity.ChannelCut.band`): whether the strengths hold a band, `1` or `0`, and the rule's word, one of `activity.FOUND_WORDS` as [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6 names them — under `no real strength` the cut and the strongest NaN, every verdict `−1`; neither stated while no strength is computed (`band` `null`) |
 
 #### `/modes` — each picked mode
 
@@ -1492,7 +1527,9 @@ science: [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 10,
 | `dalpha_dq_laser_imag_ang2_per_amu12` | mode | derived | angstrom^2/amu^1/2 | the polarizability's change along the mode at the laser, its imaginary part: [α₂(+δQ) − α₂(−δQ)] / 2δQ, α₂ = V/4π ε₂ — zero off any electronic transition · *the record's key* `dalpha_dq_laser_imag_a2_per_amu12` |
 | `strength_static_ang4_per_amu` | mode | derived | angstrom^4/amu | R = (∂α/∂Q)² at zero frequency, light along `direction` · *the record's key* `strength_static_a4_amu` |
 | `strength_laser_ang4_per_amu` | mode | derived | angstrom^4/amu | R = \|∂α/∂Q\|² = real² + imaginary² at the laser · *the record's key* `strength_laser_a4_amu` |
-| `relative` | mode | derived | 1 | the strength at the laser over the strongest such strength among the modes whose frequency is real (not imaginary); NaN for every mode when that strongest is at or below `band_floor_ang4_per_amu` |
+| `relative` | mode | derived | 1 | the strength at the laser over the strongest such strength among the modes whose frequency is real (not imaginary); NaN for every mode when that strongest is at or below `band_floor_ang4_per_amu`, or with no real mode's strength |
+| `largest_move_ang` | mode | derived | angstrom | how far the mode's two frames push its most-moving atom, dQ max_k \|L_k\| — δ for every mode under `force_constant_step` (from `@5`) |
+| `raman_active` | mode | derived | 1 | **flag**: the verdict on the strength at the laser by the one relative rule, the cut in `/verdict`; `−1` for a mode with a side not done, and for every mode with no real mode's strength to judge by (from `@5`) |
 | `state` | mode | state | — | `finished`, or — a side not done — `not ended`, `failed`, `not run` or `not done`; its numbers then the fill |
 | `why` | mode | state | — | the side not done and its state (*the +δQ side failed*); empty when finished |
 

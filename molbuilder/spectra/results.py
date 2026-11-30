@@ -53,15 +53,17 @@ import numpy as np
 # TWO WAYS, because this module travels beside the SIESTA finish and the PySCF
 # script (`runwrap.members`).
 try:                                        # inside molbuilder
-    from .derived import (THERMAL_KEY, disagreements, free_masses_of,
-                          modes_disagreements, stated_temperatures,
-                          thermal_block, with_derived)
+    from .derived import (THERMAL_KEY, activity_classes, disagreements,
+                          free_masses_of, modes_disagreements,
+                          stated_temperatures, thermal_block, with_derived)
     from .normal_modes import mode_temperatures
     from .result_keys import (CHARGE_STEP_KEYS, EQUILIBRIUM_KEYS, ES_KEYS,
                               FORCE_CONSTANTS_KEY, MODE_KEYS,
                               OLD_PROBE_WORDS, OPTICAL_KEYS,
-                              OPTICAL_MODE_KEYS, PARTIAL_CHARGES_KEYS,
-                              RESULT_KEYS)
+                              OPTICAL_MODE_KEYS, OPTICAL_STEP_KEYS,
+                              PARTIAL_CHARGES_KEYS, RESULT_KEYS)
+    from ..vibration import (RAMAN_STEP_FORCE_CONSTANT, RAMAN_STEPS,
+                             STEP_BEFORE_THE_CHOICE)
     from ..atom_permutation import MAP_KEY
     from ..persist import LATER_WAY, check_keys
     from ..structure import Structure as _Structure
@@ -71,13 +73,15 @@ try:                                        # inside molbuilder
     from ..parse.engines._run_ending import FAILED, NOT_DONE, NOT_RUN
 except ImportError:                         # beside a job, in a bundle
     from derived import (  # type: ignore[no-redef]
-        THERMAL_KEY, disagreements, free_masses_of, modes_disagreements,
-        stated_temperatures, thermal_block, with_derived)
+        THERMAL_KEY, activity_classes, disagreements, free_masses_of,
+        modes_disagreements, stated_temperatures, thermal_block, with_derived)
     from normal_modes import mode_temperatures  # type: ignore[no-redef]
     from result_keys import (  # type: ignore[no-redef]
         CHARGE_STEP_KEYS, EQUILIBRIUM_KEYS, ES_KEYS, FORCE_CONSTANTS_KEY,
         MODE_KEYS, OLD_PROBE_WORDS, OPTICAL_KEYS, OPTICAL_MODE_KEYS,
-        PARTIAL_CHARGES_KEYS, RESULT_KEYS)
+        OPTICAL_STEP_KEYS, PARTIAL_CHARGES_KEYS, RESULT_KEYS)
+    from vibration import (  # type: ignore[no-redef]
+        RAMAN_STEP_FORCE_CONSTANT, RAMAN_STEPS, STEP_BEFORE_THE_CHOICE)
     from atom_permutation import MAP_KEY  # type: ignore[no-redef]
     from persist import LATER_WAY, check_keys  # type: ignore[no-redef]
     from structure import Structure as _Structure  # type: ignore[no-redef]
@@ -88,15 +92,20 @@ except ImportError:                         # beside a job, in a bundle
 
 
 #: THE ON-DISK JSON SHAPE'S VERSION, moved when the shape changes -- each
-#: version's change is `engines/vibration.md` § 6.1's table.  17: the force
-#: constants, `hessian_eh_per_bohr2` -- the free-free block each route handed
-#: the one harmonic path -- the modes checked against it on read.
-SCHEMA_VERSION = 17
-#: THE OLDER VERSIONS READ, TRANSLATED (:func:`translated`): 16 (2.89.0 --
+#: version's change is `engines/vibration.md` § 6.1's table.  18: the Raman
+#: step, `optical.step` -- the rule each optical call's δQ was taken by --
+#: PySCF's static polarizability at the run's geometry,
+#: `equilibrium.polarizability_ang3`, and the activity classes by a share
+#: of the strongest real mode's strength (`spectra.activity`).
+SCHEMA_VERSION = 18
+#: THE OLDER VERSIONS READ, TRANSLATED (:func:`translated`): 17 (2.91.0) is
+#: 18 before the Raman step was a choice -- its optical calls taken by the
+#: force-constant displacement, the only rule there was; 16 (2.89.0 --
 #: 2.90.1) is 17 with no force constants stored (the user, 2026-11-28: "Read
 #: them, isotopes refused"); 15, which 2.79.0 first wrote (2026-11-23), is
 #: 16 with another number wherever no mode holds a probe (the user,
 #: 2026-11-27: "Read those without an old probe").
+BEFORE_RAMAN_STEP_VERSION = 17
 WITHOUT_FORCE_CONSTANTS_VERSION = 16
 #: 15 is set apart by its probe: the fixed push before 2.89.0
 #: (:data:`result_keys.OLD_PROBE_WORDS`), refused where a mode holds one.
@@ -108,10 +117,12 @@ SCHEMA_WRITTEN_SINCE = "2.79.0 (2026-11-23)"
 #: ones it translates -- a result of any other is refused and the vibration
 #: run again (the user's decisions, 2026-11-26, 2026-11-27 and 2026-11-28).
 READABLE_SCHEMA_VERSIONS = frozenset({SCHEMA_VERSION,
+                                      BEFORE_RAMAN_STEP_VERSION,
                                       WITHOUT_FORCE_CONSTANTS_VERSION,
                                       OLD_PROBE_VERSION})
 #: WHAT THIS MOLBUILDER READS, in a refusal's words.
-_READS = (f"this molbuilder reads schema {SCHEMA_VERSION} and "
+_READS = (f"this molbuilder reads schema {SCHEMA_VERSION}, "
+          f"{BEFORE_RAMAN_STEP_VERSION} and "
           f"{WITHOUT_FORCE_CONSTANTS_VERSION}, and {OLD_PROBE_VERSION} "
           f"without a probe")
 
@@ -144,11 +155,16 @@ def readable_version(actual: Any) -> int:
 def translated(d: Mapping[str, Any]) -> Dict[str, Any]:
     """THE RESULT AT THE VERSION THIS MOLBUILDER WRITES -- the one rule of
     what an older file reads as (`engines/vibration.md` § 6.1): a version
-    :func:`readable_version` refuses, refused; a schema-16 file read as 17
-    with no force constants stored (``null``), its other keys as written; a
-    schema-15 file whose every mode states no probe read the same; one
-    whose modes hold the fixed push of the probe before 2.89.0 refused by
-    name -- :class:`ValueError` in a person's words."""
+    :func:`readable_version` refuses, refused; a schema-17 file read as 18,
+    its optical calls' Raman step, where it cites any, the force-constant
+    displacement (`vibration.STEP_BEFORE_THE_CHOICE`), and its modes' activity
+    classes -- the widest-gap rule's -- derived again by this schema's
+    rule from their own stored strengths, as every older file's
+    are (`engines/vibration.md` § 6.6); a schema-16 file read as
+    17 is, with no force constants stored (``null``), its other keys as
+    written; a schema-15 file whose every mode states no probe read the
+    same; one whose modes hold the fixed push of the probe before 2.89.0
+    refused by name -- :class:`ValueError` in a person's words."""
     version = readable_version(d.get("schema_version"))
     if version == SCHEMA_VERSION:
         return dict(d)
@@ -160,7 +176,18 @@ def translated(d: Mapping[str, Any]) -> Dict[str, Any]:
             raise ValueError(f"the result is schema {version}, its modes "
                              f"{probed} probed: {OLD_PROBE_WORDS} -- run the "
                              f"vibration again")
-    return {**d, "schema_version": SCHEMA_VERSION, FORCE_CONSTANTS_KEY: None}
+    out = {**d, "schema_version": SCHEMA_VERSION}
+    if version < BEFORE_RAMAN_STEP_VERSION:
+        out[FORCE_CONSTANTS_KEY] = None
+    if isinstance(d.get("optical"), Mapping):
+        out["optical"] = {**d["optical"], "step": dict(STEP_BEFORE_THE_CHOICE)}
+    # THE ACTIVITY CLASSES BY THIS SCHEMA'S RULE: the stored strengths' own
+    # function, so derived again from them -- nothing else of the file is.
+    modes = d.get("modes")
+    if isinstance(modes, list) and all(isinstance(m, Mapping) for m in modes):
+        out["modes"] = [{**m, **f}
+                        for m, f in zip(modes, activity_classes(modes))]
+    return out
 
 
 # Phase status vocabulary -- per-layer flag carried on
@@ -337,6 +364,8 @@ def checked_optical(block: Mapping[str, Any]) -> Dict[str, Any]:
     (`engines/vibration.md` § 6.2): ``data_file`` the optical calls' data
     file's name, ``data_sha256`` its bytes' (``None`` before it exists),
     ``direction`` the light's three components, ``displacement_ang`` ``δ``,
+    ``step`` the Raman step ``{rule, zero_point_fraction}`` (v18: the rule
+    each mode's ``δQ`` was taken by, and ``f`` under the zero-point one),
     ``selection`` as asked and as applied, ``reference`` frame 0's state,
     and ``modes`` -- one row per mode the selection applied, ``{mode,
     frequency_cm1, dq_amu12_ang, plus, minus}``, each side's state.  A key
@@ -350,6 +379,17 @@ def checked_optical(block: Mapping[str, Any]) -> Dict[str, Any]:
     if block.get("displacement_ang") is None:
         raise ValueError(f"{where} states no displacement_ang -- the "
                          f"force constants' step the frames were moved by")
+    step = block.get("step")
+    if not isinstance(step, Mapping):
+        raise ValueError(f"{where}.step is the Raman step {{rule, "
+                         f"zero_point_fraction}}, not {step!r}")
+    check_keys(f"{where}.step", step, sorted(OPTICAL_STEP_KEYS))
+    fraction = step.get("zero_point_fraction")
+    if step.get("rule") not in RAMAN_STEPS or (
+            (fraction is not None) != (step["rule"] != RAMAN_STEP_FORCE_CONSTANT)):
+        raise ValueError(f"{where}.step: the rule is one of "
+                         f"{', '.join(RAMAN_STEPS)}, with a zero-point "
+                         f"fraction under the second alone -- not {step!r}")
     direction = [float(x) for x in block.get("direction") or ()]
     if len(direction) != 3:
         raise ValueError(f"{where}.direction is three components, not "
@@ -366,6 +406,9 @@ def checked_optical(block: Mapping[str, Any]) -> Dict[str, Any]:
                             else str(block["data_sha256"])),
             "direction": direction,
             "displacement_ang": float(block["displacement_ang"]),
+            "step": {"rule": str(step["rule"]),
+                     "zero_point_fraction": (None if fraction is None
+                                             else float(fraction))},
             "selection": (None if block.get("selection") is None
                           else dict(block["selection"])),
             "reference": str(block["reference"]),
@@ -720,14 +763,18 @@ def _stated_mode_temperatures(d: Mapping[str, Any]) -> Optional[List[float]]:
 
 
 def equilibrium_block(scf_energy_eh, mo_energies_eh, homo_idx,
-                      masses_amu=None) -> Dict[str, Any]:
+                      masses_amu=None,
+                      polarizability_ang3=None) -> Dict[str, Any]:
     """The result's equilibrium block (`engines/vibration.md` § 6.2): its
-    energy subgroup, which travels whole or not at all, and the masses the
-    modes are weighted by, beside the structure -- stated where they are
-    known."""
+    energy subgroup, which travels whole or not at all, the masses the
+    modes are weighted by, beside the structure, and the static
+    polarizability at the run's geometry -- PySCF's, where its Raman ran
+    (v18, § 4.6), a 3x3 tensor in Å³ -- each stated where it is known."""
     return {"scf_energy_eh": scf_energy_eh, "mo_energies_eh": mo_energies_eh,
             "homo_idx": homo_idx,
-            **({"masses_amu": masses_amu} if masses_amu is not None else {})}
+            **({"masses_amu": masses_amu} if masses_amu is not None else {}),
+            **({"polarizability_ang3": polarizability_ang3}
+               if polarizability_ang3 is not None else {})}
 
 
 def relaxation_block(*, enabled, already_relaxed, n_steps=0, record=None,
@@ -917,6 +964,10 @@ class SpectraResults:
     #: § 6.2, I3).  Travels with the geometry: stated wherever the geometry
     #: is, and refused without it.
     equilibrium_masses_amu:    Optional[np.ndarray] = None
+    #: v18: the static polarizability tensor at the run's geometry, Å³ --
+    #: PySCF's, where its Raman ran (`engines/vibration.md` § 4.6); ``None``
+    #: before its sweep, on SIESTA and with Raman off.
+    equilibrium_polarizability_ang3: Optional[np.ndarray] = None
 
     # Engine-specific noise (parsing diagnostics, version detail) --
     # kept here so the common schema doesn't bloat for engine-only
@@ -1167,6 +1218,15 @@ class SpectraResults:
             raise ValueError(
                 "SpectraResults: the result states its geometry without its "
                 "masses -- equilibrium.masses_amu travels with it")
+        if self.equilibrium_polarizability_ang3 is not None:
+            a = self.equilibrium_polarizability_ang3 = \
+                _reject_complex_then_asarray(
+                    self.equilibrium_polarizability_ang3,
+                    field="SpectraResults.equilibrium_polarizability_ang3")
+            if a.shape != (3, 3) or not np.isfinite(a).all():
+                raise ValueError(
+                    f"SpectraResults: equilibrium polarizability_ang3 is a "
+                    f"3x3 tensor of finite numbers; got {a.tolist()}")
 
         # THE HESSIAN'S SCOPE, stated and checked (§ 6.6): `free` holds the
         # free atoms' count, `all` every atom's.
@@ -1432,7 +1492,9 @@ class SpectraResults:
                 (None if self.equilibrium_homo_idx is None
                  else int(self.equilibrium_homo_idx)),
                 (None if self.equilibrium_masses_amu is None
-                 else self.equilibrium_masses_amu.tolist())),
+                 else self.equilibrium_masses_amu.tolist()),
+                (None if self.equilibrium_polarizability_ang3 is None
+                 else self.equilibrium_polarizability_ang3.tolist())),
 
             # THE DERIVED VALUES ride WITH the modes, through the one
             # derivation (`spectra.derived`): the activity classes -- a
@@ -1564,6 +1626,9 @@ class SpectraResults:
                 np.asarray(eq["masses_amu"], dtype=float)
                 if "masses_amu" in eq else None
             ),
+            equilibrium_polarizability_ang3 = (
+                np.asarray(eq["polarizability_ang3"], dtype=float)
+                if eq.get("polarizability_ang3") is not None else None),
 
             modes                = [ModeData.from_dict(m) for m in d["modes"]],
             selected_mode_idxs_1based = [int(i) for i in
@@ -1624,4 +1689,5 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.spectra.derived",
                 "molbuilder.spectra.normal_modes",
                 "molbuilder.spectra.result_keys",
-                "molbuilder.structure")
+                "molbuilder.structure",
+                "molbuilder.vibration")

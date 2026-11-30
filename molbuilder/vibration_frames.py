@@ -13,7 +13,8 @@ MODULE  vibration_frames (L2, the host's; it imports `vibration`, the
         run door
         (`runs`, `projects`, `jobset.rung`, `identity`) and the SIESTA calls'
         names (`siesta.vibration_phases`) -- never transport)
-ROLE    a vibration from either of its forms (:func:`vibration_of`) and a
+ROLE    a vibration from either of its forms (:func:`vibration_of`), the
+        result file either form names (:func:`result_file_of`) and a
         run's folder read as its vibration (:func:`vibration_of_run`, § 1);
         the one frame-set writer and its reader (:func:`write_frame_set`,
         :func:`read_frame_set`, § 5) and a mode's outermost move by its
@@ -33,7 +34,8 @@ USED-BY the command line (`molbuilder frameset from-mode`:
         :func:`frameset_from_mode`), the post-processing
         layer (`postprocess.vibration`, `write_frame_set`,
         `read_frame_set`, `outermost_move`, `weights_for_set`,
-        `reaveraged`)
+        `reaveraged`, and `raman_view` and `infrared_view` the result file
+        a path names)
 
 **The vocabulary is the maker's, never the calculation's** (the user,
 2026-10-18: "how to interpret and present the data is entirely result tab or
@@ -306,20 +308,35 @@ def vibration_of(path):
     (:data:`TWO_FORMS`): not there (`SpectraJsonNotFoundError`, a
     `FileNotFoundError`), a file of another name (`SpectraJsonError`), a
     folder that holds no run's result (:class:`FrameSetError`)."""
+    from .sidecars.spectra import read_vibration_result, result_sha256_of
+    if Path(os.fspath(path)).is_dir():
+        return _vibration_of_run(path, both_forms=True)
+    result_file_of(path)
+    return read_vibration_result(path).vibration(
+        read_path=os.fspath(path), result_sha256=result_sha256_of(path))
+
+
+def result_file_of(path) -> Path:
+    """THE RESULT FILE A PATH NAMES, in either of a vibration's two forms
+    (§ 1) -- the one rule that tells them apart, which :func:`vibration_of`
+    and the views' doors (`postprocess.raman_view`,
+    `postprocess.infrared_view`) ask: a run's
+    folder, the result its finish wrote there (:func:`_result_in_folder`);
+    a result file -- either of its two (`sidecars.spectra.result_role_of`)
+    -- itself.  A path that is neither is refused naming both
+    (:data:`TWO_FORMS`), as :func:`vibration_of` says."""
     from .sidecars.spectra import (SpectraJsonError, SpectraJsonNotFoundError,
-                                   read_vibration_result, result_role_of,
-                                   result_sha256_of)
+                                   result_role_of)
     where = Path(os.fspath(path))
     if where.is_dir():
-        return _vibration_of_run(path, both_forms=True)
+        return _result_in_folder(path, both_forms=True)
     if not where.exists():
         raise SpectraJsonNotFoundError(
             f"no file or folder at {str(where)!r} -- {TWO_FORMS}")
     if result_role_of(where) is None:
         raise SpectraJsonError(f"{where.name}: not a vibration result -- "
                                f"{TWO_FORMS}")
-    return read_vibration_result(path).vibration(
-        read_path=os.fspath(path), result_sha256=result_sha256_of(path))
+    return where
 
 
 def vibration_of_run(run_folder):
@@ -343,10 +360,42 @@ def _vibration_of_run(run_folder, *, both_forms: bool):
     """:func:`vibration_of_run`, its refusals' way on naming the run's
     folder alone or, where the door asking takes both (:func:`vibration_of`),
     the two forms."""
-    from .runs import on_label_at, place_of, run_of
+    from .runs import run_of
     from .sidecars.spectra import (SpectraJsonError, parse_spectra_json,
                                    result_sha256_of)
     from .siesta.vibration_phases import force_constants_call
+    folder = Path(os.fspath(run_folder))
+    result = _result_in_folder(run_folder, both_forms=both_forms)
+    # THE RUN WHOSE DECK MEASURED THE FORCE CONSTANTS: the folder named --
+    # PySCF's one run -- or, a run of points' root, its force-constant call
+    # (`vibration_phases.force_constants_call`).
+    run = run_of(folder) or run_of(force_constants_call(folder))
+    if run is None:
+        raise FrameSetError(
+            f"{run_folder}: holds {result.name} but no run that measured it")
+    try:
+        res = parse_spectra_json(result)
+    except SpectraJsonError as exc:
+        # THE READER'S WORDS, which name the file once.
+        raise FrameSetError(str(exc)) from exc
+    try:
+        v = res.vibration(read_path=os.fspath(run_folder),
+                          result_sha256=result_sha256_of(result))
+    except ValueError as exc:
+        raise FrameSetError(f"{result.name}: {exc}") from exc
+    calculation, why = _relaxation_record(run, res)
+    return replace(v, run=folder, relaxation_calculation=calculation,
+                   relaxation_said=why)
+
+
+def _result_in_folder(run_folder, *, both_forms: bool) -> Path:
+    """THE RESULT a vibration run's finish wrote in its folder, through the one door for a result on the label
+    (`runs.on_label_at`): a run's own folder, or a run of points' root
+    (`engines/vibration.md` § 5.11 § 2).  Refused (:class:`FrameSetError`)
+    where the folder is no run of ours, or its calculation's description
+    does not read, or no result is there yet -- the way on naming the run's
+    folder alone or, ``both_forms``, the two forms."""
+    from .runs import on_label_at, place_of
     folder = Path(os.fspath(run_folder))
     place = place_of(folder)
     if not place.ours or place.problem:
@@ -370,26 +419,7 @@ def _vibration_of_run(run_folder, *, both_forms: bool):
             f"({place.task.label}{ROLE_SPECTRA}) -- a vibration run's "
             f"folder holds it once its finish has written it"
             + (f"; {TWO_FORMS}" if both_forms else ""))
-    # THE RUN WHOSE DECK MEASURED THE FORCE CONSTANTS: the folder named --
-    # PySCF's one run -- or, a run of points' root, its force-constant call
-    # (`vibration_phases.force_constants_call`).
-    run = run_of(folder) or run_of(force_constants_call(folder))
-    if run is None:
-        raise FrameSetError(
-            f"{run_folder}: holds {result.name} but no run that measured it")
-    try:
-        res = parse_spectra_json(result)
-    except SpectraJsonError as exc:
-        # THE READER'S WORDS, which name the file once.
-        raise FrameSetError(str(exc)) from exc
-    try:
-        v = res.vibration(read_path=os.fspath(run_folder),
-                          result_sha256=result_sha256_of(result))
-    except ValueError as exc:
-        raise FrameSetError(f"{result.name}: {exc}") from exc
-    calculation, why = _relaxation_record(run, res)
-    return replace(v, run=folder, relaxation_calculation=calculation,
-                   relaxation_said=why)
+    return result
 
 
 def _relaxation_record(run, res) -> Tuple[Optional[Dict[str, Any]], str]:
@@ -1743,7 +1773,8 @@ def weights_for_set(rows, chain_or_distribution):
         f"{_bound_words(state, given, None)}", *weights.said))
 
 
-__all__ = ["FrameSetError", "TWO_FORMS", "vibration_of", "MASS_CHANNEL", "ROWS", "Row",
+__all__ = ["FrameSetError", "TWO_FORMS", "vibration_of", "result_file_of",
+           "MASS_CHANNEL", "ROWS", "Row",
            "assumptions_of_a_mode",
            "vibration_of_run",
            "weights_for_set", "write_frame_set", "Written", "read_frame_set",

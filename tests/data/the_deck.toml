@@ -614,12 +614,16 @@ deck_once = ["ecp ="]
 # an HF deck imports no `dft`, and that it reads none is the namespace test's
 # (`tests/test_emitted_program_namespace.py`).
 [[case]]
-name = "a DFT Raman deck picks stock PySCF's module when a displaced SCF is forced onto the CPU"
+name = "a DFT Raman deck picks stock PySCF's module when a displaced SCF is forced onto the CPU, and prep says the sweep's cost"
 engine = "pyscf"
 calculation = "vibration"
 stage = "freq"
 template = { compute_raman = true }
 deck = ["dft if force_cpu else"]
+# ...and prep says what the sweep costs: 6 SCFs per free atom -- the held H2
+# frees one -- and one at the equilibrium for its polarizability
+# (`engines/vibration.md` § 3.1, § 4.6).
+said = ["Raman: 7 extra SCFs (6 per free atom, and one at the equilibrium for its polarizability), each covering the whole system"]
 
 # WHERE ONE ENGINE HAS NOTHING TO DO WITH A SHARED SETTING'S VALUE, IT IS SAID,
 # NOT HIDDEN (`engines/template.md` § 6.2a): the sweep gives every mode.

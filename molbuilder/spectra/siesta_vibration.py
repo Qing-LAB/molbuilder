@@ -33,8 +33,9 @@ owner:
     user order -- `model/overview.md` § 2.2a, I5), ``engine-offset`` (the axis
     kinds, R3, and the box the run had, `box_of_run`) and ``vibration`` (the stationarity criterion, the
     thermochemistry's temperature, the person's statement, the stage,
-    Raman for, the molbuilder that prepared it, and of the structure the
-    title, the identity columns and the notes);
+    Raman for and the Raman step -- its rule, ``step_rule``, and the
+    zero-point fraction -- the molbuilder that prepared it, and of the
+    structure the title, the identity columns and the notes);
   * the run's index -- its one reader, `runpoints.read_index`: how each
     call ended, and the `relax` call's relaxation record;
   * ``<label>.FC`` -- `parse.engines.siesta_fc`;
@@ -114,7 +115,10 @@ try:                                        # inside molbuilder
                                            Call, calls_of,
                                            force_constants_call, phase,
                                            point_entry)
-    from ..vibration import displaced, mode_over_atoms, q_for_largest_move
+    from ..vibration import (RAMAN_STEP_FORCE_CONSTANT, displaced,
+                             mode_over_atoms,
+                             modes_the_step_could_not_take, raman_step_q,
+                             raman_step_words)
     from .selection import select_modes
 except ImportError:                         # beside a job, in mb_vibration.pyz
     from siesta_epsimg_reader import CHANNELS, read_epsimg  # type: ignore[no-redef]
@@ -169,7 +173,8 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
                                   force_constants_call, phase,
                                   point_entry)
     from vibration import (  # type: ignore[no-redef]
-        displaced, mode_over_atoms, q_for_largest_move)
+        RAMAN_STEP_FORCE_CONSTANT, displaced, mode_over_atoms,
+        modes_the_step_could_not_take, raman_step_q, raman_step_words)
     from mode_selection import select_modes
 
 #: What the result says about how the geometry was reached: the run it
@@ -188,17 +193,20 @@ def vibration_record(*, stage: str, force_criterion_ev_ang: Optional[float],
                      title: str = "",
                      identity: Optional[Mapping[str, Any]] = None,
                      info: Optional[Mapping[str, Any]] = None) -> dict:
-    """The deck's ``vibration`` block, format v6 (`engines/vibration.md`
+    """The deck's ``vibration`` block, format v7 (`engines/vibration.md`
     § 5.3, § 5.11 § 4): what the finish reads back and no SIESTA keyword
     states.  Built by `prep`, which holds every fact -- the stage it
     prepares, the stage's resolved config (``relax_force_tol``,
     ``already_relaxed``), the thermochemistry's temperature, every atom's
     mass in the deck's order (``masses_amu``, `chemistry.atomic_mass`'s,
-    I3), the molbuilder that renders the deck, **Raman for** as the optical
-    phase applies it (``raman``: ``modes`` -- ``all`` or ``range`` -- and the
-    range's two bounds; ``None`` with Compute Raman off -- the one fact of
-    that phase no keyword states; the record step refuses a block without
-    the key), and what no other block of the deck
+    I3), the molbuilder that renders the deck, **Raman for** and **the
+    Raman step** as the optical phase applies them (``raman``: ``modes`` --
+    ``all`` or ``range`` -- and the range's two bounds; ``step_rule`` --
+    ``force_constant_step`` or ``zero_point_fraction`` -- and the
+    ``zero_point_fraction``, ``None`` under the first; ``None`` whole with
+    Compute Raman off -- the two facts of that phase no keyword states; the
+    record step refuses a block without the key, or a ``raman`` without its
+    ``step_rule``), and what no other block of the deck
     carries of the structure -- its ``title``, its ``identity`` columns
     (`structure.IDENTITY_FIELDS`, in the deck's order) and its notes,
     ``info``, as prep hands them, the earlier run's records already left
@@ -570,23 +578,35 @@ def result_of(run: ForceConstantRun,
 def _with_raman_phase(res, run, optical, phase: str):
     """``res`` with its Raman phase -- the optical calls' citation
     ``optical`` (``None`` where the run planned none), the phase ``phase``
-    where it has calls, the route, the step ``delta`` and the Methods
-    paragraph's sentence for that route -- one composition for the force
-    constants' record step and the finish (`engines/vibration.md` § 5.11
-    § 8).  With no call planned, the deck's `vibration` block says why:
+    where it has calls, the route, the step of the difference where one
+    serves every mode (``delta`` under the force-constant displacement, none
+    under the zero-point fraction) and the Methods paragraph's sentence for
+    that route, naming the picked modes the step could not take -- one
+    composition for the force constants' record step and the finish
+    (`engines/vibration.md` § 5.11 § 8).  With no call planned, the deck's `vibration` block says why:
     Compute Raman off (`raman` null) -- *not requested* -- or Raman asked
     over a range that kept no mode -- *complete*, nothing left to run, the
     Methods sentence naming the range."""
     raman = run.record.get("raman")
     route = ROUTE_OPTICAL if optical is not None else ROUTE_NONE
-    methods = with_siesta_raman_route(res.methods_text, route, raman)
+    # ...THE STEP AS TAKEN, the picked modes its rule could not take named,
+    # as the plan step said them and the view says them.
+    methods = with_siesta_raman_route(
+        res.methods_text, route, raman,
+        imaginary_modes=(modes_the_step_could_not_take(optical, res.modes)
+                         if optical is not None else ()))
     return replace(
         res, optical=optical, raman_route=route,
         phase_raman=(phase if optical is not None
                      else PHASE_COMPLETE if raman is not None
                      else PHASE_NOT_REQUESTED),
+        # THE STEP OF THE DIFFERENCE where one serves every mode: the
+        # force-constant displacement's; under a fraction of each mode's
+        # zero-point width each mode's is its own δQ, in `optical` (v18).
         raman_fd_step_ang=(float(run.fc.displacement_ang)
-                           if optical is not None else None),
+                           if optical is not None
+                           and optical["step"]["rule"]
+                           == RAMAN_STEP_FORCE_CONSTANT else None),
         methods_text=methods,
         bibliography_keys=extract_citation_keys(methods))
 
@@ -834,8 +854,10 @@ def _plan_optical(here: _CallHere, run: ForceConstantRun, res: SpectraResults,
                   index: dict) -> int:
     """THE OPTICAL CALLS PLANNED once the force constants are known
     (§ 5.11 § 3): the modes *Raman for* picks (`select_modes`, on the deck's
-    `vibration` block's ``raman``), each picked mode's ``δQ = δ /
-    max_k |L_k|`` -- ``δ`` the `.FC` header's displacement -- and for each
+    `vibration` block's ``raman``), each picked mode's ``δQ`` by the
+    block's Raman step (`vibration.raman_step_q`: ``δ / max_k |L_k|``, ``δ``
+    the `.FC` header's displacement, or ``f Q_zp``, an imaginary mode taking
+    the first) -- and for each
     frame a call folder below the run's `optical/`, opened through the
     opener's travelling core (`calcdirs.record`, `planned.bring` from
     :func:`_optical_source` -- the run's own copy of the optical phase's
@@ -851,6 +873,13 @@ def _plan_optical(here: _CallHere, run: ForceConstantRun, res: SpectraResults,
     raman = run.record["raman"]
     if raman is None:
         return 0
+    if "step_rule" not in raman:
+        raise FinishError(
+            f"{run.deck.name}'s vibration block states no Raman step -- a "
+            f"deck prepared before the step was a choice (format v7): "
+            f"prepare the stage again")
+    step = {"rule": str(raman["step_rule"]),
+            "zero_point_fraction": raman.get("zero_point_fraction")}
     files_from = _optical_source(here)
     freqs = [float(m.frequency_cm1) for m in res.modes]
     picked = select_modes(freqs, str(raman.get("modes")),
@@ -859,9 +888,13 @@ def _plan_optical(here: _CallHere, run: ForceConstantRun, res: SpectraResults,
     delta = float(run.fc.displacement_ang)
     # THE SELECTION, AS ASKED AND AS APPLIED (§ 7), whatever it picks --
     # none picked is an answer the run states.
+    # `asked` is *Raman for* alone (`model/datafiles.md` § 9.3) -- the step
+    # is stated once, as `step`, beside it.
     index.setdefault("facts", {})["selection"] = {
-        "asked": dict(raman), "applied": [int(k) for k in picked],
-        "delta_ang": delta}
+        "asked": {k: raman.get(k) for k in
+                  ("modes", "freq_min_cm1", "freq_max_cm1")},
+        "applied": [int(k) for k in picked], "delta_ang": delta,
+        "step": step}
     if not picked:
         return 0
     if not (files_from / here.deck.name).is_file():
@@ -878,16 +911,33 @@ def _plan_optical(here: _CallHere, run: ForceConstantRun, res: SpectraResults,
              if run.permutation is not None else list(range(n)))
     species = _species_index(read_deck(run.deck))
     frames = [(Call(OPTICAL, frame_token(0), mode=None, side=0), r0)]
+    forced = []          # the picked modes the step's rule could not take
     for k in picked:
         m = res.modes[k - 1]
         l_user = mode_over_atoms(m.eigenvector_canonical, res.free_atom_idxs, n)
         l_deck = np.asarray(l_user, dtype=float)[order]
-        dq = q_for_largest_move(l_deck, delta)
+        try:
+            dq, took = raman_step_q(
+                step["rule"], l_deck, delta_ang=delta,
+                frequency_cm1=float(m.frequency_cm1),
+                has_imag=bool(m.has_imag),
+                zero_point_fraction=step["zero_point_fraction"])
+        except ValueError as exc:
+            raise FinishError(f"{run.deck.name}: {exc}") from None
+        if took != step["rule"]:
+            forced.append(int(k))
         for side in (+1, -1):
             frames.append((Call(OPTICAL, frame_token(len(frames)), mode=int(k),
                                 side=side, frequency_cm1=float(m.frequency_cm1),
                                 dq_amu12_ang=float(dq)),
                            displaced(r0, l_deck, side * dq)))
+    if forced:
+        # THE STEP AS TAKEN, in its one wording (`vibration.raman_step_words`):
+        # the imaginary modes, which have no zero-point width, named.
+        say("INFO", "vibration: each picked mode pushed by " + raman_step_words(
+            step["rule"], delta_ang=delta,
+            zero_point_fraction=step["zero_point_fraction"],
+            imaginary_modes=forced))
     plan = Plan()
     # WHAT A CALL'S FOLDER HOLDS -- the deck and the one list of what
     # travels beside it (`runfiles.beside_the_deck`, as a launch brings a
@@ -999,8 +1049,9 @@ def _optical_deck(here: _CallHere) -> Path:
 def _optical_settings(here: _CallHere, index: dict) -> dict:
     """``/settings``: every optical keyword as the run's optical deck
     (:func:`_optical_deck`) writes it, the light's direction (its
-    ``Optical.Vector``), the selection as asked and as applied, ``δ``, and
-    the deck's whole text and sha256."""
+    ``Optical.Vector``), the selection as asked and as applied, ``δ``, the
+    Raman step (``{rule, zero_point_fraction}``), and the deck's whole text
+    and sha256."""
     deck = _optical_deck(here)
     spelled: dict = {}
     params, blocks = read_fdf(read_deck(deck), spelled_out=spelled)
@@ -1019,6 +1070,7 @@ def _optical_settings(here: _CallHere, index: dict) -> dict:
             "selection": {"asked": sel.get("asked"),
                           "applied": sel.get("applied")},
             "delta_ang": sel.get("delta_ang"),
+            "step": sel.get("step"),
             "deck_name": deck.name,
             "deck_text": deck.read_text(encoding="utf-8"),
             "deck_sha256": sha256_of(deck)}
@@ -1165,7 +1217,8 @@ def _write_optical(here: _CallHere, index: dict, res: SpectraResults,
     optical.nc`` in ``into``, beside the result that cites it
     (`spectra.optical_data`), and the result's citation of it
     (`spectra.results.checked_optical`) -- the file and its sha256, the
-    direction, ``δ``, the selection, each frame's state -- or ``None``
+    direction, ``δ``, the Raman step, the selection, each frame's state --
+    or ``None``
     where the run planned no optical call."""
     payload = _optical_payload(here, index, res)
     if payload is None:
@@ -1181,6 +1234,7 @@ def _write_optical(here: _CallHere, index: dict, res: SpectraResults,
     return {"data_file": path.name, "data_sha256": sha256_of(path),
             "direction": settings["direction"],
             "displacement_ang": settings["delta_ang"],
+            "step": settings["step"],
             "selection": settings["selection"],
             "reference": next(f["state"] for f in frames
                               if f["mode"] is None),

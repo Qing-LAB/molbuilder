@@ -42,7 +42,11 @@ calculation; and the unticked run stopped by the person once its force
 constants and its first optical call ended, then launched again warm
 (§ 5.11 § 6), on a copy of it -- and, on another copy, launched again warm
 under a wall already passed, each optical call it runs failing alike
-(`run-reports.md` § 2.9).
+(`run-reports.md` § 2.9); on a third copy, launched again cold while a prep
+of another release writes the stage's optical deck again
+(`prepared_again_while_it_goes`, § 5.11 § 2, *A run keeps its files*); and
+the road's H2, one free atom, its one mode's Raman under half of its
+zero-point width (`by_half_its_zero_point_width`, § 5.11 § 3).
 The optical calls' data file is read beside the index and the result
 (§ 5.11 § 8).  The ticked road's result is then opened on the Results tab,
 in a browser.
@@ -50,12 +54,13 @@ in a browser.
 Needs the ``molbuilder-siesta`` env + conda hook on this machine; skipped
 cleanly anywhere else.  Each force-constant call is thirteen single points of
 CO2 on one rank, about a minute and a half here, each optical call some 25 s,
-and the module launches six runs beside the shared one -- the ticked, the
+and the module launches eight runs beside the shared one -- the ticked, the
 sweep's second stage, the stopped, the two launched after it, warm and
-under the wall, and a hydrogen wire repeating along z, its force-constant
-call alone (`support.real_runs.periodic_vibration`, some 20 s), whose modes
-read and take other masses in the box the block was computed in
-(`process/testing.md` tier 3: each run made once a pass).
+under the wall, the one prepared again while it goes, the H2 under the
+zero-point step (some 50 s), and a hydrogen wire repeating along z, its
+force-constant call alone (`support.real_runs.periodic_vibration`, some
+20 s), whose modes read and take other masses in the box the block was
+computed in (`process/testing.md` tier 3: each run made once a pass).
 """
 from __future__ import annotations
 
@@ -105,6 +110,33 @@ def unticked(real_co2_vibration, tmp_path_factory):
                   "freq", "--mode", "direct", "--foreground", "--yes")
             swept(run)
     return copy_of(real_co2_vibration, "unticked", on_the_run)
+
+
+@makes_a_real_run("module", "molbuilder-siesta")
+def by_half_its_zero_point_width(tmp_path_factory):
+    """The road's H2, its one free atom displaced, stated relaxed, on
+    `support.real_runs.QUICK`'s mesh and basis, one rank, one thread, its
+    one mode's Raman asked under the Raman step *half of each mode's
+    zero-point width* (`engines/vibration.md` § 5.11 § 9): its `fc` call and
+    three optical calls, `freq` prepared and launched."""
+    from support.real_runs import QUICK
+    from support.road import H2, described, structure_saved
+    with on_the_road(tmp_path_factory, "zero-point-step") as tree:
+        bundle = described(tree, "P/spectrum/H2zp",
+                           structure=structure_saved(tree, H2), name="H2zp",
+                           calculation="vibration",
+                           execution={"mpi_np": 1, "omp_threads": 1})
+        set_by_the_person(bundle, {
+            "already_relaxed": True, "compute_raman": True,
+            "raman_step": "zero_point_fraction", "optical_mesh": [1, 1, 1],
+            **{k: QUICK[k] for k in ("mesh_cutoff", "basis_size",
+                                     "pao_energy_shift", "max_scf_iter")}})
+        run = RealRun(tree=tree, bundle=bundle)
+        taken(run, "prep freq", "prep", "task",
+              *group_words(bundle, "freq"), "--target", "this")
+        taken(run, "launch freq", "launch", "task", "--stage", "freq",
+              "--mode", "direct", "--foreground", "--yes")
+    return run
 
 
 #: The notes the stated-relaxed run's structure is saved with: one of the
@@ -298,9 +330,10 @@ def _the_optical_record(run, computed_in, n: int = 0):
     assert "computed by SIESTA " in xarray.load_dataset(
         spectra_nc).attrs["source"], spectra_nc.name
     settings = data["settings"]
-    assert (cited["direction"], cited["selection"], cited["displacement_ang"]
-            ) == (settings["direction"], settings["selection"],
-                  settings["delta_ang"]), (cited, settings)
+    assert (cited["direction"], cited["selection"], cited["displacement_ang"],
+            cited["step"]) == (settings["direction"], settings["selection"],
+                               settings["delta_ang"], settings["step"]), (
+        cited, settings)
     assert cited["reference"] == "finished", cited
     assert cited["modes"] == [
         {"mode": f["mode"], "frequency_cm1": f["frequency_cm1"],
@@ -683,91 +716,95 @@ def _prepared_again_by_another_release(copy, fc) -> str:
     return was
 
 
+@makes_a_real_run("module", "molbuilder-siesta")
+def prepared_again_while_it_goes(real_co2_vibration, tmp_path_factory):
+    """THE STAGE PREPARED AGAIN WHILE ITS RUN GOES (`engines/vibration.md`
+    § 5.11 § 2, *A run keeps its files*): a copy of the shared run's
+    calculation (`support.real_runs.copy_of`), `freq` launched again cold in
+    the background, as a person launches it (`jobset launch`) -- run-1
+    relaxes, takes its force constants anew, and its job runs its own
+    record and finish steps; once run-1 is opened with its own copy of the
+    optical phase's files, and before its force constants have ended, the
+    stage's optical deck written again as a later prep of another release
+    writes it (:func:`_prepared_again_by_another_release`); the launch let
+    end.  ``said["was"]``, the deck before -- the run's own copy."""
+    from molbuilder.runs import run_of
+    from molbuilder.siesta.vibration_phases import FC, OPTICAL
+    from support.road import until
+
+    def prepared_meanwhile(c):
+        with road_at(c.tree.parent, tmp_path_factory):
+            fc = run_of(c.call("freq", FC))
+            run1 = c.attempt("freq", 1)
+            taken(c, "launch freq cold", "launch", "task", "--stage", "freq",
+                  "--mode", "direct", "--yes", "--cold")
+
+            def opened_with_its_copy():
+                # RUN-1 OPENED: its copy of the optical phase's files, and
+                # its index listing its calls.
+                if not (run1 / OPTICAL / fc.deck.name).is_file():
+                    return False
+                try:
+                    return _index_of(c, "freq", 1)
+                except AssertionError:
+                    return False
+            until(opened_with_its_copy, within=600,
+                  what="run-1 opened with its optical copy")
+            c.said["was"] = _prepared_again_by_another_release(c, fc)
+            # THE PREMISE: the prep landed before the force constants'
+            # record step planned the calls -- by the run's own index.
+            assert not any(
+                r["phase"] == FC and r.get("ended")
+                for r in _index_of(c, "freq", 1)["points"]), (
+                "run-1's force constants ended before the prep landed")
+            until(lambda: stage_status(c.bundle, "freq").state in (
+                "finished", "failed"), within=1800, what="run-1 ended")
+    return copy_of(real_co2_vibration, "prepared-again-meanwhile",
+                   prepared_meanwhile)
+
+
 def test_the_optical_calls_are_filled_from_the_runs_own_copy(
-        real_co2_vibration):
+        prepared_again_while_it_goes):
     """`engines/vibration.md` § 5.11 § 2, *A run keeps its files*: the
     force constants' record step opens each optical call from the run's own
     copy of the optical phase's files, never from the stage, which a later
-    prep may have written again.  On a copy of the shared run, the stage's
-    optical deck written again as a later prep of the launched stage
-    writes it (:func:`_prepared_again_by_another_release`), the planned
-    calls -- their folders and their entries in the run's index -- taken
-    out (the need: only then does the record step plan them again), and
-    the force constants' record step run in place, on the job's python,
-    isolated: every optical call it opens holds the run's copy of the deck,
+    prep may have written again.  The stage's optical deck written again
+    while run-1 goes, before its force constants' record step plans the
+    calls (:func:`prepared_again_while_it_goes`): the run ends finished,
+    and every optical call it opened holds the run's copy of the deck,
     never the stage's new one.  THE SILENT FAILURE (to 2.77.20): the calls
     were filled from the stage, so a prep while the run was queued gave its
     later calls another release's files."""
-    import json
-    import shutil
-    import subprocess
-    import sys
-    from molbuilder.runfiles import VIBRATION_BUNDLE
-    from molbuilder.runpoints import index_path
     from molbuilder.runs import run_of
     from molbuilder.siesta.vibration_phases import FC, OPTICAL
-
-    def planned_again(copy):
-        fc = run_of(copy.call("freq", FC))
-        copy.said["was"] = _prepared_again_by_another_release(copy, fc)
-        run = copy.attempt("freq")
-        for call in sorted((run / OPTICAL).glob("f*")):
-            shutil.rmtree(call)
-        index = index_path(run, fc.names)
-        held = json.loads(index.read_text())
-        held["points"] = [p for p in held["points"]
-                          if not p["rel"].startswith(f"{OPTICAL}/")]
-        index.write_text(json.dumps(held, indent=1))
-        copy.said["record"] = subprocess.run(
-            [sys.executable, "-I", str(fc.folder / VIBRATION_BUNDLE),
-             "record", fc.deck.name, fc.stdout.name, "--exit", "0"],
-            cwd=fc.folder, capture_output=True, text=True, timeout=300)
-    copy = copy_of(real_co2_vibration, "planned-again", planned_again)
-    said = copy.said["record"]
-    assert said.returncode == 0, said.stdout + said.stderr
-    run = copy.attempt("freq")
-    deck = run_of(copy.call("freq", FC)).deck.name
-    calls = sorted((run / OPTICAL).glob("f*"))
+    copy = prepared_again_while_it_goes
+    assert stage_status(copy.bundle, "freq").state == "finished"
+    deck = run_of(copy.call("freq", FC, 1)).deck.name
+    calls = sorted((copy.attempt("freq", 1) / OPTICAL).glob("f*"))
     assert calls, "the record step planned no optical call"
     for call in calls:
         assert (call / deck).read_text() == copy.said["was"], call.name
 
 
 def test_a_prep_while_the_run_goes_never_reaches_its_optical_calls(
-        real_co2_vibration):
+        prepared_again_while_it_goes):
     """`engines/vibration.md` § 5.11 § 2, *A run keeps its files* (the user,
     2026-11-21): the run holds its own copy of the optical phase's files,
-    so a prep of the stage while the run goes reaches nothing of it.  On a
-    copy of the shared run (`support.real_runs.copy_of`), the stage's
-    optical deck is written again as a later prep of the launched stage
-    writes it -- the same calculation, stamped by another release
-    (:func:`_prepared_again_by_another_release`) -- and the run's finish is
-    run in place, as the report step that leaves no call runs it
-    (`mb_vibration.pyz finish-run`, on the job's python, isolated): the
-    data file's settings state the deck the run's own copy holds, never the
-    stage's new one.  THE SILENT
+    so a prep of the stage while the run goes reaches nothing of it.  The
+    stage's optical deck written again while run-1 goes
+    (:func:`prepared_again_while_it_goes`), and the run's own finish run by
+    its job once no call is left: the data file's settings state the deck
+    the run's own copy holds, never the stage's new one.  THE SILENT
     FAILURE (to 2.77.20): the finish read the stage's optical deck, so a
     prep while the run was queued changed what its result says it ran
     with."""
-    import subprocess
-    import sys
-    from molbuilder.runfiles import ROLE_OPTICAL, VIBRATION_BUNDLE
-    from molbuilder.runs import on_label_at, run_of
-    from molbuilder.siesta.vibration_phases import FC
+    from molbuilder.runfiles import ROLE_OPTICAL
+    from molbuilder.runs import on_label_at
     from molbuilder.spectra.optical_data import read_optical_data
-
-    def prepared_again_meanwhile(copy):
-        fc = run_of(copy.call("freq", FC))
-        copy.said["was"] = _prepared_again_by_another_release(copy, fc)
-        copy.said["finish"] = subprocess.run(
-            [sys.executable, "-I", str(fc.folder / VIBRATION_BUNDLE),
-             "finish-run", fc.deck.name],
-            cwd=fc.folder, capture_output=True, text=True, timeout=300)
-    copy = copy_of(real_co2_vibration, "prepared-again-meanwhile",
-                   prepared_again_meanwhile)
-    said = copy.said["finish"]
-    assert said.returncode == 0, said.stdout + said.stderr
-    data = read_optical_data(on_label_at(copy.attempt("freq"), ROLE_OPTICAL))
+    copy = prepared_again_while_it_goes
+    assert stage_status(copy.bundle, "freq").state == "finished"
+    data = read_optical_data(on_label_at(copy.attempt("freq", 1),
+                                         ROLE_OPTICAL))
     assert data["settings"]["deck_text"] == copy.said["was"]
 
 
@@ -1067,6 +1104,127 @@ def test_the_optical_calls_are_one_data_file_the_result_cites(
                            atol=1e-5), (f["mode"], f["side"], move)
         assert np.linalg.norm(move, axis=1).max() == pytest.approx(
             delta, abs=1e-5), move
+    # THE RAMAN STEP STATED (§ 5.11 § 8, § 6.2): the run's, the default --
+    # the force-constant displacement -- and the one step of the difference
+    # its `.FC` header's.
+    assert d["optical"]["step"] == {"rule": "force_constant_step",
+                                    "zero_point_fraction": None}, d["optical"]
+    assert d["raman_fd_step_ang"] == pytest.approx(delta)
+
+
+def test_half_a_zero_point_width_pushes_each_frame_as_stated(
+        by_half_its_zero_point_width, tmp_path, monkeypatch):
+    """THE ZERO-POINT STEP TAKEN AS STATED (`engines/vibration.md` § 5.11
+    § 3, § 8, § 10; the user, 2026-11-22 and 2026-11-29): under *half of
+    each mode's zero-point width* the stretch's two optical frames lie at
+    the result's geometry moved by dQ = Q_zp / 2 at the mode's own
+    frequency -- read back from the frames' positions by the mass-weighted
+    projection (`vibration.coordinate_of`) -- the result states the rule and
+    its fraction, and no one step of a difference; the optical calls' file
+    states the same; the view says the step in its words and how far each
+    frame pushed the most-moving atom, half its zero-point move; the run's
+    Methods paragraph says the step, and the view exported at the laser
+    (`jobset export`) reads back with it.
+
+    THE SILENT FAILURES: the frames pushed by the force-constant step while
+    the result states the zero-point one, or the derivative divided by
+    another step than the frames took; the step stated nowhere a reader
+    looks."""
+    from molbuilder.oscillator import zero_point_amplitude_amu12_ang
+    from molbuilder.runfiles import ROLE_OPTICAL, ROLE_SPECTRA
+    from molbuilder.runs import on_label_at
+    from molbuilder.sidecars.spectra import parse_spectra_json
+    from molbuilder.spectra.optical_data import read_optical_data
+    from molbuilder.spectra.raman import raman_view_of
+    from molbuilder.vibration import coordinate_of, largest_move
+    run = by_half_its_zero_point_width
+    folder = run.attempt("freq")
+    result = parse_spectra_json(on_label_at(folder, ROLE_SPECTRA))
+    step = {"rule": "zero_point_fraction", "zero_point_fraction": 0.5}
+    assert result.optical["step"] == step, result.optical
+    assert result.raman_fd_step_ang is None
+    data = read_optical_data(on_label_at(folder, ROLE_OPTICAL))
+    assert data["settings"]["step"] == step, data["settings"]
+    (mode,) = result.modes
+    rows = np.zeros((result.n_atoms_total, 3))
+    rows[result.free_atom_idxs] = np.asarray(mode.eigenvector_canonical)
+    q_half = 0.5 * zero_point_amplitude_amu12_ang(mode.frequency_cm1)
+    reference, *sides = data["frames"]
+    r0 = np.asarray(reference["position_ang"])
+    assert [f["side"] for f in sides] == [1, -1], sides
+    for f in sides:
+        moved = coordinate_of(rows, result.equilibrium_masses_amu,
+                              np.asarray(f["position_ang"]) - r0)
+        assert moved == pytest.approx(f["side"] * q_half, rel=2e-3), (f, q_half)
+        assert f["dq_amu12_ang"] == pytest.approx(q_half, rel=1e-9), f
+    view = raman_view_of(on_label_at(folder, ROLE_SPECTRA),
+                         laser_nm=633.0).to_wire()
+    assert (view["step"], view["step_words"]) == (
+        step, "half of each mode's zero-point width"), view
+    assert view["modes"][0]["largest_move_ang"] == pytest.approx(
+        q_half * largest_move(mode.eigenvector_canonical), rel=1e-9), view
+    # THE RUN'S METHODS PARAGRAPH says the step, in its one wording.
+    assert ("along each picked mode, pushed by half of each mode's "
+            "zero-point width.") in result.methods_text, result.methods_text
+    # THE VIEW EXPORTED AT THE LASER (`jobset export`), read back by its
+    # reader: the step the frames were pushed by, its rule and fraction.
+    from conftest import point_the_one_door_at
+    from molbuilder.postprocess import read_raman_data
+    from molbuilder.task import of as task_of
+    from support.road import jobset
+    point_the_one_door_at(run.tree.parent, monkeypatch.setenv)
+    label = task_of(run.bundle).label
+    said = jobset("export", "--bundle", run.bundle, "--format", "netcdf",
+                  "--to", tmp_path, "--laser-nm", 633.0)
+    assert said.exit_code == 0, said.output
+    data = read_raman_data(tmp_path / f"{label}.vibration-netcdf"
+                           / f"{label}.raman.nc")
+    assert (data["step"], data["step_words"]) == (
+        step, view["step_words"]), data
+
+
+def test_the_zero_point_runs_page_names_its_step_in_one_wording(
+        by_half_its_zero_point_width, page, monkeypatch):
+    """THE ZERO-POINT RUN'S STEP ON ITS PAGE (`web/spectra.md` § 3.3): the
+    run summary's Raman line names the route and the step in its one
+    wording, as the load door serves it (`raman_step_words`), before a
+    laser -- asking for one -- and after; the ‡ note says the same step,
+    and the Methods paragraph says it with the view's sentence.  THE
+    SILENT FAILURES: a delta the zero-point run never pushed by, or a
+    number made of nothing, said beside its Raman; the step written two
+    ways."""
+    from conftest import point_the_one_door_at
+    from molbuilder.runfiles import ROLE_SPECTRA
+    from molbuilder.runs import on_label_at
+    from support.live_server import serve
+    from support.pages import summary_said
+    from support.sidebar import result_picked, results_on
+    run = by_half_its_zero_point_width
+    point_the_one_door_at(run.tree.parent, monkeypatch.setenv)
+    attempt = run.attempt("freq")
+
+    def summary():
+        return summary_said(page, "Raman")
+
+    route = "SIESTA's optical calculation at ±δQ along each picked mode"
+    with serve() as base:
+        results_on(page, base, attempt)
+        result_picked(page, on_label_at(attempt, ROLE_SPECTRA))
+        page.wait_for_selector("#modes-tbody tr", state="attached",
+                               timeout=30000)
+        step = "half of each mode's zero-point width"
+        assert summary() == (f"{route}, pushed by {step} — type the laser's "
+                             f"wavelength — the strength depends on it"), \
+            summary()
+        page.fill("#raman-laser", str(int(_LASER_NM)))
+        page.click("#view-update")
+        page.wait_for_function(
+            "() => document.getElementById('raman-col-head').textContent"
+            "  === 'Raman strength‡ (Å⁴/amu)'", timeout=20000)
+        assert summary().startswith(
+            f"{route}, pushed by {step}; at 633 nm, broadened to "), summary()
+        assert f"with the atoms pushed slightly each way — by {step} — " in \
+            page.inner_text("#note-raman"), page.inner_text("#note-raman")
 
 
 #: The laser a Raman view is asked at, nm -- a helium-neon's.
@@ -1093,7 +1251,8 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
     inversion, so the polarizability is the same at +dQ and -dQ of the
     stretch whose oxygens move together and its strength is ~0, against the
     one whose oxygens move apart, a band; the script's door
-    (`postprocess.raman_view`) gives the same view.  **The export at that
+    (`postprocess.raman_view`) gives the same view, from the result, the
+    run's folder or the result's data file.  **The export at that
     laser** through `jobset export`, NetCDF and CSV: the run's two data
     files byte for byte and the view composed now, read back through
     `postprocess.read_raman_data` and `xarray` equal to the door's, citing
@@ -1143,6 +1302,43 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
         assert rows[together][key] < 1e-2 * rows[apart][key], rows
     assert rows[apart]["relative"] == pytest.approx(1.0), rows
     assert script_view(result, laser_nm=_LASER_NM).to_wire() == view
+    # ...AND FROM EITHER OTHER FORM A VIBRATION IS READ FROM
+    # (`engines/vibration-postprocessing.md` § 1): the run's folder, its
+    # result's; the data file, the view of the same numbers, derived from
+    # the data file by its own name and sha256.
+    assert script_view(folder, laser_nm=_LASER_NM).to_wire() == view
+    data_file = result.with_name(f"{label}.spectra.nc")
+    from_nc = script_view(data_file, laser_nm=_LASER_NM).to_wire()
+    assert from_nc["derived_from"][0] == {"name": data_file.name,
+                                          "sha256": sha256_of(data_file)}
+    assert {k: v for k, v in from_nc.items() if k != "derived_from"} == {
+        k: v for k, v in view.items() if k != "derived_from"}
+    # THE VERDICT AS THE RULE READS THIS RUN (§ 5.11 § 10; the method's
+    # § 3.2b): at its 150 Ry mesh the two stretches mix, the one whose
+    # oxygens move together keeping 0.5 % of the other -- above a
+    # ten-thousandth of the strongest, the cut: both read Raman-active; the
+    # widest gap beside it, some 2.3 decades, its middle above a thousandth
+    # of the strongest, named too high to be the line between bands and
+    # leftovers.  Each mode's frames pushed its most-moving atom the
+    # force-constant step.
+    strong, weak = (rows[apart]["strength_laser_a4_amu"],
+                    rows[together]["strength_laser_a4_amu"])
+    cut = view["cut"]
+    assert (view["band"], {m: rows[m]["raman_active"] for m in rows}) == (
+        {"holds_a_band": True, "found": "gap too high"},
+        {apart: True, together: True}), view
+    assert cut["cut_a4_amu"] == pytest.approx(1e-4 * strong), cut
+    assert "a ten-thousandth of the strongest" in cut["words"], cut
+    assert cut["widest_gap_decades"] == pytest.approx(math.log10(strong / weak))
+    assert (f"the widest gap among the strengths, "
+            f"{math.log10(strong / weak):.1f} decades" in cut["words"]
+            and "above a thousandth of the strongest" in cut["words"]), cut
+    delta = d["engine_metadata"]["fc_displacement_ang"]
+    assert [rows[m]["largest_move_ang"] for m in _PICKED_MODES] == \
+        pytest.approx([delta, delta], rel=1e-9), rows
+    assert view["step_words"] == (
+        f"the force-constant displacement, {delta:.4g} Å for each mode's "
+        f"most-moving atom"), view["step_words"]
 
     # THE EXPORT AT THAT LASER, both forms, outside the calculation.
     before = all_written(run.bundle)
@@ -1203,6 +1399,15 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
         f["call"] for f in own(optical)["frames"]]
     assert got["atom_index_map"] is not None
     data = read_raman_data(out / f"{label}.raman.nc")
+    # THE CUT AND THE STEP, read back as the view states them
+    # (`model/datafiles.md` § 9.4): `/verdict`'s numbers and its words, the
+    # step's rule and its words.
+    assert data["cut"] == {k: pytest.approx(v, rel=1e-12)
+                           if isinstance(v, float) else v
+                           for k, v in view["cut"].items()}, data["cut"]
+    assert data["band"] == view["band"], data["band"]
+    assert (data["step"], data["step_words"]) == (
+        view["step"], view["step_words"]), data
     assert data["derived_from"] == [
         {"name": result.name, "sha256": sha256_of(result)},
         {"name": optical.name, "sha256": sha256_of(optical)}]
@@ -1224,7 +1429,10 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
     # writer leaves out of the copy -- its fill read back -- or a record
     # written otherwise than the view states it.
     for row in data["modes"]:
-        door = dict(rows[row["mode"]])
+        # ...each strength's words are the page's, served beside the number
+        # and never filed (`web/web-api.md`).
+        door = {k: v for k, v in rows[row["mode"]].items()
+                if not k.endswith("_words")}
         door["mode"] = door.pop("index_1based")
         assert row == {k: pytest.approx(v, rel=1e-12)
                        if isinstance(v, float) else v
@@ -1277,6 +1485,37 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
     assert {int(r["mode"]): float(r[column]) for r in table} == \
         pytest.approx({m: rows[m]["strength_laser_a4_amu"]
                        for m in _PICKED_MODES}, rel=1e-12)
+
+
+def test_the_methods_paragraph_says_the_step_and_the_cut(
+        real_co2_vibration, web_client, monkeypatch):
+    """THE METHODS PARAGRAPH (`engines/vibration.md` § 5.11 § 8, § 10;
+    `web/spectra.md` § 3.3): the run's own says what each picked mode was
+    pushed by, in the step's words; with a view shown at 633 nm the load
+    door's adds the view's sentence, its step the view's words and its
+    last clause each mode's verdict taken against the strongest real mode,
+    in the cut's words as served.  THE SILENT FAILURE: a paragraph saying
+    one step or cut while the strengths were taken with another."""
+    from conftest import point_the_one_door_at
+    from molbuilder.runfiles import ROLE_SPECTRA
+    from molbuilder.runs import on_label_at
+    from support.pages import spectra_served
+    run = real_co2_vibration
+    point_the_one_door_at(run.tree.parent, monkeypatch.setenv)
+    d = _the_result(run)
+    assert ("at ±δQ along each picked mode, pushed by the force-constant "
+            "displacement.") in d["methods_text"], d["methods_text"]
+    got = spectra_served(web_client, monkeypatch,
+                         on_label_at(run.attempt("freq"), ROLE_SPECTRA),
+                         raman={"laser_nm": _LASER_NM})
+    view = got["raman"]
+    said = got["methods_text"]
+    assert f"at ±δQ along each mode (pushed by {view['step_words']})" in \
+        said, said
+    # ...ITS LAST CLAUSE, the paragraph's last before the bibliography.
+    assert said.partition("\n**Bibliography**")[0].rstrip().endswith(
+        "Each mode's verdict is taken against the strongest real mode's "
+        f"strength: {view['cut']['words']}."), said
 
 
 def test_ticked_the_run_measures_at_the_geometry_as_given(ticked):
@@ -1727,6 +1966,7 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
     from molbuilder.runs import on_label_at
     from molbuilder.task import of as task_of
     from support.live_server import serve
+    from support.pages import summary_said
     from support.sidebar import results_on
     run = real_co2_vibration
     point_the_one_door_at(run.tree.parent, monkeypatch.setenv)
@@ -1741,10 +1981,7 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
             f"#modes-tbody td{selector}", "ts => ts.map(t => t.textContent)")
 
     def summary(line):
-        return page.evaluate("""(line) => {
-            const dt = [...document.querySelectorAll(
-                "#results-summary-list dt")].find(x => x.textContent === line);
-            return dt ? dt.nextElementSibling.textContent : null; }""", line)
+        return summary_said(page, line)
 
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -1792,13 +2029,20 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
         width = said[len(head):-len(" eV")]
         assert page.inner_text("#raman-static-col-head") == \
             "Raman strength, static§ (Å⁴/amu)"
+        # THE STEP AND THE CUT IN THE DOOR'S OWN WORDS, as served
+        # (`web/spectra.md` § 3.3): the page composes the note around them.
+        from molbuilder.postprocess import raman_view as door_view
+        served = door_view(result, laser_nm=_LASER_NM).to_wire()
+        cut = served["cut"]["words"]
         assert page.inner_text("#note-raman") == (
             "‡ Raman strength — how strongly this vibration scatters laser "
             "light of 633 nm polarized along z. It is the square of how much "
             "the structure's polarizability along z changes as the vibration "
             "moves it, from SIESTA's optical calculation with the atoms "
-            "pushed slightly each way, the absorption spectrum smoothed by "
-            f"{width} eV."), page.inner_text("#note-raman")
+            f"pushed slightly each way — by {served['step_words']} — the "
+            f"absorption spectrum smoothed by {width} eV. "
+            f"{cut[0].upper() + cut[1:]} — a mode below the cut reads "
+            "inactive beside its number."), page.inner_text("#note-raman")
         assert page.inner_text("#note-raman-static") == (
             "§ Raman strength, static — the same, in the limit of zero light "
             "frequency, so it does not depend on the laser (absorption "
@@ -1816,6 +2060,24 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
             summary("Raman")
         assert "; at 633 nm, broadened to " in summary("Raman"), \
             summary("Raman")
+        assert summary("Raman").endswith("; " + cut), summary("Raman")
+        assert f"pushed by {served['step_words']}" in summary("Raman")
+        # EACH CELL'S VERDICT, the door's: a mode it calls inactive reads
+        # its number and the word, never hidden (`web/spectra.md` § 3.3).
+        inactive = {m["index_1based"] for m in served["modes"]
+                    if m["raman_active"] is False}
+        assert [c.endswith(" inactive") for c in laser] == [
+            m["index_1based"] in inactive for m in d["modes"]], laser
+        # ...EACH NUMBER IN THE WORDS THE DOOR SERVES BESIDE IT -- the one
+        # wording the cut's sentence writes its numbers in -- the laser's
+        # and the static's alike.
+        shown = {m["index_1based"]: m for m in served["modes"]}
+        for m, at, still in zip(d["modes"], laser, static):
+            if m["index_1based"] in shown:
+                row = shown[m["index_1based"]]
+                assert (at.partition(" ")[0], still) == (
+                    row["strength_laser_a4_amu_words"],
+                    row["strength_static_a4_amu_words"]), (at, still, row)
 
         # EXPORT, the calculation's, in the Results tab's top line
         # (`web/results.md` § 1.1): the run's data files and the view the

@@ -187,6 +187,9 @@ AXES: Dict[str, Axis] = {a.name: a for a in (
     Axis("force_xyz", "a Cartesian component of that force -- the force "
          "constants' columns", "", "x, y, z: the component of the force",
          ("x", "y", "z")),
+    Axis("field_xyz", "a Cartesian component of the field a polarizability "
+         "answers -- its columns", "", "x, y, z: the component of the field",
+         ("x", "y", "z")),
     Axis("device_atom", "the atoms of TranSIESTA's device region", "1"),
     Axis("atom_bound", "each atom's first orbital, and one past the last",
          "1"),

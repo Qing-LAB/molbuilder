@@ -741,10 +741,10 @@ CO2_OPTICAL = {"compute_raman": True, "raman_modes": "range",
 
 
 def co2_vibration(tree: Path, where: str = "P/spectrum/CO2", *,
-                  optical: bool = False, info=None) -> Path:
+                  optical: bool = False, info=None, ranks: int = 1) -> Path:
     """The road's CO2 (`support.road.CO2`) described as a SIESTA vibration
-    in ``tree`` at ``where``: the kind's one stage, `freq`, one rank, one
-    thread (`support.road.described`), its template carrying
+    in ``tree`` at ``where``: the kind's one stage, `freq`, ``ranks`` ranks
+    of one thread (`support.road.described`), its template carrying
     :data:`CO2_SETTINGS` as the person's (`support.road.set_by_the_person`)
     -- and, ``optical``, :data:`CO2_OPTICAL`; ``info``, the notes its
     structure is saved with -- THE ONE MAKER of it, for the shared run and
@@ -753,7 +753,7 @@ def co2_vibration(tree: Path, where: str = "P/spectrum/CO2", *,
     bundle = described(tree, where,
                        structure=structure_saved(tree, {**CO2, "info": info}),
                        name="CO2", calculation="vibration",
-                       execution={"mpi_np": 1, "omp_threads": 1})
+                       execution={"mpi_np": int(ranks), "omp_threads": 1})
     set_by_the_person(bundle, {**CO2_SETTINGS,
                                **(CO2_OPTICAL if optical else {})})
     return bundle

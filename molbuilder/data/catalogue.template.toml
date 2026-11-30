@@ -1896,7 +1896,7 @@ tier = "basic"
 help = """
 Compute how strongly each mode scatters laser light in a Raman experiment -- from how much the molecule's polarizability changes as the mode vibrates.  Off unless you turn it on, on both engines: it is the expensive result.
 
-PySCF: the polarizability at small pushes of every free atom along x, y and z -- about 6 x (free atoms) extra SCFs, each with a response calculation -- which gives every mode at once.  It also makes the infrared free, read at the same pushes.
+PySCF: the polarizability at small pushes of every free atom along x, y and z, and once at the equilibrium -- 6 extra SCFs per free atom and one more, each with a response calculation, the checks saying how many before the run -- which gives every mode at once.  It also makes the infrared free, read at the same pushes.
 SIESTA: SIESTA's optical calculation at the equilibrium and at a small push forward and back along each mode Raman for picks -- 1 + 2 x (modes) single points; prep states the count before you launch.  The strength itself is worked out when you open the result, at the laser wavelength you type.
 """
 
@@ -3215,5 +3215,58 @@ label = "Optical bands"
 tier = "advanced"
 help = """
 How many bands, counted from the lowest, enter the optical sum.  Left unset every band of the basis does, which is complete for the basis and the cost of one more diagonalisation's worth of states.  A smaller number drops the highest empty states and with them the highest transitions: it lowers α slightly and shortens the sum -- a saving only on a very large junction.
+"""
+
+# ---- The Raman step: how far each optical call pushes along its mode ----
+# molbuilder's own (engines/vibration.md 5.11 9; the user, 2026-11-22 and
+# 2026-11-29): the force-constant deck's `vibration` block states it (v7),
+# and that call's record step reads it as it plans the optical calls.
+
+[item.raman_step]
+kind = "deck"
+calculations = ["vibration"]
+expands = ["SIESTA: the Raman step of the force-constant deck's vibration block, by which its record step pushes each picked mode's optical calls"]
+category = ["accuracy"]
+engines = ["siesta"]
+stages = ["force_constants"]
+engine_key = "(molbuilder: how far each optical call pushes along its mode)"
+type = "enum"
+choices = ["force_constant_step", "zero_point_fraction"]
+choice_labels = { force_constant_step = "The force-constant displacement", zero_point_fraction = "A fraction of each mode's zero-point width" }
+value = "force_constant_step"
+default = "force_constant_step"
+active_when = { compute_raman = [true] }
+result = { vibration = "raman" }
+group = "stage"
+label = "Raman step"
+tier = "advanced"
+help = """
+How far each optical call pushes the molecule along its mode: the Raman strength is the change of the polarizability between the two pushes, forward and back.
+  The force-constant displacement (the default) -- every picked mode's most-moving atom pushed by the same length, the force-constant displacement (its own setting): the step the modes themselves were measured with.
+  A fraction of each mode's zero-point width -- every mode pushed the same share of its own zero-point motion (Zero-point fraction, below): a stiff mode less, a softer one further.  A mode with an imaginary frequency has no zero-point width and takes the force-constant displacement; the Raman view's words name it.
+A smaller push brings a symmetry-forbidden mode's numerical leftover up as one over the push squared, while an allowed mode's strength stays; the result states the step, and the Raman view each mode's verdict with the widest gap among the strengths beside it, so a leftover come near the bands shows.  How far each rule pushes real modes: science/vibrational-optical-response.md section 3.2b.
+"""
+
+[item.raman_step_zero_point_fraction]
+kind = "deck"
+calculations = ["vibration"]
+expands = ["SIESTA: the share of each mode's zero-point width the Raman step pushes, in the force-constant deck's vibration block"]
+category = ["accuracy"]
+engines = ["siesta"]
+stages = ["force_constants"]
+engine_key = "(molbuilder: the share of each mode's zero-point width an optical call pushes)"
+type = "float"
+value = 0.5
+default = 0.5
+range = [0.1, 1.0]
+above = { value = 0, why = "a step of nothing puts both pushed frames at the equilibrium, and the change between them is divided by it" }
+active_when = { compute_raman = [true], raman_step = ["zero_point_fraction"] }
+result = { vibration = "raman" }
+group = "stage"
+label = "Zero-point fraction"
+tier = "advanced"
+help = """
+Under "A fraction of each mode's zero-point width": the share of the mode's zero-point width -- how far its coordinate spreads in its lowest state -- each optical call pushes, forward and back.
+How far each share pushes, mode by mode, against the force-constant displacement: science/vibrational-optical-response.md section 3.2b.
 """
 

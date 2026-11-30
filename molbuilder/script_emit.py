@@ -371,19 +371,19 @@ def emit_engine_offset(frame: Any, axis_kind: Any) -> str:
 
 
 def emit_vibration_record(payload: Mapping[str, Any]) -> str:
-    """The VIBRATION block, format v6: the facts a SIESTA force-constant
+    """The VIBRATION block, format v7: the facts a SIESTA force-constant
     run's finish reads that no SIESTA keyword states (`engines/vibration.md`
     § 5.3, § 5.5, § 5.11 § 4) -- ``force_criterion_ev_ang`` (the tolerance
     the reference geometry is relaxed to, `prep`'s), ``temperature_K`` (the
     thermochemistry's, from the template), ``already_relaxed`` (the
     person's statement, as made), ``masses_amu`` (every atom's mass in the
     deck's order, stated by `prep`, I3) and ``raman`` (*Raman for*, as the
-    optical phase applies it -- ``None`` with Compute Raman off, v5), and
-    the structure's ``title``, ``identity`` columns and notes (``info``,
-    v6).  Written by the framework
+    optical phase applies it -- ``None`` with Compute Raman off, v5 -- and
+    its Raman step, ``step_rule`` and ``zero_point_fraction``, v7), and the
+    structure's ``title``, ``identity`` columns and notes (``info``, v6).  Written by the framework
     from :attr:`DeckSpec.vibration`; read back by
     `deck_record.extract_vibration_record`, beside the job as on the host."""
-    return _json_block(BLOCK_VIBRATION, "molbuilder-vibration/v6",
+    return _json_block(BLOCK_VIBRATION, "molbuilder-vibration/v7",
                        dict(payload))
 
 

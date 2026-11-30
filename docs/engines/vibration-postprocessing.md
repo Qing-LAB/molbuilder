@@ -34,8 +34,8 @@ import xarray as xr
 |---|---|
 | `read_spectra_data(path)` | `<label>.spectra.nc`: the whole result as data, and its atom index map |
 | `vibration(path)` | the vibration run's folder, or its result file (`.spectra.json` or `.spectra.nc`): the result's modes to compute with: the values the record stores of each — the zero-point amplitude and displacement, the largest zero-point move, each free atom's share of the motion and its sums by element, label or region, Gaussian's reduced mass and force constant, the spread and mean quanta at the file's temperatures — each atom's move for a coordinate and back, a mode's states and their frames, the mode at another frequency, and the modes at other masses — an isotope, `v.with_masses({...})`, diagonalised again from the force constants the result stores (§ 2a); and a PySCF mode's probe, `m.probe` (§ 4) |
-| `infrared_view(path, direction=, partition=)` | the infrared the spectrum viewer draws |
-| `raman_view(path, laser_nm=, broaden_ev=)` | a SIESTA vibration's Raman at a laser |
+| `infrared_view(path, direction=, partition=)` | the vibration run's folder, or its result file (`.spectra.json` or `.spectra.nc`), as `vibration(path)` takes them: the infrared the spectrum viewer draws |
+| `raman_view(path, laser_nm=, broaden_ev=)` | the vibration run's folder, or its result file (`.spectra.json` or `.spectra.nc`), as `vibration(path)` takes them: a SIESTA vibration's Raman at a laser |
 | `read_optical_data(path)` | `<label>.optical.nc`: the optical calls, each frame's ε₂ |
 | `outermost_move(path, *, mode, chain_or_distribution, nodes=None)` | how far a frame set of that state — a chain or a distribution bound to the mode — moves the atom moving most |
 | `read_steps(path)` | the relaxation's or the force constants' steps, in your atoms' order (§ 7) |
@@ -230,20 +230,28 @@ its contract lists on a vibration result and checks each against the science
 ## 3. The infrared and the Raman
 
 ```python
-ir = infrared_view("01_freq/run-0/v-molecule.spectra.json", direction="z")
+ir = infrared_view("01_freq/run-0", direction="z")      # or either result file
 ir.source, ir.partition, ir.atoms_label
 ir.modes[0]
 
-raman = raman_view("01_freq/run-0/v-molecule.spectra.json", laser_nm=532)
+raman = raman_view("01_freq/run-0", laser_nm=532)   # or either result file
 raman.photon_energy_ev, raman.broaden_ev, raman.derived_from
-raman.modes[0]
+raman.step, raman.step_words          # the Raman step the frames took
+raman.cut["cut_a4_amu"], raman.cut["words"]  # the line the verdicts took
+raman.band, raman.cut["widest_gap_decades"]  # a band held and the gap's name (None while no
+                                             # strength is computed), the widest gap's width
+raman.modes[0].raman_active, raman.modes[0].largest_move_ang
 ```
 
 **The infrared differs by engine.** A SIESTA result's is the free atoms', from their
 charges (`source` `charges`, `partition` `hirshfeld` or `voronoi`), and says why
 where the run computed none. A PySCF result's is the whole system's, from the dipole
 change it stored (`source` `dipole`, no partition). `raman_view` is a SIESTA
-vibration's, from its optical calls.
+vibration's, from its optical calls: beside each mode's strength at the laser,
+its verdict by the rule PySCF's stored classes take, the cut it was given
+by and the widest gap among the strengths — reported beside it, never
+deciding — in words, and the step the frames were pushed by
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 10, § 6.6).
 
 ## 4. The thermochemistry and the orbitals
 
@@ -256,7 +264,8 @@ data["equilibrium"]["scf_energy_eh"]
 
 All in hartree, as the file's units say. `data["equilibrium"]` holds
 `scf_energy_eh`, `mo_energies_eh` and `homo_idx` where the engine reported them: a
-PySCF run's. On SIESTA all three are `None`, and the relaxation's energy is
+PySCF run's — and, where its Raman ran, `polarizability_ang3`, the molecule's static
+polarizability tensor at its geometry, in Å³ ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6). On SIESTA all three are `None`, and the relaxation's energy is
 `read_steps`' (§ 7).
 
 **The orbitals along a mode — PySCF's probe.** A mode the probe ran on has

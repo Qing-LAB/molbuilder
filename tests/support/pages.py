@@ -3,8 +3,9 @@ reads what was served rather than the templates it was rendered from --
 what a page's request is served of a result (:func:`spectra_served`), a
 server sentence as a page draws it (:func:`drawn`), what a chart's own
 Export hands over (:func:`chart_exported`), where it stands beside the
-chart's toolbar (:func:`export_clear_of_the_chart`), and the one save-where
-question answered (:func:`where_and_name_answered`)."""
+chart's toolbar (:func:`export_clear_of_the_chart`), the one save-where
+question answered (:func:`where_and_name_answered`), and a line of a
+result's run summary as shown (:func:`summary_said`)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -187,3 +188,13 @@ def where_and_name_answered(page, project, where, stem):
     name.wait_for(state="visible", timeout=WAIT_MS)
     name.fill(stem)
     page.locator("dialog [data-action='confirm']").last.click()
+
+
+def summary_said(page, line: str):
+    """WHAT THE RUN SUMMARY SAYS ON ``line`` (`web/spectra.md` § 6): the
+    text beside the line's term in the Results tab's summary list, ``None``
+    where the list holds no such line."""
+    return page.evaluate("""(line) => {
+        const dt = [...document.querySelectorAll(
+            "#results-summary-list dt")].find(x => x.textContent === line);
+        return dt ? dt.nextElementSibling.textContent : null; }""", line)

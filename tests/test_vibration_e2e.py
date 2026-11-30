@@ -74,7 +74,8 @@ def test_a_result_whose_run_asked_no_infrared_says_so_at_the_one_door(
     run had Compute IR off carries no infrared, and the one door every
     reader asks (`spectra.infrared.infrared_view_of`, through
     `postprocess.infrared_view` and the load route alike) refuses it by
-    name, in the result's own facts -- "Compute IR was off".  The water
+    name, in the result's own facts -- "Compute IR was off" -- from the
+    result, the run's folder or the result's data file alike.  The water
     run above asked Raman and not infrared.  THE SILENT FAILURE: the
     refusal blaming the charges the run never printed, or a route of its
     own answering differently from the script's door.  MUTATION THIS MUST
@@ -88,9 +89,14 @@ def test_a_result_whose_run_asked_no_infrared_says_so_at_the_one_door(
     d = water
     assert d["phase_ir"] == "not requested"
     path = on_label_at(real_water_vibration.attempt("freq"), ROLE_SPECTRA)
-    with pytest.raises(InfraredError) as e:
-        infrared_view(path)
-    assert "Compute IR was off" in str(e.value), str(e.value)
+    # ...FROM EACH FORM A VIBRATION IS READ FROM: the result, the run's
+    # folder, the result's data file (`vibration_frames.result_file_of`).
+    from molbuilder.runfiles import ROLE_SPECTRA_DATA
+    attempt = real_water_vibration.attempt("freq")
+    for form in (path, attempt, on_label_at(attempt, ROLE_SPECTRA_DATA)):
+        with pytest.raises(InfraredError) as e:
+            infrared_view(form)
+        assert "Compute IR was off" in str(e.value), (form, str(e.value))
     # ...and the load route: the result loads, its infrared said absent in
     # the same words, no view (`web/spectra.md` § 3.2).
     got = spectra_served(web_client, monkeypatch, path,

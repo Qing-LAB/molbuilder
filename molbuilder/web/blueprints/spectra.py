@@ -80,17 +80,12 @@ def _page_constants():
     from molbuilder import constants as C
     from molbuilder.engine_table import engine, engines
     from molbuilder.vibration import OFFERED_NODES
-    from molbuilder.spectra import activity as A
     return {
         # EACH ENGINE'S NAME, from its one home (the engine table), as the
         # build door serves the cards theirs (`build._analyze_response`).
         "engine_words": {name: engine(name).words for name in engines()},
         "hartree_ev":          C.HARTREE_EV,               # 1 Eh in eV
         "hartree_kcal_mol":    C.HARTREE_EV / C.KCAL_MOL_EV,  # 1 Eh in kcal/mol
-        # each channel's band floor: a lane whose strongest real value is at
-        # or below it has no band (`engines/vibration.md` § 6.6)
-        "ir_present_floor_km_mol":    A.CHANNEL_PRESENT_FLOOR_IR_KM_MOL,
-        "raman_present_floor_a4_amu": A.CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU,
         # the frame counts the doors offer, the default first
         # (`vibration.OFFERED_NODES`, `web/spectra.md` § 4.3)
         "frameset_nodes": list(OFFERED_NODES),
@@ -341,6 +336,12 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
         if payload.get("methods_text"):
             payload["methods_text"] = with_infrared_view(
                 payload["methods_text"], payload["infrared"])
+    # THE RAMAN STEP THE OPTICAL CALLS WERE PUSHED BY, in its one wording,
+    # with or without a view (`spectra.raman.step_words_of`,
+    # `web/spectra.md` § 3.3): the run summary says it before any laser.
+    from molbuilder.spectra.raman import has_optical_route, step_words_of
+    if has_optical_route(results):
+        payload["raman_step_words"] = step_words_of(results)
     # THE RAMAN AT THE LASER ASKED, from the optical calls' data file beside
     # the result -- one opened from its folder (`engines/vibration.md`
     # § 5.11 § 10).
@@ -362,6 +363,12 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
                     payload["methods_text"], payload["raman"])
                 payload["bibliography_keys"] = extract_citation_keys(
                     payload["methods_text"])
+    # EACH CHANNEL'S BAND IN THE FILE'S OWN VALUES (`derived.channel_bands`):
+    # what the chart's lane draws by where no view stands in for the channel
+    # -- a view states its own (`band`); the page judges no floor
+    # (`web/spectra.md` § 3).
+    from molbuilder.spectra.derived import channel_bands
+    payload["bands"] = channel_bands(payload.get("modes") or [])
     # HOW THE RUN THE FILE BELONGS TO IS DOING -- the one door's answer, which
     # the viewer follows; ``None`` for a file no run of ours holds
     # (`web/results.md` § 4.1).

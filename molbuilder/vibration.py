@@ -6,11 +6,12 @@ from them (`engines/vibration.md` § 6.11; `engines/vibration-frames.md`
 
 MODULE  vibration (L2; numpy, the constants, the generic tools --
         `oscillator`, `oscillator_state`, `sampling`, `distribution` --
-        the frequency-window rule `spectra.selection` and the one harmonic
-        path `spectra.normal_modes`, which `Vibration.with_masses` asks; on
-        the host alone `chemistry`'s mass words and `structure`'s spelling
-        of an atom, which `Vibration.mass_source` asks; nothing else of
-        molbuilder)
+        the frequency-window rule `spectra.selection`, the one harmonic
+        path `spectra.normal_modes`, which `Vibration.with_masses` asks, and
+        the one table of a share in words, `spectra.activity`, which the
+        Raman step's words ask; on the host alone `chemistry`'s mass words
+        and `structure`'s spelling of an atom, which
+        `Vibration.mass_source` asks; nothing else of molbuilder)
 ROLE    from what a result states of a mode -- its frequency, whether it is
         imaginary, its canonical eigenvector over the free atoms, the masses
         the modes were weighted by -- every quantity of the mode:
@@ -33,6 +34,12 @@ ROLE    from what a result states of a mode -- its frequency, whether it is
         * each atom's share of its motion, ``m_A |L_A|^2`` over the total,
           and those shares summed by any grouping -- element, species label,
           region (`engines/vibration.md` § 6.11 § 3);
+        * the Raman step (`engines/vibration.md` § 5.11 § 3, § 9): its two
+          rules (:data:`RAMAN_STEPS`; :data:`STEP_BEFORE_THE_CHOICE`, a
+          record's written before the choice), each mode's ``dQ`` by the
+          rule (:func:`raman_step_q`), the picked modes the rule could not
+          take (:func:`modes_the_step_could_not_take`) and the step in
+          words (:func:`raman_step_words`);
         * its reduced mass and force constant by Gaussian's convention, and
           its spread and mean quanta over a list of temperatures (the row
           the record states, § 6.11 § 3);
@@ -69,18 +76,23 @@ USED-BY the PySCF vibration deck's probe, its imaginary flag and its
         infrared and Raman projections (imported from ``mb_pyscf.pyz``),
         the SIESTA finish's analysis (`spectra.vibrational_analysis`), the
         free atoms' infrared view (`spectra.infrared`),
-        the result's derived values (`spectra.derived`), the motion
-        toolkit's frame sets
+        the result's derived values (`spectra.derived`), the Raman step's
+        other readers -- prep's count line (`siesta.vibration_phases`), the
+        Raman view (`spectra.raman`), the Methods paragraph
+        (`spectra.methods`), the result's and the optical calls' file's
+        readers of a record written before the choice (`spectra.results`,
+        `spectra.optical_data`) -- the motion toolkit's frame sets
         (`vibration_frames`: the writer and reader, the doors' set, the
         outermost move, the weights for a set's rows), the SIESTA
-        vibration's Raman displacements (`spectra.siesta_vibration`), the
+        vibration's Raman displacements by their step
+        (`spectra.siesta_vibration`), the
         spectrum tab's load door (`web.blueprints.spectra`), a result's
         modes (`spectra.results.SpectraResults.vibration`) and the script
         door (`postprocess.vibration`)
 TRAVELS in both bundles -- the PySCF script's and a SIESTA vibration's
         (`runwrap.members`) -- so it imports the constants, the generic
-        tools, the window rule and the harmonic path two ways
-        (:data:`TRAVELS_WITH`; the rule beside a job as
+        tools, the window rule, the harmonic path and the share words two
+        ways (:data:`TRAVELS_WITH`; the rule beside a job as
         ``mode_selection``), and nothing else of molbuilder there.  The
         masses and element symbols it takes are its caller's: a result's
         own (`equilibrium.masses_amu`), or the reader's table for a result
@@ -219,8 +231,107 @@ def largest_move(mode_rows) -> float:
 def q_for_largest_move(mode_rows, move_ang: float) -> float:
     """The coordinate ``Q`` in amu^1/2.Å at which the atom that moves most
     moves ``move_ang`` Å: ``move / max_A |L_A|`` (:func:`largest_move`) --
-    a SIESTA Raman phase's ``±δQ`` (`engines/vibration.md` § 5.11 § 3)."""
+    a SIESTA Raman phase's ``±δQ`` under the force-constant step, and an
+    imaginary mode's under the zero-point one (:func:`raman_step_q`,
+    `engines/vibration.md` § 5.11 § 3)."""
     return float(move_ang) / largest_move(mode_rows)
+
+
+#: THE RAMAN STEP'S TWO RULES (`engines/vibration.md` § 5.11 § 9;
+#: `science/vibrational-optical-response.md` § 3.2, § 3.2b) -- the catalogue's
+#: *Raman step* choices, as the force-constant deck's `vibration` block states
+#: them: every picked mode's most-moving atom pushed by the force-constant
+#: run's own step, or each mode pushed a fraction of its own zero-point width.
+RAMAN_STEP_FORCE_CONSTANT = "force_constant_step"
+RAMAN_STEP_ZERO_POINT = "zero_point_fraction"
+RAMAN_STEPS = (RAMAN_STEP_FORCE_CONSTANT, RAMAN_STEP_ZERO_POINT)
+#: THE RAMAN STEP OF A RECORD WRITTEN BEFORE IT WAS A CHOICE -- a result of
+#: schema 17 or older, an optical file of ``@5``: the force-constant
+#: displacement, the only rule its optical calls could have been taken by.
+STEP_BEFORE_THE_CHOICE = {"rule": RAMAN_STEP_FORCE_CONSTANT,
+                          "zero_point_fraction": None}
+
+
+def raman_step_q(rule: str, mode_rows, *, delta_ang: float,
+                 frequency_cm1: float, has_imag: bool,
+                 zero_point_fraction: Optional[float] = None
+                 ) -> Tuple[float, str]:
+    """A SIESTA RAMAN PHASE'S ``δQ`` FOR ONE MODE, by the step's rule, and the
+    rule it was taken by -- ``(dq, rule)``, amu^1/2.Å: under
+    :data:`RAMAN_STEP_FORCE_CONSTANT`, ``δ / max_A |L_A|`` -- the atom that
+    moves most moves the force-constant step ``delta_ang``
+    (:func:`q_for_largest_move`); under :data:`RAMAN_STEP_ZERO_POINT`,
+    ``f Q_zp`` at the mode's frequency, ``f`` the ``zero_point_fraction`` --
+    an imaginary mode, which has no zero-point width, taking the
+    force-constant step, and that rule returned beside it.  A rule not one of
+    :data:`RAMAN_STEPS`, or the fraction not a positive number under its
+    rule, is refused by name."""
+    if rule == RAMAN_STEP_ZERO_POINT:
+        f = zero_point_fraction
+        if isinstance(f, bool) or not isinstance(f, (int, float)) \
+                or not math.isfinite(float(f)) or float(f) <= 0.0:
+            raise ValueError(f"the Raman step {rule!r} takes a zero-point "
+                             f"fraction above 0, not {f!r}")
+        q_zp = zero_point_amplitude_amu12_ang(frequency_cm1, has_imag)
+        if q_zp is not None:
+            return float(f) * q_zp, RAMAN_STEP_ZERO_POINT
+        return q_for_largest_move(mode_rows, delta_ang), RAMAN_STEP_FORCE_CONSTANT
+    if rule == RAMAN_STEP_FORCE_CONSTANT:
+        return q_for_largest_move(mode_rows, delta_ang), RAMAN_STEP_FORCE_CONSTANT
+    raise ValueError(f"the Raman step is one of {', '.join(RAMAN_STEPS)}, "
+                     f"not {rule!r}")
+
+
+def modes_the_step_could_not_take(optical: Mapping[str, Any],
+                                  modes: Sequence[Any]) -> List[int]:
+    """THE PICKED MODES THE RAMAN STEP'S RULE COULD NOT TAKE -- an imaginary
+    mode under the zero-point fraction, which has no zero-point width -- by
+    the rule's own answer (:func:`raman_step_q`, the rule each mode took, as
+    the plan step pushed it): ``optical`` a result's optical citation (its
+    ``step``, ``displacement_ang`` and picked ``modes``), ``modes`` the
+    result's modes (``index_1based``, ``eigenvector_canonical``,
+    ``frequency_cm1``, ``has_imag``).  The list the step's words name
+    (:func:`raman_step_words`): the Raman view's and the Methods
+    paragraph's."""
+    step = optical["step"]
+    by_index = {int(m.index_1based): m for m in modes}
+    picked = [by_index[int(row["mode"])] for row in optical["modes"]]
+    return [int(m.index_1based) for m in picked
+            if raman_step_q(step["rule"], m.eigenvector_canonical,
+                            delta_ang=float(optical["displacement_ang"]),
+                            frequency_cm1=m.frequency_cm1,
+                            has_imag=m.has_imag,
+                            zero_point_fraction=step["zero_point_fraction"]
+                            )[1] != step["rule"]]
+
+
+def raman_step_words(rule: str, *, delta_ang: Optional[float] = None,
+                     zero_point_fraction: Optional[float] = None,
+                     imaginary_modes: Sequence[int] = ()) -> str:
+    """THE RAMAN STEP IN WORDS -- the one wording prep's count line, the
+    Methods paragraph and the Raman view say it in: *the force-constant
+    displacement, 0.02117 Å for each mode's most-moving atom*, or *half
+    of each mode's zero-point width*, the imaginary modes ``imaginary_modes``
+    (1-based) named as taking the force-constant displacement."""
+    # A SHARE IN WORDS, by the one table (`spectra.activity.share_words`),
+    # both ways: this runs beside a job too, in the Methods paragraph.
+    try:                                    # inside molbuilder
+        from .spectra.activity import share_words
+    except ImportError:                     # beside a job, in a bundle
+        from activity import share_words  # type: ignore[no-redef]
+    fc = "the force-constant displacement"
+    if delta_ang is not None:
+        fc += f", {float(delta_ang):.4g} Å for each mode's most-moving atom"
+    if rule != RAMAN_STEP_ZERO_POINT:
+        return fc
+    out = (f"{share_words(zero_point_fraction)} of each mode's "
+           f"zero-point width")
+    if imaginary_modes:
+        names = ", ".join(str(int(k)) for k in imaginary_modes)
+        plural = "s" if len(imaginary_modes) > 1 else ""
+        out += (f" (mode{plural} {names}, imaginary, with no zero-point "
+                f"width: {fc})")
+    return out
 
 
 def atom_moves(mode_rows, q: float) -> np.ndarray:
@@ -2745,6 +2856,9 @@ __all__ = ["DEFAULT_NODES", "OFFERED_NODES", "PROBE_DERIVED_KEYS",
            "probe_average", "probe_marks", "probe_derivations", "Probe",
            "thermal_spread_of", "THERMAL_ROW_KEYS", "thermal_row",
            "mode_over_atoms", "largest_move", "q_for_largest_move",
+           "RAMAN_STEP_FORCE_CONSTANT", "RAMAN_STEP_ZERO_POINT", "RAMAN_STEPS",
+           "STEP_BEFORE_THE_CHOICE", "modes_the_step_could_not_take",
+           "raman_step_q", "raman_step_words",
            "atom_moves", "displaced", "coordinate_of", "is_imaginary",
            "projected_on_mode", "zero_point_displacement_ang", "largest_zero_point_move_ang",
            "motion_shares_of", "shares_by", "reduced_mass_amu",
@@ -2761,4 +2875,5 @@ TRAVELS_WITH = ("molbuilder.constants", "molbuilder.oscillator",
                 "molbuilder.oscillator_state",
                 "molbuilder.sampling", "molbuilder.distribution",
                 "molbuilder.spectra.selection",
-                "molbuilder.spectra.normal_modes")
+                "molbuilder.spectra.normal_modes",
+                "molbuilder.spectra.activity")

@@ -4,7 +4,8 @@ a point of the run (`engines/vibration.md` § 5.11; the framework,
 
 MODULE  siesta.vibration_phases (floor 1 + stdlib; travels in
         ``mb_vibration.pyz`` and ``mb_monitor.pyz``,
-        `runwrap.members`)
+        `runwrap.members`; on the host alone, at prep, the count line's
+        Raman step asks `template`, `units` and `vibration`)
 ROLE    the one table of the phases (:data:`PHASES`): what each phase's
         deck is, what turns it on, where its calls' coordinates and start
         come from, what a call must hold to be done, which warm-files
@@ -366,7 +367,8 @@ def run_size_words(cfg, n_free: int, n_modes: int) -> str:
     `validation.spectra.modes_of`), at most that within a range, which only
     the run can count; each ``.EPSIMG``'s size from its photon energies
     (``Optical.Energy.Maximum`` over a step of ``Optical.Broaden / 10``,
-    `Src/optical.F`).  Only the phases the settings turn on
+    `Src/optical.F`), and the Raman step each call is pushed by.  Only the
+    phases the settings turn on
     (:func:`phases_on`).  The wall stays the person's: nothing here judges
     it."""
     def _n(k: int, word: str) -> str:
@@ -378,20 +380,33 @@ def run_size_words(cfg, n_free: int, n_modes: int) -> str:
     parts.append(f"fc {_n(fc_step_count(n_free), 'SCF')} "
                  f"(1 + {len(FC_STEP_PATTERN)} × {_n(n_free, 'free atom')})")
     if OPTICAL in on:
+        # THE RAMAN STEP, in its one wording (`vibration.raman_step_words`,
+        # which reads the fraction under its own rule alone) -- on the host,
+        # at prep alone: the displacement in the catalogue's own unit
+        # (`units.length_ang`).
+        from ..template import catalogue, one
+        from ..units import length_ang
+        from ..vibration import raman_step_words
+        pushed = "each mode's two pushed by " + raman_step_words(
+            str(cfg.raman_step),
+            delta_ang=length_ang(cfg.fc_displacement, one(
+                catalogue(), "fc_displacement", engine="siesta").unit),
+            zero_point_fraction=float(cfg.raman_step_zero_point_fraction))
         if str(cfg.raman_modes) == "all":
             calls = (f"{_n(1 + 2 * n_modes, 'call')} (1 + 2 × "
-                     f"{_n(n_modes, 'mode')})")
+                     f"{_n(n_modes, 'mode')}, {pushed})")
         else:
             calls = (f"up to {_n(1 + 2 * n_modes, 'call')} (1 + 2 × "
-                     f"the modes within the range, at most {n_modes})")
+                     f"the modes within the range, at most {n_modes}, "
+                     f"{pushed})")
         broaden = float(cfg.optical_broaden)
         if broaden > 0:
             rows = int(round(float(cfg.optical_energy_max)
                              / (broaden / 10.0))) + 1
             # A FILE'S SIZE, in the one spelling (`units.size_words`).
-            one = size_words(rows * (2 * EPSIMG_COLUMN_BYTES + 1))
+            one_file = size_words(rows * (2 * EPSIMG_COLUMN_BYTES + 1))
             more = size_words(rows * EPSIMG_COLUMN_BYTES)
-            calls += (f", each {SIESTA_EPSIMG} about {one} ({rows:,} "
+            calls += (f", each {SIESTA_EPSIMG} about {one_file} ({rows:,} "
                       f"photon energies, one spin channel; {more} more "
                       f"with two)")
         parts.append(f"optical {calls}")

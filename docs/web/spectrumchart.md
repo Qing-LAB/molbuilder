@@ -421,8 +421,9 @@ a note says what the `×` means**: one line on the same surface, in the strip
 above the plot area (§ 6.3.1).
 
 **A lane with nothing to draw says why across its own panel, and its axis
-names its quantity alone.** The reason — *not computed*, the caller's words
-(`setAbsentWords`, § 8.3), *no band* (`presentFloor`, § 8.2) — is as long as
+names its quantity alone.** The reason — *not computed*, or the caller's
+words (`setAbsentWords`, § 8.3): why a lane has no value yet, or why the
+values it has hold no band, which only the caller's rule knows — is as long as
 whoever wrote it made it, while a title along an axis is only as long as its
 panel is tall: a reason as long as *type the laser's wavelength — the
 strength depends on it* would run past its panel into the next lane's title
@@ -627,7 +628,7 @@ mount(host, options) -> Promise<handle>
 | What is passed | What it is | Required | Default |
 |---|---|---|---|
 | `host` | the element the chart lives in. The **host gives its width** (§ 5.4); the module never writes a width or a height onto it — its own frame, inside, states the height (§ 11) | yes | — |
-| `options.channels` | the channels this chart draws, in order: `[{ key, label, unit, direction, relative?, valueUnit?, presentFloor? }]`. `direction` is `"up"` or `"down"` and picks the lane's colour (`--spectrumchart-lane-up` / `-down`). The panels stack in the order the channels are declared, the first on top. `relative: true` normalises that lane's drawn heights to its own strongest band, for a channel whose conventional axis is not the unit it was computed in; what the axis is CALLED still comes from `unit`, because this module names no quantity. `valueUnit` is the unit the measured value is read in — what the readout prints beside the number — `unit` when unsaid; a relative lane names its value's own (the infrared: axis *arb. units*, readout *km/mol*). `presentFloor` is the channel's band floor in that value unit: a lane whose strongest real value is at or below it has no band — every value residue — draws no stick and no curve, and says *no band* across its panel (§ 6.2), rather than scaling its residue to full height; the caller's number (the spectrum page's: `spectra/activity.py`'s floors, `engines/vibration.md` § 6.6), 0 when unsaid | no | one generic lane keyed `activity` — what a caller with a single quantity still means |
+| `options.channels` | the channels this chart draws, in order: `[{ key, label, unit, direction, relative?, valueUnit? }]`. `direction` is `"up"` or `"down"` and picks the lane's colour (`--spectrumchart-lane-up` / `-down`). The panels stack in the order the channels are declared, the first on top. `relative: true` normalises that lane's drawn heights to its own strongest band, for a channel whose conventional axis is not the unit it was computed in; what the axis is CALLED still comes from `unit`, because this module names no quantity. `valueUnit` is the unit the measured value is read in — what the readout prints beside the number — `unit` when unsaid; a relative lane names its value's own (the infrared: axis *arb. units*, readout *km/mol*). Whether a lane's values hold a band is the caller's to say (`setAbsentWords`, § 8.3) — this module judges no floor | no | one generic lane keyed `activity` — what a caller with a single quantity still means |
 | `options.onSelect` | `(index) => void`, called when a **user** clicks a mode. Never called by anything the tab does (§ 8.3) | no | nothing is reported |
 | `options.modes` | the first mode list, exactly as `setModes` takes it | no | empty — an empty chart, not an error |
 | `options.selected` | the first selection, exactly as `setSelected` takes it | no | none chosen |
@@ -658,9 +659,10 @@ setDisplayFloor(pct)         hide bands below this percentage of the
                              because one control serves two incommensurate
                              units.  Changes what is DRAWN and nothing
                              else; the rug is never filtered
-setAbsentWords(key, words)   what a lane with no value says across its panel
-                             in place of "not computed" -- the caller's reason,
-                             such as what the person must name first
+setAbsentWords(key, words)   what a lane with nothing to draw says across its panel
+                             in place of "not computed" or its values -- the
+                             caller's reason, such as what the person must
+                             name first, or that its values hold no band
 drawn()                      what is drawn -- the one door that reads back
                              (below); nothing goes in through it
 refit()                      re-measure the box and redraw at its size
@@ -681,7 +683,7 @@ Data goes in one way; what comes back out is a click, and — asked, through
 | `setSelected` | one `index`, or `null` for *nothing chosen*. It is **remembered whether or not the current list holds it**, and drawn as soon as a list does | nothing — an index no list holds is not an error (below) | nothing |
 | `setBroadening` | a width in cm⁻¹, $\ge 0$. Zero means *no curve*: bare sticks, and click bands at their floor (§ 6.3) | a negative number or a value that is not a number — the width already set stands, because substituting a default would hide a caller's bug | nothing |
 | `setDisplayFloor` | a percentage, `0`–`100`, of each channel's strongest peak; `0` hides nothing | a value outside `0`–`100` or not a number — the floor already set stands, for the same reason | nothing |
-| `setAbsentWords` | a channel's key and the words its lane says across its panel while no mode has a value in it (§ 6.2) — *type the laser's wavelength …* where the strength waits on what the person names (`web/spectra.md` § 3.3); `null` restores *not computed*; the words already set, given again, draw nothing. The module names no quantity and knows no reason: the caller's words, drawn as given | words that are not a non-empty string or `null` — the words already set stand | nothing |
+| `setAbsentWords` | a channel's key and the words its lane says across its panel in place of a spectrum (§ 6.2): while no mode has a value in it — *type the laser's wavelength …* where the strength waits on what the person names (`web/spectra.md` § 3.3) — and while it has values the caller's rule finds no band in — *no band*, *no real strength* — the lane then drawing no stick and no curve rather than scaling its residue to full height; `null` restores the lane's own: *not computed*, or its values drawn; the words already set, given again, draw nothing. The module names no quantity and knows no reason: the caller's words, drawn as given | words that are not a non-empty string or `null` — the words already set stand | nothing |
 | `drawn` | — | — | `{lanes: [{key, sticks: {x, y}, curve}], image(fmt)}`: each lane's bands' frequencies and drawn values — `null` for a band not drawn, a relative lane's values its screen percentages — and its broadened curve (`null` at zero width); `image` the drawing's data URL, made inside the seal; after `dispose`, no lanes and an image that refuses |
 | `refit` | — | — | nothing |
 | `dispose` | — | — | nothing; safe to call twice |
@@ -1092,6 +1094,7 @@ the difference, because § 8.4 is the whole of what it asks of that library.
 | § 6.2 — the picture is derived | a result with no activities anywhere draws one lane of equal lines at the modes' frequencies, an imaginary one among them marked apart, no curve and no height scale — and the same chart draws its lanes with heights and a curve once activities land; one with some activities draws the rest as pending — and neither picture is reachable by a setting |
 | § 6.2 — the markings are in the plot | the pending marks and the "not computed" wording are drawn on the surface: the module's markup carries no label, banner or text node beside the chart |
 | § 6.2 — a lane's reason is across its panel | a lane with no value, given the caller's words, says them inside its own panel, its axis titled with its label and unit alone; given `null`, it says *not computed* there |
+| § 6.2 — a band is the caller's to say | a lane with values, given the caller's words, draws no stick and no curve and says them inside its panel; given `null`, it draws its values again (`test_a_lane_whose_values_hold_no_band_draws_none_and_says_why`) |
 | § 6.3 — one width, two uses | changing the broadening changes both the envelope and the band widths, and there is no way to set either alone |
 | § 6.3 — every mode keeps a full-size target | the width does not take the frequencies as an argument at all, so no arrangement of neighbours can shrink one |
 | § 6.3 — the floor applies below it | at any broadening under 8 cm⁻¹, zero included, a band is 8 cm⁻¹ half-wide |

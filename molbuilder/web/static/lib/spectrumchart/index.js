@@ -62,12 +62,6 @@ const normaliseChannel = (c, i) => ({
      * whose axis is relative names its value's own here. */
     valueUnit: String(c && c.valueUnit ? c.valueUnit
                       : (c && c.unit ? c.unit : "")),
-    /* THE CHANNEL'S BAND FLOOR, in its value unit: a lane whose strongest
-     * REAL value is at or below it has no band -- every value residue --
-     * and draws none, rather than scaling the residue to full height.  The
-     * caller's number (the server's rule), 0 when unsaid. */
-    presentFloor: (c && Number.isFinite(c.presentFloor) && c.presentFloor > 0)
-        ? c.presentFloor : 0,
 });
 
 const valueIn = (mode, key) => {
@@ -145,8 +139,10 @@ export async function mount(host, options = {}) {
      * DRAWN and nothing else -- no mode leaves the list, so the rug
      * still carries every one of them. */
     let floorPct = 0;
-    /* What a lane with no value says in place of "not computed", by
-     * channel key -- the caller's words (§ 8.3 setAbsentWords). */
+    /* What a lane with nothing to draw says, by channel key -- the
+     * caller's words (§ 8.3 setAbsentWords): in place of "not computed"
+     * where no mode has a value, and where the values hold no band, which
+     * only the caller's rule knows (§ 6.2). */
     const absentWords = {};
     let band = bandHalfWidth(0);     // how close counts, in cm⁻¹, from the maths
     let painted = [];                // the states last handed down, to skip repeats
@@ -245,7 +241,10 @@ export async function mount(host, options = {}) {
         const lanes = channels.map((c) => {
             const known = laneKnown(c.key);
             const lanePeak = peakIn(c.key);
-            const hasBand = lanePeak > c.presentFloor;
+            /* A BAND TO DRAW unless the caller says why there is none: the
+             * rule of what a band is lives with the caller (§ 6.2), never
+             * here. */
+            const hasBand = known && !(c.key in absentWords);
 
             /* BELOW THE FLOOR, a stick is drawn at ZERO height rather
              * than removed.  Two reasons, and the second is the
@@ -285,7 +284,7 @@ export async function mount(host, options = {}) {
                  * (§ 6.2): a reason is as long as its writer made it, and
                  * an axis title only as long as its panel is tall. */
                 words: !known ? (absentWords[c.key] || "not computed")
-                    : !hasBand ? "no band" : "",
+                    : !hasBand ? absentWords[c.key] : "",
                 sticks: {
                     x: modes.map((m) => m.freq),
                     // A band not drawn stands at zero (above); `value`

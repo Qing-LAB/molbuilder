@@ -9,7 +9,8 @@ MODULE  spectra.result_keys (L2; it imports four words -- the atom index
 ROLE    the keys of each block the reader reads key by key
         (:data:`RESULT_KEYS`, :data:`EQUILIBRIUM_KEYS`, :data:`MODE_KEYS`,
         :data:`ES_KEYS`, :data:`PARTIAL_CHARGES_KEYS`,
-        :data:`CHARGE_STEP_KEYS`, :data:`OPTICAL_KEYS`,
+        :data:`CHARGE_STEP_KEYS`, :data:`OPTICAL_KEYS`, the optical
+        citation's Raman step's :data:`OPTICAL_STEP_KEYS`,
         :data:`OPTICAL_MODE_KEYS`), and the four the data file lays out key
         by key (:data:`WRITTEN_KEYS`); the
         `relaxation`, `thermo` and `modes_thermal` blocks are their
@@ -59,6 +60,9 @@ MODE_KEYS = frozenset({
 })
 EQUILIBRIUM_KEYS = frozenset({
     "scf_energy_eh", "mo_energies_eh", "homo_idx", "masses_amu",
+    # PySCF's static polarizability at the run's geometry, where its Raman
+    # ran (v18, `engines/vibration.md` § 4.6, § 6.2).
+    "polarizability_ang3",
 })
 #: THE FORCE CONSTANTS' KEY (v17, `engines/vibration.md` § 6.2): the free
 #: atoms' block the modes are diagonalised from, every writer stating it
@@ -91,8 +95,11 @@ PARTIAL_CHARGES_KEYS = frozenset({"displacement_ang", "steps", "charges_e"})
 CHARGE_STEP_KEYS = frozenset({"atom", "axis", "side"})
 #: The optical citation's keys (`engines/vibration.md` § 6.2).
 OPTICAL_KEYS = frozenset({"data_file", "data_sha256", "direction",
-                          "displacement_ang", "selection", "reference",
-                          "modes"})
+                          "displacement_ang", "step", "selection",
+                          "reference", "modes"})
+#: ...its Raman step's (v18): the rule each mode's δQ was taken by, and the
+#: share of the zero-point width under the second (`vibration.RAMAN_STEPS`).
+OPTICAL_STEP_KEYS = frozenset({"rule", "zero_point_fraction"})
 #: ...and each of its mode rows'.
 OPTICAL_MODE_KEYS = frozenset({"mode", "frequency_cm1", "dq_amu12_ang",
                                "plus", "minus"})
@@ -118,6 +125,7 @@ WRITTEN_KEYS = {
 __all__ = ["ES_KEYS", "MODE_KEYS", "EQUILIBRIUM_KEYS", "RESULT_KEYS",
            "FORCE_CONSTANTS_KEY",
            "PARTIAL_CHARGES_KEYS", "CHARGE_STEP_KEYS", "OPTICAL_KEYS",
+           "OPTICAL_STEP_KEYS",
            "OPTICAL_MODE_KEYS", "WRITTEN_KEYS", "OLD_PROBE_WORDS"]
 
 

@@ -129,11 +129,15 @@ what the result's reader refuses — a result of an older schema among it
 *Write frame set…* ask it, and `read_frame_set` reopens a set's vibration
 through it (§ 5). **Either form → its `Vibration`, one door**:
 `vibration_frames.vibration_of(path)`, which `postprocess.vibration` hands on,
-tells a run's folder (to the run door) from a result file (either of its two,
-to the result's reader, the JSON's sha256 with it) and refuses a path that is
-neither naming both (`TWO_FORMS`): not there (`SpectraJsonNotFoundError`, a
-`FileNotFoundError`), a file of another name (`SpectraJsonError`), a folder
-that holds no run's result (`FrameSetError`). `vibration` never asks the run
+reads a run's folder through the run door and a result file -- either of its
+two -- through the result's reader, the JSON's sha256 with it. **Which form
+a path is, one rule**: `vibration_frames.result_file_of(path)` -- a run's
+folder its result, a result file itself -- which `vibration_of` asks, and
+`postprocess.raman_view` and `postprocess.infrared_view` too, refusing a path
+that is neither naming both (`TWO_FORMS`): not there
+(`SpectraJsonNotFoundError`, a `FileNotFoundError`), a file of another name
+(`SpectraJsonError`), a folder that holds no run's result
+(`FrameSetError`). `vibration` never asks the run
 door. A vibration not read from its run's folder — its result file, an export, a copy — writes a set with no
 `vibration_run` and no `info.calculation`, said with the way on (read the run's folder); a PySCF deck's, which
 records no relaxation, and a stated-relaxed structure that states none, write

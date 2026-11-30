@@ -43,8 +43,8 @@ from typing import Any, Dict, Optional, Sequence, Tuple, Union
 import numpy as np
 
 from ..constants import DEBYE_E_ANGSTROM
-from .activity import (CHANNEL_PRESENT_FLOOR_IR_KM_MOL, ir_strength_km_mol,
-                       relative_to_strongest)
+from .activity import (CHANNEL_PRESENT_FLOOR_IR_KM_MOL, channel_cut,
+                       ir_strength_km_mol)
 from ..structure import Structure
 from .results import (PARTITIONS, PHASE_EMPTY, PHASE_NOT_REQUESTED,
                       PHASE_RUNNING, SpectraResults)
@@ -103,7 +103,8 @@ class InfraredMode:
     intensity_km_mol: float
     #: ``A(ê)`` over the strongest real mode's; ``None`` when the strongest
     #: is at or below the infrared channel's band floor
-    #: (`activity.CHANNEL_PRESENT_FLOOR_IR_KM_MOL`) -- no band to rank against
+    #: (`activity.CHANNEL_PRESENT_FLOOR_IR_KM_MOL`), or with no real mode's
+    #: strength -- no band to rank against
     relative: Optional[float]
     #: the charge the mode moves into or out of the free atoms, e per
     #: amu^½·Å --
@@ -131,10 +132,15 @@ class InfraredView:
     partition: str
     displacement_ang: float
     modes: Tuple[InfraredMode, ...]
+    #: whether the intensities hold a band, and the rule's word for what it
+    #: found -- ``None`` with none computed (`activity.ChannelCut.band`):
+    #: what the chart's lane draws by
+    band: Optional[Dict[str, Any]]
 
     def to_wire(self) -> Dict[str, Any]:
         """As a page is answered: every field, each mode a dict."""
         return {"atoms_label": self.atoms_label, "atoms": list(self.atoms),
+                "band": self.band,
                 "source": self.source, "orientation": self.orientation,
                 "direction": (None if self.direction is None
                               else list(self.direction)),
@@ -326,8 +332,9 @@ def infrared_view(result: SpectraResults, *,
       direction (:func:`orientation_of`) -- the direction asked is read and
       not used;
     * ranked against the strongest real mode -- no rank where that is at
-      or below the infrared channel's band floor, the rule every strength
-      goes by (`engines/vibration.md` § 6.6).
+      or below the infrared channel's band floor, or where no real mode's
+      strength is computed, the rule every strength goes by
+      (`engines/vibration.md` § 6.6).
 
     Refused, by name: a result that states no charges, a partition it does
     not state, a direction that is no direction."""
@@ -389,6 +396,7 @@ def infrared_view(result: SpectraResults, *,
         rows.append((m, dmu, _strength(orientation, e, dmu * DEBYE_E_ANGSTROM),
                      float(dQ)))
     held = orientation == ORIENTATION_HELD
+    modes, band = _modes_of(rows)
     return InfraredView(atoms_label=FREE_ATOMS_NAME,
                         atoms=tuple(sorted(free)),
                         source=SOURCE_CHARGES, orientation=orientation,
@@ -396,7 +404,7 @@ def infrared_view(result: SpectraResults, *,
                                    else None),
                         direction_name=name if held else "",
                         partition=partition, displacement_ang=delta,
-                        modes=_modes_of(rows))
+                        modes=modes, band=band)
 
 
 def _strength(orientation: str, e: np.ndarray, dmu_debye: np.ndarray) -> float:
@@ -408,21 +416,23 @@ def _strength(orientation: str, e: np.ndarray, dmu_debye: np.ndarray) -> float:
         dmu_debye, e if orientation == ORIENTATION_HELD else None)
 
 
-def _modes_of(rows) -> Tuple[InfraredMode, ...]:
-    """Each mode's infrared from ``(mode, dmu in e/amu^½, strength, charge
-    moved)``, ranked against the strongest real mode -- no rank at or below
-    the infrared band floor (`engines/vibration.md` § 6.6)."""
-    relative = relative_to_strongest(
-        [float(a) for _m, _d, a, _q in rows],
-        [not m.has_imag for m, _d, _a, _q in rows],
-        CHANNEL_PRESENT_FLOOR_IR_KM_MOL)
+def _modes_of(rows):
+    """``(modes, band)`` -- each mode's infrared from ``(mode, dmu in
+    e/amu^½, strength, charge moved)``, ranked against the strongest real
+    mode, and whether the intensities hold a band with the rule's word for
+    it -- one cut on the infrared band floor (`activity.channel_cut`,
+    `engines/vibration.md` § 6.6), no rank where there is no band."""
+    strengths = [float(a) for _m, _d, a, _q in rows]
+    c = channel_cut(strengths, [not m.has_imag for m, _d, _a, _q in rows],
+                    present_floor=CHANNEL_PRESENT_FLOOR_IR_KM_MOL)
     return tuple(InfraredMode(
         index_1based=int(m.index_1based),
         frequency_cm1=float(m.frequency_cm1), has_imag=bool(m.has_imag),
         dmu_dq_e_per_amu12=tuple(float(x) for x in dmu),
         intensity_km_mol=float(a), relative=rel,
         charge_moved_e_per_amu12_ang=dQ)
-        for (m, dmu, a, dQ), rel in zip(rows, relative))
+        for (m, dmu, a, dQ), rel in zip(rows, c.relative(strengths))
+    ), c.band()
 
 
 def dipole_view(result: SpectraResults, *,
@@ -446,6 +456,7 @@ def dipole_view(result: SpectraResults, *,
         rows.append((m, v / DEBYE_E_ANGSTROM, _strength(orientation, e, v),
                      None))
     held = orientation == ORIENTATION_HELD
+    modes, band = _modes_of(rows)
     return InfraredView(atoms_label=WHOLE_SYSTEM_NAME,
                         atoms=tuple(range(int(result.n_atoms_total))),
                         source=SOURCE_DIPOLE, orientation=orientation,
@@ -453,7 +464,7 @@ def dipole_view(result: SpectraResults, *,
                                    else None),
                         direction_name=name if held else "",
                         partition="", displacement_ang=0.0,
-                        modes=_modes_of(rows))
+                        modes=modes, band=band)
 
 
 def infrared_view_of(result: SpectraResults, *,

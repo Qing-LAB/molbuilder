@@ -87,13 +87,17 @@ except ImportError:                         # beside a job, in a bundle
 UNSTATED = (".  A key this data file does not know how to state is refused "
             "rather than dropped")
 
-DATA_SCHEMA = "molbuilder/spectra-data@13"
+DATA_SCHEMA = "molbuilder/spectra-data@14"
 #: THE OLDER SCHEMAS READ, TRANSLATED (`engines/vibration.md` § 6.10.5):
-#: ``@12`` (2.89.0-2.90.1) holds no force constants -- read as ``@13`` with
+#: ``@13`` (2.91.0) holds no polarizability at the equilibrium -- read as
+#: ``@14`` with none, its result schema 17 read as 18 (its optical calls'
+#: step the force-constant displacement, the only rule there was);
+#: ``@12`` (2.89.0-2.90.1) holds no force constants either -- read as ``@13`` with
 #: none, its result schema 16 read as 17 (the user, 2026-11-28: "Read them,
 #: isotopes refused"); ``@11`` (2.79.0-2.88.0) whose probe's group holds no
 #: mode reads the same, its result schema 15 -- one holding a probed mode
 #: refused by name.
+BEFORE_RAMAN_STEP_DATA_SCHEMA = "molbuilder/spectra-data@13"
 WITHOUT_FORCE_CONSTANTS_DATA_SCHEMA = "molbuilder/spectra-data@12"
 #: ``@11`` is set apart by its probe: the fixed push before 2.89.0
 #: (`result_keys.OLD_PROBE_WORDS`), refused where a mode holds one.
@@ -102,7 +106,8 @@ OLD_PROBE_DATA_SCHEMA = "molbuilder/spectra-data@11"
 #: it translates -- a file of any other is refused by its version, the
 #: vibration run again (the user's decisions, 2026-11-26, 2026-11-27 and
 #: 2026-11-28).
-READABLE_DATA_SCHEMAS = (DATA_SCHEMA, WITHOUT_FORCE_CONSTANTS_DATA_SCHEMA,
+READABLE_DATA_SCHEMAS = (DATA_SCHEMA, BEFORE_RAMAN_STEP_DATA_SCHEMA,
+                         WITHOUT_FORCE_CONSTANTS_DATA_SCHEMA,
                          OLD_PROBE_DATA_SCHEMA)
 #: The way on a refused file's words name (`persist.check_schema`) -- this
 #: one's and the optical calls' (`spectra.optical_data`).
@@ -167,8 +172,10 @@ _ROOT = {
     **_numbers(_number(
         "raman_fd_step_ang", "given", "angstrom",
         "the Raman's finite-difference step",
-        "the step the polarizability's derivatives were taken over, where "
-        "they were taken by difference (engines/vibration.md 4.6)")),
+        "the one step the polarizability's derivatives were taken over, "
+        "where they were taken by difference (engines/vibration.md 4.6); "
+        "NaN on SIESTA under the Raman step zero_point_fraction, each mode's "
+        "step its own dQ (optical's step)")),
     "hessian_scope": "text", "n_atoms_in_hessian": "int?",
     "hessian_density_fit": "flag?",
     # THE OPTICAL CALLS' CITATION (v13): the data file that holds them.
@@ -427,6 +434,22 @@ def _equilibrium_vars() -> Tuple[Var, ...]:
             Var("mo_energy_eh", ("mo",), "raw", "Eh", "the orbital energies",
                 "every MO energy at the equilibrium SCF, ascending",
                 source="the equilibrium SCF", key="mo_energies_eh"),)
+
+
+def _polarizability_vars() -> Tuple[Var, ...]:
+    """``/equilibrium``'s static polarizability (from ``@14``,
+    `engines/vibration.md` § 4.6, § 6.2): a tensor over the induced dipole's
+    component and the field's, the second an axis of its own -- a variable
+    never runs over one axis twice (`model/datafiles.md` § 2a rule 1)."""
+    return (coordinate("xyz"), coordinate("field_xyz"),
+            Var("polarizability_ang3", ("xyz", "field_xyz"), "raw",
+                "angstrom^3", "the static polarizability",
+                "alpha_ij: the dipole induced along i by a unit static field "
+                "along j, as a polarizability volume -- PySCF's coupled-"
+                "perturbed polarizability at the run's geometry, where its "
+                "Raman ran (engines/vibration.md 4.6); NaN otherwise",
+                source="PySCF's polarizability at the equilibrium",
+                key="polarizability_ang3"))
 
 
 def _mode_vars() -> Tuple[Var, ...]:
@@ -747,14 +770,26 @@ def _write_equilibrium(ds, eq: Mapping[str, Any]) -> None:
     g.setncatts(_block_attrs(block, _EQUILIBRIUM, "", "the equilibrium"))
     numbers, held = _block_numbers(block, _EQUILIBRIUM)
     orbitals = _equilibrium_vars()
-    dims = {"mo": len(stated(eq, orbitals[1]) or ())}
-    values = {**_fill(numbers + orbitals, dims), **held}
+    # THE STATIC POLARIZABILITY, its variable and its two axes -- the file's
+    # table of them (:data:`POLARIZABILITY_VARS`).  WHY ``if tensor``: the
+    # older-file test writes ``@13``'s shape -- no tensor, no axes -- by
+    # emptying this table, as it empties :data:`FORCE_CONSTANT_VARS`; every
+    # write here has it.
+    tensor = tuple(POLARIZABILITY_VARS)
+    dims = {"mo": len(stated(eq, orbitals[1]) or ()),
+            **({"xyz": 3, "field_xyz": 3} if tensor else {})}
+    values = {**_fill(numbers + orbitals + tensor, dims), **held}
     values["mo"][:] = np.arange(dims["mo"])
-    copy_stated(eq, orbitals[1:], (), values)
-    write_group(g, dims, numbers + orbitals, values,
+    if tensor:
+        for axis in ("xyz", "field_xyz"):
+            values[axis][:] = axis_values(axis, 3)
+    copy_stated(eq, orbitals[1:] + tensor[2:], (), values)
+    write_group(g, dims, numbers + orbitals + tensor, values,
                 title="the equilibrium SCF: its energy, its orbital "
                       "energies and the HOMO's index (homo_index, from "
-                      "0; -1 where not stated)")
+                      "0; -1 where not stated); and the static "
+                      "polarizability at the geometry, where the run "
+                      "computed one")
 
 
 #: WHAT A MODE STATES OF ITSELF -- every variable along ``mode`` but its
@@ -969,6 +1004,12 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
                    else [float(x) for x in qv[orbitals.name]["data"]])
         if masses is not None:
             eq["masses_amu"] = masses
+        # THE POLARIZABILITY, where the run computed one: none in a file
+        # before @14, the fill where it computed none.
+        tensor = _polarizability_vars()[2]
+        if tensor.name in qv and np.isfinite(qv[tensor.name]["data"]).all():
+            put_at_key(eq, tensor, np.asarray(qv[tensor.name]["data"],
+                                              dtype=float).tolist())
         out["equilibrium"] = eq
         # /modes
         g = ds["modes"]
@@ -1146,8 +1187,10 @@ def json_sha256_of(path) -> str:
         return str(attrs["json_sha256"])
 
 
-__all__ = ["DATA_SCHEMA", "WITHOUT_FORCE_CONSTANTS_DATA_SCHEMA",
-           "OLD_PROBE_DATA_SCHEMA", "FORCE_CONSTANT_VARS", "GRID_VARS", "MODE",
+__all__ = ["DATA_SCHEMA", "BEFORE_RAMAN_STEP_DATA_SCHEMA",
+           "WITHOUT_FORCE_CONSTANTS_DATA_SCHEMA",
+           "OLD_PROBE_DATA_SCHEMA", "FORCE_CONSTANT_VARS",
+           "POLARIZABILITY_VARS", "GRID_VARS", "MODE",
            "MODE_VARS", "RECORD_ATTRS",
            "REFUSED_WAY",
            "SpectraDataError", "UNSTATED",
@@ -1160,6 +1203,9 @@ MODE_VARS = _mode_vars()
 #: THE FORCE CONSTANTS' VARIABLES, written in ``/modes`` beside its own
 #: (from ``@13``): the one table the writer writes them by.
 FORCE_CONSTANT_VARS = _force_constant_vars()
+#: THE STATIC POLARIZABILITY'S AXES AND VARIABLE, written in
+#: ``/equilibrium`` (from ``@14``): the one table the writer writes them by.
+POLARIZABILITY_VARS = _polarizability_vars()
 MODE = {v.name: v for v in (*MODE_VARS, *FORCE_CONSTANT_VARS)}
 
 #: The modes' and the thermochemistry grid's variables -- the tables
@@ -1179,7 +1225,7 @@ STATED_KEYS = {
         "removed_motions", MAP_KEY, "partial_charges", THERMAL_KEY,
         FORCE_CONSTANTS_KEY}),
     "equilibrium": frozenset({*_EQUILIBRIUM, "mo_energies_eh",
-                              "masses_amu"}),
+                              "masses_amu", "polarizability_ang3"}),
     "mode": frozenset({
         "index_1based", "electronic_structure",
         *(key_of(v) for v in MODE_VARS

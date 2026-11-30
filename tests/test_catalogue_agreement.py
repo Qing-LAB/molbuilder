@@ -164,3 +164,18 @@ def test_the_probes_node_counts_are_the_rules():
     item = _catalogue()["probe_nodes"]
     assert _same(item.choices, OFFERED_NODES), item.choices
     assert item.default == DEFAULT_NODES == PySCFConfig().probe_nodes
+
+
+def test_the_raman_steps_offered_are_the_rules():
+    """`engines/vibration.md` § 5.11 § 9: the Raman step's two rules have one
+    home, `vibration.RAMAN_STEPS`, which the record step plans each optical
+    call by beside the job -- the catalogue's `raman_step` offers exactly
+    those, its default the force-constant displacement, as the config
+    class's is.  THE SILENT FAILURE: a rule renamed on one side alone -- the
+    form offers a name the record step refuses, found after the force
+    constants' hours of SCF."""
+    from molbuilder.vibration import RAMAN_STEP_FORCE_CONSTANT, RAMAN_STEPS
+    item = _catalogue()["raman_step"]
+    assert _same(item.choices, RAMAN_STEPS), item.choices
+    assert item.default == RAMAN_STEP_FORCE_CONSTANT == \
+        SiestaConfig().raman_step

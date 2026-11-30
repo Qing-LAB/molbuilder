@@ -821,8 +821,8 @@ record names (`same_calculation`, [`architecture.md`](?doc=execution/architectur
   input*), every run setting's keyword aside — the keywords the catalogue's run
   settings write (their `anchor`, or their `expands`). It reads keywords by
   name, so it holds of any deck molbuilder wrote. **And what the run reads of
-  its own record**, which SIESTA skips: a vibration's Raman for, its
-  thermochemistry's temperature, whether the structure is stated relaxed and
+  its own record**, which SIESTA skips: a vibration's Raman for and its Raman
+  step, its thermochemistry's temperature, whether the structure is stated relaxed and
   the force its reference geometry is relaxed to
   (`engine_input.RECORD_COMPUTES`) -- each changes what the run computes
   *(the user, 2026-11-15: "Compare the record too")*.

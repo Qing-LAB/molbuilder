@@ -86,7 +86,12 @@ _ENABLING = {
         # value stated nowhere): each end tried beside the other.
         **{name: [{"compute_raman": True}] for name in (
             "optical_bands", "optical_broaden", "optical_direction",
-            "optical_energy_max", "optical_mesh", "raman_modes")},
+            "optical_energy_max", "optical_mesh", "raman_modes",
+            "raman_step")},
+        # The Raman step's fraction, only under its rule.
+        "raman_step_zero_point_fraction": [{"compute_raman": True,
+                                            "raman_step":
+                                            "zero_point_fraction"}],
         "raman_freq_min_cm1":    [{"compute_raman": True,
                                    "raman_modes": "range",
                                    "raman_freq_max_cm1": 4000.0}],

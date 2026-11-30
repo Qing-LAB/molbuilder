@@ -409,10 +409,12 @@ light — held, in one orientation, three times the orientation average a
 free molecule's infrared reports; or free, that average itself
 (`spectra.methods.with_infrared_view`). The chart's lane names the quantity,
 *IR absorption*: its lanes are declared when it is drawn, and the column's
-note names the view. A lane whose strongest real value is at or below
-the infrared band floor — every value residue, as for a dipole the
-direction cannot see — draws no band and says *no band*
-(`spectrumchart.md`; `engines/vibration.md` § 6.6), and no mode is ranked;
+note names the view. A lane the load door answers holds no band — its
+strongest real value at or below the infrared band floor, every value
+residue, as for a dipole the direction cannot see — draws no band and says
+the rule's word, *no band* (the view's `band`, § 3.3; `spectrumchart.md`;
+`engines/vibration.md` § 6.6): the page judges no floor, and no mode is
+ranked;
 the rug keeps the file's classes, a SIESTA mode staying `partial`, its
 strengths derived at load and never classified into the file. The two
 choices are remembered with the other view preferences (§ 7) and sent with
@@ -473,18 +475,52 @@ modes table's Raman column shows $R(\hat e)$ at the laser, *Raman strength‡
 (Å⁴/amu)*, with the static value beside it, *Raman strength, static§
 (Å⁴/amu)*, their notes under the table (§ 3) naming the view — the static
 one the width, not the laser, since it reads the smoothed spectrum and no
-laser:
+laser; for example, on the road's CO₂ at its 150 Ry mesh (what that run
+measured, [the method, § 3.2b](?doc=science/vibrational-optical-response.md)):
 
 > ‡ **Raman strength** — how strongly this vibration scatters laser light of
 > 633 nm polarized along z. It is the square of how much the structure's
 > polarizability along z changes as the vibration moves it, from SIESTA's
-> optical calculation with the atoms pushed slightly each way, the
-> absorption spectrum smoothed by 0.0272114 eV.
+> optical calculation with the atoms pushed slightly each way — by the
+> force-constant displacement, 0.02117 Å for each mode's most-moving atom —
+> the absorption spectrum smoothed by 0.0272114 eV. Raman-active above
+> 0.00448 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the
+> strengths, 2.3 decades, between 44.8 and 0.231 Å⁴/amu, has its middle above
+> a thousandth of the strongest — too high to be taken as the line between
+> bands and leftovers — a mode below the cut reads inactive beside its
+> number.
 >
 > § **Raman strength, static** — the same, in the limit of zero light
 > frequency, so it does not depend on the laser (absorption spectrum
 > smoothed by 0.0272114 eV). When this limit is meaningful:
-> [the method, § 3.1](?doc=science/vibrational-optical-response.md). A picked mode whose two sides are
+> [the method, § 3.1](?doc=science/vibrational-optical-response.md).
+
+**Each mode's verdict, and the cut** *(the user, 2026-11-22)* — the load
+door's, from the view
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 10): the
+*Raman strength‡* cell of a mode the rule calls inactive reads its number and
+*inactive* after it, the number never hidden or rounded away — a value is a
+value: each number of a view, in both its columns and in the filter, in the
+words the door serves beside it (`strength_laser_a4_amu_words`,
+`strength_static_a4_amu_words` — three significant figures, the one wording
+the cut's sentence writes its numbers in, `activity.value_words`); an
+active mode's reads its number alone, and one with no verdict — a side not
+done, or no real mode's strength to judge by — no word; the static column
+takes no verdict. The ‡ note ends with the cut, in the door's words
+(`cut.words`) — the line, a share of the strongest, and the widest gap among
+the strengths beside it, or why there is no band or no line — and, where a
+cut was drawn, *a mode below the cut reads inactive beside its number*; so
+a step that brought the leftovers near the bands shows as a
+narrow gap, or, as on the road's CO₂ at its 150 Ry mesh, a widest gap whose
+middle lies too high to be taken as the line between bands and leftovers
+([the method, § 3.2b](?doc=science/vibrational-optical-response.md)).
+The note names the step the strengths were taken with. The table's CSV
+writes a view's numbers unrounded, as served, and adds
+`raman_active_along_z_633nm_0.0272114eV`, `true` or `false`, empty where no
+verdict was given, and `raman_largest_move_ang`, how far each mode's frames
+pushed its most-moving atom. The chart's rug keeps the result's classes — a
+SIESTA mode `partial`, its infrared giving no verdict — so the verdict is
+the table's and the note's. A picked mode whose two sides are
 not both done reads its state in both cells, the laser's and the static
 one — `not ended` or `failed` — the reason on hover (*the +δQ side not ended*); a mode no call was made
 for, `—`. The table's CSV names the
@@ -492,9 +528,19 @@ two columns the same way, `raman_strength_a4_amu_along_z_633nm_0.0272114eV`
 and `raman_strength_static_a4_amu_along_z_0.0272114eV` — a PySCF result's
 stays `raman_activity_a4_amu`. The chart's lane, named *Raman* for both
 engines, draws those
-strengths with the chart's own line width; the run summary says *Raman:
-SIESTA's optical calculation at $\pm\delta Q$ along each picked mode, $\delta$ = … Å; at …
-nm, broadened to … eV (the run's … eV)*. A PySCF result's column stays its
+strengths with the chart's own line width, and a lane whose values hold no
+band says the rule's word for why — `no band`, `no real strength` — as the
+load door answers it for what the lane draws: the view's `band`, else the
+file's own channel's (`results.bands`); the page judges no floor. The run
+summary's Raman line names the step in its one wording, the load door's
+`raman_step_words` (`spectra.raman.step_words_of`), a view shown or not:
+before a laser *SIESTA's optical calculation at ±δQ along each picked mode,
+pushed by the force-constant displacement, 0.02117 Å for each mode's
+most-moving atom — type the laser's wavelength — the strength depends on
+it*, or *…pushed by half of each mode's zero-point width — …*; with a view
+*…pushed by … ; at 633 nm, broadened to … eV (the run's … eV); ⟨the cut's
+words⟩*. The note's step and cut are the door's words as served, the page
+composing the sentence around them. A PySCF result's column stays its
 *Raman activity*, the stored tumbling-molecule number — the two quantities
 never share a name. **Every Raman gate reads the result's own record**,
 on both engines: whether Raman was asked by `phase_raman` — *not requested*
@@ -507,8 +553,10 @@ is shown, the chart's Raman lane and the bar's line say the same
 words: *type the laser's wavelength — the strength depends on it*, or *not
 given:* and the door's reason where it refused the ask (`spectrumchart.md`
 § 8.3, `setAbsentWords`). **The Methods paragraph** gains the view's sentence at load —
-the route, $\hat e$, $\delta$, the laser, the width, *independent states, no
-local field* — its citation among the result's keys (§ 9b.3). The laser and
+the route, $\hat e$, the step each mode was pushed by (the view's step words),
+the laser, the width, *independent states, no local field*, and each mode's
+verdict taken against the strongest real mode's strength, in the cut's words
+— its citation among the result's keys (§ 9b.3). The laser and
 the width are remembered with the other view preferences (§ 7).
 
 **Export** — the calculation's one Export bar
@@ -1252,7 +1300,7 @@ compute a channel and for a run that did not ask for one:
 | the rug | part of the chart: every mode, in the `partial` colour where nothing was computed for it — never `silent`, because nobody looked |
 | the modes table | **a column the file's route cannot compute is not shown** — the per-mode orbital columns on SIESTA, read BY ROLE: the file's own config carries no switch for them; the IR column and the charge-moved column on SIESTA only where the result states its charges (§ 3.2); the Raman column where the run asked for Raman — not where it was asked and none computed, a SIESTA range that kept no mode (§ 3.3). Within a route, a `—` in a cell, not a `0.00`; the CSV export follows the table |
 | the electronic-structure tab | on SIESTA: the electrons' response along a mode is the projected density of states at structures displaced along it — **planned** ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.10, its decisions D1–D8), not built — and the tab says so; it never names the probe's *Mode selection*, which a SIESTA vibration does not have. On PySCF: *not requested* under `skip`, *not in the selection* for a mode the selector left out |
-| the run summary | *not computed on this route* for every channel the route lacks — the per-mode orbital energies on SIESTA — by the same rule; *not requested* where the run did not ask — the load door's one reading for the infrared (`infrared_asked`), its phase for the rest, on either engine, a run with *Compute IR* or *Compute Raman* off among them; a SIESTA result's Raman, where its optical calls ran, the route and $\delta$ with the view at the laser, *not given:* and the door's reason, or the laser asked for (§ 3.3), and where Raman was asked over a range that kept no mode, *none computed — the Methods paragraph says why*; a SIESTA result's infrared, where it states its charges, *from the run's charges* — the view (*the free atoms (20), along z, Hirshfeld*), or *not given:* and the door's reason — and where a result asked for one carries none, *none in this result*, the reason itself said once, in the bar's place (§ 3.2) |
+| the run summary | *not computed on this route* for every channel the route lacks — the per-mode orbital energies on SIESTA — by the same rule; *not requested* where the run did not ask — the load door's one reading for the infrared (`infrared_asked`), its phase for the rest, on either engine, a run with *Compute IR* or *Compute Raman* off among them; a SIESTA result's Raman, where its optical calls ran, the route and the step its calls were pushed by (`raman_step_words`), with the view at the laser and its cut, *not given:* and the door's reason, or the laser asked for (§ 3.3), and where Raman was asked over a range that kept no mode, *none computed — the Methods paragraph says why*; a SIESTA result's infrared, where it states its charges, *from the run's charges* — the view (*the free atoms (20), along z, Hirshfeld*), or *not given:* and the door's reason — and where a result asked for one carries none, *none in this result*, the reason itself said once, in the bar's place (§ 3.2) |
 | the thermochemistry tab | labelled by its regime (§ 3): on SIESTA the vibrational contributions alone, with what they are good for and where they stop ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.7) |
 | the write-up | names what was computed — on SIESTA the charges recorded and the Raman route, its optical calls or none requested; at load the infrared and Raman views shown, their citations among the result's keys (§ 3.2, § 3.3); the file and the viewer name what was not, so an absence cannot be read as a zero |
 
@@ -1295,7 +1343,15 @@ charges — the free atoms' infrared shown on open, a change applied by
 thermochemistry and its bars),
 `tests/test_siesta_vibration_e2e.py::test_the_page_asks_the_raman_at_a_laser_and_exports_it`
 (a SIESTA result with optical calls: no number before a laser, the laser
-applied, the columns, the summary and the Export, § 3.3),
+applied, the columns, each number in the words the door serves, the verdict
+cells, the note's step and cut, the summary and the Export, § 3.3),
+`::test_the_zero_point_runs_page_names_its_step_in_one_wording` (§ 3.3: the
+summary's step before a laser and after, and the ‡ note's, on a run under
+the zero-point step),
+`tests/test_siesta_raman_step_e2e.py::test_the_page_shows_each_inactive_modes_number_and_its_verdict`
+(§ 3.3: the 500 Ry CO₂'s three inactive modes, each cell its served number
+and *inactive*, the band its number alone, and the table's CSV each number
+unrounded, the verdict and the push as served),
 `test_spectra_no_spectrum_sentence_e2e.py` (§ 2's sentence on real results:
 a SIESTA result that asked for no infrared and one whose range kept no mode, a
 PySCF result with infrared off and one before and during its dipole sweep; and
@@ -1303,6 +1359,11 @@ when the viewer stops waiting, infrared's own flag included, § 7 — the
 sentence for an infrared asked of charges that could not be given goes
 unseen, no run writing it),
 `test_vibrationview_maths_js.py` (the animation's eigenvector math);
+`tests/spectra/test_blueprint.py::test_a_channel_no_mode_states_has_no_band_answer`
+(§ 3.3: the load door's band answers on the carried methanol — a channel no
+mode states answers none, so its lane says *not computed*) and
+`tests/spectra/test_spectrumchart_handle.py::test_a_lane_whose_values_hold_no_band_draws_none_and_says_why`
+(the lane's words where the door's rule finds no band);
 `test_the_viewers_follow_a_real_run_e2e.py::test_a_followed_runs_news_keeps_the_box_and_the_zoom`
 (§ 3.1, § 4: the probed water's run followed as it goes, the turned molecule
 and the level diagram's zoom kept through its news);

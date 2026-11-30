@@ -27,7 +27,10 @@ ROLE    from what a mode STATES -- its frequency, whether it is imaginary, its
         the one harmonic path (:func:`modes_disagreements`, § 6.6)
 USED-BY the one writer of a result file, every engine's
         (`sidecars.spectra.write_spectra_payload`); `SpectraResults.to_dict`;
-        the reader's check (`SpectraResults.from_dict`); the one rule of two
+        the reader's check (`SpectraResults.from_dict`) and its translation
+        of an older file's classes (`results.translated`); the load door's
+        band of each stored channel (`web.blueprints.spectra`,
+        :func:`channel_bands`); the one rule of two
         frequencies (:func:`eigenvalues_agree`), which a frame set read back
         at other masses asks too (`vibration_frames._same_frequency`)
 TRAVELS in both bundles -- the PySCF script's and a SIESTA vibration's
@@ -62,7 +65,7 @@ try:                                        # inside molbuilder
                              largest_zero_point_move_ang, motion_shares_of,
                              probe_derivations, reduced_mass_amu,
                              thermal_row, zero_point_displacement_ang)
-    from .activity import classify_modes
+    from .activity import channel_cuts, classify_modes
     from .normal_modes import (eigenvalues_of, frequencies_cm1,
                                mode_temperatures, modes_of_block)
 except ImportError:                         # beside a job, in a bundle
@@ -72,7 +75,8 @@ except ImportError:                         # beside a job, in a bundle
         PROBE_DERIVED_KEYS, THERMAL_ROW_KEYS, force_constant_mdyn_per_ang,
         largest_zero_point_move_ang, motion_shares_of, probe_derivations,
         reduced_mass_amu, thermal_row, zero_point_displacement_ang)
-    from activity import classify_modes  # type: ignore[no-redef]
+    from activity import (  # type: ignore[no-redef]
+        channel_cuts, classify_modes)
     from normal_modes import (  # type: ignore[no-redef]
         eigenvalues_of, frequencies_cm1, mode_temperatures, modes_of_block)
 
@@ -123,6 +127,37 @@ def eigenvalues_agree(a: float, b: float, largest: float) -> bool:
                                                           DERIVED_FLOOR)
 
 
+def _channels_of(modes: Sequence[Mapping[str, Any]]):
+    """``(ir, raman, real)`` -- what the mode rows state of their channels:
+    the strengths ``ir_intensity_km_mol`` and ``raman_activity_a4_amu``, and
+    whether each frequency is real (``has_imag``), an imaginary mode never
+    the reference."""
+    return ([m.get("ir_intensity_km_mol") for m in modes],
+            [m.get("raman_activity_a4_amu") for m in modes],
+            [not m.get("has_imag") for m in modes])
+
+
+def activity_classes(modes: Sequence[Mapping[str, Any]]
+                     ) -> List[Dict[str, Any]]:
+    """Each mode's activity classes from what its row states
+    (:func:`_channels_of`), by the one rule
+    (`spectra.activity.classify_modes`, `engines/vibration.md` § 6.6): the
+    writers' and the reader's, and the translation's of an older file,
+    whose classes are those strengths' function (§ 6.1)."""
+    return classify_modes(*_channels_of(modes))
+
+
+def channel_bands(modes: Sequence[Mapping[str, Any]]
+                  ) -> Dict[str, Optional[Dict[str, Any]]]:
+    """``{"ir": ..., "raman": ...}`` -- whether each channel the mode rows
+    state holds a band, and the rule's word for what it found
+    (`spectra.activity.channel_cuts`, `ChannelCut.band`), ``None`` for a
+    channel no mode states: the load door's answer for a chart lane that
+    draws the file's own values."""
+    return {key: c.band()
+            for key, c in channel_cuts(*_channels_of(modes)).items()}
+
+
 def mode_derivations(modes: Sequence[Mapping[str, Any]],
                      masses_free_amu: Optional[Sequence[float]]
                      ) -> List[Dict[str, Any]]:
@@ -134,8 +169,7 @@ def mode_derivations(modes: Sequence[Mapping[str, Any]],
     no shares), in mode order."""
     if not modes:
         return []
-    flags = classify_modes([m.get("ir_intensity_km_mol") for m in modes],
-                           [m.get("raman_activity_a4_amu") for m in modes])
+    flags = activity_classes(modes)
     out: List[Dict[str, Any]] = []
     for m, flag in zip(modes, flags):
         frequency, imaginary = m["frequency_cm1"], bool(m.get("has_imag"))

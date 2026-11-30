@@ -235,22 +235,30 @@ def read_chart_data(path) -> Dict[str, Any]:
 def read_raman_data(path) -> Dict[str, Any]:
     """An exported Raman view, ``<label>.raman.nc``, back as data
     (`spectra.raman.read_raman_data`): the laser, the widths, the light's
-    direction, ``δ``, the files it was derived from by name and sha256,
-    frame 0's polarizability and each mode's row (`engines/vibration.md`
-    § 5.11 § 10)."""
+    direction, ``δ``, the Raman step (``step``, ``step_words``), the files
+    it was derived from by name and sha256, frame 0's polarizability, each
+    mode's row, the cut each verdict was given by with the widest gap
+    beside it (``cut``), and whether the strengths hold a band and the
+    rule's word for it (``band``, ``None`` while no strength was computed)
+    (`engines/vibration.md` § 5.11 § 10)."""
     from .spectra.raman import read_raman_data as _read
     return _read(path)
 
 
 def raman_view(path, *, laser_nm: float, broaden_ev: "float | None" = None):
-    """THE RAMAN of a SIESTA vibration result ``<label>.spectra.json`` at a
-    laser, as the spectrum viewer asks it (`spectra.raman.raman_view_of`):
+    """THE RAMAN of a SIESTA vibration at a laser, as the spectrum viewer
+    asks it (`spectra.raman.raman_view_of`): ``path`` the vibration run's
+    folder, ``<label>.spectra.json`` or its data file ``<label>.spectra.nc``
+    -- told apart by the motion toolkit's one rule
+    (`vibration_frames.result_file_of`), as :func:`vibration` tells them;
     ``laser_nm`` the laser's wavelength, ``broaden_ev`` the electronic
     broadening -- the run's own when unsaid, never below it; from the
     optical calls' data file beside the result, both files named with their
     sha256 in ``derived_from``."""
     from .spectra.raman import raman_view_of
-    return raman_view_of(path, laser_nm=laser_nm, broaden_ev=broaden_ev)
+    from .vibration_frames import result_file_of
+    return raman_view_of(result_file_of(path), laser_nm=laser_nm,
+                         broaden_ev=broaden_ev)
 
 
 def _said(**asks) -> Dict[str, Any]:
@@ -260,8 +268,13 @@ def _said(**asks) -> Dict[str, Any]:
 
 
 def infrared_view(path, *, direction=None, partition=None):
-    """THE INFRARED of a vibration result ``<label>.spectra.json``, as the
-    spectrum viewer asks it (`spectra.infrared`): ``direction`` ``x``,
+    """THE INFRARED of a vibration, as the spectrum viewer asks it
+    (`spectra.infrared`): ``path`` the vibration run's folder,
+    ``<label>.spectra.json`` or its data file ``<label>.spectra.nc`` -- told
+    apart by the motion toolkit's one rule (`vibration_frames.
+    result_file_of`), as :func:`vibration` and :func:`raman_view` tell
+    them, and read through the result's own reader
+    (`sidecars.spectra.read_vibration_result`); ``direction`` ``x``,
     ``y``, ``z`` or a vector (:data:`spectra.infrared.DEFAULT_DIRECTION`
     when unsaid); on a SIESTA result, the free atoms' -- the
     atoms the vibration moved -- from their charges, by ``partition``,
@@ -271,9 +284,10 @@ def infrared_view(path, *, direction=None, partition=None):
     held atoms (`engines/vibration.md` § 4.6; `science/vibrational-optical-
     response.md` § 2.3) -- the spectrum viewer's own door
     (`spectra.infrared.infrared_view_of`)."""
-    from .sidecars.spectra import parse_spectra_json
+    from .sidecars.spectra import read_vibration_result
     from .spectra.infrared import infrared_view_of
-    return infrared_view_of(parse_spectra_json(path),
+    from .vibration_frames import result_file_of
+    return infrared_view_of(read_vibration_result(result_file_of(path)),
                             **_said(direction=direction, partition=partition))
 
 

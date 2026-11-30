@@ -39,11 +39,13 @@ try:                                        # inside molbuilder
                                                 charge_partition)
     from .results import (ROUTE_ANALYTIC, ROUTE_FINITE_DIFFERENCE,
                           ROUTE_OPTICAL)
+    from ..vibration import raman_step_words
 except ImportError:                         # beside a job, in a bundle
     from siesta_grammar import (  # type: ignore[no-redef]
         CHARGE_PARTITIONS, charge_partition)
     from results import (  # type: ignore[no-redef]
         ROUTE_ANALYTIC, ROUTE_FINITE_DIFFERENCE, ROUTE_OPTICAL)
+    from vibration import raman_step_words  # type: ignore[no-redef]
 if TYPE_CHECKING:            # annotations only -- importing
     # vibration_deck at run time would cycle (it imports this), and the
     # other is named in annotations and never called: this module travels
@@ -247,17 +249,20 @@ def with_infrared_view(methods_md: str, view: Mapping[str, Any]) -> str:
 def raman_view_sentence(view: Mapping[str, Any]) -> str:
     """The sentence naming the Raman a page shows of a SIESTA result
     (`engines/vibration.md` § 5.11 § 10): the route, the light's direction,
-    ``δ``, the laser, the width, and that the dielectric function is of
-    independent states with no local field
-    (`science/vibrational-optical-response.md` § 3.3)."""
+    the step each mode was pushed by, the laser, the width, that the
+    dielectric function is of independent states with no local field
+    (`science/vibrational-optical-response.md` § 3.3), and the cut each
+    mode's verdict took with the widest gap beside it (§ 3.2b), in the
+    view's words -- or, with no real mode's strength to draw a cut from,
+    that no verdict is taken."""
     from .raman import width_words
     return (f"The Raman strengths shown are R = |∂α/∂Q|², the squared "
             f"modulus of the polarizability's change along each mode for "
             f"light polarized along {_direction_words(view)} [Gillet2013]: "
             f"α from SIESTA's "
             f"dielectric function of independent states, with no local "
-            f"field, at ±δQ along each mode (the atom that moves most moved "
-            f"by {float(view['delta_ang']):g} Å), complex at the laser's "
+            f"field, at ±δQ along each mode (pushed by "
+            f"{view['step_words']}), complex at the laser's "
             f"{float(view['laser_nm']):g} nm "
             f"({float(view['photon_energy_ev']):.4f} eV) -- its real part by "
             f"Kramers–Kronig, its imaginary part the absorption there -- "
@@ -265,7 +270,11 @@ def raman_view_sentence(view: Mapping[str, Any]) -> str:
             f"exp(-(E/s)²) of s = {width_words(view['broaden_ev'])} eV, the "
             f"run's own s being {width_words(view['run_broaden_ev'])} eV. "
             f"They are strengths, not intensities: no laser-frequency or "
-            f"temperature factor is applied.")
+            f"temperature factor is applied. "
+            + (f"Each mode's verdict is taken against the strongest real "
+               f"mode's strength: {view['cut']['words']}."
+               if view["cut"]["cut_a4_amu"] is not None else
+               f"No mode's verdict is taken: {view['cut']['words']}."))
 
 
 def frequency_range_words(freq_min_cm1, freq_max_cm1) -> str:
@@ -283,17 +292,25 @@ def frequency_range_words(freq_min_cm1, freq_max_cm1) -> str:
             f"cm⁻¹")
 
 
-def siesta_raman_sentence(raman_route: str, raman=None) -> str:
+def siesta_raman_sentence(raman_route: str, raman=None, *,
+                          imaginary_modes: Sequence[int]) -> str:
     """The Methods paragraph's Raman sentence on SIESTA's route, by the
     route the run took and what it asked (`engines/vibration.md` § 5.11
     § 8): its optical calls planned -- the strengths derived on request at
-    a laser; Raman asked (``raman``, the deck's `vibration` block's) over a
-    range that kept no mode; or none asked."""
+    a laser, the step they were pushed by, naming ``imaginary_modes``, the
+    picked modes its rule could not take
+    (`vibration.modes_the_step_could_not_take`); Raman asked (``raman``, the
+    deck's `vibration` block's) over a range that kept no mode; or none
+    asked."""
     if raman_route == ROUTE_OPTICAL:
+        step = raman_step_words(
+            str(raman["step_rule"]),
+            zero_point_fraction=raman["zero_point_fraction"],
+            imaginary_modes=imaginary_modes)
         return ("Raman strengths are derived on request, at a laser the "
                 "reader names, from SIESTA's optical calculation "
                 "(independent states, no local field) at ±δQ along each "
-                "picked mode.")
+                f"picked mode, pushed by {step}.")
     if raman is not None:
         where = frequency_range_words(raman.get("freq_min_cm1"),
                                       raman.get("freq_max_cm1"))
@@ -306,11 +323,14 @@ def siesta_raman_sentence(raman_route: str, raman=None) -> str:
 
 
 def with_siesta_raman_route(methods_md: str, raman_route: str,
-                            raman=None) -> str:
+                            raman=None, *,
+                            imaginary_modes: Sequence[int]) -> str:
     """``methods_md`` with :func:`siesta_raman_sentence` placed in the
     paragraph."""
     return _with_sentence(methods_md,
-                          siesta_raman_sentence(raman_route, raman))
+                          siesta_raman_sentence(
+                              raman_route, raman,
+                              imaginary_modes=imaginary_modes))
 
 
 def with_raman_view(methods_md: str, view: Mapping[str, Any]) -> str:
@@ -550,7 +570,7 @@ def _frequency_window_clause(cfg: "VibrationConfigView") -> str:
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
 #: imports there by their bare names (`runwrap.bundle_members`).
 TRAVELS_WITH = ("molbuilder.parse.engines.siesta_grammar",
-                "molbuilder.spectra.results")
+                "molbuilder.spectra.results", "molbuilder.vibration")
 
 
 __all__ = ["render_methods_md", "extract_citation_keys"]

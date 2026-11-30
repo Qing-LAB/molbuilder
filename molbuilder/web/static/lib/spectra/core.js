@@ -1628,6 +1628,29 @@
         const v = _ramanModeOf(m, r || state.results);
         return v ? v.strength_static_a4_amu : null;
     }
+    /* A PICKED MODE'S VERDICT -- Raman-active or not by the one relative
+     * rule, the load door's (engines/vibration.md § 5.11 § 10): true,
+     * false, or null where the view judged none (a side not done, or no
+     * view). */
+    function _ramanActiveOf(m, r) {
+        const v = _ramanModeOf(m, r || state.results);
+        return v && typeof v.raman_active === "boolean" ? v.raman_active
+                                                        : null;
+    }
+    /* A RAMAN NUMBER AS A CELL SHOWS IT -- the cells' and the filter's one
+     * reading: a view's strength, at the laser or static, in the words the
+     * load door serves beside it (`<key>_words`, the one wording the cut's
+     * sentence writes its numbers in, spectra.activity.value_words), so a
+     * mode under the cut reads its own number, never rounded away to 0.00
+     * (web/spectra.md § 3.3); a PySCF activity to two decimals.  null for
+     * no number. */
+    function _ramanShown(m, laser = true) {
+        const v = _ramanModeOf(m, state.results);
+        if (v) return v[laser ? "strength_laser_a4_amu_words"
+                              : "strength_static_a4_amu_words"];
+        const x = laser ? _ramanOf(m) : null;
+        return x == null ? null : Number(x).toFixed(2);
+    }
     /* A PICKED MODE'S RAMAN NOT GIVEN: the view's state for it -- a side
      * still pending or failed -- with its reason, or null where the view
      * gave a number or holds no such mode (engines/vibration.md § 5.11
@@ -1820,14 +1843,23 @@
                 + "they lose electrons. Negative: they gain electrons."];
     }
     function _ramanNote(view) {
+        // THE STEP AND THE CUT ARE THE DOOR'S WORDS, shown as served
+        // (web/spectra.md § 3.3).
+        const cut = view.cut && view.cut.words ? view.cut.words : "";
+        // ...THE TAIL ONLY WHERE A CUT WAS DRAWN: with no real strength
+        // to judge by there is none, and no mode reads inactive.
+        const drawn = view.cut && view.cut.cut_a4_amu != null;
         return [" — how strongly this vibration scatters laser light of "
                 + view.laser_nm + " nm polarized along " + _alongWords(view)
                 + ". It is the square of how much the structure's "
                 + "polarizability along " + _alongWords(view) + " changes as "
                 + "the vibration moves it, from SIESTA's optical calculation "
-                + "with the atoms pushed slightly each way, the absorption "
-                + "spectrum smoothed by " + view.broaden_words
-                + " eV."];
+                + "with the atoms pushed slightly each way — by "
+                + view.step_words + " — the absorption spectrum smoothed by "
+                + view.broaden_words + " eV."
+                + (cut ? " " + cut.charAt(0).toUpperCase() + cut.slice(1)
+                   + (drawn ? " — a mode below the cut reads inactive "
+                      + "beside its number." : ".") : "")];
     }
     function _ramanStaticNote(view) {
         const link = document.createElement("a");
@@ -1899,16 +1931,21 @@
      * rebuilding the page.  A phase flag says a step finished, not whether
      * it computed anything. */
     function _ramanRouteLabel(r) {
-        // SIESTA'S OPTICAL CALLS (web/spectra.md § 3.3): the route, δ,
-        // and the view at the laser and width asked -- or why none.
+        // SIESTA'S OPTICAL CALLS (web/spectra.md § 3.3): the route, the
+        // step, and the view at the laser and width asked with its cut --
+        // or why none.
         if (_ramanOptical(r)) {
-            const head = "SIESTA's optical calculation at \u00b1\u03b4Q "
-                + "along each picked mode, \u03b4 = "
-                + Number(r.raman_fd_step_ang).toPrecision(3) + " \u00c5";
             const v = r.raman;
+            // THE STEP, in its one wording as the load door serves it, a
+            // view shown or not (`raman_step_words`).
+            const head = "SIESTA's optical calculation at \u00b1\u03b4Q "
+                + "along each picked mode"
+                + (r.raman_step_words ? ", pushed by " + r.raman_step_words
+                   : "");
             if (v) return head + "; at " + v.laser_nm + " nm, broadened to "
                 + v.broaden_words + " eV (the run's "
-                + v.run_broaden_words + " eV)";
+                + v.run_broaden_words + " eV)"
+                + (v.cut && v.cut.words ? "; " + v.cut.words : "");
             if (r.phase_raman !== "complete" && !r.raman_said)
                 return head + " \u2014 " + r.phase_raman;
             return head + " \u2014 " + _ramanWait(r).words;
@@ -2567,14 +2604,15 @@
     }
 
     function _modeMatchesFilter(m, filt) {
-        // Match against the same fields the table shows, stringified.
+        // Match against the numbers the table shows, written as it shows
+        // them -- the gap's shift not among them -- and its two flags by
+        // name, "imag" and "es".
         const es = m.electronic_structure;
         const vals = [
             String(m.index_1based),
             Number(m.frequency_cm1).toFixed(1),
-            _ramanOf(m) != null ? Number(_ramanOf(m)).toFixed(2) : "",
-            _ramanStaticOf(m) != null ? Number(_ramanStaticOf(m)).toFixed(2)
-                                      : "",
+            _ramanShown(m) ?? "",
+            _ramanShown(m, false) ?? "",
             _irOf(m) != null ? Number(_irOf(m)).toFixed(2) : "",
             _chargeMovedOf(m) != null ? Number(_chargeMovedOf(m)).toFixed(4)
                                       : "",
@@ -2639,11 +2677,14 @@
         // A PICKED MODE WHOSE SIDES ARE NOT BOTH DONE names its state, the
         // reason on hover -- never the "—" of a mode no call was made for.
         const notGiven = _ramanStateOf(m);
+        // A MODE THE RULE CALLS INACTIVE reads its number and the word --
+        // the number never hidden (web/spectra.md § 3.3).
         const raman = notGiven ? notGiven.state
-            : (_ramanOf(m) == null) ? "—" : Number(_ramanOf(m)).toFixed(2);
+            : (_ramanOf(m) == null) ? "—" : _ramanShown(m)
+              + (_ramanActiveOf(m) === false ? " inactive" : "");
         const ramanStatic = notGiven ? notGiven.state
             : (_ramanStaticOf(m) == null) ? "—"
-            : Number(_ramanStaticOf(m)).toFixed(2);
+            : _ramanShown(m, false);
         /* The Raman, IR and orbital cells carry their column's class, so a
          * column the run did not ask for goes with its header
          * (`.route-no-*`, web/spectra.md § 9b.3). */
@@ -2812,7 +2853,9 @@
             : ramanView
                 ? ["raman_strength_a4_amu_" + _ramanCsvWords(ramanView),
                    "raman_strength_static_a4_amu_"
-                   + _ramanCsvWords(ramanView, false)]
+                   + _ramanCsvWords(ramanView, false),
+                   "raman_active_" + _ramanCsvWords(ramanView),
+                   "raman_largest_move_ang"]
                 : _ramanOptical(state.results) ? ["raman_strength_a4_amu"]
                 : ["raman_activity_a4_amu"];
         const headers = ["index_1based", "frequency_cm1"]
@@ -2828,10 +2871,19 @@
         const lines = [headers.join(",")];
         for (const m of _modesForTable()) {
             const row = [m.index_1based, Number(m.frequency_cm1).toFixed(4)];
+            // A VIEW'S NUMBERS AS SERVED, unrounded -- a value is a value
+            // (web/spectra.md § 3.3); a PySCF activity to four decimals.
             if (hasRaman) row.push(_ramanOf(m) == null ? ""
+                : ramanView ? String(_ramanOf(m))
                 : Number(_ramanOf(m)).toFixed(4));
-            if (ramanView) row.push(_ramanStaticOf(m) == null ? ""
-                : Number(_ramanStaticOf(m)).toFixed(4));
+            if (ramanView) {
+                row.push(_ramanStaticOf(m) == null ? ""
+                    : String(_ramanStaticOf(m)));
+                const active = _ramanActiveOf(m);
+                row.push(active == null ? "" : String(active));
+                const v = _ramanModeOf(m, state.results);
+                row.push(v ? String(v.largest_move_ang) : "");
+            }
             if (hasIr) row.push(_irOf(m) == null ? ""
                 : Number(_irOf(m)).toFixed(4));
             if (hasCharge) row.push(_chargeMovedOf(m) == null ? ""
@@ -4229,19 +4281,15 @@
      * nothing about the number is lost, only the pretence that the
      * height means a transmittance. */
     const CHART_CHANNELS = [
-        // `floorKey`: the page constant naming the channel's band floor
-        // (spectra/activity.py), handed to the chart at mount.
         // "Raman", not "Raman activity": the lane draws PySCF's activity or
         // SIESTA's strength at a laser, and the column beside it names
         // which (web/spectra.md § 3.3).
         // `tags`: what the lane's bands and curve are in the chart table
         // (data/chart_table.toml), for the chart's own Export.
         { key: "raman", label: "Raman",           unit: "Å⁴/amu", direction: "up",
-          floorKey: "raman_present_floor_a4_amu",
           tags: { sticks: "raman_strength", curve: "raman_curve" } },
         { key: "ir",    label: "IR absorption",   unit: "arb. units",
           valueUnit: "km/mol", direction: "down", relative: true,
-          floorKey: "ir_present_floor_km_mol",
           tags: { sticks: "ir_intensity", curve: "ir_curve" } },
     ];
 
@@ -4464,9 +4512,7 @@
                 .then(({ mount }) => mount(els.spectrumChart, {
                     // Declared at mount because they decide the LAYOUT --
                     // how many panels, and which one each occupies.
-                    channels: CHART_CHANNELS.map(c => Object.assign(
-                        {}, c, { presentFloor: ((state.results || {})
-                                 .constants || {})[c.floorKey] })),
+                    channels: CHART_CHANNELS,
                     // A click enters the tab and comes back as setSelected;
                     // the chart never highlights on its own.
                     onSelect: (index) => selectMode(index),
@@ -4502,7 +4548,17 @@
             // A SIESTA STRENGTH WAITS ON THE LASER (web/spectra.md § 3.3):
             // its lane says so, or the door's reason -- the line's words.
             const wait = _ramanWait(state.results);
-            handle.setAbsentWords("raman", wait ? wait.words : null);
+            // ...AND A LANE WITH NO BAND says the rule's word for why, as
+            // the load door answered it for what the lane draws -- a
+            // view's, else the file's own channel (`band`, `bands`;
+            // web/spectra.md § 3): the page judges no floor.
+            const r = state.results || {};
+            const bandless = (band) => band && !band.holds_a_band
+                ? band.found : null;
+            handle.setAbsentWords("raman", wait ? wait.words
+                : bandless(r.raman ? r.raman.band : (r.bands || {}).raman));
+            handle.setAbsentWords("ir", bandless(
+                r.infrared ? r.infrared.band : (r.bands || {}).ir));
             handle.setBroadening(state.broadeningFWHM || 0);
             handle.setSelected(state.selectedMode == null ? null : state.selectedMode);
         });

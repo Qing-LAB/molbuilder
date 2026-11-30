@@ -174,6 +174,64 @@ def test_compute_ir_and_compute_raman_reach_the_decks(
     assert (bundle / "01_freq" / "optical").is_dir() is optical
 
 
+#: (the person's values, the Raman step the fc deck's `vibration` block
+#: states -- its rule and fraction -- and the words prep's count line says
+#: it in) -- `engines/vibration.md` § 5.3, § 5.11 § 9 (the user, 2026-11-22
+#: and 2026-11-29: the step a choice, the fraction ½ unless set).
+_STEP_ROWS = [
+    ({"compute_raman": True}, ("force_constant_step", None),
+     "pushed by the force-constant displacement, 0.02117 Å for each mode's "
+     "most-moving atom"),
+    ({"compute_raman": True, "raman_step": "zero_point_fraction"},
+     ("zero_point_fraction", 0.5),
+     "pushed by half of each mode's zero-point width"),
+    ({"compute_raman": True, "raman_step": "zero_point_fraction",
+      "raman_step_zero_point_fraction": 0.25},
+     ("zero_point_fraction", 0.25),
+     "pushed by a quarter of each mode's zero-point width"),
+    ({}, None, None),
+    # Compute Raman off, the step's two items set anyway: they enter
+    # nothing, and prep says so of each (§ 3.1, `template.inactive_settings`).
+    ({"raman_step": "zero_point_fraction",
+      "raman_step_zero_point_fraction": 0.25}, None, None),
+]
+
+
+@pytest.mark.parametrize("values,step,words", _STEP_ROWS)
+def test_the_raman_step_set_reaches_the_force_constant_deck(
+        tmp_path, monkeypatch, values, step, words):
+    """*Raman step* and *Zero-point fraction*, set as a person sets them,
+    reach the force-constant deck's `vibration` block -- what that call's
+    record step pushes each optical call by -- and prep says the step beside
+    the count; with Compute Raman off the block states no Raman, and each
+    step item set says it has no effect here.  THE SILENT FAILURE: a step
+    chosen on Task setup that never reaches the job, which then plans every
+    call by the default; or one set with Raman off, silently ignored.
+    CONTRACT: `engines/vibration.md` § 5.3 (the block, v7), § 5.11 § 9 (the
+    two items, prep's count line)."""
+    from molbuilder.deck_record import extract_vibration_record
+    from support.road import (CO2, described, group_words, jobset,
+                              road_tree, set_by_the_person)
+    bundle = described(road_tree(tmp_path, monkeypatch, CO2), name="CO2",
+                       calculation="vibration")
+    set_by_the_person(bundle, values)
+    r = jobset("prep", "task", *group_words(bundle, "freq"),
+               "--bundle", bundle, "--target", "this")
+    assert r.exit_code == 0, r.output
+    names = RunNames("CO2", "01_freq")
+    raman = extract_vibration_record(read_deck(
+        bundle / "01_freq" / FC_PART / names.name(".fdf")))["raman"]
+    if step is None:
+        assert raman is None and "pushed by" not in r.output, r.output
+        for name in values:
+            said = r.output.split(f"{name} = ", 1)
+            assert len(said) == 2 and "has no effect here" in \
+                said[1].splitlines()[0], (name, r.output)
+        return
+    assert (raman["step_rule"], raman["zero_point_fraction"]) == step, raman
+    assert words in r.output, r.output
+
+
 def test_every_atom_held_is_refused_by_the_gate():
     from molbuilder.validation import validate
     s = _three_h(held=[0, 1, 2])

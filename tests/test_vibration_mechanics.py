@@ -298,6 +298,97 @@ def test_a_mode_at_another_frequency_keeps_its_pattern():
 
 
 # --------------------------------------------------------------------- #
+#  The Raman step each optical call is pushed by (`engines/vibration.md`  #
+#  § 5.11 § 3, § 9)                                                       #
+# --------------------------------------------------------------------- #
+
+#: SIESTA's force-constant displacement, 0.04 Bohr, in Å from CODATA.
+DELTA_FC_ANG = 0.04 * BOHR_M * 1e10
+
+#: A row per rule and mode: the rule asked, whether H2's stretch is the
+#: imaginary one, the fraction, the rule the mode takes, and the step in
+#: words.
+_RAMAN_STEPS = {
+    "the force-constant displacement": (
+        "force_constant_step", False, None, "force_constant_step",
+        "the force-constant displacement, 0.02117 Å for each mode's "
+        "most-moving atom"),
+    "half a zero-point width": (
+        "zero_point_fraction", False, 0.5, "zero_point_fraction",
+        "half of each mode's zero-point width"),
+    "an imaginary mode under the zero-point rule": (
+        "zero_point_fraction", True, 0.5, "force_constant_step",
+        "half of each mode's zero-point width (mode 1, imaginary, with no "
+        "zero-point width: the force-constant displacement, 0.02117 Å for "
+        "each mode's most-moving atom)"),
+}
+
+
+@pytest.mark.parametrize("row", list(_RAMAN_STEPS))
+def test_each_modes_raman_step_is_its_rules_closed_form(row):
+    """§ 5.11 § 3: under ``force_constant_step`` ``dQ = delta / max_A |L_A|``
+    -- the atom that moves most moved ``delta``, here each hydrogen's
+    ``|L| = 1/sqrt(2 m)``; under ``zero_point_fraction`` ``dQ = f Q_zp`` at
+    the mode's own frequency, ``Q_zp = sqrt(hbar / 2 omega)`` from CODATA;
+    an imaginary mode, which has no zero-point width, takes ``delta /
+    max_A |L_A|`` -- the rule each mode took returned beside its step, and
+    the step's words naming the imaginary mode.  THE SILENT FAILURE: an
+    imaginary mode pushed by a width it has not got -- its |frequency|'s --
+    while the words say it took the force-constant displacement."""
+    rule, imaginary, fraction, taken, words = _RAMAN_STEPS[row]
+    mode = _imaginary_h2() if imaginary else h2_mode()
+    dq, took = V.raman_step_q(
+        rule, mode.eigenvector_canonical_per_amu12, delta_ang=DELTA_FC_ANG,
+        frequency_cm1=mode.frequency_cm1, has_imag=mode.has_imag,
+        zero_point_fraction=fraction)
+    assert took == taken
+    assert dq == pytest.approx(
+        fraction * q_zp_codata(4400.0) if taken == "zero_point_fraction"
+        else DELTA_FC_ANG * math.sqrt(2.0 * M_H), rel=1e-7)
+    assert V.raman_step_words(
+        rule, delta_ang=DELTA_FC_ANG, zero_point_fraction=fraction,
+        imaginary_modes=[1] if imaginary else []) == words
+
+
+#: A row per step and pick: the rule, its fraction, the modes *Raman for*
+#: picked (1 the imaginary one, 2 H2's stretch), and the picked modes the
+#: rule could not take.
+_STEP_NOT_TAKEN = {
+    "the force-constant step, the imaginary mode picked": (
+        "force_constant_step", None, [1, 2], []),
+    "half a zero-point width, the imaginary mode picked": (
+        "zero_point_fraction", 0.5, [1, 2], [1]),
+    "half a zero-point width, the imaginary mode not picked": (
+        "zero_point_fraction", 0.5, [2], []),
+}
+
+
+@pytest.mark.parametrize("row", list(_STEP_NOT_TAKEN))
+def test_the_modes_the_step_could_not_take_are_the_imaginary_picked_ones(row):
+    """§ 5.11 § 3: the picked modes the Raman step's rule could not take --
+    under ``zero_point_fraction`` an imaginary mode, which has no zero-point
+    width and takes the force-constant displacement; under
+    ``force_constant_step`` none -- read from a result's optical citation
+    and its modes (`vibration.modes_the_step_could_not_take`), the list the
+    run's Methods sentence and the Raman view name.  THE SILENT FAILURE: a
+    Methods paragraph or a view saying every picked mode was pushed by half
+    its zero-point width while the imaginary one took the force constants'
+    displacement."""
+    from molbuilder.spectra.results import ModeData
+    rule, fraction, picked, expected = _STEP_NOT_TAKEN[row]
+    modes = [ModeData(index_1based=k, frequency_cm1=m.frequency_cm1,
+                      raman_activity_a4_amu=None, ir_intensity_km_mol=None,
+                      eigenvector_canonical=m.eigenvector_canonical_per_amu12,
+                      eigenvector_display=m.eigenvector_canonical_per_amu12,
+                      has_imag=m.has_imag)
+             for k, m in ((1, _imaginary_h2()), (2, h2_mode()))]
+    optical = {"step": {"rule": rule, "zero_point_fraction": fraction},
+               "displacement_ang": DELTA_FC_ANG,
+               "modes": [{"mode": k} for k in picked]}
+    assert V.modes_the_step_could_not_take(optical, modes) == expected
+
+
+# --------------------------------------------------------------------- #
 #  The imaginary flag, and a derivative projected onto a mode            #
 #  (`engines/vibration.md` § 6.11 § 2)                                   #
 # --------------------------------------------------------------------- #

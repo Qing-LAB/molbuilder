@@ -100,6 +100,9 @@ def _facts(d) -> dict:
         "held": _held(d),
         "energies": not energies.pop(),
         "masses": "masses_amu" in eq,
+        # PySCF's static polarizability at its geometry, where its Raman ran
+        # (§ 4.6, § 6.2: v18).
+        "polarizability": eq.get("polarizability_ang3") is not None,
         "modes": len(modes),
         "infrared": _column(modes, "ir_intensity_km_mol"),
         "raman": _column(modes, "raman_activity_a4_amu"),
@@ -123,20 +126,23 @@ _DONE, _RUNNING, _EMPTY, _NOT = "complete", "running", "empty", "not requested"
 #: A file before its geometry, as § 6.5 says it reads from its first write:
 #: `null` where a phase has given no value yet, `none` for a route, empty for
 #: the blocks.
-_FIRST = {"geometry": False, "energies": False, "masses": False, "modes": 0,
+_FIRST = {"geometry": False, "energies": False, "masses": False,
+          "polarizability": False, "modes": 0,
           "infrared": None, "raman": None, "probed": [], "thermo": None,
           "removed": None, "routes": ("none", "none"), "charges": False,
           "optical": False}
 #: A PySCF file at its end but for what its row says: the geometry, its
 #: energies and masses, a free molecule's modes and thermochemistry.
-_PYSCF_END = {"geometry": True, "energies": True, "masses": True, "held": [],
+_PYSCF_END = {"geometry": True, "energies": True, "masses": True,
+              "polarizability": False, "held": [],
               "modes": 3, "infrared": "null", "raman": "null", "probed": [],
               "thermo": "rrho", "removed": 6, "routes": ("none", "none"),
               "charges": False, "optical": False}
 #: The SIESTA run's file, once its force constants are recorded (§ 6.5): no
 #: energy subgroup, no strength on any mode, its carbon held -- two turns about
 #: it removed -- its charges and its optical citation stated.
-_SIESTA_END = {"geometry": True, "energies": False, "masses": True, "held": [2],
+_SIESTA_END = {"geometry": True, "energies": False, "masses": True,
+               "polarizability": False, "held": [2],
                "modes": 4, "infrared": "null", "raman": "null", "probed": [],
                "thermo": "vibrational-only", "removed": 2,
                "routes": ("charges", "optical"), "charges": True,
@@ -168,7 +174,7 @@ _PYSCF = {
          "phases": _phases(_DONE, _DONE, _NOT, _DONE, _NOT)}),
     "ended, Raman asked and no infrared": (
         "water", None,
-        {**_PYSCF_END, "raman": "numbers",
+        {**_PYSCF_END, "raman": "numbers", "polarizability": True,
          "routes": ("none", "finite-difference"),
          "phases": _phases(_DONE, _DONE, _DONE, _NOT, _NOT)}),
     "ended, infrared and the probe": (
@@ -815,14 +821,14 @@ def test_a_raman_spectrums_bands_are_each_modes_activity(real_water_vibration,
 #: translation reads only those holding none).
 _ANOTHER_VERSION = {
     "a result a later molbuilder wrote": (
-        "co2", ROLE_SPECTRA, 18,
-        ("is schema 18", "written by a later molbuilder",
-         "reads schema 17 and 16, and 15 without a probe",
+        "co2", ROLE_SPECTRA, 19,
+        ("is schema 19", "written by a later molbuilder",
+         "reads schema 18, 17 and 16, and 15 without a probe",
          "open it with the molbuilder that wrote it")),
     "a result written before 2.79.0": (
         "co2", ROLE_SPECTRA, 14,
         ("is schema 14", "written by a molbuilder before 2.79.0 (2026-11-23)",
-         "reads schema 17 and 16, and 15 without a probe",
+         "reads schema 18, 17 and 16, and 15 without a probe",
          "run the vibration again")),
     "a probed result written at schema 15": (
         "probed", ROLE_SPECTRA, 15,
@@ -830,7 +836,7 @@ _ANOTHER_VERSION = {
          "run the vibration again")),
     "its data file, written before 2.79.0": (
         "co2", ROLE_SPECTRA_DATA, "molbuilder/spectra-data@10",
-        ("molbuilder/spectra-data@10", "molbuilder/spectra-data@13",
+        ("molbuilder/spectra-data@10", "molbuilder/spectra-data@14",
          "run the vibration again")),
     "a probed result's data file written at @11": (
         "probed", ROLE_SPECTRA_DATA, "molbuilder/spectra-data@11",
@@ -838,7 +844,7 @@ _ANOTHER_VERSION = {
          "run the vibration again")),
     "its optical calls' file, written before 2.72.3": (
         "co2", ROLE_OPTICAL, "molbuilder/optical-data@4",
-        ("molbuilder/optical-data@4", "reads molbuilder/optical-data@5",
+        ("molbuilder/optical-data@4", "reads molbuilder/optical-data@6",
          "run the vibration again")),
 }
 
@@ -966,8 +972,10 @@ def test_an_older_file_reads_with_no_force_constants_and_isotopes_refused(
     the run-again words; a probed result at 16 read with its probe.  The
     run's own result, as the older version states it: its force constants
     taken out -- the JSON's key, the data file's variable and its two axes,
-    the writer's table without them -- its version the one 2.79.0-2.90.1
-    wrote.  THE SILENT FAILURES: every result written before refused for a
+    the writer's table without them, and the polarizability's table
+    emptied alike -- its optical calls' citation stating no Raman step, and
+    read with the force-constant displacement's, the only rule there was --
+    its version the one 2.79.0-2.90.1 wrote.  THE SILENT FAILURES: every result written before refused for a
     block it does not hold, or a probed one for the probe 2.89.0 wrote; or
     its stored modes taken for an isotope's, re-weighted where the
     whole-body motions removed are its own masses'."""
@@ -983,19 +991,32 @@ def test_an_older_file_reads_with_no_force_constants_and_isotopes_refused(
     payload = {**{k: v for k, v in _read(final).items()
                   if k != "hessian_eh_per_bohr2"},
                "schema_version": version}
+    # ...AND NO RAMAN STEP, which no file before 2.92.0 states.
+    if payload.get("optical"):
+        payload["optical"] = {k: v for k, v in payload["optical"].items()
+                              if k != "step"}
     if role == ROLE_SPECTRA:
         path.write_text(json.dumps(payload), encoding="utf-8")
     else:
         monkeypatch.setattr(datafile, "DATA_SCHEMA", schema)
         monkeypatch.setattr(datafile, "FORCE_CONSTANT_VARS", ())
+        monkeypatch.setattr(datafile, "POLARIZABILITY_VARS", ())
         write_spectra_payload(payload, path)
         path = _data_file(path)
         with netCDF4.Dataset(str(path)) as ds:
             assert not {"hessian_eh_per_bohr2", "force_free_atom",
                         "force_xyz"} & set(ds["modes"].variables)
+            assert not {"polarizability_ang3", "field_xyz"} & set(
+                ds["equilibrium"].variables)
     got = read_vibration_result(path)
     assert got.schema_version == SCHEMA_VERSION
     assert got.hessian_eh_per_bohr2 is None
+    if which == "co2":
+        # ITS OPTICAL CALLS TAKEN BY THE FORCE-CONSTANT DISPLACEMENT, the
+        # only rule there was (`vibration.STEP_BEFORE_THE_CHOICE`).
+        assert got.optical["step"] == {"rule": "force_constant_step",
+                                       "zero_point_fraction": None}, \
+            got.optical
     assert len(got.modes) == len(payload["modes"])
     assert [m.electronic_structure is not None for m in got.modes] == [
         m.get("electronic_structure") is not None for m in payload["modes"]]
@@ -1012,6 +1033,84 @@ def test_an_older_file_reads_with_no_force_constants_and_isotopes_refused(
     assert str(refused.value) == (
         "the result stores no force constants: it was written before "
         "molbuilder 2.91.0 kept them -- run the vibration again")
+
+
+#: A FILE WRITTEN BEFORE THE RAMAN STEP WAS A CHOICE, a row each
+#: (`engines/vibration.md` § 6.1, § 6.10.5, § 5.11 § 8): the SIESTA CO2's
+#: result at schema 17, its data file at `@13`, its optical calls' file at
+#: `@5` -- the run's own, written as 2.91.0 stated them: no Raman step in
+#: the citation or the settings.
+_BEFORE_THE_STEP = {
+    "a result written at schema 17": (ROLE_SPECTRA, 17),
+    "its data file written at @13": (ROLE_SPECTRA_DATA,
+                                     "molbuilder/spectra-data@13"),
+    "its optical calls' file written at @5": (ROLE_OPTICAL,
+                                              "molbuilder/optical-data@5"),
+}
+
+
+@pytest.mark.parametrize("row", list(_BEFORE_THE_STEP))
+def test_a_file_before_the_raman_step_reads_under_the_force_constant_step(
+        row, real_co2_vibration, web_client, tmp_path, monkeypatch):
+    """`engines/vibration.md` § 6.1, § 6.10.5, `execution/job-contracts.md`
+    § 6.1, the translations: a SIESTA result written at schema 17, its data
+    file at `@13` and its optical calls' file at `@5` state no Raman step --
+    every optical call of theirs was pushed by the force-constant
+    displacement, the only rule there was -- and read as 18, `@14` and `@6`
+    with that step stated; the Raman view derived from such a result states
+    it.  The files as 2.91.0 wrote them: the writers' tables for what it
+    did not state emptied -- the polarizability's variable and axes, the
+    step's rule and fraction -- their absence asserted.  THE SILENT FAILURE:
+    every SIESTA result before the step was a choice refused, or read with
+    no step a reader can state."""
+    import netCDF4
+    from conftest import point_the_one_door_at
+    from molbuilder.sidecars.spectra import read_vibration_result
+    from molbuilder.spectra import datafile, optical_data
+    role, version = _BEFORE_THE_STEP[row]
+    fc_step = {"rule": "force_constant_step", "zero_point_fraction": None}
+    final = _final(real_co2_vibration)
+    home = point_the_one_door_at(tmp_path, monkeypatch.setenv)
+    payload = _read(final)
+    payload = {**payload, "schema_version": 17, "optical": {
+        k: v for k, v in payload["optical"].items() if k != "step"}}
+    if role == ROLE_OPTICAL:
+        written = on_label_at(final.parent, ROLE_OPTICAL)
+        older = {**optical_data.read_optical_data(written),
+                 "engine": payload["engine"]}
+        older["settings"] = {k: v for k, v in older["settings"].items()
+                             if k != "step"}
+        monkeypatch.setattr(optical_data, "DATA_SCHEMA", version)
+        monkeypatch.setattr(optical_data, "RAMAN_STEP_VARS", ())
+        path = home / written.name
+        optical_data.write_optical_data(older, path)
+        with netCDF4.Dataset(str(path)) as ds:
+            assert "step_rule" not in ds["settings"].ncattrs()
+            assert "zero_point_fraction" not in ds["settings"].variables
+        assert optical_data.read_optical_data(path)["settings"]["step"] == \
+            fc_step
+        return
+    path = home / final.name
+    if role == ROLE_SPECTRA:
+        path.write_text(json.dumps(payload), encoding="utf-8")
+    else:
+        monkeypatch.setattr(datafile, "DATA_SCHEMA", version)
+        monkeypatch.setattr(datafile, "POLARIZABILITY_VARS", ())
+        write_spectra_payload(payload, path)
+        path = _data_file(path)
+        with netCDF4.Dataset(str(path)) as ds:
+            assert not {"polarizability_ang3", "field_xyz"} & set(
+                ds["equilibrium"].variables)
+    got = read_vibration_result(path)
+    assert got.schema_version == SCHEMA_VERSION
+    assert got.optical["step"] == fc_step, got.optical
+    if role == ROLE_SPECTRA:
+        # THE VIEW of it, beside its own optical calls' file.
+        (home / on_label_at(final.parent, ROLE_OPTICAL).name).write_bytes(
+            on_label_at(final.parent, ROLE_OPTICAL).read_bytes())
+        served = spectra_served(web_client, monkeypatch, path,
+                                raman={"laser_nm": 633.0})
+        assert served["raman"]["step"] == fc_step, served
 
 
 def test_a_results_modes_read_whatever_sign_or_turn_its_solver_gave(

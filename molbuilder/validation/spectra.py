@@ -56,7 +56,7 @@ def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
     issues.extend(raman_issues(cfg, engine="pyscf"))
 
     # Large-system cost advisory.  The Hessian cost scales like
-    # N_free² and the Raman finite-difference step adds 6·N_free
+    # N_free² and the Raman finite-difference step adds 6·N_free + 1
     # SCFs.  For ~30+ free atoms this can dominate the run; if
     # the user has metal-slab-or-similar anchors they should
     # consider freezing them.
@@ -116,8 +116,9 @@ def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
             issues.append(Issue(
                 severity="info",
                 message=(
-                    f"Raman: {6 * n_free_estimate} extra SCFs (6 per free "
-                    f"atom), each covering the whole system, with a "
+                    f"Raman: {6 * n_free_estimate + 1} extra SCFs (6 per "
+                    f"free atom, and one at the equilibrium for its "
+                    f"polarizability), each covering the whole system, with a "
                     f"polarizability response calculation at each and no "
                     f"density fitting"
                     + ("; the infrared comes from the same sweep."

@@ -874,6 +874,7 @@ source:
 | `max_memory_mb` | 0 | a cap holds that many MB; *no cap* is the row left blank, never `0`, which one reader would take as no cap and another as no limit — one value, two meanings |
 | `electrode_kz` | 0 | a count of k-points along z: 0 samples nothing. A lead sampled at one point there is warned by the item's range, `[50, 200]`, and runs as set ([`siesta.md`](?doc=engines/siesta.md) § 6.1) |
 | `optical_broaden` | 0 | SIESTA spreads each transition as a Gaussian of this width on an energy grid a tenth of it (`optical.F`); 0 writes spikes on no grid |
+| `raman_step_zero_point_fraction` | 0 | a step of nothing puts both pushed frames at the equilibrium, and the change between them is divided by it (`vibration.raman_step_q`, [`vibration.md`](?doc=engines/vibration.md) § 5.11 § 3) |
 
 **An engine's own floor is no limit**: it is the engine's stop, said
 beforehand as information and written as set *(the user, 2026-11-02)* —

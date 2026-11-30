@@ -121,7 +121,8 @@ def engine_input_differences(ran: str, now: str) -> List[str]:
 
 #: WHAT THE RUN READS OF ITS OWN RECORD, which SIESTA skips -- a
 #: vibration's block (`deck_record.extract_vibration_record`): Raman for,
-#: which decides the modes that get optical calls; the thermochemistry's
+#: which decides the modes that get optical calls, and the Raman step, which
+#: decides how far each is pushed (``raman`` holds both); the thermochemistry's
 #: temperature, which the finish sums at; whether the structure is stated
 #: relaxed; and the force the reference geometry is relaxed to
 #: (`engines/vibration.md` § 5.11 § 3).  Each changes what the run computes,

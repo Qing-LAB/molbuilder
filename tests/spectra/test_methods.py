@@ -426,6 +426,48 @@ class TestRenderMethodsMdWithStruct:
         assert "2 frozen" in md
 
 
+#: THE RUN'S RAMAN SENTENCE, a row per step (`engines/vibration.md` § 5.11
+#: § 10, *The Methods paragraph*): the deck's `vibration` block's `raman`
+#: (§ 5.3) as the record step reads it,
+#: the picked modes the step's rule could not take, and the step as the
+#: sentence names it.
+_RAMAN_STEP_SENTENCES = {
+    "the force-constant displacement": (
+        {"step_rule": "force_constant_step", "zero_point_fraction": None},
+        (), "the force-constant displacement"),
+    "half a zero-point width": (
+        {"step_rule": "zero_point_fraction", "zero_point_fraction": 0.5},
+        (), "half of each mode's zero-point width"),
+    "an imaginary mode under the zero-point step": (
+        {"step_rule": "zero_point_fraction", "zero_point_fraction": 0.5},
+        (3,), "half of each mode's zero-point width (mode 3, imaginary, with "
+              "no zero-point width: the force-constant displacement)"),
+}
+
+
+@pytest.mark.parametrize("row", list(_RAMAN_STEP_SENTENCES))
+def test_the_runs_raman_sentence_names_the_step_as_taken(row):
+    """`engines/vibration.md` § 5.11 § 10: the Methods paragraph of a run
+    whose optical calls were planned names the step they were pushed by, in
+    its one wording (`vibration.raman_step_words`) -- and under the
+    zero-point step the picked modes its rule could not take, given it as
+    the plan step's log and the Raman view are (which modes those are is
+    `vibration.modes_the_step_could_not_take`'s, pinned in
+    `tests/test_vibration_mechanics.py`).  THE SILENT FAILURE: a sentence
+    that drops the modes it is given, saying every mode was pushed by half
+    its zero-point width while an imaginary one, which has none, was pushed
+    by the force constants' displacement."""
+    from molbuilder.spectra.methods import siesta_raman_sentence
+    raman, imaginary, step = _RAMAN_STEP_SENTENCES[row]
+    raman = {"modes": "all", "freq_min_cm1": None, "freq_max_cm1": None,
+             **raman}
+    assert siesta_raman_sentence("optical", raman,
+                                 imaginary_modes=imaginary) == (
+        "Raman strengths are derived on request, at a laser the reader "
+        "names, from SIESTA's optical calculation (independent states, no "
+        f"local field) at ±δQ along each picked mode, pushed by {step}.")
+
+
 # ── the HOMO rule -- ours, and it has a branch ──────────────────────────────
 
 @pytest.mark.parametrize("mo_occ,expected,why", [

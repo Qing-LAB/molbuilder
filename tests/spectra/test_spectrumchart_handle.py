@@ -231,6 +231,39 @@ def test_an_empty_lane_says_the_callers_words_until_restored():
                                "panel": ["not computed"]}, got
 
 
+def test_a_lane_whose_values_hold_no_band_draws_none_and_says_why():
+    """§ 6.2, § 8.3 setAbsentWords -- a lane WITH values that its caller
+    says holds no band draws no stick and no curve and says the caller's
+    word across its panel, rather than scaling its residue to full height;
+    ``null`` draws its values again.  The rule of what a band is lives with
+    the caller (the spectrum page's: the load door's `band`,
+    `web/spectra.md` § 3), never here.  The silent failure: a lane of
+    numerical dust drawn as a full-height spectrum beside the word that
+    says it holds no band."""
+    got = drive(
+        "const two = await mount(globalThis.__host(), { channels: [\n"
+        "  { key: 'raman', label: 'Raman', unit: 'A4/amu', direction: 'up' },\n"
+        "  { key: 'ir', label: 'IR', unit: 'km/mol', direction: 'down' }] });\n"
+        "two.setModes([{ index: 1, freq: 100, values: { raman: 3, ir: 2e-9 } },\n"
+        "              { index: 2, freq: 500, values: { raman: 7, ir: 5e-9 } }]);\n"
+        "two.setBroadening(20);\n"
+        "const lane = (k) => two.drawn().lanes.find(l => l.key === k);\n"
+        "const panel = () => { const r = __calls.filter(c => c.call === 'react');\n"
+        "  return (r[r.length - 1].layout.annotations || [])\n"
+        "    .filter(a => a.yref && a.yref.endsWith('domain')).map(a => a.text); };\n"
+        "two.setAbsentWords('ir', 'no band');\n"
+        "const none = { y: lane('ir').sticks.y, curve: lane('ir').curve,\n"
+        "               raman: lane('raman').sticks.y, panel: panel() };\n"
+        "two.setAbsentWords('ir', null);\n"
+        "const back = { y: lane('ir').sticks.y, curve: lane('ir').curve !== null,\n"
+        "               panel: panel() };\n"
+        "console.log(JSON.stringify({ none, back }));")
+    assert got["none"] == {"y": [None, None], "curve": None,
+                           "raman": [3.0, 7.0], "panel": ["no band"]}, got
+    assert got["back"] == {"y": [2e-9, 5e-9], "curve": True,
+                           "panel": []}, got
+
+
 def test_selecting_recolours_and_does_not_redraw():
     """§ 5.1 — the door says the cost: no curve, no axis, one restyle."""
     got = drive(
