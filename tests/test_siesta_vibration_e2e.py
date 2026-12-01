@@ -1257,14 +1257,20 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
     files byte for byte and the view composed now, read back through
     `postprocess.read_raman_data` and `xarray` equal to the door's, citing
     the result and the optical calls' data file by their sha256; nothing is
-    written into the calculation.
+    written into the calculation.  **The share is the person's** (§ 6.6):
+    the view and the export at a hundredth of the strongest, the together
+    stretch -- 5.1e-3 of the other -- inactive, the file and the CSV stating
+    the share, the script's view at it the door's; the free atoms' infrared
+    marked at it too, the stretch whose oxygens move apart inactive; a share
+    named with no laser refused in the export's words.
 
     MUTATIONS THIS MUST FAIL AGAINST: a mode's derivative taken from
     another mode's side (the together stretch then reads a band); an export
     holding a number the page does not show; the view's file leaving a
     mode's field, its direction or its spin channels otherwise than the
     view states them; a view citing a file by a checksum that is not its
-    bytes'; an export writing into the calculation's folder."""
+    bytes'; an export writing into the calculation's folder; a share asked
+    and the verdicts taken at the default, or a file not saying its share."""
     import csv
     import xarray
     from conftest import point_the_one_door_at
@@ -1339,6 +1345,44 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
     assert view["step_words"] == (
         f"the force-constant displacement, {delta:.4g} Å for each mode's "
         f"most-moving atom"), view["step_words"]
+    # THE SHARE IS THE PERSON'S (§ 6.6; the user, 2026-11-30): asked at a
+    # hundredth of the strongest, the stretch whose oxygens move together --
+    # 5.1e-3 of the other at this mesh -- reads inactive, the cut a
+    # hundredth of the strongest, its words naming the share, the share said
+    # back.
+    strict = spectra_served(web_client, monkeypatch, result,
+                            raman={"laser_nm": _LASER_NM},
+                            activity_share=1e-2)
+    at = {m["index_1based"]: m for m in strict["raman"]["modes"]}
+    assert {m: at[m]["raman_active"] for m in at} == {
+        apart: True, together: False}, strict["raman"]["cut"]
+    assert (strict["raman"]["cut"].get("share"),
+            strict.get("activity_share")) == (1e-2, 1e-2)
+    assert strict["raman"]["cut"]["cut_a4_amu"] == pytest.approx(1e-2 * strong)
+    # ...its words the line in exactly three significant figures.
+    line = f"{1e-2 * strong:#.3g}".rstrip(".")
+    assert strict["raman"]["cut"]["words"].startswith(
+        f"Raman-active above {line} Å⁴/amu, 0.01 of the strongest;"), \
+        strict["raman"]["cut"]["words"]
+    # ...THE SCRIPT'S DOOR at it the load door's view.
+    assert script_view(result, laser_nm=_LASER_NM,
+                       activity_share=1e-2).to_wire() == strict["raman"]
+    # ...AND THE FREE ATOMS' INFRARED AT IT (§ 5.10 ②; the user, 2026-11-30:
+    # each channel's own mark): each mode's mark its strength along z
+    # against the share of the strongest, the cut naming the share -- the
+    # stretch whose oxygens move apart, 0.5 % of the other at this mesh,
+    # inactive at a hundredth and active at the default.
+    marks = {}
+    for share, served in ((1e-2, strict), (1e-4, got)):
+        view_ir = served["infrared"]
+        top = max(m["intensity_km_mol"] for m in view_ir["modes"])
+        marks[share] = {m["index_1based"]: m.get("ir_active")
+                        for m in view_ir["modes"]}
+        assert marks[share] == {
+            m["index_1based"]: m["intensity_km_mol"] > share * top
+            for m in view_ir["modes"]}, view_ir["modes"]
+        assert view_ir.get("cut", {}).get("share") == share, view_ir
+    assert (marks[1e-2][apart], marks[1e-4][apart]) == (False, True), marks
 
     # THE EXPORT AT THAT LASER, both forms, outside the calculation.
     before = all_written(run.bundle)
@@ -1485,6 +1529,35 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
     assert {int(r["mode"]): float(r[column]) for r in table} == \
         pytest.approx({m: rows[m]["strength_laser_a4_amu"]
                        for m in _PICKED_MODES}, rel=1e-12)
+    # ...AND AT THE SHARE NAMED (`--activity-share`): the view's file and the
+    # CSV's tables state the share, the verdicts the door's at it.
+    for fmt in ("netcdf", "csv"):
+        said = jobset("export", "--bundle", run.bundle, "--format", fmt,
+                      "--to", tmp_path / "strict", "--laser-nm", _LASER_NM,
+                      "--activity-share", 1e-2)
+        assert said.exit_code == 0, said.output
+    data = read_raman_data(tmp_path / "strict" / f"{label}.vibration-netcdf"
+                           / f"{label}.raman.nc")
+    assert (data["cut"], {r["mode"]: r["raman_active"]
+                          for r in data["modes"]}) == (
+        {k: pytest.approx(v, rel=1e-12) if isinstance(v, float) else v
+         for k, v in strict["raman"]["cut"].items()},
+        {apart: True, together: False}), data["cut"]
+    tables = (tmp_path / "strict" / f"{label}.vibration-csv"
+              / f"{label}.raman")
+    with (tables / "verdict" / "scalars.csv").open() as fh:
+        (verdict,) = list(csv.DictReader(fh))
+    assert float(verdict[next(k for k in verdict
+                              if k.startswith("share"))]) == 1e-2, verdict
+    assert any(line.lstrip().startswith("share") and "the share" in line
+               for line in (tables / "README.txt").read_text().splitlines())
+    # ...A SHARE NAMED WITH NO LASER, refused in the export's words: the
+    # Raman view's, taken at a laser (§ 5.11 § 10).
+    alone = jobset("export", "--bundle", run.bundle, "--format", "netcdf",
+                   "--to", tmp_path / "alone", "--activity-share", 1e-2)
+    assert alone.exit_code != 0 and (
+        "activity_share is the Raman view's, taken at a laser -- name the "
+        "laser (laser_nm) too") in alone.output, alone.output
 
 
 def test_the_methods_paragraph_says_the_step_and_the_cut(
@@ -1608,8 +1681,9 @@ def test_the_results_tab_shows_a_siesta_vibrations_free_atoms_infrared(
       naming the free atoms, the light and the charges, the run summary
       saying the same and its *Engine* line the engine table's words; no
       choice of atoms anywhere;
-    * the bar above the chart holding *Light along* and *Charges*, no Raman
-      boxes -- the run asked for none -- and *Update* disabled;
+    * the bar above the chart holding *Light along*, *Charges* and the
+      share its marks are taken at, *Active above*, no Raman boxes -- the
+      run asked for none -- and *Update* disabled;
     * a change in the bar asks nothing: the line says it waits, the column
       and its note stay as they were; *Update* asks the load door under the
       page busy fence, and the view, its note and the summary follow;
@@ -1707,9 +1781,11 @@ def test_the_results_tab_shows_a_siesta_vibrations_free_atoms_infrared(
         # THE BAR (§ 2.1): the light and the charges, no Raman -- the run
         # asked for none -- and nothing to update.  NO SET OF ATOMS IS
         # CHOSEN on the page (§ 3.2: "No set of atoms is chosen anywhere");
-        # the bar's shown controls are *Light along* and *Charges*, by the
-        # label a person reads, and nothing else (§ 2.1: a control shows
-        # only where the result has its choice).
+        # the bar's shown controls are *Light along*, *Charges* and the
+        # share the infrared view's marks are taken at, *Active above*, by
+        # the label a person reads, and nothing else (§ 2.1: a control shows
+        # only where the result has its choice; the share's wherever a mark
+        # is drawn).
         assert _shown(page, "#view-bar")
         assert _shown(page, "#ir-direction") and _shown(page, "#ir-partition")
         shown_controls = page.evaluate("""() => [...document.querySelectorAll(
@@ -1718,7 +1794,8 @@ def test_the_results_tab_shows_a_siesta_vibrations_free_atoms_infrared(
             .map(e => { const l = e.closest('label');
                         const s = l && l.querySelector('span');
                         return s ? s.textContent : e.id; })""")
-        assert shown_controls == ["Light along", "Charges"], shown_controls
+        assert shown_controls == ["Light along", "Charges", "Active above"], \
+            shown_controls
         assert not _shown(page, "#raman-controls")
         assert not _shown(page, "#ir-absent")
         assert page.is_disabled("#view-update")
@@ -1953,12 +2030,22 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
       the bar's line saying the run's own width, the run summary naming the
       route, the laser and the width;
     * the Raman dot complete -- the route has the phase;
+    * each IR cell its number in the words the door serves and its mark
+      (§ 3), the free atoms' infrared's;
+    * the share's box (§ 2.1) greyed at the door's default, then at a
+      hundredth and *Update*: the marks the door's at it -- the stretch
+      whose oxygens move together *inactive* beside its Raman strength, the
+      one whose oxygens move apart beside its infrared one -- the greyed
+      text still the default, and the table's CSV each channel's mark under
+      a column naming the share;
     * Export as NetCDF hands over one zip holding the run's two data files
-      and the view at that laser.
+      and the view at that laser and share.
 
     The silent failure: a page showing a number before the laser is named,
-    titling SIESTA's strength as PySCF's activity, or exporting another view
-    than it shows."""
+    titling SIESTA's strength as PySCF's activity, exporting another view
+    than it shows, a share typed and the verdicts kept at the default, or
+    the box greyed with a share typed before as if it were the default."""
+    import csv
     import io
     import zipfile
     from conftest import point_the_one_door_at
@@ -2012,6 +2099,12 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
         assert _shown(page, '.spectra-phase-dot[data-phase="raman"]')
         assert "spectra-phase-complete" in page.get_attribute(
             '.spectra-phase-dot[data-phase="raman"]', "class")
+        # THE SHARE'S BOX (§ 2.1), empty: the door's default greyed in it,
+        # as the page's constants serve it.
+        assert _shown(page, "#activity-share")
+        assert (page.input_value("#activity-share"),
+                page.get_attribute("#activity-share", "placeholder")) == (
+            "", "0.0001")
 
         # THE LASER TYPED, then Update (§ 2.1): the door answers, the page
         # draws its answer.
@@ -2079,9 +2172,60 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
                     row["strength_laser_a4_amu_words"],
                     row["strength_static_a4_amu_words"]), (at, still, row)
 
+        # EACH IR CELL ITS NUMBER IN THE DOOR'S WORDS AND ITS MARK (§ 3): the
+        # free atoms' infrared along z, Hirshfeld -- the view the page asks
+        # -- marked at the share, as the door serves it.
+        from molbuilder.postprocess import infrared_view as door_ir
+
+        def ir_cells(share):
+            served = {m["index_1based"]: m for m in door_ir(
+                result, direction="z", activity_share=share).to_wire()["modes"]}
+            return [served[m["index_1based"]].get("intensity_km_mol_words", "")
+                    + (" inactive" if served[m["index_1based"]].get(
+                        "ir_active") is False else "") for m in d["modes"]]
+        assert column(".ir-col") == ir_cells(1e-4)
+
+        # THE SHARE'S BOX (§ 2.1): a hundredth of the strongest and Update --
+        # the door's verdicts at it, the stretch whose oxygens move together
+        # now *inactive* beside its Raman strength, the stretch whose oxygens
+        # move apart beside its infrared one -- its 0.5 % of the other along
+        # z, active before; the box's greyed text still the door's default,
+        # never the share typed.
+        page.fill("#activity-share", "0.01")
+        page.click("#view-update")
+        page.wait_for_function(
+            "() => document.getElementById('view-update').disabled",
+            timeout=20000)
+        apart, together = _stretches(d)
+        assert [c.endswith(" inactive") for c in column(
+            ".raman-col:not(.raman-static-col)")] == [
+            m["index_1based"] == together for m in d["modes"]]
+        assert column(".ir-col") == ir_cells(1e-2)
+        assert (ir_cells(1e-4)[apart - 1].endswith(" inactive"),
+                ir_cells(1e-2)[apart - 1].endswith(" inactive")) == (
+            False, True)
+        assert page.get_attribute("#activity-share", "placeholder") == \
+            "0.0001"
+        # ...THE TABLE'S CSV, each channel's mark named with the share it was
+        # taken at, the door's marks.
+        with page.expect_download() as caught:
+            page.click("#modes-csv-btn")
+        table = {int(r["index_1based"]): r for r in csv.DictReader(io.StringIO(
+            open(caught.value.path(), encoding="utf-8").read()))}
+        ir_at = {m.index_1based: m.ir_active for m in door_ir(
+            result, direction="z", activity_share=1e-2).modes}
+        raman_at = {m["index_1based"]: m["raman_active"]
+                    for m in door_view(result, laser_nm=_LASER_NM,
+                                       activity_share=1e-2).to_wire()["modes"]}
+        mark = lambda v: "" if v is None else str(v).lower()
+        assert {k: (r.get("ir_active_along_z_hirshfeld_share_0.01"),
+                    r.get(f"raman_active_along_z_633nm_{width}eV_share_0.01"))
+                for k, r in table.items()} == {
+            k: (mark(ir_at[k]), mark(raman_at.get(k))) for k in table}, table
+
         # EXPORT, the calculation's, in the Results tab's top line
         # (`web/results.md` § 1.1): the run's data files and the view the
-        # page shows, the laser and width the viewer hands it.
+        # page shows, the laser, width and share the viewer hands it.
         with page.expect_download() as caught:
             page.locator(".results-status .export-bar").get_by_role(
                 "button", name="NetCDF", exact=True).click()
@@ -2104,6 +2248,9 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
         assert data["laser_nm"] == _LASER_NM, data["laser_nm"]
         assert data["broaden_ev"] == pytest.approx(float(width), rel=1e-5), \
             (data["broaden_ev"], width)
+        assert (data["cut"].get("share"),
+                {r["mode"]: r["raman_active"] for r in data["modes"]}) == (
+            0.01, {m: m != together for m in _PICKED_MODES}), data["cut"]
 
     unexpected = [e for e in errors if _PLOTLY_HIDDEN_RESIZE not in e]
     assert unexpected == [], f"the page reported JS errors: {unexpected}"

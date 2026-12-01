@@ -69,8 +69,8 @@ export async function downloadExport(url, body) {
  * the server's sentence or refusal beside them through the one status
  * writer, every button disabled while one runs, and the kind's *How to read
  * these in Python*.  ``asks()`` -- the values the page shows that the export
- * takes (a vibration's laser and width) -- is read as a button is pressed,
- * and only the offer's numbers are sent; ``at()`` -- the selection on screen,
+ * takes (`ctx.exportAsks`, presenters.md § 2) -- is read as a button is
+ * pressed, and only the offer's numbers are sent; ``at()`` -- the selection on screen,
  * which a controller that keeps one bar across its calculation's selections
  * hands over -- is read so too, ``path`` where none is handed.  Resolves the bar; a line saying
  * why where the offer did not read -- never taken for none; or ``null``

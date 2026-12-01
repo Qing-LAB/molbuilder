@@ -76,9 +76,11 @@ def _page_constants():
     load rather than copied into the browser (`architecture.md` § 3; user,
     2026-09-27: one source per fact).  Named by what each converts.  And
     each engine as a person reads its name, from the engine table, which the
-    run summary's Engine row says a result's engine by."""
+    run summary's Engine row says a result's engine by; and the share the
+    marks are taken at when none is asked, from its one constant."""
     from molbuilder import constants as C
     from molbuilder.engine_table import engine, engines
+    from molbuilder.spectra.activity import DEFAULT_ACTIVITY_SHARE
     from molbuilder.vibration import OFFERED_NODES
     return {
         # EACH ENGINE'S NAME, from its one home (the engine table), as the
@@ -89,6 +91,9 @@ def _page_constants():
         # the frame counts the doors offer, the default first
         # (`vibration.OFFERED_NODES`, `web/spectra.md` § 4.3)
         "frameset_nodes": list(OFFERED_NODES),
+        # the share the marks are taken at when none is asked, which the
+        # share's empty box shows greyed (`web/spectra.md` § 2.1)
+        "default_activity_share": DEFAULT_ACTIVITY_SHARE,
     }
 
 
@@ -159,7 +164,8 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
             temperature_k: Optional[float] = None,
             infrared: Optional[Dict[str, Any]] = None,
             framesets=None,
-            raman: Optional[Dict[str, Any]] = None, *, path, vibration=None):
+            raman: Optional[Dict[str, Any]] = None, *, path, vibration=None,
+            activity_share: float):
     """The one success reply for /api/spectra/load — the typed results as a
     dict, plus what only the server can work out.
 
@@ -195,12 +201,20 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     optical route, a result opened without its folder, a width below the
     run's -- ``results.raman_said``, and the result still loads.
 
+    ``activity_share`` is the share of the strongest real mode's strength
+    the tab asks its verdicts at (`engines/vibration.md` § 6.6, read by
+    `activity.read_share`): each mode's ``ir_active``, ``raman_active`` and
+    ``activity_class`` served at it (`derived.activity_classes`) -- the
+    file's own, at the default, untouched on disk -- the infrared and Raman
+    views' marks with it, and ``results.activity_share`` the share said
+    back.
+
     WHY THE PAYLOAD IS NOT SIMPLY ``to_dict()``.  ``to_dict`` is the ON-DISK
     format: ``from_dict(to_dict(x)) == x``, byte-equal modulo float
     formatting, and the writer writes it -- the derived values its schema
     declares included (`engines/vibration.md` § 6.6).  A view is not one of
-    them, so this wraps it: the file's own fields, unchanged, plus a computed
-    one.
+    them, so this wraps it: the file's own fields, unchanged save each mode's
+    classes, served at the share asked, plus computed ones.
 
     Each probed mode is served its ``probe`` (`vibration.Probe.to_wire`):
     the record's values and every view across its nodes, which the page
@@ -249,6 +263,19 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
         for mode in sharing:
             mode["motion_share_by_element"] = shares_by(free_elements,
                                                         mode["motion_share"])
+    # EACH MODE'S CLASSES AT THE SHARE ASKED (`engines/vibration.md` § 6.6):
+    # a view, the stored ones -- the default's -- untouched on disk; the
+    # share said back.  And each strength a mark stands beside in its words,
+    # as the page shows it (`activity.words_beside`, `web/spectra.md` § 3).
+    from molbuilder.spectra.activity import words_beside
+    from molbuilder.spectra.derived import activity_classes
+    modes = payload.get("modes") or []
+    for mode, classes in zip(modes, activity_classes(
+            modes, share=activity_share)):
+        mode.update(classes)
+        mode.update(words_beside(mode, ("ir_intensity_km_mol",
+                                        "raman_activity_a4_amu")))
+    payload["activity_share"] = activity_share
     # THE RESULT'S MODES AS A SCRIPT HAS THEM, the load's one build
     # (:func:`_vibration_of`): what the probe and the bonds below are views
     # of; none before the result holds a geometry.
@@ -327,7 +354,8 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
             source == SOURCE_DIPOLE
             and payload["infrared_orientation"] == ORIENTATION_FREE):
         try:
-            view = infrared_view_of(results, **asked)
+            view = infrared_view_of(results, **asked,
+                                    activity_share=activity_share)
         except InfraredError as exc:
             payload["infrared_said"] = str(exc)
     if view is not None:
@@ -351,8 +379,9 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
                                               require_optical_route)
         try:
             require_optical_route(results)
-            payload["raman"] = raman_view_of(path, result=results,
-                                             **raman).to_wire()
+            payload["raman"] = raman_view_of(
+                path, result=results, activity_share=activity_share,
+                **raman).to_wire()
         except (ValueError, OSError) as exc:
             payload["raman_said"] = str(exc)
         else:
@@ -411,6 +440,10 @@ def api_spectra_load():
         from molbuilder.spectra import infrared as _ir, raman as _raman
         infrared = _view_asked(body, "infrared", _ir.read_ask)
         raman = _view_asked(body, "raman", _raman.read_ask)
+        # THE SHARE THE VERDICTS ARE TAKEN AT, the default when unsaid
+        # (`activity.read_share`, `engines/vibration.md` § 6.6).
+        from molbuilder.spectra.activity import read_share
+        activity_share = read_share(body.get("activity_share"))
     except ValueError as exc:
         return err(str(exc), 400, kind="field")
     path = body.get("path")
@@ -449,7 +482,8 @@ def api_spectra_load():
         return err(str(exc), 400, kind="field")
     return _loaded(results, run=run, temperature_k=temperature_k,
                    infrared=infrared, raman=raman, path=path,
-                   framesets=framesets, vibration=v)
+                   framesets=framesets, vibration=v,
+                   activity_share=activity_share)
 
 
 # ===================================================================== #

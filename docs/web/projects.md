@@ -559,8 +559,8 @@ declares (a transport calculation's *NetCDF with DOS per orbital*); the
 server's sentence beside them — what the export holds without — or its
 refusal, every button disabled while one runs; and *How to read these in
 Python*, the kind's document. `asks()` — the values the page shows that the
-export takes (a vibration's laser and width) — is read as a button is
-pressed, only the offer's numbers sent; `at()` — the selection on screen,
+export takes (`ctx.exportAsks`, [`presenters.md`](?doc=web/presenters.md)
+§ 2) — is read as a button is pressed, only the offer's numbers sent; `at()` — the selection on screen,
 handed over by a controller that keeps one bar across its calculation's
 selections — is read so too, `path` where none is handed. Resolves the bar; a line saying why
 where the offer did not read — never taken for none; or `null` where the

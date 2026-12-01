@@ -139,12 +139,13 @@ Two special cases are worth knowing:
   why). No curve is drawn over mode positions: lines of one height under a
   broadened curve would read as an intensity spectrum wherever modes crowd.
 
-### 2.1 The bar above the chart — what the strengths are computed with *(the user, 2026-10-28)*
+### 2.1 The bar above the chart — what the strengths are computed and judged with *(the user, 2026-10-28)*
 
 A strength derived when the page asks — a SIESTA result's infrared from its
 charges (§ 3.2), its Raman at a laser (§ 3.3), a held PySCF result's infrared
-along a direction (§ 3.2) — is computed with choices the person makes, and
-those choices sit in **one bar at the top of the spectrum section**, above
+along a direction (§ 3.2) — is computed with choices the person makes, each
+channel's mark (§ 3) is judged at a share the person sets, and those choices
+sit in **one bar at the top of the spectrum section**, above
 the chart's width and floor controls:
 
 - **Light along** — x, y, z or a vector (§ 3.2), where the infrared has a
@@ -154,6 +155,20 @@ the chart's width and floor controls:
   charges';
 - **Laser wavelength (nm)** and **Electronic broadening (eV)** (§ 3.3), where
   the Raman is SIESTA's optical calls;
+- **Active above … of the strongest** — the share of the strongest real
+  mode's strength a mode is called active above, wherever a mark is drawn:
+  a computed channel — either of a PySCF result's (`results.bands`),
+  SIESTA's infrared view (§ 3.2), and SIESTA's optical calls, from the
+  start, for its Raman view's marks once a laser is applied (§ 3.3)
+  *(the user, 2026-11-30: "When reading results (Recommended)"; "Yes, mark
+  each column (Recommended)")*. Empty, the door's default, which the box
+  shows greyed — served with the page's constants
+  (`constants.default_activity_share`), never a share typed before; typed, a
+  share, sent as `activity_share` — what a share may be, its default and its
+  reader are [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6. Its answer is the marks: each IR and Raman cell's *inactive* and
+  the CSV's mark columns (§ 3), the ‡ note's cut (§ 3.3), and the rug's
+  colours — the classes the load door serves at the share applied
+  ([`web-api.md`](?doc=web/web-api.md)'s load row);
 - **Update**;
 
 and **one line under them**, saying what waits and what the door said, each
@@ -167,8 +182,9 @@ shows no bar. **A change asks nothing until *Update***: the line says
 the bar differs from the choices shown, and the chart, the table, its notes,
 the run summary and the Methods paragraph keep showing the view they name.
 *Update* reads the bar — a value the door's rule refuses (a vector of
-zeros, a wavelength that is no positive number) is said on the line and
-nothing is asked — then asks the load door again with the bar's choices
+zeros, a wavelength that is no positive number, a share the share's rule
+refuses, § 6.6 of the vibration contract) is said on the line and nothing is
+asked — then asks the load door again with the bar's choices
 (§ 6) **under the page busy fence** ([`ui-contract.md`](?doc=web/ui-contract.md)
 § 10): the whole window covered, the reason *Updating the spectrum…*, and
 Cancel aborting the ask, the view on screen kept as it was. The answer
@@ -225,7 +241,27 @@ strength‡* and its static value *Raman strength, static§* (§ 3.3). Each note
 says what the number is, how it was computed, and the view it was computed
 for, in the view's own words; a note shows while its column carries a view's
 numbers. The notes are part of the table — always visible, never a tooltip —
-and the CSV export keeps its full column names (§ 3.2), which scripts read. **The columns follow what the run asked and what its
+and the CSV export keeps its full column names (§ 3.2), which scripts read.
+**Each channel's mark beside its number** *(the user, 2026-11-30: "i
+thought we have explicit active marks on IR and Raman, it is never an
+overall verdict"; "Yes, mark each column (Recommended)")*: an IR or Raman
+cell whose channel's mark is false reads its number and *inactive* after it,
+the number never hidden or rounded away — every number a mark stands beside
+in the words the load door serves beside it (`<key>_words`, which
+[`web-api.md`](?doc=web/web-api.md)'s load row names — exactly three
+significant figures, the user, 2026-11-30: "True three figures"), in the
+cell and in the filter, which matches the mark's word too; a true mark, or
+none, no word. The mark is the
+load door's for what the cell shows — a view's where one is shown (the
+infrared view's `ir_active`, § 3.2; the Raman view's `raman_active`, § 3.3),
+else the mode's own as served at the share applied (`ir_active`,
+`raman_active`, PySCF's; [`engines/vibration.md`](?doc=engines/vibration.md)
+§ 6.6) — the page judges nothing. The CSV writes each number a mark stands
+beside as served, unrounded — a value is a value — and its channel's mark
+beside it, `true`, `false` or empty where none was given, its column named
+as the channel's — a view's words where a view is shown (§ 3.2, § 3.3) —
+and the share it was taken at: `ir_active_share_0.0001` and
+`raman_active_share_0.0001` on PySCF. **The columns follow what the run asked and what its
 route computes, never its data** — the infrared's asked as the load door
 answers it (`infrared_asked`), for the column, the CSV, the sentence and
 the summary alike (for a result this release writes, a SIESTA run asked
@@ -379,8 +415,11 @@ along z and Hirshfeld charges. The two are the person's, made in the bar:
   § 1a, where the two are explained in full.
 
 The door answers `infrared` — per mode the strength along the direction,
-$A(\hat e)$ in km/mol, and the charge the mode moves into or out of the free
-atoms, from the one door `spectra.infrared.infrared_view_of`. **The page computes nothing**:
+$A(\hat e)$ in km/mol, its mark at the share applied (`ir_active`, § 2.1),
+and the charge the mode moves into or out of the free atoms, and the view's
+`cut`, the line its marks were drawn at — from the one door
+`spectra.infrared.infrared_view_of` ([`engines/vibration.md`](?doc=engines/vibration.md)
+§ 5.10 ②). **The page computes nothing**:
 the modes table shows both in their columns, the chart's infrared lane draws
 the strengths (§ 2), and the CSV export follows the table. **A view is named
 one way everywhere** — the free atoms with their count, the direction, the
@@ -402,7 +441,8 @@ infrared column *IR\* (km/mol)* and the charge column *Charge moved†
 a freely tumbling molecule*, and no held atoms to name; the run summary *from the run's charges — the free atoms (20),
 along z, Hirshfeld*; the CSV's columns `ir_km_mol_along_z_hirshfeld`
 (`ir_km_mol_averaged_hirshfeld` for a free molecule; `ir_km_mol_along_z`
-for a held PySCF result's, below) and
+for a held PySCF result's, below), its mark's
+`ir_active_along_z_hirshfeld_share_0.0001` (§ 3) and
 `charge_moved_e_per_amu12_ang_hirshfeld`; and the Methods paragraph's
 sentence, which names the free atoms and adds how the molecule meets the
 light — held, in one orientation, three times the orientation average a
@@ -415,8 +455,7 @@ residue, as for a dipole the direction cannot see — draws no band and says
 the rule's word, *no band* (the view's `band`, § 3.3; `spectrumchart.md`;
 `engines/vibration.md` § 6.6): the page judges no floor, and no mode is
 ranked;
-the rug keeps the file's classes, a SIESTA mode staying `partial`, its
-strengths derived at load and never classified into the file. The two
+the rug's colours are § 2.1's, the view's marks its cells' (§ 3). The two
 choices are remembered with the other view preferences (§ 7) and sent with
 every load — the first load of a page included, once the remembered choices
 are read: a result that cannot answer them — a partition it does not
@@ -437,8 +476,10 @@ run asked for none.
 every atom's, the held ones' included, computed by PySCF
 (`engines/vibration.md` § 4.6) — and the same held-or-free rule decides its
 column *(the user, 2026-10-24)*: nothing held, the file's
-`ir_intensity_km_mol`, the orientation average, as before, and no choice;
-atoms held, *Light along* alone in the bar — no partition — and the column
+`ir_intensity_km_mol`, the orientation average, as before, and no
+direction to choose — the bar's share its one control (§ 2.1);
+atoms held, *Light along* in the bar — no partition; the bar's other
+controls, § 2.1 — and the column
 the strength along that direction, from the vector the file keeps
 (`dipole_derivative_d_per_ang_amu12`), named *IR\* (km/mol)*, its
 note saying it plainly:
@@ -498,15 +539,12 @@ measured, [the method, § 3.2b](?doc=science/vibrational-optical-response.md)):
 **Each mode's verdict, and the cut** *(the user, 2026-11-22)* — the load
 door's, from the view
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 10): the
-*Raman strength‡* cell of a mode the rule calls inactive reads its number and
-*inactive* after it, the number never hidden or rounded away — a value is a
-value: each number of a view, in both its columns and in the filter, in the
-words the door serves beside it (`strength_laser_a4_amu_words`,
-`strength_static_a4_amu_words` — three significant figures, the one wording
-the cut's sentence writes its numbers in, `activity.value_words`); an
-active mode's reads its number alone, and one with no verdict — a side not
-done, or no real mode's strength to judge by — no word; the static column
-takes no verdict. The ‡ note ends with the cut, in the door's words
+*Raman strength‡* cell carries the view's mark as § 3 draws every mark —
+a value is a value: each number of a view, the static one too, in the words
+the door serves beside it (`strength_static_a4_amu_words` beside the
+laser's); one with no verdict — a side not done, or no real mode's strength
+to judge by — no word; the static column takes no verdict. The verdicts are taken at the share the bar applied —
+*Active above … of the strongest* (§ 2.1) — which the cut's words name. The ‡ note ends with the cut, in the door's words
 (`cut.words`) — the line, a share of the strongest, and the widest gap among
 the strengths beside it, or why there is no band or no line — and, where a
 cut was drawn, *a mode below the cut reads inactive beside its number*; so
@@ -515,11 +553,10 @@ narrow gap, or, as on the road's CO₂ at its 150 Ry mesh, a widest gap whose
 middle lies too high to be taken as the line between bands and leftovers
 ([the method, § 3.2b](?doc=science/vibrational-optical-response.md)).
 The note names the step the strengths were taken with. The table's CSV
-writes a view's numbers unrounded, as served, and adds
-`raman_active_along_z_633nm_0.0272114eV`, `true` or `false`, empty where no
-verdict was given, and `raman_largest_move_ang`, how far each mode's frames
-pushed its most-moving atom. The chart's rug keeps the result's classes — a
-SIESTA mode `partial`, its infrared giving no verdict — so the verdict is
+writes a view's numbers unrounded, as served, and adds its mark column
+(§ 3), `raman_active_along_z_633nm_0.0272114eV_share_0.0001`, and
+`raman_largest_move_ang`, how far each mode's frames
+pushed its most-moving atom. The chart's rug is § 2.1's, so the verdict is
 the table's and the note's. A picked mode whose two sides are
 not both done reads its state in both cells, the laser's and the static
 one — `not ended` or `failed` — the reason on hover (*the +δQ side not ended*); a mode no call was made
@@ -564,9 +601,9 @@ the width are remembered with the other view preferences (§ 7).
 tab's top line ([`web/results.md`](?doc=web/results.md) § 1.1) — *NetCDF* ·
 *CSV*: the
 calculation's vibration data files and, when a laser is applied, the Raman
-view on screen — at the laser and width the bar applied (§ 2.1), handed to
-the Export by this viewer (`ctx.exportAsks`; what is in it, § 5.11 § 10 of
-the vibration contract); beside the buttons the server's sentence — the
+view on screen, as this viewer hands it to the Export (`ctx.exportAsks`,
+[`presenters.md`](?doc=web/presenters.md) § 2; what is in it, § 5.11 § 10
+of the vibration contract); beside the buttons the server's sentence — the
 view not in it, where no laser is applied — or a refusal in its words. The
 table's own *CSV* of the rows on screen stays as it is.
 
@@ -1001,8 +1038,8 @@ compute half goes through the catalogue schema + hand-over doors (§ 5):
 
 | Route | Does | Returns |
 |---|---|---|
-| `POST /api/spectra/load` | parses an existing `.spectra.json` into display data, with the page's constants beside it — among them `engine_words`, each engine as the engine table names it, which the run summary's *Engine* line says the result's engine by (a file naming an engine the table does not hold, by the file's own word) — and with `temperature_k`, each mode's thermal spread at it (§ 4.1); with `frameset_state` — the frame-set dialog's state, `{temperature_k?, quanta?, mean_quanta?}`, the thermal state at the record's temperature when not asked, said back as `results.frameset_state` — each mode's `frameset`, the motion toolkit's readout: its mean number of quanta, its spread and that spread against its zero-point one, and the outermost frames' largest atom move for three, five and seven frames, the state in the set's words, what it holds in the command line's words (`holds`), and the words said where its quanta put more than 1 eV into the mode (§ 4.3); with `infrared: {direction, partition}`, the free atoms' infrared at those choices — along z by Hirshfeld charges when not asked, and derived with every load of a result that states its charges (§ 3.2); with `raman: {laser_nm, broaden_ev?}`, the Raman at that laser (§ 3.3); and each probed mode served its `probe` — the record's values and its views, `vibration.Probe.to_wire` (§ 3.1) — always | `{ok, results}` — the result whole, its force constants among it, which the page does not read (`web-api.md`'s row) — `results.infrared` the infrared view where the result has one, `results.raman` the Raman view when asked, `infrared_said` and `raman_said` the door's reason where it could not give one — or a **typed** error carrying a `kind` string (missing → 404, wrong schema version → 422, malformed or bad-field → 400) so the UI can react without reading the message |
-| `GET /api/export` | `?path=` the result the viewer shows, `format=` `netcdf` or `csv`, `laser_nm=` and `broaden_ev=` the view's — the calculation's vibration data files and the Raman view, one zip (§ 3.3) | the zip, its name the server's, a sentence beside it in `X-Molbuilder-Said` — or `{ok: false, error}`, 400 naming what is refused, 404 for nothing there |
+| `POST /api/spectra/load` | parses an existing `.spectra.json` into display data, with the page's constants beside it — among them `engine_words`, each engine as the engine table names it, which the run summary's *Engine* line says the result's engine by (a file naming an engine the table does not hold, by the file's own word) — and with what the page asks: `temperature_k` (§ 4.1), `frameset_state` (§ 4.3), `infrared` (§ 3.2), `raman` (§ 3.3) and `activity_share` (§ 2.1); each probed mode served its `probe` (§ 3.1), always — what each ask serves is [`web-api.md`](?doc=web/web-api.md)'s row | `{ok, results}` — the result whole, its force constants among it, which the page does not read (`web-api.md`'s row) — `results.infrared` the infrared view where the result has one, `results.raman` the Raman view when asked, `infrared_said` and `raman_said` the door's reason where it could not give one — or a **typed** error carrying a `kind` string (missing → 404, wrong schema version → 422, malformed or bad-field → 400) so the UI can react without reading the message |
+| `GET /api/export` | `?path=` the result the viewer shows, `format=` `netcdf` or `csv`, and what the vibration's export asks ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a), the view's (§ 3.3) — the calculation's vibration data files and the Raman view, one zip ([`web-api.md`](?doc=web/web-api.md)'s row) | the zip, its name the server's, a sentence beside it in `X-Molbuilder-Said` — or `{ok: false, error}`, 400 naming what is refused, 404 for nothing there |
 | `POST /api/spectra/frameset` | `{path, mode, nodes, out}` and the state's argument — `temperature_k` or `quanta` as the dialog names the state, or `mean_quanta`, which the doors' set takes too — the loaded result, whose folder the server takes as its run's, the frame count one of the load's `constants.frameset_nodes` (`vibration.OFFERED_NODES`; § 4.3), and the pair to write (the tree picker's choice), each fenced inside the tree as `/api/spectra/load`'s path is — through the motion toolkit's doors' set, `vibration_frames.frameset_from_mode` (`engines/vibration-frames.md` § 4, § 5, § 6: a mode's own set, its state asked every time) | `{ok, path, written, frames: [{q_sigma, max_atom_displacement_ang, weight}], lines, holds, said}` — each frame's line and what the state holds in the words the command line prints, the pair's full path the folder announced (§ 4.3) — or the writer's refusal in its words |
 | `GET /api/spectra/sweep` | `?path=` a SIESTA vibration's `<label>.fc-sweep.json` — read through its reader, the registry's `fc-sweep-json`, for the Results tab's sweep page (`results.md` § 0.2) | `{ok, record}`; a record of another version, or one that does not read, its reader's refusal, a 400 in its words with its way on |
 
@@ -1054,8 +1091,8 @@ resets what" rules live in [`results.md § 4`](?doc=web/results.md). One thing
 specific here: your view **preferences** (the broadening width, the animation
 amplitude and speed and its pairing, the thermal temperature, the table's sort
 and filter, and the choices the bar applied (§ 2.1) — the infrared's
-direction and partition of § 3.2, the Raman's laser and width of § 3.3)
-**survive a page reload**, not just a file-switch, and are applied as they
+direction and partition of § 3.2, the Raman's laser and width of § 3.3, the
+share the verdicts are taken at) **survive a page reload**, not just a file-switch, and are applied as they
 land as the person's own change would be: each control's readout, and what it
 drives — the chart's width, the table's filter and order, the animation's
 size and speed. **Read back, they are the file's ask**: the
@@ -1067,7 +1104,7 @@ or before the temperature changed — is drawn, then the file is asked again
 with the choices as they now are, so a laser applied while a poll is out is
 never undone by its answer. A stored value is
 restored only where its control holds it — a choice among its select's
-options, a temperature of 0 K or more — so a value the door would refuse
+options, a temperature of 0 K or more, a share its rule takes (§ 2.1) — so a value the door would refuse
 never turns every load into a refusal, nor a pairing the page has no name
 for into a blank one.
 
@@ -1344,7 +1381,11 @@ thermochemistry and its bars),
 `tests/test_siesta_vibration_e2e.py::test_the_page_asks_the_raman_at_a_laser_and_exports_it`
 (a SIESTA result with optical calls: no number before a laser, the laser
 applied, the columns, each number in the words the door serves, the verdict
-cells, the note's step and cut, the summary and the Export, § 3.3),
+cells, the note's step and cut, the summary and the Export, § 3.3; the
+IR cells in the door's words with their marks, the share's box greyed at
+the door's default, then at 0.01 and *Update*, the together stretch's Raman
+cell and the apart one's IR cell *inactive*, the CSV's mark columns naming
+the share and the Export carrying it, § 2.1, § 3),
 `::test_the_zero_point_runs_page_names_its_step_in_one_wording` (§ 3.3: the
 summary's step before a laser and after, and the ‡ note's, on a run under
 the zero-point step),
@@ -1361,7 +1402,10 @@ unseen, no run writing it),
 `test_vibrationview_maths_js.py` (the animation's eigenvector math);
 `tests/spectra/test_blueprint.py::test_a_channel_no_mode_states_has_no_band_answer`
 (§ 3.3: the load door's band answers on the carried methanol — a channel no
-mode states answers none, so its lane says *not computed*) and
+mode states answers none, so its lane says *not computed*),
+`::test_the_load_door_serves_the_classes_at_the_share_asked` (§ 2.1: the
+carried methanol's classes at a hundredth, the share said back, the file
+untouched, a share not between 0 and 1 a 400) and
 `tests/spectra/test_spectrumchart_handle.py::test_a_lane_whose_values_hold_no_band_draws_none_and_says_why`
 (the lane's words where the door's rule finds no band);
 `test_the_viewers_follow_a_real_run_e2e.py::test_a_followed_runs_news_keeps_the_box_and_the_zoom`
@@ -1370,7 +1414,14 @@ and the level diagram's zoom kept through its news);
 `test_coming_back_to_the_tab_e2e.py::test_coming_back_keeps_the_spectrums_view`
 (§ 7: the mode and the turned molecule kept);
 `test_spectrum_results_e2e.py::test_remembered_settings_show_in_their_controls`
-(§ 7: the speed and size moved, the page reloaded, their readouts) and
+(§ 7: the speed and size moved, the page reloaded, their readouts; § 2.1,
+§ 3: the share's box greyed at the door's default, a share typed and the
+water's Raman cells each its number in the door's words and its mark, the
+CSV's mark column, the box and the marks kept through the reload, the box
+cleared greyed at the default again),
+`::test_each_infrared_cell_carries_its_mark_at_the_share` (§ 3: the PySCF
+probed water's IR cells in the door's words with their marks at a tenth, the
+CSV's numbers as served and its `ir_active_share_0.1`) and
 `::test_the_line_under_the_box_follows_the_size` (§ 4.2);
 `::test_what_a_frame_sets_state_means_is_served_as_the_script_says_it` (§ 4.3:
 the load door's readout at each state, the script's own numbers) and

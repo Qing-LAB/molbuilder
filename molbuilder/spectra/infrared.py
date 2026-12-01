@@ -7,8 +7,9 @@ MODULE  spectra.infrared (L2; numpy, the result, the structure and the one
 ROLE    :func:`infrared_view` -- the ONE derivation of what a person asks of
         the charges a result states (``partial_charges``): for light
         polarized along a direction and a partition, per mode the free
-        atoms' dipole change, its infrared strength along that direction and
-        the charge the mode moves into or out of the free atoms;
+        atoms' dipole change, its infrared strength along that direction, its
+        mark at the share asked (`activity.channel_cut`) and the charge the
+        mode moves into or out of the free atoms;
         :func:`read_ask` -- the load door's reading of what a person asks
         (direction, partition), by the rules :func:`infrared_view` applies
         to a script's ask too; :func:`asked` -- whether the run asked for
@@ -44,7 +45,8 @@ import numpy as np
 
 from ..constants import DEBYE_E_ANGSTROM
 from .activity import (CHANNEL_PRESENT_FLOOR_IR_KM_MOL, channel_cut,
-                       ir_strength_km_mol)
+                       ir_strength_km_mol, read_share, words_beside)
+from ..units import UNIT_ON_A_PAGE
 from ..structure import Structure
 from .results import (PARTITIONS, PHASE_EMPTY, PHASE_NOT_REQUESTED,
                       PHASE_RUNNING, SpectraResults)
@@ -106,6 +108,10 @@ class InfraredMode:
     #: (`activity.CHANNEL_PRESENT_FLOOR_IR_KM_MOL`), or with no real mode's
     #: strength -- no band to rank against
     relative: Optional[float]
+    #: its mark: ``A(ê)`` above the view's cut, by the one rule at the share
+    #: asked (`activity.channel_cut`); ``None`` with no real mode's strength
+    #: to judge by
+    ir_active: Optional[bool]
     #: the charge the mode moves into or out of the free atoms, e per
     #: amu^½·Å --
     #: ``None`` for a stored dipole change, the whole system's, which
@@ -136,23 +142,30 @@ class InfraredView:
     #: found -- ``None`` with none computed (`activity.ChannelCut.band`):
     #: what the chart's lane draws by
     band: Optional[Dict[str, Any]]
+    #: the cut the marks were drawn at, in the views' one shape
+    #: (`activity.ChannelCut.stated`): the share asked among it
+    cut: Dict[str, Any]
 
     def to_wire(self) -> Dict[str, Any]:
         """As a page is answered: every field, each mode a dict."""
         return {"atoms_label": self.atoms_label, "atoms": list(self.atoms),
-                "band": self.band,
+                "band": self.band, "cut": dict(self.cut),
                 "source": self.source, "orientation": self.orientation,
                 "direction": (None if self.direction is None
                               else list(self.direction)),
                 "direction_name": self.direction_name,
                 "partition": self.partition,
                 "displacement_ang": self.displacement_ang,
+                # EACH STRENGTH WITH ITS WORDS beside it, as the page shows
+                # it by its mark (`activity.words_beside`).
                 "modes": [{"index_1based": m.index_1based,
                            "frequency_cm1": m.frequency_cm1,
                            "has_imag": m.has_imag,
                            "dmu_dq_e_per_amu12": list(m.dmu_dq_e_per_amu12),
                            "intensity_km_mol": m.intensity_km_mol,
+                           **words_beside(m.__dict__, ("intensity_km_mol",)),
                            "relative": m.relative,
+                           "ir_active": m.ir_active,
                            "charge_moved_e_per_amu12_ang":
                                m.charge_moved_e_per_amu12_ang}
                           for m in self.modes]}
@@ -311,7 +324,8 @@ def read_ask(raw: Any) -> Dict[str, Any]:
 
 def infrared_view(result: SpectraResults, *,
                   direction: Union[str, Sequence[float]] = DEFAULT_DIRECTION,
-                  partition: str = DEFAULT_PARTITION) -> InfraredView:
+                  partition: str = DEFAULT_PARTITION,
+                  activity_share: Optional[float] = None) -> InfraredView:
     """THE INFRARED OF THE FREE ATOMS -- the atoms the vibration moved --
     for light whose field points along ``direction`` (``x``, ``y``, ``z`` or
     a vector), the charges by ``partition`` -- from the result's
@@ -334,10 +348,13 @@ def infrared_view(result: SpectraResults, *,
     * ranked against the strongest real mode -- no rank where that is at
       or below the infrared channel's band floor, or where no real mode's
       strength is computed, the rule every strength goes by
-      (`engines/vibration.md` § 6.6).
+      (`engines/vibration.md` § 6.6) -- and marked by that rule at
+      ``activity_share`` of it (`activity.read_share`, its default when
+      ``None``), the cut stated.
 
     Refused, by name: a result that states no charges, a partition it does
-    not state, a direction that is no direction."""
+    not state, a direction that is no direction, a share that is not one."""
+    share = read_share(activity_share)
     pc = result.partial_charges
     if pc is None:
         raise InfraredError(f"the result states no charges: "
@@ -396,7 +413,7 @@ def infrared_view(result: SpectraResults, *,
         rows.append((m, dmu, _strength(orientation, e, dmu * DEBYE_E_ANGSTROM),
                      float(dQ)))
     held = orientation == ORIENTATION_HELD
-    modes, band = _modes_of(rows)
+    modes, band, cut = _modes_of(rows, share)
     return InfraredView(atoms_label=FREE_ATOMS_NAME,
                         atoms=tuple(sorted(free)),
                         source=SOURCE_CHARGES, orientation=orientation,
@@ -404,7 +421,7 @@ def infrared_view(result: SpectraResults, *,
                                    else None),
                         direction_name=name if held else "",
                         partition=partition, displacement_ang=delta,
-                        modes=modes, band=band)
+                        modes=modes, band=band, cut=cut)
 
 
 def _strength(orientation: str, e: np.ndarray, dmu_debye: np.ndarray) -> float:
@@ -416,34 +433,45 @@ def _strength(orientation: str, e: np.ndarray, dmu_debye: np.ndarray) -> float:
         dmu_debye, e if orientation == ORIENTATION_HELD else None)
 
 
-def _modes_of(rows):
-    """``(modes, band)`` -- each mode's infrared from ``(mode, dmu in
+#: THE MARK'S WORD, and the unit the cut is said in (`activity.cut_words`).
+ACTIVE_WORD = "IR-active"
+UNIT_WORDS = UNIT_ON_A_PAGE["km/mol"]
+
+
+def _modes_of(rows, share: float):
+    """``(modes, band, cut)`` -- each mode's infrared from ``(mode, dmu in
     e/amu^½, strength, charge moved)``, ranked against the strongest real
-    mode, and whether the intensities hold a band with the rule's word for
-    it -- one cut on the infrared band floor (`activity.channel_cut`,
-    `engines/vibration.md` § 6.6), no rank where there is no band."""
+    mode and marked at ``share`` of it, whether the intensities hold a band
+    with the rule's word for it, and the cut stated -- one cut on the
+    infrared band floor (`activity.channel_cut`, `engines/vibration.md`
+    § 6.6), no rank where there is no band."""
     strengths = [float(a) for _m, _d, a, _q in rows]
     c = channel_cut(strengths, [not m.has_imag for m, _d, _a, _q in rows],
-                    present_floor=CHANNEL_PRESENT_FLOOR_IR_KM_MOL)
+                    present_floor=CHANNEL_PRESENT_FLOOR_IR_KM_MOL,
+                    share=share)
     return tuple(InfraredMode(
         index_1based=int(m.index_1based),
         frequency_cm1=float(m.frequency_cm1), has_imag=bool(m.has_imag),
         dmu_dq_e_per_amu12=tuple(float(x) for x in dmu),
-        intensity_km_mol=float(a), relative=rel,
+        intensity_km_mol=float(a), relative=rel, ir_active=active,
         charge_moved_e_per_amu12_ang=dQ)
-        for (m, dmu, a, dQ), rel in zip(rows, c.relative(strengths))
-    ), c.band()
+        for (m, dmu, a, dQ), rel, active
+        in zip(rows, c.relative(strengths), c.active)
+    ), c.band(), c.stated("km_mol", unit=UNIT_WORDS, active_word=ACTIVE_WORD)
 
 
 def dipole_view(result: SpectraResults, *,
-                direction: Union[str, Sequence[float]]) -> InfraredView:
+                direction: Union[str, Sequence[float]],
+                activity_share: Optional[float] = None) -> InfraredView:
     """THE INFRARED FROM THE DIPOLE CHANGE THE ENGINE STORED WHOLE (PySCF,
     `engines/vibration.md` § 4.6): the whole system's, each mode's
     ``dipole_derivative_d_per_ang_amu12`` read along ``direction`` where the
     result holds atoms, its orientation average where it holds none
     (:func:`orientation_of`) -- the vector the engine writes beside each
-    mode's strength (`engines/vibration.md` § 4.6).  Refused, by name, where
-    the result's infrared is not the engine's own."""
+    mode's strength (`engines/vibration.md` § 4.6) -- each mode marked at
+    ``activity_share`` as :func:`infrared_view` marks it.  Refused, by name,
+    where the result's infrared is not the engine's own."""
+    share = read_share(activity_share)
     if source_of(result) != SOURCE_DIPOLE:
         raise InfraredError(f"this {result.engine} result's infrared is not "
                             f"the engine's own dipole change")
@@ -456,7 +484,7 @@ def dipole_view(result: SpectraResults, *,
         rows.append((m, v / DEBYE_E_ANGSTROM, _strength(orientation, e, v),
                      None))
     held = orientation == ORIENTATION_HELD
-    modes, band = _modes_of(rows)
+    modes, band, cut = _modes_of(rows, share)
     return InfraredView(atoms_label=WHOLE_SYSTEM_NAME,
                         atoms=tuple(range(int(result.n_atoms_total))),
                         source=SOURCE_DIPOLE, orientation=orientation,
@@ -464,25 +492,29 @@ def dipole_view(result: SpectraResults, *,
                                    else None),
                         direction_name=name if held else "",
                         partition="", displacement_ang=0.0,
-                        modes=modes, band=band)
+                        modes=modes, band=band, cut=cut)
 
 
 def infrared_view_of(result: SpectraResults, *,
                      direction: Union[str, Sequence[float]] = DEFAULT_DIRECTION,
-                     partition: str = DEFAULT_PARTITION) -> InfraredView:
+                     partition: str = DEFAULT_PARTITION,
+                     activity_share: Optional[float] = None) -> InfraredView:
     """THE INFRARED A RESULT ANSWERS FOR AN ASK -- the one door the load
     door and a person's script ask (`engines/vibration.md` § 6.6), by where
     the result's infrared comes from (:func:`source_of`): the charges' --
     the free atoms', by ``partition`` (:func:`infrared_view`); the engine's
     own dipole change -- the whole system's, along ``direction`` where atoms
     are held, its orientation average where none are, of no partition
-    (:func:`dipole_view`).  Refused, by name, a result that carries
+    (:func:`dipole_view`) -- each mode marked at ``activity_share``.
+    Refused, by name, a result that carries
     neither, saying why in its own facts (:func:`no_charges_reason`)."""
     source = source_of(result)
     if source == SOURCE_CHARGES:
-        return infrared_view(result, direction=direction, partition=partition)
+        return infrared_view(result, direction=direction, partition=partition,
+                             activity_share=activity_share)
     if source == SOURCE_DIPOLE:
-        return dipole_view(result, direction=direction)
+        return dipole_view(result, direction=direction,
+                           activity_share=activity_share)
     raise InfraredError(f"the result carries no infrared: "
                         f"{no_charges_reason(result)}")
 

@@ -501,13 +501,13 @@ def _mode_vars() -> Tuple[Var, ...]:
             "the orientation average of (engines/vibration.md § 4.6); NaN "
             "where none was kept"),
         Var("ir_active", ("mode",), "derived", "1", "whether IR active",
-            "the activity class's IR verdict (engines/vibration.md 6.6); "
-            "-1 where not computed",
+            "the activity class's IR verdict, at the default share "
+            "(engines/vibration.md 6.6); -1 where not computed",
             dtype="i1", flag=True),
         Var("raman_active", ("mode",), "derived", "1", "whether Raman active",
-            "the activity class's Raman verdict (engines/vibration.md "
-            "6.6); -1 where not "
-            "computed", dtype="i1", flag=True),
+            "the activity class's Raman verdict, at the default share "
+            "(engines/vibration.md 6.6); -1 where not computed",
+            dtype="i1", flag=True),
         Var("activity_class", ("mode",), "derived", "", "the activity class",
             "the whole-run judgement (engines/vibration.md 6.6): both, "
             "ir-only, raman-only, silent, or partial -- a channel not "

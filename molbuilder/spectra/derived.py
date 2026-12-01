@@ -29,6 +29,7 @@ USED-BY the one writer of a result file, every engine's
         (`sidecars.spectra.write_spectra_payload`); `SpectraResults.to_dict`;
         the reader's check (`SpectraResults.from_dict`) and its translation
         of an older file's classes (`results.translated`); the load door's
+        classes at the share a person asks (:func:`activity_classes`) and its
         band of each stored channel (`web.blueprints.spectra`,
         :func:`channel_bands`); the one rule of two
         frequencies (:func:`eigenvalues_agree`), which a frame set read back
@@ -65,7 +66,7 @@ try:                                        # inside molbuilder
                              largest_zero_point_move_ang, motion_shares_of,
                              probe_derivations, reduced_mass_amu,
                              thermal_row, zero_point_displacement_ang)
-    from .activity import channel_cuts, classify_modes
+    from .activity import DEFAULT_ACTIVITY_SHARE, channel_cuts, classify_modes
     from .normal_modes import (eigenvalues_of, frequencies_cm1,
                                mode_temperatures, modes_of_block)
 except ImportError:                         # beside a job, in a bundle
@@ -76,7 +77,7 @@ except ImportError:                         # beside a job, in a bundle
         largest_zero_point_move_ang, motion_shares_of, probe_derivations,
         reduced_mass_amu, thermal_row, zero_point_displacement_ang)
     from activity import (  # type: ignore[no-redef]
-        channel_cuts, classify_modes)
+        DEFAULT_ACTIVITY_SHARE, channel_cuts, classify_modes)
     from normal_modes import (  # type: ignore[no-redef]
         eigenvalues_of, frequencies_cm1, mode_temperatures, modes_of_block)
 
@@ -137,14 +138,16 @@ def _channels_of(modes: Sequence[Mapping[str, Any]]):
             [not m.get("has_imag") for m in modes])
 
 
-def activity_classes(modes: Sequence[Mapping[str, Any]]
+def activity_classes(modes: Sequence[Mapping[str, Any]], *, share: float
                      ) -> List[Dict[str, Any]]:
     """Each mode's activity classes from what its row states
-    (:func:`_channels_of`), by the one rule
+    (:func:`_channels_of`), by the one rule at ``share``
     (`spectra.activity.classify_modes`, `engines/vibration.md` § 6.6): the
-    writers' and the reader's, and the translation's of an older file,
-    whose classes are those strengths' function (§ 6.1)."""
-    return classify_modes(*_channels_of(modes))
+    writers', the reader's and the translation's of an older file -- whose
+    classes are those strengths' function (§ 6.1) -- at the default,
+    `activity.DEFAULT_ACTIVITY_SHARE`; the load door's at the share a person
+    asks."""
+    return classify_modes(*_channels_of(modes), share=share)
 
 
 def channel_bands(modes: Sequence[Mapping[str, Any]]
@@ -153,9 +156,11 @@ def channel_bands(modes: Sequence[Mapping[str, Any]]
     state holds a band, and the rule's word for what it found
     (`spectra.activity.channel_cuts`, `ChannelCut.band`), ``None`` for a
     channel no mode states: the load door's answer for a chart lane that
-    draws the file's own values."""
+    draws the file's own values.  The band and the widest gap's name are
+    no share's (§ 6.6), so the cuts are asked at the default."""
     return {key: c.band()
-            for key, c in channel_cuts(*_channels_of(modes)).items()}
+            for key, c in channel_cuts(*_channels_of(modes),
+                                       share=DEFAULT_ACTIVITY_SHARE).items()}
 
 
 def mode_derivations(modes: Sequence[Mapping[str, Any]],
@@ -169,7 +174,9 @@ def mode_derivations(modes: Sequence[Mapping[str, Any]],
     no shares), in mode order."""
     if not modes:
         return []
-    flags = activity_classes(modes)
+    # THE STORED CLASSES ARE THE DEFAULT SHARE'S (§ 6.6): a file means the
+    # same whoever reads it, whatever share is asked when reading.
+    flags = activity_classes(modes, share=DEFAULT_ACTIVITY_SHARE)
     out: List[Dict[str, Any]] = []
     for m, flag in zip(modes, flags):
         frequency, imaginary = m["frequency_cm1"], bool(m.get("has_imag"))

@@ -19,7 +19,8 @@ tests § 2a names) and § 2b's (whose tests the toolkit's § 8 names), ran on a 
 was written here: on
 SIESTA, a molecule of 4 free atoms held between 48 gold atoms, whose engine
 order differs from its user order; on PySCF, an H2, for what § 2, § 3, § 4 and
-§ 7 say of that engine.
+§ 7 say of that engine, and the methanol molbuilder carries (its example
+notebook's run) for § 3's verdicts at another share.
 
 ## 1. One import
 
@@ -34,8 +35,8 @@ import xarray as xr
 |---|---|
 | `read_spectra_data(path)` | `<label>.spectra.nc`: the whole result as data, and its atom index map |
 | `vibration(path)` | the vibration run's folder, or its result file (`.spectra.json` or `.spectra.nc`): the result's modes to compute with: the values the record stores of each — the zero-point amplitude and displacement, the largest zero-point move, each free atom's share of the motion and its sums by element, label or region, Gaussian's reduced mass and force constant, the spread and mean quanta at the file's temperatures — each atom's move for a coordinate and back, a mode's states and their frames, the mode at another frequency, and the modes at other masses — an isotope, `v.with_masses({...})`, diagonalised again from the force constants the result stores (§ 2a); and a PySCF mode's probe, `m.probe` (§ 4) |
-| `infrared_view(path, direction=, partition=)` | the vibration run's folder, or its result file (`.spectra.json` or `.spectra.nc`), as `vibration(path)` takes them: the infrared the spectrum viewer draws |
-| `raman_view(path, laser_nm=, broaden_ev=)` | the vibration run's folder, or its result file (`.spectra.json` or `.spectra.nc`), as `vibration(path)` takes them: a SIESTA vibration's Raman at a laser |
+| `infrared_view(path, direction=, partition=, activity_share=)` | the vibration run's folder, or its result file (`.spectra.json` or `.spectra.nc`), as `vibration(path)` takes them: the infrared the spectrum viewer draws, each mode's mark at the share of the strongest asked, the default unless one is (§ 3) |
+| `raman_view(path, laser_nm=, broaden_ev=, activity_share=)` | the vibration run's folder, or its result file (`.spectra.json` or `.spectra.nc`), as `vibration(path)` takes them: a SIESTA vibration's Raman at a laser, each mode's verdict at the share of the strongest asked, the default unless one is (§ 3) |
 | `read_optical_data(path)` | `<label>.optical.nc`: the optical calls, each frame's ε₂ |
 | `outermost_move(path, *, mode, chain_or_distribution, nodes=None)` | how far a frame set of that state — a chain or a distribution bound to the mode — moves the atom moving most |
 | `read_steps(path)` | the relaxation's or the force constants' steps, in your atoms' order (§ 7) |
@@ -232,7 +233,8 @@ its contract lists on a vibration result and checks each against the science
 ```python
 ir = infrared_view("01_freq/run-0", direction="z")      # or either result file
 ir.source, ir.partition, ir.atoms_label
-ir.modes[0]
+ir.modes[0], ir.modes[0].ir_active   # a mode's infrared and its mark
+ir.cut["share"], ir.cut["words"]     # the line the marks took, and its share
 
 raman = raman_view("01_freq/run-0", laser_nm=532)   # or either result file
 raman.photon_energy_ev, raman.broaden_ev, raman.derived_from
@@ -241,17 +243,50 @@ raman.cut["cut_a4_amu"], raman.cut["words"]  # the line the verdicts took
 raman.band, raman.cut["widest_gap_decades"]  # a band held and the gap's name (None while no
                                              # strength is computed), the widest gap's width
 raman.modes[0].raman_active, raman.modes[0].largest_move_ang
+
+strict = raman_view("01_freq/run-0", laser_nm=532, activity_share=1e-2)
+strict.cut["share"], strict.cut["words"]   # 0.01, 'Raman-active above … 0.01 of the strongest; …'
 ```
 
 **The infrared differs by engine.** A SIESTA result's is the free atoms', from their
 charges (`source` `charges`, `partition` `hirshfeld` or `voronoi`), and says why
 where the run computed none. A PySCF result's is the whole system's, from the dipole
-change it stored (`source` `dipole`, no partition). `raman_view` is a SIESTA
+change it stored (`source` `dipole`, no partition). Either states each mode's
+mark by the rule PySCF's stored classes take, and the cut it was given by.
+`raman_view` is a SIESTA
 vibration's, from its optical calls: beside each mode's strength at the laser,
-its verdict by the rule PySCF's stored classes take, the cut it was given
+its verdict by the same rule, the cut it was given
 by and the widest gap among the strengths — reported beside it, never
 deciding — in words, and the step the frames were pushed by
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 10, § 6.6).
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.10 ②, § 5.11 § 10,
+§ 6.6).
+
+**The share the marks are taken at is yours** — `activity_share`, a
+share of the strongest real mode's strength, its rule and its default
+[`engines/vibration.md`](?doc=engines/vibration.md) § 6.6:
+`infrared_view` and `raman_view` take it, and state it in `cut["share"]` and
+the cut's words. A PySCF result stores its classes at the default
+(`ir_active`, `raman_active`, `activity_class`); at another share, its rows
+as every run holds them — the result's JSON
+([`engines/vibration.md`](?doc=engines/vibration.md) § 6.8) — give each
+mode's three at once through the door the page's are served by, which reads
+the share by its one reader. On the PySCF methanol molbuilder carries:
+
+```python
+import json
+from molbuilder.postprocess import activity_classes
+modes = json.load(open("01_freq/run-0/methanol.spectra.json"))["modes"]
+marks = activity_classes(modes, share=1e-2)
+[m["ir_active"] for m in marks]       # mode 4's band, 6.4e-3 of the strongest: False
+[m["activity_class"] for m in marks]  # 'partial' each: the run computed no Raman
+```
+
+A held PySCF result's infrared mark is its infrared view's, along the
+light — `infrared_view(path, direction=, activity_share=)` — as the page
+shows it. The Results tab's box, *Active above … of the strongest*
+([`web/spectra.md`](?doc=web/spectra.md) § 2.1), asks the same of the page,
+each IR and Raman number reading *inactive* where its mark is false (§ 3
+there).
 
 ## 4. The thermochemistry and the orbitals
 

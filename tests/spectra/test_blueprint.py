@@ -183,3 +183,72 @@ def test_a_channel_no_mode_states_has_no_band_answer(web_client,
     assert served["bands"] == {"ir": {"holds_a_band": True,
                                       "found": "no gap"},
                                "raman": None}, served["bands"]
+
+
+def test_the_load_door_serves_the_classes_at_the_share_asked(
+        web_client, isolated_projects_root, monkeypatch):
+    """`engines/vibration.md` § 6.6, *The share is the person's to judge*
+    (the user, 2026-11-30: "When reading results (Recommended)");
+    `web/web-api.md`, the load route's ``activity_share``.  The carried
+    methanol run, its infrared's weakest band 6.4e-3 of the strongest: asked
+    at a hundredth, every mode's infrared verdict is its strength against a
+    hundredth of the strongest -- that band alone inactive -- its class still
+    ``partial``, the run having computed no Raman; the share said back; the
+    file on disk the same bytes, and asked with no share the stored verdicts,
+    a ten-thousandth's; a share not between 0 and 1 a 400, ``kind``
+    ``field``, in the reader's words.  THE SILENT FAILURE: a share asked and
+    the verdicts served at the default; the file rewritten at the share a
+    page asked; a share of 1 taken, every band inactive."""
+    import shutil
+    from molbuilder import data_dir
+    from support.pages import spectra_served
+    calc = isolated_projects_root / "P" / "spectrum" / "methanol"
+    shutil.copytree(data_dir() / "examples" / "vibration-frames-run"
+                    / "methanol", calc)
+    result = calc / "01_freq" / "run-0" / "methanol.spectra.json"
+    before = result.read_bytes()
+    strict = spectra_served(web_client, monkeypatch, result,
+                            activity_share=1e-2)
+    ir = [m["ir_intensity_km_mol"] for m in strict["modes"]]
+    assert [m["ir_active"] for m in strict["modes"]] == [
+        v > 1e-2 * max(ir) for v in ir], strict["modes"]
+    assert ({m["activity_class"] for m in strict["modes"]},
+            strict.get("activity_share")) == ({"partial"}, 1e-2)
+    assert min(ir) / max(ir) == pytest.approx(6.41e-3, rel=1e-2)
+    assert result.read_bytes() == before
+    stored = spectra_served(web_client, monkeypatch, result)
+    assert ([m["ir_active"] for m in stored["modes"]],
+            stored.get("activity_share")) == ([True] * len(ir), 1e-4)
+    r = web_client.post("/api/spectra/load",
+                        json={"path": str(result), "activity_share": 1})
+    assert (r.status_code, r.get_json().get("kind"), r.get_json()["error"]) == (
+        400, "field", "activity_share is a share of the strongest real "
+        "mode's strength, between 0 and 1 -- a ten-thousandth by default -- "
+        "not 1"), r.get_json()
+
+
+def test_a_scripts_infrared_view_marks_each_mode_at_the_share_asked(
+        isolated_projects_root):
+    """`engines/vibration.md` § 5.10 ②, § 6.6; `engines/vibration-
+    postprocessing.md` § 3: a script's infrared view (`postprocess.
+    infrared_view`) marks each mode at the share it is asked, and states it.
+    The carried methanol, free, its infrared the stored dipole change's
+    orientation average: its weakest band, mode 4's, 6.4e-3 of the
+    strongest -- active at the default, inactive at a hundredth, every
+    other band active at both, the cut naming the share.  THE SILENT
+    FAILURE: a share a script asks and the marks taken at the default, or
+    a cut that does not say the share it was drawn at."""
+    import shutil
+    from molbuilder import data_dir
+    from molbuilder.postprocess import infrared_view
+    calc = isolated_projects_root / "P" / "spectrum" / "methanol"
+    shutil.copytree(data_dir() / "examples" / "vibration-frames-run"
+                    / "methanol", calc)
+    run = calc / "01_freq" / "run-0"
+    for share, inactive in ((None, set()), (1e-2, {4})):
+        view = infrared_view(run, activity_share=share)
+        assert ({m.index_1based: getattr(m, "ir_active", None)
+                 for m in view.modes},
+                (getattr(view, "cut", None) or {}).get("share")) == (
+            {m.index_1based: m.index_1based not in inactive
+             for m in view.modes}, share or 1e-4), view

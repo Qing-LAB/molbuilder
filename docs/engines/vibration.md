@@ -2137,12 +2137,17 @@ $\hat e$, a partition — is derived on request by **one function**,
 § 2): per mode, the free atoms' dipole change $\partial\mu/\partial Q$ (a vector, so any $\hat e$ is a dot
 product after the run), its infrared strength along $\hat e$, $A(\hat e)$ — or, where
 the result holds no atom, the orientation average, a free molecule tumbling
-(science § 2.3) — and its rank,
-and the charge the mode moves into or out of them, $\partial q_F/\partial Q$. Two doors
+(science § 2.3) — its rank,
+and its verdict at the share asked — each mode's `ir_active` and the view's
+`cut`, by the one rule at the infrared band floor (`activity.channel_cut`,
+§ 6.6), as the Raman view states its own (§ 5.11 § 10) — and the charge the
+mode moves into or out of them, $\partial q_F/\partial Q$. Two doors
 ask it, each through the one door that answers a result's infrared by where it
 comes from (`spectra.infrared.infrared_view_of`: the charges' here, a PySCF
-result's own dipole change through `dipole_view`): the spectrum viewer's load (`web/spectra.md` § 3.2) and a person's
-script (`molbuilder.postprocess.infrared_view`). A result from a deck that
+result's own dipole change through `dipole_view`), each with the share
+(`activity_share`): the spectrum viewer's load (`web/spectra.md` § 3.2) and a person's
+script (`molbuilder.postprocess.infrared_view`). The view has no file of its
+own: no export writes it. A result from a deck that
 asked for no charges — *Compute IR* off (§ 3.1), its `phase_ir` *not
 requested* — states none — `partial_charges` null — and the view says why,
 in the result's own facts (`spectra.infrared.no_charges_reason`); a PySCF
@@ -2959,9 +2964,10 @@ calculation: the result keeps a SIESTA mode's `raman_activity_a4_amu`
 null (§ 8), and the view is served beside it.
 
 **The one derivation** — `spectra/raman.raman_view(result, optical, *,
-laser_nm, broaden_ev)`, the pattern of `infrared_view` (§ 5.10 ②), over the
+laser_nm, broaden_ev, activity_share)`, the pattern of `infrared_view` (§ 5.10 ②), over the
 data file read through its one reader (`spectra.optical_data.read_optical_data`,
-through `ncdata.reading`); `raman_view_of(path, *, laser_nm, broaden_ev)`
+through `ncdata.reading`); `raman_view_of(path, *, laser_nm, broaden_ev,
+activity_share)`
 reads the result at `path` and the data file it cites beside it, and names
 both by their sha256 — the one door the load door, the export and
 `postprocess` ask. **The physics, each formula, is the method's § 3.2a**
@@ -3014,13 +3020,15 @@ never a number from one side.
 § 6.11 § 9 item 4 (ii))*. The strengths at the laser of
 the picked modes whose two sides are done are one channel, judged by the rule
 PySCF's stored activities are judged by (§ 6.6), asked of its one door,
-`activity.channel_cut(values, real, present_floor=CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU)`
-once, `real` the modes whose frequency is real, each mode's `relative`
+`activity.channel_cut(values, real, present_floor=CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU, share=)`
+once, `real` the modes whose frequency is real, `share` the one asked
+(`activity_share`, read by `activity.read_share`, § 6.6), each mode's `relative`
 ranked from that same cut (`ChannelCut.relative`): each mode `raman_active`
 true or false, `null` for a mode with a side not done — it has no strength
 to judge — and for every mode with no real strength to judge by (§ 6.6);
-the view's **`cut`**, the line and its words: `cut_a4_amu`, the cut in
-Å⁴/amu — the rule's share of `strongest_a4_amu`, the strongest real mode's
+the view's **`cut`**, the line and its words: `share`, the share asked;
+`cut_a4_amu`, the cut in
+Å⁴/amu — that share of `strongest_a4_amu`, the strongest real mode's
 strength (§ 6.6), under no band the band floor, `null` with no real
 strength; `widest_gap_decades` and the two strengths it lies between,
 `above_gap_a4_amu`, `below_gap_a4_amu` (`null` with fewer than two strengths
@@ -3034,11 +3042,14 @@ example, on the road's CO₂ at 150 Ry: *Raman-active above 0.00448 Å⁴/amu, a
 ten-thousandth of the strongest; the widest gap among the strengths, 2.3
 decades, between 44.8 and 0.231 Å⁴/amu, has its middle above a thousandth
 of the strongest — too high to be taken as the line between bands and
-leftovers* (what each run measured, the method's § 3.2b). The static
+leftovers* (what each run measured, the method's § 3.2b); asked at a
+thousandth, *Raman-active above 0.0448 Å⁴/amu, a thousandth of the
+strongest; …*, and at a share the table of shares does not name, its number
+— *0.01 of the strongest*. The static
 strength takes no verdict: beside a metal it is not defined (the method's
 § 3.1). The verdict is the view's, served beside the result and never
-written into it: a SIESTA mode's stored class stays `partial`, as its
-infrared view states no verdict either (§ 6.6).
+written into it: a SIESTA mode's stored class stays `partial`, its
+infrared view's verdict served beside the result alike (§ 5.10 ②).
 
 **The step it was derived with**: the view states the result's `step` — its
 rule, $f$ under the zero-point fraction — its words, `step_words`
@@ -3070,7 +3081,8 @@ M4-c); **strengths, not intensities** — the laser-frequency and temperature
 factors of a measured intensity are not applied, on either engine (M4-d);
 **each mode's verdict beside its strength, and the cut under the table** in
 the cut's words, the step in the note's ([`web/spectra.md`](?doc=web/spectra.md)
-§ 3.3).
+§ 3.3); **the share the verdicts are taken at is the person's**, a box
+beside the laser's (§ 6.6; [`web/spectra.md`](?doc=web/spectra.md) § 2.1).
 Every number states its width, and the laser's its laser: near a resonance,
 and for a metal's near-Fermi transitions, the width changes $\alpha$ — the
 static one too, since the static integral reads the smoothed spectrum. **The
@@ -3092,14 +3104,14 @@ that no verdict is taken.
 
 | door | asks | answers |
 |---|---|---|
-| the load door, `POST /api/spectra/load` | `raman: {laser_nm, broaden_ev?}` beside `infrared`, read by `spectra.raman.read_ask` | `results.raman`, the view; a view the result cannot give — no optical route, no optical call finished yet, a deck stating no width, a width below the run's, a laser outside the stored spectrum, a data file with no cell — `results.raman_said`, the result still loading |
-| the export, `GET /api/export` and `molbuilder jobset export` | `format` `netcdf` or `csv`; `laser_nm`, `broaden_ev` (the page's Raman view, as it applied them; the command's `--laser-nm`, `--broaden-ev`) | the calculation's vibration data files as they are, the view composed now (below), and its runs' steps and each step's SCF cycles, `<label>.steps.nc` ([`model/datafiles.md`](?doc=model/datafiles.md) § 9.5) |
-| a script, `molbuilder.postprocess` | `raman_view(path, laser_nm=, broaden_ev=None)`; `read_optical_data(path)`; `read_raman_data(path)` | the same view; the optical calls' data file as data, with its atom index map; an exported view as data |
+| the load door, `POST /api/spectra/load` | `raman: {laser_nm, broaden_ev?}` beside `infrared`, read by `spectra.raman.read_ask`; `activity_share` beside them, read by `activity.read_share` (§ 6.6) | `results.raman`, the view, its verdicts at the share asked; a view the result cannot give — no optical route, no optical call finished yet, a deck stating no width, a width below the run's, a laser outside the stored spectrum, a data file with no cell — `results.raman_said`, the result still loading |
+| the export, `GET /api/export` and `molbuilder jobset export` | `format` `netcdf` or `csv`; the vibration's export asks, the kind table's rows ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) — the page's Raman view's, as it applied them | the calculation's vibration data files as they are, the view composed now (below), and its runs' steps and each step's SCF cycles, `<label>.steps.nc` ([`model/datafiles.md`](?doc=model/datafiles.md) § 9.5) |
+| a script, `molbuilder.postprocess` | `raman_view(path, laser_nm=, broaden_ev=None, activity_share=None)`; `read_optical_data(path)`; `read_raman_data(path)` | the same view; the optical calls' data file as data, with its atom index map; an exported view as data |
 | a notebook, with no molbuilder | `xarray.open_dataset(path, group="frames")` | every data file reads as NetCDF-4 alone (`model/datafiles.md` § 0) |
 
 **The export of a vibration calculation** — one composition,
 `spectra/export.export(calc, fmt, *, folder=None, laser_nm=None,
-broaden_ev=None)` of the calculation (`calculation.at` of the path asked)
+broaden_ev=None, activity_share=None)` of the calculation (`calculation.at` of the path asked)
 and the result it holds — the one in `folder`, the run the viewer shows;
 else its stage's newest run's (`result_path`) — through the one composer
 both exports share (`ncdata.exported`, one `Exported` shape for both) —
@@ -3111,8 +3123,8 @@ relaxation's, its force constants', its optical calls' — composed now
 ([`model/datafiles.md`](?doc=model/datafiles.md) § 9.5), the runs that give
 none said, and where none has finished a step, the file not in it and that
 said; and, when a laser is named, `<label>.raman.nc`, the view composed now
-through the data-file framework ([`model/datafiles.md`](?doc=model/datafiles.md) § 1,
-`molbuilder/raman-view@5`), citing the two files it was derived from by name
+at the share named (§ 6.6) through the data-file framework ([`model/datafiles.md`](?doc=model/datafiles.md) § 1,
+`molbuilder/raman-view@6`), stating it, citing the two files it was derived from by name
 and sha256. **NetCDF**: the files; **CSV**: each file's tables and README
 (`ncdata.as_tables`) — flat for one file, a folder each for several. A
 download is one zip
@@ -3122,7 +3134,12 @@ name is there already. No laser named on a SIESTA result with optical calls:
 the export holds the data files and says the view is not in it. **Refused by
 name**: a form not one of the two; a calculation of another kind, or with no
 run or no result yet; a displacement sweep named by its calculation, whose
-several stages each hold a result; a width named with no laser; a laser
+several stages each hold a result; a width or a share named with no laser,
+in the export's words — the Raman view's, at a laser — and, on a result
+whose Raman is not the optical route, that its classes at another share are
+the page's box or a script's
+([`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md)
+§ 3); a share that is not one (`activity.read_share`); a laser
 named for a result whose Raman is not the optical route (a PySCF result
 stores its activity); the view's own refusals (above); a data file that does
 not read, in its reader's words. Nothing is written into the calculation, and the
@@ -3134,9 +3151,8 @@ an export):
 Every group, variable and attribute it holds, with what it is: [`model/datafiles.md`](?doc=model/datafiles.md)
 § 9.4.
 
-A view of any schema but `raman-view@5` — `@4` with the step, each mode's
-push and verdict and the cut — is refused by its reader with the way back:
-the view exported again.
+A view of any schema but `raman-view@6` is refused by its reader with the
+way back: the view exported again.
 
 
 #### 11. Where each piece lives
@@ -3153,7 +3169,7 @@ the view exported again.
 | **the job's Python** | `spectra/siesta_vibration.py` (`plan`, `record`, `finish-run` — the vibration's own steps, run by each call's report steps, `runwrap.PointOfRun`; `finish`, the analysis by hand), the `.EPSIMG`'s one reader (`parse/engines/siesta_epsimg_reader.py`, travelling) and its registered parser (`parse/engines/siesta_epsimg.py`), the coordinates writer (`siesta/deck_lines.py`), the displacement rule's one function; `selection`, `calcdirs`, `paths`, `vibration_phases`, `runpoints` in the bundle |
 | **the result** | `spectra/results.py`: `optical`, `raman_route` `optical`, `raman_fd_step_ang`, `phase_raman` on SIESTA (schema 13; an optical frame `not done` or `not run`, schema 14; the Raman step, `optical.step`, schema 18) — `phase_ir` and `ir_route` `charges`; `spectra/datafile.py`; `spectra/optical_data.py` (its `Var` table); `ncdata.AXES`; the record step's refusal of a `vibration` block without `raman`, or a `raman` without `step_rule` |
 | **the reader of decks** | `parse/fdf.py`: `read_deck` inlines `%block Label < Filename`, as libfdf reads it, for every reader of a deck's file |
-| **the view** | `spectra/raman.py` (the derivation, its ask's reader, the `raman.nc` variable table); `spectra/activity.py` (`channel_cut`, the verdict's one rule and what it did, `cut_words` its sentence — `channel_cuts` and `classify_modes`, PySCF's stored classes, its answer's verdicts); the load door (`raman` view, its asks); `spectra/export.py` and `GET /api/export`, `jobset export` for a vibration; `postprocess.raman_view`, `read_optical_data`, `read_raman_data`; `methods`; the viewer — `_ramanOf`, the two boxes, the laser and width it hands the Results tab's Export (`ctx.exportAsks`), and every gate read by route (§ 8) |
+| **the view** | `spectra/raman.py` (the derivation, its ask's reader, the `raman.nc` variable table); `spectra/activity.py` (`channel_cut`, the verdict's one rule and what it did, `cut_words` its sentence — `channel_cuts` and `classify_modes`, PySCF's classes, its answer's verdicts; `read_share`, the share asked); the load door (`raman` view, its asks, the share); `spectra/export.py` and `GET /api/export`, `jobset export` for a vibration; `postprocess.raman_view`, `read_optical_data`, `read_raman_data`; `methods`; the viewer — `_ramanOf`, the two boxes and the share's, what it hands the Results tab's Export (`ctx.exportAsks`, [`web/presenters.md`](?doc=web/presenters.md) § 2), and every gate read by route (§ 8) |
 | **the catalogue** | the optical items; the Raman step's two (`raman_step`, `raman_step_zero_point_fraction`, § 9); *Compute IR*, *Compute Raman* and *Raman for* on both engines, under their results' cards (§ 3.1) |
 | **the sweep** | `displacement_sweep.collect_sweep` reads each stage's `fc` call below its run; `jobset migrate` turns a description of the earlier `relax → freq` ladder into the one stage (§ 9) |
 
@@ -3211,13 +3227,13 @@ frame, on the machine that runs it (the method's § 5.1).
 | the same sweep on the CO₂ run (the vibration e2e): `freq_half`'s run takes `freq`'s `relax` call over, its record naming the call that computed it, its output found by the run door | e2e | the take-over not made, or made with names no reader finds |
 | the CO₂ run's calculation opened in the Results tab: the ladder's rows (`tests/test_siesta_vibration_e2e.py`) | e2e | every call's row reading `run-0` alone — eight rows a person cannot tell apart |
 | the CO₂ run stated relaxed, its structure saved with a note of the person's and an earlier run's `calculation` and `relaxation` records: the result's structure (§ 6.10.1) | e2e | the person's notes dropped, or the earlier run's records carried as this run's |
-| the shared CO₂ run, its view at 633 nm: the result's `optical.step` the force-constant displacement and `raman_fd_step_ang` the `.FC` header's $\delta$; each picked mode's $\delta Q$ that $\delta$ over the largest row of the result's own mode, its `largest_move_ang` $\delta$; each optical frame's geometry in `<label>.optical.nc` the result's structure moved by $\pm\delta Q\,L$; the verdict both stretches Raman-active, above a ten-thousandth of the strongest, `band.found` `gap too high`, its words naming the widest gap — the mixing of the method's § 3.2b and § 7, which the rule does not call a symmetry; the exported view read back with its `cut` and its step as the door served them; the Methods paragraph the run's step words, and with the view its sentence ending in the cut's words; on the page each picked mode's number in the words the door serves beside it | e2e (the CO₂ run) | the step not stated, or stated and not taken; a verdict by a fixed cut, which would call the mixed stretch forbidden and hide that the mesh mixed it; a file or a paragraph saying another cut or step than the view took; a number rounded away |
-| `tests/test_siesta_raman_step_e2e.py`: the road's CO₂ at `MeshCutoff` 500 Ry — its two stretches nearly the symmetric pair (the method's § 7) — carbon held, *Raman for* all four modes, launched twice, under the force-constant displacement and under half of each mode's zero-point width, on eight ranks, about seven minutes (`process/testing.md` § 6.1a), each viewed at 633 nm along z. Each: the stretch whose oxygens move apart the one Raman-active mode, the cut a ten-thousandth of the strongest, the widest gap stated beside it (`gap`, between the mixed stretch and the bends' rounding, the method's § 3.2b), each verdict its strength against the stated cut; the mixed stretch's strength its mixed share squared of the band's, within 10 %; under the zero-point rule each frame at $R_0 \pm \tfrac12 Q_{\mathrm{zp}}\,L$, the step stated, the band the same as under the force-constant step within 1 %; on the page, the force-constant run's view: each mode's ‡ cell its strength in the words the door serves beside it, the three inactive modes with *inactive* after it, and the table's CSV each strength unrounded, `raman_active_along_z_633nm_…eV` and `raman_largest_move_ang` the door's | e2e | a cut at the widest gap's middle — the mixed stretch read Raman-active, the run that made the user add the floor (the widest-gap rule fails here); the frames pushed by one step and the derivative divided by another (the band off by the steps' ratio squared, the method's § 3.2b); a verdict moving with the step; an inactive mode's number rounded away to 0.00, or a verdict the CSV leaves out |
+| the shared CO₂ run, its view at 633 nm: the result's `optical.step` the force-constant displacement and `raman_fd_step_ang` the `.FC` header's $\delta$; each picked mode's $\delta Q$ that $\delta$ over the largest row of the result's own mode, its `largest_move_ang` $\delta$; each optical frame's geometry in `<label>.optical.nc` the result's structure moved by $\pm\delta Q\,L$; the verdict both stretches Raman-active, above a ten-thousandth of the strongest, `band.found` `gap too high`, its words naming the widest gap — the mixing of the method's § 3.2b and § 7, which the rule does not call a symmetry; the exported view read back with its `cut` and its step as the door served them; asked at a hundredth of the strongest (`activity_share`), the stretch whose oxygens move together — 5.1·10⁻³ of the other — inactive, the cut's words naming 0.01, the script's view at it the door's, and the export at that share (`--activity-share`) read back with it, a share named with no laser refused in the export's words; the free atoms' infrared along z at that share, each mode's `ir_active` its strength against a hundredth of the strongest — the stretch whose oxygens move apart, 0.5 % of the other at this mesh, inactive — and its `cut` naming the share; the Methods paragraph the run's step words, and with the view its sentence ending in the cut's words; on the page each picked mode's number in the words the door serves beside it, each IR cell its number in the door's words and its mark, and the share's box greyed at the door's default, then at 0.01 and *Update*, the together stretch's Raman cell and the apart one's IR cell reading *inactive*, the table's CSV each channel's mark under a column naming the share, and the page's Export carrying the share | e2e (the CO₂ run) | the step not stated, or stated and not taken; a verdict by a fixed cut, which would call the mixed stretch forbidden and hide that the mesh mixed it; a file or a paragraph saying another cut or step than the view took; a number rounded away; a share asked and the verdicts taken at the default, or a file not saying the share it was judged at |
+| `tests/test_siesta_raman_step_e2e.py`: the road's CO₂ at `MeshCutoff` 500 Ry — its two stretches nearly the symmetric pair (the method's § 7) — carbon held, *Raman for* all four modes, launched twice, under the force-constant displacement and under half of each mode's zero-point width, on eight ranks, about seven minutes (`process/testing.md` § 6.1a), each viewed at 633 nm along z. Each: the stretch whose oxygens move apart the one Raman-active mode, the cut a ten-thousandth of the strongest, the widest gap stated beside it (`gap`, between the mixed stretch and the bends' rounding, the method's § 3.2b), each verdict its strength against the stated cut; the mixed stretch's strength its mixed share squared of the band's, within 10 %; under the zero-point rule each frame at $R_0 \pm \tfrac12 Q_{\mathrm{zp}}\,L$, the step stated, the band the same as under the force-constant step within 1 %; on the page, the force-constant run's view: each mode's ‡ cell its strength in the words the door serves beside it, the three inactive modes with *inactive* after it, and the table's CSV each strength unrounded, `raman_active_along_z_633nm_…eV_share_0.0001` and `raman_largest_move_ang` the door's | e2e | a cut at the widest gap's middle — the mixed stretch read Raman-active, the run that made the user add the floor (the widest-gap rule fails here); the frames pushed by one step and the derivative divided by another (the band off by the steps' ratio squared, the method's § 3.2b); a verdict moving with the step; an inactive mode's number rounded away to 0.00, or a verdict the CSV leaves out |
 | the road's H₂, its one free atom displaced, stated relaxed, on a coarse mesh and the smallest basis, its one mode's Raman asked under *half of each mode's zero-point width* — its `fc` call and three optical calls, some 50 s (`tests/test_siesta_vibration_e2e.py`, `by_half_its_zero_point_width`): the result's `optical.step` the rule and ½, `raman_fd_step_ang` `null`, the optical calls' file the same; each frame's position, read back along the mode by the mass-weighted projection (`vibration.coordinate_of`), half the mode's zero-point amplitude at its own frequency; the view's step words and each frame's push of the most-moving atom; on the page, the run summary's Raman line naming the step in the load door's words before a laser and after, the ‡ note the same; the run's Methods paragraph the step; the view exported at the laser (`jobset export`) read back with its step | e2e | the frames pushed by the force-constant step while the result states the zero-point one — the mutant tried: the zero-point rule returning the force-constant $\delta Q$, the frame read 0.0213 against 0.0336 amu$^{1/2}$ Å; the step stated nowhere a reader looks, or a δ the run never pushed by said beside its Raman |
 | `describe → prep` of the road's CO₂ with *Compute Raman* on and the Raman step set on Task setup's card — the force-constant displacement, then a quarter of each mode's zero-point width: the `fc` deck's `vibration` block, read by its reader (`deck_record.extract_vibration_record`), states the rule and the fraction as set, the fraction `null` under the first; prep's count line names the step its modes' calls are pushed by; *Compute Raman* off, `raman` `null`, and with the two items set each said to have no effect here (§ 3.1) — rows beside `tests/test_siesta_vibration_deck.py`'s | API | a step set on the page that never reaches the job, which then plans by the default; one set with Raman off, silently ignored |
 | `vibration.raman_step_q` and `raman_step_words` on H₂'s stretch, real and imaginary, under each rule (`tests/test_vibration_mechanics.py`): $\delta Q$ the rule's closed form from CODATA, the rule each mode took, and the words naming the imaginary mode; and `modes_the_step_could_not_take`, from a result's optical citation: the imaginary picked modes under the zero-point rule, none under the force-constant step | API | an imaginary mode pushed by a width it has not got while the words say it took the force-constant displacement; a Methods paragraph or view saying every picked mode was pushed by half its zero-point width |
 | the catalogue's `raman_step` choices and default against `vibration.RAMAN_STEPS` and the config class's (`tests/test_catalogue_agreement.py`) | API | a rule renamed on one side, the form offering a name the record step refuses after the force constants |
-| `activity.channel_cut` on each of its outcomes — a gap, none two decades wide, one whose middle lies above a thousandth, one strength, no band — and an imaginary mode beside the bands, on the measured runs' strengths (ethylene's Raman, PySCF's CO₂ and water, SIESTA's CO₂ at 150 and 500 Ry; `tests/spectra/test_activity.py`): the verdict first as a result states it (`derived.mode_derivations`), then the cut, the gap's name and its two strengths; with every mode computed imaginary, or none computed, no real strength — no line and every verdict `null`; `cut_words`' sentence on each | API | the stated cut not the one the verdict took — two functions deciding one rule; the mixed stretch at 500 Ry read Raman-active (the widest-gap rule fails here); an imaginary mode taken as the reference |
+| `activity.channel_cut` on each of its outcomes — a gap, none two decades wide, one whose middle lies above a thousandth, one strength, no band — and an imaginary mode beside the bands, on the measured runs' strengths (ethylene's Raman, PySCF's CO₂ and water, SIESTA's CO₂ at 150 and 500 Ry; `tests/spectra/test_activity.py`): the verdict first as a result states it (`derived.mode_derivations`), then the cut, the gap's name and its two strengths; with every mode computed imaginary, or none computed, no real strength — no line and every verdict `null`; `cut_words`' sentence on each; at another share, the 500 Ry mixed stretch (3.6·10⁻⁶ of the band) inactive at a ten-thousandth and active at a millionth, the cut that share of the strongest and its words naming it; at a thousandth and a hundredth, the 150 Ry stretches; `read_share`'s default and its refusals in one sentence — 0 and 1, the rule's two ends, and a word — and `channel_cut` handed them, refused alike; a class changing with the share on two channels, PySCF's CO₂ at a tenth, its bends silent | API | the stated cut not the one the verdict took — two functions deciding one rule; the mixed stretch at 500 Ry read Raman-active (the widest-gap rule fails here); an imaginary mode taken as the reference; a share asked and not taken, or not said; a share outside (0, 1) taken — by a script asking `channel_cut` itself too |
 
 **No row holds a forbidden mode's residue to $1/\delta Q^2$ on a run.** The law
 is the central difference's over a residue of one size (the method's § 3.2b);
@@ -3357,7 +3373,7 @@ rewrites an older file: its run is made again.
 | `ir_intensity_km_mol` · `raman_activity_a4_amu` | `null` when the channel was not computed (not requested, or the engine has none); **`0.0` is a measured absence**, a symmetry-forbidden band's residue |
 | `dipole_derivative_d_per_ang_amu12` | each mode's dipole change $d\mu/dQ$, three components x, y, z in D/(Å·√amu) (PySCF where infrared was computed; `null` otherwise): the vector `ir_intensity_km_mol` is the orientation average of, and every light direction's strength is computed from (§ 4.6) |
 | `electronic_structure` | the probe of § 4.8, the node record of § 6.11 § 4: the state its nodes are of, the nodes and their weights, the orbital window's energies and the SCF energy at each node, each orbital's match across the geometries, `homo_index_in_window`, the levels' average over the state and its shift, the marks, and the SCF's two tolerances; `null` when the mode was not selected |
-| `ir_active` · `raman_active` · `activity_class` | **derived**, **written by both engines** through one function and checked on read (§ 6.6) |
+| `ir_active` · `raman_active` · `activity_class` | **derived**, **written by both engines** through one function and checked on read, at the default share; served at the share a person asks (§ 6.6) |
 | `motion_share` · `largest_zero_point_move_ang` · `reduced_mass_amu` · `force_constant_mdyn_per_ang` | **derived**, **written by both engines** through one function and checked on read (§ 6.6, § 6.11 § 3): each free atom's share of the mode's motion, $m_A\lvert\mathbf L_A\rvert^2/\sum_B m_B\lvert\mathbf L_B\rvert^2$ — the canonical form's sum being 1 — one per free atom in the free list's order; the largest single-atom move at $Q_{\mathrm{zp}}$, Å (`null` for an imaginary mode); the reduced mass $1/\sum_A\lvert\mathbf L_A\rvert^2$, amu, and the force constant $\mu\lvert\omega\rvert^2$, mdyn/Å, by Gaussian's convention [Ochterski1999] — both `null` for a mode with no motion, every row zero, which has neither |
 | `zero_point_amplitude_amu12_ang` · `zero_point_displacement_ang` | **derived**, **written by both engines** through one function and checked on read (§ 6.6): the zero-point amplitude of the mode, $Q_{\mathrm{zp}} = \sqrt{\hbar/2\omega}$ in amu^½·Å — $\sqrt{\texttt{ZERO\_POINT\_Q2\_AMU\_ANG2\_CM1}/\tilde\nu}$, the constant 16.858 amu·Å²·cm⁻¹ derived in `constants.py` from the two constants the wavenumber conversion uses plus the Bohr radius — and the Cartesian displacement of every free atom at that amplitude, $Q_{\mathrm{zp}}\cdot L_{\mathrm{canonical}}$ in Å: the **mass-calibrated displacement** a vibration-coupled transport step moves the structure along (the thermal amplitude is this times $\sqrt{\coth(\hbar\omega/2k_BT)}$, [`web/spectra.md`](?doc=web/spectra.md) § 4.1). `null` for an imaginary mode, which has no amplitude |
 
@@ -3435,7 +3451,7 @@ way `homo_index` did.
 | `hessian_density_fit` | `true` / `false` | `null` |
 | `hessian_eh_per_bohr2` | the analytic block as PySCF returned it; the one path takes its symmetric part (§ 4.5) | the central differences, symmetrised by the finish; the asymmetry before it is `engine_metadata.fc_asymmetry_max_ev_ang2` |
 | `equilibrium.masses_amu` | the deck's `MASSES_AMU`, every atom | the deck's `vibration` block, every atom |
-| `modes[].ir_active` · `raman_active` · `activity_class` | from the strengths computed | `partial` — no strength is computed (§ 6.6) |
+| `modes[].ir_active` · `raman_active` · `activity_class` | from the strengths computed, at the default share (§ 6.6) | `partial` — no strength is computed (§ 6.6) |
 | `engine_metadata` | `{}` | `fc_file`, `fc_displacement_ang`, `fc_range_engine_1based` (SIESTA's numbering), `fc_asymmetry_max_ev_ang2`, `reference_force_criterion_ev_ang` |
 | `partial_charges` | `null` — the infrared is the dipole's own | every atom's charge at every force-constant step (v11): the free atoms' infrared along a direction is derived from them when asked (§ 5.10 ②), `ir_intensity_km_mol` staying `null` |
 | what the viewer shows | the spectrum of the strengths computed, the modes table, the animation, the probe's level diagrams, the thermochemistry | **the mode positions** — one line of one height at each mode, picked like a stick, with no width ([`web/spectrumchart.md`](?doc=web/spectrumchart.md) § 6.2) — and, where the result states its charges, the free atoms' infrared lane and columns ([`web/spectra.md`](?doc=web/spectra.md) § 3.2); on a run with optical calls, the laser and width boxes, the Raman column and lane at the laser named, and the export of its data files ([`web/spectra.md`](?doc=web/spectra.md) § 3.3); the modes table and the animation; the electronic-structure tab says the route's electronic response is the projected density of states along a mode, planned (§ 5.10); the thermochemistry as vibrational contributions ([`web/spectra.md`](?doc=web/spectra.md) § 2, § 9b.3) |
@@ -3486,8 +3502,9 @@ every verdict, whether that floor should be the rule and the widest gap only
 reported)*: a mode whose channel was not computed is `partial` — every
 SIESTA mode, whose infrared and Raman are derived at load from what the run
 stored, never classified into the file (§ 6.5); otherwise **a mode is active
-when its strength is above a ten-thousandth of the strongest, in a channel
-that holds a band**. The strongest is the strongest real mode's — an
+when its strength is above a share of the strongest — the default, or the
+person's (below) — in a channel that holds a band**.
+The strongest is the strongest real mode's — an
 imaginary mode is never the reference, as it is never the one a mode's rank
 is taken against (`activity.ChannelCut.relative`; the method's § 2.3). A
 channel whose strongest is at or below an absolute floor (10⁻³ km/mol,
@@ -3511,6 +3528,37 @@ real band fainter than a ten-thousandth of its channel's strongest reads
 inactive, its number shown; a larger molecule of lower symmetry, whose
 faintest bands may lie lower, is not yet measured.
 
+**The share is the person's to judge, when the results are read** *(the
+user, 2026-11-30, asked whether it could be changed: "i think this is
+trivial to add and this is a sensible explicit parameter for the user to
+judge"; where: "When reading results (Recommended)")*: `activity_share`, a
+ten-thousandth by default (`activity.DEFAULT_ACTIVITY_SHARE`), any number
+strictly between 0 and 1 asked of a finished run — no run again. One reader
+reads it, `activity.read_share`: absent, the default; anything else refused
+by name — *activity_share is a share of the strongest real mode's strength,
+between 0 and 1 -- a ten-thousandth by default -- not 2* — by every door
+that takes it: the load door, as its other asks (a 400, `kind` `field`), a
+script's `infrared_view` and `raman_view`, the export (§ 5.11 § 10), and the
+rule's own door, `channel_cut`, which reads every share it is handed
+through it — a script asking the rule directly is held to it alike. What
+the load door serves at the share asked is
+[`web/web-api.md`](?doc=web/web-api.md)'s load row's
+(`derived.activity_classes(modes, share=)`); the infrared and Raman views
+take their marks at it and state it (`cut.share`). **The stored
+classes are the default's**: both writers and the check on read take it,
+named (`DEFAULT_ACTIVITY_SHARE`), so a file means the same
+whoever reads it and is never written again for a share asked when reading
+— the classes at another share are a view, served beside the file. The
+band floors and the widest gap's names are not the share, and do not move
+with it. **Each channel's own mark is what the person sees** *(the user,
+2026-11-30: "i thought we have explicit active marks on IR and Raman, it is
+never an overall verdict"; asked whether the page should draw each
+channel's mark as SIESTA's Raman table does: "Yes, mark each column
+(Recommended)")*: each infrared and Raman number is drawn beside its own
+channel's mark, and the CSV with it — which mark a cell shows,
+[`web/spectra.md`](?doc=web/spectra.md) § 3; the ticks under the spectrum
+keep the combined class.
+
 **The widest gap is reported, never deciding**: each strength over the
 strongest, sorted on a log scale, and the widest gap between neighbours —
 its width in decades and the two strengths it lies between — say how near
@@ -3529,23 +3577,28 @@ file's classes, the widest-gap rule's, are derived again by it on read, as
 strengths' function.
 
 **What the rule did is stated, and asked of one door**:
-`activity.channel_cut(values, real, present_floor=)` answers the verdict
-and what it was given by — the strongest real value, the cut (a share of
-it, `ACTIVITY_REL_FLOOR`), `found` — `gap`, `no gap`, `gap too high`,
+`activity.channel_cut(values, real, present_floor=, share=)` answers the
+verdict and what it was given by — the strongest real value, the share
+(`share`, asked by every caller: the person's, or the stored classes'
+`DEFAULT_ACTIVITY_SHARE`) and the cut, that share of it, `found` — `gap`, `no gap`, `gap too high`,
 `one strength`, `no band` or `no real strength` (`FOUND_WORDS`), and whether
 the channel holds a band (`holds_a_band`; `band`, as a page is answered,
 `null` for a channel no mode states a value in) — and the widest gap's width
 in decades and the two values it lies between; the ranking is that cut's
-(`ChannelCut.relative`), and the stored classes are its verdicts, each
-channel at its own floor (`activity.channel_cuts`) — so the cut said and the
-cut taken are one; `activity.cut_words` says it in the page's words.
+(`ChannelCut.relative`), and the classes are its verdicts, each
+channel at its own floor and the one share (`activity.channel_cuts`,
+`classify_modes`, `derived.activity_classes`, each taking `share`) — so the
+cut said and the cut taken are one; `activity.cut_words` says it in the
+page's words, the share by the one table of shares (`share_words`: *a
+thousandth*, *a ten-thousandth*; any other as its number).
 **SIESTA's Raman view takes the same verdict** *(the user, 2026-11-22,
 § 6.11 § 9 item 4 (ii))*: on its strengths at the laser, the modes the run
 computed (§ 5.11 § 10) — a view's, served beside the result and never
 written into it, the file's SIESTA modes staying `partial` — stating its
 cut and the widest gap, so a step that brought the residue near the bands
-shows (the method's § 3.2b). Its infrared view states no verdict; one by the
-same rule is possible, not designed.
+shows (the method's § 3.2b). Its infrared view takes the same verdict at
+the share asked — each mode's `ir_active` and the view's `cut` (§ 5.10 ②;
+the user, 2026-11-30, above) — a view's, never written into the result.
 
 **Each mode's mechanics are stored** (§ 6.11 § 3): each free atom's
 share of the motion (`motion_share`), the largest zero-point move, the
@@ -4951,11 +5004,11 @@ Each names where it holds and what pins it.
 | `molbuilder/oscillator.py`, `molbuilder/oscillator_state.py`, `molbuilder/distribution.py`, `molbuilder/sampling.py` | the generic tools ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1): one oscillator's mechanics and levels, a state built in steps, one coordinate's distribution, random streams and the statistics of arrays — all four in both bundles, beside `vibration.py` |
 | `molbuilder/vibration.py` | a harmonic mode's numbers (§ 6.11), on the oscillator's mechanics: the zero-point amplitude from any frequency, the mean quanta and spread, the mode's geometry (`mode_over_atoms`, `largest_move`, `q_for_largest_move`, `atom_moves`, `displaced`, `coordinate_of`), each atom's share of the motion and its sums (`motion_shares_of`, `shares_by`), the zero-point displacement and the largest zero-point move (`zero_point_displacement_ang`, `largest_zero_point_move_ang`), the reduced mass and force constant (`reduced_mass_amu`, `force_constant_mdyn_per_ang`), a mode's row of spreads and quanta and its names (`thermal_row`, `THERMAL_ROW_KEYS`), the imaginary flag and the projection of a derivative onto a mode (`is_imaginary`, `projected_on_mode`, § 6.11 § 2), a chain or a distribution bound to a mode — its draws, its own frames and the weights of frames placed elsewhere (`Mode.bind`, `ModeDistribution`, `Frames`, `weights_of_frames`), the probe's rule, its record's derived values and its views (`OFFERED_NODES`, `probe_rule`, `probe_average`, `probe_marks`, `Probe`, `Mode.probe`, § 6.11 § 4), `Mode`, `Vibration` (`mode`, `displaced`, `with_frequency_scale`, `with_masses` — the modes at other masses through the one harmonic path, `result_masses_amu`, `masses_given_amu`, `mass_source` — `motion`), the molecule's motion and its snapshots (`Motion`, `ModeSelection`, `Snapshots`, `Estimate`, `Parts`), and the Raman step — its two rules and the one a record written before the choice took (`RAMAN_STEPS`, `STEP_BEFORE_THE_CHOICE`), each mode's δQ by the rule (`raman_step_q`), the picked modes the rule could not take (`modes_the_step_could_not_take`) and the step in words (`raman_step_words`, § 5.11 § 3, § 9); asked by the result's derived values (`spectra/derived.py`), the SIESTA finish's analysis (`spectra/vibrational_analysis.py`) and the PySCF script, the free atoms' infrared (`spectra/infrared.py`), the frame-set maker, the SIESTA Raman phases, the Raman step's readers — prep's count line (`siesta/vibration_phases.py`), the Raman view (`spectra/raman.py`), the Methods paragraph (`spectra/methods.py`) and the readers of a record written before the choice (`spectra/results.py`, `spectra/optical_data.py`) — the load door, `SpectraResults.vibration` and `postprocess.vibration`; travels in both bundles, `mb_pyscf.pyz` and `mb_vibration.pyz` |
 | `molbuilder/spectra/result_keys.py` | the result's keys, each block's, and what a writer states of each (`WRITTEN_KEYS`) — the reader's refusal and the data file's load check (§ 6.10.5) |
-| `molbuilder/spectra/activity.py` | the active/inactive decision per channel (§ 6.6): `channel_cut`, the verdict's one door and what it did — `ChannelCut`, its `holds_a_band` and `band` — `channel_cuts`, each channel at its own floor, the stored classes' (`classify_modes`); the widest gap's names (`FOUND_WORDS`); the cut in words (`cut_words`), a strength's (`value_words`) and a share's (`share_words`); travels in both bundles |
-| `molbuilder/spectra/derived.py` | the derived values a result states — each mode's activity classes, zero-point amplitude and displacement (v7), its share of the motion per free atom, largest zero-point move, reduced mass and force constant, and the `modes_thermal` block at the modes' temperatures (v15), and a probed mode's nodes and weights, the levels' average and shift and the marks (v16, `vibration.PROBE_DERIVED_KEYS`), and the modes against the force constants the result stores (v17, `modes_disagreements`: the one harmonic path at the result's masses, § 6.6) — stated once for both writers and the reader's check, each composed by `vibration`; a block's stated list read one way (`stated_temperatures`), a block that is not one or states a key outside a mode's thermal row's refused (§ 6.7); the masses the file states (`free_masses_of`); the check's tolerance and its floor (`DERIVED_RTOL`, `DERIVED_FLOOR`, § 6.7) (§ 6.6, § 6.11 § 3); the one rule of two frequencies (`eigenvalues_agree`, § 6.6), which a frame set read back at other masses asks too ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5); the classes from a mode row's strengths (`activity_classes`, the writers', the reader's and the translation's) and each stored channel's band (`channel_bands`, the load door's); travels in both bundles |
+| `molbuilder/spectra/activity.py` | the active/inactive decision per channel (§ 6.6): `channel_cut`, the verdict's one door and what it did at the share asked — `ChannelCut`, its `share`, `holds_a_band`, `band` and the cut as a view states it (`stated`) — `channel_cuts`, each channel at its own floor, the classes' (`classify_modes`); the share's default and its one reader (`DEFAULT_ACTIVITY_SHARE`, `read_share`); the widest gap's names (`FOUND_WORDS`); the cut in words (`cut_words`), a strength's (`value_words`) and a share's (`share_words`); travels in both bundles |
+| `molbuilder/spectra/derived.py` | the derived values a result states — each mode's activity classes, zero-point amplitude and displacement (v7), its share of the motion per free atom, largest zero-point move, reduced mass and force constant, and the `modes_thermal` block at the modes' temperatures (v15), and a probed mode's nodes and weights, the levels' average and shift and the marks (v16, `vibration.PROBE_DERIVED_KEYS`), and the modes against the force constants the result stores (v17, `modes_disagreements`: the one harmonic path at the result's masses, § 6.6) — stated once for both writers and the reader's check, each composed by `vibration`; a block's stated list read one way (`stated_temperatures`), a block that is not one or states a key outside a mode's thermal row's refused (§ 6.7); the masses the file states (`free_masses_of`); the check's tolerance and its floor (`DERIVED_RTOL`, `DERIVED_FLOOR`, § 6.7) (§ 6.6, § 6.11 § 3); the one rule of two frequencies (`eigenvalues_agree`, § 6.6), which a frame set read back at other masses asks too ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5); the classes from a mode row's strengths at a share (`activity_classes`: the writers', the reader's and the translation's at the default, the load door's at the share asked) and each stored channel's band (`channel_bands`, the load door's); travels in both bundles |
 | `molbuilder/spectra/selection.py` | the mode selectors and the window (§ 4.8) — and a motion's mode selection's window (`vibration.ModeSelection`); travels as `mode_selection` |
 | `molbuilder/spectra/methods.py` | `render_methods_md`, `with_ir_route`, `extract_citation_keys` (§ 4.10); `siesta_methods_text`, the force-constant route's paragraph (§ 5.5), and its Raman sentence, `siesta_raman_sentence`; the views' sentences at load, `with_infrared_view` and `with_raman_view` (§ 5.10 ②, § 5.11 § 10) |
-| `molbuilder/spectra/infrared.py` | the free atoms' infrared from the run's charges, or a PySCF result's from its dipole change — `infrared_view_of`, the one door, over `infrared_view` and `dipole_view`; `read_ask` (§ 5.10 ②) |
+| `molbuilder/spectra/infrared.py` | the free atoms' infrared from the run's charges, or a PySCF result's from its dipole change, each mode marked at the share asked and the cut stated — `infrared_view_of`, the one door, over `infrared_view` and `dipole_view`; `read_ask` (§ 5.10 ②) |
 | `molbuilder/spectra/optical_data.py` | the optical calls' data file, `<label>.optical.nc` — its variable table, writer and reader, `read_optical_data` (§ 5.11 § 8); the Raman step's variable and attribute, the Raman view's file's too (`RAMAN_STEP_VARS`, `step_attrs`, `step_of`) |
 | `molbuilder/spectra/raman.py` | the Raman at a laser — `raman_view`, `raman_view_of`, `read_ask`; `<label>.raman.nc`'s variable table and `read_raman_data` (§ 5.11 § 10) |
 | `molbuilder/spectra/export.py` | a vibration calculation's export — `export`, `result_path`, `name_of` (§ 5.11 § 10) |
@@ -5104,15 +5157,15 @@ only; the δ-convergence comparison run with a mesh rung beside it
 | `tests/test_vibration_e2e.py` | the rank gate against PySCF; the water loop (relaxation, three modes, thermo, the viewer loads it; the file states every atom's mass, `chemistry.atomic_mass`'s, and every mode's derived values, which its reader checks — red with the writer's derivation removed, and the deck refusing to run on masses other than PySCF's own); IR alone in water's windows with the route recorded; the solvated chain; frequencies unmoved by asking for IR; water with O held; the free-atom block check; the probe on the modes an explicit list names and no other. At prep alone, in `tests/data/the_deck.toml`: a list the reader cannot take refused, a setting that enters nothing said to (a pressure with atoms held, a window outside `all`), and a Hartree–Fock deck naming no functional and no grid, the warnings that say so, and its dispersion correction applied as written (§ 4.10) |
 | `tests/test_pyscf_raman_outside_check_e2e.py`, on the shared water's run | the outside check of § 4.6: each stretch's stored Raman activity against the central difference of PySCF's polarizability at $\pm\delta Q$ along it, from two water vibrations made on the road at those geometries, within 3 %; the shared water's polarizability its measured mean, 0.786 Å³, within $10^{-3}$ Å³ — red with the projection doubled, a step divided twice, the unit factor dropped, or the tensor left in Bohr³ |
 | `tests/test_siesta_vibration_deck.py` · `tests/test_siesta_relax_run_e2e.py` · `tests/test_siesta_vibration_e2e.py` | the force-constant deck prep writes for the `fc` phase on the road's CO₂ (O O C, the carbon held — the held-first deck a 3-cycle of the input), read as the engine reads it: the free atoms the trailing range, nothing relaxing, the start state the kind's, both charge partitions at every step; the record table of § 2.2 on a relaxation run on the road (a matching record's info line, a looser record's warning, another geometry, another level of theory or engine, the unticked offer to skip, no record accepted with a hint); the whole SIESTA road through jobset on the road's CO₂ — one run of points, its calls, index, result and notifications |
-| `tests/test_siesta_vibration_e2e.py::test_the_results_tab_shows_a_siesta_vibrations_free_atoms_infrared` | the ticked SIESTA road on CO2 and then the Results tab, read against `web/spectra.md`: the free atoms' infrared shown on open — a spectrum, the IR and charge-moved columns filled, their notes naming the free atoms (2), the light and the charges, the summary saying the same, no choice of atoms anywhere; the bar holding *Light along* and *Charges*, a change asking nothing until *Update*, and *Update* taking the page busy fence once and redrawing the view along x (`web/spectra.md` § 2.1, § 3.2); no Raman or orbital column, no Raman boxes, and the summary saying *not requested* for the Raman — the box unticked ran no optical calls — and *not computed on this route* for the probe, no Raman or probe dot, the electronic-structure tab naming the planned projected density of states, the thermochemistry labelled vibrational-only with no pressure and its bars summing to $F_{\mathrm{vib}}$ — every hiding read from the computed style (red against the width control shown whatever the strengths, the `.spectra-phase[hidden]` guard removed, the notice's route branch removed, the RRHO labels forced) |
-| `tests/spectra/test_raman.py` · `tests/test_siesta_vibration_e2e.py::test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole` · `::test_the_page_asks_the_raman_at_a_laser_and_exports_it` | the Raman at a laser (§ 5.11 § 10): Kramers–Kronig against a Lorentz oscillator's closed form and beside a narrow line, a run widened after it against the wider spread; on CO₂ at 633 nm, light along z, the stretch whose oxygens move together reads 0.5 % of the one whose oxygens move apart — 0.23 against 45.1 Å⁴/amu; the export, NetCDF and CSV, read back through `postprocess` and `xarray` equal to the load door's view, each source named by its sha256, nothing written into the calculation; the page asking the laser, its columns and summary, and its Export |
+| `tests/test_siesta_vibration_e2e.py::test_the_results_tab_shows_a_siesta_vibrations_free_atoms_infrared` | the ticked SIESTA road on CO2 and then the Results tab, read against `web/spectra.md`: the free atoms' infrared shown on open — a spectrum, the IR and charge-moved columns filled, their notes naming the free atoms (2), the light and the charges, the summary saying the same, no choice of atoms anywhere; the bar holding *Light along*, *Charges* and *Active above*, a change asking nothing until *Update*, and *Update* taking the page busy fence once and redrawing the view along x (`web/spectra.md` § 2.1, § 3.2); no Raman or orbital column, no Raman boxes, and the summary saying *not requested* for the Raman — the box unticked ran no optical calls — and *not computed on this route* for the probe, no Raman or probe dot, the electronic-structure tab naming the planned projected density of states, the thermochemistry labelled vibrational-only with no pressure and its bars summing to $F_{\mathrm{vib}}$ — every hiding read from the computed style (red against the width control shown whatever the strengths, the `.spectra-phase[hidden]` guard removed, the notice's route branch removed, the RRHO labels forced) |
+| `tests/spectra/test_raman.py` · `tests/test_siesta_vibration_e2e.py::test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole` · `::test_the_page_asks_the_raman_at_a_laser_and_exports_it` | the Raman at a laser (§ 5.11 § 10): Kramers–Kronig against a Lorentz oscillator's closed form and beside a narrow line, a run widened after it against the wider spread; on CO₂ at 633 nm, light along z, the stretch whose oxygens move together reads 0.5 % of the one whose oxygens move apart — 0.23 against 45.1 Å⁴/amu; the export, NetCDF and CSV, read back through `postprocess` and `xarray` equal to the load door's view, each source named by its sha256, nothing written into the calculation; the view and the export at a hundredth of the strongest, the together stretch inactive; the page asking the laser, its columns and summary, the share's box, and its Export |
 | `tests/test_engine_offset_reaches_every_deck.py` | a vibration's force-constant deck keeping the engine's frame when its input is stated relaxed, placed by the rule otherwise — read from the `fc` phase's deck as the engine reads it; the input's relaxation record left behind while its calculation record still sets the electronic state |
 | `tests/test_vibration_e2e.py` · `tests/test_displacement_sweep.py` | matching by shape on free water made on the road (atoms of unequal mass): a rank swap found, a mixed pair's overlap the mass-weighted cosine; a PySCF vibration refused by `summarize task` on the road |
 | `tests/data/the_deck.toml` · `tests/test_vibration_render_gate.py` | the deck runs the science gate; an unknown engine class is refused |
 | `tests/test_every_form_field_reaches_the_deck.py` | every offered parameter changes what the engine runs |
-| `tests/test_spectrum_results_e2e.py` | what a real run's file holds and the load door serves, on each state a run leaves; the round trip; the free-atom invariant; a file of another version refused by that version with the way on — the result, older and later, through the load door, its data file and the optical calls' file through the script's readers — and schema 16 and `@12` read as 17 with no force constants, schema 15 and `@11` the same with no probe and refused with one, `with_masses` on each refused; the probe at the nodes on a real water (§ 6.11 § 7), its panel and table reading the served view |
+| `tests/test_spectrum_results_e2e.py` | what a real run's file holds and the load door serves, on each state a run leaves; the round trip; the free-atom invariant; a file of another version refused by that version with the way on — the result, older and later, through the load door, its data file and the optical calls' file through the script's readers — and schema 16 and `@12` read as 17 with no force constants, schema 15 and `@11` the same with no probe and refused with one, `with_masses` on each refused; the probe at the nodes on a real water (§ 6.11 § 7), its panel and table reading the served view; the water's Raman cells each its number in the door's words and its mark at a share typed in the box, the CSV's `raman_active_share_0.1`, kept through a reload, and the box cleared greyed at the default again (`web/spectra.md` § 2.1, § 3, § 7); the probed water's IR cells the same, the CSV's numbers as served beside `ir_active_share_0.1`; a share named alone for the water's export refused, its marks' place named, no laser asked (§ 5.11 § 10) |
 | `tests/test_vibration_mechanics.py` · `test_vibration_mechanics_e2e.py` | a mode's mechanics and the probe's views against the science's closed forms and CODATA, and a real PySCF H₂ end to end (§ 6.11 § 7) |
-| `tests/spectra/test_activity.py` · `test_motion_share.py` · `test_selection.py` · `test_methods.py` · `test_config.py` · `test_blueprint.py` | the derived classes; the element shares; the selector's four rules -- the one the script imports; the prose, its citations and the provenance rows of § 6.4, the run's Raman sentence for each step; the defaults; the page and the door's refusals, and the load door's band answers on the carried methanol (a channel no mode states answers none) |
+| `tests/spectra/test_activity.py` · `test_motion_share.py` · `test_selection.py` · `test_methods.py` · `test_config.py` · `test_blueprint.py` | the derived classes; the element shares; the selector's four rules -- the one the script imports; the prose, its citations and the provenance rows of § 6.4, the run's Raman sentence for each step; the defaults; the page and the door's refusals, and on the carried methanol the load door's band answers (a channel no mode states answers none), a script's infrared view marked at a share, and the load door's classes at a share asked — the weakest infrared band, 6.4·10⁻³ of the strongest, inactive at a hundredth, the share said back, the file unchanged, a share outside (0, 1) a 400 |
 | `tests/spectra/test_spectrumchart_*.py` · `tests/test_vibrationview_*_js.py` · `test_spectra_transition_js.py` · `test_the_viewers_follow_a_real_run_e2e.py` · `test_spectra_no_spectrum_sentence_e2e.py` · `test_task_setup_tab.py` · `test_spectrum_form_e2e.py` | the chart's maths, seal and box — the mode positions among them, several modes with an imaginary one, and the switch to heights when strengths land; the animation's maths and mount; the viewer's state; the phase indicator; the sentence where no strength is drawn; the send flow, and `dispersion = "none"` reaching the deck as no correction; the form's locks, at load and on each change, and every finding its live check returns drawn on the page |
 | `tests/test_warmfiles.py` · `tests/validation/test_siesta.py` | the carry rows; the keyword table the deck is checked against |
 | fixtures: `tests/fixtures/psml/` -- an input, the H, C and O pseudopotentials a live run needs; no run is saved (`process/testing.md` § 6, 2026-10-06) | |

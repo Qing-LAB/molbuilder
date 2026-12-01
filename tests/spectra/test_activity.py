@@ -7,10 +7,11 @@ never re-invented as an epsilon in the viewer, where it could not be
 tested against a real run.  These tests are that run.
 
 The rule (`engines/vibration.md` § 6.6; the user, 2026-11-29: "Keep it:
-one simple rule"): a mode is active above a ten-thousandth of its
-channel's strongest real mode's strength, in a channel that holds a band;
-the widest gap among the strengths is stated beside the verdict, never
-deciding it.
+one simple rule"): a mode is active above a share of its channel's
+strongest real mode's strength -- a ten-thousandth by default, the
+person's to change when reading (2026-11-30) -- in a channel that holds a
+band; the widest gap among the strengths is stated beside the verdict,
+never deciding it.
 """
 from __future__ import annotations
 
@@ -19,8 +20,8 @@ import math
 import pytest
 
 from molbuilder.spectra.activity import (
-    CLASS_BOTH, CLASS_IR_ONLY, CLASS_PARTIAL, CLASS_RAMAN_ONLY,
-    CLASS_SILENT, classify_modes,
+    DEFAULT_ACTIVITY_SHARE, CLASS_BOTH, CLASS_IR_ONLY, CLASS_PARTIAL,
+    CLASS_RAMAN_ONLY, CLASS_SILENT, classify_modes,
 )
 
 
@@ -46,7 +47,7 @@ def test_co2_comes_back_mutually_exclusive():
     ir = [32.85, 32.85, 4.8e-09, 613.04]
     raman = [1.0e-08, 7.5e-08, 14.74, 3.6e-09]
 
-    rows = classify_modes(ir, raman, _real(ir))
+    rows = classify_modes(ir, raman, _real(ir), share=DEFAULT_ACTIVITY_SHARE)
 
     assert [r["activity_class"] for r in rows] == [
         CLASS_IR_ONLY, CLASS_IR_ONLY, CLASS_RAMAN_ONLY, CLASS_IR_ONLY,
@@ -63,7 +64,8 @@ def test_a_channel_that_was_never_computed_is_not_silence():
     IR": the rug colours those differently, and conflating them would
     let a frequencies-only run look like a full silence measurement.
     """
-    rows = classify_modes([None, None], [14.74, 3.6e-09], [True, True])
+    rows = classify_modes([None, None], [14.74, 3.6e-09], [True, True],
+                          share=DEFAULT_ACTIVITY_SHARE)
 
     assert [r["ir_active"] for r in rows] == [None, None]
     assert [r["raman_active"] for r in rows] == [True, False]
@@ -73,7 +75,8 @@ def test_a_channel_that_was_never_computed_is_not_silence():
 
 def test_a_mode_active_in_both_channels_is_reported_as_both():
     """Water is not centrosymmetric; mutual exclusion does not apply."""
-    rows = classify_modes([55.0, 27.0], [9.1, 4.4], [True, True])
+    rows = classify_modes([55.0, 27.0], [9.1, 4.4], [True, True],
+                          share=DEFAULT_ACTIVITY_SHARE)
     assert [r["activity_class"] for r in rows] == [CLASS_BOTH, CLASS_BOTH]
 
 
@@ -85,16 +88,17 @@ def test_an_all_zero_channel_promotes_nothing():
     pure numerical dust would come back fully active.
     """
     from molbuilder.spectra.activity import channel_cut
-    assert channel_cut([1e-9, 4e-9, 2e-9], [True] * 3,
-                       present_floor=1e-3).active == (False, False, False)
-    assert channel_cut([0.0, 0.0], [True] * 2,
-                       present_floor=0.0).active == (False, False)
-    assert channel_cut([None, None], [True] * 2,
-                       present_floor=0.0).active == (None, None)
+    assert channel_cut([1e-9, 4e-9, 2e-9], [True] * 3, present_floor=1e-3,
+                       share=DEFAULT_ACTIVITY_SHARE).active == (False, False,
+                                                            False)
+    assert channel_cut([0.0, 0.0], [True] * 2, present_floor=0.0,
+                       share=DEFAULT_ACTIVITY_SHARE).active == (False, False)
+    assert channel_cut([None, None], [True] * 2, present_floor=0.0,
+                       share=DEFAULT_ACTIVITY_SHARE).active == (None, None)
 
 
 def test_silence_requires_both_channels_measured():
-    rows = classify_modes([1e-9], [1e-9], [True])
+    rows = classify_modes([1e-9], [1e-9], [True], share=DEFAULT_ACTIVITY_SHARE)
     assert rows[0]["activity_class"] == CLASS_SILENT
 
 
@@ -113,13 +117,14 @@ def test_discrimination_is_relative_but_presence_is_not():
     """
     ir = [32.85, 4.8e-09, 613.04]
     raman = [1.0e-08, 14.74, 3.6e-09]
-    base = [r["activity_class"]
-            for r in classify_modes(ir, raman, _real(ir))]
+    base = [r["activity_class"] for r in
+            classify_modes(ir, raman, _real(ir), share=DEFAULT_ACTIVITY_SHARE)]
 
     for scale in (1e3, 1e6, 1e9):
         scaled = [r["activity_class"] for r in
                   classify_modes([v * scale for v in ir],
-                                 [v * scale for v in raman], _real(ir))]
+                                 [v * scale for v in raman], _real(ir),
+                                 share=DEFAULT_ACTIVITY_SHARE)]
         assert scaled == base, (
             f"scaling UP by {scale} moved a mode across the line -- "
             f"within-channel discrimination must be unit-free")
@@ -127,7 +132,8 @@ def test_discrimination_is_relative_but_presence_is_not():
     # ...and below observability, the bands are gone, not rescaled.
     faint = [r["activity_class"] for r in
              classify_modes([v * 1e-9 for v in ir],
-                            [v * 1e-9 for v in raman], _real(ir))]
+                            [v * 1e-9 for v in raman], _real(ir),
+                            share=DEFAULT_ACTIVITY_SHARE)]
     assert set(faint) == {CLASS_SILENT}, (
         "a run whose strongest band is below the presence floor still "
         "reported active modes")
@@ -137,7 +143,8 @@ def test_mismatched_channel_lengths_raise():
     """One list of modes means one length; zipping to the shorter one
     would silently drop the tail of a run."""
     with pytest.raises(ValueError, match="channel lengths disagree"):
-        classify_modes([1.0, 2.0], [1.0], [True, True])
+        classify_modes([1.0, 2.0], [1.0], [True, True],
+                       share=DEFAULT_ACTIVITY_SHARE)
 
 
 # --------------------------------------------------------------------- #
@@ -160,7 +167,8 @@ def test_symmetry_breaking_leakage_is_not_a_band():
              7.07e-4, 3.25e-4,                             # leakage
              2.4e-7, 1.2e-7, 8.4e-7, 3.2e-8]               # residue
     from molbuilder.spectra.activity import channel_cut
-    active = channel_cut(raman, _real(raman), present_floor=1e-3).active
+    active = channel_cut(raman, _real(raman), present_floor=1e-3,
+                         share=DEFAULT_ACTIVITY_SHARE).active
     assert sum(bool(a) for a in active) == 6, (
         "only the six genuinely Raman-active modes may come back active; "
         "symmetry-breaking leakage is not a band")
@@ -179,9 +187,11 @@ def test_the_same_molecule_classifies_the_same_on_a_worse_geometry():
     noisy = bands + [7.07e-4, 3.25e-4, 2.4e-7, 1.2e-7, 8.4e-7, 3.2e-8]
     from molbuilder.spectra.activity import channel_cut
     assert sum(bool(a) for a in channel_cut(
-        clean, _real(clean), present_floor=1e-3).active) == sum(
+        clean, _real(clean), present_floor=1e-3,
+        share=DEFAULT_ACTIVITY_SHARE).active) == sum(
         bool(a) for a in channel_cut(
-            noisy, _real(noisy), present_floor=1e-3).active) == 6
+            noisy, _real(noisy), present_floor=1e-3,
+            share=DEFAULT_ACTIVITY_SHARE).active) == 6
 
 
 def test_a_channel_with_nothing_to_separate_is_left_alone():
@@ -190,7 +200,8 @@ def test_a_channel_with_nothing_to_separate_is_left_alone():
     ten-thousandth of the strongest, is active."""
     from molbuilder.spectra.activity import channel_cut
     values = [76.91, 36.82, 6.817]
-    c = channel_cut(values, _real(values), present_floor=1e-3)
+    c = channel_cut(values, _real(values), present_floor=1e-3,
+                    share=DEFAULT_ACTIVITY_SHARE)
     assert c.found == "no gap"
     assert all(c.active)
 
@@ -202,7 +213,8 @@ def test_a_gap_between_two_bands_is_named_too_high():
     the strongest stays active."""
     from molbuilder.spectra.activity import channel_cut
     values = [1.0, 1e-2, 8e-3, 7e-3]                       # gap at 1e-1
-    c = channel_cut(values, _real(values), present_floor=0.0)
+    c = channel_cut(values, _real(values), present_floor=0.0,
+                    share=DEFAULT_ACTIVITY_SHARE)
     assert c.found == "gap too high"
     assert sum(bool(a) for a in c.active) == 4
 
@@ -217,7 +229,8 @@ def test_a_narrow_gap_low_down_is_not_named_a_gap():
     from molbuilder.spectra.activity import channel_cut
     values = [50.0 * r for r in
               (1.0, 10 ** -0.8, 10 ** -1.6, 10 ** -2.15, 10 ** -3.95)]
-    c = channel_cut(values, _real(values), present_floor=0.0)
+    c = channel_cut(values, _real(values), present_floor=0.0,
+                    share=DEFAULT_ACTIVITY_SHARE)
     assert c.found == "no gap", "a 1.8-decade gap is a slope, not a separation"
     assert c.widest_gap_decades == pytest.approx(1.8)
     assert sum(bool(a) for a in c.active) == 5
@@ -324,7 +337,8 @@ def test_the_rule_says_where_it_cut_and_the_gap_beside_it(row):
     assert [d["raman_active"] for d in mode_derivations(rows, None)] == \
         active
     from molbuilder.spectra.activity import channel_cut
-    c = channel_cut(values, real, present_floor=1e-3)
+    c = channel_cut(values, real, present_floor=1e-3,
+                    share=DEFAULT_ACTIVITY_SHARE)
     assert list(c.active) == active
     assert c.found == found
     assert (c.cut is None if cut is None
@@ -344,7 +358,9 @@ def test_the_rule_says_where_it_cut_and_the_gap_beside_it(row):
 
 #: THE CUT IN WORDS, a row per outcome (`engines/vibration.md` § 5.11 § 10,
 #: the sentence a page shows as served): the strengths, whether each mode's
-#: frequency is real (``None``: every one), and the sentence.
+#: frequency is real (``None``: every one), and the sentence -- each number
+#: in exactly three significant figures (the user, 2026-11-30: "True three
+#: figures"), 0.00016 as 0.000160.
 WORDS_ROWS = {
     "SIESTA's CO2 at 150 Ry": (
         [44.8, 0.231], None,
@@ -357,7 +373,7 @@ WORDS_ROWS = {
         [4.9e-18, 7.02e-17, 1.603e-4, 45.07], None,
         "Raman-active above 0.00451 Å⁴/amu, a ten-thousandth of the "
         "strongest; the widest gap among the strengths, 12.4 decades, lies "
-        "between 0.00016 and 7.02e-17 Å⁴/amu"),
+        "between 0.000160 and 7.02e-17 Å⁴/amu"),
     "water": (
         [76.91, 36.82, 6.817], None,
         "Raman-active above 0.00769 Å⁴/amu, a ten-thousandth of the "
@@ -370,7 +386,7 @@ WORDS_ROWS = {
         "state"),
     "no band": (
         [2.0e-5, 1.0e-9, None], None,
-        "no band: the strongest, 2e-05 Å⁴/amu, is at or below 0.001 "
+        "no band: the strongest, 2.00e-05 Å⁴/amu, is at or below 0.00100 "
         "Å⁴/amu — every mode with a strength inactive"),
     "every mode computed imaginary": (
         [9.0e5, 45.0], [False, False], "no real mode's strength to judge by"),
@@ -389,5 +405,118 @@ def test_the_cut_is_said_in_one_sentence(row):
     from molbuilder.spectra.activity import channel_cut, cut_words
     values, real, words = WORDS_ROWS[row]
     c = channel_cut(values, _real(values) if real is None else real,
-                    present_floor=1e-3)
+                    present_floor=1e-3, share=DEFAULT_ACTIVITY_SHARE)
     assert cut_words(c, unit="Å⁴/amu", active_word="Raman-active") == words
+
+
+# --------------------------------------------------------------------- #
+#  The share is the person's, when the results are read                 #
+# --------------------------------------------------------------------- #
+
+#: THE SAME MEASURED STRENGTHS AT ANOTHER SHARE, a row each: the strengths
+#: (Å⁴/amu, every mode real), the share asked, the verdicts, and the cut's
+#: sentence.  SIESTA's CO2 at 500 Ry: its stretch whose oxygens move
+#: together 3.6e-6 of the band -- inactive at a ten-thousandth, active at a
+#: millionth; at 150 Ry, its two stretches 5.1e-3 apart -- active at a
+#: thousandth, the mixed one inactive at a hundredth (`science/vibrational-
+#: optical-response.md` § 3.2b, measured 2026-11-29).
+_CO2_500_RY = [4.9e-18, 7.02e-17, 1.603e-4, 45.07]
+_CO2_150_RY = [44.8, 0.231]
+SHARE_ROWS = {
+    "500 Ry at a ten-thousandth": (
+        _CO2_500_RY, 1e-4, [False, False, False, True],
+        "Raman-active above 0.00451 Å⁴/amu, a ten-thousandth of the "
+        "strongest; the widest gap among the strengths, 12.4 decades, lies "
+        "between 0.000160 and 7.02e-17 Å⁴/amu"),
+    "500 Ry at a millionth": (
+        _CO2_500_RY, 1e-6, [False, False, True, True],
+        "Raman-active above 4.51e-05 Å⁴/amu, 1e-06 of the strongest; the "
+        "widest gap among the strengths, 12.4 decades, lies between 0.000160 "
+        "and 7.02e-17 Å⁴/amu"),
+    "150 Ry at a thousandth": (
+        _CO2_150_RY, 1e-3, [True, True],
+        "Raman-active above 0.0448 Å⁴/amu, a thousandth of the strongest; "
+        "the widest gap among the strengths, 2.3 decades, between 44.8 and "
+        "0.231 Å⁴/amu, has its middle above a thousandth of the strongest — "
+        "too high to be taken as the line between bands and leftovers"),
+    "150 Ry at a hundredth": (
+        _CO2_150_RY, 1e-2, [True, False],
+        "Raman-active above 0.448 Å⁴/amu, 0.01 of the strongest; the widest "
+        "gap among the strengths, 2.3 decades, between 44.8 and 0.231 "
+        "Å⁴/amu, has its middle above a thousandth of the strongest — too "
+        "high to be taken as the line between bands and leftovers"),
+}
+
+
+@pytest.mark.parametrize("row", list(SHARE_ROWS))
+def test_the_verdict_is_taken_at_the_share_asked_and_says_it(row):
+    """GOAL: a share asked and the verdicts taken at another -- the default
+    kept where the person asked a millionth, the mixed stretch at 500 Ry
+    still inactive -- or a cut whose words name a share it was not drawn
+    at.  The classes asked first as the load door asks them
+    (`derived.activity_classes`, each mode a PySCF result's row, its Raman
+    activity the value), then the rule's door, its cut that share of the
+    strongest and its words naming it -- by the one table of shares, any
+    other share as its number.  CONTRACT: `engines/vibration.md` § 6.6, *The
+    share is the person's to judge* (the user, 2026-11-30), § 5.11 § 10's
+    words."""
+    from molbuilder.spectra.activity import channel_cut, cut_words
+    from molbuilder.spectra.derived import activity_classes
+    values, share, active, words = SHARE_ROWS[row]
+    rows = [{"frequency_cm1": 1000.0, "has_imag": False,
+             "raman_activity_a4_amu": v, "ir_intensity_km_mol": None}
+            for v in values]
+    assert [d["raman_active"] for d in activity_classes(rows, share=share)] \
+        == active
+    c = channel_cut(values, _real(values), present_floor=1e-3, share=share)
+    assert (list(c.active), c.share) == (active, share)
+    assert c.cut == pytest.approx(share * max(values), rel=1e-12), c.cut
+    assert cut_words(c, unit="Å⁴/amu", active_word="Raman-active") == words
+
+
+def test_a_class_changes_with_the_share_on_two_channels():
+    """GOAL: a share asked and the classes kept at the default -- or one
+    channel's verdict taken at it and the other's not, the class a mix of
+    two shares.  PySCF's CO2 (the measured rows above): at the default its
+    bends are IR-only, its symmetric stretch Raman-only, its asymmetric
+    stretch IR-only; at a tenth of each channel's strongest the bends'
+    32.85 km/mol lies under 61.3, so both bends are silent, the others as
+    they were.  CONTRACT: `engines/vibration.md` § 6.6 (the share the
+    person's; the classes each channel's verdicts at it)."""
+    from molbuilder.spectra.derived import activity_classes
+    rows = [{"frequency_cm1": 1000.0, "has_imag": False,
+             "ir_intensity_km_mol": ir, "raman_activity_a4_amu": raman}
+            for ir, raman in zip([32.85, 32.85, 4.8e-09, 613.04],
+                                 [1.0e-08, 7.5e-08, 14.74, 3.6e-09])]
+    classes = lambda share: [c["activity_class"]
+                             for c in activity_classes(rows, share=share)]
+    assert (classes(DEFAULT_ACTIVITY_SHARE), classes(0.1)) == (
+        [CLASS_IR_ONLY, CLASS_IR_ONLY, CLASS_RAMAN_ONLY, CLASS_IR_ONLY],
+        [CLASS_SILENT, CLASS_SILENT, CLASS_RAMAN_ONLY, CLASS_IR_ONLY])
+
+
+@pytest.mark.parametrize("asked, read", [
+    (None, 1e-4), (0.01, 0.01), (0, None), (1, None), ("0.01", None)],
+    ids=["unsaid", "a hundredth", "nothing", "the whole", "a word"])
+def test_a_share_is_read_by_one_rule(asked, read):
+    """GOAL: a share outside the rule's (0, 1) taken -- 0 calls every mode
+    with a strength active, 1 none (a 1 meant as 1 %) -- or a share unsaid
+    read as anything but the default; refused in the one sentence every door
+    says, naming what a share is -- the rule's own door, `channel_cut`,
+    asked by a script directly, alike.  CONTRACT: `engines/vibration.md`
+    § 6.6 (`activity.read_share`: absent, a ten-thousandth; a number
+    strictly between 0 and 1; every door reads it, the rule's own
+    included)."""
+    from molbuilder.spectra.activity import channel_cut, read_share
+    cut = lambda share: channel_cut([45.1, 0.2], [True, True],
+                                    present_floor=1e-3, share=share)
+    if read is not None:
+        assert (read_share(asked), cut(asked).share) == (read, read)
+        return
+    for door in (read_share, cut):
+        with pytest.raises(ValueError) as refused:
+            door(asked)
+        assert str(refused.value) == (
+            f"activity_share is a share of the strongest real mode's "
+            f"strength, between 0 and 1 -- a ten-thousandth by default -- "
+            f"not {asked!r}")

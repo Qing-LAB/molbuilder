@@ -221,6 +221,10 @@
             // in eV, the run's own while empty.  Text, as the boxes hold it.
             ramanLaserNm:      "",
             ramanBroadenEv:    "",
+            // The share of the strongest real mode's strength a mode is
+            // called active above (§ 2.1) -- the door's default while empty.
+            // Text, as the box holds it.
+            activityShare:     "",
         },
 
         lifecycle: {
@@ -333,6 +337,7 @@
         ["irPartition",       "irPartition",       "input",  onBarInput,            false],
         ["ramanLaser",        "ramanLaserNm",      "input",  onBarInput,            false],
         ["ramanBroaden",      "ramanBroadenEv",    "input",  onBarInput,            false],
+        ["activityShare",     "activityShare",     "input",  onBarInput,            false],
         ["animAmplitudeMode", "animAmplitudeMode", "change", onAmplitudeModeChange, true],
     ];
 
@@ -436,7 +441,16 @@
         if (k === "irVector") return _vectorOf(v) !== null;
         if (k === "ramanLaserNm" || k === "ramanBroadenEv")
             return v === "" || _positiveOf(v) !== null;
+        if (k === "activityShare") return v === "" || _shareOf(v) !== null;
         return true;
+    }
+
+    /* A SHARE AS THE BOX HOLDS IT -- a number strictly between 0 and 1 --
+     * or null: the door's rule for the share the verdicts are taken at
+     * (`spectra.activity.read_share`). */
+    function _shareOf(text) {
+        const v = _positiveOf(text);
+        return (v !== null && v < 1) ? v : null;
     }
 
     /* A POSITIVE NUMBER AS A BOX HOLDS IT, or null -- the door's rule for a
@@ -705,10 +719,11 @@
     /* WHAT THIS PAGE CONVERTS AND SAYS BY IS SERVED, not copied:
      * `/api/spectra/load` sends it with every result
      * (`web/blueprints/spectra.py::_page_constants`) -- the physical
-     * constants from their one home (`molbuilder.constants`), each channel's
-     * band floor (`spectra.activity`), the frame counts the doors offer
-     * (`vibration.OFFERED_NODES`) and each engine's name (the engine
-     * table) --
+     * constants from their one home (`molbuilder.constants`), the share
+     * the marks are taken at when none is asked
+     * (`spectra.activity.DEFAULT_ACTIVITY_SHARE`), the frame counts the
+     * doors offer (`vibration.OFFERED_NODES`) and each engine's name (the
+     * engine table) --
      * and `renderResults` takes it in before any panel draws
      * (`architecture.md` § 3; user: one source per fact). */
     const K = {};
@@ -1171,15 +1186,16 @@
         return { path: path, answer: answer, asked: sent };
     }
 
-    /* WHAT EVERY LOAD ASKS beside the file: the temperature, the infrared
-     * and the Raman at a laser (web/spectra.md § 3.2, § 3.3, § 4.1) -- at
+    /* WHAT EVERY LOAD ASKS beside the file: the temperature, the infrared,
+     * the Raman at a laser and the share the verdicts are taken at
+     * (web/spectra.md § 2.1, § 3.2, § 3.3, § 4.1) -- at
      * the choices the bar applied, or at ``choices``, the bar's own, which
      * Update asks with. */
     let _lastAsk = null;
     function _askOf(choices) {
         const c = choices || state.uiPrefs;
         return Object.assign({ temperature_k: state.animTemperature },
-                             _infraredAsk(c), _ramanAsk(c));
+                             _infraredAsk(c), _ramanAsk(c), _shareAsk(c));
     }
 
     /** Load the file ``path`` names -- the file the panel was mounted on,
@@ -1573,6 +1589,16 @@
         const v = _irModeOf(m, r || state.results);
         return v ? v.charge_moved_e_per_amu12_ang : null;
     }
+    /* A MODE'S INFRARED MARK, the load door's for what its cell shows
+     * (web/spectra.md § 3): the view's where one is shown, else the mode's
+     * own as served at the share applied; true, false, or null where none
+     * was given.  The page judges nothing. */
+    function _irActiveOf(m, r) {
+        r = r || state.results;
+        const v = _irModeOf(m, r);
+        const got = v ? v.ir_active : (r && r.infrared) ? null : m.ir_active;
+        return typeof got === "boolean" ? got : null;
+    }
     /* A RESULT'S RAMAN, BY ITS ROUTE (engines/vibration.md § 5.11 § 8):
      * SIESTA's optical calls state `raman_route` `optical` once planned --
      * the strength derived at a laser the person names; PySCF's switch is
@@ -1628,28 +1654,39 @@
         const v = _ramanModeOf(m, r || state.results);
         return v ? v.strength_static_a4_amu : null;
     }
-    /* A PICKED MODE'S VERDICT -- Raman-active or not by the one relative
-     * rule, the load door's (engines/vibration.md § 5.11 § 10): true,
-     * false, or null where the view judged none (a side not done, or no
-     * view). */
+    /* A MODE'S RAMAN MARK, the load door's for what its cell shows
+     * (web/spectra.md § 3, § 3.3): the view's where one is shown -- null for
+     * a mode it judged none (a side not done) -- else the mode's own as
+     * served at the share applied (PySCF's; a SIESTA mode's `partial`,
+     * none); true, false, or null. */
     function _ramanActiveOf(m, r) {
-        const v = _ramanModeOf(m, r || state.results);
-        return v && typeof v.raman_active === "boolean" ? v.raman_active
-                                                        : null;
+        r = r || state.results;
+        const v = _ramanModeOf(m, r);
+        const got = v ? v.raman_active : (r && r.raman) ? null
+                                                         : m.raman_active;
+        return typeof got === "boolean" ? got : null;
     }
     /* A RAMAN NUMBER AS A CELL SHOWS IT -- the cells' and the filter's one
-     * reading: a view's strength, at the laser or static, in the words the
-     * load door serves beside it (`<key>_words`, the one wording the cut's
-     * sentence writes its numbers in, spectra.activity.value_words), so a
-     * mode under the cut reads its own number, never rounded away to 0.00
-     * (web/spectra.md § 3.3); a PySCF activity to two decimals.  null for
-     * no number. */
+     * reading: a view's strength, at the laser or static, or a PySCF
+     * activity, in the words the load door serves beside it (`<key>_words`,
+     * the one wording, spectra.activity.words_beside), so a mode its mark
+     * calls inactive reads its own number, never rounded away to 0.00
+     * (web/spectra.md § 3).  null for no number. */
     function _ramanShown(m, laser = true) {
         const v = _ramanModeOf(m, state.results);
         if (v) return v[laser ? "strength_laser_a4_amu_words"
                               : "strength_static_a4_amu_words"];
-        const x = laser ? _ramanOf(m) : null;
-        return x == null ? null : Number(x).toFixed(2);
+        return laser && _ramanOf(m) != null
+            ? m.raman_activity_a4_amu_words : null;
+    }
+    /* AN INFRARED NUMBER AS A CELL SHOWS IT -- the cells' and the filter's
+     * one reading, as the Raman's: the view's strength where one is shown,
+     * else the file's, in the words the load door serves beside it.  null
+     * for no number. */
+    function _irShown(m) {
+        if (_irOf(m) == null) return null;
+        const v = _irModeOf(m, state.results);
+        return v ? v.intensity_km_mol_words : m.ir_intensity_km_mol_words;
     }
     /* A PICKED MODE'S RAMAN NOT GIVEN: the view's state for it -- a side
      * still pending or failed -- with its reason, or null where the view
@@ -1659,9 +1696,6 @@
         const v = _ramanModeOf(m, r || state.results);
         return v && v.state !== "finished" ? v : null;
     }
-    /* A WIDTH AS SHOWN, eV: six significant digits, rounded UP -- the run's
-     * own width typed back as shown is then never narrower than the run's,
-     * which the door refuses (web/spectra.md § 3.3). */
     /* WHAT A RAMAN VIEW IS, in words (web/spectra.md § 3.3): the light's
      * direction, the laser, the width; the static number names no laser,
      * it does not depend on one. */
@@ -1675,6 +1709,13 @@
         return ["along", _directionWords(view, "_")]
             .concat(laser ? [view.laser_nm + "nm"] : [])
             .concat([view.broaden_words + "eV"]).join("_");
+    }
+    /* AN INFRARED VIEW IN A CSV COLUMN'S NAME (web/spectra.md § 3.2): how
+     * the light meets it, and the partition where it is the charges'. */
+    function _irCsvWords(view) {
+        return (view.orientation === "free" ? "averaged"
+                : "along_" + _directionWords(view, "_"))
+            + (view.partition ? "_" + view.partition : "");
     }
     /* THE LINE ASKING FOR THE LASER, said on the bar's line and in the
      * chart's Raman lane (web/spectra.md § 2.1, § 3.3). */
@@ -1701,6 +1742,22 @@
         const w = _positiveOf(c.ramanBroadenEv);
         if (w !== null) ask.broaden_ev = w;
         return { raman: ask };
+    }
+    /* THE SHARE EVERY LOAD ASKS THE VERDICTS AT (web/spectra.md § 2.1),
+     * from the choices ``c``: the one typed, or nothing -- the door's
+     * default. */
+    function _shareAsk(c) {
+        const v = _shareOf(c.activityShare);
+        return v === null ? {} : { activity_share: v };
+    }
+    /* WHETHER A MARK IS DRAWN the share decides (web/spectra.md § 2.1): a
+     * channel the file states a strength in (`bands`, PySCF's), an
+     * infrared view, or SIESTA's optical calls -- the share's box shows
+     * there alone. */
+    function _servesVerdicts(r) {
+        const bands = (r && r.bands) || {};
+        return _ramanOptical(r) || !!(r && r.infrared)
+            || !!(bands.ir || bands.raman);
     }
     /* WHAT EVERY LOAD ASKS OF THE INFRARED (web/spectra.md § 3.2): the
      * light's direction -- a held engine's dipole change is read along it
@@ -2025,7 +2082,8 @@
      * where the result has it -- the light's direction where the infrared
      * has one to ask (a held result's charges or stored dipole change), the
      * partition where it is the charges', the laser and the width where the
-     * Raman is SIESTA's optical calls -- Update enabled while the bar
+     * Raman is SIESTA's optical calls, the share where the door serves a
+     * verdict -- Update enabled while the bar
      * differs from the choices applied, and one line saying what waits and
      * what the door said. */
     let _barError = null;
@@ -2035,12 +2093,20 @@
         const free = _irFree(results);
         const direction = (charges || source === "dipole") && !free;
         const optical = !!results && _ramanOptical(results);
-        if (els.viewBar) els.viewBar.hidden = !(direction || charges || optical);
+        const verdicts = !!results && _servesVerdicts(results);
+        if (els.viewBar) els.viewBar.hidden = !(direction || charges || optical
+                                                || verdicts);
         if (els.irDirectionRow) els.irDirectionRow.hidden = !direction;
         if (els.irVector) els.irVector.hidden = !direction
             || !els.irDirection || els.irDirection.value !== "vector";
         if (els.irPartitionRow) els.irPartitionRow.hidden = !charges;
         if (els.ramanControls) els.ramanControls.hidden = !optical;
+        if (els.activityShareRow) els.activityShareRow.hidden = !verdicts;
+        // THE DOOR'S DEFAULT, served with the page's constants, in the empty
+        // box's place -- never a number of the page's.
+        if (els.activityShare) els.activityShare.placeholder =
+            K.default_activity_share != null
+                ? String(K.default_activity_share) : "";
         const changed = _barChanged();
         if (els.viewUpdate) els.viewUpdate.disabled = !changed;
         if (!els.viewStatus) return;
@@ -2093,6 +2159,10 @@
                 && _positiveOf(c.ramanBroadenEv) === null))
             return { error: "a broadening is a positive number of eV, the "
                             + "run's own or more" };
+        if (unread(els.activityShare)
+            || (c.activityShare !== "" && _shareOf(c.activityShare) === null))
+            return { error: "a share of the strongest is a number between 0 "
+                            + "and 1" };
         return c;
     }
 
@@ -2149,6 +2219,19 @@
             held.infrared_said = body.results.infrared_said || null;
             held.raman = body.results.raman || null;
             held.raman_said = body.results.raman_said || null;
+            // EACH MODE'S CLASSES AT THE SHARE APPLIED, the door's -- the
+            // rug's colours -- and the share said back (web/spectra.md
+            // § 2.1).
+            held.activity_share = body.results.activity_share;
+            const served = new Map((body.results.modes || [])
+                .map(m => [m.index_1based, m]));
+            (held.modes || []).forEach((m) => {
+                const got = served.get(m.index_1based);
+                if (!got) return;
+                m.ir_active = got.ir_active;
+                m.raman_active = got.raman_active;
+                m.activity_class = got.activity_class;
+            });
             held.methods_text = body.results.methods_text || held.methods_text;
             held.bibliography_keys = body.results.bibliography_keys
                 || held.bibliography_keys;
@@ -2495,6 +2578,9 @@
                     .join(",")
                 : "",
             results.raman_said || "",
+            // THE SHARE THE VERDICTS WERE TAKEN AT (web/spectra.md § 2.1):
+            // another share is another rug and other verdicts.
+            String(results.activity_share),
             _actSum("ir_intensity_km_mol"),
             // WHAT WAS ASKED OF THE CHARGES, and the door's answer
             // (web/spectra.md § 3.2): another view is another picture.
@@ -2613,7 +2699,10 @@
             Number(m.frequency_cm1).toFixed(1),
             _ramanShown(m) ?? "",
             _ramanShown(m, false) ?? "",
-            _irOf(m) != null ? Number(_irOf(m)).toFixed(2) : "",
+            _irShown(m) ?? "",
+            // ...AND EACH SHOWN MARK'S WORD (web/spectra.md § 3).
+            _ramanActiveOf(m) === false || _irActiveOf(m) === false
+                ? "inactive" : "",
             _chargeMovedOf(m) != null ? Number(_chargeMovedOf(m)).toFixed(4)
                                       : "",
             m.has_imag ? "imag" : "",
@@ -2677,8 +2766,9 @@
         // A PICKED MODE WHOSE SIDES ARE NOT BOTH DONE names its state, the
         // reason on hover -- never the "—" of a mode no call was made for.
         const notGiven = _ramanStateOf(m);
-        // A MODE THE RULE CALLS INACTIVE reads its number and the word --
-        // the number never hidden (web/spectra.md § 3.3).
+        // A MODE ITS CHANNEL'S MARK CALLS INACTIVE reads its number and the
+        // word -- the number never hidden (web/spectra.md § 3), the IR's
+        // below alike.
         const raman = notGiven ? notGiven.state
             : (_ramanOf(m) == null) ? "—" : _ramanShown(m)
               + (_ramanActiveOf(m) === false ? " inactive" : "");
@@ -2689,9 +2779,11 @@
          * column the run did not ask for goes with its header
          * (`.route-no-*`, web/spectra.md § 9b.3). */
         /* "—" IS NOT ZERO.  A null means the run did not compute this
-         * channel for this mode; 0.00 means it did and the mode is silent
-         * there -- CO2's symmetric stretch is 0.00 km/mol by symmetry. */
-        const ir = (_irOf(m) == null) ? "—" : Number(_irOf(m)).toFixed(2);
+         * channel for this mode; a number means it did, *inactive* after it
+         * where its mark is false -- CO2's symmetric stretch, its residue
+         * by symmetry. */
+        const ir = (_irOf(m) == null) ? "—" : _irShown(m)
+            + (_irActiveOf(m) === false ? " inactive" : "");
         const moved = (_chargeMovedOf(m) == null) ? "—"
             : Number(_chargeMovedOf(m)).toFixed(4);
         const tr = document.createElement("tr");
@@ -2841,11 +2933,19 @@
         // THE HEADER NAMES WHAT A VIEW IS (web/spectra.md § 3.2): the
         // direction and the partition the infrared was asked for -- the
         // atoms always the free atoms', or a stored dipole's whole system.
-        const irHead = view ? "ir_km_mol"
-                              + (view.orientation === "free" ? "_averaged"
-                                 : "_along_" + _directionWords(view, "_"))
-                              + (view.partition ? "_" + view.partition : "")
+        const irHead = view ? "ir_km_mol_" + _irCsvWords(view)
                             : "ir_intensity_km_mol";
+        // EACH CHANNEL'S MARK, named as its channel and by the share it was
+        // taken at, as the load door served it (web/spectra.md § 3): a
+        // view's, else the modes' own.
+        const shareOf = (v) => "share_"
+            + (v && v.cut ? v.cut.share : state.results.activity_share);
+        const irMarkHead = "ir_active_"
+            + (view ? _irCsvWords(view) + "_" : "") + shareOf(view);
+        // A PySCF ACTIVITY'S MARK is the mode's own; a SIESTA strength's,
+        // its view's, none before a laser.
+        const ramanMark = hasRaman
+            && (!!ramanView || !_ramanOptical(state.results));
         // A SIESTA STRENGTH IS NAMED AS WHAT IT IS (web/spectra.md § 3.3),
         // never under PySCF's activity: the laser and the width with it --
         // the static one the width alone.
@@ -2854,13 +2954,15 @@
                 ? ["raman_strength_a4_amu_" + _ramanCsvWords(ramanView),
                    "raman_strength_static_a4_amu_"
                    + _ramanCsvWords(ramanView, false),
-                   "raman_active_" + _ramanCsvWords(ramanView),
+                   "raman_active_" + _ramanCsvWords(ramanView) + "_"
+                   + shareOf(ramanView),
                    "raman_largest_move_ang"]
                 : _ramanOptical(state.results) ? ["raman_strength_a4_amu"]
-                : ["raman_activity_a4_amu"];
+                : ["raman_activity_a4_amu",
+                   "raman_active_" + shareOf(null)];
         const headers = ["index_1based", "frequency_cm1"]
             .concat(ramanHeads)
-            .concat(hasIr ? [irHead] : [])
+            .concat(hasIr ? [irHead, irMarkHead] : [])
             .concat(hasCharge ? [view
                 ? "charge_moved_e_per_amu12_ang_" + view.partition
                 : "charge_moved_e_per_amu12_ang"] : [])
@@ -2871,21 +2973,24 @@
         const lines = [headers.join(",")];
         for (const m of _modesForTable()) {
             const row = [m.index_1based, Number(m.frequency_cm1).toFixed(4)];
-            // A VIEW'S NUMBERS AS SERVED, unrounded -- a value is a value
-            // (web/spectra.md § 3.3); a PySCF activity to four decimals.
+            // EACH NUMBER A MARK STANDS BESIDE AS SERVED, unrounded -- a
+            // value is a value (web/spectra.md § 3) -- its mark beside it.
+            const mark = (active) => active == null ? "" : String(active);
             if (hasRaman) row.push(_ramanOf(m) == null ? ""
-                : ramanView ? String(_ramanOf(m))
-                : Number(_ramanOf(m)).toFixed(4));
+                                                      : String(_ramanOf(m)));
             if (ramanView) {
                 row.push(_ramanStaticOf(m) == null ? ""
                     : String(_ramanStaticOf(m)));
-                const active = _ramanActiveOf(m);
-                row.push(active == null ? "" : String(active));
+                row.push(mark(_ramanActiveOf(m)));
                 const v = _ramanModeOf(m, state.results);
                 row.push(v ? String(v.largest_move_ang) : "");
+            } else if (ramanMark) {
+                row.push(mark(_ramanActiveOf(m)));
             }
-            if (hasIr) row.push(_irOf(m) == null ? ""
-                : Number(_irOf(m)).toFixed(4));
+            if (hasIr) {
+                row.push(_irOf(m) == null ? "" : String(_irOf(m)));
+                row.push(mark(_irActiveOf(m)));
+            }
             if (hasCharge) row.push(_chargeMovedOf(m) == null ? ""
                 : Number(_chargeMovedOf(m)).toFixed(6));
             row.push(m.has_imag ? "1" : "0");
@@ -4666,6 +4771,8 @@
         els.ramanControls       = $("raman-controls");
         els.ramanLaser          = $("raman-laser");
         els.ramanBroaden        = $("raman-broaden");
+        els.activityShare       = $("activity-share");
+        els.activityShareRow    = $("activity-share-row");
         els.ramanColHead        = $("raman-col-head");
         els.ramanStaticColHead  = $("raman-static-col-head");
         els.modesNotes          = $("modes-notes");
@@ -4770,12 +4877,17 @@
     _prefsRestore();
 
     /* WHAT THE CALCULATION'S EXPORT TAKES FROM THIS VIEW (web/spectra.md
-     * § 3.3; presenters.md § 2): the laser and width the Raman bar applied,
-     * where the result's Raman is its optical calls' -- handed to the
-     * Results tab's one Export bar, read as its button is pressed. */
+     * § 3.3; presenters.md § 2): the laser, width and share the bar
+     * applied, where the result's Raman is its optical calls' and a laser
+     * is applied -- handed to the Results tab's one Export bar, read as its
+     * button is pressed. */
     if (opts && typeof opts.exportAsks === "function") {
-        opts.exportAsks(() => (_ramanOptical(state.results)
-            && _ramanAsk(state.uiPrefs).raman) || {});
+        opts.exportAsks(() => {
+            const raman = _ramanOptical(state.results)
+                && _ramanAsk(state.uiPrefs).raman;
+            return raman ? Object.assign({}, raman,
+                                         _shareAsk(state.uiPrefs)) : {};
+        });
     }
 
     // The file the caller mounted us for -- /results passes the

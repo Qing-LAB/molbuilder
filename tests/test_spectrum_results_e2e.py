@@ -481,10 +481,14 @@ def test_a_pyscf_vibrations_export_holds_its_relaxations_steps(
     steps.  On PySCF one process relaxes the water and then computes its
     Hessian: its run folder opens the result, and the relaxation's steps are
     in the run's log beside it (`runs.steps_at`).  Every step ran an SCF, its
-    last row's energy the step's (§ 2a rule 2, § 9.0.6).
+    last row's energy the step's (§ 2a rule 2, § 9.0.6).  And a share named
+    for it (`engines/vibration.md` § 5.11 § 10): the Raman view's, which a
+    PySCF result has none of -- refused in the export's words, naming where
+    its marks at another share are asked, never sending the person to name
+    a laser it would refuse next.
 
     THE SILENT FAILURE: the export saying the vibration's runs hold no step
-    while its relaxation took several."""
+    while its relaxation took several; a refusal that goes in a circle."""
     from conftest import point_the_one_door_at
     from molbuilder.postprocess import read_steps_data
     from molbuilder.task import of as task_of
@@ -494,6 +498,17 @@ def test_a_pyscf_vibrations_export_holds_its_relaxations_steps(
     said = jobset("export", "--bundle", run.bundle, "--format", "netcdf",
                   "--to", tmp_path)
     assert said.exit_code == 0, said.output
+    alone = jobset("export", "--bundle", run.bundle, "--format", "netcdf",
+                   "--to", tmp_path / "alone", "--activity-share", 0.01)
+    assert alone.exit_code != 0 and all(
+        w in alone.output for w in (
+            "activity_share is the Raman view's, taken at a laser",
+            # ...the route's own door's words (`raman.require_optical_route`).
+            "Raman is not SIESTA's optical route",
+            "there is no spectrum to take a laser to",
+            "Active above … of the strongest",
+            "engines/vibration-postprocessing.md § 3")
+    ) and "name the laser" not in alone.output, alone.output
     label = task_of(run.bundle).label
     data = read_steps_data(
         tmp_path / f"{label}.vibration-netcdf" / f"{label}.steps.nc")
@@ -677,6 +692,48 @@ def test_each_vibration_chart_exports_what_it_draws(real_water_probed, page,
     assert y[-1] == pytest.approx((grid["g_eh"][i0] - E) * kcal), (labels, y)
 
 
+def test_each_infrared_cell_carries_its_mark_at_the_share(
+        real_water_probed, page, monkeypatch, web_client):
+    """`web/spectra.md` § 2.1, § 3 (the user, 2026-11-30: "Yes, mark each
+    column (Recommended)"): the PySCF water, free, its infrared the file's
+    own -- a tenth typed in the box and *Update*: each IR cell its number in
+    the words the door serves beside it and *inactive* after it where the
+    door's mark at a tenth is false (its weakest band, some 9 % of the
+    strongest), and the table's CSV each number as served, unrounded, and
+    its mark under `ir_active_share_0.1`.  THE SILENT FAILURE: a PySCF
+    infrared number whose mark is false read as active, or rounded away; the
+    CSV's numbers or marks not the page's."""
+    import csv
+    import io
+    from playwright.sync_api import expect
+    from support.sidebar import WAIT_MS
+    from support.spectra_page import spectrum_opened
+    spectrum = _final(real_water_probed)
+    with spectrum_opened(page, real_water_probed, monkeypatch.setenv):
+        served = {m["index_1based"]: m for m in spectra_served(
+            web_client, monkeypatch, spectrum, activity_share=0.1)["modes"]}
+        assert {m["ir_active"] for m in served.values()} == {True, False}, \
+            served      # a tenth leaves the weakest band inactive
+        page.wait_for_selector("#modes-tbody tr", state="attached",
+                               timeout=WAIT_MS)
+        page.fill("#activity-share", "0.1")
+        page.click("#view-update")
+        for k, m in served.items():
+            expect(page.locator(f"#mode-row-{k} td.ir-col")).to_have_text(
+                m.get("ir_intensity_km_mol_words", "")
+                + (" inactive" if m["ir_active"] is False else ""),
+                timeout=WAIT_MS)
+        with page.expect_download() as caught:
+            page.click("#modes-csv-btn")
+        table = list(csv.DictReader(io.StringIO(
+            open(caught.value.path(), encoding="utf-8").read())))
+    assert {int(r["index_1based"]): (float(r["ir_intensity_km_mol"]),
+                                     r.get("ir_active_share_0.1"))
+            for r in table} == {
+        k: (m["ir_intensity_km_mol"], str(m["ir_active"]).lower())
+        for k, m in served.items()}, table
+
+
 def test_the_animation_stays_in_view_beside_the_views(real_water_vibration,
                                                       page, monkeypatch):
     """`web/spectra.md` § 3, § 4 (the user, 2026-11-19: "always keep the
@@ -725,24 +782,66 @@ def test_the_animation_stays_in_view_beside_the_views(real_water_vibration,
 
 
 def test_remembered_settings_show_in_their_controls(real_water_vibration, page,
-                                                    monkeypatch):
+                                                    monkeypatch, web_client):
     """`web/spectra.md` § 7: the view preferences "survive a page reload ...
     and are applied as they land as the person's own change would be: each
     control's readout, and what it drives" -- the animation's speed and size
     moved to their ends, kept, the page reloaded and the spectrum opened again.
+    And the share the marks are taken at (§ 2.1, § 3; the user, 2026-11-30:
+    "Yes, mark each column (Recommended)"): the box greyed at the door's
+    default, a tenth typed and *Update*, each Raman cell of the PySCF water
+    -- its activities as the file states them -- its number in the words
+    the door serves beside it and *inactive* after it where it is no more
+    than a tenth of the strongest, and the table's CSV the same marks under
+    `raman_active_share_0.1`; after the reload the box holds the tenth and
+    the cells their marks, and cleared, shows the default greyed again.
 
     THE SILENT FAILURE: the animation running at its remembered speed and
-    size under readouts saying 1.0x and 0.15 Å."""
+    size under readouts saying 1.0x and 0.15 Å; a PySCF number whose
+    channel's mark is false read as active, or rounded away beside it; a
+    share typed and lost on reload, or the marks drawn at the default under
+    a box saying the tenth; an empty box greyed with nothing, or a share
+    typed before, after a reload."""
+    import csv
+    import io
     from playwright.sync_api import expect
     from molbuilder.runfiles import ROLE_SPECTRA
     from molbuilder.runs import on_label_at
     from support.sidebar import WAIT_MS, result_picked
     from support.spectra_page import spectrum_opened
     spectrum = on_label_at(real_water_vibration.attempt("freq"), ROLE_SPECTRA)
+    raman = {m["index_1based"]: m["raman_activity_a4_amu"]
+             for m in _read(spectrum)["modes"]}
+    inactive = {k for k, v in raman.items() if v <= 0.1 * max(raman.values())}
+    assert inactive, raman    # a tenth leaves the weakest band inactive
+
+    def marked():
+        words = {m["index_1based"]: m.get("raman_activity_a4_amu_words", "")
+                 for m in spectra_served(web_client, monkeypatch, spectrum,
+                                         activity_share=0.1)["modes"]}
+        for k in raman:
+            expect(page.locator(f"#mode-row-{k} td.raman-col")
+                   .first).to_have_text(
+                       words[k] + (" inactive" if k in inactive else ""),
+                       timeout=WAIT_MS)
+
     kept = lambda r: ("workspace-storage/write" in r.url
                       and "results-spectra-ui-draft" in (r.request.post_data or ""))
     speed, size = page.locator("#anim-speed"), page.locator("#anim-amplitude")
     with spectrum_opened(page, real_water_vibration, monkeypatch.setenv):
+        expect(page.locator("#activity-share")).to_have_attribute(
+            "placeholder", "0.0001", timeout=WAIT_MS)
+        page.fill("#activity-share", "0.1")
+        with page.expect_response(kept, timeout=WAIT_MS):
+            page.click("#view-update")
+        marked()
+        with page.expect_download() as caught:
+            page.click("#modes-csv-btn")
+        table = csv.DictReader(io.StringIO(
+            open(caught.value.path(), encoding="utf-8").read()))
+        assert {int(r["index_1based"]): r.get("raman_active_share_0.1")
+                for r in table} == {
+            k: ("false" if k in inactive else "true") for k in raman}
         ends = [float(s.get_attribute("max")) for s in (speed, size)]
         with page.expect_response(kept, timeout=WAIT_MS):
             for slider in (speed, size):
@@ -756,6 +855,11 @@ def test_remembered_settings_show_in_their_controls(real_water_vibration, page,
             arg=ends, timeout=WAIT_MS)
         expect(page.locator("#anim-speed-val")).to_have_text(f"{ends[0]:.1f}×")
         expect(page.locator("#anim-amplitude-val")).to_have_text(f"{ends[1]:.2f} Å")
+        expect(page.locator("#activity-share")).to_have_value("0.1")
+        marked()
+        page.fill("#activity-share", "")
+        expect(page.locator("#activity-share")).to_have_attribute(
+            "placeholder", "0.0001")
 
 
 def test_the_line_under_the_box_follows_the_size(real_water_vibration, page,

@@ -10,9 +10,11 @@ epsilons drift, and the one in the viewer cannot be tested against a real
 run.
 
 **The rule** (the user, 2026-11-29: "Keep it: one simple rule"): a mode is
-active when its strength is above a ten-thousandth of the strongest real
-mode's (:data:`ACTIVITY_REL_FLOOR`), in a channel that holds a band.  Two
-questions, two kinds of threshold, on purpose:
+active when its strength is above a share of the strongest real mode's, in
+a channel that holds a band -- the share the person's to judge when the
+results are read, a ten-thousandth by default (:data:`DEFAULT_ACTIVITY_SHARE`,
+:func:`read_share`; the user, 2026-11-30), the stored classes always the
+default's.  Two questions, two kinds of threshold, on purpose:
 
 WHICH MODES ARE ACTIVE within a channel is relative -- a share of the
 strongest -- because the channels carry incommensurate units (Å⁴/amu for
@@ -36,19 +38,21 @@ about the world, and the rug in the Results view colours them
 differently.  Every function here keeps the two apart.
 
 TRAVELS in ``mb_vibration.pyz`` beside each call of a SIESTA vibration
-(`runwrap.members`, `engines/vibration.md` § 5.11 § 3), so it
-imports nothing of molbuilder at module level.
+and in ``mb_pyscf.pyz`` beside the PySCF script (`runwrap.members`,
+`engines/vibration.md` § 5.11 § 3), so it imports nothing of molbuilder at
+module level.
 """
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
-#: THE RULE'S SHARE (the rule, above): this one because it lies between
-#: where the residue sits and where the weakest real bands do, on every run
-#: `engines/vibration.md` § 6.6 states.
-ACTIVITY_REL_FLOOR = 1e-4
+#: THE RULE'S SHARE BY DEFAULT (the rule, above) -- the stored classes'
+#: always, and the verdicts' where the person asks none: this one because it
+#: lies between where the residue sits and where the weakest real bands do,
+#: on every run `engines/vibration.md` § 6.6 states.
+DEFAULT_ACTIVITY_SHARE = 1e-4
 
 #: HOW WIDE THE WIDEST GAP HAS TO BE to be named a gap (:data:`FOUND_GAP`)
 #: -- information, never deciding.  Below two decades the strengths step
@@ -175,10 +179,13 @@ class ChannelCut:
                      strength is computed to judge by;
     ``strongest``    the strongest real mode's value, ``None`` with none
                      computed;
+    ``share``        the share of the strongest the line is, as asked --
+                     the person's, or the stored classes'
+                     :data:`DEFAULT_ACTIVITY_SHARE`;
     ``cut``          the line, in the channel's unit: a value above it is
-                     active -- :data:`ACTIVITY_REL_FLOOR` times the
-                     strongest, under no band the band floor itself,
-                     ``None`` with no real strength to draw it from;
+                     active -- ``share`` times the strongest, under no band
+                     the band floor itself, ``None`` with no real strength
+                     to draw it from;
     ``widest_gap_decades``, ``above_gap``, ``below_gap``
                      the widest gap between neighbouring values on a log
                      scale and the two values it lies between, ``None``
@@ -191,6 +198,7 @@ class ChannelCut:
                      same statement as no real strength (:meth:`band`)."""
     found: str
     strongest: Optional[float]
+    share: float
     cut: Optional[float]
     widest_gap_decades: Optional[float]
     above_gap: Optional[float]
@@ -228,12 +236,29 @@ class ChannelCut:
             return [None] * len(values)
         return [None if v is None else v / self.strongest for v in values]
 
+    def stated(self, unit_key: str, *, unit: str,
+               active_word: str) -> Dict[str, Any]:
+        """THE CUT AS A VIEW STATES IT (`engines/vibration.md` § 5.10 ②,
+        § 5.11 § 10) -- one shape for every view's ``cut``: the share, the
+        line, the strongest and the two values the widest gap lies between,
+        each number's key ending in its unit's (``unit_key``: ``a4_amu``,
+        ``km_mol``), the gap's width, and the sentence (:func:`cut_words`,
+        ``unit`` and ``active_word`` its words)."""
+        return {"share": self.share,
+                f"cut_{unit_key}": self.cut,
+                f"strongest_{unit_key}": self.strongest,
+                "widest_gap_decades": self.widest_gap_decades,
+                f"above_gap_{unit_key}": self.above_gap,
+                f"below_gap_{unit_key}": self.below_gap,
+                "words": cut_words(self, unit=unit, active_word=active_word)}
+
 
 def channel_cut(
     values: Sequence[Optional[float]],
     real: Sequence[bool],
     *,
     present_floor: float,
+    share: Optional[float],
 ) -> ChannelCut:
     """THE ONE DOOR of a channel's verdict -- active or not, per mode, and
     the line it was given by (:class:`ChannelCut`).
@@ -241,23 +266,30 @@ def channel_cut(
     ``values`` is that channel's intensity for every mode, in mode order,
     with ``None`` where it was not computed; ``real`` whether each mode's
     frequency is real; ``present_floor`` the channel's band floor, in its
-    unit (``CHANNEL_PRESENT_FLOOR_*``).  With no real mode's value computed
-    there is nothing to judge by -- no verdict, no line.  A channel whose
+    unit (``CHANNEL_PRESENT_FLOOR_*``); ``share`` the share of the strongest
+    the line is -- the person's, or the stored classes'
+    :data:`DEFAULT_ACTIVITY_SHARE`, asked by every caller and read here by the
+    one reader (:func:`read_share`: ``None`` the default), so a script
+    asking the rule directly is held to it as every door is.  With no real
+    mode's value computed there is nothing to judge by -- no verdict, no
+    line.  A channel whose
     strongest real value (:func:`_strongest_real`) is at or below
     ``present_floor`` has no band -- every computed mode inactive, there is
     nothing to be a share of; otherwise a mode is active when its value
-    lies above :data:`ACTIVITY_REL_FLOOR` times that strongest.  The widest
-    gap among the values is stated beside the verdict (:func:`_widest_gap`).
-    A view asks it once and ranks from it (:meth:`ChannelCut.relative`);
-    the stored classes are its verdicts (:func:`classify_modes`) -- so the
+    lies above ``share`` times that strongest.  The widest gap among the
+    values is stated beside the verdict (:func:`_widest_gap`).  A view asks
+    it once and ranks from it (:meth:`ChannelCut.relative`); the classes
+    are its verdicts (:func:`classify_modes`) -- so the
     cut a view states and the cut it judged by are one."""
+    share = read_share(share)
     strongest = _strongest_real(values, real)
     computed = any(v is not None for v in values)
     if strongest is None:
         # Nothing real to judge by -- an imaginary mode is never the
         # reference, so its value alone draws no line.
         return ChannelCut(
-            found=FOUND_NO_REAL_STRENGTH, strongest=None, cut=None,
+            found=FOUND_NO_REAL_STRENGTH, strongest=None, share=share,
+            cut=None,
             widest_gap_decades=None, above_gap=None, below_gap=None,
             active=tuple(None for _ in values), computed=computed)
     if strongest <= present_floor:
@@ -266,15 +298,15 @@ def channel_cut(
         # molecule with NO allowed transitions into one where every mode
         # is allowed.
         return ChannelCut(
-            found=FOUND_NO_BAND, strongest=strongest,
+            found=FOUND_NO_BAND, strongest=strongest, share=share,
             cut=float(present_floor), widest_gap_decades=None,
             above_gap=None, below_gap=None,
             active=tuple(None if v is None else False for v in values),
             computed=computed)
     gap = _widest_gap([abs(v) / strongest for v in values if v is not None])
-    cut = ACTIVITY_REL_FLOOR * strongest
+    cut = share * strongest
     return ChannelCut(
-        found=gap.found, strongest=strongest, cut=cut,
+        found=gap.found, strongest=strongest, share=share, cut=cut,
         widest_gap_decades=gap.decades,
         above_gap=None if gap.upper is None else gap.upper * strongest,
         below_gap=None if gap.lower is None else gap.lower * strongest,
@@ -296,11 +328,46 @@ def share_words(fraction: float) -> str:
     return _SHARE_WORDS.get(float(fraction), f"{float(fraction):g}")
 
 
+def read_share(raw: Any) -> float:
+    """THE SHARE A PERSON ASKS THE VERDICTS AT -- ``activity_share``, the
+    one reader every door that takes it asks (`engines/vibration.md` § 6.6:
+    the load door, a script's infrared and Raman views, the export and the
+    rule's own door, :func:`channel_cut`): absent (``None``),
+    :data:`DEFAULT_ACTIVITY_SHARE`; a number strictly between 0 and 1, as it
+    is; anything else refused by name, saying what a share is
+    (``ValueError``)."""
+    if raw is None:
+        return DEFAULT_ACTIVITY_SHARE
+    if (isinstance(raw, bool) or not isinstance(raw, (int, float))
+            or not 0.0 < float(raw) < 1.0):
+        raise ValueError(
+            f"activity_share is a share of the strongest real mode's "
+            f"strength, between 0 and 1 -- {share_words(DEFAULT_ACTIVITY_SHARE)} "
+            f"by default -- not {raw!r}")
+    return float(raw)
+
+
 def value_words(x: float) -> str:
-    """A STRENGTH IN WORDS -- three significant figures: the one wording the
-    cut's sentence (:func:`cut_words`) and a view's served strengths
-    (`spectra.raman.RamanView.to_wire`) write a channel's numbers in."""
-    return f"{x:.3g}"
+    """A STRENGTH IN WORDS -- exactly three significant figures, a zero that
+    is one of them kept (the user, 2026-11-30: "True three figures"): 38.98
+    as ``39.0``, 999.6 as ``1.00e+03``, 0.00016 as ``0.000160``, 123.4 as
+    ``123`` -- the one wording the cut's sentence (:func:`cut_words`) and
+    every strength a page shows beside its mark (:func:`words_beside`) write
+    a channel's numbers in."""
+    said = f"{x:#.3g}"
+    return said[:-1] if said.endswith(".") else said
+
+
+def words_beside(row: Mapping[str, Any],
+                 keys: Sequence[str]) -> Dict[str, Optional[str]]:
+    """EACH NUMBER'S WORDS, served beside it -- ``<key>_words`` for each of
+    ``keys`` in ``row`` by the one wording (:func:`value_words`), ``None``
+    for a number not computed: what a page shows of a number a mark stands
+    beside (`web/spectra.md` § 3) -- the load door's modes, the infrared
+    and Raman views' (`web/web-api.md`)."""
+    return {f"{key}_words": (None if row.get(key) is None
+                             else value_words(row[key]))
+            for key in keys}
 
 
 def cut_words(c: ChannelCut, *, unit: str, active_word: str) -> str:
@@ -317,7 +384,7 @@ def cut_words(c: ChannelCut, *, unit: str, active_word: str) -> str:
                 f"at or below {value_words(c.cut)}{u} — every mode with a "
                 f"strength inactive")
     line = (f"{active_word} above {value_words(c.cut)}{u}, "
-            f"{share_words(ACTIVITY_REL_FLOOR)} of the strongest")
+            f"{share_words(c.share)} of the strongest")
     if c.found == FOUND_ONE_STRENGTH:
         return (f"{line}; one strength above zero, no gap among the "
                 f"strengths to state")
@@ -361,11 +428,14 @@ def channel_cuts(
     ir_values: Sequence[Optional[float]],
     raman_values: Sequence[Optional[float]],
     real: Sequence[bool],
+    *,
+    share: float,
 ) -> Dict[str, ChannelCut]:
     """``{"ir": ..., "raman": ...}`` -- each channel's :func:`channel_cut`
-    at its own band floor (``CHANNEL_PRESENT_FLOOR_*``), on the values a
-    result's mode rows state: asked by :func:`classify_modes` for the stored
-    classes and by `derived.channel_bands` for each stored channel's band.
+    at its own band floor (``CHANNEL_PRESENT_FLOOR_*``) and at ``share``, on
+    the values a result's mode rows state: asked by :func:`classify_modes`
+    for the classes and by `derived.channel_bands` for each stored channel's
+    band.
 
     The sequences must be in the same mode order and of the same length;
     the caller holds one list of modes, so a mismatch is a bug worth
@@ -377,21 +447,25 @@ def channel_cuts(
             f"{len(raman_values)} Raman values -- both must be one entry "
             f"per mode, in mode order")
     return {"ir": channel_cut(ir_values, real,
-                              present_floor=CHANNEL_PRESENT_FLOOR_IR_KM_MOL),
+                              present_floor=CHANNEL_PRESENT_FLOOR_IR_KM_MOL,
+                              share=share),
             "raman": channel_cut(
                 raman_values, real,
-                present_floor=CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU)}
+                present_floor=CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU,
+                share=share)}
 
 
 def classify_modes(
     ir_values: Sequence[Optional[float]],
     raman_values: Sequence[Optional[float]],
     real: Sequence[bool],
+    *,
+    share: float,
 ) -> List[Dict[str, object]]:
     """Per-mode ``{ir_active, raman_active, activity_class}``, ``real``
     whether each mode's frequency is real -- each channel's verdicts at its
-    own floor (:func:`channel_cuts`)."""
-    cuts = channel_cuts(ir_values, raman_values, real)
+    own floor and at ``share`` (:func:`channel_cuts`)."""
+    cuts = channel_cuts(ir_values, raman_values, real, share=share)
     return [
         {
             "ir_active": i,

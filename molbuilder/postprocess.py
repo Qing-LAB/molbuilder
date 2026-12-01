@@ -19,7 +19,9 @@ ROLE    ``parse`` -- an engine's file, a run's file → its result (the
         ``read_chart_data`` -- what one chart drew, its own Export's file; ``infrared_view`` -- the free atoms' infrared from a
         SIESTA vibration result's charges (`spectra.infrared`);
         ``raman_view`` -- a SIESTA vibration's Raman at a laser, from its
-        optical calls (`spectra.raman`); ``pdos`` -- a transport point's PDOS
+        optical calls (`spectra.raman`); ``activity_classes`` -- each mode's
+        marks and class from the rows a result states, at a share
+        (`spectra.derived`, the load door's); ``pdos`` -- a transport point's PDOS
         of a mixed selection from its data file and digests, summed as the
         report sums (`tbtnc.pdos_from_files`); ``frame_rows`` -- a
         transport calculation's frame set's rows, from its data file
@@ -80,6 +82,7 @@ from .parse.coords import read_xv, read_xv_cell
 from .projects import (list_projects, list_structures, list_topics,
                        project_dir, projects_root, structure_dir, topic_dir)
 from .runs import RunStepsError
+from .spectra.derived import activity_classes
 
 
 def parse(path, **kwargs):
@@ -245,20 +248,24 @@ def read_raman_data(path) -> Dict[str, Any]:
     return _read(path)
 
 
-def raman_view(path, *, laser_nm: float, broaden_ev: "float | None" = None):
+def raman_view(path, *, laser_nm: float, broaden_ev: "float | None" = None,
+               activity_share: "float | None" = None):
     """THE RAMAN of a SIESTA vibration at a laser, as the spectrum viewer
     asks it (`spectra.raman.raman_view_of`): ``path`` the vibration run's
     folder, ``<label>.spectra.json`` or its data file ``<label>.spectra.nc``
     -- told apart by the motion toolkit's one rule
     (`vibration_frames.result_file_of`), as :func:`vibration` tells them;
     ``laser_nm`` the laser's wavelength, ``broaden_ev`` the electronic
-    broadening -- the run's own when unsaid, never below it; from the
+    broadening -- the run's own when unsaid, never below it;
+    ``activity_share`` the share of the strongest real mode's strength each
+    mode's verdict is taken at -- read by the one reader
+    (`spectra.activity.read_share`), its default when unsaid; from the
     optical calls' data file beside the result, both files named with their
     sha256 in ``derived_from``."""
     from .spectra.raman import raman_view_of
     from .vibration_frames import result_file_of
     return raman_view_of(result_file_of(path), laser_nm=laser_nm,
-                         broaden_ev=broaden_ev)
+                         broaden_ev=broaden_ev, activity_share=activity_share)
 
 
 def _said(**asks) -> Dict[str, Any]:
@@ -267,7 +274,8 @@ def _said(**asks) -> Dict[str, Any]:
     return {k: v for k, v in asks.items() if v is not None}
 
 
-def infrared_view(path, *, direction=None, partition=None):
+def infrared_view(path, *, direction=None, partition=None,
+                  activity_share=None):
     """THE INFRARED of a vibration, as the spectrum viewer asks it
     (`spectra.infrared`): ``path`` the vibration run's folder,
     ``<label>.spectra.json`` or its data file ``<label>.spectra.nc`` -- told
@@ -282,13 +290,15 @@ def infrared_view(path, *, direction=None, partition=None):
     when unsaid); on a PySCF result, the whole system's, from the dipole
     change it stored, of no partition.  Held or free by the result's own
     held atoms (`engines/vibration.md` § 4.6; `science/vibrational-optical-
-    response.md` § 2.3) -- the spectrum viewer's own door
-    (`spectra.infrared.infrared_view_of`)."""
+    response.md` § 2.3); each mode marked at ``activity_share`` of the
+    strongest (`spectra.activity.read_share`, its default when unsaid) --
+    the spectrum viewer's own door (`spectra.infrared.infrared_view_of`)."""
     from .sidecars.spectra import read_vibration_result
     from .spectra.infrared import infrared_view_of
     from .vibration_frames import result_file_of
     return infrared_view_of(read_vibration_result(result_file_of(path)),
-                            **_said(direction=direction, partition=partition))
+                            **_said(direction=direction, partition=partition,
+                                    activity_share=activity_share))
 
 
 def pdos(data_file, point, *, atoms=None, labels=None, regions=None,
@@ -473,6 +483,7 @@ def read_frame_set(path, *, vibration=None):
 
 
 __all__ = ["AtomIndexMap", "AtomIndexUnknown", "RunStepsError", "atom_index_map",
+           "activity_classes",
            "infrared_view", "list_runs", "openable", "parse", "raman_view", "read_optical_data",
            "read_steps_data", "read_raman_data", "read_spectra_data", "read_steps",
            "read_chart_data",

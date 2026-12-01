@@ -146,8 +146,8 @@ error card in the panel. Presenters never hand-roll their own `/api/files/*`
 calls; that shared reader is the one file door. The fifth,
 **`exportAsks(fn)`**, hands the page what the presenter shows that its
 calculation's Export takes — `fn()` the values of its kind's number asks as
-they are on screen (the vibration's laser and width, as its Raman view
-applied them; `{}` while none is applied) — read by the page's one Export
+they are on screen (the vibration's laser, width and share, as its Raman
+view applied them; `{}` while no laser is applied) — read by the page's one Export
 bar as a button is pressed ([`results.md`](?doc=web/results.md) § 1.1)
 *(the user, 2026-11-16: "Every kind" -- the Export the page's, in its top
 line, drawn from the kind's rows)*. A presenter draws no Export of its own;

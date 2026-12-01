@@ -105,8 +105,8 @@
       <h3 id="spectrum-heading" class="subsection-h">Spectrum</h3>
       {#- THE BAR (docs/web/spectra.md § 2.1): what the strengths are
           computed with -- the infrared's light and charges (§ 3.2), the
-          Raman's laser and width (§ 3.3) -- each shown where the result
-          has the choice.  A change asks nothing until Update, which asks
+          Raman's laser and width (§ 3.3) -- and the share the verdicts are
+          taken at, each shown where the result has the choice.  A change asks nothing until Update, which asks
           the load door under the page busy fence; the page computes
           nothing. -#}
       <div id="view-bar" class="view-bar" hidden>
@@ -153,6 +153,14 @@
                      placeholder="the run's own">
             </label>
           </span>
+          {#- THE SHARE THE MARKS ARE TAKEN AT (§ 2.1): where a mark is
+              drawn; empty, the door's default, served with the page's
+              constants and greyed in the box's place. -#}
+          <label class="inline-label" id="activity-share-row" hidden><span>Active above</span>
+            <input id="activity-share" type="number" step="any" min="0"
+                   max="1">
+            <span>of the strongest</span>
+          </label>
           <button id="view-update" type="button" disabled>Update</button>
         </div>
         <p id="view-status" class="status muted" role="status"

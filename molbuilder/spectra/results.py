@@ -53,6 +53,7 @@ import numpy as np
 # TWO WAYS, because this module travels beside the SIESTA finish and the PySCF
 # script (`runwrap.members`).
 try:                                        # inside molbuilder
+    from .activity import DEFAULT_ACTIVITY_SHARE
     from .derived import (THERMAL_KEY, activity_classes, disagreements,
                           free_masses_of, modes_disagreements,
                           stated_temperatures, thermal_block, with_derived)
@@ -72,6 +73,7 @@ try:                                        # inside molbuilder
                                                 fc_step_count)
     from ..parse.engines._run_ending import FAILED, NOT_DONE, NOT_RUN
 except ImportError:                         # beside a job, in a bundle
+    from activity import DEFAULT_ACTIVITY_SHARE  # type: ignore[no-redef]
     from derived import (  # type: ignore[no-redef]
         THERMAL_KEY, activity_classes, disagreements, free_masses_of,
         modes_disagreements, stated_temperatures, thermal_block, with_derived)
@@ -181,12 +183,13 @@ def translated(d: Mapping[str, Any]) -> Dict[str, Any]:
         out[FORCE_CONSTANTS_KEY] = None
     if isinstance(d.get("optical"), Mapping):
         out["optical"] = {**d["optical"], "step": dict(STEP_BEFORE_THE_CHOICE)}
-    # THE ACTIVITY CLASSES BY THIS SCHEMA'S RULE: the stored strengths' own
-    # function, so derived again from them -- nothing else of the file is.
+    # THE ACTIVITY CLASSES BY THIS SCHEMA'S RULE, at the default share the
+    # writers state them at: the stored strengths' own function, so derived
+    # again from them -- nothing else of the file is.
     modes = d.get("modes")
     if isinstance(modes, list) and all(isinstance(m, Mapping) for m in modes):
-        out["modes"] = [{**m, **f}
-                        for m, f in zip(modes, activity_classes(modes))]
+        out["modes"] = [{**m, **f} for m, f in zip(
+            modes, activity_classes(modes, share=DEFAULT_ACTIVITY_SHARE))]
     return out
 
 
@@ -1686,6 +1689,7 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.parse.engines.siesta_grammar",
                 "molbuilder.persist",
                 "molbuilder.parse.engines._run_ending",
+                "molbuilder.spectra.activity",
                 "molbuilder.spectra.derived",
                 "molbuilder.spectra.normal_modes",
                 "molbuilder.spectra.result_keys",

@@ -236,7 +236,8 @@ def test_the_page_shows_each_inactive_modes_number_and_its_verdict(
     calls inactive (the mixed stretch, 1.6e-4, and both bends' rounding)
     with *inactive* after it, the band with its number alone; the table's
     CSV each strength, at the laser and static, unrounded, the verdict in
-    ``raman_active_along_z_633nm_<width>eV`` and each mode's push in
+    ``raman_active_along_z_633nm_<width>eV_share_0.0001`` -- the share it
+    was taken at, the default (`web/spectra.md` § 3) -- and each mode's push in
     ``raman_largest_move_ang``, the door's values as served.  THE SILENT
     FAILURES: an inactive mode's number rounded away to 0.00 -- in a cell
     or in the CSV -- the number a value is, hidden; a number written two
@@ -288,7 +289,8 @@ def test_the_page_shows_each_inactive_modes_number_and_its_verdict(
         float(r[f"raman_strength_a4_amu_{words}"]),
         float(r[f"raman_strength_static_a4_amu_along_z_"
                 f"{served['broaden_words']}eV"]),
-        r[f"raman_active_{words}"], float(r["raman_largest_move_ang"]))
+        r[f"raman_active_{words}_share_0.0001"],
+        float(r["raman_largest_move_ang"]))
         for r in table} == {
         k: (m["strength_laser_a4_amu"], m["strength_static_a4_amu"],
             str(m["raman_active"]).lower(), m["largest_move_ang"])

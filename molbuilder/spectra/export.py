@@ -12,7 +12,9 @@ ROLE    :func:`export` -- the one composition the Results tab's Export
         as it is and read first through its reader; ``<label>.steps.nc``,
         its runs' steps and each step's SCF cycles composed now
         (`stepsdata`); when a laser is named, ``<label>.raman.nc``, the
-        view (`spectra.raman`) composed now from the same bytes.  :func:`result_path` -- the result an export is of:
+        view (`spectra.raman`) composed now from the same bytes, its
+        verdicts at the share named.  :func:`result_path` -- the result an
+        export is of:
         the one in the folder the viewer shows, else the calculation's
         stage's newest run's.  **Nothing is written into the calculation**,
         and the ledger has no line of it.
@@ -84,22 +86,27 @@ def result_path(calc, folder=None) -> Path:
 
 
 def export(calc, fmt: str, *, folder=None, laser_nm: Optional[float] = None,
-           broaden_ev: Optional[float] = None) -> Exported:
+           broaden_ev: Optional[float] = None,
+           activity_share: Optional[float] = None) -> Exported:
     """The vibration result of ``calc`` (:func:`result_path`, ``folder`` the
     run the viewer shows), as ``fmt``: its data files as their writers wrote
     them -- each read once, through its reader -- its runs' steps and each
     step's SCF cycles, ``<label>.steps.nc`` (`stepsdata.data_file_bytes`),
     and, when ``laser_nm`` is named, the Raman view at it
-    (`spectra.raman.raman_view_of`) from the same bytes, as
-    ``<label>.raman.nc``; ``csv``: each file's tables and ``README.txt`` in
-    a folder of its own.  ``said`` says, on a SIESTA result with optical
+    (`spectra.raman.raman_view_of`) from the same bytes, each mode's verdict
+    at ``activity_share`` (`activity.read_share`, its default when unsaid),
+    as ``<label>.raman.nc``; ``csv``: each file's tables and ``README.txt``
+    in a folder of its own.  ``said`` says, on a SIESTA result with optical
     calls and no laser named, that the view is not in it; which runs give
     no step, and why; and, where no run has finished one, that the steps
     file is not in it.
-    :class:`ncdata.ExportError` names a form that is not one, a width named
-    with no laser, a laser named for a result whose Raman is not the optical
-    route, the view's own refusals, and a data file that does not read -- in
-    its reader's words."""
+    :class:`ncdata.ExportError` names a form that is not one; a width or a
+    share named with no laser -- the Raman view's, at a laser: on a result
+    with optical calls, name the laser; on any other, it has no Raman view,
+    and its marks at another share are asked elsewhere; a share that is not one, a laser named
+    for a result whose Raman is not the optical route, the view's own
+    refusals, and a data file that does not read -- in its reader's
+    words."""
     from ..ncdata import export_format, exported
     from ..runfiles import (ROLE_SPECTRA, ROLE_SPECTRA_DATA, compose,
                             stem_before)
@@ -107,15 +114,11 @@ def export(calc, fmt: str, *, folder=None, laser_nm: Optional[float] = None,
                                     parse_spectra_json)
     from .datafile import read_spectra_data
     from .optical_data import read_optical_data
-    from .raman import (RAMAN_FILE, has_optical_route, optical_data_of,
-                        raman_data_bytes, raman_view_of, read_ask)
+    from .activity import read_share
+    from .raman import (RAMAN_FILE, RamanError, has_optical_route,
+                        optical_data_of, raman_data_bytes, raman_view_of,
+                        read_ask, require_optical_route)
     export_format(fmt)
-    asked = None
-    if laser_nm is not None or broaden_ev is not None:
-        try:
-            asked = read_ask({"laser_nm": laser_nm, "broaden_ev": broaden_ev})
-        except ValueError as exc:
-            raise ExportError(str(exc)) from None
     path = result_path(calc, folder)
     # THE LABEL THE RESULT IS NAMED ON, read off its own name: the label its
     # run names its files on (`runs.on_label_at`).
@@ -125,10 +128,41 @@ def export(calc, fmt: str, *, folder=None, laser_nm: Optional[float] = None,
     except SpectraJsonError as exc:
         # THE READER'S WORDS, which name the file once.
         raise ExportError(str(exc)) from exc
+    optical = has_optical_route(result)
+    # A WIDTH OR A SHARE IS THE RAMAN VIEW'S, AT A LASER (`engines/
+    # vibration.md` § 5.11 § 10): named alone, refused in the export's own
+    # words -- and where the result has no such view, where its classes at
+    # another share are asked instead.
+    alone = [name for name, value in (("broaden_ev", broaden_ev),
+                                      ("activity_share", activity_share))
+             if value is not None]
+    if alone and laser_nm is None:
+        named = (f"{' and '.join(alone)} "
+                 f"{'is' if len(alone) == 1 else 'are'} the Raman view's, "
+                 f"taken at a laser")
+        if optical:
+            raise ExportError(f"{named} -- name the laser (laser_nm) too")
+        # NO RAMAN VIEW, in the words of the rule's own door.
+        try:
+            require_optical_route(result)
+        except RamanError as exc:
+            raise ExportError(
+                f"{named}, and {exc}" + (
+                    "" if activity_share is None else
+                    "; its marks at another share are the Results tab's "
+                    "(Active above … of the strongest) or a script's "
+                    "(engines/vibration-postprocessing.md § 3)")) from None
+    asked = None
+    if laser_nm is not None:
+        try:
+            asked = {**read_ask({"laser_nm": laser_nm,
+                                 "broaden_ev": broaden_ev}),
+                     "activity_share": read_share(activity_share)}
+        except ValueError as exc:
+            raise ExportError(str(exc)) from None
     # THE DATA FILES AS THEIR WRITERS WROTE THEM, each read once: its bytes
     # are what is copied, what its reader reads, and what the view hashes.
     spectra_nc = path.with_name(compose(label, ROLE_SPECTRA_DATA))
-    optical = has_optical_route(result)
     try:
         sources = [spectra_nc] + ([optical_data_of(path, result)]
                                   if optical else [])

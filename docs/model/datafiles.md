@@ -58,7 +58,7 @@ by a second reader: it is that composition on its grid, for analysis.
 | `<label>.optical.nc` | a SIESTA vibration's optical calls — each frame's ε₂ on the photon energies, its mode, side and geometry, the settings the calls read — the Raman step among them: the record of the Raman phase so far | the run's own record steps — the force constants', every frame pending, then each optical call's — and its finish | `molbuilder/optical-data@6`; `@5` read as `engines/vibration.md` § 6.1 says, any other refused | `engines/vibration.md` § 5.11 § 8 · § 9.3 |
 | `<label>.optimization.nc` · `<label>.steps.nc` | a calculation's runs and their steps (§ 9.5): every step its runs finished on one grid — each atom's position and force, its charges where the run printed them, the energy, the stress, the largest force — each step's SCF cycles, and each run's own record: whether it converged, how it ended; an optimization's data file, and a vibration's runs beside its own data files | an export alone (`stepsdata`, through `optimization.export` and `spectra.export`), never into the calculation | `molbuilder/run-steps@1` | `engines/optimization-postprocessing.md` § 6, `engines/vibration-postprocessing.md` § 1 · § 9.5 |
 | `<label>.<chart>.nc` | what one chart on the Results page draws, as drawn: each curve of each tag, the thresholds, what the person had chosen | an export alone (`chartdata`, `POST /api/export/chart`), never into the calculation | `molbuilder/chart-data@1` | `web/results.md` § 1.2 · § 9.7 |
-| `<label>.raman.nc` | a SIESTA vibration's Raman view at the laser and width a person named — per picked mode `∂α/∂Q` and the strength, at the laser and static, its push and its verdict, the cut and the Raman step, and the equilibrium `α`; what it was derived from by name and sha256 — the result, `<label>.spectra.json`, and the optical calls' data file | an export alone (`spectra.export`), never into the calculation | `molbuilder/raman-view@5` | `engines/vibration.md` § 5.11 § 10 · § 9.4 |
+| `<label>.raman.nc` | a SIESTA vibration's Raman view at the laser, width and share a person named — per picked mode `∂α/∂Q` and the strength, at the laser and static, its push and its verdict, the cut, the share it is of and the Raman step, and the equilibrium `α`; what it was derived from by name and sha256 — the result, `<label>.spectra.json`, and the optical calls' data file | an export alone (`spectra.export`), never into the calculation | `molbuilder/raman-view@6` | `engines/vibration.md` § 5.11 § 10 · § 9.4 |
 
 **An engine's NetCDF files molbuilder reads** come through the same door
 (§ 4): TBtrans's `<label>.TBT.nc` (through sisl, `sile=True`) and SIESTA's
@@ -570,13 +570,13 @@ is composed.
 **What a kind's export asks beyond the form is declared data, in the kind
 table** — a row each, `[<kind>.export_asks.<name>]` with its `type`
 (`number`, `flag`) and its `words` (`kind_table.ExportAsk`): the transport
-calculation's `dos_per_orbital`, the vibration's `laser_nm` and
-`broaden_ev`. The table refuses, as it loads, a row named as a surface's
+calculation's `dos_per_orbital`, the vibration's `laser_nm`,
+`broaden_ev` and `activity_share`. The table refuses, as it loads, a row named as a surface's
 own (`path`, `format`, `to`, `bundle`, `folder`); and, as the export
 resolves (`kind_table.export_of`), a row its `export` does not take by
 name. **The command line and the page's route read those
-rows**: `jobset export` offers an option for each (`--dos-per-orbital`,
-`--laser-nm`, `--broaden-ev`), its help the row's words; the one route, `GET
+rows**: `jobset export` offers an option for each, its name the row's
+with dashes (`--laser-nm`), its help the row's words; the one route, `GET
 /api/export?path=&format=&<asks>`, takes each row's name. Both read a value
 through one door (`kind_table.export_asks_of`): **a number** as a finite number
 — its meaning the kind's to judge (a laser's wavelength positive,
@@ -1258,7 +1258,7 @@ and no HOMO.
 | `ir_intensity_km_per_mol` | mode | derived | km/mol | the IR intensity: the orientation average of \|dμ/dQ\|² ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6); NaN where not computed — every SIESTA mode; 0 is a measured absence · *the record's key* `ir_intensity_km_mol` |
 | `raman_activity_ang4_per_amu` | mode | derived | angstrom^4/amu | Placzek's orientation-averaged Raman activity 45a'² + 7γ'², from the polarizability's derivatives along the mode ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6); NaN where not computed — every SIESTA mode, whose Raman is a view (9.4) · *the record's key* `raman_activity_a4_amu` |
 | `dipole_derivative_d_per_ang_amu12` | mode, xyz | derived | D/(angstrom amu^1/2) | the dipole change along the mode, dμ/dQ: the engine's dμ/dR projected on the canonical eigenvector — the vector the IR intensity is the orientation average of; NaN where none was kept (SIESTA) |
-| `ir_active` · `raman_active` | mode | derived | 1 | **flag**: the activity class's verdict for IR, for Raman ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6); `−1` where the channel was not computed |
+| `ir_active` · `raman_active` | mode | derived | 1 | **flag**: the activity class's verdict for IR, for Raman, at the default share ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6); `−1` where the channel was not computed |
 | `activity_class` | mode | derived | — | the mode's class, judged over the whole run ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6): `both`, `ir-only`, `raman-only`, `silent`, or `partial` — a channel not computed |
 | `motion_share` | mode, free_atom | derived | 1 | each free atom's share of the mode's motion, $m_A\lvert L_A\rvert^2$ over its sum across the free atoms — the kinetic energy's share, summing to 1 ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11 § 3; from @11) |
 | `largest_zero_point_move_ang` | mode | derived | angstrom | the largest single atom's move at the zero-point amplitude; NaN for an imaginary mode (@11) |
@@ -1453,14 +1453,14 @@ order, with the result's masses.
 
 ### 9.4 `<label>.raman.nc` — a SIESTA vibration's Raman view
 
-The Raman strengths of a SIESTA vibration's picked modes at a laser and width a
-person named — per mode the polarizability's change ∂α/∂Q and the strength
+The Raman strengths of a SIESTA vibration's picked modes at a laser, width and
+share a person named — per mode the polarizability's change ∂α/∂Q and the strength
 R = \|∂α/∂Q\|², at the laser and static, and frame 0's α — derived from the
 optical calls' ε₂ (9.3), independent states, no local field; a strength, not
 an intensity (no laser-frequency or temperature factor). The `title` says the
 derivation step by step. Written only by an export (`spectra.export`,
 `jobset export … --laser-nm`), never into the calculation; schema
-`molbuilder/raman-view@5`, any other refused — export the view again. The
+`molbuilder/raman-view@6`, any other refused — export the view again. The
 science: [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 10,
 [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 3.2a.
 
@@ -1503,7 +1503,8 @@ them, stated beside it.
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
-| `cut_ang4_per_amu` | — | derived | angstrom^4/amu | the cut: a mode whose strength at the laser lies above it is Raman-active — under no band, the band floor · *the record's key* `cut.cut_a4_amu` |
+| `share` | — | given | 1 | the share of the strongest the cut is, as asked (`activity_share`, its default and its rule [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6); from `@6` · *the record's key* `cut.share` |
+| `cut_ang4_per_amu` | — | derived | angstrom^4/amu | the cut: a mode whose strength at the laser lies above it is Raman-active — `share` times the strongest; under no band, the band floor · *the record's key* `cut.cut_a4_amu` |
 | `strongest_ang4_per_amu` | — | derived | angstrom^4/amu | the strongest strength at the laser among the modes whose frequency is real — the one the cut is a share of · *the record's key* `cut.strongest_a4_amu` |
 | `widest_gap_decades` | — | derived | 1 | the widest gap between neighbouring strengths on a log scale, in decades — stated beside the verdict, never deciding it; NaN with fewer than two strengths above zero, no band, or no real mode's strength · *the record's key* `cut.widest_gap_decades` |
 | `above_gap_ang4_per_amu` · `below_gap_ang4_per_amu` | — | derived | angstrom^4/amu | the two strengths that gap lies between; NaN alike · *the record's keys* `cut.above_gap_a4_amu`, `cut.below_gap_a4_amu` |

@@ -146,6 +146,10 @@ words = "a SIESTA vibration with optical calls: the laser's wavelength in nm the
 type = "number"
 words = "a vibration, with the laser: the electronic broadening in eV the Raman view is taken at -- the run's own when omitted, never below it."
 
+[vibration.export_asks.activity_share]
+type = "number"
+words = "a vibration, with the laser: the share of the strongest real mode's strength a mode of the Raman view is called active above, between 0 and 1 -- the share the result's stored classes take when omitted."
+
 [vibration.on.siesta]
 # Its one stage is one run in three phases, and carries every phase's role
 # (`engines/vibration.md` § 5.11 § 9).

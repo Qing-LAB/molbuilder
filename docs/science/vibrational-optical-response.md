@@ -989,13 +989,14 @@ rule, before the share decided, cut, and read the mixed stretch
 Raman-active.
 
 **Computed by** —
-`molbuilder.postprocess.raman_view(path, laser_nm=, broaden_ev=None)`, `path`
+`molbuilder.postprocess.raman_view(path, laser_nm=, broaden_ev=None,
+activity_share=None)`, `path`
 the vibration run's folder or either of its result files: the view of
 § 3.2a with, beside the strengths, the step (`step`: its rule and $f$;
 `delta_ang`, $\delta$; `step_words`), each mode's $\delta Q$, its most-moving atom's push
 (`largest_move_ang`) and its verdict (`raman_active`), and the cut
-(`cut`: the line, the widest gap beside it, in the page's words); the verdict
-by `spectra.activity.channel_cut`, the one rule both engines' classes take
+(`cut`: the share asked, the line, the widest gap beside it, in the page's
+words); the verdict by `spectra.activity.channel_cut`, the one rule both engines' classes take
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 10, § 6.6).
 
 ### 3.3 What the optical calculation is, and is not
