@@ -13,7 +13,7 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ## ▶ Where we are *(2026-11-30)*
 
-**2.92.0.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.93.0.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -21,7 +21,7 @@ sorted every finding into the releases below. **The finish plan** *(the
 user, 2026-11-19: "a consolidated plan to get things finished, not to drag
 things along")*: five releases, R1–R5, each with its review rounds. R1 and R2
 are done; R3, one home per fact on the server side, grew from one release
-into parts as reviews and the user's decisions added work, twenty-eight of them
+into parts as reviews and the user's decisions added work, twenty-nine of them
 shipped:
 
 | version | part | what it did | record |
@@ -57,6 +57,7 @@ shipped:
 | 2.90.1 | R3d2d1 | the imaginary flag and the projection of a derivative onto a mode each one rule in `vibration`; the vibration's data files on the shared writers, read back by their writers' tables — every data file the same data | `fix34-review.md` |
 | 2.91.0 | R3d2d2 | isotopes: the force constants stored (schema 17, `@13`) and checked on read; `v.with_masses({atom: amu})` gives the modes and every per-mode mechanical number at other masses, no strengths or thermochemistry there; older results read, isotopes refused for them — the whole review program run again | `fix35-review.md` |
 | 2.92.0 | R3d2d3 | SIESTA's Raman step a choice — the force-constant displacement or a fraction of each mode's zero-point width — stated in the result; one activity rule for both channels and engines (a ten-thousandth of the strongest real mode's, in a channel that holds a band; the widest gap reported), its verdict and cut in the Raman view and on the page; PySCF's polarizability and its Raman held to an outside check; every e2e task through the framework (schema 18, `@14`, optical `@6`, Raman view `@5`) | `fix36-review.md` |
+| 2.93.0 | R3d2d4 | the activity share the person's to judge when reading results — a box on the Results tab, the scripts' and the export's `activity_share`, the stored classes kept at the default; each IR and Raman number beside its own channel's mark, PySCF and SIESTA alike; true three figures; the Raman view file `@6` | `fix37-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -88,8 +89,17 @@ frames from the modes, transport reading frames and weights alone — shipped
 in 2.78.0–2.92.0 (the table above; R3d2d's first part, its rules each in one
 home and its data files on the shared writers, in 2.90.1; its second,
 isotopes, in 2.91.0; its third, SIESTA's Raman step, the one activity rule and
-PySCF's outside check, in 2.92.0). Left:
+PySCF's outside check, in 2.92.0; its fourth, the activity share and each
+channel's mark, in 2.93.0). Left:
 
+- **Next — the vibration notebook, in step with the module** *(the user, 2026-11-30: "add the notebook update to the plan, we
+  need always synced notebook to explain all the design api and considerations involving the vibration module")*:
+  `molbuilder/data/examples/vibration-frames.ipynb` (2.88.0, the motion toolkit on the carried PySCF methanol) brought up
+  to everything since — the orbital probe at each mode's nodes and its views (2.89.0), the bond check (2.90.0), isotopes
+  through `with_masses` (2.91.0), SIESTA's Raman step and the one activity rule (2.92.0), the activity share and each
+  channel's mark (2.93.0) — each an API with its equation, its design and its considerations, every number computed on
+  the carried run (a SIESTA section where only a SIESTA run shows it, from a run the framework makes); its e2e run.
+  From then on every release touching the vibration module updates the notebook in that release.
 - **The record's builders**: the SIESTA finish's (`vibrational_analysis`) and
   the PySCF script's are long functions (the data file's writer split in
   2.90.1).
@@ -264,8 +274,10 @@ PySCF's outside check, in 2.92.0). Left:
 
 ## Waiting on the user
 
-- **Next**: R3d2d's last items — the record's builders split, the vibration
-  documents' diagrams, and the baseline review of the vibration area.
+- **Next**: the vibration notebook brought up to 2.89.0–2.93.0 (and kept in step
+  with every release after); then R3d2d's last items — the record's builders
+  split, the vibration documents' diagrams, and the baseline review of the
+  vibration area.
 - At their releases: R3e's bond rule for the charge rules (C-4); R3f's
   Prep-as-a-process design, the side rail's change after measuring, and
   deletions #6, #26; R4's selection-route question; every deletion, listed
