@@ -27,7 +27,7 @@ except ImportError:                         # beside a job, in mb_pyscf.pyz
 
 def equilibrium_structure(elements, positions_ang, sidecar) -> dict:
     """THE STRUCTURE A PYSCF RESULT STATES (`engines/vibration.md`
-    § 6.10.1): the geometry the Hessian is taken at -- ``elements`` and
+    § 6.10, part 1): the geometry the Hessian is taken at -- ``elements`` and
     ``positions_ang``, the deck's ``ELEMENTS`` and ``COORDS_EQ_ANG`` -- with
     the run's own sidecar payload, ``_MB_SIDECAR``, applied whole through
     the envelope's door (`molstruct.apply_to_structure`: the labels, the
@@ -253,7 +253,7 @@ def mo_window(mo_energy, homo, n_below, n_above):
 def orbital_match(mo_coeff_eq, mo_coeff_node, overlap, lo_eq: int,
                   lo_node: int, size: int):
     """EACH WINDOW ORBITAL'S EQUILIBRIUM PARTNER (`engines/vibration.md`
-    § 6.11 § 4, the `reordered` mark's rule): the node's orbital at
+    § 6.11, part 4, the `reordered` mark's rule): the node's orbital at
     ``lo_node + k``, for ``k`` in the window's ``size``, overlaps most --
     the largest ``|C_0^T S C_j|`` over every equilibrium orbital -- the
     equilibrium orbital it is the same state as; its place in the

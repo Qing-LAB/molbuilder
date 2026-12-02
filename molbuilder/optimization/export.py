@@ -2,9 +2,11 @@
 when asked, as its data file or as that file's tables
 (`engines/optimization-postprocessing.md` § 6).
 
-MODULE  optimization.export (L4)
-ROLE    :func:`export` -- what `molbuilder jobset export` and `GET
-        /api/export` ask (`kind_table`, ``export``): the data file of its
+MODULE  optimization.export (L2; floor 6, observe)
+ROLE    :func:`export` -- an optimization's export, which the one
+        composition asks for `molbuilder jobset export`, `GET /api/export`
+        and a script's `postprocess.export` alike
+        (`calculation_export.asked_export`): the data file of its
         runs and their steps composed now from what the runs hold
         (`stepsdata.data_file_bytes`, `model/datafiles.md` § 9.5), and for
         CSV its tables and README
@@ -20,20 +22,25 @@ DATA_FILE = ".optimization.nc"
 
 def name_of(calc, fmt: str, **_asks) -> str:
     """What an export of ``calc`` as ``fmt`` is named -- the data file itself,
-    or its tables' folder -- known before anything is composed; it asks
-    nothing beyond its form (no ``export_asks`` in the kind table), the
-    export surface's ``name_of(calc, fmt, **asks)`` (`kind_table`)."""
+    or its tables' folder -- known before anything is composed, the same
+    wherever it was asked; it asks nothing beyond its form (no
+    ``export_asks`` in the kind table), the export surface's
+    ``name_of(calc, fmt, *, folder, **asks)`` (`kind_table.export_of`)."""
     from ..ncdata import export_name, export_stem
     return export_name(export_stem(calc.task.label, calc.task.calculation),
                        fmt, f"{calc.task.label}{DATA_FILE}")
 
 
-def export(calc, fmt: str, *, folder=None) -> Exported:
+def export(calc, fmt: str, *, folder=None, spell=str) -> Exported:
     """Every step the optimization ``calc`` (`calculation.open`) has finished,
     as ``fmt`` -- ``netcdf``: the data file, ``{name: bytes}``; ``csv``: its
-    tables and ``README.txt`` -- the runs that give no step said, and why.
+    tables and ``README.txt`` -- the runs that give no step said, a sentence
+    each, and why.
     :class:`ExportError` names a form that is not one, and what does not read
-    or does not lay out on one grid, in its owner's words."""
+    or does not lay out on one grid, in its owner's words.  ``folder`` and
+    ``spell`` are every export's (`kind_table.EXPORT_KEYWORDS`): this one
+    asks nothing beyond its form and composes every run wherever it was
+    asked."""
     from ..ncdata import export_format, export_stem, exported
     from ..stepsdata import data_file_bytes
     export_format(fmt)

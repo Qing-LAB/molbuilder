@@ -334,7 +334,7 @@ def test_the_handover_names_its_calculation_as_its_save_reads_it(
 # THE PROPOSED LADDER RIDES THE HAND-OVER, numbered, made by the server's one
 # rule (`ladder.fresh_stages`, `jobset.group.fresh_groups`): a vibration's
 # one stage, whichever way the box is ticked -- on SIESTA the relaxation is
-# a phase of its run, not a stage (`engines/vibration.md` § 5.11 § 1) --
+# a phase of its run, not a stage (`engines/vibration.md` § 5.11, part 1) --
 # the ordinary one-stage start otherwise (`engines/stages.md` § 6.5).  Until
 # 2.15.3 the page derived it in JavaScript, a second copy of the rule.
 @pytest.mark.parametrize("engine,calculation,params,ladder", [

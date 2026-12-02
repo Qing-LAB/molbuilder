@@ -29,7 +29,7 @@ land in code form:
     the probe's temperature (`vibration.probe_rule`, each geometry
     `vibration.displaced`) for the modes selected by
     :func:`spectra.selection.select_modes` (`engines/vibration.md` § 4.8,
-    § 6.11 § 4).
+    § 6.11, part 4).
 
 The emitted deck's header docstring is the Methods paragraph from
 :func:`spectra.methods.render_methods_md` (the engine-specific
@@ -332,7 +332,7 @@ def _emit_constants(struct: Structure,
                + ("  # band-level validated 2026-08-20 (the IR banner in "
                   "this deck's opening text); no external mode-by-mode "
                   "cross-check yet" if cfg.compute_ir else ""))
-    # THE PROBE'S STATE AND ITS NODES (engines/vibration.md § 6.11 § 4):
+    # THE PROBE'S STATE AND ITS NODES (engines/vibration.md § 6.11, part 4):
     # each selected mode is computed at the nodes of its thermal state at
     # this temperature, by the frame rule a mode's own set is made by.
     out.append(f"PROBE_TEMPERATURE_K        = {float(cfg.probe_temperature_K)!r}  "
@@ -573,7 +573,7 @@ def _emit_initial_state() -> List[str]:
     out.append("    free_atom_idxs=FREE_ATOM_IDXS,")
     # THE HELD ATOMS, as their own list until a geometry exists; the
     # structure states them from the equilibrium write on
-    # (engines/vibration.md 6.10.2).
+    # (engines/vibration.md § 6.10, part 2).
     out.append("    frozen_atom_idxs=FROZEN_ATOM_IDXS,")
     # LISTED BY USER INDEX, its engine index the same -- PySCF sorts nothing
     # (`model/overview.md` § 2.2b, F2: a result for the user).
@@ -694,7 +694,7 @@ def _emit_equilibrium_scf(cfg: "VibrationConfigView", struct: Structure,
     out.append("state['equilibrium'] = _mb_equilibrium_block(")
     out.append("    float(E_eq), _mb_finite_or_none(MO_ENERGIES_EQ), HOMO_IDX,")
     out.append("    MASSES_AMU.tolist())")
-    out.append("# THE STRUCTURE THE RESULT STATES (engines/vibration.md 6.10.1): the")
+    out.append("# THE STRUCTURE THE RESULT STATES (engines/vibration.md § 6.10, part 1): the")
     out.append("# geometry the Hessian is taken at -- the relaxed one when this deck")
     out.append("# relaxed, the input otherwise (COORDS_EQ_ANG is rebound by the")
     out.append("# relaxation) -- with the run's own sidecar payload applied whole: the")
@@ -892,7 +892,8 @@ def _emit_hessian_block(cfg: "VibrationConfigView") -> List[str]:
     out.append("# The Raman projection in Phase 3 reads NORM_MODES_CANONICAL")
     out.append("# directly; the ES loop in Phase 4 reads eigenvector_canonical")
     out.append("# out of the JSON and places each node at R0 + Q L, Q in")
-    out.append("# amu^1/2·Å along the canonical eigenvector (vibration.md 6.11 4).")
+    out.append("# amu^1/2·Å along the canonical eigenvector (engines/vibration.md")
+    out.append("# § 6.11, part 4).")
     out.append("# ------------------------------------------------------------")
     out.append("")
     out.append("# THE ONE PATH (science/normal-modes.md R1-R4): the free-free block")
@@ -959,7 +960,8 @@ def _emit_hessian_block(cfg: "VibrationConfigView") -> List[str]:
     out.append("# THE FORCE CONSTANTS the modes were diagonalised from, as handed to")
     out.append("# the one path -- the free-free block, (n_free, 3, n_free, 3) in")
     out.append("# Hartree / Bohr^2 -- so a reader checks the modes against them and")
-    out.append("# finds the modes at other masses (engines/vibration.md 6.2, 6.11 6).")
+    out.append("# finds the modes at other masses (engines/vibration.md § 6.2; § 6.11,")
+    out.append("# part 6).")
     out.append(f"state[{FORCE_CONSTANTS_KEY!r}] = _mb_free_block(HESS, FREE_ATOM_IDXS).tolist()")
     out.append("state['phase_frequencies'] = PHASE_COMPLETE")
     out.append("_mb_write_spectra_payload(state, JSON_PATH)")
@@ -1345,7 +1347,7 @@ def _emit_raman_block(cfg: "VibrationConfigView") -> List[str]:
 
 def _emit_es_loop(cfg: "VibrationConfigView") -> List[str]:
     """Per selected mode: an SCF at each node of its thermal state at the
-    probe's temperature (`engines/vibration.md` § 4.8, § 6.11 § 4), node 0
+    probe's temperature (`engines/vibration.md` § 4.8, § 6.11, part 4), node 0
     the equilibrium's -- the orbital window, the SCF energy and each
     window orbital's equilibrium partner at each, a node whose SCF does not
     converge recorded as failed while the rest go on."""
@@ -1415,10 +1417,10 @@ def _emit_es_loop(cfg: "VibrationConfigView") -> List[str]:
     out.append("        _at = _mb_displaced(COORDS_EQ_ANG, _pattern, float(_q[_j]))")
     out.append("        # AN SCF THAT FAILS AT A NODE -- does not converge, or stops")
     out.append("        # with an error -- is recorded as failed and said, and the other")
-    out.append("        # nodes and modes go on (vibration.md 6.11 4).  THE WALL IS NO")
-    out.append("        # NODE'S FAILURE: past it the wall's stop (a RuntimeError,")
-    out.append("        # pyscf.md 3.9) is asked again here and raised, the run ending")
-    out.append("        # failed, a launch running it again.")
+    out.append("        # nodes and modes go on (engines/vibration.md § 6.11, part 4).")
+    out.append("        # THE WALL IS NO NODE'S FAILURE: past it the wall's stop (a")
+    out.append("        # RuntimeError, pyscf.md 3.9) is asked again here and raised,")
+    out.append("        # the run ending failed, a launch running it again.")
     out.append("        try:")
     out.append("            _mfj = _build_mf_at(_at, must_converge=False)")
     out.append("            _why = (None if _mfj.converged")

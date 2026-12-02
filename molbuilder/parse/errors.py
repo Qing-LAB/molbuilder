@@ -3,7 +3,7 @@
 Per ``docs/model/parse.md`` § 3.
 
 TRAVELS in ``mb_vibration.pyz`` beside each call of a SIESTA vibration
-(`runwrap.members`, `engines/vibration.md` § 5.11 § 3), so it imports of
+(`runwrap.members`, `engines/vibration.md` § 5.11, part 3), so it imports of
 molbuilder only the mark every reader's refusal carries, `persist`'s, which
 travels with it (:data:`TRAVELS_WITH`).
 """

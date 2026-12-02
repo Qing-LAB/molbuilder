@@ -72,7 +72,7 @@ def test_the_force_constant_deck_nudges_the_free_range_only(tmp_path,
 
 def test_a_deck_with_its_coordinates_beside_it_reads_as_one_deck(tmp_path,
                                                                 monkeypatch):
-    """`engines/vibration.md` § 5.11 § 4; `parse/fdf.read_deck`: the
+    """`engines/vibration.md` § 5.11, part 4; `parse/fdf.read_deck`: the
     force-constant deck prep writes reads its coordinates from
     `coordinates.fdf` beside it (libfdf's `%block Label < Filename`), and
     through the deck's one file reader it reads as one deck -- its atoms, their
@@ -134,7 +134,7 @@ def test_each_phase_s_record_lists_what_its_role_reads(tmp_path,
 
 
 #: (the person's values, the charges' keywords in the fc deck, an optical
-#: phase prepared) -- `engines/vibration.md` § 3.1, § 5.3, § 5.11 § 9.
+#: phase prepared) -- `engines/vibration.md` § 3.1, § 5.3, § 5.11, part 9.
 _SWITCH_ROWS = [
     ({}, True, False),                         # the defaults: IR on, Raman off
     ({"compute_ir": False}, False, False),
@@ -176,7 +176,7 @@ def test_compute_ir_and_compute_raman_reach_the_decks(
 
 #: (the person's values, the Raman step the fc deck's `vibration` block
 #: states -- its rule and fraction -- and the words prep's count line says
-#: it in) -- `engines/vibration.md` § 5.3, § 5.11 § 9 (the user, 2026-11-22
+#: it in) -- `engines/vibration.md` § 5.3, § 5.11, part 9 (the user, 2026-11-22
 #: and 2026-11-29: the step a choice, the fraction ½ unless set).
 _STEP_ROWS = [
     ({"compute_raman": True}, ("force_constant_step", None),
@@ -184,11 +184,11 @@ _STEP_ROWS = [
      "most-moving atom"),
     ({"compute_raman": True, "raman_step": "zero_point_fraction"},
      ("zero_point_fraction", 0.5),
-     "pushed by half of each mode's zero-point width"),
+     "pushed by half of each mode's zero-point amplitude"),
     ({"compute_raman": True, "raman_step": "zero_point_fraction",
       "raman_step_zero_point_fraction": 0.25},
      ("zero_point_fraction", 0.25),
-     "pushed by a quarter of each mode's zero-point width"),
+     "pushed by a quarter of each mode's zero-point amplitude"),
     ({}, None, None),
     # Compute Raman off, the step's two items set anyway: they enter
     # nothing, and prep says so of each (§ 3.1, `template.inactive_settings`).
@@ -207,7 +207,7 @@ def test_the_raman_step_set_reaches_the_force_constant_deck(
     step item set says it has no effect here.  THE SILENT FAILURE: a step
     chosen on Task setup that never reaches the job, which then plans every
     call by the default; or one set with Raman off, silently ignored.
-    CONTRACT: `engines/vibration.md` § 5.3 (the block, v7), § 5.11 § 9 (the
+    CONTRACT: `engines/vibration.md` § 5.3 (the block, v7), § 5.11, part 9 (the
     two items, prep's count line)."""
     from molbuilder.deck_record import extract_vibration_record
     from support.road import (CO2, described, group_words, jobset,
@@ -269,8 +269,8 @@ def test_a_kind_step_its_finish_does_not_run_is_refused_at_prep(
 
 def test_a_run_keeps_its_own_copy_of_what_its_optical_calls_run_from(
         tmp_path, monkeypatch):
-    """`engines/vibration.md` § 5.11 § 2, *A run keeps its files* (the user,
-    2026-11-21): the optical calls are opened while the run goes, so the
+    """`engines/vibration.md` § 5.11, part 2, *A run keeps its files* (the
+    user, 2026-11-21): the optical calls are opened while the run goes, so the
     run's `optical/` container holds its own copy of the stage's
     `optical/` files -- the deck, the run script, the coordinates, both
     bundles and each species' pseudopotential -- made when the run is

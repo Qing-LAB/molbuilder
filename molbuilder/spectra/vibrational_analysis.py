@@ -118,7 +118,7 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
     ``stage``.  ``structure`` is the
     equilibrium structure, whole and in the user order --
     ``Structure.to_dict(view=False)``, the one serialiser
-    (`engines/vibration.md` § 6.10.1) -- which the result states; the reader checks its atom count,
+    (`engines/vibration.md` § 6.10, part 1) -- which the result states; the reader checks its atom count,
     coordinates and held label against the result's own.
 
     Raises ``ValueError`` naming the mismatch -- every atom held, a
@@ -266,7 +266,7 @@ def nonstationary_remedy(relaxation_stage: Optional[str],
         # launch (a launched stage is not prepared again, `job-system.md`,
         # *How the checkpoint supports you*), or every call of the run
         # again from the structure (`--cold`; `engines/vibration.md`
-        # § 5.11 § 5).  THE LAUNCH AS A TEXT READ LATER SAYS IT
+        # § 5.11, part 5).  THE LAUNCH AS A TEXT READ LATER SAYS IT
         # (`identity.launch_as_typed`): this remedy is written into a
         # result and read wherever it was copied, so it names no folder
         # (W52).  The words are `identity`'s, imported the module's two
@@ -370,8 +370,8 @@ def _stationarity(reference_forces_ev_ang, n: int, free: Sequence[int],
         enabled=ladder is not None, already_relaxed=already_relaxed,
         n_steps=(int(ladder.get("n_steps") or 0) if ladder else 0),
         # THE RELAXING STAGE'S RECORD, WHOLE (`engines/vibration.md`
-        # § 6.10.1) -- what the relaxation reached, as its reader states it,
-        # not a step count alone.
+        # § 6.10, part 1) -- what the relaxation reached, as its reader states
+        # it, not a step count alone.
         record=(dict(ladder) if ladder else None),
         max_force_eh_bohr=max_free_eh, max_force_all_atoms_eh_bohr=max_all_eh,
         converged=converged, warning=warning)

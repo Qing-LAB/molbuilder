@@ -1,11 +1,11 @@
 """A harmonic mode's mechanics, `vibration`, against the science's closed forms
-(`science/vibrational-averaging.md` § 2b.5; `engines/vibration.md` § 6.11
-§ 7).  Every expected number comes from the theory -- the oscillator's
+(`science/vibrational-averaging.md` § 2b.5; `engines/vibration.md` § 6.11,
+part 7).  Every expected number comes from the theory -- the oscillator's
 eigenfunctions, Mehler's sum, Gauss quadrature -- or from CODATA's constants (`scipy.constants`), never from
 molbuilder's own constants; where a row holds two of molbuilder's answers
 together, it is to the relation the science or the contract states between
 them (Mehler's sum and the hot limit, science § 2b.3; the record's
-temperature, `engines/vibration.md` § 6.11 § 9 item 6).  The end-to-end
+temperature, `engines/vibration.md` § 6.11, part 9, item 6).  The end-to-end
 row, a real PySCF H2, is `test_vibration_mechanics_e2e.py`.
 
 WHY THE INPUT IS TYPED: a mode here is the science's own -- H2's stretch at
@@ -90,7 +90,7 @@ def test_h2s_zero_point_amplitude_and_its_bond_move_are_the_textbooks():
     q = mode.zero_point_amplitude_amu12_ang
     assert q == pytest.approx(q_zp_codata(4400.0), rel=1e-7)
     assert round(q, 4) == 0.0619
-    u = mode.displacement(zero_point_widths=1.0)
+    u = mode.displacement(zero_point_amplitudes=1.0)
     mu_kg = M_H / 2.0 * AMU_KG
     bond = math.sqrt(codata.hbar / (2.0 * mu_kg * omega_si(4400.0))) * 1e10
     assert np.linalg.norm(u[0] - u[1]) == pytest.approx(bond, rel=1e-7)
@@ -101,7 +101,7 @@ def test_h2s_zero_point_amplitude_and_its_bond_move_are_the_textbooks():
 
 
 def test_the_largest_zero_point_move_is_an_atoms_whole_move_on_any_axis():
-    """§ 6.11 § 3: the largest zero-point move is the length of the atom's
+    """§ 6.11, part 3: the largest zero-point move is the length of the atom's
     move that is longest -- for H2 at 4400 cm-1 half the bond's
     ``sqrt(hbar / 2 mu omega)`` -- whichever way the bond points; the
     one door the record and the script door both ask
@@ -124,8 +124,8 @@ def test_a_spring_between_two_masses_moves_as_the_two_body_problem_says():
     ``Q_zp/sqrt(mu)`` in opposite directions, the centre of mass still; the
     move projects back to ``Q_zp``; its harmonic energy is
     ``omega^2 Q^2 / 2``; each atom's share of the motion ``m2/M`` and
-    ``m1/M`` (the kinetic energy's, § 6.11 § 3), and Gaussian's reduced mass
-    ``1 / sum |L|^2 = m1 m2 M / (m1^2 + m2^2)``.  THE SILENT FAILURES: a
+    ``m1/M`` (the kinetic energy's, § 6.11, part 3), and Gaussian's reduced
+    mass ``1 / sum |L|^2 = m1 m2 M / (m1^2 + m2^2)``.  THE SILENT FAILURES: a
     share weighted by the displacement alone, handing the light atom the
     mode; a reduced mass by another convention, which a person comparing
     with Gaussian's output reads as a wrong number."""
@@ -149,7 +149,7 @@ def test_a_spring_between_two_masses_moves_as_the_two_body_problem_says():
                    masses_amu=np.array([m1, m2]),
                    element_symbols=("C", "O"), positions_ang=positions)
     q_zp = mode.zero_point_amplitude_amu12_ang
-    u = mode.displacement(zero_point_widths=1.0)
+    u = mode.displacement(zero_point_amplitudes=1.0)
     reach = q_zp / math.sqrt(m1 * m2 / (m1 + m2))
     total = m1 + m2
     assert np.linalg.norm(u, axis=1) == pytest.approx(
@@ -163,7 +163,7 @@ def test_a_spring_between_two_masses_moves_as_the_two_body_problem_says():
     q_bohr = q * 1e-10 / BOHR_M
     omega2_au = k_au / (m1 * m2 / (m1 + m2))       # k / mu, Eh/(Bohr^2 amu)
     assert energy == pytest.approx(0.5 * omega2_au * q_bohr ** 2, rel=1e-9)
-    # THE TWO-BODY SPRING, by Gaussian's convention (§ 6.11 § 3): each
+    # THE TWO-BODY SPRING, by Gaussian's convention (§ 6.11, part 3): each
     # atom's share of the motion the OTHER's mass over the total -- the
     # lighter carbon carries more -- and mu = m1 m2 (m1 + m2) / (m1^2 + m2^2)
     assert mode.motion_share == pytest.approx([m2 / total, m1 / total],
@@ -183,7 +183,7 @@ def test_moves_laid_out_other_than_a_row_per_atom_are_refused():
 
 
 def test_the_reduced_mass_and_force_constant_are_as_gaussian_prints_them():
-    """§ 6.11 § 3, Gaussian's convention [Ochterski1999]: ``mu = 1 /
+    """§ 6.11, part 3, Gaussian's convention [Ochterski1999]: ``mu = 1 /
     sum_A |L_A|^2`` -- for H2's stretch the atom's own mass, 1.008 amu --
     and ``k = mu omega^2`` in mdyn/Å (100 N/m) from
     CODATA; an imaginary mode's ``k`` positive, ``mu |omega|^2``, as Gaussian
@@ -214,7 +214,7 @@ def test_the_reduced_mass_and_force_constant_are_as_gaussian_prints_them():
 
 
 def test_the_shares_sum_by_element_label_and_region():
-    """§ 6.11 § 3, § 6: each free atom's share summed by its element, its
+    """§ 6.11, parts 3 and 6: each free atom's share summed by its element, its
     species label as written, or each of the structure's region labels as
     written (they may overlap) -- the three alike, largest first, a group
     holding no free atom left out (a held atom adds nothing to any), a mode
@@ -251,7 +251,7 @@ def test_the_shares_sum_by_element_label_and_region():
 
 
 def test_a_modes_thermal_row_is_its_spread_at_each_temperature():
-    """§ 6.11 § 3: the record's spread and mean quanta at the modes' own
+    """§ 6.11, part 3: the record's spread and mean quanta at the modes' own
     temperatures -- 0, 4, 10, 20, 30 and 40 K below the thermochemistry
     grid, the grid's (§ 4.7), and the record's own, ascending, each once --
     the spread ``Q_zp sqrt(coth(h c nu / 2 k_B T))`` and the mean quanta
@@ -299,7 +299,7 @@ def test_a_mode_at_another_frequency_keeps_its_pattern():
 
 # --------------------------------------------------------------------- #
 #  The Raman step each optical call is pushed by (`engines/vibration.md`  #
-#  § 5.11 § 3, § 9)                                                       #
+#  § 5.11, parts 3 and 9)                                                 #
 # --------------------------------------------------------------------- #
 
 #: SIESTA's force-constant displacement, 0.04 Bohr, in Å from CODATA.
@@ -313,24 +313,24 @@ _RAMAN_STEPS = {
         "force_constant_step", False, None, "force_constant_step",
         "the force-constant displacement, 0.02117 Å for each mode's "
         "most-moving atom"),
-    "half a zero-point width": (
+    "half a zero-point amplitude": (
         "zero_point_fraction", False, 0.5, "zero_point_fraction",
-        "half of each mode's zero-point width"),
+        "half of each mode's zero-point amplitude"),
     "an imaginary mode under the zero-point rule": (
         "zero_point_fraction", True, 0.5, "force_constant_step",
-        "half of each mode's zero-point width (mode 1, imaginary, with no "
-        "zero-point width: the force-constant displacement, 0.02117 Å for "
+        "half of each mode's zero-point amplitude (mode 1, imaginary, with no "
+        "zero-point amplitude: the force-constant displacement, 0.02117 Å for "
         "each mode's most-moving atom)"),
 }
 
 
 @pytest.mark.parametrize("row", list(_RAMAN_STEPS))
 def test_each_modes_raman_step_is_its_rules_closed_form(row):
-    """§ 5.11 § 3: under ``force_constant_step`` ``dQ = delta / max_A |L_A|``
-    -- the atom that moves most moved ``delta``, here each hydrogen's
+    """§ 5.11, part 3: under ``force_constant_step`` ``dQ = delta / max_A
+    |L_A|`` -- the atom that moves most moved ``delta``, here each hydrogen's
     ``|L| = 1/sqrt(2 m)``; under ``zero_point_fraction`` ``dQ = f Q_zp`` at
     the mode's own frequency, ``Q_zp = sqrt(hbar / 2 omega)`` from CODATA;
-    an imaginary mode, which has no zero-point width, takes ``delta /
+    an imaginary mode, which has no zero-point amplitude, takes ``delta /
     max_A |L_A|`` -- the rule each mode took returned beside its step, and
     the step's words naming the imaginary mode.  THE SILENT FAILURE: an
     imaginary mode pushed by a width it has not got -- its |frequency|'s --
@@ -350,29 +350,68 @@ def test_each_modes_raman_step_is_its_rules_closed_form(row):
         imaginary_modes=[1] if imaginary else []) == words
 
 
+#: A row per step that is no rule's: the rule asked, its fraction, and the
+#: words both doors refuse it in (§ 5.11, part 9).
+_RAMAN_STEPS_REFUSED = {
+    "a rule that is not one": (
+        "half_a_width", 0.5,
+        "the Raman step is one of force_constant_step, zero_point_fraction, "
+        "not 'half_a_width'"),
+    "the zero-point rule with no fraction": (
+        "zero_point_fraction", None,
+        "the Raman step 'zero_point_fraction' takes a zero-point fraction "
+        "above 0, not None"),
+    "the zero-point rule at a fraction of 0": (
+        "zero_point_fraction", 0.0,
+        "the Raman step 'zero_point_fraction' takes a zero-point fraction "
+        "above 0, not 0.0"),
+}
+
+
+@pytest.mark.parametrize("row", list(_RAMAN_STEPS_REFUSED))
+def test_a_raman_step_that_is_no_rules_is_refused_by_both_its_doors(row):
+    """§ 5.11, part 9: a rule not one of the two, or the zero-point rule
+    without a fraction above 0, is refused by name -- by the step's push
+    (`raman_step_q`) and by its words (`raman_step_words`), in the same
+    words.  THE SILENT FAILURE: a step no rule takes said as the
+    force-constant displacement, or a bare TypeError for a fraction left
+    out."""
+    rule, fraction, words = _RAMAN_STEPS_REFUSED[row]
+    mode = h2_mode()
+    with pytest.raises(ValueError) as pushed:
+        V.raman_step_q(rule, mode.eigenvector_canonical_per_amu12,
+                       delta_ang=DELTA_FC_ANG,
+                       frequency_cm1=mode.frequency_cm1,
+                       has_imag=mode.has_imag, zero_point_fraction=fraction)
+    with pytest.raises(ValueError) as said:
+        V.raman_step_words(rule, delta_ang=DELTA_FC_ANG,
+                           zero_point_fraction=fraction)
+    assert (str(pushed.value), str(said.value)) == (words, words)
+
+
 #: A row per step and pick: the rule, its fraction, the modes *Raman for*
 #: picked (1 the imaginary one, 2 H2's stretch), and the picked modes the
 #: rule could not take.
 _STEP_NOT_TAKEN = {
     "the force-constant step, the imaginary mode picked": (
         "force_constant_step", None, [1, 2], []),
-    "half a zero-point width, the imaginary mode picked": (
+    "half a zero-point amplitude, the imaginary mode picked": (
         "zero_point_fraction", 0.5, [1, 2], [1]),
-    "half a zero-point width, the imaginary mode not picked": (
+    "half a zero-point amplitude, the imaginary mode not picked": (
         "zero_point_fraction", 0.5, [2], []),
 }
 
 
 @pytest.mark.parametrize("row", list(_STEP_NOT_TAKEN))
 def test_the_modes_the_step_could_not_take_are_the_imaginary_picked_ones(row):
-    """§ 5.11 § 3: the picked modes the Raman step's rule could not take --
+    """§ 5.11, part 3: the picked modes the Raman step's rule could not take --
     under ``zero_point_fraction`` an imaginary mode, which has no zero-point
-    width and takes the force-constant displacement; under
+    amplitude and takes the force-constant displacement; under
     ``force_constant_step`` none -- read from a result's optical citation
     and its modes (`vibration.modes_the_step_could_not_take`), the list the
     run's Methods sentence and the Raman view name.  THE SILENT FAILURE: a
     Methods paragraph or a view saying every picked mode was pushed by half
-    its zero-point width while the imaginary one took the force constants'
+    its zero-point amplitude while the imaginary one took the force constants'
     displacement."""
     from molbuilder.spectra.results import ModeData
     rule, fraction, picked, expected = _STEP_NOT_TAKEN[row]
@@ -390,7 +429,7 @@ def test_the_modes_the_step_could_not_take_are_the_imaginary_picked_ones(row):
 
 # --------------------------------------------------------------------- #
 #  The imaginary flag, and a derivative projected onto a mode            #
-#  (`engines/vibration.md` § 6.11 § 2)                                   #
+#  (`engines/vibration.md` § 6.11, part 2)                               #
 # --------------------------------------------------------------------- #
 
 #: A mass-weighted Hessian eigenvalue in Eh/(bohr^2 amu) -- 2e-5 is about
@@ -403,8 +442,8 @@ def test_the_modes_the_step_could_not_take_are_the_imaginary_picked_ones(row):
     ids=["negative", "zero", "positive"])
 def test_a_mode_is_imaginary_where_its_curvature_is_negative(eigenvalue,
                                                              imaginary):
-    """§ 6.11 § 2: a mode is imaginary where its wavenumber is negative, the
-    sign every route carries it in from the mass-weighted Hessian's
+    """§ 6.11, part 2: a mode is imaginary where its wavenumber is negative,
+    the sign every route carries it in from the mass-weighted Hessian's
     eigenvalue -- the road's own conversion here (`frequencies_cm1`), as
     both engines take it.  THE SILENT FAILURE: an engine's flag read
     otherwise than its sign -- a saddle's mode taken as real, its zero-point
@@ -461,7 +500,7 @@ _PROJECTIONS = {
 
 @pytest.mark.parametrize("case", list(_PROJECTIONS))
 def test_a_derivatives_change_along_a_mode_is_its_projection(case):
-    """§ 6.11 § 2: ``dX/dQ = sum_k (dX/dR_k) . L_k`` over the canonical
+    """§ 6.11, part 2: ``dX/dQ = sum_k (dX/dR_k) . L_k`` over the canonical
     rows -- on CO's stretch along no axis, against the closed form on paper,
     ``kappa/sqrt(mu)``, ``-(q/sqrt(mu)) e``, ``(alpha'/sqrt(mu)) e e^T`` --
     the bond's polarizability whole, its turn in the derivative and none
@@ -604,7 +643,7 @@ def test_each_states_distribution_is_its_closed_form(chain, x, expected):
     mode at 0 K -- by the generic tools alone (`engines/vibration-frames.md`
     § 9.1): the chain placed on the oscillator, its distribution in ``x``
     put in ``Q`` by the zero-point amplitude.  THE SILENT FAILURE: a
-    classical mode given the zero-point width."""
+    classical mode given the zero-point amplitude."""
     s = dist.of_state(chain.on(Oscillator(4400.0))).scaled(Q_ZP_4400)
     assert s.cdf(x) == pytest.approx(expected, rel=1e-7, abs=1e-12)
 
@@ -673,7 +712,7 @@ def test_n_quantas_frames_are_the_gauss_rule_of_its_own_density(n, nodes):
 
 # --------------------------------------------------------------------- #
 #  A chain or a distribution bound to a mode -- every temperature        #
-#  explicit (`engines/vibration-frames.md` § 2; § 6.11 § 9 item 6)       #
+#  explicit (`engines/vibration-frames.md` § 2; § 6.11, part 9, item 6)  #
 # --------------------------------------------------------------------- #
 
 def _imaginary_h2() -> V.Mode:
@@ -738,8 +777,8 @@ _BINDINGS = {
 
 @pytest.mark.parametrize("case", list(_BINDINGS))
 def test_a_chain_or_a_distribution_bound_to_a_mode(case):
-    """`engines/vibration-frames.md` § 2 (the user's rule, § 6.11 § 9 item
-    6): a chain is placed on the mode's oscillator -- an open start taking
+    """`engines/vibration-frames.md` § 2 (the user's rule, § 6.11, part 9,
+    item 6): a chain is placed on the mode's oscillator -- an open start taking
     the vibration record's temperature, said in ``temperature_from`` and
     after its start in the words (*thermal at 300 K (0.621 mean quanta), the
     record's temperature; one quantum added*), a chain naming its own
@@ -848,14 +887,45 @@ def test_the_bound_distribution_is_the_generic_one_in_q(case):
 
 
 def test_an_imaginary_mode_has_moves_and_no_harmonic_width():
-    """§ 2b.1: an imaginary mode has no zero-point width -- a coordinate
-    given still moves its atoms; a width of it is refused (its binding,
-    `test_a_binding_that_is_none_is_refused_by_name`)."""
+    """§ 2b.1: an imaginary mode has no zero-point amplitude -- a coordinate
+    given still moves its atoms; a count of zero-point amplitudes of it is
+    refused (`test_a_coordinate_a_mode_cannot_take_is_refused_by_name`; its
+    binding, `test_a_binding_that_is_none_is_refused_by_name`)."""
     mode = _imaginary_h2()
     assert mode.zero_point_amplitude_amu12_ang is None
     assert mode.coordinate(mode.displacement(0.05)) == pytest.approx(0.05)
-    with pytest.raises(ValueError, match="imaginary"):
-        mode.displacement(zero_point_widths=1.0)
+
+
+#: A row per coordinate a mode's moves cannot take (§ 2b.2): the mode, what
+#: is given, and the words its two doors refuse it in.
+_COORDINATES_REFUSED = {
+    "neither the coordinate nor a count of zero-point amplitudes": (
+        h2_mode, {},
+        "give the coordinate q (amu^1/2.Å) or zero_point_amplitudes, one of "
+        "the two"),
+    "both the coordinate and a count of zero-point amplitudes": (
+        h2_mode, {"q": 0.05, "zero_point_amplitudes": 1.0},
+        "give the coordinate q (amu^1/2.Å) or zero_point_amplitudes, one of "
+        "the two"),
+    "a count of zero-point amplitudes of an imaginary mode": (
+        _imaginary_h2, {"zero_point_amplitudes": 1.0},
+        "mode 1 is imaginary: it has no zero-point amplitude"),
+}
+
+
+@pytest.mark.parametrize("door", ["displacement", "displaced"])
+@pytest.mark.parametrize("row", list(_COORDINATES_REFUSED))
+def test_a_coordinate_a_mode_cannot_take_is_refused_by_name(row, door):
+    """§ 2b.2: a mode's atom moves (`Mode.displacement`) and its displaced
+    geometry (`Mode.displaced`) take the coordinate ``q`` or a count of
+    zero-point amplitudes, one of the two -- neither or both refused naming
+    the two, and a count of an imaginary mode's, which has none, refused
+    naming the mode.  THE SILENT FAILURE: a refusal naming a keyword the
+    call no longer takes."""
+    make, given, words = _COORDINATES_REFUSED[row]
+    with pytest.raises(ValueError) as refused:
+        getattr(make(), door)(**given)
+    assert str(refused.value) == words
 
 
 def test_a_frames_geometries_are_each_atom_at_r_plus_q_l():
@@ -889,7 +959,7 @@ def test_a_thousand_quanta_keep_the_oscillators_moments():
 
 
 def test_a_held_atom_stays_still_and_adds_nothing_to_its_elements_share():
-    """§ 2b.2, § 6.11 § 3, § 6.3: a mode over two free hydrogens beside a
+    """§ 2b.2, § 6.11, part 3, § 6.3: a mode over two free hydrogens beside a
     held gold -- the record's rows the free atoms', its zero-point field
     ``Q_zp`` times them; every answer over every atom keeps the gold where
     it is: its r.m.s. move 0 and each hydrogen's ``sigma |L_H|``, every frame
@@ -1245,11 +1315,11 @@ def test_a_motions_background_is_bound_to_every_real_mode():
 
 
 def test_a_vibrations_geometry_and_its_frequencies_scaled():
-    """`engines/vibration-frames.md` § 1, § 3.2: a geometry for coordinates
-    the person gives, ``R^0 + sum_k Q_k L_k``, modes by number; every
-    frequency scaled at once, each pattern kept, the result's own frequency
-    kept beside it, ``Q_zp`` from the new one; a mode the result does not
-    have refused by name.  THE SILENT FAILURE: a scaled set's frames placed
+    """`engines/vibration.md` § 6.11, part 6, `engines/vibration-frames.md`
+    § 3.2: a geometry for coordinates the person gives, ``R^0 + sum_k Q_k
+    L_k``, modes by number; every frequency scaled at once, each pattern
+    kept, the result's own frequency kept beside it, ``Q_zp`` from the new
+    one; a mode the result does not have refused by name.  THE SILENT FAILURE: a scaled set's frames placed
     for the result's frequency while saying the scaled one."""
     v = _model_vibration()
     l2 = v.mode(2).eigenvector_canonical_over_atoms_per_amu12
@@ -1604,8 +1674,8 @@ def _weights_in_the_sets_order(middle_first):
 @pytest.mark.parametrize("nodes", [3, 5, 7])
 def test_the_probes_nodes_are_its_thermal_states_gauss_hermite_rule(nodes,
                                                                     nu):
-    """`engines/vibration.md` § 6.11 § 4: the probe computes at the nodes of
-    the mode's thermal state at the probe's temperature -- three by default,
+    """`engines/vibration.md` § 6.11, part 4: the probe computes at the nodes
+    of the mode's thermal state at the probe's temperature -- three by default,
     0 and +-sqrt(3) sigma(T), weights 2/3, 1/6, 1/6; five or seven as science
     § 5.1's table states them -- in the set's order, sigma from CODATA; an
     imaginary mode at the width |omega| gives.  The counts offered are the
@@ -1629,8 +1699,8 @@ def test_the_probes_nodes_are_its_thermal_states_gauss_hermite_rule(nodes,
 
 def _probed(mode, energies_of, *, nodes=3, temperature_k=300.0,
             scf_of=None, matches=None, failed=(), noise=1e-5, homo=0):
-    """``mode`` probed as the deck records it (`engines/vibration.md` § 6.11
-    § 4): at the nodes of its thermal state, each node's orbital window the
+    """``mode`` probed as the deck records it (`engines/vibration.md` § 6.11,
+    part 4): at the nodes of its thermal state, each node's orbital window the
     response ``energies_of(Q)`` and its SCF energy ``scf_of(Q)``, a node in
     ``failed`` recorded as failed -- its rows null -- and each orbital its
     own partner unless ``matches`` says otherwise; the record's derived
@@ -1661,7 +1731,7 @@ def _poly(*coefficients):
 
 
 def test_the_probes_average_slope_coupling_and_huang_rhys_are_the_closed_forms():
-    """§ 6.11 § 4's table on a response polynomial: the average over the
+    """§ 6.11, part 4's table on a response polynomial: the average over the
     state is exact through degree 5 for three nodes, ``a0 + a2 sigma^2 + 3
     a4 sigma^4``, its shift that less ``a0``; the slope is a central
     difference whose error is ``eps''' Q+^2 / 6``; ``g`` the slope times
@@ -1688,7 +1758,7 @@ def test_the_probes_average_slope_coupling_and_huang_rhys_are_the_closed_forms()
 
 
 def test_the_probes_harmonicity_reads_a_quartic_term():
-    """§ 6.11 § 4: the harmonicity ``(sum_j w_j E_j - E_0) / (omega^2
+    """§ 6.11, part 4: the harmonicity ``(sum_j w_j E_j - E_0) / (omega^2
     sigma^2 / 2)`` is 1 on a harmonic energy and ``1 + kappa_4 sigma^2 / 4
     omega^2`` on ``E = omega^2 Q^2 / 2 + kappa_4 Q^4 / 24``, three nodes
     exact; omega^2 = hbar omega / 2 Q_zp^2 from CODATA.  THE SILENT FAILURE:
@@ -1709,15 +1779,15 @@ def test_the_probes_harmonicity_reads_a_quartic_term():
 
 
 def test_the_probes_marks_and_the_even_share_below_the_noise():
-    """§ 6.11 § 4, the marks: an orbital within the SCF's noise of a
+    """§ 6.11, part 4, the marks: an orbital within the SCF's noise of a
     neighbour at equilibrium is `degenerate`, one whose partner across the
     geometries is another orbital `reordered` -- each with its slope,
-    coupling, Huang-Rhys factor and even share null; one whose two outer
-    sides differ by no more than the noise is `noise`, its even share null
-    and its slope stated; else the even share is ``|e+ + e- - 2 e0| / |e+ -
-    e-|``.  THE SILENT FAILURE: water's antisymmetric stretch, whose two
-    sides differ by some 10^-8 Eh, read as an even share of tens of
-    thousands."""
+    coupling, Huang-Rhys factor and even part's share null; one whose two
+    outer sides differ by no more than the noise is `noise`, its even part's
+    share null and its slope stated; else the even part's share is ``|e+ +
+    e- - 2 e0| / |e+ - e-|``.  THE SILENT FAILURE: water's antisymmetric
+    stretch, whose two sides differ by some 10^-8 Eh, read as an even part's
+    share of tens of thousands."""
     mode = h2_mode(4400.0)
     noise = 1e-5
     q_plus = math.sqrt(3) * _sigma_codata(4400.0, 300.0)
@@ -1743,7 +1813,7 @@ def test_the_probes_marks_and_the_even_share_below_the_noise():
 
 
 def test_a_marked_levels_shift_is_blank_in_the_views_and_kept_in_the_record():
-    """§ 6.11 § 4, the marks (the user, 2026-11-27: *"Blank in views, keep
+    """§ 6.11, part 4, the marks (the user, 2026-11-27: *"Blank in views, keep
     record"*): beside `degenerate` or `reordered` the window's energies at a
     node are not one level's, so the views leave its average and shift
     blank, and the gap's shift beside a marked HOMO or LUMO, as they leave
@@ -1775,7 +1845,7 @@ def test_a_marked_levels_shift_is_blank_in_the_views_and_kept_in_the_record():
 
 
 def test_an_imaginary_mode_is_probed_at_the_width_its_magnitude_gives():
-    """§ 6.11 § 4: an imaginary mode the selection includes is probed at
+    """§ 6.11, part 4: an imaginary mode the selection includes is probed at
     the width ``|omega|`` gives, said; its slope is stated, and its
     coupling, Huang-Rhys factor and harmonicity are null -- it has no
     harmonic width or energy.  THE SILENT FAILURE: a coupling of a mode
@@ -1792,7 +1862,7 @@ def test_an_imaginary_mode_is_probed_at_the_width_its_magnitude_gives():
 
 
 def test_the_probe_re_weighted_to_another_temperature():
-    """§ 6.11 § 4, § 9 item 6: the node energies re-weighted for the
+    """§ 6.11, part 4 and part 9, item 6: the node energies re-weighted for the
     thermal state at another temperature by the toolkit's rule for frames
     placed elsewhere -- three nodes reproduce its ``<Q^2>``, so a quadratic
     response's average is ``a0 + a2 sigma(T)^2`` exactly -- saying the share
@@ -1816,7 +1886,7 @@ def test_the_probe_re_weighted_to_another_temperature():
 
 
 def test_the_probes_outer_nodes_move_an_atom_as_a_frame_sets_do():
-    """§ 6.11 § 4: the largest atom move at the outer nodes is the
+    """§ 6.11, part 4: the largest atom move at the outer nodes is the
     outermost-move rule's, ``|q_out| max_A |L_A|`` -- three nodes
     ``sqrt(3) sigma(T)`` times the largest atom's row, the same number a
     frame set of the mode's thermal state states.  THE SILENT FAILURE: a
@@ -1833,7 +1903,7 @@ def test_the_probes_outer_nodes_move_an_atom_as_a_frame_sets_do():
 
 
 def test_a_node_whose_scf_failed_leaves_every_number_across_the_nodes_null():
-    """§ 6.11 § 4: a node whose SCF did not converge is recorded with its
+    """§ 6.11, part 4: a node whose SCF did not converge is recorded with its
     rows null, and every number across the nodes -- the average and the
     shift among them -- is null beside it, the node said.  THE SILENT
     FAILURE: an average over two nodes of three read as the state's."""
@@ -1921,7 +1991,7 @@ def test_a_straight_line_across_a_bond_splits_its_change(case):
 
 
 def test_a_bonds_zero_point_width_is_its_first_order_spread_at_rest():
-    """Science § 2b.6: a bond's own zero-point width is ``sqrt(sum_k b_k^2
+    """Science § 2b.6: a bond's own zero-point width is ``sqrt(sum_k s_k^2
     Q_zp,k^2)`` over every real mode -- for the hydroxyl's O-H, which only
     the stretch moves to first order, ``Q_zp(stretch) / sqrt(m_H)`` from
     CODATA, whatever the temperature.  THE SILENT FAILURE: a straight-line
@@ -1982,7 +2052,7 @@ def test_a_snapshots_straight_line_stretch_is_its_change_less_every_modes_first_
     """`engines/vibration-frames.md` § 3.3, § 4.1: at each snapshot a
     bond's straight-line stretch is its change less the first-order change
     every mode it
-    moves gives it, ``sum_k b_k q_k`` -- on the hydroxyl, the stretch's
+    moves gives it, ``sum_k s_k q_k`` -- on the hydroxyl, the stretch's
     ``q / sqrt(m_H)`` alone -- and the set says the largest against the
     bond's width, its frame named from 1.  THE SILENT FAILURE: a snapshot's
     stretch counted against one mode, or the worst frame misnamed."""
@@ -2006,7 +2076,7 @@ def test_a_snapshots_straight_line_stretch_is_its_change_less_every_modes_first_
 
 
 def test_the_probes_outer_nodes_state_each_bonds_straight_line_stretch():
-    """`engines/vibration.md` § 6.11 § 4: the probe states each bond's
+    """`engines/vibration.md` § 6.11, part 4: the probe states each bond's
     straight-line stretch at its outer nodes, and in its ``said`` the line
     --
     the sentence where it exceeds the bond's width: on the hydroxyl's turn
@@ -2168,7 +2238,7 @@ def test_the_line_names_the_bond_furthest_past_its_own_width():
 
 # --------------------------------------------------------------------- #
 #  The modes at other masses -- an isotope (`engines/vibration.md`        #
-#  § 6.11 § 6; science `normal-modes.md` § 3.2a)                          #
+#  § 6.11, part 6; science `normal-modes.md` § 3.2a)                      #
 # --------------------------------------------------------------------- #
 
 #: H2's bond (`science/normal-modes.md` § 4b.2, SIESTA's measured .FC), N/m.
@@ -2196,7 +2266,7 @@ _ISOTOPES = {
 
 @pytest.mark.parametrize("row", list(_ISOTOPES))
 def test_an_isotopes_stretch_is_the_two_body_problems_at_its_masses(row):
-    """science `normal-modes.md` § 3.2a, `engines/vibration.md` § 6.11 § 6:
+    """science `normal-modes.md` § 3.2a, `engines/vibration.md` § 6.11, part 6:
     SCIENCE.  H2's bond, its force constant unchanged, at the masses given:
     the stretch at ``sqrt(k / mu')`` from CODATA -- ``sqrt(mu / mu')`` of
     H2's (0.866161 HD, 0.707440 D2, the held one's ``sqrt(m_H / m_D)``) --
@@ -2228,7 +2298,7 @@ def test_an_isotopes_stretch_is_the_two_body_problems_at_its_masses(row):
 
 
 def test_a_held_atoms_mass_enters_no_mode():
-    """`engines/vibration.md` § 6.11 § 6, science `normal-modes.md` § 3.2a
+    """`engines/vibration.md` § 6.11, part 6, science `normal-modes.md` § 3.2a
     consequence 2: the partial Hessian holds a held atom still, so its mass
     is in no mode -- H2 held at atom 0, atom 0 made a D: every mode the
     vibration's own, exactly, its masses and their words saying the D.
@@ -2300,7 +2370,7 @@ def test_an_isotopologues_frequencies_keep_the_teller_redlich_product_rule(
 
 
 #: WHAT `with_masses` REFUSES BY NAME, a row each (`engines/vibration.md`
-#: § 6.11 § 6): the masses given H2, and the words.
+#: § 6.11, part 6): the masses given H2, and the words.
 _REFUSED_MASSES = {
     "masses that are no mapping": (
         [1.008, 2.014], "masses are a mapping {atom index from 0: mass in "
@@ -2318,7 +2388,7 @@ _REFUSED_MASSES = {
 
 @pytest.mark.parametrize("row", list(_REFUSED_MASSES))
 def test_masses_that_are_not_the_vibrations_are_refused_by_name(row):
-    """`engines/vibration.md` § 6.11 § 6: masses that are no mapping, an
+    """`engines/vibration.md` § 6.11, part 6: masses that are no mapping, an
     index that is no atom of the vibration -- no whole number, or past the
     last atom -- and a mass that is not one positive number are refused by
     name, the atom spelled as every message spells one: never a list read
@@ -2334,7 +2404,7 @@ def test_masses_that_are_not_the_vibrations_are_refused_by_name(row):
 
 
 def test_a_result_with_no_force_constants_gives_no_isotope_but_a_held_ones():
-    """`engines/vibration.md` § 6.11 § 6, § 6.1: a vibration whose result
+    """`engines/vibration.md` § 6.11, part 6, § 6.1: a vibration whose result
     stores no force constants -- written before 2.91.0 -- refuses a free
     atom's other mass in the run-again words (the user, 2026-11-28: "Read
     them, isotopes refused"), and keeps its modes, as they are, where only a
@@ -2355,10 +2425,10 @@ def test_a_result_with_no_force_constants_gives_no_isotope_but_a_held_ones():
 
 
 def test_an_atom_given_its_own_mass_again_is_at_the_results_masses():
-    """`engines/vibration.md` § 6.11 § 6, `engines/vibration-frames.md` § 1:
-    "at other masses" is one rule -- a free atom's mass not the result's --
-    so an atom given the mass it has keeps every mode as it is, and an atom
-    given its own mass again, the result's exactly, is not listed: a water
+    """`engines/vibration.md` § 6.11, part 6: "at other masses" is one rule --
+    a free atom's mass not the result's -- so an atom given the mass it has
+    keeps every mode as it is, and an atom given its own mass again, the
+    result's exactly, is not listed: a water
     of springs, a hydrogen given 1.008, and a hydrogen made deuterium and
     then hydrogen again -- the vibration at the result's masses, said
     *standard atomic weights*, its modes the result's (the second
@@ -2387,7 +2457,7 @@ def test_an_atom_given_its_own_mass_again_is_at_the_results_masses():
 
 
 def test_a_result_with_no_modes_yet_gives_no_other_masses():
-    """`engines/vibration.md` § 6.11 § 6: a result that holds no modes yet
+    """`engines/vibration.md` § 6.11, part 6: a result that holds no modes yet
     -- a run between its first write and its force constants, or stopped
     before them -- refuses other masses in words of its own, never the
     "written before 2.91.0" words its empty block would give: a water of
@@ -2404,7 +2474,7 @@ def test_a_result_with_no_modes_yet_gives_no_other_masses():
 
 
 def test_two_calls_at_other_masses_compound():
-    """`engines/vibration.md` § 6.11 § 6: every atom not named keeps the
+    """`engines/vibration.md` § 6.11, part 6: every atom not named keeps the
     mass it has -- an earlier call's among them -- so two calls compound as
     two scales do: a water of springs, one hydrogen deuterium and then the
     other, is D2O, both atoms in its masses and their words.  THE SILENT

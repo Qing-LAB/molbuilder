@@ -665,7 +665,7 @@ def describe_cmd(structure, bundle: str,
         # no strategy: its tiers would grade nothing, the convergence
         # settings the template's own, recommended by the kind
         # (`template.md` § 6.3a) -- a vibration's one stage, `freq`
-        # (`engines/vibration.md` § 2.2, § 5.11 § 1).
+        # (`engines/vibration.md` § 2.2, § 5.11, part 1).
         try:
             own = _rec.on(engine).ladder
         except KindTableError as exc:
@@ -2405,6 +2405,14 @@ def migrate_cmd(bundle: str) -> None:
         click.echo(f"  {line}")
 
 
+def _export_option(name: str) -> str:
+    """AN EXPORT'S ASK AS ITS OPTION IS TYPED -- the row's name with dashes
+    (``laser_nm`` -> ``--laser-nm``, `model/datafiles.md` § 5a): the option
+    the command offers, and how every refusal and note of `jobset export`
+    names it."""
+    return "--" + name.replace("_", "-")
+
+
 def _export_asks(command):
     """EVERY KIND'S EXPORT ASKS AS OPTIONS of ``command``
     (`kind_table.export_asks`, `model/datafiles.md` § 5a) -- a number's an
@@ -2412,7 +2420,7 @@ def _export_asks(command):
     words."""
     from ..kind_table import export_asks
     for row in reversed(export_asks()):
-        flag = "--" + row.name.replace("_", "-")
+        flag = _export_option(row.name)
         command = (click.option(flag, row.name, is_flag=True, default=False,
                                 help=row.words)
                    if row.type == "flag" else
@@ -2436,71 +2444,32 @@ def _export_asks(command):
 @_bundle_option()
 def export_cmd(bundle: str, fmt: str, to: str, **given) -> None:
     """A calculation's results as they stand, written into the folder named,
-    never into the calculation.  A TRANSPORT calculation: every result, its
-    data file ``<label>.transport.nc`` or the same as tables,
-    ``<label>.transport-csv/`` -- from what is already there, no data file
-    read: the points without their DOS by region said; a ladder in progress
-    exports what exists, a point short of done an empty cell.  A VIBRATION calculation: its
-    stage's newest result's data files as they are, its runs' steps and
-    each step's SCF cycles (``<label>.steps.nc``), and with ``--laser-nm``
-    the Raman view at that laser, ``<label>.vibration-netcdf/`` or
-    ``<label>.vibration-csv/``.  An
-    OPTIMIZATION: every step its runs have finished and each step's SCF
-    cycles, its data file ``<label>.optimization.nc`` or the same as
-    tables, ``<label>.optimization-csv/``, the runs with none said.  What is
-    there already under that name is refused before anything is composed,
-    naming it."""
-    from pathlib import Path as _P
-    from ..ncdata import ExportError
-    from ..persist import write_bytes
+    never into the calculation -- the same files a script's
+    `molbuilder.postprocess.export` writes of the calculation's folder (of
+    a vibration, its stage's newest run's).  What each kind's export holds,
+    and what its files are named: model/datafiles.md § 5a.  What each
+    kind's export asks
+    beyond the form is an option below, its words its row's in the kind
+    table.  What is there already under the export's name is refused before
+    anything is composed, naming it; what the export holds without is said,
+    a note line each."""
+    from ..calculation_export import export_into
     from ..units import size_words
-    calc = _calc_of(_P(bundle))
-    base, dest_dir = _P(calc.base).resolve(), _P(to).resolve()
-    if dest_dir == base or base in dest_dir.parents:
-        raise click.ClickException(
-            f"{to} is inside the calculation -- an export is written "
-            f"outside it, its own records untouched; name another folder "
-            f"with --to")
-    # THE KIND'S EXPORT AND WHAT IT ASKS (`kind_table.export_of`,
-    # `export_asks_of`), and its name, known before anything is composed;
-    # each refusal a ValueError, the export's own (`ExportError`) one too.
-    from ..kind_table import export_asks_of, export_of
+    calc = _calc_of(bundle)
+    # THE ONE ROAD TO AN EXPORT ON DISK, the script's too
+    # (`calculation_export.export_into`): each refusal a ValueError, the
+    # export's own (`ExportError`) one too, in the flags' spelling.
     try:
-        module = export_of(calc.task.calculation)
-        asks = export_asks_of(
-            calc.task.calculation, given, fmt=fmt,
-            spell=lambda name: "--" + name.replace("_", "-"),
-            named=_P(calc.base).name)
-        name = module.name_of(calc, fmt, **asks)
+        got = export_into(calc, to, fmt=fmt, given=given,
+                          spell=_export_option)
     except ValueError as exc:
         raise click.ClickException(str(exc)) from None
-    dest = dest_dir / name
-    if dest.exists():
-        raise click.ClickException(
-            f"{dest} is there already -- move it aside, or name another "
-            f"folder with --to; nothing was written")
-    try:
-        got = module.export(calc, fmt, **asks)
-    except ExportError as exc:
-        raise click.ClickException(str(exc)) from None
-    files = got.paths_in(dest_dir)
-    # WRITTEN OUTSIDE THE CALCULATION: an export changes nothing of it, so
-    # its ledger has no line of it.  A group's tables in its own folder.
-    try:
-        for path, data in files.items():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            write_bytes(path, data)
-    except OSError as exc:
-        raise click.ClickException(
-            f"writing {dest} stopped: {exc} -- what is there is not the "
-            f"whole export; remove it and export again") from None
-    size = sum(len(d) for d in files.values())
-    click.echo(f"wrote {dest} ({size_words(size)}"
-               + ("" if got.single else
-                  f", {len(files)} file{'s' if len(files) != 1 else ''}")
+    n = len(got.files)
+    click.echo(f"wrote {got.path} ({size_words(got.size)}"
+               + ("" if got.single else f", {n} file{'s' if n != 1 else ''}")
                + ")")
-    if got.said:
-        click.echo(f"note: {got.said}")
+    for line in got.said:
+        click.echo(f"note: {line}")
 
 
 @jobset_group.command("scratch",

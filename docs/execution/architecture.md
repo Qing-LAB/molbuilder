@@ -185,7 +185,7 @@ assumed is that reach.
 | **3** | **plan & render** | asked-for **+ machine** → a list of jobs, each job's ask, and the text of every file — and the names that plan gives a stage, a job and their files | `job-set.json` · the decks · `.run.sh` · `.sbatch` · `STAGE-PLAN.md` | re-decide a value it was handed |
 | **4** | **layout** | where every file sits; which run feeds which; a run of points — one run whose rung runs once per point, each point in a folder of its own | the folder tree; `run-<n>/`; `prepared-with.json` (through prep's plan) | know about a queue |
 | **5** | **launch** | start one program | `launch/` scripts — and, through floor 1, `run.json` | decide physics |
-| **6** | **observe** | where has it got to — the views a reader is shown, composed over floors 2 and 4 | only `summarize`'s own records — `bench-result.json`, a transport calculation's I–V, a displacement sweep | write anything a run or a prep reads |
+| **6** | **observe** | where has it got to — the views a reader is shown, composed over floors 2 and 4 | only `summarize`'s own records — `bench-result.json`, a transport calculation's I–V, a displacement sweep — and an export, written into a folder outside the calculation (`calculation_export`) | write anything a run or a prep reads |
 | **7** | **surfaces** | asking, and showing | — | work out a name, a folder or a launch, or assemble what a route receives (A12); see below |
 
 **The modules on each floor**, with the entry points other floors call:
@@ -209,7 +209,7 @@ assumed is that reach.
 - **Floor 3 — plan & render.** `calculation` (`open`, `at`, `Calculation.job`) · `resolve` · `jobset/model` (`JobSet.of`, `write`, `validate`, `gpu_request`) · `jobset/naming` (`stage_home`, `job_dir_names`, `stage_refs`, `run_names`, `open_container`) · `jobset/ladder` (`independent`, `inputs_of`, `upstream_of`, `stage_before`, `fresh_stages`) · `jobset/engines` (`engine_seam`) and each engine's seam (`siesta/seam`, `pyscf/seam`) · `jobset/placement` (`placed`, `queue_table`, `launch_refusal`) · `jobset/group` · `jobset/shelves` · `jobset/rung` (`Rung`, `described_rung`, `structure_for`, `citation_of`) and the SIESTA vibration's rung builder (`spectra/siesta_rung`) · `transport/stages` · `describe` (§ 4) · `jobset/plan` · `jobset/commands` · `jobset/sweep_reader` · `siesta/stages` · `pyscf/stages` · `siesta/input` · `pyscf/input` · `script_emit` (`render_deck`, `prepare_deck`) · `runwrap` (`render_wrappers`, `write_run_wrapper`, `render_sbatch`).
 - **Floor 4 — layout.** `jobset/materialize` (`open_run`, `prepare_attempt`, `hand_over`, `gather_into`, `latest_attempt`, `newest_launched`, `runs_launched`, `ever_launched`, `job_folder`, `scratch_in`) · `jobset/continuation` (`continuation_answer`, `usable`, `relaunch`, `point_rows`, `points_state`) · the transport calculation's gather (`transport/gather`: `gather_sources`, `composed_for_prep`) and rung builder (`transport/rung`), on this floor by what they hold — the composed junction and a launched rung's records · `jobset/ready` (`task_state`, `readiness`, `first_launch_takes`, `launched_without`, `regrouped`, `held_by_sequence`) · the transport calculation's reuse of a finished one (`transport/reuse`: the doors `kind_table.REUSE_DOORS` lists, and the writer of an extension, `write_reusing`) and the one way it is described (`transport/describe`: the doors `kind_table.DESCRIBE_DOORS` lists) · `jobset/points` (`points_of`, `point_of`) and each kind's declaration (`transport/points`, `spectra/vibration_points`) · `jobset/prepared_with` (what a stage was prepared with, and what changed since: `values_of`, `changes`).
 - **Floor 5 — launch.** `jobset/submit` (the one sender, `_go`; launch's entry, `plan_launch` and `send_launch`, lives in this module and is a conductor, § 2.2) · `jobset/agreement` (`check_trial_starts_cold`) · `jobset/ask`.
-- **Floor 6 — observe.** `jobset/runstatus` (`jobset_status`, `every_run`, `points_view`, `views_of`, `run_answer`, `render_status`, `render_stage_status`, `job_members`, `run_folders`, `scratch_answer`) · `jobset/summarize` (`run_summarize_jobset`) · `jobset/memory` (`need`, `largest`) · each kind's sum (`transport/sum`, `spectra/vibration_sum`).
+- **Floor 6 — observe.** `jobset/runstatus` (`jobset_status`, `every_run`, `points_view`, `views_of`, `run_answer`, `render_status`, `render_stage_status`, `job_members`, `run_folders`, `scratch_answer`) · `jobset/summarize` (`run_summarize_jobset`) · `jobset/memory` (`need`, `largest`) · each kind's sum (`transport/sum`, `spectra/vibration_sum`) · a calculation's export, the kind's export asked and nothing a run or a prep reads written (`calculation_export`: `asked_export`, the one composition `jobset export`, `postprocess.export` and `GET /api/export` take, A12; `export_into`, written into a folder outside the calculation, for the command and a script).
 - **Floor 7 — surfaces.** `cli` · `jobset/_cli` · `jobs_cli` · `web` · `cli_edge` (the one `click.Group` the command line is made of, `cli`, inside whose edge every group added to it runs, which says a file a command cannot read as a refusal, `GroupSayingFileRefusals`; [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1). The verbs: `molbuilder describe`, `molbuilder jobset {prep, launch, status, summarize, scratch, export, probe, machines, migrate}`, `molbuilder jobs {status, stop}`, and the web blueprints. Each appends its verb's decisions to the ledger, but prep's, launch's and migrate's, whose entries append them.
 
 **What floor 2's run door must never do.** It answers the one folder it is
@@ -555,7 +555,7 @@ One line per fact; the detail is in the linked chapter.
 | the unit a quantity's name carries; the units molbuilder writes, as a name spells each and as a page shows it | `units.unit_of_name` — the longest ending after an underscore, an inverse none; `units.UNITS`, `UNIT_IN_NAME`, `UNIT_ON_A_PAGE`, the columns of one row per unit | 1 | [`model/datafiles.md`](?doc=model/datafiles.md) § 2c |
 | a structure's row in its one form, and its unit said in one place where a row is made | `structure.made_row` — the rule, asked by `Structure.set_customized` and MolView's Info page at Apply (`/api/structure/row`); `with_frames`' frame rows pass the same validator, `structure._customized_row`, which every reader passes too: a row read as written, the same unit beside its name and a text's `1` not kept | 1 | [`model/structure.md`](?doc=model/structure.md) § 2.2d |
 | a unit given in the table's spelling or as a page shows it, as the table spells it | `units.unit_spelled` (`Å` is `angstrom`) | 1 | [`model/datafiles.md`](?doc=model/datafiles.md) § 2c |
-| a size in bytes, in words — a file's, a folder's, free disk, a cap | `units.size_words` — the largest binary unit it reaches, one decimal (`776.4 KiB`, `49.2 GiB`); a memory request is the scheduler's quantity, said in its own terms (`scheduler/quantities`) | 1 | [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 9 |
+| a size in bytes, in words — a file's, a folder's, free disk, a cap | `units.size_words` — the largest binary unit it reaches, one decimal (`776.4 KiB`, `49.2 GiB`); a memory request is the scheduler's quantity, said in its own terms (`scheduler/quantities`) | 1 | [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9 |
 | a length of time, in words | a run's own — its wall time, a loop, the time left, how long since it last wrote — `report_fields.span_words`, the page's `timeSpan` rule in Python (`12s`, `5m`, `6h`); a benchmark's measured times keep the second (`summarize._fmt_duration`, `4m05s`), a measurement compared across trials, not a run's length | 1 | [`model/parse.md`](?doc=model/parse.md) § 2a; [`web/ui-contract.md`](?doc=web/ui-contract.md) § 4 |
 | the order of a structure's atoms, and the way back | the structure's `atom_order`; `transport.sort.sort_by` into an engine's order, `Structure.restored()` back | 1 | [`model/overview.md`](?doc=model/overview.md) § 2.2a |
 | a run's order record | its deck's ATOM-METADATA block, through `runs.declared(run)` | 2 | [`model/overview.md`](?doc=model/overview.md) § 2.2a |
@@ -630,12 +630,18 @@ loads, and a name with no record is refused naming the file and the key.
   own (`validator`, a part);
 - the module that exports its results, where it has one (`export`, a
   module named whole, providing every door `kind_table.EXPORT_DOORS`
-  lists, refused naming a door it lacks as it resolves:
-  `kind_table.export_of`), what that export asks beyond its form
-  (`export_asks`, a typed row each, a flag's with the form it takes and its
-  button's words) and the document that says how to read it (`export_doc`)
-  -- read by `jobset export`, `GET /api/export` and the page's one Export
-  bar ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a);
+  lists, its `export` taking by name the keywords every export takes
+  (`kind_table.EXPORT_KEYWORDS`: the folder it was asked at, and how its
+  caller spells an ask), its `name_of` the folder, and both every ask its
+  rows declare -- refused naming what it lacks as it resolves:
+  `kind_table.export_of`), what that export
+  asks beyond its form (`export_asks`, a typed row each, its fields the
+  ones the data-files chapter lists) and the document that says how to
+  read it (`export_doc`) -- read by the one composition of an export
+  (`calculation_export.asked_export`) for `jobset export`, a script's
+  `postprocess.export` and `GET /api/export`, and by the page's one Export bar
+  ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a, where the rows
+  and their fields are);
 - the results it gives, in the order a person decides them, each a card a form
   of the kind draws ([`engines/template.md`](?doc=engines/template.md) § 6.2a);
 - what its root opens where that is not one of its runs' results

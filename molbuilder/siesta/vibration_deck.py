@@ -37,7 +37,7 @@ from ..parse.engines.siesta_grammar import CHARGE_PARTITIONS
 from .vibration_phases import PHASES
 
 #: THE PARTS A VIBRATION DECK IS, one per phase of the run
-#: (`vibration_phases.PHASES`, `engines/vibration.md` § 5.11 § 4) -- what
+#: (`vibration_phases.PHASES`, `engines/vibration.md` § 5.11, part 4) -- what
 #: `spec_for(part=)` renders; each spelled once, the phases table's.
 RELAX_PART, FC_PART, OPTICAL_PART = (p.part for p in PHASES)
 PARTS = tuple(p.part for p in PHASES)
@@ -46,7 +46,7 @@ PARTS = tuple(p.part for p in PHASES)
 def optical_facts(cfg, mesh) -> dict:
     """What the optical call derives, worked out when the SPEC is built
     (`script-preparation.md` § 4.2, *The membership rule*;
-    `engines/vibration.md` § 5.11 § 9): the
+    `engines/vibration.md` § 5.11, part 9): the
     light's direction as the item states it, and the k-point mesh the
     optical sum runs over -- the item's, or the stage's own k-point grid
     (``mesh``, `kmesh.mesh_for`) when none is set: for a molecule Γ
@@ -71,8 +71,8 @@ def optical_block(struct: Structure, cfg, derived: dict) -> str:
     """The optical single point -- structural text, like the force-constant
     block: a single point (no atom moves), the optical calculation on, the
     field's polarization and direction, the mesh the sum runs over
-    (`engines/vibration.md` § 5.11 § 4, § 9; SIESTA 5.4.2 manual, *Optical
-    properties*).  ``Optical.Broaden``, ``Optical.Energy.Maximum`` and
+    (`engines/vibration.md` § 5.11, parts 4 and 9; SIESTA 5.4.2 manual,
+    *Optical properties*).  ``Optical.Broaden``, ``Optical.Energy.Maximum`` and
     ``Optical.NumberOfBands`` are items and reach the deck through the
     syntax door in their own section, with their declaration and note."""
     o = derived["optical"]
@@ -177,7 +177,7 @@ def fc_block(struct: Structure, cfg, derived: dict) -> str:
             "# step after this call judges them with the forces of FC step 0,",
             f"# then writes {compose(cfg.system_label, ROLE_SPECTRA)} at the "
             "run's root",
-            "# (engines/vibration.md 5.5, 5.11 3).",
+            "# (engines/vibration.md § 5.5; § 5.11, part 3).",
             f"# The range is the {f['n_free']} FREE atom(s); the {f['n_held']} held",
             "# atom(s) come first in this deck's numbering because the structure",
             f"# was sorted with the {SORT_HELD_FIRST!r} key -- the order record",
@@ -239,9 +239,9 @@ def start_state_lines(cfg) -> List[str]:
 def stage_science(cfg, derived: dict, part: Optional[str]) -> Optional[str]:
     """The one-line header for a vibration call, in the deck's own units
     (`engine_input.unit_word`) -- `_stage_science`'s job for each part of the
-    run (`engines/vibration.md` § 5.11 § 4): the force-constant run's range,
-    the optical call's light; ``None`` for the relaxation, whose line is the
-    optimisation's, said by `input._stage_science`."""
+    run (`engines/vibration.md` § 5.11, part 4): the force-constant run's
+    range, the optical call's light; ``None`` for the relaxation, whose line is
+    the optimisation's, said by `input._stage_science`."""
     from .engine_input import mesh_words, unit_word
     mesh = mesh_words(cfg)
     if part == FC_PART:

@@ -62,6 +62,11 @@ tests/parse/fixtures/**/*.parse.log
 # their decks, outputs, `.XV`s and the `.psml` without a word -- twice
 # (2026-09-06, 2026-10-04) -- and a fresh clone's tests had nothing to read.
 !tests/fixtures/**
+# And for molbuilder/data/examples/: the runs molbuilder carries in its
+# package for its example notebooks to read (`execution/project-layout.md`
+# § 2.6) -- a SIESTA run's decks among them, which `*.fdf` above would leave
+# out of a commit, and a fresh checkout's notebook with nothing to open.
+!molbuilder/data/examples/**
 
 # 3DNA archive / extracted tree if a user drops it next to the package
 # during local install.  3DNA is distributed under a non-commercial-use

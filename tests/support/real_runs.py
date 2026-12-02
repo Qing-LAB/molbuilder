@@ -72,6 +72,10 @@ repeating along z (:data:`WIRE_H2`), stated relaxed, its force-constant call
 alone -- `test_siesta_vibration_e2e.py`'s ``periodic_h2``.
 
 A run with one thing changed is a copy of it beside it (:func:`copy_of`).
+The runs molbuilder carries for its example notebook -- made down the road
+once, by `tools/make_example_runs.py`, never in a session -- are copied into
+a test's own tree by :func:`carried` (`process/testing.md` § 6, the carried
+runs).
 A module that types a command on such a copy, or makes a run of its own,
 takes the doors these runs are made by: the tree with the engine on the
 road (:func:`on_the_road`, or :func:`road_at` for the tree a run was made
@@ -730,10 +734,10 @@ def bench(tmp_path_factory) -> RealRun:
 CO2_SETTINGS = {"mixing_weight": 0.25, "mesh_cutoff": 150.0}
 
 #: THE OPTICAL PHASE ASKED FOR, on the shared run: Compute Raman, for the
-#: modes above 1000 cm-1 -- the two stretches, modes 3 and 4 of four, 1-based
-#: (`spectra.selection.select_modes`); the bends sit near 281 cm-1 at this
-#: mesh -- the one whose oxygens move apart and the one whose oxygens move
-#: together, so the Raman view can be held to CO2's symmetry; so the run's
+#: modes above 1000 cm-1 -- the two stretches, the symmetric one and the
+#: antisymmetric one, modes 3 and 4 of four, 1-based
+#: (`spectra.selection.select_modes`), so the Raman view can be held to
+#: CO2's symmetry; the bends sit near 281 cm-1 at this mesh, so the run's
 #: optical calls are five, the equilibrium and each mode's two sides; the
 #: optical mesh the one point an isolated molecule's box needs.
 CO2_OPTICAL = {"compute_raman": True, "raman_modes": "range",
@@ -939,6 +943,20 @@ def copy_of(run: RealRun, name: str, alter) -> RealRun:
     return _MADE[bundle]
 
 
+def carried(tree: Path, name: str) -> Path:
+    """THE CARRIED RUN ``name`` (``methanol``, ``CO2``: `engines/vibration-frames.md`
+    § 6.1) COPIED INTO THE PROJECTS
+    TREE ``tree`` as ``P/spectrum/<name>``, as the example notebook copies
+    it -- its calculation's folder returned; the package's own copy never
+    opened for writing.  THE ONE COPIER every test reading a carried run
+    takes."""
+    from molbuilder import data_dir
+    calc = tree / "P" / "spectrum" / name
+    shutil.copytree(data_dir() / "examples" / "vibration-frames-run" / name,
+                    calc)
+    return calc
+
+
 def pyscf(tmp_path_factory, label: str = "H2", **settings) -> RealRun:
     """An H2 optimization on PySCF under ``label`` -- its run
     `01_coarse/run-0/` (:meth:`RealRun.attempt`) -- one thread, the bond
@@ -1028,7 +1046,7 @@ def water_probed(tmp_path_factory) -> RealRun:
     """Free water, infrared on, the per-mode probe on the modes the list names
     -- ``1, 3, 9``, of three: 9 names none (`engines/vibration.md` § 4.8) --
     at three nodes of each mode's thermal state at 300 K, the bend and the
-    antisymmetric stretch, both stiff against kT (§ 6.11 § 4).  Raman's 6N
+    antisymmetric stretch, both stiff against kT (§ 6.11, part 4).  Raman's 6N
     SCFs are not its subject, and Raman is off by default."""
     return water_vibration(
         tmp_path_factory, "probed",

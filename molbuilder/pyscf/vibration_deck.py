@@ -180,10 +180,10 @@ def _vib_constants(cfg, names) -> List[str]:
            # Hessian rules, the harmonic path and the thermochemistry, the
            # structure the result states, the result's writer and its scrub,
            # the mode selector (§ 4.8), the imaginary flag and the
-           # projection onto a mode (§ 6.11 § 2), the probe's rule, its
-           # geometry and its orbitals' match (§ 6.11 § 4), the run's one clock
-           # (`runrecord.stamp`), and the atom index map the result states
-           # (`model/overview.md` § 2.2b).
+           # projection onto a mode (§ 6.11, part 2), the probe's rule, its
+           # geometry and its orbitals' match (§ 6.11, part 4), the run's one
+           # clock (`runrecord.stamp`), and the atom index map the result
+           # states (`model/overview.md` § 2.2b).
            *emit_bundle_imports(
                StructureCodec, MolwatchEmitter, relax, wall_deadline,
                stop_if_past_wall, stamp,
@@ -671,7 +671,8 @@ def vibration_spec(struct: Structure, cfg, *, names) -> "_sc.DeckSpec":
         # two decks cannot drift about either text; the code both call
         # is imported from mb_pyscf.pyz at the top (_vib_constants).
         # THE RUN'S STRUCTURE AS ITS SIDECAR, in every vibration deck: the
-        # result states its structure from it (engines/vibration.md 6.10.1).
+        # result states its structure from it (engines/vibration.md § 6.10,
+        # part 1).
         from .input import _sidecar_for, emit_sidecar_constant
         out += emit_sidecar_constant(_sidecar_for(struct))
         if getattr(cfg, "save_initial_xyz", False) or getattr(
@@ -684,7 +685,7 @@ def vibration_spec(struct: Structure, cfg, *, names) -> "_sc.DeckSpec":
         # configures -- every mf here is built through it -- once per run:
         # the progress log states them as the optimization deck's does, and
         # the probe's record states the tolerances its noise is read
-        # against (`engines/vibration.md` § 6.11 § 4).
+        # against (`engines/vibration.md` § 6.11, part 4).
         from .input import _emit_molwatch_emitter, emit_scf_criteria_readback
         # The solver asked is THIS run's class (`layout.scf_class`).
         from .layout import scf_module

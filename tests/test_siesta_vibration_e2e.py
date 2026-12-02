@@ -40,15 +40,15 @@ optical calls after it; ticked, the run is the `fc` call alone, at the
 geometry as given -- then a displacement sweep (§ 5.9), on the unticked
 calculation; and the unticked run stopped by the person once its force
 constants and its first optical call ended, then launched again warm
-(§ 5.11 § 6), on a copy of it -- and, on another copy, launched again warm
+(§ 5.11, part 6), on a copy of it -- and, on another copy, launched again warm
 under a wall already passed, each optical call it runs failing alike
 (`run-reports.md` § 2.9); on a third copy, launched again cold while a prep
 of another release writes the stage's optical deck again
-(`prepared_again_while_it_goes`, § 5.11 § 2, *A run keeps its files*); and
+(`prepared_again_while_it_goes`, § 5.11, part 2, *A run keeps its files*); and
 the road's H2, one free atom, its one mode's Raman under half of its
-zero-point width (`by_half_its_zero_point_width`, § 5.11 § 3).
+zero-point amplitude (`by_half_its_zero_point_amplitude`, § 5.11, part 3).
 The optical calls' data file is read beside the index and the result
-(§ 5.11 § 8).  The ticked road's result is then opened on the Results tab,
+(§ 5.11, part 8).  The ticked road's result is then opened on the Results tab,
 in a browser.
 
 Needs the ``molbuilder-siesta`` env + conda hook on this machine; skipped
@@ -113,11 +113,11 @@ def unticked(real_co2_vibration, tmp_path_factory):
 
 
 @makes_a_real_run("module", "molbuilder-siesta")
-def by_half_its_zero_point_width(tmp_path_factory):
+def by_half_its_zero_point_amplitude(tmp_path_factory):
     """The road's H2, its one free atom displaced, stated relaxed, on
     `support.real_runs.QUICK`'s mesh and basis, one rank, one thread, its
     one mode's Raman asked under the Raman step *half of each mode's
-    zero-point width* (`engines/vibration.md` § 5.11 § 9): its `fc` call and
+    zero-point amplitude* (`engines/vibration.md` § 5.11, part 9): its `fc` call and
     three optical calls, `freq` prepared and launched."""
     from support.real_runs import QUICK
     from support.road import H2, described, structure_saved
@@ -207,7 +207,7 @@ def _the_run(run, stage: str = "freq", n: int = 0):
 def _the_result(run, stage: str = "freq", n: int = 0):
     """The spectrum the launch left at the run's root -- written by the
     job's own record step, so its run finished only with it
-    (`engines/vibration.md` § 5.11 § 3: the step's failure is the job's) --
+    (`engines/vibration.md` § 5.11, part 3: the step's failure is the job's) --
     the run read through the one status door (:func:`_the_run`), its
     result through the one door for a result on the label
     (`runs.on_label_at`), read by its reader (`sidecars.spectra.parse_spectra_json`, which
@@ -239,7 +239,7 @@ def _index_of(run, stage: str = "freq", n: int = 0) -> dict:
 
 def _the_optical_record(run, computed_in, n: int = 0):
     """THE RAMAN PHASE'S RECORD of run ``n`` of `freq`, and the three records
-    of it agreeing (`engines/vibration.md` § 5.11 § 8, § 6.2): the run's
+    of it agreeing (`engines/vibration.md` § 5.11, part 8, § 6.2): the run's
     data file, at its root -- read by its reader
     (`spectra.optical_data.read_optical_data`) and by `xarray.load_dataset`,
     as a person's script reads it -- lists the index's optical calls in the
@@ -275,7 +275,7 @@ def _the_optical_record(run, computed_in, n: int = 0):
     ds = xarray.load_dataset(path, group="frames")
     assert ds["eps2"].dims == ("frame", "photon_energy_ev", "spin")
     # EACH CHANNEL'S FERMI LEVEL, one a channel, a number for every
-    # finished frame (§ 5.11 § 8: `fermi_level_ev(frame, spin)` -- each
+    # finished frame (§ 5.11, part 8: `fermi_level_ev(frame, spin)` -- each
     # channel's own under Spin.Fix, else the one Ef they share).  THE
     # SILENT FAILURE (2.58.0): frames that recorded no Fermi level -- a
     # fill (NaN) where SIESTA printed one.
@@ -359,7 +359,7 @@ def _common_assertions(d, *, optical: bool):
     # the frequencies are this route's whole answer; the probe was never
     # asked of it (vibration.md § 4.9); Raman is the optical phase's, where
     # it ran -- complete once every optical call ended, its step δ the
-    # force constants' own, the `.FC` header's (§ 6.2; § 5.11 § 3)
+    # force constants' own, the `.FC` header's (§ 6.2; § 5.11, part 3)
     assert d["phase_frequencies"] == "complete"
     assert d["phase_es"] == "not requested"
     assert d["raman_route"] == ("optical" if optical else "none"), d
@@ -404,7 +404,7 @@ def _states_its_charges_and_their_infrared(d):
     changes only as the held carbon's does, the cell neutral: no bend moves
     any, a plane through the axis turning each bend into its own negative,
     while the stretches move charge between the oxygens and the carbon.
-    (How silent the stretch whose oxygens move apart reads depends on the
+    (How silent the symmetric stretch reads depends on the
     mesh, which tells the two oxygens apart -- 0.5 % of the other at this
     test's 150 Ry, 6.5e-8 at 500 Ry, the method's § 7 -- so it is not
     asserted.)
@@ -474,7 +474,7 @@ def _states_its_masses_and_derived_values(d):
     from molbuilder.chemistry import atomic_mass
     from molbuilder.spectra.derived import DERIVED_MODE_KEYS
     eq = d["equilibrium"]
-    # The elements are the structure's (schema 9, § 6.10.1); the masses
+    # The elements are the structure's (schema 9, § 6.10, part 1); the masses
     # stay beside the geometry's energies, every atom's.
     assert eq["masses_amu"] == [atomic_mass(e)
                                 for e in d["structure"]["elements"]], eq
@@ -484,11 +484,11 @@ def _states_its_masses_and_derived_values(d):
         L = np.asarray(m["eigenvector_canonical"])
         assert abs(float((stated[:, None] * L * L).sum()) - 1.0) < 1e-6, m
         # each free atom's share of the motion, m |L|^2 over its sum -- the
-        # sum 1 already, the masses the stated ones (§ 6.11 § 3)
+        # sum 1 already, the masses the stated ones (§ 6.11, part 3)
         assert m["motion_share"] == pytest.approx(
             (stated * (L * L).sum(axis=1)).tolist(), rel=1e-9, abs=1e-15)
     # FROM v15 the modes' thermal block too, at the record's temperature
-    # among the modes' own (§ 6.11 § 3).
+    # among the modes' own (§ 6.11, part 3).
     assert d["thermo"]["temperature_K"] in d["modes_thermal"]["temperature_k"]
 
 
@@ -508,16 +508,16 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
     deck by the run's own plan step -- then the two picked stretches' five
     optical calls, each planned by the `fc` call's record step; the modes come out
     in the user order with the reference forces within the stage's own
-    tolerance (`engines/vibration.md` § 5.11 §§ 1–3, § 5.5); the index
+    tolerance (`engines/vibration.md` § 5.11, parts 1–3, § 5.5); the index
     lists every call with how it ended, the selection as asked and applied,
     and the finish; the relaxation record its step wrote is the one a
     viewer makes of the same output (`model/parse.md` § 4a, § 5b.1); the
     run sent its start, a milestone after the relaxation and after the force
-    constants, each saying its phase's outcome, and its finish (§ 7a,
-    `run-reports.md` § 2.9); and
-    `status` counts the run in its phases' words (§ 7).  Launched again warm
-    with every call done and the result written, a launch has nothing to
-    run and says so, naming `--cold` (§ 6).
+    constants, each saying its phase's outcome, and its finish (§ 5.11,
+    part 7a, `run-reports.md` § 2.9); and
+    `status` counts the run in its phases' words (§ 5.11, part 7).  Launched
+    again warm with every call done and the result written, a launch has
+    nothing to run and says so, naming `--cold` (§ 5.11, part 6).
 
     THE SILENT FAILURE: force constants taken at the input geometry rather
     than the one the relaxation reached -- a spectrum that looks right off
@@ -545,7 +545,7 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
     # the force-constant deck: the oxygens SIESTA's atoms 2 and 3, the
     # carbon held; the run states the held-first order record, read by the
     # run door's reader (I5); and its coordinates are where the relaxation
-    # ended, in that order (§ 5.11 § 3)
+    # ended, in that order (§ 5.11, part 3)
     fc = _deck_of(run.call("freq", FC))
     assert (_said(fc, "MD.TypeOfRun"), _said(fc, "FC.First"),
             _said(fc, "FC.Last")) == (["FC"], ["2"], ["3"])
@@ -558,8 +558,8 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
     fc_file = fc[2].on_label(".FC")
     assert fc_file is not None and fc_file.is_file(), \
         "the force-constant call must leave its .FC"
-    # THE RUN DOOR ON THE RUN'S CALLS (`web/results.md` § 3a; § 5.11 § 1,
-    # § 2): the force-constant call's deck is still its stage's -- the
+    # THE RUN DOOR ON THE RUN'S CALLS (`web/results.md` § 3a; § 5.11, parts 1
+    # and 2): the force-constant call's deck is still its stage's -- the
     # coordinates its job wrote beside it are the run's own, never a change
     # -- so its report is the one prep wrote beside the phase's deck; an
     # optical call runs the deck prep wrote for its phase, `optical/`.
@@ -606,11 +606,12 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
         optical = _deck_of(folder / c.rel)
         assert _said(optical, "OpticalCalculation") == [".true."], c
         assert optical[2].on_label(".EPSIMG") is not None, c
-    # THE RUN REPORTED AS ONE RUN (§ 7a, `run-reports.md` § 2.9): its
-    # start; a milestone at each phase it went on after -- the relaxation,
+    # THE RUN REPORTED AS ONE RUN (§ 5.11, part 7a, `run-reports.md` § 2.9):
+    # its start; a milestone at each phase it went on after -- the relaxation,
     # the force constants; its finish.
     assert notified(run, "freq") == ["start", "milestone", "milestone", "finish"]
-    # THE LAUNCH ENDS WITH THE RESULT: the record step wrote it (§ 5.11 § 3).
+    # THE LAUNCH ENDS WITH THE RESULT: the record step wrote it (§ 5.11,
+    # part 3).
     d = _the_result(run)
     _common_assertions(d, optical=True)
     # THE MAGNITUDES, as `science/vibrational-optical-response.md` measured
@@ -692,7 +693,7 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
     assert said.exit_code != 0 and "a sweep compares two or more" in \
         said.output, said.output
     # LAUNCHED AGAIN with every call done and the finish written: refused,
-    # the cold launch named, and no run opened (§ 5.11 § 6).
+    # the cold launch named, and no run opened (§ 5.11, part 6).
     said = unticked.said["launch freq again"]
     assert said.exit_code != 0 and "--cold" in said.output, said.output
     assert not unticked.attempt("freq", 1).exists(), (
@@ -719,7 +720,7 @@ def _prepared_again_by_another_release(copy, fc) -> str:
 @makes_a_real_run("module", "molbuilder-siesta")
 def prepared_again_while_it_goes(real_co2_vibration, tmp_path_factory):
     """THE STAGE PREPARED AGAIN WHILE ITS RUN GOES (`engines/vibration.md`
-    § 5.11 § 2, *A run keeps its files*): a copy of the shared run's
+    § 5.11, part 2, *A run keeps its files*): a copy of the shared run's
     calculation (`support.real_runs.copy_of`), `freq` launched again cold in
     the background, as a person launches it (`jobset launch`) -- run-1
     relaxes, takes its force constants anew, and its job runs its own
@@ -765,7 +766,7 @@ def prepared_again_while_it_goes(real_co2_vibration, tmp_path_factory):
 
 def test_the_optical_calls_are_filled_from_the_runs_own_copy(
         prepared_again_while_it_goes):
-    """`engines/vibration.md` § 5.11 § 2, *A run keeps its files*: the
+    """`engines/vibration.md` § 5.11, part 2, *A run keeps its files*: the
     force constants' record step opens each optical call from the run's own
     copy of the optical phase's files, never from the stage, which a later
     prep may have written again.  The stage's optical deck written again
@@ -788,8 +789,8 @@ def test_the_optical_calls_are_filled_from_the_runs_own_copy(
 
 def test_a_prep_while_the_run_goes_never_reaches_its_optical_calls(
         prepared_again_while_it_goes):
-    """`engines/vibration.md` § 5.11 § 2, *A run keeps its files* (the user,
-    2026-11-21): the run holds its own copy of the optical phase's files,
+    """`engines/vibration.md` § 5.11, part 2, *A run keeps its files* (the
+    user, 2026-11-21): the run holds its own copy of the optical phase's files,
     so a prep of the stage while the run goes reaches nothing of it.  The
     stage's optical deck written again while run-1 goes
     (:func:`prepared_again_while_it_goes`), and the run's own finish run by
@@ -863,7 +864,7 @@ M_18O = 17.99915961286
 def test_co2s_oxygens_at_18o_divide_every_frequency_by_one_root(
         real_co2_vibration):
     """science `normal-modes.md` § 3.2a consequence 3, `engines/vibration.md`
-    § 4.5, § 6.6, § 6.11 § 6: SCIENCE, end to end.  The road's CO2, its
+    § 4.5, § 6.6, § 6.11, part 6: SCIENCE, end to end.  The road's CO2, its
     carbon held and listed last, so its deck is a held-first cycle of the
     user order (its free oxygens in the same order in both, `engines/
     vibration.md` § 5.2): its result reads -- its modes are the stored
@@ -908,7 +909,7 @@ def periodic_h2(tmp_path_factory):
 
 
 def test_a_periodic_vibration_reads_and_takes_other_masses(periodic_h2):
-    """`engines/vibration.md` § 6.6, § 6.11 § 6, science `normal-modes.md`
+    """`engines/vibration.md` § 6.6, § 6.11, part 6, science `normal-modes.md`
     § 3.1a, § 3.2a: SCIENCE, end to end.  A vibration computed in a cell
     that repeats along z, nothing held: its result reads -- the check on
     read run with the axes the engine computed on and the box (the three
@@ -1064,13 +1065,13 @@ def test_a_vibration_cited_as_a_junction_names_its_frame_sets(
 
 def test_the_optical_calls_are_one_data_file_the_result_cites(
         real_co2_vibration):
-    """THE RAMAN PHASE'S RECORD (`engines/vibration.md` § 5.11 § 8, § 6.2):
+    """THE RAMAN PHASE'S RECORD (`engines/vibration.md` § 5.11, part 8, § 6.2):
     the shared run's five optical calls -- the reference geometry, then each
     picked mode's two sides -- in one data file at the run's root that the
     index and the result agree with (:func:`_the_optical_record`), each
     computed in this run; the light along the optical deck's
     `Optical.Vector`; the selection as asked and applied; and each frame at
-    the geometry the displacement rule gives (§ 5.11 § 3): the reference
+    the geometry the displacement rule gives (§ 5.11, part 3): the reference
     the result's own, in the user order, and each side the reference moved
     by ±δQ along the mode's vector -- zero on the held carbon -- its
     largest atom's move `δ`, the force constants' step.
@@ -1104,7 +1105,7 @@ def test_the_optical_calls_are_one_data_file_the_result_cites(
                            atol=1e-5), (f["mode"], f["side"], move)
         assert np.linalg.norm(move, axis=1).max() == pytest.approx(
             delta, abs=1e-5), move
-    # THE RAMAN STEP STATED (§ 5.11 § 8, § 6.2): the run's, the default --
+    # THE RAMAN STEP STATED (§ 5.11, part 8, § 6.2): the run's, the default --
     # the force-constant displacement -- and the one step of the difference
     # its `.FC` header's.
     assert d["optical"]["step"] == {"rule": "force_constant_step",
@@ -1112,11 +1113,11 @@ def test_the_optical_calls_are_one_data_file_the_result_cites(
     assert d["raman_fd_step_ang"] == pytest.approx(delta)
 
 
-def test_half_a_zero_point_width_pushes_each_frame_as_stated(
-        by_half_its_zero_point_width, tmp_path, monkeypatch):
-    """THE ZERO-POINT STEP TAKEN AS STATED (`engines/vibration.md` § 5.11
-    § 3, § 8, § 10; the user, 2026-11-22 and 2026-11-29): under *half of
-    each mode's zero-point width* the stretch's two optical frames lie at
+def test_half_a_zero_point_amplitude_pushes_each_frame_as_stated(
+        by_half_its_zero_point_amplitude, tmp_path, monkeypatch):
+    """THE ZERO-POINT STEP TAKEN AS STATED (`engines/vibration.md` § 5.11,
+    parts 3, 8 and 10; the user, 2026-11-22 and 2026-11-29): under *half of
+    each mode's zero-point amplitude* the stretch's two optical frames lie at
     the result's geometry moved by dQ = Q_zp / 2 at the mode's own
     frequency -- read back from the frames' positions by the mass-weighted
     projection (`vibration.coordinate_of`) -- the result states the rule and
@@ -1137,7 +1138,7 @@ def test_half_a_zero_point_width_pushes_each_frame_as_stated(
     from molbuilder.spectra.optical_data import read_optical_data
     from molbuilder.spectra.raman import raman_view_of
     from molbuilder.vibration import coordinate_of, largest_move
-    run = by_half_its_zero_point_width
+    run = by_half_its_zero_point_amplitude
     folder = run.attempt("freq")
     result = parse_spectra_json(on_label_at(folder, ROLE_SPECTRA))
     step = {"rule": "zero_point_fraction", "zero_point_fraction": 0.5}
@@ -1160,12 +1161,12 @@ def test_half_a_zero_point_width_pushes_each_frame_as_stated(
     view = raman_view_of(on_label_at(folder, ROLE_SPECTRA),
                          laser_nm=633.0).to_wire()
     assert (view["step"], view["step_words"]) == (
-        step, "half of each mode's zero-point width"), view
+        step, "half of each mode's zero-point amplitude"), view
     assert view["modes"][0]["largest_move_ang"] == pytest.approx(
         q_half * largest_move(mode.eigenvector_canonical), rel=1e-9), view
     # THE RUN'S METHODS PARAGRAPH says the step, in its one wording.
     assert ("along each picked mode, pushed by half of each mode's "
-            "zero-point width.") in result.methods_text, result.methods_text
+            "zero-point amplitude.") in result.methods_text, result.methods_text
     # THE VIEW EXPORTED AT THE LASER (`jobset export`), read back by its
     # reader: the step the frames were pushed by, its rule and fraction.
     from conftest import point_the_one_door_at
@@ -1184,7 +1185,7 @@ def test_half_a_zero_point_width_pushes_each_frame_as_stated(
 
 
 def test_the_zero_point_runs_page_names_its_step_in_one_wording(
-        by_half_its_zero_point_width, page, monkeypatch):
+        by_half_its_zero_point_amplitude, page, monkeypatch):
     """THE ZERO-POINT RUN'S STEP ON ITS PAGE (`web/spectra.md` § 3.3): the
     run summary's Raman line names the route and the step in its one
     wording, as the load door serves it (`raman_step_words`), before a
@@ -1199,7 +1200,7 @@ def test_the_zero_point_runs_page_names_its_step_in_one_wording(
     from support.live_server import serve
     from support.pages import summary_said
     from support.sidebar import result_picked, results_on
-    run = by_half_its_zero_point_width
+    run = by_half_its_zero_point_amplitude
     point_the_one_door_at(run.tree.parent, monkeypatch.setenv)
     attempt = run.attempt("freq")
 
@@ -1212,7 +1213,7 @@ def test_the_zero_point_runs_page_names_its_step_in_one_wording(
         result_picked(page, on_label_at(attempt, ROLE_SPECTRA))
         page.wait_for_selector("#modes-tbody tr", state="attached",
                                timeout=30000)
-        step = "half of each mode's zero-point width"
+        step = "half of each mode's zero-point amplitude"
         assert summary() == (f"{route}, pushed by {step} — type the laser's "
                              f"wavelength — the strength depends on it"), \
             summary()
@@ -1245,12 +1246,12 @@ def _stretches(d):
 
 def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
         real_co2_vibration, web_client, monkeypatch, tmp_path):
-    """THE RAMAN AT A LASER (`engines/vibration.md` § 5.11 § 10, § 14): the
-    load door's view of the shared run at 633 nm, broadened to the run's own
-    width -- **CO2's symmetry**: the held carbon is the molecule's centre of
-    inversion, so the polarizability is the same at +dQ and -dQ of the
-    stretch whose oxygens move together and its strength is ~0, against the
-    one whose oxygens move apart, a band; the script's door
+    """THE RAMAN AT A LASER (`engines/vibration.md` § 5.11, parts 10 and 13):
+    the load door's view of the shared run at 633 nm, broadened to the run's
+    own width -- **CO2's symmetry**: the held carbon is the molecule's centre
+    of inversion, so the polarizability is the same at +dQ and -dQ of the
+    antisymmetric stretch and its strength is ~0, against the
+    symmetric one, a band; the script's door
     (`postprocess.raman_view`) gives the same view, from the result, the
     run's folder or the result's data file.  **The export at that
     laser** through `jobset export`, NetCDF and CSV: the run's two data
@@ -1261,7 +1262,7 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
     the view and the export at a hundredth of the strongest, the together
     stretch -- 5.1e-3 of the other -- inactive, the file and the CSV stating
     the share, the script's view at it the door's; the free atoms' infrared
-    marked at it too, the stretch whose oxygens move apart inactive; a share
+    marked at it too, the symmetric stretch inactive; a share
     named with no laser refused in the export's words.
 
     MUTATIONS THIS MUST FAIL AGAINST: a mode's derivative taken from
@@ -1319,9 +1320,9 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
                                           "sha256": sha256_of(data_file)}
     assert {k: v for k, v in from_nc.items() if k != "derived_from"} == {
         k: v for k, v in view.items() if k != "derived_from"}
-    # THE VERDICT AS THE RULE READS THIS RUN (§ 5.11 § 10; the method's
-    # § 3.2b): at its 150 Ry mesh the two stretches mix, the one whose
-    # oxygens move together keeping 0.5 % of the other -- above a
+    # THE VERDICT AS THE RULE READS THIS RUN (§ 5.11, part 10; the method's
+    # § 3.2b): at its 150 Ry mesh the two stretches mix, the antisymmetric one
+    # keeping 0.5 % of the other -- above a
     # ten-thousandth of the strongest, the cut: both read Raman-active; the
     # widest gap beside it, some 2.3 decades, its middle above a thousandth
     # of the strongest, named too high to be the line between bands and
@@ -1346,7 +1347,7 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
         f"the force-constant displacement, {delta:.4g} Å for each mode's "
         f"most-moving atom"), view["step_words"]
     # THE SHARE IS THE PERSON'S (§ 6.6; the user, 2026-11-30): asked at a
-    # hundredth of the strongest, the stretch whose oxygens move together --
+    # hundredth of the strongest, the antisymmetric stretch --
     # 5.1e-3 of the other at this mesh -- reads inactive, the cut a
     # hundredth of the strongest, its words naming the share, the share said
     # back.
@@ -1370,7 +1371,7 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
     # ...AND THE FREE ATOMS' INFRARED AT IT (§ 5.10 ②; the user, 2026-11-30:
     # each channel's own mark): each mode's mark its strength along z
     # against the share of the strongest, the cut naming the share -- the
-    # stretch whose oxygens move apart, 0.5 % of the other at this mesh,
+    # symmetric stretch, 0.5 % of the other at this mesh,
     # inactive at a hundredth and active at the default.
     marks = {}
     for share, served in ((1e-2, strict), (1e-4, got)):
@@ -1552,17 +1553,18 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
     assert any(line.lstrip().startswith("share") and "the share" in line
                for line in (tables / "README.txt").read_text().splitlines())
     # ...A SHARE NAMED WITH NO LASER, refused in the export's words: the
-    # Raman view's, taken at a laser (§ 5.11 § 10).
+    # Raman view's, taken at a laser (§ 5.11, part 10) -- each ask named as the
+    # command line writes it (`model/datafiles.md` § 5a).
     alone = jobset("export", "--bundle", run.bundle, "--format", "netcdf",
                    "--to", tmp_path / "alone", "--activity-share", 1e-2)
     assert alone.exit_code != 0 and (
-        "activity_share is the Raman view's, taken at a laser -- name the "
-        "laser (laser_nm) too") in alone.output, alone.output
+        "--activity-share is the Raman view's, taken at a laser -- name the "
+        "laser (--laser-nm) too") in alone.output, alone.output
 
 
 def test_the_methods_paragraph_says_the_step_and_the_cut(
         real_co2_vibration, web_client, monkeypatch):
-    """THE METHODS PARAGRAPH (`engines/vibration.md` § 5.11 § 8, § 10;
+    """THE METHODS PARAGRAPH (`engines/vibration.md` § 5.11, parts 8 and 10;
     `web/spectra.md` § 3.3): the run's own says what each picked mode was
     pushed by, in the step's words; with a view shown at 633 nm the load
     door's adds the view's sentence, its step the view's words and its
@@ -1645,8 +1647,8 @@ def test_ticked_the_run_measures_at_the_geometry_as_given(ticked):
 
 
 def test_the_result_keeps_the_structures_notes(ticked):
-    """`engines/vibration.md` § 6.10.1: the result's structure keeps `info`
-    "as the run was given it, on both engines" -- "the input's own run
+    """`engines/vibration.md` § 6.10, part 1: the result's structure keeps
+    `info` "as the run was given it, on both engines" -- "the input's own run
     records stay behind" (the user, 2026-11-18: "Keep them, as PySCF
     does").
 
@@ -1888,7 +1890,7 @@ def test_the_results_tab_shows_a_siesta_vibrations_free_atoms_infrared(
             "not computed on this route"), said["Per-mode orbital energies"]
 
         # A DOT FOR EACH PHASE THE RUN HAS, BY ROUTE (§ 3;
-        # `engines/vibration.md` § 5.11 § 8): no Raman -- no optical calls
+        # `engines/vibration.md` § 5.11, part 8): no Raman -- no optical calls
         # were asked -- and no probe; the infrared complete, its charges
         # stored (`ir_route` `charges`).
         assert _shown(page, '.spectra-phase-dot[data-phase="frequencies"]')
@@ -1936,7 +1938,7 @@ def test_the_results_tab_shows_a_siesta_vibrations_free_atoms_infrared(
 def test_the_ladder_names_each_call_of_the_run_in_its_words(
         real_co2_vibration, page, monkeypatch):
     """**The calculation's ladder, looked at** (`web/results.md` § 2.4, § 2.5
-    *one wording*; `engines/vibration.md` § 5.11 § 7): opened at the
+    *one wording*; `engines/vibration.md` § 5.11, part 7): opened at the
     calculation's root, the Results tab lists every call of the shared run
     under its stage, each row named by its run and by the call in its one
     wording -- *the relaxation*, *the force constants*, *the equilibrium*,
@@ -2033,9 +2035,9 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
     * each IR cell its number in the words the door serves and its mark
       (§ 3), the free atoms' infrared's;
     * the share's box (§ 2.1) greyed at the door's default, then at a
-      hundredth and *Update*: the marks the door's at it -- the stretch
-      whose oxygens move together *inactive* beside its Raman strength, the
-      one whose oxygens move apart beside its infrared one -- the greyed
+      hundredth and *Update*: the marks the door's at it -- the antisymmetric
+      stretch *inactive* beside its Raman strength, the
+      symmetric one beside its infrared one -- the greyed
       text still the default, and the table's CSV each channel's mark under
       a column naming the share;
     * Export as NetCDF hands over one zip holding the run's two data files
@@ -2186,9 +2188,9 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
         assert column(".ir-col") == ir_cells(1e-4)
 
         # THE SHARE'S BOX (§ 2.1): a hundredth of the strongest and Update --
-        # the door's verdicts at it, the stretch whose oxygens move together
-        # now *inactive* beside its Raman strength, the stretch whose oxygens
-        # move apart beside its infrared one -- its 0.5 % of the other along
+        # the door's verdicts at it, the antisymmetric stretch
+        # now *inactive* beside its Raman strength, the symmetric stretch
+        # beside its infrared one -- its 0.5 % of the other along
         # z, active before; the box's greyed text still the door's default,
         # never the share typed.
         page.fill("#activity-share", "0.01")
@@ -2293,7 +2295,7 @@ def test_a_displacement_sweep_compares_every_stages_force_constants(unticked):
 
     half = _deck_of(unticked.call("freq_half", FC))
     assert _said(half, "FC.Displacement")[:1] == ["0.02"]
-    # ONE RELAXATION FOR THE SWEEP (§ 5.9; § 5.11 § 6): `freq_half`'s run
+    # ONE RELAXATION FOR THE SWEEP (§ 5.9; § 5.11, part 6): `freq_half`'s run
     # took `freq`'s `relax` call over and ran none of its own -- its index
     # naming the call that computed it, as its start's record does, and its
     # files named for `freq_half`, so the run door finds its output.
@@ -2506,7 +2508,7 @@ def test_a_sweep_measured_at_two_geometries_is_refused_and_its_way_out_runs(
 @makes_a_real_run("module", "molbuilder-siesta")
 def stopped(real_co2_vibration, tmp_path_factory):
     """THE PERSON STOPS THE RUN ONCE ITS FORCE CONSTANTS AND ITS FIRST
-    OPTICAL CALL ENDED (`engines/vibration.md` § 5.11 § 6): a copy of the
+    OPTICAL CALL ENDED (`engines/vibration.md` § 5.11, part 6): a copy of the
     shared run's calculation (`support.real_runs.copy_of`), `freq` launched
     again cold in the background -- a launch's default (`job-system.md`
     § 6.0) -- so run-1 relaxes and takes its force constants anew; once
@@ -2566,7 +2568,7 @@ def test_launched_again_warm_after_a_stop_runs_only_the_optical_calls(
         stopped_after_fc):
     """LAUNCHED AGAIN WARM after the person stopped the run once its force
     constants and its first optical call ended (`engines/vibration.md`
-    § 5.11 § 6): run-2 takes over, from run-1 -- the run that computed
+    § 5.11, part 6): run-2 takes over, from run-1 -- the run that computed
     them -- the relaxation, the force constants and every optical call
     run-1 finished, each call's `.continued-from` naming run-1's, as
     `jobset status` reads it, and its index entry naming it too, its start
@@ -2783,7 +2785,7 @@ def test_a_failed_part_is_said_at_once_and_once_per_reason(failed_parts):
     # wall* in place of *what a launch again will do*; § 3.5's row *a point
     # of a run of points*: "*this point failed: a launch again takes the
     # run's points done over and* ... runs it again from its start") -- an
-    # optical call runs again (`engines/vibration.md` § 5.11 § 6).
+    # optical call runs again (`engines/vibration.md` § 5.11, part 6).
     # MUTATIONS THIS MUST FAIL AGAINST: the wall line composed without the
     # member flag (a single run's *launch the stage again to continue
     # warm*); an optical call's relaunch said as *continues*.
@@ -2920,7 +2922,7 @@ def fixed_spin_raman(tmp_path_factory):
 
 def test_a_fixed_spin_optical_call_keeps_each_channels_fermi_level(
         fixed_spin_raman):
-    """`engines/vibration.md` § 5.11 § 8 (`fermi_level_ev(frame, spin)`:
+    """`engines/vibration.md` § 5.11, part 8 (`fermi_level_ev(frame, spin)`:
     "each channel's own (Ef_up, Ef_dn) under Spin.Fix, else the one Ef
     they share"): a run whose count SIESTA holds -- O2's triplet, seven
     electrons up and five down -- keeps, for each optical call, the two

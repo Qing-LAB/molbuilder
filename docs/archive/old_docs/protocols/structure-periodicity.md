@@ -253,8 +253,8 @@ flowchart LR
         M["molecule @ origin"] --> E["add electrodes<br/>atoms straddle origin<br/>cell captured + cell_origin = bbox low corner"]
     end
     E -->|viewer| V["box drawn at cell_origin<br/>WRAPS the structure (no jump)"]
-    E -->|render_fdf<br/>(always)| S["atoms translated by −cell_origin<br/>cell @ (0,0,0), atoms in [0,cell)  ✓ SIESTA"]
-    E -->|calibrate (optional last step)| C["bake the shift into stored coords<br/>cell_origin → 0; atoms in [0,cell)"]
+    E -->|"render_fdf<br/>(always)"| S["atoms translated by −cell_origin<br/>cell @ (0,0,0), atoms in [0,cell)  ✓ SIESTA"]
+    E -->|"calibrate (optional last step)"| C["bake the shift into stored coords<br/>cell_origin → 0; atoms in [0,cell)"]
     C --> V2["viewer box @ origin == FDF cell — all frames agree"]
 ```
 

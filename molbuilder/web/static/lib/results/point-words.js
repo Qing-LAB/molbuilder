@@ -4,7 +4,7 @@
  * Contract: docs/web/results.md § 2.5 ("one wording"); a transport point is
  *           a frame and a voltage (docs/engines/transport.md § 2a.9); a
  *           SIESTA vibration's call is its phase, and an optical call its
- *           mode and side (docs/engines/vibration.md § 5.11 § 7).
+ *           mode and side (docs/engines/vibration.md § 5.11, part 7).
  *
  * The UI's own display, so a frame reads as the frame bar counts — through
  * MolView's one translation (`toDisplay`, model/overview.md § 2) — and the

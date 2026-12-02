@@ -1323,7 +1323,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
              door="parse.sidecars.spectra.SpectraSidecarFileParser",
              listed_by="user_index"),
     # THE SAME RESULT AS STRUCTURED DATA, written beside the JSON at every
-    # write by the one writer (`engines/vibration.md` § 6.10.5).
+    # write by the one writer (`engines/vibration.md` § 6.10, part 5).
     Artifact(ROLE_SPECTRA_DATA, "the spectrum as data on its grids -- the "
                             "structure, the modes, the thermochemistry, "
                             "every variable stating itself (NetCDF-4); "
@@ -1334,7 +1334,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
              listed_by="user_index"),
     # A SIESTA VIBRATION'S OPTICAL CALLS AS DATA, rewritten by the run's own
     # record step after each optical call and by its finish
-    # (`engines/vibration.md` § 5.11 § 8): the record of the Raman phase so
+    # (`engines/vibration.md` § 5.11, part 8): the record of the Raman phase so
     # far -- none where the run planned no optical call.
     Artifact(ROLE_OPTICAL, "the optical calls as data on their grids -- each "
                            "frame's eps2 over the photon energies, its mode, "
@@ -1678,7 +1678,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
              door="checkpoint.Repo"),
     # THE COORDINATES OF ONE SIESTA CALL, read by the deck beside it
     # (`%block AtomicCoordinatesAndAtomicSpecies < coordinates.fdf`,
-    # `parse.fdf.read_deck`; `engines/vibration.md` § 5.11 § 4).
+    # `parse.fdf.read_deck`; `engines/vibration.md` § 5.11, part 4).
     Artifact(name=COORDINATES_FILE,
              what="the coordinate rows of one SIESTA call, which the deck "
                   "beside it reads as its AtomicCoordinatesAndAtomicSpecies "
@@ -1697,7 +1697,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
              writer='launch',
              door="runrecord.launch_record"),
     # THE RUN'S NOTIFICATION RECORD -- every event sent for the run, when
-    # (`run-reports.md` § 2.5, § 2.9; `engines/vibration.md` § 5.11 § 7a):
+    # (`run-reports.md` § 2.5, § 2.9; `engines/vibration.md` § 5.11, part 7a):
     # a run of points speaks as one run, its start, milestones, failed parts
     # and finish sent by its points' report steps, and each member monitor's
     # N-hour clock counts from the last event this record holds.

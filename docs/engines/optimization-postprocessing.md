@@ -207,8 +207,8 @@ axis at its fill, `said` saying why, so a rung that died is never read as one th
 was not asked.
 
 ```
-molbuilder jobset export --bundle <calculation> --format netcdf --to <folder>   # <label>.optimization.nc
-molbuilder jobset export --bundle <calculation> --format csv --to <folder>      # <label>.optimization-csv/
+"${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset export --bundle <calculation> --format netcdf --to <folder>   # <label>.optimization.nc
+"${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset export --bundle <calculation> --format csv --to <folder>      # <label>.optimization-csv/
 ```
 
 The Results tab's Export, in its top line, hands over the same files —

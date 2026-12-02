@@ -546,9 +546,10 @@ viewer its modes' CSV, and each chart's own Export its picture
 POSTed `body` where one is given (a chart's drawn data, `POST
 /api/export/chart`, [`results.md`](?doc=web/results.md) § 1.2) — named in its
 Content-Disposition, handed to the person under that name through
-`projects.download` — resolves `{ok: true, said}`, `said` the server's
-sentence beside the file (`X-Molbuilder-Said`) or `""`; or `{ok: false,
-error}` with the route's own refusal, the HTTP status where it said none, or
+`projects.download` — resolves `{ok: true, said}`, `said` what the server
+says beside the file, its `X-Molbuilder-Said` line as sent
+([`model/datafiles.md`](?doc=model/datafiles.md) § 5a), or `""`; or `{ok:
+false, error}` with the route's own refusal, the HTTP status where it said none, or
 why the request failed. A file the route did not name is refused, never
 named by the page. **The one Export bar — `projects.exportBar(path,
 {asks})`** asks it, drawn from the calculation's offer for `path` (`GET
@@ -556,7 +557,7 @@ named by the page. **The one Export bar — `projects.exportBar(path,
 *Export every result as it stands:* — a button for each form, in the words
 it is served with, and beside its form's a button for each flag its kind
 declares (a transport calculation's *NetCDF with DOS per orbital*); the
-server's sentence beside them — what the export holds without — or its
+server's sentences beside them — what the export holds without — or its
 refusal, every button disabled while one runs; and *How to read these in
 Python*, the kind's document. `asks()` — the values the page shows that the
 export takes (`ctx.exportAsks`, [`presenters.md`](?doc=web/presenters.md)

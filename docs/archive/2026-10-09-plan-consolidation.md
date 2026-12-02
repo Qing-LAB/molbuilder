@@ -1234,10 +1234,10 @@ sequenceDiagram
   loop each frame, in file order
     W->>W: 0 V from the seed's density
     W->>W: each next voltage from the previous one (this frame)
-    Note over W: a voltage that fails ends THIS frame's chain;<br/>the walk goes on to the next frame
+    Note over W: a voltage that fails ends THIS frame's chain#59;<br/>the walk goes on to the next frame
   end
   P->>J: status  →  "k of N points done (F frames × V voltages)"
-  P->>J: prep / launch the transmission  (every point independent; goes on past a failure)
+  P->>J: prep / launch the transmission  (every point independent#59; goes on past a failure)
   P->>J: summarize task  →  the record
 ```
 

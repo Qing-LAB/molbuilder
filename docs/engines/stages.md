@@ -913,8 +913,8 @@ checked by `formula` and `atoms` alone. **A calculation described before
 structure it keeps is a pair of a version this molbuilder does not read
 ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2),
 said as *this calculation was described before 2026-11-04: the copy of its
-structure it keeps, X.source.xyz, does not read -- its sidecar is version
-N, saved before 2026-11-04, and this molbuilder reads version M alone.
+structure it keeps, X.source.xyz, does not read -- its .molstruct.json is
+version N, saved before 2026-11-04, and this molbuilder reads version M alone.
 Describe it again from the structure it was made from* (N the file's
 version, M `sidecars/molstruct.SCHEMA_VERSION`)
 (`jobset.rung.structure_for`; [`execution/job-system.md`](?doc=execution/job-system.md)

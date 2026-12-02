@@ -16,10 +16,18 @@ ROLE    ``parse`` -- an engine's file, a run's file → its result (the
         ``read_optical_data`` -- the data files a calculation writes, each
         with its atom index map, and ``read_steps_data`` -- an exported
         calculation's runs and their steps -- ``read_raman_data`` -- an exported Raman view;
-        ``read_chart_data`` -- what one chart drew, its own Export's file; ``infrared_view`` -- the free atoms' infrared from a
-        SIESTA vibration result's charges (`spectra.infrared`);
+        ``read_chart_data`` -- what one chart drew, its own Export's file;
+        ``export`` -- a calculation's results written into a folder outside
+        it, as `molbuilder jobset export` writes them
+        (`calculation_export.export_into`); ``infrared_view`` -- a
+        vibration's infrared, as the spectrum viewer asks it: a SIESTA
+        result's free atoms from their charges, a PySCF result's whole
+        system from the dipole change it stored (`spectra.infrared`);
         ``raman_view`` -- a SIESTA vibration's Raman at a laser, from its
-        optical calls (`spectra.raman`); ``activity_classes`` -- each mode's
+        optical calls (`spectra.raman`); ``RAMAN_STEPS``, ``raman_step_q``,
+        ``raman_step_words`` -- SIESTA's Raman step: its two rules, each
+        mode's push by a rule, and the step in its one wording
+        (`vibration`); ``activity_classes`` -- each mode's
         marks and class from the rows a result states, at a share
         (`spectra.derived`, the load door's); ``pdos`` -- a transport point's PDOS
         of a mixed selection from its data file and digests, summed as the
@@ -83,6 +91,7 @@ from .projects import (list_projects, list_structures, list_topics,
                        project_dir, projects_root, structure_dir, topic_dir)
 from .runs import RunStepsError
 from .spectra.derived import activity_classes
+from .vibration import RAMAN_STEPS, raman_step_q, raman_step_words
 
 
 def parse(path, **kwargs):
@@ -197,7 +206,7 @@ def read_spectra_data(path) -> Dict[str, Any]:
     """A vibration result's data file, ``<label>.spectra.nc``, back as the
     payload its JSON holds (`spectra.datafile.read_spectra_data`) and
     ``atom_index_map`` -- its atoms listed by user index
-    (`engines/vibration.md` § 6.10.5)."""
+    (`engines/vibration.md` § 6.10, part 5)."""
     from .spectra.datafile import read_spectra_data as _read
     return {**_read(path), MAP_KEY: atom_index_map(path)}
 
@@ -208,7 +217,7 @@ def read_optical_data(path) -> Dict[str, Any]:
     read_optical_data`): each frame's eps2 over the photon energies and
     spin, its state, mode and side, the optical deck's settings and text,
     the reference structure -- and ``atom_index_map``, its atoms listed by
-    user index (`engines/vibration.md` § 5.11 § 8)."""
+    user index (`engines/vibration.md` § 5.11, part 8)."""
     from .spectra.optical_data import read_optical_data as _read
     return {**_read(path), MAP_KEY: atom_index_map(path)}
 
@@ -243,7 +252,7 @@ def read_raman_data(path) -> Dict[str, Any]:
     mode's row, the cut each verdict was given by with the widest gap
     beside it (``cut``), and whether the strengths hold a band and the
     rule's word for it (``band``, ``None`` while no strength was computed)
-    (`engines/vibration.md` § 5.11 § 10)."""
+    (`engines/vibration.md` § 5.11, part 10)."""
     from .spectra.raman import read_raman_data as _read
     return _read(path)
 
@@ -266,6 +275,41 @@ def raman_view(path, *, laser_nm: float, broaden_ev: "float | None" = None,
     from .vibration_frames import result_file_of
     return raman_view_of(result_file_of(path), laser_nm=laser_nm,
                          broaden_ev=broaden_ev, activity_share=activity_share)
+
+
+def export(calculation, to, *, fmt: str = "netcdf", **asks):
+    """A CALCULATION'S RESULTS WRITTEN INTO A FOLDER, the files `molbuilder
+    jobset export` and the Results tab's Export make (`model/datafiles.md`
+    § 5a): ``calculation`` its folder or any file or folder inside it (the
+    calculation it lies in, `calculation.at`) -- a vibration's export is
+    of the run the path names (`engines/vibration.md` § 5.11, part 10), a
+    transport's or an optimization's of the whole calculation --
+    ``to`` a folder outside it, ``fmt`` ``netcdf`` -- the
+    data files -- or ``csv`` -- their tables; ``asks`` what its kind's
+    export asks beyond the form, each by its row's name in the kind table
+    (`kind_table.export_asks`, `model/datafiles.md` § 5a) -- e.g. a SIESTA
+    vibration's Raman view at ``laser_nm``, a transport's
+    ``dos_per_orbital`` -- each unsaid (``None``) left to the export's own
+    default.  Nothing is written into the calculation.  Answered, and
+    refused by name (``ValueError``) -- a folder inside the calculation,
+    what is there already under the export's name, a name no export asks,
+    an ask its kind does not take -- by the one road to an export on disk
+    (`calculation_export.export_into`), each ask named as this call writes
+    it (``laser_nm``): a ``WrittenExport`` -- ``path`` the one data file or
+    the folder its files lie in, ``files`` each file written, ``size``
+    their bytes, ``said`` what it holds without, and how to get it, a
+    sentence each.  A path that is not there is refused
+    (``FileNotFoundError``).
+
+    ::
+
+        w = export(calculation_folder, outside_folder, laser_nm=633.0)
+        w.files                    # each file written
+        read_raman_data(w.path / "CO2.raman.nc")   # a SIESTA CO2's view"""
+    from .calculation import at
+    from .calculation_export import export_into
+    return export_into(at(calculation), to, fmt=fmt, given=asks,
+                       asked_at=calculation)
 
 
 def _said(**asks) -> Dict[str, Any]:
@@ -418,7 +462,7 @@ def outermost_move(path, *, mode: int, chain_or_distribution, nodes=None):
 
 def vibration(path):
     """A VIBRATION RESULT'S MODES, as a person computes with them
-    (`engines/vibration.md` § 6.11 § 6) -- the vibration run's folder, read
+    (`engines/vibration.md` § 6.11, part 6) -- the vibration run's folder, read
     through the run door (`vibration_frames.vibration_of_run`: its run, its
     result's sha256 and frame 0's relaxation record with it), or
     ``<label>.spectra.json`` or its data file ``<label>.spectra.nc``, read
@@ -435,11 +479,11 @@ def vibration(path):
     its distribution in amu^1/2.Å, draws, frames and weights), the mode at
     another frequency (`vibration.Mode`), every atom in the user's order;
     a PySCF mode the probe ran on, its probe (``m.probe``,
-    `vibration.Probe`, `engines/vibration.md` § 6.11 § 4): the levels at the
-    nodes of its thermal state, their average and shift, the slope, the
-    coupling, the Huang-Rhys factor, the even share, the noise ratio and the
-    harmonicity, each orbital's mark, and ``m.probe.at(temperature_k=...)``
-    re-weighted for another temperature;
+    `vibration.Probe`, `engines/vibration.md` § 6.11, part 4): the levels at
+    the nodes of its thermal state, their average and shift, the slope, the
+    coupling, the Huang-Rhys factor, the even part's share, the noise ratio
+    and the harmonicity, each orbital's mark, and
+    ``m.probe.at(temperature_k=...)`` re-weighted for another temperature;
     and the vibration itself -- ``v.mode(n)``, ``v.displaced({...})``,
     ``v.with_frequency_scale(f)``, the modes at other masses
     ``v.with_masses({atom index: mass in amu})`` (an isotope: every mode
@@ -483,7 +527,8 @@ def read_frame_set(path, *, vibration=None):
 
 
 __all__ = ["AtomIndexMap", "AtomIndexUnknown", "RunStepsError", "atom_index_map",
-           "activity_classes",
+           "activity_classes", "export", "RAMAN_STEPS", "raman_step_q",
+           "raman_step_words",
            "infrared_view", "list_runs", "openable", "parse", "raman_view", "read_optical_data",
            "read_steps_data", "read_raman_data", "read_spectra_data", "read_steps",
            "read_chart_data",

@@ -1,0 +1,1007 @@
+# === Run with ===
+# The managed way, and the usual one -- from the calculation's folder:
+#     "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset launch task               # its group's first launch, offered once what it builds on has finished
+#     "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset launch task --stage freq  # this stage alone: launched again, or a group of one
+#     (--mode direct runs it here, --mode submit sends it to the queue; unsaid, molbuilder.json's launch.mode decides)
+# The run script beside this deck is self-contained: it runs unattended in a shell
+# that inherits nothing, so it bakes in the environment activation, resolves the
+# rank count, tees the output, traps the scheduler's SIGTERM, and records where
+# and when it ran (running-a-job.md section 2).
+#
+# Or drive SIESTA yourself, from this directory -- all outputs share the
+# SystemLabel basename below:
+#     "${CONDA_PREFIX:?}/bin/mpirun" -np 8 "${CONDA_PREFIX:?}/bin/siesta" < CO2_01_freq.fdf > CO2_01_freq.out
+# Perfectly good, and the reason the plain invocation is still written here -- but
+# then the environment, the redirection and the signal handling are yours: load
+# the modules first, and nothing cleans up if the job is killed.
+# Stage 01_freq -- force constants over SIESTA's atoms 2..3 -- its own numbering, of the deck's held-first order (2 free, 1 held), FC.Displacement 0.04 Bohr, MeshCutoff 500.0 Ry
+# This call reads the density (.DM) it finds and never the geometry (.XV): it
+# starts from its own coordinates file (its restart keys, below).
+# Watch the run live: open the Results tab and point it at this directory
+# (the loader opens the run it speaks for -- its output, model/parse.md 5.1).
+# Note: SIESTA's 'BASIS_ENTHALPY ... deprecated' WARNING in the output is harmless
+# — read CO2.BASIS_ENTHALPY in any post-processing.
+
+# runtime.omp_threads_requested: 1
+
+SystemName        CO2
+SystemLabel       CO2
+
+NumberOfAtoms     3
+NumberOfSpecies   2
+
+# --- Lattice ---
+# (cell stated on the structure: 10.00 x 10.00 x 10.00 A; vacuum is reference-only under a stated cell; atoms placed by the engine offset (0.0, 0.0, -0.02) A, centred in the cell)
+LatticeConstant 1.0 Ang
+%block LatticeVectors
+10.000000000000 0.000000000000 0.000000000000
+0.000000000000 10.000000000000 0.000000000000
+0.000000000000 0.000000000000 10.000000000000
+%endblock LatticeVectors
+
+# --- Species ---
+%block ChemicalSpeciesLabel
+1 6 C
+2 8 O
+%endblock ChemicalSpeciesLabel
+
+# --- Atomic coordinates ---
+# The rows are read from the file beside this deck: the structure's as prep wrote them, or
+# this call's own, written by the run's python (engines/vibration.md 5.11).
+AtomicCoordinatesFormat Ang
+%block AtomicCoordinatesAndAtomicSpecies < coordinates.fdf
+
+# %block Geometry.Constraints holds the atoms SIESTA must
+# NOT move, by SIESTA's own number (from 1) of this deck's
+# atom list -- the engine index + 1; a sorted deck's
+# ATOM-METADATA block maps each to its user index.
+# Without this block SIESTA moves every atom.
+%block Geometry.Constraints
+position 1
+%endblock Geometry.Constraints
+
+
+# --- Basis & grid ---
+
+# MeshCutoff
+# Real-space integration grid (Ry).  Sets the spacing of the 3D mesh
+# SIESTA uses for Hartree + XC potentials, via the plane-wave-
+# equivalent kinetic-energy cutoff -- a higher number means a finer
+# mesh.
+#
+# Per-tier (Ry):
+#   150      screening (sanity-check only)
+#   200-250  loose preopt
+#   300      general-purpose -- SIESTA's own default, and what ships
+#       here
+#   350      publishable -- forces stable to < 0.01 eV/Ang on
+#       organic + Au
+#   500+     tight / vibrational -- egg-box noise below 0.001 eV/Ang
+#            (600 for first-row elements)
+#
+# Below 150 Ry the forces and energies are noticeably wrong on
+# organic / biomolecule systems, and the validator warns below that
+# floor.  Egg-box noise -- the energy wobbling as an atom moves
+# across the grid -- sets the floor for vibrational work; test by
+# varying +/- 50 Ry and watching whether the answer moves.
+MeshCutoff 500.0 Ry
+
+# PAO.BasisSize
+# The number of numerical orbitals SIESTA puts on each atom,
+# roughest to tightest. S/D/T = single / double / triple zeta, the
+# count of radial functions per valence orbital; P/DP/TP = one / two
+# / three polarisation shells on top.
+# What to pick:
+#   DZP -- the production default, and what most published SIESTA
+#       work uses.
+#   SZ, SZP -- screening-grade only.
+#   TZP or beyond -- vibrational frequencies, weak interactions, and
+#       anything where basis-set superposition error matters.
+# Cost grows steeply: each step up roughly multiplies the orbital
+# count, and diagonalisation scales as its cube.
+# All nine choices are accepted by SIESTA 5.4.2
+# (basis_specs.f::size_name), though the manual's option list names
+# only four.
+PAO.BasisSize DZP
+
+# PAO.EnergyShift
+# How diffuse SIESTA's pseudo-atomic orbitals (PAOs) are, in Ry:
+# each orbital is cut off at the radius where confining it raises
+# its energy by this much. Smaller = more diffuse = more accurate =
+# slower.
+# Per-tier (Ry):
+#   0.05    fast screening only
+#   0.01    production (this project's default)
+#   0.005   accuracy-critical: band gaps, weak interactions, vdW
+# This catalogue starts at SIESTA's own default (its engine default,
+# stated with the item): its targets are molecules and metal-
+# molecule junctions, where the more diffuse tails are what set
+# adsorption geometry and level alignment.
+PAO.EnergyShift 0.01 Ry
+
+# --- Exchange-correlation ---
+
+# XC.functional
+# Which broad family of approximation is used for the exchange-
+# correlation (XC) energy -- the part of DFT that is approximated
+# rather than solved.
+#
+#   - GGA (default) -- the safe production choice for organic /
+#       biomolecule work + metals.
+#   - LDA -- over-binds: bond lengths ~2-3% too short, energies ~10
+#       kcal/mol off.
+#   - VDW -- adds a non-local dispersion kernel; matters for non-
+#       covalent / vdW-stacked systems (DNA bases, MOFs).
+#
+# The pseudopotential MUST match the functional family: a PBE pseudo
+# on an LDA calculation, or the reverse, silently gives wrong bond
+# lengths.  PseudoDojo ships separate families for PBE / PBEsol /
+# LDA -- pick the matching set.
+#
+# SIESTA's own default is LDA; this catalogue starts at GGA.  The
+# reason is the over-binding above -- LDA's systematic error is
+# large enough that essentially no current published work on
+# molecules or biomolecules uses it for production geometries.
+# GGA/PBE has been the baseline since Perdew, Burke & Ernzerhof,
+# Phys. Rev. Lett. 77, 3865 (1996).  LDA remains here because it is
+# cheap and legitimate for screening.
+XC.functional GGA
+
+# XC.authors
+# Which published parameterisation is used inside the functional
+# family you picked -- the family sets the form, this sets whose
+# numbers go into it.
+#
+#   - GGA: PBE (ships here, all-purpose), PBEsol (better lattice
+#       constants for solids), revPBE / RPBE (better
+#       thermochemistry, slightly different binding), BLYP (rare but
+#       accepted)
+#   - VDW: DRSLL (vdW-DF1) / LMKLL (vdW-DF2-C09)
+#   - LDA: CA (Ceperley-Alder, the usual LDA choice), PZ (SIESTA's
+#       own default), PW
+#
+# This name MUST match what your pseudopotential was generated for
+# -- a mismatched XC + pseudo gives silently-wrong bond lengths.
+# PseudoDojo organises downloads by this name.
+#
+# SIESTA's own default is PZ, the LDA parameterisation that goes
+# with its LDA default family.  This catalogue starts at PBE because
+# it ships GGA -- the two move together, and a family and a
+# parameterisation that do not belong to each other is not a
+# configuration SIESTA implements.  Change one and check the other.
+XC.authors    PBE
+
+# --- Dispersion correction (commented template) ---
+# PBE is a non-dispersive XC: long-range vdW
+# (C6/r^6) is missing.  Organic / biomolecule consequences:
+#   * DNA stacking under-bound by 5-10 kcal/mol per pair
+#   * peptide folding favours wrong conformers
+#   * molecular crystals: lattice constants too long by 0.1-0.3 A
+#   * surface adsorption (benzene/graphite, etc.) off ~10x
+# Three ways to fix.  Pick ONE:
+#
+# 1) Switch to a vdW-aware XC (cheapest correctness):
+#      XC.functional VDW
+#      XC.authors    DRSLL    (or KBM, LMKLL, BH, VV)
+#    The non-local correlation lives in the functional;
+#    no dispersion block needed.
+#
+# 2) DFT-D3 on top of the current XC -- one line, no table:
+#      DFTD3 T
+#    SIESTA then picks D3 parameters matched to the
+#    functional (DFTD3.UseXCDefaults, default true: PBE,
+#    PBESol, RevPBE, RPBE, LYP, BLYP -- and HSE06 / PBE0
+#    with LibXC).  Newer and better than D2: the C6 depend
+#    on each atom's coordination, and a 3-body term is
+#    included.  Requires a SIESTA built against s-dftd3;
+#    if yours is not, use route 3 below.
+#
+# 3) Grimme-D2 via the molecular-mechanics pair potential.
+#    Do NOT type this table by hand -- SIESTA ships a utility
+#    that writes it from this very deck:
+#      fdf2grimme <this file>
+#    (SIESTA's Util/Grimme; installed under that name in
+#    molbuilder's siesta env).  Paste its output, which looks
+#    like this:
+# MM.UnitsEnergy   eV     # units of the C6 column
+# MM.UnitsDistance Ang    # units of the R0 column
+# MM.Grimme.S6     0.75   # PBE 0.75, BLYP 1.20, B3LYP 1.05
+# MM.Grimme.D      20.    # damping steepness d (D2 uses 20)
+# %block MM.Potentials
+#   1  1  Grimme   18.14   2.904   # C / C
+#   1  2  Grimme    5.13   2.453   # C / H
+# %endblock MM.Potentials
+#
+#    Set MM.Grimme.S6 yourself: SIESTA's default is 1.66, a
+#    DZ-basis value, NOT your functional's.
+#    Column by column:
+#      1,2  the two SPECIES NUMBERS from ChemicalSpeciesLabel
+#           -- integers.  Element symbols are NOT accepted:
+#           SIESTA counts the line but cannot parse it, then
+#           stops with "Too many lines in MM.Potentials block
+#           are not read".
+#      3    the potential name, Grimme
+#      4    C6 for the PAIR, in eV*Ang^6:
+#             C6_ij = sqrt(C6_i * C6_j)
+#      5    R0 for the PAIR, in Ang -- the SUM of the two
+#           atomic vdW radii, already carrying Grimme's 1.1
+#           correction factor:  R0_ij = R0_i + R0_j
+#    SIESTA evaluates
+#      E = -s6 * C6_ij / r^6 * 1/(1+exp(-d*(r/R0_ij - 1)))
+#    so R0_ij is the distance where damping is 1/2.  Halving
+#    it (passing a per-atom radius) stops suppressing the
+#    term between BONDED atoms, double-counting binding that
+#    DFT already describes.
+#
+#    Grimme 2006 (J. Comput. Chem. 27, 1787) tabulates the
+#    PER-ATOM values in J*nm^6/mol and nm.  To convert:
+#      C6[eV*Ang^6] = C6[J*nm^6/mol] * 10.36
+#      R0[Ang]      = R0[nm] * 10
+#    Carbon: 1.75 -> 18.14 eV*Ang^6, and 0.1452 nm -> 1.452
+#    Ang, so a C-C PAIR takes R0 = 2.904.
+
+
+# --- SCF ---
+
+# SolutionMethod
+# Which solver produces the density matrix each SCF step.
+#
+#   diagon      standard diagonalisation, O(N^3) -- the default, and
+#       right for almost everything this project runs
+#   OMM         order-N; worth it only for systems beyond ~500 atoms
+#               (spin-polarized only with the spin held: restricted,
+#                   or unrestricted with a stated count)
+#   transiesta  non-equilibrium transport; requires the TranSIESTA
+#       build
+SolutionMethod    diagon
+
+# SCF.Mixer.Weight
+# How much of each new SCF solution is mixed into the density that
+# starts the next cycle.
+# FIRST THING TO TRY when the SCF oscillates -- lower this before
+# touching anything else (manual: "experimentation with the mixing
+# weight is preferred as a first resort").
+# SIESTA's own default is 0.25; this catalogue starts at 0.02,
+# deliberately, because the systems it targets (metal junctions,
+# open-shell metals) leave the convergence basin at high weights.
+# The manual backs the direction: "a low value ... is more likely to
+# converge", at the cost of more SCF steps, and the value is
+# "heavily system dependent".
+# Organic molecules with no metal converge happily at 0.1-0.25 and
+# will run in far fewer steps; raise it if your system is well-
+# behaved.
+SCF.Mixer.Weight   0.25
+
+# SCF.Mixer.History
+# How many previous SCF steps the mixer uses to predict the next
+# one.  Higher is steadier convergence, at a few vectors of memory.
+# Raise it to 12-20 if the SCF still oscillates AFTER you have
+# lowered the mixing weight -- the weight is the first thing to try
+# (manual: "experimentation with the mixing weight is preferred as a
+# first resort").
+# SIESTA's own default is 2.  This catalogue starts at 8 because the
+# manual puts 2-6 in a band where "a too low value (say 2-6) might
+# change the convergence properties a lot", advises "around 6 or
+# above", and notes that two different high values barely differ --
+# so 8 buys the manual's advice with margin, at a cost the manual
+# says is negligible.
+SCF.Mixer.History    8
+
+# DM.Tolerance
+# How little the density-matrix elements may change from one cycle
+# to the next before SIESTA calls the inner SCF loop converged.
+# Per-tier (dimensionless):
+#   1e-3   screening (sanity-check only)
+#   1e-4   loose preopt; publishable for ENERGIES -- SIESTA's own
+#       default
+#   1e-5   tight -- relaxations, vibrations, IR, accurate forces
+#       (ships here)
+#   1e-6   very-tight (band structure, phonons)
+# Forces are derived from the converged density, so a sloppy SCF
+# gives noisy forces and the optimizer thrashes chasing them.
+# Rule of thumb: keep the SCF tolerance ~10x tighter than the force-
+# precision target you want at convergence.
+# SIESTA's own default is 1e-4; this catalogue starts at 1e-5, one
+# decade tighter.  The work this project is built for is relaxations
+# and vibrational analysis, where the forces come out of the
+# converged density and a loose SCF shows up as force noise the
+# optimiser then chases -- which costs more geometry steps than the
+# extra SCF cycles cost.  For a single-point energy, 1e-4 is the
+# engine's own answer and is enough; it is the forces that want the
+# extra decade.
+DM.Tolerance      1.0e-05
+
+# SCF.H.Tolerance
+# How little the Hamiltonian's elements may change from one SCF
+# cycle to the next -- the dHmax column of SIESTA's SCF table --
+# before the cycle counts as settled.
+# SIESTA requires it TOGETHER with the density-matrix tolerance: a
+# cycle is converged only when dDmax is below that one AND dHmax is
+# below this one (read_options.F90: SCF.DM.Converge and
+# SCF.H.Converge both default to true unless the Harris energy is
+# the criterion, which molbuilder never sets).
+# 1e-3 eV is SIESTA's own default, written here so the deck states
+# every test that decides convergence rather than leaving one to the
+# engine.  Tighten it with the density-matrix tolerance when the
+# forces must be accurate (relaxations, vibrations).
+SCF.H.Tolerance   1.0e-03 eV
+
+# --- SCF free-energy convergence (a PAIR: the value + its switch) ---
+
+# DM.EnergyTolerance
+# How little the total FREE energy may change between SCF cycles
+# before that cycle counts as settled.
+# It only has an effect when the switch 'Also require the free
+# energy to settle' is on.  SIESTA reads this value either way and
+# then ignores it: read_options.F90 loads it into tolerance_FreeE,
+# and siesta_forces.F90 installs it as a criterion only `if
+# (converge_FreeE)`.
+# 1e-4 eV is SIESTA's own default, and pairs sensibly with a 1e-5
+# density-matrix tolerance -- the intent is that the energy test is
+# not the thing that stops you first.
+DM.EnergyTolerance 1.0e-04 eV
+
+# SCF.FreeE.Converge
+# Whether the SCF must also see the free energy settle, not just the
+# density matrix. Off by default, as in SIESTA.
+# How SIESTA decides an SCF is converged: it checks several things
+# each cycle and requires all the enabled ones to pass -- a plain
+# AND (scfconvergence_test.F). Density-matrix change, Hamiltonian
+# change and energy-density-matrix change are on by default; free-
+# energy and Harris-energy convergence are off. So turning this on
+# can only make the SCF stop later. It never makes a result wrong;
+# it refuses to accept one early.
+# When it earns its cost: systems with many electronic states near
+# the Fermi level -- metals, metal-molecule junctions, and large
+# periodic cells where the spectrum is dense -- especially at a
+# raised electronic temperature (the ElectronicTemperature smearing,
+# not the MD temperature). There the free energy carries an entropy
+# term (F = E - TS) large enough that the density-matrix criterion
+# can go quiet while the energy is still drifting. For a molecule
+# with a clear HOMO-LUMO gap this changes nothing but the runtime.
+# The cost lands where the benefit does: those are the same systems
+# with the most expensive SCF cycles, so budget for more of them and
+# check max_scf_iter before turning this on.
+# The AND-combination, the per-criterion defaults and the gating are
+# from SIESTA 5.4.2's source and manual. The F = E - TS argument and
+# the dense-spectrum reasoning are standard DFT, not statements the
+# manual makes; the manual says only that the smearing temperature
+# is "useful specially for metals".
+SCF.FreeE.Converge .false.
+
+# --- SCF iteration limit and smearing ---
+
+# MaxSCFIterations
+# Inner loop: the most self-consistency cycles SIESTA will run
+# inside one geometry step. A relaxation runs at most relax_steps
+# outer steps, and each of those runs at most this many inner
+# cycles, or until DM.Tolerance is met.
+# 1000 is SIESTA's own default, and it is the right guard here
+# because this catalogue ships mixing_weight 0.02 against SIESTA's
+# 0.25: the manual says a low weight "may result in high number of
+# SCF steps but is more likely to converge", so a run that is
+# converging normally needs more cycles than a stock one.
+# This is a runaway guard, not a budget -- the budget is the time
+# limit. The two failure modes are not symmetric: too high wastes
+# some CPU on a run that was going to fail anyway, while too low
+# kills a converging run at the cap and throws away that whole
+# geometry step, which compounds over 200 outer steps. With a 0.02
+# mixing weight, several hundred cycles is normal for a metal
+# junction, so do not read this number as a target.
+MaxSCFIterations  1000
+
+# SCF.MustConverge
+# What SIESTA does when a geometry step's SCF loop hits max_scf_iter
+# without meeting its tolerances: abort the run (true, SIESTA's own
+# default), or accept the unconverged density and continue with a
+# warning (false).
+#
+# Leave it unset for ordinary work.  An unconverged density means
+# the forces are noise, and a relaxation that keeps walking on noise
+# wastes every step after the first bad one -- the abort is
+# protecting your budget, not enforcing bureaucracy.
+#
+# The one ordinary reason to set false is a run that is a
+# measurement rather than a result.  A benchmark trial deliberately
+# caps the SCF at a few cycles to time an iteration; with the abort
+# left on, every properly-capped trial ends in ABNORMAL_TERMINATION
+# and the timing machinery has to read a 'failed' run.  The bench
+# pins set this false so a capped trial ends cleanly as the single-
+# point measurement it is.
+# SCF.MustConverge not written: SIESTA stops the run when an SCF loop ends unconverged -- its own default, true (read_options.F90)
+
+# ElectronicTemperature
+# How sharply the electronic states fill at the Fermi level -- the
+# width of the Fermi-Dirac smearing.
+# This is not the temperature of your simulation. It is a property
+# of the electrons and it applies to every run type, including a 0 K
+# geometry relaxation with no atomic motion at all: a metal needs
+# smearing whether or not its atoms are moving.
+# Why it exists: in a metal, states sit right at the Fermi level and
+# swap occupancy between SCF cycles, so the density oscillates and
+# never settles. Smearing lets states be partially occupied, which
+# damps that. A molecule with a clear HOMO-LUMO gap does not need
+# it, and for such a system the value barely matters.
+# If the SCF of a metal or a metal-molecule junction will not
+# converge after lowering the mixing weight (the first thing to
+# try), raising this damps it: states within a few k_B*T of the
+# Fermi level share their occupation (k_B*T is 25.9 meV at 300 K,
+# 86.2 meV at 1000 K). The value is yours, and every level is
+# smeared by it. Lower it toward 0 only for an insulator where you
+# want strictly integer occupations.
+# A raised smearing temperature adds an entropy term to the free
+# energy (F = E - TS), which is what makes the free-energy
+# convergence criterion worth turning on for exactly these systems
+# -- see 'Also require the free energy to settle'. 300 K is SIESTA's
+# own default.
+# In a transport calculation TranSIESTA stops below 10 K before it
+# starts (`m_ts_options.F90`), and the device's contour takes fewer
+# poles the hotter it is: N = int(E_pole / (pi k_B T)), and
+# TranSIESTA stops a run with fewer than 20
+# (`m_ts_chem_pot.F90`:319, :324). The 10 eV default gives at least
+# 20 up to 1846 K (36 at 1000 K, 18 at 2000 K). Above that, raise
+# the pole energy to at least 20*pi*k_B*T (27.1 eV at 5000 K). The
+# settings check says when less is stated; TranSIESTA's stop is its
+# own.
+ElectronicTemperature 300.0 K
+
+# Start from: the converged density under this SystemLabel is
+# read when present -- the seed the run's walk copied in from
+# the call before (the relaxation's, or the force-constant
+# run's reference density).  The geometry (.XV) is NEVER read:
+# a force-constant run writes its last displacement there, and
+# this call's geometry is its coordinates.fdf.
+# Fixed by the kind -- the description's `restart` is not
+# consulted here.
+DM.UseSaveDM      .true.
+MD.UseSaveXV      .false.
+
+
+# --- Spin ---
+
+# Spin
+# How the two spin channels are solved.
+#   restricted       every electron paired: one set of orbitals for
+#       both spins.  Closed-shell molecules, and metals that carry
+#       no moment (Cu, Ag, Au).
+#   restricted-open  one set of spatial orbitals, the unpaired
+#       electrons in their own -- spin-pure.  PySCF only, and not
+#       for a vibration: PySCF has no analytic ROHF/ROKS Hessian.
+#   unrestricted     the two spin channels solved separately.
+#       Radicals, open-d transition metals (Fe, Co, Ni, Mn, ...),
+#       triplets.  Not for a PySCF vibration yet: its spectrum
+#       record carries one spin channel.
+#   non-collinear    moments may point in any direction.  SIESTA
+#       only; on transport TranSIESTA stops the device on it, two
+#       spin components at most.
+#   spin-orbit       couples spin to orbital motion -- heavy
+#       elements (Au, Bi, Pt).  SIESTA only, and it needs fully-
+#       relativistic pseudopotentials; on transport TranSIESTA stops
+#       the device on it.
+# Left blank it is worked out from the structure: unrestricted for
+# an open-d metal or an odd electron count in a molecule, restricted
+# otherwise -- and a repeating cell is never made open-shell by its
+# electron count.  The chemistry card says what it came to and why.
+Spin              non-polarized
+# Spin: restricted (detected: an even electron count (22) and no metal with an open d shell);
+#   unpaired electrons (2S): 0 (detected: an even electron count (22) and no metal with an open d shell).
+
+# NetCharge: +0 (detected: none of the charged groups molbuilder counts (deprotonated phosphates)).
+NetCharge       +0
+
+# --- k-points (1x1x1) ---
+
+# How many k-points the calculation samples along each direction in
+# which the cell repeats -- one count per axis (x, y, z), written
+# for example as a 4 x 4 x 1 k-point grid.
+# What a k-point is: in a crystal or a slab the cell repeats, and so
+# do its electrons' waves -- from one copy of the cell to the next a
+# wave comes back the same apart from a phase shift.  A k-point is
+# one such shift.  The calculation cannot follow every shift, so it
+# samples a regular grid of them and averages.  More k-points: more
+# accurate, and slower -- the cost grows with the three counts
+# multiplied together.  (This is not SIESTA's "mesh": that is the
+# real-space grid set by the mesh cutoff.)
+#   1 1 1      an isolated molecule -- nothing repeats, so one point
+#       is exact
+#   4 4 1      a slab or a surface -- sampled along the surface, 1
+#       along the vacuum
+#   6 6 6      a 3D crystal
+# A small cell needs more k-points than a big one: a cell twice as
+# wide needs about half the count along that axis.  To check it,
+# raise the counts about 1.5x per axis; when the total energy moves
+# by less than 1 meV per atom, the grid is fine enough.
+#
+# IN A TRANSPORT CALCULATION this is the SHARED k-point grid, on the
+# shared panel.  It samples the plane of the electrodes (x and y):
+# the electrodes are infinite metal surfaces, so the junction's cell
+# repeats sideways in that plane, one molecule in each copy.  The
+# seed, both leads and the device all use this one grid.
+# Why one grid for all four: the device uses each lead's Hamiltonian
+# as the bulk metal of its own electrode region, and the two
+# describe the same metal only when their densities were computed on
+# the same k-points.  TranSIESTA compares each lead's grid and
+# offset with the device's and stops on "found incompatible k-grids"
+# (ts_electrode.F90; the manual: "the scattering region forces the
+# electrodes to use equivalent k points").
+# Its third count, along the transport direction (z), is always 1
+# here and is shown locked: the device's NEGF cycle forces one
+# k-point along z (ts_kpoint_scf.F90), and the seed's density is
+# only a starting point for the device.
+# Two more k-point settings sit on the stages' tabs: each lead's own
+# count along z ("Lead k-points along z"), and the transmission's
+# own grid in the electrode plane ("Transmission k-point grid (x,
+# y)"), which is finer than this one -- three times it, unless you
+# set it.
+#   To converge it: raise each count about 1.5 times, re-run the
+#       leads and the device, and see that the leads' Fermi level
+#       and the device's T(E) at the Fermi level do not move.
+#   Example, a gold junction three gold atoms wide (about 8.7 A side
+#       to side): 4 4 1 here, 100 on each lead's tab, and the
+#       transmission's grid 12 12 1 -- three times this one along
+#       each direction it samples with more than one point.  One
+#       k-point along a direction the electrodes repeat in is
+#       warned.
+
+# Shifts the k-point grid away from Gamma (the point k = 0), one
+# value per axis, in units of one grid spacing.  [0, 0, 0] is Gamma-
+# centred: Gamma is one of the k-points.
+#   0.0    Gamma-centred.  Required for a 1x1x1 grid (an isolated
+#       molecule), and the safe choice for an odd count, whose grid
+#       already contains Gamma.
+#   0.5    The classic Monkhorst-Pack shift: every k-point moves
+#       half a spacing.  Use it on an even count -- it samples
+#       better than a Gamma-centred grid of the same size, and
+#       matters most for metals.
+# Axes are independent: [0.5, 0.5, 0.0] shifts two and leaves the
+# third on Gamma, which is what a slab wants when the third axis is
+# vacuum.
+# On a hexagonal cell -- an Au(111) surface -- keep it Gamma-
+# centred: 0.5 does not respect the six-fold symmetry.  SIESTA folds
+# only k with -k, so nothing is computed wrong; the k-points fall
+# unevenly and the sampling converges more slowly.
+# In a transport calculation, z (the transport direction) is sampled
+# with no offset on every stage -- one k-point on the seed, the
+# device and the transmission, and the leads' own count
+# (electrode_kz) on the leads -- so the third component is fixed at
+# 0 and shown locked.  TranSIESTA forces the device's offset along z
+# to 0, and compares each lead's offset with the device's on all
+# three axes, z included (ts_kpoint_scf.F90, ts_electrode.F90).
+# In the electrode plane (x, y) the offset is one value for every
+# stage, cited from the relaxation, because TranSIESTA refuses a
+# lead whose offset differs from the device's.
+%block kgrid_Monkhorst_Pack
+    1    0    0    0.0
+    0    1    0    0.0
+    0    0    1    0.0
+%endblock kgrid_Monkhorst_Pack
+
+# --- Parallel execution (MPI) ---
+# These settings matter only with `mpirun -np N siesta`
+# (single-rank runs ignore them).
+#
+# BlockSize: ScaLAPACK orbital-distribution block.  Affects
+# cache efficiency for the diagonaliser; does NOT fix the
+# propor IMAX=0 crash (a sweep: BlockSize = 1, 2, 4 all
+# crash at the same mpi_np; propor is a matel_table
+# proportionality check, not a BLACS distribution check).
+# If your run dies at startup with ``propor: ERROR: IMAX =
+# 0``, follow the run script's hint: restore the stage's
+# checkpoint and prep it again with another --np.  Larger
+# BlockSize gives marginally better diag throughput on big
+# systems (>1000 atoms / >=16 ranks); for smaller jobs the
+# default is fine.  Override only for hand-tuned perf work.
+#
+# Diag.ParallelOverK: parallelise the diagonaliser over
+# k-points (.true.) or over orbitals (.false.).  Auto-
+# selected here from the kgrid above and the solver:
+# .false. for 1x1x1 (molecule / vacuum) and with ELPA (CPU
+# or GPU), which SIESTA's manual calls not compatible with
+# it; .true. for a multi-k periodic run on ScaLAPACK.
+
+
+# BlockSize
+# How many consecutive orbitals go to one MPI rank before the
+# distribution moves to the next -- the ScaLAPACK block. It cannot
+# change the answer, only how evenly the ranks are fed and therefore
+# how long the run takes.
+# It has two states. Left as (auto) the keyword is not written and
+# SIESTA uses its own automatic, which is what its manual declares
+# as the default. Set to a number, that number is written verbatim
+# -- which is what you want after benchmarking, and a benchmark is
+# the only thing that really answers this: the best block depends on
+# the matrix size, the rank count, the interconnect and the node's
+# memory layout at once.
+# If you set one by hand: powers of two (16, 32, 64, 128); smaller
+# for few orbitals, larger for thousands. Stay under n_orbitals /
+# ranks or some rank gets no block at all.
+# On GPU, SIESTA rounds the ELPA diagonaliser's block down to a
+# power of two itself.
+# It does not fix ``propor: ERROR: IMAX = 0``. BS = 1, 2 and 4 all
+# crash at the same mpi_np; propor is a vector-proportionality check
+# in matel_table's MPI-deduplication step. Lower the rank count to
+# clear it.
+# BlockSize not written: SIESTA works out its own block size from the ranks and the orbital count (initparallel.F, set_blocksizedefault)
+
+# Diag.ParallelOverK
+# How the MPI ranks split the diagonalisation: over k-points (on) or
+# over orbitals (off).  Left blank it is chosen automatically from
+# your k-point grid -- off for a Gamma-only run, on when the mesh
+# holds more than one k-point, and off with an ELPA solver, which
+# SIESTA's manual calls not compatible with it.
+# Splitting over k-points when there is only one leaves the other
+# ranks nothing to do.  On with ELPA is written as you set it, with
+# a warning; SIESTA's output says which split it used.
+Diag.ParallelOverK .false.
+
+# Diag.Algorithm
+# Which library performs the matrix diagonalization at the heart of
+# every SCF step -- usually the single largest cost of the run.
+# ELPA works on CPU as well as GPU; it is not GPU-only.  The
+# hardware affinity below is a performance hint, not a restriction.
+#
+#   - ScaLAPACK: SIESTA's built-in Divide-and-Conquer, no ELPA
+#       needed -- SIESTA's own default, written as nothing in the
+#       deck.
+#   - ELPA-1STAGE: direct tridiagonalisation in one step.
+#       molbuilder's default -- it works better in most of the runs
+#       we have made -- on CPU in the packaged env, and on the GPU
+#       with ``Use GPU``.  Faster on NVIDIA GPUs (arXiv:2502.02460
+#       reports ~3x over 2-stage on A100).
+#   - ELPA-2STAGE: tridiagonalise via a banded form; the band-
+#       reduction exposes more BLAS-3 work, so it is typically
+#       faster on CPU.  Best for CPU.
+#
+# The two ELPA entries are strategies, not versions -- one library
+# ships both, and either runs on CPU in the packaged ``molbuilder-
+# siesta`` env, so this choice needs no particular environment.
+# Turn ``Use GPU`` on to run that ELPA solve on the GPU (GPU-only,
+# no CPU fallback) -- that is what needs the source-built
+# ``molbuilder-siesta-gpu``.
+Diag.Algorithm     ELPA-1STAGE
+
+# Diag.ELPA.GPU
+# OPTIONAL: move the heavy linear algebra onto an NVIDIA CUDA GPU.
+# It means something different for each engine.
+# SIESTA: run the ELPA diagonalization on the GPU.  This does not
+# turn ELPA on -- pick the solver in ``Diagonalizer`` (ELPA-1STAGE /
+# -2STAGE); this toggle only moves that ELPA solve onto the GPU
+# (GPU-only, no CPU fallback).  It needs an NVIDIA GPU on the run
+# machine.  Off = the chosen ELPA solver runs on CPU.  This toggle
+# is the ONLY thing that needs the source-built ``molbuilder-siesta-
+# gpu`` env: the packaged SIESTA runs ELPA on CPU perfectly well,
+# but its ELPA is built without the GPU entry.  Where the target's
+# record lists no such env, prep prepares the job as asked and says
+# so, naming the command that installs it.  Affinity hint: GPU
+# favors 1STAGE.
+# PySCF: run the SCF (and geom-opt forces) on an NVIDIA GPU via the
+# gpu4pyscf extension.  The recipe for ``molbuilder-pySCF`` installs
+# the matching ``cupy-cudaNx[ctk]`` + ``gpu4pyscf-cudaNx`` wheels
+# for the project's pinned CUDA toolkit (see ``molbuilder envs
+# doctor molbuilder-pySCF``).  The script probes gpu4pyscf at run
+# start and STOPS with an actionable message if the package isn't
+# importable or the GPU is missing / too old (compute capability <
+# 7.0).  There is no silent CPU fallback: a run that changed where
+# it executed would report a CPU time under a GPU label.  What
+# gpu4pyscf does not do, for you to weigh: it has no stability
+# analysis, so an unrestricted reference (UHF, UKS) keeps its first
+# SCF solution unchecked on the GPU, where the CPU path may find a
+# lower one; and its solvent model has not been compared with
+# PySCF's here.  Said, never refused -- the choice is yours.
+Diag.ELPA.GPU      .false.
+
+# --- Force constants ---
+
+# FC.Displacement
+# How far each free atom is nudged, in Bohr, along x, y and z both
+# ways, to measure the force constants by central differences --
+# SIESTA's own default is 0.04 Bohr (about 0.02 Å).
+# Smaller nudges follow the harmonic curvature more closely but push
+# the force difference toward the SCF's noise floor (tighten
+# DM.Tolerance if you go below 0.02 Bohr); larger ones pick up
+# anharmonic terms.  The run nudges the FREE atoms only: the held
+# atoms are written into Geometry.Constraints and sit outside the
+# FC.First..FC.Last range, so holding atoms reduces the run in
+# proportion (6 force evaluations per free atom, each a whole-system
+# SCF).
+# The force constants land in <SystemLabel>.FC in eV/Å²; the job
+# itself then turns them into modes (mb_vibration.pyz, run by the
+# run script after SIESTA) through the same projection and
+# diagonalisation the PySCF route runs, and writes
+# <SystemLabel>.spectra.json beside the run.  With Compute IR on,
+# every atom's Hirshfeld and Voronoi charge is recorded at every
+# nudge, from which the spectrum viewer gives the free atoms'
+# infrared; with Compute Raman on, the Raman of the modes Raman for
+# picks is derived from the run's optical calls at a laser you name.
+FC.Displacement 0.04 Bohr
+
+# --- The force-constant run ---
+# MD.TypeOfRun FC nudges atoms FC.First..FC.Last by FC.Displacement
+# along x, y, z, both ways, and writes the force constants to
+# CO2.FC (engines/vibration.md § 5.4).  No atom is
+# relaxed here: the coordinates are taken as the stationary point
+# -- the ones the run's relax call reached, or the input's when the
+# person stated them relaxed (already_relaxed) -- and the record
+# step after this call judges them with the forces of FC step 0,
+# then writes CO2.spectra.json at the run's root
+# (engines/vibration.md 5.5, 5.11 3).
+# The range is the 2 FREE atom(s); the 1 held
+# atom(s) come first in this deck's numbering because the structure
+# was sorted with the 'held-first' key -- the order record
+# back to the user order is this deck's ATOM-METADATA block
+# (model/overview.md 2.2a).  Fixed by the kind, not a preference.
+MD.TypeOfRun      FC
+FC.First          2
+FC.Last           3
+# Compute IR: every atom's charge at every step, by both partitions (engines/vibration.md 5.10)
+Charge.Hirshfeld  geometry
+Charge.Voronoi    geometry
+
+
+# --- Output ---
+
+# WriteForces
+# The atomic forces in the main .out at every step -- on for every
+# SIESTA run, and not a setting: molbuilder reads them back.  The
+# relaxation record takes its judged force from them, the per-step
+# trajectory carries them, and a vibration's finish reads the
+# reference step's -- without them the finish fails after the whole
+# force-constant run.
+# SIESTA prints them only under LongOutput (`Write.Forces` defaults
+# to it, read_options.F90), so every deck writes this line.  They
+# also answer "did it descend or oscillate?", the first question
+# about any relaxation that did not converge.
+# It does not control the .FA file.  The last step's forces reach
+# the .FA file whatever this is set to.
+# Fixed by this stage -- not a setting: no template, override
+# or pin changes it.
+WriteForces        .true.
+
+# WriteCoorStep
+# The atomic coordinates in the main .out at every step -- on for
+# every SIESTA run, and not a setting: molbuilder reads the
+# trajectory back from the .out, the one file every run leaves, and
+# a vibration's finish reads the reference step's geometry there.
+# SIESTA prints them only under LongOutput (`WriteCoorStep` defaults
+# to it, read_options.F90), so every deck writes this line.
+# ITS SIDE EFFECT ON ANOTHER KEYWORD: WriteMDXmol (the .ANI
+# animation file) defaults to `.not. WriteCoorStep`
+# (read_options.F90), so with this on, the .ANI is written only when
+# WriteMDXmol says so.  An optimization deck states it, in both
+# states; the other kinds' decks do not, so they write no .ANI.
+# Fixed by this stage -- not a setting: no template, override
+# or pin changes it.
+WriteCoorStep      .true.
+
+# WriteCoorXmol
+# Write an extra <label>.xyz holding the FINAL atomic coordinates,
+# in Angstrom whatever input format was used, readable by XMol /
+# JMol / Molden.
+# ONE STRUCTURE, NOT A MOVIE.  The per-step animation is a different
+# file (.ANI) from a different keyword, WriteMDXmol.
+# SIESTA ships this off; we ship it on, because a finished
+# relaxation whose result is only inside the .out has to be re-
+# extracted before anything else can open it.
+WriteCoorXmol      .true.   # in this force-constant run: the last nudged geometry, not the reference
+
+# SaveHS
+# Write the Hamiltonian and overlap matrices to <label>.HSX at the
+# end of each SCF.  The manual: it "contains all relevant
+# information to construct the Brillouin zone Hamiltonian and can
+# thus be used for subsequent density of states calculations" --
+# bands, DOS or PDOS afterwards without another SCF, in sisl for
+# one.  molbuilder reads no .HSX: a transport calculation's stages
+# attach through the .TSHS and .TS.HSX that TS.HS.Save writes,
+# another keyword.
+#
+# On by default, matching SIESTA's own.  Without it a finished
+# relaxation has no .HSX, so bands or DOS afterwards mean re-running
+# the SCF.  The cost of having it is disk; the cost of not having it
+# is a repeat run.
+#
+# DEVIATION, a vibration only: off.  Nothing reads a vibration's
+# .HSX, and each call writes one: the force-constant run's holds the
+# last geometry it nudged (SIESTA writes it again after every step,
+# final_H_f_stress.F), each Raman call's a structure pushed along
+# one mode -- 53 MB a call on a 312-atom gold junction, 6.4 GB over
+# its 121 Raman calls, copied again by a warm relaunch.  Turn it on
+# for the relaxed structure's bands or DOS from the relax call's.
+SaveHS             .false.
+
+# ============================================================
+# TROUBLESHOOTING / TUNING HINTS                              
+# ============================================================
+#
+# SCF doesn't converge:
+#   * lower SCF.Mixer.Weight to 0.005
+#   * raise SCF.Mixer.History above its 8
+#   * raise ElectronicTemperature (metals): levels smeared over ~k_B*T (86 meV at 1000 K); a TranSIESTA device then needs TS.Contours.Eq.Pole >= 20*pi*k_B*T
+#   * verify all .psml pseudopotentials are in this directory
+#
+# Forces look noisy / break symmetry:
+#   * raise MeshCutoff to 400-500 Ry
+#   * tighten DM.Tolerance to 1e-6
+#   * smaller PAO.EnergyShift (0.005 Ry, more diffuse basis)
+#
+# Calculation is too slow:
+#   * try PAO.BasisSize SZP for screening runs
+#   * reduce MeshCutoff to 200 Ry  (forces ~0.05 eV/Ang noisier)
+#   * reduce k-grid (periodic systems)
+#   * SolutionMethod OMM for >500 atoms
+#
+# Energy fluctuates during SCF:
+#   * lower SCF.Mixer.Weight to 0.005
+#   * raise SCF.Mixer.History above its 8
+#   * tighten DM.EnergyTolerance to 1e-5 eV
+#
+# 'propor: ERROR: IMAX = 0' on parallel run:
+#   * CHECK THE PSEUDOPOTENTIALS FIRST.  The failing
+#     check is matel_table's proportionality test over
+#     the RADIAL-FUNCTION tables, and those tables come
+#     from the .psml files -- a bad or XC-mismatched
+#     .psml is the usual root cause (molbuilder validates
+#     the set before rendering; screen it again with
+#     molbuilder's `pseudo check` on the folder holding
+#     the .psml files).
+#   * the rank count against this molecule's SPECIES
+#     count and table size -- not against its atom
+#     count, which is a different number and does not
+#     govern this.  A smaller ``-np`` may get past it.
+#     BlockSize does NOT fix it: an empirical sweep
+#     crashed identically at BlockSize 1, 2, 4
+#     (2026-05-28).
+#   * for 1x1x1 (Gamma) k-grids, also confirm that
+#     Diag.ParallelOverK is .false. (we set it above
+#     based on the kgrid).
+#   * single-rank `siesta` (no mpirun) is often fastest
+#     for molecules under ~50 atoms anyway, since
+#     ScaLAPACK overhead dominates.
+
+# === Post-processing hook (commented templates) ===
+# Common follow-ups after a successful relaxation.  All
+# four are independent: enable any subset.  Each block
+# adds at most one extra (cheap) SCF or one parsing pass
+# over the saved DM, so the cost is negligible compared
+# to the optimisation that just ran.
+#
+# 1. Mulliken population analysis (per-atom charge breakdown;
+#    SIESTA 5's names -- WriteMullikenPop is the retired one):
+# Charge.Mulliken         end   # when: none | geometry (each SCF) | scf (every step) | end (after the run)
+# Charge.Mulliken.Format  1     # 1 = atomic and orbital charges; 2, 3 add overlap populations
+#
+# 2. Band structure along high-symmetry path (set kgrid > 1):
+# %block BandLines
+#    1   0.0  0.0  0.0   \Gamma
+#   30   0.5  0.0  0.0   X
+#   30   0.5  0.5  0.0   M
+#   30   0.0  0.0  0.0   \Gamma
+# %endblock BandLines
+#
+# 3. Projected DOS (per-orbital DOS, energy window in eV):
+# %block ProjectedDensityOfStates
+#   -10.0  5.0  0.05  500  eV
+# %endblock ProjectedDensityOfStates
+#
+# 4. Charge-density grid (volumetric file for visualisation):
+# SaveRho             .true.
+# SaveDeltaRho        .true.
+# SaveElectrostaticPotential  .true.
+
+# === molbuilder user-custom BEGIN ===
+# Your own additions go here.  molbuilder will preserve
+# this section verbatim across regenerations.
+# === molbuilder user-custom END ===
+
+# ======================================================================
+#  MOLBUILDER RECORD -- everything below this line is written and read
+#  by molbuilder, and is NOT part of the calculation.
+#
+#  Do not hand-edit it.  Each section is fenced by its own
+#  '=== molbuilder <name> BEGIN/END ===' markers; edits inside those
+#  fences are either overwritten on the next generation or make the
+#  file unreadable, and neither is announced.
+#
+#  To change what is here, change the structure and generate again.
+# ======================================================================
+
+# === molbuilder provenance BEGIN ===
+#   engine               siesta
+#   generator-version    2.93.0 (git 05ebe9cca)
+#   generated-at         2026-11-30T22:36:16-07:00
+#   parameters:          who set each value this deck is rendered from
+#     write_coor_step                 the stage's role
+#     write_forces                    the stage's role
+#     already_relaxed                 the template · not chosen
+#     basis_size                      the template · not chosen
+#     compute_ir                      the template · not chosen
+#     compute_raman                   the template · you set this
+#     dm_energy_tolerance             the template · not chosen
+#     dm_tolerance                    the template · not chosen
+#     electronic_temperature          the template · not chosen
+#     fc_displacement                 the template · not chosen
+#     h_tolerance                     the template · not chosen
+#     kgrid                           the template · not chosen
+#     kgrid_displacement              the template · not chosen
+#     max_scf_iter                    the template · not chosen
+#     mesh_cutoff                     the template · you set this
+#     mixing_weight                   the template · you set this
+#     net_charge                      the template · not chosen · the electronic state decides it
+#     pao_energy_shift                the template · not chosen
+#     pulay_history                   the template · not chosen
+#     raman_freq_max_cm1              the template · not chosen · no upper end
+#     raman_freq_min_cm1              the template · not chosen · no lower end
+#     raman_modes                     the template · you set this
+#     raman_step                      the template · not chosen
+#     raman_step_zero_point_fraction  the template · not chosen
+#     scf_energy_converge             the template · not chosen
+#     scf_must_converge               the template · not chosen · SIESTA default: abort
+#     solution_method                 the template · not chosen
+#     spin_treatment                  the template · not chosen · the electronic state decides it
+#     system_label                    the template · you set this
+#     temperature_K                   the template · not chosen
+#     unpaired_electrons              the template · not chosen · the electronic state decides it
+#     write_coor_xmol                 the template · not chosen
+#     write_hs                        the template · not chosen
+#     xc_authors                      the template · not chosen
+#     xc_functional                   the template · not chosen
+#     block_size                      not chosen · auto
+#     diag_algorithm                  the catalogue's default · not chosen
+#     parallel_over_k                 not chosen · worked out from the k-point grid and the solver
+#     use_gpu                         the catalogue's default · not chosen
+# === molbuilder provenance END ===
+
+# === molbuilder bench-marks BEGIN ===
+#   version v1
+#   n_atoms         3
+#   n_orbitals_est  30
+#   gpu_mode        false
+#   mpi_np          8
+#
+#   field MaxSCFIterations  anchor=MaxSCFIterations  type=int  default=1000
+#   field MD.Steps  anchor=MD.Steps  type=int
+#   field MeshCutoff  anchor=MeshCutoff  type=float  unit=Ry  default=500.0
+#   field Diag.Algorithm  anchor=Diag.Algorithm  type=enum  choices=ScaLAPACK|ELPA-1STAGE|ELPA-2STAGE
+# === molbuilder bench-marks END ===
+
+# === molbuilder atom-metadata BEGIN ===
+# format: molstruct-json/v17
+# {
+#   "schema_version":17,
+#   "n_atoms_total":3,
+#   "regions":{"frozen_atoms":[0]},
+#   "annotations":{},
+#   "customized":null,
+#   "atom_order":{"key":"held-first","sorted_to_original":[2,0,1],"original_to_sorted":[1,2,0]},
+#   "created_by":"molbuilder jobset prep",
+#   "created_at":"2026-11-30T22:36:16-07:00"
+# }
+# === molbuilder atom-metadata END ===
+
+# === molbuilder engine-offset BEGIN ===
+# format: molbuilder-engine-offset/v1
+# {
+#   "applied_offset":[0.0,0.0,-0.02],
+#   "cell":[[10.0,0.0,0.0],[0.0,10.0,0.0],[0.0,0.0,10.0]],
+#   "axis_kind":["isolated","isolated","isolated"],
+#   "stated":false
+# }
+# === molbuilder engine-offset END ===
+
+# === molbuilder vibration BEGIN ===
+# format: molbuilder-vibration/v7
+# {
+#   "stage":"freq",
+#   "force_criterion_ev_ang":0.01,
+#   "force_criterion_from":"the stage's relax_force_tol",
+#   "already_relaxed":false,
+#   "relaxation":null,
+#   "relaxation_stage":null,
+#   "temperature_K":298.15,
+#   "masses_amu":[12.011,15.999,15.999],
+#   "molbuilder_version":"2.93.0",
+#   "raman":{"modes":"all","freq_min_cm1":null,"freq_max_cm1":null,"step_rule":"force_constant_step","zero_point_fraction":null},
+#   "title":"Built by molbuilder",
+#   "identity":{"atom_names":["C","O","O"],"residue_ids":[1,1,1],"residue_names":["MOL","MOL","MOL"],"chain_ids":["A","A","A"]},
+#   "info":{}
+# }
+# === molbuilder vibration END ===

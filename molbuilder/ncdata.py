@@ -57,7 +57,7 @@ empty string, an integer's its stated fill; a boolean is an ``int8`` with
 0; a nested dict is JSON text (:func:`json_attr`, read back by
 :func:`unjson_attr`).  Imports netCDF4 at load:
 a job whose environment lacks it stops here, before the expensive part
-(`engines/vibration.md` § 6.10.6).
+(`engines/vibration.md` § 6.10, part 6).
 """
 from __future__ import annotations
 
@@ -1180,8 +1180,8 @@ def read_structure_group(group, *, source: str) -> Dict[str, Any]:
 #: THE FORMS AN EXPORT TAKES -- a calculation's data files as they are, or
 #: their tables (:func:`as_tables`): a transport calculation's and a
 #: vibration's alike (`engines/transport.md` § 2a.12, *Export*;
-#: `engines/vibration.md` § 5.11 § 10) -- each by its name, with the words the
-#: page's button says.
+#: `engines/vibration.md` § 5.11, part 10) -- each by its name, with the words
+#: the page's button says.
 EXPORT_FORMATS = {"netcdf": "NetCDF", "csv": "CSV"}
 
 
@@ -1195,10 +1195,10 @@ class Exported:
     file (a transport calculation's ``<label>.transport.nc``), else the
     folder its files lie in -- its ``files``, each path within that folder
     (or the one file's own name) and its bytes, and ``said``: what it holds
-    without, and how to get it, or ``""``."""
+    without, and how to get it, a sentence each, or ``()``."""
     name: str
     files: Dict[str, bytes]
-    said: str = ""
+    said: Tuple[str, ...] = ()
 
     @property
     def single(self) -> bool:
@@ -1265,18 +1265,19 @@ def export_name(stem: str, fmt: str, one_file: Optional[str] = None) -> str:
 
 
 def exported(files: Mapping[str, bytes], fmt: str, *, stem: str,
-             one_file: bool = False, said: str = "") -> Exported:
+             one_file: bool = False, said: Sequence[str] = ()) -> Exported:
     """AN EXPORT, IN ITS ONE SHAPE -- a calculation's data files ``files``
     (each name and its bytes) as ``fmt``: NetCDF, the one data file itself
     (``one_file``) or the files in a folder; CSV, each file's tables and
     README (:func:`as_tables`) in a folder -- flat for one file, a folder
-    each for several.  Named by :func:`export_name`; a form that is not one
-    of :data:`EXPORT_FORMATS` is refused (:func:`export_format`)."""
+    each for several -- and ``said``, what it holds without, a sentence
+    each.  Named by :func:`export_name`; a form that is not one of
+    :data:`EXPORT_FORMATS` is refused (:func:`export_format`)."""
     export_format(fmt)
     names = list(files)
     name = export_name(stem, fmt, names[0] if one_file else None)
     if fmt == "netcdf":
-        return Exported(name, dict(files), said)
+        return Exported(name, dict(files), tuple(said))
     out: Dict[str, bytes] = {}
     for file_name, data in files.items():
         tables, readme = as_tables(data, file_name)
@@ -1284,7 +1285,7 @@ def exported(files: Mapping[str, bytes], fmt: str, *, stem: str,
         out.update({f"{where}{t}": text.encode("utf-8")
                     for t, text in tables.items()})
         out[f"{where}README.txt"] = readme.encode("utf-8")
-    return Exported(name, out, said)
+    return Exported(name, out, tuple(said))
 
 
 __all__ = ["Var", "Axis", "AXES", "CONVENTIONS", "ROOT_FACTS",

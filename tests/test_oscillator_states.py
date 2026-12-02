@@ -729,7 +729,7 @@ def test_the_classical_forms_have_no_zero_point_motion():
     """Science § 2b.3, § 2e.5: the classical bell curve at ``T`` has
     variance ``k_B T / omega^2``, in ``x`` ``2 k_B T / hbar omega``; at 0 K
     it is a point at rest.  The silent failure: a classical comparison
-    carrying the zero-point width."""
+    carrying the zero-point amplitude."""
     o = Oscillator(200.0)
     bell = dist.of_state(states.classical_thermal(temperature_k=300.0).on(o))
     assert bell.moment(2) == pytest.approx(2.0 * 300.0 / (200.0 * CM1_KELVIN),

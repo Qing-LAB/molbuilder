@@ -199,7 +199,7 @@ class Run:
         ``run-<n>/``, the stage's folder; a bias point's
         ``run-<n>/f001/v0/``, the stage's ``f001/v0/``; a call the job
         plans, ``run-<n>/optical/f003/``, its phase's ``optical/``
-        (`engines/vibration.md` § 5.11 § 2) -- each composed by the folder
+        (`engines/vibration.md` § 5.11, part 2) -- each composed by the folder
         door (`calcdirs.RunPlace`, `execution/runs-of-points.md` § 2.4),
         no declaration walked; a benchmark trial's deck is rendered into its
         run, ``run-0``, so its run's own folder is it."""
@@ -237,8 +237,8 @@ class Run:
         wrote (:attr:`stage_deck`, `deck_record.same_calculation`).  The
         stage's deck is read with the files beside THIS run's deck: what a
         deck reads from a file beside it -- a call's coordinates, which its
-        job writes by design (`engines/vibration.md` § 5.11 § 1, § 4) -- is
-        the run's, so only what prep fixes is compared.  ``None`` with
+        job writes by design (`engines/vibration.md` § 5.11, parts 1 and 4) --
+        is the run's, so only what prep fixes is compared.  ``None`` with
         nothing to compare: no deck, none prep wrote, or the run's deck is
         that one file (a benchmark trial's)."""
         deck, prepared = self.deck, self.stage_deck
@@ -295,8 +295,8 @@ def on_label_at(folder, role: str) -> Optional[Path]:
     """THE FILE IN ``role`` NAMED ON THE LABEL ALONE, in ``folder`` -- a
     run's own folder (:func:`run_of`, `Run.on_label`), or the root of a run
     of points (a container at a stage's attempt, `calcdirs.where`), where
-    the run's own steps write its result (`engines/vibration.md` § 5.11
-    § 2: the spectrum at the run's root); ``None`` for a folder that is
+    the run's own steps write its result (`engines/vibration.md` § 5.11,
+    part 2: the spectrum at the run's root); ``None`` for a folder that is
     neither, or one that holds no such file -- the first by name, as
     :meth:`Run.file`.  The one door a reader of a stage's result takes,
     whether it runs once or per point."""
@@ -823,11 +823,13 @@ def steps_at(path, *, named: Optional[str] = None) -> StepsTable:
     """THE STEPS A RUN FINISHED, from a path a person names (`postprocess.
     read_steps`, a calculation's steps file): a run's folder, by the file it
     holds to read (:func:`openable`), or its output.  :class:`RunStepsError`
-    for a path that is not there or no run of ours holds, a file the run does
-    not write its steps into, a run whose result holds none, and what
-    :func:`steps_table` refuses -- each naming the path as ``named`` says,
-    the way its asker names it (a steps file's run by its folder below the
-    calculation), else as it was given."""
+    for a path that is not there or no run of ours holds, a run's folder
+    holding none of its output files -- a run not started, or a copy that
+    kept its results alone -- a file the run does not write its steps into,
+    a run whose result holds none, and what :func:`steps_table` refuses --
+    each naming the path as ``named`` says, the way its asker names it (a
+    steps file's run by its folder below the calculation), else as it was
+    given."""
     from molbuilder.atom_index import AtomIndexUnknown, atom_index_map
     from molbuilder.parse import detect
     from molbuilder.parse.errors import ParseError
@@ -845,14 +847,21 @@ def steps_at(path, *, named: Optional[str] = None) -> StepsTable:
         raise RunStepsError(f"{shown} is no run's file: parse() reads it as it "
                             f"stands, read_structure() a structure pair in "
                             f"the user order")
+    outputs = _rf.run_output_roles(run.place.task.engine)
     chosen = p if p.is_file() else openable(p)[0]
-    if chosen is None:
-        raise RunStepsError(f"{shown} holds no file of its run's steps yet")
+    if chosen is None or (p.is_dir() and not any(
+            rec.role in outputs for _path, rec in run.files())):
+        # WHY NO STEPS, for a run not started and a copy of a calculation
+        # that kept its results alone alike -- whatever else its folder
+        # opens: steps are read from the run's own output, and none is
+        # there.
+        raise RunStepsError(f"{shown} holds none of its run's output files "
+                            f"-- a run's steps are read from its own output")
     chosen = Path(chosen)
 
     def holds_steps(f: Path) -> bool:
         try:
-            return (_rf.role_of(f) in _rf.run_output_roles(run.place.task.engine)
+            return (_rf.role_of(f) in outputs
                     and answers_a_trajectory(detect(f)))
         except ParseError:
             return False

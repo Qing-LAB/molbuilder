@@ -514,7 +514,7 @@ name no refusal.
 | **R-L9** | `--from`, `--cold` or `--gather` on a group of several | `--stage`, for a member launched again | `submit._the_group` |
 | **R-L10** | a member of the group named is not prepared | the group's prep | `submit._the_group` |
 | **R-L11** | at a first launch, or a launch again with `--gather`: what it builds on is not usable (below) | that stage launched, or let finish; or the restore; for the junction, a prep of the calculation's groups | `ready.first_launch_takes` (`continuation`, `gather`); with `--gather`, `submit._gathered_now` |
-| **R-L12** | `--from` or `--cold` at the first launch of a vibration stage that continues from none — it builds on the calculation's structure ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) | launch it; `--cold` is a launch again's ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 6) | `continuation.cannot_be_named` |
+| **R-L12** | `--from` or `--cold` at the first launch of a vibration stage that continues from none — it builds on the calculation's structure ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) | launch it; `--cold` is a launch again's ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 6) | `continuation.cannot_be_named` |
 | **R-L13** | `--from` on a transport rung, or `--cold` at its first launch — but a rung of points of a calculation that reuses a finished one, where `--cold` takes none of its points over ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) | `--gather` or `--cold`, launched again | `continuation.cannot_be_named`, `ready.first_launch_takes` |
 | **R-L14** | `--gather` at a first launch, on a stage that is not a transport rung, on a rung that gathers nothing (the seed, a lead), or with `--from`; `--from` with `--cold` | the flag that does it, or none | `submit._plan_member`, `continuation.cannot_be_named` |
 | **R-L17** | launched again warm, and its newest launched run left none of the files it takes — a run of points: no point done, and none that would continue from its warm files left them | `--cold` | `submit._launch_again`; a run of points, `submit._points_walk` |
@@ -1439,7 +1439,7 @@ molbuilder jobset <verb> bench <stage> [<trial>]  [options]
 | `jobset status [<stage>]` | every stage, where it stands, and each group's next step; with a stage, that stage in full | — | only a run's ending, once, in its launch record, when it finds the run ended (§ 6.0a) | below |
 | `jobset scratch` | an engine's scratch the runs hold, listed; with `--empty`, the files no run still going keeps, removed after one question | `--empty`, `--yes` | the ledger, when it removes | below |
 | `jobset migrate` | what an older molbuilder wrote in the calculation, rewritten, each change said — the road every reader names when it refuses such a file | — | the new files, each old one kept beside it | [`job-request.md`](?doc=execution/job-request.md) § 8 |
-| `jobset export` | a transport calculation's every result, as NetCDF or as CSV tables, from what is already there; a vibration calculation's data files and, with `--laser-nm`, its Raman view, its verdicts at `--activity-share`; an optimization's every finished step | `--format netcdf\|csv`, `--to`, and what the calculation's kind asks, an option each from the kind table's rows ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) | into the folder `--to` names, never inside the calculation | [`engines/transport.md`](?doc=engines/transport.md) § 2a.12; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 10 |
+| `jobset export` | a transport calculation's every result, as NetCDF or as CSV tables, from what is already there; a vibration calculation's data files and, with `--laser-nm`, its Raman view, its verdicts at `--activity-share`; an optimization's every finished step | `--format netcdf\|csv`, `--to`, and what the calculation's kind asks, an option each from the kind table's rows ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) | into the folder `--to` names, never inside the calculation | [`engines/transport.md`](?doc=engines/transport.md) § 2a.12; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10 |
 | `jobset probe` | this machine's record, measured — `--name` for a cluster you prepare for; `--set` and `--scheduler` declare what the probe cannot see | `--write`, `--name`, `--set`, `--scheduler`, `--yes` | `environment.json`, or `environments/<name>.json` | § 7; [`configuration.md`](?doc=configuration.md) § 5 |
 | `jobset machines` | the machine records prep can target, each with where it lives | — | nothing | [`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md) |
 | `molbuilder jobs status` · `stop <id>` | the jobs launched from this machine, each member's state; stop one | `--yes` | the ledger, for a stop | § 6.0a |
@@ -1676,10 +1676,11 @@ it takes is copied when the run it comes from exists.
   none of its own files, keeping what it gathered.
 - **a SIESTA vibration's first stage** — nothing: its run relaxes first and
   hands the geometry to its own force-constant call
-  ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 3). `--from`
-  and `--cold` at its first launch are refused (R-L12); launched again, warm
-  takes over every call done in its last run and `--cold` runs them all again
-  ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 6).
+  ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 3).
+  `--from` and `--cold` at its first launch are refused (R-L12); launched
+  again, warm takes over every call done in its last run and `--cold` runs them
+  all again ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11,
+  part 6).
 - **a displacement sweep's later stage** — the first stage's relaxation, its
   `relax` call taken over from the first stage's newest run, which must have
   finished — as an independent stage takes the stage before it's: `--from` a
@@ -1690,7 +1691,7 @@ it takes is copied when the run it comes from exists.
 takes another's geometry — a SIESTA vibration's force-constant call taking its
 `relax` call's — is written by the run's plan step through SIESTA's one
 reading pass, in the one deck order both calls share
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 3). A restart
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 3). A restart
 file crosses as it is: every deck of one calculation is written from its one
 structure, pinned by its description's fingerprint
 ([`engines/stages.md`](?doc=engines/stages.md) § 6.3), so writer and reader

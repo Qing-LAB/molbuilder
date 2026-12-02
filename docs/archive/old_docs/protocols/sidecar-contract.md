@@ -75,10 +75,10 @@ implementation in this area must satisfy.
 ```mermaid
 flowchart LR
     A[User in /modify<br/>selects atoms] -->|writes| B[.molstruct.json<br/>sidecar]
-    B -->|schema endpoint reads + pre-fills| C[/spectra form<br/>shown to user]
+    B -->|schema endpoint reads + pre-fills| C["/spectra form<br/>shown to user"]
     C -->|user reviews,<br/>edits if needed| D[Generate click]
     D -->|cfg.frozen_indices| E[Script renderer]
-    E -->|FROZEN_INDICES_USER<br/>= [...] literal| F[Generated .py script]
+    E -->|"FROZEN_INDICES_USER<br/>= [...] literal"| F[Generated .py script]
     B -.->|preflight reads<br/>for divergence check| G[Engine preflight]
     C -.->|cfg passed to| G
     G -->|Issues panel:<br/>WARN / INFO| C

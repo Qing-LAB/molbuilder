@@ -355,7 +355,7 @@ they stay the orbital probe's ([`engines/vibration.md`](?doc=engines/vibration.m
 § 3.1) *(the user, 2026-10-27)*. And at 2.89.0, PySCF's
 `displacement_amplitude_ang` retired: the orbital probe's fixed push, which
 its nodes at a stated temperature replace
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11 § 4). A run setting retires the same way, on the
+([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4). A run setting retires the same way, on the
 run card: `continue_retries`, the run script's count of starts — a run is one
 start, and to continue is to launch again
 ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1;
@@ -396,7 +396,7 @@ the person's decision: no push runs as before once the probe computes at
 nodes, so migrate takes it out and states the probe's temperature from the
 thermochemistry's, `probe_temperature_K = temperature_K` (that item's default
 where the file left it blank), and `probe_nodes = 3`, saying each
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11 § 9 item 1). A retired
+([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 9, item 1). A retired
 run setting it takes off the job request's run cards, the calculation's and
 each stage's, and out of each job's resources in `job-set.json`
 ([`execution/job-request.md`](?doc=execution/job-request.md) § 8). SIESTA's
@@ -404,7 +404,7 @@ retired Raman selector it takes out of a template stating *Compute IR*,
 *Compute Raman* and *Raman for* from it, refusing an explicit list of
 modes, which has no range to become; a stage that overrides it it refuses
 by name (its row's way out, `Retired.on_a_stage`); a `varies` entry naming
-it, which decides nothing alone, it takes out ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 9).
+it, which decides nothing alone, it takes out ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9).
 It
 **renames a renamed one** in the same three
 places, keeping its value or its blank; it says each, and keeps the old file
@@ -874,7 +874,7 @@ source:
 | `max_memory_mb` | 0 | a cap holds that many MB; *no cap* is the row left blank, never `0`, which one reader would take as no cap and another as no limit — one value, two meanings |
 | `electrode_kz` | 0 | a count of k-points along z: 0 samples nothing. A lead sampled at one point there is warned by the item's range, `[50, 200]`, and runs as set ([`siesta.md`](?doc=engines/siesta.md) § 6.1) |
 | `optical_broaden` | 0 | SIESTA spreads each transition as a Gaussian of this width on an energy grid a tenth of it (`optical.F`); 0 writes spikes on no grid |
-| `raman_step_zero_point_fraction` | 0 | a step of nothing puts both pushed frames at the equilibrium, and the change between them is divided by it (`vibration.raman_step_q`, [`vibration.md`](?doc=engines/vibration.md) § 5.11 § 3) |
+| `raman_step_zero_point_fraction` | 0 | a step of nothing puts both pushed frames at the equilibrium, and the change between them is divided by it (`vibration.raman_step_q`, [`vibration.md`](?doc=engines/vibration.md) § 5.11, part 3) |
 
 **An engine's own floor is no limit**: it is the engine's stop, said
 beforehand as information and written as set *(the user, 2026-11-02)* —
@@ -1773,7 +1773,7 @@ what it does in the kind:
 | kind | its rungs' roles (the kind table's `roles`, [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3) | a stage's roles (`template.stage_roles`, from the part's `stage_roles`) |
 |---|---|---|
 | transport | `seed`, `electrode_L`, `electrode_R`, `device`, `transmission` | its name — the five rungs are fixed |
-| vibration | `relaxation`, `force_constants`, `optical` | a SIESTA stage carries every role: its one run relaxes, measures the force constants and runs the optical calls, each phase's deck rendering the items of its role ([`vibration.md`](?doc=engines/vibration.md) § 5.11 § 9); a PySCF vibration relaxes inside its one deck, so each of its rungs is the force-constant run (§ 5.2a there) |
+| vibration | `relaxation`, `force_constants`, `optical` | a SIESTA stage carries every role: its one run relaxes, measures the force constants and runs the optical calls, each phase's deck rendering the items of its role ([`vibration.md`](?doc=engines/vibration.md) § 5.11, part 9); a PySCF vibration relaxes inside its one deck, so each of its rungs is the force-constant run (§ 5.2a there) |
 | optimization | none | — every rung reads every item the kind carries: one calculation tuned N ways |
 
 | state | means |
@@ -2202,7 +2202,7 @@ flowchart LR
 | **ATOM-METADATA** | the structure's regions, frozen atoms and annotations | **the structure and its `.molstruct.json` sidecar** — data files in the folder (§ 9.1) | the deck writer |
 | **USER-CUSTOM** | text a person wrote | **the deck it replaces** — every writer merges the zone forward (`script_emit.write_script`, [`job-contracts.md`](?doc=execution/job-contracts.md) § 3.5); a first prep writes it empty, and the text travels in no other file. A person's own engine text as an input of its own is [`plans/plan.md`](?doc=plans/plan.md) § 5e, not built | the deck writer, verbatim |
 | **ENGINE-OFFSET** | where the atoms were placed — the cell, the offset applied, the axis kinds, whether the offset was the structure's own | **the structure and its sidecar** (cell, axis kinds, a stated offset), placed by the rule (`cell.to_engine`) | the deck writer, on every deck |
-| **VIBRATION** | what a SIESTA vibration's record step and finish read that no keyword states — the force criterion, the temperature, the relaxation statement, every atom's mass, *Raman for* | **the template and `task.json`** ([`vibration.md`](?doc=engines/vibration.md) § 5.3) — the relaxation's record is the run's own `relax` call's, read by its finish (§ 5.11 § 3 there) | the deck writer, SIESTA force-constant decks only |
+| **VIBRATION** | what a SIESTA vibration's record step and finish read that no keyword states — the force criterion, the temperature, the relaxation statement, every atom's mass, *Raman for* | **the template and `task.json`** ([`vibration.md`](?doc=engines/vibration.md) § 5.3) — the relaxation's record is the run's own `relax` call's, read by its finish (§ 5.11, part 3 there) | the deck writer, SIESTA force-constant decks only |
 | **SHARED** | the energies a transmission point computes and the finished point it shares them with | the transport description | the deck writer, TranSIESTA transmission decks only |
 | **RUN-SETTINGS** | the run settings a PySCF script reads by name (threads, the GPU, its count, the memory cap, the wall slack) | the job request's run card, resolved at `prep` | the PySCF script writer, every PySCF script |
 

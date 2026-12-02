@@ -17,7 +17,8 @@ the exported ``.molstruct.json`` pair without another line changing.
 (:func:`info_without_run_records`): they describe the run the structure
 came out of.  The one filter both engines' decks apply -- PySCF's sidecar
 payload (`pyscf.input._sidecar_for`) and a SIESTA force-constant deck's
-`vibration` block (`spectra.siesta_rung`) (`engines/vibration.md` § 6.10.1).
+`vibration` block (`spectra.siesta_rung`) (`engines/vibration.md` § 6.10,
+part 1).
 
 Two keys:
 
@@ -58,7 +59,7 @@ def info_without_run_records(info: Optional[Mapping[str, Any]]) -> Dict[str, Any
     of, its tolerance, its force, its level of theory, at its coordinates;
     the new run's are read from its own output when it is exported
     (`model/parse.md` § 5b).  The one filter both engines' decks apply
-    (`engines/vibration.md` § 6.10.1)."""
+    (`engines/vibration.md` § 6.10, part 1)."""
     return {k: v for k, v in (info or {}).items() if k not in RUN_INFO_KEYS}
 
 

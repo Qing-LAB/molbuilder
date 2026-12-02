@@ -21,7 +21,7 @@ TRAVELS AS ITSELF, in both bundles: the PySCF vibration script imports it
 from ``mb_pyscf.pyz`` and runs the projection inside its run
 (`runwrap.members`, `engines/pyscf.md` § 3), and a SIESTA
 vibration's `fc` record step runs it from ``mb_vibration.pyz``
-(`runwrap.members`, `engines/vibration.md` § 5.11 § 3) -- both where
+(`runwrap.members`, `engines/vibration.md` § 5.11, part 3) -- both where
 this package is not installed, so it imports only the ``constants`` and the
 oscillator's mechanics (`oscillator`) that travel beside it.
 
@@ -34,7 +34,7 @@ frequency's eigenvalue (:func:`eigenvalues_of`).
 
 THE MODES' TEMPERATURES live here too, beside the thermochemistry's grid
 they extend (:func:`mode_temperatures`, `engines/vibration.md` § 6.6,
-§ 6.11 § 3): the list a result states each mode's spread and mean quanta
+§ 6.11, part 3): the list a result states each mode's spread and mean quanta
 at, asked by the derived values' writer and reader (`spectra.derived`) and
 by a result's modes (`spectra.results`).
 """
@@ -292,7 +292,7 @@ def modes_of_block(block, free_idxs, masses, positions, axis_kind,
     at ``masses``, ``positions``, ``axis_kind`` and ``cell``, its answer
     returned as it gives it.  Asked by the reader's check of a result's
     modes at the result's masses (`spectra.derived`, § 6.6) and by
-    `Vibration.with_masses` at others (§ 6.11 § 6)."""
+    `Vibration.with_masses` at others (§ 6.11, part 6)."""
     n_atoms = len(masses)
     free = [int(i) for i in free_idxs]
     held = sorted(set(range(n_atoms)) - set(free))
@@ -471,14 +471,14 @@ THERMO_GRID_K = tuple(float(x) for x in
 
 
 #: THE MODES' OWN TEMPERATURES BELOW THE GRID (`engines/vibration.md`
-#: § 6.11 § 3; the user, 2026-11-23: "Add 0 K and low ones") -- where a
+#: § 6.11, part 3; the user, 2026-11-23: "Add 0 K and low ones") -- where a
 #: junction is measured, 4-77 K, and a soft mode's spread changes most.
 MODE_TEMPERATURES_BELOW_GRID_K = (0.0, 4.0, 10.0, 20.0, 30.0, 40.0)
 
 
 def mode_temperatures(temperature_K, stated_k=None) -> list:
     """THE MODES' TEMPERATURES -- what a result states each mode's spread
-    and mean quanta at (`engines/vibration.md` § 6.6, § 6.11 § 3):
+    and mean quanta at (`engines/vibration.md` § 6.6, § 6.11, part 3):
     ``stated_k``, the list a result states, its own and kept; else today's
     list, :data:`MODE_TEMPERATURES_BELOW_GRID_K`, the thermochemistry
     grid's (:func:`thermo_temperatures`) and the record's ``temperature_K``

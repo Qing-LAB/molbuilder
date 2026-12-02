@@ -3,9 +3,10 @@ against its bonds, through every door that makes or shows a mode's frames
 (`engines/vibration-frames.md` § 4.1; `engines/vibration.md` § 5.10 ①;
 science `vibrational-averaging.md` § 2b.6).
 
-WHY THE CARRIED RUN: it is the one real vibration molbuilder ships -- a
-staggered PySCF methanol made down the road by `tools/make_example_runs.py`
-(`engines/vibration-frames.md` § 6.1) -- and its methyl torsion is the
+WHY THE CARRIED RUN: it is the real molecule molbuilder ships with soft and
+stiff modes side by side -- a staggered PySCF methanol made down the road by
+`tools/make_example_runs.py` (`engines/vibration-frames.md` § 6.1) -- and
+its torsion, which turns the hydroxyl hydrogen about the C-O bond, is the
 user's case: the plan for 2.88.0's example notebook put one photon on it,
 and its three frames stretched O-H from 0.97 to 1.11 Å while every check
 held (the shipped notebook put the photon on the C-O stretch).  Copied into a projects
@@ -24,7 +25,6 @@ changes C-O by +-0.072 Å all first order, its straight-line stretch nothing
 from __future__ import annotations
 
 import math
-import shutil
 
 import pytest
 
@@ -50,10 +50,8 @@ def methanol(isolated_projects_root):
     """The carried run copied into this test's tree as
     ``P/spectrum/methanol``, as the example notebook copies it; its
     vibration run's folder, and ``P/structure`` for the sets written."""
-    from molbuilder import data_dir
-    carried = data_dir() / "examples" / "vibration-frames-run" / "methanol"
-    calc = isolated_projects_root / "P" / "spectrum" / "methanol"
-    shutil.copytree(carried, calc)
+    from support.real_runs import carried
+    calc = carried(isolated_projects_root, "methanol")
     (isolated_projects_root / "P" / "structure").mkdir(parents=True)
     return calc / "01_freq" / "run-0"
 

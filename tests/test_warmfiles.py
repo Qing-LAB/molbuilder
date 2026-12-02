@@ -60,7 +60,7 @@ def test_an_optical_calls_scratch_lies_beside_it_and_its_spectrum_is_kept():
     warm launch's take-over, not the checkpoint, not a download -- and it
     lies beside the call, with no folder of its own.  The spectrum itself,
     `.EPSIMG`, is the call's product, carried with every done call
-    (`engines/vibration.md` § 5.11 § 6, § 8; `job-contracts.md` § 4.2a).
+    (`engines/vibration.md` § 5.11, parts 6 and 8; `job-contracts.md` § 4.2a).
     The families are globs over the shipped vocabulary: one read wrong
     drops the product from every saved state, or saves the scratch in
     each, and nothing says so."""

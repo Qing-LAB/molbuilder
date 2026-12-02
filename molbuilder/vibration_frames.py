@@ -291,6 +291,13 @@ class FrameSetError(ValueError):
 _RESULT_FORMS = (f"<label>{ROLE_SPECTRA}, or its data file "
                  f"<label>{ROLE_SPECTRA_DATA}")
 
+#: WHAT A SET WITH NO RECORD OF ITS RELAXATION CANNOT BE -- a transport
+#: calculation's citation, which takes its settings from that record (§ 1,
+#: `engines/transport.md` § 3.1) -- said by each sentence that says why a set
+#: carries none (:func:`_relaxation_record`, :func:`write_frame_set`).
+TRANSPORT_CANNOT_CITE = ("a transport calculation, which takes its settings "
+                         "from that relaxation, cannot cite the set")
+
 #: THE TWO FORMS a vibration is read from (§ 1), said by every refusal of a
 #: path that is neither where both are taken (:func:`vibration_of`); the run
 #: door, which takes the run's folder alone, names that one.
@@ -391,7 +398,7 @@ def _vibration_of_run(run_folder, *, both_forms: bool):
 def _result_in_folder(run_folder, *, both_forms: bool) -> Path:
     """THE RESULT a vibration run's finish wrote in its folder, through the one door for a result on the label
     (`runs.on_label_at`): a run's own folder, or a run of points' root
-    (`engines/vibration.md` § 5.11 § 2).  Refused (:class:`FrameSetError`)
+    (`engines/vibration.md` § 5.11, part 2).  Refused (:class:`FrameSetError`)
     where the folder is no run of ours, or its calculation's description
     does not read, or no result is there yet -- the way on naming the run's
     folder alone or, ``both_forms``, the two forms."""
@@ -411,7 +418,7 @@ def _result_in_folder(run_folder, *, both_forms: bool) -> Path:
                "(…/01_freq/run-0)"))
     # THE RESULT, through the one door for a result on the label
     # (`runs.on_label_at`): a run's own folder, or a run of points' root,
-    # where its finish writes it (`engines/vibration.md` § 5.11 § 2).
+    # where its finish writes it (`engines/vibration.md` § 5.11, part 2).
     result = on_label_at(folder, ROLE_SPECTRA)
     if result is None:
         raise FrameSetError(
@@ -441,9 +448,11 @@ def _relaxation_record(run, res) -> Tuple[Optional[Dict[str, Any]], str]:
     if not (res.relaxation or {}).get("already_relaxed"):
         own = (view_of(run).info or {}).get("calculation")
         return own, ("" if own is not None else
-                     f"{run.label}'s deck records no settings (a PySCF deck "
-                     f"states none), so the set states no info.calculation "
-                     f"and is no transport citation")
+                     f"{run.label}'s run does not record the settings it "
+                     f"relaxed the structure with (a PySCF run's input "
+                     f"records none), so a frame set made from it carries "
+                     f"none, and "
+                     f"{TRANSPORT_CANNOT_CITE}")
     path = structure_path(run.place.task, run.place.root)
     try:
         stated = (StructureCodec().load(path).info or {}).get(
@@ -454,16 +463,18 @@ def _relaxation_record(run, res) -> Tuple[Optional[Dict[str, Any]], str]:
         # (`structure-molstruct.md` § 2): its run is current, so no record,
         # and why -- the version's fact, which says which.
         return None, (
-            f"the structure {run.label} measured was stated already relaxed, "
-            f"and the copy of it its calculation keeps, {path.name}, does "
-            f"not read -- {exc.fact} -- so the set states no info.calculation "
-            f"and is no transport citation")
+            f"{run.label}'s structure was described as already relaxed, so "
+            f"its relaxation settings are the ones saved with it -- but the "
+            f"copy of it the calculation keeps, {path.name}, cannot be read: "
+            f"{exc.fact}; so a frame set made from it carries no relaxation "
+            f"settings, and {TRANSPORT_CANNOT_CITE}")
     if stated is None:
         return None, (
-            f"the structure {run.label} measured was stated already relaxed "
-            f"and states no record of the relaxation it came from, so the "
-            f"set states no info.calculation and is no transport citation -- "
-            f"save the structure from its relaxation run (the Results tab, or "
+            f"{run.label}'s structure was described as already relaxed, and "
+            f"it carries no record of the relaxation it came from, so a "
+            f"frame set made from it carries none, and "
+            f"{TRANSPORT_CANNOT_CITE} -- save the "
+            f"structure from its relaxation run (the Results tab, or "
             f"`{as_typed('xv2xyz', '--from-run')}`) and run the vibration "
             f"from it")
     return stated, ""
@@ -941,9 +952,9 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
             "the vibration was not read from its run's folder"
             + (f" (read from {Path(v.read_path).name})" if v.read_path
                else "")
-            + ": the set states no vibration_run and no info.calculation, "
-            "and is no transport citation -- read the run's folder, "
-            "vibration(run_folder), to write one that is")
+            + f", so this frame set names no vibration run and carries no "
+            f"relaxation settings, and {TRANSPORT_CANNOT_CITE} -- read the "
+            f"run's folder, vibration(run_folder), to write one it can cite")
 
     # WHAT THE WRITER SAYS OF WHAT IT OWNS (§ 5): the held atoms where frame
     # 0 has them -- the weights refused above where they break their rule.
@@ -1244,7 +1255,7 @@ class ModeFrames:
 def frameset_from_mode(run_folder, *, mode, out, chain,
                        nodes=OFFERED_NODES[0]) -> ModeFrames:
     """THE COMMAND LINE'S AND THE PAGE'S FRAME SET (§ 6; the user's decision,
-    `engines/vibration.md` § 6.11 § 9 item 2): vibration run
+    `engines/vibration.md` § 6.11, part 9, item 2): vibration run
     ``run_folder``'s mode ``mode`` -- counted as its result counts it --
     bound to ``chain``, the doors' choice made a chain (:func:`doors_chain`),
     its frames the ``nodes``-point rule of that state (one of

@@ -510,9 +510,11 @@ def test_a_recipes_set_is_written_with_the_rows_of_its_kind(tmp_path, kind):
         # THE BACKGROUND SAID WHERE A MODE KEEPS IT -- none where every
         # mode is set apart.
         assert ("each mode set apart" in assumptions) == (kind == "snapshots")
-    assert any("not read from its run's folder: the set states no "
-               "vibration_run and no info.calculation" in w
-               for w in written.said), written.said
+    assert any("not read from its run's folder" in w and (
+        "so this frame set names no vibration run and carries no relaxation "
+        "settings, and a transport calculation, which takes its settings "
+        "from that relaxation, cannot cite the set") in w
+        for w in written.said), written.said
 
 
 def _bound_said(distributions):
@@ -1133,8 +1135,8 @@ def test_a_set_at_the_results_own_frequency_states_no_scale(tmp_path, scaled):
 
 def test_a_set_at_other_masses_states_them_and_reads_back_at_them(tmp_path):
     """§ 1, § 5, § 5.1: a mode's own set written from a vibration at other
-    masses (`v.with_masses`, an isotope -- `engines/vibration.md` § 6.11
-    § 6) states them -- its ``mass_source`` row naming each atom changed
+    masses (`v.with_masses`, an isotope -- `engines/vibration.md` § 6.11,
+    part 6) states them -- its ``mass_source`` row naming each atom changed
     and its mass, its ``mass_amu`` channel every atom's -- and its frames
     were placed for the mode at those masses; read back with the run's
     vibration, at the result's masses, it is brought to the set's, so its
@@ -1555,17 +1557,47 @@ def test_the_outermost_move_of_a_mode_by_its_number(asked, answer):
 def test_a_set_from_a_result_file_says_the_way_to_a_citation(tmp_path):
     """§ 1: a set written from a vibration read from its result file
     states no run and no relaxation record, and says the way to one that
-    does -- the run's folder read instead.  The silent failure: a set that
-    cannot be a transport citation, its writer saying nothing of how to
-    make one that can."""
+    does -- the run's folder read instead -- in plain words.  The silent
+    failure: a set that cannot be a transport citation, its writer saying
+    nothing of how to make one that can, or saying it in field names."""
     from dataclasses import replace
     from molbuilder.postprocess import write_frame_set
     v = replace(_model(), read_path=str(
         tmp_path / "01_freq" / "run-0" / "v.spectra.json"))
     said = write_frame_set(tmp_path / "set.xyz",
                            v.mode(1).bind(_WARM).frames(3)).said
-    assert any("not read from its run's folder (read from v.spectra.json)"
-               in w and "vibration(run_folder)" in w for w in said), said
+    assert (
+        "the vibration was not read from its run's folder (read from "
+        "v.spectra.json), so this frame set names no vibration run and "
+        "carries no relaxation settings, and a transport calculation, which "
+        "takes its settings from that relaxation, cannot cite the set -- "
+        "read the run's folder, vibration(run_folder), to write one it can "
+        "cite") in said, said
+
+
+def test_a_set_of_a_pyscf_run_says_why_no_transport_calculation_can_cite_it(
+        isolated_projects_root, tmp_path):
+    """§ 1, *What a set says of its provenance*: a PySCF run's input records
+    no settings of the relaxation its structure came from, so its
+    vibration has no relaxation record, and a set written of it carries
+    none, saying why in plain words -- on the carried PySCF methanol
+    (`engines/vibration-frames.md` § 6.1), copied into this test's tree as
+    the example notebook copies it.  The silent failure: a set a transport
+    calculation cannot cite, said in field names a person cannot follow."""
+    from molbuilder.postprocess import states, vibration, write_frame_set
+    from support.real_runs import carried
+    v = vibration(carried(isolated_projects_root, "methanol") / "01_freq"
+                  / "run-0")
+    words = ("methanol's run does not record the settings it relaxed the "
+             "structure with (a PySCF run's input records none), so a frame "
+             "set made from it carries none, and a transport calculation, "
+             "which takes its settings from that relaxation, cannot cite the "
+             "set")
+    assert (v.relaxation_calculation, v.relaxation_said) == (None, words)
+    written = write_frame_set(
+        tmp_path / "methanol-m3.xyz",
+        v.mode(3).bind(states.thermal(temperature_k=300.0)).frames(3))
+    assert words in written.said, written.said
 
 
 @pytest.mark.parametrize("snapshots", [False, True],

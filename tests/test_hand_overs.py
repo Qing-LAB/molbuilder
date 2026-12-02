@@ -6,7 +6,7 @@ their own kind -- never from a run a person names -- refuse ``--from`` and
 PREVENTS: a transport rung's gather and a named run's carry written into one
 attempt (taken until 2026-10-05); a vibration's one stage started from a
 `freq` run's `.XV`, a displaced geometry, or "cold" at a first launch that
-has nothing to start cold from (`engines/vibration.md` § 5.11 § 6).
+has nothing to start cold from (`engines/vibration.md` § 5.11, part 6).
 """
 from __future__ import annotations
 

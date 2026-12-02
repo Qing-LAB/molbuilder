@@ -344,7 +344,7 @@ def test_init_writes_the_kinds_recommendations_and_reads_its_ladder_from_the_box
     """`template.md` § 6.3a: `molbuilder describe` writes a kind's recommended value
     as the item's `value` AND `default`, for every item the catalogue
     recommends for that kind -- so the vibration template starts tight.
-    `vibration.md` § 5.11 § 1: one stage, `freq`, on both engines -- on
+    `vibration.md` § 5.11, part 1: one stage, `freq`, on both engines -- on
     SIESTA one run in phases, the relaxation a phase of it, switched by the
     box.  No engine runs: `init` describes."""
     from molbuilder.template import catalogue, recommended_for, select

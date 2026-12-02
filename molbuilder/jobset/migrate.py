@@ -228,7 +228,7 @@ def _map_state(engine: str, vals: Dict[str, Any]
 def _map_raman(vals: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
     """A SIESTA vibration described before 2.45.0, its Raman and infrared
     as the settings both engines share say them (`engines/vibration.md`
-    § 5.11 § 9): its ``es_mode_selection`` decided the Raman -- ``skip``,
+    § 5.11, part 9): its ``es_mode_selection`` decided the Raman -- ``skip``,
     or ``explicit`` with an empty list, none; ``all`` every mode within the
     window -- and its charges were always written.  An ``explicit`` list of
     modes is refused by name: mode numbers have no range to become."""
@@ -267,7 +267,7 @@ def _map_raman(vals: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
 def _probe_from_push(vals: Dict[str, Any], config_cls
                      ) -> Tuple[Dict[str, Any], List[str]]:
     """A PySCF vibration described before 2.89.0, its probe stated in
-    today's items (`engines/vibration.md` § 6.11 § 9 item 1): the probe's
+    today's items (`engines/vibration.md` § 6.11, part 9, item 1): the probe's
     temperature the thermochemistry's -- the description's ``temperature_K``,
     or that item's default where the file left it blank -- and its nodes
     the rule's default, three; each said.  Its fixed push is taken out at
@@ -949,7 +949,7 @@ def _fold_retired_stage(rec: "_Records", obj: dict, lines: list) -> None:
     # A STAGE OLDER VERSIONS WROTE THAT THE PAIR NO LONGER HOLDS beside its
     # others (the kind table's `retired`, `execution/architecture.md`
     # § 3.3) -- a SIESTA vibration's `relax`, since 2.42.0 one run in
-    # phases (`engines/vibration.md` § 5.11 § 9): folded into the others,
+    # phases (`engines/vibration.md` § 5.11, part 9): folded into the others,
     # its overrides carried; a value the stages state otherwise is refused
     # by name.
     from ..kind_table import pair
@@ -966,7 +966,7 @@ def _fold_retired_stage(rec: "_Records", obj: dict, lines: list) -> None:
         if old and len(stages) > 1:
             relax = old[0]
             rest = [st for st in stages if st is not relax]
-            # THE RETIRED ROLE'S OWN ITEMS go onto the others (§ 5.11 § 9):
+            # THE RETIRED ROLE'S OWN ITEMS go onto the others (§ 5.11, part 9):
             # those whose `stages` name that role and no other of the kind
             # -- an item every role reads, alone or as a set (`scf`), is
             # the others' to state.  Any other value the retired stage set
@@ -1879,7 +1879,7 @@ def _decide_template(rec: "_Records", task):
     kept.update(state)
     kept.update(from_card)
     # A SIESTA VIBRATION'S RAMAN, AS ITS RETIRED SELECTOR SAID IT (2.45.0,
-    # `engines/vibration.md` § 5.11 § 9): stated in the settings both
+    # `engines/vibration.md` § 5.11, part 9): stated in the settings both
     # engines share, so the deck computes what it computed.
     if any(it.name == "es_mode_selection" for it in retired):
         switches, switches_said = _map_raman(vals)
@@ -1887,7 +1887,7 @@ def _decide_template(rec: "_Records", task):
         said += switches_said
     # A PySCF VIBRATION'S PROBE, AT THE NODES SINCE 2.89.0: its temperature
     # stated from the thermochemistry's, never left to a default nobody saw
-    # (`engines/vibration.md` § 6.11 § 9 item 1).
+    # (`engines/vibration.md` § 6.11, part 9, item 1).
     if any(it.name == _T.PROBE_PUSH for it in retired):
         probe, probe_said = _probe_from_push(vals, config_cls)
         kept.update(probe)

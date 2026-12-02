@@ -2,10 +2,11 @@
 stands when asked, as its data file or as that file's tables
 (`engines/transport.md` § 2a.12, *Export*).
 
-MODULE  transport.export (L4)
-ROLE    :func:`export` -- the one composition the Results tab's Export
-        (`GET /api/export`) and `molbuilder jobset export` ask
-        alike: the record composed now, as the Results tab reads a ladder
+MODULE  transport.export (L2; floor 6, observe)
+ROLE    :func:`export` -- a transport calculation's export, which the one
+        composition asks for the Results tab's Export (`GET /api/export`),
+        `molbuilder jobset export` and a script's `postprocess.export` alike
+        (`calculation_export.asked_export`): the record composed now, as the Results tab reads a ladder
         in progress (`record.collect_record`, ``partial``), the data file's
         bytes from its own writer (`datafile.data_file_bytes`), and for CSV
         its tables and README (`ncdata.as_tables`) -- **what is already
@@ -31,11 +32,14 @@ def _data_file_name(calc) -> str:
     return data_file_path(calc.base, calc.task.label).name
 
 
-def name_of(calc, fmt: str, *, dos_per_orbital: bool = False) -> str:
+def name_of(calc, fmt: str, *, folder=None,
+            dos_per_orbital: bool = False) -> str:
     """What an export of ``calc`` as ``fmt`` is named -- the data file
     itself, or the folder its files lie in: its tables', or the data file's
     with each point's digest (``dos_per_orbital``; `ncdata.export_name`) --
-    known before anything is composed."""
+    known before anything is composed; the same wherever it was asked
+    (``folder``, every name's, `kind_table.EXPORT_KEYWORDS`): the export is
+    the calculation's every point."""
     from ..ncdata import export_name, export_stem
     return export_name(export_stem(calc.task.label, calc.task.calculation),
                        fmt,
@@ -60,13 +64,16 @@ def missing_dos_said(record: Dict) -> str:
             f"is not read yet -- {READ_WAY}, then export again")
 
 
-def export(calc, fmt: str, *, folder=None,
+def export(calc, fmt: str, *, folder=None, spell=str,
            dos_per_orbital: bool = False) -> Exported:
     """Every result of the transport calculation ``calc`` (`calculation.open`)
     as it stands, as ``fmt`` -- ``netcdf``: the data file; ``csv``: its
     tables and ``README.txt``; one :class:`ncdata.Exported` -- from what is
     already there, no
-    data file read (:func:`missing_dos_said` in ``said``).
+    data file read (:func:`missing_dos_said`, the one sentence of ``said``).
+    ``folder`` and ``spell`` are every export's (`kind_table.EXPORT_KEYWORDS`):
+    this one composes the calculation's every point wherever it was asked,
+    and names no ask in what it says or refuses.
     :class:`ExportError` names a form that is not one, and results that do
     not read or do not lay out on one grid -- in their owners' words, as
     the record's route says them; which kind's export runs is the kind
@@ -98,10 +105,11 @@ def export(calc, fmt: str, *, folder=None,
                         Path(calc.base) / src["digest"]).read_bytes()
         except OSError as exc:
             raise ExportError(str(exc)) from exc
+    missing = missing_dos_said(record)
     return exported(files, fmt,
                     stem=export_stem(calc.task.label, calc.task.calculation),
                     one_file=not dos_per_orbital,
-                    said=missing_dos_said(record))
+                    said=(missing,) if missing else ())
 
 
 __all__ = ["export", "missing_dos_said", "name_of"]

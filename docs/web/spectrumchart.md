@@ -371,7 +371,7 @@ real rather than aspirational.
 A run computes frequencies before it computes intensities, and some results
 carry none until a view is derived from them (SIESTA's, whose infrared is
 derived at every load and whose Raman waits on a laser, [`engines/vibration.md`](?doc=engines/vibration.md)
-§ 5.10 ②, § 5.11 § 10), so a result can arrive with some strengths or with none:
+§ 5.10 ②, § 5.11, part 10), so a result can arrive with some strengths or with none:
 
 ```
   SOME STRENGTHS KNOWN

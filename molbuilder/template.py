@@ -2191,7 +2191,7 @@ def stage_role_rule(engine: str, kind: str) -> Optional[Dict[str, Any]]:
 
     A transport rung's role is its name.  A SIESTA vibration's one stage
     is one run in three phases, and carries every phase's role
-    (`engines/vibration.md` § 5.11 § 9: the stage's one resolved
+    (`engines/vibration.md` § 5.11, part 9: the stage's one resolved
     configuration feeds every phase's deck); a PySCF vibration relaxes
     inside its one deck, so each of its rungs is the force-constant run --
     the pair's own word in the kind table (``stage_roles``).  A kind with
@@ -3271,7 +3271,7 @@ PROBE_PUSH = "displacement_amplitude_ang"
 
 #: SIESTA's Raman selector before 2.45.0 -- retired on SIESTA alone, PySCF's
 #: orbital probe keeping it; `jobset migrate` states Compute Raman and Raman
-#: for from it (`engines/vibration.md` § 5.11 § 9).
+#: for from it (`engines/vibration.md` § 5.11, part 9).
 SIESTA_RAMAN_SELECTOR = ("es_mode_selection", "es_explicit_indices",
                          "freq_min_cm1", "freq_max_cm1")
 
@@ -3327,9 +3327,9 @@ RETIRED_ITEMS: Dict[str, Retired] = {
                     "Raman and Raman for say since 2.45.0: state them on "
                     "the stage instead, or take the override out"))
        for name in SIESTA_RAMAN_SELECTOR},
-    # THE PROBE'S FIXED PUSH (`engines/vibration.md` § 6.11 § 4, § 9 item 1):
-    # no push runs as before once the probe computes at the nodes of each
-    # mode's thermal state, so the person's decision (2026-11-22) takes it
+    # THE PROBE'S FIXED PUSH (`engines/vibration.md` § 6.11, part 4 and part 9,
+    # item 1): no push runs as before once the probe computes at the nodes of
+    # each mode's thermal state, so the person's decision (2026-11-22) takes it
     # out at any value, `jobset migrate` stating the probe's temperature
     # from the thermochemistry's (`migrate._probe_from_push`).
     PROBE_PUSH: Retired(

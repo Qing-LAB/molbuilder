@@ -197,16 +197,16 @@ which such pairs were saved (`sidecars.molstruct.SCHEMA_SINCE`,
 saved from the calculation it came from or built again; its `.xyz` opens
 alone with its `.molstruct.json` moved aside, its labels, cell and rows gone
 (*metadata is never required*, below). **The error also carries the fact
-alone** (`MolstructVersionError.fact`: *its sidecar is version N, saved
-before 2026-11-04, and this molbuilder reads version M alone* -- N the file's
+alone** (`MolstructVersionError.fact`: *its .molstruct.json is version N,
+saved before 2026-11-04, and this molbuilder reads version M alone* -- N the file's
 version, M `SCHEMA_VERSION`), so a door
 that holds such a pair for a calculation says that calculation's way on
 instead of the pair's. **A version above the one read was written by a later
 molbuilder** and says so, never *saved before 2026-11-04*: *schema_version is
 N, written by a later molbuilder than this one -- this molbuilder reads
 version M -- open it with the molbuilder that wrote it*, its fact the same
-without the way (*its sidecar is version N, written by a later molbuilder
-than this one, and this molbuilder reads version M*) and `later` set, so a
+without the way (*its .molstruct.json is version N, written by a later
+molbuilder than this one, and this molbuilder reads version M*) and `later` set, so a
 calculation's door says that way on too, never *described before*
 ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1, *The versions'
 words*). A transport calculation's composed junction of another

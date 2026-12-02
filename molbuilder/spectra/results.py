@@ -4,7 +4,7 @@ Pinned by `engines/vibration.md` § 6 (the result file).  Three dataclasses:
 
   * :class:`ModeElectronicStructure` -- the per-mode probe's block: the
     orbital window's energies and the SCF energy at each node of the
-    mode's thermal state (`engines/vibration.md` § 6.11 § 4).  Populated
+    mode's thermal state (`engines/vibration.md` § 6.11, part 4).  Populated
     only when the user selected a mode for electronic-structure analysis.
   * :class:`ModeData` -- one vibrational mode: frequency, eigenvector
     (free atoms only), Raman activity, optional IR intensity, and the optional :class:`ModeElectronicStructure`.
@@ -287,7 +287,7 @@ def _no_equality(self, other):  # noqa: ARG001
 
 
 #: A FRAME'S STATE as the optical citation states it (`engines/vibration.md`
-#: § 5.11 § 6, § 7): its point's own word (`runpoints.state_word`) -- but
+#: § 5.11, parts 6 and 7): its point's own word (`runpoints.state_word`) -- but
 #: *finished* for done, and *pending* for a call not yet ended (queued,
 #: running), the file's own two words.
 OPTICAL_FINISHED, OPTICAL_PENDING = "finished", "pending"
@@ -462,7 +462,7 @@ def _node_row(row, what: str, n: Optional[int]):
 
 @dataclass(eq=False)
 class ModeElectronicStructure:
-    """THE PROBE'S BLOCK FOR ONE MODE (`engines/vibration.md` § 6.11 § 4):
+    """THE PROBE'S BLOCK FOR ONE MODE (`engines/vibration.md` § 6.11, part 4):
     what the deck records at each node of the mode's thermal state, node 0
     the equilibrium -- ``state`` the state the nodes are of (its record,
     `vibration.probe_state`); ``mo_energies_eh`` the orbital window's
@@ -787,7 +787,7 @@ def relaxation_block(*, enabled, already_relaxed, n_steps=0, record=None,
     shape, both engines' writers': every key stated from the first write,
     ``None`` where not yet known, ``record`` the record of the call that
     relaxed, whole, where one did -- SIESTA's `relax` call of the run, read
-    from its index (§ 5.11 § 3) -- else ``None``: PySCF relaxes inside its
+    from its index (§ 5.11, part 3) -- else ``None``: PySCF relaxes inside its
     one deck."""
     return {"enabled": bool(enabled), "already_relaxed": bool(already_relaxed),
             "n_steps": int(n_steps), "record": record,
@@ -959,7 +959,7 @@ class SpectraResults:
     # (``__post_init__``); handed in by a writer that builds the result in
     # memory (`spectra.vibrational_analysis`), checked against the
     # structure where both are stated.  ``None`` before any geometry
-    # exists; never a key of the file (§ 6.10.2).
+    # exists; never a key of the file (§ 6.10, part 2).
     equilibrium_elements:      Optional[List[str]]  = None
     equilibrium_positions_ang: Optional[np.ndarray] = None
     #: v7: every atom's mass in amu, in the user order -- the masses the
@@ -1008,7 +1008,7 @@ class SpectraResults:
     #: from a deck that asked for none.
     partial_charges:           Optional[Dict[str, Any]] = None
 
-    #: v13: THE OPTICAL CALLS' CITATION (engines/vibration.md § 5.11 § 8,
+    #: v13: THE OPTICAL CALLS' CITATION (engines/vibration.md § 5.11, part 8,
     #: § 6.2) -- :func:`checked_optical`'s shape; ``None`` where no optical
     #: call was planned, and on PySCF.
     optical:                   Optional[Dict[str, Any]] = None
@@ -1079,7 +1079,7 @@ class SpectraResults:
                     f"{self.equilibrium_homo_idx} out of range [0, {n_mos})"
                 )
         # Free + fixed atom partition -- AND ITS ORDER: the free list is the
-        # order of every mode's eigenvector rows, ascending (§ 6.10.2,
+        # order of every mode's eigenvector rows, ascending (§ 6.10, part 2,
         # "stated and checked"); a file listing them otherwise would animate
         # the wrong atoms with no word.
         free_list = [int(i) for i in self.free_atom_idxs]
@@ -1090,7 +1090,7 @@ class SpectraResults:
         free_set   = set(free_list)
         frozen_set = set(int(i) for i in self.frozen_atom_idxs)
         # THE SCOPE AGREES WITH THE HELD SET: `all` only where nothing is
-        # held, `free` only where something is (§ 6.10.2).
+        # held, `free` only where something is (§ 6.10, part 2).
         if self.hessian_scope == "all" and frozen_set:
             raise ValueError(
                 "SpectraResults: hessian_scope 'all' with atoms held "
@@ -1313,7 +1313,7 @@ class SpectraResults:
         one mode does not know the others), the zero-point amplitude and
         displacement, and the mode's mechanics -- through the one derivation
         every writer uses (`spectra.derived`, `engines/vibration.md` § 6.6,
-        § 6.11 § 3), by the masses the modes were weighted by."""
+        § 6.11, part 3), by the masses the modes were weighted by."""
         return with_derived([m.to_dict() for m in self.modes],
                             self._free_masses())
 
@@ -1354,12 +1354,12 @@ class SpectraResults:
     def atoms_weighted(self, atoms: Optional[Sequence[int]] = None):
         """EACH ATOM AS THE MODES WEIGHT IT -- its element, its species
         label's name (`Structure.chemical_symbols`: prep has made every
-        label's name an element, `engines/vibration.md` § 6.11 § 3), and its
-        mass, the result's own (``equilibrium.masses_amu``, which travels
-        with the geometry): ``(elements, masses_amu)`` for the ``atoms``
-        asked, in the order asked -- every atom in the user's order where
-        none are -- or ``None`` before any geometry exists.  The one reading
-        the load door's element shares (its free atoms alone),
+        label's name an element, `engines/vibration.md` § 6.11, part 3),
+        and its mass, the result's own (``equilibrium.masses_amu``, which
+        travels with the geometry): ``(elements, masses_amu)`` for the
+        ``atoms`` asked, in the order asked -- every atom in the user's order
+        where none are -- or ``None`` before any geometry exists.  The one
+        reading the load door's element shares (its free atoms alone),
         :meth:`vibration` (every atom), the free atoms' infrared
         (`spectra.infrared`) and a displacement sweep's mode matching ask
         (§ 6.6)."""
@@ -1377,9 +1377,9 @@ class SpectraResults:
     def vibration(self, read_path: str = "", *,
                   result_sha256: Optional[str] = None):
         """THE RESULT'S MODES AS A PERSON COMPUTES WITH THEM
-        (`vibration.Vibration`, `engines/vibration.md` § 6.11 § 6): each mode
-        over every atom in the user's order, held atoms still, by the masses
-        the result states -- each atom by its element (its species
+        (`vibration.Vibration`, `engines/vibration.md` § 6.11, part 6): each
+        mode over every atom in the user's order, held atoms still, by the
+        masses the result states -- each atom by its element (its species
         label's name), each atom's species label and the structure's region
         labels as written, at the geometry the result states, the temperature
         its thermochemistry states and the modes' own temperatures its
@@ -1437,9 +1437,9 @@ class SpectraResults:
                          result_sha256=result_sha256,
                          bonds=self._bonds(bonds_of, kinds, elements,
                                            structure),
-                         # WHAT `with_masses` DIAGONALISES WITH (§ 6.11 § 6):
-                         # the force constants the result stores, and the
-                         # axes its engine computed on.
+                         # WHAT `with_masses` DIAGONALISES WITH (§ 6.11,
+                         # part 6): the force constants the result stores,
+                         # and the axes its engine computed on.
                          hessian_eh_per_bohr2=self.hessian_eh_per_bohr2,
                          engine_axis_kinds=kinds, engine_cell_ang=box)
 
@@ -1479,14 +1479,14 @@ class SpectraResults:
             "free_atom_idxs":       [int(i) for i in self.free_atom_idxs],
             # THE HELD ATOMS, stated once: the structure's `frozen_atoms`
             # label where the structure is stated (v9); as their own list
-            # in a file written before any geometry exists (§ 6.10.2) --
+            # in a file written before any geometry exists (§ 6.10, part 2) --
             # never derived from the count.
             **({"structure": structure} if structure is not None
                else {"frozen_atom_idxs":
                      [int(i) for i in self.frozen_atom_idxs]}),
 
             # THE MASSES THE MODES ARE WEIGHTED BY stay the analysis's own,
-            # beside the structure (§ 6.10.1).
+            # beside the structure (§ 6.10, part 1).
             "equilibrium": equilibrium_block(
                 (None if self.equilibrium_scf_eh is None
                  else float(self.equilibrium_scf_eh)),
@@ -1507,8 +1507,8 @@ class SpectraResults:
             # largest zero-point move, the reduced mass and force constant.
             "modes":                self._modes_with_derived(),
             # EACH MODE'S SPREAD AND MEAN QUANTA at the modes' own
-            # temperatures (v15, § 6.11 § 3) -- null before the modes exist,
-            # stated so from the run's first write (§ 6.5).
+            # temperatures (v15, § 6.11, part 3) -- null before the modes
+            # exist, stated so from the run's first write (§ 6.5).
             THERMAL_KEY:            thermal_block(
                 [m.to_dict() for m in self.modes], self._mode_temperatures()),
             "selected_mode_idxs_1based": [int(i) for i in self.selected_mode_idxs_1based],
@@ -1563,8 +1563,8 @@ class SpectraResults:
                    needed=())
         # THE HELD ATOMS: the file states them in its structure's
         # `frozen_atoms` label, or -- written before any geometry exists
-        # (§ 6.10.2) -- as `frozen_atom_idxs`.  Stated nowhere, the file is
-        # refused: the held set is never derived from the count.
+        # (§ 6.10, part 2) -- as `frozen_atom_idxs`.  Stated nowhere, the file
+        # is refused: the held set is never derived from the count.
         structure = d.get("structure")
         if "frozen_atom_idxs" in d:
             frozen = [int(i) for i in d["frozen_atom_idxs"]]

@@ -2230,7 +2230,7 @@ def _walk_script(name: str, steps, *, where: str, log: str,
     failed -- unless ``needs`` names, for each step, the steps it builds
     on -- an index, a tuple of them, or ``None`` for none (a device point's
     start, the point before it in its frame, `engines/transport.md` § 2a.9; a
-    vibration's force constants its relaxation, § 5.11 § 5): a step whose
+    vibration's force constants its relaxation, § 5.11, part 5): a step whose
     need failed, or was not run, is not run, and the walk goes on with the
     rest.  Stopped by the person (Ctrl-C at a launch waited on, a lost
     terminal, ``molbuilder jobs stop`` of one left in the background, a

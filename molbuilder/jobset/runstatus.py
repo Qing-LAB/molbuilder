@@ -944,7 +944,7 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
             elif bad is not None:
                 # LAUNCHED AGAIN: a run of points takes over every point
                 # done in its latest run (`engines/transport.md` § 2a.11,
-                # `engines/vibration.md` § 5.11 § 6); any other stage
+                # `engines/vibration.md` § 5.11, part 6); any other stage
                 # continues from its own latest run or starts over -- its
                 # job's one fact (`Job.relaunch_continues`).
                 again = relaunch_words(points=bool(bad.points),

@@ -373,7 +373,7 @@ def emit_engine_offset(frame: Any, axis_kind: Any) -> str:
 def emit_vibration_record(payload: Mapping[str, Any]) -> str:
     """The VIBRATION block, format v7: the facts a SIESTA force-constant
     run's finish reads that no SIESTA keyword states (`engines/vibration.md`
-    § 5.3, § 5.5, § 5.11 § 4) -- ``force_criterion_ev_ang`` (the tolerance
+    § 5.3, § 5.5, § 5.11, part 4) -- ``force_criterion_ev_ang`` (the tolerance
     the reference geometry is relaxed to, `prep`'s), ``temperature_K`` (the
     thermochemistry's, from the template), ``already_relaxed`` (the
     person's statement, as made), ``masses_amu`` (every atom's mass in the
@@ -1585,7 +1585,7 @@ def prepare_deck(spec: "DeckSpec", struct, cfg, path, *,
     written = write_script(path, rendered.text, plan=plan)     # 3.10 write
     # THE DECK AS THE ENGINE WILL READ IT: where its settings are keywords,
     # a block read from a file beside it inlined (`engine_table.read_deck`,
-    # `engines/vibration.md` § 5.11 § 4) -- the file the rung wrote before
+    # `engines/vibration.md` § 5.11, part 4) -- the file the rung wrote before
     # this deck, in the same plan.
     from .engine_table import read_deck
     text = read_deck(spec.engine, written,

@@ -1,5 +1,5 @@
 """THE RAMAN OF A SIESTA VIBRATION, AT A LASER -- derived on request from the
-optical calls' eps2 (`engines/vibration.md` § 5.11 § 10;
+optical calls' eps2 (`engines/vibration.md` § 5.11, part 10;
 `science/vibrational-optical-response.md` § 3, § 3.2a; every name its data
 file holds, `model/datafiles.md` § 9.4).
 
@@ -30,7 +30,7 @@ SIESTA mode's Raman activity null, and the view is served beside it.
 full width at half height is ``2 sqrt(ln 2) s``): two of them make one of
 width ``sqrt(s1^2 + s2^2)``, so a wider view is the run's spectrum spread
 once more by ``sqrt(s^2 - s_run^2)`` -- exact for a transition a few widths
-inside the stored grid (§ 5.11 § 12).  Near zero it is not: SIESTA keeps
+inside the stored grid (§ 5.11, part 12).  Near zero it is not: SIESTA keeps
 only the part of each Gaussian above zero, and that lost part is not spread.
 
 **At the laser the polarizability is complex** -- its real part from
@@ -440,7 +440,8 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
     volume = _cell_volume_a3(optical)
     grid = np.asarray(optical["photon_energy_ev"], dtype=float)
     # NO SPECTRUM YET: the data file is written with every frame pending
-    # before the first optical call ends (§ 8), its photon energies none.
+    # before the first optical call ends (§ 5.11, part 8), its photon energies
+    # none.
     if grid.size < 2:
         raise RamanError("no optical call has finished yet -- the spectrum "
                          "the Raman is derived from is stored once the "
@@ -597,12 +598,15 @@ def raman_view_of(result_path, *, laser_nm: float,
                                     {"name": data.name, "sha256": data_sha}))
 
 
-def read_ask(raw: Any) -> Dict[str, Any]:
+def read_ask(raw: Any, *, spell=str) -> Dict[str, Any]:
     """What a page or a script asks of a result's Raman --
     ``{laser_nm, broaden_ev?}`` -- read by the rule :func:`raman_view`
     applies (:func:`_positive`): the laser a positive number of nm, the
     width a positive number of eV or absent (the run's own); any other key,
-    or a value of another kind, refused by name (:class:`RamanError`)."""
+    or a value of another kind, refused by name (:class:`RamanError`) -- a
+    value's name as the door's caller wrote it (``spell``: the export's
+    ``--laser-nm`` on the command line; ``str``, the name itself, by
+    default)."""
     if not isinstance(raw, Mapping):
         raise RamanError(f"raman is an object {{laser_nm, broaden_ev?}}, not "
                          f"{raw!r}")
@@ -612,10 +616,10 @@ def read_ask(raw: Any) -> Dict[str, Any]:
         raise RamanError(f"raman: {said}")
     if raw.get("laser_nm") is None:
         raise RamanError("raman asks laser_nm: the laser's wavelength in nm")
-    return {"laser_nm": _positive("laser_nm", raw["laser_nm"],
+    return {"laser_nm": _positive(spell("laser_nm"), raw["laser_nm"],
                                   "the laser's wavelength in nm"),
             "broaden_ev": (None if raw.get("broaden_ev") is None else
-                           _positive("broaden_ev", raw["broaden_ev"],
+                           _positive(spell("broaden_ev"), raw["broaden_ev"],
                                      "the broadening in eV"))}
 
 

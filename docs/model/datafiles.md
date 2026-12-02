@@ -20,10 +20,9 @@ starts from, [`engines/transport-postprocessing.md`](?doc=engines/transport-post
 [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md),
 [`engines/optimization-postprocessing.md`](?doc=engines/optimization-postprocessing.md).
 
-*(The user, 2026-10-23: "make it a general data file framework doc … and add
-the specific case for transport, so it is clear what it serves"; before it,
-"we need to have a framework level agreement rather than … hacking solution
-… the correct packaging of … file access within molbuilder".)*
+*(The user's decision, 2026-10-23: one framework-level agreement for every
+data file and how molbuilder reaches it, rather than a solution per file —
+this chapter, with the transport calculation as the case it serves, § 7.)*
 
 ## 0. What it serves
 
@@ -53,12 +52,12 @@ by a second reader: it is that composition on its grid, for analysis.
 | file | what it is | written by | schema | its chapter · its names |
 |---|---|---|---|---|
 | `<label>.transport.nc` | every result of a transport calculation, in groups: the junction, each stage, each point and its device run, and the summary across the points | `jobset summarize task`; an export composes the same file | `molbuilder/transport-data@14` | `engines/transport.md` § 2a.12 · § 9.1 |
-| `<label>.spectra.nc` | a vibration result, beside its JSON — the same payload, tied by the JSON's sha256 | the result's one writer, at every write on both engines | `molbuilder/spectra-data@14`; `@13`, `@12` and `@11` read as `engines/vibration.md` § 6.1 and § 6.10.5 say, any other refused | `engines/vibration.md` § 6.10, *The data file* · § 9.2 |
+| `<label>.spectra.nc` | a vibration result, beside its JSON — the same payload, tied by the JSON's sha256 | the result's one writer, at every write on both engines | `molbuilder/spectra-data@14` — which older versions are read, § 9.0.7 | `engines/vibration.md` § 6.10, *The data file* · § 9.2 |
 | `<label>.TBT.digest.nc` (`.TBT_UP` / `.TBT_DN`) | a TBtrans data file's DOS per orbital, k-averaged once and kept | the reading of the `.TBT.nc` beside it | `molbuilder/tbt-digest@5` | `model/parse.md` § 5e · § 9.6 |
-| `<label>.optical.nc` | a SIESTA vibration's optical calls — each frame's ε₂ on the photon energies, its mode, side and geometry, the settings the calls read — the Raman step among them: the record of the Raman phase so far | the run's own record steps — the force constants', every frame pending, then each optical call's — and its finish | `molbuilder/optical-data@6`; `@5` read as `engines/vibration.md` § 6.1 says, any other refused | `engines/vibration.md` § 5.11 § 8 · § 9.3 |
-| `<label>.optimization.nc` · `<label>.steps.nc` | a calculation's runs and their steps (§ 9.5): every step its runs finished on one grid — each atom's position and force, its charges where the run printed them, the energy, the stress, the largest force — each step's SCF cycles, and each run's own record: whether it converged, how it ended; an optimization's data file, and a vibration's runs beside its own data files | an export alone (`stepsdata`, through `optimization.export` and `spectra.export`), never into the calculation | `molbuilder/run-steps@1` | `engines/optimization-postprocessing.md` § 6, `engines/vibration-postprocessing.md` § 1 · § 9.5 |
+| `<label>.optical.nc` | a SIESTA vibration's optical calls — each frame's ε₂ on the photon energies, its mode, side and geometry, the settings the calls read — the Raman step among them: what the Raman phase has done so far | the run's own steps around its SIESTA calls (§ 9.0.7) | `molbuilder/optical-data@6` — which older versions are read, § 9.0.7 | `engines/vibration.md` § 5.11, part 8 · § 9.3 |
+| `<label>.optimization.nc` · `<label>.steps.nc` | a calculation's runs and their steps (§ 9.5): every step its runs finished on one grid — each atom's position and force, its charges where the run printed them, the energy, the stress, the largest force — each step's SCF cycles, and each run's own record: whether it converged, how it ended; an optimization's data file, and a vibration's runs beside its own data files | an export alone (`stepsdata`, through `optimization.export` and `spectra.export`), never into the calculation | `molbuilder/run-steps@1` | `engines/optimization-postprocessing.md` § 6, `engines/vibration-postprocessing.md` § 7, § 9 · § 9.5 |
 | `<label>.<chart>.nc` | what one chart on the Results page draws, as drawn: each curve of each tag, the thresholds, what the person had chosen | an export alone (`chartdata`, `POST /api/export/chart`), never into the calculation | `molbuilder/chart-data@1` | `web/results.md` § 1.2 · § 9.7 |
-| `<label>.raman.nc` | a SIESTA vibration's Raman view at the laser, width and share a person named — per picked mode `∂α/∂Q` and the strength, at the laser and static, its push and its verdict, the cut, the share it is of and the Raman step, and the equilibrium `α`; what it was derived from by name and sha256 — the result, `<label>.spectra.json`, and the optical calls' data file | an export alone (`spectra.export`), never into the calculation | `molbuilder/raman-view@6` | `engines/vibration.md` § 5.11 § 10 · § 9.4 |
+| `<label>.raman.nc` | a SIESTA vibration's Raman view at the laser, width and share a person named — per picked mode `∂α/∂Q` and the strength, at the laser and static, its push and its verdict, the cut, the share it is of and the Raman step, and the equilibrium `α`; what it was derived from by name and sha256 — the result, `<label>.spectra.json`, and the optical calls' data file | an export alone (`spectra.export`), never into the calculation | `molbuilder/raman-view@6` | `engines/vibration.md` § 5.11, part 10 · § 9.4 |
 
 **An engine's NetCDF files molbuilder reads** come through the same door
 (§ 4): TBtrans's `<label>.TBT.nc` (through sisl, `sile=True`) and SIESTA's
@@ -288,7 +287,7 @@ naming this section — in every file, every group, the root's included.
    every row for a concept already named. Until then the writer refuses it.
 5. **A row is never renamed in place.** Renaming an axis is a new `schema`
    of every file that uses it, and every reader reads its own schema — and
-   an older one only where it translates it (§ 9.2 and § 9.3 name each): a
+   an older one only where it translates it (9.0.7 names each): a
    file of another is refused by its version
    (§ 3a), naming both and the way on, and its reader asks only for the names its schema writes. A file
    refused is written again by its command — the vibration result's and the
@@ -326,8 +325,8 @@ naming this section — in every file, every group, the root's included.
 | `mo` | molecular orbitals | from 0, ascending energy | 1 | vibration |
 | `probed_mode` | the modes the electronic-structure probe ran on | each mode's 1-based index | 1 | vibration |
 | `window` | an orbital's place in the probe's window | from 0, ascending energy | 1 | vibration |
-| `node` | the nodes of a probed mode's state the probe computed at (from `spectra-data@12`) | from 0 in the set's order, 0 the equilibrium, then $+q_1, -q_1, +q_2, \dots$ ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11 § 4) | 1 | vibration |
-| `temperature_k` | the temperatures a quantity is stated at — the thermochemistry's grid, and the modes' own (`/modes/thermal`, from `spectra-data@11`, which temperatures: [`engines/vibration.md`](?doc=engines/vibration.md) § 6.11 § 3) | each temperature | K | vibration |
+| `node` | the nodes of a probed mode's state the probe computed at (from `spectra-data@12`) | from 0 in the set's order, 0 the equilibrium, then $+q_1, -q_1, +q_2, \dots$ ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4) | 1 | vibration |
+| `temperature_k` | the temperatures a quantity is stated at — the thermochemistry's grid, and the modes' own (`/modes/thermal`, from `spectra-data@11`, which temperatures: [`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 3) | each temperature | K | vibration |
 | `fc_step` | a SIESTA force-constant run's steps | from 0, step 0 the reference geometry, then each displacement in SIESTA's order | 1 | vibration (`/partial_charges`) |
 | `photon_energy_ev` | the light's energy, ħω — a concept apart from `energy_ev`, which is an electron's energy relative to the device's Fermi level at 0 V | each photon energy as SIESTA wrote it, ascending | eV | optical |
 | `run` | a calculation's runs, stage by stage and each stage's starts in turn | each run's folder below the calculation (`01_coarse/run-0`) | — | steps |
@@ -489,8 +488,8 @@ takes a group's attributes whole, as the vibration result's does;
 and the Raman view's do).
 
 Each file moves its schema with this, and its reader reads that one schema
-— and an older one only where it translates it (§ 9.2 and § 9.3 name each,
-and the doors that translate): the vibration result's and the
+— and an older one only where it translates it (9.0.7 names each, and the
+doors that translate): the vibration result's and the
 optical calls', which a run wrote, are otherwise refused by version and made
 again by running the vibration again; the
 transport and steps files and the Raman view, which an export or
@@ -552,40 +551,131 @@ The atom axis's own table (`atom.csv`; a group's under its path, the transport f
 
 ## 5a. An export — one door per kind, one route, one command
 
-*(The user, 2026-11-16: "One /api/export"; "make sure the code discipline of
-unified api and framework level implementation is honored with no
-duplicated/redundant code or design".)*
+*(The user's rule, 2026-11-16: one export route for every kind, built once
+at the framework's level — no second copy of its code or its design.)*
 
 **An export** is a calculation's results as they stand, as NetCDF — its data
 files — or as CSV — their tables (§ 5) — composed on request in one shape
 (`ncdata.Exported`, `ncdata.exported`, named by `ncdata.export_name`) and
 written outside the calculation, never into it. **A kind that exports names
 its module in the kind table** (`export`, `kind_table.export_of`), and the
-module provides two doors: `export(calc, fmt, *, folder=None, **asks)`, the
-composition — `folder` the folder it was asked at, which a vibration's
-export reads as the result the viewer shows and the other kinds' do not
-need — and `name_of(calc, fmt, **asks)`, its name, known before anything
-is composed.
+module provides two doors:
+
+- `export(calc, fmt, *, folder=None, spell=str, **asks)`, the composition —
+  `folder` the folder it was asked at (a file named, the folder it lies
+  in), which a vibration's export reads as the run it lies in
+  ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10)
+  and the other kinds' do not need; `spell` how each ask is named in what
+  it says (its refusals and its notes), as the door's caller wrote it;
+  each declared ask a keyword by its name;
+- `name_of(calc, fmt, *, folder=None, **asks)`, its name at that folder,
+  known before anything is composed.
+
+`kind_table.export_of` refuses, naming the kind, an export that takes no
+`folder` or no `spell` (`kind_table.EXPORT_KEYWORDS`), a `name_of` that
+takes no `folder`, or either not taking every ask its kind declares.
+
+**One composition, every way to an export**
+([`execution/architecture.md`](?doc=execution/architecture.md) A12):
+`calculation_export.asked_export(calc, *, fmt, given, asked_at, spell)` —
+the kind's export (`export_of`), the form, the asks read (below; the
+calculation named by its folder's name), the export's name at the folder
+`asked_at` names, and its call (`composed()`). The command and a script
+take it through the one door that writes (*Written into a folder*, below);
+the page's route takes it alone and composes nothing of its own, its own
+keys `path` and `format` (`kind_table.EXPORT_ROUTE_KEYS`) and every other
+key an ask's name.
 
 **What a kind's export asks beyond the form is declared data, in the kind
 table** — a row each, `[<kind>.export_asks.<name>]` with its `type`
 (`number`, `flag`) and its `words` (`kind_table.ExportAsk`): the transport
 calculation's `dos_per_orbital`, the vibration's `laser_nm`,
-`broaden_ev` and `activity_share`. The table refuses, as it loads, a row named as a surface's
-own (`path`, `format`, `to`, `bundle`, `folder`); and, as the export
-resolves (`kind_table.export_of`), a row its `export` does not take by
-name. **The command line and the page's route read those
-rows**: `jobset export` offers an option for each, its name the row's
-with dashes (`--laser-nm`), its help the row's words; the one route, `GET
-/api/export?path=&format=&<asks>`, takes each row's name. Both read a value
-through one door (`kind_table.export_asks_of`): **a number** as a finite number
-— its meaning the kind's to judge (a laser's wavelength positive,
-`spectra.raman.read_ask`) — **a flag** set by `1`, not by `0`; an ask with
-no value left out. Both refuse, first, together and as the person wrote
-them, the asks the calculation's kind does not take, naming the kinds that
-take them; and a kind with no export (`kind_table.export_of`). The answer is the route's one
-attachment (`_shared.sent_export`), what the export holds without said
-beside it.
+`broaden_ev` and `activity_share`. The table refuses, as it loads, a row
+named as a surface's own or the export door's own — `path`, `format`, `to`,
+`bundle`, `calculation`, `fmt`, `folder`, `spell`
+(`kind_table.EXPORT_ASK_RESERVED`). **The command line, the page's route
+and a script read those rows**: `jobset export` offers an option for each,
+its name the row's with dashes (`--laser-nm`), its help the row's words;
+the one route, `GET /api/export?path=&format=&<asks>`, and a script take
+each row's name. Every door reads a value through one door
+(`kind_table.export_asks_of`):
+
+- **a name no row has is refused first**, whatever its value, in the one
+  wording of an unknown name — each name as it was given, the close one
+  named: *unknown key 'lazer_nm' (did you mean 'laser_nm'?) -- known keys:
+  laser_nm, broaden_ev, activity_share, dos_per_orbital* (on the route a
+  400);
+- then, together, the asks the calculation's kind does not take, naming
+  the kinds that take them; and a kind with no export;
+- **a number** is read as a finite number — its meaning the kind's to
+  judge (a laser's wavelength positive, `spectra.raman.read_ask`) — **a
+  flag** is set by `1`, not by `0`; an ask with no value is left out.
+
+**Every other refusal, and every note, names an ask as its caller wrote
+it**: `--laser-nm`, `--activity-share` on the command line; `laser_nm`,
+`activity_share` in a script; on the route, as the page names it — by its
+box's or its button's words (below). **What an export holds
+without is said**, a tuple of sentences, `()` when there is nothing to say
+(`ncdata.Exported.said`): the route's one attachment
+(`_shared.sent_export`) carries them on its one `X-Molbuilder-Said` header
+line, joined by `; `.
+
+**Written into a folder — one door for the command and a script**
+*(the user, 2026-11-30: "Add the script export")*. The `jobset export --to
+<folder>` command — its `--bundle` the calculation's folder, as every
+`jobset` verb takes it
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5b) —
+and a person's script write an export by one door,
+`calculation_export.export_into(calc, to, *, fmt, given, asked_at,
+spell)`. A script asks it as
+
+```python
+postprocess.export(calculation, to, *, fmt="netcdf", **asks)
+```
+
+(§ 6):
+
+- `calculation` — the calculation's folder, or any file or folder inside
+  it (a run's result file, say), read as the calculation it lies in
+  (`calculation.at`) and handed on as `asked_at` (a file, the folder it lies
+  in) — what a vibration's export reads. A vibration's export is one run's result, **the run the
+  path names** *(the user, 2026-12-01)* — which run, a run that holds no
+  result, a displacement sweep, and an example on the carried CO₂:
+  [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10; a
+  transport calculation's or an optimization's export is the whole
+  calculation wherever it is asked. A path that is not there is refused
+  (`FileNotFoundError`);
+- `to` — a folder outside the calculation; one that is the calculation's
+  or lies inside it is refused;
+- `fmt` — `netcdf`, the data files, or `csv`, their tables;
+- `asks` — each by its row's name in the kind table above (`laser_nm`,
+  `broaden_ev`, `activity_share` for a vibration, `dos_per_orbital` for a
+  transport calculation), an ask left out or `None` left to the export's
+  own default; an ask no row names, or one the calculation's kind does not
+  take, is refused by name, as above.
+
+The door asks the one composition (above) at the path named, each ask
+spelled as its caller wrote it. The export's name is known before anything
+is composed, and a file or folder already under it is refused, nothing
+written; then the kind's `export` composes it and each file is written
+(`persist.write_bytes`) — a write that stops partway refused, naming what
+is there. It answers what it wrote, a
+`WrittenExport`:
+
+- `path` — the one data file, or the folder its files lie in;
+- `files` — each file written; `size` — their bytes;
+- `said` — what the export holds without, a tuple of sentences, one for
+  each thing left out, `()` when nothing is; the command prints one
+  `note:` line for each.
+
+Nothing is written into the calculation, and its ledger has no line of
+it. A worked example on the carried SIESTA CO₂ is
+[`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md)
+§ 9. What each kind's export holds and names its files: a vibration's,
+[`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10; a
+transport calculation's, [`engines/transport.md`](?doc=engines/transport.md)
+§ 2a.12; an optimization's,
+[`engines/optimization-postprocessing.md`](?doc=engines/optimization-postprocessing.md) § 6.
 
 **The page's one Export bar** *(the user, 2026-11-16: "Every kind")* is
 drawn from the same rows. **A calculation's offer** — `GET
@@ -593,7 +683,10 @@ drawn from the same rows. **A calculation's offer** — `GET
 with the words its button says (`ncdata.EXPORT_FORMATS`); its asks' rows —
 **a flag** with the one form it goes with (`form`; asked with another,
 refused by `export_asks_of`, on the command line alike) and its button's
-words (`button`), **a number** the value the page shows; and the document
+words (`button`), **a number** the value the page shows and its box's label
+(`box`, `…` where the box sits among the words — the page draws the label
+from it, and the route's sentences name the ask by it: *the Laser wavelength
+(nm) box*); and the document
 that says how to read the export in Python (`export_doc`, which a kind that
 exports names). A path in no calculation, or in one whose kind exports
 nothing, has none — an answer, not a refusal. What the bar draws from it is
@@ -654,7 +747,8 @@ doors ask (`model/parse.md` § 3, *One layer*): `read_transport_data`,
 `read_spectra_data`, `read_optical_data` — each with its atom index map —
 `read_steps_data` for an exported calculation's runs and their steps, also with its map,
 `read_raman_data` for an exported Raman view, `read_chart_data` for what
-one chart drew (§ 9.7), `infrared_view` and
+one chart drew (§ 9.7), `export(calculation, to, …)` for a calculation's
+export written into a folder (§ 5a), `infrared_view` and
 `raman_view` for the spectrum viewer's two derivations, `atom_index_map(path)`,
 `read_structure(path)` for a structure pair in the user order with the map
 of the structure it returns, `parse(path)` for an engine's file in its own order
@@ -721,11 +815,6 @@ release.
 
 ## 9. The catalogue — every name a data file holds, where it is and what it is
 
-*(The user, 2026-11-16: "check and update the documents about all the
-metadata, the name of the axes or netcdf file items or categories, so that the
-meaning of it is very clear. And we have a unified place to find where it is
-and what it is.")*
-
 **One place to look a name up.** Every file molbuilder writes (§ 1) is listed
 here group by group, and every variable and attribute it holds is said once —
 where it is and what it is. Each variable's words here are the file's own
@@ -747,20 +836,48 @@ variables** are a table:
 | `over` | the axes it runs over (§ 2a), in order; — for a single value |
 | `kind` | its `kind` attribute (9.0.2) |
 | `units` | its `units` attribute, spelled as § 2c spells it; — for a text, which has none |
-| `what it is` | what the value is and how it was obtained. **Record** — a JSON text the file's reader hands over decoded (`content` `json`). **Flag** — `1` yes, `0` no, `−1` not stated (test `== 1`, § 3a). **Atom indices** — its values count atoms by the file's atom index map (9.0.3). *From …* — the file a raw value was read from (its `source`). **Label** — a label beside an axis (9.0.4) |
+| `what it is` | what the value is and how it was obtained. **Record** — a JSON text the file's reader hands over decoded (`content` `json`). **Flag** — `1` yes, `0` no, `−1` not stated (test `== 1`, § 3a). **Atom indices** — its values count atoms by the file's atom index map (9.0.3). *From …* — the file a raw value was read from (its `source`). **Label** — a value written beside an axis, one for each of its points (an atom's element beside `atom`), which xarray opens as a coordinate of that axis (9.0.2's `coordinates`) |
 
-**A name and its record key.** Where a file names a value otherwise than
-the record it is written from keys it — a unit spelled as a name spells it
-(§ 2c), a word made whole — the row gives the record's key: *the result's
-key* `scf_energy_eh`. The readers of `molbuilder.postprocess` hand a value
-back under that key — `read_spectra_data` the result's, `read_optical_data`
-the calls' record's, `read_raman_data` the view's — and xarray or netCDF4
-under the file's name.
+**The file's name and the JSON key.** A variable's name in the file
+sometimes differs from its key in the JSON it is written from — the file
+spells the unit into the name (§ 2c), or spells a word in full. The row then
+gives the JSON key too: *its JSON key* `scf_energy_eh`. The readers of
+`molbuilder.postprocess` hand values back under the JSON keys —
+`read_spectra_data` the result's, `read_optical_data` the optical calls',
+`read_raman_data` the Raman view's — and xarray and netCDF4 show the file's
+names. **Record** is kept for one thing: a JSON text a file holds, which its
+reader hands back decoded.
 
 **A group's attributes** follow: `attribute` | `what it says`, **record**
 marking a JSON text its reader hands over decoded and *JSON text* one it
 hands over as text. What every file, group or variable carries is said once
 in 9.0 and only named where it appears.
+
+**Reading a name.** A group is read by its path; the variables are the
+file's names. The data file of the carried methanol, a copy in a scratch
+folder:
+
+```python
+>>> import shutil, tempfile
+>>> from pathlib import Path
+>>> import xarray as xr
+>>> from molbuilder import data_dir
+>>> runs = shutil.copytree(data_dir() / "examples" / "vibration-frames-run", Path(tempfile.mkdtemp()) / "runs")
+>>> methanol = runs / "methanol" / "01_freq" / "run-0"
+>>> modes = xr.load_dataset(methanol / "methanol.spectra.nc", group="modes")
+>>> round(modes["frequency_cm1"].sel(mode=12).item(), 2), modes["frequency_cm1"].attrs["units"], modes["frequency_cm1"].attrs["long_name"]
+(3823.96, 'cm-1', 'the frequency')
+>>> dict(modes.sizes)
+{'mode': 12, 'free_atom': 6, 'xyz': 3, 'removed': 6, 'force_free_atom': 6, 'force_xyz': 3}
+>>> dict(xr.load_dataset(methanol / "methanol.spectra.nc", group="modes/thermal").sizes)
+{'mode': 12, 'temperature_k': 36}
+>>> dict(xr.load_dataset(methanol / "methanol.spectra.nc", group="equilibrium").sizes)
+{'mo': 48, 'xyz': 3, 'field_xyz': 3}
+```
+
+The methanol has 6 atoms, 12 modes, 48 molecular orbitals and its modes
+stated at 36 temperatures; the carried CO₂'s `CO2.optical.nc` holds 9
+optical calls over 15,001 photon energies (9.3).
 
 **Axes and labels.** Every group holds the coordinate of each axis it runs
 over, and the labels beside it, so a group read alone is whole (§ 2a rule 3).
@@ -775,7 +892,7 @@ the group that is their home; the coordinates more than one file shares are
 | `title` | the root, and every group | one sentence: what the file — the calculation and the result — or the group holds |
 | `schema` | the root | which file this is, at which version: `molbuilder/<file>@<n>`; a reader refuses a version it does not read, by name |
 | `molbuilder_version` | the root | the molbuilder that wrote the file — for a file a job writes (the vibration result, the optical calls), the one that ran the job |
-| `source` | the root | how its data were made, one sentence: *computed by* the engine, in the engine table's words (*SIESTA*, *PySCF*; `engine_table.Engine.words`, which travels beside a job with its table), and its version *in* where it ran; *derived from* the files it was read from; or both, for a view derived from files an engine computed. *Its version not stated by its output* where the engine's output states none |
+| `source` | the root | how its data were made, one sentence: *computed by* the engine, in the engine table's words (*SIESTA*, *PySCF*), and its version *in* where it ran; *derived from* the files it was read from; or both, for a view derived from files an engine computed. *Its version not stated by its output* where the engine's output states none |
 | `engine_version` | the root, where an engine computed the data; each run's group in the transport file | the engine's version, as its output's build header states it (`5.4.2` for SIESTA, `2.14.0` for PySCF); empty where its output states none. A file that states only what it was derived from (9.5, 9.6, 9.7) has none |
 | `Conventions` | the root | `CF-1.8` |
 | `unit_meanings` | the root | *JSON text*: each unit spelling the file's variables use, and what it means in words (§ 2c) |
@@ -809,7 +926,7 @@ two indices as labels beside `atom`:
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
-| `user_atom_index` | atom | given | 1 | **label**: the atom's user index — its index in the structure the user built or cited, from 0; that structure's view numbers it index + 1 |
+| `user_atom_index` | atom | given | 1 | **label**: the atom's user index — its index in the structure the user built or cited, from 0; the structure viewer shows it as index + 1 |
 | `engine_atom_index` | atom | given | 1 | **label**: the atom's engine index — its index in the order the engine ran, its deck's, from 0 |
 
 Where the engine ran the user order the two are equal, and both are written.
@@ -818,8 +935,9 @@ A variable marked **atom indices** counts by this map.
 #### 9.0.4 The coordinates more than one file shares (§ 2a, § 3a)
 
 Every dimension is a row of § 2a's axes, with a coordinate of its own name;
-the coordinates of `atom`, `xyz`, `cell_vector`, `reciprocal_vector`, `frame`,
-`energy_ev`, `spin`, `lead`, `eigenchannel`, `mode` and `scf_cycle` are made from their row
+the coordinates of `atom`, `xyz`, `force_xyz`, `field_xyz`, `cell_vector`,
+`reciprocal_vector`, `frame`, `energy_ev`, `spin`, `lead`, `eigenchannel`,
+`mode` and `scf_cycle` are made from their row
 (`ncdata.coordinate`), the same words in every file, and § 2a says what each
 is. A file adds, in the coordinate's `definition`, where its points come
 from — said in its home group. An axis one file alone runs over is described
@@ -848,7 +966,7 @@ file states it (9.6).
 |---|---|
 | `title` | which geometry this is (the file's section names it) |
 | `atoms_listed_by` · `atom_index_base` · `atom_index_why` | 9.0.3 |
-| `structure_json` | **record**: the structure whole, `Structure.to_dict()` — its elements, positions, cell, its labels (the held atoms among them as `frozen_atoms`), its identity columns and `info` — read back by `Structure.from_dict`; a label is read from here, never encoded a second time |
+| `structure_json` | **record**: the structure whole, `Structure.to_dict()` — its elements, positions, cell, its labels (the held atoms among them as `frozen_atoms`), its identity columns (each atom's name, residue and chain, as a PDB file states them) and `info` — read back by `Structure.from_dict`; a label is read from here, never encoded a second time |
 
 
 #### 9.0.6 An SCF history, one layout — `scf_cycles` and its engine's columns (§ 3a)
@@ -872,11 +990,124 @@ Every column is *from the run's own output*.
 | `scf_dhmax_ev` | SIESTA | scf_cycle | raw | eV | dHmax — the Hamiltonian's largest change · *the row's key* `dHmax` |
 | `scf_fermi_level_ev` | SIESTA | scf_cycle | raw | eV | Ef — the one Fermi level every spin channel shares; NaN under a fixed spin (`Spin.Fix`), which prints each channel's own · *the row's key* `ef` |
 | `scf_fermi_level_up_ev` · `scf_fermi_level_down_ev` | SIESTA | scf_cycle | raw | eV | Ef_up, Ef_dn — each channel's own Fermi level under a fixed spin; NaN otherwise · *the row's keys* `ef_up`, `ef_dn` |
-| `scf_dq_e` | SIESTA | scf_cycle | raw | e | on a TranSIESTA NEGF row, its `ts-q:` line's `dQ` — the charge the open boundaries did not conserve, not a change between cycles; NaN on a periodic row · *the row's key* `dq` |
+| `scf_dq_e` | SIESTA | scf_cycle | raw | e | on a TranSIESTA NEGF row — a cycle of its non-equilibrium Green's function loop — its `ts-q:` line's `dQ` — the charge the open boundaries did not conserve, not a change between cycles; NaN on a periodic row · *the row's key* `dq` |
 | `scf_vha_ev` | SIESTA | scf_cycle | raw | eV | on a NEGF row, the boundary Hartree potential `ts-Vha`; NaN on a periodic row · *the row's key* `vha_ev` |
 | `scf_phase` | SIESTA | scf_cycle | state | — | the row's phase: `periodic` — every row of a run that is not a TranSIESTA device's, and a device's start — or `negf` · *the row's key* `phase` |
 | `scf_gnorm_ev` | PySCF | scf_cycle | raw | eV | \|g\|, the orbital gradient's norm, as the run's log states it · *the row's key* `gnorm` |
 | `scf_ddm` | PySCF | scf_cycle | raw | 1 | \|ddm\|, the density matrix's change, as the run's log states it — reported, not converged on · *the row's key* `ddm` |
+
+#### 9.0.7 A vibration's files together — who writes, cites and reads each (9.2–9.5)
+
+In the run's folder lie two — the result and its data file — and a third
+on a SIESTA run with optical calls (Raman asked, its range keeping a mode):
+the optical calls' file. Two more are written only by an export, never into
+the calculation. Each cites the files it rests on by their sha256:
+
+```mermaid
+flowchart LR
+  subgraph RUN["in the run's folder, such as 01_freq/run-0"]
+    J[".spectra.json: the result"]
+    N[".spectra.nc: its data file, 9.2"]
+    O[".optical.nc: the optical calls, 9.3, SIESTA only"]
+  end
+  subgraph EXP["only in an export, never in the calculation"]
+    R[".raman.nc: the Raman view at a laser, 9.4"]
+    S[".steps.nc: the runs' steps, 9.5"]
+  end
+  PW["PySCF: the job's own script, at every write of the result"] --> J
+  PW --> N
+  SW["SIESTA: the force constants' record step, then the run's finish"] --> J
+  SW --> N
+  SW --> O
+  SO["SIESTA: each optical call's record step"] --> O
+  X["the export: the Results tab, jobset export, postprocess.export"] --> R
+  CALLS["each call's own output, in its folder"] -->|"read by the export"| X
+  X --> S
+  N -.->|"json_sha256"| J
+  J -.->|"optical, data_sha256"| O
+  R -.->|"derived_from"| J
+  R -.->|"derived_from"| O
+  J --> LR["the page's load route, POST /api/spectra/load"]
+  O --> LR
+  J --> V["vibration, infrared_view, raman_view"]
+  N --> V
+  O --> V
+  N --> RS["read_spectra_data"]
+  O --> RO["read_optical_data"]
+  R --> RR["read_raman_data"]
+  S --> RT["read_steps_data"]
+  style RUN fill:#eef4fb,stroke:#7a94b8
+  style EXP fill:#f6f1e7,stroke:#b8a27a
+```
+
+- **The writers.** PySCF's job script writes the result and its data file
+  at every write of the result. A SIESTA run writes them from molbuilder's
+  own steps around its SIESTA calls: the force constants' record step
+  writes the result and its data file, the modes in them, and — where it
+  planned optical calls — the optical calls' file, every call pending; each
+  optical call's record step rewrites the optical calls' file alone; the
+  run's finish step writes them all final. Which step writes what, and when, is
+  [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 3. The
+  export writes `.raman.nc` and `.steps.nc` into a folder outside the
+  calculation (§ 5a), the steps read from each call's own output.
+- **The citations.** `.spectra.nc` states the sha256 of the JSON written
+  with it (`json_sha256`); the result's `optical` key names the optical
+  calls' file and its sha256; a Raman view names each file it was derived
+  from with its sha256 (`derived_from`).
+- **The readers.** The page's load route
+  ([`web/spectra.md`](?doc=web/spectra.md) § 6) reads the JSON, and the
+  optical calls' file for a Raman view at a laser; a script's `vibration`, `infrared_view`
+  and `raman_view` read the JSON or its data file, `raman_view` the optical
+  calls' file with it; `read_spectra_data`, `read_optical_data`,
+  `read_raman_data` and `read_steps_data` hand each file back as data
+  (§ 6; [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md)).
+
+On the carried SIESTA CO₂ — the scratch copy of 9.0 — each tie checked
+against the file's own bytes:
+
+```python
+>>> import hashlib
+>>> import netCDF4
+>>> from molbuilder.postprocess import read_spectra_data, export, read_raman_data
+>>> co2 = runs / "CO2" / "01_freq" / "run-0"
+>>> def sha256(path): return hashlib.sha256(path.read_bytes()).hexdigest()
+>>> nc = netCDF4.Dataset(co2 / "CO2.spectra.nc")
+>>> nc.schema, int(nc.spectra_schema_version)    # this file's version, and the JSON result's schema it carries
+('molbuilder/spectra-data@14', 18)
+>>> nc.json_sha256 == sha256(co2 / "CO2.spectra.json")
+True
+>>> nc.close()                                    # closed before the file is read again (§ 4)
+>>> data = read_spectra_data(co2 / "CO2.spectra.nc")
+>>> data["optical"]["data_file"], data["optical"]["data_sha256"] == sha256(co2 / "CO2.optical.nc")
+('CO2.optical.nc', True)
+>>> netCDF4.Dataset(co2 / "CO2.optical.nc").schema
+'molbuilder/optical-data@6'
+>>> calculation = co2.parent.parent                   # the calculation's folder, CO2/
+>>> w = export(calculation, Path(tempfile.mkdtemp()), laser_nm=633)
+>>> view = read_raman_data(w.path / "CO2.raman.nc")
+>>> [(d["name"], d["sha256"] == sha256(co2 / d["name"])) for d in view["derived_from"]]
+[('CO2.spectra.json', True), ('CO2.optical.nc', True)]
+```
+
+**Which versions are read.** Each reader reads the version its writer
+writes, and translates the older ones below; any other is refused by its
+version, the vibration run again (or, for an export, exported again):
+
+| file | written | older, read | what an older one lacks, and how it is read |
+|---|---|---|---|
+| `.spectra.nc` | `molbuilder/spectra-data@14` | `@13` | no polarizability (read as none), and no Raman step in its `optical` key (read as the force-constant displacement) |
+| | | `@12` | the same, and no force constants (read as none, so the modes at other masses are refused for it) |
+| | | `@11` | the same as `@12`; a file whose probe group holds a mode is refused by name |
+| `.optical.nc` | `molbuilder/optical-data@6` | `@5` | no Raman step: read as the force-constant displacement |
+| `.raman.nc` | `molbuilder/raman-view@6` | — | any other refused: export the view again |
+| `.steps.nc` · `.optimization.nc` | `molbuilder/run-steps@1` | — | any other refused: export again |
+
+`postprocess.vibration` and the two views read an older `.spectra.nc`
+translated so; `postprocess.read_spectra_data` hands its contents back as
+written, its schema and its keys its version's. **This table is the one
+home of which data-file versions are read**; the JSON result's own schema
+versions, and how each is read, are
+[`engines/vibration.md`](?doc=engines/vibration.md) § 6.1.
 
 ---
 
@@ -914,7 +1145,10 @@ values are its group's, the stage's name the group's. A point not done holds eve
 
 **A frame set** — a calculation citing several structures: a mode's own
 frames, snapshots of every mode, frames a person built
-([`model/structure.md`](?doc=model/structure.md) § 2.2f) — adds the level
+([`model/structure.md`](?doc=model/structure.md) § 2.2f), whose rows its
+*maker* states — molbuilder's motion toolkit
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5) or
+a person's own script — adds the level
 `/points/<frame>` (title *the points of frame f000*, no variable), `frame`
 longer than 1, and *the frames' part*: each frame's `weight` in `/structure`
 (its other rows, and the set's, read from `structure_json`, below), the
@@ -934,11 +1168,11 @@ No variable.
 | `low_bias_approximation` | `1` or `0`: whether the I–V was computed from the 0 V transmission alone |
 | `iv_computed` | how `iv_current_a` was computed: `tbtrans` — each point's own current — or `low-bias-approximation` — the integral over each frame's 0 V transmission; on `/summary` too |
 | `iv_notes` | **record**: the I–V's notes, each with the `frame` and the `bias_v` it is about — a voltage whose window the 0 V transmission does not reach; a frame's 0 V point not run (`bias_v` null); empty under `tbtrans`. On `/summary` too |
-| `current_means` | **record**: what the current is, in words, for each spin option the points ran with, keyed as the calculation's record keys it (`non-polarized`, `polarized` — the spin option, not a channel's name — and `joined` for a point whose current is integrated over a shared grid) — the total of both spin channels |
+| `current_means` | **record**: what the current is, in words, for each spin option the points ran with, keyed as the calculation's JSON result keys it (`non-polarized`, `polarized` — the spin option, not a channel's name — and `joined` for a point whose current is integrated over a shared grid) — the total of both spin channels |
 | `energies_relative_to_fermi_level` | `1`: T(E)'s energies are relative to the device's Fermi level by TBtrans's own convention — asserted, not measured |
 | `caveat` | the DFT-NEGF caveat: a plain GGA functional places the molecule's levels too close to E_F and overestimates a molecular junction's conductance — read T(E) for where the levels are and how they couple |
 | `n_frames` | how many frames the cited structure has: 1 for one structure |
-| `fermi_frames` | **record**: the Fermi levels, each in its run's own frame — the device's (`device_ef_ev`), the seed's (`seed_ef_ev`), each lead's (`lead_ef_ev`) — the record's own keys; the `ts-Vha` of the device's periodic start (`vha_ev`, printed in `vha_from`) that relates the device's zero to the seed's; the device's E_F in the seed's frame and its difference from the seed's; and the same in words (`note`) ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12, *The Fermi levels*) |
+| `fermi_frames` | **record**: the Fermi levels, each in its run's own frame — the device's (`device_ef_ev`), the seed's (`seed_ef_ev`), each lead's (`lead_ef_ev`) — the JSON result's own keys; the `ts-Vha` of the device's periodic start (`vha_ev`, printed in `vha_from`) that relates the device's zero to the seed's; the device's E_F in the seed's frame and its difference from the seed's; and the same in words (`note`) ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12, *The Fermi levels*) |
 | `scf_criteria` | **record**: each stage's SCF tolerances by phase — each criterion (`dDmax`, `dHmax`, `EDM`, `Eharris`, `FreeEng`), its tolerance, its unit and whether it is required |
 | `provenance_chain` | **record**: each stage's run (`attempt`) and which file it gathered from which run; for the device, each point's run and the run it started from |
 | `citation` | the structure the junction was composed from, as the description cites it: a saved structure's path, or a run's folder |
@@ -967,7 +1201,7 @@ its basis and its frames:
 |---|---|---|---|---|
 | `frame` | frame | coordinate | 1 | a frame of the set, by its index from 0; molbuilder's pages and messages number it from 1 ([`model/structure.md`](?doc=model/structure.md) § 2.2e). 1 long for one structure |
 | `frame_token` | frame | given | — | **label**: the frame's folder name — `f000` for frame 0 ([`engines/transport.md`](?doc=engines/transport.md) § 2a.11); empty for one structure, which has no frame folder |
-| `weight` | frame | given | 1 | **label**: the frame's share of the frames' average, as the frame set's maker states it ([`model/structure.md`](?doc=model/structure.md) § 2.2f) — the one row transport reads, every frame's required and their sum 1 (`model/structure.md` § 2.2f); NaN where a frame states none — only in a calculation composed before 2.86.0 |
+| `weight` | frame | given | 1 | **label**: the frame's share of the frames' average, as the frame set's maker states it ([`model/structure.md`](?doc=model/structure.md) § 2.2f) — the one row transport reads, every frame's required and their sum 1 (`model/structure.md` § 2.2f); NaN where a frame states none — only in a calculation an older molbuilder composed |
 | `atom_region` | atom | given | — | **label**: the region molbuilder owns that the atom lies in — `L-electrode`, `bridge`, `R-electrode` — from the composed junction's labels; empty for an atom in none. A point's `dos_region_per_ev` sums by it |
 | `orbital` | orbital | coordinate | 1 | an orbital of the junction's basis — every atom's, in the device run's order — by its index in the geometry, from 0; a digest's `device_orbital` (9.6) names a subset of these. 0 long where `orbitals_why` says why |
 | `orbital_atom` | orbital | given | 1 | **atom indices**: the atom the orbital sits on, by user index |
@@ -1004,8 +1238,8 @@ structure's own door, `postprocess.frame_rows(data_file)`
 | `state` | — | state | — | the stage's run state, as molbuilder words a run's state (`finished`, `failed`, `not run`, `pending` …) |
 | `detail` | — | state | — | molbuilder's sentence for that state |
 | `scf_converged` | — | state | 1 | **flag**: whether the stage's SCF converged |
-| `total_energy_ev` | — | raw | eV | the stage's total energy: the Kohn–Sham energy E_KS of its run's last SCF cycle — converged where `scf_converged` says so — *from the stage's SIESTA output* · *the record's key* `energy_ev` |
-| `fermi_level_ev` | — | raw | eV | the stage's Fermi level at its last SCF cycle, in its own run's frame — how the frames relate is `fermi_frames` (`/`) — *from the stage's SIESTA output* · *the record's key* `fermi_ev` |
+| `total_energy_ev` | — | raw | eV | the stage's total energy: the Kohn–Sham energy E_KS of its run's last SCF cycle — converged where `scf_converged` says so — *from the stage's SIESTA output* · *its JSON key* `energy_ev` |
+| `fermi_level_ev` | — | raw | eV | the stage's Fermi level at its last SCF cycle, in its own run's frame — how the frames relate is `fermi_frames` (`/`) — *from the stage's SIESTA output* · *its JSON key* `fermi_ev` |
 | `scf_cycles` | — | | | how many SCF rows the run's last step holds — 9.0.6 |
 | SIESTA's SCF columns | scf_cycle | | | the run's last step's SCF rows — 9.0.6 |
 | `scf_phases` | — | state | — | **record**: the run's phases (`periodic`; a device's `negf` too) — for each, what it had to reach and how it ended: its cycles and whether it converged |
@@ -1027,39 +1261,39 @@ A group per point the description asks for, named as its folder is — `v0`,
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
-| `region` | region | coordinate | — | the regions molbuilder owns: `L-electrode`, `bridge`, `R-electrode` |
+| `region` | region | coordinate | — | the regions molbuilder owns, as § 2a's `region` row names them |
 | `lead` | lead | coordinate | — | a lead, by its name: `L`, `R` (§ 2a) |
 | `eigenchannel` | eigenchannel | coordinate | 1 | 9.0.4 — as many as the point's files hold, those TBtrans was asked for (`TBT.T.Eig`); none where no file is read |
 | `frame` | — | given | 1 | the point's frame, from 0 — `/summary`'s `frame` at this point (0 for one structure) |
 | `bias_v` | — | given | V | the point's voltage — `/summary`'s `bias_v` at this point |
 | `done` | — | state | 1 | **flag** (`1` or `0`): 1 when the point has its transmission; 0 otherwise, its transmission's values the fill — a gap, never filled in. Its device group holds its device run's values wherever that ran |
-| `state` | — | state | — | the transmission run's state, as molbuilder words a run's state (`finished`, `failed`, `not run`, `pending` …) |
-| `folder` | — | state | — | the transmission point's folder, relative to the calculation's: where its raw values were read — a point that shares a finished point's energies holds those in its `shared/` folder; for a point not done, where its attempt is · *the record's key* `attempt` |
+| `state` | — | state | — | the transmission run's state, in the words of a stage's `state` (`/stages/<stage>`) |
+| `folder` | — | state | — | the transmission point's folder, relative to the calculation's: where its raw values were read — a point that shares a finished point's energies holds those in its `shared/` folder; for a point not done, where its attempt is · *its JSON key* `attempt` |
 | `why` | — | state | — | for a point not done, why, in its run's words — pending, or failed and what stopped it |
-| `progress` | — | state | — | for a point not done, how far its TBtrans loop got — running, or where it stopped — in its run record's sentence ([`model/parse.md`](?doc=model/parse.md) § 5d.1b) · *the record's key* `progress.said` |
+| `progress` | — | state | — | for a point not done, how far its TBtrans loop got — running, or where it stopped — in its run record's sentence ([`model/parse.md`](?doc=model/parse.md) § 5d.1b) · *its JSON key* `progress.said` |
 | `transmission_by_spin` | spin, energy_ev | raw | 1 | T(E), k-averaged, each spin channel's — *from `<label>.TBT.AVTRANS_<L>-<R>` (`TBT_UP` / `TBT_DN` polarized)* |
 | `transmission` | energy_ev | derived | 1 | the transmission G is computed from: a non-polarized point's one channel, a polarized point's mean of the two, (T_up + T_down) / 2 |
 | `conductance_g0` | — | derived | G0 | G / G0 = T at E − E_F = 0, linearly interpolated, G0 = 2e²/h; under a bias, T(0) of that bias's transmission — neither I/V nor dI/dV |
 | `current_by_spin_a` | spin | raw | A | the current TBtrans printed, each channel's own — a non-polarized point's one channel, half the junction's total; the fill for a point whose energies two runs computed — *from the transmission point's TBtrans output* |
-| `current_a` | — | derived | A | the junction's total current, as `current_from` says: `tbtrans` — twice the printed figure unpolarized, the channels' sum polarized; `joined` — the record's integral over the point's joined grid |
+| `current_a` | — | derived | A | the junction's total current, as `current_from` says: `tbtrans` — twice the printed figure unpolarized, the channels' sum polarized; `joined` — the JSON result's integral over the point's joined grid |
 | `current_from` | — | state | — | which current `current_a` is: `tbtrans` or `joined` ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) |
-| `dos_total_per_ev` | energy_ev | raw | 1/eV | the device's Green-function DOS, k-averaged: a non-polarized point's one spin's, a polarized point's up + down — *from `<label>.TBT.AVDOS`* · *the record's key* `dos.total` |
+| `dos_total_per_ev` | energy_ev | raw | 1/eV | the device's Green-function DOS, k-averaged: a non-polarized point's one spin's, a polarized point's up + down — *from `<label>.TBT.AVDOS`* · *its JSON key* `dos.total` |
 | `dos_total_by_spin_per_ev` | spin, energy_ev | raw | 1/eV | the same DOS, each spin channel's own — *from `<label>.TBT.AVDOS` (`TBT_UP` / `TBT_DN` polarized)* |
 | `dos_region_per_ev` | region, energy_ev | raw | 1/eV | the device's DOS by region: the point's DOS per orbital summed over the orbitals of the region's atoms its DOS covers (`atom_region`, `dos_atom` 1); spin as `dos_total_per_ev`; the fill where the reading is not kept — *from the point's `<label>.TBT.digest.nc` (9.6)* |
 | `lead_spectral_dos_per_ev` | lead, energy_ev | raw | 1/eV | each lead's spectral DOS: the device's DOS of the states coming in from that lead, k-averaged by TBtrans. TBtrans writes it for every lead but the last; the last lead's row is the fill (`TBT.DOS.A.All` not set) — *from `<label>.TBT.AVADOS_<lead>`* |
 | `lead_bulk_dos_per_ev` | lead, energy_ev | raw | 1/eV | a lead's bulk DOS (`TBT.DOS.Elecs`), k-averaged; spin as `dos_total_per_ev` — *from `<label>.TBT.AVBDOS_<lead>`* |
 | `eigenchannel_transmission` | spin, eigenchannel, energy_ev | raw | 1 | each eigenchannel's transmission (`TBT.T.Eig`), k-averaged, each spin channel's own — *from `<label>.TBT.AVTEIG_<L>-<R>`* |
 | `dos_atom` | atom | state | 1 | **flag**: 1 for each atom of TBtrans's device region — the only atoms it computes a DOS for — 0 for every other, from the point's kept reading; `−1` where none is kept |
-| `dos_per_orbital_files` | — | state | — | **record**: the point's digests — each one's path from the calculation's folder, its spin channel, and the version of its `.TBT.nc` it states, [size in bytes, modification time in ns] — the reading `dos_region_per_ev` was summed from, which `postprocess.pdos` reads back; empty unless every reading of the point is kept · *the record's key* `dos.per_orbital` |
+| `dos_per_orbital_files` | — | state | — | **record**: the point's digests — each one's path from the calculation's folder, its spin channel, and the version of its `.TBT.nc` it states, [size in bytes, modification time in ns] — the reading `dos_region_per_ev` was summed from, which `postprocess.pdos` reads back; empty unless every reading of the point is kept · *its JSON key* `dos.per_orbital` |
 | `dos_per_orbital_reading` | — | state | — | the state of the point's DOS-per-orbital reading: `kept`, or each data file's state in words — not read yet, out of date, being read by …, or a reading just tried that failed ([`model/parse.md`](?doc=model/parse.md) § 5e); `dos_region_per_ev` is the fill where it is not kept |
 | `dos_why` | — | state | — | for a done point with no DOS, why, in its reader's words; its DOS variables the fill |
-| `tbt_kpoints` | — | raw | 1 | how many transverse k-points the transmission used; `−1` where not stated — *from the transmission point's TBtrans output* · *the record's key* `k_points` |
-| `tbt_kpoint_method` | — | raw | — | how those k-points were chosen, as TBtrans states it — *from its output* · *the record's key* `k_method` |
+| `tbt_kpoints` | — | raw | 1 | how many transverse k-points the transmission used; `−1` where not stated — *from the transmission point's TBtrans output* · *its JSON key* `k_points` |
+| `tbt_kpoint_method` | — | raw | — | how those k-points were chosen, as TBtrans states it — *from its output* · *its JSON key* `k_method` |
 | `loop_elapsed_s` | — | raw | s | the transmission's loop time: its passes' k-point × energy loops summed, as TBtrans measured them — *from its output* |
 | `copied_from` | — | state | — | the run this point is a copy of, in a calculation that reuses a finished one ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16); empty otherwise |
-| `shared_from` | — | state | — | the finished point whose energies this point shares, by its folder ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16); empty for a point that shares none · *the record's key* `shared.from` |
-| `shared_held` | — | state | 1 | how many energies of its grid that finished point and it hold in common — those its own run did not compute; `−1` where the point shares none · *the record's key* `shared.held` |
-| `shared_computed` | — | state | 1 | how many energies this point's own run computes beside them; `−1` where it shares none · *the record's key* `shared.computed` |
+| `shared_from` | — | state | — | the finished point whose energies this point shares, by its folder ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16); empty for a point that shares none · *its JSON key* `shared.from` |
+| `shared_held` | — | state | 1 | how many energies of its grid that finished point and it hold in common — those its own run did not compute; `−1` where the point shares none · *its JSON key* `shared.held` |
+| `shared_computed` | — | state | 1 | how many energies this point's own run computes beside them; `−1` where it shares none · *its JSON key* `shared.computed` |
 
 | attribute | what it says |
 |---|---|
@@ -1077,18 +1311,18 @@ transmission done or not.
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
 | `charge_part` | charge_part | coordinate | — | a column of TranSIESTA's `ts-q:` line, as its header names it: `D` the bridge — TranSIESTA's device region; `E1`, `E2` each electrode block; `C1`, `C2` the overlap across each electrode's boundary with the bridge; `B` the buffer atoms, where there are some — the line prints no `O`, the rest, which its `dQ` counts ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12, *The device's charges*) |
-| `state` · `detail` | — | state | — | the device run's state, as molbuilder words a run's state (`not run` among them), and molbuilder's sentence for it |
+| `state` · `detail` | — | state | — | the device run's state, in the words of a stage's `state` (`/stages/<stage>`), and molbuilder's sentence for it |
 | `scf_converged` | — | state | 1 | **flag**: whether the device run's SCF converged |
-| `fermi_level_ev` | — | raw | eV | the device's Fermi level at its NEGF phase's last cycle, in TranSIESTA's frame · *the record's key* `negf.ef` |
-| `vha_ev` | — | raw | eV | the boundary Hartree potential `ts-Vha` TranSIESTA printed at its NEGF phase's last cycle — a value, not the shift between the device's zero and the seed's, which is the periodic start's (`fermi_frames`) · *the record's key* `negf.vha_ev` |
-| `total_energy_ev` | — | raw | eV | the NEGF phase's total energy: E_KS of its last SCF cycle, converged where `scf_converged` says so — never compared across points or calculations ([`engines/transport.md`](?doc=engines/transport.md) § 1.1) · *the record's key* `negf.energy` |
-| `negf_cycles` | — | raw | 1 | how many NEGF cycles ran — the NEGF rows of its SCF history, after the periodic start; `−1` fill · *the record's key* `negf.cycles` |
-| `dq_e` | — | raw | e | the last NEGF cycle's `dQ`, as TranSIESTA printed it: the device cell's total population — every region's, and the rest (`O`) its `ts-q:` line prints no column for — less the neutral count; the charge the open boundaries did not conserve · *the record's key* `negf.dq` |
+| `fermi_level_ev` | — | raw | eV | the device's Fermi level at its NEGF phase's last cycle, in TranSIESTA's frame · *its JSON key* `negf.ef` |
+| `vha_ev` | — | raw | eV | the boundary Hartree potential `ts-Vha` TranSIESTA printed at its NEGF phase's last cycle — a value, not the shift between the device's zero and the seed's, which is the periodic start's (`fermi_frames`) · *its JSON key* `negf.vha_ev` |
+| `total_energy_ev` | — | raw | eV | the NEGF phase's total energy: E_KS of its last SCF cycle, converged where `scf_converged` says so — never compared across points or calculations ([`engines/transport.md`](?doc=engines/transport.md) § 1.1) · *its JSON key* `negf.energy` |
+| `negf_cycles` | — | raw | 1 | how many NEGF cycles ran — the NEGF rows of its SCF history, after the periodic start; `−1` fill · *its JSON key* `negf.cycles` |
+| `dq_e` | — | raw | e | the last NEGF cycle's `dQ`, as TranSIESTA printed it: the device cell's total population — every region's, and the rest (`O`) its `ts-q:` line prints no column for — less the neutral count; the charge the open boundaries did not conserve · *its JSON key* `negf.dq` |
 | `charge_e` | charge_part | raw | e | the last NEGF cycle's Mulliken populations, column by column as TranSIESTA printed them: a net population for a region, an overlap population across a boundary — electrons counted, positive, not a net charge |
-| `d_change_from_0v_e` | — | derived | e | D(V) − D(0 V): the bridge's net Mulliken population (`charge_e` at `D`) at this voltage less the same frame's at 0 V — positive where the bridge gained electrons; `0` at 0 V itself; the fill where the frame has no 0 V point finished and converged · *the record's key* `negf.d_change_from_0v_e` |
-| `contour_poles` | — | raw | 1 | the equilibrium contour's pole count, as TranSIESTA echoed it · *the record's key* `negf.contour.poles` |
-| `neq_emin_ev` · `neq_emax_ev` | — | raw | eV | under a bias, the non-equilibrium line's lower and upper ends · *the record's keys* `negf.contour.neq_line.emin_ev` · `negf.contour.neq_line.emax_ev` |
-| `neq_points` | — | raw | 1 | under a bias, the non-equilibrium line's points · *the record's key* `negf.contour.neq_line.points` |
+| `d_change_from_0v_e` | — | derived | e | D(V) − D(0 V): the bridge's net Mulliken population (`charge_e` at `D`) at this voltage less the same frame's at 0 V — positive where the bridge gained electrons; `0` at 0 V itself; the fill where the frame has no 0 V point finished and converged · *its JSON key* `negf.d_change_from_0v_e` |
+| `contour_poles` | — | raw | 1 | the equilibrium contour's pole count, as TranSIESTA echoed it · *its JSON key* `negf.contour.poles` |
+| `neq_emin_ev` · `neq_emax_ev` | — | raw | eV | under a bias, the non-equilibrium line's lower and upper ends · *its JSON keys* `negf.contour.neq_line.emin_ev` · `negf.contour.neq_line.emax_ev` |
+| `neq_points` | — | raw | 1 | under a bias, the non-equilibrium line's points · *its JSON key* `negf.contour.neq_line.points` |
 | `scf_cycles` · SIESTA's SCF columns · `scf_phases` | | | | the run's SCF history and phases, as a stage's — 9.0.6 |
 | `scf_charge_e` | scf_cycle, charge_part | raw | e | every NEGF row's Mulliken populations, column by column as TranSIESTA printed them |
 
@@ -1108,7 +1342,7 @@ Every raw variable here is *from the device point's SIESTA output*.
 |---|---|---|---|---|
 | `bias_v` | bias_v | coordinate | V | the voltages the device and the transmission ran at — the description's list, in its order: [0.0] for a single bias and under the low-bias approximation, whose transmission ran at 0 V alone (`iv_bias_v` holds the list); a description stating none refused |
 | `energy_ev` | energy_ev | coordinate | eV | 9.0.4 — the transmission's grid, at the full precision of each point's `.TBT.nc`, ascending; TBtrans's text files, printed to 5 decimals, put on it within half that decimal; a point that shares energies, its joined grid |
-| `spin` | spin | coordinate | — | `unpolarized` — the one channel of a calculation that is not spin-polarized — or `up` and `down` (§ 2a) |
+| `spin` | spin | coordinate | — | 9.0.4 — the spin channels (§ 2a) |
 | `iv_bias_v` | iv_bias_v | coordinate | V | the I–V's voltages — the description's voltage list, in its order; under the low-bias approximation, more than ran |
 | *gathered from the points*, at every frame × voltage: | | | | |
 | `done` · `point_state` | frame, bias_v | state | 1 · — | a point's `done` and `state` |
@@ -1121,7 +1355,7 @@ Every raw variable here is *from the device point's SIESTA output*.
 | `device_scf_converged` | frame, bias_v | state | 1 | **flag**: its device group's `scf_converged` |
 | *the I–V*: | | | | |
 | `iv_current_a` | frame, iv_bias_v | derived | A | the I–V, as `iv_computed` says: `tbtrans` — each point's own `current_a`; `low-bias-approximation` — I(V) = G0 ∫ T(E, 0) [f(E − V/2) − f(E + V/2)] dE over that frame's 0 V transmission, E in eV, f the Fermi function at `iv_kt_ev`; the fill at a voltage whose window and Fermi tails reach past the transmission's energies (`iv_notes`) |
-| `iv_current_by_spin_a` | frame, iv_bias_v, spin | derived | A | each spin's I–V current, a polarized calculation's, as the record states it; the fill for a non-polarized one, whose two spins carry half the total each |
+| `iv_current_by_spin_a` | frame, iv_bias_v, spin | derived | A | each spin's I–V current, a polarized calculation's, as the JSON result states it; the fill for a non-polarized one, whose two spins carry half the total each |
 | `iv_kt_ev` | — | given | eV | k_BT of the leads' Fermi functions in the low-bias integral — the electronic temperature the 0 V transmission's deck states; NaN where the I–V is TBtrans's own |
 | `iv_window_lowest_ev` · `iv_window_highest_ev` | — | derived | eV | the low-bias integral's range: the 0 V transmission's lowest and highest energy, E − E_F; NaN where the I–V is TBtrans's own |
 | *the frames' average* — NaN, or the empty text, where there is none: | | | | |
@@ -1129,7 +1363,7 @@ Every raw variable here is *from the device point's SIESTA output*.
 | `average_delta_transmission` | bias_v, energy_ev | derived | 1 | ⟨T(E)⟩ − T_0(E): the average's change from frame 0's |
 | `average_conductance_g0` | bias_v | derived | G0 | ⟨G⟩/G0 = Σ_f weight_f G_f/G0, at the same weights |
 | `average_conductance_change_percent` | bias_v | derived | % | 100 (⟨G⟩ − G_f0)/G_f0, G_f0 frame 0's conductance |
-| `average_why` | bias_v | state | — | why there is no average at this voltage: one structure, or frames whose weights break the rule — not every frame stating one as a number, or their sum not 1 within the tolerance (`model/structure.md` § 2.2f; a calculation composed before 2.86.0, which a citation now refuses) — the same at every voltage — or the frames whose point at this voltage is not done yet |
+| `average_why` | bias_v | state | — | why there is no average at this voltage: one structure, or frames whose weights break the rule — not every frame stating one as a number, or their sum not 1 within the tolerance (`model/structure.md` § 2.2f; only a calculation an older molbuilder composed, since a citation refuses such frames) — the same at every voltage — or the frames whose point at this voltage is not done yet |
 | `average_conductance_why` | bias_v | state | — | why the averaged conductance or its change is none: the window does not straddle E_F, or frame 0's conductance is zero |
 | `weight_sum` | — | derived | 1 | Σ_f weight_f, checked against 1 within `weight_tolerance`; NaN where the frames' weights break the rule (`frame_warnings` says how) |
 | `weight_tolerance` | — | given | 1 | how far from 1 the weights' sum may be; NaN where the frames' weights break the rule (`frame_warnings` says how) |
@@ -1144,29 +1378,18 @@ Every raw variable here is *from the device point's SIESTA output*.
 ### 9.2 `<label>.spectra.nc` — a vibration result
 
 The vibration result as data — the same payload as `<label>.spectra.json`
-beside it, tied to it by that JSON's sha256 (`json_sha256`). Written by the
-job at every write of the result, on both engines (the result's one writer,
-`write_spectra_payload`); schema `molbuilder/spectra-data@14`, the one its
-writer writes — and `@13`, `@12` and `@11`, each read as its result's
-version is ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.1,
-§ 6.10.5) — read so by the typed doors (`sidecars.spectra.read_vibration_result`,
-`postprocess.vibration`, the views and the load door), while
-`postprocess.read_spectra_data` hands an older file's payload back as
-written, its schema and its keys its version's. The science is [`engines/vibration.md`](?doc=engines/vibration.md)
-§ 4 (PySCF) and § 5 (SIESTA); the result's keys, § 6.2–6.6. From `@14` the
-record `optical` states the Raman step, `step` `{rule,
-zero_point_fraction}`; `raman_fd_step_ang` is NaN on SIESTA under the
-zero-point fraction; and `/equilibrium` holds PySCF's static polarizability
-at the run's geometry, `polarizability_ang3`, where its Raman ran
-([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6, the outside
-check's door; the user, 2026-11-29).
+beside it, tied to it by that JSON's sha256 (`json_sha256`), written by the
+result's one writer (`write_spectra_payload`) with the JSON; schema
+`molbuilder/spectra-data@14`. The science is
+[`engines/vibration.md`](?doc=engines/vibration.md) § 4 (PySCF) and § 5
+(SIESTA); the result's keys, § 6.2–6.6.
 
 ```text
-/                              the result's scalar blocks; four numbers
+/                              the result's single values and its JSON texts, as attributes; four numbers
 /structure                     the geometry the vibration is about (9.0.5)
 /equilibrium                   the equilibrium SCF -- PySCF's; NaN and -1 on SIESTA
-/modes                         the normal modes, and the force constants they are diagonalised from (from @13)
-/modes/thermal                 each mode's spread and mean quanta at the modes' own temperatures -- always there from @11
+/modes                         the normal modes, and the force constants they are diagonalised from
+/modes/thermal                 each mode's spread and mean quanta at the modes' temperatures -- always there
 /modes/electronic_structure    the probe -- always there, a row per mode PySCF's probe ran on
 /thermo                        the thermochemistry at one temperature
 /thermo/grid                   the same over temperature -- no temperature where none is drawn
@@ -1178,15 +1401,17 @@ check's door; the user, 2026-11-29).
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
 | `ir_fd_step_ang` | — | given | angstrom | the infrared's finite-difference step: each free atom moved by it either way, where the dipole's derivatives were taken by difference ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6); NaN otherwise |
-| `raman_fd_step_ang` | — | given | angstrom | the Raman's finite-difference step — the one step the polarizability's derivatives were taken over, where they were taken by difference (on SIESTA the optical calls' δ under the force-constant displacement); NaN otherwise, and on SIESTA under the zero-point fraction, each mode's step its own δQ (`optical`'s `step`) |
-| `relaxation_max_force_eh_per_bohr` | — | raw | Eh/bohr | the largest absolute Cartesian force component on a free atom at the geometry the Hessian is taken at — the force the relaxation is judged by ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.3) — *from the engine's forces at that geometry* · *the record's key* `max_force_eh_bohr` |
-| `relaxation_max_force_all_atoms_eh_per_bohr` | — | raw | Eh/bohr | the same over every atom, held atoms included — *from the engine's forces at that geometry* · *the record's key* `max_force_all_atoms_eh_bohr` |
+| `raman_fd_step_ang` | — | given | angstrom | the Raman's finite-difference step — the one step the polarizability's derivatives were taken over, where they were taken by difference (on SIESTA the optical calls' δ under the force-constant displacement); NaN otherwise. NaN on SIESTA under the zero-point fraction: each mode then has its own push δQ, in the `optical` key's `modes` (`dq_amu12_ang`) and in 9.3's `dq_amu12_ang` |
+| `relaxation_max_force_eh_per_bohr` | — | raw | Eh/bohr | the largest absolute Cartesian force component on a free atom at the geometry the Hessian is taken at — the force the relaxation is judged by ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.3) — *from the engine's forces at that geometry* · *its JSON key* `max_force_eh_bohr` |
+| `relaxation_max_force_all_atoms_eh_per_bohr` | — | raw | Eh/bohr | the same over every atom, held atoms included — *from the engine's forces at that geometry* · *its JSON key* `max_force_all_atoms_eh_bohr` |
 
-A key is written where the result states it.
+Each of these four is always in the file, NaN — its fill value (9.0.2) —
+where the result states none: the carried CO₂'s `ir_fd_step_ang`, the
+carried methanol's `relaxation_max_force_all_atoms_eh_per_bohr`.
 
 | attribute | what it says |
 |---|---|
-| `title` · `schema` · `molbuilder_version` · `source` · `engine_version` · `Conventions` · `unit_meanings` · `label` | 9.0.1 — `source` *computed by PySCF 2.14.0* or *computed by SIESTA 5.4.2*: the engine the result names, in the engine table's words, as every file writes it (the user, 2026-11-22) |
+| `title` · `schema` · `molbuilder_version` · `source` · `engine_version` · `Conventions` · `unit_meanings` · `label` | 9.0.1 — `source` *computed by PySCF 2.14.0* or *computed by SIESTA 5.4.2*: the engine the result names, in the engine table's words, as every file writes it |
 | `engine` | the engine that computed it: `pyscf` or `siesta` |
 | `json_sha256` | the sha256 of the `<label>.spectra.json` written with this file — the pair tied at every rewrite |
 | `spectra_schema_version` | the schema version of that JSON result ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.1) — not this file's, which is `schema` |
@@ -1196,22 +1421,36 @@ A key is written where the result states it.
 | `bibliography_keys` | **record**: the citation keys `methods_text` cites |
 | `config` | **record**: how it was computed — PySCF's description config; on SIESTA the engine, the kind, the stage and the force-constant deck: its name and sha256, every keyword and block it states but the geometry, and each species' pseudopotential by name and sha256 ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2) |
 | `engine_metadata` | **record**: the engine's own facts — `{}` on PySCF; on SIESTA `fc_file`, `fc_displacement_ang`, `fc_range_engine_1based` (SIESTA's numbering, from 1), `fc_asymmetry_max_ev_ang2`, `reference_force_criterion_ev_ang` ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2) |
-| `runtime_info` | **record**: PySCF's CPU, threads and GPU — never the machine's name; one written before states a `hostname`, read as before ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2) |
-| `optical` | **record**: the optical calls' citation — their data file (9.3) and its sha256, the light's direction, δ, the Raman step `step` `{rule, zero_point_fraction}` (from `@14`), the selection asked and applied, frame 0's state and each mode's frequency, δQ and its two sides' states ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2); null on PySCF and where no optical call was planned |
+| `runtime_info` | **record**: PySCF's CPU, threads and GPU — never the machine's name; an older file's `hostname` is read as it stands ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2) |
+| `optical` | **record**: the optical calls' citation — their data file (9.3) and its sha256, the light's direction, δ, the Raman step `step` `{rule, zero_point_fraction}`, the selection asked and applied, frame 0's state and each mode's frequency, push `dq_amu12_ang` and its two sides' states ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2); null on PySCF and where no optical call was planned |
 | `phase_frequencies` · `phase_relaxation` · `phase_raman` · `phase_ir` · `phase_es` | each phase's state: `empty`, `running`, `complete` or `not requested` ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9) |
 | `ir_route` | the route the IR strengths came by: `analytic`, `finite-difference`, `charges` (SIESTA: from the stored charges) or `none` |
-| `raman_route` | the route the Raman came by: `finite-difference`, `optical` (SIESTA: its optical calls, the strength a view, 9.4) or `none` |
+| `raman_route` | the route the Raman came by: `finite-difference` — PySCF; `optical` — SIESTA: the polarizability's changes come from its optical calls, and the Raman strength is computed when a laser is asked (9.4); or `none` |
 | `hessian_scope` | `free` — second derivatives for the free atoms only — or `all` |
 | `n_atoms_in_hessian` | how many atoms the Hessian covers; `−1` not stated |
 | `hessian_density_fit` | `1`, `0`, `−1`: whether the Hessian itself was density-fitted; `−1` not stated (SIESTA) |
-| `selected_mode_index_1based` | **record**: the modes, 1-based, the electronic-structure probe ran on (PySCF) · *the record's key* `selected_mode_idxs_1based` |
+| `selected_mode_index_1based` | **record**: the modes, 1-based, the electronic-structure probe ran on (PySCF) · *its JSON key* `selected_mode_idxs_1based` |
 | `removed_motions_count` | how many whole-body motions were removed before diagonalising — `/modes`' `removed` |
 | `relaxation_enabled` | `1`, `0`, `−1`: whether a relaxation ran before the frequencies — on SIESTA, the run's `relax` call |
 | `relaxation_already_relaxed` | `1`, `0`, `−1`: the person's statement that the geometry was already relaxed |
 | `relaxation_n_steps` | how many relaxation steps ran |
 | `relaxation_converged` | `1`, `0`, `−1`: whether the judged force (`relaxation_max_force_eh_per_bohr`) is within the criterion |
-| `relaxation_warning` | the warning shown when the geometry is not a stationary point; empty where none |
+| `relaxation_warning` | the route's words on the geometry the modes were taken at — the result's `relaxation.warning`, what it holds on each route [`engines/vibration.md`](?doc=engines/vibration.md) § 6.2's: on SIESTA always a sentence, on PySCF a warning or none; empty where the result states none |
 | `relaxation_record` | **record**: the relaxing stage's record whole — on SIESTA the `relax` call's; null where no call relaxed |
+
+On the two carried runs, the numbers a result states none of, and the
+relaxation's words on each route:
+
+```python
+>>> co2_root = xr.load_dataset(runs / "CO2" / "01_freq" / "run-0" / "CO2.spectra.nc")
+>>> methanol_root = xr.load_dataset(methanol / "methanol.spectra.nc")
+>>> float(co2_root["ir_fd_step_ang"]), float(methanol_root["relaxation_max_force_all_atoms_eh_per_bohr"])
+(nan, nan)
+>>> print(co2_root.attrs["relaxation_warning"])    # SIESTA: how the geometry was reached, then the force read back
+the force-constant run relaxes nothing: its reference geometry is taken as the stationary point.  The forces at the reference geometry were read back: the largest on the free atoms is 0.0031 eV/Å, within this calculation's relaxation tolerance (relax_force_tol) of 0.01 eV/Å
+>>> methanol_root.attrs["relaxation_warning"]      # PySCF, its relaxation within its criteria: none
+''
+```
 
 #### `/structure` — the geometry the vibration is about
 
@@ -1228,15 +1467,15 @@ and no HOMO.
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
 | `mo` | mo | coordinate | 1 | a molecular orbital, by its index from 0, in ascending energy |
-| `total_energy_eh` | — | raw | Eh | the SCF energy E_SCF at the equilibrium geometry; NaN where the engine reports none, and the orbital energies with it — *from the equilibrium SCF* · *the record's key* `scf_energy_eh` |
-| `mo_energy_eh` | mo | raw | Eh | every molecular orbital's energy at the equilibrium SCF, ascending — *from the equilibrium SCF* · *the record's key* `mo_energies_eh` |
-| `xyz` · `field_xyz` | xyz · field_xyz | coordinate | — | 9.0.4 — the induced dipole's Cartesian component, and the field's: the polarizability's rows and columns (from `@14`) |
-| `polarizability_ang3` | xyz, field_xyz | raw | angstrom^3 | the static polarizability α_ij at the run's geometry — the dipole induced along i by a unit static field along j, a polarizability volume — PySCF's coupled-perturbed one, where its Raman ran ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6); NaN otherwise, and in a file before `@14` no such variable — *from PySCF's polarizability at the equilibrium* (from `@14`) |
+| `total_energy_eh` | — | raw | Eh | the SCF energy E_SCF at the equilibrium geometry; NaN where the engine reports none, and the orbital energies with it — *from the equilibrium SCF* · *its JSON key* `scf_energy_eh` |
+| `mo_energy_eh` | mo | raw | Eh | every molecular orbital's energy at the equilibrium SCF, ascending — *from the equilibrium SCF* · *its JSON key* `mo_energies_eh` |
+| `xyz` · `field_xyz` | xyz · field_xyz | coordinate | — | 9.0.4 — the induced dipole's Cartesian component, and the field's: the polarizability's rows and columns |
+| `polarizability_ang3` | xyz, field_xyz | raw | angstrom^3 | the static polarizability α_ij at the run's geometry — the dipole induced along i by a unit static field along j, a polarizability volume — PySCF's coupled-perturbed one, where its Raman ran ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6); NaN otherwise — *from PySCF's polarizability at the equilibrium* |
 
 | attribute | what it says |
 |---|---|
 | `title` | *the equilibrium SCF …* |
-| `homo_index` | the HOMO's index on `mo`, from 0; `−1` where not stated · *the record's key* `homo_idx` |
+| `homo_index` | the HOMO's index on `mo`, from 0; `−1` where not stated · *its JSON key* `homo_idx` |
 
 #### `/modes` — the normal modes
 
@@ -1245,57 +1484,60 @@ and no HOMO.
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
 | `free_atom` | free_atom | coordinate | 1 | **atom indices**: which atom each eigenvector row is — the free atoms' user indices, from 0, counting by `/structure`'s map |
-| `force_free_atom` | force_free_atom | coordinate | 1 | **atom indices**: the free atoms again, as the atoms a force acts on — the force constants' columns, in `free_atom`'s order (@13) |
-| `force_xyz` | force_xyz | coordinate | — | the force's Cartesian component, `x`, `y`, `z` — the force constants' columns (@13) |
-| `hessian_eh_per_bohr2` | free_atom, xyz, force_free_atom, force_xyz | derived | Eh/bohr^2 | **the force constants** the modes are diagonalised from: the free–free block of the Hessian, $H_{a\alpha,b\beta} = \partial^2E/\partial R_{a\alpha}\partial R_{b\beta} = -\partial F_{b\beta}/\partial R_{a\alpha}$ — how the force on free atom $b$ along $\beta$ changes when free atom $a$ moves along $\alpha$, its sign reversed; symmetric, so rows and columns read either way — as the route handed the one harmonic path — symmetric to the engine's precision: PySCF's analytic second derivatives over the free atoms as returned, SIESTA's central differences of its forces from `<label>.FC`, symmetrised and converted; a reader takes its symmetric part before diagonalising, as the one path does; both atom axes in the user order ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.4, § 4.5, § 5.5, § 6.2); NaN before the modes exist. An `@12` or `@11` file holds no such variable and reads back with none (@13) |
+| `force_free_atom` | force_free_atom | coordinate | 1 | **atom indices**: the free atoms again, as the atoms a force acts on — the force constants' columns, in `free_atom`'s order |
+| `force_xyz` | force_xyz | coordinate | — | the force's Cartesian component, `x`, `y`, `z` — the force constants' columns |
+| `hessian_eh_per_bohr2` | free_atom, xyz, force_free_atom, force_xyz | derived | Eh/bohr^2 | **the force constants** the modes are diagonalised from: $H_{a\alpha,b\beta} = \partial^2E/\partial R_{a\alpha}\partial R_{b\beta}$ over the free atoms, both atom axes in the user order. PySCF: its analytic second derivatives; SIESTA: central differences of the forces in `<label>.FC`. Symmetric only to the engine's precision — take $(H + H^{\mathsf T})/2$ before diagonalising, as molbuilder does ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.4, § 4.5, § 5.5). NaN before the modes exist |
 | `removed` | removed | coordinate | 1 | a whole-body motion removed before diagonalising, from 0 |
 | `frequency_cm1` | mode | derived | cm-1 | the harmonic frequency, as a wavenumber; negative for an imaginary mode |
 | `has_imag` | mode | derived | 1 | **flag**: 1 for an imaginary frequency |
-| `eigenvector_canonical_per_amu12` | mode, free_atom, xyz | derived | amu^-1/2 | the Cartesian eigenvector L, normalised so that Σ_atoms m\|L\|² = 1, m in amu — the form intensities and amplitudes pair with ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.3) · *the record's key* `eigenvector_canonical` |
+| `eigenvector_canonical_per_amu12` | mode, free_atom, xyz | derived | amu^-1/2 | the Cartesian eigenvector L, normalised so that Σ_atoms m\|L\|² = 1, m in amu — the form intensities and amplitudes pair with ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.3) · *its JSON key* `eigenvector_canonical` |
 | `eigenvector_display` | mode, free_atom, xyz | derived | 1 | the same, scaled so its largest absolute Cartesian component is 1 — for drawing only |
 | `zero_point_amplitude_amu12_ang` | mode | derived | amu^1/2 angstrom | the zero-point amplitude Q_zp = √(ħ/2ω) in mass-weighted coordinates ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6); NaN for an imaginary mode, which has none |
 | `zero_point_displacement_ang` | mode, free_atom, xyz | derived | angstrom | each free atom's displacement at the zero-point amplitude, Q_zp L_canonical; NaN for an imaginary mode |
-| `ir_intensity_km_per_mol` | mode | derived | km/mol | the IR intensity: the orientation average of \|dμ/dQ\|² ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6); NaN where not computed — every SIESTA mode; 0 is a measured absence · *the record's key* `ir_intensity_km_mol` |
-| `raman_activity_ang4_per_amu` | mode | derived | angstrom^4/amu | Placzek's orientation-averaged Raman activity 45a'² + 7γ'², from the polarizability's derivatives along the mode ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6); NaN where not computed — every SIESTA mode, whose Raman is a view (9.4) · *the record's key* `raman_activity_a4_amu` |
+| `ir_intensity_km_per_mol` | mode | derived | km/mol | the IR intensity: the orientation average of \|dμ/dQ\|² ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6); NaN where not computed — every SIESTA mode; 0 is a measured absence · *its JSON key* `ir_intensity_km_mol` |
+| `raman_activity_ang4_per_amu` | mode | derived | angstrom^4/amu | Placzek's orientation-averaged Raman activity 45a′² + 7γ′² — a′ the mean and γ′ the anisotropy of the polarizability's change along the mode ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6); NaN where not computed — every SIESTA mode, whose Raman is a view (9.4) · *its JSON key* `raman_activity_a4_amu` |
 | `dipole_derivative_d_per_ang_amu12` | mode, xyz | derived | D/(angstrom amu^1/2) | the dipole change along the mode, dμ/dQ: the engine's dμ/dR projected on the canonical eigenvector — the vector the IR intensity is the orientation average of; NaN where none was kept (SIESTA) |
 | `ir_active` · `raman_active` | mode | derived | 1 | **flag**: the activity class's verdict for IR, for Raman, at the default share ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6); `−1` where the channel was not computed |
 | `activity_class` | mode | derived | — | the mode's class, judged over the whole run ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6): `both`, `ir-only`, `raman-only`, `silent`, or `partial` — a channel not computed |
-| `motion_share` | mode, free_atom | derived | 1 | each free atom's share of the mode's motion, $m_A\lvert L_A\rvert^2$ over its sum across the free atoms — the kinetic energy's share, summing to 1 ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11 § 3; from @11) |
-| `largest_zero_point_move_ang` | mode | derived | angstrom | the largest single atom's move at the zero-point amplitude; NaN for an imaginary mode (@11) |
-| `reduced_mass_amu` | mode | derived | amu | the reduced mass by Gaussian's convention, 1 / Σ_atoms \|L\|² of the canonical eigenvector; NaN for a mode with no motion (@11) |
-| `force_constant_mdyn_per_ang` | mode | derived | mdyn/angstrom | the force constant by Gaussian's convention, the reduced mass times ω² — positive for an imaginary mode, as Gaussian prints it; NaN for a mode with no motion (@11) |
-| `removed_motion` | removed, free_atom, xyz | derived | 1 | a removed whole-body motion: an orthonormal Cartesian pattern over the free atoms · *the record's key* `removed_motions.patterns` |
+| `motion_share` | mode, free_atom | derived | 1 | each free atom's share of the mode's motion, $m_A\lvert L_A\rvert^2$ over its sum across the free atoms — the kinetic energy's share, summing to 1 ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 3) |
+| `largest_zero_point_move_ang` | mode | derived | angstrom | the largest single atom's move at the zero-point amplitude; NaN for an imaginary mode |
+| `reduced_mass_amu` | mode | derived | amu | the reduced mass by Gaussian's convention, 1 / Σ_atoms \|L\|² of the canonical eigenvector; NaN for a mode with no motion |
+| `force_constant_mdyn_per_ang` | mode | derived | mdyn/angstrom | the force constant by Gaussian's convention, the reduced mass times ω² — positive for an imaginary mode, as Gaussian prints it; NaN for a mode with no motion |
+| `removed_motion` | removed, free_atom, xyz | derived | 1 | a removed whole-body motion: an orthonormal Cartesian pattern over the free atoms · *its JSON key* `removed_motions.patterns` |
 
 | attribute | what it says |
 |---|---|
 | `title` | *the normal modes …, and the force constants they are diagonalised from* |
 
-#### `/modes/thermal` — each mode's spread and mean quanta (from @11)
+#### `/modes/thermal` — each mode's spread and mean quanta
 
 *Axes* `mode` (its parent's, repeated: a group states its own axes, § 3),
-`temperature_k` — a group of its own, so the probe's group inherits no
-temperature axis ([`engines/vibration.md`](?doc=engines/vibration.md)
-§ 6.11 § 5). Always written: before the modes exist no mode is on it, and
-it reads back as the result's `modes_thermal` `null`
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2, § 6.5); an
-imaginary mode's row reads back `null` by the mode's own `has_imag`. The
-temperatures are the file's own
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6).
+`temperature_k`. Always written: before the modes exist no mode is on it,
+and it reads back as the result's `modes_thermal` `null`; an imaginary
+mode's row reads back `null` by the mode's own `has_imag`. Which
+temperatures the modes are stated at is
+[`engines/vibration.md`](?doc=engines/vibration.md) § 6.6's list.
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
 | `mode` | mode | coordinate | 1 | the mode's 1-based index (9.0.4), its parent's repeated |
-| `temperature_k` | temperature_k | coordinate | K | each of the modes' temperatures, as the result states them — the file's own list ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6; today's, § 6.11 § 3) |
-| `thermal_spread_amu12_ang` | mode, temperature_k | derived | amu^1/2 angstrom | the mode's spread at the temperature, $Q_{\mathrm{zp}}\sqrt{2n+1}$; NaN for an imaginary mode |
+| `temperature_k` | temperature_k | coordinate | K | each of the modes' temperatures, as the result states them ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6) |
+| `thermal_spread_amu12_ang` | mode, temperature_k | derived | amu^1/2 angstrom | the mode's spread at the temperature, $Q_{\mathrm{zp}}\sqrt{2\bar n+1}$, $\bar n$ its mean quanta there; NaN for an imaginary mode |
 | `mean_quanta` | mode, temperature_k | derived | 1 | the mode's mean quanta at the temperature, Bose and Einstein's; NaN for an imaginary mode |
 
 | attribute | what it says |
 |---|---|
 | `title` | *each mode's spread and mean quanta …* |
 
-#### `/modes/electronic_structure` — the electronic-structure probe ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.8, § 6.11 § 4)
+#### `/modes/electronic_structure` — the electronic-structure probe ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.8, § 6.11, part 4)
 
-Always written; a row per mode PySCF's probe ran on, none otherwise.
+The probe: PySCF's SCF run again at a few geometries along a mode — its
+*nodes*, the Gauss rule's frames of the mode's thermal state at the probe's
+temperature — keeping every orbital energy of a window around the HOMO.
+What each number means is
+[`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
+§ 5.6. Always written; a row per mode PySCF's probe ran on, none
+otherwise.
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
@@ -1303,16 +1545,16 @@ Always written; a row per mode PySCF's probe ran on, none otherwise.
 | `window` | window | coordinate | 1 | an orbital's place in the probe's window, from 0, ascending energy |
 | `node` | node | coordinate | 1 | a node of the mode's state, from 0 in the set's order, 0 the equilibrium |
 | `homo_index_in_window` | probed_mode | given | 1 | the HOMO's index among the window's orbitals, from 0 |
-| `state` | probed_mode | given | — | the state the nodes are of, as JSON text — the chain, its temperature and where it came from (`ModeDistribution.to_record`) |
-| `q_amu12_ang` | probed_mode, node | derived | amu^1/2 angstrom | each node's coordinate along the mode, the state's Gauss rule in the set's order (`vibration.probe_rule`) |
+| `state` | probed_mode | given | — | **record**: the state the nodes are of — the chain, its temperature and where it came from, as a frame set records a state ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5) |
+| `q_amu12_ang` | probed_mode, node | derived | amu^1/2 angstrom | each node's coordinate along the mode, the state's Gauss rule in a frame set's order: 0 first, then each pair, positive side first |
 | `weights` | probed_mode, node | derived | 1 | each node's weight in the state's average, summing to 1 |
-| `total_energy_eh` | probed_mode, node | raw | Eh | the SCF's total energy at the node; NaN at a node whose SCF failed (did not converge, or stopped) · *the record's key* `scf_energies_eh` |
-| `mo_energy_eh` | probed_mode, node, window | raw | Eh | the window's orbital energies at the node, ascending, around that geometry's own HOMO; NaN at a failed node · *the record's key* `mo_energies_eh` |
+| `total_energy_eh` | probed_mode, node | raw | Eh | the SCF's total energy at the node; NaN at a node whose SCF failed (did not converge, or stopped) · *its JSON key* `scf_energies_eh` |
+| `mo_energy_eh` | probed_mode, node, window | raw | Eh | the window's orbital energies at the node, ascending, around that geometry's own HOMO; NaN at a failed node · *its JSON key* `mo_energies_eh` |
 | `orbital_match` | probed_mode, node, window | derived | 1 | the window orbital's equilibrium partner — the equilibrium orbital it overlaps most, its place in the window; −1 outside the window or at a failed node |
 | `average_eh` | probed_mode, window | derived | Eh | each orbital's average over the state, $\sum_j w_j\varepsilon_j$; NaN where a node failed |
 | `shift_eh` | probed_mode, window | derived | Eh | that average less its equilibrium energy; NaN where a node failed |
-| `marks` | probed_mode, window | derived | — | each orbital's mark, `degenerate`, `reordered` or `noise`, empty for none ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11 § 4) |
-| `scf_conv_tol_eh` · `scf_conv_tol_grad_eh` | probed_mode | given | Eh | the SCF's energy and orbital-gradient tolerances, read off the solver — the gradient's $\sqrt{\texttt{conv\_tol}}$ where none was set · *the record's keys* `scf_conv_tol` · `scf_conv_tol_grad` |
+| `marks` | probed_mode, window | derived | — | each orbital's mark, `degenerate`, `reordered` or `noise`, empty for none ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4) |
+| `scf_conv_tol_eh` · `scf_conv_tol_grad_eh` | probed_mode | given | Eh | the SCF's energy and orbital-gradient tolerances, read off the solver — the gradient's $\sqrt{\texttt{conv\_tol}}$ where none was set · *its JSON keys* `scf_conv_tol` · `scf_conv_tol_grad` |
 
 Every raw variable here is *from the probe's SCFs*.
 
@@ -1322,11 +1564,11 @@ Its values where the result states the block.
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
-| `temperature_k` | — | given | K | the temperature the values here are at · *the record's key* `temperature_K` |
+| `temperature_k` | — | given | K | the temperature the values here are at · *its JSON key* `temperature_K` |
 | `pressure_atm` | — | given | atm | the pressure of the gas-phase translational term; NaN where the regime has none |
 | `zpe_eh` | — | derived | Eh | the harmonic zero-point energy |
 | `h_eh` | — | derived | Eh | the enthalpy as the regime sums it: `rrho` H at the temperature; `vibrational-only` the vibrational sums above the electronic energy, no kT — not an enthalpy |
-| `s_eh_per_k` | — | derived | Eh/K | the entropy, as the regime defines it · *the record's key* `s_eh_k` |
+| `s_eh_per_k` | — | derived | Eh/K | the entropy, as the regime defines it · *its JSON key* `s_eh_k` |
 | `g_eh` | — | derived | Eh | the free energy, G = H − TS |
 
 | attribute | what it says |
@@ -1342,7 +1584,7 @@ Its values where the result states the block.
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
-| `temperature_k` | temperature_k | coordinate | K | each temperature the curves are drawn at; none where the result draws no curves · *the record's key* `temperatures_K` |
+| `temperature_k` | temperature_k | coordinate | K | each temperature the curves are drawn at; none where the result draws no curves · *its JSON key* `temperatures_K` |
 | `zpe_eh` · `h_eh` · `s_eh_per_k` · `g_eh` | temperature_k | derived | Eh · Eh · Eh/K · Eh | as `/thermo`'s, at each temperature |
 | `u_vib_eh` | temperature_k | derived | Eh | the vibrational thermal energy U_vib at each temperature, the zero-point energy excluded |
 
@@ -1362,11 +1604,11 @@ charges (*Compute IR*); absent on PySCF.
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
 | `fc_step` | fc_step | coordinate | 1 | a step of the force-constant run, from 0: 0 the reference geometry, then each displacement in SIESTA's order ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.4) |
-| `fc_displacement_ang` | — | given | angstrom | the force-constant run's displacement: each step but 0 moves its atom by it, either way, along its axis · *the record's key* `displacement_ang` |
-| `displaced_atom` | fc_step | given | 1 | **atom indices**: the atom the step displaces, by user index; `−1` at step 0 · *the record's key* each step's `atom` |
-| `displaced_axis` | fc_step | given | — | `x`, `y` or `z`, the axis it is displaced along; empty at step 0 · *the record's key* each step's `axis` |
-| `displaced_side` | fc_step | given | 1 | −1 or +1, the way the step moves it along the axis; 0 at step 0 · *the record's key* each step's `side` |
-| `hirshfeld_charge_e` · `voronoi_charge_e` | fc_step, atom | raw | e | each atom's Hirshfeld, Voronoi charge at each step: its valence charge less the electrons the partition gives it — positive where electrons left it — *from the run's output, its Hirshfeld / Voronoi Atomic Populations blocks*; one variable per partition `partitions` names · *the record's key* `charges_e.hirshfeld` · `charges_e.voronoi` |
+| `fc_displacement_ang` | — | given | angstrom | the force-constant run's displacement: each step but 0 moves its atom by it, either way, along its axis · *its JSON key* `displacement_ang` |
+| `displaced_atom` | fc_step | given | 1 | **atom indices**: the atom the step displaces, by user index; `−1` at step 0 · *its JSON key* each step's `atom` |
+| `displaced_axis` | fc_step | given | — | `x`, `y` or `z`, the axis it is displaced along; empty at step 0 · *its JSON key* each step's `axis` |
+| `displaced_side` | fc_step | given | 1 | −1 or +1, the way the step moves it along the axis; 0 at step 0 · *its JSON key* each step's `side` |
+| `hirshfeld_charge_e` · `voronoi_charge_e` | fc_step, atom | raw | e | each atom's Hirshfeld, Voronoi charge at each step: its valence charge less the electrons the partition gives it — positive where electrons left it — *from the run's output, its Hirshfeld / Voronoi Atomic Populations blocks*; one variable per partition `partitions` names · *its JSON key* `charges_e.hirshfeld` · `charges_e.voronoi` |
 
 | attribute | what it says |
 |---|---|
@@ -1380,13 +1622,16 @@ charges (*Compute IR*); absent on PySCF.
 
 *Optical* is SIESTA's word: an optical call is one SIESTA run with
 `OpticalCalculation` on, at the reference geometry or one side of a picked
-mode ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11). The record of a SIESTA vibration's Raman phase so far: every optical call's ε₂
-on the photon energies, its mode, side and geometry, its state and SCF facts,
-and the settings the calls read. Written at the run's root by the run's own
-record steps — the force constants' (every frame pending), each optical
-call's, and the finish — and rewritten as each call ends; cited by the result's
-`optical` (9.2). Schema `molbuilder/optical-data@6`, the one its writer writes, and `@5`, read as [`engines/vibration.md`](?doc=engines/vibration.md) § 6.1 says (§ 1). The science: [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11
-§ 8, [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 3.
+mode ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11). What a
+SIESTA vibration's Raman phase has done so far: every optical call's ε₂ —
+the imaginary part of the dielectric function, the absorption spectrum — on
+the photon energies, its mode, side and geometry, its state and SCF facts,
+and the settings the calls read. Who writes it, and when, is 9.0.7; it is
+cited by the result's `optical` key (9.2). **The push** δQ is how far each
+optical call moves along its mode, in amu^½·Å (`dq_amu12_ang` below).
+Schema `molbuilder/optical-data@6`; which older versions are read, 9.0.7. The
+science: [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part
+8, [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 3.
 
 #### `/`
 
@@ -1394,20 +1639,20 @@ No variable.
 
 | attribute | what it says |
 |---|---|
-| `title` · `schema` · `molbuilder_version` · `source` · `engine_version` · `Conventions` · `unit_meanings` · `label` | 9.0.1 — `title` the calculation in words: ε₂ for a field along the direction `/settings` states, first-order perturbation over the self-consistent states with no local field, at the reference geometry and ±dQ along each selected mode; `source` *computed by SIESTA <version> in <run>* |
+| `title` · `schema` · `molbuilder_version` · `source` · `engine_version` · `Conventions` · `unit_meanings` · `label` | 9.0.1 — `title` the calculation in words: ε₂ for a field along the direction `/settings` states, first-order perturbation over the self-consistent states with no local field, at the reference geometry and ±δQ along each selected mode; `source` *computed by SIESTA <version> in <run>* |
 | `run` | the run whose calls the file records, its folder below the calculation (`01_freq/run-0`) |
 
 #### `/settings` — what the calls were asked
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
-| `delta_ang` | — | given | angstrom | δ, the force-constant run's step, from its `.FC` header: the move it gave each free atom; where a frame's dQ is taken by it, `dq_amu12_ang`'s row says (below) |
-| `zero_point_fraction` | — | given | 1 | f under the Raman step `zero_point_fraction`: each mode's frames pushed by dQ = f Q_zp, Q_zp its zero-point amplitude; NaN under `force_constant_step` (from `@6`) · *the record's key* `step.zero_point_fraction` |
+| `delta_ang` | — | given | angstrom | δ, the force-constant run's step, from its `.FC` header: the move it gave each free atom; where a frame's δQ is taken by it, `dq_amu12_ang`'s row says (below) |
+| `zero_point_fraction` | — | given | 1 | f under the Raman step `zero_point_fraction`: each mode's frames pushed by δQ = f Q_zp, Q_zp its zero-point amplitude; NaN under `force_constant_step` · *its JSON key* `step.zero_point_fraction` |
 
 | attribute | what it says |
 |---|---|
 | `title` | *what the optical calls were asked …* |
-| `step_rule` | the Raman step's rule as the run applied it — `force_constant_step` or `zero_point_fraction`, the catalogue's *Raman step* (from `@6`) |
+| `step_rule` | the Raman step's rule as the run applied it — `force_constant_step` or `zero_point_fraction`, the catalogue's *Raman step* |
 | `keywords` | **record**: every optical keyword (`OpticalCalculation`, `Optical.*`) as the deck wrote it |
 | `direction` | **record**: the light's polarization direction, three Cartesian components (`Optical.Vector`) |
 | `selection` | **record**: the modes asked (`asked`: `all`, or a frequency `range` and its bounds) and applied (`applied`: their 1-based indices) |
@@ -1425,23 +1670,23 @@ order, with the result's masses.
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
-| `frame` | frame | coordinate | 1 | 9.0.4 — an optical call: frame 0 the reference geometry, then each selected mode's +dQ and −dQ sides, in the order the calls were planned |
+| `frame` | frame | coordinate | 1 | 9.0.4 — an optical call: frame 0 the reference geometry, then each selected mode's +δQ and −δQ sides, in the order the calls were planned |
 | `photon_energy_ev` | photon_energy_ev | coordinate | eV | the light's energy ħω of each row, as SIESTA wrote it, `Optical.Broaden` / 10 apart — *from `<label>.EPSIMG`* |
 | `spin` | spin | coordinate | — | 9.0.4 — the channels the optical deck's spin computes, in the SIESTA family's names (`unpolarized` for the one channel) |
 | `call` | frame | given | — | **label**: the call's folder below the run: `optical/f000`, `optical/f001` … |
 | `mode` | frame | given | 1 | the mode the frame is displaced along, by its 1-based index in the result; `−1` at frame 0 |
 | `frequency_cm1` | frame | given | cm-1 | that mode's harmonic frequency; NaN at frame 0 |
 | `side` | frame | given | 1 | +1 or −1, the side of the displacement along the mode; 0 at frame 0 |
-| `dq_amu12_ang` | frame | given | amu^1/2 angstrom | the displacement along the mode in mass-weighted coordinates, by `/settings`' Raman step: dQ = δ / max_k \|L_k\| under `force_constant_step` — the most-moving atom moves by δ — and f Q_zp under `zero_point_fraction`, δ / max_k \|L_k\| for an imaginary mode, which has no Q_zp; NaN at frame 0 |
+| `dq_amu12_ang` | frame | given | amu^1/2 angstrom | δQ, the push along the mode, by `/settings`' Raman step: δQ = δ / max_A \|L_A\| under `force_constant_step`, max_A \|L_A\| the mode's largest atom row — the most-moving atom moves by δ — and f Q_zp under `zero_point_fraction`, δ / max_A \|L_A\| for an imaginary mode, which has no Q_zp; NaN at frame 0 |
 | `position_ang` | frame, atom, xyz | raw | angstrom | the geometry the call computed at, in the user order; NaN for a call that wrote none — *from the call's output, `<label>_<stage>.out`* |
-| `state` | frame | state | — | the call's state by the run's one done rule: `finished`; `not done` — it ran to its end and is not done; `failed` — it ran and ended with an error; `not run` — its run's walk ended before starting it; `pending` — not run yet, its row the fill |
+| `state` | frame | state | — | the call's state ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.3): `finished` — done, its SCF converged and every file it must leave there; `not done` — it ran to its end but does not count: its SCF did not converge, or a file it must leave is missing; `failed` — it ran and ended with an error; `not run` — the run stopped before reaching it; `pending` — no result yet, its row the fill (9.4 calls the same state `not ended`) |
 | `computed_in` | frame | state | — | the run that computed the call, its folder below the calculation — this run's, or the one a warm launch took it over from; empty while pending |
-| `scf_cycles` | frame | state | 1 | how many SCF rows the call's SCF holds — 9.0.6; `−1` where it wrote none · *the record's key* `scf_iterations` |
+| `scf_cycles` | frame | state | 1 | how many SCF rows the call's SCF holds — 9.0.6; `−1` where it wrote none · *its JSON key* `scf_iterations` |
 | `total_energy_ev` | frame | raw | eV | the Kohn–Sham energy E_KS of the call's SCF — *from its output* |
 | `fermi_level_ev` | frame, spin | raw | eV | each channel's Fermi level at the call's last SCF cycle: its own (Ef_up, Ef_dn) under `Spin.Fix`, else the one Ef every channel shares — *from its output* |
 | `engine_elapsed_s` | frame | raw | s | SIESTA's wall time, launch to exit, as the call's session log measured it — *from its benchmark line* |
 | `f_sum` | frame, spin | raw | 1 | SIESTA's f-sum (Thomas–Reiche–Kuhn) check: V ∫ ω ε₂(ω) dω / (2π² N_e) over the range — near 1 when the interband transitions are in the range; the Drude term is left out of ε₂ — *from `<label>.EPSIMG`, its header* |
-| `drude_wp2_eh2` | frame, spin | raw | Eh^2 | the Drude plasma frequency squared — the intraband term SIESTA computes beside ε₂ and leaves out of it — *from `<label>.EPSIMG`, its header* · *the record's key* `drude_wp2_ha2` |
+| `drude_wp2_eh2` | frame, spin | raw | Eh^2 | the Drude plasma frequency squared — the intraband term SIESTA computes beside ε₂ and leaves out of it — *from `<label>.EPSIMG`, its header* · *its JSON key* `drude_wp2_ha2` |
 | `eps2` | frame, photon_energy_ev, spin | raw | 1 | ε₂, the imaginary part of the dielectric function, for a field along `/settings`' `direction`, each transition spread as a Gaussian of `Optical.Broaden`; the width a person reads is applied when it is presented (9.4) — *from `<label>.EPSIMG`* |
 
 | attribute | what it says |
@@ -1454,14 +1699,18 @@ order, with the result's masses.
 ### 9.4 `<label>.raman.nc` — a SIESTA vibration's Raman view
 
 The Raman strengths of a SIESTA vibration's picked modes at a laser, width and
-share a person named — per mode the polarizability's change ∂α/∂Q and the strength
-R = \|∂α/∂Q\|², at the laser and static, and frame 0's α — derived from the
-optical calls' ε₂ (9.3), independent states, no local field; a strength, not
-an intensity (no laser-frequency or temperature factor). The `title` says the
-derivation step by step. Written only by an export (`spectra.export`,
-`jobset export … --laser-nm`), never into the calculation; schema
-`molbuilder/raman-view@6`, any other refused — export the view again. The
-science: [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 10,
+share a person named — per mode the polarizability's change ∂α/∂Q and the
+strength R = \|∂α/∂Q\|², at the laser and static, and frame 0's α — derived
+from the optical calls' ε₂ (9.3), independent states, no local field; a
+strength, not an intensity (no laser-frequency or temperature factor). The
+`title` says the derivation step by step. **A view** is a number worked out
+from the stored files when asked, never stored in the result
+([`engines/vibration.md`](?doc=engines/vibration.md) § 12): this file is
+the one place a Raman view is kept, written only by an export with a laser
+asked (§ 5a), never into the calculation — the width the run's own and the
+share the default where not asked. Schema `molbuilder/raman-view@6`; which
+versions are read, 9.0.7. The science:
+[`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10,
 [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 3.2a.
 
 #### `/`
@@ -1473,9 +1722,9 @@ science: [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 10,
 | `broaden_ev` | — | given | eV | the width the spectrum was broadened to: s of SIESTA's Gaussian exp(−(E/s)²), full width at half height 2√(ln 2) s; the run's own when not asked, never below it |
 | `run_broaden_ev` | — | given | eV | the run's own width, the optical deck's `Optical.Broaden` — the spectrum as SIESTA computed it |
 | `delta_ang` | — | given | angstrom | δ, as the optical calls' (9.3 `/settings`) |
-| `cell_volume_ang3` | — | derived | angstrom^3 | V, the reference structure's cell volume, in α = V/4π (ε − 1) · *the record's key* `cell_volume_a3` |
-| `band_floor_ang4_per_amu` | — | given | angstrom^4/amu | the Raman channel's band floor: where the strongest mode's strength is at or below it there is no band, `relative` is NaN and every mode with a strength inactive — set on the Placzek activity's scale, which runs above R · *the record's key* `band_floor_a4_amu` |
-| `zero_point_fraction` | — | given | 1 | f under the Raman step `zero_point_fraction`, as the optical calls' (9.3 `/settings`); NaN under `force_constant_step` (from `@5`) · *the record's key* `step.zero_point_fraction` |
+| `cell_volume_ang3` | — | derived | angstrom^3 | V, the reference structure's cell volume, in α = V/4π (ε − 1) · *its JSON key* `cell_volume_a3` |
+| `band_floor_ang4_per_amu` | — | given | angstrom^4/amu | the Raman channel's band floor: the strength at or below which the channel holds *no band* ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6) — where even the strongest real mode's strength is at or below it there is nothing to take a share of: `relative` is NaN and every mode with a strength inactive · *its JSON key* `band_floor_a4_amu` |
+| `zero_point_fraction` | — | given | 1 | f under the Raman step `zero_point_fraction`, as the optical calls' (9.3 `/settings`); NaN under `force_constant_step` · *its JSON key* `step.zero_point_fraction` |
 
 | attribute | what it says |
 |---|---|
@@ -1484,36 +1733,37 @@ science: [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 10,
 | `direction` | **record**: the light's direction, three Cartesian components |
 | `spins` | **record**: the spin channels summed |
 | `derived_from` | **record**: each file it was derived from, by name and sha256 |
-| `step_rule` · `step_words` | the Raman step the calls were pushed by — `force_constant_step` or `zero_point_fraction` — and in words, *the force-constant displacement, 0.02117 Å for each mode's most-moving atom* or *half of each mode's zero-point width*, an imaginary mode under the second named as taking the first (from `@5`) |
+| `step_rule` · `step_words` | the Raman step the calls were pushed by — `force_constant_step` or `zero_point_fraction` — and in words, *the force-constant displacement, 0.02117 Å for each mode's most-moving atom* or *half of each mode's zero-point amplitude*; an imaginary mode has no zero-point amplitude, so under the second rule it takes the force-constant displacement, and the words say so |
 
 #### `/equilibrium` — frame 0's polarizability
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
-| `alpha_static_ang3` | — | derived | angstrom^3 | frame 0's polarizability, static: V/4π (ε₁ − 1) at zero frequency for light along `direction`, ε₁ by Kramers–Kronig over the stored spectrum, cut at its highest energy · *the record's key* `alpha_static_a3` |
-| `alpha_laser_real_ang3` | — | derived | angstrom^3 | its real part at the laser: V/4π (ε₁ − 1) at the laser's frequency · *the record's key* `alpha_laser_real_a3` |
-| `alpha_laser_imag_ang3` | — | derived | angstrom^3 | its imaginary part at the laser: V/4π ε₂ — zero off any electronic transition · *the record's key* `alpha_laser_imag_a3` |
+| `alpha_static_ang3` | — | derived | angstrom^3 | frame 0's polarizability, static: V/4π (ε₁ − 1) at zero frequency for light along `direction`, ε₁ by Kramers–Kronig over the stored spectrum, cut at its highest energy · *its JSON key* `alpha_static_a3` |
+| `alpha_laser_real_ang3` | — | derived | angstrom^3 | its real part at the laser: V/4π (ε₁ − 1) at the laser's frequency · *its JSON key* `alpha_laser_real_a3` |
+| `alpha_laser_imag_ang3` | — | derived | angstrom^3 | its imaginary part at the laser: V/4π ε₂ — zero off any electronic transition · *its JSON key* `alpha_laser_imag_a3` |
 
-#### `/verdict` — the cut each mode's verdict was given by (from `@5`)
+#### `/verdict` — the cut each mode's verdict was given by
 
-The one rule's (`spectra.activity.channel_cut`,
-[`engines/vibration.md`](?doc=engines/vibration.md) § 6.6), on the strengths
-at the laser of the modes whose two sides are done, and the widest gap among
-them, stated beside it.
+The activity rule's ([`engines/vibration.md`](?doc=engines/vibration.md)
+§ 6.6) — a mode active when its strength is above a share of the strongest
+real mode's, in a channel that holds a band — on the strengths at the laser
+of the modes whose two sides are done, and the widest gap among them,
+stated beside it.
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
-| `share` | — | given | 1 | the share of the strongest the cut is, as asked (`activity_share`, its default and its rule [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6); from `@6` · *the record's key* `cut.share` |
-| `cut_ang4_per_amu` | — | derived | angstrom^4/amu | the cut: a mode whose strength at the laser lies above it is Raman-active — `share` times the strongest; under no band, the band floor · *the record's key* `cut.cut_a4_amu` |
-| `strongest_ang4_per_amu` | — | derived | angstrom^4/amu | the strongest strength at the laser among the modes whose frequency is real — the one the cut is a share of · *the record's key* `cut.strongest_a4_amu` |
-| `widest_gap_decades` | — | derived | 1 | the widest gap between neighbouring strengths on a log scale, in decades — stated beside the verdict, never deciding it; NaN with fewer than two strengths above zero, no band, or no real mode's strength · *the record's key* `cut.widest_gap_decades` |
-| `above_gap_ang4_per_amu` · `below_gap_ang4_per_amu` | — | derived | angstrom^4/amu | the two strengths that gap lies between; NaN alike · *the record's keys* `cut.above_gap_a4_amu`, `cut.below_gap_a4_amu` |
+| `share` | — | given | 1 | the share of the strongest the cut is, as asked (`activity_share`; its default and what it may be, [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6) · *its JSON key* `cut.share` |
+| `cut_ang4_per_amu` | — | derived | angstrom^4/amu | the cut: a mode whose strength at the laser lies above it is Raman-active — `share` times the strongest; where the channel holds no band, the band floor · *its JSON key* `cut.cut_a4_amu` |
+| `strongest_ang4_per_amu` | — | derived | angstrom^4/amu | the strongest strength at the laser among the modes whose frequency is real — the one the cut is a share of · *its JSON key* `cut.strongest_a4_amu` |
+| `widest_gap_decades` | — | derived | 1 | the widest gap between neighbouring strengths on a log scale, in decades — stated beside the verdict, never deciding it; NaN with fewer than two strengths above zero, no band, or no real mode's strength · *its JSON key* `cut.widest_gap_decades` |
+| `above_gap_ang4_per_amu` · `below_gap_ang4_per_amu` | — | derived | angstrom^4/amu | the two strengths that gap lies between; NaN alike · *its JSON keys* `cut.above_gap_a4_amu`, `cut.below_gap_a4_amu` |
 
 | attribute | what it says |
 |---|---|
-| `title` | *the cut each mode's verdict was given by, and the sentence that says it, words; whether the strengths hold a band …* |
-| `words` | the cut and the widest gap in the sentence the page shows, as the load door serves it (`activity.cut_words`) · *the record's key* `cut.words` |
-| `holds_a_band` · `found` | the view's `band` (`activity.ChannelCut.band`): whether the strengths hold a band, `1` or `0`, and the rule's word, one of `activity.FOUND_WORDS` as [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6 names them — under `no real strength` the cut and the strongest NaN, every verdict `−1`; neither stated while no strength is computed (`band` `null`) |
+| `title` | the group in a sentence: the cut each mode's verdict was given by, the words that say it, and whether the strengths hold a band |
+| `words` | the cut and the widest gap in the sentence the page shows, as the page's load route serves it · *its JSON key* `cut.words` |
+| `holds_a_band` · `found` | the view's `band`: whether the strengths hold a band, `1` or `0`, and the rule's word for what it found, one of those [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6 names; under `no real strength` the cut and the strongest NaN, every verdict `−1`; neither stated while no strength is computed (`band` `null`) |
 
 #### `/modes` — each picked mode
 
@@ -1522,34 +1772,34 @@ them, stated beside it.
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
 | `frequency_cm1` | mode | given | cm-1 | the mode's harmonic frequency |
-| `dq_amu12_ang` | mode | given | amu^1/2 angstrom | dQ, the displacement along the mode (9.3) |
-| `dalpha_dq_static_ang2_per_amu12` | mode | derived | angstrom^2/amu^1/2 | ∂α/∂Q, static: [α(+dQ) − α(−dQ)] / 2dQ at zero frequency · *the record's key* `dalpha_dq_static_a2_per_amu12` |
-| `dalpha_dq_laser_real_ang2_per_amu12` | mode | derived | angstrom^2/amu^1/2 | its real part at the laser: [α₁(+dQ) − α₁(−dQ)] / 2dQ, α₁ = V/4π (ε₁ − 1) · *the record's key* `dalpha_dq_laser_real_a2_per_amu12` |
-| `dalpha_dq_laser_imag_ang2_per_amu12` | mode | derived | angstrom^2/amu^1/2 | the polarizability's change along the mode at the laser, its imaginary part: [α₂(+δQ) − α₂(−δQ)] / 2δQ, α₂ = V/4π ε₂ — zero off any electronic transition · *the record's key* `dalpha_dq_laser_imag_a2_per_amu12` |
-| `strength_static_ang4_per_amu` | mode | derived | angstrom^4/amu | R = (∂α/∂Q)² at zero frequency, light along `direction` · *the record's key* `strength_static_a4_amu` |
-| `strength_laser_ang4_per_amu` | mode | derived | angstrom^4/amu | R = \|∂α/∂Q\|² = real² + imaginary² at the laser · *the record's key* `strength_laser_a4_amu` |
+| `dq_amu12_ang` | mode | given | amu^1/2 angstrom | δQ, the push along the mode (9.3) |
+| `dalpha_dq_static_ang2_per_amu12` | mode | derived | angstrom^2/amu^1/2 | ∂α/∂Q, static: [α(+δQ) − α(−δQ)] / 2δQ at zero frequency · *its JSON key* `dalpha_dq_static_a2_per_amu12` |
+| `dalpha_dq_laser_real_ang2_per_amu12` | mode | derived | angstrom^2/amu^1/2 | its real part at the laser: [α₁(+δQ) − α₁(−δQ)] / 2δQ, α₁ = V/4π (ε₁ − 1) · *its JSON key* `dalpha_dq_laser_real_a2_per_amu12` |
+| `dalpha_dq_laser_imag_ang2_per_amu12` | mode | derived | angstrom^2/amu^1/2 | the polarizability's change along the mode at the laser, its imaginary part: [α₂(+δQ) − α₂(−δQ)] / 2δQ, α₂ = V/4π ε₂ — zero off any electronic transition · *its JSON key* `dalpha_dq_laser_imag_a2_per_amu12` |
+| `strength_static_ang4_per_amu` | mode | derived | angstrom^4/amu | R = (∂α/∂Q)² at zero frequency, light along `direction` · *its JSON key* `strength_static_a4_amu` |
+| `strength_laser_ang4_per_amu` | mode | derived | angstrom^4/amu | R = \|∂α/∂Q\|² = real² + imaginary² at the laser · *its JSON key* `strength_laser_a4_amu` |
 | `relative` | mode | derived | 1 | the strength at the laser over the strongest such strength among the modes whose frequency is real (not imaginary); NaN for every mode when that strongest is at or below `band_floor_ang4_per_amu`, or with no real mode's strength |
-| `largest_move_ang` | mode | derived | angstrom | how far the mode's two frames push its most-moving atom, dQ max_k \|L_k\| — δ for every mode under `force_constant_step` (from `@5`) |
-| `raman_active` | mode | derived | 1 | **flag**: the verdict on the strength at the laser by the one relative rule, the cut in `/verdict`; `−1` for a mode with a side not done, and for every mode with no real mode's strength to judge by (from `@5`) |
-| `state` | mode | state | — | `finished`, or — a side not done — `not ended`, `failed`, `not run` or `not done`; its numbers then the fill |
+| `largest_move_ang` | mode | derived | angstrom | how far the mode's two frames push its most-moving atom, δQ max_A \|L_A\| — δ for every mode under `force_constant_step` |
+| `raman_active` | mode | derived | 1 | **flag**: the verdict on the strength at the laser, against the cut in `/verdict`; `−1` for a mode with a side not done, and for every mode with no real mode's strength to judge by |
+| `state` | mode | state | — | `finished`, or — a side not done — `not ended` (no result yet: 9.3's `pending`), `failed`, `not run` or `not done`, as 9.3's states; its numbers then the fill |
 | `why` | mode | state | — | the side not done and its state (*the +δQ side failed*); empty when finished |
 
 ---
 
 ### 9.5 `<label>.optimization.nc` · `<label>.steps.nc` — a calculation's runs and their steps
 
-*(The user, 2026-11-17: "Into the calculation Export"; "Yes, in C1"; "Groups,
-as transport".)* **Every step a calculation's runs finished, on one grid, each
-step's SCF cycles, and each run's own record — one layout, one composition
-(`stepsdata.data_file_bytes`) and one reader (`stepsdata.read_data_file`;
-`postprocess.read_steps_data`)** for every kind whose runs take steps: an
+**Every step a calculation's runs finished, on one grid, each step's SCF
+cycles, and each run's own facts — whether it converged, how it ended — one
+layout and one reader (`postprocess.read_steps_data`)** for every kind
+whose runs take steps: an
 optimization's data file, `<label>.optimization.nc`, and a vibration's,
 `<label>.steps.nc` — its relaxation's, its force constants' and its optical
 calls' runs — beside its own data files in its export. Schema
-`molbuilder/run-steps@1`, any other refused — export again. Written only by an
-export (`jobset export`, the Results tab's Export), never into the calculation.
-Its runs are every run of the calculation's ladder, a run of points' every
-point (`jobset.runstatus.runs_of`); a run that gives no step stands on the
+`molbuilder/run-steps@1`; which versions are read, 9.0.7. Written only by an
+export (§ 5a: the `jobset export` command, the Results tab's Export, a
+script's `postprocess.export`), never into the calculation. Its runs are
+every run of the calculation's stages, a SIESTA vibration's every call; a
+run that gives no step stands on the
 `run` axis at its fill, its `said` saying why, so a run that died is never read
 as one that was not asked. No `/structure`: the geometry is a trajectory, each
 step's positions and each run's held atoms and cell (§ 3a). The file holds no
@@ -1557,7 +1807,7 @@ times. Its charges are what the runs printed — NaN where they printed none.
 The science and examples:
 [`engines/optimization-postprocessing.md`](?doc=engines/optimization-postprocessing.md)
 § 3, § 6; [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md)
-§ 1.
+§ 7, § 9.
 
 #### `/` — the file's own statement
 
@@ -1566,7 +1816,7 @@ The science and examples:
 | `title` · `schema` · `molbuilder_version` · `source` · `Conventions` · `unit_meanings` · `label` | 9.0.1 — no `engine_version`; `source` *derived from <engine>'s output of each run, named by its output_file*, the engine in the engine table's words (*SIESTA's*, *PySCF's*) |
 | `engine` | the engine the runs ran: `siesta` or `pyscf` — whose SCF columns `/steps/scf` holds |
 
-#### `/runs` — each run's record
+#### `/runs` — each run's own facts
 
 *Axes* `run`, `atom`, `xyz`, `cell_vector` (9.0.4) · *Labels* `stage_of_run`
 (run); `user_atom_index`, `engine_atom_index` (atom) · `atoms_listed_by`
@@ -1576,17 +1826,17 @@ The science and examples:
 |---|---|---|---|---|
 | `run` | run | coordinate | — | a run, by its folder below the calculation (`01_coarse/run-0`, a run of points' point `01_freq/run-0/relax`): stage by stage and each stage's starts in turn — the order of the calculation's stages, not always the order they ran in; a run that gave no step is listed too |
 | `stage_of_run` | run | given | — | **label**: the stage the run is of, by its name |
-| `continued_from` | run | given | — | the run it continued from, as `run` names it, by the run's own record; empty for a run that started from the structure |
+| `continued_from` | run | given | — | the run it continued from, as `run` names it, as the run itself states; empty for a run that started from the structure |
 | `output_file` | run | state | — | the file its steps were read from — the run's own output |
 | `final_total_energy_ev` | run | derived | eV | the last energy of a step it finished, as `/steps` `total_energy_ev` states it; NaN where none states one |
 | `force_tolerance_ev_per_ang` | run | raw | eV/angstrom | the force tolerance the run's relaxation was to reach, as the run states it; NaN for a run that relaxed nothing |
-| `force_within_tolerance` | run | derived | 1 | **flag**: whether the run's largest force component on the atoms it moved, at the last step stating one, is within its tolerance — SIESTA's own test; geomeTRIC tests each atom's force length beside other criteria, and a run still going moves on (`run_state`); not stated for a run that relaxed nothing |
+| `force_within_tolerance` | run | derived | 1 | **flag**: whether the run's largest force component on the atoms it moved, at the last step stating one, is within its tolerance — SIESTA's own test. geomeTRIC (PySCF's relaxer) judges each atom's force length beside other criteria, so its own verdict can differ; a run still going may move on (`run_state` says which). Not stated for a run that relaxed nothing |
 | `scf_converged` | run | state | 1 | **flag**: whether its last SCF converged, as the run says it; `−1` where it cannot say |
 | `scf_criteria` | run | raw | — | **record**: what each of the run's SCFs had to reach, as the run states it — `{phase: {residual: {tolerance, unit, required}}}` ([`web/trajectory.md`](?doc=web/trajectory.md) § 3); empty where it states none |
 | `run_state` | run | state | — | how the run ended, as its file says: `ended`, `stopped`, `out_of_memory`, or `running` — the file shows no ending, which a slow run and one that died with no word both are |
 | `said` | run | state | — | what the run says beside its numbers: why it holds no step here; a step still being computed or stopped inside, which is not among the steps; forces it does not compute |
 | `held` | run, atom | raw | 1 | **flag**: whether the run's output says it holds the atom fixed |
-| `applied_offset_ang` | run, xyz | given | angstrom | what prep moved the structure it was handed by: that structure plus this is where a first stage starts, and the deck already holds it; a later stage starts where the one before ended; NaN where the deck records none |
+| `applied_offset_ang` | run, xyz | given | angstrom | the shift molbuilder applied to the structure when it prepared the run: the structure plus this offset is where the first stage starts, and the deck already holds it; a later stage starts where the one before ended; NaN where the deck records none |
 | `cell_ang` | run, cell_vector, xyz | given | angstrom | the cell the run ended in, a row per lattice vector: the output's own, else the box its deck placed the atoms in, which on an isolated axis is no lattice; NaN for none |
 | `axis_kind` | run, cell_vector | given | — | each lattice vector's periodicity — `periodic`, `isolated` or `transport` — as the run's structure states it |
 
@@ -1740,7 +1990,7 @@ entry.
 | `dos` | the density of states of the points drawn | `dos_total`, `dos_total_by_spin`, `dos_region`, `lead_spectral_dos`, `lead_bulk_dos`, `pdos` |
 | `iv` | the current against the bias | `current`, `iv_current`, `iv_current_by_spin` |
 | `spectrum` | a vibration's Raman and IR spectrum — each lane's bands and its broadened curve | `raman_strength`, `raman_curve`, `ir_intensity`, `ir_curve` |
-| `levels` | a mode's frontier orbitals at its two displaced geometries and at equilibrium | `mo_energy` |
+| `levels` | a mode's frontier orbitals at the nodes of its state the probe computed at | `mo_energy` |
 | `thermo` | the thermochemistry over temperature | `thermo_g`, `thermo_h`, `thermo_ts` |
 | `thermo-parts` | the thermochemistry's parts at one temperature | `thermo_part` |
 | `bench` | a benchmark sweep's trials: the time per SCF iteration, the memory peaks, how busy the CPU and the GPU were | `s_per_iter`, `mem_peak_gb`, `gpu_vram_peak_gb`, `cpu_mean_pct`, `gpu_sm_mean_pct` |
@@ -1757,14 +2007,14 @@ entry.
 | `dos_total` · `dos_total_by_spin` · `dos_region` · `lead_spectral_dos` · `lead_bulk_dos` | `dos_total_per_ev` · `dos_total_by_spin_per_ev` · `dos_region_per_ev` · `lead_spectral_dos_per_ev` · `lead_bulk_dos_per_ev` | the transport file's (9.1) | `energy_ev` |
 | `pdos` | `pdos_per_ev` | the chart's: derived, 1/eV — the DOS projected on the orbitals the person chose (`postprocess.pdos`), a curve each selection; a polarized point's two channels summed | `energy_ev` |
 | `current` | `current_a` | the transport file's (9.1) | `bias_v`, the transport file's |
-| `iv_current` · `iv_current_by_spin` | `iv_current_a` · `iv_current_by_spin_a` — computed from T(E, 0) under the low-bias approximation; each spin's, TBtrans's printed figure or the record's own integral as `iv_current_by_spin_a` says, on either treatment | the transport file's (9.1) | `iv_bias_v`, the transport file's |
-| `raman_strength` · `ir_intensity` | `raman_strength_ang4_per_amu` · `ir_intensity_relative_percent` | the chart's: derived — a mode's band as drawn: SIESTA's Raman strength at the laser named (in the root's `chosen`) or PySCF's activity, Å⁴/amu; the IR intensity — the infrared view's or the result's own km/mol — as a percentage of the lane's strongest real band; a gap where no band is drawn (the display floor, the lane's band floor, no value) | `frequency_cm1`, the vibration file's (9.2) |
-| `raman_curve` · `ir_curve` | `raman_curve_ang4_per_amu` · `ir_curve_relative_percent` | the chart's: derived — the lane's broadened curve, a Lorentzian of each real band drawn (its height the band's, its full width at half maximum the broadening chosen), summed; an imaginary mode's band is drawn and left out | `curve_frequency_cm1` (cm-1): a point of the curve |
+| `iv_current` · `iv_current_by_spin` | `iv_current_a` · `iv_current_by_spin_a` — computed from T(E, 0) under the low-bias approximation; each spin's, TBtrans's printed figure or the JSON result's own integral as `iv_current_by_spin_a` says, on either treatment | the transport file's (9.1) | `iv_bias_v`, the transport file's |
+| `raman_strength` · `ir_intensity` | `raman_strength_ang4_per_amu` · `ir_intensity_relative_percent` | the chart's: derived — a mode's band as drawn in its *lane* (the chart's stacked panel for that channel): SIESTA's Raman strength at the laser named (in the root's `chosen`) or PySCF's activity, Å⁴/amu; the IR intensity — the infrared view's or the result's own km/mol — as a percentage of the lane's strongest real band; a gap where no band is drawn — under the display floor (the chart's *Hide bands below* share), in a channel that holds no band ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6), or with no value | `frequency_cm1`, the vibration file's (9.2) |
+| `raman_curve` · `ir_curve` | `raman_curve_ang4_per_amu` · `ir_curve_relative_percent` | the chart's: derived — the lane's broadened curve, a Lorentzian of each real band drawn (its height the band's, its full width at half maximum the broadening chosen), summed; an imaginary mode's band is drawn (in red, at its negative frequency) but left out of the summed curve | `curve_frequency_cm1` (cm-1): a point of the curve |
 | `mo_energy` | `mo_energy_ev` | the chart's: derived, eV — the probe's orbital energies at the nodes of the mode's state, a curve each orbital of the window, named by its place beside the HOMO and LUMO | `mode_coordinate_amu12_ang` (amu^1/2 angstrom): the nodes, ascending |
 | `thermo_g` · `thermo_h` · `thermo_ts` | `free_energy_above_electronic_kcal_per_mol` · `enthalpy_above_electronic_kcal_per_mol` · `temperature_times_entropy_kcal_per_mol` | the chart's: derived, kcal/mol — G − E_elec (F_vib), H − E_elec (ZPE + U_vib) and T·S (T·S_vib) from the vibration file's grid | `temperature_k`, the vibration file's (9.2) |
 | `thermo_part` | `part_kcal_per_mol` | the chart's: derived, kcal/mol — each part at the grid temperature nearest the headline one: ZPE, U_vib, trans + rot + pV (what is left of H − E_elec), −T·S, G − E_elec (F_vib) | `thermo_part` (labels): the parts' names |
 | `s_per_iter` · `cpu_mean_pct` · `gpu_sm_mean_pct` | `scf_iteration_time_s` · `cpu_busy_percent` · `gpu_busy_percent` | the chart's: derived — each trial's mean seconds per SCF iteration, and its mean CPU and GPU use in %, molbuilder's from the run's SCF timing and its utilisation log | `bench_setting` (labels): the trial's value of the setting the sweep varies |
-| `mem_peak_gb` · `gpu_vram_peak_gb` | `memory_peak_gib` · `gpu_memory_peak_gib` | the chart's: raw, GiB — each trial's memory and GPU memory peaks, 2^30 bytes despite the record's names, *from its utilisation log* | `bench_setting` |
+| `mem_peak_gb` · `gpu_vram_peak_gb` | `memory_peak_gib` · `gpu_memory_peak_gib` | the chart's: raw, GiB — each trial's memory and GPU memory peaks, 2^30 bytes despite the benchmark JSON's names, *from its utilisation log* | `bench_setting` |
 
 | mark | name | whose |
 |---|---|---|

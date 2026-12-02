@@ -49,8 +49,9 @@ live run needs and the screening reads (`tests/fixtures/psml/README.md`).
 **Two named exceptions** *(the user, 2026-11-28: "Widen the exceptions")*,
 § 6's: the model molecules whose modes are known on paper, built as the
 result's reader builds a vibration (`tests/support/model_vibration.py`), and
-the carried methanol run molbuilder ships with its example notebook, read
-through the doors a person uses (`tests/test_the_bond_check.py`).
+the carried runs molbuilder ships with its example notebook — the PySCF
+methanol and the SIESTA CO₂, made down the road by `tools/make_example_runs.py`
+— read through the doors a person uses (`tests/test_the_bond_check.py`).
 
 **What it never holds** *(user, 2026-10-04, 2026-10-06: "the whole default test set
 should never be based on fabricated text")*:
@@ -923,8 +924,14 @@ These are the durable patterns — follow them and the e2e tests stay stable:
   parses every page the app serves for the inline JavaScript the CSP
   `script-src 'self'` blocks, and
   `test_negative_body_assert_lint.py` AST-lints the *test suite* so a "body lacks X"
-  assertion is always paired with a status check. Cheap, and they catch a class of
-  bug no unit test would. The artifact is what SHIPS or what the code
+  assertion is always paired with a status check, and
+  `test_every_document_draws_e2e.py` opens every document the Documents tab
+  serves, as a person opens it, and fails on a Mermaid diagram the bundled
+  Mermaid could not draw (*Diagram could not be rendered*,
+  `lib/markdown-render.js`'s `renderMermaidIn`) or a figure that did not
+  load (`docs/img/`, through `/api/docs/img/`) *(the user, 2026-11-30:
+  "Add the diagram test")* — some four minutes for the four hundred
+  documents. They catch a class of bug no unit test would. The artifact is what SHIPS or what the code
   GENERATES; a scan of the package's own `.py`/`.js` is not one (§ 3b, *What
   does NOT earn a place*).
 
@@ -1031,25 +1038,29 @@ These are the durable patterns — follow them and the e2e tests stay stable:
   slide or a turn leaves unchanged, as a spring's at rest is);
   a real computed vibration's
   road — its run's folder read, a set written and read back — is the
-  end-to-end's (`tests/test_vibration_mechanics_e2e.py`). The science's own
-  tables stand on the mode their example names, typed as stated — mode 48
-  of the user's junction, its frequency and the move of the atom that moves
-  most (`tests/spectra/test_what_a_temperature_means.py`, `_mode_48`) —
-  arithmetic on the contract's numbers, no other atom of it read.
-  **A carried run**, the example notebook's
+  end-to-end's (`tests/test_vibration_mechanics_e2e.py`).
+  **The carried runs**, the example notebook's
   ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6.1):
   `tests/test_vibration_frames_notebook_e2e.py` runs the notebook as
-  molbuilder ships it, on the PySCF methanol run molbuilder carries in its
-  package — made down the road by `tools/make_example_runs.py`, not in the
-  test's session — because the notebook a person opens reads that folder,
-  and the test is the notebook's. A release whose reader stops reading that
-  result fails it until the tool makes the run again. **Fast tests may read
-  it too** *(the user, 2026-11-28: "Widen the exceptions")*, through the
-  doors a person uses — `postprocess.vibration`, `molbuilder frameset
-  from-mode`, the load door — copied into a projects tree of the test's own
-  as the notebook copies it: the bond check reads the model against a real
-  molecule (`tests/test_the_bond_check.py`, its torsion the 2.88.0 lesson's),
-  which no model molecule can stand in for; no engine runs.
+  molbuilder ships it, on the runs molbuilder carries in its package — the
+  PySCF methanol and the SIESTA CO₂, made down the road by
+  `tools/make_example_runs.py`, not in the test's session — because the
+  notebook a person opens reads those folders, and the test is the
+  notebook's. A release whose reader stops reading a carried result fails it
+  until the tool makes the runs again. **Fast tests may read them too**
+  *(the user, 2026-11-28: "Widen the exceptions")*, through the
+  doors a person uses — `postprocess.vibration`, `postprocess.export` and
+  the commands `jobset export` and `frameset from-mode`, the load
+  door — copied into a projects tree of the test's own by one helper,
+  `tests/support/real_runs.carried(tree, name)`: the bond check reads the model against a real molecule
+  (`tests/test_the_bond_check.py`, its torsion the 2.88.0 lesson's), which
+  no model molecule can stand in for; the load door's verdicts and classes
+  at a share read both channels of a real run
+  (`tests/spectra/test_blueprint.py`); a script's export is the command's,
+  file for file (`tests/test_a_scripts_export.py`); the science's table of
+  what a temperature means for a mode stands on the mode its example names,
+  the carried methanol's C–O stretch, read through `postprocess.vibration`
+  (`tests/spectra/test_what_a_temperature_means.py`); no engine runs.
 - **API tests check what molbuilder prepares; end-to-end tests make the run**
   *(user, 2026-10-04: "you have to rely on more api and framework test rather
   than fucking e2e test. e2e test is only necessary when i say so";
@@ -1259,7 +1270,11 @@ deliberately not installed there.
   codec reads back.
 - `_node_esm.py` — the Node ESM load-sim harness the `*_js.py` tests use (§4).
 - `test_security_headers.py::test_no_page_served_carries_inline_javascript`,
-  `test_negative_body_assert_lint.py` — the artifact lints (§ 6).
+  `test_negative_body_assert_lint.py`, `test_every_document_draws_e2e.py` —
+  the artifact lints (§ 6): no inline script on a page served, no unguarded
+  body assertion, and every document the Documents tab serves drawing each
+  of its diagrams and figures — opened in a real browser from the server's
+  own copy of `docs/` (`support.live_server.serve`).
 - `conftest.py`'s projects-tree guard — no test reads or writes the
   developer's real `projects/` tree (§ 2a), by any spelling.
 - `test_no_test_is_shadowed.py` — no test is silently replaced by a namesake

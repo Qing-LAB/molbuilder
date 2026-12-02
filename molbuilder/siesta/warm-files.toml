@@ -189,10 +189,11 @@ scratch = [".contrib.EPSIMG"]   # THE ENGINE'S SCRATCH AT A CALL: SIESTA's
                                 # never taken over, never saved by the
                                 # checkpoint (checkpointing.md S1), emptied
                                 # by `jobset scratch` (engines/vibration.md
-                                # 5.11 6, 8)
+                                # § 5.11, parts 6 and 8)
 
 [[optical.file]]
 suffix = ".EPSIMG"              # the imaginary part of the dielectric
                                 # function along Optical.Vector: the PRODUCT
                                 # of the call, read beside it by the job's
-                                # Raman step (engines/vibration.md 5.11 8)
+                                # Raman step (engines/vibration.md § 5.11,
+                                # part 8)

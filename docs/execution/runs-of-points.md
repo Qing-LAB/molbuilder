@@ -428,7 +428,7 @@ flowchart TD
         O10 -->|"points left"| O8
     end
     O7 --> O8
-    CP -->|"the run's own copy (where the run's steps predate 2.77.21: the stage's -- vibration § 5.11 § 2)"| O11
+    CP -->|"the run's own copy (where the run's steps predate 2.77.21: the stage's -- vibration § 5.11, part 2)"| O11
     O5 -->|"files copied just before the point runs"| O9
     O10 -->|"none left: the run's finish"| R["12 to 16 judged, counted and read: status, the views"]
 ```

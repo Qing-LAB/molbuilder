@@ -198,22 +198,30 @@ def _runs_read(calc) -> List[Dict[str, Any]]:
     return read
 
 
-def data_file_bytes(calc, name: str) -> Tuple[bytes, str]:
+def data_file_bytes(calc, name: str) -> Tuple[bytes, Tuple[str, ...]]:
     """``(bytes, said)``: the data file ``name`` of the opened calculation
     ``calc``'s runs and their steps as they stand (`model/datafiles.md`
     § 9.5), written nowhere, its title naming the calculation by its kind --
-    and which runs give no step and why, ``""`` when all do: such a run
+    and which runs give no step and why, a sentence each, ``()`` when all
+    do: such a run
     stands on the ``run`` axis at its fill, so a run that died is never read
-    as one that was not asked.  :class:`DataFileError` names a calculation
-    with no step at all, and runs that are not of one structure."""
+    as one that was not asked.  :class:`DataFileError` names, after the
+    file it does not make (*no <name>:*), a calculation with no step at all
+    and why, and runs that are not of one structure."""
     from . import __version__
     from .engine_table import engine as _engine_row, scf_columns
     from .ncdata import NC_LOCK, as_bytes, empty, flag, in_memory, state, write_group
     read = _runs_read(calc)
     gave = [row for row in read if row["steps"] is not None]
     if not gave:
-        raise DataFileError(f"{Path(calc.base).name} holds no step a run has "
-                            f"finished yet")
+        # WHAT IS MISSING, AND WHY NO FILE: the file is made from each run's
+        # own output, and no run holds one with a step -- a run not started,
+        # one before its first step, or a copy of the calculation that kept
+        # its results and not its outputs alike.
+        raise DataFileError(f"no {name}: it is made from the runs' own "
+                            f"output files, and none of "
+                            f"{Path(calc.base).name}'s runs has one with a "
+                            f"step in it")
     first = gave[0]["steps"]
     atoms = first.atom_index_map
     for row in gave:
@@ -221,9 +229,9 @@ def data_file_bytes(calc, name: str) -> Tuple[bytes, str]:
         if (steps.elements != first.elements
                 or steps.atom_index_map.user != atoms.user
                 or steps.atom_index_map.engine != atoms.engine):
-            raise DataFileError(f"{row['run']} is not of the atoms of "
-                                f"{gave[0]['run']}: one calculation is one "
-                                f"structure")
+            raise DataFileError(f"no {name}: {row['run']} is not of the "
+                                f"atoms of {gave[0]['run']} -- one "
+                                f"calculation is one structure")
     n_steps = sum(len(row["steps"].energy_ev) for row in gave)
     n_cycles = max([1] + [len(r) for row in gave
                           for r in row["steps"].scf_rows])
@@ -318,8 +326,8 @@ def data_file_bytes(calc, name: str) -> Tuple[bytes, str]:
                     title="each step's SCF: how many rows it holds, and "
                           "each row by the columns its engine declares")
         data = as_bytes(ds)
-    return data, "; ".join(f"{row['run']} gives no step: {row['why']}"
-                           for row in read if row["steps"] is None)
+    return data, tuple(f"{row['run']} gives no step: {row['why']}"
+                       for row in read if row["steps"] is None)
 
 
 def read_data_file(path) -> Dict[str, Any]:

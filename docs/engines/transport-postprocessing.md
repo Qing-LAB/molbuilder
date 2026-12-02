@@ -199,7 +199,7 @@ mean, error = sampling.mean_with_error(*pairs)    # the average and its error, f
 The motion toolkit gives the same from the data file's values whole, one
 per frame, frame 0 first — the set read back leaving frame 0 out itself
 (`read_frame_set(...).standard_error(g)`,
-an `Estimate`, and `parts` for the even and odd shares, [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
+an `Estimate`, and `parts` for the spreads of the even and odd parts, [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
 § 3.3, § 7). **More frames** are the same seed drawn further, or another seed,
 written as a set of their own: the two calculations' results put end to end,
 each set's frame 0 left out, each set's stored weights scaled by its share

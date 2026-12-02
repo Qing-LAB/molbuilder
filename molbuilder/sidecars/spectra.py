@@ -125,7 +125,7 @@ def write_spectra_payload(payload: dict,
     """Write the result to ``path`` -- ``<label>.spectra.json`` -- and, from
     the same payload, its data file ``<label>.spectra.nc`` beside it
     (`spectra.datafile.write_spectra_data`; `engines/vibration.md`
-    § 6.10.5): one source, two files, both through the one atomic writer
+    § 6.10, part 5): one source, two files, both through the one atomic writer
     (`persist.write_bytes`).  ``path`` is named as the catalogue names the
     result (`runfiles`: the `.spectra.json` role on the run's label), and
     the data file's name follows from it; another name is refused.
@@ -163,8 +163,8 @@ def write_spectra_payload(payload: dict,
     label = _stem_before(p.name, ROLE_SPECTRA)
 
     # EVERY DERIVED VALUE, stated beside what it comes from by the one
-    # derivation (`spectra.derived`, `engines/vibration.md` § 6.6, § 6.11
-    # § 3) -- in this writer, so every engine's file states them alike at
+    # derivation (`spectra.derived`, `engines/vibration.md` § 6.6, § 6.11,
+    # part 3) -- in this writer, so every engine's file states them alike at
     # every write.
     payload = _payload_with_derived(payload)
 
@@ -286,7 +286,7 @@ def read_vibration_result(path: Union[str, "os.PathLike[str]"]
     :func:`parse_spectra_json`, its data file ``<label>.spectra.nc`` through
     the data file's reader (`spectra.datafile.read_spectra_data`) into the
     same typed result -- one answer whichever a person points at
-    (`engines/vibration.md` § 6.11 § 6).  Another name is refused."""
+    (`engines/vibration.md` § 6.11, part 6).  Another name is refused."""
     p = Path(os.fspath(path))
     role = result_role_of(p)
     if role == ROLE_SPECTRA:

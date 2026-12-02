@@ -1,6 +1,6 @@
 """THE ONE WRITER OF A SIESTA DECK'S GEOMETRY -- the counts, and each
 block whole: ``%block AtomicCoordinatesAndAtomicSpecies`` (`engines/
-vibration.md` § 5.11 § 3; `engines/siesta.md` § 3), ``%block
+vibration.md` § 5.11, part 3; `engines/siesta.md` § 3), ``%block
 LatticeVectors`` and ``%block ChemicalSpeciesLabel``, and their rows.
 
 MODULE  siesta.deck_lines (floor 1: the standard library alone)
@@ -77,7 +77,7 @@ def coordinates_block(rows: Sequence[str] = (), *,
     """The coordinates, whole: their format and their block -- the rows
     (:func:`coordinates_rows`), or, for a deck whose rows lie in the file
     ``beside`` it, libfdf's include of that file (`engines/vibration.md`
-    § 5.11 § 4)."""
+    § 5.11, part 4)."""
     if beside is not None:
         return ["AtomicCoordinatesFormat Ang",
                 f"%block AtomicCoordinatesAndAtomicSpecies < {beside}"]

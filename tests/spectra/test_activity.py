@@ -261,7 +261,7 @@ CUT_ROWS = {
         [1.0e-08, 7.5e-08, 14.74, 3.6e-09], None, "gap", 14.74e-4, 14.74,
         7.5e-08, [False, False, True, False]),
     # SIESTA's CO2 at 500 Ry, Raman for all four modes: the bends' rounding,
-    # the stretch whose oxygens move together at 3.6e-6 of the band -- its
+    # the antisymmetric stretch at 3.6e-6 of the band -- its
     # mixed share -- and the band.  The widest gap, 12.4 decades, lies
     # between the mixed stretch and the rounding; the mixed stretch lies
     # under a ten-thousandth of the band: inactive, the decision's own case
@@ -356,7 +356,7 @@ def test_the_rule_says_where_it_cut_and_the_gap_beside_it(row):
         assert c.widest_gap_decades == pytest.approx(math.log10(above / below))
 
 
-#: THE CUT IN WORDS, a row per outcome (`engines/vibration.md` § 5.11 § 10,
+#: THE CUT IN WORDS, a row per outcome (`engines/vibration.md` § 5.11, part 10,
 #: the sentence a page shows as served): the strengths, whether each mode's
 #: frequency is real (``None``: every one), and the sentence -- each number
 #: in exactly three significant figures (the user, 2026-11-30: "True three
@@ -401,7 +401,7 @@ def test_the_cut_is_said_in_one_sentence(row):
     strength the rule calls active, and under no band, only the modes
     with a strength called inactive (a mode not yet computed has no
     verdict), and with no real mode's strength no line at all.
-    CONTRACT: `engines/vibration.md` § 5.11 § 10, § 6.6."""
+    CONTRACT: `engines/vibration.md` § 5.11, part 10, § 6.6."""
     from molbuilder.spectra.activity import channel_cut, cut_words
     values, real, words = WORDS_ROWS[row]
     c = channel_cut(values, _real(values) if real is None else real,
@@ -415,8 +415,8 @@ def test_the_cut_is_said_in_one_sentence(row):
 
 #: THE SAME MEASURED STRENGTHS AT ANOTHER SHARE, a row each: the strengths
 #: (Å⁴/amu, every mode real), the share asked, the verdicts, and the cut's
-#: sentence.  SIESTA's CO2 at 500 Ry: its stretch whose oxygens move
-#: together 3.6e-6 of the band -- inactive at a ten-thousandth, active at a
+#: sentence.  SIESTA's CO2 at 500 Ry: its antisymmetric stretch 3.6e-6 of the
+#: band -- inactive at a ten-thousandth, active at a
 #: millionth; at 150 Ry, its two stretches 5.1e-3 apart -- active at a
 #: thousandth, the mixed one inactive at a hundredth (`science/vibrational-
 #: optical-response.md` § 3.2b, measured 2026-11-29).
@@ -458,7 +458,7 @@ def test_the_verdict_is_taken_at_the_share_asked_and_says_it(row):
     activity the value), then the rule's door, its cut that share of the
     strongest and its words naming it -- by the one table of shares, any
     other share as its number.  CONTRACT: `engines/vibration.md` § 6.6, *The
-    share is the person's to judge* (the user, 2026-11-30), § 5.11 § 10's
+    share is the person's to judge* (the user, 2026-11-30), § 5.11, part 10's
     words."""
     from molbuilder.spectra.activity import channel_cut, cut_words
     from molbuilder.spectra.derived import activity_classes

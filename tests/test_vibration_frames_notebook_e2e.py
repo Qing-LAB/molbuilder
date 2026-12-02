@@ -7,7 +7,8 @@ a call renamed, a closed form of the science the toolkit stopped meeting, a
 figure no longer drawn, a cell that errors -- shipped to every
 installation's `notebooks/examples/`; and a notebook writing into the
 person's projects tree.  Each notebook's own asserts are the checks (the
-motion toolkit's, each against the science, § 6.1); this runs each whole,
+vibration module's, each against the science or a measured number, § 6.1);
+this runs each whole,
 as a person meets it -- written into a projects tree of the test's own by
 the door installation asks (`projects.write_examples`), run from its folder
 there, its saved outputs cleared -- twice in one kernel as *Run All* twice

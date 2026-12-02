@@ -234,8 +234,8 @@ def test_every_label_a_siesta_optimization_or_vibration_writes_is_known(
     label SIESTA cannot read is silently ignored): the decks `jobset prep`
     writes for an optimization's first rung, and for a vibration's three
     calls -- the relaxation, the force constants and the optical call,
-    Raman asked so its deck is written (`engines/vibration.md` § 5.11
-    § 2) -- each checked against `siesta`'s binary alone, the one program
+    Raman asked so its deck is written (`engines/vibration.md` § 5.11,
+    part 2) -- each checked against `siesta`'s binary alone, the one program
     that reads them."""
     from molbuilder.jobset.naming import stage_home
     from molbuilder.parse.fdf import read_deck

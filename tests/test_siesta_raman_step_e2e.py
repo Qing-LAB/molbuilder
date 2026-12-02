@@ -2,27 +2,27 @@
 nearly the symmetric pair: the road's CO2 (`support.road.CO2`, the carbon
 held) at `MeshCutoff` 500 Ry, with Raman for all four modes, launched
 twice: under the force-constant displacement, and under half of each mode's
-zero-point width (`engines/vibration.md` § 5.11 § 9, § 10, § 14; the user,
-2026-11-22 and 2026-11-29).  What these two runs measured -- the strengths,
-the pushes, the mixed share and the curve's term -- is the method's
+zero-point amplitude (`engines/vibration.md` § 5.11, parts 9, 10 and 13; the
+user, 2026-11-22 and 2026-11-29).  What these two runs measured -- the
+strengths, the pushes, the mixed share and the curve's term -- is the method's
 (`science/vibrational-optical-response.md` § 3.2b, § 7); the tests hold
 each run to the rules those numbers rest on.
 
 WHAT THE PHYSICS SAYS OF IT.  The held carbon is the molecule's centre of
 inversion: a mode is Raman-active only if it is symmetric under it -- the
-stretch whose oxygens move apart -- and the stretch whose oxygens move
-together and both bends are forbidden, their polarizability the same at +dQ
+symmetric stretch -- and the antisymmetric stretch and both bends are
+forbidden, their polarizability the same at +dQ
 and -dQ.  The bends' mirror-image calls leave rounding alone; the
-stretches, not quite the symmetric pair, mix, so the one whose oxygens move
-together carries a share s of the other, s = (z2 - z1)/(z1 + z2) of its
-oxygens' z components, and its strength s^2 of the band's -- the same at
+stretches, not quite the symmetric pair, mix, so the antisymmetric one carries
+a share eta of the other, eta = (z2 - z1)/(z1 + z2) of its
+oxygens' z components, and its strength eta^2 of the band's -- the same at
 any step.  An allowed mode's strength is the derivative's square, which the
 step does not change but for the central difference's dQ^2 term.
 
 THE VERDICT IS THE RULE'S ON THESE STRENGTHS (`engines/vibration.md` § 6.6;
 the user, 2026-11-29: "Add a floor", after this run read the mixed stretch
-Raman-active, then "Keep it: one simple rule"): the stretch whose oxygens
-move apart the one Raman-active mode, the centre of inversion's verdict,
+Raman-active, then "Keep it: one simple rule"): the symmetric stretch the one
+Raman-active mode, the centre of inversion's verdict,
 under both steps; the widest gap, stated beside it, between the mixed
 stretch and the bends' rounding.
 
@@ -71,8 +71,8 @@ def by_the_force_constant_step(tmp_path_factory):
 
 
 @makes_a_real_run("module", "molbuilder-siesta")
-def by_half_the_zero_point_width(tmp_path_factory):
-    """The same calculation under half of each mode's zero-point width."""
+def by_half_the_zero_point_amplitude(tmp_path_factory):
+    """The same calculation under half of each mode's zero-point amplitude."""
     return _co2_at_500(tmp_path_factory, "co2-500-zp",
                        {"raman_step": "zero_point_fraction"})
 
@@ -125,8 +125,9 @@ def _the_rule_said_where_it_cut(view):
 
 
 def _mixed_share(result, by):
-    """The stretch whose oxygens move together's share of the other: s^2,
-    s = (z2 - z1)/(z1 + z2) of its oxygens' z components."""
+    """The antisymmetric stretch's share of the other:
+    eta^2, eta = (z2 - z1)/(z1 + z2) of its oxygens' z components -- its
+    mixing, eta."""
     z = np.asarray(next(m for m in result.modes
                         if m.index_1based == by["together"])
                    .eigenvector_canonical)[:, 2]
@@ -135,16 +136,16 @@ def _mixed_share(result, by):
 
 def test_co2s_centre_of_inversion_leaves_one_raman_active_mode(
         by_the_force_constant_step):
-    """THE VERDICT ON A REAL SIESTA CO2 (`engines/vibration.md` § 5.11 § 10,
-    § 14, § 6.6; `science/vibrational-optical-response.md` § 3.2b): the
-    strengths at 633 nm along z of all four modes -- the stretch whose
-    oxygens move apart a band, both bends at rounding, the stretch whose
-    oxygens move together its mixed share's square of the band (within
-    10 %: the SCF's noise on a difference that small) -- judged by the
-    rule, a ten-thousandth of the strongest: the one Raman-active mode the
-    stretch whose oxygens move apart, the cut stated.  Under
-    the force-constant displacement every mode's frames push its
-    most-moving atom the `.FC` header's step.
+    """THE VERDICT ON A REAL SIESTA CO2 (`engines/vibration.md` § 5.11,
+    parts 10 and 13, § 6.6; `science/vibrational-optical-response.md`
+    § 3.2b): the strengths at 633 nm along z of all four modes -- the
+    symmetric stretch a band, both bends at rounding, the
+    antisymmetric stretch its mixing's square of the band
+    (within 10 %: the SCF's noise on a difference that small) -- judged by
+    the rule, a ten-thousandth of the strongest: the one Raman-active mode
+    the symmetric stretch, the cut stated.  Under the
+    force-constant displacement every mode's frames push its most-moving
+    atom the `.FC` header's step.
 
     THE SILENT FAILURES: a cut at the widest gap's middle, which read the
     mixed stretch Raman-active (the run that made the user add the floor); a
@@ -171,13 +172,13 @@ def test_co2s_centre_of_inversion_leaves_one_raman_active_mode(
         [delta] * 4, rel=1e-9)
 
 
-def test_half_the_zero_point_width_keeps_the_band_and_the_verdict(
-        by_the_force_constant_step, by_half_the_zero_point_width):
-    """THE STEP TAKEN AS STATED (`engines/vibration.md` § 5.11 § 3, § 14):
-    under half of each mode's zero-point width each mode's frames are the
-    result's geometry moved by dQ = Q_zp / 2 at the mode's own frequency,
-    the result states the rule and its fraction and no one step of a
-    difference; the stretch whose oxygens move apart reads the same
+def test_half_the_zero_point_amplitude_keeps_the_band_and_the_verdict(
+        by_the_force_constant_step, by_half_the_zero_point_amplitude):
+    """THE STEP TAKEN AS STATED (`engines/vibration.md` § 5.11, parts 3
+    and 13): under half of each mode's zero-point amplitude each mode's frames
+    are the result's geometry moved by dQ = Q_zp / 2 at the mode's own
+    frequency, the result states the rule and its fraction and no one step of a
+    difference; the symmetric stretch reads the same
     strength as under the force-constant displacement within 1 % -- the
     central difference's dQ^2 term, below 1e-3 at both pushes -- the mixed
     stretch the same share of it, and every mode the same verdict.
@@ -191,14 +192,14 @@ def test_half_the_zero_point_width_keeps_the_band_and_the_verdict(
     from molbuilder.runs import on_label_at
     from molbuilder.spectra.optical_data import read_optical_data
     fc_result, fc_view = _viewed(by_the_force_constant_step)
-    result, view = _viewed(by_half_the_zero_point_width)
+    result, view = _viewed(by_half_the_zero_point_amplitude)
     assert view["step"] == {"rule": "zero_point_fraction",
                             "zero_point_fraction": 0.5}, view["step"]
-    assert view["step_words"] == "half of each mode's zero-point width"
+    assert view["step_words"] == "half of each mode's zero-point amplitude"
     assert result.optical["step"] == view["step"]
     assert result.raman_fd_step_ang is None
     data = read_optical_data(on_label_at(
-        by_half_the_zero_point_width.attempt("freq"), ROLE_OPTICAL))
+        by_half_the_zero_point_amplitude.attempt("freq"), ROLE_OPTICAL))
     assert data["settings"]["step"] == view["step"], data["settings"]
     modes = {m.index_1based: m for m in result.modes}
     reference, *sides = data["frames"]

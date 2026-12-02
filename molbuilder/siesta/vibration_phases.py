@@ -59,12 +59,13 @@ RELAX, FC, OPTICAL = "relax", "fc", "optical"
 
 @dataclass(frozen=True)
 class PhaseRule:
-    """One phase of the run (`engines/vibration.md` § 5.11 § 1, § 3)."""
+    """One phase of the run (`engines/vibration.md` § 5.11, parts 1 and 3)."""
     name: str
-    #: `spec_for`'s ``part`` -- which sections the phase's deck holds (§ 4).
+    #: `spec_for`'s ``part`` -- which sections the phase's deck holds (§ 5.11,
+    #: part 4).
     part: str
     #: The rung role the phase's deck renders -- the catalogue's `stages`
-    #: vocabulary (the kind table's vibration roles, § 5.11 § 9): the one
+    #: vocabulary (the kind table's vibration roles, § 5.11, part 9): the one
     #: link between a phase's folder name and the items its deck reads.
     role: str
     #: The catalogue item that turns the phase off, and the value that does:
@@ -84,33 +85,33 @@ class PhaseRule:
     energy_step: int
     #: The files a call must hold to be done, by suffix on the label
     #: (`continuation.done`'s products); a relaxation holds none -- done is
-    #: finished, converged or not (§ 5).
+    #: finished, converged or not (§ 5.11, part 5).
     products: Tuple[str, ...]
     #: Whether a call's VERDICT counts toward done -- its SCF converged
     #: (`_run_ending.not_done_why`): not a relaxation's, done finished,
-    #: converged or not (§ 5, § 6).  Read by this machine's done door
-    #: (`spectra.vibration_points`), and copied into each call's entry in
+    #: converged or not (§ 5.11, parts 5 and 6).  Read by this machine's done
+    #: door (`spectra.vibration_points`), and copied into each call's entry in
     #: the run's index, which the job judges it by (`runpoints.rows_of`).
     verdict_counts: bool
     #: The warm-files section a call of this phase reads, launched again
-    #: not done (§ 6).
+    #: not done (§ 5.11, part 6).
     warm_kind: str
-    #: The phases a call of this one needs to have RAN (§ 5;
+    #: The phases a call of this one needs to have RAN (§ 5.11, part 5;
     #: `runs-of-points.md` § 1.2).
     needs: Tuple[str, ...]
     #: What a launch again does with a call not done (`runs-of-points.md`
     #: § 1.2): runs it ``again`` from its start, or ``continue``s it from
-    #: its own last state, its job's warm files handed over (§ 6).
+    #: its own last state, its job's warm files handed over (§ 5.11, part 6).
     relaunch: str = AGAIN
     #: The phase whose call's step PLANS this phase's calls in the job,
-    #: each in a folder below a container named after the phase (§ 3) --
-    #: ``None`` for a phase whose call prep prepares.
+    #: each in a folder below a container named after the phase (§ 5.11,
+    #: part 3) -- ``None`` for a phase whose call prep prepares.
     planned_by: Optional[str] = None
     #: Whether a stage that CONTINUES FROM ANOTHER takes this phase's call
     #: over from that stage's run rather than computing it -- the
     #: relaxation a displacement sweep's later stage measures at, so every
-    #: stage's force constants are taken at one geometry (§ 5.9; § 5.11
-    #: § 6).
+    #: stage's force constants are taken at one geometry (§ 5.9; § 5.11,
+    #: part 6).
     carried: bool = False
 
     @property
@@ -119,7 +120,8 @@ class PhaseRule:
         return self.planned_by is not None
 
 
-#: THE TABLE (§ 5.11 § 3, *Data, not code*): in the order the walk runs them.
+#: THE TABLE (§ 5.11, part 3, *Data, not code*): in the order the walk runs
+#: them.
 PHASES: Tuple[PhaseRule, ...] = (
     PhaseRule(RELAX, part="relax", role="relaxation",
               switch=("already_relaxed", True),
@@ -157,7 +159,7 @@ def phase_playing(role: Optional[str]) -> Optional[PhaseRule]:
 
 def phases_on(cfg) -> Tuple[PhaseRule, ...]:
     """The phases a stage runs, by each row's switch read off the stage's
-    resolved config ``cfg`` (§ 5.11 § 1): a phase with no switch always;
+    resolved config ``cfg`` (§ 5.11, part 1): a phase with no switch always;
     one whose switch holds its off value, not."""
     return tuple(p for p in PHASES
                  if p.switch is None
@@ -166,7 +168,7 @@ def phases_on(cfg) -> Tuple[PhaseRule, ...]:
 
 def continues_from(stages, stage: str) -> Optional[str]:
     """THE STAGE A DISPLACEMENT SWEEP'S LATER STAGE CONTINUES FROM (§ 5.9;
-    § 5.11 § 6) -- the kind table's ``continues`` part, asked by the ladder
+    § 5.11, part 6) -- the kind table's ``continues`` part, asked by the ladder
     (`jobset.ladder.stage_before`) with ``stages``, ``[(name, resolved
     config)]`` in ladder order: the first, where both run every carried
     phase -- the relaxation -- so the later stage takes its call over and
@@ -191,7 +193,7 @@ class Call:
     the displacement ``δQ`` (amu^½ Å).  A relaxation's and the force
     constants' ``name`` is the phase's own.  ``name`` ``None`` is the
     phase's folder as prep writes it -- its deck and run script, what every
-    call of the phase copies (§ 2)."""
+    call of the phase copies (§ 5.11, part 2)."""
     phase: str
     name: Optional[str] = None
     mode: Optional[int] = None
@@ -284,7 +286,8 @@ def calls_of(index: Dict[str, Any]) -> List[Call]:
 def must_hold(call: Call, label: str) -> List[Tuple[str, str]]:
     """What a call must hold to be done, each with the words its absence is
     said in: its phase's products, named on the label
-    (`runfiles.compose`); none for a relaxation, done finished (§ 5)."""
+    (`runfiles.compose`); none for a relaxation, done finished (§ 5.11,
+    part 5)."""
     return [(compose(label, suf), compose(label, suf))
             for suf in phase(call.phase).products]
 
@@ -326,7 +329,7 @@ def count_words(rows, facts) -> str:
         if not got:
             if p.planned and by and p.name in phases:
                 # BEFORE THE CALL THAT PLANS IT, or after it with no mode
-                # picked -- the selection's answer (§ 5.11 § 7).
+                # picked -- the selection's answer (§ 5.11, part 7).
                 planner_done = any(r["done"] for r in by.get(p.planned_by)
                                    or [])
                 parts.append(f"{p.name}: no mode picked" if planner_done
@@ -359,8 +362,8 @@ EPSIMG_COLUMN_BYTES = 26
 
 def run_size_words(cfg, n_free: int, n_modes: int) -> str:
     """THE COUNT AND THE SIZES OF THE RUN the stage's settings make, in
-    words -- what prep says beside the wall (`engines/vibration.md` § 5.11
-    § 9): the relaxation up to ``relax_steps`` geometry steps; the force
+    words -- what prep says beside the wall (`engines/vibration.md` § 5.11,
+    part 9): the relaxation up to ``relax_steps`` geometry steps; the force
     constants ``1 + 6·n_free`` SCFs;
     Raman ``1 + 2·N`` calls, ``N`` every one of the ``n_modes`` the
     run reports under *Raman for* ``all`` (prep's count, the rank rule,
@@ -416,7 +419,7 @@ def run_size_words(cfg, n_free: int, n_modes: int) -> str:
 def force_constants_call(run_dir) -> Path:
     """THE FORCE-CONSTANT CALL of the run at ``run_dir`` -- its folder below
     the run (`Call.rel`): the call whose deck measured the force constants
-    and which leaves the engine's `.FC` (§ 5.11 § 2), the one a reader of
+    and which leaves the engine's `.FC` (§ 5.11, part 2), the one a reader of
     the run's force constants or of the deck they were measured with
     takes (the sweep summary, a mode's frame set)."""
     return RunPlace.of(run_dir).point(Call(FC, FC).rel)

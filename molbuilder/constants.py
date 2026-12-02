@@ -135,7 +135,7 @@ AMU_KG: float = 1.66053906660e-27
 
 #: A HARMONIC MODE'S FORCE CONSTANT per amu of reduced mass and per cm⁻² of
 #: wavenumber, in mdyn/Å: ``k = μ ω²`` as Gaussian prints it beside every
-#: frequency (`engines/vibration.md` § 6.11 § 3).  DERIVED, not typed: the
+#: frequency (`engines/vibration.md` § 6.11, part 3).  DERIVED, not typed: the
 #: atomic unit of force constant, one hartree per bohr squared, in mdyn/Å
 #: (1 mdyn/Å = 100 N/m), times the electron masses in an amu over the
 #: wavenumbers in a hartree squared -- the same three constants the

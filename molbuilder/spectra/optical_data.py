@@ -1,6 +1,6 @@
 """A SIESTA VIBRATION'S OPTICAL CALLS AS STRUCTURED DATA -- ``<label>.optical.nc``
 at the run's root, the record of the Raman phase so far (`engines/vibration.md`
-§ 5.11 § 8; every name it holds, `model/datafiles.md` § 9.3).
+§ 5.11, part 8; every name it holds, `model/datafiles.md` § 9.3).
 
 MODULE  spectra.optical_data (L2; numpy, netCDF4 and the shared variable
         record; it travels beside the job, `runwrap.members`)
@@ -78,8 +78,8 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
 DATA_SCHEMA = "molbuilder/optical-data@6"
 #: ``@5`` (2.91.0 and before, from 2026-11-23) states no Raman step: every
 #: optical call of it was pushed by the force-constant displacement, the only
-#: rule there was -- read as ``@6`` under it (`engines/vibration.md` § 5.11
-#: § 8, § 6.1).
+#: rule there was -- read as ``@6`` under it (`engines/vibration.md` § 5.11,
+#: part 8, § 6.1).
 BEFORE_RAMAN_STEP_DATA_SCHEMA = "molbuilder/optical-data@5"
 #: The schemas the reader reads: the one this molbuilder writes and the one
 #: it translates -- a file of any other is refused by its version, the
@@ -139,7 +139,7 @@ DQ_DEFINITION = (
     "delta / max_k |L_k| under force_constant_step -- max_k |L_k| the length "
     "of the largest atom's displacement vector, so the atom that moves most "
     "moves by delta -- and f Q_zp under zero_point_fraction, an imaginary "
-    "mode delta / max_k |L_k| (engines/vibration.md 5.11 3)")
+    "mode delta / max_k |L_k| (engines/vibration.md § 5.11, part 9)")
 
 #: The settings' number, ``/settings``' variable beside the Raman step's.
 _SETTINGS_VARS = (
@@ -154,7 +154,7 @@ _SETTINGS_VARS = (
 #: writes the step by.
 RAMAN_STEP_VARS = (
     Var("zero_point_fraction", (), "given", "1",
-        "the share of each mode's zero-point width",
+        "the share of each mode's zero-point amplitude",
         "f under the Raman step zero_point_fraction: each mode's frames "
         "pushed by dQ = f Q_zp, Q_zp its zero-point amplitude; NaN under "
         "force_constant_step", key="step.zero_point_fraction"),
@@ -188,7 +188,8 @@ def _frame_vars(label: str) -> Tuple[Var, ...]:
         coordinate("frame", more=(
             "the optical calls': frame 0 the force-constant run's reference "
             "geometry, then each selected mode's +dQ and -dQ sides, in the "
-            "order the calls were planned (engines/vibration.md 5.11 3)")),
+            "order the calls were planned (engines/vibration.md § 5.11, "
+            "part 3)")),
         coordinate("atom"), coordinate("xyz"),
         Var("photon_energy_ev", ("photon_energy_ev",), "coordinate", "eV",
             "the photon energy",
@@ -215,7 +216,8 @@ def _frame_vars(label: str) -> Tuple[Var, ...]:
             "the geometry the call computed at, in the user order; NaN for a "
             "call that wrote none", source=out),
         Var("state", ("frame",), "state", "", "the call's state",
-            "by the run's one done rule (engines/vibration.md 5.11 6): "
+            "by the run's one done rule (engines/vibration.md § 5.11, part "
+            "6): "
             "finished; not done -- it ran to its end and is not done; "
             "failed -- it ran and ended with an error; not run -- its run's "
             "walk ended before starting it; pending -- not run yet, its row "
@@ -253,7 +255,7 @@ def _frame_vars(label: str) -> Tuple[Var, ...]:
             "for a field along /settings' direction, each transition spread "
             "as a Gaussian of Optical.Broaden (Src/optical.F); the width a "
             "person reads is composed when it is presented "
-            "(engines/vibration.md 5.11 10)", source=epsimg),
+            "(engines/vibration.md § 5.11, part 10)", source=epsimg),
     )
 
 

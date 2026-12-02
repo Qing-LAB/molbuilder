@@ -490,7 +490,7 @@ def described_and_prepared(tmp_path, monkeypatch, struct, engine, *,
     deck = home.dir / home.names.name(".fdf" if engine == "siesta" else ".py")
     if engine == "siesta" and calculation == "vibration":
         # ONE RUN IN PHASES: each phase's deck in its folder below the
-        # stage (`engines/vibration.md` § 5.11 § 2) -- the force-constant
+        # stage (`engines/vibration.md` § 5.11, part 2) -- the force-constant
         # phase's is the one the offset rule speaks of.
         from molbuilder.siesta.vibration_deck import FC_PART
         deck = home.dir / FC_PART / deck.name
@@ -1751,7 +1751,8 @@ def _road_runs(bundle: Path, pattern: str) -> "list[Path]":
 def _the_runs(bundle: Path, pattern: str, part: "str | None" = None) -> Path:
     """The file of this name the run's prep wrote -- in the stage's
     folder and its first run, one text in both; of a SIESTA vibration,
-    ``part``'s, in its call's folder (`engines/vibration.md` § 5.11 § 2)."""
+    ``part``'s, in its call's folder (`engines/vibration.md` § 5.11,
+    part 2)."""
     found = [p for p in _road_runs(bundle, pattern)
              if part is None or p.parent.name == part]
     assert found and len({p.read_text() for p in found}) == 1, found

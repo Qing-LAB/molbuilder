@@ -44,10 +44,14 @@
 # folder is (web/results.md § 0.1).  Its `validator`: its science checks, a
 # part, where it has its own (validation.validate runs them on every deck).
 # Its `export`: the module that exports its results -- `export(calc, fmt, *,
-# folder, **asks)` and `name_of(calc, fmt, **asks)`, named whole -- where it
-# has one (`kind_table.export_of`; `jobset export`, `GET /api/export`); its
+# folder, spell, **asks)` -- `spell` how its caller writes an ask's name --
+# and `name_of(calc, fmt, *, folder, **asks)`, named whole -- where it has
+# one (`kind_table.export_of`; `jobset export`, `GET /api/export` and a
+# script's `postprocess.export`, by one composition); its
 # `export_asks`, what that export asks beyond the form, a row each: its
-# `type` (number, flag) and the `words` a person reads, and a flag's `form`,
+# `type` (number, flag) and the `words` a person reads; a number's `box`, the
+# words of the page's box that holds its value -- its label, which the page
+# reads from here, `…` where the box stands among them; and a flag's `form`,
 # the one form it goes with, and `button`, the words of the page's button
 # that asks it; its `export_doc`, the document that says how to read the
 # export in Python (model/datafiles.md § 5a).
@@ -140,19 +144,22 @@ results = [
 
 [vibration.export_asks.laser_nm]
 type = "number"
+box = "Laser wavelength (nm)"
 words = "a SIESTA vibration with optical calls: the laser's wavelength in nm the Raman view is composed at, added as <label>.raman.nc."
 
 [vibration.export_asks.broaden_ev]
 type = "number"
+box = "Electronic broadening (eV)"
 words = "a vibration, with the laser: the electronic broadening in eV the Raman view is taken at -- the run's own when omitted, never below it."
 
 [vibration.export_asks.activity_share]
 type = "number"
+box = "Active above … of the strongest"
 words = "a vibration, with the laser: the share of the strongest real mode's strength a mode of the Raman view is called active above, between 0 and 1 -- the share the result's stored classes take when omitted."
 
 [vibration.on.siesta]
 # Its one stage is one run in three phases, and carries every phase's role
-# (`engines/vibration.md` § 5.11 § 9).
+# (`engines/vibration.md` § 5.11, part 9).
 stage_roles = "every"
 # Its decks list the held atoms first, the force-constant run's order
 # (`engines/vibration.md` § 5.2).

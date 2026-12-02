@@ -251,7 +251,7 @@ def relaxation_of_output(path, traj, *,
     parse of ``path`` -- in :func:`relaxation_of`'s shape, or ``None`` for a
     run that relaxed nothing.  :func:`relaxation_of` asks it of the file a
     viewer has open; a SIESTA vibration's record step asks it of its
-    `relax` call's own output (`engines/vibration.md` § 5.11 § 3), so the
+    `relax` call's own output (`engines/vibration.md` § 5.11, part 3), so the
     record is of that call and no other, whatever else the directory
     holds."""
     frames = [fr for fr in getattr(traj, "frames", []) if fr.structure is not None]

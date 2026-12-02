@@ -1,0 +1,1125 @@
+schema      = "molbuilder/template@2"
+engines     = ["pyscf"]
+written_by  = "2.93.0"
+
+[item.net_charge]
+kind = "deck"
+category = ["system"]
+engine_key = "NetCharge (SIESTA) | gto.M(charge=...) (PySCF)"
+manual = "SIESTA 5.4.2 §6.23 'Systems with net charge or dipole, and electric fields'; PySCF 2.13 pyscf.gto.mole.MoleBase 'charge'"
+expands = ["NetCharge", "gto.M"]
+type = "int"
+source = "default"
+optional = true
+shared = ["optimization", "vibration"]
+range = [-10, 10]
+tier = "basic"
+group = "profile"
+label = "Net charge"
+null_label = "(auto)"
+not_set = "the engine's own default is a neutral system -- SIESTA's NetCharge 0, PySCF's charge 0; a blank one is resolved by the electronic state before any deck is written"
+help = """
+Net charge of the system, in units of |e|.  Sign convention: -1 = one extra electron; +1 = one missing electron.
+
+Left blank it is worked out from the phosphate groups -- one negative charge per deprotonated backbone phosphate, which is right for DNA/RNA from tleap -- and the chemistry card says what it came to and why.  For everything else (peptide, SMILES, PDB load) that comes to 0, so state the charge of a charged species: carboxylates (Asp/Glu), protonated amines (Lys/Arg/His+), sulfonates.  The spin is then worked out at this charge.
+
+Get it wrong and the run solves for the wrong number of electrons, which is a different molecule from the one you meant.
+"""
+
+[item.spin_treatment]
+kind = "deck"
+category = ["system"]
+engine_key = "Spin (SIESTA) | the SCF class's R / RO / U (PySCF)"
+manual = "SIESTA 5.4.2 §6.7 'Spin polarization'; PySCF 2.13 pyscf.scf 'RHF / ROHF / UHF'"
+expands = ["Spin"]
+type = "enum"
+choices = ["restricted", "restricted-open", "unrestricted", "non-collinear", "spin-orbit"]
+source = "default"
+optional = true
+citation = ["transport"]
+shared = ["optimization", "vibration", "transport"]
+group = "profile"
+label = "Spin treatment"
+null_label = "(auto)"
+not_set = "the engine's own default is no spin polarisation -- SIESTA's Spin non-polarized, PySCF's restricted SCF; a blank one is resolved by the electronic state before any deck is written"
+help = """
+How the two spin channels are solved.
+  restricted       every electron paired: one set of orbitals for both spins.  Closed-shell molecules, and metals that carry no moment (Cu, Ag, Au).
+  restricted-open  one set of spatial orbitals, the unpaired electrons in their own -- spin-pure.  PySCF only, and not for a vibration: PySCF has no analytic ROHF/ROKS Hessian.
+  unrestricted     the two spin channels solved separately.  Radicals, open-d transition metals (Fe, Co, Ni, Mn, ...), triplets.  Not for a PySCF vibration yet: its spectrum record carries one spin channel.
+  non-collinear    moments may point in any direction.  SIESTA only; on transport TranSIESTA stops the device on it, two spin components at most.
+  spin-orbit       couples spin to orbital motion -- heavy elements (Au, Bi, Pt).  SIESTA only, and it needs fully-relativistic pseudopotentials; on transport TranSIESTA stops the device on it.
+Left blank it is worked out from the structure: unrestricted for an open-d metal or an odd electron count in a molecule, restricted otherwise -- and a repeating cell is never made open-shell by its electron count.  The chemistry card says what it came to and why.
+"""
+
+[item.unpaired_electrons]
+kind = "deck"
+category = ["system"]
+engine_key = "Spin.Fix + Spin.Total (SIESTA) | gto.M(spin=...) (PySCF)"
+manual = "SIESTA 5.4.2 §6.7 'Spin polarization' (Spin.Fix, Spin.Total); PySCF 2.13 pyscf.gto.mole.MoleBase 'spin'"
+expands = ["Spin.Fix", "Spin.Total", "gto.M"]
+type = "enum"
+choices = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, "free"]
+source = "default"
+optional = true
+citation = ["transport"]
+shared = ["optimization", "vibration", "transport"]
+group = "profile"
+label = "Unpaired electrons (2S)"
+null_label = "(auto)"
+not_set = "the engine's own default fixes no count -- SIESTA's Spin.Fix is false, PySCF's spin is 0; a blank one is resolved by the electronic state before any deck is written"
+help = """
+The number of unpaired electrons, 2S -- NOT the multiplicity 2S+1.  So 0 = closed shell, 1 = doublet, 2 = triplet, and so on.  Enter a multiplicity here by mistake and you ask for a different electronic state.
+free lets the moment float to whatever the SCF finds -- SIESTA only.  Under non-collinear and spin-orbit, and under unrestricted on a transport calculation, SIESTA stops on a fixed count (TranSIESTA cannot hold a fixed total spin): a count stated there is written as stated and the stop said before the run, never refused.  PySCF always fixes the count.
+Left blank it is worked out from the structure at the resolved charge: 0 for a closed shell, 1 for an odd count in a molecule, an open-d metal's usual count (Fe 2, Mn 5, Co 3, ...) -- which the prep report warns about until you state it, because the right count depends on the coordination, not on the element -- and free for a magnetic metal in a repeating cell, or under unrestricted on a transport calculation.
+SIESTA writes a count as Spin.Fix + Spin.Total beside Spin polarized, and nothing at all for free.
+"""
+
+[item.job_name]
+kind = "produce"
+category = ["system", "procedure"]
+engine_key = "(molbuilder: the name of the run's files and logs)"
+type = "str"
+value = "methanol"
+source = "person"
+default = "pyscf_relax"
+shared = ["optimization", "vibration"]
+pattern = "^[A-Za-z0-9_\\-]+$"
+group = "setup"
+label = "Job name"
+help = """
+Name for this job.  Output files get it as a prefix, and the logs are named from it.
+Must match [A-Za-z0-9_-]+ -- letters, digits, underscore and hyphen, and no dots: molbuilder's file names use the dot to separate their parts.
+"""
+
+[item.symmetry]
+kind = "engine"
+category = ["system"]
+refs = ["Wilson1955"]
+anchor = "gto.M"
+engine_key = "gto.M(symmetry=...)"
+manual = "PySCF 2.13 pyscf.gto.mole.MoleBase 'symmetry'"
+type = "bool"
+value = false
+source = "default"
+default = false
+group = "profile"
+label = "Use point-group symmetry"
+help = """
+Have PySCF detect the molecule's point group and use it, skipping the integrals that symmetry makes redundant.
+A symmetric molecule can run 2-10x faster with this on. It is unforgiving of numerical drift, though: builder output rarely places atoms on the symmetry elements to the precision PySCF checks, and a near miss is refused rather than approximated.
+Leave it off unless you know the geometry is exact.
+"""
+
+[item.solvent]
+kind = "engine"
+category = ["system"]
+refs = ["Tomasi2005", "Cances1997"]
+anchor = "mf"
+engine_key = "mf = mf.PCM()"
+manual = "PySCF 2.13 pyscf.solvent.pcm 'PCM()'"
+type = "str"
+source = "default"
+optional = true
+group = "profile"
+label = "Solvent"
+null_label = "(gas phase)"
+not_set = "no solvent model: the molecule is computed in the gas phase"
+help = """
+Surround the molecule with an implicit solvent instead of vacuum: PySCF wraps the SCF in a polarizable continuum rather than placing real solvent molecules.  Name the liquid (water / methanol / dmso / chloroform / ...), or leave it blank for a gas-phase calculation.
+"""
+
+[item.solvent_method]
+kind = "engine"
+category = ["system"]
+refs = ["Tomasi2005", "Cances1997"]
+anchor = "mf.with_solvent.method"
+engine_key = "mf.with_solvent.method"
+manual = "PySCF 2.13 pyscf.solvent.pcm.PCM 'method'"
+type = "enum"
+choices = ["IEF-PCM", "C-PCM", "COSMO"]
+value = "IEF-PCM"
+source = "default"
+default = "IEF-PCM"
+group = "profile"
+label = "PCM model"
+help = """
+Which polarisable-continuum model represents the solvent: no solvent molecules are placed, the solute instead sits in a dielectric that polarises around it.
+PySCF's own default is C-PCM (pyscf.solvent.pcm.PCM.method); this catalogue starts at IEF-PCM. IEF-PCM solves the full integral-equation formalism, so it is the more general of the two and is what most quantum-chemistry packages default to; C-PCM is the conductor-like approximation, cheaper and very close to IEF-PCM for polar solvents but less reliable as the dielectric constant falls. COSMO is the original conductor-like model.
+For water the three agree closely; the choice matters in low-dielectric solvents.
+"""
+
+[item.method]
+kind = "deck"
+category = ["method"]
+engine_key = "(molbuilder: PySCF's DFT or HF calculation -- dft.<class> or scf.<class>)"
+manual = "PySCF 2.13 pyscf.dft 'RKS / ROKS / UKS'; pyscf.scf 'RHF / ROHF / UHF'"
+expands = ["dft", "scf"]
+type = "enum"
+choices = ["DFT", "HF"]
+value = "DFT"
+source = "default"
+default = "DFT"
+shared = ["optimization", "vibration"]
+group = "profile"
+label = "Method"
+help = """
+Which theory the run solves.  DFT is Kohn-Sham density-functional theory and uses the functional you pick; HF is Hartree-Fock and ignores it, and the integration grid with it.  The dispersion correction applies to both: Hartree-Fock has no electron correlation at all, so it misses dispersion entirely, and D3 and D4 carry parameters fitted for it -- HF with d3bj is HF-D3(BJ).  Set dispersion to none for plain Hartree-Fock.
+The SCF class is this together with the spin treatment: DFT with unrestricted is UKS, HF with restricted-open is ROHF.
+"""
+
+[item.functional]
+kind = "engine"
+category = ["method"]
+anchor = "mf.xc"
+engine_key = "mf.xc = ..."
+manual = "PySCF 2.13 pyscf.dft.rks.KohnShamDFT 'xc'"
+type = "str"
+value = "B3LYP"
+source = "default"
+default = "B3LYP"
+group = "profile"
+label = "Functional"
+help = """
+The exchange-correlation functional -- the approximation DFT uses for the part of the energy it cannot compute exactly.  Written into the deck as ``mf.xc`` (B3LYP / PBE / PBE0 / M06-2X / wB97X-D / ...).
+Pure GGAs (PBE, BLYP) run 2-3x faster than a hybrid because they need no exact-exchange build.  What they lose with it is the partial cancellation of self-interaction error that exact exchange provides, so a pure functional suffers more of it -- which surfaces as underestimated gaps and over-delocalised anions.  Worth taking for a pre-optimization, rarely for the number you publish.
+PySCF's own default is 'LDA,VWN'.  That is the fallback ``dft.RKS`` carries when nothing has been set, not a recommendation -- setting mf.xc is expected of every real calculation.  This catalogue starts at B3LYP, the most widely used hybrid in molecular chemistry (Becke, J. Chem. Phys. 98, 5648 (1993); Lee, Yang & Parr, Phys. Rev. B 37, 785 (1988)), and it pairs with the D3(BJ) dispersion this project also defaults to -- which is what repairs B3LYP's known weakness on non-covalent interactions.
+"""
+
+[item.basis]
+kind = "engine"
+category = ["method", "accuracy"]
+anchor = "gto.M"
+engine_key = "gto.M(basis=...)"
+manual = "PySCF 2.13 pyscf.gto.mole.MoleBase 'basis'"
+type = "str"
+value = "def2-SVP"
+source = "default"
+default = "def2-SVP"
+group = "profile"
+label = "Basis set"
+help = """
+The set of Gaussian functions each atom's orbitals are built from -- the level of theory, fixed once for the whole job.  The convergence ladder varies tolerances, not this, so pick it from the chemistry.
+
+What to pick:
+  - screening / loose preopt: def2-SVP (current default)
+  - publishable:              def2-TZVP (modern standard for organic chemistry; ECPs bundled to Rn)
+  - tight (vib/IR/energy):    def2-TZVPP or def2-QZVP
+
+def2-SVP is a double-zeta set: fine for screening and preoptimisation, and usable for structures when paired with a dispersion correction (this project defaults to D3BJ).  Its real weakness is basis-set superposition error -- each fragment borrowing the other's functions.  For double-zeta sets that can exceed 40% of a binding energy, and it artificially shortens intermolecular distances.  So treat def2-SVP interaction energies and complex geometries as unconverged, and move to def2-TZVP for anything published.  Covalent bond lengths are much less affected: DFT bond-length errors are typically 0.01-0.07 A and are driven more by the functional than by the basis.
+
+D3BJ repairs the missing dispersion, not the superposition error -- PySCF applies no geometric counterpoise (gCP).  The composite methods built for exactly this (PBEh-3c, r2SCAN-3c) pair a small basis with both corrections.
+
+Sources: Weigend & Ahlrichs, Phys. Chem. Chem. Phys. 7, 3297 (2005) for the basis sets themselves; Sure & Grimme, J. Comput. Chem. 34, 1672 (2013) for the small-basis error analysis; Bursch et al., Angew. Chem. Int. Ed. 61, e202205735 (2022) for the best-practice recommendation.
+"""
+
+[item.auxbasis]
+kind = "engine"
+category = ["method"]
+refs = ["Weigend2002"]
+anchor = "density_fit"
+engine_key = "mf = mf.density_fit(auxbasis=...)"
+manual = "PySCF 2.13 pyscf.df.addons / scf.hf.SCF.density_fit 'auxbasis' (an argument of the density-fitting call, not a standalone assignment -- pyscf/layout.py reads it there)"
+type = "str"
+source = "default"
+optional = true
+group = "profile"
+label = "Auxiliary fitting basis"
+null_label = "(matched to the orbital basis when density fitting is on)"
+not_set = "PySCF picks the fitting basis matched to the orbital basis when density fitting is on (pyscf.df.addons.make_auxbasis)"
+help = """
+The smaller extra basis that density fitting uses to approximate the electron-repulsion integrals, which is what makes density fitting fast.
+Leave it as None and density_fit() auto-picks a fitting basis matched to your orbital basis. Name one yourself only to reproduce a setup that specified it; a fitting basis that does not match the orbital basis adds fitting error for no speed.
+"""
+
+[item.density_fit]
+kind = "engine"
+category = ["method"]
+anchor = "mf"
+engine_key = "mf = mf.density_fit()"
+manual = "PySCF 2.13 pyscf.scf.hf.SCF 'density_fit()'"
+type = "bool"
+value = true
+source = "default"
+default = true
+group = "profile"
+label = "Density fitting"
+help = """
+Approximate the four-centre electron-repulsion integrals by three-centre ones over an auxiliary basis (also called resolution of the identity), which is what makes the Coulomb and exchange build cheap.
+
+PySCF applies no density fitting unless ``mf.density_fit()`` is called; we default it on.  The SCF iteration cost drops by roughly 5-10x, and for organic systems the total-energy error it introduces stays under about 0.1 kcal/mol -- well below the error of the orbital basis itself when the auxiliary set matches the basis, which is why it is standard practice rather than a shortcut.
+
+Turn it off when you need exact-integral reference numbers, or when comparing against a published value that did not use it.
+"""
+
+[item.dispersion]
+kind = "engine"
+category = ["method"]
+anchor = "mf.disp"
+engine_key = "mf.disp = ..."
+manual = "PySCF 2.13 pyscf.scf.dispersion 'mf.disp'"
+type = "enum"
+choices = ["d3bj", "d3zero", "d4", "none"]
+value = "d3bj"
+source = "default"
+default = "d3bj"
+group = "profile"
+label = "Dispersion"
+help = """
+Adds the long-range attraction (London dispersion) that Hartree-Fock misses entirely and standard density functionals miss at long range -- Grimme's dispersion correction, written as ``mf.disp``.  It applies to every method: its damping parameters are fitted per functional, and for Hartree-Fock too, which PySCF reads as 'hf' -- so RHF with d3bj is HF-D3(BJ), carried through the energy, the forces and the Hessian.
+  d3bj    D3 with Becke-Johnson damping (the default).
+  d3zero  D3 with the original zero damping.
+  d4      the newer, charge-dependent D4.
+  none    no correction at all -- plain DFT, or plain Hartree-Fock.
+BJ damping is the usual recommendation for D3: it does not go to zero at short range, which is where zero damping tends to under-bind. Use d3zero only to reproduce a published number that used it.
+It matters most for biomolecules and anything weakly bound: pi-stacking, van der Waals contacts and hydrogen-bond geometries are all under-bound without a correction, and the cost of adding one is negligible.
+The four choices are spellings PySCF 2.14 accepts (pyscf/scf/dispersion.py).  Anything else is refused when the template is read -- PySCF itself would refuse it only at run time, with a ValueError.
+"""
+
+[item.ecp]
+kind = "engine"
+category = ["method"]
+anchor = "gto.M"
+engine_key = "gto.M(ecp=...)"
+manual = "PySCF 2.13 pyscf.gto.mole.MoleBase 'ecp'"
+type = "str"
+value = ""
+source = "default"
+default = ""
+group = "profile"
+label = "Effective core potential"
+help = """
+Replaces the inert core electrons of heavy atoms with a potential, so fewer electrons are treated explicitly -- an effective core potential, named like a basis, e.g. 'lanl2dz'. Empty means no ECP.
+It applies only to the atoms named by ECP atoms; with no atoms selected it does nothing.
+"""
+
+[item.ecp_atoms]
+kind = "engine"
+category = ["method"]
+anchor = "gto.M"
+engine_key = "gto.M(ecp={<element>: ...})"
+manual = "PySCF 2.13 pyscf.gto.mole.MoleBase 'ecp'"
+type = "strlist"
+value = []
+source = "default"
+default = []
+group = "profile"
+label = "ECP atoms"
+help = """
+Which elements get an effective core potential (ECP) -- the core electrons replaced by a fitted potential instead of being treated explicitly.
+
+Give element patterns:
+  - empty = none
+  - '*' = every element in the structure
+  - 'Au' = that element
+  - 'A*' = every element whose symbol starts with A
+
+Several may be given.
+"""
+
+[item.scf_conv_tol]
+kind = "engine"
+category = ["accuracy"]
+anchor = "mf.conv_tol"
+engine_key = "mf.conv_tol"
+manual = "PySCF 2.13 pyscf.scf.hf.SCF 'conv_tol'"
+type = "float"
+value = 1e-09
+source = "default"
+default = 1e-09
+unit = "Hartree"
+range = [1e-12, 0.0001]
+tightens = "down"
+tier = "advanced"
+group = "stage"
+label = "SCF energy tolerance"
+help = """
+The SCF stops once the total energy changes by less than this between cycles, in Hartree.
+Tighten it to 1e-10 when forces look noisy, or when DFT energies drift between geometry steps. Both are symptoms of an SCF that stopped while the density was still moving, which shows up in the derivative long before it shows up in the energy.
+The cost of tightening is extra SCF cycles at every geometry step.
+"""
+
+[item.scf_conv_tol_grad]
+kind = "engine"
+category = ["accuracy"]
+anchor = "mf.conv_tol_grad"
+engine_key = "mf.conv_tol_grad"
+manual = "PySCF 2.13 pyscf.scf.hf.SCF 'conv_tol_grad'"
+type = "float"
+value = 0.0
+source = "default"
+default = 0.0
+range = [0.0, 0.01]
+tier = "advanced"
+group = "stage"
+label = "SCF gradient tolerance"
+not_set = "PySCF takes the square root of the energy tolerance, conv_tol (pyscf.scf.hf.kernel)"
+help = """
+The second SCF stopping test: how small the orbital gradient must get -- how far the orbitals still want to rotate.
+0 means take PySCF's own value, sqrt(conv_tol), which is ~3e-5 at conv_tol=1e-9.
+The gradient is what the forces come from, so tighten this to 1e-6 or 1e-7 when forces look noisy.
+"""
+
+[item.grid_level]
+kind = "engine"
+category = ["accuracy"]
+anchor = "mf.grids.level"
+engine_key = "mf.grids.level"
+manual = "PySCF 2.13 pyscf.dft.gen_grid.Grids 'level'"
+type = "int"
+value = 4
+source = "default"
+default = 4
+range = [0, 9]
+tier = "advanced"
+group = "stage"
+label = "DFT grid level"
+help = """
+Density of the numerical grid the exchange-correlation energy is integrated on: 0 = coarse, 3 = screening, 4 = production, 5 = tight, 9 = ultra.
+
+PySCF's own default is 3; this catalogue starts at 4.  Level 3 is fine for an energy, but the quadrature error does not cancel in derivatives -- it shows up in forces and, most visibly, in vibrational frequencies, where grid noise produces spurious low-frequency modes.  Since this project exists to run geometry optimisations and Hessians, the grid that supports them is the right default.
+
+Drop to 3 for single-point screening.
+"""
+
+[item.probe_nodes]
+kind = "deck"
+category = ["accuracy"]
+engine_key = "(molbuilder: how many nodes of the state's rule the probe computes at)"
+expands = ["the probe's nodes"]
+type = "int"
+choices = [3, 5, 7]
+value = 3
+source = "person"
+default = 3
+tier = "advanced"
+group = "stage"
+label = "Probe nodes"
+help = """
+How many nodes of the state's Gauss-Hermite rule the probe computes at: 3, 5 or 7, the counts a frame set offers too.  Three average a response exactly up to degree 5 and give its slope and curvature; five and seven check them further out.  The middle node -- node 1 as the run's output names the nodes -- is the equilibrium SCF the run already has, so each mode costs an SCF at every node but that one: 2, 4 or 6.
+"""
+
+[item.geom_gmax]
+kind = "engine"
+category = ["accuracy"]
+anchor = "convergence_gmax"
+engine_key = "geomeTRIC convergence_gmax"
+manual = "PySCF 2.13 geomeTRIC 1.0 'convergence_gmax' (driven via pyscf.geomopt)"
+type = "float"
+value = 0.0002
+source = "default"
+default = 0.0002
+unit = "Ha/Bohr"
+range = [1e-06, 0.1]
+tightens = "down"
+tier = "advanced"
+group = "stage"
+label = "‖F‖∞"
+help = """
+The largest force left on any single atom, in Ha/Bohr, that geomeTRIC will accept as converged.  It watches the worst atom, not the average.
+It is one of geomeTRIC's convergence criteria and they all have to pass in the same step, so this one alone never stops the optimization.
+Set it too loose and you accept a geometry with one atom still being pushed; too tight and the optimizer spends steps chasing force noise from the SCF.
+"""
+
+[item.geom_grms]
+kind = "engine"
+category = ["accuracy"]
+anchor = "convergence_grms"
+engine_key = "geomeTRIC convergence_grms"
+manual = "PySCF 2.13 geomeTRIC 1.0 'convergence_grms' (driven via pyscf.geomopt)"
+type = "float"
+value = 0.0001
+source = "default"
+default = 0.0001
+unit = "Ha/Bohr"
+range = [1e-06, 0.1]
+tightens = "down"
+tier = "advanced"
+group = "stage"
+label = "‖F‖RMS"
+help = """
+The optimisation is converged when the root-mean-square (RMS) force on the atoms drops below this, in Ha/Bohr.
+The gradient criteria are the ones that say the structure actually sits at a stationary point; the displacement criteria only say the optimiser stopped moving. Leave this too loose and the residual forces contaminate whatever you run on top of the geometry, a frequency calculation most of all.
+"""
+
+[item.geom_dmax]
+kind = "engine"
+category = ["accuracy"]
+anchor = "convergence_dmax"
+engine_key = "geomeTRIC convergence_dmax"
+manual = "PySCF 2.13 geomeTRIC 1.0 'convergence_dmax' (driven via pyscf.geomopt)"
+type = "float"
+value = 0.001
+source = "default"
+default = 0.001
+unit = "Å"
+range = [1e-05, 1.0]
+tightens = "down"
+tier = "advanced"
+group = "stage"
+label = "Δx max"
+help = """
+Geometry optimisation stops when no atom moves further than this in a single step (Å) -- geomeTRIC's max-displacement convergence criterion, checked alongside its other thresholds.  Set it too loose and the optimiser stops while the structure is still drifting; too tight and it keeps taking steps that no longer change the geometry.
+"""
+
+[item.geom_drms]
+kind = "engine"
+category = ["accuracy"]
+anchor = "convergence_drms"
+engine_key = "geomeTRIC convergence_drms"
+manual = "PySCF 2.13 geomeTRIC 1.0 'convergence_drms' (driven via pyscf.geomopt)"
+type = "float"
+value = 0.0005
+source = "default"
+default = 0.0005
+unit = "Å"
+range = [1e-05, 1.0]
+tightens = "down"
+tier = "advanced"
+group = "stage"
+label = "Δx RMS"
+help = """
+The optimisation is converged when the root-mean-square (RMS) distance the atoms moved on the last step drops below this, in Å -- one of geomeTRIC's convergence criteria, checked alongside the gradient ones.
+Loosen it for a quick pre-optimisation, tighten it when the structure feeds a frequency job. Too loose and the geometry is declared finished while it is still drifting.
+"""
+
+[item.geom_etol]
+kind = "engine"
+category = ["accuracy"]
+anchor = "convergence_energy"
+engine_key = "geomeTRIC convergence_energy"
+manual = "PySCF 2.13 geomeTRIC 1.0 'convergence_energy' (driven via pyscf.geomopt)"
+type = "float"
+value = 1e-06
+source = "default"
+default = 1e-06
+unit = "Hartree"
+range = [1e-12, 0.01]
+tightens = "down"
+tier = "advanced"
+group = "stage"
+label = "ΔE tol"
+help = """
+How little the energy may change from one optimizer step to the next before geomeTRIC accepts the geometry as converged, in Hartree.
+It is one of geomeTRIC's convergence criteria and they all have to pass in the same step, so this one alone never stops the optimization.
+Set it too loose and you stop while the geometry is still moving; too tight and the optimizer keeps taking steps that no longer change the energy.
+"""
+
+[item.scf_soscf]
+kind = "engine"
+category = ["convergence"]
+refs = ["Bacskay1981"]
+anchor = "mf.newton"
+engine_key = "mf.newton()"
+manual = "PySCF 2.13 pyscf.scf.hf.SCF 'newton()'"
+type = "bool"
+value = false
+source = "default"
+default = false
+tier = "advanced"
+group = "profile"
+label = "Second-order SCF (SOSCF)"
+help = """
+Switch the SCF to a second-order Newton solver, which uses curvature rather than extrapolating from previous iterations.  Slower per iteration and needs more memory, but it converges cases where DIIS oscillates forever (open-shell metals, near-degenerate frontier orbitals).  The usual escalation order is DIIS, then level shift / damping, then SOSCF.
+"""
+
+[item.scf_max_cycle]
+kind = "engine"
+category = ["convergence"]
+anchor = "mf.max_cycle"
+engine_key = "mf.max_cycle"
+manual = "PySCF 2.13 pyscf.scf.hf.SCF 'max_cycle'"
+type = "int"
+value = 100
+source = "default"
+default = 100
+range = [10, 1000]
+tier = "advanced"
+group = "budget"
+label = "Max SCF cycles"
+help = """
+The most SCF cycles PySCF will run for one single-point before giving up.
+
+PySCF's own default is 50; this catalogue starts at 100.  Treat it as a runaway guard, not a target -- the two failure modes are not symmetric.  Too high wastes some CPU on a run that was not going to converge anyway; too low stops a converging SCF at the cap and throws away that geometry step, which then repeats at every step of a relaxation.
+
+A well-behaved closed-shell molecule converges in 10-30.
+"""
+
+[item.scf_init_guess]
+kind = "engine"
+category = ["convergence"]
+refs = ["Lehtola2019"]
+anchor = "mf.init_guess"
+engine_key = "mf.init_guess"
+manual = "PySCF 2.13 pyscf.scf.hf.SCF 'init_guess'"
+type = "enum"
+choices = ["minao", "atom", "1e", "huckel"]
+value = "minao"
+source = "default"
+default = "minao"
+group = "profile"
+label = "Initial guess"
+help = """
+The starting density PySCF builds before the first SCF cycle.  It decides where the SCF starts, and on a hard system that can decide which solution it finds -- or whether it converges at all.
+  minao   -- from atomic densities projected onto a minimal basis.
+  atom    -- from superposed atomic calculations.
+  1e      -- from the one-electron part of the Hamiltonian only, with electron-electron repulsion ignored.
+  huckel  -- from a cheap model Hamiltonian.
+"""
+
+[item.level_shift]
+kind = "engine"
+category = ["convergence"]
+refs = ["Saunders1973"]
+anchor = "mf.level_shift"
+engine_key = "mf.level_shift"
+manual = "PySCF 2.13 pyscf.scf.hf.SCF 'level_shift'"
+type = "float"
+value = 0.0
+source = "default"
+default = 0.0
+unit = "Hartree"
+range = [0.0, 1.0]
+tier = "advanced"
+group = "profile"
+label = "Level shift"
+help = """
+Raises the empty orbitals by this much energy (Hartree) during the SCF, widening the gap so occupied and empty orbitals stop trading places between cycles.
+Use 0 when the SCF converges cleanly; 0.1-0.3 helps a hard one.
+A shift left switched on once the SCF is well behaved just costs extra cycles.
+"""
+
+[item.diis_space]
+kind = "engine"
+category = ["convergence"]
+refs = ["Pulay1980", "Pulay1982"]
+anchor = "mf.diis_space"
+engine_key = "mf.diis_space"
+manual = "PySCF 2.13 pyscf.scf.hf.SCF 'diis_space'"
+type = "int"
+value = 8
+source = "default"
+default = 8
+range = [4, 20]
+tier = "advanced"
+group = "profile"
+label = "DIIS subspace size"
+help = """
+How many previous SCF steps DIIS keeps and extrapolates from when it builds the next guess.
+The default suits most molecules; raise it to 12-20 when the SCF oscillates instead of settling.
+A bigger subspace costs memory and can drag in early steps that no longer describe the current region, which stalls convergence rather than helping it.
+"""
+
+[item.damp]
+kind = "engine"
+category = ["convergence"]
+anchor = "mf.damp"
+engine_key = "mf.damp"
+manual = "PySCF 2.13 pyscf.scf.hf.SCF 'damp'"
+type = "float"
+value = 0.0
+source = "default"
+default = 0.0
+range = [0.0, 0.9]
+tier = "advanced"
+group = "profile"
+label = "SCF damping factor"
+help = """
+Mixes part of the previous cycle's Fock matrix into the current one so the SCF cannot swing past the solution -- Roothaan damping.
+It ships off, which is right while the SCF converges on its own. Try 0.3-0.5 when DIIS alone isn't enough and the energy keeps bouncing between cycles.
+Damping slows every cycle down, so a healthy SCF just takes longer for nothing.
+"""
+
+[item.restart]
+kind = "deck"
+category = ["procedure"]
+engine_key = "(molbuilder: one field, one mechanism per engine -- SIESTA expands it to DM.UseSaveDM / MD.UseSaveXV / MD.UseSaveCG; a PySCF deck reads <JOB>.chk and <JOB>_optimized.xyz.  Not a single engine key on either)"
+manual = "SIESTA 5.4.2 §6.9.5 'Initialization of the density-matrix' + §6.4.4 'Input of structural information from external files' + §7.2.1 'Conjugate-gradients optimization'"
+expands = ["DM.UseSaveDM", "MD.UseSaveXV", "MD.UseSaveCG"]
+type = "enum"
+choices = ["clean", "continue"]
+value = "continue"
+source = "default"
+default = "continue"
+stages = ["relaxation"]
+tier = "advanced"
+group = "staging"
+label = "Start from"
+help = """
+Whether this run starts from the restart files launch copied into its run folder.
+  continue  -- read them (the default). None there is not an error: the engine starts from the deck's own coordinates.
+  clean     -- read none and start over from the deck's own coordinates; launch copies none into its run folder.
+Which files that means is the engine's own: SIESTA reads .XV / .DM / .CG, PySCF reads <JOB>_optimized.xyz and <JOB>.chk.
+Continuing is the default because a run you launch from an earlier one is a run you started after looking at that result. Every run has a folder of its own, which never holds an earlier run's files: nothing an earlier run wrote is overwritten.
+"""
+
+[item.verbose_comments]
+kind = "produce"
+category = ["procedure"]
+engine_key = "(molbuilder: the comments written into the deck)"
+type = "bool"
+value = true
+source = "default"
+default = true
+group = "output"
+label = "Verbose inline comments"
+help = """
+Emit inline tuning hints and a Troubleshooting block in the generated script, in whatever comment syntax that engine uses.  Turn it off for a bare deck -- only the comments go, nothing the engine reads.
+"""
+
+[item.write_molwatch_log]
+kind = "produce"
+category = ["procedure"]
+engine_key = "(molbuilder: writes <basename>.molwatch.log for the live viewer)"
+type = "bool"
+value = true
+source = "default"
+default = true
+group = "output"
+label = "Write the trajectory log the live viewer reads"
+help = """
+Write <job>.molwatch.log alongside the run: per-step coordinates, energy and forces, in one additive file the Results tab reads.  It exists so a trajectory can be followed while the engine is still running; with it off, nothing can be seen until the job finishes.
+"""
+
+[item.verbose]
+kind = "engine"
+category = ["procedure"]
+anchor = "mol.verbose"
+engine_key = "mol.verbose"
+manual = "PySCF 2.13 pyscf.gto.mole.MoleBase 'verbose'"
+type = "int"
+value = 4
+source = "default"
+default = 4
+range = [0, 9]
+tier = "advanced"
+group = "output"
+label = "PySCF verbose"
+help = """
+How much PySCF writes to the log: 0 silent, 3 note, 4 info, 5 debug.
+PySCF's own default is 3; this catalogue starts at 4, because level 4 is where the per-cycle SCF convergence table appears -- and that table is what makes a run that failed diagnosable from the log alone, without repeating it.
+"""
+
+[item.chkfile]
+kind = "engine"
+category = ["procedure"]
+anchor = "mf.chkfile"
+engine_key = "mf.chkfile = '<path>'"
+manual = "PySCF 2.13 pyscf.scf.hf.SCF 'chkfile'"
+type = "bool"
+value = true
+source = "default"
+default = true
+group = "output"
+label = "Write checkpoint (.chk)"
+help = """
+Write <job>.chk, a checkpoint file holding the density matrix (DM), the molecule (mol) and the energies, so a later run can restart from it instead of from a bare guess.
+Leave it on unless disk space is tight. Without it, a job that dies mid-SCF or a follow-up calculation has nothing to pick up from and starts cold.
+"""
+
+[item.log_file]
+kind = "engine"
+category = ["procedure"]
+anchor = "output"
+engine_key = "gto.M(output='<job>_<stage>.log')"
+manual = "PySCF 2.13 gto.M 'output' (the constructor argument; assigning mol.stdout by hand bypasses PySCF's own open/close and is the pattern the deck deliberately avoids)"
+type = "bool"
+value = true
+source = "default"
+default = true
+group = "output"
+label = "Write PySCF log"
+help = """
+Write PySCF's own text log to <job>.log beside the run.  It carries the SCF iteration history, timings and warnings, so it is the first thing to read when a job converges badly or fails; with it off there is nothing to diagnose from.
+"""
+
+[item.save_optimized_xyz]
+kind = "produce"
+category = ["procedure"]
+engine_key = "(molbuilder: writes <job>_optimized.xyz after the relaxation)"
+type = "bool"
+value = true
+source = "default"
+default = true
+group = "output"
+label = "Save the optimised geometry"
+help = """
+Snapshot the relaxed geometry into its own file, <job>_optimized.xyz, when the optimization finishes.
+It is also the file one stage of a ladder hands the next as its starting geometry, so turning it off leaves the following stage nothing to pick up.
+"""
+
+[item.save_initial_xyz]
+kind = "produce"
+category = ["procedure"]
+engine_key = "(molbuilder: writes <job>_initial.xyz before the relaxation)"
+type = "bool"
+value = true
+source = "default"
+default = true
+group = "output"
+label = "Save the input geometry"
+help = """
+Write the geometry exactly as it entered the run to <job>_initial.xyz, before anything moves it.  It is what you compare the final structure against, and once the optimiser has overwritten the coordinates it is the only record of what you actually fed in.
+"""
+
+[item.write_trajectory]
+kind = "produce"
+category = ["procedure"]
+engine_key = "(molbuilder: one .xyz per step, from the optimizer)"
+type = "bool"
+value = true
+source = "default"
+default = true
+group = "output"
+label = "Write the optimisation trajectory"
+help = """
+Stream geomeTRIC's geometries to <job>_geom_optim.xyz as the optimisation runs, one frame per step, so molwatch can watch it live instead of waiting for the final structure.
+Turn it off only if you do not want the extra file.
+"""
+
+[item.temperature_K]
+kind = "deck"
+category = ["procedure"]
+engine_key = "(molbuilder: the thermochemistry's temperature -- PySCF's thermo.thermo(temperature=) for a free molecule, the harmonic vibrational sums otherwise and in SIESTA's finish)"
+manual = "PySCF 2.13 pyscf.hessian.thermo 'thermo(temperature=)'"
+expands = ["the thermochemistry's temperature"]
+type = "float"
+value = 300.0
+source = "person"
+default = 298.15
+unit = "K"
+range = [1.0, 5000.0]
+above = { value = 0, why = "PySCF's ideal-gas thermochemistry divides by kT and takes logarithms of kT/P (pyscf/hessian/thermo.py), so 0 writes inf and nan; what 0 K would leave, the zero-point energy, every record carries at any temperature" }
+tier = "advanced"
+group = "profile"
+label = "Thermochemistry temperature"
+help = """
+The temperature the thermochemistry is evaluated at.  The standard value is 298.15 K.
+Both engines: on PySCF with nothing held it is the full rigid-rotor harmonic-oscillator (RRHO) answer of thermo.thermo(); with atoms held, and on every SIESTA run, it is the harmonic VIBRATIONAL part alone -- the zero-point energy, the thermal vibrational energy and entropy, and their free energy.
+It sets the headline for the thermochemistry block; the viewer's curves run over their own temperature grid, which passes through this temperature.
+It starts at 1 K: near absolute zero every sum is the zero-point energy, and the free molecule's translational entropy has no value at 0 K itself.
+"""
+
+[item.pressure_atm]
+kind = "engine"
+category = ["procedure"]
+anchor = "thermo.thermo"
+engine_key = "thermo.thermo(pressure=...)"
+manual = "PySCF 2.13 pyscf.hessian.thermo 'thermo(pressure=)'"
+type = "float"
+value = 1.0
+source = "default"
+default = 1.0
+unit = "atm"
+range = [1e-06, 1000.0]
+above = { value = 0, why = "PySCF's ideal-gas entropy takes a logarithm of kT/P (pyscf/hessian/thermo.py), so 0 writes inf" }
+tier = "advanced"
+group = "profile"
+label = "Thermochemistry pressure"
+help = """
+The pressure of the gas-phase translational term of the full rigid-rotor harmonic-oscillator (RRHO) thermochemistry -- PySCF with no atom held.  The standard value is 1 atm.
+Nothing else takes it: with atoms held the thermochemistry is the vibrational part alone, which no pressure enters, and the result records the pressure as not used (null).  A SIESTA vibration does not offer it for the same reason.
+"""
+
+[item.already_relaxed]
+kind = "deck"
+category = ["procedure"]
+engine_key = "(molbuilder: no engine keyword -- the ladder or the deck decides)"
+expands = ["the relaxation before the force constants"]
+type = "bool"
+value = false
+source = "default"
+default = false
+tier = "basic"
+group = "profile"
+label = "Structure is already relaxed"
+help = """
+Is this structure already relaxed at the level of theory about to run?  Your call, and explicit: nothing is assumed either way.
+UNTICKED (the default): the calculation relaxes the free atoms first, to the convergence settings in this form -- recommended tight, a largest remaining force of about 0.01 eV/A -- and then takes the second derivatives at the relaxed geometry.  On PySCF that is the script's first phase; on SIESTA it is the run's relax call, before its force-constant call, which starts from the relaxed geometry.
+TICKED: nothing is relaxed.  If the structure is NOT relaxed at this level of theory the frequencies will be off -- an unrelaxed H2 bond gave 3358 cm-1 where the relaxed one gives 3022 (a tenth) -- so the tool measures the forces at the starting geometry and warns with the number when they exceed the force tolerance in this form.  It never refuses: the statement is yours to make.
+A structure exported from a finished relaxation at the same level of theory is the case this box is for; anything drawn, edited or relaxed elsewhere should be left unticked.
+"""
+
+[item.compute_raman]
+kind = "deck"
+category = ["procedure"]
+engine_key = "(molbuilder: PySCF's polarizability sweep; SIESTA's optical phase)"
+expands = ["PySCF: the finite-difference polarizability loop, every mode at once", "SIESTA: the optical phase -- an optical calculation at the equilibrium and at +/-dQ along each mode Raman for picks"]
+type = "bool"
+value = true
+source = "person"
+default = false
+tier = "basic"
+group = "profile"
+label = "Compute Raman intensities"
+help = """
+Compute how strongly each mode scatters laser light in a Raman experiment -- from how much the molecule's polarizability changes as the mode vibrates.  Off unless you turn it on, on both engines: it is the expensive result.
+
+PySCF: the polarizability at small pushes of every free atom along x, y and z, and once at the equilibrium -- 6 extra SCFs per free atom and one more, each with a response calculation, the checks saying how many before the run -- which gives every mode at once.  It also makes the infrared free, read at the same pushes.
+SIESTA: SIESTA's optical calculation at the equilibrium and at a small push forward and back along each mode Raman for picks -- 1 + 2 x (modes) single points; prep states the count before you launch.  The strength itself is worked out when you open the result, at the laser wavelength you type.
+"""
+
+[item.raman_modes]
+kind = "deck"
+category = ["procedure"]
+engine_key = "(molbuilder: which modes get Raman)"
+expands = ["SIESTA: the modes the optical phase runs for (select_modes)", "PySCF: nothing -- its sweep gives every mode"]
+type = "enum"
+choices = ["all", "range"]
+value = "all"
+source = "person"
+default = "all"
+tier = "basic"
+group = "profile"
+label = "Raman for"
+help = """
+Which modes get Raman, decided before the run:
+  All modes                   -- every mode (the default).
+  Modes in a frequency range  -- only the modes whose frequency lies between Min and Max below (cm-1); either may be left blank.
+A range is the one choice that can be made before any calculation, from chemistry: C-H stretches sit at about 2800-3200 cm-1, and a lower limit of about 300 cm-1 leaves out a gold junction's many slow modes.
+SIESTA runs two optical calculations per mode picked, so a range is how to spend less.  PySCF computes every mode at once from its sweep, so there a range narrows nothing -- the checks say so.
+"""
+
+[item.raman_freq_min_cm1]
+kind = "deck"
+category = ["procedure"]
+engine_key = "(molbuilder: the Raman range's lower end)"
+expands = ["SIESTA: the lower end of the range Raman is computed for"]
+type = "float"
+source = "default"
+optional = true
+unit = "cm⁻¹"
+tier = "basic"
+group = "profile"
+label = "Raman from"
+null_label = "(no lower end)"
+not_set = "no lower end: every mode up to Max is kept"
+help = """
+The lowest frequency, in cm-1, of the modes Raman is computed for under "Modes in a frequency range".  Blank: no lower end.
+"""
+
+[item.raman_freq_max_cm1]
+kind = "deck"
+category = ["procedure"]
+engine_key = "(molbuilder: the Raman range's upper end)"
+expands = ["SIESTA: the upper end of the range Raman is computed for"]
+type = "float"
+source = "default"
+optional = true
+unit = "cm⁻¹"
+tier = "basic"
+group = "profile"
+label = "Raman up to"
+null_label = "(no upper end)"
+not_set = "no upper end: every mode from Min up is kept"
+help = """
+The highest frequency, in cm-1, of the modes Raman is computed for under "Modes in a frequency range".  Blank: no upper end.
+"""
+
+[item.compute_ir]
+kind = "deck"
+category = ["procedure"]
+engine_key = "(molbuilder: PySCF's dipole derivative; SIESTA's charges at every force-constant step)"
+expands = ["PySCF: analytic dipole derivatives (or a finite-difference dipole loop)", "SIESTA: Charge.Hirshfeld and Charge.Voronoi at every force-constant step"]
+type = "bool"
+value = true
+source = "person"
+default = true
+tier = "basic"
+group = "profile"
+label = "Compute IR intensities"
+help = """
+Compute how strongly each mode absorbs infrared light (km/mol) -- from how much the dipole changes as the mode vibrates, which is what makes a band bright or dark.  On by default on both engines: it is the cheap result.
+
+PySCF: with no atom held, the dipole derivative from the response the Hessian already solves -- about +14% on the Hessian with Raman off, free with Raman on, which reads it at its own pushes.  With atoms held it is the dipole at small pushes of each free atom -- 6 extra whole-system SCFs per free atom with Raman off; the checks say how many before the run.  If the env lacks `pyscf.prop.infrared` (never released to PyPI -- `envs doctor` reports it and `envs repair --include-optional` installs it), the deck finite-differences the dipole instead: same intensities, 6N extra SCFs.  Which route ran is recorded in the results.  The analytic route reproduces Q-Chem's published NH3 intensities to 0.02 km/mol.
+SIESTA: every atom's Hirshfeld and Voronoi charge at every force-constant step (Charge.Hirshfeld, Charge.Voronoi) -- a grid integration per step, no extra SCF.  The infrared of the free atoms -- the ones the vibration moves -- is worked out from them when you open the result, for the light's direction and the charges you pick.
+"""
+
+[item.probe_temperature_K]
+kind = "deck"
+category = ["procedure"]
+engine_key = "(molbuilder: the temperature of the thermal state whose nodes the probe computes at)"
+expands = ["the probe's thermal state"]
+type = "float"
+value = 300.0
+source = "person"
+default = 298.15
+unit = "K"
+range = [0.0, 5000.0]
+tier = "basic"
+group = "stage"
+label = "Probe temperature"
+help = """
+The temperature of each mode's thermal state the probe computes at.  Every selected mode gets an SCF at the nodes of that state's bell curve -- with three nodes, at 0 and at plus and minus the square root of 3 times its spread -- so each mode is pushed by its own spread at this temperature, a stiff mode a little and a soft one far.  The record keeps each level's energy at every node and its average over the state; the slope, the coupling and the mode's harmonicity are worked out from them when the result is read, and can be re-weighted to another temperature there.
+0 K is the zero-point motion alone.  The standard temperature is 298.15 K.
+The probe suits modes stiff against the temperature: a soft mode's outer nodes push its atoms far along a straight line, which the run says (the largest atom move at the outer nodes), and its harmonicity reads well above 1.
+"""
+
+[item.es_mode_selection]
+kind = "deck"
+category = ["procedure"]
+engine_key = "(molbuilder: which modes get an electronic-structure probe)"
+expands = ["per-mode displaced-SCF loop"]
+type = "enum"
+choices = ["skip", "all", "explicit"]
+value = "all"
+source = "person"
+default = "skip"
+tier = "basic"
+group = "profile"
+label = "Mode selection"
+help = """
+Which vibrational modes get the displaced-geometry orbital-energy probe -- a look at the orbital energies with the molecule pushed along a mode.
+  skip      -- don't run this step at all; you get a spectrum but no per-mode HOMO/LUMO data.  Use this for first-pass exploration.
+  all       -- every mode inside the frequency window.
+  explicit  -- you list specific mode numbers.
+Each chosen mode costs an SCF at every node of the probe but the middle one, the equilibrium -- two at the default three -- so this is the most expensive part of the run and its cost scales linearly with how many modes you pick; the frequency window is the cost control.
+It is not tied to Raman, which has its own choice of modes ("Raman for").  The probe is PySCF's: on SIESTA the electrons' response along a mode is the projected density of states at displaced structures, planned.
+"""
+
+[item.es_explicit_indices]
+kind = "deck"
+category = ["procedure"]
+engine_key = "(molbuilder: the modes, when you name them)"
+expands = ["per-mode displaced-SCF loop"]
+type = "str"
+value = ""
+source = "default"
+default = ""
+tier = "advanced"
+group = "profile"
+label = "Explicit modes"
+help = """
+Which vibrational modes get orbital-energy data, as a comma-separated list of 1-based mode numbers, e.g. "3, 7, 12". Ranges work too: "3-7, 12". There is one string format and no aliases, parsed at the emitter.
+Only read when selector = explicit.
+Usual workflow: run with selector = skip first, look at the spectrum, then re-run with selector = explicit and the modes you care about.
+"""
+
+[item.freq_min_cm1]
+kind = "deck"
+category = ["procedure"]
+engine_key = "(molbuilder: which modes are probed, by frequency)"
+expands = ["per-mode displaced-SCF loop"]
+type = "float"
+source = "default"
+optional = true
+unit = "cm⁻¹"
+tier = "advanced"
+group = "profile"
+label = "Probe modes from"
+null_label = "(no lower end)"
+not_set = "no lower end: every mode is kept"
+help = """
+Restrict the orbital-energy data to modes at or above this frequency.  Useful for skipping low-frequency rocking and librational modes, which are often noisy and rarely matter for transport.  Ignored when Mode selection is explicit.
+Caveat: a window can skip a mode whose electron-phonon coupling is strong but whose frequency falls outside it ([Galperin2007]).
+"""
+
+[item.freq_max_cm1]
+kind = "deck"
+category = ["procedure"]
+engine_key = "(molbuilder: which modes are probed, by frequency)"
+expands = ["per-mode displaced-SCF loop"]
+type = "float"
+source = "default"
+optional = true
+unit = "cm⁻¹"
+tier = "advanced"
+group = "profile"
+label = "Probe modes up to"
+null_label = "(no upper end)"
+not_set = "no upper end: every mode is kept"
+help = """
+Restrict the orbital-energy data to modes at or below this frequency.  Combine it with Probe modes from to target a specific spectral window, for example 2800-3200 cm^-1 for C-H stretches.  Ignored when Mode selection is explicit.
+"""
+
+[item.es_n_homo_below]
+kind = "deck"
+category = ["procedure"]
+engine_key = "(molbuilder: how many orbitals each probe saves)"
+expands = ["orbital-window record"]
+type = "int"
+value = 5
+source = "default"
+default = 5
+range = [0, 50]
+tier = "advanced"
+group = "output"
+label = "Orbitals below HOMO to save"
+help = """
+How many orbitals below the HOMO -- the highest occupied orbital -- to record at each displaced geometry.  Five is enough to study HOMO/LUMO behaviour for transport; raise it to see a richer slice of the orbital landscape, for example for density-of-states plots.  It changes the size of the record, not the cost of the run.
+"""
+
+[item.es_n_lumo_above]
+kind = "deck"
+category = ["procedure"]
+engine_key = "(molbuilder: how many orbitals each probe saves)"
+expands = ["orbital-window record"]
+type = "int"
+value = 5
+source = "default"
+default = 5
+range = [0, 50]
+tier = "advanced"
+group = "output"
+label = "Orbitals above LUMO to save"
+help = """
+How many orbitals above the LUMO -- the lowest empty orbital -- to record at each displaced geometry, the LUMO itself included beside them.  Five matches the HOMO setting, for a symmetric window around the gap: the HOMO and five below it, the LUMO and five above it.  It changes the size of the record, not the cost of the run.
+"""
+
+[item.geom_max_steps]
+kind = "engine"
+category = ["procedure"]
+anchor = "maxsteps"
+engine_key = "geomeTRIC maxsteps"
+manual = "PySCF 2.13 geomeTRIC 1.0 'maxsteps' (driven via pyscf.geomopt)"
+type = "int"
+value = 100
+source = "default"
+default = 100
+range = [1, 10000]
+tier = "advanced"
+group = "stage"
+label = "Max steps"
+help = """
+The most geometry iterations geomeTRIC may run in this stage before it stops.
+It is a runaway guard, not a target: a well-behaved optimisation finishes well inside it. Hitting the cap is not the end of the job by itself -- what happens next is decided by on_nonconvergence.
+"""
+
+[item.on_nonconvergence]
+kind = "produce"
+category = ["procedure"]
+engine_key = "(molbuilder: what a stage does when its steps run out)"
+type = "enum"
+choices = ["proceed", "continue", "halt"]
+value = "halt"
+source = "default"
+default = "halt"
+tier = "advanced"
+group = "stage"
+label = "If the step cap runs out"
+help = """
+What this deck does when geomeTRIC reports its 5 criteria unmet at max_steps -- the deck asks geomeTRIC, it never assumes convergence:
+  proceed  -- keep the geometry reached, say so, and let the next stage start from it; the record's verdict is the force left at that geometry, which can pass while geomeTRIC's other criteria did not.
+  continue -- re-enter from the geometry reached, up to geom_continue_retries more batches of max_steps; still short, stop as halt does.
+  halt     -- stop the run before the relaxed geometry is written, rather than hand on a geometry nobody accepted.
+Every step's SCF must converge under all three: a gradient from an unconverged SCF is not a force, so an SCF that fails at a step stops the run whatever this says.
+This is THIS stage's answer: a ladder is N decks and N jobs, so each deck carries its own policy and none of them can see the others.
+"""
+
+[item.geom_continue_retries]
+kind = "produce"
+category = ["procedure"]
+engine_key = "(molbuilder: how many times a stage continues from the geometry reached)"
+type = "int"
+value = 1
+source = "default"
+default = 1
+range = [0, 5]
+tier = "advanced"
+group = "stage"
+label = "Continue retries"
+help = """
+When geomeTRIC reports its criteria unmet at its step cap, this is how many further max_steps batches the job may spend -- each re-entering from the geometry the last one reached -- before it stops as halt does. Only meaningful when on_nonconvergence='continue'.
+Total step budget = max_steps * (1 + geom_continue_retries).
+These re-entries are geomeTRIC's own loop inside one start of the job: a run is one start, and a SIESTA relaxation out of steps is continued by launching its stage again.
+"""

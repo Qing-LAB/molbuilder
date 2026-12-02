@@ -7,7 +7,7 @@ points writes nothing.
 PREVENTS: a result that cannot be written because one part of a value is
 missing -- a probe's failed node, its row of orbital energies and its
 orbitals' partners ``null``; a window orbital whose partner lies outside the
-window; an orbital with no mark (`engines/vibration.md` § 6.11 § 4) -- or a
+window; an orbital with no mark (`engines/vibration.md` § 6.11, part 4) -- or a
 gap written as a number a reader takes for a value; and a vibration that
 removed no whole-body motion (three held atoms not on a line, a held atom in
 a cell repeating along two or three axes, `engines/vibration.md` § 1.2),

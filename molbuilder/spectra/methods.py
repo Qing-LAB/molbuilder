@@ -248,7 +248,7 @@ def with_infrared_view(methods_md: str, view: Mapping[str, Any]) -> str:
 
 def raman_view_sentence(view: Mapping[str, Any]) -> str:
     """The sentence naming the Raman a page shows of a SIESTA result
-    (`engines/vibration.md` § 5.11 § 10): the route, the light's direction,
+    (`engines/vibration.md` § 5.11, part 10): the route, the light's direction,
     the step each mode was pushed by, the laser, the width, that the
     dielectric function is of independent states with no local field
     (`science/vibrational-optical-response.md` § 3.3), and the cut each
@@ -295,8 +295,8 @@ def frequency_range_words(freq_min_cm1, freq_max_cm1) -> str:
 def siesta_raman_sentence(raman_route: str, raman=None, *,
                           imaginary_modes: Sequence[int]) -> str:
     """The Methods paragraph's Raman sentence on SIESTA's route, by the
-    route the run took and what it asked (`engines/vibration.md` § 5.11
-    § 8): its optical calls planned -- the strengths derived on request at
+    route the run took and what it asked (`engines/vibration.md` § 5.11,
+    part 8): its optical calls planned -- the strengths derived on request at
     a laser, the step they were pushed by, naming ``imaginary_modes``, the
     picked modes its rule could not take
     (`vibration.modes_the_step_could_not_take`); Raman asked (``raman``, the
@@ -518,8 +518,9 @@ _COUNT_WORDS = {3: "three", 5: "five", 7: "seven"}
 
 def _paragraph_electronic_structure(cfg: "VibrationConfigView") -> str:
     """Second Methods paragraph: per-mode SCFs at the nodes of each mode's
-    thermal state (`engines/vibration.md` § 4.10, § 6.11 § 4).  Only emitted
-    when ``cfg.es_mode_selection != "skip"`` -- the L4 step is opt-in."""
+    thermal state (`engines/vibration.md` § 4.10, § 6.11, part 4).  Only
+    emitted when ``cfg.es_mode_selection != "skip"`` -- the L4 step is
+    opt-in."""
     nodes = int(cfg.probe_nodes)
     temperature = float(cfg.probe_temperature_K)
     n_below = cfg.es_n_homo_below

@@ -543,8 +543,8 @@ it.
 `notebooks/examples/` (their one rule,
 [`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.6): the
 tab opens them there — Lab's file browser starts at the projects root, its
-`root_dir` (§ 4.3) — each on this env's kernel: the motion toolkit's on a
-vibration run molbuilder carries
+`root_dir` (§ 4.3) — each on this env's kernel: the vibration module's,
+worked on the two vibration runs molbuilder carries
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6.1),
 transport's by hand on a model chain and on a transport calculation of the
 person's ([`engines/transport.md`](?doc=engines/transport.md), *The script,

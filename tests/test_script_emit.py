@@ -214,7 +214,7 @@ PASTED = ["a\u2028b", "c\u2029d", "e\u0085f"]
 
 @pytest.mark.parametrize("text", PASTED)
 def test_a_pasted_note_reads_back_from_the_deck(text):
-    """`engines/vibration.md` § 6.10.1: the result's structure keeps the
+    """`engines/vibration.md` § 6.10, part 1: the result's structure keeps the
     title and the notes as the run was given them -- read back from the
     deck's `vibration` block.
 

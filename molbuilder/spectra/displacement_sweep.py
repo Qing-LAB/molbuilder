@@ -41,7 +41,7 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 
 #: How far one atom may sit from the reference stage's for the two to be
-#: one geometry (`engines/vibration.md` § 6.10.3).
+#: one geometry (`engines/vibration.md` § 6.10, part 3).
 SAME_GEOMETRY_ANG = 1e-6
 
 
@@ -176,7 +176,7 @@ def collect_sweep(calc, *,
         home = stage_home(base, task, name)
         # THE RUN'S OWN RESULT, at its root, through the one door for a
         # stage's result (`materialize.newest_on_label`): a run of points'
-        # root (`engines/vibration.md` § 5.11 § 2).
+        # root (`engines/vibration.md` § 5.11, part 2).
         attempt, spectrum = newest_on_label(home.dir, ROLE_SPECTRA)
         if attempt is None:
             # NOT PREPARED, in the ready door's words: ready, and what it
@@ -189,7 +189,7 @@ def collect_sweep(calc, *,
         if spectrum is None:
             # THE RUN'S STATE, through the one door for any stage's run --
             # a run of points by its points (`continuation.stage_run_state`,
-            # `engines/vibration.md` § 5.11 § 7).
+            # `engines/vibration.md` § 5.11, part 7).
             state, detail = stage_run_state(calc, name, attempt)
             entry = {"stage": name, "attempt": rel(attempt),
                      "state": state, "detail": detail}
@@ -261,9 +261,9 @@ def collect_sweep(calc, *,
                 f"{list(res.free_atom_idxs)}): not one calculation's sweep")
         # ONE GEOMETRY, or the comparison is not a displacement's: each
         # result states the geometry its force constants were taken at
-        # (`engines/vibration.md` § 6.10.3) -- a later stage takes the first
-        # stage's relaxation over (§ 5.9), but one launched cold relaxed on
-        # its own, and one that took it before the first stage relaxed
+        # (`engines/vibration.md` § 6.10, part 3) -- a later stage takes the
+        # first stage's relaxation over (§ 5.9), but one launched cold relaxed
+        # on its own, and one that took it before the first stage relaxed
         # again holds the older one -- so two relaxations would be reported
         # as the displacement's effect.  Every atom within SAME_GEOMETRY_ANG
         # of the reference's: one geometry agrees exactly, and the

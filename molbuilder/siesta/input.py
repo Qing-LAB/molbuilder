@@ -561,7 +561,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
     ``launch task <stage>`` would launch a different job (plan § 5w K12).
 
     ``part`` is which phase of a vibration run the deck is
-    (`siesta.vibration_phases.PHASES`, `engines/vibration.md` § 5.11 § 4):
+    (`siesta.vibration_phases.PHASES`, `engines/vibration.md` § 5.11, part 4):
     ``relax`` -- the optimisation layout under the vibration's catalogue;
     ``fc`` -- the force-constant run; ``optical`` -- a single point with the
     optical calculation.  A vibration deck is one of the three; every other
@@ -570,8 +570,8 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
     (`spectra.siesta_vibration.vibration_record`): placed in the record as
     given and never read here, because only `prep` holds its facts
     (§ 5.3).  Every vibration deck names the bundle that runs its phase's
-    Python steps and finishes the run (`DeckSpec.finish`, § 5.5, § 5.11
-    § 3).
+    Python steps and finishes the run (`DeckSpec.finish`, § 5.5, § 5.11,
+    part 3).
 
     ``state`` is a transport calculation's electronic state, which `prep`
     resolves ONCE on the whole junction and hands to every rung
@@ -641,7 +641,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
     _kind(calculation).on("siesta")
     # THE VIBRATION KIND on this engine is one run of points, each phase's
     # deck a PART of the kind (`siesta/vibration_deck.py`, `engines/
-    # vibration.md` § 5.11 § 4): the relaxation, the optimisation layout;
+    # vibration.md` § 5.11, part 4): the relaxation, the optimisation layout;
     # the force-constant run, the optimisation deck's sections minus the
     # geometry section plus the FC block; the optical single point.  A
     # render argument, like the stage token -- the seam stays one per
@@ -770,7 +770,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
     # (`kmesh.mesh_for`, `engines/siesta.md` § 6.1).
     from .. import kmesh as _kmesh
     _mesh = _kmesh.mesh_for(cfg, struct.axis_kind, kind=calculation)
-    # WHAT THE PART DERIVES (`engines/vibration.md` § 5.11 § 4): the
+    # WHAT THE PART DERIVES (`engines/vibration.md` § 5.11, part 4): the
     # relaxation the geometry loop's keywords, as an optimisation; the
     # force constants their range; the optical call its light and its mesh.
     _derived: dict = {**_spin_facts(state),
@@ -778,7 +778,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
                       "k_mesh": _mesh}
     if _vibration:
         # THE COORDINATES IN A FILE BESIDE THE DECK (`engines/vibration.md`
-        # § 5.11 § 4): the rows the deck would hold, which it reads with
+        # § 5.11, part 4): the rows the deck would hold, which it reads with
         # `%block AtomicCoordinatesAndAtomicSpecies < coordinates.fdf` --
         # prep writes the file (`jobset.rung.Rung.beside`), a call's own python
         # its own.
@@ -888,7 +888,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
         # run is finished by the bundle that derives the modes, and the
         # force-constant deck carries what that finish reads; every phase's
         # deck names the bundle, whose steps plan and record its call
-        # (`engines/vibration.md` § 5.3, 5.5, 5.11 § 3).
+        # (`engines/vibration.md` § 5.3, § 5.5, § 5.11, part 3).
         vibration=(vibration if _vibration else None),
         finish=(VIBRATION_BUNDLE if _vibration else None),
     )
@@ -1092,7 +1092,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
         out.append("# --- Atomic coordinates ---")
         if _vibration:
             # A VIBRATION CALL READS ITS COORDINATES FROM THE FILE BESIDE
-            # THE DECK (`engines/vibration.md` § 5.11 § 4; libfdf's own
+            # THE DECK (`engines/vibration.md` § 5.11, part 4; libfdf's own
             # include): the structure's as prep wrote them, a call's own
             # where its python wrote them (the relaxed geometry, a displaced
             # frame) -- one deck for every call of a phase.
@@ -1204,7 +1204,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
         if _vibration and part != _vib_deck.RELAX_PART:
             # A force-constant call's and an optical call's start state is
             # the KIND's, not the description's: the density is read -- the
-            # seed the walk copied in (`engines/vibration.md` § 5.11 § 3)
+            # seed the walk copied in (`engines/vibration.md` § 5.11, part 3)
             # -- the geometry never is, because a force-constant run leaves
             # its last displacement in .XV (`vibration_deck.
             # start_state_lines` says why, measured) and every call's

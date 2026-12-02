@@ -113,7 +113,7 @@ definition = "a point of the broadened curve, in cm-1"
 [xs.mode_coordinate_amu12_ang]
 units = "amu^1/2 angstrom"
 long_name = "the node's coordinate along the mode"
-definition = "each node of the mode's state the electronic-structure probe ran at, ascending (q_amu12_ang, engines/vibration.md 6.11 4)"
+definition = "each node of the mode's state the electronic-structure probe ran at, ascending (q_amu12_ang, engines/vibration.md § 6.11, part 4)"
 
 [xs.temperature_k]
 of = "molbuilder.spectra.datafile:GRID_VARS"

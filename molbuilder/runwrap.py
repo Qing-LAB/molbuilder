@@ -273,7 +273,7 @@ def _monitor_block(names, notify_on_scf: bool,
         # THE POLICY, in the environment too, for a run of points' own
         # python to send the run's events with -- its start, milestones,
         # failed parts and finish (`mb_monitor.pyz notify`,
-        # `engines/vibration.md` § 5.11 § 7a) -- the same two answers the
+        # `engines/vibration.md` § 5.11, part 7a) -- the same two answers the
         # flags below carry.
         + ("" if notify_channels is None
            else f'export {NOTIFY_CHANNELS_VAR}="{",".join(notify_channels)}"\n')
@@ -2967,7 +2967,7 @@ def render_run_wrapper(script_path: Path, *,
         + _point_block(names, POINT_STARTED, point, finish, script_name)
         # THE RECORD OF WHAT THE ENGINE WILL READ, once every step before
         # it has written what it reads -- a call's plan step its
-        # coordinates (`engines/vibration.md` § 5.11 § 4) -- for a deck
+        # coordinates (`engines/vibration.md` § 5.11, part 4) -- for a deck
         # whose settings are keywords; a script deck writes its own from
         # inside itself, where it can read its objects back.
         + (_effective_parameters_block(
@@ -3420,7 +3420,7 @@ def member_source(name: str, members_: Dict[str, str]) -> str:
 
 
 # Every file that travels beside each call of a SIESTA vibration for its
-# steps and its FINISH (`engines/vibration.md` § 5.11 § 3), gathered from
+# steps and its FINISH (`engines/vibration.md` § 5.11, part 3), gathered from
 # its starting module by the one closure (its row in :data:`BUNDLES`): the SIESTA route (`spectra.siesta_vibration`, whose
 # ``main`` the bundle runs), the engine-neutral analysis and its math, the
 # result's class, its activity classes and its one writer, the Methods
@@ -3447,7 +3447,7 @@ def member_source(name: str, members_: Dict[str, str]) -> str:
 #: steps run in their place (the kind table's ``steps``,
 #: `execution/runs-of-points.md` § 1.2): before a call's engine, after it,
 #: and the run's finish once no call is left, which writes the result at
-#: the run's root (`engines/vibration.md` § 5.11 § 3).  Every phase's deck
+#: the run's root (`engines/vibration.md` § 5.11, part 3).  Every phase's deck
 #: names it (`DeckSpec.finish`), `prep` copies that onto the job
 #: (`Job.finish`) and writes it beside each phase's run script, and every
 #: call is brought a copy.

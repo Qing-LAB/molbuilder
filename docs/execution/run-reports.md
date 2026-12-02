@@ -370,7 +370,7 @@ A run directory's own states are [`running-a-job.md`](?doc=execution/running-a-j
 says `pending` or `queued`: a monitor exists only while its run runs.
 
 **A run of points reports as one run** — a SIESTA vibration's calls
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 7a) and a transport sweep's points, frames × voltages
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 7a) and a transport sweep's points, frames × voltages
 ([`engines/transport.md`](?doc=engines/transport.md) § 2a.11). Two kinds of sender share its events:
 
 - **Each point's member monitor.** Each point's run script starts its own monitor as a **member** (`--member`),
@@ -650,7 +650,7 @@ largest force against its tolerance (§ 2.2), a round's outcome, a part that fai
 its count and pace, in the periodic report (§ 2.8).
 
 **Which runs.** A run of points that reports as one run (§ 2.4): a SIESTA vibration's calls
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 7a), and a transport sweep's points — a device or a
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 7a), and a transport sweep's points — a device or a
 transmission run of frames × voltages ([`engines/transport.md`](?doc=engines/transport.md) § 2a.11). A transport
 calculation's single runs — the seed, each lead — report alone, their `start` and `finish` their whole report.
 
@@ -696,7 +696,7 @@ and why — *&lt;words&gt;: failed -- &lt;why&gt;*, *&lt;words&gt;: not done -- 
   the weights and each point's grid come from the index.
 
 A relaxation is done whether or not it converged (done is finished for it,
-[`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 5), so the force constants run after it either way.
+[`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 5), so the force constants run after it either way.
 The milestone says which it was; what to do about it is the person's.
 
 **What a part's failure says**: the point, by its words (`Call.words`, `transport.stages.Point.words`), and why

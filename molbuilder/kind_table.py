@@ -103,17 +103,30 @@ REUSE_DOORS = ("decide", "copy_in", "takes_over", "take_into",
 #: `molbuilder describe`: the describe itself, what it does not take, and
 #: its refusal.
 DESCRIBE_DOORS = ("describe", "not_taken", "NotDescribed")
-#: THE DOORS AN ``export`` PART PROVIDES, asked by `jobset export` and the
-#: page's one export route: the export itself and the name it writes --
-#: what it asks beyond the form is the kind's declared data, its
-#: ``export_asks`` (`model/datafiles.md` § 5a).
+#: THE DOORS AN ``export`` PART PROVIDES, asked by the one composition
+#: every way to an export takes (`calculation_export.asked_export`): the
+#: export itself and the name it writes -- what it asks beyond the form is
+#: the kind's declared data, its ``export_asks`` (`model/datafiles.md`
+#: § 5a).
 EXPORT_DOORS = ("export", "name_of")
 #: THE TYPES AN EXPORT'S ASK TAKES: a number, or a flag set or not.
 EXPORT_ASK_TYPES = ("number", "flag")
-#: THE NAMES NO ASK TAKES: a surface's own -- the route's ``path`` and
-#: ``format``, the command's ``--to`` and ``--bundle``, the door's
-#: ``folder``.
-EXPORT_ASK_RESERVED = ("path", "format", "to", "bundle", "folder")
+#: THE KEYWORDS EVERY KIND'S ``export`` TAKES BY NAME beside its asks: the
+#: ``folder`` it was asked at, and ``spell`` -- how its caller writes an
+#: ask's name, which its refusals and what it says spell it by (``laser_nm``
+#: in a script, ``--laser-nm`` on the command line).  Its ``name_of`` takes
+#: the ``folder`` too: the name is the export's of that folder.
+EXPORT_KEYWORDS = ("folder", "spell")
+#: THE KEYS OF THE ONE EXPORT ROUTE'S OWN, `GET /api/export`'s: the
+#: ``path`` it is asked at and the ``format`` -- every other key of its
+#: request an ask's name.
+EXPORT_ROUTE_KEYS = ("path", "format")
+#: THE NAMES NO ASK TAKES: a surface's own -- the route's
+#: (:data:`EXPORT_ROUTE_KEYS`), the command's ``--to`` and ``--bundle``, a
+#: script's ``calculation``, ``to`` and ``fmt`` (`postprocess.export`) --
+#: and the export door's own keywords (:data:`EXPORT_KEYWORDS`).
+EXPORT_ASK_RESERVED = (EXPORT_ROUTE_KEYS + ("to", "bundle", "calculation",
+                                            "fmt") + EXPORT_KEYWORDS)
 #: THE PARTS NAMED AS A MODULE WHOLE -- a description's ``describe`` and
 #: ``reuse``, a kind's ``export`` -- each with the doors it provides: read
 #: as the table loads (named whole, never ``module:NAME``) and as the part
@@ -212,12 +225,15 @@ class ExportAsk:
     """ONE THING A KIND'S EXPORT ASKS BEYOND ITS FORM (`model/datafiles.md`
     § 5a) -- its ``name`` (the request's key, the command line's
     ``--name``), its ``type`` (:data:`EXPORT_ASK_TYPES`) and the ``words`` a
-    person reads beside it; a flag's ``form``, the one form it is asked
-    with, and its ``button``, the words of the page's button that asks
-    it."""
+    person reads beside it; a number's ``box``, the words of the page's box
+    that holds its value -- the box's label, which the page reads from here,
+    ``…`` where the box stands among them; a flag's ``form``, the one form
+    it is asked with, and its ``button``, the words of the page's button
+    that asks it."""
     name: str
     type: str
     words: str
+    box: Optional[str] = None
     form: Optional[str] = None
     button: Optional[str] = None
 
@@ -359,8 +375,8 @@ class CalculationKind:
     #: ``None``: its engine's checks are its science.
     validator: Optional[str] = None
     #: The module that exports its results -- ``export(calc, fmt, *,
-    #: folder, **asks)``, ``name_of(calc, fmt, **asks)`` -- or ``None``: it
-    #: exports nothing (:func:`export_of`).
+    #: folder, spell, **asks)``, ``name_of(calc, fmt, *, folder,
+    #: **asks)`` -- or ``None``: it exports nothing (:func:`export_of`).
     export: Optional[str] = None
     #: What its export asks beyond the form, a row each (:class:`ExportAsk`).
     export_asks: Tuple["ExportAsk", ...] = ()
@@ -741,15 +757,16 @@ def _kind(name: str, body: object, engines: Tuple[str, ...]
             _refuse(where, f"export_asks.{ask} is a surface's own name "
                            f"({', '.join(EXPORT_ASK_RESERVED)})")
         # A FLAG IS A BUTTON OF ITS OWN on the page, asking the one form
-        # it goes with; a number is the value the page shows.
+        # it goes with; a number is the value the page shows, in a box.
         keys = ({"type", "words", "form", "button"}
                 if isinstance(row, dict) and row.get("type") == "flag"
-                else {"type", "words"})
+                else {"type", "words", "box"})
         if not (isinstance(row, dict) and set(row) == keys
                 and row["type"] in EXPORT_ASK_TYPES
                 and all(isinstance(row[k], str) and row[k] for k in keys)):
-            _refuse(where, f"export_asks.{ask} is {{type, words}}, a flag's "
-                           f"with its form and its button -- type one of "
+            _refuse(where, f"export_asks.{ask} is {{type, words}}, a "
+                           f"number's with its box, a flag's with its form "
+                           f"and its button -- type one of "
                            f"{', '.join(EXPORT_ASK_TYPES)}, words the "
                            f"sentence a person reads")
     # A KIND THAT EXPORTS NAMES THE DOCUMENT that says how to read its
@@ -1006,50 +1023,68 @@ def export_asks() -> Tuple["ExportAsk", ...]:
 
 def export_of(calculation: str) -> Any:
     """THE MODULE THAT EXPORTS ``calculation``'s results -- its kind's
-    ``export``, imported now by the floor that asks (`jobset export`, `GET
-    /api/export`; `model/datafiles.md` § 5a).  A module that does not
-    import, provides not every door :data:`EXPORT_DOORS` lists, or takes
-    not every ask its kind declares as a keyword is the table's defect,
-    refused naming the kind (:class:`KindTableError`); a kind that exports
-    nothing is the person's ask, refused naming the kinds that do
-    (``ValueError``)."""
+    ``export``, imported now by the floor that asks (the one composition,
+    `calculation_export.asked_export`; `model/datafiles.md` § 5a).  A
+    module that does not import, provides not every door
+    :data:`EXPORT_DOORS` lists, or whose door takes not by name every
+    keyword the composition passes it -- ``export`` every one of
+    :data:`EXPORT_KEYWORDS`, ``name_of`` the ``folder`` -- and every ask
+    its kind declares, is the table's defect, refused naming the kind and
+    the door (:class:`KindTableError`); a kind that exports nothing is the
+    person's ask, refused naming the kinds that do (``ValueError``)."""
     ref = kind(calculation).export
     if ref is None:
         exporting = [k for k in kinds() if kind(k).export]
         raise ValueError(f"a {calculation} calculation has no export -- "
                          f"{' and '.join(exporting)} calculations do")
     module = _whole_module(ref, record=calculation, key="export")
-    # EVERY ASK ITS KIND DECLARES, A KEYWORD ITS EXPORT TAKES BY NAME ONLY
-    # -- the declared rows and the code held to each other as the part
-    # resolves; a positional parameter (``calc``, ``fmt``) is no ask's.
+    # EVERY KEYWORD THE COMPOSITION PASSES A DOOR, AND EVERY ASK ITS KIND
+    # DECLARES, A KEYWORD THE DOOR TAKES BY NAME ONLY -- the declared rows
+    # and the code held to each other as the part resolves; a positional
+    # parameter (``calc``, ``fmt``) is no ask's.
     import inspect
-    taken = inspect.signature(module.export).parameters.values()
-    if not any(p.kind is p.VAR_KEYWORD for p in taken):
+    asks = tuple(r.name for r in kind(calculation).export_asks)
+    for door, passed, which in (("export", EXPORT_KEYWORDS, ""),
+                                ("name_of", ("folder",), "has a name_of "
+                                                          "that ")):
+        taken = inspect.signature(getattr(module, door)).parameters.values()
+        if any(p.kind is p.VAR_KEYWORD for p in taken):
+            continue
         named = {p.name for p in taken if p.kind is p.KEYWORD_ONLY}
-        lacks = [r.name for r in kind(calculation).export_asks
-                 if r.name not in named]
+        lacks = [name for name in passed + asks if name not in named]
         if lacks:
             raise KindTableError(
-                f"{calculation}'s export, {ref!r}, takes no "
-                f"{', '.join(lacks)} -- which its export_asks declare")
+                f"{calculation}'s export, {ref!r}, {which}takes no "
+                f"{', '.join(lacks)} -- {'an' if door == 'export' else 'a'} "
+                f"{door} takes {', '.join(passed)} and what its export_asks "
+                f"declare")
     return module
 
 
 def export_asks_of(calculation: str, given: Mapping[str, Any], *,
-                   fmt: str, spell=lambda name: name, named: str = "this"
+                   fmt: str, spell=str, named: str = "this"
                    ) -> Dict[str, Any]:
-    """THE ASKS ``given`` -- each ask's name and its value, as a request or
-    a command line holds it -- that ``calculation``'s export takes, each
-    read by its row's type (:class:`ExportAsk`, `model/datafiles.md`
-    § 5a): a number as a finite float, its meaning the kind's to judge (a
-    laser's wavelength positive, `spectra.raman.read_ask`); a flag set by
-    ``1`` (or true), not set by ``0`` (or false), asked with the one form
-    its row names (``fmt`` the export's); an ask with no value -- absent,
-    empty -- left out.  Every ask with a value the calculation's kind does
-    not take is refused first and together, spelled as the person wrote it
-    (``spell``), naming the kinds whose export takes them and what ``named``
-    is; then a value not its type, or a flag asked with another form, naming
-    the ask (``ValueError``)."""
+    """THE ASKS ``given`` -- each ask's name and its value, as a request, a
+    command line or a script's keywords hold it -- that ``calculation``'s
+    export takes, each read by its row's type (:class:`ExportAsk`,
+    `model/datafiles.md` § 5a): a number as a finite float, its meaning the
+    kind's to judge (a laser's wavelength positive,
+    `spectra.raman.read_ask`); a flag set by ``1`` (or true), not set by
+    ``0`` (or false), asked with the one form its row names (``fmt`` the
+    export's); an ask with no value -- absent, empty, ``None`` -- left out.
+    A name no row of :func:`export_asks` has is refused first, by the one
+    refusal of an unknown name (`persist.unknown_keys`), whatever its value:
+    each key as ``given`` holds it, the row's name it is close to, and the
+    rows' names -- what was typed and what to type, never ``spell``'s words,
+    which name a known ask alone; then every ask with a value the
+    calculation's kind does not take, together, naming the kinds whose
+    export takes them and what ``named`` is; then a value not its type, or
+    a flag asked with another form, naming the ask (``ValueError``) -- each
+    ask spelled as the person wrote it (``spell``; ``str``, the row's own
+    name, by default)."""
+    said = unknown_keys(list(given), [row.name for row in export_asks()])
+    if said:
+        raise ValueError(said)
     rows = [(row, given.get(row.name)) for row in export_asks()]
     rows = [(row, value) for row, value in rows
             if not (value is None or value == ""
@@ -1101,7 +1136,8 @@ def part(ref: str, *, record: str, key: str) -> Any:
             f"{exc.__cause__ or exc}") from exc
 
 
-__all__ = ["ExportAsk", "EXPORT_ASK_TYPES", "EXPORT_ASK_RESERVED",
+__all__ = ["ExportAsk", "EXPORT_ASK_TYPES", "EXPORT_KEYWORDS",
+           "EXPORT_ROUTE_KEYS", "EXPORT_ASK_RESERVED",
            "export_asks", "export_asks_of",
            "TABLE_FILE", "COMPUTES", "DESCRIPTION_FIELDS", "ROOT_OPENS",
            "ROLE_OPENS", "PART_REFS", "WALL_ONE", "WALL_EACH", "WALLS", "STEP_MOMENTS",

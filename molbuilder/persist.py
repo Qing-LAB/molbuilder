@@ -530,8 +530,8 @@ def write_json(path, obj: Any, *, mode: Optional[int] = None,
 def sha256_of(path) -> str:
     """The sha256 of the file at ``path``, hex -- the one digest a record
     states of a file it names (a run of points' index: each call's deck
-    and coordinates, `engines/vibration.md` § 5.11 § 7), and a checkpoint of
-    what it stores.  Read in chunks: the files a checkpoint stores are the
+    and coordinates, `engines/vibration.md` § 5.11, part 7), and a checkpoint
+    of what it stores.  Read in chunks: the files a checkpoint stores are the
     large ones, and a folder of density matrices would otherwise need as much
     memory as it needs disk."""
     import hashlib

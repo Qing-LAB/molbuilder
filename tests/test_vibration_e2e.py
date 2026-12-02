@@ -225,14 +225,14 @@ def test_water_runs_the_whole_loop_and_the_viewer_can_load_it(
     from molbuilder.chemistry import atomic_mass
     from molbuilder.spectra.derived import DERIVED_MODE_KEYS
     eq = d["equilibrium"]
-    # The elements are the structure's (schema 9, § 6.10.1); the masses
+    # The elements are the structure's (schema 9, § 6.10, part 1); the masses
     # stay beside the geometry's energies, every atom's.
     assert eq["masses_amu"] == [atomic_mass(e)
                                 for e in d["structure"]["elements"]], eq
     for m in d["modes"]:
         assert all(k in m for k in DERIVED_MODE_KEYS), sorted(m)
     # FROM v15 the modes' thermal block too, at the record's temperature
-    # among the modes' own (§ 6.11 § 3).
+    # among the modes' own (§ 6.11, part 3).
     assert d["thermo"]["temperature_K"] in d["modes_thermal"]["temperature_k"]
     assert len(d["modes_thermal"]["mean_quanta"]) == len(d["modes"])
 

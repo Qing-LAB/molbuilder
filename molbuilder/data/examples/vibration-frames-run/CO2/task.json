@@ -1,0 +1,25 @@
+{
+  "schema": "molbuilder/task@2",
+  "engine": {
+    "name": "siesta"
+  },
+  "shape": "hierarchical",
+  "run": {
+    "name": "CO2",
+    "id": "CO2_CO2"
+  },
+  "calculation": "vibration",
+  "structure": {
+    "source": "CO2.source.xyz",
+    "formula": "CO2",
+    "atoms": 3,
+    "fingerprint": "7dcc160d7ae32914cf595d21087b60fcbe5795722d5983f91e6e74f054090379"
+  },
+  "varies": [],
+  "stages": [
+    {
+      "name": "freq",
+      "overrides": {}
+    }
+  ]
+}

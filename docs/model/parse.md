@@ -447,7 +447,7 @@ gathers what is already there, one import for a person's script:
 | `read_steps_data(path)` | `stepsdata`'s (`stepsdata.read_data_file`): a calculation's runs and their steps — an optimization's `<label>.optimization.nc`, a vibration's `<label>.steps.nc`, what an export writes — its groups `/runs`, `/steps`, `/steps/scf` ([`model/datafiles.md`](?doc=model/datafiles.md) § 9.5), with its atom index map |
 | `infrared_view(path, *, direction=None, partition=None, activity_share=None)` | from the vibration run's folder or either result file (`vibration_frames.result_file_of`): the infrared the spectrum viewer derives: on a SIESTA result, the free atoms' — the atoms the vibration moved — from their charges, by partition (Hirshfeld when unsaid); on a PySCF result, the whole system's, from the dipole change it stored — along the direction where atoms are held, its orientation average where none is — no partition named (`spectra.infrared`, [`engines/vibration.md`](?doc=engines/vibration.md) § 4.6, § 5.10 ②) |
 | `read_optical_data(path)` | a SIESTA vibration's optical calls' data file, `<label>.optical.nc` (`spectra.optical_data.read_optical_data`), with its atom index map |
-| `raman_view(path, *, laser_nm, broaden_ev=None, activity_share=None)` | from the vibration run's folder or either result file (`vibration_frames.result_file_of`): the Raman of a SIESTA vibration at a laser, from its optical calls' data file: the spectrum viewer's one derivation (`spectra.raman.raman_view_of`, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 10) |
+| `raman_view(path, *, laser_nm, broaden_ev=None, activity_share=None)` | from the vibration run's folder or either result file (`vibration_frames.result_file_of`): the Raman of a SIESTA vibration at a laser, from its optical calls' data file: the spectrum viewer's one derivation (`spectra.raman.raman_view_of`, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10) |
 | `read_raman_data(path)` | an exported Raman view, `<label>.raman.nc` (`spectra.raman.read_raman_data`): its numbers, each mode's row, the Raman step and the cut |
 | `activity_classes(modes, *, share)` | `spectra.derived`'s: each mode's `ir_active`, `raman_active` and `activity_class` from the rows a vibration result states, at the share asked — the classes the load door serves ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6) |
 | `pdos(data_file, point, *, atoms=None, labels=None, regions=None, orbitals=None)` | the transport package's (`tbtnc.pdos_from_files`): a transport point's PDOS of a mixed selection — atoms, labels, regions — from its data file and the digests it names beside it, summed as the report sums ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12, *A PDOS of the atoms you choose, from the files*) |
@@ -967,7 +967,7 @@ directory-local and was always answerable without help.
 
 **There is no preference order to tune.** A vibration run is *for* its
 `.spectra.json` (on SIESTA written at the run's root by the force-constant
-call's record step and again by the finish, `engines/vibration.md` § 5.11 § 3); an optimization for its trajectory — each its calculation's result
+call's record step and again by the finish, `engines/vibration.md` § 5.11, part 3); an optimization for its trajectory — each its calculation's result
 roles in the catalogue; a transport calculation for its report, opened through
 its description, `task.json` — its kind's record (the record is composed on
 read; `<label>.transport.json` is `summarize task`'s copy). The same file is the
@@ -1025,7 +1025,8 @@ structure from a parser class it imports** — it asks the run door: a door that
 builds from a run's geometry, `runs.steps_of`, the transport citation's and
 the Molbuilder tab's. The job's own Python, where molbuilder is not installed,
 reads its calls' output through SIESTA's one reading pass and keeps it in the
-deck order every call of the run shares (`engines/vibration.md` § 5.11 § 3).
+deck order every call of the run shares (`engines/vibration.md` § 5.11,
+part 3).
 
 **The atoms a run holds are stated by its own output, the same for both
 engines** *(user, 2026-10-04: "there is no reason why siesta can manage to
@@ -1177,7 +1178,7 @@ folder opens.
 and it carries its own `phase_*` flags, so it is the live view during the run
 and the result after it; a SIESTA vibration's run writes it at its root
 once its force-constant call has ended and the modes are derived, and
-again at the finish (`engines/vibration.md` § 5.11 § 3), so until then
+again at the finish (`engines/vibration.md` § 5.11, part 3), so until then
 each call's own output is what opens, in the call's folder, and after it
 the spectrum. An
 optimization is for its trajectory. Neither switches
@@ -1826,11 +1827,11 @@ it — `runs.Run.stage_deck`; a benchmark trial's record states none, its deck
 rendered into its run. That deck is read with the files beside the run's own,
 so what a deck reads from a file beside it — a vibration call's coordinates,
 which its job writes by design ([`engines/vibration.md`](?doc=engines/vibration.md)
-§ 5.11 § 1) — is the run's, and only what prep fixes is compared: one answer,
-`runs.Run.current`, which the record and the run's check report (`Run.report`)
-both give · for a gathered rung, what was taken from which run, read
-from `.gathered-from` — a point of a run of points, its run's at `run-<n>/`
-and its own (`runrecord.read_gathered_from`, beside its writer
+§ 5.11, part 1) — is the run's, and only what prep fixes is compared: one
+answer, `runs.Run.current`, which the record and the run's check report
+(`Run.report`) both give · for a gathered rung, what was taken from which run,
+read from `.gathered-from` — a point of a run of points, its run's at
+`run-<n>/` and its own (`runrecord.read_gathered_from`, beside its writer
 `write_gathered_from`) — the provenance a transport record cites, never a newest-file guess.
 
 ### 5d.5 The grammar — the SIESTA family's output lines
@@ -2187,7 +2188,7 @@ The registered parser, `siesta-epsimg` → `DielectricResult` (`result_kind`
 `dielectric`), answers through it — a person's script through
 `postprocess.parse`, the Results tab's file card — and an optical call's
 record step reads the file with the same function beside the job
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 § 8). **It is
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 8). **It is
 claimed by its first line**, never by its name alone: `.contrib.EPSIMG` ends
 the same way. **Refused by name**: a header missing a title or its value,
 a spin count other than one or two, a header line after the rows, a file

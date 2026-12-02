@@ -66,7 +66,7 @@ export async function downloadExport(url, body) {
  * drawn as a button for each form, in the words it is served with, and one
  * for each flag its kind declares beside its form's -- the flag's words its
  * row's ``button``, asking the one form its row names --
- * the server's sentence or refusal beside them through the one status
+ * the server's sentences or its refusal beside them through the one status
  * writer, every button disabled while one runs, and the kind's *How to read
  * these in Python*.  ``asks()`` -- the values the page shows that the export
  * takes (`ctx.exportAsks`, presenters.md § 2) -- is read as a button is

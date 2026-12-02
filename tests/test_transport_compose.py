@@ -96,14 +96,14 @@ def test_a_frame_that_moves_a_lead_atom_is_said(moved, said):
 _JUNCTION_VERSIONS = {
     "composed before 2026-11-04": (
         lambda current: 16,
-        ("was composed before 2026-11-04: its sidecar is version 16, saved "
-         "before 2026-11-04, and this molbuilder reads version 17 alone.",
+        ("was composed before 2026-11-04: its .molstruct.json is version 16, "
+         "saved before 2026-11-04, and this molbuilder reads version 17 alone.",
          "Describe a new transport calculation of the same junction and run "
          "it"),
         ("written by a later molbuilder",)),
     "a later molbuilder's": (
         lambda current: current + 1,
-        ("does not read: its sidecar is version",
+        ("does not read: its .molstruct.json is version",
          "written by a later molbuilder than this one",
          "open it with the molbuilder that wrote it"),
         ("Describe a new transport calculation", "composed before")),

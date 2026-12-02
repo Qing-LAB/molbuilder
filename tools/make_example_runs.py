@@ -15,12 +15,17 @@ notebooks there:
    init-config --yes` in SCRATCH/config -- the recommended activation, this
    machine probed into that configuration's own record.
 2. **Each example's run**, as a person makes it: its structure saved as a
-   pair in SCRATCH/projects, `molbuilder describe`, its template's settings
-   set as a person edits the file (`template.with_values_set`), `molbuilder
-   jobset prep task` and `molbuilder jobset launch task`; then the three
-   files the motion toolkit reads -- the description, the run's own record,
-   the result -- copied into the example's folder in molbuilder's package
-   (`data/examples/`), each replacing the one there.
+   pair in SCRATCH/projects, its atoms held as the person holds them;
+   `molbuilder describe`, its template's settings set as a person edits the
+   file (`template.with_values_set`), `molbuilder jobset prep task` with its
+   ranks and threads, and `molbuilder jobset launch task`.  A SIESTA
+   example's pseudopotentials are the suite's checked-in PseudoDojo set
+   (`tests/fixtures/psml/`, its README the provenance), copied into
+   SCRATCH/projects/pseudopotential -- a library of the tool's own, never the
+   person's.  Then what a person's script reads of the run, each file found
+   by the door that names it -- the table of `engines/vibration-frames.md`
+   § 6.1 -- copied into the example's folder in molbuilder's package
+   (`data/examples/`), each replacing the one there, with its size printed.
 3. **Every example notebook molbuilder ships** -- those that read a run
    above, and the others (transport's by hand, no run of yours named) --
    its saved outputs cleared, run start to end on `molbuilder-jupyternb`'s
@@ -31,8 +36,10 @@ notebooks there:
    empty -- and saved with its outputs, in place, only where every code cell
    ran with no error.
 
-`--only runs` makes the runs alone; `--only notebooks` runs the notebooks on
-the runs molbuilder carries.  Each step's time is printed.
+`--only runs` makes the runs alone; `--only carry` carries again, from the
+runs SCRATCH already holds, what step 2 carries, computing nothing; `--only
+notebooks` runs the notebooks on the runs molbuilder carries.  Each step's
+time is printed.
 """
 from __future__ import annotations
 
@@ -45,7 +52,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 REPO = Path(__file__).resolve().parent.parent
 # THIS CHECKOUT'S MOLBUILDER, in this process too: the commands it starts run
@@ -58,35 +65,82 @@ class Example:
     """One example's run, the one its notebook reads: ``carried`` the run's
     calculation folder in `data/examples/`;
     ``project``, ``bundle`` where the run is made in the scratch tree, from
-    its root; ``name`` the calculation's (its label); ``structure`` its
-    elements and positions (Å) in a box of ``box`` Å; ``settings`` its
-    template's items as a person sets them; ``stage`` the stage launched;
-    ``threads`` the run's cores (`jobset prep --cpus-per-task`)."""
+    its root; ``name`` the calculation's (its label); ``engine`` whose run
+    it is (`molbuilder describe --engine`); ``structure`` its elements and
+    positions (Å), centred in a box of ``box`` Å, ``held`` the atoms it
+    holds (0-based, the structure's ``frozen_atoms``); ``pseudopotentials``
+    the files its engine reads from the suite's checked-in set
+    (`tests/fixtures/psml/`), none for an engine that reads none;
+    ``settings`` its template's items as a person sets them; ``stage`` the
+    stage launched; ``ranks`` its MPI ranks (`jobset prep --np`), ``None``
+    for an engine that runs none, and ``threads`` each rank's cores
+    (`jobset prep --cpus-per-task`)."""
     carried: str
     project: str
     bundle: str
     name: str
+    engine: str
     structure: Tuple[Tuple[str, Tuple[float, float, float]], ...]
     box: float
     settings: Dict[str, object]
     stage: str
     threads: int
+    held: Tuple[int, ...] = ()
+    pseudopotentials: Tuple[str, ...] = ()
+    ranks: Optional[int] = None
 
 
 #: METHANOL, STAGGERED (Cs): the hydroxyl H anti to the in-plane methyl H, so
 #: the torsion starts at its minimum, not at the eclipsed saddle -- C, O, the
 #: methyl's three H, the hydroxyl H, centred in a 10 Å box.  Its record's
-#: temperature the notebook's 300 K; infrared the default -- the notebook
-#: reads the C-O stretch's intensity -- and Raman off, which it does not read.
+#: temperature the notebook's 300 K.  Infrared and Raman for every mode --
+#: the notebook reads both channels, the polarizability and the activity
+#: rule on them (with Raman on, PySCF's infrared is the finite difference
+#: the Raman loop takes, `engines/vibration.md` § 4.6) -- and the probe on
+#: every mode at the same 300 K and its default three nodes, so the stiff
+#: modes and the soft torsion are read side by side and no mode's number is
+#: typed before the run.
 METHANOL = Example(
     carried="vibration-frames-run/methanol",
     project="P", bundle="P/spectrum/methanol", name="methanol",
+    engine="pyscf",
     structure=(("C", (-0.0467, 0.6629, 0.0)), ("O", (-0.0467, -0.7570, 0.0)),
                ("H", (-1.0861, 0.9753, 0.0)), ("H", (0.4359, 1.0812, 0.8913)),
                ("H", (0.4359, 1.0812, -0.8913)), ("H", (0.8550, -1.0811, 0.0))),
-    box=10.0, settings={"temperature_K": 300.0}, stage="freq", threads=4)
+    box=10.0,
+    settings={"temperature_K": 300.0, "compute_ir": True,
+              "compute_raman": True, "raman_modes": "all",
+              "es_mode_selection": "all", "probe_temperature_K": 300.0,
+              "probe_nodes": 3},
+    stage="freq", threads=4)
 
-EXAMPLES = (METHANOL,)
+#: CO2, ITS CARBON HELD -- the road's (`tests/support/road.py`, ``CO2``):
+#: listed O O C, the carbon at the box's centre and one C=O a little long,
+#: so the relaxation moves; a SIESTA vibration at the 500 Ry mesh at which
+#: its two stretches are the symmetric pair, so every Raman and infrared
+#: verdict is the centre of inversion's (a coarser mesh mixes them and reads
+#: both stretches active in both channels), Raman for all four modes at the
+#: default step -- the force-constant displacement -- the optical sum at
+#: Gamma alone, a molecule's box: `tests/test_siesta_raman_step_e2e.py`'s
+#: run, on its eight ranks of one thread.
+CO2 = Example(
+    carried="vibration-frames-run/CO2",
+    project="P", bundle="P/spectrum/CO2", name="CO2", engine="siesta",
+    structure=(("O", (0.0, 0.0, 1.20)), ("O", (0.0, 0.0, -1.16)),
+               ("C", (0.0, 0.0, 0.0))),
+    held=(2,), pseudopotentials=("C.psml", "O.psml"), box=10.0,
+    settings={"mesh_cutoff": 500.0, "mixing_weight": 0.25,
+              "compute_raman": True, "raman_modes": "all",
+              "optical_mesh": [1, 1, 1]},
+    stage="freq", ranks=8, threads=1)
+
+EXAMPLES = (METHANOL, CO2)
+
+#: THE SUITE'S CHECKED-IN PSEUDOPOTENTIALS (PseudoDojo `nc-sr-04_pbe_standard`,
+#: `tests/fixtures/psml/README.md`), and the library of the scratch tree a
+#: SIESTA example reads them from (`molbuilder describe --psml-lib`).
+PSML_SET = REPO / "tests" / "fixtures" / "psml"
+PSML_LIB = "pseudopotential"
 
 #: THE NOTEBOOK'S RUNNER, on the notebook env's own Python: read, its saved
 #: outputs cleared, run start to end in a kernel of its own, and written back
@@ -158,15 +212,13 @@ def _molbuilder(places: Dict[str, Path], *words: str) -> str:
 
 
 def make_run(example: Example, places: Dict[str, Path]) -> None:
-    """``example``'s run down the road in the scratch tree, then the three
-    files the toolkit reads copied into molbuilder's package."""
+    """``example``'s run down the road in the scratch tree, then what a
+    person's script reads of it carried into molbuilder's package
+    (:func:`carry`)."""
     import numpy as np
-    from molbuilder import data_dir
     from molbuilder.calculation import open as open_calculation
     from molbuilder.engine_table import config_class
     from molbuilder.projects import populate_project_skeleton
-    from molbuilder.runfiles import CALCDIR_FILE, ROLE_SPECTRA, TASK_FILE
-    from molbuilder.runs import on_label_at
     from molbuilder.structure import Structure
     from molbuilder.template import with_values_set
     from molbuilder.workingcopy_structure import StructureCodec
@@ -175,7 +227,8 @@ def make_run(example: Example, places: Dict[str, Path]) -> None:
     if bundle.exists():
         sys.exit(f"{bundle} is there already: name a new scratch folder")
     # THE STRUCTURE, SAVED AS A PERSON SAVES ONE: its project made whole by
-    # the tree's one door, the pair written by the codec.
+    # the tree's one door, the pair written by the codec, the atoms it holds
+    # in its frozen set.
     project = tree / example.project
     if not project.exists():
         populate_project_skeleton(project, project_name=example.project)
@@ -183,12 +236,21 @@ def make_run(example: Example, places: Dict[str, Path]) -> None:
     s = Structure(elements=[e for e, _ in example.structure],
                   positions=np.array([p for _, p in example.structure]) + half,
                   cell=np.diag([example.box] * 3),
-                  axis_kind=("isolated",) * 3)
+                  axis_kind=("isolated",) * 3,
+                  regions=({"frozen_atoms": list(example.held)}
+                           if example.held else {}))
     at = f"{example.project}/structure/{example.name}.xyz"
     StructureCodec().write(s, tree / at)
+    # ITS PSEUDOPOTENTIALS, from the suite's checked-in set into the tree's
+    # own library, where `describe --psml-lib` reads them.
+    for name in example.pseudopotentials:
+        (tree / PSML_LIB).mkdir(exist_ok=True)
+        shutil.copyfile(PSML_SET / name, tree / PSML_LIB / name)
     _molbuilder(places, "describe", "--structure", at, "--bundle",
-                example.bundle, "--engine", "pyscf", "--calculation",
-                "vibration", "--name", example.name)
+                example.bundle, "--engine", example.engine, "--calculation",
+                "vibration", "--name", example.name,
+                *(("--psml-lib", PSML_LIB) if example.pseudopotentials
+                  else ()))
     # ITS SETTINGS, AS A PERSON EDITS THE TEMPLATE: each said to be theirs
     # (`engines/template.md` § 6.6).
     calc = open_calculation(bundle)
@@ -197,25 +259,60 @@ def make_run(example: Example, places: Dict[str, Path]) -> None:
         calculation=str(calc.task.calculation), values=example.settings,
         source="person"))
     _molbuilder(places, "jobset", "prep", "task", "--group", "1", "--target",
-                "this", "--cpus-per-task", str(example.threads), "--bundle",
+                "this", *(("--np", str(example.ranks))
+                          if example.ranks is not None else ()),
+                "--cpus-per-task", str(example.threads), "--bundle",
                 example.bundle)
     began = time.monotonic()
     print(_molbuilder(places, "jobset", "launch", "task", "--stage",
                       example.stage, "--mode", "direct", "--foreground",
                       "--yes", "--bundle", example.bundle)[-2000:])
     print(f"the run took {time.monotonic() - began:.0f} s", flush=True)
-    # THE THREE FILES THE TOOLKIT READS, by the doors that name them: the
-    # description, and of the run that holds the result its own record and
-    # the result.
-    run = next(r for r in sorted(bundle.glob(f"*_{example.stage}/run-*"))
-               if on_label_at(r, ROLE_SPECTRA) is not None)
-    result = on_label_at(run, ROLE_SPECTRA)
+    carry(example, places)
+
+
+def carry(example: Example, places: Dict[str, Path]) -> None:
+    """What a person's script reads of ``example``'s run in the scratch
+    tree, copied into molbuilder's package, each file found by the door that
+    names it -- `engines/vibration-frames.md` § 6.1's table, and why each is
+    carried."""
+    from molbuilder import data_dir
+    from molbuilder.calculation import open as open_calculation
+    from molbuilder.job_request import path_of as request_path
+    from molbuilder.runfiles import (CALCDIR_FILE, COORDINATES_FILE,
+                                     ROLE_SPECTRA_DATA)
+    from molbuilder.runs import on_label_at, run_of
+    from molbuilder.sidecars.spectra import parse_spectra_json
+    from molbuilder.siesta.vibration_phases import force_constants_call
+    from molbuilder.spectra.export import result_path
+    from molbuilder.spectra.raman import has_optical_route, optical_data_of
+    from molbuilder.task import path_of as task_path
+    bundle = places["projects"] / example.bundle
+    calc = open_calculation(bundle)
+    result = result_path(calc)
+    run = result.parent
+    # THE STAGE'S FOLDER'S OWN RECORD BESIDE THE RUN'S: every folder below a
+    # calculation says what it is (`execution/project-layout.md` § 1.4a), so a
+    # path naming the stage's folder finds the calculation it lies in.
+    carried = [task_path(bundle), request_path(bundle), calc.template.path,
+               run.parent / CALCDIR_FILE, run / CALCDIR_FILE, result,
+               on_label_at(run, ROLE_SPECTRA_DATA)]
+    read = parse_spectra_json(result)
+    if has_optical_route(read):
+        carried.append(optical_data_of(result, read))
+    if run_of(run) is None:
+        measured = run_of(force_constants_call(run))
+        carried += [measured.folder / CALCDIR_FILE, measured.deck,
+                    measured.deck.parent / COORDINATES_FILE]
     into = data_dir() / "examples" / example.carried
-    for source in (bundle / TASK_FILE, run / CALCDIR_FILE, result):
+    for source in carried:
         target = into / source.relative_to(bundle)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
-        print(f"  copied {target.relative_to(REPO)}", flush=True)
+        print(f"  copied {target.relative_to(REPO)} "
+              f"({source.stat().st_size:,} bytes)", flush=True)
+    print(f"  {example.carried}: "
+          f"{sum(f.stat().st_size for f in carried):,} bytes", flush=True)
 
 
 def run_notebook(notebook: Path, places: Dict[str, Path]) -> None:
@@ -257,9 +354,13 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("scratch", type=Path,
                         help="a folder of the tool's own")
-    parser.add_argument("--only", choices=("runs", "notebooks"))
+    parser.add_argument("--only", choices=("runs", "carry", "notebooks"))
     asked = parser.parse_args(argv)
     places = _places(asked.scratch.resolve())
+    if asked.only == "carry":
+        for example in EXAMPLES:
+            carry(example, places)
+        return 0
     if asked.only != "notebooks":
         _molbuilder(places, "envs", "init-config", "--yes")
         for example in EXAMPLES:

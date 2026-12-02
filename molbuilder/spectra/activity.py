@@ -39,7 +39,7 @@ differently.  Every function here keeps the two apart.
 
 TRAVELS in ``mb_vibration.pyz`` beside each call of a SIESTA vibration
 and in ``mb_pyscf.pyz`` beside the PySCF script (`runwrap.members`,
-`engines/vibration.md` § 5.11 § 3), so it imports nothing of molbuilder at
+`engines/vibration.md` § 5.11, part 3), so it imports nothing of molbuilder at
 module level.
 """
 from __future__ import annotations
@@ -239,7 +239,7 @@ class ChannelCut:
     def stated(self, unit_key: str, *, unit: str,
                active_word: str) -> Dict[str, Any]:
         """THE CUT AS A VIEW STATES IT (`engines/vibration.md` § 5.10 ②,
-        § 5.11 § 10) -- one shape for every view's ``cut``: the share, the
+        § 5.11, part 10) -- one shape for every view's ``cut``: the share, the
         line, the strongest and the two values the widest gap lies between,
         each number's key ending in its unit's (``unit_key``: ``a4_amu``,
         ``km_mol``), the gap's width, and the sentence (:func:`cut_words`,
@@ -316,7 +316,7 @@ def channel_cut(
 
 
 #: A SHARE IN WORDS -- the one table a share is said by: the Raman step's
-#: share of a mode's zero-point width (`vibration.raman_step_words`) and the
+#: share of a mode's zero-point amplitude (`vibration.raman_step_words`) and the
 #: verdict's share of the strongest (:func:`cut_words`).
 _SHARE_WORDS = {1.0: "the whole", 0.5: "half", 0.25: "a quarter",
                 1e-3: "a thousandth", 1e-4: "a ten-thousandth"}
@@ -328,22 +328,24 @@ def share_words(fraction: float) -> str:
     return _SHARE_WORDS.get(float(fraction), f"{float(fraction):g}")
 
 
-def read_share(raw: Any) -> float:
+def read_share(raw: Any, *, spell=str) -> float:
     """THE SHARE A PERSON ASKS THE VERDICTS AT -- ``activity_share``, the
     one reader every door that takes it asks (`engines/vibration.md` § 6.6:
     the load door, a script's infrared and Raman views, the export and the
     rule's own door, :func:`channel_cut`): absent (``None``),
     :data:`DEFAULT_ACTIVITY_SHARE`; a number strictly between 0 and 1, as it
     is; anything else refused by name, saying what a share is
-    (``ValueError``)."""
+    (``ValueError``) -- the name as the door's caller wrote it (``spell``:
+    the export's ``--activity-share`` on the command line; ``str``, the
+    name itself, by default)."""
     if raw is None:
         return DEFAULT_ACTIVITY_SHARE
     if (isinstance(raw, bool) or not isinstance(raw, (int, float))
             or not 0.0 < float(raw) < 1.0):
         raise ValueError(
-            f"activity_share is a share of the strongest real mode's "
-            f"strength, between 0 and 1 -- {share_words(DEFAULT_ACTIVITY_SHARE)} "
-            f"by default -- not {raw!r}")
+            f"{spell('activity_share')} is a share of the strongest real "
+            f"mode's strength, between 0 and 1 -- "
+            f"{share_words(DEFAULT_ACTIVITY_SHARE)} by default -- not {raw!r}")
     return float(raw)
 
 
@@ -372,7 +374,7 @@ def words_beside(row: Mapping[str, Any],
 
 def cut_words(c: ChannelCut, *, unit: str, active_word: str) -> str:
     """THE CUT IN WORDS -- the one sentence a page shows as served
-    (`engines/vibration.md` § 5.11 § 10): the line, a share of the
+    (`engines/vibration.md` § 5.11, part 10): the line, a share of the
     strongest, and the widest gap among the strengths, or why there is no
     band.  ``active_word`` names the verdict (*Raman-active*), ``unit`` the
     channel's."""

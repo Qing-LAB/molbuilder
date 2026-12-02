@@ -216,8 +216,8 @@ def test_a_template_that_does_not_read_is_refused_by_migrate(tmp_path,
 
 def test_a_pyscf_vibration_stating_the_old_push_is_migrated_to_the_probes_nodes(
         tmp_path, monkeypatch):
-    """`engines/vibration.md` § 6.11 § 9 item 1, `engines/template.md` § 3:
-    a PySCF vibration's template stating the probe's fixed push,
+    """`engines/vibration.md` § 6.11, part 9, item 1, `engines/template.md`
+    § 3: a PySCF vibration's template stating the probe's fixed push,
     `displacement_amplitude_ang` -- as every one 2.88.0 wrote does, here
     typed into today's described template -- is refused by prep naming
     `jobset migrate`; the migration takes it out at its value (0.1 Å, no

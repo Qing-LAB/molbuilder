@@ -714,7 +714,7 @@ def taken_over(p) -> bool:
     index names the run that computed it (one hop, `engines/transport.md`
     § 2a.11; :func:`point_rows`' ``taken_from``), as launch decided it: a
     `relax` call continued warm from its own last run ran here, and is not
-    (`engines/vibration.md` § 5.11 § 6)."""
+    (`engines/vibration.md` § 5.11, part 6)."""
     return bool(p.get("taken_from"))
 
 
@@ -814,7 +814,7 @@ def points_state(calc, stage: str, run, names, *, launch
     state, detail = points_verdict(pts, summary, record=record, index=index)
     # WHAT THE RUN NEEDS BEYOND ITS POINTS, by its kind (`points.PointsOf.
     # also_needs`): a vibration's finish, which writes the result after its
-    # last call (`engines/vibration.md` § 5.11 § 7) -- still running while
+    # last call (`engines/vibration.md` § 5.11, part 7) -- still running while
     # the job that holds the run is going (its last call's record step, or
     # the finish, at work).
     if state == "finished":

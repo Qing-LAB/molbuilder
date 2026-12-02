@@ -209,7 +209,7 @@ def test_every_field_the_form_offers_changes_what_the_engine_reads(
         vibration's run in phases a deck per call it makes -- the
         relaxation unless the structure is stated relaxed, the force
         constants, the optical call when Raman is asked (`engines/
-        vibration.md` § 5.11 § 2) -- any other stage its one."""
+        vibration.md` § 5.11, part 2) -- any other stage its one."""
         if engine == "siesta" and calculation == "vibration":
             from molbuilder.jobset.naming import stage_home
             from molbuilder.parse.fdf import read_deck
@@ -238,7 +238,7 @@ def test_every_field_the_form_offers_changes_what_the_engine_reads(
             # ...AND THE RUN'S OWN RECORD OF IT, which SIESTA skips and the
             # run reads: the finish sums its thermochemistry at its
             # temperature, the force constants plan the optical calls from
-            # its Raman for (`engines/vibration.md` § 5.11 § 3).
+            # its Raman for (`engines/vibration.md` § 5.11, part 3).
             from molbuilder.deck_record import extract_vibration_record
             from molbuilder.siesta.vibration_deck import FC_PART
             reads["the run's record"] = extract_vibration_record(

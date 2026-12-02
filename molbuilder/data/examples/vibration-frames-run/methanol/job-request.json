@@ -1,0 +1,8 @@
+{
+  "schema": "molbuilder/job-request@1",
+  "stages": {
+    "freq": {
+      "group": 1
+    }
+  }
+}

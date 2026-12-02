@@ -40,7 +40,7 @@
 
     /* THE HELD ATOMS a result states: its structure's own label, or --
      * a file written before any geometry exists -- its own list
-     * (`engines/vibration.md` § 6.10.2, `model/structure.md` § 2.2f). */
+     * (`engines/vibration.md` § 6.10, part 2, `model/structure.md` § 2.2f). */
     function frozenAtomsOf(results) {
         const s = results && results.structure;
         const regions = s && s.metadata && s.metadata.regions;
@@ -1599,7 +1599,7 @@
         const got = v ? v.ir_active : (r && r.infrared) ? null : m.ir_active;
         return typeof got === "boolean" ? got : null;
     }
-    /* A RESULT'S RAMAN, BY ITS ROUTE (engines/vibration.md § 5.11 § 8):
+    /* A RESULT'S RAMAN, BY ITS ROUTE (engines/vibration.md § 5.11, part 8):
      * SIESTA's optical calls state `raman_route` `optical` once planned --
      * the strength derived at a laser the person names; PySCF's switch is
      * in the file's config, its route stated only when the sweep ends. */
@@ -1607,7 +1607,7 @@
         return !!(r && r.raman_route === "optical");
     }
     /* A PHASE AS ITS OWN RECORD STATES IT, the same on both engines
-     * (engines/vibration.md § 5.11 § 8) -- whether Raman or the probe was
+     * (engines/vibration.md § 5.11, part 8) -- whether Raman or the probe was
      * asked, and each phase's dot (web/spectra.md § 3): `not requested` is
      * a run that never asked -- Compute Raman off, PySCF's probe at skip.
      * Whether the INFRARED
@@ -1620,7 +1620,7 @@
     function _ramanAsked(r) { return _asked(r, "raman"); }
     /* WHETHER THE RUN ASKED FOR ITS INFRARED -- the load door's one reading
      * of the result's own facts (`infrared_asked`,
-     * engines/vibration.md § 5.11 § 8): the column, the CSV, the sentence
+     * engines/vibration.md § 5.11, part 8): the column, the CSV, the sentence
      * and the summary read it, never `phase_ir`. */
     function _irAsked(r) { return !!(r && r.infrared_asked); }
     /* A PHASE STILL TO FINISH, by its own record: `empty` or `running`
@@ -1628,7 +1628,7 @@
     function _running(v) { return v === "empty" || v === "running"; }
     /* RAMAN ASKED AND NONE COMPUTED: the phase ended with no route -- a
      * SIESTA range that kept no mode, no optical call run (engines/
-     * vibration.md § 5.11 § 8); the Methods paragraph says which range.
+     * vibration.md § 5.11, part 8); the Methods paragraph says which range.
      * A PySCF sweep still running states route `none` too, its phase not
      * yet complete. */
     function _ramanNoneComputed(r) {
@@ -1690,8 +1690,8 @@
     }
     /* A PICKED MODE'S RAMAN NOT GIVEN: the view's state for it -- a side
      * still pending or failed -- with its reason, or null where the view
-     * gave a number or holds no such mode (engines/vibration.md § 5.11
-     * § 10). */
+     * gave a number or holds no such mode (engines/vibration.md § 5.11,
+     * part 10). */
     function _ramanStateOf(m, r) {
         const v = _ramanModeOf(m, r || state.results);
         return v && v.state !== "finished" ? v : null;
@@ -3156,8 +3156,8 @@
         const mev = (x, dp) => x == null ? "—"
             : (x * K.hartree_ev * 1000).toFixed(dp);
         const sig = (x) => x == null ? "—" : Number(x).toPrecision(3);
-        // A MARKED LEVEL NAMED BY ITS MARK beside every number of it (§ 6.11
-        // § 4): its blank shift, slope or coupling said why, as served.
+        // A MARKED LEVEL NAMED BY ITS MARK beside every number of it (§ 6.11,
+        // part 4): its blank shift, slope or coupling said why, as served.
         const named = (word, i) => word + (p.marks[i] ? " (" + p.marks[i] + ")"
                                                       : "");
         const gapMarks = [[hi, "HOMO"], [li, "LUMO"]]
@@ -3272,7 +3272,7 @@
         /* WHAT IS DRAWN, as data: each orbital across the nodes along Q,
          * named by its place beside the frontier pair -- the chart's own
          * Export takes these (web/results.md § 1.2), not the dashes. */
-        // A MARKED ORBITAL NAMED BY ITS MARK on its line (§ 6.11 § 4).
+        // A MARKED ORBITAL NAMED BY ITS MARK on its line (§ 6.11, part 4).
         const marks = opts.marks || [];
         const place = (i) => (i === opts.homo_idx ? "HOMO"
             : i === opts.lumo_idx ? "LUMO"
@@ -3391,7 +3391,8 @@
     // raw viewer.
     //
     // Geometry source: the result's own structure, `r.structure`, in the
-    // user order (engines/vibration.md § 6.10.1; works after page reload).
+    // user order (engines/vibration.md § 6.10, part 1; works after page
+    // reload).
     //
     // The mode shape is faithful (eigenvector_display carries the
     // direction + relative amplitudes correctly, with max(|L|)=1 per
@@ -3862,8 +3863,8 @@
             return;
         }
         // THIS MODE'S LARGEST ZERO-POINT ATOM MOVE, as the record states it
-        // (`largest_zero_point_move_ang`, engines/vibration.md § 6.11 § 1),
-        // beside the outermost move it is compared with.
+        // (`largest_zero_point_move_ang`, engines/vibration.md § 6.11,
+        // part 1), beside the outermost move it is compared with.
         const zp = mode.largest_zero_point_move_ang != null
             ? Number(mode.largest_zero_point_move_ang) : null;
         const held = state.fileState.results || {};

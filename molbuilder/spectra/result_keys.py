@@ -42,8 +42,8 @@ except ImportError:                         # beside a job, in a bundle
         DERIVED_MODE_KEYS, THERMAL_KEY)
 
 
-#: The probe's block (v16, `engines/vibration.md` § 6.11 § 4): what the deck
-#: records at the nodes, and its derived values beside them.
+#: The probe's block (v16, `engines/vibration.md` § 6.11, part 4): what the
+#: deck records at the nodes, and its derived values beside them.
 ES_KEYS = frozenset({
     "state", "mo_energies_eh", "scf_energies_eh", "orbital_match",
     "homo_index_in_window", "scf_conv_tol", "scf_conv_tol_grad",
@@ -98,15 +98,15 @@ OPTICAL_KEYS = frozenset({"data_file", "data_sha256", "direction",
                           "displacement_ang", "step", "selection",
                           "reference", "modes"})
 #: ...its Raman step's (v18): the rule each mode's δQ was taken by, and the
-#: share of the zero-point width under the second (`vibration.RAMAN_STEPS`).
+#: share of the zero-point amplitude under the second (`vibration.RAMAN_STEPS`).
 OPTICAL_STEP_KEYS = frozenset({"rule", "zero_point_fraction"})
 #: ...and each of its mode rows'.
 OPTICAL_MODE_KEYS = frozenset({"mode", "frequency_cm1", "dq_amu12_ang",
                                "plus", "minus"})
 
 #: WHY A SCHEMA-15 RESULT HOLDING A PROBE, AND ITS DATA FILE AT ``@11``, ARE
-#: NOT READ (`engines/vibration.md` § 6.1, § 6.10.5): the refusal's words,
-#: the JSON's reader's and the data file's.
+#: NOT READ (`engines/vibration.md` § 6.1, § 6.10, part 5): the refusal's
+#: words, the JSON's reader's and the data file's.
 OLD_PROBE_WORDS = ("its orbital check pushed each mode a fixed length; this "
                    "molbuilder's checks at the nodes of each mode's state")
 

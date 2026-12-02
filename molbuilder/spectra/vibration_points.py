@@ -74,7 +74,7 @@ def _must_hold(calc, stage: str, point: Call, folder, deck=None):
 
 
 def _start_of(calc, stage: str, point: Call, points) -> Start:
-    """A CALL'S START AND NEEDS, its phase's row (`PHASES`; § 5.11 § 3):
+    """A CALL'S START AND NEEDS, its phase's row (`PHASES`; § 5.11, part 3):
     the seed -- the file of the phase it starts from -- from that phase's
     call where the run holds one, and the calls of the phases it needs."""
     rule = phase(point.phase)
@@ -90,7 +90,7 @@ def _start_of(calc, stage: str, point: Call, points) -> Start:
 
 def _containers(calc, stage: str) -> Tuple[Container, ...]:
     """The folders a run holds for its planned calls, opened with the run
-    (§ 5.11 § 2): each planned phase the stage's job runs -- its folder,
+    (§ 5.11, part 2): each planned phase the stage's job runs -- its folder,
     the call whose step plans its calls, and the coordinates its planning
     writes into each, which a launch again copies into one it runs
     again."""
@@ -105,7 +105,7 @@ def _run_facts(calc, stage: str, *, carried, deck) -> dict:
     """The run's facts, for its index: the phases it walks (its job's row,
     `Job.phases`) -- what the count's words read -- and, where a launch
     again took the force constants over, the selection they applied, which
-    the optical calls taken with them are its (§ 5.11 § 7)."""
+    the optical calls taken with them are its (§ 5.11, part 7)."""
     facts = {"phases": list(_job_phases(calc, stage))}
     if carried and carried.get("selection") is not None:
         facts["selection"] = carried["selection"]
@@ -115,7 +115,7 @@ def _run_facts(calc, stage: str, *, carried, deck) -> dict:
 def _also_needs(calc, stage: str, run, index: dict):
     """What the run needs beyond its calls done: its finish step ended (the
     index's entry; one that exited non-zero is the run's state's own rule,
-    `runpoints.run_state`) and its result on disk (§ 5.11 § 7)."""
+    `runpoints.run_state`) and its result on disk (§ 5.11, part 7)."""
     if (index.get("finish") or {}).get("ended") is None:
         return "the finish did not end"
     from ..runs import on_label_at

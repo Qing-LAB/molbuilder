@@ -24,7 +24,7 @@ Both are given their bonds as the result's reader gives them, by the
 vibration's bond rule (`chemistry.bonds_of`).
 
 A molecule of springs, :func:`model_springs`, for the modes at other masses
-(`engines/vibration.md` § 6.11 § 6): any atoms, each spring along its bond,
+(`engines/vibration.md` § 6.11, part 6): any atoms, each spring along its bond,
 diagonalised by the road's own path and carrying the force constants a
 result stores -- a spring's frequency at any masses known on paper, and the
 Teller-Redlich product rule exact, which holds only for a block a slide or
@@ -150,7 +150,7 @@ def model_springs(positions, springs, masses, held=(), elements=None,
     the force constants a result stores (`normal_modes.free_block`), the
     axes it was computed on (a cluster's), its structure with the held
     atoms as `frozen_atoms` and its bonds.  For the modes at other masses
-    (`engines/vibration.md` § 6.11 § 6): a spring's frequency at any masses
+    (`engines/vibration.md` § 6.11, part 6): a spring's frequency at any masses
     is known on paper, ``sqrt(k / mu) / 2 pi c``."""
     from scipy import constants as codata
     from molbuilder import vibration as V
@@ -196,7 +196,7 @@ def model_springs(positions, springs, masses, held=(), elements=None,
 #: THE DEUTERIUM ATOM'S MASS, amu (NIST, *Atomic Weights and Isotopic
 #: Compositions*, read 2026-11-28): the person's number, as `with_masses`
 #: takes it -- molbuilder keeps no table of isotopes
-#: (`engines/vibration.md` § 6.11 § 6).
+#: (`engines/vibration.md` § 6.11, part 6).
 M_D = 2.01410177812
 
 #: A WATER OF SPRINGS' NUMBERS (:func:`springs_water`): the oxygen at the

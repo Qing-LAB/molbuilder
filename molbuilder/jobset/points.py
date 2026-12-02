@@ -120,7 +120,7 @@ class PointsOf:
     #: ``(calc, stage, run_dir, index) -> Optional[str]``: what the
     #: run needs BEYOND its points done to be finished -- ``None`` when
     #: nothing, else why not: a vibration's finish step, which writes the
-    #: result once no call is left (`engines/vibration.md` § 5.11 § 7).
+    #: result once no call is left (`engines/vibration.md` § 5.11, part 7).
     also_needs: Callable = lambda calc, stage, run, index: None
     #: ``(point) -> bool``: whether a stage that continues from another
     #: (`ladder.stage_before`) takes ``point`` over from that stage's run

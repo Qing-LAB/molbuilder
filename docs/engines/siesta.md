@@ -210,7 +210,7 @@ fineness (Ry); `PAO` = the pseudo-atomic-orbital basis.
 | 1 | Header | `SystemName` / `SystemLabel` / atom + species counts | `SystemName` == `SystemLabel` == `cfg.system_label` (same value, default `"siesta"`) |
 | 2 | Lattice (3×3 Å) | `cell.to_engine` — the cell the structure states, or its vacuum box | § 6 |
 | 3 | Species table | `%block ChemicalSpeciesLabel`, in the one species order every engine asks (`chemistry.species_order`: by atomic number, hydrogen placed as a chemist writes the formula; the `species_order` item, when set, verbatim — [`model/chemistry.md`](?doc=model/chemistry.md) § 3a) | |
-| 4 | Atomic coordinates | `%block AtomicCoordinatesAndAtomicSpecies` (Å) | every atom, no reorder — but a vibration's call: held atoms first, from a sorted copy of the structure, the block read from `coordinates.fdf` beside the deck (`< coordinates.fdf`, [`vibration.md`](?doc=engines/vibration.md) § 5.11 § 4) |
+| 4 | Atomic coordinates | `%block AtomicCoordinatesAndAtomicSpecies` (Å) | every atom, no reorder — but a vibration's call: held atoms first, from a sorted copy of the structure, the block read from `coordinates.fdf` beside the deck (`< coordinates.fdf`, [`vibration.md`](?doc=engines/vibration.md) § 5.11, part 4) |
 | 5 | **Frozen atoms** | `%block Geometry.Constraints` (1-based indices) | only if `struct.frozen_atoms`; the 3-stage boundary carrier (see [`model/structure-annotations.md`](?doc=model/structure-annotations.md)) |
 | 6 | Basis & grid | `MeshCutoff`, `PAO.BasisSize`, `PAO.EnergyShift` | |
 | 7 | XC (+ dispersion template) | `XC.functional`, `XC.authors` | commented DFT-D template for non-vdW XC |

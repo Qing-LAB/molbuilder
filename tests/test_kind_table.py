@@ -100,11 +100,14 @@ def test_every_part_a_kind_names_resolves(calculation, key):
      "this is a vibration"),
     ("transport", {"dos_per_orbital": "1", "format": "csv"},
      "dos_per_orbital goes with the netcdf form, not csv"),
+    ("vibration", {"lazer_nm": None, "laser_nm": "532"},
+     "unknown key 'lazer_nm' (did you mean 'laser_nm'?)"),
 ], ids=["a number", "a flag set", "a flag not set",
         "a number the kind judges", "another kind's asks, every one",
         "an ask of a kind that asks none", "not a finite number",
         "not a flag", "a flag not set on a kind that asks none",
-        "another kind's ask before a value", "a flag asked with another form"])
+        "another kind's ask before a value", "a flag asked with another form",
+        "a name no export asks, whatever its value"])
 def test_an_export_takes_what_its_kind_asks(calculation, given, want):
     """`model/datafiles.md` § 5a: what an export asks beyond its form is its
     kind's declared rows, read through one door (`kind_table.export_asks_of`)
@@ -112,11 +115,12 @@ def test_an_export_takes_what_its_kind_asks(calculation, given, want):
     float, its meaning the kind's to judge (0 passed on); a flag set by 1,
     not by 0, and asked with the one form its row names (``format``, the
     export's -- NetCDF where a row gives none); one not given left out;
-    every ask the calculation's kind does not take refused first and
-    together, naming the kinds that take them.  THE SILENT FAILURE: a laser
-    asked of a transport export, taken and ignored, the person believing the
-    view is in it; the DOS per orbital asked with CSV, where it has no
-    place."""
+    a name no export asks refused first, by the one refusal of an unknown
+    name, whatever its value; then every ask the calculation's kind does not
+    take, together, naming the kinds that take them.  THE SILENT FAILURE: a
+    laser asked of a transport export, taken and ignored, the person
+    believing the view is in it; the DOS per orbital asked with CSV, where it
+    has no place; a script's misspelled ask taken and ignored."""
     import re
     fmt = given.pop("format", "netcdf")
     if isinstance(want, dict):
@@ -126,24 +130,53 @@ def test_an_export_takes_what_its_kind_asks(calculation, given, want):
             kind_table.export_asks_of(calculation, given, fmt=fmt)
 
 
-#: A kind's export as it resolves, wrong one way each: a row its export
-#: does not take by name -- found otherwise as a page's Export answers 500;
-#: a kind that exports nothing, asked to.
+#: A kind's export as it resolves, wrong one way each -- the kind's lines in
+#: the table, and the export module it names, where the row writes one:
+#: a row its export does not take by name, a keyword every export's call
+#: passes it (``folder``, ``spell``) or its name's (``folder``) not taken --
+#: each found otherwise as a page's Export answers 500; a kind that exports
+#: nothing, asked to.
 _EXPORT_ROWS = [
     ("an ask its export does not take",
      'export = "molbuilder.optimization.export"\nexport_doc = "d.md"\n'
-     '[k.export_asks.laser_nm]\ntype = "number"\nwords = "w"\n',
-     kind_table.KindTableError,
+     '[k.export_asks.laser_nm]\ntype = "number"\nwords = "w"\nbox = "b"\n',
+     None, kind_table.KindTableError,
      "k's export, 'molbuilder.optimization.export', takes no laser_nm"),
-    ("a kind that exports nothing", "", ValueError,
+    ("an export that takes no folder",
+     'export = "export_taking_no_folder"\nexport_doc = "d.md"\n',
+     ("export_taking_no_folder",
+      "def export(calc, fmt, *, spell=str): pass\n"
+      "def name_of(calc, fmt, *, folder=None): pass\n"),
+     kind_table.KindTableError,
+     "k's export, 'export_taking_no_folder', takes no folder"),
+    ("an export that takes no spell",
+     'export = "export_taking_no_spell"\nexport_doc = "d.md"\n',
+     ("export_taking_no_spell",
+      "def export(calc, fmt, *, folder=None): pass\n"
+      "def name_of(calc, fmt, *, folder=None): pass\n"),
+     kind_table.KindTableError,
+     "k's export, 'export_taking_no_spell', takes no spell"),
+    ("a name that takes no folder",
+     'export = "export_named_with_no_folder"\nexport_doc = "d.md"\n',
+     ("export_named_with_no_folder",
+      "def export(calc, fmt, *, folder=None, spell=str): pass\n"
+      "def name_of(calc, fmt): pass\n"),
+     kind_table.KindTableError,
+     "k's export, 'export_named_with_no_folder', has a name_of that takes "
+     "no folder"),
+    ("a kind that exports nothing", "", None, ValueError,
      "a k calculation has no export -- j calculations do"),
 ]
 
 
-@pytest.mark.parametrize("what, lines, error, words", _EXPORT_ROWS,
+@pytest.mark.parametrize("what, lines, module, error, words", _EXPORT_ROWS,
                          ids=[r[0] for r in _EXPORT_ROWS])
 def test_a_kind_s_export_is_refused_as_it_resolves(
-        tmp_path, monkeypatch, what, lines, error, words):
+        tmp_path, monkeypatch, what, lines, module, error, words):
+    if module is not None:
+        name, source = module
+        (tmp_path / f"{name}.py").write_text(source)
+        monkeypatch.syspath_prepend(str(tmp_path))
     table = tmp_path / "kind_table.toml"
     table.write_text('[j]\nnoun = "j"\ntopic = "j"\n'
                      'export = "molbuilder.optimization.export"\n'
@@ -345,7 +378,12 @@ _KIND_ROWS = [
     ("a flag stating no form and no button",
      '[k]\nnoun = "k"\ntopic = "k"\nexport = "m"\nexport_doc = "d.md"\n'
      '[k.export_asks.f]\ntype = "flag"\nwords = "w"\n[k.on.siesta]\n',
-     "export_asks.f is {type, words}, a flag's with its form and its button"),
+     "export_asks.f is {type, words}, a number's with its box, a flag's with "
+     "its form and its button"),
+    ("a number stating no box",
+     '[k]\nnoun = "k"\ntopic = "k"\nexport = "m"\nexport_doc = "d.md"\n'
+     '[k.export_asks.n]\ntype = "number"\nwords = "w"\n[k.on.siesta]\n',
+     "export_asks.n is {type, words}, a number's with its box"),
     ("an export naming no document",
      '[k]\nnoun = "k"\ntopic = "k"\nexport = "m"\n[k.on.siesta]\n',
      "export with no export_doc"),
@@ -368,6 +406,10 @@ _KIND_ROWS = [
      '[k]\nnoun = "k"\ntopic = "k"\nexport = "m"\nexport_doc = "d.md"\n'
      '[k.export_asks.format]\ntype = "flag"\nwords = "w"\n[k.on.siesta]\n',
      "export_asks.format is a surface's own name"),
+    ("an export ask named as the export door's own keyword",
+     '[k]\nnoun = "k"\ntopic = "k"\nexport = "m"\nexport_doc = "d.md"\n'
+     '[k.export_asks.spell]\ntype = "number"\nwords = "w"\n[k.on.siesta]\n',
+     "export_asks.spell is a surface's own name"),
 ]
 
 

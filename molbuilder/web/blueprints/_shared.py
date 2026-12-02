@@ -313,15 +313,16 @@ def err(msg: str, code: int = 400, **fields):
 def sent_export(got):
     """An export (`ncdata.Exported`) as one attachment -- its data file, or
     its files as one zip -- what it holds without said in the response's
-    ``X-Molbuilder-Said`` header: the one export route's answer
-    (`GET /api/export`)."""
+    ``X-Molbuilder-Said`` header, its sentences on the one line a header
+    is, ``; `` between them (the page's line beside the Export bar): the
+    one export route's answer (`GET /api/export`)."""
     import io
     from flask import send_file
     body, name, mime = got.download()
     out = send_file(io.BytesIO(body), mimetype=mime, as_attachment=True,
                     download_name=name)
     if got.said:
-        out.headers["X-Molbuilder-Said"] = got.said
+        out.headers["X-Molbuilder-Said"] = "; ".join(got.said)
     return out
 
 

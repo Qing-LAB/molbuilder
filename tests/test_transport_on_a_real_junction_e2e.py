@@ -238,7 +238,7 @@ def _highest_mode(tree: Path, run: str) -> int:
     """The highest mode of vibration run ``run`` (tree-relative), as its
     result numbers it -- the result found through the one door for a
     result on the label (`runs.on_label_at`: at the root of the run in
-    phases, `engines/vibration.md` § 5.11 § 2)."""
+    phases, `engines/vibration.md` § 5.11, part 2)."""
     from molbuilder.runfiles import ROLE_SPECTRA
     from molbuilder.runs import on_label_at
     from molbuilder.sidecars.spectra import parse_spectra_json

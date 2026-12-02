@@ -71,8 +71,8 @@ def load_record(data: bytes, *, source: str = "<sidecar>") -> Dict[str, Any]:
         # A LATER MOLBUILDER'S PAIR: its way on is that molbuilder, never
         # this one's for a pair saved before the version it reads
         # (`job-contracts.md` § 6.1, *The versions' words*).
-        fact = (f"its sidecar is version {sv!r}, written by a later "
-                f"molbuilder than this one, and this molbuilder reads "
+        fact = (f"its .molstruct.json is version {sv!r}, written by a "
+                f"later molbuilder than this one, and this molbuilder reads "
                 f"version {SCHEMA_VERSION}")
         raise MolstructVersionError(
             f"sidecar {source}: schema_version is {sv!r}, written by a "
@@ -90,7 +90,7 @@ def load_record(data: bytes, *, source: str = "<sidecar>") -> Dict[str, Any]:
             f"structure from the calculation it came from, or build it again; "
             f"its .xyz opens alone with this .molstruct.json moved aside, its "
             f"labels, cell and rows gone.",
-            fact=(f"its sidecar is version {sv!r}, saved before "
+            fact=(f"its .molstruct.json is version {sv!r}, saved before "
                   f"{SCHEMA_SINCE}, and this molbuilder reads version "
                   f"{SCHEMA_VERSION} alone"))
 

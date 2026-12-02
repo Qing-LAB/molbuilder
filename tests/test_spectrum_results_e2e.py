@@ -79,7 +79,7 @@ def _column(modes, key):
 
 def _held(d) -> list:
     """The held atoms where the file states them: its structure's label, or,
-    before any geometry exists, a list of their own (§ 6.10.2)."""
+    before any geometry exists, a list of their own (§ 6.10, part 2)."""
     if "structure" in d:
         assert "frozen_atom_idxs" not in d, "the held atoms stated twice"
         return Structure.from_dict(d["structure"]).frozen_atoms or []
@@ -189,8 +189,8 @@ _PYSCF = {
          "phases": _phases(_NOT, _DONE, _NOT, _NOT, _NOT)}),
 }
 
-#: ...AND A SIESTA RUN'S, from the record step on (§ 5.11 § 3, § 6.2): nothing
-#: is written before its force constants are.
+#: ...AND A SIESTA RUN'S, from the record step on (§ 5.11, part 3, § 6.2):
+#: nothing is written before its force constants are.
 _SIESTA = {
     "its optical calls to come": (
         lambda d: d["phase_raman"] == _RUNNING,
@@ -260,8 +260,8 @@ class _EveryState:
                                           d["equilibrium"]["mo_energies_eh"])
 
     def test_the_atoms_it_is_about_are_the_structures(self, state):
-        """§ 6.2, § 6.10.2: the free atoms are the complement of the held ones,
-        ascending -- the order of every mode's rows -- one row each, and
+        """§ 6.2, § 6.10, part 2: the free atoms are the complement of the held
+        ones, ascending -- the order of every mode's rows -- one row each, and
         `len(modes) = 3 n_free - removed`.  THE SILENT FAILURE: the viewer
         scatters each row onto the atom the list names, so a list that does
         not partition the structure animates the wrong atoms."""
@@ -303,15 +303,15 @@ class _EveryState:
 
     def test_the_data_file_gives_back_the_payload_the_json_holds(
             self, state, tmp_path):
-        """§ 6.10.5, *"Read back, the NetCDF gives the payload the JSON holds,
-        and that round trip is the file's test"* -- the file the job wrote
-        beside its result, in the job's env, and the one the writer writes from
-        any version of the result -- each naming the JSON bytes it was written
-        with.  THE SILENT FAILURE: a variable, attribute or encoding of the
-        `.nc` that drops or bends a value -- a `null` read back as a number, a
-        flag as an int, a block's key lost, the reference step's atom as -1 --
-        which reading the writer's code does not show, because the loss is in
-        the pairing of the writer's table with the reader's."""
+        """§ 6.10, part 5, *"Read back, the NetCDF gives the payload the JSON
+        holds, and that round trip is the file's test"* -- the file the job
+        wrote beside its result, in the job's env, and the one the writer
+        writes from any version of the result -- each naming the JSON bytes it
+        was written with.  THE SILENT FAILURE: a variable, attribute or
+        encoding of the `.nc` that drops or bends a value -- a `null` read back
+        as a number, a flag as an int, a block's key lost, the reference step's
+        atom as -1 -- which reading the writer's code does not show, because
+        the loss is in the pairing of the writer's table with the reader's."""
         import netCDF4
         path, _states = state
         payload = _read(path)
@@ -435,7 +435,7 @@ def test_each_elements_share_is_its_part_of_the_mass_weighted_motion(
     row is the atom the free list names.  THE SILENT FAILURES: a row read as
     the atom of its own position -- with the oxygen held, a hydrogen's motion
     handed to the oxygen; a labelled water's owner split in two, "44% H1, 44%
-    H2".  Asked by label (`engines/vibration.md` § 6.11 § 6), the script
+    H2".  Asked by label (`engines/vibration.md` § 6.11, part 6), the script
     door gives each label its own share -- the one place the two hydrogens
     stand apart.  The trap the share exists for, a heavy atom owning a mode
     while moving less, is `spectra/test_motion_share.py`'s, on the numbers
@@ -455,7 +455,7 @@ def test_each_elements_share_is_its_part_of_the_mass_weighted_motion(
         total = sum(weight.values())
         assert mode["motion_share_by_element"] == pytest.approx(
             {el: w / total for el, w in weight.items()}, abs=1e-12)
-    # A LABEL'S SHARE, the script door's (§ 6.11 § 6): each label as
+    # A LABEL'S SHARE, the script door's (§ 6.11, part 6): each label as
     # written, its atoms' m|L|^2 over the total -- the labelled hydrogens
     # apart, where their element is one.
     from molbuilder.postprocess import vibration
@@ -482,7 +482,7 @@ def test_a_pyscf_vibrations_export_holds_its_relaxations_steps(
     Hessian: its run folder opens the result, and the relaxation's steps are
     in the run's log beside it (`runs.steps_at`).  Every step ran an SCF, its
     last row's energy the step's (§ 2a rule 2, § 9.0.6).  And a share named
-    for it (`engines/vibration.md` § 5.11 § 10): the Raman view's, which a
+    for it (`engines/vibration.md` § 5.11, part 10): the Raman view's, which a
     PySCF result has none of -- refused in the export's words, naming where
     its marks at another share are asked, never sending the person to name
     a laser it would refuse next.
@@ -502,7 +502,9 @@ def test_a_pyscf_vibrations_export_holds_its_relaxations_steps(
                    "--to", tmp_path / "alone", "--activity-share", 0.01)
     assert alone.exit_code != 0 and all(
         w in alone.output for w in (
-            "activity_share is the Raman view's, taken at a laser",
+            # ...the ask as the command line writes it
+            # (`model/datafiles.md` § 5a).
+            "--activity-share is the Raman view's, taken at a laser",
             # ...the route's own door's words (`raman.require_optical_route`).
             "Raman is not SIESTA's optical route",
             "there is no spectrum to take a laser to",
@@ -915,14 +917,14 @@ def test_a_raman_spectrums_bands_are_each_modes_activity(real_water_vibration,
 
 
 #: A FILE OF ANOTHER VERSION, a row each (`engines/vibration.md` § 6.1,
-#: § 6.10.5, § 5.11 § 8): which run's file -- the SIESTA CO2's, or the PySCF
-#: water's whose modes the probe ran on -- which of its files, the version it
-#: is given -- what the run wrote, written again by the file's one writer
-#: with its version set -- and the words its refusal says it in: the version
-#: it states, the ones this molbuilder reads, and the way on.  The JSON's own
-#: rows by the version number it states, a data file's by its schema.  A
-#: schema-15 file holding a probe is refused by its content (§ 6.1: the one
-#: translation reads only those holding none).
+#: § 6.10, part 5, § 5.11, part 8): which run's file -- the SIESTA CO2's, or
+#: the PySCF water's whose modes the probe ran on -- which of its files, the
+#: version it is given -- what the run wrote, written again by the file's one
+#: writer with its version set -- and the words its refusal says it in: the
+#: version it states, the ones this molbuilder reads, and the way on.  The
+#: JSON's own rows by the version number it states, a data file's by its
+#: schema.  A schema-15 file holding a probe is refused by its content (§ 6.1:
+#: the one translation reads only those holding none).
 _ANOTHER_VERSION = {
     "a result a later molbuilder wrote": (
         "co2", ROLE_SPECTRA, 19,
@@ -957,10 +959,10 @@ _ANOTHER_VERSION = {
 def test_a_file_of_another_version_is_refused_by_that_version(
         row, real_co2_vibration, real_water_probed, web_client, tmp_path,
         monkeypatch):
-    """`engines/vibration.md` § 6.1, § 6.7, § 6.10.5, § 5.11 § 8: each of a
-    vibration's files reads its own version alone (the user's decision,
-    2026-11-26: every result before 2.79.0 stops opening, its run made
-    again) -- and schema 16 and `@12`, read with no force constants (the
+    """`engines/vibration.md` § 6.1, § 6.7, § 6.10, part 5, § 5.11, part 8:
+    each of a vibration's files reads its own version alone (the user's
+    decision, 2026-11-26: every result before 2.79.0 stops opening, its run
+    made again) -- and schema 16 and `@12`, read with no force constants (the
     user, 2026-11-28), and 15 and `@11` only where no mode holds a probe
     (the user, 2026-11-27): those read as
     `test_an_older_file_reads_with_no_force_constants_and_isotopes_refused`
@@ -1042,11 +1044,12 @@ def test_a_file_of_another_version_is_refused_by_that_version(
 
 
 #: THE OLDER VERSIONS READ, a row each (`engines/vibration.md` § 6.1,
-#: § 6.10.5): which run's result -- the SIESTA CO2's, no mode probed, or the
-#: PySCF water's whose modes the probe ran on -- which of its files, and the
-#: version it states -- the JSON's number, a data file's schema written with
-#: its result's -- with no force constants, as no file before 2.91.0 states:
-#: the JSON without the key, the data file without the variable or its axes.
+#: § 6.10, part 5): which run's result -- the SIESTA CO2's, no mode probed, or
+#: the PySCF water's whose modes the probe ran on -- which of its files,
+#: and the version it states -- the JSON's number, a data file's schema written
+#: with its result's -- with no force constants, as no file before 2.91.0
+#: states: the JSON without the key, the data file without the variable or its
+#: axes.
 _TRANSLATED = {
     "a result written at schema 16": ("co2", ROLE_SPECTRA, 16, None),
     "its data file written at @12": (
@@ -1065,20 +1068,20 @@ _TRANSLATED = {
 def test_an_older_file_reads_with_no_force_constants_and_isotopes_refused(
         row, real_co2_vibration, real_water_probed, web_client, tmp_path,
         monkeypatch):
-    """`engines/vibration.md` § 6.1, § 6.10.5, `execution/job-contracts.md`
-    § 6.1, the translations: a result written at schema 16 -- and its data
-    file at `@12` -- states no force constants, and is read as 17 with none
-    (the user, 2026-11-28: *"Read them, isotopes refused"*); one written at
-    15 -- `@11` -- whose every mode states no probe reads the same (the
-    user, 2026-11-27: *"Read those without an old probe"*): by the result's
-    reader, its data file's, the load door and `postprocess.vibration`, its
-    modes as stored -- and the modes at other masses refused by name, in
-    the run-again words; a probed result at 16 read with its probe.  The
-    run's own result, as the older version states it: its force constants
-    taken out -- the JSON's key, the data file's variable and its two axes,
-    the writer's table without them, and the polarizability's table
-    emptied alike -- its optical calls' citation stating no Raman step, and
-    read with the force-constant displacement's, the only rule there was --
+    """`engines/vibration.md` § 6.1, § 6.10, part 5,
+    `execution/job-contracts.md` § 6.1, the translations: a result written at
+    schema 16 -- and its data file at `@12` -- states no force constants,
+    and is read as 17 with none (the user, 2026-11-28: *"Read them, isotopes
+    refused"*); one written at 15 -- `@11` -- whose every mode states no probe
+    reads the same (the user, 2026-11-27: *"Read those without an old probe"*):
+    by the result's reader, its data file's, the load door
+    and `postprocess.vibration`, its modes as stored -- and the modes at other
+    masses refused by name, in the run-again words; a probed result at 16 read
+    with its probe.  The run's own result, as the older version states it: its
+    force constants taken out -- the JSON's key, the data file's variable
+    and its two axes, the writer's table without them, and the polarizability's
+    table emptied alike -- its optical calls' citation stating no Raman step,
+    and read with the force-constant displacement's, the only rule there was --
     its version the one 2.79.0-2.90.1 wrote.  THE SILENT FAILURES: every result written before refused for a
     block it does not hold, or a probed one for the probe 2.89.0 wrote; or
     its stored modes taken for an isotope's, re-weighted where the
@@ -1140,9 +1143,9 @@ def test_an_older_file_reads_with_no_force_constants_and_isotopes_refused(
 
 
 #: A FILE WRITTEN BEFORE THE RAMAN STEP WAS A CHOICE, a row each
-#: (`engines/vibration.md` § 6.1, § 6.10.5, § 5.11 § 8): the SIESTA CO2's
-#: result at schema 17, its data file at `@13`, its optical calls' file at
-#: `@5` -- the run's own, written as 2.91.0 stated them: no Raman step in
+#: (`engines/vibration.md` § 6.1, § 6.10, part 5, § 5.11, part 8): the SIESTA
+#: CO2's result at schema 17, its data file at `@13`, its optical calls' file
+#: at `@5` -- the run's own, written as 2.91.0 stated them: no Raman step in
 #: the citation or the settings.
 _BEFORE_THE_STEP = {
     "a result written at schema 17": (ROLE_SPECTRA, 17),
@@ -1156,17 +1159,17 @@ _BEFORE_THE_STEP = {
 @pytest.mark.parametrize("row", list(_BEFORE_THE_STEP))
 def test_a_file_before_the_raman_step_reads_under_the_force_constant_step(
         row, real_co2_vibration, web_client, tmp_path, monkeypatch):
-    """`engines/vibration.md` § 6.1, § 6.10.5, `execution/job-contracts.md`
-    § 6.1, the translations: a SIESTA result written at schema 17, its data
-    file at `@13` and its optical calls' file at `@5` state no Raman step --
-    every optical call of theirs was pushed by the force-constant
-    displacement, the only rule there was -- and read as 18, `@14` and `@6`
-    with that step stated; the Raman view derived from such a result states
-    it.  The files as 2.91.0 wrote them: the writers' tables for what it
-    did not state emptied -- the polarizability's variable and axes, the
-    step's rule and fraction -- their absence asserted.  THE SILENT FAILURE:
-    every SIESTA result before the step was a choice refused, or read with
-    no step a reader can state."""
+    """`engines/vibration.md` § 6.1, § 6.10, part 5,
+    `execution/job-contracts.md` § 6.1, the translations: a SIESTA result
+    written at schema 17, its data file at `@13` and its optical calls' file at
+    `@5` state no Raman step -- every optical call of theirs was pushed by the
+    force-constant displacement, the only rule there was -- and read as 18,
+    `@14` and `@6` with that step stated; the Raman view derived from such a
+    result states it.  The files as 2.91.0 wrote them: the writers' tables for
+    what it did not state emptied -- the polarizability's variable and axes,
+    the step's rule and fraction -- their absence asserted.  THE SILENT
+    FAILURE: every SIESTA result before the step was a choice refused, or read
+    with no step a reader can state."""
     import netCDF4
     from conftest import point_the_one_door_at
     from molbuilder.sidecars.spectra import read_vibration_result
@@ -1315,7 +1318,7 @@ def _sigma_codata(nu_cm1: float, temperature_k: float) -> float:
 
 def test_a_probes_nodes_are_its_states_and_its_physics_holds(
         real_water_probed):
-    """`engines/vibration.md` § 4.8, § 6.11 § 4: a probed mode's block as a
+    """`engines/vibration.md` § 4.8, § 6.11, part 4: a probed mode's block as a
     real run wrote it -- its nodes the thermal state's Gauss-Hermite rule at
     the probe's temperature, 0 and +-sqrt(3) sigma(T) at 2/3, 1/6, 1/6, from
     the file's own frequency, sigma from CODATA; node 0 the equilibrium's own
@@ -1324,9 +1327,9 @@ def test_a_probes_nodes_are_its_states_and_its_physics_holds(
     costs the energy the harmonic picture says at its nodes -- a harmonicity
     within a few percent of 1 (measured 0.997 at its 300 K nodes); the
     antisymmetric stretch's two sides are mirror images, its frontier levels
-    marked `noise` and their even share null (the raw ratio measured 5.2e4
-    for its HOMO).  THE SILENT FAILURE: nodes at a temperature or width nobody
-    stated; a share shaped like a number, made of SCF noise."""
+    marked `noise` and their even part's share null (the raw ratio measured
+    5.2e4 for its HOMO).  THE SILENT FAILURE: nodes at a temperature or width
+    nobody stated; a share shaped like a number, made of SCF noise."""
     from molbuilder.postprocess import vibration
     path = _final(real_water_probed)
     d = _read(path)
@@ -1367,7 +1370,7 @@ def test_a_probes_nodes_are_its_states_and_its_physics_holds(
 
 
 def test_the_probe_stays_with_the_runs_own_modes(real_water_probed):
-    """`engines/vibration.md` § 6.11 § 6: the probe's nodes were placed
+    """`engines/vibration.md` § 6.11, part 6: the probe's nodes were placed
     along the run's own modes, so a mode at other masses has none -- the
     probed water's hydrogen at index 1 made deuterium, HOD, no mode then
     with a probe -- while an atom given the mass it has changes no free
@@ -1391,13 +1394,14 @@ def test_the_probe_stays_with_the_runs_own_modes(real_water_probed):
 
 def test_the_load_door_serves_each_probed_modes_view(
         real_water_probed, web_client, monkeypatch):
-    """`engines/vibration.md` § 6.11 § 4, § 9 item 5; `web/spectra.md`
-    § 3.1: the load door serves each probed mode's probe -- the record's
-    values and the views across the nodes -- as `postprocess.vibration`'s
-    mode answers them -- each bond's straight-line stretch at the outer
-    nodes among them -- and a mode the run did not probe none; the page
-    draws them and computes nothing.  THE SILENT FAILURE: a page deriving
-    a coupling the server never served, or a view of another mode's."""
+    """`engines/vibration.md` § 6.11, part 4 and part 9, item 5;
+    `web/spectra.md` § 3.1: the load door serves each probed mode's probe --
+    the record's values and the views across the nodes -- as
+    `postprocess.vibration`'s mode answers them -- each bond's straight-line
+    stretch at the outer nodes among them -- and a mode the run did not probe
+    none; the page draws them and computes nothing.  THE SILENT FAILURE: a page
+    deriving a coupling the server never served, or a view of another
+    mode's."""
     from molbuilder.postprocess import vibration
     path = _final(real_water_probed)
     v = vibration(path)
@@ -1415,7 +1419,7 @@ def test_the_load_door_serves_each_probed_modes_view(
         assert view["harmonicity"] == probe.harmonicity
         assert view["largest_move_ang"] == probe.largest_move_ang
         # EACH BOND'S STRAIGHT-LINE STRETCH AT THE OUTER NODES, the probe's
-        # (`engines/vibration.md` § 6.11 § 4), one per bond of the bonds
+        # (`engines/vibration.md` § 6.11, part 4), one per bond of the bonds
         # served.
         assert view["outer_straight_line_stretch_ang"] == \
             probe.outer_straight_line_stretch_ang
@@ -1426,7 +1430,7 @@ def test_the_load_door_serves_each_probed_modes_view(
 
 def test_a_stored_probe_average_its_node_energies_contradict_is_refused(
         real_water_probed, tmp_path):
-    """§ 6.6, § 6.7, § 6.11 § 4: the probe's average over the state is
+    """§ 6.6, § 6.7, § 6.11, part 4: the probe's average over the state is
     written beside the node energies it comes from and checked on read; a
     file whose stored average its own energies contradict is refused by name,
     the mode, the key and the orbital said.  The run's file edited by hand,
@@ -1509,6 +1513,27 @@ def test_the_writer_refuses_a_number_json_cannot_hold_and_keeps_the_file(
 # --------------------------------------------------------------------- #
 
 
+def test_a_channel_the_run_never_asked_has_no_band_answer(
+        real_water_probed, web_client, monkeypatch):
+    """`web/web-api.md`, the load route's ``bands``; `web/spectra.md` § 3.3;
+    `spectra/activity.py`: *Not-computed is not silent*.  Free water, its
+    infrared asked -- the default -- and its Raman not: its infrared channel
+    answers whether it holds a band, in the rule's word; its Raman channel,
+    which no mode states, answers nothing -- ``null`` -- so the chart's lane
+    says *not computed*, never a rule's word for strengths that were never
+    computed.  THE SILENT FAILURE (2.92.0's second review round): a lane of
+    a channel the run never asked saying *no real strength*, as if its modes
+    had been computed imaginary -- the default PySCF run's Raman lane."""
+    from molbuilder.spectra.activity import FOUND_WORDS
+    path = _final(real_water_probed)
+    d = _read(path)
+    assert (d["phase_ir"], d["phase_raman"]) == ("complete", "not requested")
+    bands = spectra_served(web_client, monkeypatch, path)["bands"]
+    assert bands["raman"] is None, bands
+    assert bands["ir"]["holds_a_band"] is True, bands
+    assert bands["ir"]["found"] in FOUND_WORDS, bands
+
+
 def test_the_thermal_spread_is_served_at_the_temperature_asked(
         real_water_probed, web_client, monkeypatch):
     """`web/spectra.md` § 4.1: the load door serves each mode's thermal spread
@@ -1575,7 +1600,7 @@ def test_what_a_frame_sets_state_means_is_served_as_the_script_says_it(
 def test_write_frame_set_asks_the_state_and_writes_it(
         page, real_water_probed, monkeypatch):
     """`web/spectra.md` § 4.3 (the user's decision, `engines/vibration.md`
-    § 6.11 § 9 item 2): *Write frame set…* asks which state the frames
+    § 6.11, part 9, item 2): *Write frame set…* asks which state the frames
     sample -- thermal with its temperature box, n quanta with its number --
     its note saying what the state in the fields means and what its
     straight line does to each bond (`engines/vibration-frames.md` § 4.1),

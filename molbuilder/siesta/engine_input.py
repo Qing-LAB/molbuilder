@@ -125,9 +125,9 @@ def engine_input_differences(ran: str, now: str) -> List[str]:
 #: decides how far each is pushed (``raman`` holds both); the thermochemistry's
 #: temperature, which the finish sums at; whether the structure is stated
 #: relaxed; and the force the reference geometry is relaxed to
-#: (`engines/vibration.md` § 5.11 § 3).  Each changes what the run computes,
-#: so each is part of the same calculation *(the user, 2026-11-15: "Compare
-#: the record too")*.
+#: (`engines/vibration.md` § 5.11, part 3).  Each changes what the run
+#: computes, so each is part of the same calculation *(the user, 2026-11-15:
+#: "Compare the record too")*.
 RECORD_COMPUTES = ("raman", "temperature_K", "already_relaxed",
                    "force_criterion_ev_ang")
 

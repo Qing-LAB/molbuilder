@@ -59,7 +59,7 @@ def frame_token(frame: int) -> str:
     """A frame's folder token: its index, three digits -- ``f000`` the
     first, frame index 0 -- a transport point's frame in its cited set
     (`engines/transport.md` § 2a.9) and a vibration's optical call
-    (`engines/vibration.md` § 5.11 § 2) alike; the code's index everywhere
+    (`engines/vibration.md` § 5.11, part 2) alike; the code's index everywhere
     but the UI's display, a folder name included (`model/structure.md`
     § 2.2e)."""
     return f"f{int(frame):03d}"

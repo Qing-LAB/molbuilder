@@ -428,7 +428,7 @@ class WatchedRun:
     names: "_rf.RunNames"
     directory: Path = field(default_factory=lambda: Path("."))
     #: THE RUN'S FOLDER, for a member of a run of points (`run-reports.md`
-    #: § 2.1b; `engines/vibration.md` § 5.11 § 7a): where the run's one
+    #: § 2.1b; `engines/vibration.md` § 5.11, part 7a): where the run's one
     #: launch record and its notification record lie -- ``None`` for a run
     #: in its own folder, which holds them itself.
     launched_in: Optional[Path] = None
@@ -2338,7 +2338,7 @@ def run_monitor(watched: "WatchedRun", *,
             sent = watched.notified()
             if sent:
                 last_notify = max(float(e.get("at") or start) for e in sent)
-            # THE WALL WARNED OF ONCE FOR THE RUN (§ 5.11 § 7a): a
+            # THE WALL WARNED OF ONCE FOR THE RUN (§ 5.11, part 7a): a
             # `wall_near` its record holds is not sent again.
             warned_before = any(e.get("event") == "wall_near" for e in sent)
         except Exception as exc:                       # noqa: BLE001

@@ -154,7 +154,7 @@ def test_the_DEFAULT_agrees(engine, cls):
 
 
 def test_the_probes_node_counts_are_the_rules():
-    """`engines/vibration.md` § 6.11 § 4: the probe's node counts have one
+    """`engines/vibration.md` § 6.11, part 4: the probe's node counts have one
     home, `vibration.OFFERED_NODES`, which travels beside the job -- the
     catalogue's `probe_nodes` offers exactly those, its default the rule's
     (`vibration.DEFAULT_NODES`), as the config class's is.  THE SILENT
@@ -167,8 +167,8 @@ def test_the_probes_node_counts_are_the_rules():
 
 
 def test_the_raman_steps_offered_are_the_rules():
-    """`engines/vibration.md` § 5.11 § 9: the Raman step's two rules have one
-    home, `vibration.RAMAN_STEPS`, which the record step plans each optical
+    """`engines/vibration.md` § 5.11, part 9: the Raman step's two rules have
+    one home, `vibration.RAMAN_STEPS`, which the record step plans each optical
     call by beside the job -- the catalogue's `raman_step` offers exactly
     those, its default the force-constant displacement, as the config
     class's is.  THE SILENT FAILURE: a rule renamed on one side alone -- the

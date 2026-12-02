@@ -699,15 +699,15 @@ record again — only when there is no usable one and no stage is launched
 its stages is launched, composes its junction again from its citation, since
 nothing ran on the old one; with one launched, the prep is refused (below),
 in the junction's words — *the composed junction, junction.xyz, was composed
-before 2026-11-04: its sidecar is version N, … reads version M alone.
+before 2026-11-04: its .molstruct.json is version N, … reads version M alone.
 Describe a new transport calculation of the same junction and run it* (N the
 file's version, M `sidecars/molstruct.SCHEMA_VERSION`)
 (`compose.recorded_junction`) — and R-P21's way back. The gather reads the
 same record, by the same one read (`transport.rung.junction_record`),
 writing nothing; the Results tab's report and card say the junction does
 not read, in those words (`junction_unread`, § 2a.12); a junction a later
-molbuilder wrote says so instead — *…, does not read: its sidecar is version
-N, written by a later molbuilder than this one … -- open it with the
+molbuilder wrote says so instead — *…, does not read: its .molstruct.json is
+version N, written by a later molbuilder than this one … -- open it with the
 molbuilder that wrote it* — and is **never taken as no usable record**: its
 record is there and only that molbuilder reads it, so every prep refuses it
 in those words, launched or not, and nothing composes again over it
@@ -2425,8 +2425,8 @@ launch writes, `…-sweep.run.sh`, and its log, `…-sweep.log`
 (`MB_WALL_S`, `running-a-job.md` § 3.6) — inside a sequence's queue job, the
 job's wall from the job's start (`job-system.md` § 6.0).
 
-**The run reports as one run** *(R-e's transport half, the user,
-2026-10-29; [`execution/run-reports.md`](?doc=execution/run-reports.md)
+**The run reports as one run** *(the user, 2026-10-29;
+[`execution/run-reports.md`](?doc=execution/run-reports.md)
 § 2.4, § 2.9)*: one `start`, a milestone each time a voltage's round has
 ended at every frame, done or not — **the round** — a failed point said at once, once per reason,
 and one `finish`. Three pieces, every run of points'
@@ -3420,16 +3420,19 @@ deliverable.
   file molbuilder writes shares, so a vibration's data file lays out the same
   way).
 
-**Asked two ways, one composition** (`transport.export`, through the one
-composer every export shares, `ncdata.exported`), so both give the
-same files: the calculation's **Export** in the Results tab's top line
+**Asked three ways, one composition** (`transport.export`, composed by the
+one composition every way to an export takes,
+`calculation_export.asked_export`, [`model/datafiles.md`](?doc=model/datafiles.md)
+§ 5a), so all three give the same files — the whole calculation, whichever
+file or folder of it is named: the calculation's **Export** in the Results tab's top line
 (*NetCDF* · *NetCDF with DOS per orbital* · *CSV*), a download
 (`GET /api/export`, [`web/results.md`](?doc=web/results.md) § 2.5;
 handed over by the file layer's export door, `projects.downloadExport`) — the tables as one zip,
 `<label>.transport-csv.zip` — the points whose DOS by region is not in it
-said beside the buttons; and **`molbuilder jobset export --bundle <calc>
---format csv|netcdf [--dos-per-orbital] --to <folder>`**, written into the
-folder named — the tables as a folder, `<label>.transport-csv/`, the data
+said beside the buttons; **`"${CONDA_PREFIX:?}/bin/python" -m molbuilder
+jobset export --bundle <calc> --format csv|netcdf [--dos-per-orbital] --to
+<folder>`** and a script's `postprocess.export(calc, folder, fmt=…[,
+dos_per_orbital=True])`, written into the folder named — the tables as a folder, `<label>.transport-csv/`, the data
 file with its digests as `<label>.transport-netcdf/` — the same points said on its
 line; refused, before anything is composed, where the name is there already,
 and for a folder inside the calculation.

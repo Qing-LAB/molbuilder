@@ -1431,7 +1431,7 @@ sequenceDiagram
     API-->>SV: ok
     SV->>MS: markSavedTo(path)
     MS->>M: canvas dirty=false  +  store.noteSavedTo(path) (source re-anchor)
-    Note over SV,M: save READS the model; it never writes it.  The source<br/>re-anchor goes through markSaved -- save.js never pokes<br/>the store (no selection.adoptSession reach-around).
+    Note over SV,M: save READS the model#59; it never writes it.  The source<br/>re-anchor goes through markSaved -- save.js never pokes<br/>the store (no selection.adoptSession reach-around).
 ```
 
 > **Reach-around removed (2026-07).** `save.js` used to call

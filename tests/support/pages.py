@@ -1,7 +1,8 @@
 """The pages the app serves, as the browser receives them -- for a test that
 reads what was served rather than the templates it was rendered from --
 what a page's request is served of a result (:func:`spectra_served`), a
-server sentence as a page draws it (:func:`drawn`), what a chart's own
+server sentence as a page draws it (:func:`drawn`), the words on a box
+(:func:`label_of`), what a chart's own
 Export hands over (:func:`chart_exported`), where it stands beside the
 chart's toolbar (:func:`export_clear_of_the_chart`), the one save-where
 question answered (:func:`where_and_name_answered`), and a line of a
@@ -144,6 +145,48 @@ def ids_of(html: str) -> list:
     parser.feed(html)
     parser.close()
     return parser.ids
+
+
+def label_of(html: str, box_id: str) -> str:
+    """THE WORDS A PERSON READS ON THE BOX ``box_id`` -- the text of the
+    ``<label>`` the page ``html`` holds it in, as the browser parses it,
+    whitespace collapsed, ``…`` where the box stands among the words (none
+    where they all come before it); ``""`` for a box in no label."""
+    from html.parser import HTMLParser
+
+    class _Label(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.depth, self.parts, self.found = 0, [[]], None
+
+        def handle_starttag(self, tag, attrs):
+            if tag == "label":
+                self.depth += 1
+                if self.depth == 1:
+                    self.parts = [[]]
+            elif self.depth and dict(attrs).get("id") == box_id:
+                self.parts.append([])
+
+        handle_startendtag = handle_starttag
+
+        def handle_endtag(self, tag):
+            if tag == "label" and self.depth:
+                self.depth -= 1
+                if self.depth == 0 and len(self.parts) > 1:
+                    self.found = [" ".join(" ".join(p).split())
+                                  for p in self.parts]
+
+        def handle_data(self, data):
+            if self.depth:
+                self.parts[-1].append(data)
+
+    parser = _Label()
+    parser.feed(html)
+    parser.close()
+    if parser.found is None:
+        return ""
+    before, after = parser.found[0], " ".join(parser.found[1:]).strip()
+    return f"{before} … {after}" if after else before
 
 
 def spectra_served(web_client, monkeypatch, path, **ask) -> dict:

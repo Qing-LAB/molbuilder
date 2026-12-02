@@ -277,13 +277,13 @@ every mode and the activity rule they ask (`spectra/derived.py`,
 `spectra/activity.py`, [`vibration.md`](?doc=engines/vibration.md) § 6.6) and
 a mode's mechanics (`vibration`), the imaginary flag and the projection of
 a derivative onto a mode among them (`vibration.is_imaginary`,
-`projected_on_mode`; [`vibration.md`](?doc=engines/vibration.md) § 6.11
-§ 2);
+`projected_on_mode`; [`vibration.md`](?doc=engines/vibration.md) § 6.11,
+part 2);
 the mode selector ([`vibration.md`](?doc=engines/vibration.md) § 4.8); the
 probe's state, its nodes, each node's geometry and the outer nodes' largest
 move (`vibration.probe_state`, `probe_rule`, `mode_over_atoms`, `displaced`,
 `largest_move`) and each orbital's partner across the geometries
-(`spectra/pyscf_vibration.py`, `orbital_match`; § 6.11 § 4 there); the run's
+(`spectra/pyscf_vibration.py`, `orbital_match`; § 6.11, part 4 there); the run's
 one clock its result is stamped by (`runrecord.stamp`); and the `constants` module,
 for the one factor its Raman block converts with. Prep writes the file beside
 every PySCF script and copies it into every run with the script. Its first

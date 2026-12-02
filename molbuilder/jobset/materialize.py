@@ -444,7 +444,7 @@ def open_sweep_run(calc, stage_name: str, *, plan) -> SweepRun:
     # THE CONTAINERS THE RUN HOLDS FOR ITS PLANNED POINTS, by its kind's
     # declaration (`points.PointsOf.containers`, `execution/runs-of-
     # points.md` § 1.1): a vibration's optical calls' (`engines/vibration.md`
-    # § 5.11 § 2) -- EACH KEEPING ITS OWN COPY of the files its points run
+    # § 5.11, part 2) -- EACH KEEPING ITS OWN COPY of the files its points run
     # from, its prepared folder's, by the one copy step: a point planned
     # while the run goes, or opened again by a later launch, is filled from
     # the run's copy, never from the stage, which a prep may have written

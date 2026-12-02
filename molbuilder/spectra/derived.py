@@ -1,5 +1,5 @@
 """A mode's DERIVED values -- one derivation, for every writer of a result
-file and for the reader's check (`engines/vibration.md` § 6.6, § 6.11 § 3,
+file and for the reader's check (`engines/vibration.md` § 6.6, § 6.11, part 3,
 I16).
 
 MODULE  spectra.derived (L2 by the index, `architecture.md`; it imports
@@ -20,8 +20,8 @@ ROLE    from what a mode STATES -- its frequency, whether it is imaginary, its
         largest zero-point move, the reduced mass and force constant, and
         the block of each mode's spread and mean quanta at the modes' own
         temperatures, and a probed mode's nodes, weights, average, shift and
-        marks (`vibration.probe_derivations`, `engines/vibration.md` § 6.11
-        § 4) -- each by its one home (`oscillator`, `vibration`), composed
+        marks (`vibration.probe_derivations`, `engines/vibration.md` § 6.11,
+        part 4) -- each by its one home (`oscillator`, `vibration`), composed
         there; this module states them -- and, where a result stores its
         force constants (v17), the modes themselves checked against them by
         the one harmonic path (:func:`modes_disagreements`, § 6.6)
@@ -433,7 +433,7 @@ def modes_disagreements(payload: Mapping[str, Any], *, masses_amu,
 
 def _probe_disagreements(m: Mapping[str, Any]) -> List[str]:
     """What a probed mode's block states of its derived values that their
-    derivation does not (`vibration.PROBE_DERIVED_KEYS`, § 6.11 § 4) -- a key not
+    derivation does not (`vibration.PROBE_DERIVED_KEYS`, § 6.11, part 4) -- a key not
     stated among them; ``[]`` for a mode not probed."""
     block = m.get("electronic_structure")
     if block is None:

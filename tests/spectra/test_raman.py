@@ -1,4 +1,4 @@
-"""The Raman view's numbers -- `engines/vibration.md` § 5.11 § 10, § 14.
+"""The Raman view's numbers -- `engines/vibration.md` § 5.11, parts 10 and 13.
 
 Three silent failures a SIESTA run cannot show by itself, since every
 frame's spectrum goes through the same arithmetic: the principal value or its
@@ -7,7 +7,7 @@ closed form); the real part wrong beside a line as narrow as a run stores it,
 where a laser near a transition reads it (against a Gaussian's closed form,
 Dawson's function); and the broadening composed wrong (a run's spectrum
 widened after the run against the same transitions spread at the wider width
-directly, which § 12 measured exact on SIESTA's own output).
+directly, which § 5.11, part 12 measured exact on SIESTA's own output).
 """
 from __future__ import annotations
 
@@ -21,7 +21,10 @@ from molbuilder.spectra.raman import (eps1_minus_one, photon_energy_ev,
                                       spreader)
 
 #: SIESTA's grid at the default run width, 0.002 Ry: Optical.Broaden / 10
-#: apart up to 10 Ry (`Src/optical.F`; `engines/vibration.md` § 13, R-c).
+#: apart (`Src/optical.F`; `engines/vibration.md` § 5.11, part 9, *Optical
+#: resolution*), here up to SIESTA's own cutoff, 10 Ry -- a longer axis than
+#: molbuilder's default 3 Ry (*Optical spectrum cutoff*), so the transform
+#: is checked well past every line it is given.
 RUN_EV = 0.002 * RYDBERG_EV
 GRID = np.arange(0.0, 10.0 * RYDBERG_EV + RUN_EV / 20, RUN_EV / 10)
 

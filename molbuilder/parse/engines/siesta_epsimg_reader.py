@@ -1,6 +1,6 @@
 """SIESTA's ``<label>.EPSIMG`` -- the absorption spectrum an optical
 calculation writes, read (`model/parse.md` § 5f; `engines/vibration.md`
-§ 5.11 § 8).
+§ 5.11, part 8).
 
 MODULE  parse.engines.siesta_epsimg_reader (numpy and its siblings; it
         travels beside the job in ``mb_vibration.pyz``,

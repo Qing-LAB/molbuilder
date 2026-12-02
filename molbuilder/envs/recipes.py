@@ -1363,8 +1363,8 @@ def _pyscf(cuda_version: str) -> Recipe:
             # vibration's finish, `engines/vibration.md` § 5.5).
             "ase",
             # netCDF4: a vibration result's data file, written by the deck
-            # beside its JSON (`engines/vibration.md` § 6.10.5-6; approved
-            # by the user, 2026-10-14).
+            # beside its JSON (`engines/vibration.md` § 6.10, parts 5-6;
+            # approved by the user, 2026-10-14).
             "netcdf4",
             # numpy: what the job's own script imports for its arrays --
             # the Hessian, the modes, the derived values -- declared rather
@@ -1556,13 +1556,14 @@ _SIESTA = Recipe(
                     # we need them"; the planned electronic kind,
                     # `engines/vibration.md` § 5.10 D5).
                     # netCDF4: a vibration result's data file, written by
-                    # the job's finish (`engines/vibration.md` § 6.10.5-6);
-                    # sisl brings it, and it is listed for its own reason.
+                    # the job's finish (`engines/vibration.md` § 6.10,
+                    # parts 5-6); sisl brings it, and it is listed for its own
+                    # reason.
                     "numpy", "ase", "sisl", "netcdf4"),
     # The self-test imports what a job's own python needs from this env --
     # numpy and netCDF4, for a vibration's finish (above) -- and then asks
     # SIESTA its version; a missing import fails it before the banner
-    # (`engines/vibration.md` § 6.10.6; the user, 2026-10-26: "siesta can
+    # (`engines/vibration.md` § 6.10, part 6; the user, 2026-10-26: "siesta can
     # check for numpy and netcdf4").
     verify_argv=("bash", "-c",
                  "\"${CONDA_PREFIX:?}/bin/python\" -c 'import numpy, netCDF4' "
@@ -2523,7 +2524,7 @@ def _siesta_gpu(cuda_version: str) -> Recipe:
             # carries, so the GPU switch never changes what a job can import
             # (plan W36 ⑤; `engines/vibration.md` § 5.10 D5).
             # netCDF4: a vibration result's data file (`engines/vibration.md`
-            # § 6.10.5-6); sisl brings it, listed for its own reason.
+            # § 6.10, parts 5-6); sisl brings it, listed for its own reason.
             "numpy", "ase", "sisl", "netcdf4",
         ),
         build_spec=_SIESTA_GPU_BUILD,

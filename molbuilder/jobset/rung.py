@@ -188,8 +188,8 @@ class Rung:
     #: `spec_extra`'s ``part``).
     render_kind: str
     #: WHAT THE KIND SAYS OF THE RUN IT PREPARES, beside its request -- a
-    #: SIESTA vibration's count and sizes (`engines/vibration.md` § 5.11
-    #: § 9), what a transport junction says (`transport.compose.
+    #: SIESTA vibration's count and sizes (`engines/vibration.md` § 5.11,
+    #: part 9), what a transport junction says (`transport.compose.
     #: junction_said`); prep's notes carry them to both doors.  Nothing judges the
     #: wall: it stays the person's.
     said: Tuple[str, ...] = ()
@@ -234,7 +234,7 @@ class Rung:
     #: ``point -> {resumes}``: how a point's run script is rendered beyond
     #: the job's own facts and what every point of a run of points has
     #: (`runwrap.PointOfRun`) -- a vibration phase's `resumes`, its
-    #: warm-files section's (`engines/vibration.md` § 5.11 § 6); ``{}``
+    #: warm-files section's (`engines/vibration.md` § 5.11, part 6); ``{}``
     #: renders the job's.
     wrapper_at: Callable = lambda point: {}
     #: ``point -> bool``: whether a point's deck relaxes -- its progress
@@ -244,7 +244,7 @@ class Rung:
     #: ``(point, spec, folder, plan) -> None``: what the rung writes BESIDE
     #: a deck before the deck is checked -- a vibration phase's
     #: `coordinates.fdf`, which the deck reads as its coordinate block
-    #: (`engines/vibration.md` § 5.11 § 4); ``None`` for a kind whose deck
+    #: (`engines/vibration.md` § 5.11, part 4); ``None`` for a kind whose deck
     #: holds everything.
     beside: Optional[Callable] = None
 

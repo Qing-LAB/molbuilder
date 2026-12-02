@@ -62,7 +62,7 @@ OUTPUT_SECTION = Section(
 )
 
 #: The force-constant run's item (the vibration kind on this engine): the
-#: nudge (`engines/vibration.md` § 5.3, § 5.11 § 9).  The run type, the
+#: nudge (`engines/vibration.md` § 5.3, § 5.11, part 9).  The run type, the
 #: atom range and the charges Compute IR asks for are structural text --
 #: `siesta/vibration_deck.py` -- not items.
 FC_SECTION = Section(
@@ -71,7 +71,7 @@ FC_SECTION = Section(
 )
 
 #: The optical calculation's items (the vibration run's optical phase,
-#: `engines/vibration.md` § 5.11 § 9): the run's resolution, the energy
+#: `engines/vibration.md` § 5.11, part 9): the run's resolution, the energy
 #: range and the bands.  The switch, the polarization, the light's
 #: direction and the mesh are structural text -- `siesta/vibration_deck.
 #: optical_block` -- the two blocks among them written whole, as the

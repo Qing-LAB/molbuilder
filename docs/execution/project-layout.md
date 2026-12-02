@@ -574,7 +574,7 @@ of its phase's files the opener put in the run's container when it opened
 the run: the run holds every input before its first point starts, and a prep
 of the stage meanwhile changes only the next launch (where the run's steps are
 2.77.21's or later: [`engines/vibration.md`](?doc=engines/vibration.md)
-§ 5.11 § 2).
+§ 5.11, part 2).
 
 **What goes in follows one path each.** `materialize.bring_files` copies in
 what a run runs from — the stage's deck, scripts and bundles. What a run takes
@@ -1002,10 +1002,12 @@ examples are installation's last step, and never fatal**
 it made): a tree that cannot be written is said in that step's line, with
 `molbuilder examples` to write them once it can, and the seeding finishes;
 `molbuilder examples` itself refuses it in words. What an
-example reads stays in molbuilder's package — the vibration run the motion
-toolkit's notebook opens, which in the tree would be a calculation
-([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6.1).
-Held by `tests/test_the_shipped_examples.py`, and the installation's call by
+example reads stays in molbuilder's package — the vibration notebook's two
+carried runs, a PySCF methanol and a SIESTA CO₂, each of which in the tree
+would be a calculation
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6.1) —
+and every file it carries there is one git keeps in a commit. Held by
+`tests/test_the_shipped_examples.py`, and the installation's call by
 `tests/test_seeding_a_fresh_machine.py`.
 
 > **The description is written at ③ and names no machine. `prep` writes ③'s

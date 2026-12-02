@@ -276,7 +276,7 @@ part of the structure:
   that a deck carries it only as its record of the structure — PySCF's
   sidecar payload, for every pair it saves and its result; a SIESTA
   force-constant deck's `vibration` block, for its result
-  ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.10.1) — its
+  ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.10, part 1) — its
   earlier runs' records left behind.
 - **Not in the hash.** `geometry_hash` is computed without it, so
   recording or removing a key never changes the identity of the

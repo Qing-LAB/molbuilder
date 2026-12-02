@@ -1,5 +1,5 @@
 """A real H2 vibration's mechanics and its record (`engines/vibration.md`
-§ 6.6, § 6.7, § 6.11 § 6, § 7; `science/vibrational-averaging.md` § 2b.5,
+§ 6.6, § 6.7, § 6.11, parts 6 and 7; `science/vibrational-averaging.md` § 2b.5,
 its end-to-end row; `engines/vibration-frames.md` § 1, § 4, § 5): a free H2
 run on PySCF down the road, its result read by `postprocess.vibration` from
 the run's folder and each of its two files and by the result's reader, and a
@@ -52,7 +52,7 @@ def test_h2s_bond_moves_by_the_textbooks_zero_point_amplitude(
     projection of those moves gives ``Q_zp`` back; at 0 K the state's spread
     is ``Q_zp`` and each atom's r.m.s. move half the bond's; an open
     thermal start bound to the mode is at the temperature the record states
-    (§ 6.11 § 9 item 6; `engines/vibration-frames.md` § 2),
+    (§ 6.11, part 9, item 6; `engines/vibration-frames.md` § 2),
     its spread ``Q_zp sqrt(coth(h c nu / 2 k_B T))`` -- the same from the
     JSON and from its data file; the vibration says the path it was read
     from, as given, and the structure the result states.  THE SILENT FAILURE: a mass, a unit or a
@@ -72,7 +72,7 @@ def test_h2s_bond_moves_by_the_textbooks_zero_point_amplitude(
     mu_kg = m1 * m2 / (m1 + m2) * AMU_KG
     omega = 2.0 * math.pi * codata.c * nu * 100.0
     bond_rms = math.sqrt(codata.hbar / (2.0 * mu_kg * omega)) * 1e10
-    u = mode.displacement(zero_point_widths=1.0)
+    u = mode.displacement(zero_point_amplitudes=1.0)
     axis = mode.positions_ang[1] - mode.positions_ang[0]
     axis /= np.linalg.norm(axis)
     along = u @ axis
@@ -94,8 +94,8 @@ def test_h2s_bond_moves_by_the_textbooks_zero_point_amplitude(
         q_zp * math.sqrt(1.0 / math.tanh(x / 2.0)), rel=1e-6)
     assert mode.motion_shares(by="element") == pytest.approx({"H": 1.0})
 
-    # THE RECORD STATES EACH MODE'S MECHANICS (v15, § 6.11 § 3), in the file
-    # itself -- the JSON's keys and the data file's variables alike: each
+    # THE RECORD STATES EACH MODE'S MECHANICS (v15, § 6.11, part 3), in the
+    # file itself -- the JSON's keys and the data file's variables alike: each
     # atom half the motion, the largest zero-point move each atom's half of
     # the bond's r.m.s., Gaussian's reduced mass the atom's own mass, the
     # force constant mu omega^2 from CODATA; at the record's temperature the
@@ -169,7 +169,7 @@ def test_a_v15_file_whose_stored_values_its_inputs_contradict_is_refused(
 @pytest.mark.parametrize("which", ["json", "data file"])
 def test_h2s_isotopologues_from_its_own_force_constants(real_h2_vibration,
                                                        which):
-    """`engines/vibration.md` § 6.11 § 6, science `normal-modes.md` § 3.2a:
+    """`engines/vibration.md` § 6.11, part 6, science `normal-modes.md` § 3.2a:
     SCIENCE, end to end.  A real H2's stored force constants, at the masses
     given: HD and D2 each one stretch at ``sqrt(mu / mu')`` of H2's own
     frequency, ``mu`` from the file's masses and NIST's deuterium; its
@@ -299,7 +299,9 @@ def test_a_run_folder_reads_as_its_vibration_and_writes_its_set(
     assert vibration(data).result_sha256 == v.result_sha256
     # A PySCF DECK RECORDS NO RELAXATION (§ 1): none, and why, said.
     assert v.relaxation_calculation is None
-    assert "no transport citation" in v.relaxation_said
+    assert ("so a frame set made from it carries none, and a transport "
+            "calculation, which takes its settings from that relaxation, "
+            "cannot cite the set") in v.relaxation_said, v.relaxation_said
     written = write_frame_set(
         tmp_path / "h2.xyz",
         v.mode(1).bind(states.thermal(temperature_k=300.0)).frames(3))
@@ -351,10 +353,13 @@ def test_a_set_of_a_run_stated_relaxed_whose_calculation_keeps_an_older_pair_say
                              described_before).attempt("freq")
     v = vibration(run)
     assert v.relaxation_calculation is None
-    for words in ("was stated already relaxed", "does not read",
-                  "its sidecar is version 16, saved before 2026-11-04, and "
-                  "this molbuilder reads version 17 alone",
-                  "states no info.calculation"):
+    for words in ("structure was described as already relaxed",
+                  "cannot be read",
+                  "its .molstruct.json is version 16, saved before "
+                  "2026-11-04, and this molbuilder reads version 17 alone",
+                  "so a frame set made from it carries no relaxation "
+                  "settings, and a transport calculation, which takes its "
+                  "settings from that relaxation, cannot cite the set"):
         assert words in v.relaxation_said, (words, v.relaxation_said)
     # ITS SET, WRITTEN, saying why -- of its real stretch, the last mode.
     written = write_frame_set(
@@ -362,6 +367,43 @@ def test_a_set_of_a_run_stated_relaxed_whose_calculation_keeps_an_older_pair_say
             states.thermal(temperature_k=300.0)).frames(3))
     assert "calculation" not in (
         StructureCodec().load(written.path, frames=True).info or {})
+    assert v.relaxation_said in written.said
+
+
+def test_a_set_of_a_run_stated_relaxed_with_no_record_says_why(
+        real_water_linear, tmp_path):
+    """`engines/vibration-frames.md` § 1, *What a set says of its
+    provenance*: a structure stated already relaxed that states no record
+    of the relaxation it came from writes a set with its ``vibration_run``
+    and no info.calculation, said in plain words -- that a transport
+    calculation cannot cite it -- with the way on: save the structure from
+    its relaxation run and run the vibration from it.  THE SILENT FAILURE: a
+    set no transport calculation can cite, unsaid, or said with no way to a
+    set one can.  The run is the road's water drawn straight and stated
+    relaxed, its structure saved as drawn, no relaxation behind it
+    (`support.real_runs.water_linear`)."""
+    from molbuilder.frameset import read
+    from molbuilder.postprocess import states, vibration, write_frame_set
+    from molbuilder.projects import address
+    from molbuilder.workingcopy_structure import StructureCodec
+    run = real_water_linear.attempt("freq")
+    v = vibration(run)
+    assert v.relaxation_calculation is None
+    for words in ("structure was described as already relaxed, and it "
+                  "carries no record of the relaxation it came from",
+                  "so a frame set made from it carries none, and a "
+                  "transport calculation, which takes its settings from "
+                  "that relaxation, cannot cite the set",
+                  "save the structure from its relaxation run",
+                  "and run the vibration from it"):
+        assert words in v.relaxation_said, (words, v.relaxation_said)
+    # ITS SET, WRITTEN, saying why -- of its real stretch, the last mode.
+    written = write_frame_set(
+        tmp_path / "w.xyz", v.mode(v.modes[-1].index_1based).bind(
+            states.thermal(temperature_k=300.0)).frames(3))
+    s = StructureCodec().load(written.path, frames=True)
+    assert read(s).value("vibration_run") == address(run)
+    assert "calculation" not in (s.info or {})
     assert v.relaxation_said in written.said
 
 
@@ -415,7 +457,7 @@ def doors_sets(real_h2_vibration, tmp_path_factory):
 @pytest.mark.parametrize("kind", list(_DOORS_STATES))
 def test_the_command_line_writes_a_modes_set_in_any_state(doors_sets, kind):
     """`engines/vibration-frames.md` § 6 (the user's decision,
-    `engines/vibration.md` § 6.11 § 9 item 2): `frameset from-mode` writes
+    `engines/vibration.md` § 6.11, part 9, item 2): `frameset from-mode` writes
     the run's mode in the state its flags name -- thermal, mean quanta, n
     quanta (a mean said "1 quantum" as printed) -- its set stating that
     state's rows (§ 5.1) and the command printing the state and each frame

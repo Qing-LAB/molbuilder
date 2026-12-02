@@ -137,9 +137,11 @@
           {#- THE RAMAN AT A LASER (§ 3.3): no laser until the person applies
               one -- the strength depends on it; the width the run's own
               while empty, never below it.  Not the chart's line width, on
-              the frequency axis. -#}
+              the frequency axis.  Each box's label is the words its export
+              ask's row gives it (the kind table's `box`, served as
+              `asks`), which the export's sentences name it by too. -#}
           <span id="raman-controls" class="view-bar-group" hidden>
-            <label class="inline-label"><span>Laser wavelength (nm)</span>
+            <label class="inline-label"><span>{{ asks.laser_nm.box }}</span>
               <input id="raman-laser" type="number" step="any" min="0"
                      list="raman-lasers" placeholder="532, 633, 785…">
               <datalist id="raman-lasers">
@@ -148,18 +150,20 @@
                 <option value="785"></option>
               </datalist>
             </label>
-            <label class="inline-label"><span>Electronic broadening (eV)</span>
+            <label class="inline-label"><span>{{ asks.broaden_ev.box }}</span>
               <input id="raman-broaden" type="number" step="any" min="0"
                      placeholder="the run's own">
             </label>
           </span>
           {#- THE SHARE THE MARKS ARE TAKEN AT (§ 2.1): where a mark is
               drawn; empty, the door's default, served with the page's
-              constants and greyed in the box's place. -#}
-          <label class="inline-label" id="activity-share-row" hidden><span>Active above</span>
+              constants and greyed in the box's place.  Its label is its
+              ask's row's words, the box where they say `…`. -#}
+          {%- set share_label = asks.activity_share.box.split(" … ") %}
+          <label class="inline-label" id="activity-share-row" hidden><span>{{ share_label[0] }}</span>
             <input id="activity-share" type="number" step="any" min="0"
                    max="1">
-            <span>of the strongest</span>
+            <span>{{ share_label[1] }}</span>
           </label>
           <button id="view-update" type="button" disabled>Update</button>
         </div>

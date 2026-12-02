@@ -121,7 +121,7 @@ NEVER_STARTED = "never started"
 #: What a conclusion marker says when the job's FINISH failed -- a step the
 #: wrapper runs with the finish bundle when the engine alone leaves no
 #: result: a SIESTA vibration call's plan step before its engine and its
-#: record step after (`engines/vibration.md` § 5.11 § 3).  The wrapper
+#: record step after (`engines/vibration.md` § 5.11, part 3).  The wrapper
 #: writes ``rc=<N> at <date>; finish failed (<bundle> <verb>)`` and this
 #: reader reads the job as failed although the engine's output ended: the
 #: engine ended, the job did not.  Declared here, where it is read; the

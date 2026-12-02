@@ -61,7 +61,9 @@ def test_an_export_before_any_run_has_finished_a_step_is_refused(tmp_path,
     refused = molbuilder("jobset", "export", "--format", "netcdf", "--to", to,
                          "--bundle", bundle)
     assert refused.exit_code != 0, refused.output
-    assert "holds no step a run has finished" in refused.output
+    assert ("it is made from the runs' own output files, and none of "
+            in refused.output and "'s runs has one with a step in it"
+            in refused.output), refused.output
     assert not to.exists()
 
 

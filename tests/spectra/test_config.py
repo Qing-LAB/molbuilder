@@ -66,7 +66,7 @@ class TestSpectraDefaults:
         assert (cfg.compute_ir, cfg.compute_raman) == (True, False)
 
     def test_the_probe_computes_at_three_nodes_at_room_temperature_by_default(self):
-        """`engines/vibration.md` § 3.1, § 6.11 § 4: a new description's
+        """`engines/vibration.md` § 3.1, § 6.11, part 4: a new description's
         probe takes three nodes of each mode's thermal state at the
         catalogue's 298.15 K -- the rule's default, exact to degree 5, and
         the thermochemistry's standard temperature."""

@@ -1333,7 +1333,7 @@ stateDiagram-v2
     [*] --> Unlocked
 
     Unlocked --> Locked : lock(reason, cancelers)
-    Locked --> Unlocked : unlock()<br/>(also: pipeline finally{} runs unlock)
+    Locked --> Unlocked : unlock()<br/>(also#58; pipeline finally#123;#125; runs unlock)
 
     Locked --> Locked : Cancel button<br/>runs cancelers — lock STAYS HELD<br/>(pipeline's own abort + finally release it)
     Locked --> Locked : lock(...) — THROWS<br/>(re-entry forbidden)

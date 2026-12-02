@@ -194,7 +194,7 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     with every load, and another result need not hold it.
 
     ``raman`` is what the tab asks of a SIESTA result's optical calls --
-    the laser and the width (`engines/vibration.md` § 5.11 § 10):
+    the laser and the width (`engines/vibration.md` § 5.11, part 10):
     ``results.raman``, the view from the one derivation
     (`spectra.raman.raman_view_of`), over the optical calls' data file
     beside the result at ``path``; a view the result cannot give -- no
@@ -280,12 +280,12 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     # (:func:`_vibration_of`): what the probe and the bonds below are views
     # of; none before the result holds a geometry.
     v = vibration
-    # EACH PROBED MODE'S PROBE (`engines/vibration.md` § 6.11 § 4, § 9 item
-    # 5; `web/spectra.md` § 3.1): the record's values and the views across
-    # its nodes -- the slope, g, S, the even share, the harmonicity, the
-    # noise ratio, the gap and its shift, each bond's straight-line stretch
-    # at the outer nodes -- as `postprocess.vibration`'s mode answers them;
-    # the page draws them and computes nothing.
+    # EACH PROBED MODE'S PROBE (`engines/vibration.md` § 6.11, part 4 and
+    # part 9, item 5; `web/spectra.md` § 3.1): the record's values and the
+    # views across its nodes -- the slope, g, S, the even part's share, the
+    # harmonicity, the noise ratio, the gap and its shift, each bond's
+    # straight-line stretch at the outer nodes -- as `postprocess.vibration`'s
+    # mode answers them; the page draws them and computes nothing.
     probed = {m.index_1based for m in results.modes
               if m.electronic_structure is not None}
     if probed and v is not None:
@@ -372,7 +372,7 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
         payload["raman_step_words"] = step_words_of(results)
     # THE RAMAN AT THE LASER ASKED, from the optical calls' data file beside
     # the result -- one opened from its folder (`engines/vibration.md`
-    # § 5.11 § 10).
+    # § 5.11, part 10).
     if raman is not None:
         from molbuilder.spectra.methods import with_raman_view
         from molbuilder.spectra.raman import (raman_view_of,

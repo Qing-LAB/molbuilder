@@ -91,39 +91,63 @@ def partial_spectra_inspector():
 
     Cache + content-type semantics identical to the trajectory
     partial endpoint -- intentional, so the inspector wrappers
-    share an HTTP contract.
+    share an HTTP contract.  The Raman bar's and the share's boxes are
+    labelled by their export asks' rows (``asks``, each row by its name,
+    `kind_table.export_asks`): the words the export's sentences name them
+    by on this page (:func:`_as_the_page_names_it`).
     """
-    html = render_template("_spectra_inspector.html")
+    from molbuilder.kind_table import export_asks
+    html = render_template("_spectra_inspector.html",
+                           asks={r.name: r for r in export_asks()})
     resp = make_response(html)
     resp.headers["Content-Type"]  = "text/html; charset=utf-8"
     resp.headers["Cache-Control"] = "private, no-cache"
     return resp
 
 
+def _as_the_page_names_it(rows):
+    """HOW THE PAGE NAMES AN EXPORT'S ASK, by the words it shows
+    (`model/datafiles.md` § 5a): a number by its box -- *the Laser
+    wavelength (nm) box*, its row's ``box`` -- a flag by its button -- its
+    row's ``button``; any other name as it is given."""
+    words = {r.name: (f"the {r.button} button" if r.type == "flag"
+                      else f"the {r.box} box") for r in rows}
+    return lambda name: words.get(name, name)
+
+
 @bp.route("/api/export", methods=["GET"])
 def api_export():
     """A CALCULATION'S RESULTS AS THEY STAND, for the person to keep
     (`model/datafiles.md` § 5a) -- ``?path=`` its folder or a file or folder
-    below it (the result a viewer shows), ``format=`` ``netcdf`` or ``csv``,
-    and what its kind's export asks, by name (`kind_table.export_asks`) --
-    one attachment, composed on request by its kind's export
-    (`kind_table.export_of`), nothing written into the calculation; what it
-    holds without said in ``X-Molbuilder-Said``.  400 names what is
-    refused."""
+    below it (the folder the kind's export reads: a vibration's, the run
+    the path names, `engines/vibration.md` § 5.11, part 10), ``format=`` ``netcdf`` or ``csv``, and what its kind's export
+    asks, by name (`kind_table.export_asks`) -- one attachment, composed on
+    request by the one composition the command and a script take
+    (`calculation_export.asked_export`), nothing written into the
+    calculation; what it holds without said in ``X-Molbuilder-Said``.  400
+    names what is refused.  Each ask is named in what it says and refuses
+    as the page names it (:func:`_as_the_page_names_it`); a key that is no
+    ask, as the request holds it, beside the asks' names and the one it is
+    close to (`kind_table.export_asks_of`) -- what was sent and what to
+    send."""
     from molbuilder.calculation import NotACalculation, at
-    from molbuilder.kind_table import export_asks_of, export_of
-    from molbuilder.ncdata import ExportError, export_format
+    from molbuilder.calculation_export import asked_export
+    from molbuilder.kind_table import EXPORT_ROUTE_KEYS, export_asks
+    from molbuilder.ncdata import ExportError
     from ._shared import sent_export
     from .files import _existing, _resolve_within_roots
     path = _existing(_resolve_within_roots(str(request.args.get("path")
                                                or "")))
+    # WHAT ITS KIND'S EXPORT ASKS: every key but the route's own
+    # (`kind_table.EXPORT_ROUTE_KEYS`), each by its row's name (a name no
+    # row has refused, `export_asks_of`).
+    asks = {k: v for k, v in request.args.items()
+            if k not in EXPORT_ROUTE_KEYS}
     try:
-        calc = at(path)
-        kind = calc.task.calculation
-        fmt = export_format(str(request.args.get("format") or ""))
-        got = export_of(kind).export(
-            calc, fmt, folder=path if path.is_dir() else path.parent,
-            **export_asks_of(kind, request.args, fmt=fmt))
+        got = asked_export(
+            at(path), fmt=str(request.args.get("format") or ""), given=asks,
+            asked_at=path, spell=_as_the_page_names_it(export_asks())
+        ).composed()
     except (NotACalculation, ExportError, ValueError, OSError) as exc:
         return err(str(exc), 400)
     return sent_export(got)

@@ -680,8 +680,8 @@ stops before it — `… PySCF stops 600s before it …`. A run told no wall say
 line for that run: a single run whose kind
 resumes continues warm from the files it saved; a point of a run of points — a vibration's call, a transport
 point — is run again as its run's relaunch says (a vibration's relaxation continues warm from its own last run;
-its other calls and a transport point start over — [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11
-§ 6, [`engines/transport.md`](?doc=engines/transport.md) § 2a.11); a kind whose runs do not resume starts over
+its other calls and a transport point start over — [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11,
+part 6, [`engines/transport.md`](?doc=engines/transport.md) § 2a.11); a kind whose runs do not resume starts over
 from its first step.
 
 **Why this is mandatory.** A scheduler's kill lands at a second of its own choosing, and SIESTA writes its
