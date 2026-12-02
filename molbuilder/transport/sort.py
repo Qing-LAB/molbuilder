@@ -38,7 +38,8 @@ from typing import List, Optional, Tuple
 
 import numpy as np
 
-from ..atom_permutation import Permutation, SORT_HELD_FIRST, SORT_TRANSPORT
+from ..atom_permutation import (Permutation, SORT_HELD_FIRST, SORT_TRANSPORT,
+                                free_atoms)
 from ..structure import REMAPPED_NOT_EDITED, Structure
 
 # --------------------------------------------------------------------- #
@@ -381,13 +382,13 @@ def _held_first_order(struct: Structure) -> List[int]:
     every held atom before every free one, and the free range is the
     tail: ``FC.First = n_held + 1``, ``FC.Last = n``.  Nothing held means
     the identity order, which the structure carries no record of
-    (`model/overview.md` § 2.2a, I2).
+    (`model/overview.md` § 2.2a, I2).  The tail is the free atoms by the
+    order record's module's one rule, which the harmonic path and both
+    routes' results take them by too (`atom_permutation.free_atoms`,
+    `engines/vibration.md` § 4.5).
     """
-    n = len(struct.elements)
     held = sorted(int(i) for i in (struct.frozen_atoms or []))
-    held_set = set(held)
-    free = [i for i in range(n) if i not in held_set]
-    return held + free
+    return held + free_atoms(len(struct.elements), held)
 
 
 def apply_order(struct: Structure, order: List[int], *,

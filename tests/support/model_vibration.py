@@ -25,10 +25,10 @@ vibration's bond rule (`chemistry.bonds_of`).
 
 A molecule of springs, :func:`model_springs`, for the modes at other masses
 (`engines/vibration.md` § 6.11, part 6): any atoms, each spring along its bond,
-diagonalised by the road's own path and carrying the force constants a
-result stores -- a spring's frequency at any masses known on paper, and the
-Teller-Redlich product rule exact, which holds only for a block a slide or
-a turn leaves unchanged, as a spring's at rest is.
+its modes and the force constants a result stores from the road's own
+assembly (`results.result_modes`) -- a spring's frequency at any masses
+known on paper, and the Teller-Redlich product rule exact, which holds only
+for a block a slide or a turn leaves unchanged, as a spring's at rest is.
 """
 from __future__ import annotations
 
@@ -145,17 +145,18 @@ def model_springs(positions, springs, masses, held=(), elements=None,
                   record_temperature_k=300.0):
     """A molecule of springs at rest -- each ``(a, b, k in N/m)`` along its
     bond, so its Hessian is exactly unchanged by a slide or a turn --
-    through the road's own diagonalisation (`normal_modes.vibrational_modes`),
-    built as the result's reader builds a `vibration.Vibration`: its modes,
-    the force constants a result stores (`normal_modes.free_block`), the
-    axes it was computed on (a cluster's), its structure with the held
-    atoms as `frozen_atoms` and its bonds.  For the modes at other masses
-    (`engines/vibration.md` § 6.11, part 6): a spring's frequency at any masses
-    is known on paper, ``sqrt(k / mu) / 2 pi c``."""
+    through the road's own assembly of a result's modes
+    (`results.result_modes`, `engines/vibration.md` § 4.5: the one harmonic
+    path and the steps after it), built as the result's reader builds a
+    `vibration.Vibration` (`SpectraResults.vibration`): its modes, the
+    force constants a result stores, the axes it was computed on (a
+    cluster's), its structure with the held atoms as `frozen_atoms` and its
+    bonds.  For the modes at other masses (`engines/vibration.md` § 6.11,
+    part 6): a spring's frequency at any masses is known on paper,
+    ``sqrt(k / mu) / 2 pi c``."""
     from scipy import constants as codata
     from molbuilder import vibration as V
-    from molbuilder.spectra.normal_modes import (free_block, frequencies_cm1,
-                                                 vibrational_modes)
+    from molbuilder.spectra.results import result_modes
     from molbuilder.structure import Structure
     bohr_m = codata.physical_constants["Bohr radius"][0]
     hartree_j = codata.physical_constants["Hartree energy"][0]
@@ -172,24 +173,26 @@ def model_springs(positions, springs, masses, held=(), elements=None,
         hessian[a, b] -= block
         hessian[b, a] -= block
     held = sorted(int(i) for i in held)
-    free = [i for i in range(n) if i not in set(held)]
-    eig, rows, _ = vibrational_modes(hessian, masses, positions, held=held,
-                                     axis_kind=("isolated",) * 3)
+    stated = result_modes(hessian, masses, positions, held,
+                          ("isolated",) * 3)
     xyz = "".join(f"{el} {x!r} {y!r} {z!r}\n" for el, (x, y, z)
                   in zip(elements, positions.tolist()))
     structure = Structure.from_xyz(f"{n}\nsprings\n{xyz}")
     if held:
         structure.frozen_atoms = held
     return V.Vibration(
-        modes=tuple(V.Mode(index_1based=k + 1, frequency_cm1=float(nu),
-                           has_imag=V.is_imaginary(float(nu)),
-                           eigenvector_canonical_per_amu12=rows[k])
-                    for k, nu in enumerate(frequencies_cm1(eig))),
-        free_atom_idxs=tuple(free), masses_amu=np.asarray(masses, float),
+        modes=tuple(V.Mode(index_1based=int(m.index_1based),
+                           frequency_cm1=float(m.frequency_cm1),
+                           has_imag=bool(m.has_imag),
+                           eigenvector_canonical_per_amu12=np.asarray(
+                               m.eigenvector_canonical, dtype=float))
+                    for m in stated.modes),
+        free_atom_idxs=tuple(stated.free_atom_idxs),
+        masses_amu=np.asarray(masses, float),
         element_symbols=elements, positions_ang=positions,
         record_temperature_k=record_temperature_k, structure=structure,
         bonds=_bonded(elements, positions),
-        hessian_eh_per_bohr2=free_block(hessian, free),
+        hessian_eh_per_bohr2=stated.hessian_eh_per_bohr2,
         engine_axis_kinds=("isolated",) * 3)
 
 

@@ -22,8 +22,9 @@ from ``mb_pyscf.pyz`` and runs the projection inside its run
 (`runwrap.members`, `engines/pyscf.md` § 3), and a SIESTA
 vibration's `fc` record step runs it from ``mb_vibration.pyz``
 (`runwrap.members`, `engines/vibration.md` § 5.11, part 3) -- both where
-this package is not installed, so it imports only the ``constants`` and the
-oscillator's mechanics (`oscillator`) that travel beside it.
+this package is not installed, so it imports only the ``constants``, the
+oscillator's mechanics (`oscillator`) and the free atoms' rule
+(`atom_permutation.free_atoms`) that travel beside it.
 
 THE FORCE CONSTANTS' LAYOUT lives here too, both ways: the free-free block
 a result states (:func:`free_block`, `engines/vibration.md` § 6.2), the
@@ -37,6 +38,10 @@ they extend (:func:`mode_temperatures`, `engines/vibration.md` § 6.6,
 § 6.11, part 3): the list a result states each mode's spread and mean quanta
 at, asked by the derived values' writer and reader (`spectra.derived`) and
 by a result's modes (`spectra.results`).
+
+THE FREE ATOMS this path's block and motions are taken over are the order
+record's module's (`atom_permutation.free_atoms`, `engines/vibration.md`
+§ 4.5): every atom not held, ascending -- the held-first order's tail.
 """
 from __future__ import annotations
 
@@ -45,11 +50,13 @@ try:                                        # inside molbuilder
     from ..constants import (BOLTZMANN_HARTREE_K, CM1_KELVIN,
                              CM1_PER_SQRT_HARTREE_BOHR2_AMU, HARTREE_CM1)
     from ..oscillator import bose_einstein_mean_quanta
+    from ..atom_permutation import free_atoms
 except ImportError:                         # beside a job, in either bundle
     from constants import (BOLTZMANN_HARTREE_K, CM1_KELVIN,
                            CM1_PER_SQRT_HARTREE_BOHR2_AMU, HARTREE_CM1)
     from oscillator import (  # type: ignore[no-redef]
         bose_einstein_mean_quanta)
+    from atom_permutation import free_atoms  # type: ignore[no-redef]
 
 
 def rigid_motions(positions, held, axis_kind, cell=None, tol_ang=1e-3):
@@ -65,7 +72,8 @@ def rigid_motions(positions, held, axis_kind, cell=None, tol_ang=1e-3):
     not isolated: which turns survive depends on the vectors, not only on
     how many there are.
 
-    Returns an array of shape (n_rigid, n_free, 3): an orthonormal basis
+    Returns an array of shape (n_rigid, n_free, 3), its rows the free atoms
+    in `atom_permutation.free_atoms`' order: an orthonormal basis
     (plain Euclidean, over the free atoms' Cartesian coordinates) of the
     motions that cost this system no energy and leave every held atom
     exactly where it is.  Its length is ``n_rigid(F)`` of
@@ -104,13 +112,7 @@ def rigid_motions(positions, held, axis_kind, cell=None, tol_ang=1e-3):
     R = _np.asarray(positions, dtype=float).reshape(-1, 3)
     n = R.shape[0]
     held_idx = sorted({int(i) for i in held})
-    for i in held_idx:
-        if not 0 <= i < n:
-            raise ValueError(
-                f"held atom index {i} is outside the structure "
-                f"({n} atoms, indices 0..{n - 1})")
-    held_set = set(held_idx)
-    free_idx = [i for i in range(n) if i not in held_set]
+    free_idx = free_atoms(n, held_idx)
     kinds = tuple(str(k) for k in axis_kind)
     if len(kinds) != 3:
         raise ValueError(f"axis_kind must name three axes; got {kinds!r}")
@@ -175,7 +177,7 @@ def mode_count(positions, held, axis_kind, cell=None):
     count said before or beside a run (prep's checks, its size line, the
     Methods text).  ``positions``, ``held``, ``axis_kind`` and ``cell`` as
     :func:`rigid_motions` takes them."""
-    n_free = len(positions) - len(set(int(i) for i in held))
+    n_free = len(free_atoms(len(positions), sorted({int(i) for i in held})))
     n_rigid = len(rigid_motions(positions, held, axis_kind, cell=cell))
     return n_free, n_rigid, 3 * n_free - n_rigid
 
@@ -194,7 +196,8 @@ def vibrational_modes(hessian, masses, positions, held, axis_kind, cell=None):
       exactly ``3 * n_free - n_rigid`` (R2), by construction: the
       mass-weighted Hessian is diagonalised in the complement of the
       removed motions, so nothing removed can come back as a mode.
-    * ``modes`` -- shape (n_vib, n_free, 3), Cartesian, in the canonical
+    * ``modes`` -- shape (n_vib, n_free, 3), Cartesian, its rows the free
+      atoms in `atom_permutation.free_atoms`' order, in the canonical
       mass-weighted normalisation ``sum_k m_k |L_k|^2 = 1`` with the
       masses as given.
     * ``patterns`` -- what was removed, from ``rigid_motions``, shape
@@ -218,8 +221,7 @@ def vibrational_modes(hessian, masses, positions, held, axis_kind, cell=None):
     if (m <= 0).any():
         raise ValueError("every mass must be positive")
     held_idx = sorted({int(i) for i in held})
-    held_set = set(held_idx)
-    free_idx = [i for i in range(n) if i not in held_set]
+    free_idx = free_atoms(n, held_idx)
     nf = len(free_idx)
     patterns = rigid_motions(positions, held_idx, axis_kind, cell)
 
@@ -329,9 +331,10 @@ def eigenvalues_of(freqs_cm1):
 
 def display_form(canonical):
     """Each mode rescaled so its largest component is 1 -- the form the
-    viewer animates and the per-mode probe displaces along; never for a
-    physical amplitude, which the canonical form carries.  A mode of zeros
-    stays zeros.  ``canonical`` is the modes' array, one mode per row."""
+    viewer animates alone; never for a physical amplitude, which the
+    canonical form carries (the probe's nodes too, `engines/vibration.md`
+    § 4.8).  A mode of zeros stays zeros.  ``canonical`` is the modes'
+    array, one mode per row."""
     import numpy as _np
     L = _np.asarray(canonical, dtype=float)
     out = _np.zeros_like(L)
@@ -501,4 +504,5 @@ __all__ = ["rigid_motions", "mode_count", "vibrational_modes", "free_block",
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
 #: imports there by their bare names (`runwrap.bundle_members`).
-TRAVELS_WITH = ("molbuilder.constants", "molbuilder.oscillator")
+TRAVELS_WITH = ("molbuilder.atom_permutation", "molbuilder.constants",
+                "molbuilder.oscillator")

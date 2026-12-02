@@ -1032,7 +1032,8 @@ These are the durable patterns — follow them and the e2e tests stay stable:
   along and across the bond, which the bond check's closed forms need;
   `model_hydroxyl_across`, the same bond across a periodic cell's boundary;
   `model_springs`, a molecule of springs at rest through the road's own
-  diagonalisation, carrying the force constants a result stores, which the
+  assembly of a result's modes (`results.result_modes`), carrying the force
+  constants a result stores, which the
   modes at other masses need: a spring's frequency at any masses is known
   on paper, and the Teller–Redlich product rule is exact only for a block a
   slide or a turn leaves unchanged, as a spring's at rest is);

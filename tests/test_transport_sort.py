@@ -11,7 +11,10 @@ Properties under guard, each named for its failure:
 * every index-carrying field crosses the sort with its atom — regions,
   frozen list, annotations, the per-atom parallel arrays;
 * the refusals NAME atoms: unlabeled, double-labeled, missing block,
-  labels-vs-geometry disagreement.
+  labels-vs-geometry disagreement;
+* the held-first key's tail, the free atoms of a held set, ascending, an
+  index that is no atom refused (`atom_permutation.free_atoms`,
+  `engines/vibration.md` § 4.5).
 """
 from __future__ import annotations
 
@@ -322,3 +325,49 @@ class TestRefusalsNameAtoms:
             struct.regions[REGION_RIGHT_ELECTRODE] = low
         said = junction_notes(struct, extending=extending)
         assert said == ((inverted_note(struct),) if says else ()), said
+
+
+# --------------------------------------------------------------------- #
+#  The held-first order's tail: the free atoms of a held set             #
+# --------------------------------------------------------------------- #
+
+# n_atoms, held, the free atoms or the refusal's words --
+# `engines/vibration.md` § 4.5, *The free atoms, one function*
+FREE_ATOMS = [
+    pytest.param(3, [], [0, 1, 2], id="water-free"),
+    pytest.param(3, [0], [1, 2], id="water-O-held"),
+    pytest.param(4, [1, 3], [0, 2], id="nh3-two-H-held"),
+    pytest.param(6, [0, 1, 2], [3, 4, 5], id="water-dimer-one-held"),
+    pytest.param(3, [0, 1, 2], [], id="every-atom-held"),
+    pytest.param(3, [3], "held atom index 3 is not one of the 3 atoms "
+                         "(0 to 2, counted from 0)", id="an-index-past-the-last"),
+    pytest.param(3, [0, -1], "held atom index -1 is not one of the 3 atoms "
+                             "(0 to 2, counted from 0)", id="a-negative-index"),
+]
+
+
+@pytest.mark.parametrize("n_atoms, held, expected", FREE_ATOMS)
+def test_the_free_atoms_are_every_atom_not_held_ascending(n_atoms, held,
+                                                          expected):
+    """CONTRACT: `engines/vibration.md` § 4.5, *The free atoms, one
+    function* -- `atom_permutation.free_atoms(n_atoms, held)`, the
+    held-first order's tail, is every atom not held, ascending, as a list;
+    a held index that is no atom is refused by name, never wrapped (`-1` is
+    no atom) -- the map doors' one bounds check (`model/overview.md`
+    § 2.2a, § 2.2b), in words naming it and the atoms there are.
+
+    THE SILENT FAILURES: a held atom among the free, or a free one left out
+    (the path diagonalises a block with a row it must not hold, or without
+    one it must); the free atoms out of order (the PySCF script's infrared
+    and Raman derivatives, taken over its mask's list, meet the modes' rows
+    of other atoms; the SIESTA deck's force-constant range names other
+    atoms); a tuple for the list (the script's arrays indexed by it pick one
+    element, not the free atoms' rows); an index that is no atom dropped
+    without a word (a hold the person set vanishing)."""
+    from molbuilder.atom_permutation import free_atoms
+    if isinstance(expected, str):
+        with pytest.raises(ValueError) as refused:
+            free_atoms(n_atoms, held)
+        assert str(refused.value) == expected
+    else:
+        assert free_atoms(n_atoms, held) == expected

@@ -616,7 +616,9 @@ def modes_of(struct: Structure, engine: str):
     engine computes on (`cell.engine_axis_kinds`), the count the rank rule's
     (`normal_modes.mode_count`, `science/normal-modes.md` § 3.1): the one
     count prep's checks, its size line and the Methods text state.  An index
-    outside the structure is a :class:`ValueError` (`rigid_motions`)."""
+    outside the structure is refused by the one bounds check
+    (`atom_permutation.free_atoms`, `checked_indices`: an `AtomIndexError`,
+    a :class:`ValueError`)."""
     from ..cell import engine_axis_kinds
     from ..spectra.normal_modes import mode_count
     return mode_count(struct.positions,

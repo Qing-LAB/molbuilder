@@ -72,9 +72,10 @@ ROLE    from what a result states of a mode -- its frequency, whether it is
           move, a list or chosen in steps (:class:`ModeSelection`), a state
           bound to each mode, each drawn on its own (:class:`Motion`), its
           snapshots and their analyses (:class:`Snapshots`).
-USED-BY the PySCF vibration deck's probe, its imaginary flag and its
-        infrared and Raman projections (imported from ``mb_pyscf.pyz``),
-        the SIESTA finish's analysis (`spectra.vibrational_analysis`), the
+USED-BY the PySCF vibration deck's probe and its infrared and Raman
+        projections (imported from ``mb_pyscf.pyz``), the imaginary flag
+        of the modes' one assembly both routes call
+        (`spectra.results.result_modes`), the
         free atoms' infrared view (`spectra.infrared`),
         the result's derived values (`spectra.derived`), the Raman step's
         other readers -- prep's count line (`siesta.vibration_phases`), the
@@ -393,8 +394,9 @@ def is_imaginary(frequency_cm1: float) -> bool:
     mass-weighted Hessian's eigenvalue (`normal_modes.signed_omega`), so a
     saddle's mode is a negative number, and a zero frequency -- no
     curvature -- is not imaginary.  Asked for each mode's ``has_imag`` by the
-    SIESTA finish (`spectra.vibrational_analysis`) and the PySCF script, and
-    by a probe's views for a mode set at another frequency."""
+    modes' one assembly both routes call (`spectra.results.result_modes`),
+    by :meth:`Vibration.with_masses` for the modes it diagonalises at other
+    masses, and by a probe's views for a mode set at another frequency."""
     return bool(float(frequency_cm1) < 0.0)
 
 

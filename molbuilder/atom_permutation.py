@@ -3,17 +3,25 @@
 MODULE  atom_permutation (L1, the job as described; stdlib + numpy, and
         `persist`, which travels with it)
 ROLE    the order record -- the class every reader crosses with, its one dict
-        reader, the sort keys' names (`model/overview.md` § 2.2a) -- and the
+        reader, the sort keys' names (`model/overview.md` § 2.2a) -- the free
+        atoms of a held set, the held-first order's tail (:func:`free_atoms`,
+        `engines/vibration.md` § 4.5) -- and the
         atom index map a file is listed by (:class:`AtomIndexMap`: its two
         columns, its relistings and its one bounds check, `checked_indices`;
         § 2.2b), which the data files (`ncdata`), their readers
         (`atom_index`, `postprocess`) and the transport record ask
 USED-BY structure.py (the type of ``Structure.atom_order``), transport/sort.py
-        (the keys, and the record it sorts by), a deck's record (its
+        (the keys, the record it sorts by, and the held-first order's tail,
+        :func:`free_atoms`), a deck's record (its
         ATOM-METADATA block, read by :func:`order_record_of`: the run door
         and the vibration finish), transport/rung.py (its
-        refusal), spectra/vibrational_analysis.py and
-        spectra/siesta_vibration.py (read it back, beside the job); the
+        refusal), spectra/vibrational_analysis.py, spectra/results.py
+        (`result_modes`, the modes' rows) and spectra/siesta_vibration.py
+        (read it back, beside the job); the free atoms, :func:`free_atoms`,
+        by the one harmonic path (spectra/normal_modes.py), the modes' one
+        assembly and the SIESTA finish (results.py, vibrational_analysis.py),
+        the SIESTA deck's force-constant range (siesta/vibration_deck.py)
+        and the PySCF script's frozen mask; the
         atom index map and its bounds check, wherever a file's atoms are
         listed or an index crosses orders (`model/overview.md` § 2.2b): the
         data files' writer and readers (ncdata, atom_index, postprocess and
@@ -21,8 +29,12 @@ USED-BY structure.py (the type of ``Structure.atom_order``), transport/sort.py
         copy, the deck writers, prep, the run door, the transport record
 TRAVELS in ``mb_vibration.pyz`` beside each call of a SIESTA vibration
         (`runwrap.members`), and in ``mb_pyscf.pyz``
-        (`runwrap.members`): the type ``structure.py`` holds, and
-        the atom index map the script imports
+        (`runwrap.members`): the type ``structure.py`` holds, the atom
+        index map the script imports, the record's one inversion
+        (:func:`map_rows_to_user_order`) the modes' one assembly
+        (`spectra.results.result_modes`) asks inside the script, and the
+        free atoms the script's mask and the one harmonic path
+        (`spectra.normal_modes`) ask in both bundles
 
 A deck written from a sorted copy -- held atoms first for a SIESTA
 force-constant run (`engines/vibration.md` § 5.2), the electrode blocks for
@@ -63,6 +75,24 @@ SORT_KEY_NAMES = (SORT_TRANSPORT, SORT_HELD_FIRST)
 #: § 2.2a; `web/results.md` § 4): one table, beside the names.
 SORT_KEY_WORDS = {SORT_TRANSPORT: "TranSIESTA's order",
                   SORT_HELD_FIRST: "held atoms first"}
+
+
+def free_atoms(n_atoms, held) -> List[int]:
+    """THE FREE ATOMS (`engines/vibration.md` § 4.5): every atom of the
+    ``n_atoms`` not in ``held`` -- 0-based indices, in any order, a repeat
+    counted once -- ascending.  The held-first order's tail
+    (:data:`SORT_HELD_FIRST`, `transport.sort`), and the list the one
+    harmonic path takes its block, its masses and its whole-body motions
+    over (`spectra.normal_modes`), a result's modes are listed by
+    (`spectra.results.result_modes`), the SIESTA finish's analysis judges
+    its forces over (`spectra.vibrational_analysis`), the SIESTA deck's
+    force-constant range names (`siesta.vibration_deck.fc_facts`) and the
+    PySCF script's frozen mask states, imported from ``mb_pyscf.pyz`` --
+    whose list its Hessian, infrared and Raman are taken over.  A held
+    index that is no atom of the ``n_atoms`` is refused by the one bounds
+    check (:func:`checked_indices`, an :class:`AtomIndexError`)."""
+    held_set = set(checked_indices(held, n_atoms, "held atom index"))
+    return [i for i in range(int(n_atoms)) if i not in held_set]
 
 
 class PermutationError(ValueError):
@@ -541,7 +571,8 @@ class AtomIndexMap:
 
 __all__ = ["ATOM_INDEX_BASE", "AtomIndexError", "AtomIndexMap",
            "FIELD_BASE", "FIELD_ENGINE", "FIELD_LISTED_BY", "FIELD_USER",
-           "FIELD_WHY", "checked_indices", "map_rows_to_user_order",
+           "FIELD_WHY", "checked_indices", "free_atoms",
+           "map_rows_to_user_order",
            "map_to_user_index",
            "LISTED_BY", "LISTED_BY_ENGINE", "LISTED_BY_USER",
            "LISTED_NOT_STATED", "MAP_KEY", "Permutation", "PermutationError",

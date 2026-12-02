@@ -16,8 +16,10 @@ USED-BY each call's report steps (`mb_monitor.pyz point`), which run the
 TRAVELS in ``mb_vibration.pyz`` (`runwrap.members`)
 
 SIESTA takes no second derivative.  Its force-constant run nudges the free
-atoms and writes ``<SystemLabel>.FC``; everything after that is the harmonic
-analysis both engines share (`spectra.vibrational_analysis`).  A vibration
+atoms and writes ``<SystemLabel>.FC``; everything after that is the
+harmonic analysis -- its modes from the one assembly both engines share
+(`spectra.results.result_modes`), the rest of the result from the SIESTA
+finish's analysis (`spectra.vibrational_analysis`).  A vibration
 calculation ends with its result on both engines (user, 2026-09-28), so the
 SIESTA job runs that analysis itself, in its run, with the job's own
 python -- there is no step after the launch.

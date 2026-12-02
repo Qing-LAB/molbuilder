@@ -262,30 +262,12 @@ takes the last one's coordinates back through the codec
 (`StructureCodec.geometry_of`, the file's geometry alone) and pairs them with
 its own deck's labels, one per atom in the order PySCF keeps — a label an
 ECP is keyed by stays the label ([`model/chemistry.md`](?doc=model/chemistry.md)
-§ 3); and the relaxation (`relax_policy.relax`, below). A
-vibration script imports, besides ([`vibration.md`](?doc=engines/vibration.md)
-§ 4): the HOMO rule and its orbital window, the Hessian with $d\mu/dR$, the GPU
-array bridge and the structure the result states (`spectra/pyscf_vibration.py`,
-`equilibrium_structure`); the harmonic path, the
-wavenumbers, the display form and the thermochemistry with its temperature
-grid (`spectra/normal_modes.py`) — the steps the SIESTA route takes too; the
-infrared strength (`spectra/activity.py`, `ir_strength_km_mol`); the
-result's record and its non-finite scrub (`spectra/results.py`, and
-`thermo_block` in `spectra/normal_modes.py`: the SIESTA finish's too), its writer
-(`sidecars/spectra.py`), with the derived values the writer states beside
-every mode and the activity rule they ask (`spectra/derived.py`,
-`spectra/activity.py`, [`vibration.md`](?doc=engines/vibration.md) § 6.6) and
-a mode's mechanics (`vibration`), the imaginary flag and the projection of
-a derivative onto a mode among them (`vibration.is_imaginary`,
-`projected_on_mode`; [`vibration.md`](?doc=engines/vibration.md) § 6.11,
-part 2);
-the mode selector ([`vibration.md`](?doc=engines/vibration.md) § 4.8); the
-probe's state, its nodes, each node's geometry and the outer nodes' largest
-move (`vibration.probe_state`, `probe_rule`, `mode_over_atoms`, `displaced`,
-`largest_move`) and each orbital's partner across the geometries
-(`spectra/pyscf_vibration.py`, `orbital_match`; § 6.11, part 4 there); the run's
-one clock its result is stamped by (`runrecord.stamp`); and the `constants` module,
-for the one factor its Raman block converts with. Prep writes the file beside
+§ 3); and the relaxation (`relax_policy.relax`, below). A vibration script
+imports, besides, every rule its phases run — the HOMO rule, the Hessian,
+the modes' one assembly the SIESTA route calls too, the thermochemistry, the
+strengths, the result's record and its writer, the mode selector and the
+probe — each by name in [`vibration.md`](?doc=engines/vibration.md) § 4.1,
+the one list of them. Prep writes the file beside
 every PySCF script and copies it into every run with the script. Its first
 lines, right after its docstring, put that file on the import path — when the
 file is not there, the script stops on that line and says so — and size its

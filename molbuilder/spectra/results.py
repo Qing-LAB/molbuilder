@@ -1,6 +1,7 @@
 """L1 result types of a vibration's result, ``<label>.spectra.json``.
 
-Pinned by `engines/vibration.md` § 6 (the result file).  Three dataclasses:
+Pinned by `engines/vibration.md` § 6 (the result file).  Three dataclasses
+the record is made of:
 
   * :class:`ModeElectronicStructure` -- the per-mode probe's block: the
     orbital window's energies and the SCF energy at each node of the
@@ -38,6 +39,13 @@ X cm⁻¹?".  None of those are bool-valued.  A future
 caller needs it) will return structured deltas instead.  Until
 then, accidental ``==`` raises with a pointer at the right API.
 
+Beside the three, and no part of the file the parser reads: the one
+assembly of the modes both routes store, :func:`result_modes` ->
+:class:`ResultModes` (`engines/vibration.md` § 4.5) -- the one harmonic
+path and the steps after it, every row in the user order.  What it returns
+is handed to the route that called it, which writes the parts it stores
+under the record's own keys (§ 6.2).
+
 Schema version: :data:`SCHEMA_VERSION`, the one the reader reads
 (:data:`READABLE_SCHEMA_VERSIONS`, :func:`readable_version`).
 """
@@ -57,15 +65,18 @@ try:                                        # inside molbuilder
     from .derived import (THERMAL_KEY, activity_classes, disagreements,
                           free_masses_of, modes_disagreements,
                           stated_temperatures, thermal_block, with_derived)
-    from .normal_modes import mode_temperatures
+    from .normal_modes import (display_form, free_block, frequencies_cm1,
+                               mode_temperatures, vibrational_modes)
     from .result_keys import (CHARGE_STEP_KEYS, EQUILIBRIUM_KEYS, ES_KEYS,
                               FORCE_CONSTANTS_KEY, MODE_KEYS,
                               OLD_PROBE_WORDS, OPTICAL_KEYS,
                               OPTICAL_MODE_KEYS, OPTICAL_STEP_KEYS,
                               PARTIAL_CHARGES_KEYS, RESULT_KEYS)
     from ..vibration import (RAMAN_STEP_FORCE_CONSTANT, RAMAN_STEPS,
-                             STEP_BEFORE_THE_CHOICE)
-    from ..atom_permutation import MAP_KEY
+                             STEP_BEFORE_THE_CHOICE, Mode, Vibration,
+                             is_imaginary)
+    from ..atom_permutation import (MAP_KEY, AtomIndexMap, Permutation,
+                                    free_atoms, map_rows_to_user_order)
     from ..persist import LATER_WAY, check_keys
     from ..structure import Structure as _Structure
     from ..parse.engines.siesta_grammar import (CHARGE_PARTITIONS,
@@ -77,14 +88,19 @@ except ImportError:                         # beside a job, in a bundle
     from derived import (  # type: ignore[no-redef]
         THERMAL_KEY, activity_classes, disagreements, free_masses_of,
         modes_disagreements, stated_temperatures, thermal_block, with_derived)
-    from normal_modes import mode_temperatures  # type: ignore[no-redef]
+    from normal_modes import (  # type: ignore[no-redef]
+        display_form, free_block, frequencies_cm1, mode_temperatures,
+        vibrational_modes)
     from result_keys import (  # type: ignore[no-redef]
         CHARGE_STEP_KEYS, EQUILIBRIUM_KEYS, ES_KEYS, FORCE_CONSTANTS_KEY,
         MODE_KEYS, OLD_PROBE_WORDS, OPTICAL_KEYS, OPTICAL_MODE_KEYS,
         OPTICAL_STEP_KEYS, PARTIAL_CHARGES_KEYS, RESULT_KEYS)
     from vibration import (  # type: ignore[no-redef]
-        RAMAN_STEP_FORCE_CONSTANT, RAMAN_STEPS, STEP_BEFORE_THE_CHOICE)
-    from atom_permutation import MAP_KEY  # type: ignore[no-redef]
+        RAMAN_STEP_FORCE_CONSTANT, RAMAN_STEPS, STEP_BEFORE_THE_CHOICE, Mode,
+        Vibration, is_imaginary)
+    from atom_permutation import (  # type: ignore[no-redef]
+        MAP_KEY, AtomIndexMap, Permutation, free_atoms,
+        map_rows_to_user_order)
     from persist import LATER_WAY, check_keys  # type: ignore[no-redef]
     from structure import Structure as _Structure  # type: ignore[no-redef]
     from siesta_grammar import (  # type: ignore[no-redef]
@@ -811,12 +827,84 @@ def computed_on(engine: str, structure) -> Tuple[Tuple[str, str, str],
     return kinds, np.asarray(structure.resolve_cell(), dtype=float)  # type: ignore[return-value]
 
 
-def removed_motions_of(patterns) -> Dict[str, Any]:
-    """What the harmonic analysis removed before diagonalising, as the result
-    states it (`engines/vibration.md` § 6.2): the count and the Cartesian
-    patterns over the free atoms -- both engines' record."""
-    rows = [np.asarray(p, dtype=float).tolist() for p in patterns]
-    return {"count": len(rows), "patterns": rows}
+@dataclass(frozen=True, eq=False)
+class ResultModes:
+    """A RESULT'S MODES, as :func:`result_modes` assembles them for both
+    routes (`engines/vibration.md` § 4.5, which says which route stores each
+    field and which reads it): ``modes``, one :class:`ModeData` per mode,
+    ascending; ``removed_motions``, ``{count, patterns}``;
+    ``hessian_eh_per_bohr2``, the force constants ``(n_free, 3, n_free, 3)``;
+    ``free_atom_idxs``, the free atoms' user indices, ascending, which the
+    rows of all three follow; ``eigenvalues``, the mass-weighted Hessian's,
+    Eh/(Bohr^2 amu), whose signed square roots are the signed omega
+    (`normal_modes.signed_omega`, § 4.1); ``eigenvectors_canonical``, the
+    modes' canonical rows as one array ``(n_modes, n_free, 3)``, the rows a
+    derivative is projected onto (§ 4.6)."""
+    modes: List[ModeData]
+    removed_motions: Dict[str, Any]
+    hessian_eh_per_bohr2: np.ndarray
+    free_atom_idxs: List[int]
+    eigenvalues: np.ndarray
+    eigenvectors_canonical: np.ndarray
+
+
+def result_modes(hessian, masses_amu, positions_ang, held, axis_kind,
+                 cell=None, permutation: Optional[Permutation] = None
+                 ) -> ResultModes:
+    """THE ONE ASSEMBLY OF A RESULT'S MODES (`engines/vibration.md` § 4.5),
+    which both routes call: the PySCF script's Phase 2, imported from
+    ``mb_pyscf.pyz``, and the SIESTA finish's analysis
+    (`spectra.vibrational_analysis`), each storing what
+    :class:`ResultModes` says that route stores of it.
+
+    The one harmonic path, `normal_modes.vibrational_modes`, on ``hessian``
+    -- the second-derivative table ``(n, n, 3, 3)`` in Eh/Bohr^2, filled at
+    least over the free atoms -- at ``masses_amu``, ``positions_ang``, the
+    ``held`` atoms (0-based), ``axis_kind`` and ``cell``, every per-atom
+    input in the block's order.  Then the steps after it, each from its one
+    home: each mode's wavenumber (`normal_modes.frequencies_cm1`), its
+    imaginary flag (`vibration.is_imaginary`), its display form
+    (`normal_modes.display_form`) and its record, :class:`ModeData`, with no
+    strength and no probe; the removed motions, their count and patterns
+    over the free atoms; the force constants as the result states them, the
+    free block (`normal_modes.free_block`, § 6.2).
+
+    ``permutation`` is the order record of a sorted copy the block was
+    computed in -- SIESTA's held-first deck (§ 5.2): every row then goes back
+    to the user order through its one inversion
+    (`atom_permutation.map_rows_to_user_order`, `engines/vibration.md` I7)
+    -- the modes', the
+    patterns' and both atom axes of the force constants -- and
+    ``free_atom_idxs`` are user indices.  With none, the block's order is
+    the user order (`model/overview.md` § 2.2a, I2)."""
+    n = len(masses_amu)
+    held_rows = sorted({int(i) for i in held})
+    eigenvalues, canonical_rows, pattern_rows = vibrational_modes(
+        hessian, masses_amu, positions_ang, held_rows, tuple(axis_kind),
+        cell=cell)
+    free_rows = free_atoms(n, held_rows)
+    canonical, free_atom_idxs = map_rows_to_user_order(
+        permutation, canonical_rows, free_rows, n)
+    patterns, _ = map_rows_to_user_order(permutation, pattern_rows,
+                                         free_rows, n)
+    display = display_form(canonical)
+    modes = [ModeData(index_1based=k + 1, frequency_cm1=float(f),
+                      raman_activity_a4_amu=None, ir_intensity_km_mol=None,
+                      eigenvector_canonical=canonical[k],
+                      eigenvector_display=display[k],
+                      has_imag=is_imaginary(f))
+             for k, f in enumerate(frequencies_cm1(eigenvalues))]
+    removed = [np.asarray(p, dtype=float).tolist() for p in patterns]
+    return ResultModes(
+        modes=modes,
+        removed_motions={"count": len(removed), "patterns": removed},
+        # BOTH ATOM AXES in the free atoms' user order: the block's own rows
+        # of them, put in it through the same inversion.
+        hessian_eh_per_bohr2=free_block(hessian, map_rows_to_user_order(
+            permutation, free_rows, free_rows, n)[0]),
+        free_atom_idxs=free_atom_idxs,
+        eigenvalues=eigenvalues,
+        eigenvectors_canonical=canonical)
 
 
 @dataclass(eq=False)
@@ -1200,8 +1288,9 @@ class SpectraResults:
                     f"SpectraResults: geometry has {n_geom} atoms but "
                     f"n_atoms_total = {self.n_atoms_total}"
                 )
-        # THE MASSES TRAVEL WITH THE GEOMETRY (I3): one positive finite
-        # number per atom, stated wherever the geometry is.
+        # THE MASSES TRAVEL WITH THE GEOMETRY (`engines/vibration.md` I3):
+        # one positive finite number per atom, stated wherever the geometry
+        # is.
         if self.equilibrium_masses_amu is not None:
             if self.equilibrium_positions_ang is None:
                 raise ValueError(
@@ -1395,10 +1484,10 @@ class SpectraResults:
         found here on the host and handed to the `Vibration`, which travels
         beside a job and holds no table of radii.  Refused by name before
         any geometry exists."""
-        # ON THE HOST ALONE, as the vibration's own import below is: this
-        # read is a person's script's and the web layer's, never a job's.
+        # ON THE HOST ALONE: the bond rule's module does not travel beside a
+        # job, and this read is a person's script's and the web layer's,
+        # never a job's.
         from ..chemistry import bonds_of
-        from ..vibration import Mode, Vibration
         weighted = self.atoms_weighted()
         if weighted is None:
             raise ValueError("the result states no geometry yet: its modes "
@@ -1458,10 +1547,6 @@ class SpectraResults:
         over the result's atoms (`model/overview.md` § 2.2b) -- refused by
         that reader where the result states none, or not one of its
         atoms."""
-        try:
-            from ..atom_permutation import AtomIndexMap
-        except ImportError:                 # beside a job, in a bundle
-            from atom_permutation import AtomIndexMap  # type: ignore
         return AtomIndexMap.from_dict(self.atom_index_map,
                                       n_atoms=int(self.n_atoms_total),
                                       source="the result's atom_index_map")
@@ -1679,6 +1764,8 @@ __all__ = [
     "checked_optical",
     "ModeElectronicStructure",
     "ModeData",
+    "ResultModes",
+    "result_modes",
     "SpectraResults",
 ]
 

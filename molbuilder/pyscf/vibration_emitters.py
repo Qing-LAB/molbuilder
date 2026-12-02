@@ -9,17 +9,18 @@ the file at each phase boundary so a live-watch poller never sees a
 torn document.  The wire format is the engine-agnostic
 :class:`SpectraResults` shape.
 
-This module is the only place where the actual scientific choices
-land in code form:
+The scientific choices this module's script makes, each from its home:
 
   * ONE harmonic analysis for free and held atoms alike: the free-free
     block of the true Hessian, mass-weighted, diagonalised in the
     complement of the whole-body motions that survive holding the frozen
-    set -- `spectra.normal_modes`, which the deck imports from
-    ``mb_pyscf.pyz`` (science/normal-modes.md R1-R4);
+    set -- `spectra.normal_modes` (science/normal-modes.md R1-R4), with
+    the steps after it, through the modes' one assembly both routes call,
+    which the deck imports from ``mb_pyscf.pyz``
+    (`spectra.results.result_modes`);
   * eigenvalue → cm⁻¹ through the one constant both routes share
     (`spectra.normal_modes.frequencies_cm1`, the eigenvalues in
-    Eh/(Bohr²·amu));
+    Eh/(Bohr²·amu)), inside that assembly;
   * Raman activity via finite-difference dα/dR_k (k over
     free Cartesians), projected onto the mass-weighted mode
     eigenvectors by the one projection (`vibration.projected_on_mode`,
@@ -38,9 +39,11 @@ listing -- so a user reading the file can distil a Methods section
 verbatim.
 
 Every molbuilder function the deck runs is imported from ``mb_pyscf.pyz``
-beside it -- ``engines/pyscf.md`` § 3 lists them, and what stays written as
-text: the run itself, its values, its dressers and set-up, its per-run
-helpers and the branchless IR and Raman formulas.
+beside it -- ``engines/vibration.md`` § 4.1 lists the vibration's own by
+name (the head's thread and GPU set-up are ``engines/pyscf.md`` § 3's), and
+``engines/pyscf.md`` § 3 what stays written as text: the run itself, its
+values, its dressers and set-up, its per-run helpers and the branchless IR
+and Raman formulas.
 
 PROVENANCE -- WHERE EVERY NUMBER COMES FROM.  This module writes a script whose
 output is a quantitative result, so the chain from PySCF's own objects to each
@@ -247,8 +250,7 @@ def _emit_imports(cfg: "VibrationConfigView") -> List[str]:
     return out
 
 
-def _emit_constants(struct: Structure,
-                    cfg: "VibrationConfigView",
+def _emit_constants(cfg: "VibrationConfigView",
                     *,
                     methods_md: str,
                     bibliography_keys: List[str]) -> List[str]:
@@ -303,10 +305,6 @@ def _emit_constants(struct: Structure,
     out.append(f"VERBOSE                    = {int(cfg.verbose)!r}")
     out.append("")
     out.append("# Frozen atoms: the structure-side set, by 0-based index.")
-    out.append("# (Element / residue selectors resolved to indices upstream --")
-    out.append("# the /modify panel writes indices, and the union machinery")
-    out.append("# that re-derived them here from always-empty lists retired")
-    out.append("# 2026-08-21.)")
     out.append(f"FROZEN_INDICES_USER        = {list(cfg.frozen_indices)!r}  "
                f"# 0-based")
     # THE AXES gto.M COMPUTES ON -- a cluster's, from the one door
@@ -513,7 +511,12 @@ def _emit_build_mol(struct: Structure, cfg: "VibrationConfigView", *,
 
 
 def _emit_frozen_mask() -> List[str]:
-    """Compute the free-atom index list from the frozen indices.
+    """The held atoms as the structure gives them, and the free atoms from
+    the one rule (`atom_permutation.free_atoms`, imported from
+    ``mb_pyscf.pyz``; `engines/vibration.md` § 4.5) -- the list the Hessian,
+    the infrared and Raman derivatives and the result's rows are all taken
+    over, so each derivative's rows meet the modes' rows atom for atom.  A
+    held index that is no atom is refused there.
 
     Indices are the ONE selector: the /modify panel resolves element and
     residue picks to indices before they reach the structure's label
@@ -522,9 +525,8 @@ def _emit_frozen_mask() -> List[str]:
     out.append("# ============================================================")
     out.append("#  Frozen-atom mask")
     out.append("# ============================================================")
-    out.append("_frozen = set(int(i) for i in FROZEN_INDICES_USER if 0 <= int(i) < N_ATOMS)")
-    out.append("FROZEN_ATOM_IDXS = sorted(_frozen)")
-    out.append("FREE_ATOM_IDXS   = [i for i in range(N_ATOMS) if i not in _frozen]")
+    out.append("FROZEN_ATOM_IDXS = sorted(set(int(i) for i in FROZEN_INDICES_USER))")
+    out.append("FREE_ATOM_IDXS   = _mb_free_atoms(N_ATOMS, FROZEN_ATOM_IDXS)")
     out.append("N_FREE           = len(FREE_ATOM_IDXS)")
     out.append("print(f'Atoms: {N_ATOMS} total, {N_FREE} free, "
                "{len(FROZEN_ATOM_IDXS)} frozen')")
@@ -620,8 +622,7 @@ def _emit_initial_state() -> List[str]:
 # --------------------------------------------------------------------- #
 
 
-def _emit_equilibrium_scf(cfg: "VibrationConfigView", struct: Structure,
-                          names) -> List[str]:
+def _emit_equilibrium_scf(cfg: "VibrationConfigView", names) -> List[str]:
     """Run the SCF at the input geometry; populate the
     equilibrium sub-dict of state and write the first JSON
     checkpoint."""
@@ -719,7 +720,7 @@ def _emit_equilibrium_scf(cfg: "VibrationConfigView", struct: Structure,
 # --------------------------------------------------------------------- #
 
 
-def _emit_gpu_coverage_probe(cfg: "VibrationConfigView") -> List[str]:
+def _emit_gpu_coverage_probe() -> List[str]:
     """Probe what gpu4pyscf can do for the current SCF type.
 
     Sets two flags the downstream stages read:
@@ -774,17 +775,23 @@ def _emit_gpu_coverage_probe(cfg: "VibrationConfigView") -> List[str]:
     return out
 
 
-def _emit_hessian_block(cfg: "VibrationConfigView") -> List[str]:
-    """Analytic Hessian -> the one harmonic path -> frequencies +
-    eigenvectors.
+def _emit_hessian_block() -> List[str]:
+    """Analytic Hessian -> the modes as the result states them.
 
-    Free and held atoms take the SAME path: `vibrational_modes` (imported
-    from `spectra.normal_modes`) keeps the free-free block of the true
-    Hessian, mass-weights it, and diagonalises it in the complement of the
-    whole-body motions that survive holding the frozen set -- six or five
-    for a free molecule, fewer or none with atoms held, decided by a rank
-    and never by a table.  Exactly ``3 * N_FREE - N_RIGID`` modes come
-    out and every one is a vibration (science/normal-modes.md R2-R4).
+    Free and held atoms take the SAME path, through the one assembly both
+    routes call (`spectra.results.result_modes`, imported from
+    ``mb_pyscf.pyz``; `engines/vibration.md` § 4.5): `vibrational_modes`
+    keeps the free-free block of the true Hessian, mass-weights it, and
+    diagonalises it in the complement of the whole-body motions that
+    survive holding the frozen set -- six or five for a free molecule,
+    fewer or none with atoms held, decided by a rank and never by a table
+    -- and the steps after it give each mode's record, the removed motions
+    and the force constants.  Exactly ``3 * N_FREE - N_RIGID`` modes come
+    out and every one is a vibration (science/normal-modes.md R2-R4).  The
+    script writes them and keeps what its later phases read: the canonical
+    modes (``NORM_MODES_CANONICAL``, the infrared and Raman projections),
+    the modes' rows (``modes_payload``), the rigid count (``N_RIGID``) and
+    the eigenvalues the thermochemistry's RRHO takes (``_MODES``).
 
     GPU branching at the kernel call (driven by the
     ``_GPU_HAS_HESSIAN`` flag set by :func:`_emit_gpu_coverage_probe`):
@@ -862,111 +869,23 @@ def _emit_hessian_block(cfg: "VibrationConfigView") -> List[str]:
     out.append("print(f'  IR dipole-derivative route: {IR_ROUTE}')")
     out.append("# HESS shape: (n_atoms, n_atoms, 3, 3) in Hartree / Bohr².")
     out.append("")
-    out.append("# ------------------------------------------------------------")
-    out.append("# Two normal-mode arrays are computed and used DIFFERENTLY:")
-    out.append("#")
-    out.append("#   NORM_MODES_CANONICAL  (n_modes, N_FREE, 3)")
-    out.append("#       Cartesian normal modes L_cart in the *canonical*")
-    out.append("#       mass-weighted normalisation: sum_k m_k |L_cart_k|^2 = 1")
-    out.append("#       (mass in amu).  This is the form the standard")
-    out.append("#       Placzek Raman-activity formula expects.  The 45 a^2 +")
-    out.append("#       7 gamma^2 scalar comes out in (a.u. polarizability)² /")
-    out.append("#       (Å² · amu), which is rescaled by BOHR_ANGSTROM**6 in")
-    out.append("#       Phase 3 to get the textbook Å^4/amu (see comments in")
-    out.append("#       _emit_raman_block).  CONSUMED BY: the Raman projection")
-    out.append("#       (dα/dQ = Σ_k dα/dR_k · L_cart_k), and Phase 4's probe,")
-    out.append("#       its nodes at R0 + Q L_cart.")
-    out.append("#")
-    out.append("#   NORM_MODES_DISPLAY    (n_modes, N_FREE, 3)")
-    out.append("#       Per-mode rescaling of NORM_MODES_CANONICAL so that")
-    out.append("#       max(|L_display|) = 1.  Dimensionless.  CONSUMED BY:")
-    out.append("#       the 3Dmol mode-animation viewer in the spectra tab")
-    out.append("#       alone, which wants each mode at one peak size on")
-    out.append("#       screen rather than the canonical mass-weighted scale")
-    out.append("#       (where heavy atoms barely move and light ones move a")
-    out.append("#       lot).")
-    out.append("#")
-    out.append("# Both forms land in the JSON under explicit labels:")
-    out.append("#   eigenvector_canonical -> the SCIENCE form")
-    out.append("#   eigenvector_display   -> the UI form")
-    out.append("# The Raman projection in Phase 3 reads NORM_MODES_CANONICAL")
-    out.append("# directly; the ES loop in Phase 4 reads eigenvector_canonical")
-    out.append("# out of the JSON and places each node at R0 + Q L, Q in")
-    out.append("# amu^1/2·Å along the canonical eigenvector (engines/vibration.md")
-    out.append("# § 6.11, part 4).")
-    out.append("# ------------------------------------------------------------")
-    out.append("")
-    out.append("# THE ONE PATH (science/normal-modes.md R1-R4): the free-free block")
-    out.append("# of the TRUE Hessian, mass-weighted, diagonalised in the complement")
-    out.append("# of the whole-body motions that survive holding FROZEN_ATOM_IDXS")
-    out.append("# still.  With nothing frozen that is the free molecule's six (or")
-    out.append("# five) motions removed; with atoms frozen it is the same calculation")
-    out.append("# over what survives -- one code path, so the two cannot disagree.")
-    out.append("#")
-    out.append("# gto.M builds a molecule in free space, so the motions the energy is")
-    out.append("# invariant under are an isolated system's (AXIS_KIND).  A structure")
-    out.append("# that repeats along an axis is computed as this cluster: its cell is")
-    out.append("# not respected, and the settings check said so before this was written.")
-    out.append("_LAMBDA, NORM_MODES_CANONICAL, RIGID_PATTERNS = _mb_vibrational_modes(")
-    out.append("    HESS, MASSES_AMU, COORDS_EQ_ANG, FROZEN_ATOM_IDXS, AXIS_KIND)")
-    out.append("N_RIGID = int(len(RIGID_PATTERNS))")
-    out.append("# omega = sign(lambda) * sqrt(|lambda|): a negative eigenvalue of the")
-    out.append("# mass-weighted Hessian is an imaginary mode, reported as a negative")
-    out.append("# wavenumber -- the steps both routes take after diagonalising, from")
-    out.append("# their one home (spectra/normal_modes) -- and each mode's imaginary")
-    out.append("# flag by the one rule both routes ask (vibration.is_imaginary).")
-    out.append("_OMEGA_AU = _mb_signed_omega(_LAMBDA)")
-    out.append("FREQ_CM1  = _mb_frequencies_cm1(_LAMBDA)")
-    out.append("HAS_IMAG  = [_mb_is_imaginary(f) for f in FREQ_CM1]")
+    out.append("# Both routes' one assembly of the modes (spectra.results.result_modes, "
+               "engines/vibration.md 4.5).")
+    out.append("_MODES = _mb_result_modes(HESS, MASSES_AMU, COORDS_EQ_ANG,")
+    out.append("                          FROZEN_ATOM_IDXS, AXIS_KIND)")
+    out.append("N_RIGID = _MODES.removed_motions['count']")
+    out.append("NORM_MODES_CANONICAL = _MODES.eigenvectors_canonical")
+    out.append("modes_payload = [_m.to_dict() for _m in _MODES.modes]")
     out.append("print(f'  whole-body motions removed before diagonalising: {N_RIGID}; '")
-    out.append("      f'{len(FREQ_CM1)} modes = 3*{N_FREE} - {N_RIGID}')")
-    out.append("")
-    out.append("# The DISPLAY form (max(|L|)=1 per mode), from the canonical form.")
-    out.append("# Both forms ship in the JSON under explicit names so consumers")
-    out.append("# don't have to compute one from the other.")
-    out.append("NORM_MODES_DISPLAY = _mb_display_form(NORM_MODES_CANONICAL)")
-    out.append("")
-    out.append("# Build the modes payload, one record per mode.  The JSON keys")
-    out.append("# below are the SCHEMA_VERSION contract (spectra/results.py):")
-    out.append("#")
-    out.append("#   eigenvector_canonical -- (N_FREE, 3) Cartesian normal mode")
-    out.append("#       with the canonical mass-weighted unit norm")
-    out.append("#       Σ_k m_k |L_k|^2 = 1.  USE FOR: physical-amplitude")
-    out.append("#       quantities (Placzek Raman activity, IR intensities,")
-    out.append("#       electron-phonon coupling gradients).")
-    out.append("#")
-    out.append("#   eigenvector_display   -- same mode rescaled so max(|L_k|)=1.")
-    out.append("#       Dimensionless.  USE FOR: 3D animation in the viewer")
-    out.append("#       and the fixed-amplitude electron-phonon probe in Phase 4.")
-    out.append("#       Do NOT plug into physical-amplitude formulas.")
-    # A MODE'S RECORD IS THE ONE RECORD's (`spectra.results.ModeData`), as
-    # the SIESTA finish builds it; the sweeps fill its strengths and probe.
-    out.append("modes_payload = [")
-    out.append("    _mb_ModeData(")
-    out.append("        index_1based=_i + 1,")
-    out.append("        frequency_cm1=_f,")
-    out.append("        raman_activity_a4_amu=None,")
-    out.append("        ir_intensity_km_mol=None,")
-    out.append("        eigenvector_canonical=NORM_MODES_CANONICAL[_i],")
-    out.append("        eigenvector_display=NORM_MODES_DISPLAY[_i],")
-    out.append("        has_imag=HAS_IMAG[_i],")
-    out.append("    ).to_dict() for _i, _f in enumerate(FREQ_CM1)]")
+    out.append("      f'{len(modes_payload)} modes = 3*{N_FREE} - {N_RIGID}')")
     out.append("state['modes'] = modes_payload")
-    out.append("# What was removed, beside what was kept (R7): the count and the")
-    out.append("# Cartesian patterns over the free atoms, so a reader can see that")
-    out.append("# a mode list of 3*N_FREE - N_RIGID is complete and what the")
-    out.append("# difference was.")
-    out.append("state['removed_motions'] = _mb_removed_motions_of(RIGID_PATTERNS)")
-    out.append("# THE FORCE CONSTANTS the modes were diagonalised from, as handed to")
-    out.append("# the one path -- the free-free block, (n_free, 3, n_free, 3) in")
-    out.append("# Hartree / Bohr^2 -- so a reader checks the modes against them and")
-    out.append("# finds the modes at other masses (engines/vibration.md § 6.2; § 6.11,")
-    out.append("# part 6).")
-    out.append(f"state[{FORCE_CONSTANTS_KEY!r}] = _mb_free_block(HESS, FREE_ATOM_IDXS).tolist()")
+    out.append("state['removed_motions'] = _MODES.removed_motions")
+    out.append(f"state[{FORCE_CONSTANTS_KEY!r}] = "
+               "_MODES.hessian_eh_per_bohr2.tolist()")
     out.append("state['phase_frequencies'] = PHASE_COMPLETE")
     out.append("_mb_write_spectra_payload(state, JSON_PATH)")
     out.append("print(f'Phase 2 done: {len(modes_payload)} modes; "
-               "{sum(HAS_IMAG)} imaginary')")
+               "{sum(_m.has_imag for _m in _MODES.modes)} imaginary')")
     out.append("")
     return out
 
@@ -1345,7 +1264,7 @@ def _emit_raman_block(cfg: "VibrationConfigView") -> List[str]:
 # --------------------------------------------------------------------- #
 
 
-def _emit_es_loop(cfg: "VibrationConfigView") -> List[str]:
+def _emit_es_loop() -> List[str]:
     """Per selected mode: an SCF at each node of its thermal state at the
     probe's temperature (`engines/vibration.md` § 4.8, § 6.11, part 4), node 0
     the equilibrium's -- the orbital window, the SCF energy and each

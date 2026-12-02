@@ -1177,9 +1177,9 @@ block — the script, the deck, the cost read from the code — is
 below points there rather than repeating it.
 
 *(Every code claim below is read from the code text:
-`spectra/normal_modes.py`, `parse/engines/siesta_fc.py`,
-`spectra/vibrational_analysis.py`, `spectra/siesta_vibration.py`,
-`pyscf/vibration_emitters.py`.)*
+`spectra/normal_modes.py`, `spectra/results.py` (`result_modes`),
+`parse/engines/siesta_fc.py`, `spectra/vibrational_analysis.py`,
+`spectra/siesta_vibration.py`, `pyscf/vibration_emitters.py`.)*
 
 ### 4b.1 The theory, in five lines
 
@@ -1255,12 +1255,13 @@ flowchart LR
     direction TB
     S1["a copy sorted held atoms first,<br/>its order recorded"] --> S2["the relax call,<br/>unless stated relaxed"]
     S2 --> S3["the force-constant call: ±δ on each<br/>free coordinate, the forces on every atom"]
-    S3 --> S4["H_AA by central differences,<br/>symmetrised, the order undone"]
+    S3 --> S4["H_AA by central differences,<br/>symmetrised"]
   end
   P4 --> M["the one harmonic path: mass-weight H_AA,<br/>remove the surviving whole-body motions<br/>(the rank of § 3.1), diagonalise"]
   S4 --> M
   M --> PR["PySCF's &lt;label&gt;.spectra.json and .spectra.nc:<br/>the modes, H_AA, what was removed, the thermochemistry,<br/>the infrared and Raman strengths, the polarizability,<br/>the probe at each mode's nodes where asked"]
-  M --> SR["SIESTA's &lt;label&gt;.spectra.json and .spectra.nc:<br/>the modes, H_AA, what was removed, the thermochemistry,<br/>every atom's charges at every step, no strength —<br/>and, where Raman was asked, the optical calls' .optical.nc"]
+  M --> U["SIESTA's rows put back in the user order<br/>through the sorted copy's order record"]
+  U --> SR["SIESTA's &lt;label&gt;.spectra.json and .spectra.nc:<br/>the modes, H_AA, what was removed, the thermochemistry,<br/>every atom's charges at every step, no strength —<br/>and, where Raman was asked, the optical calls' .optical.nc"]
   SR -.-> V["views, computed when the result is read:<br/>the infrared from the charges,<br/>the Raman at a laser from the optical calls"]
 ```
 

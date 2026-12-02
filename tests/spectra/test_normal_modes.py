@@ -6,7 +6,9 @@ and a set of patterns out.  Every row of § 7's table is a system where
 a table of cases gets the answer wrong somewhere -- the two collinear
 traps (CO2 with both O held, acetylene with both C held) and the
 water-dimer over-removal guard are the argument for computing a rank
-instead of tabulating one.
+instead of tabulating one.  Beside it, the modes as a result states them,
+from the one assembly both routes call (`engines/vibration.md` § 4.5), and
+the vibrational-only thermochemistry as numbers (§ 4.7).
 """
 from __future__ import annotations
 
@@ -91,21 +93,21 @@ def test_every_pattern_is_rigid_and_moves_no_held_atom(positions, held, kinds,
 def test_a_repeating_axis_needs_its_lattice_vector():
     with pytest.raises(ValueError, match="lattice vectors are needed"):
         rigid_motions(ZIGZAG, [], WIRE)
-    with pytest.raises(ValueError, match="outside the structure"):
-        rigid_motions(WATER, [3], ISO)
 
 
 def _spring_hessian(positions, k=1.0):
     """Pair springs between every pair, at rest at this geometry, so the
     energy is exactly invariant under every whole-body motion the
-    geometry permits and the Hessian is otherwise positive."""
+    geometry permits and the Hessian is otherwise positive -- with ``k``
+    one constant for every pair, or each pair's own, ``k(i, j)`` (a negative
+    one a curvature downhill, an imaginary mode)."""
     n = len(positions)
     H = np.zeros((n, n, 3, 3))
     for i in range(n):
         for j in range(i + 1, n):
             d = positions[i] - positions[j]
             r = d / np.linalg.norm(d)
-            blk = k * np.outer(r, r)
+            blk = (k(i, j) if callable(k) else k) * np.outer(r, r)
             H[i, j] -= blk
             H[j, i] -= blk
             H[i, i] += blk
@@ -150,6 +152,153 @@ def test_the_free_case_is_the_held_case_with_nothing_held():
     lam_none, _, pats_none = vibrational_modes(H, masses, WATER, (), ISO)
     assert len(pats_free) == len(pats_none) == 6
     assert np.allclose(lam_free, lam_none, atol=0, rtol=0)
+
+
+# --------------------------------------------------------------------- #
+#  The modes as a result states them, one assembly for both routes      #
+# --------------------------------------------------------------------- #
+
+#: A MODEL "ENGINE": springs at rest by the pair's elements, the H-H ones
+#: pulling downhill -- so the model holds imaginary modes beside real ones --
+#: on an ammonia drawn without symmetry, no two modes degenerate, its
+#: coordinates carrying digits as a relaxation's do.
+_NH3_SPRINGS = {frozenset(("N", "H")): 0.5, frozenset(("H",)): -0.02}
+_NH3_ASKEW = [[0.0123, -0.0217, 0.1134], [0.9412, 0.0331, -0.2617],
+              [-0.4689, 0.8123, -0.2571], [-0.4733, -0.8091, -0.2652]]
+
+
+def _springs_on(structure):
+    """The model's second-derivative table for ``structure`` in the order it
+    lists its atoms -- as an engine computes the order it is handed."""
+    el = structure.elements
+    return _spring_hessian(np.asarray(structure.positions, dtype=float),
+                           k=lambda i, j: _NH3_SPRINGS[frozenset((el[i],
+                                                                  el[j]))])
+
+
+def test_both_routes_state_one_record_of_the_modes_in_the_user_order():
+    """CONTRACT: `engines/vibration.md` § 4.5, *The steps after it, from one
+    assembly both routes call* -- the assembly as the PySCF script calls it
+    (the user order, no record) and the SIESTA finish's analysis
+    (`vibrational_analysis`, § 5.5) on the held-first copy prep renders
+    (`transport.sort.sort_by`, § 5.2) with that copy's record, state one
+    record: the same free list, modes, removed motions and force constants,
+    every row in the user order (I7; the order independence closing § 4.5);
+    the finish's thermochemistry counts the motions the assembly removed
+    (`n_rigid_removed`, § 4.7).  And what the record states (§ 6.2-6.4):
+    each wavenumber sign(λ)·√|λ|·5140.487; imaginary exactly where negative;
+    the display form the canonical rescaled to a largest component of 1;
+    ``len(modes) = 3 n_free - count``; the force constants the free-free
+    block, (a, α, b, β), both atom axes in ``free_atom_idxs``' order; no
+    strength, no probe.
+
+    THE SILENT FAILURES: a mode's imaginary flag other than its wavenumber's
+    sign (a real mode flagged imaginary is left out of the thermochemistry,
+    its amplitudes unstated); a display form not rescaled (the animation's
+    amplitude off by a per-mode factor); the finish's thermochemistry told
+    of no removed motion (``n_rigid_removed`` 0 beside a count of 3).  Loud
+    on the road, and so here: the finish naming its free atoms by the deck's
+    order -- the record refuses a free list that overlaps its held one
+    (§ 6.2).  The test suite's CO2 on SIESTA keeps its free atoms in the
+    user order among themselves, as every held-first copy does, so the rows'
+    values are the same in both orders and only their indices tell the
+    routes apart -- what this checks without an engine.  The script's own
+    lines after its call -- the rigid count its thermochemistry states, the
+    signed omega its full RRHO takes -- are the PySCF end-to-end tests'
+    (`tests/test_vibration_e2e.py`:
+    `test_water_with_its_oxygen_held_reports_three_vibrations`, its
+    ``n_rigid_removed``; `test_water_runs_the_whole_loop_and_the_viewer_can_load_it`,
+    the full RRHO's zero-point energy)."""
+    from molbuilder.atom_permutation import SORT_HELD_FIRST
+    from molbuilder.chemistry import atomic_mass
+    from molbuilder.spectra.results import result_modes
+    from molbuilder.spectra.vibrational_analysis import vibrational_analysis
+    from molbuilder.structure import FROZEN_LABEL, Structure
+    from molbuilder.transport.sort import sort_by
+
+    user = Structure(elements=["N", "H", "H", "H"], positions=_NH3_ASKEW,
+                     regions={FROZEN_LABEL: [2]})
+    copy = sort_by(user, SORT_HELD_FIRST).structure
+    assert copy.elements[0] == "H" and copy.frozen_atoms == [0]
+
+    def masses(structure):
+        return [atomic_mass(e) for e in structure.elements]
+
+    free = [0, 1, 3]
+    H = _springs_on(user)
+
+    def states_the_record(got):
+        """What a record states of its modes (§ 6.2-6.4), on either route."""
+        assert got.free_atom_idxs == free
+        modes, count = got.modes, got.removed_motions["count"]
+        assert len(got.removed_motions["patterns"]) == count == 3
+        assert len(modes) == 3 * len(free) - count
+        assert [m.index_1based for m in modes] == list(
+            range(1, len(modes) + 1))
+        nu = [m.frequency_cm1 for m in modes]
+        assert [m.has_imag for m in modes] == [f < 0 for f in nu]
+        assert any(m.has_imag for m in modes) and not all(
+            m.has_imag for m in modes)
+        for m in modes:
+            L = np.asarray(m.eigenvector_canonical)
+            np.testing.assert_allclose(m.eigenvector_display,
+                                       L / np.abs(L).max(), atol=1e-15)
+            assert (m.raman_activity_a4_amu, m.ir_intensity_km_mol,
+                    m.electronic_structure) == (None, None, None)
+        expected = np.einsum("abij->aibj", H[np.ix_(free, free)])
+        np.testing.assert_allclose(got.hessian_eh_per_bohr2, expected,
+                                   atol=1e-12)
+
+    # THE ASSEMBLY AS THE PySCF SCRIPT CALLS IT (the user order, no record)
+    # -- and what the script reads after it: the eigenvalues its wavenumbers
+    # are the signed square roots of, the canonical modes as one array.
+    pyscf_route = result_modes(_springs_on(user), masses(user),
+                               user.positions, user.frozen_atoms, ISO)
+    states_the_record(pyscf_route)
+    # NO RECORD, NO REORDER (§ 4.5): each free atom's row where the one path
+    # put it -- the rows the script's infrared and Raman derivatives, taken
+    # over the same free atoms, meet atom for atom.
+    _, path_rows, _ = vibrational_modes(_springs_on(user), masses(user),
+                                        user.positions, user.frozen_atoms,
+                                        ISO)
+    np.testing.assert_array_equal(pyscf_route.eigenvectors_canonical,
+                                  path_rows)
+    lam = np.asarray(pyscf_route.eigenvalues)
+    assert [m.frequency_cm1 for m in pyscf_route.modes] == pytest.approx(
+        list(np.sign(lam) * np.sqrt(np.abs(lam)) * 5140.487), rel=1e-6)
+    for k, m in enumerate(pyscf_route.modes):
+        np.testing.assert_array_equal(m.eigenvector_canonical,
+                                      pyscf_route.eigenvectors_canonical[k])
+
+    # THE SIESTA FINISH'S: its analysis on the held-first copy, the copy's
+    # order record beside it -- its thermochemistry counting the motions the
+    # assembly removed.
+    siesta_route = vibrational_analysis(
+        _springs_on(copy), masses(copy), copy.positions, copy.elements,
+        copy.frozen_atoms, axis_kind=ISO, permutation=copy.atom_order,
+        engine="siesta", temperature_K=298.15)
+    states_the_record(siesta_route)
+    assert (siesta_route.thermo["n_rigid_removed"]
+            == siesta_route.removed_motions["count"])
+
+    # ONE RECORD, both routes: the modes up to an eigenvector's sign, the
+    # removed motions as the space they span.
+    assert [m.frequency_cm1 for m in siesta_route.modes] == pytest.approx(
+        [m.frequency_cm1 for m in pyscf_route.modes], rel=1e-12)
+    for a, b in zip(pyscf_route.modes, siesta_route.modes):
+        assert a.has_imag is b.has_imag
+        sign = np.sign(float((a.eigenvector_canonical
+                              * b.eigenvector_canonical).sum()))
+        np.testing.assert_allclose(b.eigenvector_canonical,
+                                   sign * a.eigenvector_canonical, atol=1e-12)
+        np.testing.assert_allclose(b.eigenvector_display,
+                                   sign * a.eigenvector_display, atol=1e-12)
+    spans = [np.asarray(r.removed_motions["patterns"]).reshape(3, -1)
+             for r in (pyscf_route, siesta_route)]
+    np.testing.assert_allclose(spans[0].T @ spans[0], spans[1].T @ spans[1],
+                               atol=1e-12)
+    np.testing.assert_allclose(siesta_route.hessian_eh_per_bohr2,
+                               pyscf_route.hessian_eh_per_bohr2, atol=1e-12)
 
 
 # --------------------------------------------------------------------- #

@@ -8,8 +8,8 @@ WHAT THIS IS.  ``vibration_spec(struct, cfg, names)`` returns the
 one deck, one run — the relaxation as its mandatory first act (geomeTRIC
 straight into the Hessian, in-process; D3's final form), ONE harmonic
 analysis for free and held atoms (the whole-body motions that survive the
-frozen set projected out before diagonalising -- `spectra.normal_modes`,
-imported), IR and Raman as
+frozen set projected out before diagonalising -- the modes' one assembly
+both routes call, `spectra.results.result_modes`, imported), IR and Raman as
 INDEPENDENT toggles over shared machinery, RRHO thermochemistry into the
 artifact's v5 ``thermo`` block, the per-mode electronic-structure loop,
 and the phase-writing ``.spectra.json`` the viewer live-watches.
@@ -133,26 +133,21 @@ class VibrationConfigView:
 def _vib_constants(cfg, names) -> List[str]:
     """The vibration deck's own constants, beside the lifted ones; its
     result's name through the stage's ``names`` (`input.run_file_expr`)."""
-    from ..atom_permutation import AtomIndexMap
+    from ..atom_permutation import AtomIndexMap, free_atoms
     from ..sidecars.spectra import write_spectra_payload
-    from ..spectra.results import (ModeData, ModeElectronicStructure,
-                                   SpectraResults, equilibrium_block,
-                                   finite_or_none, relaxation_block,
-                                   removed_motions_of)
+    from ..spectra.results import (ModeElectronicStructure, SpectraResults,
+                                   equilibrium_block, finite_or_none,
+                                   relaxation_block, result_modes)
     from .. import constants
-    from ..spectra.normal_modes import (display_form, free_block,
-                                        frequencies_cm1,
-                                        signed_omega, thermo_block,
+    from ..spectra.normal_modes import (signed_omega, thermo_block,
                                         thermo_temperatures,
-                                        vibrational_modes,
                                         vibrational_only_thermo)
     from ..spectra.pyscf_vibration import (as_numpy, dipole_derivatives,
                                            equilibrium_structure, homo_index,
                                            mo_window, orbital_match)
     from ..runrecord import stamp
-    from ..vibration import (displaced, is_imaginary, largest_move,
-                             mode_over_atoms, probe_rule, probe_state,
-                             projected_on_mode)
+    from ..vibration import (displaced, largest_move, mode_over_atoms,
+                             probe_rule, probe_state, projected_on_mode)
     from ..spectra.activity import ir_strength_km_mol
     from ..spectra.selection import select_modes
     from ..trajectory_log.emitter import MolwatchEmitter
@@ -175,30 +170,21 @@ def _vib_constants(cfg, names) -> List[str]:
            f"THERMO_T_K     = {float(cfg.temperature_K)!r}",
            f"THERMO_P_ATM   = {float(cfg.pressure_atm)!r}",
            # Every molbuilder function the deck runs, from the bundle its
-           # head put on the path (`engines/pyscf.md` § 3): the pair writer's
-           # codec, the progress-log writer, the relaxation, the HOMO and
-           # Hessian rules, the harmonic path and the thermochemistry, the
-           # structure the result states, the result's writer and its scrub,
-           # the mode selector (§ 4.8), the imaginary flag and the
-           # projection onto a mode (§ 6.11, part 2), the probe's rule, its
-           # geometry and its orbitals' match (§ 6.11, part 4), the run's one
-           # clock (`runrecord.stamp`), and the atom index map the result
-           # states (`model/overview.md` § 2.2b).
+           # head put on the path (`engines/pyscf.md` § 3, which also names
+           # the head's own thread and GPU set-up) -- each named in
+           # `engines/vibration.md` § 4.1, the one list of the vibration's own.
            *emit_bundle_imports(
                StructureCodec, MolwatchEmitter, relax, wall_deadline,
                stop_if_past_wall, stamp,
                homo_index, mo_window, orbital_match, probe_state, probe_rule,
-               mode_over_atoms, displaced, largest_move, is_imaginary,
-               projected_on_mode,
-               dipole_derivatives, as_numpy, vibrational_modes, free_block,
-               signed_omega, frequencies_cm1, display_form,
-               thermo_temperatures, vibrational_only_thermo,
+               mode_over_atoms, displaced, largest_move, projected_on_mode,
+               dipole_derivatives, as_numpy, free_atoms, result_modes,
+               signed_omega, thermo_temperatures, vibrational_only_thermo,
                equilibrium_structure,
                write_spectra_payload, finite_or_none, select_modes,
                ir_strength_km_mol, constants, AtomIndexMap,
-               SpectraResults, ModeData, ModeElectronicStructure,
-               equilibrium_block, thermo_block, removed_motions_of,
-               relaxation_block),
+               SpectraResults, ModeElectronicStructure,
+               equilibrium_block, thermo_block, relaxation_block),
            f"JSON_PATH = _mb_outfile({run_file_expr(names, ROLE_SPECTRA)})",
            # THE WALL (`engines/pyscf.md` § 3.9): the deadline this deck
            # keeps -- its relaxation stops at it, its displaced SCFs refuse
@@ -464,10 +450,13 @@ def _vib_thermo_block() -> List[str]:
         "    'translation or rotation to add')",
         f"_why_vib_only = None if not FROZEN_ATOM_IDXS else {held}",
         "if _why_vib_only is None:",
+        "    # The same signed omega the modes were reported from, in atomic",
+        "    # units, of the eigenvalues the one assembly handed back (its one",
+        "    # home, spectra.normal_modes.signed_omega; engines/vibration.md",
+        "    # 4.1); pyscf's thermo keeps the positive ones itself.",
+        "    _OMEGA_AU = _mb_signed_omega(_MODES.eigenvalues)",
         "    try:",
         "        def _rrho_at(_T):",
-        "            # The same signed omega the modes were reported from;",
-        "            # pyscf's thermo keeps the positive ones itself.",
         "            _r = _pyscf_thermo.thermo(mf, _OMEGA_AU, float(_T),",
         # THE ATMOSPHERE IN PASCALS, from its one home (`constants`).
         f"                                   THERMO_P_ATM * {ATM_PA!r})",
@@ -516,7 +505,7 @@ def _vib_thermo_block() -> List[str]:
     ]
 
 
-def _vib_ir_only_block(cfg) -> List[str]:
+def _vib_ir_only_block() -> List[str]:
     """IR without Raman -- the decoupling the 2026-08-20 ruling asked for.
 
     TWO ROUTES TO THE SAME TENSOR, chosen at RUN time because the choice
@@ -620,7 +609,7 @@ def vibration_spec(struct: Structure, cfg, *, names) -> "_sc.DeckSpec":
         out += emit_words(CREATED_BY)
         out += _emit_imports(view)
         out += emit_pyscf_threads()
-        out += _emit_constants(struct, view, methods_md=methods_md,
+        out += _emit_constants(view, methods_md=methods_md,
                                bibliography_keys=bibliography_keys)
         out += _vib_constants(cfg, names)
         # The SCF dresser + density_fit kw -- generated from
@@ -708,21 +697,21 @@ def vibration_spec(struct: Structure, cfg, *, names) -> "_sc.DeckSpec":
         # set (a structure-side fact the view lifted), and the view
         # forwards every config field it does not bridge.
         out += _vib_relax_block(view, names)
-        out += _emit_equilibrium_scf(view, struct, names)
+        out += _emit_equilibrium_scf(view, names)
         out += _vib_gradient_check()
-        out += _emit_gpu_coverage_probe(view)
-        out += _emit_hessian_block(view)
+        out += _emit_gpu_coverage_probe()
+        out += _emit_hessian_block()
         out += _vib_thermo_block()
         if view.compute_raman:
             out += _emit_raman_block(view)
         elif view.compute_ir:
-            out += _vib_ir_only_block(cfg)
+            out += _vib_ir_only_block()
         else:
             out += ["", "state['phase_raman'] = PHASE_NOT_REQUESTED  "
                         "# neither IR nor Raman requested (vibration.md 4.9)",
                     "_mb_write_spectra_payload(state, JSON_PATH)"]
         if view.es_mode_selection != "skip":
-            out += _emit_es_loop(view)
+            out += _emit_es_loop()
         else:
             out += ["", "state['phase_es'] = PHASE_NOT_REQUESTED  # selector: skip -- nothing was asked (vibration.md 4.9)",
                     "_mb_write_spectra_payload(state, JSON_PATH)"]

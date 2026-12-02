@@ -26,7 +26,8 @@ from molbuilder import vibration as V
 # the generic tools as a person's script reaches them (`engines/vibration-
 # frames.md` § 9): a mode's state is a chain or a distribution bound to it
 from molbuilder.postprocess import Oscillator, dist, oscillator, states
-from molbuilder.spectra.normal_modes import frequencies_cm1, vibrational_modes
+from molbuilder.spectra.normal_modes import frequencies_cm1
+from molbuilder.spectra.results import result_modes
 from support.model_vibration import (M_D, SPRINGS_WATER_MASSES,
                                      SPRINGS_WATER_POSITIONS, model_springs,
                                      springs_water)
@@ -119,7 +120,8 @@ def test_the_largest_zero_point_move_is_an_atoms_whole_move_on_any_axis():
 
 def test_a_spring_between_two_masses_moves_as_the_two_body_problem_says():
     """§ 2b.5: a harmonic diatomic built from a spring constant ``k`` and two
-    masses, through the road's own diagonalisation: its frequency
+    masses, through the road's own assembly of a result's modes
+    (`results.result_modes`, `engines/vibration.md` § 4.5): its frequency
     ``sqrt(k/mu)``; at ``Q_zp`` the atoms move ``m2/M`` and ``m1/M`` of
     ``Q_zp/sqrt(mu)`` in opposite directions, the centre of mass still; the
     move projects back to ``Q_zp``; its harmonic energy is
@@ -136,16 +138,19 @@ def test_a_spring_between_two_masses_moves_as_the_two_body_problem_says():
     hessian[0, 0] = hessian[1, 1] = k_au * z
     hessian[0, 1] = hessian[1, 0] = -k_au * z
     positions = np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 1.128]])
-    eig, modes, _ = vibrational_modes(hessian, [m1, m2], positions, held=[],
-                                      axis_kind=("isolated",) * 3)
-    assert len(eig) == 1
-    nu = float(frequencies_cm1(eig)[0])
+    stated = result_modes(hessian, [m1, m2], positions, [],
+                          ("isolated",) * 3)
+    assert len(stated.modes) == 1
+    stretch = stated.modes[0]
+    nu = stretch.frequency_cm1
     mu_kg = m1 * m2 / (m1 + m2) * AMU_KG
     assert nu == pytest.approx(math.sqrt(k_si / mu_kg)
                                / (2 * math.pi * codata.c) / 100.0, rel=1e-6)
-    mode = mode_of(index_1based=1, frequency_cm1=nu, has_imag=False,
-                   eigenvector_canonical_per_amu12=np.asarray(modes[0]),
-                   free_atom_idxs=(0, 1),
+    mode = mode_of(index_1based=stretch.index_1based, frequency_cm1=nu,
+                   has_imag=stretch.has_imag,
+                   eigenvector_canonical_per_amu12=(
+                       stretch.eigenvector_canonical),
+                   free_atom_idxs=stated.free_atom_idxs,
                    masses_amu=np.array([m1, m2]),
                    element_symbols=("C", "O"), positions_ang=positions)
     q_zp = mode.zero_point_amplitude_amu12_ang

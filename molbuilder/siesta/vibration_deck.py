@@ -29,7 +29,7 @@ from __future__ import annotations
 from typing import List, Optional
 
 from .. import script_emit as _sc
-from ..atom_permutation import SORT_HELD_FIRST
+from ..atom_permutation import SORT_HELD_FIRST, free_atoms
 from ..engine_atom_index import siesta_numbering
 from ..runfiles import ROLE_SPECTRA, SIESTA_EPSIMG, SIESTA_FC, compose
 from ..structure import Structure
@@ -121,8 +121,10 @@ def fc_facts(struct: Structure, cfg) -> dict:
     """
     n = struct.n_atoms
     held = sorted(int(i) for i in (struct.frozen_atoms or []))
-    held_set = set(held)
-    free = [i for i in range(n) if i not in held_set]
+    # THE FREE ATOMS by the one rule (`atom_permutation.free_atoms`,
+    # `engines/vibration.md` § 4.5): the held-first copy's tail, the atoms
+    # the run nudges and the ones the finish diagonalises over.
+    free = free_atoms(n, held)
     if not free:
         raise ValueError(
             "every atom is held: a force-constant run needs at least one "

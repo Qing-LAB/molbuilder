@@ -37,10 +37,13 @@ def _lines(text, key):
 def test_the_force_constant_deck_nudges_the_free_range_only(tmp_path,
                                                            monkeypatch):
     """The road's CO2 -- O O C, the carbon held, in the middle of nothing
-    but last in the input: the sorted copy puts it first, the force-constant
-    deck prep writes for the `fc` phase names the free atoms as the trailing
-    range, and nothing in that deck relaxes.  Read as the engine reads it,
-    its coordinates block inlined from the file beside it (`read_deck`)."""
+    but last in the input: the sorted copy puts it first and the two oxygens
+    after it in the user order, as the deck's order record states
+    (`engines/vibration.md` § 5.2: ``sorted_to_original`` [2, 0, 1]); the
+    force-constant deck prep writes for the `fc` phase names the free atoms
+    as the trailing range, and nothing in that deck relaxes.  Read as the
+    engine reads it, its coordinates block inlined from the file beside it
+    (`read_deck`), the order record by its one reader (`order_record_of`)."""
     from support.road import CO2, described, group_words, jobset, road_tree
     bundle = described(road_tree(tmp_path, monkeypatch, CO2), name="CO2",
                        calculation="vibration")
@@ -55,6 +58,10 @@ def test_the_force_constant_deck_nudges_the_free_range_only(tmp_path,
     assert any(ln.startswith("FC.Displacement") and ln.rstrip().endswith("Bohr")
                for ln in _lines(text, "FC.Displacement"))
     assert _lines(text, "position ") == ["position 1"]
+    from molbuilder.atom_permutation import order_record_of
+    from molbuilder.deck_record import extract_atom_metadata
+    order = order_record_of(extract_atom_metadata(text))
+    assert list(order.sorted_to_original) == [2, 0, 1]
     assert not _lines(text, "MD.Steps") and not _lines(text, "MD.MaxForceTol")
     # The start state is the kind's: the density is read, the geometry is
     # declined out loud (an FC run leaves its last displacement in .XV),

@@ -5,20 +5,25 @@ MODULE  spectra.vibrational_analysis (L2; numpy, the standard library and its
 ROLE    the harmonic analysis's RESULT: a second-derivative block over the free
         atoms, the masses and the geometry with its held set and frame ->
         :class:`~molbuilder.spectra.results.SpectraResults`
-USED-BY spectra/siesta_vibration.py (the SIESTA job's finish); any route that
-        holds a block
+USED-BY spectra/siesta_vibration.py (the SIESTA job's finish: its record step
+        after the force-constant call, ``finish-run`` and the finish by
+        hand); its remedy, :func:`nonstationary_remedy`, by prep's settings
+        check (`validation/sidecar.py`) and the PySCF deck's gradient check
+        (`pyscf/vibration_deck.py`)
 TRAVELS in ``mb_vibration.pyz`` beside each call of a SIESTA vibration
         (`runwrap.members`)
 
 The science is `engines/vibration.md` § 4.5 and `science/normal-modes.md`:
 the free-free block of the TRUE second derivatives, mass-weighted and
 diagonalised in the complement of the whole-body motions the held geometry
-permits -- one harmonic path, `normal_modes.vibrational_modes` (R1-R4), which
-the PySCF deck imports from `mb_pyscf.pyz` and every other route calls here,
-with the steps after it -- the wavenumbers, the display form, the thermo grid
--- from the same module.  What this module adds is the rest of the ONE result
-both engines write (§ 6): the removed motions, the stationarity verdict at the
-geometry the block belongs to, and every per-atom row in the user order.
+permits -- one harmonic path, `normal_modes.vibrational_modes` (R1-R4).  Its
+modes, the removed motions and the force constants as a result states them
+come from the one assembly the PySCF script calls too,
+`results.result_modes`, and the vibrational-only thermochemistry from
+`normal_modes`.  What this module adds is the rest of the ONE result both
+engines write (§ 6): the stationarity verdict at the geometry the block
+belongs to, the equilibrium's per-atom rows in the user order, and what the
+route says of itself.
 
 WHAT A CALLER HANDS IN, AND IN WHICH ORDER.  Everything per-atom -- the
 block, the masses, the positions, the elements, the held set, the reference
@@ -42,37 +47,34 @@ import numpy as np
 
 # TWO WAYS, because this module travels beside the job (see the header).
 try:                                        # inside molbuilder
-    from ..atom_permutation import (AtomIndexMap, Permutation,
+    from ..atom_permutation import (AtomIndexMap, Permutation, free_atoms,
                                     map_rows_to_user_order, map_to_user_index)
     from ..constants import HARTREE_BOHR_EV_ANGSTROM_ASE
     from ..identity import (LAUNCHED_WAY_BACK, LAUNCH_MODE_NOTE,
                             launched_way_back,
                             checkpoint_words, launch_as_typed)
     from .methods import extract_citation_keys
-    from .normal_modes import (display_form, free_block, frequencies_cm1,
-                               vibrational_modes, vibrational_only_thermo)
+    from .normal_modes import vibrational_only_thermo
     from .results import (PHASE_COMPLETE, PHASE_NOT_REQUESTED, ROUTE_NONE,
-                          SCHEMA_VERSION, ModeData, SpectraResults,
-                          relaxation_block, removed_motions_of)
+                          SCHEMA_VERSION, SpectraResults, relaxation_block,
+                          result_modes)
     from ..runfiles import TASK_FILE
     from ..runrecord import stamp
-    from ..vibration import is_imaginary
 except ImportError:                         # beside a job, in mb_vibration.pyz
-    from atom_permutation import (AtomIndexMap, Permutation,  # type: ignore
-                                  map_rows_to_user_order, map_to_user_index)
+    from atom_permutation import (  # type: ignore[no-redef]
+        AtomIndexMap, Permutation, free_atoms, map_rows_to_user_order,
+        map_to_user_index)
     from constants import HARTREE_BOHR_EV_ANGSTROM_ASE
     from identity import (LAUNCHED_WAY_BACK, LAUNCH_MODE_NOTE,
                           launched_way_back,
                           checkpoint_words, launch_as_typed)
     from methods import extract_citation_keys
-    from normal_modes import (display_form, free_block, frequencies_cm1,
-                              vibrational_modes, vibrational_only_thermo)
+    from normal_modes import vibrational_only_thermo  # type: ignore[no-redef]
     from results import (PHASE_COMPLETE, PHASE_NOT_REQUESTED, ROUTE_NONE,
-                         SCHEMA_VERSION, ModeData, SpectraResults,
-                         relaxation_block, removed_motions_of)
+                         SCHEMA_VERSION, SpectraResults, relaxation_block,
+                         result_modes)
     from runfiles import TASK_FILE  # type: ignore[no-redef]
     from runrecord import stamp  # type: ignore[no-redef]
-    from vibration import is_imaginary  # type: ignore[no-redef]
 
 def vibrational_analysis(hessian, masses_amu: Sequence[float],
                          positions_ang, elements: Sequence[str],
@@ -121,8 +123,9 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
     (`engines/vibration.md` § 6.10, part 1) -- which the result states; the reader checks its atom count,
     coordinates and held label against the result's own.
 
-    Raises ``ValueError`` naming the mismatch -- every atom held, a
-    permutation or a force table that does not fit the atoms.
+    Raises ``ValueError`` naming the mismatch -- every atom held, a held
+    index that is no atom (`atom_permutation.free_atoms`), a permutation or a
+    force table that does not fit the atoms.
     """
     elements = [str(e) for e in elements]
     n = len(elements)
@@ -137,19 +140,20 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
             f"the recorded permutation describes {permutation.n_atoms} atoms; "
             f"the block has {n}")
     held_b = sorted({int(i) for i in held})
-    free_b = [i for i in range(n) if i not in set(held_b)]
+    free_b = free_atoms(n, held_b)
     if not free_b:
         raise ValueError("every atom is held: there is nothing to vibrate")
 
-    lam, L_b, patterns_b = vibrational_modes(
-        hessian, masses, R, held_b, tuple(axis_kind), cell=cell)
-    freqs_cm1 = frequencies_cm1(lam)
+    # THE MODES, THE REMOVED MOTIONS AND THE FORCE CONSTANTS from the one
+    # assembly the PySCF script calls too (`results.result_modes`, § 4.5):
+    # the one path and the steps after it, each row back in the user order
+    # through the record's one inversion (I7).
+    stated = result_modes(hessian, masses, R, held_b, axis_kind, cell=cell,
+                          permutation=permutation)
 
-    # BACK TO THE USER ORDER, through the record's one inversion (I7) -- or
-    # none, for a run in the user order: every per-atom row this result
-    # carries follows the user index.
-    L, free_atom_idxs = map_rows_to_user_order(permutation, L_b, free_b, n)
-    patterns, _ = map_rows_to_user_order(permutation, patterns_b, free_b, n)
+    # THE OTHER PER-ATOM ROWS BACK TO THE USER ORDER, through the same
+    # record -- or none, for a run in the user order: every per-atom row
+    # this result carries follows the user index.
     frozen_atom_idxs = sorted(map_to_user_index(permutation, held_b, n))
     everyone = list(range(n))
     positions_in, _ = map_rows_to_user_order(permutation, R, everyone, n)
@@ -157,35 +161,14 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
     elements_in, _ = map_rows_to_user_order(
         permutation, np.asarray(elements, dtype=object), everyone, n)
     elements_in = [str(e) for e in elements_in]
-    # THE FORCE CONSTANTS AS THE RESULT STATES THEM (§ 6.2): the block this
-    # path took, its free atoms in the free list's order -- the user order,
-    # the block's own rows of them put in it through the record's one
-    # inversion (I7), both atom axes.
-    force_constants = free_block(
-        hessian, map_rows_to_user_order(permutation, free_b, free_b, n)[0])
 
-    display = display_form(L)
-    modes = []
-    for k, f in enumerate(freqs_cm1):
-        modes.append(ModeData(
-            index_1based=k + 1,
-            frequency_cm1=float(f),
-            raman_activity_a4_amu=None,
-            ir_intensity_km_mol=None,
-            eigenvector_canonical=L[k],
-            eigenvector_display=display[k],
-            # IMAGINARY BY THE ONE RULE (`vibration.is_imaginary`), the PySCF
-            # script's too: the wavenumber's sign.
-            has_imag=is_imaginary(f),
-        ))
-
-    n_rigid = int(len(patterns))
+    modes = stated.modes
     # THE ONE VIBRATIONAL-ONLY BLOCK both routes write (`normal_modes`,
     # `engines/vibration.md` § 4.7): a route that hands in only a block
     # reports no electronic energy, so its sums stand on none.
     thermo = vibrational_only_thermo(
         [m.frequency_cm1 for m in modes], [m.has_imag for m in modes],
-        temperature_K, n_rigid=n_rigid,
+        temperature_K, n_rigid=stated.removed_motions["count"],
         why="this route hands in the force constants alone and carries no "
             "electronic energy")
 
@@ -207,7 +190,7 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
         atom_index_map=AtomIndexMap.of_engine_record(
             permutation, n).as_listed_by_user().to_dict(),
         n_atoms_total=n,
-        free_atom_idxs=free_atom_idxs,
+        free_atom_idxs=stated.free_atom_idxs,
         frozen_atom_idxs=frozen_atom_idxs,
         equilibrium_scf_eh=None,
         equilibrium_mo_energies_eh=None,
@@ -230,7 +213,7 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
                           else PHASE_NOT_REQUESTED),
         relaxation=relaxation,
         thermo=thermo,
-        removed_motions=removed_motions_of(patterns),
+        removed_motions=stated.removed_motions,
         hessian_scope=("free" if held_b else "all"),
         n_atoms_in_hessian=len(free_b),
         hessian_density_fit=None,
@@ -242,7 +225,7 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
         # (`engines/vibration.md` § 6.2, I3): what the deck stated.
         equilibrium_masses_amu=np.asarray(masses_in, dtype=float),
         engine_metadata=dict(engine_metadata or {}),
-        hessian_eh_per_bohr2=force_constants,
+        hessian_eh_per_bohr2=stated.hessian_eh_per_bohr2,
     )
 
 
@@ -389,5 +372,4 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.spectra.methods",
                 "molbuilder.runrecord",
                 "molbuilder.spectra.normal_modes",
-                "molbuilder.spectra.results",
-                "molbuilder.vibration")
+                "molbuilder.spectra.results")
