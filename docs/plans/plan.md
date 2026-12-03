@@ -11,9 +11,9 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ---
 
-## ▶ Where we are *(2026-12-02)*
+## ▶ Where we are *(2026-12-03)*
 
-**2.94.1.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.94.2.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -21,7 +21,7 @@ sorted every finding into the releases below. **The finish plan** *(the
 user, 2026-11-19: "a consolidated plan to get things finished, not to drag
 things along")*: five releases, R1–R5, each with its review rounds. R1 and R2
 are done; R3, one home per fact on the server side, grew from one release
-into parts as reviews and the user's decisions added work, thirty-one of them
+into parts as reviews and the user's decisions added work, thirty-two of them
 shipped:
 
 | version | part | what it did | record |
@@ -60,6 +60,7 @@ shipped:
 | 2.93.0 | R3d2d4 | the activity share the person's to judge when reading results — a box on the Results tab, the scripts' and the export's `activity_share`, the stored classes kept at the default; each IR and Raman number beside its own channel's mark, PySCF and SIESTA alike; true three figures; the Raman view file `@6` | `fix37-review.md` |
 | 2.94.0 | R3d2d5 | the vibration module explained by its notebook on two carried runs (a PySCF methanol, a SIESTA CO₂ at 500 Ry) — every API, design and consideration, every check an assert; the eight vibration chapters plain and current, every example run, diagrams drawn and checked, plans moved out; a script's export (`postprocess.export`), one composition for the command, a script and the Results tab, of the run the path names; `zero_point_amplitudes=` | `fix38-review.md` |
 | 2.94.1 | R3d2d6 | one assembly of a vibration's modes for both engines (`results.result_modes`) and the free atoms one rule (`atom_permutation.free_atoms`); no number a person reads changed; a PySCF vibration launched before it refused when prepared again | `fix39-review.md` |
+| 2.94.2 | R3d2d's close, the baseline review | the vibration area read whole by the full program (two rounds of 17 new readers, the full-text pair, a discipline reader, readers of the fixes): a PySCF vibration on the GPU with atoms held finishes, one holding every atom refused at prep; every door reading a folder says which run it read, a refusal after it too; the spectrum page decides nothing the server owns, a refused remembered value alone put back; one rule of a number (`units`); the shipped example runs made by this release; a PySCF vibration launched before it refused when prepared again | `fix40-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -93,42 +94,27 @@ home and its data files on the shared writers, in 2.90.1; its second,
 isotopes, in 2.91.0; its third, SIESTA's Raman step, the one activity rule and
 PySCF's outside check, in 2.92.0; its fourth, the activity share and each
 channel's mark, in 2.93.0; its fifth, the notebook in step with the module and its documents
-plain and current, in 2.94.0; its sixth, one assembly of the modes for both engines, in 2.94.1 — from then on every release touching the vibration
-module updates the notebook in that release). Left:
+plain and current, in 2.94.0; its sixth, one assembly of the modes for both engines, in 2.94.1; its close, the baseline review of the whole area by the full
+program, in 2.94.2 — from then on every release touching the vibration module updates the notebook in that release). **R3d2d is
+closed.** Left, each read again in the code before it is worked (`fix40-review.md`, *Later*):
 
-- **Next — the baseline review of the vibration area, R3d2d's close** *(owed: the
-  user asked, 2026-11-28, whether the review discipline was followed — it was
-  not, 2.85.0–2.90.1 ran one round and a reader of its fixes)*: every module,
-  chapter and test of the vibration framework and the motion toolkit read
-  whole by the full program (`release-process`: two rounds of new readers with
-  science and API readers, the full-text pair, a discipline reader), the five
-  things hunted; with it the two module headers 2.91.0's last reader noted
-  (`vibration_frames.py`'s imports, `result_keys.py`'s USED-BY,
-  `fix35-review.md`), and two of 2.92.0's round 2 (`fix36-review.md`): a call's
-  or a stage's folder given to a vibration door is refused in words that
-  suggest the run is unfinished, and `read_raman_data`'s rows name a mode
-  `mode` where the view names it `index_1based`. And 2.94.0's later items
-  (`fix38-review.md`, *Later*): `activity_share` beside `share`;
-  `Probe.at().said`'s "frames" for nodes; `share_words` and 0.01; `u_vib_eh`
-  declared in `/thermo` and never written; `activity_classes`' typing; the
-  snapshot line's wording; the Raman step's shape judged in three layers
-  (`vibration._raman_step_fraction`, `results.checked_optical`, the
-  catalogue); the catalogue's help quoting a box label the export's table
-  holds; the spectra blueprint's "ARTIFACT reader" docstring; `core.js`'s
-  "the load door answered no results", its route list and its amplitude help's
-  link; `with_frequency_scale` taking `True` and a string; `displaced` with a
-  non-number; the width refusal printing two equal numbers; `read_raman_data`
-  on a file that is no view; a PySCF result's partition unchecked;
-  `engines/vibration-frames.md` § 9.1's `s` for other quantities; the
-  `.gitignore` exception re-including notebook checkpoints; bare commands left
-  in `engines/transport.md`, `engines/siesta.md` and `engines/pyscf.md`; and
-  the person's choice whether the command's `--bundle` takes a file inside a
-  calculation, as a script's export does. And 2.94.1's (`fix39-review.md`):
-  `SpectraResults.from_dict`'s read defaults on keys every readable schema
-  writes, with the question on older files below.
+- **A mode's sign** is the eigensolver's (`engines/vibration.md` § 6.11, part 6): each re-make of the shipped PySCF methanol
+  flips a random set of its modes, so the chapters' signed examples and seeded snapshots follow the one made run carried; a sign
+  rule (each eigenvector's largest component positive, say) would make a re-make reproducible — a change to what a result
+  stores, the user's to decide.
+- **Numpy's spelling in refusals**: a few doors quote a numpy number as numpy writes it (*got np.float64(2.0)* —
+  `activity.read_share`, `units.whole_number`, `oscillator.checked_temperature_k`, each `{raw!r}`) — one way to say a value, at
+  the number rule's home.
+- **The sweep's refusal at a calculation's folder** says *each holding its own result* when a stage has no run yet.
+- **Not verified on a run**: SIESTA's ε₂ summed over spin channels (no spin-polarised run carried); a GPU-held against a
+  CPU-held PySCF vibration's frequencies at one geometry (by construction the same CPU Hessian).
+- **Named, the person's to change**: the snapshot line's wording; the `largest_move` / `largest_move_ang` name stem.
 
 ### 2. R3e — parse, structure and builders
 
+- **A transport calculation's provenance record of another schema** is told a way on —
+  *composed before 2.10.0 … describe a new transport calculation* (`transport/compose.py`'s reader) — where
+  `execution/job-contracts.md` § 6.1 gives a file of another schema none (`fix40-review.md`, the last fixes).
 - **The vacuum floors** (`VACUUM_MIN_NEUTRAL_ANG`, `VACUUM_MIN_CHARGED_ANG`,
   held by `validation.siesta`) restated by `cell.py`'s `cell.vacuum_defaulted`
   issue and `structure.py`'s two notes (`siesta/input.py` imports them too):
@@ -215,13 +201,12 @@ module updates the notebook in that release). Left:
   (`tools/classify_path_finders.py`) stale `launch` row — `runfiles.LAUNCH_DIR`
   exists — and its `--check` failure on `jobset/submit.py`'s `rglob`.
 - **Carried from R3d1b** (`fix18-review.md` round 2 #5, #6, the full-text
-  readers' D7/B2): the spectra page types the charge partitions' options and
-  default (`_spectra_inspector.html`, `lib/spectra/core.js`) and compares the
-  route words as literals in its run summary; a point's words typed by the
+  readers' D7/B2): the spectra page compares the route words as literals in
+  its run summary; a point's words typed by the
   pages (`lib/state-chip.js`, `lib/trajectory/core.js`, the transport
   inspector's report head) and by the walk script's log lines
-  (`jobset/submit._walk_script`); `transport/record`'s *not ended* beside
-  `raman.NOT_ENDED`.
+  (`jobset/submit._walk_script`); the transport inspector's *not ended*
+  (`inspectors/transport.js` ≈204) beside `runpoints.NOT_ENDED`.
 - **Round 2's items for the pages, MolView, the viewers and the test harness**,
   open at 2.90.0: `r2-10` 29 of 33 (F1, F23, T2, T4 done in 2.77.4); `r2-11`
   all 30 (F10's crash fixed in 2.77.9, its three mount copies left); `r2-12`
@@ -254,6 +239,8 @@ module updates the notebook in that release). Left:
   `test_blueprint_label_adoption.py`, `capture_on_fail`, `FdfParams`' four
   fields (R3e #3), MolView's `KIND`/`atomChannels`/`channelKinds`, the spectra
   page's five lifecycle aliases.
+- **The trajectory page's `_wireBackcompatAliases`**: the name says *back-compat* where the aliases are on purpose, as the
+  spectra page's was renamed `_wireFlatNamesToBuckets` in 2.94.2 (`fix40-review.md`).
 - **F9's last items**: four page stand-ins without a named need — the save
   door's page, the checkpoint Cancel's signal, the Task setup save bar's
   refusal, the export door's answers (the first three in
@@ -272,6 +259,9 @@ module updates the notebook in that release). Left:
   `r2-9` #22, `r2-5` #14 (the two readers of a printed bias, each chapter
   naming the other), `r2-7` #15; § 7 step 4 of the document survey — what
   merges, nothing moved until what it says is written where it goes.
+- **2.94.2's leftovers in the documents** (`fix40-review.md`): bare commands in `engines/transport.md` (≈1318) and
+  `engines/siesta.md` (≈165–167); `engines/vibration.md` § 10's "the selector's four rules", *range* tested by no name; the
+  `.gitignore` exception `!molbuilder/data/examples/**` re-including notebook checkpoints.
 - **The finish line's proof**: the full batch, and the three roads walked
   again in the browser on real runs.
 
@@ -279,14 +269,9 @@ module updates the notebook in that release). Left:
 
 ## Waiting on the user
 
-- **Next**: R3d2d's last item — the baseline review of the vibration area.
-- At the baseline review *(raised by 2.94.0's full-text readers)*: whether
-  older files are still read — results of schemas 15–17 (`translated`),
-  `jobset migrate`'s three folds, the `hostname` a run's info states, and
-  frame sets written before 2.85.0 (a mode set with no `info.state`, older
-  rows' units) — the profile reads *no work goes into reading older files
-  beyond saying they are not read*.
-- At their releases: R3e's bond rule for the charge rules (C-4); R3f's
+- **Next**: R3e — parse, structure and builders; its bond rule for the charge rules (C-4) is the user's question.
+- A mode's sign (R3d2d's *Left*, above): whether a result fixes each mode's sign, so a re-made run reproduces its examples.
+- At their releases: R3f's
   Prep-as-a-process design, the side rail's change after measuring, and
   deletions #6, #26; R4's selection-route question; every deletion, listed
   before its commit.
