@@ -16,10 +16,18 @@ ROLE    :func:`infrared_view` -- the ONE derivation of what a person asks of
         its infrared, the one reading every surface reads;
         :func:`no_charges_reason` -- why a result carries no infrared, in
         its own facts; :func:`infrared_view_of` --
-        the one answer to an ask, by where the result's infrared comes from
-USED-BY the spectrum viewer's load door (`web/spectra.md` § 3.2) and a
-        person's script (`molbuilder.postprocess.infrared_view`), both
-        through :func:`infrared_view_of`
+        the one answer to an ask, by where the result's infrared comes from;
+        :func:`direction_name`, :func:`direction_words` -- a light's
+        direction by its axis, and in the words every view names it by
+USED-BY the spectrum viewer's load door and the Results tab's partial, which
+        draws the bar's choices from :data:`DIRECTIONS`, the partitions and
+        the defaults (`web/blueprints/spectra.py`, `web/blueprints/results.py`;
+        `web/spectra.md` § 3.2); a person's script
+        (`molbuilder.postprocess.infrared_view`), through
+        :func:`infrared_view_of`; the Methods paragraph's infrared sentence
+        (`spectra.methods`: the view's source and orientation, its direction
+        in its words); the Raman view's direction (`spectra.raman`:
+        :func:`direction_name`, :func:`direction_words`)
 
 **The free atoms are the system.**  The atoms the vibration moved are what
 the person declared to be calculated; the held atoms are not in the
@@ -38,15 +46,15 @@ product of it (§ 2.3 of the method).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from numbers import Real
 from typing import Any, Dict, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
 from ..constants import DEBYE_E_ANGSTROM
+from ..parse.engines.siesta_grammar import charge_partition
 from .activity import (CHANNEL_PRESENT_FLOOR_IR_KM_MOL, channel_cut,
                        ir_strength_km_mol, read_share, words_beside)
-from ..units import UNIT_ON_A_PAGE
+from ..units import UNIT_ON_A_PAGE, finite_number
 from ..structure import Structure
 from .results import (PARTITIONS, PHASE_EMPTY, PHASE_NOT_REQUESTED,
                       PHASE_RUNNING, SpectraResults)
@@ -63,6 +71,10 @@ DEFAULT_DIRECTION = "z"
 #: view's choice, one of the partitions SIESTA's table holds -- checked at
 #: load.
 DEFAULT_PARTITION = "hirshfeld"
+#: WHY IT IS THE DEFAULT, as the Results tab's note under the table says it
+#: (`web/spectra.md` § 3.2) -- beside the choice it gives the reason for.
+DEFAULT_PARTITION_WHY = ("its split changes smoothly as the atoms move, "
+                         "which the calculation needs")
 if DEFAULT_PARTITION not in PARTITIONS:
     raise ValueError(f"the infrared's default partition {DEFAULT_PARTITION!r} "
                       f"is none of SIESTA's table's {PARTITIONS}")
@@ -89,7 +101,16 @@ WHOLE_SYSTEM_NAME = "the whole system"
 
 class InfraredError(ValueError):
     """The view cannot be derived -- the message names what the result holds
-    and what was asked, ready to surface verbatim."""
+    and what was asked, ready to surface verbatim.  ``key`` names the value
+    of the ask it refuses, as an ask sends it -- ``direction`` or
+    ``partition`` -- so the load route says which one it was and the page
+    puts that one back alone (`web/spectra.md` § 7); ``None`` for a
+    refusal of no one value: an ask refused whole, or a view the result
+    cannot give."""
+
+    def __init__(self, *args, key: Optional[str] = None):
+        super().__init__(*args)
+        self.key = key
 
 
 @dataclass(frozen=True)
@@ -131,10 +152,12 @@ class InfraredView:
     #: :data:`SOURCE_CHARGES` or :data:`SOURCE_DIPOLE`
     source: str
     orientation: str
-    #: the unit direction and its axis name -- ``None`` and ``""`` for a
-    #: free molecule, whose strength is the orientation average
+    #: the unit direction, its axis name and its words
+    #: (:func:`direction_words`) -- ``None``, ``""`` and ``""`` for a free
+    #: molecule, whose strength is the orientation average
     direction: Optional[Tuple[float, float, float]]
     direction_name: str
+    direction_words: str
     partition: str
     displacement_ang: float
     modes: Tuple[InfraredMode, ...]
@@ -145,16 +168,28 @@ class InfraredView:
     #: the cut the marks were drawn at, in the views' one shape
     #: (`activity.ChannelCut.stated`): the share asked among it
     cut: Dict[str, Any]
+    #: which run the view was read from, where a script named a folder for
+    #: it (`postprocess.infrared_view`, `vibration_frames.result_file_of`);
+    #: ``()`` where the result itself was named
+    said: Tuple[str, ...] = ()
 
     def to_wire(self) -> Dict[str, Any]:
-        """As a page is answered: every field, each mode a dict."""
+        """As a page is answered: every field but ``said`` -- the load names
+        the result file itself, nothing read in its place -- each mode a
+        dict."""
         return {"atoms_label": self.atoms_label, "atoms": list(self.atoms),
                 "band": self.band, "cut": dict(self.cut),
                 "source": self.source, "orientation": self.orientation,
                 "direction": (None if self.direction is None
                               else list(self.direction)),
                 "direction_name": self.direction_name,
+                "direction_words": self.direction_words,
                 "partition": self.partition,
+                # THE PARTITION AS EVERY PAGE NAMES IT, SIESTA's table's
+                # words (`siesta_grammar.CHARGE_PARTITIONS`); none for a
+                # stored dipole change, of no partition.
+                "partition_words": (charge_partition(self.partition).method
+                                    if self.partition else ""),
                 "displacement_ang": self.displacement_ang,
                 # EACH STRENGTH WITH ITS WORDS beside it, as the page shows
                 # it by its mark (`activity.words_beside`).
@@ -244,13 +279,23 @@ def no_charges_reason(result: SpectraResults) -> str:
     return "the run recorded none -- its log says why"
 
 
+def _carries_none(result: SpectraResults) -> str:
+    """THAT ``result`` CARRIES NO INFRARED, AND WHY -- the one sentence a
+    page shows in the bar's place (:func:`infrared_absent`) and a view
+    asked of it refuses in (:func:`infrared_view_of`), the reason its own
+    facts' (:func:`no_charges_reason`)."""
+    return f"the result carries no infrared: {no_charges_reason(result)}"
+
+
 def infrared_absent(result: SpectraResults) -> Optional[str]:
     """What a result that carries no infrared is shown with (`web/spectra.md`
-    § 3.2): why, once, from its own facts (:func:`no_charges_reason`);
-    ``None`` for a result with an infrared source (:func:`source_of`)."""
+    § 3.2): why, once, from its own facts (:func:`_carries_none`), as a
+    sentence; ``None`` for a result with an infrared source
+    (:func:`source_of`)."""
     if source_of(result) is not None:
         return None
-    return f"This result carries no infrared: {no_charges_reason(result)}."
+    said = _carries_none(result)
+    return f"{said[0].upper()}{said[1:]}."
 
 
 def _unit(direction: Union[str, Sequence[float]]) -> Tuple[Tuple[float, ...],
@@ -259,16 +304,19 @@ def _unit(direction: Union[str, Sequence[float]]) -> Tuple[Tuple[float, ...],
         if direction not in DIRECTIONS:
             raise InfraredError(f"the direction is one of "
                                 f"{sorted(DIRECTIONS)} or a vector, not "
-                                f"{direction!r}")
+                                f"{direction!r}", key="direction")
         return DIRECTIONS[direction], direction
-    numbers = (isinstance(direction, (list, tuple, np.ndarray))
-               and len(direction) == 3
-               and all(isinstance(x, Real) and not isinstance(x, bool)
-                       for x in direction))
-    v = np.asarray(direction, dtype=float) if numbers else np.zeros(0)
-    if v.shape != (3,) or not np.all(np.isfinite(v)) or not np.any(v):
+    # THREE NUMBERS, EACH BY THE ONE READING OF A NUMBER
+    # (`units.finite_number`): a truth value, a text, NaN, an infinity and
+    # an integer past every float are none.
+    parts = (list(direction) if isinstance(direction, (list, tuple))
+             or (isinstance(direction, np.ndarray) and direction.ndim == 1)
+             else [])
+    numbers = [finite_number(x) for x in parts]
+    if len(numbers) != 3 or None in numbers or not any(numbers):
         raise InfraredError(f"the direction is three finite numbers, not "
-                            f"all zero -- not {direction!r}")
+                            f"all zero -- not {direction!r}", key="direction")
+    v = np.asarray(numbers, dtype=float)
     # SCALED FIRST, so neither a huge nor a tiny vector over- or underflows
     # its norm.
     v = v / np.abs(v).max()
@@ -280,15 +328,28 @@ def _unit(direction: Union[str, Sequence[float]]) -> Tuple[Tuple[float, ...],
 
 def direction_name(direction: Sequence[float]) -> str:
     """The axis a light's direction lies along, by its name (``x``, ``y``,
-    ``z``), or ``""`` for any other -- how every view names its direction
-    (the infrared's, the Raman's), by the one rule (:func:`_unit`)."""
+    ``z``), or ``""`` for any other -- by the one rule (:func:`_unit`)."""
     return _unit(list(direction))[1]
+
+
+def direction_words(direction: Union[str, Sequence[float]]) -> str:
+    """A LIGHT'S DIRECTION IN WORDS -- the one way every view names it
+    (`web/spectra.md` § 3.2: the infrared's, the Raman's; their notes, the
+    run summary, the CSV's columns and the Methods paragraph): its axis by
+    name (``z``), else the unit vector bracketed, each component to three
+    decimals (``(0.707, 0.707, 0)``) -- by the one rule (:func:`_unit`)."""
+    unit, name = _unit(direction if isinstance(direction, str)
+                       else list(direction))
+    if name:
+        return name
+    # ``+ 0.0`` turns a rounded -0.0 into 0, never said "-0".
+    return "(" + ", ".join(f"{round(x, 3) + 0.0:g}" for x in unit) + ")"
 
 
 def _partition_named(partition: Any) -> str:
     if not isinstance(partition, str) or partition not in PARTITIONS:
         raise InfraredError(f"the partition is one of {list(PARTITIONS)}, "
-                            f"not {partition!r}")
+                            f"not {partition!r}", key="partition")
     return partition
 
 
@@ -304,7 +365,8 @@ def read_ask(raw: Any) -> Dict[str, Any]:
     unsaid -- by the rules :func:`infrared_view` applies to every ask.
     Refused by name when it is not one -- another key, a value of another
     kind: a malformed ask, which no result could answer (the load door's
-    400, `web/web-api.md`)."""
+    400, `web/web-api.md`) -- the refusal of one value naming it
+    (:class:`InfraredError`'s ``key``)."""
     if not isinstance(raw, dict):
         raise InfraredError(f"infrared is {{direction: x, y, z or three "
                             f"numbers, partition: {' or '.join(PARTITIONS)}}}"
@@ -421,6 +483,8 @@ def infrared_view(result: SpectraResults, *,
                         direction=(tuple(float(x) for x in e) if held
                                    else None),
                         direction_name=name if held else "",
+                        direction_words=(direction_words(direction) if held
+                                         else ""),
                         partition=partition, displacement_ang=delta,
                         modes=modes, band=band, cut=cut)
 
@@ -449,7 +513,7 @@ def _modes_of(rows, share: float):
     strengths = [float(a) for _m, _d, a, _q in rows]
     c = channel_cut(strengths, [not m.has_imag for m, _d, _a, _q in rows],
                     present_floor=CHANNEL_PRESENT_FLOOR_IR_KM_MOL,
-                    share=share)
+                    activity_share=share)
     return tuple(InfraredMode(
         index_1based=int(m.index_1based),
         frequency_cm1=float(m.frequency_cm1), has_imag=bool(m.has_imag),
@@ -481,7 +545,14 @@ def dipole_view(result: SpectraResults, *,
     orientation = orientation_of(result)
     rows = []
     for m in result.modes:
-        v = np.asarray(m.dipole_derivative_d_per_ang_amu12, dtype=float)
+        stored = m.dipole_derivative_d_per_ang_amu12
+        # A STRENGTH WITHOUT ITS VECTOR has nothing a view is read from.
+        if stored is None:
+            raise InfraredError(
+                f"mode {m.index_1based} states its infrared strength but no "
+                f"dipole change (dipole_derivative_d_per_ang_amu12), which "
+                f"a view of it is read from")
+        v = np.asarray(stored, dtype=float)
         rows.append((m, v / DEBYE_E_ANGSTROM, _strength(orientation, e, v),
                      None))
     held = orientation == ORIENTATION_HELD
@@ -492,6 +563,8 @@ def dipole_view(result: SpectraResults, *,
                         direction=(tuple(float(x) for x in e) if held
                                    else None),
                         direction_name=name if held else "",
+                        direction_words=(direction_words(direction) if held
+                                         else ""),
                         partition="", displacement_ang=0.0,
                         modes=modes, band=band, cut=cut)
 
@@ -507,8 +580,12 @@ def infrared_view_of(result: SpectraResults, *,
     own dipole change -- the whole system's, along ``direction`` where atoms
     are held, its orientation average where none are, of no partition
     (:func:`dipole_view`) -- each mode marked at ``activity_share``.
-    Refused, by name, a result that carries
-    neither, saying why in its own facts (:func:`no_charges_reason`)."""
+    Refused, by name: a partition that is none of :data:`PARTITIONS`,
+    whichever the result's source -- a dipole view takes none, so a valid
+    one goes unused there (`engines/vibration-postprocessing.md` § 3) --
+    and a result that carries neither, saying why in its own facts
+    (:func:`_carries_none`)."""
+    _partition_named(partition)
     source = source_of(result)
     if source == SOURCE_CHARGES:
         return infrared_view(result, direction=direction, partition=partition,
@@ -516,16 +593,17 @@ def infrared_view_of(result: SpectraResults, *,
     if source == SOURCE_DIPOLE:
         return dipole_view(result, direction=direction,
                            activity_share=activity_share)
-    raise InfraredError(f"the result carries no infrared: "
-                        f"{no_charges_reason(result)}")
+    raise InfraredError(_carries_none(result))
 
 
 __all__ = ["ASK_KEYS", "DEFAULT_DIRECTION",
-           "DEFAULT_PARTITION", "DIRECTIONS", "FREE_ATOMS_NAME",
+           "DEFAULT_PARTITION", "DEFAULT_PARTITION_WHY", "DIRECTIONS",
+           "FREE_ATOMS_NAME",
            "ORIENTATION_FREE", "ORIENTATION_HELD", "SOURCE_CHARGES",
            "SOURCE_DIPOLE", "WHOLE_SYSTEM_NAME", "InfraredError",
            "InfraredMode", "InfraredView",
-           "asked", "dipole_view", "direction_name", "infrared_view",
+           "asked", "dipole_view", "direction_name", "direction_words",
+           "infrared_view",
            "infrared_view_of", "no_charges_reason", "infrared_absent",
            "orientation_of",
            "read_ask", "source_of"]

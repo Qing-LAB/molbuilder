@@ -1018,9 +1018,9 @@ continuing the example of § 3.1:
 4.0
 >>> alpha = np.array(result["equilibrium"]["polarizability_ang3"])   # Å³, at the run's geometry
 >>> alpha.round(4)
-array([[ 2.4351, -0.158 ,  0.    ],
-       [-0.158 ,  2.5733,  0.    ],
-       [ 0.    ,  0.    ,  2.1731]])
+array([[ 2.4351, -0.158 , -0.    ],
+       [-0.158 ,  2.5733, -0.    ],
+       [-0.    , -0.    ,  2.1731]])
 >>> a_mean = np.trace(alpha) / 3
 >>> gamma2 = 0.5 * ((alpha[0, 0] - alpha[1, 1]) ** 2 + (alpha[1, 1] - alpha[2, 2]) ** 2 + (alpha[2, 2] - alpha[0, 0]) ** 2) + 3 * (alpha[0, 1] ** 2 + alpha[1, 2] ** 2 + alpha[0, 2] ** 2)
 >>> round(float(a_mean), 4), round(float(gamma2), 4)
@@ -1032,7 +1032,7 @@ array([[ 2.4351, -0.158 ,  0.    ],
 >>> grad = np.zeros((6, 3)); grad[C], grad[O] = -r / np.linalg.norm(r), r / np.linalg.norm(r)
 >>> L3 = methanol.mode(3).eigenvector_canonical_over_atoms_per_amu12
 >>> round(float(projected_on_mode(grad, L3)), 4), round(float(methanol.mode(3).bond_change_per_q_per_amu12[0]), 4)
-(0.3352, 0.3352)
+(-0.3352, -0.3352)
 ```
 
 With Raman asked, PySCF's infrared rides the Raman sweep: the dipole at the
@@ -1046,7 +1046,9 @@ are each $45a'^2 + 7\gamma'^2$ of $\alpha$'s change. The last line is the
 projection on a quantity whose change is known on paper: the C–O length's
 gradient (−û on the carbon, +û on the oxygen) projected on mode 3 is that
 bond's change per unit $Q$, the number the bond check reads
-([`vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2b.6).
+([`vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2b.6),
+its sign the mode's, which is the eigensolver's
+([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6).
 
 > **This is where § 3.2's normalisation becomes load-bearing.** The
 > infrared constant is derived for modes normalised with masses in **amu**;

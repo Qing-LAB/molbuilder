@@ -80,9 +80,10 @@ try:                                        # inside molbuilder
     from ..parse.fdf import (GEOMETRY_KEYS, SPIN_COMPONENTS, deck_atoms,
                              fdf_key, parse_fdf_params, read_deck, read_fdf,
                              system_label)
+    from ..units import UNIT_ON_A_PAGE
     from ..runfiles import compose
     from ..structure import Structure
-    from ..parse.contract import judged_force, relaxation_of_output
+    from ..parse.contract import relaxation_judged_force, relaxation_of_output
     from ..deck_record import (DeckRecordUnreadable, box_of_run,
                                extract_atom_metadata,
                                extract_engine_offset,
@@ -103,7 +104,7 @@ try:                                        # inside molbuilder
     from ..persist import sha256_of, write_bytes
     from .optical_data import write_optical_data
     from ..runfiles import (CALCDIR_FILE, COORDINATES_FILE,
-                            PSEUDO_DIR, PSEUDO_FILE, ROLE_OPTICAL, ROLE_SPECTRA,
+                            PSEUDO_FILE, ROLE_OPTICAL, ROLE_SPECTRA,
                             VIBRATION_BUNDLE,
                             RunNames, beside_the_deck, files_in,
                             pseudo_package,
@@ -138,9 +139,11 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
     from fdf import (GEOMETRY_KEYS,  # type: ignore[no-redef]
                      SPIN_COMPONENTS, deck_atoms, fdf_key, parse_fdf_params,
                      read_deck, read_fdf, system_label)
+    from units import UNIT_ON_A_PAGE  # type: ignore[no-redef]
     from runfiles import compose
     from structure import Structure
-    from contract import judged_force, relaxation_of_output  # type: ignore[no-redef]
+    from contract import (relaxation_judged_force,  # type: ignore[no-redef]
+                          relaxation_of_output)
     from deck_record import (DeckRecordUnreadable, box_of_run,
                              extract_atom_metadata,
                              extract_engine_offset, extract_vibration_record)
@@ -161,7 +164,7 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
     from persist import sha256_of, write_bytes  # type: ignore[no-redef]
     from runfiles import (CALCDIR_FILE,  # type: ignore[no-redef]
                           COORDINATES_FILE,
-                          PSEUDO_DIR, PSEUDO_FILE, ROLE_OPTICAL,
+                          PSEUDO_FILE, ROLE_OPTICAL,
                           ROLE_SPECTRA, VIBRATION_BUNDLE, RunNames, beside_the_deck,
                           files_in, fixed_name, parse, pseudo_package)
     from paths import frame_token, run_folder_of  # type: ignore[no-redef]
@@ -178,6 +181,10 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
         RAMAN_STEP_FORCE_CONSTANT, displaced, mode_over_atoms,
         modes_the_step_could_not_take, raman_step_q, raman_step_words)
     from mode_selection import select_modes
+
+#: A FORCE'S UNIT, as a page shows it (`units.UNIT_ON_A_PAGE`) -- every
+#: force this route's words say.
+_FORCE_UNIT = UNIT_ON_A_PAGE["eV/angstrom"]
 
 #: What the result says about how the geometry was reached: the run it
 #: finishes relaxes nothing (`engines/vibration.md` § 5.5).
@@ -206,13 +213,12 @@ def vibration_record(*, stage: str, force_criterion_ev_ang: Optional[float],
     ``all`` or ``range`` -- and the range's two bounds; ``step_rule`` --
     ``force_constant_step`` or ``zero_point_fraction`` -- and the
     ``zero_point_fraction``, ``None`` under the first; ``None`` whole with
-    Compute Raman off -- the two facts of that phase no keyword states; the
-    record step refuses a block without the key, or a ``raman`` without its
-    ``step_rule``), and what no other block of the deck
+    Compute Raman off -- the two facts of that phase no keyword states),
+    and what no other block of the deck
     carries of the structure -- its ``title``, its ``identity`` columns
     (`structure.IDENTITY_FIELDS`, in the deck's order) and its notes,
     ``info``, as prep hands them, the earlier run's records already left
-    behind (v6; the user, 2026-11-18: "Keep them, as PySCF does"), for the
+    behind (the user, 2026-11-18: "Keep them, as PySCF does"), for the
     structure the result states
     (`engines/vibration.md` § 6.10, part 1) -- and placed in the
     deck as given (`script_emit.emit_vibration_record`).  Its keys are read
@@ -253,6 +259,11 @@ class ForceConstantRun:
     #: the species label of each atom, and its atomic number
     elements: Tuple[str, ...]
     atomic_numbers: Tuple[int, ...]
+    #: the species the deck defines, each label with its index
+    #: (`parse.fdf.DeckAtoms.species`) -- read with the atoms, once: the
+    #: species an optical call's coordinates name, and the pseudopotentials
+    #: the result cites
+    species: Tuple[Tuple[str, int], ...]
     #: FC step 0 -- the undisplaced geometry and the forces there
     positions_ang: np.ndarray
     reference_forces_ev_ang: np.ndarray
@@ -267,7 +278,7 @@ class ForceConstantRun:
     #: the channels, the named rows, the order record), its ENGINE-OFFSET
     #: payload (the box), and from its `vibration` block what no block
     #: carries -- the title, the identity columns and the structure's notes
-    #: (``info``; none from a deck before v6).
+    #: (``info``).
     atom_metadata: Optional[dict]
     engine_offset: Optional[dict]
     title: str
@@ -357,7 +368,7 @@ def read_force_constant_run(deck, output) -> ForceConstantRun:
             f"re-prep the stage")
     # THE BOX THE RUN HAD -- the one rule the structure the result states is
     # built with (`deck_record.box_of_run`, the ENGINE-OFFSET block), never
-    # a second read of the deck's lattice (2026-10-18).
+    # a second read of the deck's lattice.
     cell = (box_of_run(offset) or {}).get("cell")
 
     # THE RUN'S OWN ACCOUNT: FC step 0, and the version SIESTA states.
@@ -379,6 +390,7 @@ def read_force_constant_run(deck, output) -> ForceConstantRun:
     return ForceConstantRun(
         deck=deck, output=output, label=label,
         elements=elements, atomic_numbers=atomic_numbers,
+        species=atoms.species,
         positions_ang=reference.positions,
         reference_forces_ev_ang=np.asarray(step["forces"], dtype=float),
         displaced=displaced,
@@ -509,18 +521,8 @@ def result_of(run: ForceConstantRun,
         # THE FORCE THE GEOMETRY WAS RELAXED TO -- the tolerance of the stage
         # it was taken over from, which its record carries (§ 5.5, § 5.9).
         criterion = float(relaxation["force_tolerance_ev_ang"])
-    if rec.get("temperature_K") is None:
-        raise FinishError(
-            f"{run.deck.name}'s vibration block states no temperature_K -- "
-            f"a deck prepared before its finish summed at the template's "
-            f"temperature (2026-09-28): prepare the stage again")
     # THE MASSES, as `prep` stated them (I3) -- one per atom of the deck.
-    masses = rec.get("masses_amu")
-    if masses is None:
-        raise FinishError(
-            f"{run.deck.name}'s vibration block states no masses_amu -- a "
-            f"deck prepared before the masses were stated in it (2026-10-10, "
-            f"format v2): prepare the stage again")
+    masses = rec["masses_amu"]
     if len(masses) != n:
         raise FinishError(
             f"{run.deck.name}'s vibration block states {len(masses)} masses "
@@ -536,14 +538,14 @@ def result_of(run: ForceConstantRun,
         reference_forces_ev_ang=run.reference_forces_ev_ang,
         force_criterion_ev_ang=criterion,
         already_relaxed=bool(rec.get("already_relaxed")),
-        ladder_relaxation=rec.get("relaxation"),
+        relaxation=rec.get("relaxation"),
         relaxation_stage=rec.get("relaxation_stage"),
         temperature_K=float(rec["temperature_K"]),
         config={"engine": "siesta", "calculation": "vibration",
                 "stage": rec.get("stage"),
                 # HOW IT WAS COMPUTED -- the functional, the basis, the mesh
                 # -- as the force-constant deck states it (§ 6.2).
-                "deck": _deck_cited(run.deck)},
+                "deck": _deck_cited(run.deck, run.species)},
         engine_metadata={
             "fc_file": Path(run.fc.path).name,
             "fc_displacement_ang": run.fc.displacement_ang,
@@ -604,7 +606,7 @@ def _with_raman_phase(res, run, optical, phase: str):
                      else PHASE_NOT_REQUESTED),
         # THE STEP OF THE DIFFERENCE where one serves every mode: the
         # force-constant displacement's; under a fraction of each mode's
-        # zero-point amplitude each mode's is its own δQ, in `optical` (v18).
+        # zero-point amplitude each mode's is its own δQ, in `optical`.
         raman_fd_step_ang=(float(run.fc.displacement_ang)
                            if optical is not None
                            and optical["step"]["rule"]
@@ -703,13 +705,6 @@ def _here(deck) -> _CallHere:
                      root=Path(w.root).resolve(), rel=str(w.point))
 
 
-def _species_index(deck_text: str) -> Mapping[str, int]:
-    """Each species label's index in the deck's ``ChemicalSpeciesLabel`` --
-    what a coordinates row names its species by."""
-    rows = read_fdf(deck_text)[1].get(fdf_key("ChemicalSpeciesLabel")) or []
-    return {str(r[2]): int(r[0]) for r in rows}
-
-
 def _call_of(here: _CallHere, index: dict) -> "Call":
     """The call this folder is, as the run's index lists it -- refused by
     name where it lists none."""
@@ -768,7 +763,7 @@ def plan_call(deck) -> None:
         taken = structure_of(last["coords"])
         write_bytes(coords, coordinates_text(taken.elements,
                                              taken.positions.tolist(),
-                                             _species_index(text)
+                                             dict(deck_atoms(text).species)
                                              ).encode("utf-8"))
         came_from = f"{source}/{out.name}, its last geometry step"
     if not coords.is_file():
@@ -815,13 +810,35 @@ def _relaxation_outcome(record: Optional[Mapping[str, Any]],
     if not record:
         return None
     n = int(record["n_steps"])
-    force = judged_force(record)
+    force = relaxation_judged_force(record)
     said = "converged" if record["converged"] else "did not converge"
     since = f" continuing {continued}" if continued else ""
     return (f"the relaxation {said} in {n} move{'' if n == 1 else 's'}"
             f"{since}: the largest force "
-            f"on the free atoms {float(force):.4g} eV/Ang "
+            f"on the free atoms {float(force):.4g} {_FORCE_UNIT} "
             f"(tol {float(record['force_tolerance_ev_ang']):g})")
+
+
+def _reference_force_words(res: SpectraResults) -> Optional[str]:
+    """THE VERDICT ON THE REFERENCE GEOMETRY in words -- the one sentence
+    the force constants' milestone and the finish by hand say it in
+    (`engines/vibration.md` § 5.5, `run-reports.md` § 2.9): the largest
+    force on the free atoms there, against the tolerance the result's
+    verdict was taken against (``reference_force_criterion_ev_ang``, the
+    result's own), and whether that makes it a stationary point -- the
+    result's `relaxation` block's facts; ``None`` where it states no such
+    force."""
+    stationary = res.relaxation or {}
+    f_eh = stationary.get("max_force_eh_bohr")
+    if f_eh is None:
+        return None
+    tol = res.engine_metadata.get("reference_force_criterion_ev_ang")
+    verdict = {True: "a stationary point",
+               False: "not a stationary point"}.get(stationary.get("converged"))
+    return (f"at the reference geometry the largest force on the free "
+            f"atoms {f_eh * HARTREE_BOHR_EV_ANGSTROM_ASE:.4g} {_FORCE_UNIT}"
+            + (f" (tol {float(tol):g})" if tol is not None else "")
+            + (f" -- {verdict} at this level of theory" if verdict else ""))
 
 
 def _force_constants_outcome(res: SpectraResults, planned: int) -> str:
@@ -834,18 +851,9 @@ def _force_constants_outcome(res: SpectraResults, planned: int) -> str:
     imag = sum(bool(m.has_imag) for m in res.modes)
     bits = [f"the force constants: {len(res.modes)} modes, "
             + (f"{imag} imaginary" if imag else "none imaginary")]
-    stationary = res.relaxation or {}
-    f_eh = stationary.get("max_force_eh_bohr")
-    if f_eh is not None:
-        tol = res.engine_metadata.get("reference_force_criterion_ev_ang")
-        verdict = {True: "a stationary point",
-                   False: "not a stationary point"}.get(
-                       stationary.get("converged"))
-        bits.append(
-            f"at the reference geometry the largest force on the free "
-            f"atoms {f_eh * HARTREE_BOHR_EV_ANGSTROM_ASE:.4g} eV/Ang"
-            + (f" (tol {float(tol):g})" if tol is not None else "")
-            + (f" -- {verdict} at this level of theory" if verdict else ""))
+    verdict = _reference_force_words(res)
+    if verdict is not None:
+        bits.append(verdict)
     if planned:
         bits.append(f"{planned} optical call{'' if planned == 1 else 's'} "
                     f"planned")
@@ -868,18 +876,9 @@ def _plan_optical(here: _CallHere, run: ForceConstantRun, res: SpectraResults,
     `vibration.displaced`) and its index entry.
     Returns how many were planned -- 0 with Compute Raman off, the stage
     running no optical phase, or when a range keeps no mode."""
-    if "raman" not in run.record:
-        raise FinishError(
-            f"{run.deck.name}'s vibration block states no raman -- a deck "
-            f"prepared before Raman for (2.45.0): prepare the stage again")
     raman = run.record["raman"]
     if raman is None:
         return 0
-    if "step_rule" not in raman:
-        raise FinishError(
-            f"{run.deck.name}'s vibration block states no Raman step -- a "
-            f"deck prepared before the step was a choice (format v7): "
-            f"prepare the stage again")
     step = {"rule": str(raman["step_rule"]),
             "zero_point_fraction": raman.get("zero_point_fraction")}
     files_from = _optical_source(here)
@@ -899,19 +898,13 @@ def _plan_optical(here: _CallHere, run: ForceConstantRun, res: SpectraResults,
         "step": step}
     if not picked:
         return 0
-    if not (files_from / here.deck.name).is_file():
-        raise FinishError(
-            f"Raman for picks {len(picked)} mode(s) and neither the run nor "
-            f"its stage holds an {OPTICAL}/ deck for their calls -- a stage "
-            f"prepared before its optical phase (2.42.0): prepare it again "
-            f"and launch it")
     n = len(run.elements)
     r0 = np.asarray(run.positions_ang, dtype=float)
     # THE MODE OVER EVERY ATOM, in the deck's order: the result lists it by
     # user index (`model/overview.md` § 2.2b), the deck by the engine's.
     order = (run.permutation.map_to_user_index(list(range(n)))
              if run.permutation is not None else list(range(n)))
-    species = _species_index(read_deck(run.deck))
+    species = dict(run.species)
     frames = [(Call(OPTICAL, frame_token(0), mode=None, side=0), r0)]
     forced = []          # the picked modes the step's rule could not take
     for k in picked:
@@ -948,17 +941,12 @@ def _plan_optical(here: _CallHere, run: ForceConstantRun, res: SpectraResults,
     # engine seam asks too (`runfiles.pseudo_package`): SIESTA opens `<label>.psml` in the folder it runs
     # from and no other -- ALL FROM THE RUN'S OWN COPY in its `optical/`
     # (:func:`_optical_source`), never the stage's, which a prep may have
-    # written again since the run was launched (`job-request.md` § 5).  A
-    # run opened before 2.77.21 holds no copy: its calls are filled from the
-    # stage's `optical/` and the calculation's `pseudos/`, as they always
-    # were.
+    # written again since the run was launched (`job-request.md` § 5).
     files = [here.deck.name,
              *beside_the_deck("siesta", "vibration", VIBRATION_BUNDLE,
                               here.names)]
-    shared = (pseudo_package((p.name for p in files_in(files_from)),
-                             folder=None)
-              or pseudo_package(p.name for p
-                                in files_in(here.root / PSEUDO_DIR)))
+    shared = pseudo_package((p.name for p in files_in(files_from)),
+                            folder=None)
     # EACH CALL'S START, recorded as every point's is (`runs-of-points.md`
     # § 1.2, § 3 op. 5, 11): the call of its phase's seed -- the force
     # constants' -- whose files the walk's loop step copies in just before
@@ -971,8 +959,7 @@ def _plan_optical(here: _CallHere, run: ForceConstantRun, res: SpectraResults,
         # ...then the call's own over the copy's: its place record (a call
         # of the run, below it) and its coordinates.
         bring(plan, files, into=folder, from_dir=files_from)
-        bring(plan, shared, into=folder, from_dir=files_from,
-              also=(here.root,))
+        bring(plan, shared, into=folder, from_dir=files_from)
         calcdirs.record(folder, role=calcdirs.RUN, root=here.root, plan=plan)
         plan.text(folder / COORDINATES_FILE,
                   coordinates_text(run.elements, positions, species))
@@ -1002,21 +989,22 @@ def _plan_optical(here: _CallHere, run: ForceConstantRun, res: SpectraResults,
     return len(frames)
 
 
-def _deck_cited(deck: Path) -> dict:
+def _deck_cited(deck: Path, species: Sequence[Tuple[str, int]]) -> dict:
     """``{name, sha256, keywords, blocks, pseudopotentials}`` -- the
     force-constant deck as the result cites it (`engines/vibration.md`
     § 6.2): every keyword and block it states, as it writes them, by their
     spelling, but its geometry (`parse.fdf.GEOMETRY_KEYS`), which the result
     states from its own source, the structure; and each species'
     pseudopotential -- the file SIESTA opened beside the deck,
-    ``<label>.psml`` (`runfiles.PSEUDO_FILE`) -- by name and sha256.  The
-    deck's sha256 is its file's alone."""
+    ``<label>.psml`` (`runfiles.PSEUDO_FILE`) -- by name and sha256, each of
+    ``species``, the deck's as its atoms were read with it
+    (:attr:`ForceConstantRun.species`).  The deck's sha256 is its file's
+    alone."""
     spelled: dict = {}
-    params, blocks = read_fdf(read_deck(deck), spelled_out=spelled)
-    species = [str(row[2]) for row
-               in blocks.get(fdf_key("ChemicalSpeciesLabel")) or ()]
+    text = read_deck(deck)
+    params, blocks = read_fdf(text, spelled_out=spelled)
     pseudos = [(label, fixed_name(PSEUDO_FILE, species=label))
-               for label in species]
+               for label, _index in species]
     return {"name": deck.name, "sha256": sha256_of(deck),
             "keywords": {spelled.get(key, key): " ".join(value)
                          for key, value in params.items()
@@ -1032,14 +1020,10 @@ def _deck_cited(deck: Path) -> dict:
 def _optical_source(here: _CallHere) -> Path:
     """WHERE THE OPTICAL CALLS ARE FILLED FROM (§ 5.11, part 2, *A run keeps
     its files*): the run's own copy of the optical phase's files -- its
-    `optical/` container, which the opener filled from the stage's when it
-    opened the run (`materialize.open_sweep_run`) -- or, for a run opened
-    before 2.77.21, which holds none, the stage's `optical/`, as that run's
-    calls always were filled."""
-    copy = here.place.point(Call(OPTICAL).rel)
-    if (copy / here.deck.name).is_file():
-        return copy
-    return here.place.prepared(Call(OPTICAL).prepared)
+    `optical/` container, which the opener filled from the stage's, the
+    calculation's pseudopotentials with them, when it opened the run
+    (`materialize.open_sweep_run`)."""
+    return here.place.point(Call(OPTICAL).rel)
 
 
 def _optical_deck(here: _CallHere) -> Path:
@@ -1150,6 +1134,7 @@ def _optical_payload(here: _CallHere, index: dict, res: SpectraResults
               for r in _rp.rows_of(index, here.run_dir)
               if r["phase"] == OPTICAL}
     atoms = res.atom_index_map_stated()
+    by_engine = atoms.as_listed_by_engine()
     run_rel = here.run_dir.relative_to(here.root).as_posix()
     grid = version = None
     frames = []
@@ -1166,12 +1151,10 @@ def _optical_payload(here: _CallHere, index: dict, res: SpectraResults
              "frequency_cm1": known.get("frequency_cm1"),
              "side": int(c.side or 0),
              "dq_amu12_ang": known.get("dq_amu12_ang"),
-             # THE USER ORDER, through the result's map (§ 2.2b): the
-             # call's rows stand in the engine's.
-             "position_ang": (coords[list(atoms.engine)].tolist()
-                              if coords is not None and atoms.engine
-                              is not None and len(coords) == atoms.n_atoms
-                              else None),
+             # THE USER ORDER, through the map's own door (§ 2.2b): the
+             # call's rows stand in the engine's, as its deck lists them.
+             "position_ang": (by_engine.map_rows_to_user_order(coords)[0]
+                              .tolist() if coords is not None else None),
              "state": state,
              # THE RUN THAT COMPUTED IT: this one, or for a call taken over
              # the run its call folder lies in (`paths.run_folder_of`).
@@ -1457,17 +1440,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         f"removed before diagonalising; the Hessian over "
         f"{res.n_atoms_in_hessian} of {res.n_atoms_total} atoms")
     rx = res.relaxation or {}
-    if rx.get("max_force_eh_bohr") is not None:
-        f_ev = rx["max_force_eh_bohr"] * HARTREE_BOHR_EV_ANGSTROM_ASE
-        crit = run.record.get("force_criterion_ev_ang")
-        verdict = ("stationary" if rx.get("converged")
-                   else "NOT stationary" if rx.get("converged") is False
-                   else "no criterion")
+    # THE VERDICT, in the force constants' milestone's one sentence -- the
+    # tolerance the result's own, the stage's or the one the relaxation it
+    # took over ran to (§ 5.5, *What the finish judges*).
+    verdict = _reference_force_words(res)
+    if verdict is not None:
         say("INFO" if rx.get("converged") is not False else "WARN",
-            f"vibration: the reference geometry's largest force on the "
-            f"free atoms is {f_ev:.4f} eV/Å"
-            + (f" against {float(crit):g} eV/Å" if crit is not None else "")
-            + f" -> {verdict}")
+            f"vibration: {verdict}")
         if rx.get("converged") is False:
             say("WARN", f"vibration: {rx.get('warning')}")
     say("INFO", f"vibration: wrote {out.name}")
@@ -1504,5 +1483,6 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.spectra.selection",
                 "molbuilder.spectra.vibrational_analysis",
                 "molbuilder.structure",
+                "molbuilder.units",
                 "molbuilder.vibration",
                 "molbuilder.wrapper_log")

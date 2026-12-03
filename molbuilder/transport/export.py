@@ -74,18 +74,18 @@ def export(calc, fmt: str, *, folder=None, spell=str,
     ``folder`` and ``spell`` are every export's (`kind_table.EXPORT_KEYWORDS`):
     this one composes the calculation's every point wherever it was asked,
     and names no ask in what it says or refuses.
-    :class:`ExportError` names a form that is not one, and results that do
-    not read or do not lay out on one grid -- in their owners' words, as
-    the record's route says them; which kind's export runs is the kind
-    table's (`kind_table.export_of`).
+    :class:`ExportError` names results that do not read or do not lay out
+    on one grid -- in their owners' words, as the record's route says them;
+    the form is the one composition's to read
+    (`calculation_export.asked_export`) and the shape's (`ncdata.exported`);
+    which kind's export runs is the kind table's (`kind_table.export_of`).
     ``dos_per_orbital``: the NetCDF form with each point's kept digest beside
     it, at the path the point names, its bytes copied and never read -- what
     `postprocess.pdos` reads a PDOS of chosen atoms from, anywhere; asked
     with that form alone, its row's (`kind_table.export_asks_of`)."""
-    from ..ncdata import export_format, export_stem, exported
+    from ..ncdata import export_stem, exported
     from .datafile import DataFileError, data_file_bytes
     from .record import RecordError, collect_record
-    export_format(fmt)
     try:
         # WHAT EXISTS, as the Results tab reads a ladder in progress: a
         # point not done is the fill value (`done` 0).

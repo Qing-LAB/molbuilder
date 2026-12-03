@@ -41,24 +41,19 @@ def equilibrium_structure(elements, positions_ang, sidecar) -> dict:
     return struct.to_dict(view=False)
 
 
-#: The HOMO rule, as a REAL FUNCTION so it can be called and tested.
-#:
-#: It has a BRANCH: PySCF gives `mo_occ` as a 1-D array for RHF/RKS and a 2-D (alpha, beta) array
-#: for UHF/UKS, which must be summed before the highest occupied level can be
-#: found.  Get that wrong and every OPEN-SHELL calculation reports the wrong
-#: HOMO -- and `web/spectra.md` § 3.1 records the level diagram, the gap and the
-#: gap shift all reading from this index, with shifts of ~0.018 meV, so a wrong
-#: index looks like a different answer rather than an error.
-#:
-#: The script imports THIS function from `mb_pyscf.pyz`, so there is one
-#: implementation and the tests exercise the one that runs.  That is the trigger
-#: stated in `siesta/makov_payne.py`: copy a branchless formula if you must, but
-#: make it a callable that travels as its module once it has a branch.
+#: The HOMO rule, as a REAL FUNCTION so it can be called and tested: the
+#: index the probe's level diagram, its gap and the gap's shift are drawn
+#: around (`web/spectra.md` § 3.1) is molbuilder's, derived from PySCF's
+#: occupations, and an index off by one looks like another answer rather than
+#: an error.  The script imports THIS function from `mb_pyscf.pyz`, so there is
+#: one implementation and the tests exercise the one that runs
+#: (`engines/vibration.md` § 6.4).
 def homo_index(mo_occ) -> int:
     """Index of the highest occupied molecular orbital.
 
-    ``mo_occ`` is PySCF's occupation array: 1-D for a restricted reference,
-    2-D ``(alpha, beta)`` for an unrestricted one, which is summed to a total
+    ``mo_occ`` is PySCF's occupation array: 1-D for a restricted reference
+    -- the one a vibration runs (ES4, `engines/pyscf.md` § 3) -- 2-D
+    ``(alpha, beta)`` for an unrestricted one, which is summed to a total
     occupancy first.  "Occupied" is occupancy above 0.5 -- half an electron --
     which separates a filled level (1.0 unrestricted, 2.0 restricted) from an
     empty one without assuming integer occupations.
@@ -81,11 +76,26 @@ def homo_index(mo_occ) -> int:
 #: generated on the host and executed inside `molbuilder-pySCF`, so whether the
 #: analytic route exists is a property of the env it lands in, not of the
 #: machine that wrote it.
-def dipole_derivatives(mf, free_atom_idxs, want_ir, *, repair: str):
-    """The Hessian, and -- when asked and available -- dmu/dR with it.
-    ``repair`` is the command that installs the analytic route's package,
-    as this machine spells it into the script (`pyscf.vibration_emitters.
-    ir_repair_command`), said when the package is missing.
+def dipole_derivatives(mf, free_atom_idxs, *, hessian_scope, compute_ir,
+                       compute_raman, repair: str):
+    """THE ONE PRODUCER of the Hessian, and the decider of the infrared's
+    route (`engines/vibration.md` § 4.4, § 4.6): the Hessian over
+    ``hessian_scope`` -- what it covers, the run's one answer
+    (`results.hessian_scope_of`): ``"free"``, the free atoms
+    ``free_atom_idxs`` alone (atoms are held), ``"all"``, every atom -- and,
+    where the analytic route runs, dmu/dR with it.  ``compute_ir`` and
+    ``compute_raman`` are the strengths the run asks; ``repair`` is the
+    command that repairs the PySCF env, as this machine spells it into the
+    script (`pyscf.input.pyscf_repair_command`), said when the analytic
+    route's package is missing.
+
+    THE INFRARED'S ROUTE.  Analytic only when infrared is the only strength
+    asked and no atom is held -- Raman's sweep reads the dipole at its every
+    point for free, so the analytic route would buy nothing beside it, and
+    the analytic module takes no atom list -- and only where the env holds
+    ``pyscf.prop.infrared``, asked at run time; otherwise
+    ``finite-difference`` where infrared is asked (the Raman sweep, or with
+    Raman off the dipole sweep, computes it), ``none`` where it is not.
 
     Returns ``(hessian, dmu_dr, route)``:
 
@@ -99,29 +109,28 @@ def dipole_derivatives(mf, free_atom_idxs, want_ir, *, repair: str):
       corrections below make this path compute that same sum with the
       same object.  Verified to ~1e-12 with and without dispersion;
     * ``dmu_dr``  -- Debye/Angstrom, shape (n_free, 3, 3) indexed
-      (free atom, Cartesian displacement, dipole component), or ``None``
-      when the caller must fall back to finite differences;
+      (free atom, Cartesian displacement, dipole component), from the
+      analytic route; ``None`` where the sweep computes it, or nothing
+      asks for it;
     * ``route``   -- ``"analytic"``, ``"finite-difference"`` or
-      ``"none"``, recorded in the results so a reader can tell which
-      one produced the numbers.
+      ``"none"`` (`spectra.results.ROUTE_*`), recorded in the results so
+      a reader can tell which one produced the numbers.
 
     WHY THE ANALYTIC ROUTE IS NEARLY FREE.  An analytic Hessian's
     dominant cost is solving the CPHF equations for nuclear
     displacement, and dmu/dR is those same solutions contracted with
     dipole integrals.  ``pyscf.prop.infrared`` computes the Hessian as
     a by-product of that contraction, so asking it for both costs one
-    CPHF solve, not two -- measured +14% over the Hessian alone, versus
-    +486% for the 6N extra SCFs a finite-difference dipole sweep needs
-    (NH3/PBE0/6-31G, 2026-09-11).  The gap widens with atom count: the
-    sweep grows as 6N full SCFs, this does not.
+    CPHF solve, not two -- `engines/vibration.md` § 4.6 gives the measured
+    cost against the 6N extra SCFs a finite-difference dipole sweep needs.
 
     WHY IT CAN BE ABSENT.  ``pyscf.prop.infrared`` has never been
     released to PyPI -- it exists only on the project's master branch
     (see `docs/ops/installation.md` § 3.1).  An env installed from the
     index has no analytic route, and that is a supported state: the
     finite-difference path produces the SAME intensities (the two
-    dmu/dR tensors agree to 0.02%), just slowly.  So absence returns
-    ``None`` rather than raising.
+    dmu/dR tensors agree to 0.02%), just slowly.  So absence falls back,
+    said, rather than raising.
 
     The unit conversion is the one thing a reader cannot check by
     eye: upstream returns d(mu)/d(R) in atomic units per Bohr, and the
@@ -137,17 +146,14 @@ def dipole_derivatives(mf, free_atom_idxs, want_ir, *, repair: str):
     used for it: the dispersion term it adds is full-size, so the three
     pieces are summed here and the dispersion block is cut to the free
     atoms.  The result is numbered by position in the list passed, so it
-    is placed back into a full-size table by index.  The analytic
-    dipole-derivative route takes no atom list, so infrared with held
-    atoms is by finite differences over the free atoms -- the same
-    numbers, more SCFs.  **The mean field handed in must not be density
-    fitted**: PySCF's density-fitted Hessian class takes no atom list (its
-    three-centre contraction fails on one), so the deck builds a plain
-    mean field for this route and the run states that the Hessian ran
-    without density fitting.  Measured against compute-everything-and-slice
-    (engines/vibration.md § 4.4): Hartree-Fock blocks agree to 1e-8 Hartree/Bohr^2; DFT
-    blocks to 1.5e-5, the held atoms' grid-weight response that the partial
-    list omits -- about 0.05 cm^-1 on a stretch.
+    is placed back into a full-size table by index.  **The mean field
+    handed in must be on the CPU and not density fitted**: PySCF's
+    density-fitted Hessian class takes no atom list (its three-centre
+    contraction fails on one), and gpu4pyscf's takes only every atom, so
+    the deck builds that mean field for this route and the run states that
+    the Hessian ran without density fitting.  How close the block is to
+    compute-everything-and-slice, and why it differs under a functional:
+    `engines/vibration.md` § 4.4.
     """
     import numpy as _np
 
@@ -157,7 +163,9 @@ def dipole_derivatives(mf, free_atom_idxs, want_ir, *, repair: str):
 
     _n_atoms = int(mf.mol.natm)
     _free = [int(i) for i in free_atom_idxs]
-    if len(_free) < _n_atoms:
+    # Where the sweep -- the Raman one, or the dipole one -- gives dmu/dR.
+    swept = ROUTE_FINITE_DIFFERENCE if compute_ir else ROUTE_NONE
+    if hessian_scope == "free":
         _hobj = mf.Hessian()
         _block = (_np.asarray(_hobj.hess_elec(atmlst=_free))
                   + _np.asarray(_hobj.hess_nuc(mf.mol, atmlst=_free)))
@@ -165,26 +173,21 @@ def dipole_derivatives(mf, free_atom_idxs, want_ir, *, repair: str):
             _block = _block + _np.asarray(_hobj.get_dispersion())[_free][:, _free]
         _full = _np.zeros((_n_atoms, _n_atoms, 3, 3))
         _full[_np.ix_(_free, _free)] = _block
-        return _full, None, (ROUTE_FINITE_DIFFERENCE if want_ir
-                             else ROUTE_NONE)
+        return _full, None, swept
 
     def _infrared_class(infrared, mf_):
-        """Upstream splits by reference, and so must we.
-
-        Unrestricted references carry a 2-D occupancy; a Kohn-Sham
-        object carries ``xc``.  Density fitting is NOT a split -- a
-        DF-RKS goes through the rks class and agrees with the non-DF
-        answer to 0.004 km/mol (measured 2026-09-11), unlike the
-        polarizability module, which has no DF implementation at all.
+        """Upstream splits by reference, and so must we: a Kohn-Sham object
+        carries ``xc``.  A vibration's reference is restricted (ES4,
+        `engines/pyscf.md` § 3), so the restricted classes are the two.
+        Density fitting is NOT a split -- a DF-RKS goes through the rks class
+        and agrees with the non-DF answer to 0.004 km/mol (measured
+        2026-09-11), unlike the polarizability module, which has no DF
+        implementation at all.
         """
-        occ = _np.asarray(mf_.mo_occ)
-        unrestricted = occ.ndim == 2
-        is_ks = hasattr(mf_, "xc")
-        if unrestricted:
-            return infrared.uks.Infrared if is_ks else infrared.uhf.Infrared
-        return infrared.rks.Infrared if is_ks else infrared.rhf.Infrared
+        return infrared.rks.Infrared if hasattr(mf_, "xc") else \
+            infrared.rhf.Infrared
 
-    if want_ir:
+    if compute_ir and not compute_raman:
         try:
             from pyscf.prop import infrared as _infrared
             _cls = _infrared_class(_infrared, mf)
@@ -219,12 +222,12 @@ def dipole_derivatives(mf, free_atom_idxs, want_ir, *, repair: str):
             # ``pyscf-dispersion``, so -D functionals are ordinary here.
             if mf.do_disp():
                 _hess = _hess + _np.asarray(_hobj.get_dispersion())
-            _de = _np.asarray(_mf_ir.de)[list(free_atom_idxs)]
+            _de = _np.asarray(_mf_ir.de)[_free]
             return _hess, _de * _AU_BOHR_TO_DEBYE_ANG, ROUTE_ANALYTIC
         except ImportError:
             print("  pyscf.prop.infrared not installed -- IR falls back to "
                   "finite-difference dipoles (same intensities, 6N extra "
-                  f"SCFs).  Install it: {repair}")
+                  f"SCFs).  Repair the env: {repair}")
         except Exception as _exc:          # noqa: BLE001 -- see below
             # Deliberately broad, and deliberately LOUD.  The analytic
             # route is an optimisation over a working fallback, so no
@@ -233,21 +236,30 @@ def dipole_derivatives(mf, free_atom_idxs, want_ir, *, repair: str):
             # so the reason is printed and lands in the job log.
             print(f"  analytic dmu/dR unavailable ({type(_exc).__name__}: "
                   f"{_exc}) -- falling back to finite-difference dipoles")
-    return (_np.asarray(mf.Hessian().kernel()), None,
-            ROUTE_FINITE_DIFFERENCE if want_ir else ROUTE_NONE)
+    return _np.asarray(mf.Hessian().kernel()), None, swept
 
 
-def mo_window(mo_energy, homo, n_below, n_above):
+def mo_window(mo_energy, homo, n_below, n_above, size=None):
     """The orbital energies the per-mode probe records (`engines/vibration.md`
     § 4.8): the HOMO and ``n_below`` levels under it, the LUMO and ``n_above``
     over it -- symmetric by contract, so the slice ends at
     ``homo + 2 + n_above``, one past the last kept -- and the HOMO's place in
-    it.  Returns ``(energies, homo_in_window)``."""
+    it.  Returns ``(energies, homo_in_window)``.
+
+    ``size``, a node's window held to the equilibrium window's length: cut
+    to its first ``size`` levels, or, cut short at the basis's top, padded
+    with NaN -- written null -- so every node's row has the equilibrium's
+    length."""
     import numpy as np
     e = np.asarray(mo_energy)
     lo = max(0, int(homo) - int(n_below))
     hi = min(len(e), int(homo) + 2 + int(n_above))
-    return e[lo:hi].copy(), int(homo) - lo
+    window = e[lo:hi].copy()
+    if size is not None:
+        n = int(size)
+        window = (window[:n] if len(window) >= n else
+                  np.concatenate([window, np.full(n - len(window), np.nan)]))
+    return window, int(homo) - lo
 
 
 def orbital_match(mo_coeff_eq, mo_coeff_node, overlap, lo_eq: int,
@@ -292,8 +304,8 @@ def as_numpy(x):
     return np.asarray(x)
 
 
-__all__ = ["homo_index", "mo_window", "dipole_derivatives",
-           "orbital_match", "as_numpy"]
+__all__ = ["equilibrium_structure", "homo_index", "mo_window",
+           "dipole_derivatives", "orbital_match", "as_numpy"]
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it

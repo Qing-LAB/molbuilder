@@ -4,7 +4,8 @@ framework, and the file read back (`model/datafiles.md` § 5b, § 9.7;
 `web/results.md` § 1.2).
 
 MODULE  chartdata (L2; the data-file framework, the package's data folder, the
-        kind table's one door to a part a record names)
+        kind table's one door to a part a record names, the one reading of
+        a number (`units.finite_number`))
 ROLE    :func:`table` -- ``data/chart_table.toml`` read once: each chart's
         words and the tags and marks it may draw, each tag's curve (its ``y``
         along its ``x``) or threshold (its ``mark``) -- a variable its owner
@@ -34,6 +35,7 @@ import numpy as np
 
 from . import data_dir
 from .ncdata import ExportError, Var, check_said
+from .units import finite_number
 from .persist import FileRefused
 
 #: The table every chart's drawn data is laid out by.
@@ -238,7 +240,11 @@ def _labels(values: Any, what: str) -> List[str]:
 
 def _numbers(values: Any, what: str) -> List[float]:
     """``values`` as numbers, a gap (``None``) the fill -- refused as
-    ``what`` where one is not a finite number's spelling."""
+    ``what`` where one is not a finite number, by the one reading of a
+    number (`units.finite_number`: a truth value, a text, NaN, an
+    infinity and an integer past every float none).  A page's body, JSON,
+    holds a finite number or a gap: the page's NaN or infinity is written
+    as null (`lib/server.js`'s ``ask``)."""
     if not isinstance(values, (list, tuple)):
         raise ExportError(f"{what} is not a list of numbers")
     out = []
@@ -246,12 +252,11 @@ def _numbers(values: Any, what: str) -> List[float]:
         if v is None:
             out.append(math.nan)
             continue
-        if isinstance(v, bool) or not isinstance(v, (int, float)):
-            raise ExportError(f"{what} holds {v!r}, which is not a number")
-        try:
-            out.append(float(v))
-        except OverflowError:
-            raise ExportError(f"{what} holds {v!r}, too large a number") from None
+        number = finite_number(v)
+        if number is None:
+            raise ExportError(f"{what} holds {v!r}, which is not a finite "
+                              f"number")
+        out.append(number)
     return out
 
 

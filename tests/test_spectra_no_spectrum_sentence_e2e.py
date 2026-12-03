@@ -15,7 +15,9 @@ one of its cases, read from the file's own record, the same on both engines
 
 And § 7: the viewer stops watching only when every phase the description asked
 for is done -- infrared's own flag, `phase_ir`, included (`engines/vibration.md`
-§ 4.9).
+§ 4.9).  And the heading over the chart names the picture the chart's own
+rule makes (`strengthsKnown`, `spectrumchart.md` § 6.2): *Mode positions*
+over each of those files, *Spectrum* over a finished run's strengths.
 
 Each row is the load door's answer (`POST /api/spectra/load`) for a result a run
 wrote, and both layers are judged: the door's one reading of whether the run
@@ -109,6 +111,38 @@ def _judge(files):
                         "done: allPhasesComplete(f)}))));")
 
 
+def _headings(files):
+    """The heading the viewer's own `_renderHeading`, lifted from the
+    shipped core, writes over each of ``files``, asking the chart's own
+    rule of the picture its modes make, the module imported by the path the
+    page imports it by -- run in Node."""
+    static = _CORE.parents[2]
+    src = "\n".join(
+        [lifted(_CORE, "    let _chartModule = null;", "\n    /*")]
+        + [lifted(_CORE, f"    function {n}(", "\n    function ")
+           for n in ("_irModeOf", "_irOf", "_ramanModeOf", "_ramanOf",
+                     "_ramanOptical", "_asked", "_ramanAsked", "_irAsked",
+                     "_running", "_ramanNoneComputed", "_irFromCharges",
+                     "_noSpectrumSentence", "_renderHeading", "_headingFor")]
+        + [lifted(_CORE, "    const CHART_CHANNELS = [", "\n    ];")
+           + "\n    ];",
+           lifted(_CORE, "    function _chartModes(", "\n    }") + "\n    }"])
+    return run_node([], (
+        "const state = { results: null };\n"
+        "const els = { spectrumHeading: { textContent: 'Spectrum' },\n"
+        "              spectrumControls: { hidden: false },\n"
+        "              spectrumAbsent: { hidden: true, textContent: '' } };\n"
+        + src + f"\nconst files = {json.dumps(files)};\nconst said = [];\n"
+        "for (const f of files) {\n"
+        "    state.results = f;\n"
+        "    _renderHeading(f);\n"
+        "    await _chartModuleOf();\n"
+        "    await new Promise((r) => setTimeout(r, 0));\n"
+        "    said.push(els.spectrumHeading.textContent);\n"
+        "}\n"
+        "console.log(JSON.stringify(said));"), static_root=static)
+
+
 def test_the_sentence_names_the_case_and_the_viewer_waits_for_infrared(
         siesta_asked_nothing, siesta_range_kept_no_mode, real_water_linear,
         real_water_held, web_client, monkeypatch):
@@ -147,3 +181,10 @@ def test_the_sentence_names_the_case_and_the_viewer_waits_for_infrared(
     assert "no mode lay in the range Raman was asked for" \
         in kept_none["sentence"], kept_none
     assert (siesta_off["done"], off["done"], kept_none["done"]) == (True,) * 3
+    # THE HEADING, the chart's own rule's picture: mode positions over each
+    # file with no strength; a spectrum over the held water's finished
+    # infrared.
+    done = spectra_served(web_client, monkeypatch, on_label_at(
+        real_water_held.attempt("freq"), ROLE_SPECTRA))
+    assert _headings(files + [done]) == ["Mode positions"] * 5 + [
+        "Spectrum"]

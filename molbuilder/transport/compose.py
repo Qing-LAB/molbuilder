@@ -28,6 +28,7 @@ import numpy as np
 
 from ..identity import JOBSET_PROG, TASK, as_typed, words_for
 from ..cell import entering
+from ..frameset import FEWEST_FRAMES
 from ..parse.fdf import read_deck
 from ..persist import FileRefused, sha256_of
 from ..structure import (ACROSS_TRANSPORT, AXIS_KIND_TRANSPORT, SAME_PLACE_ANG,
@@ -382,7 +383,7 @@ def _classify_pair(path: Path) -> CitedPair:
             f"{path} carries no info.calculation -- {sidecar.name} records no "
             f"optimization -- so nothing says which settings its geometry was "
             f"optimized with.  {CITATION_CONDITION}.")
-    if struct.n_frames > 1:
+    if struct.n_frames >= FEWEST_FRAMES:
         # EVERY FRAME'S WEIGHT, THEIR SUM 1 -- transport never assumes one.
         from ..frameset import FrameWeightsError, weights_of
         try:
@@ -409,7 +410,7 @@ def frames_moving_the_leads(struct: Structure, path: Path) -> Optional[str]:
     regions = struct.regions or {}
     leads = sorted(set(regions.get(REGION_LEFT_ELECTRODE, ()))
                    | set(regions.get(REGION_RIGHT_ELECTRODE, ())))
-    if struct.n_frames < 2 or not leads:
+    if struct.n_frames < FEWEST_FRAMES or not leads:
         return None
     frames = np.asarray(struct.frames, dtype=float)
     broken = []
@@ -455,7 +456,8 @@ def cited_frames(citation: str, tree_root: Path, folder=None) -> dict:
             return {"n_frames": None, "definition": None, "why": str(exc)}
         if recorded is not None:
             junction = recorded.structure
-            return answer(junction if junction.n_frames > 1 else None)
+            return answer(junction if junction.n_frames >= FEWEST_FRAMES
+                          else None)
     try:
         _, cited = resolve_citation(str(citation), tree_root)
     except ComposeError as exc:
@@ -783,7 +785,7 @@ def _refuse_outside(struct: Structure) -> None:
     # written again by what made it (`model/structure.md` § 2.2e).
     how = ("write the frame set again with that origin set back -- the "
            "Molbuilder tab opens one frame of it, so it saves no set"
-           if struct.n_frames > 1 else
+           if struct.n_frames >= FEWEST_FRAMES else
            "move that origin on the pair's Cell page, or set it back to "
            "Automatic, and save the pair")
     raise ComposeError(
@@ -1166,7 +1168,7 @@ def junction_difference(recorded: Structure,
             return (f"{composed.atoms_named([i])} stands {d:.2e} Å from its "
                     f"recorded place"
                     + (f" in {frame_words(f, recorded.n_frames)}"
-                       if recorded.n_frames > 1 else ""))
+                       if recorded.n_frames >= FEWEST_FRAMES else ""))
     if (recorded.cell is None) != (composed.cell is None):
         return "its cell is not the recorded one"
     if recorded.cell is not None:

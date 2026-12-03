@@ -3,7 +3,8 @@ thermal quanta and spreads, and its levels in its own unit
 (`engines/vibration-frames.md` § 9.1 module 1;
 `science/vibrational-averaging.md` § 2, § 2b, § 2d.2, § 2d.5, § 2e).
 
-MODULE  oscillator (L2; numpy, math and the constants, nothing else of
+MODULE  oscillator (L2; numpy, math, the constants and of `units` the
+        table's spelling of a unit and what a number is, nothing else of
         molbuilder)
 ROLE    the quantum mechanics of one harmonic oscillator, nothing molecular:
 
@@ -21,19 +22,22 @@ ROLE    the quantum mechanics of one harmonic oscillator, nothing molecular:
           :func:`raising_matrix`, :func:`position_matrix`) -- a level's
           distribution function is `distribution.Level`'s, from the
           level's one table here (:func:`_number_distribution`).
+        What a number is -- one finite real, a whole number -- is
+        `units`' (:func:`units.finite_number`, :func:`units.whole_number`),
+        which every call here asks.
 USED-BY `vibration`, the record's writers (`spectra.derived`,
         `spectra.normal_modes`), the spectrum tab's door
         (`web.blueprints.spectra`), `vibration_frames` (a set's mode's
         oscillator, the quanta's words), `oscillator_state`,
-        `distribution`, `sampling` (the whole-number rule), and a person's
-        script (`postprocess` hands the module on).
+        `distribution`; and a person's script (`postprocess` hands the
+        module on).
 TRAVELS with `vibration` in both vibration bundles (`runwrap.bundle_members`),
-        so it imports the constants two ways and nothing else of molbuilder.
+        so it imports the constants and `units` two ways and nothing else
+        of molbuilder.
 """
 from __future__ import annotations
 
 import math
-import numbers
 from dataclasses import dataclass
 from typing import Any, Dict, Optional, Tuple
 
@@ -43,9 +47,16 @@ import numpy as np
 try:                                        # inside molbuilder
     from .constants import (CM1_EV, CM1_KELVIN,
                             ZERO_POINT_Q2_AMU_ANG2_CM1)
+    from .units import UNIT_ON_A_PAGE, finite_number, whole_number
 except ImportError:                         # beside a job, in a bundle
     from constants import (  # type: ignore[no-redef]
         CM1_EV, CM1_KELVIN, ZERO_POINT_Q2_AMU_ANG2_CM1)
+    from units import (  # type: ignore[no-redef]
+        UNIT_ON_A_PAGE, finite_number, whole_number)
+
+#: A WAVENUMBER'S UNIT AS A SENTENCE WRITES IT -- the units table's
+#: (`units.UNIT_ON_A_PAGE`), the one spelling every page and line shows.
+_WAVENUMBER_UNIT = UNIT_ON_A_PAGE["cm-1"]
 
 
 # --------------------------------------------------------------------- #
@@ -53,39 +64,64 @@ except ImportError:                         # beside a job, in a bundle
 # --------------------------------------------------------------------- #
 
 def _finite_non_negative(raw: Any) -> Optional[float]:
-    """``raw`` as a finite number of 0 or more -- never a boolean -- or
+    """``raw`` as a number of 0 or more (:func:`finite_number`), or
     ``None``: the one rule a temperature and a number of quanta follow."""
-    try:
-        v = float("nan") if isinstance(raw, bool) else float(raw)
-    except (TypeError, ValueError):
-        return None
-    return v if math.isfinite(v) and v >= 0.0 else None
+    v = finite_number(raw)
+    return v if v is not None and v >= 0.0 else None
 
 
-def checked_temperature_k(raw: Any) -> float:
+def checked_temperature_k(raw: Any, *, spell=str) -> float:
     """A temperature as every door takes one: a number of kelvin, 0 or more
     -- 0 K the zero-point motion alone (`science/vibrational-averaging.md`
-    § 2) -- refused by name otherwise."""
+    § 2) -- refused by name otherwise, the name ``temperature_k`` as the
+    door's caller writes it (``spell``: a page's box by its label; ``str``,
+    the argument's own name, by default)."""
     t = _finite_non_negative(raw)
     if t is None:
-        raise ValueError(f"temperature_k is a number of kelvin, 0 or more; "
-                         f"got {raw!r}")
+        raise ValueError(f"{spell('temperature_k')} is a number of kelvin, "
+                         f"0 or more; got {raw!r}")
     return t
+
+
+def _finite_reals(raw: Any) -> Optional[np.ndarray]:
+    """NUMBERS IN AN ARRAY, as every call here reads frequencies and
+    coordinates (`engines/vibration-frames.md` § 9.1, *Four facts*): ``raw``
+    as floats, its shape kept, where every value in it is one finite real
+    number -- an array of numpy's integers or reals, or numbers
+    (:func:`units.finite_number`) alone or in lists and tuples -- else
+    ``None``: a truth value, a text, NaN or an infinity anywhere in it, an
+    array of another type (numpy's truth values, its texts, its objects),
+    lists of unequal lengths.  The array beside `units`' one number, here
+    because it is numpy's (`units` imports none).  Never raises: each call
+    refuses ``None`` in its own words."""
+    if isinstance(raw, np.ndarray):
+        if raw.dtype.kind not in "iuf":
+            return None
+        out = raw.astype(float)
+    else:
+        try:
+            cells = np.asarray(raw, dtype=object)
+        except (TypeError, ValueError):
+            return None
+        values = [finite_number(cell) for cell in cells.flat]
+        if any(v is None for v in values):
+            return None
+        out = np.array(values, dtype=float).reshape(cells.shape)
+    return out if np.all(np.isfinite(out)) else None
 
 
 def _checked_frequency(raw: Any, what: str):
     """A frequency, or an array of them, each a positive number of cm-1 --
     an imaginary mode, or one of no frequency, holds no oscillator -- refused
-    by name otherwise (``what`` says whose); a truth value or text is none."""
-    try:
-        nu = np.asarray(float("nan") if isinstance(raw, (bool, str, bytes))
-                        else raw, dtype=float)
-    except (TypeError, ValueError):
-        nu = np.asarray(float("nan"))
-    if nu.size == 0 or not np.all(np.isfinite(nu) & (nu > 0.0)):
-        raise ValueError(f"{what} needs a positive frequency, in cm-1; got "
-                         f"{raw!r}")
-    return float(nu) if nu.ndim == 0 else nu
+    by name otherwise (``what`` says whose): read by :func:`_finite_reals`,
+    so a truth value or a text is none; one frequency as a float."""
+    nu = _finite_reals(raw)
+    if nu is not None and nu.ndim == 0 and nu > 0.0:
+        return float(nu)
+    if nu is not None and nu.ndim and nu.size and np.all(nu > 0.0):
+        return nu
+    raise ValueError(f"{what} needs a positive frequency, in "
+                     f"{_WAVENUMBER_UNIT}; got {raw!r}")
 
 
 def zero_point_amplitude_amu12_ang(frequency_cm1: float,
@@ -93,8 +129,13 @@ def zero_point_amplitude_amu12_ang(frequency_cm1: float,
     """``Q_zp = sqrt(hbar / 2 omega) = sqrt(C / nu)`` in amu^1/2.A, ``C``
     the constants' ``ZERO_POINT_Q2_AMU_ANG2_CM1`` (§ 2b.1) -- from any
     frequency; ``None`` for a frequency flagged imaginary (``has_imag``) or
-    not above 0, which has no harmonic width."""
-    nu = float(frequency_cm1)
+    not above 0, which has no harmonic width.  A frequency that is no
+    number (:func:`finite_number`) is refused by name."""
+    nu = finite_number(frequency_cm1)
+    if nu is None:
+        raise ValueError(f"a zero-point amplitude needs a frequency, a "
+                         f"number of {_WAVENUMBER_UNIT}; got "
+                         f"{frequency_cm1!r}")
     if has_imag or not nu > 0.0:
         return None
     return math.sqrt(ZERO_POINT_Q2_AMU_ANG2_CM1 / nu)
@@ -120,9 +161,14 @@ def bose_einstein_mean_quanta(frequency_cm1, temperature_k):
 
 def spread_of_quanta(zero_point_amplitude: float, quanta: float) -> float:
     """The spread a mean number of quanta gives, in every state,
-    ``sqrt(<Q^2>) = Q_zp sqrt(2 n + 1)`` (§ 2a, § 2b.3)."""
-    return float(zero_point_amplitude) * math.sqrt(
-        2.0 * _checked_quanta(quanta) + 1.0)
+    ``sqrt(<Q^2>) = Q_zp sqrt(2 n + 1)`` (§ 2a, § 2b.3); an amplitude that
+    is no number (:func:`finite_number`), or a mean below 0, refused by
+    name."""
+    q_zp = finite_number(zero_point_amplitude)
+    if q_zp is None:
+        raise ValueError(f"a zero-point amplitude is a number, in the unit "
+                         f"the spread takes; got {zero_point_amplitude!r}")
+    return q_zp * math.sqrt(2.0 * _checked_quanta(quanta) + 1.0)
 
 
 def thermal_spread_amu12_ang(zero_point_amplitude: float,
@@ -179,15 +225,6 @@ def _quanta_words(n: float, kind: str = "", spec: str = "g") -> str:
     text = format(float(n), spec)
     return f"{text} {kind}quant{'um' if text == '1' else 'a'}"
 
-
-def _whole(value: Any, what: str, least: int) -> int:
-    """``value`` as a whole number of ``least`` or more -- any integer type,
-    numpy's too, never a boolean -- refused by name otherwise."""
-    if (isinstance(value, bool) or not isinstance(value, numbers.Integral)
-            or int(value) < least):
-        raise ValueError(f"{what} is a whole number, {least} or more; got "
-                         f"{value!r}")
-    return int(value)
 
 # --------------------------------------------------------------------- #
 #  The levels, in xi = Q / sqrt(2) Q_zp (the recurrence's own unit)      #
@@ -311,6 +348,13 @@ def _position_operator(lo: int, hi: int) -> np.ndarray:
 #: ones written, a weight below zero); why 1e-12, science § 2e.6.
 _EPSILON = 1e-12
 
+#: THE FLOOR A QUANTITY THAT MAY BE 0 IS TAKEN AT where it is divided by or
+#: a root is taken of it -- a panel's share of a table's chance
+#: (:meth:`_Table.lower_quantile`), a spread a search's reach is taken from
+#: (`distribution.Distribution.quantile`): far below any value either
+#: holds, far above the smallest double, so neither is ever 0.
+_FLOOR = 1e-300
+
 _GL_X, _GL_W = np.polynomial.legendre.leggauss(40)
 
 
@@ -358,7 +402,7 @@ class _Table:
                     len(self.edges) - 2)
         lo, hi = self.edges[k], self.edges[k + 1]
         span = np.maximum(self.cumulative[k + 1] - self.cumulative[k],
-                          1e-300)
+                          _FLOOR)
         x = lo + (hi - lo) * np.clip((p - self.cumulative[k]) / span, 0, 1)
         return _bracketed_newton(self.below, self.density, p, lo, hi,
                                  x).reshape(shape)
@@ -393,7 +437,7 @@ def level_wavefunction(n: int, x) -> np.ndarray:
     """Level ``n``'s wavefunction at ``x = Q / Q_zp``, normalised in ``x``,
     ``int psi_n(x)^2 dx = 1`` (science § 2d.2): the recurrence's in ``xi =
     x / sqrt 2`` (:func:`_eigenfunction`), times ``2^(-1/4)``."""
-    n = _whole(n, "a level", 0)
+    n = whole_number(n, "a level", 0)
     return _eigenfunction(n, np.asarray(x, dtype=float) / _SQRT2) / 2.0 ** 0.25
 
 
@@ -406,8 +450,8 @@ def level_density(n: int, x) -> np.ndarray:
 def _window(lo: Any, hi: Any) -> Tuple[int, int]:
     """A window of levels ``lo`` to ``hi - 1``, one level or more -- refused
     by name otherwise."""
-    lo = _whole(lo, "lo, a window's first level", 0)
-    return lo, _whole(hi, "hi, one past a window's last level", lo + 1)
+    lo = whole_number(lo, "lo, a window's first level", 0)
+    return lo, whole_number(hi, "hi, one past a window's last level", lo + 1)
 
 
 def lowering_matrix(lo: int, hi: int) -> np.ndarray:
@@ -438,8 +482,8 @@ def level_moment(n: int, k: int) -> float:
     applied ``k/2`` times to ``|n>`` on the window of levels it reaches,
     ``n - k/2`` to ``n + k/2`` -- ``<n|x^2|n> = 2n + 1``, ``<n|x^4|n> =
     3(2n^2 + 2n + 1)`` (science § 2e.3)."""
-    n = _whole(n, "a level", 0)
-    k = _whole(k, "a moment's order", 0)
+    n = whole_number(n, "a level", 0)
+    k = whole_number(k, "a moment's order", 0)
     if k % 2:
         return 0.0
     lo, hi = max(0, n - k // 2), n + k // 2 + 1
@@ -466,8 +510,8 @@ class Oscillator:
     def __post_init__(self):
         nu = self.frequency_cm1
         if np.ndim(nu):
-            raise ValueError(f"an oscillator has one frequency, in cm-1; got "
-                             f"{nu!r}")
+            raise ValueError(f"an oscillator has one frequency, in "
+                             f"{_WAVENUMBER_UNIT}; got {nu!r}")
         object.__setattr__(self, "frequency_cm1",
                            _checked_frequency(nu, "an oscillator"))
 
@@ -501,7 +545,7 @@ class Oscillator:
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
 #: imports there by their bare names (`runwrap.bundle_members`).
-TRAVELS_WITH = ("molbuilder.constants",)
+TRAVELS_WITH = ("molbuilder.constants", "molbuilder.units")
 
 __all__ = ["checked_temperature_k", "zero_point_amplitude_amu12_ang",
            "bose_einstein_mean_quanta", "spread_of_quanta",

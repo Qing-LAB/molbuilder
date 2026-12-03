@@ -124,6 +124,7 @@ try:                                        # inside molbuilder
     from . import persist as _persist
     from . import runpoints as _rp
     from .trajectory_log import keys as _K
+    from .units import UNIT_ON_A_PAGE
     from .wrapper_log import FINISH_STARTED, say
 except ImportError:                         # beside the job
     import _run_ending as _ending
@@ -140,7 +141,14 @@ except ImportError:                         # beside the job
     import persist as _persist
     import runpoints as _rp
     import keys as _K
+    from units import UNIT_ON_A_PAGE  # type: ignore[no-redef]
     from wrapper_log import FINISH_STARTED, say
+
+#: AN ENERGY'S AND A FORCE'S UNITS AS A STATUS LINE WRITES THEM -- the units
+#: table's (`units.UNIT_ON_A_PAGE`), the one spelling every page and line
+#: shows, the relaxation's milestones among them.
+_ENERGY_UNIT = UNIT_ON_A_PAGE["eV"]
+_FORCE_UNIT = UNIT_ON_A_PAGE["eV/angstrom"]
 
 
 @dataclass
@@ -299,17 +307,17 @@ class JobStatus:
         elif self.n_iters:
             bits.append(f"{self.n_iters} SCF rows")
         if self.energy is not None:
-            bits.append(f"E {self.energy:.6f} eV")
+            bits.append(f"E {self.energy:.6f} {_ENERGY_UNIT}")
         if not scf_ended:
             bits += residuals
         if self.forces_not_computed:
             bits.append(self.forces_not_computed)
         elif self.max_force is not None:
-            bits.append(f"max force {self.max_force:.4g} eV/Ang"
+            bits.append(f"max force {self.max_force:.4g} {_FORCE_UNIT}"
                         + (f" (tol {self.max_force_tol:g})"
                            if self.max_force_tol is not None else "")
-                        + (f"; {self.max_force_held:.4g} eV/Ang on the held "
-                           f"atoms" if self.max_force_held is not None
+                        + (f"; {self.max_force_held:.4g} {_FORCE_UNIT} on "
+                           f"the held atoms" if self.max_force_held is not None
                            else ""))
         if self.geom_step is not None:
             bits.append(f"{self.step_kind or 'step'} {self.geom_step}")
@@ -3228,4 +3236,5 @@ TRAVELS_WITH = ("molbuilder.parse.engines._run_ending",
                 "molbuilder.runrecord",
                 "molbuilder.runtime_info",
                 "molbuilder.parse.instruments.scf_timing_rows",
+                "molbuilder.units",
                 "molbuilder.wrapper_log")

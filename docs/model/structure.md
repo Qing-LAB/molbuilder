@@ -568,9 +568,8 @@ frames from 0, as MolView's does (`frame_at(0)`, `frame=0`,
 included**: a transport point's frame level is `f001` for the frame of index 1
 (`engines/transport.md` § 2a.11, `paths.frame_token`, a vibration's optical
 calls' too). What a person reads counts from 1: every message, on the page and
-in the terminal alike — *frame 2 of 3* (`structure.frame_words`; the
-travelling module `vibration`, which imports numpy, the constants, its own generic tools and the frequency-window rule alone,
-spells its own messages' frames the same way, a test holding the two one) —
+in the terminal alike — *frame 2 of 3* (`structure.frame_words`, which the
+travelling module `vibration` asks too, `structure` travelling beside it) —
 and the UI's
 own display — the frame bar's `1 / F`, the Molbuilder tab's frame picker, the
 Customized heading's *Frame 2 of 3* — through MolView's `toDisplay` /
@@ -605,9 +604,15 @@ required, and will be checked for normalization"; "if there is no weight
 then the user need to call a function to assign equal weight"; of a sum off
 1, "Refuse"; and 2026-10-09: "all weights should add up to 1 that's an
 explicit rule within error tolerance")*. Every
-frame of a set of two frames or more states one as a finite number and they
-sum to 1 within `frameset.WEIGHT_SUM_TOLERANCE`, 10⁻⁶ — one structure has
-no frames to weigh, and none is asked of it; no reader fills one in or
+frame of a set of two frames or more (`frameset.FEWEST_FRAMES`, the
+count the weights' rule, the frames' average, the motion toolkit's writer
+and reader and transport's citation and data file ask) states one as a finite
+number — a number by the one rule of a number, `units.finite_number`:
+a truth value or a text is none — and they sum to 1 within
+`sampling.WEIGHT_SUM_TOLERANCE`, 10⁻⁶ — the one value, in `sampling`,
+which travels in a job's bundle with the statistics of a set's results,
+and which `frameset` imports — one structure has no frames to weigh, and
+none is asked of it; no reader fills one in or
 rescales them, and a weight below 0 is the maker's. **A frame set that
 breaks the rule is refused by name wherever its frames are averaged or
 cited** — a transport calculation's citation
@@ -623,9 +628,8 @@ included (both handed on by `postprocess`; one structure refused by
 both); a person who wants frame 0 out of the average gives its weight 0.
 **Weights a person gives** — to a data file's frames
 (`postprocess.averaged_at`, by `frameset.sum_broken`), to the statistics
-(`sampling`, which restates the sum's tolerance — it travels in a job's
-bundle without the structure — and also refuses a weight below 0, a share
-of a mean) — meet the same sum; the set's own weights are not asked
+(`sampling`, at the same tolerance, which also refuses a weight below 0, a
+share of a mean) — meet the same sum; the set's own weights are not asked
 there. `frameset.read` answers the weights only
 where they meet the rule, its `warnings` the rule's words where they do not.
 Viewing frames reads no weight — the frame bar, a frame taken out

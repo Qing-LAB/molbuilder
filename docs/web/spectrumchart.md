@@ -177,17 +177,24 @@ their own folder.
 **One entry point, and nothing else is importable.**
 
 ```js
-import { mount } from "/static/lib/spectrumchart/index.js";
+import { mount, strengthsKnown } from "/static/lib/spectrumchart/index.js";
 ```
 
-That is the whole surface. Every other file in the module is internal — the
-maths, the sealed layer, the stylesheet. A consumer that imports one of them
-directly has broken the module, not found a shortcut.
+That is the whole surface: `mount`, and **the one rule of which picture a
+list of modes makes**, `strengthsKnown(modes, channelKeys)` — `true`, the
+spectrum, where a real mode carries a value in a declared lane; `false`, the
+mode positions (§ 6.2, § 6.4) — exported so a page names its picture (its
+heading, its controls) by the rule the chart draws by, never a rule of its
+own *(the user, 2026-12-02: "Server decides" — the page restates no rule)*.
+It is a pure function: it holds no state and reaches no chart. Every other
+file in the module is internal — the maths, the sealed layer, the
+stylesheet. A consumer that imports one of them directly has broken the
+module, not found a shortcut.
 
 **A folder is not a seal, so the boundary is made three ways:**
 
-- **The entry point exports one name.** Importing `index.js` hands back `mount`,
-  and there is nothing else on it to find.
+- **The entry point exports two names.** Importing `index.js` hands back
+  `mount` and `strengthsKnown`, and there is nothing else on it to find.
 - **Every internal file is underscore-prefixed** — `_maths.js`, `_seal.js`. An
   import of `_maths.js` reads as a violation where it is written.
 - **Review guards the boundary** — nothing outside the package may name any
@@ -585,9 +592,10 @@ the host element empty. Calling it twice is safe.
 import { mount } from "/static/lib/spectrumchart/index.js";
 ```
 
-One name. § 4.
+One name to draw — and beside it the one rule of which picture a list makes,
+`strengthsKnown`, for a page that names its picture (§ 4).
 
-**And that name is all a page needs.** Here is a complete, standalone use — no
+**And `mount` is all a page needs to draw.** Here is a complete, standalone use — no
 framework, no tab, nothing else from this app:
 
 ```html
@@ -1076,7 +1084,7 @@ the difference, because § 8.4 is the whole of what it asks of that library.
 |---|---|
 | § 2 — the tab keeps its own | the module contains no table, no filter, no CSV, no poller, and no form |
 | § 4 — self-contained | the module mounts given only a host element; it reads no global of the app's and writes none, and the only global name it reads at all is the library's, in the seal |
-| § 4 — nothing else is importable | the entry point exports exactly `mount` |
+| § 4 — nothing else is importable | the entry point exports exactly `mount` and `strengthsKnown`, and the rule answers as the chart draws: the positions picture exactly where it says none |
 | § 4 — no hidden way in | list everything on the handle, hiding nothing: not one entry leads to the drawing surface or to the module's own state |
 | § 4 — the module brings what it needs | a page holding only a host element and one `import` draws a **styled** chart: no `<script>` and no `<link>` of its own, and mounting twice adds one link, not two |
 | § 4 — the library name appears once | `Plotly` occurs in exactly one file of the module, and no file above it names the library at all |

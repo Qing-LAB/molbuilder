@@ -60,7 +60,7 @@ try:                                        # inside molbuilder
     from .structure_pair import GeometryChangedError
     from .persist import sha256_of, stage_bytes, text_of
     from . import runrecord as _runrecord
-    from .runfiles import PAIRED_SUFFIX
+    from .runfiles import PAIRED_SUFFIX, paired_geometry_of
 except ImportError:                         # beside a job, in mb_pyscf.pyz
     from atom_permutation import (  # type: ignore[no-redef]
         LISTED_NOT_STATED, MAP_KEY, AtomIndexMap)
@@ -70,7 +70,8 @@ except ImportError:                         # beside a job, in mb_pyscf.pyz
     from persist import (  # type: ignore[no-redef]
         sha256_of, stage_bytes, text_of)
     import runrecord as _runrecord  # type: ignore[no-redef]
-    from runfiles import PAIRED_SUFFIX  # type: ignore[no-redef]
+    from runfiles import (  # type: ignore[no-redef]
+        PAIRED_SUFFIX, paired_geometry_of)
 
 
 class StructurePair(NamedTuple):
@@ -572,11 +573,15 @@ class StructureCodec:
     def named(cls, target) -> Path:
         """THE NAME A STRUCTURE IS WRITTEN UNDER, for ``target`` -- the one
         geometry molbuilder writes, ``<stem>.xyz`` (:data:`GEOMETRY_SUFFIX`):
-        a recognised extension replaced, any other kept and the ``.xyz``
-        appended.  Asked by :meth:`files` for an export, by the upload for
-        a file brought in, and by :meth:`refused_name` for the name it
-        offers."""
+        a sidecar's name, the geometry it pairs with (``x.molstruct.json``
+        -> ``x.xyz``, `molstruct.is_sidecar`; the name read backwards by
+        `runfiles.paired_geometry_of`); a recognised extension
+        replaced, any other kept and the ``.xyz`` appended.  Asked by
+        :meth:`files` for an export, by the upload for a file brought in,
+        and by :meth:`refused_name` for the name it offers."""
         target = Path(target)
+        if molstruct.is_sidecar(target):
+            return target.with_name(paired_geometry_of(target.name))
         if target.suffix.lower() in cls._REPLACEABLE_SUFFIXES:
             return target.with_suffix(cls.GEOMETRY_SUFFIX)
         return target.with_name(target.name + cls.GEOMETRY_SUFFIX)

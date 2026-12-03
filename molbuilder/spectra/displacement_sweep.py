@@ -8,7 +8,9 @@ ROLE    `jobset summarize task` on a vibration calculation with two or more
         (the displacement, the mesh), and write ``<label>.fc-sweep.json`` at the
         calculation root with the table printed
 USED-BY spectra/vibration_sum.py (the vibration's summary, ``summarize task``);
-        the Results tab's sweep presenter reads the record
+        the sweep route (`web/blueprints/spectra.py`, ``GET
+        /api/spectra/sweep``), which serves the record with each row's
+        :func:`row_words` to the Results tab's sweep presenter
         (`lib/inspectors/fc-sweep.js`)
 
 WHY (`science/normal-modes.md` § 4b.6 C).  A force constant is a finite
@@ -30,19 +32,23 @@ similar their shapes are, how far each frequency moved, how far the force
 constants moved.  Nothing is recomputed from a stage's data except those
 differences.  A stage with no result says why in the words `run_status`
 gives its attempt: not launched, queued or running is ``pending`` -- never a
-failure -- and a run that failed, or ended without its result, is
-``failed``.
+failure -- and a run that failed, ended without its result, or whose state
+does not read, is ``failed``; each said with its state once
+(:func:`row_words`).
 """
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 import numpy as np
 
-#: How far one atom may sit from the reference stage's for the two to be
-#: one geometry (`engines/vibration.md` § 6.10, part 3).
-SAME_GEOMETRY_ANG = 1e-6
+from ..structure import SAME_PLACE_ANG, farthest_apart
+from ..units import UNIT_ON_A_PAGE
+
+#: THE UNITS THE TABLE PRINTS, as a page shows each (`units.UNIT_ON_A_PAGE`).
+_ANG, _FORCE, _FORCE_CONSTANT, _WAVENUMBER = (UNIT_ON_A_PAGE[u] for u in (
+    "angstrom", "eV/angstrom", "eV/angstrom^2", "cm-1"))
 
 
 class SweepError(Exception):
@@ -187,22 +193,20 @@ def collect_sweep(calc, *,
                             "detail": r.detail})
             continue
         if spectrum is None:
-            # THE RUN'S STATE, through the one door for any stage's run --
-            # a run of points by its points (`continuation.stage_run_state`,
-            # `engines/vibration.md` § 5.11, part 7).
-            state, detail = stage_run_state(calc, name, attempt)
-            entry = {"stage": name, "attempt": rel(attempt),
-                     "state": state, "detail": detail}
+            # THE RUN'S STATE, read once through the one door for any
+            # stage's run -- a run of points by its points
+            # (`continuation.stage_run_state`, `engines/vibration.md`
+            # § 5.11, part 7) -- and in words the one sentence for a run
+            # that holds no vibration result, naming the run and saying that
+            # state (`vibration_frames.no_result_words`): its finish writes
+            # it, it ended without one, or its state cannot be read.  Not
+            # ended is pending; any other -- ended, or unreadable -- failed.
             from ..parse.dirs.job import NOT_ENDED_STATES
-            if state in NOT_ENDED_STATES:
-                pending.append(entry)
-            else:
-                if state == "finished":
-                    entry["detail"] = (
-                        f"the run finished without writing {spectrum_name} "
-                        f"({detail}) -- its finish did not write the "
-                        f"result; the run's session log says why")
-                failed.append(entry)
+            from ..vibration_frames import no_result_words
+            state, detail = stage_run_state(calc, name, attempt)
+            entry = {"stage": name, "attempt": rel(attempt), "state": state,
+                     "detail": no_result_words(calc, attempt, state, detail)}
+            (pending if state in NOT_ENDED_STATES else failed).append(entry)
             continue
         try:
             res = parse_spectra_json(spectrum)
@@ -246,7 +250,7 @@ def collect_sweep(calc, *,
     if not loaded:
         raise SweepError(
             "no force-constant stage has a result yet: "
-            + "; ".join(f"{p['stage']}: {p['state']} -- {p['detail']}"
+            + "; ".join(f"{p['stage']}: {row_words(p)}"
                         for p in pending + failed))
 
     ref_name, ref, ref_fc_file, ref_meta = loaded[0]
@@ -265,18 +269,16 @@ def collect_sweep(calc, *,
         # first stage's relaxation over (§ 5.9), but one launched cold relaxed
         # on its own, and one that took it before the first stage relaxed
         # again holds the older one -- so two relaxations would be reported
-        # as the displacement's effect.  Every atom within SAME_GEOMETRY_ANG
-        # of the reference's: one geometry agrees exactly, and the
-        # tolerance absorbs the two files' float formatting.
+        # as the displacement's effect.  One geometry by the structure's rule
+        # of two places (`structure.SAME_PLACE_ANG`, `farthest_apart`): one
+        # geometry agrees exactly, and the rule absorbs a file's rounding.
         moved = None
         if (res.equilibrium_positions_ang is not None
                 and ref.equilibrium_positions_ang is not None):
-            d = np.linalg.norm(
-                np.asarray(res.equilibrium_positions_ang, float)
-                - np.asarray(ref.equilibrium_positions_ang, float), axis=1)
-            moved = float(d.max())
-        if moved is None or moved > SAME_GEOMETRY_ANG:
-            where = (f"an atom moved {moved:.2e} Å between them" if moved
+            moved = farthest_apart(res.equilibrium_positions_ang,
+                                   ref.equilibrium_positions_ang)[1]
+        if moved is None or moved > SAME_PLACE_ANG:
+            where = (f"an atom moved {moved:.2e} {_ANG} between them" if moved
                      is not None else "one of them states no geometry")
             lead = (f"stages {ref_name!r} and {name!r} were measured at "
                     f"different geometries ({where}): a displacement sweep "
@@ -457,7 +459,7 @@ def sweep_table_text(record: Dict[str, Any]) -> str:
         f, c = s.get("max_force_free_ev_ang"), s.get("force_criterion_ev_ang")
         lines.append(
             f"  {s['name']:<{w}}  delta "
-            + (f"{d:.5f} A" if isinstance(d, (int, float)) else "--")
+            + (f"{d:.5f} {_ANG}" if isinstance(d, (int, float)) else "--")
             + f"   varies: {_varies_text(s)}")
         lines.append(
             f"{pad}{s['attempt']}: {Path(s['spectrum']).name}"
@@ -466,13 +468,14 @@ def sweep_table_text(record: Dict[str, Any]) -> str:
         lines.append(
             f"{pad}stationary: "
             + ("yes" if st else "NO" if st is False else "--")
-            + (f" (largest free-atom force {f:.4g} eV/A" if f is not None
+            + (f" (largest free-atom force {f:.4g} {_FORCE}" if f is not None
                else " (largest free-atom force --")
             + (f", criterion {c:g})" if c is not None else ")")
             + f"; {s.get('n_modes', '--')} modes, "
             + f"{s.get('removed_motions', '--')} motions removed; "
             + "asymmetry "
-            + (f"{a:.4g} eV/A2" if isinstance(a, (int, float)) else "--")
+            + (f"{a:.4g} {_FORCE_CONSTANT}" if isinstance(a, (int, float))
+               else "--")
             + f"; SIESTA {s.get('engine_version') or '--'}")
     cells = [[str(m["index_1based"])]
              + [_cell(m, n, ref) for n in names]
@@ -481,7 +484,7 @@ def sweep_table_text(record: Dict[str, Any]) -> str:
              + ([{True: "over", False: "ok", None: "--"}[m["flagged"]]]
                 if record.get("tolerance_cm1") is not None else [])
              for m in record["modes"]]
-    head = ["mode"] + [f"{n} (cm-1)" for n in names] + ["spread"] \
+    head = ["mode"] + [f"{n} ({_WAVENUMBER})" for n in names] + ["spread"] \
         + (["flag"] if record.get("tolerance_cm1") is not None else [])
     widths = [max(len(r[i]) for r in cells + [head]) for i in range(len(head))]
     lines.append("  " + "  ".join(h.rjust(wd) for h, wd in zip(head, widths)))
@@ -495,19 +498,33 @@ def sweep_table_text(record: Dict[str, Any]) -> str:
             rel = c.get("relative_change")
             lines.append(
                 f"  force constants {c['stage']} vs {c['against']}: "
-                f"max |dH| {c['max_abs_change_ev_ang2']:.4g} eV/A2"
+                f"max |dH| {c['max_abs_change_ev_ang2']:.4g} "
+                f"{_FORCE_CONSTANT}"
                 + (f" ({100.0 * rel:.3g}% of the largest)" if rel is not None
                    else ""))
     for p in record["pending"]:
-        lines.append(f"  {p['stage']:<{w}}  pending -- {p['state']}: "
-                     f"{p['detail']}")
+        lines.append(f"  {p['stage']:<{w}}  pending -- {row_words(p)}")
     for p in record.get("failed", []):
-        lines.append(f"  {p['stage']:<{w}}  FAILED -- {p['state']}: "
-                     f"{p['detail']}")
+        lines.append(f"  {p['stage']:<{w}}  FAILED -- {row_words(p)}")
     return "\n".join(lines)
+
+
+def row_words(row: Mapping[str, Any]) -> str:
+    """A STAGE WITHOUT A RESULT IN WORDS, its state said once (`engines/
+    vibration.md` § 5.9): a run's row (one naming its ``attempt``) by its
+    ``detail`` alone -- the one sentence for a run that holds no result,
+    which names the run and says its state, or its result's reader's words;
+    a stage with no run yet by its ``state`` and the ready door's
+    ``detail``.  The record's printed table and its refusal say it; the
+    sweep route serves it beside each row (``GET /api/spectra/sweep``),
+    which the Results tab's table shows (`fc-sweep.js`)."""
+    if row.get("attempt"):
+        return str(row.get("detail") or row.get("state") or "")
+    detail = row.get("detail")
+    return f"{row['state']}: {detail}" if detail else str(row["state"])
 
 
 __all__ = ["SweepError", "sweep_path", "match_modes",
            "why_no_sweep", "collect_sweep",
            "write_sweep",
-           "sweep_table_text"]
+           "sweep_table_text", "row_words"]

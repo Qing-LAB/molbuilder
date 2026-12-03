@@ -596,6 +596,47 @@ stage = "freq"
 template = { es_mode_selection = "explicit", es_explicit_indices = "" }
 said = ["[config.es_explicit_indices]", "no mode indices were entered"]
 
+# A LISTED NUMBER THAT NAMES NO MODE IS DROPPED by the run (`engines/vibration.md`
+# § 4.8), so prep names it and its cost and the Methods paragraph count the
+# modes the list names, of the run's by R2 (`selection.listed_modes`): the held
+# H2 has one mode, and "1, 2, 3" names it alone -- two SCFs at three nodes.
+[[case]]
+name = "a PySCF vibration's probe listing modes the run lacks is counted at prep and in its Methods by the modes it names, the others named"
+engine = "pyscf"
+calculation = "vibration"
+stage = "freq"
+template = { es_mode_selection = "explicit", es_explicit_indices = "1, 2, 3" }
+said = ["2 extra SCFs (2 per mode listed, of the 1 the run reports)", "The probe's list names modes 2 and 3, which this run does not have: it reports 1 mode, numbered 1.  Modes 2 and 3 are left out; the probe runs for mode 1."]
+deck = ["For a user-specified set of 1 mode,"]
+
+# ...and a list naming none of the run's modes is warned at prep -- no
+# per-mode data will come -- and its Methods paragraph says none was computed,
+# never "a set of 0 modes".
+[[case]]
+name = "a PySCF vibration's probe listing only modes the run lacks is warned at prep, and its Methods says no per-mode data were computed"
+engine = "pyscf"
+calculation = "vibration"
+stage = "freq"
+template = { es_mode_selection = "explicit", es_explicit_indices = "2, 3" }
+said = ["The probe's list names modes 2 and 3, which this run does not have: it reports 1 mode, numbered 1.  No per-mode orbital-energy data will be computed.  List mode 1, or switch the selector"]
+said_lacks = ["per mode listed", "set of 0 modes"]
+deck = ["No per-mode electronic-structure data were computed: the list names modes 2 and 3, and the run has 1 mode."]
+deck_lacks = ["set of 0 modes", "Gauss–Hermite nodes"]
+
+# EVERY ATOM HELD, NOTHING MOVES: refused at prep on both engines by one check
+# (`engines/vibration.md` § 3.3, § 5.8), before a run relaxes and stops at its
+# Hessian with no mode to report -- the refusal alone, as on SIESTA: nothing
+# describing the run it refuses (its frozen set, its whole-body motions).
+[[case]]
+name = "a PySCF vibration holding every atom is refused at prep, before a deck exists, saying nothing of the run it refuses"
+engine = "pyscf"
+calculation = "vibration"
+stage = "freq"
+structure = { elements = ["H", "H"], positions = [[5.0, 5.0, 5.0], [5.0, 5.0, 5.741]], cell = [10.0, 10.0, 10.0], regions = { frozen_atoms = [0, 1] } }
+refused = "every atom is held: a vibration needs at least one free atom"
+said_lacks = ["are frozen:", "whole-body motion"]
+made_lacks = ["01_freq/H2_01_freq.py"]
+
 # A duplicated resolution-and-emission pair shipped 2026-08-21 and made every
 # ECP deck a SyntaxError (`keyword argument repeated`) -- which only the
 # compiler sees, and prep's own deck check asks the compiler

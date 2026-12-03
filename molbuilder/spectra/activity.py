@@ -39,14 +39,25 @@ differently.  Every function here keeps the two apart.
 
 TRAVELS in ``mb_vibration.pyz`` beside each call of a SIESTA vibration
 and in ``mb_pyscf.pyz`` beside the PySCF script (`runwrap.members`,
-`engines/vibration.md` § 5.11, part 3), so it imports nothing of molbuilder at
-module level.
+`engines/vibration.md` § 5.11, part 3), so it imports its fellow members two
+ways -- the one reading of a number (`units.finite_number`) and the km/mol
+prefactor's one home (`constants`) -- and nothing else of molbuilder.
 """
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+
+# TWO WAYS, because this module travels beside the job (see the header).
+try:                                        # inside molbuilder
+    from ..units import finite_number
+except ImportError:                         # beside a job, in a bundle
+    from units import finite_number  # type: ignore[no-redef]
+try:                                        # inside molbuilder
+    from ..constants import IR_KM_MOL_PER_D2_A2_AMU
+except ImportError:                         # beside a job, in a bundle
+    from constants import IR_KM_MOL_PER_D2_A2_AMU  # type: ignore[no-redef]
 
 #: THE RULE'S SHARE BY DEFAULT (the rule, above) -- the stored classes'
 #: always, and the verdicts' where the person asks none: this one because it
@@ -258,7 +269,7 @@ def channel_cut(
     real: Sequence[bool],
     *,
     present_floor: float,
-    share: Optional[float],
+    activity_share: Optional[float] = None,
 ) -> ChannelCut:
     """THE ONE DOOR of a channel's verdict -- active or not, per mode, and
     the line it was given by (:class:`ChannelCut`).
@@ -266,11 +277,12 @@ def channel_cut(
     ``values`` is that channel's intensity for every mode, in mode order,
     with ``None`` where it was not computed; ``real`` whether each mode's
     frequency is real; ``present_floor`` the channel's band floor, in its
-    unit (``CHANNEL_PRESENT_FLOOR_*``); ``share`` the share of the strongest
-    the line is -- the person's, or the stored classes'
-    :data:`DEFAULT_ACTIVITY_SHARE`, asked by every caller and read here by the
-    one reader (:func:`read_share`: ``None`` the default), so a script
-    asking the rule directly is held to it as every door is.  With no real
+    unit (``CHANNEL_PRESENT_FLOOR_*``); ``activity_share`` the share of the
+    strongest the line is -- the person's, or the stored classes'
+    :data:`DEFAULT_ACTIVITY_SHARE` -- by the one name every door takes it
+    by, read here by the one reader (:func:`read_share`: unsaid, ``None``,
+    the default), so a script asking the rule directly is held to it as
+    every door is.  With no real
     mode's value computed there is nothing to judge by -- no verdict, no
     line.  A channel whose
     strongest real value (:func:`_strongest_real`) is at or below
@@ -281,7 +293,7 @@ def channel_cut(
     it once and ranks from it (:meth:`ChannelCut.relative`); the classes
     are its verdicts (:func:`classify_modes`) -- so the
     cut a view states and the cut it judged by are one."""
-    share = read_share(share)
+    share = read_share(activity_share)
     strongest = _strongest_real(values, real)
     computed = any(v is not None for v in values)
     if strongest is None:
@@ -317,9 +329,12 @@ def channel_cut(
 
 #: A SHARE IN WORDS -- the one table a share is said by: the Raman step's
 #: share of a mode's zero-point amplitude (`vibration.raman_step_words`) and the
-#: verdict's share of the strongest (:func:`cut_words`).
+#: verdict's share of the strongest (:func:`cut_words`) -- each share the
+#: pages offer or a person types first, a tenth to a ten-thousandth among
+#: them (`engines/vibration.md` § 6.6).
 _SHARE_WORDS = {1.0: "the whole", 0.5: "half", 0.25: "a quarter",
-                1e-3: "a thousandth", 1e-4: "a ten-thousandth"}
+                0.1: "a tenth", 1e-2: "a hundredth", 1e-3: "a thousandth",
+                1e-4: "a ten-thousandth"}
 
 
 def share_words(fraction: float) -> str:
@@ -331,22 +346,24 @@ def share_words(fraction: float) -> str:
 def read_share(raw: Any, *, spell=str) -> float:
     """THE SHARE A PERSON ASKS THE VERDICTS AT -- ``activity_share``, the
     one reader every door that takes it asks (`engines/vibration.md` § 6.6:
-    the load door, a script's infrared and Raman views, the export and the
-    rule's own door, :func:`channel_cut`): absent (``None``),
-    :data:`DEFAULT_ACTIVITY_SHARE`; a number strictly between 0 and 1, as it
-    is; anything else refused by name, saying what a share is
-    (``ValueError``) -- the name as the door's caller wrote it (``spell``:
-    the export's ``--activity-share`` on the command line; ``str``, the
-    name itself, by default)."""
+    the load door, a script's infrared and Raman views and the stored
+    classes at another share, the export and the rule's own door,
+    :func:`channel_cut`): absent (``None``), :data:`DEFAULT_ACTIVITY_SHARE`;
+    one real number strictly between 0 and 1 -- numpy's among them, by the
+    one reading of a number (`units.finite_number`) -- as a float;
+    anything else, a truth value and text among them, refused by name,
+    saying what a share is (``ValueError``) -- the name as the door's caller
+    wrote it (``spell``: the export's ``--activity-share`` on the command
+    line; ``str``, the name itself, by default)."""
     if raw is None:
         return DEFAULT_ACTIVITY_SHARE
-    if (isinstance(raw, bool) or not isinstance(raw, (int, float))
-            or not 0.0 < float(raw) < 1.0):
+    share = finite_number(raw)
+    if share is None or not 0.0 < share < 1.0:
         raise ValueError(
             f"{spell('activity_share')} is a share of the strongest real "
             f"mode's strength, between 0 and 1 -- "
             f"{share_words(DEFAULT_ACTIVITY_SHARE)} by default -- not {raw!r}")
-    return float(raw)
+    return share
 
 
 def value_words(x: float) -> str:
@@ -431,13 +448,13 @@ def channel_cuts(
     raman_values: Sequence[Optional[float]],
     real: Sequence[bool],
     *,
-    share: float,
+    activity_share: Optional[float] = None,
 ) -> Dict[str, ChannelCut]:
     """``{"ir": ..., "raman": ...}`` -- each channel's :func:`channel_cut`
-    at its own band floor (``CHANNEL_PRESENT_FLOOR_*``) and at ``share``, on
-    the values a result's mode rows state: asked by :func:`classify_modes`
-    for the classes and by `derived.channel_bands` for each stored channel's
-    band.
+    at its own band floor (``CHANNEL_PRESENT_FLOOR_*``) and at
+    ``activity_share`` (unsaid, the default), on the values a result's mode
+    rows state: asked by :func:`classify_modes` for the classes and by
+    `derived.channel_bands` for each stored channel's band.
 
     The sequences must be in the same mode order and of the same length;
     the caller holds one list of modes, so a mismatch is a bug worth
@@ -450,11 +467,22 @@ def channel_cuts(
             f"per mode, in mode order")
     return {"ir": channel_cut(ir_values, real,
                               present_floor=CHANNEL_PRESENT_FLOOR_IR_KM_MOL,
-                              share=share),
+                              activity_share=activity_share),
             "raman": channel_cut(
                 raman_values, real,
                 present_floor=CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU,
-                share=share)}
+                activity_share=activity_share)}
+
+
+def marks_and_class(ir_active: Optional[bool],
+                    raman_active: Optional[bool]) -> Dict[str, object]:
+    """One mode's ``{ir_active, raman_active, activity_class}`` -- its two
+    marks and the class they make (:func:`classify_mode`): the shape every
+    mode's verdicts are written and served in -- the stored classes'
+    (:func:`classify_modes`) and the load door's for the marks a page shows
+    (`web/spectra.md` § 2.1)."""
+    return {"ir_active": ir_active, "raman_active": raman_active,
+            "activity_class": classify_mode(ir_active, raman_active)}
 
 
 def classify_modes(
@@ -462,20 +490,16 @@ def classify_modes(
     raman_values: Sequence[Optional[float]],
     real: Sequence[bool],
     *,
-    share: float,
+    activity_share: Optional[float] = None,
 ) -> List[Dict[str, object]]:
     """Per-mode ``{ir_active, raman_active, activity_class}``, ``real``
     whether each mode's frequency is real -- each channel's verdicts at its
-    own floor and at ``share`` (:func:`channel_cuts`)."""
-    cuts = channel_cuts(ir_values, raman_values, real, share=share)
-    return [
-        {
-            "ir_active": i,
-            "raman_active": r,
-            "activity_class": classify_mode(i, r),
-        }
-        for i, r in zip(cuts["ir"].active, cuts["raman"].active)
-    ]
+    own floor and at ``activity_share`` (unsaid, the default;
+    :func:`channel_cuts`), and the class they make (:func:`marks_and_class`)."""
+    cuts = channel_cuts(ir_values, raman_values, real,
+                        activity_share=activity_share)
+    return [marks_and_class(i, r)
+            for i, r in zip(cuts["ir"].active, cuts["raman"].active)]
 
 
 def ir_strength_km_mol(dmu_dq_debye: Sequence[float],
@@ -487,12 +511,7 @@ def ir_strength_km_mol(dmu_dq_debye: Sequence[float],
     ``K |dmu/dQ|^2``, a tumbling molecule's; along a unit ``direction``,
     ``3 K (e . dmu/dQ)^2``, a molecule held in one orientation
     (`science/vibrational-optical-response.md` § 2.3) -- ``K`` the km/mol
-    prefactor's one home (`constants.IR_KM_MOL_PER_D2_A2_AMU`), imported
-    here, two ways, as this module travels."""
-    try:                                    # inside molbuilder
-        from ..constants import IR_KM_MOL_PER_D2_A2_AMU
-    except ImportError:                     # beside a job, in a bundle
-        from constants import IR_KM_MOL_PER_D2_A2_AMU
+    prefactor's one home (`constants.IR_KM_MOL_PER_D2_A2_AMU`)."""
     v = [float(x) for x in dmu_dq_debye]
     if direction is None:
         return IR_KM_MOL_PER_D2_A2_AMU * sum(x * x for x in v)
@@ -502,4 +521,4 @@ def ir_strength_km_mol(dmu_dq_debye: Sequence[float],
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
 #: imports there by their bare names (`runwrap.bundle_members`).
-TRAVELS_WITH = ("molbuilder.constants",)
+TRAVELS_WITH = ("molbuilder.constants", "molbuilder.units")

@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from tests._node_esm import run_node
 
 MODULE = (
@@ -684,7 +686,48 @@ def test_the_entry_resolves_by_the_path_the_page_uses():
         globals_js=BROWSER,
         static_root=static,
     )
-    assert got == ["mount"]
+    assert got == ["mount", "strengthsKnown"]
+
+
+@pytest.mark.parametrize("modes, keys, heights", [
+    ([{"index": 1, "freq": 100.0}, {"index": 2, "freq": 500.0}],
+     ["raman", "ir"], False),
+    ([{"index": 1, "freq": -50.0, "imaginary": True,
+       "values": {"raman": 9.0}}, {"index": 2, "freq": 500.0}],
+     ["raman", "ir"], False),
+    ([{"index": 1, "freq": 100.0, "values": {"ir": 0.0}},
+      {"index": 2, "freq": 500.0}], ["raman", "ir"], True),
+    ([{"index": 1, "freq": 100.0, "values": {"activity": 4.0}}],
+     ["raman", "ir"], False),
+], ids=["no value anywhere", "an imaginary mode's value alone",
+        "a real mode's zero", "a value under a lane not declared"])
+def test_the_picture_a_list_makes_is_the_one_exported_rule(
+        modes, keys, heights):
+    """§ 6.2, § 6.4 — which picture a list makes is the chart's one rule,
+    exported for a page to name its picture by (`strengthsKnown`, § 4):
+    heights where a REAL mode carries a value, zero included, in a lane the
+    chart declared; mode positions otherwise -- an imaginary mode's value
+    never makes one.  And the chart draws by the same rule: the positions
+    picture -- one lane, no height numbers -- exactly where the rule says
+    none.  THE SILENT FAILURE: the rule a page names its picture by and the
+    picture the chart draws two answers -- the heading the spectra viewer
+    writes by it is asserted over real runs' files in
+    `test_spectra_no_spectrum_sentence_e2e.py`."""
+    static = Path(__file__).resolve().parents[2] / "molbuilder" / "web" / "static"
+    program = (
+        'const m = await import("/static/lib/spectrumchart/index.js");\n'
+        f"const MODES = {json.dumps(modes)};\n"
+        f"const KEYS = {json.dumps(keys)};\n"
+        "const host = globalThis.__host();\n"
+        "const chart = await m.mount(host, { channels: KEYS.map((key, i) =>\n"
+        "  ({ key, label: key, unit: '', direction: i ? 'down' : 'up' })) });\n"
+        "chart.setModes(MODES);\n"
+        "const react = __calls.filter(c => c.call === 'react').pop();\n"
+        "console.log(JSON.stringify({ rule: m.strengthsKnown(MODES, KEYS),\n"
+        "  numbered: react.layout.yaxis.showticklabels !== false }));"
+    )
+    got = run_node([], program, globals_js=BROWSER, static_root=static)
+    assert got == {"rule": heights, "numbered": heights}, got
 
 
 # --- the hover indicator: the band, made visible -----------------------------

@@ -41,7 +41,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple
 from ..calcdirs import RunPlace
 from ..constants import BOLTZMANN_EV_K, CONDUCTANCE_QUANTUM_S
 from ..persist import FileRefused, json_safe
-from ..runpoints import FAILED, NOT_RUN
+from ..runpoints import FAILED, NOT_ENDED, NOT_RUN
 from ..identity import COMPUTES_PRODUCT
 from ..task import LOW_BIAS_APPROXIMATION, SELF_CONSISTENT, SINGLE_BIAS
 from ..units import volts_words
@@ -992,10 +992,14 @@ def not_transport(calc) -> Optional[str]:
     door -- it is another kind -- or ``None``: the one sentence the
     transport routes refuse with (an export is picked by the kind table,
     `kind_table.export_of`)."""
+    from ..kind_table import kind
     if calc.task.calculation == "transport":
         return None
-    return (f"{Path(calc.base).name} is a {calc.task.calculation} "
-            f"calculation, not a transport one")
+    # EACH KIND NAMED AS A SENTENCE NAMES IT, its article with it
+    # (`kind_table.CalculationKind.with_article`).
+    return (f"{Path(calc.base).name} is "
+            f"{kind(calc.task.calculation).with_article}, not "
+            f"{kind('transport').with_article}")
 
 
 def collect_record(calc, *, partial: bool = False) -> Dict:
@@ -1803,7 +1807,7 @@ def iv_table_text(record: Dict) -> str:
     `frame_average.summary_lines`)."""
     lines = [f"transport record — {record['label']}: "
              f"{len(record['points'])} point(s)"
-             + (f", {len(record['pending'])} not ended"
+             + (f", {len(record['pending'])} {NOT_ENDED}"
                 if record.get("pending") else "")
              + (f", {len(record['not_run'])} {NOT_RUN}"
                 if record.get("not_run") else "")
@@ -1824,7 +1828,7 @@ def iv_table_text(record: Dict) -> str:
             + "  "
             + (f"{i:>12.4e}" if i is not None else f"{'--':>12}")
             + "  " + printed_said(p))
-    for what, said in (("pending", "not ended"), ("not_run", NOT_RUN),
+    for what, said in (("pending", NOT_ENDED), ("not_run", NOT_RUN),
                        ("failed", FAILED)):
         for p in record.get(what, ()):
             lines.append(f"  {_frame(p.get('frame')):>8}  {p['bias_v']:>8.3f}  "

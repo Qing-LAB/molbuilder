@@ -2,8 +2,8 @@
   "schema_version": 18,
   "engine": "siesta",
   "engine_version": "5.4.2",
-  "molbuilder_version": "2.93.0",
-  "timestamp": "2026-12-01T05:39:46Z",
+  "molbuilder_version": "2.94.2",
+  "timestamp": "2026-12-03T04:00:24Z",
   "n_atoms_total": 3,
   "free_atom_idxs": [
     0,
@@ -694,7 +694,7 @@
     "stage": "freq",
     "deck": {
       "name": "CO2_01_freq.fdf",
-      "sha256": "53b3c628df9cd11823a6eb1be9b4d713a53f124dbc763f876d3af99aa1b29b35",
+      "sha256": "aab08d8e47dd1062ec499121487c0095d98b2409a344938f655e16b4d100e9cc",
       "keywords": {
         "SystemName": "CO2",
         "SystemLabel": "CO2",
@@ -760,12 +760,12 @@
       ]
     }
   },
-  "methods_text": "## Methods\n\nHarmonic force constants were obtained by central finite differences of the analytic forces (SIESTA 5.4.2): each of the 2 free atoms was displaced by ±0.04 Bohr along x, y and z (`MD.TypeOfRun FC`). 1 atom(s) were held fixed and no force constant was taken with respect to them -- partial Hessian vibrational analysis [Head1997, LiJensen2002], the block taken from the forces of the full system [Besley2008]. The resulting partial Hessian was mass-weighted with isotope-averaged masses and diagonalised. The 2 whole-body motion(s) the held geometry permits were projected out before diagonalisation [Ghysels2008]. Hirshfeld [Hirshfeld1977] and Voronoi [FonsecaGuerra2004] atomic charges were recorded at every displacement, from which the free atoms' infrared is derived. Raman strengths are derived on request, at a laser the reader names, from SIESTA's optical calculation (independent states, no local field) at ±δQ along each picked mode, pushed by the force-constant displacement.\n",
+  "methods_text": "## Methods\n\nHarmonic force constants were obtained by central finite differences of the analytic forces (SIESTA 5.4.2): each of the 2 free atoms was displaced by ±0.04 Bohr along x, y and z (`MD.TypeOfRun FC`). 1 atom(s) were held fixed and no force constant was taken with respect to them -- partial Hessian vibrational analysis [Head1997, LiJensen2002], the block taken from the forces of the full system [Besley2008]. The resulting partial Hessian was mass-weighted with isotope-averaged masses and diagonalised. The 2 whole-body motion(s) the held geometry permits were projected out before diagonalisation [Ghysels2007]. Hirshfeld [Hirshfeld1977] and Voronoi [FonsecaGuerra2004] atomic charges were recorded at every displacement, from which the free atoms' infrared is derived. Raman strengths are derived on request, at a laser the reader names, from SIESTA's optical calculation (independent states, no local field) at ±δQ along each picked mode, pushed by the force-constant displacement.\n",
   "bibliography_keys": [
     "Head1997",
     "LiJensen2002",
     "Besley2008",
-    "Ghysels2008",
+    "Ghysels2007",
     "Hirshfeld1977",
     "FonsecaGuerra2004"
   ],
@@ -805,7 +805,7 @@
     "n_modes": 4,
     "n_imag_excluded": 0,
     "n_rigid_removed": 2,
-    "note": "The harmonic VIBRATIONAL contributions of the free atoms at this temperature -- ZPE, U_vib, S_vib and F_vib = ZPE + U_vib - T*S_vib -- the headline and the grid alike, because this route hands in the force constants alone and carries no electronic energy.  Good for the zero-point and vibrational free-energy correction of one structure against another computed the same way; not the free energy of the system: no translation or rotation is added and no pressure enters.  Modes below about 100 cm-1 are anharmonic in practice and carry most of S_vib, so the entropy is the least reliable number; the whole-body motions of the free atoms were removed before diagonalising",
+    "note": "The harmonic VIBRATIONAL contributions of the free atoms at this temperature -- ZPE, U_vib, S_vib and F_vib = ZPE + U_vib - T*S_vib -- the headline and the grid alike, because this route hands in the force constants alone and carries no electronic energy.  Good for the zero-point and vibrational free-energy correction of one structure against another computed the same way; not the free energy of the system: no translation or rotation is added and no pressure enters.  Modes below about 100 cm⁻¹ -- torsions, hindered rotations, an adsorbate's frustrated translations and rotations -- are anharmonic in practice and carry most of S_vib, so the entropy is the least reliable number; the whole-body motions of the free atoms were removed before diagonalising",
     "grid": {
       "temperatures_K": [
         50.0,
@@ -1279,7 +1279,7 @@
   },
   "optical": {
     "data_file": "CO2.optical.nc",
-    "data_sha256": "3db6ad65eba8e3bbdd90d5a1939f137d98030d4f53090a19cf0c2150ca58792d",
+    "data_sha256": "a228752c2d269a6ce1a24ea70091b586436e612258ea9132f3ff7f595ca63593",
     "direction": [
       0.0,
       0.0,

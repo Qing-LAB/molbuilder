@@ -378,9 +378,9 @@ def emit_vibration_record(payload: Mapping[str, Any]) -> str:
     thermochemistry's, from the template), ``already_relaxed`` (the
     person's statement, as made), ``masses_amu`` (every atom's mass in the
     deck's order, stated by `prep`, I3) and ``raman`` (*Raman for*, as the
-    optical phase applies it -- ``None`` with Compute Raman off, v5 -- and
-    its Raman step, ``step_rule`` and ``zero_point_fraction``, v7), and the
-    structure's ``title``, ``identity`` columns and notes (``info``, v6).  Written by the framework
+    optical phase applies it -- ``None`` with Compute Raman off -- and its
+    Raman step, ``step_rule`` and ``zero_point_fraction``), and the
+    structure's ``title``, ``identity`` columns and notes (``info``).  Written by the framework
     from :attr:`DeckSpec.vibration`; read back by
     `deck_record.extract_vibration_record`, beside the job as on the host."""
     return _json_block(BLOCK_VIBRATION, "molbuilder-vibration/v7",

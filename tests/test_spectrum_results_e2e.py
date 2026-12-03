@@ -8,15 +8,18 @@ of :data:`_PYSCF` or :data:`_SIESTA` -- a run's own file once it ended, and,
 while it went, the version of it kept as the run wrote it
 (`RealRun.versions`).
 
-The reader's refusals of a file edited by hand are not asked (`process/
-testing.md` § 3b, § 6): the one rule shown is a file of another version --
-the result, its data file and the optical calls' file -- what the writer
-wrote with its version set
-(:func:`test_a_file_of_another_version_is_refused_by_that_version`).  What the
-rest of `engines/vibration.md` § 6.7 refuses is asked from the other side: what
-the writers write is what those rules call correct.  WHAT NO RUN WRITES GOES
-UNSEEN HERE: those refusals themselves; modes with no geometry, which the load
-door would serve without their shares.
+The reader's refusals of a file edited by hand are asked of two rules
+alone (`process/testing.md` § 3b, § 6): a file of another version -- the
+result, its data file and the optical calls' file -- what the writer wrote
+with its version set
+(:func:`test_a_file_of_another_version_is_refused_by_that_version`); and a
+probed mode's stored average its own node energies contradict, the run's
+file edited at one number, since no writer states one
+(:func:`test_a_stored_probe_average_its_node_energies_contradict_is_refused`).
+What the rest of `engines/vibration.md` § 6.7 refuses is asked from the
+other side: what the writers write is what those rules call correct.  WHAT
+NO RUN WRITES GOES UNSEEN HERE: those refusals themselves; modes with no
+geometry, which the load door would serve without their shares.
 
 What the runs' science says -- frequencies, intensities against their windows,
 the bends' degeneracy, the thermochemistry -- is `test_vibration_e2e.py`'s and
@@ -330,18 +333,24 @@ class _EveryState:
 
     def test_the_load_door_serves_it_and_adds_what_only_it_can(
             self, state, web_client, monkeypatch):
-        """`web/spectra.md` § 6, `engines/vibration.md` § 6.6: `POST
-        /api/spectra/load` answers the file's own fields unchanged -- a `null`
-        a `null` -- at every state of a run, and adds, never into the file,
-        each mode's element shares where the file states a geometry, and the
-        frame set's readout -- the motion toolkit's, on the file's own modes
-        -- the mode bound to the thermal chain at the temperature its
-        thermochemistry states, the state said back as the dialog holds it;
-        no temperature stated, or no geometry yet, none.  THE SILENT FAILURE: the viewer
-        drawing what the file does not state, or a computed field leaking into
-        the format, which the writer would then write as if the schema declared
-        it."""
+        """`web/spectra.md` § 2, § 2.1, § 6, `engines/vibration.md` § 6.6:
+        `POST /api/spectra/load` answers the file's own fields unchanged -- a
+        `null` a `null` -- at every state of a run, but each mode's marks and
+        class, served as the page shows them: a view's mark where one is
+        shown (a held result's infrared, by default), else the mode's own --
+        the file's, its stored marks the default share's, none asked here --
+        and the class the two make by the one rule.  It adds, never into the
+        file, each mode's element shares where the file states a geometry,
+        and the frame set's readout -- the motion toolkit's, on the file's
+        own modes -- the mode bound to the thermal chain at the temperature
+        its thermochemistry states, the state said back as the dialog holds
+        it; no temperature stated, or no geometry yet, none.  THE SILENT
+        FAILURE: the viewer drawing what the file does not state, a cell's
+        mark and the rug's colour beside it from two different verdicts, or
+        a computed field leaking into the format, which the writer would
+        then write as if the schema declared it."""
         from molbuilder.postprocess import vibration
+        from molbuilder.spectra.activity import marks_and_class
         from molbuilder.vibration_frames import readout
         path, states = state
         d = _read(path)
@@ -357,9 +366,20 @@ class _EveryState:
             assert "frameset_state" not in served
         else:
             assert served["frameset_state"] == {"temperature_k": kelvin}
+        # THE VIEW SHOWN FOR EACH MARK, where one is (`web/spectra.md` § 2.1).
+        views = {"ir_active": served.get("infrared"),
+                 "raman_active": served.get("raman")}
+        marks = ("ir_active", "raman_active", "activity_class")
         assert len(served["modes"]) == len(d["modes"])
         for row, mode in zip(d["modes"], served["modes"]):
-            assert {k: mode[k] for k in row} == row
+            own = {k: value for k, value in row.items() if k not in marks}
+            assert {k: mode[k] for k in own} == own
+            shown = {key: row[key] if view is None else next(
+                         (m[key] for m in view["modes"]
+                          if m["index_1based"] == row["index_1based"]), None)
+                     for key, view in views.items()}
+            assert {k: mode[k] for k in marks} == marks_and_class(**shown), \
+                row["index_1based"]
             assert "motion_share_by_element" not in row
             assert "motion_share_by_element" in mode
             if kelvin is None or v is None:
@@ -797,13 +817,20 @@ def test_remembered_settings_show_in_their_controls(real_water_vibration, page,
     than a tenth of the strongest, and the table's CSV the same marks under
     `raman_active_share_0.1`; after the reload the box holds the tenth and
     the cells their marks, and cleared, shows the default greyed again.
+    And the page applies no rule of its own (§ 2.1; the user, 2026-12-02:
+    "Server decides"): a share of 1.5 typed and *Update* is the server's
+    refusal on the bar's line, in its words, the box named by its label as
+    the page shows it, the cells as they were.  The
+    water was probed at no mode (*Mode selection* `skip`): the probe's
+    columns are not shown, nor its `has_es` in the CSV (§ 3).
 
     THE SILENT FAILURE: the animation running at its remembered speed and
     size under readouts saying 1.0x and 0.15 Å; a PySCF number whose
     channel's mark is false read as active, or rounded away beside it; a
     share typed and lost on reload, or the marks drawn at the default under
     a box saying the tenth; an empty box greyed with nothing, or a share
-    typed before, after a reload."""
+    typed before, after a reload; the page refusing a share in words of its
+    own; five empty probe columns on a run that asked no probe."""
     import csv
     import io
     from playwright.sync_api import expect
@@ -833,6 +860,21 @@ def test_remembered_settings_show_in_their_controls(real_water_vibration, page,
     with spectrum_opened(page, real_water_vibration, monkeypatch.setenv):
         expect(page.locator("#activity-share")).to_have_attribute(
             "placeholder", "0.0001", timeout=WAIT_MS)
+        page.fill("#activity-share", "1.5")
+        page.click("#view-update")
+        # THE DOOR'S REFUSAL AS THE PAGE DRAWS IT, its dash a dash
+        # (`activity.read_share`; `ui-contract.md` § 12.1), the box named
+        # by its label on the page as served (`web/spectra.md` § 2.1).
+        from molbuilder.spectra.activity import read_share
+        from support.pages import label_of
+        share_box = label_of(web_client.get("/partials/spectra-inspector")
+                             .get_data(as_text=True), "activity-share")
+        with pytest.raises(ValueError) as refused:
+            read_share(1.5, spell=lambda name: f"the {share_box} box")
+        expect(page.locator("#view-status")).to_contain_text(
+            str(refused.value).replace(" -- ", " \u2014 "), timeout=WAIT_MS)
+        expect(page.locator("#modes-table th[data-col='homo_eq_ev']")
+               ).to_be_hidden()
         page.fill("#activity-share", "0.1")
         with page.expect_response(kept, timeout=WAIT_MS):
             page.click("#view-update")
@@ -844,6 +886,7 @@ def test_remembered_settings_show_in_their_controls(real_water_vibration, page,
         assert {int(r["index_1based"]): r.get("raman_active_share_0.1")
                 for r in table} == {
             k: ("false" if k in inactive else "true") for k in raman}
+        assert "has_es" not in table.fieldnames, table.fieldnames
         ends = [float(s.get_attribute("max")) for s in (speed, size)]
         with page.expect_response(kept, timeout=WAIT_MS):
             for slider in (speed, size):
@@ -1115,6 +1158,11 @@ def test_an_older_file_reads_with_no_force_constants_and_isotopes_refused(
                         "force_xyz"} & set(ds["modes"].variables)
             assert not {"polarizability_ang3", "field_xyz"} & set(
                 ds["equilibrium"].variables)
+        # ...HANDED BACK AS WRITTEN, its keys its version's
+        # (`model/datafiles.md` § 9.0.7): no force constants stated.
+        stated = datafile.read_spectra_data(path)
+        assert stated["schema_version"] == version
+        assert "hessian_eh_per_bohr2" not in stated, sorted(stated)
     got = read_vibration_result(path)
     assert got.schema_version == SCHEMA_VERSION
     assert got.hessian_eh_per_bohr2 is None
@@ -1185,9 +1233,10 @@ def test_a_file_before_the_raman_step_reads_under_the_force_constant_step(
         written = on_label_at(final.parent, ROLE_OPTICAL)
         older = {**optical_data.read_optical_data(written),
                  "engine": payload["engine"]}
-        older["settings"] = {k: v for k, v in older["settings"].items()
-                             if k != "step"}
+        # THE WRITER'S STEP EMPTIED -- its rule's attribute and its
+        # fraction's table -- as 2.91.0's writer had neither.
         monkeypatch.setattr(optical_data, "DATA_SCHEMA", version)
+        monkeypatch.setattr(optical_data, "step_attrs", lambda step: {})
         monkeypatch.setattr(optical_data, "RAMAN_STEP_VARS", ())
         path = home / written.name
         optical_data.write_optical_data(older, path)
@@ -1300,7 +1349,7 @@ def test_an_imaginary_mode_stays_negative_and_has_no_amplitude(
 
 
 # --------------------------------------------------------------------- #
-#  The probe (K2674-4)                                                   #
+#  The probe (`engines/vibration.md` § 6.11, part 4)                    #
 # --------------------------------------------------------------------- #
 
 
@@ -1397,9 +1446,9 @@ def test_the_load_door_serves_each_probed_modes_view(
     """`engines/vibration.md` § 6.11, part 4 and part 9, item 5;
     `web/spectra.md` § 3.1: the load door serves each probed mode's probe --
     the record's values and the views across the nodes -- as
-    `postprocess.vibration`'s mode answers them -- each bond's straight-line
-    stretch at the outer nodes among them -- and a mode the run did not probe
-    none; the page draws them and computes nothing.  THE SILENT FAILURE: a page
+    `postprocess.vibration`'s mode answers them, the bond line in what it
+    says -- and a mode the run did not probe none; the page draws them and
+    computes nothing.  THE SILENT FAILURE: a page
     deriving a coupling the server never served, or a view of another
     mode's."""
     from molbuilder.postprocess import vibration
@@ -1418,13 +1467,7 @@ def test_the_load_door_serves_each_probed_modes_view(
             assert view[key] == list(getattr(probe, key)), key
         assert view["harmonicity"] == probe.harmonicity
         assert view["largest_move_ang"] == probe.largest_move_ang
-        # EACH BOND'S STRAIGHT-LINE STRETCH AT THE OUTER NODES, the probe's
-        # (`engines/vibration.md` § 6.11, part 4), one per bond of the bonds
-        # served.
-        assert view["outer_straight_line_stretch_ang"] == \
-            probe.outer_straight_line_stretch_ang
-        assert len(view["outer_straight_line_stretch_ang"]) == len(
-            served["bonds"])
+        assert view["said"] == list(probe.said)
         assert view["temperature_k"] == 300.0
 
 
@@ -1648,13 +1691,21 @@ def test_write_frame_set_asks_the_state_and_writes_it(
         # the rule chosen (`engines/vibration-frames.md` § 4.1).
         expect(note).to_contain_text("The straight-line move of mode 1 ")
         # n QUANTA: its number, no temperature; the note follows it; a
-        # number that is none said in the field's words.
+        # number that is none said in the doors' words, in the note, and
+        # Next held on it (`web/spectra.md` § 4.3; the user, 2026-12-02:
+        # "Server decides").
         dialog.locator("[data-role='state']").select_option("quanta")
         expect(field("quanta")).to_be_visible()
         expect(field("temperature")).to_be_hidden()
+        # ITS BOX NAMED BY ITS LABEL as the dialog shows it (§ 4.3, § 3.3:
+        # a sentence that names a box names it by its label on the page).
         dialog.locator("[data-role='quanta']").fill("2.5")
-        expect(dialog.locator("[data-role='error']")).to_have_text(
-            "the quanta are a whole number, 0 or more")
+        label = field("quanta").locator("span").first.inner_text()
+        refused = (f"the {label} box is a whole number, 0 or more; 2.5 is "
+                   f"not one")
+        expect(note).to_have_text(refused, timeout=60000)
+        dialog.locator("[data-action='confirm']").click()
+        expect(dialog.locator("[data-role='error']")).to_have_text(refused)
         dialog.locator("[data-role='quanta']").fill("2")
         expect(note).to_contain_text("2 quanta exactly", timeout=60000)
         # ONE QUANTUM, its noun singular.

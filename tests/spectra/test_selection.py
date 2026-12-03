@@ -10,7 +10,7 @@ read (`test_methods.py`, the end-to-end probe run).
 
 from __future__ import annotations
 
-from molbuilder.spectra import select_modes
+from molbuilder.spectra.selection import select_modes
 
 #: Six modes' frequencies, cm⁻¹, in mode order.
 FREQS = [412.3, 745.0, 1023.4, 1612.0, 2956.0, 3656.0]

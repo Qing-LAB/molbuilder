@@ -56,6 +56,7 @@ from ..runfiles import (CHANNEL_UNPOLARIZED, ROLE_TBT_DIGEST,
 #: The unpolarized channel's tag, which the variables' sources name.
 _TBT = TBT_CHANNEL_TAGS[CHANNEL_UNPOLARIZED]
 from ..engine_table import engine as _engine
+from ..frameset import FEWEST_FRAMES
 from ..kind_table import kind as _kind
 from ..persist import FileRefused
 from ..units import volts_words
@@ -785,7 +786,7 @@ def data_file_bytes(calc, record: Dict, *,
     # EVERY POINT STATES WHETHER IT IS DONE: 0 until its transmission says 1.
     values["done"][...] = 0
     values["frame"][:] = np.arange(n_frames)
-    if n_frames > 1:
+    if n_frames >= FEWEST_FRAMES:
         for f in range(n_frames):
             values["frame_token"][f] = frame_token(f)
     values["bias_v"][:] = biases
@@ -1058,14 +1059,15 @@ def _write_groups(ds, dims: Dict[str, Any], variables: Sequence[Var],
         "named as its folders are"))
     # A FRAME SET'S POINTS ARE GROUPED BY FRAME, each frame's group named as
     # its folder is and saying what it holds.
-    if n_frames > 1:
+    if n_frames >= FEWEST_FRAMES:
         for f in range(n_frames):
             write_group(points.createGroup(frame_token(f)), {}, (), {},
                         title=f"the points of frame {frame_token(f)}")
     for f in range(n_frames):
         for b, volts in enumerate(biases):
-            pt = Point(frame=f if n_frames > 1 else None, volts=volts,
-                       of=n_frames if n_frames > 1 else None)
+            pt = Point(frame=f if n_frames >= FEWEST_FRAMES else None,
+                       volts=volts,
+                       of=n_frames if n_frames >= FEWEST_FRAMES else None)
             said = pt.words()
             # NAMED AS ITS FOLDERS ARE: the point's own path (`Point.rel`).
             g = points.createGroup(pt.rel)

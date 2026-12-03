@@ -216,7 +216,8 @@ Six of the eight presenters are simple, but two — **trajectory** and
   ([`results.md`](?doc=web/results.md) § 2.5);
 - **fc-sweep** likewise: for a `<label>.fc-sweep.json` it asks
   `/api/spectra/sweep`, which reads the record through its reader, and draws
-  the stages' and modes' tables, once — a record of another version is that
+  the stages' and modes' tables, once, each stage without a result in the
+  words the route serves beside it — a record of another version is that
   reader's refusal, shown in its words (bench-summary, transport and
   fc-sweep build their elements through one shared helper, `lib/dom.js`);
 - **source** (plain text) and **markdown** are small and self-contained.

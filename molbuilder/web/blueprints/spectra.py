@@ -1,4 +1,5 @@
-"""Spectra blueprint -- the page and the ARTIFACT reader.
+"""Spectra blueprint -- the Spectrum tab's page and the vibration result's
+doors (`web/spectra.md` § 6).
 
 Routes:
 
@@ -11,10 +12,11 @@ Routes:
     GET  /api/spectra/sweep             a SIESTA vibration's displacement
                                         sweep, read through its reader
 
-The tab's compute half renders the CATALOGUE's vibration form (``GET /api/build/schema/pyscf?calculation=
-vibration``, build.py) and hands the description to Task setup
-(``POST /api/task-setup/handover``); the deck is written by ``prep``
-on the machine that runs it (docs/execution/script-preparation.md).
+The tab's describe half draws the CATALOGUE's vibration form in its parts
+(the build blueprint's schema routes, `web/spectra.md` § 5) and hands the
+description to Task setup (``POST /api/task-setup/handover``); the deck is
+written by ``prep`` on the machine that runs it
+(docs/execution/script-preparation.md).
 
 Response shapes mirror Build's: every endpoint returns
 ``{"ok": True, ...}`` on success or ``{"ok": False, "error":
@@ -58,9 +60,9 @@ def spectrum_calculation_page():
     """Render the Spectrum calculation tab.
 
     Heavy lifting is done by API routes elsewhere; this just hands
-    back the template.  On load the tab's JS renders the CATALOGUE's
-    vibration form (``/api/build/schema/pyscf?calculation=vibration``,
-    build.py) through the shared form renderer.
+    back the template.  On load the tab's JS draws the CATALOGUE's
+    vibration form in its parts (the build blueprint's schema routes,
+    `web/spectra.md` § 5) through the shared form renderer.
     """
     return render_template("spectra.html")
 
@@ -76,8 +78,10 @@ def _page_constants():
     load rather than copied into the browser (`architecture.md` § 3; user,
     2026-09-27: one source per fact).  Named by what each converts.  And
     each engine as a person reads its name, from the engine table, which the
-    run summary's Engine row says a result's engine by; and the share the
-    marks are taken at when none is asked, from its one constant."""
+    run summary's Engine row says a result's engine by; the share the
+    marks are taken at when none is asked, from its one constant; and the
+    frame counts the doors offer and the frame-set dialog's boxes by their
+    labels (:data:`FRAMESET_BOXES`), which the dialog draws."""
     from molbuilder import constants as C
     from molbuilder.engine_table import engine, engines
     from molbuilder.spectra.activity import DEFAULT_ACTIVITY_SHARE
@@ -91,30 +95,73 @@ def _page_constants():
         # the frame counts the doors offer, the default first
         # (`vibration.OFFERED_NODES`, `web/spectra.md` § 4.3)
         "frameset_nodes": list(OFFERED_NODES),
+        # the frame-set dialog's boxes by their labels, which the dialog
+        # draws and the routes' refusals name them by (`FRAMESET_BOXES`)
+        "frameset_boxes": dict(FRAMESET_BOXES),
         # the share the marks are taken at when none is asked, which the
         # share's empty box shows greyed (`web/spectra.md` § 2.1)
         "default_activity_share": DEFAULT_ACTIVITY_SHARE,
     }
 
 
-def _temperature_k(body):
+#: THE ANIMATION'S TEMPERATURE BOX BY ITS LABEL (`web/spectra.md` § 4.1),
+#: ``…`` where the box sits among the words, as an export ask's ``box``
+#: (`kind_table.ExportAsk`): the words the Results tab's partial labels it
+#: with (`results.partial_spectra_inspector`) and the load route names its
+#: ask by (:func:`_as_the_page_names_it`).
+TEMPERATURE_BOX = "Temperature … K"
+
+
+#: THE FRAME-SET DIALOG'S BOXES BY THEIR LABELS (`web/spectra.md` § 4.3),
+#: each by the argument the doors take its value as
+#: (`vibration_frames.STATE_ASK_KEYS`): served with the page's constants
+#: (``frameset_boxes``), which the dialog draws its labels from, and the
+#: words the routes' refusals of the dialog's state name each box by
+#: (:func:`_as_the_dialog_names_it`).
+FRAMESET_BOXES = {"temperature_k": "Temperature (K)", "quanta": "Quanta n"}
+
+
+def _as_the_dialog_names_it():
+    """HOW THE PAGE NAMES THE FRAME-SET DIALOG'S STATE, in what the load
+    route and the write route refuse of it (`web/spectra.md` § 4.3): each
+    box by its label (:data:`FRAMESET_BOXES`), as the bar's boxes are named
+    (`results.as_the_page_names_it`); an argument the dialog has no box for
+    as the request names it."""
+    from .results import as_the_page_names_it
+    return as_the_page_names_it((), boxes=FRAMESET_BOXES)
+
+
+def _as_the_page_names_it():
+    """HOW THE PAGE NAMES WHAT THE LOAD ROUTE IS ASKED, in what it refuses
+    (`web/spectra.md` § 2.1): each box by its label, as the export route
+    names its asks (`results.as_the_page_names_it`) -- the bar's laser,
+    width and share by their export asks' rows, the animation's temperature
+    by :data:`TEMPERATURE_BOX`."""
+    from molbuilder.kind_table import export_asks
+    from .results import as_the_page_names_it
+    return as_the_page_names_it(export_asks(),
+                                boxes={"temperature_k": TEMPERATURE_BOX})
+
+
+def _temperature_k(body, spell=str):
     """The temperature the tab's animation asks its thermal spreads at --
     ``temperature_k`` in the JSON body, as a float, ``None`` when the
     request names none; a value that is not one is refused with the reason
     (a 400, `web-api.md` § 2), by the rule every door shares
-    (`oscillator.checked_temperature_k`)."""
+    (`oscillator.checked_temperature_k`), the box named as ``spell`` says."""
     raw = (body or {}).get("temperature_k")
     if raw is None or raw == "":
         return None
     from molbuilder.oscillator import checked_temperature_k
-    return checked_temperature_k(raw)
+    return checked_temperature_k(raw, spell=spell)
 
 
 def _vibration_of(results, path):
     """THE RESULT'S MODES AS A SCRIPT HAS THEM, built once per load
     (`SpectraResults.vibration`, its bonds by the vibration's bond rule) --
-    what the frame-set readout, the probes and the bonds the load door
-    serves are views of; ``None`` before the result holds a geometry
+    what the frame-set readout, the probes, the element shares and the line
+    under the mode box are views of; ``None`` before the result holds a
+    geometry
     (``atoms_weighted``, what its `vibration` is refused on), never a caught
     refusal."""
     if results.atoms_weighted() is None:
@@ -160,6 +207,62 @@ def _view_asked(body, key: str, read_ask) -> Optional[Dict[str, Any]]:
     return read_ask(raw)
 
 
+#: BEYOND THIS DISTANCE A NEAREST NEIGHBOUR IS NO BOND -- the line under the
+#: mode box says *nearest contact* instead, since calling it a bond would be
+#: a claim rather than a label (`web/spectra.md` § 4.2): generous on
+#: purpose, to cover the long ones molbuilder builds, Au–Au at 2.88 Å and
+#: Au–S near 2.4 Å; it decides one word, not chemistry.
+BOND_LIKE_ANG = 3.0
+
+
+def _swing_of(m, row) -> Dict[str, Any]:
+    """WHAT THE LINE UNDER THE MODE BOX SAYS OF A MODE'S SIZE
+    (`web/spectra.md` § 4.2), the page multiplying by the amplitude it
+    draws and setting the move against the neighbour's distance: how far
+    the atom that moves most moves per unit of each pairing's
+    amplitude -- ``largest_move_per_q``, Å per amu^1/2.Å, on the canonical
+    rows, and ``largest_move_per_display``, Å per Å of the size slider, on
+    the display rows the page animates (``row``'s ``eigenvector_display``),
+    each by the one meaning of the largest move (`vibration.largest_move`)
+    -- and that atom's nearest neighbour in the result's structure
+    (`vibration.most_moving_atom`): ``nearest_neighbour_ang`` and
+    ``nearest_word``, *bond* within :data:`BOND_LIKE_ANG`, else *nearest
+    contact*; ``None`` for a structure of one atom in no repeating box.
+    Along each axis the result's engine repeats -- the axes and the box its
+    vibration states (``engine_axis_kinds``, ``engine_cell_ang``), the
+    bond rule's own reading (`chemistry.bonds_of`) -- an atom is taken at
+    its nearest image (`cell.nearest_image`), and the atom's own copies one
+    lattice step away count too (`cell.image_shifts`, the identity left
+    out): the one image rule.  ``m`` the mode (`vibration.Mode`)."""
+    import numpy as np
+    from molbuilder.cell import image_shifts, nearest_image
+    from molbuilder.vibration import largest_move, most_moving_atom
+    rows = m.eigenvector_canonical_per_amu12
+    atom = m.free_atom_idxs[most_moving_atom(rows)]
+    positions = np.asarray(m.positions_ang, dtype=float)
+    v = m.vibration
+    axes = [i for i, kind in enumerate(v.engine_axis_kinds or ())
+            if kind != "isolated"]
+    apart = positions - positions[atom]
+    if axes:
+        apart = nearest_image(apart, v.engine_cell_ang, axes)
+    distance = np.linalg.norm(apart, axis=1)
+    # ITS OWN COPIES, where a box repeats: the shortest lattice step of the
+    # one image rule's shell; none in free space.
+    steps = np.linalg.norm(image_shifts(v.engine_cell_ang, axes), axis=1) \
+        if axes else np.zeros(0)
+    distance[atom] = steps[steps > 0.0].min() if np.any(steps > 0.0) \
+        else np.inf
+    near = float(distance.min()) if np.isfinite(distance.min()) else None
+    return {"largest_move_per_q": largest_move(rows),
+            "largest_move_per_display": largest_move(
+                row["eigenvector_display"]),
+            "nearest_neighbour_ang": near,
+            "nearest_word": (None if near is None
+                             else "bond" if near <= BOND_LIKE_ANG
+                             else "nearest contact")}
+
+
 def _loaded(results, run: Optional[Dict[str, Any]] = None,
             temperature_k: Optional[float] = None,
             infrared: Optional[Dict[str, Any]] = None,
@@ -179,8 +282,9 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     asked, else at the record's temperature, ``results.frameset_state``
     the state said back; the tab holds no constant and derives nothing.
     ``vibration`` the result's modes the load built once
-    (:func:`_vibration_of`) -- each probed mode's probe and the bonds a mode
-    can move (`engines/vibration.md` § 5.10 ①) are its views.
+    (:func:`_vibration_of`) -- each probed mode's probe, the element shares
+    and what the line under the mode box says of each mode (:func:`_swing_of`)
+    are its views.
 
     ``infrared`` is what the tab asks of the result's infrared -- the
     light's direction and the partition, along z by Hirshfeld charges when
@@ -198,16 +302,18 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     ``results.raman``, the view from the one derivation
     (`spectra.raman.raman_view_of`), over the optical calls' data file
     beside the result at ``path``; a view the result cannot give -- no
-    optical route, a result opened without its folder, a width below the
-    run's -- ``results.raman_said``, and the result still loads.
+    optical route, a width below the run's -- ``results.raman_said``, and
+    the result still loads.
 
     ``activity_share`` is the share of the strongest real mode's strength
     the tab asks its verdicts at (`engines/vibration.md` § 6.6, read by
-    `activity.read_share`): each mode's ``ir_active``, ``raman_active`` and
-    ``activity_class`` served at it (`derived.activity_classes`) -- the
-    file's own, at the default, untouched on disk -- the infrared and Raman
-    views' marks with it, and ``results.activity_share`` the share said
-    back.
+    `activity.read_share`): the infrared and Raman views' marks at it, and
+    each mode's ``ir_active``, ``raman_active`` and ``activity_class`` --
+    THE MARKS SHOWN (`web/spectra.md` § 2.1): a view's where one is shown,
+    else the mode's own at the share (`derived.activity_classes`), the class
+    the two make by the one rule (`activity.marks_and_class`); the file's
+    own, at the default, untouched on disk -- and ``results.activity_share``
+    the share said back.
 
     WHY THE PAYLOAD IS NOT SIMPLY ``to_dict()``.  ``to_dict`` is the ON-DISK
     format: ``from_dict(to_dict(x)) == x``, byte-equal modulo float
@@ -225,17 +331,22 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     carbon for a ring stretch -- and that needs atomic masses, because
     hydrogen has the largest displacement in almost every mode of an organic
     molecule while carrying almost none of the motion.  The browser has no
-    masses.  Each free atom's share (``motion_share``, weighted by the masses
-    the modes were weighted by) is the result's own: stored, checked on read
-    against the one derivation and worked out again by it (``to_dict``,
-    `engines/vibration.md` § 6.6).  This sums them by each atom's element,
-    its species label's name (``SpectraResults.atoms_weighted``): a view of
-    the panel's, so made here, where the request is.
+    masses.  Each free atom's share is the result's own (``motion_share``,
+    stored, checked on read against the one derivation, `engines/vibration.md`
+    § 6.6); the sums by element are the mode's own answer
+    (`vibration.Mode.motion_shares`, `by="element"`).  ``swing`` is what the
+    line under the mode box says of the mode's size (:func:`_swing_of`,
+    `web/spectra.md` § 4.2).
     """
     payload = results.to_dict()
     # THE PAGE'S CONSTANTS RIDE WITH THE RESULTS: the reply the page already
     # fetches, so serving them costs no round trip (`_page_constants`).
     payload["constants"] = _page_constants()
+    # THE HELD ATOMS AS THE READER READ THEM -- the structure's label, or a
+    # file's own list before any geometry exists -- so the run summary
+    # counts the reader's answer, never a rule of its own
+    # (`SpectraResults.frozen_atom_idxs`, `engines/vibration.md` § 6.10).
+    payload["frozen_atom_idxs"] = [int(i) for i in results.frozen_atom_idxs]
 
     # THE METHODS PARAGRAPH GAINS THE ONE FACT IT COULD NOT CARRY.  It is
     # composed in the deck composer, before the job runs, and which
@@ -250,36 +361,35 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
             payload.get("ir_route") or "",
             payload.get("ir_fd_step_ang"))
 
-    # THE ELEMENT SHARES, a view over each mode's per-atom shares as the
-    # result states them (`motion_share`, checked on read and worked out
-    # again, `engines/vibration.md` § 6.6): each free atom's share
-    # summed by its element, its species label's name, as the result reads
-    # it (`SpectraResults.atoms_weighted`).
-    from molbuilder.vibration import shares_by
-    sharing = [mode for mode in payload.get("modes") or []
-               if mode.get("motion_share") is not None]
-    if sharing:
-        free_elements = results.atoms_weighted(payload["free_atom_idxs"])[0]
-        for mode in sharing:
-            mode["motion_share_by_element"] = shares_by(free_elements,
-                                                        mode["motion_share"])
-    # EACH MODE'S CLASSES AT THE SHARE ASKED (`engines/vibration.md` § 6.6):
-    # a view, the stored ones -- the default's -- untouched on disk; the
-    # share said back.  And each strength a mark stands beside in its words,
-    # as the page shows it (`activity.words_beside`, `web/spectra.md` § 3).
-    from molbuilder.spectra.activity import words_beside
+    # THE RESULT'S MODES AS A SCRIPT HAS THEM, the load's one build
+    # (:func:`_vibration_of`): what the element shares, the swing and the
+    # probe below are views of; none before the result holds a geometry.
+    v = vibration
+    # PER MODE, ITS ELEMENT SHARES -- the mode's own sums of the per-atom
+    # shares the result states (`Mode.motion_shares`, `engines/vibration.md`
+    # § 6.6) -- AND WHAT THE LINE UNDER THE MODE BOX SAYS OF ITS SIZE
+    # (:func:`_swing_of`, `web/spectra.md` § 4.2).
+    if v is not None:
+        for mode in payload.get("modes") or []:
+            m = v.mode(mode["index_1based"])
+            if mode.get("motion_share") is not None:
+                mode["motion_share_by_element"] = m.motion_shares(
+                    by="element")
+            mode["swing"] = _swing_of(m, mode)
+    # EACH MODE'S OWN MARKS AT THE SHARE ASKED (`engines/vibration.md`
+    # § 6.6): a view, the stored ones -- the default's -- untouched on
+    # disk; the share said back.  The marks a view shows replace them below.
+    # And each strength a mark stands beside in its words, as the page shows
+    # it (`activity.words_beside`, `web/spectra.md` § 3).
+    from molbuilder.spectra.activity import marks_and_class, words_beside
     from molbuilder.spectra.derived import activity_classes
     modes = payload.get("modes") or []
     for mode, classes in zip(modes, activity_classes(
-            modes, share=activity_share)):
+            modes, activity_share=activity_share)):
         mode.update(classes)
         mode.update(words_beside(mode, ("ir_intensity_km_mol",
                                         "raman_activity_a4_amu")))
     payload["activity_share"] = activity_share
-    # THE RESULT'S MODES AS A SCRIPT HAS THEM, the load's one build
-    # (:func:`_vibration_of`): what the probe and the bonds below are views
-    # of; none before the result holds a geometry.
-    v = vibration
     # EACH PROBED MODE'S PROBE (`engines/vibration.md` § 6.11, part 4 and
     # part 9, item 5; `web/spectra.md` § 3.1): the record's values and the
     # views across its nodes -- the slope, g, S, the even part's share, the
@@ -292,18 +402,6 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
         for mode in payload.get("modes") or []:
             if mode.get("index_1based") in probed:
                 mode["probe"] = v.mode(mode["index_1based"]).probe.to_wire()
-    # THE BONDS A MODE CAN MOVE (`engines/vibration.md` § 5.10 ①): each
-    # bond's length and zero-point width, and per mode its change per unit Q
-    # and its r.m.s. stretch at the thermal spread -- at the temperature the
-    # tab asked, else the record's, said -- served, never stored.
-    if v is not None and v.bonds is not None:
-        served = v.bonds_to_wire(temperature_k if temperature_k is not None
-                                 else v.record_temperature_k)
-        payload["bonds"] = served["bonds"]
-        payload["bond_stretches_temperature_k"] = served["temperature_k"]
-        for mode in payload.get("modes") or []:
-            mode["bond_stretches"] = served["modes"].get(
-                mode.get("index_1based"))
     if temperature_k is not None:
         # the temperature the animation's spreads are at, said with them
         payload["temperature_k"] = temperature_k
@@ -392,6 +490,24 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
                     payload["methods_text"], payload["raman"])
                 payload["bibliography_keys"] = extract_citation_keys(
                     payload["methods_text"])
+    # EACH MODE'S MARKS AND CLASS AS SHOWN (`web/spectra.md` § 2.1, § 3): a
+    # view's mark where a view is shown -- the infrared view's for every
+    # mode, the Raman view's for the modes it was computed on, ``None`` for
+    # one it was not -- else the mode's own, the class the two make by the
+    # one rule (`activity.marks_and_class`): the rug's colours follow the
+    # cells' marks.
+    shown = {"ir_active": payload.get("infrared"),
+             "raman_active": payload.get("raman")}
+    for key, view in shown.items():
+        if view is None:
+            continue
+        marks = {m["index_1based"]: m[key] for m in view["modes"]}
+        for mode in modes:
+            mode[key] = marks.get(mode["index_1based"])
+    if any(view is not None for view in shown.values()):
+        for mode in modes:
+            mode.update(marks_and_class(mode["ir_active"],
+                                        mode["raman_active"]))
     # EACH CHANNEL'S BAND IN THE FILE'S OWN VALUES (`derived.channel_bands`):
     # what the chart's lane draws by where no view stands in for the channel
     # -- a view states its own (`band`); the page judges no floor
@@ -424,28 +540,58 @@ def api_spectra_load():
       * SpectraJsonSchemaError    -> 422 with ``expected`` / ``actual``,
                                      the page printing the reader's words
       * SpectraJsonMalformedError -> 400
-      * SpectraJsonFieldError     -> 400
+      * SpectraJsonFieldError     -> 400, ``kind`` ``field``, as is a
+                                     result whose modes do not read
+
+    and what the tab asks that a door refuses -- a temperature, a view's
+    ask, a share, the frame-set dialog's state -- 400, ``kind`` ``ask``,
+    each box named by its label (:func:`_as_the_page_names_it`), and
+    ``ask`` the refused value's key as the page sent it -- inside a view's
+    ask the one its reader names (``laser_nm``, ``broaden_ev``,
+    ``direction``, ``partition``), else the ask's own.
     """
     body = request.get_json(silent=True) or {}
     # WHAT THE TAB ASKS -- the temperatures, the views -- each by the one
-    # reading its doors share.
-    try:
-        temperature_k = _temperature_k(body)
-        from molbuilder.vibration_frames import read_state_ask
-        # THE DIALOG'S CHOICE, read once and refused here before the file
-        # is read -- its chain asked of every mode; kept as sent, to be said
-        # back as the dialog holds it.
-        frameset_chain = _view_asked(body, "frameset_state", read_state_ask)
-        frameset_state = body.get("frameset_state")
-        from molbuilder.spectra import infrared as _ir, raman as _raman
-        infrared = _view_asked(body, "infrared", _ir.read_ask)
-        raman = _view_asked(body, "raman", _raman.read_ask)
+    # reading its doors share, each box named as the page names it.
+    # Refused, the ask's own kind (`ask`), never a file's (`field`), and
+    # which value it is, by the key the page sent it as -- inside a view's
+    # ask the one its reader names (its refusal's ``key``), else the ask's
+    # own: the page puts back that remembered value alone, on this kind
+    # alone (`web/spectra.md` § 7).
+    from molbuilder.spectra import infrared as _ir, raman as _raman
+    from molbuilder.spectra.activity import read_share
+    from molbuilder.vibration_frames import read_state_ask
+    spell = _as_the_page_names_it()
+    # THE DIALOG'S CHOICE is read here, before the file is read -- its
+    # chain asked of every mode; kept as sent, to be said back as the
+    # dialog holds it; each of its boxes named by its label.
+    dialog = _as_the_dialog_names_it()
+    readers = (
+        ("temperature_k", lambda: _temperature_k(body, spell)),
+        ("frameset_state", lambda: _view_asked(
+            body, "frameset_state",
+            lambda raw: read_state_ask(raw, spell=dialog))),
+        ("infrared", lambda: _view_asked(body, "infrared", _ir.read_ask)),
+        ("raman", lambda: _view_asked(
+            body, "raman", lambda raw: _raman.read_ask(raw, spell=spell))),
         # THE SHARE THE VERDICTS ARE TAKEN AT, the default when unsaid
         # (`activity.read_share`, `engines/vibration.md` § 6.6).
-        from molbuilder.spectra.activity import read_share
-        activity_share = read_share(body.get("activity_share"))
-    except ValueError as exc:
-        return err(str(exc), 400, kind="field")
+        ("activity_share", lambda: read_share(body.get("activity_share"),
+                                              spell=spell)),
+    )
+    asked = {}
+    for key, read in readers:
+        try:
+            asked[key] = read()
+        except ValueError as exc:
+            # A VIEW'S READER NAMES THE VALUE IT REFUSED (`RamanError`,
+            # `InfraredError`: ``key``); the other readers read one value,
+            # the ask's own.
+            return err(str(exc), 400, kind="ask",
+                       ask=getattr(exc, "key", None) or key)
+    temperature_k, frameset_chain, infrared, raman, activity_share = (
+        asked[key] for key, _read in readers)
+    frameset_state = body.get("frameset_state")
     path = body.get("path")
     if not path:
         return err(
@@ -475,11 +621,18 @@ def api_spectra_load():
             results = parse_spectra_json(path)
     except SpectraJsonError as exc:
         return _err_load(exc)
+    # THE RESULT'S MODES, a file's own refusal (`field`); the dialog's
+    # state refused for a mode, its ask's (`ask`).
     try:
         v = _vibration_of(results, path)
-        framesets = _framesets(v, frameset_state, frameset_chain)
     except ValueError as exc:
         return err(str(exc), 400, kind="field")
+    try:
+        framesets = _framesets(v, frameset_state, frameset_chain)
+    except ValueError as exc:
+        if frameset_state is None:
+            return err(str(exc), 400, kind="field")
+        return err(str(exc), 400, kind="ask", ask="frameset_state")
     return _loaded(results, run=run, temperature_k=temperature_k,
                    infrared=infrared, raman=raman, path=path,
                    framesets=framesets, vibration=v,
@@ -504,12 +657,14 @@ def api_spectra_frameset():
     and the state's choice (``temperature_k``, ``quanta``,
     ``mean_quanta``, as the dialog asks them; made a chain by
     `vibration_frames.doors_chain`) -- the
-    vibration result the page shows, whose folder is its run's, the frame
-    count (the doors' default when unsaid), and the pair's ``.xyz``, each
-    path inside the tree (the fence, `web-api.md` § 2.1), the ``.xyz``
-    where a file may be written (`files._writable`).  Answers ``{ok, path,
-    written, frames, lines, holds, said}`` (`vibration_frames.ModeFrames`),
-    or the writer's refusal in its words (400)."""
+    vibration result the page shows, whose folder is its run's, the mode's
+    number and the frame count (the doors' default when unsaid) as sent --
+    each read by its door, a number that is no whole one refused there, in
+    its words -- and the pair's ``.xyz``, each path inside the tree (the
+    fence, `web-api.md` § 2.1), the ``.xyz`` where a file may be written
+    (`files._writable`).  Answers ``{ok, path, written, frames, lines,
+    holds, straight_line_stretch, said}`` (`vibration_frames.ModeFrames`),
+    or the doors' refusal in their words (400)."""
     from molbuilder.persist import unknown_keys
     from molbuilder.vibration_frames import (STATE_ASK_KEYS, FrameSetError,
                                              doors_chain, frameset_from_mode)
@@ -527,19 +682,17 @@ def api_spectra_frameset():
     # THE PAIR'S .xyz, WHERE A FILE MAY BE WRITTEN (the files layer's one
     # write-path check).
     out = _writable(_resolve_within_roots(str(body.get("out") or "")))
-    try:
-        mode = int(body.get("mode"))
-        rule = ({} if body.get("nodes") is None
-                else {"nodes": int(body["nodes"])})
-    except (TypeError, ValueError):
-        return err(
-            "mode and nodes are whole "
-            "numbers",
-            400)
+    # THE MODE AND THE FRAME COUNT AS SENT, each its door's to read -- a
+    # number that is no whole one, 1.7 or a truth value, is refused there,
+    # never cut to one (`vibration_frames.frameset_from_mode`).
+    rule = {} if body.get("nodes") is None else {"nodes": body["nodes"]}
     root = projects_root()
     try:
-        chain = doors_chain(**{k: body.get(k) for k in STATE_ASK_KEYS})
-        got = frameset_from_mode(run, mode=mode, out=out, chain=chain, **rule)
+        # THE DIALOG'S STATE, each of its boxes named by its label.
+        chain = doors_chain(**{k: body.get(k) for k in STATE_ASK_KEYS},
+                            spell=_as_the_dialog_names_it())
+        got = frameset_from_mode(run, mode=body.get("mode"), out=out,
+                                 chain=chain, **rule)
     except FrameSetError as exc:
         return err(str(exc), 400)
     return jsonify({"ok": True, **got.to_wire(root)})
@@ -556,19 +709,25 @@ def api_spectra_sweep():
     ``?path=`` names, fenced inside the tree (`web-api.md` § 2.1) -- read
     through its reader, the registry's ``fc-sweep-json``
     (`parse/sidecars/fc_sweep.py`), the record the Results tab's sweep page
-    draws (`web/results.md` § 0.2): ``{ok, record}``.  A record of another
+    draws (`web/results.md` § 0.2): ``{ok, record}``, each row of a stage
+    without a result -- ``pending``, ``failed`` -- served with its
+    ``words``, the record's printed table's (`displacement_sweep.row_words`,
+    `engines/vibration.md` § 5.9), which the page shows.  A record of another
     version, or one that does not read, is its reader's refusal, said at the
     edge as every file's is -- a 400 in its words, its way on among them
     (`job-contracts.md` § 6.1); a file that is no sweep's record, 400; a
     path outside the tree, 400; nothing there, 404."""
     from molbuilder.parse.sidecars.fc_sweep import FcSweepRecordFileParser
+    from molbuilder.spectra.displacement_sweep import row_words
     from .files import _existing, _resolve_within_roots
     path = _existing(_resolve_within_roots(
         str(request.args.get("path") or "")), "file")
     if not FcSweepRecordFileParser.can_parse(path):
         return err(f"{path.name} is no displacement sweep's record", 400)
-    return jsonify({"ok": True,
-                    "record": FcSweepRecordFileParser.parse(path).payload})
+    record = FcSweepRecordFileParser.parse(path).payload
+    for row in record["pending"] + record["failed"]:
+        row["words"] = row_words(row)
+    return jsonify({"ok": True, "record": record})
 
 
 # ===================================================================== #

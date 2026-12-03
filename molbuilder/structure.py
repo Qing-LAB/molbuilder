@@ -132,9 +132,11 @@ XYZ_DECIMALS = 6
 #: geometry's text -- six decimals of an Å, at most sqrt(3) * 5e-7, about
 #: 8.7e-7 Å per atom (`XYZ_DECIMALS`).
 #: Asked by a recorded junction checked against its composition, by two
-#: decks' engine input (`engines/transport.md` § 1.1, § 6.1), and by the
+#: decks' engine input (`engines/transport.md` § 1.1, § 6.1), by the
 #: frame-set writer -- a person's first frame taken as frame 0, a held atom
-#: moved (`engines/vibration-frames.md` § 5).
+#: moved -- and its reader, a set's frames made again set against the file's
+#: (`engines/vibration-frames.md` § 5), and by a displacement sweep, its
+#: stages measured at one geometry (`engines/vibration.md` § 5.9).
 SAME_PLACE_ANG = 1e-6
 
 

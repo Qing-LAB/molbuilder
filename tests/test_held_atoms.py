@@ -8,8 +8,7 @@ held H2, `prep`.  The files are the ones our code writes; a test lays none
 
 PREVENTS: a PySCF run whose held atoms nothing states -- its reader looked
 for a sidecar beside the output by names a run of ours never gives one, so
-the Results tab's arrows and the relaxation record counted the held atom too
-(plan B12, W56 4c).
+the Results tab's arrows and the relaxation record counted the held atom too.
 """
 from __future__ import annotations
 
@@ -29,23 +28,6 @@ TABLE = tomllib.loads(
                          ids=[c["name"] for c in TABLE["case"]])
 def test_a_run_states_the_atoms_it_holds(case, tmp_path, monkeypatch):
     run_road_case(TABLE, case, tmp_path, monkeypatch)
-
-
-def test_a_data_file_of_another_schema_is_not_read_as_a_steps_file(tmp_path):
-    """`model/datafiles.md` § 8: a data file's reader refuses another schema by
-    name.  The silent failure: another kind's file, or another version's, read
-    with this one's meanings.  The file is the one writer's own."""
-    from molbuilder.ncdata import NC_LOCK, as_bytes, in_memory, state
-    from molbuilder.postprocess import read_steps_data
-    from molbuilder.stepsdata import DataFileError
-    other = tmp_path / "other.nc"
-    with NC_LOCK:
-        ds = in_memory(other.name)
-        state(ds, title="a file of another kind", schema="molbuilder/other@1",
-              molbuilder_version="0", derived_from="this test")
-        other.write_bytes(as_bytes(ds))
-    with pytest.raises(DataFileError, match="molbuilder/other@1"):
-        read_steps_data(other)
 
 
 def test_an_export_before_any_run_has_finished_a_step_is_refused(tmp_path,

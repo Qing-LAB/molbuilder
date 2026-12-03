@@ -86,6 +86,16 @@ class WallReached(Exception):
     """The deadline passed between two steps (`wall_deadline`)."""
 
 
+def criteria_unmet_words(steps: int) -> str:
+    """GEOMETRIC'S CRITERIA UNMET IN ``steps`` STEPS -- the one sentence
+    each message of it opens with: the stop, a batch's warning and
+    ``proceed``'s (:func:`relax`), and the vibration result's own record of
+    it (`pyscf.vibration_deck`, which imports it from ``mb_pyscf.pyz``); one
+    step said as one."""
+    return (f"the relaxation did not meet geomeTRIC's criteria in {steps} "
+            f"step{'' if steps == 1 else 's'}")
+
+
 def relax(mf, policy, retries, *, keep=None, resumable=False,
           deadline=None, **geometric_kw):
     """Relax ``mf``'s molecule with geomeTRIC and apply this rung's
@@ -166,14 +176,14 @@ def relax(mf, policy, retries, *, keep=None, resumable=False,
         if converged:
             return mol, True
         if batch < batches:
-            print(f"WARNING: the relaxation did not meet geomeTRIC's criteria "
-                  f"in {steps} steps; continuing from the geometry it "
-                  f"reached ({batches - batch} more batch(es) of {steps})")
+            left = batches - batch
+            print(f"WARNING: {criteria_unmet_words(steps)}; continuing from "
+                  f"the geometry it reached ({left} more "
+                  f"batch{'' if left == 1 else 'es'} of {steps})")
             mf = mf.reset(mol)
     if policy == "proceed":
-        print(f"WARNING: the relaxation did not meet geomeTRIC's criteria in "
-              f"{steps} steps; on_nonconvergence = proceed keeps the "
-              f"geometry it reached")
+        print(f"WARNING: {criteria_unmet_words(steps)}; on_nonconvergence = "
+              f"proceed keeps the geometry it reached")
         return mol, False
     # THE WAY ON, as `status` and `launch` say it: a prepared stage is not
     # prepared again, so a setting changes from the state saved before its
@@ -183,16 +193,16 @@ def relax(mf, policy, retries, *, keep=None, resumable=False,
     back = (f"to change {change}, go back to the state saved before this "
             f"stage's prep and prep it anew")
     raise RuntimeError(
-        f"the relaxation did not meet geomeTRIC's criteria in "
-        f"{steps * batches} steps (on_nonconvergence = {policy}).  "
+        f"{criteria_unmet_words(steps * batches)} (on_nonconvergence = "
+        f"{policy}).  "
         + (f"The geometry it reached is kept: launch this stage again to "
            f"continue from it -- or, {back}."
            if keep is not None and resumable else
            f"Nothing continues from it: {back}."))
 
 
-__all__ = ["past_wall", "policy_of", "relax", "stop_if_past_wall",
-           "wall_deadline", "WallReached"]
+__all__ = ["criteria_unmet_words", "past_wall", "policy_of", "relax",
+           "stop_if_past_wall", "wall_deadline", "WallReached"]
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it

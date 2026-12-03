@@ -213,13 +213,16 @@
   title        = {Partial {H}essian Vibrational Analysis},
   howpublished = {\url{https://manual.q-chem.com/6.3/partial-hess.html}},
   note         = {Q-Chem 6.3 User's Manual SS 10.7.4; accessed 2026-09-21}
-  % A SHIPPING IMPLEMENTATION, cited for one fact molbuilder's own code
-  % contradicts: "only the part of the Hessian matrix comprising the second
+  % A SHIPPING IMPLEMENTATION of the partial Hessian, cited for the block it
+  % computes: "only the part of the Hessian matrix comprising the second
   % derivatives of a subset of the atoms defined by the user is computed.
   % ... This results in a significant decrease in the cost of the
-  % calculation."  Q-Chem computes the block; molbuilder computes the full
-  % Hessian and slices it, so it makes the same promise and does not keep
-  % it.  Cite wherever the cost of freezing is discussed.
+  % calculation."  molbuilder's routes compute that block too -- PySCF's
+  % second derivatives for the free atoms alone (`atmlst`), SIESTA's force
+  % constants by moving the free atoms alone (engines/vibration.md SS 4.4,
+  % SS 5.7).  Cite in the PySCF Methods paragraph's Hessian sentence, beside
+  % Besley2008, and wherever the cost of holding atoms is discussed
+  % (science/normal-modes.md R8).
 }
 % @verified 2026-09-21 -- page read directly (rendered; the HTML is
 % JavaScript-built, so a plain fetch returns navigation only).

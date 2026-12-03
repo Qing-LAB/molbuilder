@@ -1,14 +1,15 @@
 """Methods-section composer tests: citation-key extraction +
 ``render_methods_md`` and its engine fragment.
 
-`web/spectra.md` § 9a.2.  These tests verify the Methods prose
+`engines/vibration.md` § 4.10.  These tests verify the Methods prose
 that ships embedded in the emitted script and beside the result:
 
   * citation keys parse cleanly from the prose's [Foo, Bar] markers;
   * the one renderer, composed before the run, emits the configured
     method/basis/dispersion text + the structure-conditional phrasings
     ("5 fixed Au atoms"); the level of theory under Hartree-Fock is
-    asserted on a prepared deck (`test_vibration_e2e.py`);
+    asserted on a prepared deck's Methods text
+    (`tests/test_vibration_render_gate.py`);
   * the engine fragment, handed over as text, is composed in.
 
 No PySCF / SCF anywhere -- prose composition only.
@@ -24,7 +25,7 @@ from tests.spectra._helpers import _spectra_cfg
 
 
 # --------------------------------------------------------------------- #
-#  L2 Methods composer (methods.py)                                     #
+#  The Methods composer (methods.py)                                    #
 #                                                                       #
 #  Pure prose generation; no engine I/O.                                #
 # --------------------------------------------------------------------- #
@@ -38,24 +39,24 @@ class TestExtractCitationKeys:
     composer's prose choices."""
 
     def test_basic_extraction(self):
-        from molbuilder.spectra import extract_citation_keys
+        from molbuilder.spectra.methods import extract_citation_keys
         text = "We cite [Sun2020] and also [Becke1993]."
         assert extract_citation_keys(text) == ["Sun2020", "Becke1993"]
 
     def test_section_suffix_stripped(self):
         """`[Key §section]` patterns -- the §-clause is prose, the
         key alone is what resolves against references.bib."""
-        from molbuilder.spectra import extract_citation_keys
+        from molbuilder.spectra.methods import extract_citation_keys
         text = "anharmonic-cubic mixing < 1% [Mills1972 §2.4]"
         assert extract_citation_keys(text) == ["Mills1972"]
 
     def test_deduplication_preserves_first_occurrence(self):
-        from molbuilder.spectra import extract_citation_keys
+        from molbuilder.spectra.methods import extract_citation_keys
         text = "[Sun2020] then [Becke1993] then [Sun2020] again."
         assert extract_citation_keys(text) == ["Sun2020", "Becke1993"]
 
     def test_empty_or_no_citations(self):
-        from molbuilder.spectra import extract_citation_keys
+        from molbuilder.spectra.methods import extract_citation_keys
         assert extract_citation_keys("") == []
         assert extract_citation_keys("no citations here") == []
         # The regex requires the first char to be a letter -- digit-
@@ -68,12 +69,12 @@ class TestExtractCitationKeys:
 
     def test_underscores_allowed_in_keys(self):
         """BibTeX keys can contain underscores -- e.g. `Sun_2020`."""
-        from molbuilder.spectra import extract_citation_keys
+        from molbuilder.spectra.methods import extract_citation_keys
         assert extract_citation_keys("[Foo_Bar2020]") == ["Foo_Bar2020"]
 
     def test_separate_brackets(self):
         """Each `[Key]` bracket pair contributes its key."""
-        from molbuilder.spectra import extract_citation_keys
+        from molbuilder.spectra.methods import extract_citation_keys
         assert extract_citation_keys("[Galperin2007] [Frederiksen2007]") \
             == ["Galperin2007", "Frederiksen2007"]
 
@@ -81,18 +82,18 @@ class TestExtractCitationKeys:
         """`[Foo, Bar]` is common physics/chem prose style.  Each
         comma-separated key contributes its key, preserving
         first-appearance order."""
-        from molbuilder.spectra import extract_citation_keys
+        from molbuilder.spectra.methods import extract_citation_keys
         assert extract_citation_keys("PySCF [Sun2020, Sun2018] is widely used.") \
             == ["Sun2020", "Sun2018"]
 
     def test_comma_separated_keys_dedupe_against_earlier(self):
-        from molbuilder.spectra import extract_citation_keys
+        from molbuilder.spectra.methods import extract_citation_keys
         assert extract_citation_keys(
             "[Sun2020] then [Sun2020, Sun2018]"
         ) == ["Sun2020", "Sun2018"]
 
     def test_three_comma_separated_keys(self):
-        from molbuilder.spectra import extract_citation_keys
+        from molbuilder.spectra.methods import extract_citation_keys
         assert extract_citation_keys("[A2020, B2021, C2022]") == ["A2020", "B2021", "C2022"]
 
 
@@ -102,9 +103,9 @@ class TestRenderMethodsMdPreRun:
     beside the result."""
 
     def test_minimal_config_produces_paragraph(self):
-        """Default config (selector=skip, no ES) -> single
-        L2 paragraph with functional + basis + dispersion mentions."""
-        from molbuilder.spectra import render_methods_md
+        """Default config (selector=skip, no probe) -> the one first
+        paragraph, with functional + basis + dispersion mentions."""
+        from molbuilder.spectra.methods import render_methods_md
         cfg = _spectra_cfg()
         md = render_methods_md(cfg)
         assert "## Methods" in md
@@ -127,32 +128,43 @@ class TestRenderMethodsMdPreRun:
         the paragraph cites resolves in the one bibliography, so a
         manuscript's reference list gets entries, not dangling keys."""
         from molbuilder.references import known_keys
-        from molbuilder.spectra import extract_citation_keys, render_methods_md
+        from molbuilder.spectra.methods import (extract_citation_keys,
+                                               render_methods_md)
         md = render_methods_md(_spectra_cfg(dispersion=disp))
         assert f"with the {name} dispersion correction [{keys}]" in md, md
         missing = set(extract_citation_keys(md)) - set(known_keys())
         assert not missing, missing
 
     def test_dispersion_none_omits_dispersion_clause(self):
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
         cfg = _spectra_cfg(dispersion="none")
         md = render_methods_md(cfg)
         assert "dispersion" not in md.lower()
 
     def test_compute_raman_false_omits_raman_prose(self):
         """diagnostic / Hessian-only run -> no dα/dR clause."""
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
         cfg = _spectra_cfg(compute_raman=False, compute_ir=False)
         md = render_methods_md(cfg)
         assert "Raman activities" not in md
         assert "Komornicki1979" not in md
 
-    def test_compute_raman_true_cites_komornicki_and_wilson(self):
-        from molbuilder.spectra import render_methods_md
-        cfg = _spectra_cfg(compute_raman=True)
-        md = render_methods_md(cfg)
+    def test_the_raman_method_is_said_once_by_the_engines_sentence(self):
+        """`engines/vibration.md` § 4.10: the engine's own fragment says the
+        Raman sentence, with its step; the composer says none -- so a
+        Raman run's paragraph states its method once, cited
+        [Komornicki1979].  THE SILENT FAILURE: a paragraph pasted into a
+        paper describing one finite difference twice, in two wordings."""
+        from molbuilder.pyscf.vibration_emitters import pyscf_methods_fragment
+        from molbuilder.spectra.methods import render_methods_md
+        cfg = _spectra_cfg(compute_raman=True, compute_ir=False)
+        assert "Raman" not in render_methods_md(cfg)
+        md = render_methods_md(cfg, fragment_md=pyscf_methods_fragment(cfg))
+        assert md.count("central finite differences") == 1, md
         assert "Komornicki1979" in md
-        assert "Wilson1955" in md
+        # THE PROJECTION ONTO THE NORMAL COORDINATES cited with it, on a
+        # Raman run that asks no infrared too (SC2-5).
+        assert "Wilson1955" in md, md
 
     @pytest.mark.parametrize("asked, nodes, temperature", [
         ({}, "three", "298.15 K"),
@@ -164,7 +176,7 @@ class TestRenderMethodsMdPreRun:
         the probe's temperature, the Gauss-Hermite rule cited -- never a
         push of a length.  THE SILENT FAILURE: a Methods text naming a
         displacement the run never made."""
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
         cfg = _spectra_cfg(es_mode_selection="all", **asked)
         md = render_methods_md(cfg)
         assert "every vibrational mode" in md
@@ -175,17 +187,35 @@ class TestRenderMethodsMdPreRun:
         assert f"thermal distribution at {temperature}" in md, md
         assert "Mills1972" not in md and " Å [" not in md, md
 
-    def test_selector_explicit_states_count(self):
-        """The count is of MODES, read from the text by the one reader:
-        "3, 5-7, 12" is five."""
-        from molbuilder.spectra import render_methods_md
+    def test_with_no_structure_an_explicit_list_is_said_as_listed(self):
+        """`engines/vibration.md` § 4.10: the paragraph counts the modes a
+        list names of the run's (R2) -- with no structure to count from,
+        it says the modes as listed, read from the text by the one reader
+        ("3, 5-7, 12" is 3, 5, 6, 7 and 12), and counts none.  THE SILENT
+        FAILURE: "a user-specified set of 5 modes" for a run that may have
+        one of them."""
+        from molbuilder.spectra.methods import render_methods_md
         cfg = _spectra_cfg(es_mode_selection="explicit",
                             es_explicit_indices="3, 5-7, 12")
         md = render_methods_md(cfg)
-        assert "user-specified set of 5 modes" in md
+        assert "For the user-specified modes 3, 5, 6, 7 and 12," in md, md
+        assert "set of" not in md, md
+
+    def test_an_explicit_list_is_counted_as_the_modes_it_names(self):
+        """`engines/vibration.md` § 4.8: a listed number that names no mode
+        is dropped from the selection, so the paragraph counts the modes the
+        run probes -- of water's three (R2), "3, 5-7, 12" names mode 3
+        alone.  THE SILENT FAILURE: a paper's Methods claiming five modes
+        probed where the run's file holds one."""
+        from molbuilder.spectra.methods import render_methods_md
+        from tests.spectra._helpers import _struct_water
+        cfg = _spectra_cfg(es_mode_selection="explicit",
+                            es_explicit_indices="3, 5-7, 12")
+        md = render_methods_md(cfg, struct=_struct_water())
+        assert "user-specified set of 1 mode," in md, md
 
     def test_frequency_window_clause_both_bounds(self):
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
         cfg = _spectra_cfg(es_mode_selection="all",
                             freq_min_cm1=500.0, freq_max_cm1=2000.0)
         md = render_methods_md(cfg)
@@ -197,7 +227,7 @@ class TestRenderMethodsMdPreRun:
         paragraph names the number given and invents no upper bound.  THE
         SILENT FAILURE: a window open at its top rendered with a second
         number, or without the one given."""
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
         cfg = _spectra_cfg(es_mode_selection="all", freq_min_cm1=1500.0)
         md = render_methods_md(cfg)
         assert "1500" in md and "cm⁻¹" in md, md
@@ -207,7 +237,7 @@ class TestRenderMethodsMdPreRun:
         """selector=explicit ignores the freq window;
         the prose shouldn't claim a window restriction that won't
         actually be enforced."""
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
         cfg = _spectra_cfg(es_mode_selection="explicit",
                             es_explicit_indices="1, 2",
                             freq_min_cm1=1000.0,
@@ -221,13 +251,13 @@ class TestRenderMethodsMdPreRun:
     def test_non_b3_functional_omits_becke_citation(self):
         """Becke1993 is the B3-family paper; cite it only when the
         functional is in that family."""
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
         cfg = _spectra_cfg(functional="PBE0")
         md = render_methods_md(cfg)
         assert "Becke1993" not in md
 
     def test_bibliography_listed_at_end(self):
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
         cfg = _spectra_cfg(es_mode_selection="all")
         md = render_methods_md(cfg)
         assert "**Bibliography**" in md
@@ -249,7 +279,7 @@ class TestRenderMethodsMdFragment:
     bibliography just like the generic prose's keys."""
 
     def test_fragment_appears_in_output(self):
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
         md = render_methods_md(_spectra_cfg(), fragment_md=(
             "The analytic Hessian was obtained via "
             "`pyscf.hessian.rks` [Sun2020]."))
@@ -258,7 +288,7 @@ class TestRenderMethodsMdFragment:
     def test_fragment_citations_join_bibliography(self):
         """A citation key that appears only in the fragment must
         still land in the trailing **Bibliography** list."""
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
         md = render_methods_md(_spectra_cfg(), fragment_md=(
             "Custom citation only here: [Sun2018]."))
         bib_section = md.split("**Bibliography**", 1)[1]
@@ -267,7 +297,7 @@ class TestRenderMethodsMdFragment:
     def test_empty_fragment_is_omitted_whole(self):
         """No fragment means no engine paragraph and no placeholder --
         the default, and what a stripped test environment sees."""
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
         md = render_methods_md(_spectra_cfg())
         assert "pyscf.hessian" not in md
 
@@ -275,7 +305,7 @@ class TestRenderMethodsMdFragment:
         """The one production caller's fragment: PySCF named with its
         package citations, the Hessian module matched to the method
         class, Raman prose riding only when compute_raman is on."""
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
         from molbuilder.pyscf.vibration_emitters import pyscf_methods_fragment
         # Closed-shell: a PySCF vibration offers `restricted` alone
         # (`engines/template.md` § 6.3a), so the reachable class is RKS.
@@ -291,16 +321,16 @@ class TestRenderMethodsMdWithStruct:
     """Atom-count phrasing is gated on Structure availability."""
 
     def test_struct_none_omits_atom_clause(self):
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
         md = render_methods_md(_spectra_cfg())
         assert "free, " not in md  # no "(N free, M held fixed)" clause
-        # When struct is None, the L2 paragraph has no atom counts.
+        # When struct is None, the first paragraph has no atom counts.
         assert "non-translational" not in md
 
     def test_struct_provided_emits_atom_clause(self):
         """When a Structure is provided, the prose names total
         atoms, free atoms, and the 3N-6 mode count."""
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
 
         # A REAL STRUCTURE of five atoms (the one shape `methods` reads), no
         # atoms fixed...
@@ -324,7 +354,7 @@ class TestRenderMethodsMdWithStruct:
         """
         import numpy as np
 
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
         from molbuilder.structure import Structure
 
         # 4 Au + 3 organic = 7 atoms; freeze the four Au -> n_free = 3.
@@ -343,7 +373,7 @@ class TestRenderMethodsMdWithStruct:
     def test_real_structure_dataclass_works(self):
         """A real molbuilder.Structure (elements as List[str], not
         list-of-atom-objects) should feed atom counts correctly."""
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
         from molbuilder.structure import Structure
         struct = Structure(
             elements  = ["O", "H", "H"],
@@ -370,7 +400,7 @@ class TestRenderMethodsMdWithStruct:
         projects "the 6 (or 5 for linear molecules)" itself. Only the prose
         was, and a Methods paragraph is written to be pasted into a paper.
         """
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
         from molbuilder.structure import Structure
         co2 = Structure(
             elements  = ["O", "C", "O"],
@@ -408,7 +438,7 @@ class TestRenderMethodsMdWithStruct:
     def test_real_structure_with_frozen_atoms(self):
         """A real Structure with its two Au atoms frozen -> they leave
         the free count."""
-        from molbuilder.spectra import render_methods_md
+        from molbuilder.spectra.methods import render_methods_md
         from molbuilder.structure import Structure
         # Frozen atoms are INDICES -- the TWO Au atoms are 0 and 1 -- on
         # the one structure the view and the paragraph are given.
@@ -424,6 +454,111 @@ class TestRenderMethodsMdWithStruct:
         md = render_methods_md(cfg, struct=struct)
         assert "2 free" in md
         assert "2 frozen" in md
+
+
+#: THE SENTENCE SAYING THE WHOLE-BODY MOTIONS WERE REMOVED, a row per engine
+#: and held set (`engines/vibration.md` § 4.10, § 5.5): water, six motions
+#: removed free, three with its oxygen held -- cited [Ghysels2007], the mobile
+#: block Hessian, where atoms are held, nothing where none is (the user,
+#: 2026-12-02), on both engines.
+_PROJECTION = {
+    "PySCF, the oxygen held": ("pyscf", [0], (
+        "after projecting out the 3 whole-body motion(s) the geometry "
+        "permits [Ghysels2007].")),
+    "PySCF, nothing held": ("pyscf", [], (
+        "after projecting out the 6 whole-body motion(s) the geometry "
+        "permits.")),
+    "SIESTA, the oxygen held": ("siesta", [0], (
+        "The 3 whole-body motion(s) the held geometry permits were projected "
+        "out before diagonalisation [Ghysels2007].")),
+    "SIESTA, nothing held": ("siesta", [], (
+        "The 6 whole-body motion(s) of the free system were projected out "
+        "before diagonalisation.")),
+}
+
+
+@pytest.mark.parametrize("row", list(_PROJECTION))
+def test_the_whole_body_projection_is_said_once_cited_where_atoms_are_held(
+        row):
+    """`engines/vibration.md` § 4.10 and § 5.5: each engine's paragraph
+    says once that the whole-body motions were projected out -- PySCF's
+    count clause, from the one derivation (R2), the engine's fragment
+    repeating none of it; SIESTA's from the count its analysis removed --
+    citing the mobile block Hessian [Ghysels2007] only where atoms are
+    held, never the 2008 conference abstract.  THE SILENT FAILURES: a
+    paragraph pasted into a paper saying one projection twice, the citation
+    on one of the two; a free molecule's standard projection credited to a
+    partial-Hessian paper; the two engines citing it differently."""
+    from molbuilder.pyscf.vibration_emitters import pyscf_methods_fragment
+    from molbuilder.spectra.methods import (render_methods_md,
+                                           siesta_methods_text)
+    from molbuilder.structure import Structure
+    from tests.spectra._helpers import _struct_water
+    engine, held, said = _PROJECTION[row]
+    if engine == "pyscf":
+        water = _struct_water()
+        struct = Structure(elements=list(water.elements),
+                           positions=water.positions.copy(),
+                           frozen_atoms=held)
+        cfg = _spectra_cfg(struct=struct)
+        md = render_methods_md(cfg, fragment_md=pyscf_methods_fragment(cfg),
+                               struct=struct)
+    else:
+        md = siesta_methods_text(displacement_bohr=0.04,
+                                 n_free=3 - len(held), n_held=len(held),
+                                 n_rigid=3 if held else 6,
+                                 engine_version="5.4.2")
+    prose = md.split("**Bibliography**")[0]
+    assert prose.count("projecting out" if engine == "pyscf"
+                       else "projected out") == 1, prose
+    assert said in prose, prose
+    assert prose.count("[Ghysels2007]") == (1 if held else 0), prose
+    assert "Ghysels2008" not in md, md
+
+
+@pytest.mark.parametrize("route, step, said", [
+    ("finite-difference", 0.005,
+     "The dipole-moment derivatives were evaluated by central finite "
+     "differences (±0.005 Å per Cartesian coordinate)."),
+    ("analytic", None,
+     "The dipole-moment derivatives were evaluated analytically, from the "
+     "coupled-perturbed self-consistent-field response also used for the "
+     "force constants."),
+])
+def test_the_infrared_routes_sentence_names_its_subject(route, step, said):
+    """`engines/vibration.md` § 4.10: the load adds the route the infrared
+    took at the paragraph's end -- after the probe's sentences on a probe
+    run -- so the sentence names what it is about.  THE SILENT FAILURE:
+    "These were evaluated by central finite differences" read after the
+    probe's paragraph, about the probe's orbital energies."""
+    from molbuilder.spectra.methods import render_methods_md, with_ir_route
+    md = render_methods_md(_spectra_cfg(es_mode_selection="all"))
+    prose = with_ir_route(md, route, step).split("\n**Bibliography**")[0]
+    assert prose.rstrip().endswith("Frederiksen2007]. " + said), prose
+
+
+@pytest.mark.parametrize("direction, words", [
+    ("z", "z"),
+    ([1.0, 1.0, 0.0], "(0.707, 0.707, 0)"),
+])
+def test_a_views_sentence_names_the_light_as_the_page_does(direction, words,
+                                                          tmp_path):
+    """`web/spectra.md` § 3.2: a light's direction is named one way
+    everywhere -- its axis, else its unit vector to three decimals
+    (`infrared.direction_words`) -- the Methods sentence a view adds as the
+    page's own line: the carried CO₂'s infrared, its oxygen held, as the
+    load door serves it (`infrared.infrared_view_of`, the view's wire
+    form).  THE SILENT FAILURE: the page saying (0.707, 0.707, 0) and the
+    paragraph pasted into a paper (0.707107, 0.707107, 0)."""
+    from molbuilder.sidecars.spectra import read_vibration_result
+    from molbuilder.spectra.infrared import infrared_view_of
+    from molbuilder.spectra.methods import infrared_view_sentence
+    from support.real_runs import carried
+    result = read_vibration_result(carried(tmp_path, "CO2") / "01_freq"
+                                   / "run-0" / "CO2.spectra.json")
+    view = infrared_view_of(result, direction=direction).to_wire()
+    said = infrared_view_sentence(view)
+    assert f"for light polarized along {words}: atoms are held" in said, said
 
 
 #: THE RUN'S RAMAN SENTENCE, a row per step (`engines/vibration.md` § 5.11,
@@ -546,3 +681,39 @@ def test_each_window_orbitals_partner_is_the_one_it_overlaps_most(
                         lo_eq=2,
                         lo_node=lo_node, size=4)
     assert got == expected, got
+
+
+#: A node's orbital energies, its HOMO's index, the levels asked below and
+#: above, the equilibrium window's length -- and the window the probe
+#: records there, with the HOMO's place in it.
+_WINDOW_ROWS = [
+    ([-1.0, -0.5, -0.3, 0.1, 0.4, 0.9], 2, 1, 1, 4,
+     [-0.5, -0.3, 0.1, 0.4], 1, "the equilibrium's length: as it is"),
+    ([-1.0, -0.5, -0.3, 0.1], 2, 1, 2, 4,
+     [-0.5, -0.3, 0.1, None], 1, "cut short at the basis's top: padded"),
+    ([-1.0, -0.5, -0.3, 0.1, 0.4, 0.9], 2, 1, 2, 4,
+     [-0.5, -0.3, 0.1, 0.4], 1, "longer than the equilibrium's: cut"),
+]
+
+
+@pytest.mark.parametrize("energies, homo, below, above, size, window, "
+                         "homo_in, why", _WINDOW_ROWS,
+                         ids=[row[-1] for row in _WINDOW_ROWS])
+def test_each_nodes_window_has_the_equilibriums_length(
+        energies, homo, below, above, size, window, homo_in, why):
+    """`engines/vibration.md` § 4.1, § 4.8: the probe records at each node
+    the orbital window around that geometry's own HOMO -- ``below`` levels
+    under it, ``above`` over the LUMO -- held to the equilibrium window's
+    length, so every node's row lines up: cut to it, or, cut short at the
+    basis's top, padded with null (NaN, written null).  The rule is the
+    script's import (`spectra.pyscf_vibration.mo_window`, ``size``), so the
+    one that runs is the one tested; a pure function, so it runs in the
+    fast suite, beside the script's other imported rules above.  MUTATION
+    THIS MUST FAIL AGAINST: a window padded with zeros -- a level that is
+    not there read as 0 Eh."""
+    from molbuilder.spectra.pyscf_vibration import mo_window
+    got, place = mo_window(energies, homo, below, above, size=size)
+    assert len(got) == size and place == homo_in, (why, got, place)
+    for have, want in zip(got, window):
+        assert (np.isnan(have) if want is None else have == want), \
+            (why, list(got))

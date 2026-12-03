@@ -524,31 +524,40 @@ def system_label(text: str) -> Optional[str]:
 class DeckAtoms:
     """The atoms a SIESTA deck writes, IN THE ORDER IT LISTS THEM -- the
     engine's (:func:`deck_atoms`): each one's atomic number and species
-    label.  Where they stand is :attr:`FdfParams.coords_ang`, the one
-    reading of the coordinate block's format."""
+    label -- and the species it defines, in its ``ChemicalSpeciesLabel``
+    order, each label with the index a coordinate row names it by
+    (``species``; ``dict(atoms.species)`` the label's index).  Where the
+    atoms stand is :attr:`FdfParams.coords_ang`, the one reading of the
+    coordinate block's format."""
     atomic_numbers: Tuple[int, ...]
     labels: Tuple[str, ...]
+    species: Tuple[Tuple[str, int], ...]
 
 
 def deck_atoms(text: str) -> DeckAtoms:
     """THE ATOMS A DECK LISTS, BY THEIR SPECIES: each row of
     ``AtomicCoordinatesAndAtomicSpecies`` names, by its species index, a
     ``(Z, label)`` pair in ``ChemicalSpeciesLabel``, read through
-    :func:`read_fdf`.  Asked by the SIESTA vibration's finish beside a job
-    and by every reader of what a deck wrote.  Raises ``ValueError`` when an
-    atom names a species the deck does not define."""
+    :func:`read_fdf` -- what a reader of a deck asks for its atoms and its
+    species.  Asked by the SIESTA vibration's finish beside a job (its
+    atoms; the species a call's coordinates and the result's citation name,
+    read once per deck) and by every reader of what a deck wrote.  Raises
+    ``ValueError`` when an atom names a species the deck does not define --
+    the first; the settings gate's check of a deck being written names
+    every such index (`siesta.layout.check_rules`)."""
     blocks = read_fdf(text)[1]
-    species = {int(row[0]): (int(row[1]), row[2])
-               for row in blocks.get(fdf_key("ChemicalSpeciesLabel")) or ()
-               if len(row) >= 3}
-    rows = blocks.get(fdf_key("AtomicCoordinatesAndAtomicSpecies")) or ()
+    rows = [row for row in blocks.get(fdf_key("ChemicalSpeciesLabel")) or ()
+            if len(row) >= 3]
+    species = {int(row[0]): (int(row[1]), row[2]) for row in rows}
+    atoms = blocks.get(fdf_key("AtomicCoordinatesAndAtomicSpecies")) or ()
     try:
-        picked = [species[int(r[3])] for r in rows]
+        picked = [species[int(r[3])] for r in atoms]
     except (KeyError, IndexError, ValueError):
         raise ValueError("an atom names a species ChemicalSpeciesLabel does "
                          "not define") from None
     return DeckAtoms(atomic_numbers=tuple(z for z, _ in picked),
-                     labels=tuple(lab for _, lab in picked))
+                     labels=tuple(lab for _, lab in picked),
+                     species=tuple((str(row[2]), int(row[0])) for row in rows))
 
 
 #: THE FDF AS A KEYWORD READER -- what SIESTA's engine record names

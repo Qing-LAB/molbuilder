@@ -966,10 +966,12 @@ Its `scheduler` is the block M-2 names, and the reachable
 `(name, partition, qos, max_time)` **domains** are the record's. A record an
 older molbuilder wrote is refused by name — *an older molbuilder wrote it* —
 with the probe that writes it again: this machine's here, a named target's on
-that machine. Another artifact, or a record a later molbuilder wrote, is said
-in the versions' words — what it says, what this molbuilder reads, and for a
-later one the molbuilder that wrote it
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1). A calculation's own copy, which no probe replaces (M-3), is
+that machine. A file of another schema — the one name for a file whose schema
+is no machine record's (`persist.ANOTHER_SCHEMA`) — or a record a later
+molbuilder wrote, is said in the versions' words — what it says, what this
+molbuilder reads, and for a later one the molbuilder that wrote it
+([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1, which owns the
+name). A calculation's own copy, which no probe replaces (M-3), is
 rewritten by `jobset migrate`: its scheduler word becomes the kind, each command
 by the name the kind gives it; its `script_generation` is carried as `env_init`
 with the same values — a copy holding both with different values is refused,

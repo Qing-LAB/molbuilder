@@ -2,11 +2,16 @@
 of each frame, and the one row a combination of its frames reads
 (`model/structure.md` § 2.2f).
 
-MODULE  frameset (L2 by the index, `architecture.md`; it imports only the
-        Structure and the standard library)
+MODULE  frameset (L2, `architecture.md` § 3; it imports the Structure's
+        one spelling of a frame, the weights' sum tolerance (`sampling`,
+        the motion toolkit's statistics -- its one import of the toolkit)
+        and the one rule of a number (`units.finite_number`) -- nothing of
+        transport)
 ROLE    :func:`read` -- the structure's rows and each frame's as written,
         each row's meaning (:meth:`FrameRows.meaning`), and each frame's
-        ``weight``; the weights' rule, its one home -- asked of a structure
+        ``weight``; what a frame set is -- two frames or more
+        (:data:`FEWEST_FRAMES`, :data:`TWO_FRAMES_OR_MORE`); the weights'
+        rule, its one home -- asked of a structure
         (:func:`weights_of`), of its rows (:func:`read`'s ``weights`` and
         ``warnings``), of weights given (:func:`sum_broken`); the weights
         assigned
@@ -19,8 +24,7 @@ USED-BY the frames' post-process (`frame_average`: the weighted average, the
         back and its rows' weights (`vibration_frames`); a data file's
         frame set's rows (`postprocess.frame_rows`,
         :meth:`FrameRows.meaning` a script's to ask) and the weights
-        assigned (`postprocess.with_weights`, `equal_weights`); the report
-        log's reader (`parse.instruments.reports`, :func:`finite_number`)
+        assigned (`postprocess.with_weights`, `equal_weights`)
 
 **A calculation over the frames needs the frames and nothing else** (user,
 2026-10-18: "the frame can of course carry meta data, and why you treat it as
@@ -31,7 +35,9 @@ share of the frames' combined result, **required** (the user, 2026-11-26:
 "weight is explicitly calculated and saved with multiframe data, and is
 required, and will be checked for normalization"): every frame states one as
 a finite number and they sum to 1 within :data:`WEIGHT_SUM_TOLERANCE` --
-never filled in or rescaled here.  A set that breaks the rule is refused by
+`sampling`'s, the one value, which the statistics of a set's results weigh
+by too and which travels beside a job with them -- never filled in or
+rescaled here.  A set that breaks the rule is refused by
 name wherever its frames are averaged or cited, by this one rule
 (:func:`weights_of` of a structure, :func:`read` of its rows); :func:`read`
 answers the weights only where they meet it, :attr:`FrameRows.warnings` the
@@ -43,14 +49,23 @@ import math
 from dataclasses import dataclass
 from typing import Any, Dict, Optional, Sequence, Tuple
 
+from .sampling import WEIGHT_SUM_TOLERANCE
 from .structure import frame_words
+from .units import finite_number
 
 #: The one row a combination of the frames reads: each frame's share of it.
 WEIGHT_ROW = "weight"
 
-#: How far the weights' sum may be from 1 -- past it a set is refused by name
-#: (:func:`weights_of`); the record states it beside the average.
-WEIGHT_SUM_TOLERANCE = 1e-6
+#: WHAT A FRAME SET IS (`model/structure.md` § 2.2f): two frames or more --
+#: one frame is the structure itself, which has no frames to combine.  The
+#: count a set's weights are checked against here, and its words -- asked
+#: by the frames' average (`frame_average`), the toolkit's writer and
+#: reader (`vibration_frames`) and transport's citation and data file
+#: (`transport.compose`, `transport.datafile`); the structure's own frames
+#: (`structure`) and the pages count geometries, the same two, by
+#: ``n_frames > 1``.
+FEWEST_FRAMES = 2
+TWO_FRAMES_OR_MORE = "a frame set holds two frames or more"
 
 #: THE WAY ON for a set whose weights break the rule -- the two doors that
 #: assign them, as a script reaches them.
@@ -60,8 +75,7 @@ _ASSIGN_THEM = ("assign them: postprocess.with_weights(structure, weights), "
 
 
 #: WHY ONE STRUCTURE IS NOT WEIGHED -- the rule binds a frame set alone.
-_ONE_STRUCTURE = ("one structure has no frames to weigh: a frame set holds "
-                  "two frames or more")
+_ONE_STRUCTURE = f"one structure has no frames to weigh: {TWO_FRAMES_OR_MORE}"
 
 
 class FrameWeightsError(ValueError):
@@ -107,26 +121,13 @@ class FrameRows:
                     None)
 
 
-def finite_number(value: Any) -> Optional[float]:
-    """``value`` as a finite number, or ``None`` -- true/false is not a
-    number here, though Python counts it as one.  The one rule every
-    reader of a frame's row asks (`frame_average`, `vibration_frames`), and
-    the report log's reader of a report's sent time."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    try:
-        v = float(value)
-    except OverflowError:
-        # AN INTEGER PAST ANY FLOAT is no finite number either.
-        return None
-    return v if math.isfinite(v) else None
-
-
 def read(structure) -> Optional[FrameRows]:
     """``structure``'s rows and each frame's, as written, its frames'
     weights read by their rule -- or ``None`` for a structure that states
-    no rows at all: one structure, or frames that state no rows, no weight
-    among them (:func:`weights_said` says so)."""
+    no rows at all, of one frame or of many (:func:`weights_said` says what
+    frames stating none lack).  A row's number is read by the one rule of
+    a number (:func:`finite_number`, `units`'), which every reader
+    of a frame's row asks (`frame_average`, `vibration_frames`)."""
     n = structure.n_frames
     srows = tuple(dict(r) for r in structure.customized_rows())
     frows = tuple(tuple(dict(r) for r in structure.customized_rows(f))
@@ -145,7 +146,7 @@ def _weights(frows, n: int) -> Tuple[Optional[Tuple[float, ...]],
     finite number and they sum to 1 within :data:`WEIGHT_SUM_TOLERANCE` --
     else ``None`` and how they break it, one sentence, the frames named
     from 1."""
-    if n < 2:
+    if n < FEWEST_FRAMES:
         return None, ()
     stated = [next((r["value"] for r in rows if r["name"] == WEIGHT_ROW),
                    None) for rows in frows]
@@ -185,7 +186,7 @@ def weights_said(rows: Optional[FrameRows], n: int) -> Tuple[str, ...]:
     weights that meet it."""
     if rows is not None:
         return tuple(rows.warnings)
-    return _weights(((),) * n, n)[1] if n >= 2 else ()
+    return _weights(((),) * n, n)[1] if n >= FEWEST_FRAMES else ()
 
 
 def weights_of(structure) -> Tuple[float, ...]:
@@ -197,7 +198,7 @@ def weights_of(structure) -> Tuple[float, ...]:
     no frames to weigh; a frame stating none, one that is no finite number,
     a sum off 1 -- with the way on, the weights assigned."""
     n = structure.n_frames
-    if n < 2:
+    if n < FEWEST_FRAMES:
         raise FrameWeightsError(_ONE_STRUCTURE)
     frows = tuple(tuple(dict(r) for r in structure.customized_rows(f))
                   for f in range(n))
@@ -217,7 +218,7 @@ def with_weights(structure, weights: Sequence[Any]):
     (:class:`FrameWeightsError`): one structure; weights not one per frame;
     and what the rule refuses (:func:`weights_of`)."""
     n = structure.n_frames
-    if n < 2:
+    if n < FEWEST_FRAMES:
         raise FrameWeightsError(_ONE_STRUCTURE)
     given = list(weights) if isinstance(weights, (list, tuple)) else (
         list(weights.tolist()) if hasattr(weights, "tolist") else None)
@@ -242,9 +243,11 @@ def equal_weights(structure):
     0 included (:func:`with_weights`); a set whose frame 0 is left out of
     the average gives its weights itself, frame 0's 0."""
     n = structure.n_frames
-    return with_weights(structure, [1.0 / n] * n if n >= 2 else [])
+    return with_weights(structure,
+                        [1.0 / n] * n if n >= FEWEST_FRAMES else [])
 
 
-__all__ = ["FrameRows", "FrameWeightsError", "WEIGHT_ROW",
-           "WEIGHT_SUM_TOLERANCE", "equal_weights", "finite_number", "read",
+__all__ = ["FEWEST_FRAMES", "FrameRows", "FrameWeightsError",
+           "TWO_FRAMES_OR_MORE", "WEIGHT_ROW",
+           "equal_weights", "read",
            "sum_broken", "weights_of", "weights_said", "with_weights"]

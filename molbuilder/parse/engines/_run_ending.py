@@ -177,12 +177,16 @@ PYSCF_END_MARKERS: Tuple[str, ...] = (PYSCF_END_MARKER,
 #: end lines it IS sniffed, exactly as SIESTA's markers are.  An uncaught
 #: exception is the only death shape that leaves a fingerprint in the file.
 #:
-#: A `SystemExit` deliberately has none: the four the decks raise
-#: (`pyscf/input.py`'s missing-optimizer guard, and three in
-#: `vibration_emitters.py`) print their message with NO traceback.  (The
-#: relaxation's own stop is NOT one of them: `relax_policy.relax` raises a
-#: `RuntimeError`, as PySCF's own failures do, so its traceback is here and
-#: the live log records the error -- 2026-09-29.)  They
+#: A `SystemExit` deliberately has none: the ones a deck raises
+#: (`pyscf/input.py`'s missing-optimizer guard; every deck's head when its
+#: bundle is missing; and the GPU's, from the bundle -- `runtime_info.
+#: probe_gpu` where gpu4pyscf is not importable or the device is not
+#: usable, `runtime_info.to_gpu` where an optimization's promotion fails)
+#: print their message with NO traceback.  (A
+#: vibration deck's stops are NOT among them: `relax_policy.relax`'s and
+#: the vibration script's own -- an SCF that must converge and did not, a
+#: missing polarizability -- raise a `RuntimeError`, as PySCF's own failures
+#: do, so the traceback is here and the live log records the error.)  They
 #: share no prefix worth pinning.  That run is answered where it should be --
 #: the wrapper's `.concluded` carries `rc=1`, and `parse/dirs/job.py`
 #: `_build_status` reads the process where content is silent (§ 2b: nothing
@@ -217,7 +221,7 @@ def _pyscf_ending(path) -> RunEnding:
         # SOURCE into `mol.stdout` -- and when the deck writes no separate
         # `.log`, `mol.stdout` IS the stdout the wrapper captures.  So the
         # line `print(f'Total wall time: {t1 - t0:.1f} s')` appears in the
-        # log during `=== Stage: build molecule ===`, in the first seconds.
+        # log while the molecule is built, in the first seconds.
         #
         # Measured on `projects/BDT/spectrum/BDT-only`: the echo is line 1139
         # of 11606 and the real end line is 11605.  Fed the first 2000 lines

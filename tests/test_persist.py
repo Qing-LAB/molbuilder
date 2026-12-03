@@ -60,6 +60,39 @@ def test_check_schema_label_prefixes_message():
         persist.check_schema("x@9", "x@1", label="job-set")
 
 
+@pytest.mark.parametrize("got, words, way_said", [
+    ("molbuilder/task@1",
+     "it says 'molbuilder/task@1', this molbuilder reads molbuilder/task@2",
+     True),
+    ("molbuilder/task@3", "it says 'molbuilder/task@3', written by a later "
+     "molbuilder than this one", False),
+    ("molbuilder/job-request@1", "it says 'molbuilder/job-request@1', a "
+     "file of another schema -- this molbuilder reads molbuilder/task@2",
+     False),
+    ("", "it names no schema, this molbuilder reads molbuilder/task@2",
+     False),
+], ids=["an older version", "a later version", "another schema",
+        "no schema"])
+def test_the_versions_words_give_the_familys_way_on_to_an_older_version_alone(
+        got, words, way_said):
+    """`execution/job-contracts.md` § 6.1, *The versions' words*: each
+    refusal says what it found and what this molbuilder reads; the family's
+    way on follows an older major of the same artifact alone -- a later
+    one is told to open it with the molbuilder that wrote it, and a file of
+    another schema, or one naming no schema, no way on.  THE SILENT FAILURE
+    (to 2.94.1): another schema's file told the reader's family's way -- a
+    description handed the job request told to describe the calculation
+    again, the optical calls' data file told to run the vibration again."""
+    way = "describe the calculation again"
+    with pytest.raises(persist.SchemaMismatch) as refused:
+        persist.check_schema(got, "molbuilder/task@2", label="task.json",
+                             way=way)
+    said = str(refused.value)
+    assert said.startswith("task.json schema mismatch: ") and words in said, \
+        said
+    assert (way in said) is way_said, said
+
+
 # --------------------------------------------------------------------- #
 #  read_json / write_json                                               #
 # --------------------------------------------------------------------- #

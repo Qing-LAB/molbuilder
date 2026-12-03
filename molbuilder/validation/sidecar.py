@@ -433,8 +433,8 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
                   else f"  {_first()} relaxes this set "
                        f"first.")))
     # -- the largest remaining force against THIS calculation's tolerance --
-    from ..parse.contract import judged_force
-    judged = judged_force(rec)
+    from ..parse.contract import relaxation_judged_force
+    judged = relaxation_judged_force(rec)
     rec_tol = rec.get("force_tolerance_ev_ang")
     # WHAT THE RECORD SAYS OF THE TARGET: reached, or only aimed at -- by the
     # record's own `converged` and how its run ended (`contract.relaxation_of`).

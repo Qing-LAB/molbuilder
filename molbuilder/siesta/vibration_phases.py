@@ -21,10 +21,13 @@ ROLE    the one table of the phases (:data:`PHASES`): what each phase's
         stage continues from (:func:`continues_from`, the kind table's
         ``continues``).  The index itself, its stamps and its rules are
         every run of points' (`runpoints`).
-USED-BY `jobset.prep`, `spectra.vibration_points`, `spectra.siesta_vibration`,
-        `siesta.vibration_deck`, `vibration_frames` (the run door: a run of
-        points' force-constant call), `spectra.displacement_sweep`,
-        `monitor` (the count, through the index's part)
+USED-BY prep, through the rung (`spectra.siesta_rung`) and the engine's seam
+        (`siesta.seam`: the phase a deck plays); `siesta.vibration_deck`;
+        `spectra.vibration_points`; `spectra.siesta_vibration`;
+        `spectra.raman` (a side's words); `spectra.displacement_sweep` and
+        `vibration_frames` (a run's force-constant call); the kind table's
+        ``continues`` (the ladder) and ``count`` (the monitor and `status`,
+        through the index's part)
 """
 from __future__ import annotations
 
@@ -39,7 +42,7 @@ try:                                       # inside molbuilder
     from ..paths import frame_index
     from ..runfiles import SIESTA_DM, SIESTA_EPSIMG, SIESTA_FC, compose
     from ..runpoints import AGAIN, CONTINUE
-    from ..units import size_words
+    from ..units import UNIT_ON_A_PAGE, size_words
     from ..parse.engines.siesta_grammar import (FC_STEP_PATTERN,
                                                 fc_step_count)
 except ImportError:                        # beside a job
@@ -48,13 +51,18 @@ except ImportError:                        # beside a job
     from runfiles import (  # type: ignore[no-redef]
         SIESTA_DM, SIESTA_EPSIMG, SIESTA_FC, compose)
     from runpoints import AGAIN, CONTINUE  # type: ignore[no-redef]
-    from units import size_words  # type: ignore[no-redef]
+    from units import UNIT_ON_A_PAGE, size_words  # type: ignore[no-redef]
     from siesta_grammar import (  # type: ignore[no-redef]
         FC_STEP_PATTERN, fc_step_count)
 
 #: The phases' names -- one spelling each, the folder below the stage and
 #: below a run that holds the phase's deck, and a call's.
 RELAX, FC, OPTICAL = "relax", "fc", "optical"
+
+#: AN OPTICAL CALL'S SIDE OF ITS MODE, by its sign, in words -- the one
+#: spelling a call's words (:meth:`Call.words`) and the Raman view's side
+#: not done (`spectra.raman`) say it by.
+SIDE_WORDS = {+1: "+δQ", -1: "−δQ"}
 
 
 @dataclass(frozen=True)
@@ -229,10 +237,11 @@ class Call:
             return "the force constants"
         if self.mode is None:
             return "the equilibrium"
-        side = "+δQ" if (self.side or 0) > 0 else "−δQ"
+        side = SIDE_WORDS[+1 if (self.side or 0) > 0 else -1]
         # A WHOLE NUMBER OF WAVENUMBERS: a mode a hair below zero reads 0,
         # never "-0".
-        freq = (f" ({int(round(self.frequency_cm1))} cm⁻¹)"
+        freq = (f" ({int(round(self.frequency_cm1))} "
+                f"{UNIT_ON_A_PAGE['cm-1']})"
                 if self.frequency_cm1 is not None else "")
         return f"mode {self.mode}{freq}, {side}"
 
@@ -425,7 +434,8 @@ def force_constants_call(run_dir) -> Path:
     return RunPlace.of(run_dir).point(Call(FC, FC).rel)
 
 
-__all__ = ["RELAX", "FC", "OPTICAL", "PhaseRule", "PHASES", "phase",
+__all__ = ["RELAX", "FC", "OPTICAL", "SIDE_WORDS", "PhaseRule", "PHASES",
+           "phase",
            "phases_on", "continues_from", "Call", "calls_of",
            "must_hold",
            "point_entry", "count_words", "run_size_words",

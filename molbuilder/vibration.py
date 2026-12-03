@@ -7,11 +7,12 @@ from them (`engines/vibration.md` § 6.11; `engines/vibration-frames.md`
 MODULE  vibration (L2; numpy, the constants, the generic tools --
         `oscillator`, `oscillator_state`, `sampling`, `distribution` --
         the frequency-window rule `spectra.selection`, the one harmonic
-        path `spectra.normal_modes`, which `Vibration.with_masses` asks, and
+        path `spectra.normal_modes`, which `Vibration.with_masses` asks,
         the one table of a share in words, `spectra.activity`, which the
-        Raman step's words ask; on the host alone `chemistry`'s mass words
-        and `structure`'s spelling of an atom, which
-        `Vibration.mass_source` asks; nothing else of molbuilder)
+        Raman step's words ask, the one spelling of a frame and of an atom
+        in a message, `structure`, and of a unit on a page and what a
+        number is, `units`; on the host alone `chemistry`'s mass words,
+        which `Vibration.mass_source` asks; nothing else of molbuilder)
 ROLE    from what a result states of a mode -- its frequency, whether it is
         imaginary, its canonical eigenvector over the free atoms, the masses
         the modes were weighted by -- every quantity of the mode:
@@ -22,8 +23,11 @@ ROLE    from what a result states of a mode -- its frequency, whether it is
         * its geometry: the pattern over every atom, each atom's move for a
           coordinate ``u_A = Q L_A`` and the coordinate back by the
           mass-weighted projection ``Q = sum_A m_A L_A . u_A`` (§ 2b.2), the
-          displaced geometry ``R + Q L``, the largest move, and the largest
-          at the zero-point amplitude;
+          displaced geometry ``R + Q L``, the largest move and the atom that
+          moves most, the largest at the zero-point amplitude, and the
+          outermost move of a set of coordinates -- its one formula
+          (:func:`outermost_move_ang`) and the probe's sentence of it
+          (:func:`outer_nodes_words`);
         * whether it is imaginary -- its wavenumber negative -- and a
           quantity's change along it from the quantity's derivative with
           respect to each atom's coordinates, ``sum_k (dX/dR_k) . L_k``
@@ -72,12 +76,20 @@ ROLE    from what a result states of a mode -- its frequency, whether it is
           move, a list or chosen in steps (:class:`ModeSelection`), a state
           bound to each mode, each drawn on its own (:class:`Motion`), its
           snapshots and their analyses (:class:`Snapshots`).
-USED-BY the PySCF vibration deck's probe and its infrared and Raman
-        projections (imported from ``mb_pyscf.pyz``), the imaginary flag
+USED-BY the PySCF vibration deck's probe -- its node and its imaginary
+        mode said in the views' words (:func:`node_words`,
+        :func:`imaginary_probe_words`) -- and its infrared and Raman
+        projections (imported from ``mb_pyscf.pyz``; the deck's writer,
+        `pyscf.vibration_deck`, names the calls on the host), the imaginary flag
         of the modes' one assembly both routes call
         (`spectra.results.result_modes`), the
         free atoms' infrared view (`spectra.infrared`),
-        the result's derived values (`spectra.derived`), the Raman step's
+        the result's derived values (`spectra.derived`) and its data file's
+        (`spectra.datafile`: the thermal row's names, the imaginary flag),
+        modes named in a message (:func:`modes_words`: the Methods paragraph,
+        prep's probe list, `validation.spectra`), the way on from a result
+        read in part (:data:`RUN_THE_VIBRATION_AGAIN`,
+        `spectra.result_keys`), the Raman step's
         other readers -- prep's count line (`siesta.vibration_phases`), the
         Raman view (`spectra.raman`), the Methods paragraph
         (`spectra.methods`), the result's and the optical calls' file's
@@ -87,13 +99,18 @@ USED-BY the PySCF vibration deck's probe and its infrared and Raman
         outermost move, the weights for a set's rows), the SIESTA
         vibration's Raman displacements by their step
         (`spectra.siesta_vibration`), the
-        spectrum tab's load door (`web.blueprints.spectra`), a result's
+        spectrum tab's load door (`web.blueprints.spectra`), the node
+        counts the `frameset from-mode` command offers (`cli`) and
+        `jobset migrate` writes (`jobset.migrate`), the probe's derived
+        keys the result's names hold (`spectra.result_keys`), a result's
         modes (`spectra.results.SpectraResults.vibration`) and the script
-        door (`postprocess.vibration`)
+        door (`postprocess`: `vibration`, and the Raman step's rules and
+        words handed on)
 TRAVELS in both bundles -- the PySCF script's and a SIESTA vibration's
         (`runwrap.members`) -- so it imports the constants, the generic
-        tools, the window rule, the harmonic path and the share words two
-        ways (:data:`TRAVELS_WITH`; the rule beside a job as
+        tools, the window rule and its words, the harmonic path, the share
+        words, the structure's spellings and the units table two ways
+        (:data:`TRAVELS_WITH`; the window beside a job as
         ``mode_selection``), and nothing else of molbuilder there.  The
         masses and element symbols it takes are its caller's: a result's
         own (`equilibrium.masses_amu`), or the reader's table for a result
@@ -119,24 +136,31 @@ import numpy as np
 # TWO WAYS, because this module travels beside the job (see the header).
 # The mechanics are one oscillator's (`oscillator`), a state's steps
 # `oscillator_state`'s, the distributions `distribution`'s, the seed's
-# streams and the arrays' statistics `sampling`'s -- each asked here, and
-# by every other reader directly (`engines/vibration-frames.md` § 1).
+# streams and the arrays' statistics `sampling`'s, what a number is
+# `units`' -- each asked here, and by every other reader directly
+# (`engines/vibration-frames.md` § 1).
 try:                                        # inside molbuilder
     from .constants import FORCE_CONSTANT_MDYN_ANG_PER_AMU_CM2, HARTREE_CM1
     from .oscillator import (
-        Oscillator, _checked_frequency, _whole,
+        Oscillator, _checked_frequency,
         checked_temperature_k, bose_einstein_mean_quanta, spread_of_quanta,
         thermal_spread_amu12_ang, zero_point_amplitude_amu12_ang)
     from .oscillator_state import Chain, OscillatorState, thermal
     from .sampling import (_checked_seed, _count_words, even_odd_parts,
                            mean_with_error,
                            normal_stream, pair_means)
-    from .distribution import Distribution, PointWeights, of_state
+    from .distribution import (Distribution, PointWeights, _checked_points,
+                               of_state, rule_degree)
+    from .spectra.activity import share_words
+    from .spectra.normal_modes import frequencies_cm1, modes_of_block
+    from .spectra.selection import frequency_range_words, select_modes
+    from .structure import atom_words, frame_words
+    from .units import UNIT_ON_A_PAGE, finite_number, whole_number
 except ImportError:                         # beside a job, in a bundle
     from constants import (  # type: ignore[no-redef]
         FORCE_CONSTANT_MDYN_ANG_PER_AMU_CM2, HARTREE_CM1)
     from oscillator import (  # type: ignore[no-redef]
-        Oscillator, _checked_frequency, _whole,
+        Oscillator, _checked_frequency,
         checked_temperature_k, bose_einstein_mean_quanta, spread_of_quanta,
         thermal_spread_amu12_ang, zero_point_amplitude_amu12_ang)
     from oscillator_state import (  # type: ignore[no-redef]
@@ -146,8 +170,23 @@ except ImportError:                         # beside a job, in a bundle
         normal_stream,
         pair_means)
     from distribution import (  # type: ignore[no-redef]
-        Distribution, PointWeights, of_state)
+        Distribution, PointWeights, _checked_points, of_state, rule_degree)
+    from activity import share_words  # type: ignore[no-redef]
+    from normal_modes import (  # type: ignore[no-redef]
+        frequencies_cm1, modes_of_block)
+    from mode_selection import (  # type: ignore[no-redef]
+        frequency_range_words, select_modes)
+    from structure import atom_words, frame_words  # type: ignore[no-redef]
+    from units import (  # type: ignore[no-redef]
+        UNIT_ON_A_PAGE, finite_number, whole_number)
 
+#: A MODE'S COORDINATE'S UNIT AS A SENTENCE WRITES IT -- the units table's
+#: (`units.UNIT_ON_A_PAGE`), the one spelling every page and line shows.
+_Q_UNIT = UNIT_ON_A_PAGE["amu^1/2 angstrom"]
+#: ...and a wavenumber's, the table's too...
+_WAVENUMBER_UNIT = UNIT_ON_A_PAGE["cm-1"]
+#: ...and a length's -- an atom's move, a bond's stretch and width.
+_LENGTH_UNIT = UNIT_ON_A_PAGE["angstrom"]
 
 
 # --------------------------------------------------------------------- #
@@ -163,9 +202,14 @@ THERMAL_ROW_KEYS = ("temperature_k", "thermal_spread_amu12_ang", "mean_quanta")
 #: says (`engines/vibration.md` § 6.1, § 6.11, part 6): a result written before
 #: the force constants were stored (the user, 2026-11-28: "Read them,
 #: isotopes refused").
-NO_FORCE_CONSTANTS = ("the result stores no force constants: it was written "
-                      "before molbuilder 2.91.0 kept them -- run the "
-                      "vibration again")
+#: THE WAY ON from a result molbuilder does not read whole -- written before a
+#: block was kept, or of a schema this molbuilder refuses: the one wording
+#: this refusal and the result's readers' name (`spectra.result_keys`'s
+#: ``REFUSED_WAY`` asks it; `engines/vibration.md` § 6.1).
+RUN_THE_VIBRATION_AGAIN = "run the vibration again"
+NO_FORCE_CONSTANTS = (f"the result stores no force constants: it was "
+                      f"written before molbuilder 2.91.0 kept them -- "
+                      f"{RUN_THE_VIBRATION_AGAIN}")
 #: ...and a result that holds no modes yet: a run still going, or stopped
 #: before its force constants -- nothing to diagonalise.
 NO_MODES_YET = ("the result holds no modes yet -- its vibration is still "
@@ -190,12 +234,12 @@ def thermal_row(frequency_cm1: float, has_imag: bool,
 def thermal_spread_of(mode: Mapping[str, Any],
                       temperature_k: float) -> Optional[float]:
     """A mode row's thermal spread at ``temperature_k``, from the values the
-    row states -- its zero-point amplitude and its frequency -- or ``None``
-    for a mode with no zero-point amplitude (imaginary, or a row written
-    before the key): what the spectrum tab's load door serves per mode
-    (`web/spectra.md` § 4.1)."""
+    row states -- its zero-point amplitude and its frequency, both keys of
+    every row a readable result states -- or ``None`` for a mode with no
+    zero-point amplitude, an imaginary one: what the spectrum tab's load
+    door serves per mode (`web/spectra.md` § 4.1)."""
     temperature_k = checked_temperature_k(temperature_k)
-    q = mode.get("zero_point_amplitude_amu12_ang")
+    q = mode["zero_point_amplitude_amu12_ang"]
     if q is None:
         return None
     return thermal_spread_amu12_ang(float(q), float(mode["frequency_cm1"]),
@@ -231,6 +275,36 @@ def largest_move(mode_rows) -> float:
     return float(_row_lengths(mode_rows).max())
 
 
+def most_moving_atom(mode_rows) -> int:
+    """THE ATOM THAT MOVES MOST in a mode -- the row of ``mode_rows`` whose
+    length :func:`largest_move` measures, by its index in the rows' order
+    (from 0; the first of equal ones): the one rule the spectrum tab's line
+    under the mode box names its atom by (`web/spectra.md` § 4.2)."""
+    return int(_row_lengths(mode_rows).argmax())
+
+
+def outermost_move_ang(q_amu12_ang, mode_rows) -> float:
+    """THE OUTERMOST MOVE -- its one formula (`engines/vibration-frames.md`
+    § 4): the largest single atom's move at the outermost of the
+    coordinates ``q_amu12_ang`` along one mode, ``|q_out| max_A |L_A|``, in
+    Å -- ``mode_rows`` the mode's pattern (:func:`largest_move`).  Asked by a
+    state's frames (:meth:`ModeDistribution.outermost_move`), the probe's
+    views (:attr:`Probe.largest_move_ang`) and the PySCF script as it
+    probes each mode.  A coordinate that is no finite number is refused by
+    name (`distribution._checked_points`)."""
+    q = np.abs(_checked_points(q_amu12_ang))
+    return float(q.max()) * largest_move(mode_rows)
+
+
+def outer_nodes_words(move_ang: float) -> str:
+    """THE PROBE'S OUTER MOVE IN WORDS (`engines/vibration.md` § 6.11, part
+    4): *the outer nodes move an atom by at most 0.0575 Å* -- the one
+    sentence the probe's views say (:attr:`Probe.said`) and the PySCF script
+    prints as it probes."""
+    return (f"the outer nodes move an atom by at most {float(move_ang):.4f} "
+            f"{_LENGTH_UNIT}")
+
+
 def q_for_largest_move(mode_rows, move_ang: float) -> float:
     """The coordinate ``Q`` in amu^1/2.Å at which the atom that moves most
     moves ``move_ang`` Å: ``move / max_A |L_A|`` (:func:`largest_move`) --
@@ -258,22 +332,25 @@ STEP_BEFORE_THE_CHOICE = {"rule": RAMAN_STEP_FORCE_CONSTANT,
                           "zero_point_fraction": None}
 
 
-def _raman_step_fraction(rule: str,
-                         zero_point_fraction: Optional[float]
-                         ) -> Optional[float]:
-    """THE RAMAN STEP'S RULE CHECKED -- the one check :func:`raman_step_q`
-    and :func:`raman_step_words` make: under :data:`RAMAN_STEP_ZERO_POINT`
-    its fraction, a positive number; under :data:`RAMAN_STEP_FORCE_CONSTANT`
-    ``None``, a fraction given read by no rule; a rule not one of
-    :data:`RAMAN_STEPS`, or the fraction not a positive number under its
-    rule, refused by name (``ValueError``)."""
+def raman_step_fraction(rule: str,
+                        zero_point_fraction: Optional[float]
+                        ) -> Optional[float]:
+    """THE RAMAN STEP'S RULE CHECKED -- the one check of a step's shape:
+    :func:`raman_step_q` and :func:`raman_step_words` make it, and the
+    reader of a record's optical citation asks it
+    (`spectra.results.checked_optical`, beside its own condition).  Under
+    :data:`RAMAN_STEP_ZERO_POINT` its fraction, a number above 0
+    (`units.finite_number`: numpy's too, never a truth value or a
+    text); under :data:`RAMAN_STEP_FORCE_CONSTANT` ``None``, a fraction
+    given read by no rule; a rule not one of :data:`RAMAN_STEPS`, or the
+    fraction not a positive number under its rule, refused by name
+    (``ValueError``)."""
     if rule == RAMAN_STEP_ZERO_POINT:
-        f = zero_point_fraction
-        if isinstance(f, bool) or not isinstance(f, (int, float)) \
-                or not math.isfinite(float(f)) or float(f) <= 0.0:
+        f = finite_number(zero_point_fraction)
+        if f is None or f <= 0.0:
             raise ValueError(f"the Raman step {rule!r} takes a zero-point "
-                             f"fraction above 0, not {f!r}")
-        return float(f)
+                             f"fraction above 0, not {zero_point_fraction!r}")
+        return f
     if rule == RAMAN_STEP_FORCE_CONSTANT:
         return None
     raise ValueError(f"the Raman step is one of {', '.join(RAMAN_STEPS)}, "
@@ -293,8 +370,8 @@ def raman_step_q(rule: str, mode_rows, *, delta_ang: float,
     an imaginary mode, which has no zero-point amplitude, taking the
     force-constant step, and that rule returned beside it.  A rule not one of
     :data:`RAMAN_STEPS`, or the fraction not a positive number under its
-    rule, is refused by name (:func:`_raman_step_fraction`)."""
-    f = _raman_step_fraction(rule, zero_point_fraction)
+    rule, is refused by name (:func:`raman_step_fraction`)."""
+    f = raman_step_fraction(rule, zero_point_fraction)
     if f is not None:
         q_zp = zero_point_amplitude_amu12_ang(frequency_cm1, has_imag)
         if q_zp is not None:
@@ -331,24 +408,24 @@ def raman_step_words(rule: str, *, delta_ang: Optional[float] = None,
     """THE RAMAN STEP IN WORDS -- the one wording prep's count line, the
     Methods paragraph and the Raman view say it in: *the force-constant
     displacement, 0.02117 Å for each mode's most-moving atom*, or *half
-    of each mode's zero-point amplitude*, the imaginary modes ``imaginary_modes``
+    of each mode's zero-point amplitude* (past the whole amplitude, *2 times
+    each mode's zero-point amplitude*), the imaginary modes ``imaginary_modes``
     (1-based) named as taking the force-constant displacement.  A rule not
     one of :data:`RAMAN_STEPS`, or the fraction not a positive number under
     its rule, is refused by name, as :func:`raman_step_q` refuses it
-    (:func:`_raman_step_fraction`)."""
-    # A SHARE IN WORDS, by the one table (`spectra.activity.share_words`),
-    # both ways: this runs beside a job too, in the Methods paragraph.
-    try:                                    # inside molbuilder
-        from .spectra.activity import share_words
-    except ImportError:                     # beside a job, in a bundle
-        from activity import share_words  # type: ignore[no-redef]
-    fraction = _raman_step_fraction(rule, zero_point_fraction)
+    (:func:`raman_step_fraction`)."""
+    fraction = raman_step_fraction(rule, zero_point_fraction)
     fc = "the force-constant displacement"
     if delta_ang is not None:
-        fc += f", {float(delta_ang):.4g} Å for each mode's most-moving atom"
+        fc += (f", {float(delta_ang):.4g} {_LENGTH_UNIT} for each mode's "
+               f"most-moving atom")
     if fraction is None:
         return fc
-    out = f"{share_words(fraction)} of each mode's zero-point amplitude"
+    # A SHARE is said by the one table; a step past the whole amplitude, a
+    # multiple of it -- never "2 of each".
+    out = (f"{share_words(fraction)} of each mode's zero-point amplitude"
+           if fraction <= 1.0 else
+           f"{fraction:g} times each mode's zero-point amplitude")
     if imaginary_modes:
         names = ", ".join(str(int(k)) for k in imaginary_modes)
         plural = "s" if len(imaginary_modes) > 1 else ""
@@ -584,12 +661,11 @@ def bond_stretches_of(positions, bonds, mode_rows, q_amu12_ang, images=None
 def _bond_words(atoms: Tuple[int, int], elements: Tuple[str, str],
                 across: bool = False) -> str:
     """A bond as a message says it: ``O–H (atom indices 1 (O), 5 (H))`` --
-    its atoms in the spelling of `structure.atom_words`, the one spelling
-    of an atom in a message (`model/overview.md` § 2), kept here because
-    this module travels beside a job, where `structure` does not -- and
-    *across the cell's boundary* where it reaches an image."""
+    its atoms in the one spelling of an atom in a message,
+    `structure.atom_words` (`model/overview.md` § 2), and *across the
+    cell's boundary* where it reaches an image."""
     (a, b), (ea, eb) = atoms, elements
-    return (f"{ea}–{eb} (atom indices {a} ({ea}), {b} ({eb}))"
+    return (f"{ea}–{eb} ({atom_words((a, b), {a: ea, b: eb})})"
             + (" across the cell's boundary" if across else ""))
 
 
@@ -606,8 +682,8 @@ class BondStretches:
     translation of ``b``'s image it reaches (bonds, 3), zero inside the
     cell.  ``whose`` the motion in words (``mode 1``, ``the snapshots'
     modes``) and ``noun`` what a frame is called (``frame``, ``node``,
-    each said by its one spelling, :func:`_frame_words`,
-    :func:`_node_words`): what :attr:`words` and :attr:`said` say."""
+    each said by its one spelling, :func:`_point_words`): what :attr:`words`
+    and :attr:`said` say."""
     atoms: Tuple[Tuple[int, int], ...]
     elements: Tuple[Tuple[str, str], ...]
     length_ang: np.ndarray = field(repr=False)
@@ -639,10 +715,10 @@ class BondStretches:
                 and bool(np.any(np.asarray(self.image_ang)[bond] != 0.0)))
 
     def _where(self, frame: int) -> str:
-        """A frame or a node as every message names it, from 1."""
-        n = self.straight_line_stretch_ang.shape[0]
-        return (_node_words(frame, n) if self.noun == "node"
-                else _frame_words(frame, n))
+        """A frame or a node as every message names it, from 1
+        (:func:`_point_words`)."""
+        return _point_words(self.noun, frame,
+                       self.straight_line_stretch_ang.shape[0])
 
     @property
     def largest(self) -> Optional[Tuple[int, int]]:
@@ -681,13 +757,13 @@ class BondStretches:
         stretch = float(self.straight_line_stretch_ang[f, b])
         width = float(self.zero_point_width_ang[b])
         against = (f"{stretch / width:.2f} times that bond's zero-point "
-                   f"width ({width:.4f} Å)" if width > 0.0 else
+                   f"width ({width:.4f} {_LENGTH_UNIT})" if width > 0.0 else
                    "a bond no mode moves to first order, of no zero-point "
                    "width")
         bond = _bond_words(self.atoms[b], self.elements[b], self._across(b))
         return (f"the straight-line move of {self.whose} stretches {bond} by "
-                f"{stretch:.4f} Å beyond its first-order change at "
-                f"{self._where(f)}, {against}")
+                f"{stretch:.4f} {_LENGTH_UNIT} beyond its first-order change "
+                f"at {self._where(f)}, {against}")
 
     @property
     def said(self) -> Tuple[str, ...]:
@@ -772,8 +848,7 @@ class Frames:
         if self.mode_distribution is None:
             if self.positions_ang is None:
                 return None
-            p = np.asarray(self.positions_ang, dtype=float)
-            return p - p[:1]
+            return _moves_from_geometries(self.positions_ang)
         return self.mode_distribution.mode._v._moves(self.mode_index_1based,
                                                      self.q_amu12_ang)
 
@@ -815,22 +890,45 @@ class Frames:
             noun="frame")
 
     @property
-    def said(self) -> Tuple[str, ...]:
-        """What the frames say (`engines/vibration-frames.md` § 4, § 4.1):
-        the largest single-atom move of the outermost frames -- the check a
-        person reads against a bond length -- and the bond check's line,
-        the sentence where a straight-line stretch exceeds its bond's
-        zero-point width."""
+    def outermost_words(self) -> Optional[str]:
+        """THE OUTERMOST FRAMES' MOVE IN WORDS (`engines/vibration-frames.md`
+        § 4): the largest single-atom move over the frames, the frame and its
+        coordinate -- *the outermost frames move an atom by at most 0.0575 Å
+        (frame 2 of 3, q = +0.2147 amu½·Å)* -- the check a person reads
+        against a bond length; ``None`` for frames with no move known.  Said
+        in :attr:`said`, and served for each frame count by the motion
+        toolkit's readout (`vibration_frames.readout`)."""
         largest = self.max_atom_displacement_ang
         if largest is None or not len(largest):
-            return tuple(self.read_said)
+            return None
         i = int(np.argmax(largest))
+        return (f"the outermost frames move an atom by at most "
+                f"{largest[i]:.4f} {_LENGTH_UNIT} "
+                f"({frame_words(i, len(largest))}, q = "
+                f"{self.q_amu12_ang[i, 0]:+.4f} {_Q_UNIT})")
+
+    @property
+    def said(self) -> Tuple[str, ...]:
+        """What the frames say (`engines/vibration-frames.md` § 4, § 4.1):
+        what reading them back said, the outermost frames' move
+        (:attr:`outermost_words`) and the bond check's line, the sentence
+        where a straight-line stretch exceeds its bond's zero-point
+        width."""
+        outermost = self.outermost_words
+        if outermost is None:
+            return tuple(self.read_said)
         bonds = self.bond_stretches
-        return (*self.read_said,
-                f"the outermost frames move an atom by at most "
-                f"{largest[i]:.4f} Å ({_frame_words(i, len(largest))}, q = "
-                f"{self.q_amu12_ang[i, 0]:+.4f} amu^1/2·Å)",
+        return (*self.read_said, outermost,
                 *(() if bonds is None or not bonds.words else (bonds.line,)))
+
+
+def _moves_from_geometries(positions_ang) -> np.ndarray:
+    """Each frame's every-atom move from frame 0, from the geometries as
+    written (frames x atoms x 3) -- a set read back without its vibration,
+    frame 0 its reference: the one rule :attr:`Frames.atom_moves_ang`,
+    :attr:`Snapshots.atom_moves_ang` and their largest moves take there."""
+    p = np.asarray(positions_ang, dtype=float)
+    return p - p[:1]
 
 
 def _largest_of_geometries(positions_ang, numbers
@@ -841,8 +939,8 @@ def _largest_of_geometries(positions_ang, numbers
     or the frame moves nothing; ``None`` with no geometries."""
     if positions_ang is None:
         return None
-    p = np.asarray(positions_ang, dtype=float)
-    largest = np.linalg.norm(p - p[:1], axis=-1).max(axis=1)
+    largest = np.linalg.norm(_moves_from_geometries(positions_ang),
+                             axis=-1).max(axis=1)
     one = int(numbers[0]) if len(numbers) == 1 else 0
     return largest, np.where(largest > 0.0, one, 0)
 
@@ -888,68 +986,70 @@ def _rule_of(distribution: Distribution, nodes: int
     """A distribution's own ``nodes``-point Gauss rule
     (`Distribution.gauss_rule`) made exactly symmetric and put in the set's
     order (:func:`_symmetric_ordered`), and the degree it is exact to -- the
-    one rule a mode's own frames and the probe's nodes are made by."""
-    m = _whole(nodes, "nodes", 1)
+    one rule a mode's own frames and the probe's nodes are made by; the
+    degree `distribution.rule_degree`'s."""
+    m = whole_number(nodes, "nodes", 1)
     x, w = distribution.gauss_rule(m)
     q, weights = _symmetric_ordered(x, w)
-    return q, weights, 2 * m - 1
+    return q, weights, rule_degree(m)
 
 
-def _frame_words(frame: int, n_frames: int) -> str:
-    """A frame as a message says it, from 1: ``frame 2 of 3`` -- the
-    spelling of `structure.frame_words`, the one spelling of a frame in a
-    message (`model/structure.md` § 2.2e), kept here because this module
-    travels beside a job, where `structure` does not."""
-    return f"frame {int(frame) + 1} of {int(n_frames)}"
+def _point_words(noun: str, index: int, count: int) -> str:
+    """A frame or a node as every message names it, from 1: ``frame 2 of
+    3`` -- `structure.frame_words`, the one spelling of a frame in a message
+    (`model/structure.md` § 2.2e) -- or ``node 3 of 3``
+    (:func:`node_words`), ``noun`` saying which."""
+    return (node_words(index, count) if noun == "node"
+            else frame_words(index, count))
 
 
 def weights_of_frames(distribution: Distribution, q_amu12_ang,
-                      written=None) -> PointWeights:
+                      written=None, *, noun: str = "frame") -> PointWeights:
     """THE WEIGHTS OF FRAMES PLACED ELSEWHERE, AND WHAT A FRAME SET SAYS OF
     THEM (`engines/vibration-frames.md` § 7; science § 5.4) -- the one rule
-    a mode's state's :meth:`ModeDistribution.weights_at` and a set's rows
-    (`vibration_frames.weights_for_set`) ask: ``distribution`` a state's in
-    amu^1/2.Å, the frames at ``q_amu12_ang``, ``written`` the weights they
-    were written with.  The numbers are the distribution's own
+    a mode's state's :meth:`ModeDistribution.weights_at`, a set's rows
+    (`vibration_frames.weights_for_set`) and the probe re-weighted
+    (:meth:`Probe.at`) ask: ``distribution`` a state's in amu^1/2.Å, the
+    frames at ``q_amu12_ang``, ``written`` the weights they were written
+    with, ``noun`` what its words call them -- ``"frame"``, or the probe's
+    ``"node"``.  The numbers are the distribution's own
     (`Distribution.weights_at`: the solve, the degree reproduced, whether the
     frames are its own rule, the share beyond them); the words are the
     frames' -- for frames placed for another motion the share beyond and,
     for three frames, that they are blind to the state's shape (for fewer,
     their degree); a weight below zero, past rounding, for any frames, named
-    from 1 -- said, never refused.  Two frames at one position are refused
-    by name, no weights separating them."""
-    q = np.asarray(q_amu12_ang, dtype=float).reshape(-1)
+    from 1 -- said, never refused.  No frame, and two frames at one
+    position -- no weights separating them -- are refused by name, the
+    distribution's one check in these words (`distribution.points_weights`),
+    and before them a frame whose coordinate is no finite number
+    (`distribution._checked_points`)."""
+    q = _checked_points(q_amu12_ang, noun)
     m = q.shape[0]
-    if m == 0:
-        raise ValueError("weights need one frame at least")
-    for i in range(m):
-        for j in range(i + 1, m):
-            if q[i] == q[j]:
-                raise ValueError(
-                    f"{_frame_words(i, m)} and {_frame_words(j, m)} sit at one "
-                    f"position, q = {q[i]:g} amu^1/2·Å: no weights separate "
-                    f"them")
-    found = distribution.weights_at(q, written)
+    found = distribution.weights_at(
+        q, written, noun=noun,
+        coincident=lambda i, j: (f"{_point_words(noun, i, m)} and "
+                                 f"{_point_words(noun, j, m)} sit at one "
+                                 f"position, q = {q[i]:g} {_Q_UNIT}"))
     said: List[str] = []
     # THE STATE'S OWN RULE is no re-weighting to another motion: science
     # § 5.4's items 1 and 2 (the share beyond, the blindness) are not said of
     # it; a weight below zero, item 3, is said of any frames.
     if not found.own and found.beyond > 0.0:
         said.append(f"{100.0 * found.beyond:.3g} % of the state's motion lies "
-                    f"beyond the outermost frames (q from {q.min():+.4g} to "
-                    f"{q.max():+.4g} amu^1/2·Å), averaged by values the "
-                    f"frames never computed")
+                    f"beyond the outermost {noun}s (q from {q.min():+.4g} to "
+                    f"{q.max():+.4g} {_Q_UNIT}), averaged by values the "
+                    f"{noun}s never computed")
     if not found.own and m == 3:
-        said.append("three frames carry only the curvature: up to it every "
-                    "state of one spread agrees, so the re-averaged number is "
-                    "blind to the state's shape")
+        said.append(f"three {noun}s carry only the curvature: up to it every "
+                    f"state of one spread agrees, so the re-averaged number "
+                    f"is blind to the state's shape")
     elif not found.own and m < 3:
-        said.append(f"{'one frame is' if m == 1 else 'two frames are'} exact "
-                    f"only to degree {found.exact_to_degree}")
+        said.append(f"{f'one {noun} is' if m == 1 else f'two {noun}s are'} "
+                    f"exact only to degree {found.exact_to_degree}")
     for i in found.below_zero:
-        said.append(f"{_frame_words(i, m)}'s weight is {found.weights[i]:.4g}, "
-                    f"below zero: the frames do not suit the state's shape "
-                    f"well")
+        said.append(f"{_point_words(noun, i, m)}'s weight is "
+                    f"{found.weights[i]:.4g}, below zero: the {noun}s do not "
+                    f"suit the state's shape well")
     return replace(found, said=tuple(said))
 
 
@@ -965,9 +1065,11 @@ GIVEN, THE_RECORDS, THE_MOTIONS, THE_SETS = (
     "given", "the record's", "the motion's", "the set's")
 
 #: WHAT HOLDS EACH TEMPERATURE TAKEN, as its refusal names it when it states
-#: none.
+#: none -- a state's own record (a probe's, a set's state) for a source
+#: that is none of these: an open start written there with no temperature.
 _HOLDERS = {THE_RECORDS: "the record", THE_MOTIONS: "the motion",
             THE_SETS: "the set"}
+_OWN_RECORD = "the state's record"
 
 
 def _placed(oscillator: Oscillator, zero_point_amplitude: float,
@@ -990,7 +1092,8 @@ def _placed(oscillator: Oscillator, zero_point_amplitude: float,
         chain = chain_or_distribution
         taken = chain.temperature_open
         if taken and temperature_k is None:
-            raise ValueError(f"name a temperature: {_HOLDERS[source]} states "
+            raise ValueError(f"name a temperature: "
+                             f"{_HOLDERS.get(source, _OWN_RECORD)} states "
                              f"none")
         state = chain.on(oscillator,
                          temperature_k=temperature_k if taken else None)
@@ -1078,9 +1181,9 @@ class ModeDistribution:
         ``seed``, ``(seed, mode, 0)`` (`sampling.normal_stream`; § 3.3),
         each the distribution's draw of one standard normal number, so
         ``-z`` gives ``-Q`` exactly."""
-        size = _whole(size, "size", 0)
+        size = whole_number(size, "size", 0)
         seed = _checked_seed(seed)
-        start = _whole(start, "start", 0)
+        start = whole_number(start, "start", 0)
         z = normal_stream((seed, int(self.mode.index_1based), 0), size, start)
         return np.asarray(self.distribution.draw(z), dtype=float)
 
@@ -1111,11 +1214,12 @@ class ModeDistribution:
         """THE OUTERMOST MOVE for the state's ``nodes``-point rule, in
         Angstrom (`engines/vibration-frames.md` § 4, § 5.1's
         ``max_displacement_ang``): the largest single atom's move at the
-        outermost frames, ``|q_out| max_A |L_A|`` -- the one rule a set's
-        row, the page's readout and ``postprocess.outermost_move`` ask."""
+        outermost frames, ``|q_out| max_A |L_A|`` (:func:`outermost_move_ang`,
+        at the rule's nodes) -- what a set's row, the page's readout and
+        ``postprocess.outermost_move`` ask."""
         q, _, _ = self._rule(nodes)
-        return float(np.abs(q).max()) * largest_move(
-            self.mode.eigenvector_canonical_over_atoms_per_amu12)
+        return outermost_move_ang(
+            q, self.mode.eigenvector_canonical_over_atoms_per_amu12)
 
     def to_record(self) -> Dict[str, Any]:
         """WHAT A FRAME SET RECORDS OF IT, to bind it again when read back
@@ -1255,9 +1359,23 @@ def probe_derivations(frequency_cm1: float, block: Mapping[str, Any]
                                  block["scf_conv_tol_grad"])}
 
 
-def _node_words(node: int, n_nodes: int) -> str:
-    """A node as a message says it, from 1: ``node 3 of 3``."""
+def node_words(node: int, n_nodes: int) -> str:
+    """A NODE AS A MESSAGE SAYS IT, from 1: ``node 3 of 3`` -- ``node`` the
+    node's place from 0 -- the one spelling the probe's views say
+    (:attr:`Probe.said`) and the PySCF script prints (`engines/vibration.md`
+    § 4.8)."""
     return f"node {int(node) + 1} of {int(n_nodes)}"
+
+
+def imaginary_probe_words(index_1based: int, frequency_cm1: float) -> str:
+    """WHAT A PROBE OF AN IMAGINARY MODE IS, in one sentence -- ``mode 7 is
+    imaginary (-85.3 cm⁻¹): probed at the width its magnitude gives, with
+    no coupling, Huang-Rhys factor or harmonicity`` -- the one wording the
+    probe's views say (:attr:`Probe.said`) and the PySCF script prints
+    (`engines/vibration.md` § 4.8, § 6.11, part 4)."""
+    return (f"mode {index_1based} is imaginary ({frequency_cm1:.1f} "
+            f"{_WAVENUMBER_UNIT}): probed at the width its magnitude gives, "
+            f"with no coupling, Huang-Rhys factor or harmonicity")
 
 
 @dataclass(frozen=True, eq=False)
@@ -1329,6 +1447,12 @@ class Probe:
         """The magnitude of the frequency the nodes are of -- the result's
         own (:attr:`Mode.result_frequency_cm1` where scaled)."""
         return abs(float(self.mode._result_frequency))
+
+    @property
+    def _quantum_eh(self) -> float:
+        """``hbar omega`` at :attr:`_frequency`, in Eh -- the Huang-Rhys
+        factor's and the harmonicity's."""
+        return self._frequency / HARTREE_CM1
 
     @property
     def _imaginary(self) -> bool:
@@ -1416,8 +1540,7 @@ class Probe:
     def huang_rhys(self) -> List[Optional[float]]:
         """``S = (g / hbar omega)^2`` per orbital; ``None`` for an imaginary
         mode."""
-        quantum = self._frequency / HARTREE_CM1
-        return [None if g is None else (g / quantum) ** 2
+        return [None if g is None else (g / self._quantum_eh) ** 2
                 for g in self.coupling_eh]
 
     @property
@@ -1454,16 +1577,17 @@ class Probe:
         e = np.asarray(self.scf_energies_eh, dtype=float)
         q, w = self._q, self.weights
         q_zp = zero_point_amplitude_amu12_ang(self._frequency, False)
-        harmonic = (self._frequency / HARTREE_CM1) * float(np.dot(w, q * q)) \
+        harmonic = self._quantum_eh * float(np.dot(w, q * q)) \
             / (4.0 * q_zp * q_zp)
         return (float(np.dot(w, e)) - float(e[0])) / harmonic
 
     @property
     def largest_move_ang(self) -> float:
         """The largest single atom's move at the outer nodes, Å -- the
-        outermost-move rule, ``|q_out| max_A |L_A|``."""
-        return float(np.abs(self._q).max()) * largest_move(
-            self.mode.eigenvector_canonical_over_atoms_per_amu12)
+        outermost move's one formula, ``|q_out| max_A |L_A|``
+        (:func:`outermost_move_ang`)."""
+        return outermost_move_ang(
+            self._q, self.mode.eigenvector_canonical_over_atoms_per_amu12)
 
     @property
     def gap_eh(self) -> Optional[float]:
@@ -1518,19 +1642,16 @@ class Probe:
         straight-line stretch exceeds its bond's zero-point width."""
         out: List[str] = []
         if self._imaginary:
-            out.append(f"mode {self.mode.index_1based} is imaginary "
-                       f"({self.mode._result_frequency:.1f} cm-1): probed at "
-                       f"the width its magnitude gives, with no coupling, "
-                       f"Huang-Rhys factor or harmonicity")
+            out.append(imaginary_probe_words(self.mode.index_1based,
+                                             self.mode._result_frequency))
         n = len(self._q)
         for j in self._failed:
-            out.append(f"{_node_words(j, n)} (q = {self._q[j]:+.4f} "
-                       f"amu^1/2·Å): its SCF failed (did not converge, or "
+            out.append(f"{node_words(j, n)} (q = {self._q[j]:+.4f} "
+                       f"{_Q_UNIT}): its SCF failed (did not converge, or "
                        f"stopped) -- no number "
                        f"across the nodes")
         out.extend(self.reweighted)
-        out.append(f"the outer nodes move an atom by at most "
-                   f"{self.largest_move_ang:.4f} Å")
+        out.append(outer_nodes_words(self.largest_move_ang))
         bonds = self.bond_stretches
         if bonds is not None and bonds.words:
             out.append(bonds.line)
@@ -1540,19 +1661,21 @@ class Probe:
         """THE PROBE RE-WEIGHTED for the thermal state at ``temperature_k``
         (§ 6.11, part 4 and part 9, item 6): the weights the toolkit's one rule
         gives frames placed elsewhere (:func:`weights_of_frames`) at the same
-        nodes, and what it says of them -- the share of that state's motion
-        beyond the outer nodes; for three, that they are blind to its
-        shape."""
+        nodes, and what it says of them, in the nodes' words -- the share of
+        that state's motion beyond the outer nodes; for three, that they are
+        blind to its shape."""
         state = probe_state(temperature_k)
         found = weights_of_frames(
-            _probe_distribution(self._frequency, state), self._q)
+            _probe_distribution(self._frequency, state), self._q, noun="node")
         return replace(self, weights=np.asarray(found.weights, dtype=float),
                        temperature_k=float(state["temperature_k"]),
                        reweighted=tuple(found.said))
 
     def to_wire(self) -> Dict[str, Any]:
         """The probe as the load door serves it (`web/spectra.md` § 3.1):
-        the record's values and every view, each a JSON value."""
+        the record's values and every view but the bonds' numbers, each a
+        JSON value -- the load serves no bond's numbers (the user,
+        2026-12-02); the bond check's line is in its ``said``."""
         return {
             "temperature_k": self.temperature_k,
             "state": dict(self.state),
@@ -1569,8 +1692,6 @@ class Probe:
             "even_share": self.even_share, "noise_ratio": self.noise_ratio,
             "harmonicity": self.harmonicity,
             "largest_move_ang": self.largest_move_ang,
-            "outer_straight_line_stretch_ang":
-                self.outer_straight_line_stretch_ang,
             "gap_eh": self.gap_eh, "gap_shift_eh": self.gap_shift_eh,
             "scf_conv_tol": self.scf_conv_tol,
             "scf_conv_tol_grad": self.scf_conv_tol_grad,
@@ -1780,8 +1901,9 @@ class Mode:
         (`engines/vibration-frames.md` § 4.1): each bond's change, its
         first-order part and its straight-line stretch, against its
         zero-point width -- refused by name for a vibration that states no
-        bonds."""
-        q = np.asarray(q_amu12_ang, dtype=float).reshape(-1, 1)
+        bonds, and for a coordinate that is no finite number
+        (`distribution._checked_points`)."""
+        q = _checked_points(q_amu12_ang, "frame").reshape(-1, 1)
         k = int(self.index_1based)
         return self._v._bond_stretches([k], q, whose=f"mode {k}",
                                        noun="frame")
@@ -1797,12 +1919,24 @@ class Mode:
     @property
     def oscillator(self) -> Oscillator:
         """The mode's oscillator, ``Oscillator(frequency_cm1)`` -- the one a
-        chain is placed on (`engines/vibration-frames.md` § 2).  An imaginary
-        mode has none, refused by name."""
+        chain is placed on (`engines/vibration-frames.md` § 2).  A mode of
+        no positive frequency -- an imaginary one, or one at 0 cm-1, which
+        is not imaginary (`engines/vibration.md` § 6.11, part 2) -- has
+        none, refused by name (:meth:`_no_positive_frequency_words`)."""
         if self.zero_point_amplitude_amu12_ang is None:
-            raise ValueError(f"mode {self.index_1based} is imaginary: it has "
-                             f"no harmonic state")
+            raise ValueError(
+                self._no_positive_frequency_words("no harmonic state"))
         return Oscillator(self.frequency_cm1)
+
+    def _no_positive_frequency_words(self, what: str) -> str:
+        """WHY THE MODE HAS ``what`` -- no harmonic state, no zero-point
+        amplitude -- in the one wording its refusals say it in: the mode
+        at its frequency, which is not positive -- an imaginary mode's or a
+        mode's at 0 cm-1 (§ 6.11, part 2: a zero frequency is not
+        imaginary)."""
+        return (f"mode {self.index_1based}, at {self.frequency_cm1:g} "
+                f"{_WAVENUMBER_UNIT}, has no positive frequency (imaginary, "
+                f"or zero): it has {what}")
 
     def bind(self, chain_or_distribution: Any) -> ModeDistribution:
         """THE MODE IN A STATE (`engines/vibration-frames.md` § 2): a chain
@@ -1843,16 +1977,29 @@ class Mode:
 
     def _coordinate(self, q: Optional[float],
                     zero_point_amplitudes: Optional[float]) -> float:
+        """The coordinate ``q``, or ``zero_point_amplitudes`` times ``Q_zp``
+        -- one of the two, a number (`units.finite_number`), refused by
+        name otherwise: neither or both, a value that is no number, a count
+        of zero-point amplitudes of a mode that has none."""
         if (q is None) == (zero_point_amplitudes is None):
-            raise ValueError("give the coordinate q (amu^1/2.Å) or "
-                             "zero_point_amplitudes, one of the two")
+            raise ValueError(f"give the coordinate q ({_Q_UNIT}) or "
+                             f"zero_point_amplitudes, one of the two")
         if q is not None:
-            return float(q)
+            value = finite_number(q)
+            if value is None:
+                raise ValueError(f"the coordinate q is a number, in "
+                                 f"{_Q_UNIT}; got {q!r}")
+            return value
+        count = finite_number(zero_point_amplitudes)
+        if count is None:
+            raise ValueError(f"zero_point_amplitudes is a number, a count of "
+                             f"the mode's zero-point amplitude; got "
+                             f"{zero_point_amplitudes!r}")
         q_zp = self.zero_point_amplitude_amu12_ang
         if q_zp is None:
-            raise ValueError(f"mode {self.index_1based} is imaginary: it has "
-                             f"no zero-point amplitude")
-        return float(zero_point_amplitudes) * q_zp
+            raise ValueError(
+                self._no_positive_frequency_words("no zero-point amplitude"))
+        return count * q_zp
 
 
 @dataclass(frozen=True, eq=False)
@@ -1894,7 +2041,12 @@ class Vibration:
     ``result_masses_amu`` the masses the result states, its modes' as read
     -- ``masses_amu`` as given where not given -- which :meth:`with_masses`
     keeps; :attr:`masses_given_amu` each atom whose mass is not the
-    result's, said in words by :attr:`mass_source`."""
+    result's, said in words by :attr:`mass_source`; ``said`` what reading
+    the path said -- which run a folder that is no run's folder was read
+    as (`vibration_frames`, the motion toolkit's read door, fills it) --
+    ``()`` where it said nothing, and for a vibration built by hand; a view
+    at other masses or another scale keeps it, as it keeps ``read_path``:
+    the same path read."""
     modes: Tuple[Mode, ...]
     free_atom_idxs: Tuple[int, ...] = field(repr=False)
     masses_amu: np.ndarray = field(repr=False)
@@ -1923,6 +2075,7 @@ class Vibration:
                                                               repr=False)
     engine_cell_ang: Optional[np.ndarray] = field(default=None, repr=False)
     result_masses_amu: Optional[np.ndarray] = field(default=None, repr=False)
+    said: Tuple[str, ...] = field(default=(), repr=False)
 
     def __post_init__(self):
         object.__setattr__(self, "masses_amu",
@@ -2034,57 +2187,14 @@ class Vibration:
                                            _pairs(self._checked_bonds()),
                                            self.bond_images_ang), axis=1)
 
-    def bonds_to_wire(self, temperature_k: Optional[float]) -> Dict[str, Any]:
-        """THE BONDS AS THE LOAD DOOR SERVES THEM (`engines/vibration.md`
-        § 5.10 ①; `web-api.md`): ``bonds``, each ``{atoms, elements,
-        image_ang, length_ang, zero_point_width_ang}`` -- ``image_ang`` the
-        translation of ``b``'s image the bond reaches, whole lattice steps,
-        zero inside the cell; ``modes``, by number, each
-        bond's ``{atoms, change_per_q_per_amu12, rms_stretch_ang}`` -- its
-        change per unit ``Q`` and its r.m.s. stretch at the thermal spread
-        at ``temperature_k``, ``|b| sigma(T)`` (``None`` with no
-        temperature, and for an imaginary mode); ``temperature_k`` the one
-        said.  Views, never stored."""
-        pairs = self._checked_bonds()
-        if temperature_k is not None:
-            temperature_k = checked_temperature_k(temperature_k)
-        lengths = self._bond_lengths()
-        widths = self.bond_zero_point_widths_ang
-        bonds = [{"atoms": [a, b],
-                  "elements": [self.element_symbols[a],
-                               self.element_symbols[b]],
-                  "image_ang": [float(x) for x in t],
-                  "length_ang": float(r), "zero_point_width_ang": float(w)}
-                 for (a, b), t, r, w in zip(pairs, self.bond_images_ang,
-                                             lengths, widths)]
-        modes: Dict[int, List[Dict[str, Any]]] = {}
-        for m in self.modes:
-            q_zp = m.zero_point_amplitude_amu12_ang
-            sigma = (None if q_zp is None or temperature_k is None else
-                     thermal_spread_amu12_ang(q_zp, m.frequency_cm1,
-                                              temperature_k))
-            rates = (m.bond_change_per_q_per_amu12 if pairs
-                     else np.zeros(0))
-            modes[int(m.index_1based)] = [
-                {"atoms": [a, b], "change_per_q_per_amu12": float(r),
-                 "rms_stretch_ang": (None if sigma is None
-                                     else abs(float(r)) * sigma)}
-                for (a, b), r in zip(pairs, rates)]
-        return {"temperature_k": temperature_k, "bonds": bonds,
-                "modes": modes}
-
     def mode(self, number: int) -> Mode:
         """The mode numbered ``number``, as the result counts it
         (``index_1based``) -- THE ONE RULE of a mode's number, every door
-        asking it: a whole number, never true/false and never truncated
-        (2.5 is no mode 2), refused by name, as a number the result holds
-        none of is."""
-        if (isinstance(number, (bool, np.bool_))
-                or not isinstance(number, (numbers.Real, np.integer))
-                or float(number) != int(number)):
-            raise ValueError(f"a mode is named by its number, a whole "
-                             f"number -- not {number!r}")
-        number = int(number)
+        asking it: a whole number, 1 or more, an integer as every count is
+        (`units.whole_number`: Python's or numpy's, never a float -- ``3.0``
+        is no mode number -- never true/false), refused by name, as a number
+        the result holds none of is."""
+        number = whole_number(number, "a mode's number", 1)
         for m in self.modes:
             if m.index_1based == number:
                 return m
@@ -2113,13 +2223,21 @@ class Vibration:
         """The geometry for coordinates a person gives
         (`engines/vibration-frames.md` § 3.2): every atom at
         ``R^0 + sum_k Q_k L_k``, the modes by number, ``Q`` in amu^1/2.Å --
-        the relaxed geometry itself for none."""
+        the relaxed geometry itself for none.  Refused by name: a mode the
+        result holds none of (:meth:`mode`), a coordinate that is no number
+        (`units.finite_number`)."""
         given = dict(coordinates)
         numbers = [self.mode(k).index_1based for k in given]
         if not numbers:
             return np.array(self.positions_ang, dtype=float, copy=True)
-        q = [[float(v) for v in given.values()]]
-        return self.positions_ang + self._moves(numbers, q)[0]
+        q = []
+        for k, value in zip(numbers, given.values()):
+            v = finite_number(value)
+            if v is None:
+                raise ValueError(f"mode {k}'s coordinate is a number, in "
+                                 f"{_Q_UNIT}; got {value!r}")
+            q.append(v)
+        return self.positions_ang + self._moves(numbers, [q])[0]
 
     @property
     def _content(self) -> Tuple[Any, ...]:
@@ -2140,8 +2258,8 @@ class Vibration:
         vibration's masses -- kept on each mode
         (:attr:`Mode.result_frequency_cm1`) and the factor from it stated
         (``frequency_scale``)."""
-        f = float(factor)
-        if not (math.isfinite(f) and f > 0.0):
+        f = finite_number(factor)
+        if f is None or not f > 0.0:
             raise ValueError(f"a frequency scale is a positive number; got "
                              f"{factor!r}")
         return self._at_total(f * self.frequency_scale)
@@ -2193,11 +2311,10 @@ class Vibration:
         (`chemistry.MASS_SOURCE`), and each atom whose mass is not the
         result's (:attr:`masses_given_amu`), in the one spelling of an atom
         (`structure.atom_words`), with its mass as given."""
-        # ON THE HOST ALONE, as a frame set's writer is: `chemistry` and
-        # `structure` do not travel, and nothing beside a job asks a
-        # vibration's masses' words.
+        # ON THE HOST ALONE, as a frame set's writer is: `chemistry` does
+        # not travel, and nothing beside a job asks a vibration's masses'
+        # words.
         from .chemistry import MASS_SOURCE
-        from .structure import atom_words
         given = self.masses_given_amu
         if not given:
             return MASS_SOURCE
@@ -2220,34 +2337,33 @@ class Vibration:
         `Vibration`, its strengths none (a vibration holds none: the
         result's are at its own masses); where a free atom's mass changes,
         its modes no probe -- the probe's nodes are along the run's own
-        modes.  Refused by name: masses that are not such a
-        mapping, an index that is not an atom of the vibration, a mass that
-        is not one positive number, a result that holds no modes yet
-        (:data:`NO_MODES_YET`), and -- where a free atom's mass changes -- a
-        result that stores no force constants (:data:`NO_FORCE_CONSTANTS`).
-        A person's call on the host, as :attr:`mass_source` is."""
+        modes -- and a vibration once at other masses carries none after,
+        even given the result's masses back: its modes were diagonalised
+        again.  Refused by name: masses that are not such a mapping, an
+        index that is not an atom of the vibration, a mass that is not one
+        positive number (`units.finite_number`), a result that holds no
+        modes yet (:data:`NO_MODES_YET`), and -- where a free atom's mass
+        changes -- a result that stores no force constants
+        (:data:`NO_FORCE_CONSTANTS`), and a vibration that states no axes
+        its engine computed on (``engine_axis_kinds``), or no box
+        (``engine_cell_ang``) where one of them repeats."""
         if not isinstance(masses, Mapping):
             raise ValueError(f"masses are a mapping {{atom index from 0: "
                              f"mass in amu}} -- not {masses!r}")
         n = len(self.masses_amu)
         masses_new = np.array(self.masses_amu, dtype=float, copy=True)
         for key, value in masses.items():
-            i = _whole(key, "an atom's index", 0)
+            i = whole_number(key, "an atom's index", 0)
             if i >= n:
                 raise ValueError(f"an atom's index is at most {n - 1}, the "
                                  f"vibration's last atom in the user's "
                                  f"order; got {key!r}")
-            if (isinstance(value, (bool, np.bool_))
-                    or not isinstance(value, (numbers.Real, np.floating))
-                    or not math.isfinite(float(value))
-                    or float(value) <= 0.0):
-                # THE ONE SPELLING of an atom, asked on the host as
-                # `mass_source` asks it.
-                from .structure import atom_words
+            mass = finite_number(value)
+            if mass is None or not mass > 0.0:
                 raise ValueError(f"a mass is one positive number, in amu -- "
                                  f"not {value!r} for "
                                  f"{atom_words(i, self.element_symbols)}")
-            masses_new[i] = float(value)
+            masses_new[i] = mass
         if not self.modes:
             raise ValueError(NO_MODES_YET)
         if not self._free_masses_differ(masses_new):
@@ -2264,13 +2380,7 @@ class Vibration:
             raise ValueError("this vibration states no box (engine_cell_ang): "
                              "an axis it was computed on repeats, and its box "
                              "is needed")
-        # THE ONE HARMONIC PATH, both ways: `normal_modes` travels beside
-        # this module, imported here as `mode_selection` is below.
-        try:
-            from .spectra.normal_modes import frequencies_cm1, modes_of_block
-        except ImportError:                 # beside a job, in a bundle
-            from normal_modes import (  # type: ignore[no-redef]
-                frequencies_cm1, modes_of_block)
+        # THE ONE HARMONIC PATH (`spectra.normal_modes.modes_of_block`).
         lam, rows, _ = modes_of_block(
             self.hessian_eh_per_bohr2, self.free_atom_idxs, masses_new,
             self.positions_ang, kinds, cell=cell)
@@ -2345,8 +2455,9 @@ class ModeSelection:
 
     * ``window(low, high)`` keeps the modes whose frequency, in cm-1, is
       inside ``[low, high]``, either end ``None`` for open -- the rule
-      molbuilder's per-mode steps choose by (`spectra.selection`; an
-      imaginary mode's frequency negative);
+      molbuilder's per-mode steps choose by, said in the one wording of a
+      window (`spectra.selection`; an imaginary mode's frequency
+      negative);
     * ``only(modes)`` keeps, of the modes the steps before left, only those
       listed;
     * ``add(modes)`` puts the modes listed in, ``drop(modes)`` takes them
@@ -2381,46 +2492,38 @@ class ModeSelection:
         """The modes kept whose frequency is inside ``[low_cm1, high_cm1]``,
         either end ``None`` for open."""
         for end, name in ((low_cm1, "low"), (high_cm1, "high")):
-            if end is not None and (isinstance(end, bool)
-                                    or not isinstance(end, numbers.Real)
-                                    or not math.isfinite(float(end))):
-                raise ValueError(f"a window's {name} end is a number of cm-1, "
-                                 f"or None for open; got {end!r}")
+            if end is not None and finite_number(end) is None:
+                raise ValueError(f"a window's {name} end is a number of "
+                                 f"{_WAVENUMBER_UNIT}, or None for open; got "
+                                 f"{end!r}")
         if low_cm1 is not None and high_cm1 is not None and low_cm1 > high_cm1:
             raise ValueError(f"a window's low end is at its high end or "
                              f"below; got {low_cm1!r} and {high_cm1!r}")
-        # imported here, not at the top: `spectra`'s package imports this
-        # module (`spectra.derived`), so a top-level import would cycle
-        try:                                # inside molbuilder
-            from .spectra.selection import select_modes
-        except ImportError:                 # beside a job, in a bundle
-            from mode_selection import select_modes  # type: ignore
         inside = select_modes([m.frequency_cm1 for m in self.vibration.modes],
                               "range", freq_min_cm1=low_cm1,
                               freq_max_cm1=high_cm1)
-        words = ("every frequency" if low_cm1 is None and high_cm1 is None
-                 else f"{low_cm1:g} cm-1 and up" if high_cm1 is None
-                 else f"up to {high_cm1:g} cm-1" if low_cm1 is None
-                 else f"{low_cm1:g} to {high_cm1:g} cm-1")
+        # THE WINDOW IN THE ONE WORDING of a window (`spectra.selection`),
+        # an open one this step's own words.
+        words = frequency_range_words(low_cm1, high_cm1) or "every frequency"
         return self._then((k for k in self.modes if k in set(inside)), words)
 
     def only(self, modes) -> "ModeSelection":
         """Of the modes the steps before left, only those listed."""
         listed = self._numbers(modes)
         return self._then((k for k in self.modes if k in set(listed)),
-                          f"only {_modes_words(listed)}")
+                          f"only {modes_words(listed)}")
 
     def add(self, modes) -> "ModeSelection":
         """The modes listed put in."""
         listed = self._numbers(modes)
         return self._then(set(self.modes) | set(listed),
-                          f"{_modes_words(listed)} added")
+                          f"{modes_words(listed)} added")
 
     def drop(self, modes) -> "ModeSelection":
         """The modes listed taken out."""
         listed = self._numbers(modes)
         return self._then(set(self.modes) - set(listed),
-                          f"{_modes_words(listed)} dropped")
+                          f"{modes_words(listed)} dropped")
 
     def final(self) -> List[int]:
         """The modes chosen, in the result's order -- none refused by name:
@@ -2431,12 +2534,14 @@ class ModeSelection:
         return list(self.modes)
 
     def __repr__(self) -> str:
-        return (f"ModeSelection({_modes_words(self.modes)}: "
+        return (f"ModeSelection({modes_words(self.modes)}: "
                 + "; ".join(self.steps) + ")")
 
 
-def _modes_words(modes: Sequence[int]) -> str:
-    """``mode 3``, ``modes 12 and 13``, ``no mode``."""
+def modes_words(modes: Sequence[int]) -> str:
+    """MODES AS A MESSAGE NAMES THEM, by number: ``mode 3``, ``modes 12 and
+    13``, ``no mode`` -- the one spelling a selection's steps say and prep's
+    probe list says (`validation.spectra`)."""
     modes = list(modes)
     if not modes:
         return "no mode"
@@ -2513,7 +2618,7 @@ class Motion:
             out.append(f"the modes chosen: {'; '.join(self.chosen_by)}")
         out_still = [k for k in self.left_out if k not in self.distributions]
         if out_still:
-            out.append(f"{_modes_words(out_still)} left out: imaginary, "
+            out.append(f"{modes_words(out_still)} left out: imaginary, "
                        f"no harmonic state")
         out += list(self.notes)
         return tuple(out)
@@ -2582,8 +2687,8 @@ class Motion:
         ``antithetic`` -- the person's choice, no default -- each snapshot is
         followed by its mirror, every ``Q`` negated; ``n`` and ``start`` even
         then, an odd one refused by name."""
-        n = _whole(n, "the number of snapshots", 1)
-        start = _whole(start, "start", 0)
+        n = whole_number(n, "the number of snapshots", 1)
+        start = whole_number(start, "start", 0)
         seed = _checked_seed(seed)
         if not isinstance(antithetic, (bool, np.bool_)):
             raise ValueError(f"antithetic is True or False, the person's "
@@ -2690,8 +2795,7 @@ class Snapshots:
         3) -- the displacement map, by the vibration's one rule; read back
         without the vibration, from the geometries as written."""
         if self.motion is None:
-            p = np.asarray(self.written_positions_ang, dtype=float)
-            return p - p[:1]
+            return _moves_from_geometries(self.written_positions_ang)
         return self.motion.vibration._moves(self.mode_index_1based,
                                             self.q_amu12_ang)
 
@@ -2749,8 +2853,9 @@ class Snapshots:
         largest = self.max_atom_displacement_ang
         i = int(np.argmax(largest))
         if self.motion is None:
-            out = [f"the largest single-atom move is {largest[i]:.4f} Å, "
-                   f"{_frame_words(i, len(largest))}; read without its "
+            out = [f"the largest single-atom move is {largest[i]:.4f} "
+                   f"{_LENGTH_UNIT}, "
+                   f"{frame_words(i, len(largest))}; read without its "
                    f"motion, the modes moving it and their spreads are "
                    f"not known"]
         else:
@@ -2758,10 +2863,11 @@ class Snapshots:
                 f"mode {k} "
                 f"{self.motion.distributions[int(k)].spread_amu12_ang:.3g}"
                 for k in self.mode_index_1based)
-            out = [f"the largest single-atom move is {largest[i]:.4f} Å, "
-                   f"{_frame_words(i, len(largest))}, mode "
+            out = [f"the largest single-atom move is {largest[i]:.4f} "
+                   f"{_LENGTH_UNIT}, "
+                   f"{frame_words(i, len(largest))}, mode "
                    f"{int(self.max_atom_mode_index_1based[i])} moving it "
-                   f"most; each mode's spread (amu^1/2·Å): {spreads}"]
+                   f"most; each mode's spread ({_Q_UNIT}): {spreads}"]
         bonds = self.bond_stretches
         if bonds is not None and bonds.words:
             out.append(bonds.line)
@@ -2874,18 +2980,21 @@ def _frequency_words(mode: "Mode") -> str:
                        and v._free_masses_differ(v.result_masses_amu))
     whose = ("the harmonic one at the vibration's masses" if at_other_masses
              else "the result's")
-    return (f"; mode {mode.index_1based} at {mode.frequency_cm1:g} cm-1, "
-            f"{whose} {mode.result_frequency_cm1:g}")
+    return (f"; mode {mode.index_1based} at {mode.frequency_cm1:g} "
+            f"{_WAVENUMBER_UNIT}, {whose} {mode.result_frequency_cm1:g}")
 
 
 __all__ = ["DEFAULT_NODES", "OFFERED_NODES", "PROBE_DERIVED_KEYS",
            "DEGENERATE", "REORDERED", "NOISE", "probe_state", "probe_rule",
            "probe_average", "probe_marks", "probe_derivations", "Probe",
+           "node_words", "imaginary_probe_words", "modes_words",
+           "RUN_THE_VIBRATION_AGAIN",
            "thermal_spread_of", "THERMAL_ROW_KEYS", "thermal_row",
-           "mode_over_atoms", "largest_move", "q_for_largest_move",
+           "mode_over_atoms", "largest_move", "most_moving_atom",
+           "outermost_move_ang", "outer_nodes_words", "q_for_largest_move",
            "RAMAN_STEP_FORCE_CONSTANT", "RAMAN_STEP_ZERO_POINT", "RAMAN_STEPS",
            "STEP_BEFORE_THE_CHOICE", "modes_the_step_could_not_take",
-           "raman_step_q", "raman_step_words",
+           "raman_step_fraction", "raman_step_q", "raman_step_words",
            "atom_moves", "displaced", "coordinate_of", "is_imaginary",
            "projected_on_mode", "zero_point_displacement_ang", "largest_zero_point_move_ang",
            "motion_shares_of", "shares_by", "reduced_mass_amu",
@@ -2903,4 +3012,5 @@ TRAVELS_WITH = ("molbuilder.constants", "molbuilder.oscillator",
                 "molbuilder.sampling", "molbuilder.distribution",
                 "molbuilder.spectra.selection",
                 "molbuilder.spectra.normal_modes",
-                "molbuilder.spectra.activity")
+                "molbuilder.spectra.activity", "molbuilder.structure",
+                "molbuilder.units")

@@ -1,6 +1,8 @@
 """Every way a physical quantity is written in an engine's files.
 
-MODULE  units (floor 0; imports ``constants`` and nothing else)
+MODULE  units (floor 0; imports ``constants`` and nothing else, and the
+        standard library alone -- never numpy: it travels in the monitor's
+        bundle, which carries no numpy)
 ROLE    the dialects — which words an energy, a length or a temperature may
         be spelled in, and the ONE door that turns one into a number; and
         molbuilder's one list of the units it writes (``_TABLE``: each
@@ -8,12 +10,25 @@ ROLE    the dialects — which words an energy, a length or a temperature may
         its columns :data:`UNITS`, :data:`UNIT_IN_NAME`,
         :data:`UNIT_ON_A_PAGE`), the unit a name carries
         (:func:`unit_of_name`) and a unit's spelling from its look
-        (:func:`unit_spelled`)
+        (:func:`unit_spelled`); and WHAT A NUMBER IS, as every door reads
+        one (`engines/vibration-frames.md` § 9.1, *Four facts*): one finite
+        real number (:func:`finite_number`), a whole number
+        (:func:`whole_number`), and text that spells a finite number
+        (:func:`finite_number_in_text`)
 USED-BY every reader of an engine file; the one data-file writer
         (`ncdata.check_said`); a structure's row validator
         (`structure._customized_row`, `model/structure.md` § 2.2d); the
         vibration frame sets' vocabulary (`vibration_frames.Row`); the tests
-        that read a deck
+        that read a deck.  The number rule: the motion toolkit's doors
+        (`oscillator`, `oscillator_state`, `distribution`, `sampling`,
+        `vibration`, `vibration_frames`), the spectrum doors
+        (`spectra.activity`'s share, `spectra.raman`'s asks, the infrared
+        view's direction, `spectra.infrared`), a frame set's
+        weights (`frameset`, `frame_average`'s data file), the report log's
+        reader (`parse.instruments.reports`), the chart export's values
+        (`chartdata`), the export's asks (`kind_table.export_asks_of`,
+        text) and the Modify routes' numbers
+        (`web.blueprints._shared.finite_float`, text and values)
 
 **One object, one module.**  These are not a handful of helpers that happen
 to take a string and a unit word; they are the complete set of dialects a
@@ -51,7 +66,9 @@ parsers, the emitters and the transport composer all reach it.
 
 from __future__ import annotations
 
-from typing import Dict, Mapping, Optional, Tuple
+import math
+import numbers
+from typing import Any, Dict, Mapping, Optional, Tuple
 
 # TWO WAYS, because the fdf reader that reads unit words through this module
 # travels beside a SIESTA vibration job (`runwrap.members`).
@@ -77,6 +94,7 @@ __all__ = [
     "UNITS", "UNIT_IN_NAME", "UNIT_ON_A_PAGE",
     "UnknownUnit", "convert", "energy_ev", "energy_ry", "length_ang",
     "temperature_k", "unit_of_name", "unit_spelled",
+    "finite_number", "finite_number_in_text", "whole_number",
 ]
 
 
@@ -235,6 +253,72 @@ def temperature_k(value, unit=None, *, what="a temperature",
                    default=default)
 
 
+# --------------------------------------------------------------------- #
+#  What a number is, as every door reads one                             #
+# --------------------------------------------------------------------- #
+
+def finite_number(raw: Any) -> Optional[float]:
+    """A NUMBER AS EVERY DOOR READS ONE (`engines/vibration-frames.md` § 9.1,
+    *Four facts*): ``raw`` as a float where it is one finite real number --
+    Python's or numpy's integers and reals, a 0-d array of them too -- else
+    ``None``: a truth value, a text, ``None``, NaN or an infinity, an
+    integer past every float and an array of more than one are no number
+    here, though Python turns some of them into one (``float(True)``,
+    ``float("300")``).  Never raises: each door refuses ``None`` in its own
+    words, naming its own argument, and keeps its own range.
+
+    Written without numpy, which this module never imports (the header):
+    numpy's integers and reals are ``numbers.Real`` (numpy registers them);
+    numpy's truth value is no ``numbers.Number`` and its type is ``b``
+    (``dtype.kind``), so it is refused by that; an array is none of them and
+    is read by its own ``ndim`` and ``dtype.kind`` -- one value
+    (``ndim == 0``) of integers or reals (``i``, ``u``, ``f``), taken by
+    ``.item()``."""
+    if isinstance(raw, bool):
+        return None
+    if not isinstance(raw, numbers.Real):
+        kind = getattr(getattr(raw, "dtype", None), "kind", None)
+        if getattr(raw, "ndim", None) != 0 or kind is None \
+                or kind not in "iuf":
+            return None
+        raw = raw.item()
+    try:
+        v = float(raw)
+    except (OverflowError, TypeError, ValueError):
+        # AN INTEGER PAST EVERY FLOAT is no finite number either.
+        return None
+    return v if math.isfinite(v) else None
+
+
+def finite_number_in_text(text: Any) -> Optional[float]:
+    """TEXT THAT SPELLS A FINITE NUMBER -- what a request's field and a
+    command line carry -- as that float, by Python's reading of a number in
+    text (``" 2 "``, ``"1e3"``, ``"1_000"``); else ``None``: text that
+    spells no number, or NaN or an infinity (``"nan"``, ``"1e400"``), and
+    anything that is not text, which :func:`finite_number` reads.  Never
+    raises: each door refuses ``None`` in its own words."""
+    if not isinstance(text, str):
+        return None
+    try:
+        v = float(text)
+    except ValueError:
+        return None
+    return v if math.isfinite(v) else None
+
+
+def whole_number(raw: Any, what: str, least: int) -> int:
+    """A WHOLE NUMBER AS EVERY DOOR READS ONE (`engines/vibration-frames.md`
+    § 9.1, *Four facts*): ``raw`` as an ``int`` where it is an integer of
+    ``least`` or more -- any integer type, numpy's too -- refused by name
+    otherwise (``what`` says whose): a float (``2.0``), a truth value, a
+    text, an array is none."""
+    if (isinstance(raw, bool) or not isinstance(raw, numbers.Integral)
+            or int(raw) < least):
+        raise ValueError(f"{what} is a whole number, {least} or more; got "
+                         f"{raw!r}")
+    return int(raw)
+
+
 def _scientific(value: float, digits: int) -> str:
     """``value`` as a unit's meaning states it -- ``7.748092e-5``, its
     exponent unpadded."""
@@ -262,6 +346,8 @@ _TABLE: Tuple[Tuple[str, str, str, str], ...] = (
     ("eV", f"electronvolt, {_scientific(_C.ELEMENTARY_CHARGE_C, 9)} J",
      "ev", "eV"),
     ("eV/angstrom", "electronvolt per angstrom", "ev_per_ang", "eV/Å"),
+    ("eV/angstrom^2", "electronvolt per square angstrom -- a force constant "
+                      "as SIESTA's .FC states it", "ev_per_ang2", "eV/Å²"),
     ("kbar", "kilobar, 1e8 Pa", "kbar", "kbar"),
     ("1/eV", "per electronvolt", "per_ev", "1/eV"),
     ("Eh", f"hartree, the atomic unit of energy, {_C.HARTREE_EV:.6f} eV",

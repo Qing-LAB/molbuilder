@@ -572,9 +572,8 @@ travelling core (`calcdirs.record`, `jobset.planned.bring`;
 [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3), from the copy
 of its phase's files the opener put in the run's container when it opened
 the run: the run holds every input before its first point starts, and a prep
-of the stage meanwhile changes only the next launch (where the run's steps are
-2.77.21's or later: [`engines/vibration.md`](?doc=engines/vibration.md)
-§ 5.11, part 2).
+of the stage meanwhile changes only the next launch
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 2).
 
 **What goes in follows one path each.** `materialize.bring_files` copies in
 what a run runs from — the stage's deck, scripts and bundles. What a run takes

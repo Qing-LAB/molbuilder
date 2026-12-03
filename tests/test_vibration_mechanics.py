@@ -326,6 +326,12 @@ _RAMAN_STEPS = {
         "half of each mode's zero-point amplitude (mode 1, imaginary, with no "
         "zero-point amplitude: the force-constant displacement, 0.02117 Å for "
         "each mode's most-moving atom)"),
+    "half a zero-point amplitude, a number numpy holds": (
+        "zero_point_fraction", False, np.float32(0.5), "zero_point_fraction",
+        "half of each mode's zero-point amplitude"),
+    "twice a zero-point amplitude": (
+        "zero_point_fraction", False, 2.0, "zero_point_fraction",
+        "2 times each mode's zero-point amplitude"),
 }
 
 
@@ -370,6 +376,14 @@ _RAMAN_STEPS_REFUSED = {
         "zero_point_fraction", 0.0,
         "the Raman step 'zero_point_fraction' takes a zero-point fraction "
         "above 0, not 0.0"),
+    "the zero-point rule at a truth value": (
+        "zero_point_fraction", True,
+        "the Raman step 'zero_point_fraction' takes a zero-point fraction "
+        "above 0, not True"),
+    "the zero-point rule at a fraction in words": (
+        "zero_point_fraction", "0.5",
+        "the Raman step 'zero_point_fraction' takes a zero-point fraction "
+        "above 0, not '0.5'"),
 }
 
 
@@ -731,6 +745,12 @@ def _imaginary_h2() -> V.Mode:
                    positions_ang=h2_mode().positions_ang)
 
 
+def _zero_h2() -> V.Mode:
+    """H2's stretch at 0 cm-1 -- no curvature: not imaginary
+    (`engines/vibration.md` § 6.11, part 2), and no harmonic state."""
+    return replace(_imaginary_h2(), frequency_cm1=0.0, has_imag=False)
+
+
 def _n_codata(nu_cm1: float, temperature_k: float) -> float:
     """Bose and Einstein's ``1 / (exp(h c nu / k_B T) - 1)``, from CODATA."""
     return 1.0 / math.expm1(codata.h * codata.c * nu_cm1 * 100.0
@@ -820,21 +840,35 @@ def test_a_chain_or_a_distribution_bound_to_a_mode(case):
     (lambda: h2_mode(700.0).bind(states.classical_thermal()),
      "name a temperature: the record states none"),
     (lambda: _imaginary_h2().bind(states.thermal(temperature_k=300.0)),
-     "mode 1 is imaginary: it has no harmonic state"),
+     r"mode 1, at -120 cm⁻¹, has no positive frequency \(imaginary, or "
+     r"zero\): it has no harmonic state"),
+    (lambda: _zero_h2().bind(states.thermal(temperature_k=300.0)),
+     r"mode 1, at 0 cm⁻¹, has no positive frequency \(imaginary, or "
+     r"zero\): it has no harmonic state"),
     (lambda: h2_mode().bind(states.thermal(temperature_k=300.0).on(
         Oscillator(4400.0))), "a mode is bound to a chain"),
     (lambda: h2_mode().bind("300 K"), "a mode is bound to a chain"),
+    (lambda: V.probe_rule(700.0, {"chain": states.thermal().to_record(),
+                                  "temperature_k": None,
+                                  "temperature_from": "given"}, 3),
+     "name a temperature: the state's record states none"),
 ], ids=["an open start, a record of none", "an open classical start, a "
-        "record of none", "an imaginary mode", "a chain already placed",
-        "words"])
+        "record of none", "an imaginary mode", "a mode at 0 cm-1",
+        "a chain already placed", "words",
+        "a probe's state written open, of no temperature"])
 def test_a_binding_that_is_none_is_refused_by_name(make, refused):
     """`engines/vibration-frames.md` § 2: refused by name -- an open start
     on a record stating no temperature (*name a temperature: the record
-    states none*), an imaginary mode, which has no oscillator, and anything
-    but a chain or a distribution -- a chain already placed on another
-    oscillator among them.  THE SILENT FAILURES: a state at a temperature
-    from nowhere; an imaginary mode drawn as if it had a harmonic width; a
-    state placed on another frequency taken for this mode's."""
+    states none*; a state's own record written open with none, a probe's,
+    *the state's record states none*), a mode of no positive frequency -- an imaginary one, or
+    one at 0 cm-1, which is no imaginary mode (`engines/vibration.md`
+    § 6.11, part 2) -- which has no oscillator, named at its frequency, and
+    anything but a chain or a distribution -- a chain already placed on
+    another oscillator among them.  THE SILENT FAILURES: a state at a
+    temperature from nowhere; an imaginary mode drawn as if it had a
+    harmonic width; a mode at 0 cm-1 called imaginary; a state placed on
+    another frequency taken for this mode's; a mode refused with no word of
+    its frequency, which 2.94.1's frame-set door named."""
     with pytest.raises(ValueError, match=refused):
         make()
 
@@ -906,15 +940,33 @@ def test_an_imaginary_mode_has_moves_and_no_harmonic_width():
 _COORDINATES_REFUSED = {
     "neither the coordinate nor a count of zero-point amplitudes": (
         h2_mode, {},
-        "give the coordinate q (amu^1/2.Å) or zero_point_amplitudes, one of "
+        "give the coordinate q (amu½·Å) or zero_point_amplitudes, one of "
         "the two"),
     "both the coordinate and a count of zero-point amplitudes": (
         h2_mode, {"q": 0.05, "zero_point_amplitudes": 1.0},
-        "give the coordinate q (amu^1/2.Å) or zero_point_amplitudes, one of "
+        "give the coordinate q (amu½·Å) or zero_point_amplitudes, one of "
         "the two"),
     "a count of zero-point amplitudes of an imaginary mode": (
         _imaginary_h2, {"zero_point_amplitudes": 1.0},
-        "mode 1 is imaginary: it has no zero-point amplitude"),
+        "mode 1, at -120 cm⁻¹, has no positive frequency (imaginary, or "
+        "zero): it has no zero-point amplitude"),
+    "a count of zero-point amplitudes of a mode at 0 cm-1": (
+        _zero_h2, {"zero_point_amplitudes": 1.0},
+        "mode 1, at 0 cm⁻¹, has no positive frequency (imaginary, or "
+        "zero): it has no zero-point amplitude"),
+    "a coordinate in words": (
+        h2_mode, {"q": "0.1"},
+        "the coordinate q is a number, in amu½·Å; got '0.1'"),
+    "a truth value for the coordinate": (
+        h2_mode, {"q": True},
+        "the coordinate q is a number, in amu½·Å; got True"),
+    "a coordinate of NaN": (
+        h2_mode, {"q": float("nan")},
+        "the coordinate q is a number, in amu½·Å; got nan"),
+    "a truth value for a count of zero-point amplitudes": (
+        h2_mode, {"zero_point_amplitudes": True},
+        "zero_point_amplitudes is a number, a count of the mode's zero-point "
+        "amplitude; got True"),
 }
 
 
@@ -923,10 +975,13 @@ _COORDINATES_REFUSED = {
 def test_a_coordinate_a_mode_cannot_take_is_refused_by_name(row, door):
     """§ 2b.2: a mode's atom moves (`Mode.displacement`) and its displaced
     geometry (`Mode.displaced`) take the coordinate ``q`` or a count of
-    zero-point amplitudes, one of the two -- neither or both refused naming
-    the two, and a count of an imaginary mode's, which has none, refused
-    naming the mode.  THE SILENT FAILURE: a refusal naming a keyword the
-    call no longer takes."""
+    zero-point amplitudes, one of the two, a number (`engines/vibration-
+    frames.md` § 9.1, *Four facts*) -- neither or both refused naming the
+    two, a value that is no number -- a text, a truth value, NaN -- naming
+    it, and a count of a mode's that has none -- an imaginary one, or one at
+    0 cm-1 -- naming the mode.  THE SILENT FAILURES: a refusal naming a
+    keyword the call no longer takes; ``True`` read as 1, ``"0.1"`` as
+    0.1, NaN as a geometry of NaN."""
     make, given, words = _COORDINATES_REFUSED[row]
     with pytest.raises(ValueError) as refused:
         getattr(make(), door)(**given)
@@ -1111,6 +1166,24 @@ def test_frames_re_weighted_to_another_state_reproduce_its_averages(ratio):
     with pytest.raises(ValueError, match="frame 2 of 3 and frame 3 of 3 sit "
                                          "at one position"):
         wide.weights_at([0.0, 1.0, 1.0])
+
+
+@pytest.mark.parametrize("noun", ["frame", "node"])
+def test_frames_at_one_position_are_refused_in_their_own_words(noun):
+    """`engines/vibration-frames.md` § 7, § 9.1 module 3: frames no weights
+    can be found for -- two at one position, or none -- are refused by the
+    distribution's one check (`points_weights`), in the frames' words or the
+    probe's nodes', each named from 1, the coordinate in its unit.  THE
+    SILENT FAILURE: one check worded twice, the two drifting apart."""
+    d = h2_mode(700.0).bind(states.thermal(temperature_k=300.0)).distribution
+    with pytest.raises(ValueError) as refused:
+        V.weights_of_frames(d, [0.1, -0.1, 0.1], noun=noun)
+    assert str(refused.value) == (
+        f"{noun} 1 of 3 and {noun} 3 of 3 sit at one position, q = 0.1 "
+        f"amu½·Å: no weights separate them")
+    with pytest.raises(ValueError) as none:
+        V.weights_of_frames(d, [], noun=noun)
+    assert str(none.value) == f"weights need one {noun} at least"
 
 
 def test_snapshots_of_a_thermal_motion_have_the_sciences_covariance():
@@ -1341,6 +1414,127 @@ def test_a_vibrations_geometry_and_its_frequencies_scaled():
     assert scaled.frequency_scale == pytest.approx(0.96)
     with pytest.raises(ValueError, match="no mode 9"):
         v.mode(9)
+
+
+#: WHAT A VIBRATION'S OWN CALLS REFUSE BY NAME, a row each (`engines/
+#: vibration.md` § 6.11, part 6; `engines/vibration-frames.md` § 9.1, *Four
+#: facts*: a number is one finite real number, never a truth value or a
+#: text; a mode's number an integer, 1 or more -- `units.whole_number`'s
+#: words): the call on the model, and its words.  A frame's coordinate, the
+#: weights', the bond check's and the outermost move's, is a number too
+#: (`distribution._checked_points`).
+_WARM_MODE_2 = (lambda v: v.mode(2).bind(
+    states.thermal(temperature_k=300.0)))
+_VIBRATION_REFUSALS = {
+    "a coordinate that is a truth value": (
+        lambda v: v.displaced({2: True}),
+        "mode 2's coordinate is a number, in amu½·Å; got True"),
+    "a coordinate in words": (
+        lambda v: v.displaced({2: "x"}),
+        "mode 2's coordinate is a number, in amu½·Å; got 'x'"),
+    "a coordinate of none": (
+        lambda v: v.displaced({2: None}),
+        "mode 2's coordinate is a number, in amu½·Å; got None"),
+    "a frequency scale that is a truth value": (
+        lambda v: v.with_frequency_scale(True),
+        "a frequency scale is a positive number; got True"),
+    "a frequency scale in words": (
+        lambda v: v.with_frequency_scale("0.96"),
+        "a frequency scale is a positive number; got '0.96'"),
+    "a frequency scale of NaN": (
+        lambda v: v.with_frequency_scale(float("nan")),
+        "a frequency scale is a positive number; got nan"),
+    "a mode's number written as a float": (
+        lambda v: v.mode(2.0),
+        "a mode's number is a whole number, 1 or more; got 2.0"),
+    "a mode's number of an infinity": (
+        lambda v: v.mode(float("inf")),
+        "a mode's number is a whole number, 1 or more; got inf"),
+    "a mode's number of NaN": (
+        lambda v: v.mode(float("nan")),
+        "a mode's number is a whole number, 1 or more; got nan"),
+    "a mode's number in words": (
+        lambda v: v.mode("2"),
+        "a mode's number is a whole number, 1 or more; got '2'"),
+    "a mode's number that is a truth value": (
+        lambda v: v.mode(True),
+        "a mode's number is a whole number, 1 or more; got True"),
+    "a mode's number written as a float, in a selection": (
+        lambda v: v.mode_selection().only([2.0]),
+        "a mode's number is a whole number, 1 or more; got 2.0"),
+    "a frame's coordinate that is a truth value, its weights asked": (
+        lambda v: _WARM_MODE_2(v).weights_at([True, 0.2, -0.2]),
+        "each frame's coordinate is a finite number, never a truth value or "
+        "a text; got [True, 0.2, -0.2]"),
+    "a frame's coordinate in words, its weights asked": (
+        lambda v: _WARM_MODE_2(v).weights_at("0.1"),
+        "each frame's coordinate is a finite number, never a truth value or "
+        "a text; got '0.1'"),
+    "a frame's coordinate of NaN, its weights asked": (
+        lambda v: _WARM_MODE_2(v).weights_at([float("nan"), 0.2, -0.2]),
+        "each frame's coordinate is a finite number, never a truth value or "
+        "a text; got [nan, 0.2, -0.2]"),
+    "a coordinate that is a truth value, the bond check asked": (
+        lambda v: v.mode(2).bond_stretches(True),
+        "each frame's coordinate is a finite number, never a truth value or "
+        "a text; got True"),
+    "a coordinate in words, the bond check asked": (
+        lambda v: v.mode(2).bond_stretches("0.4725"),
+        "each frame's coordinate is a finite number, never a truth value or "
+        "a text; got '0.4725'"),
+    "a coordinate of NaN, the bond check asked": (
+        lambda v: v.mode(2).bond_stretches(float("nan")),
+        "each frame's coordinate is a finite number, never a truth value or "
+        "a text; got nan"),
+    "a coordinate that is a truth value, the outermost move asked": (
+        lambda v: V.outermost_move_ang(
+            True, v.mode(2).eigenvector_canonical_over_atoms_per_amu12),
+        "each point's coordinate is a finite number, never a truth value or "
+        "a text; got True"),
+}
+
+
+@pytest.mark.parametrize("row", list(_VIBRATION_REFUSALS))
+def test_a_value_a_vibrations_calls_cannot_take_is_refused_by_name(row):
+    """`engines/vibration.md` § 6.11, part 6; `engines/vibration-frames.md`
+    § 9.1, *Four facts* (one door, `units.finite_number`, `units` the home
+    of what a number is: `docs/architecture.md` § 3): a coordinate -- a
+    mode's in a geometry, a frame's where its weights, its bond check or its
+    outermost move is asked -- and a frequency scale are numbers -- a truth
+    value, a text, NaN or ``None`` refused by name -- and a mode's number is an
+    integer, 1 or more, as every count is: ``2.0`` is refused, never read as
+    mode 2.  THE SILENT FAILURES: ``True`` read as a scale of 1 or a
+    coordinate of 1 (an outermost move of one amu½·Å), ``"0.96"`` taken
+    where the next door refuses it, a NaN coordinate giving NaN weights,
+    mode ``2.0`` taken by one door and refused by another."""
+    call, words = _VIBRATION_REFUSALS[row]
+    with pytest.raises(ValueError) as refused:
+        call(_model_vibration())
+    assert str(refused.value) == words
+
+
+def test_a_number_numpy_holds_is_taken_at_every_door():
+    """`engines/vibration-frames.md` § 9.1, *Four facts*: a number is any
+    finite real, numpy's too -- a float32 scale, an int64 mode number, a
+    float32 coordinate -- each taken as the number it is.  THE SILENT
+    FAILURE: a number read from an array refused as no number."""
+    v = _model_vibration()
+    assert v.with_frequency_scale(np.float32(0.5)).frequency_scale == 0.5
+    assert v.mode(np.int64(2)) is v.mode(2)
+    l2 = v.mode(2).eigenvector_canonical_over_atoms_per_amu12
+    assert np.array_equal(v.displaced({np.int64(2): np.float32(0.25)}),
+                          v.positions_ang + 0.25 * l2)
+
+
+def test_what_reading_a_vibration_said_is_kept_by_its_views():
+    """`engines/vibration.md` § 6.11, part 6: ``v.said`` -- which run a
+    folder was read as -- is kept by the views of the same read, at another
+    scale and at other masses, as ``read_path`` is.  THE SILENT FAILURE: a
+    scaled vibration saying nothing of the run it was read from."""
+    v = replace(springs_water(), said=("read P/water/01_freq/run-1, the "
+                                       "stage's newest run",))
+    assert v.with_frequency_scale(0.96).said == v.said
+    assert v.with_masses({1: M_D}).said == v.said
 
 
 #: A MODE SET APART WITH AN OPEN START (`engines/vibration-frames.md` § 2's
@@ -1596,14 +1790,19 @@ def test_the_modes_that_move_are_chosen_in_steps(steps, chosen):
 
 def test_a_mode_selections_steps_are_said_in_the_contracts_words():
     """`engines/vibration-frames.md` § 3.1: the steps said in order --
-    *every real mode; 500 cm-1 and up; mode 1 added; mode 3 dropped* -- the
-    modes a step lists said as written, an empty list as no mode.  THE
-    SILENT FAILURE: a set's record naming steps that are not the ones
-    taken."""
+    *every real mode; from 500 cm⁻¹ up; mode 1 added; mode 3 dropped* --
+    a window in the one wording of a window the Methods paragraph and the
+    PySCF deck use too, an open one *every frequency*; the modes a step
+    lists said as written, an empty list as no mode.  THE SILENT FAILURE: a
+    set's record naming steps that are not the ones taken, or a window said
+    one way in the set and another in the run's Methods."""
     v = _model_vibration()
     sel = v.mode_selection().window(500.0, None).add([1]).drop([3])
-    assert sel.steps == ("every real mode", "500 cm-1 and up",
+    assert sel.steps == ("every real mode", "from 500 cm⁻¹ up",
                          "mode 1 added", "mode 3 dropped")
+    assert [v.mode_selection().window(*ends).steps[-1] for ends in (
+        (None, 2000.0), (100.0, 2000.0), (None, None))] == [
+        "up to 2000 cm⁻¹", "from 100 to 2000 cm⁻¹", "every frequency"]
     assert v.mode_selection().add([]).steps[-1] == "no mode added"
     assert [v.mode_selection().only([3, 1]).steps[-1],
             v.mode_selection().add([3, 1]).steps[-1]] == [
@@ -1614,9 +1813,10 @@ def test_a_mode_selections_steps_are_said_in_the_contracts_words():
     (lambda v: v.mode_selection().window(2000.0, None).final(), "no mode"),
     (lambda v: v.mode_selection().drop([1, 2, 3]).final(), "no mode"),
     (lambda v: v.mode_selection().add([9]), "no mode 9"),
-    (lambda v: v.mode_selection().add(True), "named by its number"),
+    (lambda v: v.mode_selection().add(True),
+     "a mode's number is a whole number, 1 or more; got True"),
     (lambda v: v.mode_selection().window(900.0, 100.0), "high end"),
-    (lambda v: v.mode_selection().window("50", None), "a number of cm-1"),
+    (lambda v: v.mode_selection().window("50", None), "a number of cm⁻¹"),
     (lambda v: v.with_frequency_scale(0.96).motion(
         _WARM, modes=v.mode_selection()), "the vibration it was made from"),
 ], ids=["a window holding none", "every mode dropped", "a mode the result "
@@ -1853,8 +2053,12 @@ def test_an_imaginary_mode_is_probed_at_the_width_its_magnitude_gives():
     """§ 6.11, part 4: an imaginary mode the selection includes is probed at
     the width ``|omega|`` gives, said; its slope is stated, and its
     coupling, Huang-Rhys factor and harmonicity are null -- it has no
-    harmonic width or energy.  THE SILENT FAILURE: a coupling of a mode
-    with no zero-point amplitude, or the mode dropped."""
+    harmonic width or energy; set at a measured frequency
+    (`Mode.with_frequency`), its views still take the run's own frequency,
+    the one the nodes were placed by -- its sign and its width.  THE SILENT
+    FAILURES: a coupling of a mode with no zero-point amplitude, or the
+    mode dropped; a probe's coupling taken at a frequency its nodes were
+    not placed by."""
     imaginary = _imaginary_h2()
     p = _probed(imaginary, lambda x: [0.1 + 0.02 * x, 0.3 - 0.01 * x],
                 scf_of=lambda x: -1.0 + x ** 2)
@@ -1864,6 +2068,23 @@ def test_an_imaginary_mode_is_probed_at_the_width_its_magnitude_gives():
     assert p.coupling_eh == [None, None] and p.huang_rhys == [None, None]
     assert p.harmonicity is None
     assert any("imaginary" in s for s in p.said), p.said
+    # ITS FREQUENCY IN THE UNITS TABLE'S SPELLING (`units.UNIT_ON_A_PAGE`)
+    assert any("(-120.0 cm⁻¹): probed at the width" in s for s in p.said), \
+        p.said
+    # AT A MEASURED FREQUENCY the run's nodes stay the run's: the views
+    # take the result's own frequency, its sign and its width (§ 6.11,
+    # part 4) -- a real mode's coupling at its own Q_zp, an imaginary one
+    # still imaginary.
+    measured = replace(imaginary, probe_record=p.record).with_frequency(500.0)
+    assert measured.probe.coupling_eh == [None, None]
+    assert measured.probe.harmonicity is None
+    real = _probed(h2_mode(4400.0), lambda x: [0.1 + 0.02 * x, 0.3])
+    moved = replace(h2_mode(4400.0), probe_record=real.record).with_frequency(
+        4000.0).probe
+    assert moved.coupling_eh[0] == pytest.approx(0.02 * q_zp_codata(4400.0),
+                                                 rel=1e-6)
+    assert moved.huang_rhys[0] == pytest.approx(real.huang_rhys[0],
+                                                rel=1e-12)
 
 
 def test_the_probe_re_weighted_to_another_temperature():
@@ -1872,8 +2093,9 @@ def test_the_probe_re_weighted_to_another_temperature():
     placed elsewhere -- three nodes reproduce its ``<Q^2>``, so a quadratic
     response's average is ``a0 + a2 sigma(T)^2`` exactly -- saying the share
     of its motion beyond the outer nodes and that three are blind to its
-    shape.  THE SILENT FAILURE: the record's 300 K average shown as 600 K's,
-    or a hotter state's reach past the nodes left unsaid."""
+    shape -- in the nodes' words, never a frame set's.  THE SILENT FAILURE:
+    the record's 300 K average shown as 600 K's, or a hotter state's reach
+    past the nodes left unsaid."""
     mode = _model_vibration().mode(2)
     p = _probed(mode, lambda x: [0.2 + 0.05 * x + 0.3 * x ** 2, 0.4])
     hot = p.at(temperature_k=600.0)
@@ -1884,18 +2106,23 @@ def test_the_probe_re_weighted_to_another_temperature():
     assert float(np.dot(hot.weights, np.asarray(hot.q_amu12_ang) ** 2)) == \
         pytest.approx(sigma ** 2, rel=1e-6)
     said = " ".join(hot.said)
-    assert "beyond the outermost frames" in said, said
+    assert "beyond the outermost nodes" in said, said
+    assert "three nodes carry only the curvature" in said, said
     assert "blind to the state's shape" in said, said
+    assert "frame" not in said, said
     assert p.at(temperature_k=300.0).average_eh == pytest.approx(
         p.average_eh, rel=1e-9)
 
 
 def test_the_probes_outer_nodes_move_an_atom_as_a_frame_sets_do():
-    """§ 6.11, part 4: the largest atom move at the outer nodes is the
-    outermost-move rule's, ``|q_out| max_A |L_A|`` -- three nodes
-    ``sqrt(3) sigma(T)`` times the largest atom's row, the same number a
-    frame set of the mode's thermal state states.  THE SILENT FAILURE: a
-    soft mode's push past a bond length left unsaid."""
+    """§ 6.11, part 4; `engines/vibration-frames.md` § 4: the largest atom
+    move at the outer nodes is the outermost move's one formula,
+    ``|q_out| max_A |L_A|`` (`vibration.outermost_move_ang`) -- three nodes
+    ``sqrt(3) sigma(T)`` times the largest atom's row, the row of the atom
+    that moves most (`vibration.most_moving_atom`), the same number a frame
+    set of the mode's thermal state states -- said in its one sentence.
+    THE SILENT FAILURE: a soft mode's push past a bond length left
+    unsaid."""
     mode = _model_vibration().mode(1)
     p = _probed(mode, lambda x: [0.2, 0.4])
     row = np.linalg.norm(mode.eigenvector_canonical_over_atoms_per_amu12,
@@ -1905,6 +2132,18 @@ def test_the_probes_outer_nodes_move_an_atom_as_a_frame_sets_do():
     assert p.largest_move_ang == pytest.approx(
         mode.bind(states.thermal(temperature_k=300.0)).outermost_move(3),
         rel=1e-12)
+    rows = mode.eigenvector_canonical_over_atoms_per_amu12
+    assert V.outermost_move_ang(p.q_amu12_ang, rows) == pytest.approx(
+        math.sqrt(3) * _sigma_codata(120.0, 300.0) * row, rel=1e-6)
+    # THE OUTERMOST, whichever side: coordinates a person places unevenly
+    assert V.outermost_move_ang([0.0, 0.1, -0.3], rows) == pytest.approx(
+        0.3 * row, rel=1e-15)
+    assert V.outer_nodes_words(p.largest_move_ang) in p.said
+    assert (f"the outer nodes move an atom by at most "
+            f"{math.sqrt(3) * _sigma_codata(120.0, 300.0) * row:.4f} Å"
+            in p.said), p.said
+    lengths = np.linalg.norm(rows, axis=1)
+    assert lengths[V.most_moving_atom(rows)] == lengths.max()
 
 
 def test_a_node_whose_scf_failed_leaves_every_number_across_the_nodes_null():
@@ -2383,6 +2622,9 @@ _REFUSED_MASSES = {
     "a mass that is no number": (
         {0: "D"}, "a mass is one positive number, in amu -- not 'D' for "
                   "atom index 0 (H)"),
+    "a mass that is a truth value": (
+        {1: True}, "a mass is one positive number, in amu -- not True for "
+                   "atom index 1 (H)"),
     "an index that is no whole number": (
         {-1: M_D}, "an atom's index is a whole number, 0 or more; got -1"),
     "an index outside the atoms": (

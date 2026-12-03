@@ -40,8 +40,8 @@ developer: § 2.2a *Which door to call*, § 7.
   its one conversion boundary are
   [`model/overview.md`](?doc=model/overview.md) § 2.
 - **Schema versions are checked, never guessed.** A persisted file carries
-  its schema; a reader handed another artifact or a newer major refuses by
-  name (§ 6.1).
+  its schema; a reader handed a file of another schema or a newer major
+  refuses by name (§ 6.1).
 
 ---
 
@@ -1576,10 +1576,29 @@ molbuilder/X@2 -- <the family's way on>*; a later one — *… it says
 molbuilder reads molbuilder/X@2 -- open it with the molbuilder that wrote
 it* (`persist.LATER_WAY`), and no family's way on after it, which would send
 a person to remake what only a newer molbuilder reads
-(`persist.written_later`); a same-major addition passes. The two
-bare-integer versions say the same by their own readers
+(`persist.written_later`); **a file of another schema** — the one name for
+a file whose schema names something its reader does not read under any
+name (`persist.ANOTHER_SCHEMA`): *… it says 'molbuilder/Y@6', a file of
+another schema -- this molbuilder reads molbuilder/X@2* — and one naming no
+schema — *… it names no schema, this molbuilder reads molbuilder/X@2* — no
+way on either, which would send a person to remake a file the reader does
+not read; a same-major addition passes. **A file renamed is still the
+reader's own**: a reader whose file was written under another name before
+states that name (`check_schema`'s `former`; the runs' steps,
+`stepsdata.FORMER_SCHEMA_NAMES`, an optimization's
+`molbuilder/optimization-data@1`–`@3` of 2.67–2.73), and a file under it
+is an older version, told the family's way on. **What is no data file**
+is refused by its reader's own kind too, by the one opener
+(`ncdata.opened`): a folder named where a data file is asked — *CO2/01_freq/run-0
+is a folder, not a data file: name the data file in it*, the path as
+given — and a file that does not open as NetCDF at all — another format,
+or one cut short — in the NetCDF library's words: *… does not open as a
+NetCDF file (NetCDF: Unknown file format): it is no data file, or one cut
+short*. The two bare-integer versions say the same by their own readers
 (`parse.sidecars.molstruct.load_record`,
-`spectra/results.readable_version`).
+`spectra/results.readable_version`): an older version with its way on, a
+later one with the later words, and one naming no version, or one that is
+no whole number, so — no way on.
 
 **Each family's way on for an older version** *(the user, 2026-11-26: "Drop
 all as asked"; "Everything before 2026-11-04"; 2026-11-27: "versions can be
@@ -1596,11 +1615,12 @@ handled differently for structural, calculation setup etc.")*:
 | | `slot-provenance.json` | refused (`@1`, composed before 2.10.0) | a new transport calculation of the same junction, described and run ([`engines/transport.md`](?doc=engines/transport.md) § 1.1) |
 | | a calculation's `<label>.source.molstruct.json` | refused at its next prep (described before 2026-11-04) | the calculation described again from the structure it was made from ([`engines/stages.md`](?doc=engines/stages.md) § 6.3) |
 | | a transport calculation's composed `junction.molstruct.json` | no usable record | composed again at the next prep while none of its stages is launched; else a new calculation of the same junction ([`engines/transport.md`](?doc=engines/transport.md) § 1.1) |
-| prep and launch records | `prepared-with.json`, `calcdir.json`, `run.json`, a sequence's launch record, a job's address, `<stem>.points.json`, `notified.json` | none was written: each has had one version | — |
+| prep and launch records | `prepared-with.json`, `calcdir.json`, `run.json`, a sequence's launch record, a job's address, `<stem>.points.json`, `notified.json` | none was written: each has had one version under its name (a run's index before 2.55.0 was `transport-points@1`, a file of another schema to its reader) | — |
 | results and data files | `<label>.transport.json`, `<label>.transport.nc`, `<label>.fc-sweep.json`, `bench-result.json`, an export's files | refused | written again by its command (`jobset summarize task`, `jobset summarize bench`, the export) ([`model/datafiles.md`](?doc=model/datafiles.md) § 3a) |
 | | `<label>.TBT.digest.nc` | no kept reading | the point's data file read again ([`model/parse.md`](?doc=model/parse.md) § 5e) |
-| | `<label>.spectra.json` (`spectra/results.READABLE_SCHEMA_VERSIONS`), `<label>.spectra.nc`, `<label>.optical.nc` | refused (written before 2026-11-23); translated, each read as [`engines/vibration.md`](?doc=engines/vibration.md) § 6.1 says (`spectra/results.translated`): a result of schema 17, its data file `@13` and its optical calls' file `@5` (2.91.0 and before), the step before the choice the only rule there was; a result of schema 16 and its data file `@12` (2.89.0–2.90.1) *(the user, 2026-11-28: "Read them, isotopes refused")*; a result of schema 15 and its data file `@11` (2.79.0–2.88.0) where no mode holds a probe — one that does refused | the vibration run again ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.1) — for a translated result, to have its modes at other masses |
+| | `<label>.spectra.json` (`spectra/results.READABLE_SCHEMA_VERSIONS`), `<label>.spectra.nc`, `<label>.optical.nc` | refused (written before 2026-11-23; the optical calls' file before 2026-11-16, 2.72.3); translated, each read as [`engines/vibration.md`](?doc=engines/vibration.md) § 6.1 says (`spectra/results.translated`): a result of schema 17 and its data file `@13` (2.91.0 and before), and an optical calls' file `@5` (2.72.3 to 2.91.0), the step before the choice the only rule there was; a result of schema 16 and its data file `@12` (2.89.0–2.90.1) *(the user, 2026-11-28: "Read them, isotopes refused")*; a result of schema 15 and its data file `@11` (2.79.0–2.88.0) where no mode holds a probe — one that does refused | the vibration run again ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.1) — for a translated result, to have its modes at other masses |
 | structure files | `.molstruct.json` (`sidecars/molstruct.READABLE_VERSIONS`) | refused (saved before 2026-11-04) | the pair made again, or its `.xyz` opened alone ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2) |
+| | a vibration's frame set — a pair the motion toolkit wrote, read back by `read_frame_set` (`vibration_frames`) | by what it records, never by a version: a snapshot set 2.82.0–2.84 wrote, its motion recorded with no `background`, refused *(the user, 2026-11-26)*; a mode's own set written before 2.85.0, which records no state (`info.state`), read without it — its frames, weights, coordinates and moves whole — said; a set written before 2.81.1 whose rows state their unit otherwise, read the same, unsaid | the snapshots drawn again and written anew; a mode's set written again as a person's frames, its vibration given ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5, § 5.1) |
 
 What each version changed is the [changelog](?doc=process/changelog.md).
 

@@ -232,7 +232,7 @@ def _map_raman(vals: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
     or ``explicit`` with an empty list, none; ``all`` every mode within the
     window -- and its charges were always written.  An ``explicit`` list of
     modes is refused by name: mode numbers have no range to become."""
-    from ..spectra.methods import frequency_range_words
+    from ..spectra.selection import frequency_range_words
     from ..selection import parse_index_list
     sel = vals.get("es_mode_selection", "skip")
     listed = str(vals.get("es_explicit_indices") or "")

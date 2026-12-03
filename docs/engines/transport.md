@@ -3090,8 +3090,10 @@ own, an analysis of the results, never written into the record *(the user,
 2026-11-26: "api should allow user to take results from individual frames
 and assign its own weight as a post-processing and analysis - this is not
 transport's own calculation")* — the weights any finite numbers — a list, an
-array, numpy's own — one per frame, frame 0 first, summing to 1 within
-`frameset.WEIGHT_SUM_TOLERANCE` (`model/structure.md` § 2.2f's rule),
+array, numpy's own, each read by the one reading of a number
+(`units.finite_number`: a truth value or a text is none) — one per frame,
+frame 0 first, summing to 1 within
+`sampling.WEIGHT_SUM_TOLERANCE` (`model/structure.md` § 2.2f's rule),
 refused by name where they are not one finite number per frame — naming how
 many it was given or the kind it was given (a `PointWeights` handed whole,
 say, not its `.weights`) — or do not sum to 1, naming the sum — each voltage by the
@@ -6119,7 +6121,7 @@ list must be hand-swept on every deletion.
 | Record | `transport/record.py` | TBtrans output → `<label>.transport.json` (`summarize task`); a point whose transmission has not run yet reads as **pending**, one its ended walk never started as **not run** — never as a failure |
 | The frames' post-process | `molbuilder/frame_average.py` | outside transport's execution: the frames' average at their stated weights, its summary lines, the data file's frame part, what a page is answered of the frames — every row carried as written, none said in words of its own (§ 2a.12, § 3.8.1) — and a data file's frames averaged at weights a caller gives (`averaged_at`); called by the record, the data file, the describe door and `postprocess.reaveraged`. What a set's rows mean is its maker's, stated in each row's `note` ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5.1 for a vibration's); no transport page says it (§ 3.8.1) |
 | Data file | `transport/datafile.py` | the record's composition as `<label>.transport.nc` — every point's raw outputs beside what is derived from them, on one grid, each variable defined (§ 2a.12) — and its reader |
-| The frames' rows | `molbuilder/frameset.py` | the rows as written and each frame's weight, by the weights' rule (`model/structure.md` § 2.2f: `weights_of`, `sum_broken`), and the weights assigned (`with_weights`, `equal_weights`, handed on by `postprocess`), read by the frames' post-process, the record (`transport.record`), the run's points (`transport.points`), the citation (`transport.compose`), the motion toolkit's writer and reader (`vibration_frames`), `postprocess.frame_rows` and the report log's reader |
+| The frames' rows | `molbuilder/frameset.py` | the rows as written and each frame's weight, by the weights' rule (`model/structure.md` § 2.2f: `weights_of`, `sum_broken`), and the weights assigned (`with_weights`, `equal_weights`, handed on by `postprocess`), read by the frames' post-process, the record (`transport.record`), the run's points (`transport.points`), the citation (`transport.compose`), the motion toolkit's writer and reader (`vibration_frames`) and `postprocess.frame_rows` |
 
 Reading an fdf is `parse.fdf.parse_fdf_params`'s; no command compares two
 decks.

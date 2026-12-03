@@ -55,7 +55,7 @@ def _vibration_block(stage: str, cfg, *, criterion, criterion_from: str,
         molbuilder_version=str(_mb_version),
         # RAMAN FOR AND THE RAMAN STEP, as the optical phase applies them
         # -- none when the stage runs no optical phase; the step's fraction
-        # only where its rule takes one (v7).
+        # only where its rule takes one.
         raman=({"modes": str(cfg.raman_modes),
                 "freq_min_cm1": _entering("raman_freq_min_cm1"),
                 "freq_max_cm1": _entering("raman_freq_max_cm1"),

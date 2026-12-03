@@ -46,7 +46,8 @@ ROLE    ``parse`` -- an engine's file, a run's file → its result (the
         ``outermost_move`` -- how far a mode's frame set in any state moves
         its atom that moves most (`vibration_frames.outermost_move_of`);
         ``vibration`` -- a vibration to compute with, from its run's folder
-        or its result file, its modes, each bound to a chain or a
+        -- or another folder of its calculation, read as the run it names,
+        said -- or its result file, its modes, each bound to a chain or a
         distribution (`Mode.bind`), and the molecule's motion and snapshots
         (`vibration.Vibration`; `vibration_frames.vibration_of_run`,
         `SpectraResults.vibration`; `engines/vibration-frames.md`);
@@ -260,9 +261,12 @@ def read_raman_data(path) -> Dict[str, Any]:
 def raman_view(path, *, laser_nm: float, broaden_ev: "float | None" = None,
                activity_share: "float | None" = None):
     """THE RAMAN of a SIESTA vibration at a laser, as the spectrum viewer
-    asks it (`spectra.raman.raman_view_of`): ``path`` the vibration run's
-    folder, ``<label>.spectra.json`` or its data file ``<label>.spectra.nc``
-    -- told apart by the motion toolkit's one rule
+    asks it (`spectra.raman.raman_view_of`): ``path`` a folder of the
+    vibration calculation -- its run's, read as that run, or another, read
+    as the run it names, said first in the view's ``said`` and in what that
+    run then refuses (`vibration_frames.NamedResult.refusals_name_the_run`)
+    -- its ``<label>.spectra.json`` or its data file
+    ``<label>.spectra.nc``, told apart by the motion toolkit's one rule
     (`vibration_frames.result_file_of`), as :func:`vibration` tells them;
     ``laser_nm`` the laser's wavelength, ``broaden_ev`` the electronic
     broadening -- the run's own when unsaid, never below it;
@@ -271,10 +275,15 @@ def raman_view(path, *, laser_nm: float, broaden_ev: "float | None" = None,
     (`spectra.activity.read_share`), its default when unsaid; from the
     optical calls' data file beside the result, both files named with their
     sha256 in ``derived_from``."""
+    from dataclasses import replace
     from .spectra.raman import raman_view_of
     from .vibration_frames import result_file_of
-    return raman_view_of(result_file_of(path), laser_nm=laser_nm,
-                         broaden_ev=broaden_ev, activity_share=activity_share)
+    named = result_file_of(path)
+    with named.refusals_name_the_run():
+        view = raman_view_of(named.path, laser_nm=laser_nm,
+                             broaden_ev=broaden_ev,
+                             activity_share=activity_share)
+    return replace(view, said=(*named.said, *view.said))
 
 
 def export(calculation, to, *, fmt: str = "netcdf", **asks):
@@ -299,7 +308,12 @@ def export(calculation, to, *, fmt: str = "netcdf", **asks):
     the folder its files lie in, ``files`` each file written, ``size``
     their bytes, ``said`` what it holds without, and how to get it, a
     sentence each.  A path that is not there is refused
-    (``FileNotFoundError``).
+    (``FileNotFoundError``); one that lies in no calculation -- a result
+    file copied out of its run -- has no export, and is read alone, by its
+    own reader (:func:`read_spectra_data`, :func:`vibration`,
+    :func:`parse`): refused in the calculation door's words, as the
+    command and the page say it (``NotACalculation``, a ``ValueError``;
+    `calculation.at`).
 
     ::
 
@@ -321,11 +335,14 @@ def _said(**asks) -> Dict[str, Any]:
 def infrared_view(path, *, direction=None, partition=None,
                   activity_share=None):
     """THE INFRARED of a vibration, as the spectrum viewer asks it
-    (`spectra.infrared`): ``path`` the vibration run's folder,
-    ``<label>.spectra.json`` or its data file ``<label>.spectra.nc`` -- told
-    apart by the motion toolkit's one rule (`vibration_frames.
-    result_file_of`), as :func:`vibration` and :func:`raman_view` tell
-    them, and read through the result's own reader
+    (`spectra.infrared`): ``path`` a folder of the vibration calculation
+    -- its run's, read as that run, or another, read as the run it names,
+    said first in the view's ``said`` and in what that run then refuses --
+    its ``<label>.spectra.json`` or its data file ``<label>.spectra.nc``,
+    told apart by the motion
+    toolkit's one rule (`vibration_frames.result_file_of`), as
+    :func:`vibration` and :func:`raman_view` tell them, and read through
+    the result's own reader
     (`sidecars.spectra.read_vibration_result`); ``direction`` ``x``,
     ``y``, ``z`` or a vector (:data:`spectra.infrared.DEFAULT_DIRECTION`
     when unsaid); on a SIESTA result, the free atoms' -- the
@@ -337,12 +354,17 @@ def infrared_view(path, *, direction=None, partition=None,
     response.md` § 2.3); each mode marked at ``activity_share`` of the
     strongest (`spectra.activity.read_share`, its default when unsaid) --
     the spectrum viewer's own door (`spectra.infrared.infrared_view_of`)."""
+    from dataclasses import replace
     from .sidecars.spectra import read_vibration_result
     from .spectra.infrared import infrared_view_of
     from .vibration_frames import result_file_of
-    return infrared_view_of(read_vibration_result(result_file_of(path)),
-                            **_said(direction=direction, partition=partition,
-                                    activity_share=activity_share))
+    named = result_file_of(path)
+    with named.refusals_name_the_run():
+        view = infrared_view_of(read_vibration_result(named.path),
+                                **_said(direction=direction,
+                                        partition=partition,
+                                        activity_share=activity_share))
+    return replace(view, said=(*named.said, *view.said))
 
 
 def pdos(data_file, point, *, atoms=None, labels=None, regions=None,
@@ -446,7 +468,7 @@ def reaveraged(path, chain_or_distribution) -> Dict[str, Any]:
 
 def outermost_move(path, *, mode: int, chain_or_distribution, nodes=None):
     """THE OUTERMOST MOVE of mode ``mode`` (its number, as the result
-    numbers its modes) of a vibration -- its run's folder, its
+    numbers its modes) of a vibration -- its run's own folder, its
     ``<label>.spectra.json`` or its data file (:func:`vibration`) -- bound
     to ``chain_or_distribution`` (an open start at the record's
     temperature), for its ``nodes``-point rule (three when unsaid), in
@@ -454,7 +476,11 @@ def outermost_move(path, *, mode: int, chain_or_distribution, nodes=None):
     written there; ``None`` for an imaginary mode, which has no state.  The
     path read, and refused, as :func:`vibration` reads it; the move
     answered, and refused by name, by the motion toolkit
-    (`vibration_frames.outermost_move_of`)."""
+    (`vibration_frames.outermost_move_of`) -- a bare number, which cannot
+    say which run it read, so a folder that is not a run's own (a call's,
+    its stage's, its calculation's) is refused there
+    (`vibration_frames.FrameSetError`), naming the run's folder to give,
+    and that ``vibration(path).said`` says which run a folder names."""
     from .vibration_frames import outermost_move_of
     return outermost_move_of(vibration(path), mode, chain_or_distribution,
                              nodes=nodes)
@@ -462,9 +488,13 @@ def outermost_move(path, *, mode: int, chain_or_distribution, nodes=None):
 
 def vibration(path):
     """A VIBRATION RESULT'S MODES, as a person computes with them
-    (`engines/vibration.md` § 6.11, part 6) -- the vibration run's folder, read
-    through the run door (`vibration_frames.vibration_of_run`: its run, its
-    result's sha256 and frame 0's relaxation record with it), or
+    (`engines/vibration.md` § 6.11, part 6) -- a folder of the vibration
+    calculation, read through the run door as the run it names
+    (`vibration_frames.vibration_of_run`: a folder in a run that run, a
+    stage's folder its newest run, the calculation's its one stage's
+    newest; its run, its result's sha256 and frame 0's relaxation record
+    with it, and ``v.said`` which run was read where the folder was not
+    its own, said first too in what that run then refuses), or
     ``<label>.spectra.json`` or its data file ``<label>.spectra.nc``, read
     through the result's own reader (`sidecars.spectra.
     read_vibration_result`), ``v.result_sha256`` the JSON's either way:

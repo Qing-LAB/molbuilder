@@ -43,7 +43,7 @@ from .serve_daemon import SHEPHERD_VERB
 from .atom_permutation import MAP_KEY
 from .engine_table import engines as _engines
 from .kind_table import kinds as _kinds
-from .vibration import OFFERED_NODES
+from .vibration import DEFAULT_NODES, OFFERED_NODES
 from .runfiles import (CALCDIR_FILE, GITIGNORE_FILE, ROLE_RUNTIME_INFO,
                        SIESTA_XV, TASK_FILE, WARM_FILES_FILE)
 from .structure import Structure, atom_words
@@ -1985,7 +1985,7 @@ def _in_the_tree(ctx, param, value):
 @click.option("--quanta", "quanta", type=int, default=None, metavar="N",
               help="n quanta exactly, a whole number, 0 or more.")
 @click.option("--nodes", type=click.Choice([str(n) for n in OFFERED_NODES]),
-              default=str(OFFERED_NODES[0]), show_default=True,
+              default=str(DEFAULT_NODES), show_default=True,
               help="the state's own Gauss rule's frames: the default, or "
                    "more as its check.")
 @click.option("--out", "out", required=True, callback=_in_the_tree,
@@ -1998,9 +1998,11 @@ def cmd_frameset_from_mode(run, mode, temperature, mean_quanta, quanta,
     first the geometry the Hessian was taken at (the rule's middle node).
     The state is asked every time: --temperature (thermal), --mean-quanta,
     or --quanta.  RUN is
-    the vibration run's folder and OUT the pair's .xyz, each read from the
-    projects tree as --bundle is.  A pair already at OUT is refused, never
-    written over.
+    the vibration run's folder -- or a folder inside it (a call's), read
+    as that run, or its stage's or its calculation's, read as the stage's
+    newest run; the run read is named by a note, and first in a refusal --
+    and OUT the pair's .xyz, each read from the projects tree as --bundle
+    is.  A pair already at OUT is refused, never written over.
 
     Example::
 

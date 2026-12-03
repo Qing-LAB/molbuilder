@@ -1049,19 +1049,68 @@ These are the durable patterns — follow them and the e2e tests stay stable:
   notebook a person opens reads those folders, and the test is the
   notebook's. A release whose reader stops reading a carried result fails it
   until the tool makes the runs again. **Fast tests may read them too**
-  *(the user, 2026-11-28: "Widen the exceptions")*, through the
-  doors a person uses — `postprocess.vibration`, `postprocess.export` and
-  the commands `jobset export` and `frameset from-mode`, the load
-  door — copied into a projects tree of the test's own by one helper,
-  `tests/support/real_runs.carried(tree, name)`: the bond check reads the model against a real molecule
-  (`tests/test_the_bond_check.py`, its torsion the 2.88.0 lesson's), which
-  no model molecule can stand in for; the load door's verdicts and classes
-  at a share read both channels of a real run
-  (`tests/spectra/test_blueprint.py`); a script's export is the command's,
-  file for file (`tests/test_a_scripts_export.py`); the science's table of
-  what a temperature means for a mode stands on the mode its example names,
-  the carried methanol's C–O stretch, read through `postprocess.vibration`
-  (`tests/spectra/test_what_a_temperature_means.py`); no engine runs.
+  *(the user, 2026-11-28: "Widen the exceptions")*, copied into a projects
+  tree of the test's own by one helper,
+  `tests/support/real_runs.carried(tree, name)`, and read through the doors
+  a person uses: a script's (`postprocess.vibration` and its views —
+  `infrared_view`, `raman_view`, `outermost_move` — `postprocess.export`,
+  `read_steps` and `read_steps_data`, `atom_index_map`, the frame set's
+  writer and reader, `frameset_from_mode`), the data readers
+  (`sidecars.spectra.parse_spectra_json` and `read_vibration_result`, a data
+  file's one opener), the commands (`jobset export`, `frameset from-mode`)
+  and the routes — the load (`POST /api/spectra/load`), the
+  Results tab's export (`GET /api/export`), the chart export
+  (`POST /api/export/chart`) and the frame-set write
+  (`POST /api/spectra/frameset`). No engine runs. Each, by what it shows:
+  - the bond check reads the model against a real molecule, which no model
+    molecule can stand in for — its torsion the 2.88.0 lesson's — and the
+    command and the load route print it (`tests/test_the_bond_check.py`,
+    the carried methanol);
+  - the load route's verdicts and classes at a share in both channels of a
+    real run, a script's infrared view marked at a share, each mode's class
+    from the marks shown, the line under the mode box as served, a light's
+    direction and a partition named one way, a dipole result's infrared by
+    its partition rule, a script's direction by the number rule; an ask
+    refused as its own kind, naming its box by its label; the frame-set
+    write route refusing a mode
+    or a count that is no whole number, and the dialog's refused state
+    naming its box at both routes (`tests/spectra/test_blueprint.py`, the
+    carried methanol and CO₂);
+  - what the load route answers a refused ask, handed to the page's own
+    module (`tests/test_spectra_transition_js.py`, the carried methanol);
+  - a chart's export taking finite numbers and gaps alone, at the chart
+    export route (`tests/test_chart_table.py`, the carried methanol);
+  - a script's export is the command's, file for file; any folder or file
+    inside a run names its calculation, and a path inside a run exports
+    that run; a run read with no result refused, never another exported,
+    and a refusal after a folder was read as a run naming that run; a
+    sweep's run exported by naming it; what an export holds without said by
+    each door, the Results tab's in the page's words; a carried run saying
+    why it has no steps to read; an export refused by name at either door
+    (`tests/test_a_scripts_export.py`);
+  - a path in no calculation refused in one door's words, and
+    `atom_index_map` on a carried run saying what it cannot map
+    (`tests/spectra/test_script_doors.py`);
+  - a data file of another schema named as what it is at each reader
+    (`tests/test_a_file_that_does_not_read.py`, the carried CO₂);
+  - a view's Methods sentence naming the light as the page does
+    (`tests/spectra/test_methods.py`, the carried CO₂); a Raman view asked
+    of a PySCF result saying where its Raman is
+    (`tests/spectra/test_raman.py`, the carried methanol);
+  - the science's table of what a temperature means for a mode stands on
+    the mode its example names, the carried methanol's C–O stretch, read
+    through `postprocess.vibration`
+    (`tests/spectra/test_what_a_temperature_means.py`);
+  - a set written from a PySCF run says why no transport calculation can
+    cite it (the carried methanol); every folder of a calculation is read
+    as the run it names and said, the outermost move refusing a folder that
+    is not a run's own, a stage whose newest run holds no result refused
+    naming it, a refusal after a folder was read naming that run first, the
+    run door refusing a path it cannot read by name, and the frame-set
+    reader handed the run's folder or its result refusing each as no frame
+    set (the carried CO₂) (`tests/test_vibration_frames.py`);
+  - the carried CO₂ is the run the suite's Raman-step test makes again, by
+    its own records (`tests/test_the_shipped_examples.py`).
 - **API tests check what molbuilder prepares; end-to-end tests make the run**
   *(user, 2026-10-04: "you have to rely on more api and framework test rather
   than fucking e2e test. e2e test is only necessary when i say so";

@@ -54,8 +54,10 @@ def load_record(data: bytes, *, source: str = "<sidecar>") -> Dict[str, Any]:
 
     Validation is strict: a version this build does not read -- every
     sidecar saved before 2026-11-04 (the user, 2026-11-26: "Drop all as
-    asked"), and one a later molbuilder wrote -- missing required fields, wrong types, out-of-range indices and
-    a key the version does not carry all raise :class:`MolstructJsonError`.
+    asked"), and one a later molbuilder wrote -- no version or one that is
+    no whole number, missing required fields, wrong types, out-of-range
+    indices and a key the version does not carry all raise
+    :class:`MolstructJsonError`.
     Region overlap (one atom in two regions) is INTENTIONALLY permitted --
     the model is multi-label freeform tagging.  ``regions`` / ``frozen_atoms``
     are permissive (missing == empty); everything else is required.
@@ -79,10 +81,21 @@ def load_record(data: bytes, *, source: str = "<sidecar>") -> Dict[str, Any]:
             f"later molbuilder than this one -- this molbuilder reads "
             f"version {SCHEMA_VERSION} -- {LATER_WAY}.",
             fact=fact, later=True)
+    if sv is None or not isinstance(sv, int) or isinstance(sv, bool):
+        # NO VERSION, OR ONE THAT IS NO WHOLE NUMBER: not a pair saved
+        # before the version read -- no date and no way on, which would send
+        # a person to remake a pair this is not (`job-contracts.md` § 6.1,
+        # *The versions' words*; `structure-molstruct.md` § 2): the file
+        # does not read.
+        raise MolstructUnreadable(
+            f"sidecar {source}: "
+            + ("it names no schema_version" if sv is None else
+               f"its schema_version {sv!r} is not a whole number")
+            + f", this molbuilder reads version {SCHEMA_VERSION}.")
     if sv not in READABLE_VERSIONS:
-        # REFUSED, NOT READ PARTIALLY -- one version read (`structure-
-        # molstruct.md` § 2), the way on said: the pair made again, or its
-        # geometry opened alone (metadata is never required).
+        # AN OLDER VERSION, REFUSED, NOT READ PARTIALLY -- one version read
+        # (`structure-molstruct.md` § 2), the way on said: the pair made
+        # again, or its geometry opened alone (metadata is never required).
         raise MolstructVersionError(
             f"sidecar {source}: schema_version is {sv!r} -- a pair saved "
             f"before {SCHEMA_SINCE} -- and this molbuilder reads version "

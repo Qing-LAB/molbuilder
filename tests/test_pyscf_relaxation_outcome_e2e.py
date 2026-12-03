@@ -134,10 +134,11 @@ def halted(tmp_path_factory):
 
 def test_halt_stops_the_rung_and_keeps_the_geometry_it_reached(halted):
     """One step cannot relax H2 from 0.95 Å: ``halt`` stops the job, an
-    error -- so no later rung builds on it -- saying the budget and the
-    policy, and the geometry it reached is kept in ``_optimized.xyz``, as
-    SIESTA keeps its ``.XV`` (user, 2026-10-06), so the rung launched again
-    continues from it -- which the message says.
+    error -- so no later rung builds on it -- saying the budget (one step
+    said as one, never *1 steps*) and the policy, and the geometry it
+    reached is kept in ``_optimized.xyz``, as SIESTA keeps its ``.XV``
+    (user, 2026-10-06), so the rung launched again continues from it --
+    which the message says.
 
     And the run's live log says it stopped, not that it ended: the product's
     own reader of that log reads ``stopped``.
@@ -154,7 +155,7 @@ def test_halt_stops_the_rung_and_keeps_the_geometry_it_reached(halted):
 
     run, state, said = halted
     assert state == "failed", said[-3000:]
-    assert ("did not meet geomeTRIC's criteria in 1 steps "
+    assert ("did not meet geomeTRIC's criteria in 1 step "
             "(on_nonconvergence = halt)") in said, said[-3000:]
     assert "launch this stage again to continue from it" in said, (
         said[-3000:])
@@ -184,7 +185,7 @@ def test_halt_stops_the_rung_and_keeps_the_geometry_it_reached(halted):
     # launch the stage again to continue warm from the files this run
     # saved"*).  THE SILENT FAILURE: a halted rung told to start over.
     session = _the_engines_words_kept(
-        run, "did not meet geomeTRIC's criteria in 1 steps "
+        run, "did not meet geomeTRIC's criteria in 1 step "
              "(on_nonconvergence = halt)")
     assert ("launch the stage again to continue warm from the files this "
             "run saved") in session, session[-3000:]
@@ -311,8 +312,9 @@ def proceeded(tmp_path_factory):
 def test_proceed_keeps_the_geometry_and_the_result_says_so(proceeded):
     """A vibration whose relaxation runs out of steps under ``proceed`` goes
     on to the Hessian at the geometry it reached, and its result says so: the
-    warning names what happened, and ``relaxation.converged`` is the judged
-    force against ``geom_gmax`` — false here, one step from 0.95 Å.
+    warning names what happened (in 1 step, said as one), and
+    ``relaxation.converged`` is the judged force against ``geom_gmax`` —
+    false here, one step from 0.95 Å.
 
     MUTATION THIS MUST FAIL AGAINST: ``proceed`` recording the relaxation as
     converged, or recording no verdict (``converged: null``, the deck before
@@ -323,7 +325,7 @@ def test_proceed_keeps_the_geometry_and_the_result_says_so(proceeded):
     run, state, said = proceeded
     assert state == "finished", said[-3000:]
     rx = parse(run.on_label(".spectra.json")).payload["relaxation"]
-    assert "did not meet geomeTRIC's criteria in 1 steps" in (
+    assert "did not meet geomeTRIC's criteria in 1 step;" in (
         rx.get("warning") or ""), rx
     assert rx["converged"] is False, rx
     assert rx["max_force_eh_bohr"] is not None, rx
@@ -526,7 +528,7 @@ def test_the_wall_stops_a_probe_and_its_node_is_not_a_failed_scf(
     on.  The deadline is past when the deck starts; stated relaxed, with no
     strength asked, the probe's first node is the deck's first SCF.
 
-    THE SILENT FAILURE (round 1's fix, found by its reader): the wall's stop
+    THE SILENT FAILURE (found by 2.89.0's review): the wall's stop
     taken for a node's failed SCF -- every node written failed, the run
     reading finished."""
     run, state, said = probe_past_its_wall

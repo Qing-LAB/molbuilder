@@ -808,7 +808,10 @@ def test_the_shipped_monitor_reads_its_card_layout_from_its_own_bundle(
     the job's python with molbuilder absent, never a file beside the job or
     the package's; and a card is made there on the standard library alone,
     the monitor row's rule (`configuration.md` § 2.3), since a card is
-    what a run's report is sent as."""
+    what a run's report is sent as -- each number with its unit as every
+    page and the status line spell it (§ 4.1a's table: a force in eV/Å).
+    THE SILENT FAILURE (to 2.94.1): the card's force typed *eV/Ang* beside
+    the status line's *eV/Å*."""
     from molbuilder import runfiles, runwrap
 
     ship = tmp_path / "jobdir"
@@ -820,8 +823,8 @@ def test_the_shipped_monitor_reads_its_card_layout_from_its_own_bundle(
          "import mb_monitor, report_cards",
          "lay = report_cards.load()",
          "print('loaded', lay.source, mb_monitor.card("
-         "{'event': 'finish', 'energy': 1.5}, receiver='discord', "
-         "layout=lay)['fields'])"],
+         "{'event': 'finish', 'energy': 1.5, 'max_force': 0.0123}, "
+         "receiver='discord', layout=lay)['fields'])"],
         packages=CHAPTER_PACKAGES[runfiles.MONITOR_BUNDLE],
         members=job_python.bundle_members(runfiles.MONITOR_BUNDLE),
         cwd=ship, env={"XDG_CONFIG_HOME": str(tmp_path / "scratch")},
@@ -830,7 +833,8 @@ def test_the_shipped_monitor_reads_its_card_layout_from_its_own_bundle(
         f"the shipped monitor cannot read its card layout:\n"
         f"{proc.stderr[-2000:]}")
     assert f"{runfiles.MONITOR_BUNDLE}/report-cards.json" in proc.stdout
-    assert "[('energy', '1.5 eV')]" in proc.stdout, proc.stdout
+    assert ("[('energy', '1.5 eV'), ('max force', '0.0123 eV/Å')]"
+            in proc.stdout), proc.stdout
 
 
 @pytest.mark.parametrize("bundle, engine", [("mb_vibration.pyz", "siesta"),

@@ -3,8 +3,8 @@ its averages, a quantile, its Gauss rule, a draw from one normal number, and
 the weights for points placed elsewhere (`engines/vibration-frames.md` § 9.1 module 3;
 `science/vibrational-averaging.md` § 2a.3, § 2b.4, § 2d.5, § 2e.3, § 5.4).
 
-MODULE  distribution (L2; numpy and math, and `oscillator` -- nothing else of
-        molbuilder)
+MODULE  distribution (L2; numpy and math, `oscillator`, and `units`' rule
+        of a number -- nothing else of molbuilder)
 ROLE    statistics of one coordinate, in the unit it is given -- a mode's
         states in ``x = Q / Q_zp``:
 
@@ -27,8 +27,8 @@ USED-BY `vibration` (a chain or a distribution bound to a mode, its draws,
         frames and weights), `vibration_frames` (a set's state recorded and
         made again, its rows' weights), and a person's script (`postprocess`
         hands the module on as ``dist``).
-TRAVELS with `vibration` in both vibration bundles: numpy, math and
-        `oscillator`, imported two ways.
+TRAVELS with `vibration` in both vibration bundles: numpy, math,
+        `oscillator` and `units`, imported two ways.
 """
 from __future__ import annotations
 
@@ -36,23 +36,28 @@ import functools
 import math
 import statistics
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
 # TWO WAYS, because this module travels beside the job (see the header).
 try:                                        # inside molbuilder
-    from .oscillator import (_EPSILON, _bracketed_newton, _checked_quanta,
-                             _finite_non_negative, _level_sweep,
-                             _number_distribution, _position_times,
-                             _quanta_words, _table_shape, _Table, _whole,
-                             level_density, level_moment, spread_of_quanta)
+    from .oscillator import (_EPSILON, _FLOOR, _bracketed_newton,
+                             _checked_quanta, _finite_non_negative,
+                             _finite_reals, _level_sweep,
+                             _number_distribution,
+                             _position_times, _quanta_words, _table_shape,
+                             _Table, level_density, level_moment,
+                             spread_of_quanta)
+    from .units import whole_number
 except ImportError:                         # beside a job, in a bundle
     from oscillator import (  # type: ignore[no-redef]
-        _EPSILON, _bracketed_newton, _checked_quanta, _finite_non_negative,
-        _level_sweep, _number_distribution, _position_times, _quanta_words,
-        _table_shape, _Table, _whole, level_density, level_moment,
-        spread_of_quanta)
+        _EPSILON, _FLOOR, _bracketed_newton, _checked_quanta,
+        _finite_non_negative, _finite_reals, _level_sweep,
+        _number_distribution,
+        _position_times, _quanta_words, _table_shape, _Table,
+        level_density, level_moment, spread_of_quanta)
+    from units import whole_number  # type: ignore[no-redef]
 
 _SQRT2 = math.sqrt(2.0)
 
@@ -138,12 +143,19 @@ def _gaussian_distribution(x, sigma: float):
     return _standard_normal(x / sigma)
 
 
+def _double_factorial(n: int) -> int:
+    """``n!! = n (n - 2) (n - 4) ...``, 1 for ``n`` below 1: the bell
+    curve's even averages, ``<x^k> = sigma^k (k - 1)!!`` -- the one product
+    :func:`_gaussian_moment` and :meth:`QuantumAdded.moment` take."""
+    return math.prod(range(n, 0, -2))
+
+
 def _gaussian_moment(sigma: float, k: int) -> float:
     """``<Q^k>`` of a centred Gaussian: ``sigma^k (k-1)!!`` for even ``k``,
     0 for odd."""
     if k % 2:
         return 0.0
-    return sigma ** k * math.prod(range(k - 1, 0, -2))
+    return sigma ** k * _double_factorial(k - 1)
 
 
 def _number_state_rule(n: int, nodes: int) -> Tuple[np.ndarray, np.ndarray]:
@@ -210,13 +222,32 @@ def _invert(cdf, pdf, p, lo: float, hi: float):
                              (lo + hi) / 2.0).reshape(p.shape)
 
 
+def rule_degree(nodes: int) -> int:
+    """THE DEGREE A GAUSS RULE OF ``nodes`` POINTS AVERAGES EXACTLY, ``2 nodes
+    - 1`` (science § 5.1; `engines/vibration-frames.md` § 9.1 module 3,
+    ``gauss_rule``) -- the one statement of it: the points a distribution's
+    own rule reproduces it to (:func:`points_weights`), a mode's own frames
+    and the probe's nodes (`vibration`), a frame set's rows read back
+    (`vibration_frames`); :func:`rule_nodes` the reverse.  ``nodes`` a whole
+    number, 1 or more."""
+    return 2 * whole_number(nodes, "nodes", 1) - 1
+
+
+def rule_nodes(degree: int) -> int:
+    """The points of the Gauss rule exact to ``degree``, ``(degree + 1) //
+    2`` -- :func:`rule_degree`'s reverse; ``degree`` a whole number, 1 or
+    more."""
+    return (whole_number(degree, "a rule's degree", 1) + 1) // 2
+
+
 def _degree_reproduced(w, x, moment, scale: float, m: int) -> int:
-    """The highest degree ``d`` (``m - 1`` up to ``2m - 1``) to which the
-    weights ``w`` at the scaled points ``x`` reproduce every average of
-    ``1, x, ..., x^d`` -- each within the one epsilon of the sums it is
-    (`oscillator._EPSILON`; science § 2e.6)."""
+    """The highest degree ``d`` (``m - 1`` up to ``2m - 1``, a rule's own,
+    :func:`rule_degree`) to which the weights ``w`` at the scaled points
+    ``x`` reproduce every average of ``1, x, ..., x^d`` -- each within the
+    one epsilon of the sums it is (`oscillator._EPSILON`; science
+    § 2e.6)."""
     degree = m - 1
-    for k in range(m, 2 * m):
+    for k in range(m, rule_degree(m) + 1):
         want = moment(k) / scale ** k
         terms = w * x ** k
         if abs(float(terms.sum()) - want) > _EPSILON * max(
@@ -245,28 +276,54 @@ class PointWeights:
     said: Tuple[str, ...] = ()
 
 
+def _checked_points(points, noun: str = "point") -> np.ndarray:
+    """POINTS' COORDINATES, as every door that places points reads them --
+    the weights' (:func:`points_weights`), a mode's frames' and the probe's
+    (`vibration.weights_of_frames`), the bond check's and the outermost
+    move's: one number or a list of them, each a finite real number
+    (`oscillator._finite_reals`; `engines/vibration-frames.md` § 9.1,
+    *Four facts*), as a flat array -- refused by name otherwise, ``noun``
+    what a point is called."""
+    q = _finite_reals(points)
+    if q is None:
+        raise ValueError(f"each {noun}'s coordinate is a finite number, "
+                         f"never a truth value or a text; got {points!r}")
+    return q.reshape(-1)
+
+
 def points_weights(points, moment: Callable[[int], float], cdf, scale: float,
-                   written=None) -> PointWeights:
+                   written=None, *, noun: str = "point",
+                   coincident: Optional[Callable[[int, int], str]] = None
+                   ) -> PointWeights:
     """THE WEIGHTS FOR POINTS PLACED ELSEWHERE (science § 5.4): the weights
     with which ``points`` reproduce a distribution's averages of ``1, x,
     ..., x^(m-1)`` -- ``moment(k)`` its averages ``<x^k>``, ``cdf`` its
     distribution function, ``scale`` its spread, the unit the solve works in
-    -- and what they come to (:class:`PointWeights`).  Two points at one
-    position are refused by name: no weights separate them."""
-    q = np.asarray(points, dtype=float).reshape(-1)
+    -- and what they come to (:class:`PointWeights`).  Refused by name, THE
+    ONE CHECK of points no weights can be found for: none, and two at one
+    position -- no weights separate them -- each in its caller's words where
+    it gives them: ``noun`` what a point is called (a frame set's *frame*,
+    the probe's *node*), ``coincident(i, j)`` the words naming points ``i``
+    and ``j`` and where they sit (`vibration.weights_of_frames`'); *two
+    points sit at one position* without.  A point whose coordinate is no
+    finite number is refused first (:func:`_checked_points`)."""
+    q = _checked_points(points, noun)
     m = q.shape[0]
     if m == 0:
-        raise ValueError("weights need one point at least")
-    if len(set(q.tolist())) < m:
-        raise ValueError("two points sit at one position: no weights "
-                         "separate them")
+        raise ValueError(f"weights need one {noun} at least")
+    for i in range(m):
+        for j in range(i + 1, m):
+            if q[i] == q[j]:
+                where = (f"two {noun}s sit at one position"
+                         if coincident is None else coincident(i, j))
+                raise ValueError(f"{where}: no weights separate them")
     scale = float(scale) or 1.0
     x = q / scale
     a = np.vander(x, m, increasing=True).T
     b = np.array([moment(k) / scale ** k for k in range(m)])
     w = np.linalg.solve(a, b)
     degree = _degree_reproduced(w, x, moment, scale, m)
-    own = degree >= 2 * m - 1 or (
+    own = degree >= rule_degree(m) or (
         written is not None
         and np.allclose(w, np.asarray(written, dtype=float).reshape(-1),
                         rtol=0.0, atol=_EPSILON))
@@ -326,7 +383,7 @@ class Distribution:
 
     def _reach(self) -> float:
         """A point beyond which nothing of the distribution is left."""
-        return 12.0 * math.sqrt(max(self.moment(2), 1e-300))
+        return 12.0 * math.sqrt(max(self.moment(2), _FLOOR))
 
     def quantile(self, p):
         """The point whose chance of it or less is ``p``."""
@@ -343,12 +400,15 @@ class Distribution:
                                               dtype=float))
         return np.where(z == 0.0, 0.0, -np.sign(z) * left)
 
-    def weights_at(self, points, written=None) -> PointWeights:
-        """The weights for points placed elsewhere (:func:`points_weights`)
-        -- ``points`` in the distribution's own unit, a state's ``x = Q /
+    def weights_at(self, points, written=None, *, noun: str = "point",
+                   coincident=None) -> PointWeights:
+        """The weights for points placed elsewhere (:func:`points_weights`,
+        its refusals in the words ``noun`` and ``coincident`` give) --
+        ``points`` in the distribution's own unit, a state's ``x = Q /
         Q_zp`` (`engines/vibration-frames.md` § 9.1)."""
         return points_weights(points, self.moment, self.cdf,
-                              math.sqrt(self.moment(2)), written)
+                              math.sqrt(self.moment(2)), written, noun=noun,
+                              coincident=coincident)
 
 
 class Gaussian(Distribution):
@@ -371,16 +431,19 @@ class Gaussian(Distribution):
         return float(out) if np.ndim(out) == 0 else out
 
     def moment(self, k: int) -> float:
-        return _gaussian_moment(self.sigma, _whole(k, "a moment's order", 0))
+        return _gaussian_moment(self.sigma, whole_number(k, "a moment's order", 0))
 
     def quantile(self, p):
-        return self.sigma * _standard_normal_quantile(p)
+        # A POINT AT REST takes 0 at every chance, its ends too -- never
+        # 0 times an infinite normal quantile.
+        z = _standard_normal_quantile(p)
+        return self.sigma * z if self.sigma else np.zeros_like(z)
 
     def draw(self, z):
         return self.sigma * np.asarray(z, dtype=float)
 
     def gauss_rule(self, nodes: int):
-        x, w = _gauss_hermite(_whole(nodes, "nodes", 1))
+        x, w = _gauss_hermite(whole_number(nodes, "nodes", 1))
         return self.sigma * x, w
 
     @property
@@ -412,20 +475,20 @@ class QuantumAdded(Distribution):
 
     def cdf(self, x):
         y = np.asarray(x, dtype=float) / math.sqrt(self.var)
-        phi = np.exp(-0.5 * y * y) / math.sqrt(2.0 * math.pi)
+        phi = _gaussian_density(y, 1.0)
         out = _standard_normal(y) - self.w_quantum * y * phi
         return float(out) if np.ndim(out) == 0 else out
 
     def moment(self, k: int) -> float:
-        k = _whole(k, "a moment's order", 0)
+        k = whole_number(k, "a moment's order", 0)
         if k % 2:
             return 0.0
-        double = math.prod(range(k - 1, 0, -2))
+        double = _double_factorial(k - 1)
         return self.var ** (k // 2) * (self.w_bell * double
                                        + self.w_quantum * double * (k + 1))
 
     def gauss_rule(self, nodes: int):
-        m = _whole(nodes, "nodes", 1)
+        m = whole_number(nodes, "nodes", 1)
         root = math.sqrt(self.var)
         xb, wb = _gauss_hermite(m + 1)
         xq, wq = _number_state_rule(1, m + 1)
@@ -449,7 +512,7 @@ class Level(Distribution):
     one table (`oscillator._number_distribution`, in ``xi = x / sqrt 2``)."""
 
     def __init__(self, n: int):
-        self.n = _whole(n, "a level", 0)
+        self.n = whole_number(n, "a level", 0)
 
     @functools.cached_property
     def _table(self) -> _Table:
@@ -473,7 +536,7 @@ class Level(Distribution):
         return _SQRT2 * self._table.lower_quantile(p)
 
     def gauss_rule(self, nodes: int):
-        x, w = _number_state_rule(self.n, _whole(nodes, "nodes", 1))
+        x, w = _number_state_rule(self.n, whole_number(nodes, "nodes", 1))
         return _SQRT2 * x, w
 
     @property
@@ -508,9 +571,11 @@ class LevelList(Distribution):
     every level's density is."""
 
     def __init__(self, populations):
-        p = np.asarray(populations, dtype=float).reshape(-1)
-        if (p.size == 0 or not np.all(np.isfinite(p))
-                or np.any(p < -_EPSILON * np.max(np.abs(p)))):
+        # EACH CHANCE A NUMBER (`oscillator._finite_reals`): a truth value
+        # or a text is none, never 1 or the number it spells.
+        p = _finite_reals(populations)
+        p = np.zeros(0) if p is None else p.reshape(-1)
+        if (p.size == 0 or np.any(p < -_EPSILON * np.max(np.abs(p)))):
             raise ValueError("a list's chances are numbers, 0 or more, one "
                              "per level")
         p = np.where(p > 0.0, p, 0.0)        # within the one epsilon of 0
@@ -538,7 +603,7 @@ class LevelList(Distribution):
         return float(out) if np.ndim(out) == 0 else out
 
     def moment(self, k: int) -> float:
-        k = _whole(k, "a moment's order", 0)
+        k = whole_number(k, "a moment's order", 0)
         return float(sum(pn * level_moment(n, k)
                          for n, pn in enumerate(self.populations) if pn))
 
@@ -546,7 +611,7 @@ class LevelList(Distribution):
         return _SQRT2 * self._table.lower_quantile(p)
 
     def gauss_rule(self, nodes: int):
-        m = _whole(nodes, "nodes", 1)
+        m = whole_number(nodes, "nodes", 1)
         points, weights = [], []
         for n, pn in enumerate(self.populations):
             if pn:
@@ -602,7 +667,7 @@ class Scaled(Distribution):
         return float(out) if np.ndim(out) == 0 else out
 
     def moment(self, k: int) -> float:
-        k = _whole(k, "a moment's order", 0)
+        k = whole_number(k, "a moment's order", 0)
         return self.scale ** k * self.base.moment(k)
 
     def quantile(self, p):
@@ -683,8 +748,8 @@ def of_state(state) -> Distribution:
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
 #: imports there by their bare names (`runwrap.bundle_members`).
-TRAVELS_WITH = ("molbuilder.oscillator",)
+TRAVELS_WITH = ("molbuilder.oscillator", "molbuilder.units")
 
 __all__ = ["Distribution", "Gaussian", "QuantumAdded", "Level",
            "LevelList", "Scaled", "of_state", "from_record",
-           "PointWeights", "points_weights"]
+           "PointWeights", "points_weights", "rule_degree", "rule_nodes"]

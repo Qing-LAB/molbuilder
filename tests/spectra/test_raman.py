@@ -124,3 +124,83 @@ def test_a_run_widened_after_it_equals_the_wider_spread(width_ev):
     direct = siesta_spread(sticks, width_ev)
     assert np.max(np.abs(widened - direct)) == pytest.approx(
         0.0, abs=1e-4 * np.max(direct))
+
+
+#: WHAT A PAGE OR A SCRIPT ASKS, and what the door reads it as -- ``None``
+#: refused by name.  A script's numbers are numpy's as often as Python's.
+_ASKS = [
+    ({"laser_nm": np.int64(532)}, {"laser_nm": 532.0, "broaden_ev": None}),
+    ({"laser_nm": 633.0, "broaden_ev": np.float32(0.0625)},
+     {"laser_nm": 633.0, "broaden_ev": 0.0625}),
+    ({"laser_nm": True}, None),
+    ({"laser_nm": "532"}, None),
+]
+
+
+@pytest.mark.parametrize("asked, read", _ASKS,
+                         ids=["a numpy integer", "a numpy float",
+                              "a truth value", "a text"])
+def test_an_asked_laser_or_width_is_read_as_every_door_reads_a_number(
+        asked, read):
+    """`engines/vibration.md` § 5.11, part 10 (the view's asks, read by
+    `spectra.raman.read_ask`) and `engines/vibration-frames.md` § 9.1
+    (*a number*, the one reading every door asks, `units.
+    finite_number`): the laser and the width are one finite real number
+    each -- numpy's among them, as a script holds them -- never a truth
+    value or a text, refused naming the ask.  THE SILENT FAILURE (to
+    2.94.1): a script's `np.int64(532)` or `np.float32` width refused, in
+    words calling a positive number not one."""
+    from molbuilder.spectra.raman import RamanError, read_ask
+    try:
+        got = read_ask(asked)
+    except RamanError as exc:
+        got = exc
+    if read is None:
+        assert isinstance(got, RamanError) and "laser_nm is the laser's " \
+            "wavelength in nm, a positive number" in str(got), got
+    else:
+        assert got == read, got
+
+
+def test_a_width_below_the_runs_is_refused_naming_both_apart():
+    """`engines/vibration.md` § 5.11, part 10 (step 2: never narrower than
+    the run's own width): a width a hair below the run's -- one a person
+    types back from a figure of more digits -- is refused naming the width
+    as asked and the run's as shown (`width_words`), two different numbers.
+    THE SILENT FAILURE (to 2.94.1): *a broadening of 0.0272114 eV is
+    narrower than the run's own, 0.0272114 eV*, the asked width rounded to
+    the run's shown figure."""
+    from molbuilder.spectra.raman import RamanError, width_words
+    asked = 0.02721138
+    assert asked < RUN_EV
+    with pytest.raises(RamanError) as refused:
+        spreader(GRID, RUN_EV, asked)
+    said = str(refused.value)
+    assert (f"a broadening of {asked!r} eV is narrower than the run's own, "
+            f"{width_words(RUN_EV)} eV") in said, said
+    assert repr(asked) != width_words(RUN_EV)
+
+
+def test_a_result_with_no_spectrum_to_take_a_laser_to_says_what_it_offers(
+        isolated_projects_root):
+    """`engines/vibration.md` § 5.11, part 10: a Raman view asked of a
+    result whose Raman is not SIESTA's optical route is refused naming the
+    route -- and says what the result offers instead, from its own facts: a
+    PySCF result's activities, stored with its modes at no laser, where a
+    script reads them.  Asked as a person's script asks it
+    (`postprocess.raman_view`), of the carried methanol (a run with Compute
+    Raman off is the SIESTA end-to-end's, `tests/test_siesta_vibration_e2e.py`,
+    on a run it makes).  THE SILENT FAILURE (to 2.94.1): a dead end --
+    *there is no spectrum to take a laser to* and nothing after it."""
+    from molbuilder.postprocess import raman_view
+    from molbuilder.spectra.raman import RamanError
+    from support.real_runs import carried
+    result = (carried(isolated_projects_root, "methanol") / "01_freq"
+              / "run-0" / "methanol.spectra.json")
+    with pytest.raises(RamanError) as refused:
+        raman_view(result, laser_nm=633.0)
+    said = " ".join(str(refused.value).split())
+    assert ("there is no spectrum to take a laser to; its Raman activities, "
+            "computed at no laser, are stored with its modes (each mode's "
+            "raman_activity_a4_amu, engines/vibration-postprocessing.md "
+            "§ 2)") in said, said

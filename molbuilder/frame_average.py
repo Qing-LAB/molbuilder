@@ -2,8 +2,10 @@
 points are combined and read as, after the calculation has run
 (`engines/transport.md` § 2a.12; `model/structure.md` § 2.2f).
 
-MODULE  frame_average (L2; the frames' rows (`frameset`), the transport
-        stages' voltage rule, its averaged conductance
+MODULE  frame_average (L2; the frames' rows and what a frame set is
+        (`frameset`), the one rule of a number and a voltage's words
+        (`units`), how far the weights' sum may be from 1 (`sampling`), the
+        transport stages' voltage rule, its averaged conductance
         (`transport.conductance`) and its data file's groups, numpy)
 ROLE    the post-process over a multi-frame transport calculation, kept out of
         its execution: the frames' weighted average at each voltage
@@ -40,8 +42,8 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from .frameset import WEIGHT_ROW, finite_number
-from .units import volts_words
+from .frameset import FEWEST_FRAMES, WEIGHT_ROW
+from .units import finite_number, volts_words
 
 #: WHY A CALCULATION'S FRAMES HAVE NO AVERAGE where their weights break the
 #: rule -- one composed before 2.86.0, which a citation now refuses
@@ -102,7 +104,8 @@ def average_block(n_frames: Optional[int], frame_set,
     no average: nothing composed yet, one structure, a junction that does
     not read, or frames whose weights break the rule -- how, the
     ``warnings`` (`frameset.weights_said`)."""
-    from .frameset import WEIGHT_SUM_TOLERANCE, weights_said
+    from .frameset import weights_said
+    from .sampling import WEIGHT_SUM_TOLERANCE
     weights = (list(frame_set.weights) if frame_set is not None
                and frame_set.weights is not None else None)
     # EVERY KEY, EVERY RECORD.
@@ -122,7 +125,7 @@ def average_block(n_frames: Optional[int], frame_set,
         block["why"] = ("the junction is not composed yet -- the "
                         "calculation's first prep composes it")
         return block
-    if n_frames < 2:
+    if n_frames < FEWEST_FRAMES:
         block["why"] = ("one structure, not a frame set: there are no frames "
                         "to average over")
         return block
@@ -237,7 +240,7 @@ def summary_lines(avg: Dict, frame_set: Optional[Dict] = None) -> List[str]:
     frame set's rows (``frame_set``, the record's block,
     :func:`citation_block`) each by its name, value and unit as written."""
     from .structure import frame_words
-    if not avg.get("frames") or avg["frames"] < 2:
+    if not avg.get("frames") or avg["frames"] < FEWEST_FRAMES:
         return []
     lines = [f"  the frames' average: warning: {w}"
              for w in avg.get("warnings") or ()]
@@ -346,7 +349,7 @@ def citation_block(structure, provenance: Optional[Dict]
     rows as written, each with its meaning (``note``).  ``None`` where the
     citation is no frame set -- one structure, or nothing composed yet."""
     from .frameset import read
-    if structure is None or structure.n_frames < 2:
+    if structure is None or structure.n_frames < FEWEST_FRAMES:
         return None
     prov = provenance or {}
     rows = read(structure)
@@ -484,16 +487,24 @@ def averaged_at(data_file, weights: Sequence[float]) -> Dict[str, Any]:
     nothing is written -- a person's own analysis of the frames' results
     (the user, 2026-11-26), handed on as `postprocess.averaged_at`.
     Refused by name (:class:`AverageError`): weights not one finite number
-    per frame, or not summing to 1 within `frameset.WEIGHT_SUM_TOLERANCE`
-    (`model/structure.md` § 2.2f's rule); a data file of another schema
+    per frame -- each read by the one reading of a number
+    (`units.finite_number`, a truth value or a text none) -- or not summing
+    to 1 within `sampling.WEIGHT_SUM_TOLERANCE` (`model/structure.md`
+    § 2.2f's rule); a data file of another schema
     (`transport.datafile.DataFileError`)."""
     import numpy as np
     from .transport.datafile import (STRUCTURE_GROUP, SUMMARY_GROUP,
                                      read_data_file)
     try:
-        given = np.asarray(weights, dtype=float).ravel()
+        given = np.asarray(weights, dtype=object)
     except (TypeError, ValueError):
         given = None
+    if (given is not None and given.ndim == 0
+            and finite_number(weights) is None):
+        # NOT A NUMBER, let alone one per frame -- a word, a record handed
+        # whole (a `PointWeights`, not its `.weights`): named by what it is.
+        given = None
+    given = None if given is None else given.ravel()
     groups = read_data_file(data_file)["groups"]
     # THE FRAMES ARE THE JUNCTION'S, the points' figures the summary's
     # (`engines/transport.md` § 2a.12, *The calculation as groups*).
@@ -503,14 +514,15 @@ def averaged_at(data_file, weights: Sequence[float]) -> Dict[str, Any]:
     def value(name):
         return np.asarray(data[name]["data"])
     n = int(value("frame").size)
-    if given is None or given.size != n or not np.isfinite(given).all():
+    read = [] if given is None else [finite_number(w) for w in given]
+    if given is None or given.size != n or any(w is None for w in read):
         raise AverageError(
             f"the data file holds {n} frames: the weights are one finite "
             f"number per frame, frame 0 first -- "
             + (f"a {type(weights).__name__} given" if given is None
                else f"{given.size} given" if given.size != n
                else "not every one a finite number"))
-    given = [float(w) for w in given]
+    given = read
     # THEIR SUM, BY THE WEIGHTS' ONE RULE (`frameset.sum_broken`).
     from .frameset import sum_broken
     broken = sum_broken(given)

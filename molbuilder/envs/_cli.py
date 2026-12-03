@@ -323,8 +323,7 @@ def _render_doctor(reports: Iterable[_doctor.EnvReport]) -> int:
                     if issue.reason:
                         click.echo(f"          why: {issue.reason}")
                 click.echo("    enable:  "
-                           + _fix_cmd("repair", rep.recipe.name,
-                                      "--include-optional")
+                           + _hints.repair_cmd(rep.recipe.name)
                            + "   (installs these; the gated features "
                              "turn on)")
             else:

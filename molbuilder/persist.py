@@ -20,7 +20,7 @@ import numbers
 import os
 import tempfile
 from pathlib import Path
-from typing import Any, Mapping, NoReturn, Optional
+from typing import Any, Mapping, NoReturn, Optional, Sequence
 
 
 #: What travels beside a job with this module (`execution/architecture.md`
@@ -79,7 +79,7 @@ class RecordUnreadable(ValueError, FileRefused):
 
 
 class SchemaMismatch(RecordUnreadable):
-    """A file of another artifact, or of a major its reader does not read
+    """A file of another schema, or of a major its reader does not read
     (:func:`check_schema`)."""
 
 
@@ -87,6 +87,12 @@ class SchemaMismatch(RecordUnreadable):
 #: (`job-contracts.md` § 6.1, *The versions' words*) -- said by
 #: :func:`check_schema` and by the two bare-integer versions' readers.
 LATER_WAY = "open it with the molbuilder that wrote it"
+
+#: WHAT A FILE NAMING A SCHEMA ITS READER DOES NOT READ, UNDER ANY NAME, IS
+#: called (`job-contracts.md` § 6.1, *The versions' words*): the one name
+#: :func:`check_schema` says it by -- never a "kind", which is a
+#: calculation's, nor a "family", which is the way on's.
+ANOTHER_SCHEMA = "a file of another schema"
 
 
 def written_later(got: str, want) -> bool:
@@ -105,22 +111,28 @@ def written_later(got: str, want) -> bool:
 
 
 def check_schema(got: str, want, *, label: str = "", error=SchemaMismatch,
-                 way: str = "") -> None:
+                 way: str = "", former: Sequence[str] = ()) -> None:
     """Raise ``error`` (:class:`SchemaMismatch`) unless ``got`` names the
     SAME artifact at the same major as ``want`` -- one schema, or every one
     its reader reads (a data file's reader reads its own version, and an
     older one only where it translates it, `model/datafiles.md` § 3a) -- tolerating same-major minor bumps,
     rejecting a different major.  ``label`` prefixes the message so the
     artifact is obvious; ``way`` is the way on, its family's, said after it
-    (a data file written again by its command).  A caller that passes
+    (a data file written again by its command); ``former``, the names the
+    reader's own artifact was written under before it was renamed (a
+    data file's reader states them, `stepsdata.FORMER_SCHEMA_NAMES`), each
+    of them an older version of the reader's own.  A caller that passes
     ``error`` passes a class carrying :class:`FileRefused`.
 
-    THE VERSIONS' WORDS (`job-contracts.md` § 6.1): another artifact, no
-    schema, or an older major says what it found and what this molbuilder
-    reads, then the way on; a LATER major (:func:`written_later`) says a
-    later molbuilder than this one wrote it, to be opened with that one --
-    never an older file's way on, which would send a person to remake what
-    only a newer molbuilder reads.
+    THE VERSIONS' WORDS (`job-contracts.md` § 6.1): each says what it found
+    and what this molbuilder reads.  An OLDER major of the same artifact,
+    or a file under one of its former names, then says the way on, its
+    family's; a LATER major (:func:`written_later`) says a later molbuilder
+    than this one wrote it, to be opened with that one; a file of another
+    schema (:data:`ANOTHER_SCHEMA`) is named so, and a file naming no
+    schema says so -- neither told a way on, which would send a person to
+    remake a file the reader does not read, or a newer molbuilder's with an
+    older one.
 
     The single enforcement point for the schema convention, every record's
     and every data file's.  The NAME half is what says which artifact this
@@ -137,11 +149,20 @@ def check_schema(got: str, want, *, label: str = "", error=SchemaMismatch,
         raise error(f"{prefix}schema mismatch: it says {got!r}, written by a "
                     f"later molbuilder than this one -- this molbuilder "
                     f"reads {reads} -- {LATER_WAY}.")
-    raise error(
-        f"{prefix}schema mismatch: "
-        + (f"it says {got!r}" if got else "it names no schema")
-        + f", this molbuilder reads {reads}"
-        + (f" -- {way}" if way else "") + ".")
+    if not got:
+        raise error(f"{prefix}schema mismatch: it names no schema, this "
+                    f"molbuilder reads {reads}.")
+    own = {schema_name(w) for w in wants} | set(former)
+    if schema_name(got) not in own:
+        raise error(f"{prefix}schema mismatch: it says {got!r}, "
+                    f"{ANOTHER_SCHEMA} -- this molbuilder reads {reads}.")
+    # AN OLDER MAJOR: the artifact's own name -- or a name it was written
+    # under before -- at a major a molbuilder wrote: a number, neither one
+    # read nor a later one (both answered above).
+    older = schema_major(got).isdigit()
+    raise error(f"{prefix}schema mismatch: it says {got!r}, this molbuilder "
+                f"reads {reads}"
+                + (f" -- {way}" if way and older else "") + ".")
 
 
 class RecordRefusals:
@@ -550,7 +571,8 @@ def sha256_of_bytes(data: bytes) -> str:
 
 
 __all__ = ["schema_major", "schema_name", "check_schema", "check_keys",
-           "LATER_WAY", "written_later", "FileRefused", "RecordUnreadable",
+           "LATER_WAY", "ANOTHER_SCHEMA", "written_later", "FileRefused",
+           "RecordUnreadable",
            "SchemaMismatch", "RecordRefusals",
            "read_json", "object_of", "read_object", "unread_words",
            "unknown_keys",

@@ -12,6 +12,12 @@ from typing import List, Optional
 
 from ..issues import Issue
 from ..structure import Structure, atom_words
+from ..units import UNIT_ON_A_PAGE
+
+#: THE UNITS THESE CHECKS SAY NUMBERS IN, each as a page shows it -- the one
+#: spelling (`units.UNIT_ON_A_PAGE`).
+_WAVENUMBER_UNIT = UNIT_ON_A_PAGE["cm-1"]
+_FORCE_UNIT = UNIT_ON_A_PAGE["eV/angstrom"]
 
 
 def _sentence(text: str) -> str:
@@ -30,6 +36,24 @@ def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
     deck's config view -- an ADAPTER over PySCFConfig, so ``cfg`` is
     duck-typed to the spectra vocabulary."""
     issues: List[Issue] = []
+
+    # A RUN THAT CANNOT BE IS REFUSED ALONE (`engines/vibration.md` § 3.3),
+    # as SIESTA's checks refuse it (:func:`siesta_vibration_checks`): held
+    # indices outside the structure, or every atom held, before any finding
+    # describes the run it refuses -- its frozen set, its cost, its modes.
+    if cfg.frozen_indices:
+        n = struct.n_atoms if hasattr(struct, "n_atoms") else None
+        if n is None:
+            # Duck-typed: fall back to len(elements).
+            try:
+                n = len(struct.elements)
+            except Exception:
+                n = None
+        if n is not None:
+            refused = (_held_outside(cfg.frozen_indices, n)
+                       or _every_atom_held(cfg.frozen_indices, n))
+            if refused:
+                return refused
 
     # -- PySCF-specific scientific advisories ------------------
 
@@ -51,8 +75,8 @@ def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
     # The mode selector (:func:`selector_issues`): an empty explicit list is
     # a run that computes no orbital-energy data though the person asked for
     # some.
-    issues.extend(selector_issues(
-        cfg, none_means="No per-mode orbital-energy data will be computed."))
+    _none_means = "No per-mode orbital-energy data will be computed."
+    issues.extend(selector_issues(cfg, none_means=_none_means))
     issues.extend(raman_issues(cfg, engine="pyscf"))
 
     # Large-system cost advisory.  The Hessian cost scales like
@@ -94,8 +118,9 @@ def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
         # INFRARED WITH ATOMS HELD is the finite-difference dipole route --
         # the analytic one takes the whole Hessian -- so its cost is said
         # where Compute IR, on by default, is the only strength asked
-        # (`engines/vibration.md` § 3.1, § 4.6; the deck's
-        # `_WANT_ANALYTIC_IR`).  With Raman on it rides that sweep.
+        # (`engines/vibration.md` § 3.1, § 4.6; the route's one decider,
+        # `spectra.pyscf_vibration.dipole_derivatives`, which the script
+        # asks).  With Raman on it rides that sweep.
         if (cfg.frozen_indices and n_free_estimate
                 and bool(getattr(cfg, "compute_ir", False))
                 and not bool(getattr(cfg, "compute_raman", False))):
@@ -127,11 +152,44 @@ def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
             ))
         _probe = str(getattr(cfg, "es_mode_selection", "skip"))
         if _probe in ("all", "explicit"):
+            from ..spectra.selection import listed_modes
+            from ..vibration import modes_words
             try:
-                _picked = (len(cfg.explicit_modes) if _probe == "explicit"
-                           else modes_of(struct, "pyscf")[2])
+                _n_modes = modes_of(struct, "pyscf")[2]
+                # THE MODES AN EXPLICIT LIST NAMES, as the run probes them,
+                # by the one count the run's selector asks
+                # (`selection.listed_modes`, of R2's count): a number that
+                # names no mode is dropped by the run (§ 4.8), so it is
+                # named here, and a list left naming none is warned.
+                _named, _unnamed = (listed_modes(cfg.explicit_modes, _n_modes)
+                                    if _probe == "explicit" else ([], []))
+                _picked = len(_named) if _probe == "explicit" else _n_modes
             except ValueError:
                 _picked = None   # refused by the selector's own check
+                _unnamed = []
+            if _unnamed:
+                _reports = (f"it reports {_n_modes} mode"
+                            f"{'' if _n_modes == 1 else 's'}"
+                            + (f", numbered 1 to {_n_modes}" if _n_modes > 1
+                               else ", numbered 1" if _n_modes else ""))
+                issues.append(Issue(
+                    severity="warn",
+                    message=(
+                        f"The probe's list names {modes_words(_unnamed)}, "
+                        f"which this run does not have: {_reports}.  "
+                        + (f"{modes_words(_unnamed)[:1].upper()}"
+                           f"{modes_words(_unnamed)[1:]} "
+                           f"{'is' if len(_unnamed) == 1 else 'are'} left "
+                           f"out; the probe runs for "
+                           f"{modes_words(_named)}."
+                           if _named else
+                           f"{_none_means}  "
+                           + (f"List mode numbers from 1 to {_n_modes}"
+                              if _n_modes > 1 else "List mode 1")
+                           + ", or switch the selector to \"skip\" or "
+                             "\"all\".")),
+                    where="config.es_explicit_indices",
+                ))
             # ONE SCF FEWER THAN THE NODES A MODE: node 0 is the equilibrium
             # SCF the run already has (`engines/vibration.md` § 4.8).
             _each = int(cfg.probe_nodes) - 1
@@ -143,7 +201,7 @@ def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
                         f"{int(cfg.probe_nodes)} nodes of each mode's thermal "
                         f"state at {float(cfg.probe_temperature_K):g} K: "
                         + (f"{_each * _picked} extra SCFs ({_each} per mode "
-                           f"listed)"
+                           f"listed, of the {_n_modes} the run reports)"
                            if _probe == "explicit" else
                            f"up to {_each * _picked} extra SCFs ({_each} per "
                            f"mode"
@@ -202,19 +260,6 @@ def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
     # does not do is respect the cell, and the engine's one check,
     # `cell.periodic_in_gas_phase` (`validation/pyscf.py`), says that for every
     # PySCF calculation, a vibration among them.
-
-    # Frozen-atom sanity: every explicit index must be within
-    # the structure's atom range.
-    if cfg.frozen_indices:
-        n = struct.n_atoms if hasattr(struct, "n_atoms") else None
-        if n is None:
-            # Duck-typed: fall back to len(elements).
-            try:
-                n = len(struct.elements)
-            except Exception:
-                n = None
-        if n is not None:
-            issues.extend(_held_outside(cfg.frozen_indices, n))
 
     # Boundary-condition guards (the three-stage contract): sidecar ->
     # form (cfg) -> script must be explicit, consistent, fully respected.
@@ -376,11 +421,11 @@ def siesta_vibration_checks(struct: Structure, cfg, *, state,
     """The vibration kind's science on SIESTA -- the force-constant run.
 
     What holds on both engines is said once here and in
-    `spectra_render_checks` by the same words: how many whole-body
-    motions survive the freeze, from the one derivation, and the
+    `spectra_render_checks` by the same words: held atoms that are none of
+    the structure's, or every atom held, refused; how many whole-body
+    motions survive the freeze, from the one derivation; and the
     structure's own relaxation record read against this calculation.  What
-    is this route's own: at least one free atom to nudge, and the two
-    states of the person's box -- unticked the run's relaxation phase runs
+    is this route's own: the two states of the person's box -- unticked the run's relaxation phase runs
     first, ticked the force constants are taken at the geometry as given
     and the job's finish measures it (`engines/vibration.md` § 2.2, § 5.8,
     § 5.11).
@@ -388,17 +433,10 @@ def siesta_vibration_checks(struct: Structure, cfg, *, state,
     issues: List[Issue] = []
     n = int(struct.n_atoms)
     held = sorted(int(i) for i in (struct.frozen_atoms or []))
-    outside = _held_outside(held, n)
-    if outside:
-        return outside
+    refused = _held_outside(held, n) or _every_atom_held(held, n)
+    if refused:
+        return refused
     n_free = n - len(held)
-    if n_free == 0:
-        issues.append(Issue(
-            severity="error",
-            message=("every atom is held: a force-constant run needs at "
-                     "least one free atom to nudge."),
-            where="structure.regions"))
-        return issues
     if held:
         issues.extend(_whole_body_note(struct, "siesta"))
         issues.append(Issue(
@@ -427,7 +465,7 @@ def siesta_vibration_checks(struct: Structure, cfg, *, state,
     # forces against the same tolerance and says whether the statement held.
     # Never a refusal: the statement is the person's to make.
     _tol = getattr(cfg, "relax_force_tol", None)
-    _tol_text = (f"{float(_tol):g} eV/Å" if _tol is not None
+    _tol_text = (f"{float(_tol):g} {_FORCE_UNIT}" if _tol is not None
                  else "the template's relax_force_tol")
     if not bool(getattr(cfg, "already_relaxed", False)):
         issues.append(Issue(
@@ -497,8 +535,9 @@ def selector_issues(cfg, *, none_means: str) -> List[Issue]:
         if lo is not None and hi is not None and float(lo) > float(hi):
             issues.append(Issue(
                 severity="error",
-                message=(f"Probe modes from, {float(lo):g} cm⁻¹, is above "
-                         f"Probe modes up to, {float(hi):g} cm⁻¹: the "
+                message=(f"Probe modes from, {float(lo):g} "
+                         f"{_WAVENUMBER_UNIT}, is above Probe modes up to, "
+                         f"{float(hi):g} {_WAVENUMBER_UNIT}: the "
                          f"window's two ends conflict -- swap them, or "
                          f"clear one."),
                 where="config.freq_min_cm1"))
@@ -548,14 +587,16 @@ def raman_issues(cfg, *, engine: str) -> List[Issue]:
             severity="error",
             message=(f"Raman for is {choice_words(modes, 'range')} and "
                      f"neither Raman from nor Raman up to is given: give "
-                     f"one or both ends of the range in cm⁻¹, or choose "
+                     f"one or both ends of the range in "
+                     f"{_WAVENUMBER_UNIT}, or choose "
                      f"{choice_words(modes, 'all')} for every mode."),
             where="config.raman_modes")]
     if lo is not None and hi is not None and float(lo) > float(hi):
         return [Issue(
             severity="error",
-            message=(f"Raman from, {float(lo):g} cm⁻¹, is above Raman up "
-                     f"to, {float(hi):g} cm⁻¹: the range's two ends "
+            message=(f"Raman from, {float(lo):g} {_WAVENUMBER_UNIT}, is "
+                     f"above Raman up to, {float(hi):g} {_WAVENUMBER_UNIT}: "
+                     f"the range's two ends "
                      f"conflict -- swap them, or clear one."),
             where="config.raman_freq_min_cm1")]
     if engine == "pyscf":
@@ -581,6 +622,23 @@ def _held_outside(indices, n_atoms: int) -> List[Issue]:
                   message=(f"the frozen atoms name {atom_words(bad)}, outside "
                            f"this structure's {n} atoms -- its indices are "
                            f"0 … {n - 1}."),
+                  where="structure.regions")]
+
+
+def _every_atom_held(held, n_atoms: int) -> List[Issue]:
+    """THE ONE REFUSAL of a vibration that holds every atom, both engines'
+    checks (`engines/vibration.md` § 3.3, § 5.8): nothing moves, so no mode
+    is reported -- a Methods paragraph counting none, and a run that would
+    relax, then stop at its Hessian (R6, `science/normal-modes.md` § 6).
+    ``[]`` while one atom is free; indices outside the structure are
+    :func:`_held_outside`'s, asked first.  Said in the vibration's one
+    sentence of it (`spectra.results.every_atom_held_words`), which the
+    SIESTA finish's guard says too."""
+    from ..spectra.results import every_atom_held_words
+    n = int(n_atoms)
+    if len({int(i) for i in held if 0 <= int(i) < n}) < n:
+        return []
+    return [Issue(severity="error", message=every_atom_held_words(n),
                   where="structure.regions")]
 
 
@@ -615,16 +673,19 @@ def modes_of(struct: Structure, engine: str):
     (`Structure.frozen_atoms`), the whole-body motions on the axes the
     engine computes on (`cell.engine_axis_kinds`), the count the rank rule's
     (`normal_modes.mode_count`, `science/normal-modes.md` § 3.1): the one
-    count prep's checks, its size line and the Methods text state.  An index
-    outside the structure is refused by the one bounds check
+    count prep's checks, its size line and the Methods text state -- on the
+    axes and the box the engine computes on, the reader's one answer
+    (`spectra.results.computed_on`), so the count before the run and the
+    reader's check of the run's modes are one.  An index outside the
+    structure is refused by the one bounds check
     (`atom_permutation.free_atoms`, `checked_indices`: an `AtomIndexError`,
     a :class:`ValueError`)."""
-    from ..cell import engine_axis_kinds
     from ..spectra.normal_modes import mode_count
+    from ..spectra.results import computed_on
+    kinds, cell = computed_on(engine, struct)
     return mode_count(struct.positions,
                       sorted(int(i) for i in (struct.frozen_atoms or [])),
-                      engine_axis_kinds(engine, struct),
-                      cell=getattr(struct, "cell", None))
+                      kinds, cell=cell)
 
 
 # The render-time checks are the module's public door.

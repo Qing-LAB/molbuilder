@@ -93,25 +93,59 @@ def partial_spectra_inspector():
     partial endpoint -- intentional, so the inspector wrappers
     share an HTTP contract.  The Raman bar's and the share's boxes are
     labelled by their export asks' rows (``asks``, each row by its name,
-    `kind_table.export_asks`): the words the export's sentences name them
-    by on this page (:func:`_as_the_page_names_it`).
+    `kind_table.export_asks`), the animation's temperature box by the load
+    route's label for it (``temperature_box``,
+    `blueprints.spectra.TEMPERATURE_BOX`): the words the routes' sentences
+    name them by on this page (:func:`as_the_page_names_it`).  The
+    infrared's choices and the ones taken when none is asked are the view's
+    own (``infrared``: its axes, `spectra.infrared.DIRECTIONS`, the default
+    one's three numbers the vector's boxes start at, its partitions by name
+    and by the words SIESTA's table names them by,
+    `siesta_grammar.CHARGE_PARTITIONS`, and its default, by name, in those
+    words and with why it is the default; `web/spectra.md` § 3.2) -- the bar
+    and the table's note offer what the load door reads, never a list of
+    their own.
     """
     from molbuilder.kind_table import export_asks
-    html = render_template("_spectra_inspector.html",
-                           asks={r.name: r for r in export_asks()})
+    from molbuilder.parse.engines.siesta_grammar import (CHARGE_PARTITIONS,
+                                                         charge_partition)
+    from molbuilder.spectra.infrared import (DEFAULT_DIRECTION,
+                                             DEFAULT_PARTITION,
+                                             DEFAULT_PARTITION_WHY,
+                                             DIRECTIONS)
+    from .spectra import TEMPERATURE_BOX
+    html = render_template(
+        "_spectra_inspector.html",
+        asks={r.name: r for r in export_asks()},
+        temperature_box=TEMPERATURE_BOX,
+        infrared={"directions": list(DIRECTIONS),
+                  "direction": DEFAULT_DIRECTION,
+                  "vector": [f"{x:g}" for x in DIRECTIONS[DEFAULT_DIRECTION]],
+                  "partitions": [(p.name, p.method)
+                                 for p in CHARGE_PARTITIONS],
+                  "partition": DEFAULT_PARTITION,
+                  "partition_words": charge_partition(
+                      DEFAULT_PARTITION).method,
+                  "partition_why": DEFAULT_PARTITION_WHY})
     resp = make_response(html)
     resp.headers["Content-Type"]  = "text/html; charset=utf-8"
     resp.headers["Cache-Control"] = "private, no-cache"
     return resp
 
 
-def _as_the_page_names_it(rows):
-    """HOW THE PAGE NAMES AN EXPORT'S ASK, by the words it shows
-    (`model/datafiles.md` § 5a): a number by its box -- *the Laser
-    wavelength (nm) box*, its row's ``box`` -- a flag by its button -- its
-    row's ``button``; any other name as it is given."""
+def as_the_page_names_it(rows, boxes=None):
+    """HOW THE PAGE NAMES AN ASK, by the words it shows
+    (`model/datafiles.md` § 5a; `web/spectra.md` § 2.1): an export's ask
+    a number by its box -- *the Laser wavelength (nm) box*, its row's
+    ``box`` -- a flag by its button -- its row's ``button``; ``boxes``,
+    another ask's name to its box's label (the load route's animation
+    temperature, the frame-set dialog's boxes); any other name as it is
+    given.  The export route and the spectrum's load and frame-set write
+    routes name their asks by it."""
     words = {r.name: (f"the {r.button} button" if r.type == "flag"
                       else f"the {r.box} box") for r in rows}
+    words.update({name: f"the {box} box"
+                  for name, box in (boxes or {}).items()})
     return lambda name: words.get(name, name)
 
 
@@ -126,7 +160,7 @@ def api_export():
     (`calculation_export.asked_export`), nothing written into the
     calculation; what it holds without said in ``X-Molbuilder-Said``.  400
     names what is refused.  Each ask is named in what it says and refuses
-    as the page names it (:func:`_as_the_page_names_it`); a key that is no
+    as the page names it (:func:`as_the_page_names_it`); a key that is no
     ask, as the request holds it, beside the asks' names and the one it is
     close to (`kind_table.export_asks_of`) -- what was sent and what to
     send."""
@@ -146,7 +180,7 @@ def api_export():
     try:
         got = asked_export(
             at(path), fmt=str(request.args.get("format") or ""), given=asks,
-            asked_at=path, spell=_as_the_page_names_it(export_asks())
+            asked_at=path, spell=as_the_page_names_it(export_asks())
         ).composed()
     except (NotACalculation, ExportError, ValueError, OSError) as exc:
         return err(str(exc), 400)

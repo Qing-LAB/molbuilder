@@ -2,11 +2,11 @@
  *
  * THE shared spectra-inspector implementation.  Two consumers:
  *
- *   * /spectrum-calculation -- the spectrum-calculation page (via
+ *   * /spectrum-calculation -- the Spectrum tab, the describe half (via
  *                  spectra/viewer.js, which contains only the
  *                  DOMContentLoaded bootstrap that calls into this
  *                  module).
- *   * /results  -- the unified post-merge inspector page (via
+ *   * /results  -- the Results tab, the viewing half (via
  *                  lib/inspectors/spectra.js, which mounts this
  *                  module's exported ``mount(host, opts)`` into the
  *                  registry-supplied ``#inspector-host``).
@@ -16,40 +16,36 @@
  * fork.  Same lift pattern as ``lib/trajectory/core.js`` (see
  * docs/web/results.md).
  *
- * Wires the vibration's catalogue form, drawn in its parts by the
- * shared ``molbuilder.formSchema`` helpers (web/form-schema.md § 1.3),
- * to the Spectra API endpoints:
+ * The routes each half asks (web/spectra.md § 1, § 6):
  *
+ *   the describe half, the vibration's catalogue form drawn in its parts
+ *   by the shared ``molbuilder.formSchema`` helpers (web/form-schema.md
+ *   § 1.3):
  *   GET  /api/build/schema/common?calculation=vibration&surface=state,
  *        /api/build/schema/common?calculation=vibration and
  *        /api/build/schema/<engine>?calculation=vibration&surface=own
  *                                       -- the form's parts
+ *   POST /api/build/preflight           -- the checks as you edit
+ *   POST /api/structure/analyze         -- the charge and spin worked out
+ *                                          (the page's chemistry card)
  *   POST /api/task-setup/handover       -- Send to Task setup
- *   POST /api/spectra/load              -- parse a results JSON
+ *
+ *   the viewing half:
+ *   POST /api/spectra/load              -- the result, its views, its run
+ *   POST /api/spectra/frameset          -- Write frame set...
+ *   POST /api/export/chart              -- each chart's own Export
+ *                                          (lib/chart-export.js)
  *
  * --- DOM scoping convention ----------------------------------------
  * The inspector body lives inside ``mountInspector(rootEl)``, so DOM
- * queries via ``$(id)`` are scoped to rootEl.  On /spectra rootEl is
- * the document (full-page mount); on /results rootEl is the
+ * queries via ``$(id)`` are scoped to rootEl.  On /spectrum-calculation
+ * rootEl is the document (full-page mount); on /results rootEl is the
  * inspector-partial container injected into ``#inspector-host``.
  *
  * No build step: ES2017+ JavaScript, no bundler.
  */
 (function (root) {
     "use strict";
-
-    /* THE HELD ATOMS a result states: its structure's own label, or --
-     * a file written before any geometry exists -- its own list
-     * (`engines/vibration.md` § 6.10, part 2, `model/structure.md` § 2.2f). */
-    function frozenAtomsOf(results) {
-        const s = results && results.structure;
-        const regions = s && s.metadata && s.metadata.regions;
-        if (regions && Array.isArray(regions.frozen_atoms)) {
-            return regions.frozen_atoms;
-        }
-        return (results && Array.isArray(results.frozen_atom_idxs))
-            ? results.frozen_atom_idxs : [];
-    }
 
     /**
      * Mount the spectra inspector inside ``rootEl``.
@@ -68,8 +64,8 @@
      *
      * Returns a handle ``{ dispose() }`` so the registry can tear
      * down timers + Plotly listeners between inspector swaps.
-     * /spectra's bootstrap holds the handle for completeness but
-     * never disposes (the tab lives for the lifetime of the page).
+     * /spectrum-calculation's bootstrap holds the handle for completeness
+     * but never disposes (the tab lives for the lifetime of the page).
      */
 
     function mountInspector(rootEl, opts) {
@@ -110,7 +106,8 @@
         displayFloor:   null,
         displayFloorOut: null,
         modesTbody:     null,
-        // Selection sync + ES panel additions (§ 9.2.2 / § 9.2.4):
+        // The table's controls and the Electronic structure tab
+        // (web/spectra.md § 3, § 3.1):
         modesFilter:    null,
         modesCsvBtn:    null,
         modesFilterCount: null,
@@ -127,7 +124,8 @@
         phaseIndicator: null,
         // Spectrum chart Lorentzian-broadening control.
         broadeningFwhm: null,
-        // VibrationView mode-animation viewer (vibrationview.md; § 9.2.3).
+        // VibrationView mode-animation viewer (vibrationview.md;
+        // web/spectra.md § 4).
         modeViewerWrap: null,
         modeViewer:     null,
         viewerStatus:   null,
@@ -139,28 +137,21 @@
     };
 
     // Last successful render payload + interactive state.
-    // Bucketed state shape per docs/web/results.md, mirroring the
+    // Bucketed state shape per docs/web/results.md § 4.2, mirroring the
     // trajectory inspector's shape for cross-inspector consistency.  Five disjoint
-    // buckets + a state-machine field; backward-compat aliases keep
-    // existing render code working with the legacy flat ``state.X``
-    // shape; transition() is the SINGLE entry-point for fileState /
-    // lifecycle / derived writes.
+    // buckets + a state-machine field; aliases keep the render code's
+    // flat ``state.X`` names reading the buckets; transition() is the
+    // entry-point for fileState writes and the machine's moves -- the
+    // writes made beside it are the ones results.md § 4.2 names.
     //
-    // Form / calculation state (schema, lastScript, etc.) is OUTSIDE
-    // the five buckets per contract § 11 ("calculation-tab form state
-    // ... has its own workspace + form-dirty contracts").  Those
-    // fields stay at the top level of `state` for backward compat;
-    // they'll migrate to a future spectra-form contract.
+    // The describe half's state (the schemas, the engine strip) is
+    // OUTSIDE the five buckets: it is the form's, not a result's, and
+    // sits at the top level of `state`.
     //
-    // The state machine field is the contract's enforcement point:
-    // bucket mutations OUTSIDE transition() are forbidden for
-    // fileState / lifecycle / derived (matrix § 3); viewState and
-    // uiPrefs CAN be mutated by event handlers (mode pick, filter
-    // input, broadening slider, etc.).
+    // viewState and uiPrefs are written by event handlers (mode pick,
+    // filter input, broadening slider, etc.).
     const state = {
-        // Form / calculation state -- NOT covered by the results-state
-        // contract.  Kept at the top level of `state` for backward
-        // compat; migrates to a future workspace contract.
+        // The describe half's state -- no result's, so in no bucket.
         schemas:        { state: null, common: null, pyscf: null,
                           siesta: null },   // the catalogue's parts for the vibration
         engine:         "pyscf",                          // the strip's choice: the description's engine
@@ -168,7 +159,8 @@
         strip:              null,                          // the shared strip's handle (lib/tab-strip.js)
         lastJobName:    null,
 
-        // Per contract § 2: IDLE / LOADING / LOADED / WATCHING / ERROR.
+        // The machine (results.md § 4.2): IDLE / LOADING / LOADED /
+        // WATCHING / ERROR.
         machine: "IDLE",
 
         fileState: {
@@ -211,11 +203,15 @@
             animTemperature:   298,         // K
             // THE CHOICES THE BAR APPLIED (web/spectra.md § 2.1) -- what
             // every load asks; a change in the bar is not one until Update.
-            // The infrared's (§ 3.2): the light's direction, the partition
-            // (Hirshfeld, the user's default).
-            irDirection:       "z",         // x, y, z, or "vector"
-            irVector:          "0 0 1",     // its three numbers, when a vector
-            irPartition:       "hirshfeld",
+            // The infrared's (§ 3.2): the light's direction (an axis, or
+            // "vector") and the partition -- each the option the server's
+            // partial renders selected, read in at `init` (the view's own
+            // defaults, `spectra.infrared`).
+            irDirection:       "",
+            // its three numbers, when a vector -- the boxes' as the partial
+            // renders them, the view's default direction's, read in at `init`
+            irVector:          "",
+            irPartition:       "",
             // The Raman's (§ 3.3): the laser's wavelength in nm -- none
             // until the person applies one -- and the electronic broadening
             // in eV, the run's own while empty.  Text, as the boxes hold it.
@@ -234,14 +230,22 @@
             loadAbort:     null,
             // Update's ask of the views (`onViewUpdate`), in flight.
             viewsAbort:    null,
+            // The animation's temperature: its pause before it asks
+            // (`onTemperatureChange`), and its ask in flight
+            // (`_refreshThermal`).  A load lets both run on -- the
+            // temperature typed is still the person's, and one typed while
+            // the load is on its way is asked once its answer is drawn
+            // (`_askTypedTemperature`); dispose stops both, so nothing
+            // writes a knob once the panel has gone.
+            thermalTimer:  null,
+            thermalAbort:  null,
             // Consecutive transient-error counter.  After
             // WATCH_MAX_ERRORS in a row, transition to ERROR.
             watchErrors:   0,
-            // File-identity guard (contract § 4 Invariant 1).
-            // Every fetch resolution checks (response.path,
-            // its own requested path) before applying.  Late responses
-            // from a prior file can never write into the current
-            // file's view.
+            // File-identity guard (results.md § 4.2): every fetch
+            // resolution checks its own requested path against the file
+            // on screen before applying, so a late response from a prior
+            // file never writes into the current file's view.
         },
 
         derived: {
@@ -343,10 +347,12 @@
 
     /* Each knob the page shows, applied through its control's own handler,
      * in the table's order -- at the first paint, and again when a restore
-     * puts the remembered values in. */
-    function _applyPrefControls() {
-        PREF_CONTROLS.forEach(function ([ctl, , , onChange, applies]) {
-            if (applies && els[ctl]) onChange();
+     * puts the remembered values in; ``knobs``, when given, the ones put
+     * back (`_prefsToControls`). */
+    function _applyPrefControls(knobs) {
+        PREF_CONTROLS.forEach(function ([ctl, knob, , onChange, applies]) {
+            if (applies && els[ctl] && (!knobs || knobs.includes(knob)))
+                onChange();
         });
     }
 
@@ -360,20 +366,30 @@
      * default back into state AND persist it.  And a value put in a control
      * fires nothing, so each is then applied through its handler -- else the
      * slider sits at 2.0x under a readout saying 1.0x, and the chart waits
-     * at the old width for a redraw nobody asked for. */
-    function _prefsToControls() {
+     * at the old width for a redraw nobody asked for.
+     *
+     * ``knobs``, when given, are the values put back -- a refused one's
+     * (`_askedRefused`) -- and only their controls are written: every other
+     * box keeps what it holds, a temperature typed while the load was on its
+     * way (§ 4.1) or a bar change not yet applied (§ 2.1) among them. */
+    function _prefsToControls(knobs) {
         var u = state.uiPrefs;
+        const written = knob => !knobs || knobs.includes(knob);
         PREF_CONTROLS.forEach(function ([ctl, knob]) {
             const el = els[ctl], v = knob && u[knob];
-            if (el && v !== undefined && v !== null) el.value = String(v);
+            if (el && written(knob) && v !== undefined && v !== null)
+                el.value = String(v);
         });
+        // THE VECTOR'S THREE TEXTS AS APPLIED, put back where three are.
         const vec = _vectorOf(u.irVector);
-        if (vec) [els.irVecX, els.irVecY, els.irVecZ].forEach(
-            (el, i) => { if (el) el.value = String(vec[i]); });
-        // THE BAR NOW SHOWS THE APPLIED CHOICES: nothing waits on Update.
+        if (written("irVector") && vec.length === 3)
+            [els.irVecX, els.irVecY, els.irVecZ].forEach(
+                (el, i) => { if (el) el.value = vec[i]; });
+        // THE BAR'S LINE SAID AGAIN: what a box written shows is applied;
+        // a change still waiting on Update, the line names.
         _barError = null;
         _renderBar(state.fileState.results);
-        _applyPrefControls();
+        _applyPrefControls(knobs);
     }
 
     /* Read the slot back and apply what is usable.
@@ -428,55 +444,42 @@
         }
     }
 
-    /* A STORED VALUE IS RESTORED ONLY WHERE ITS CONTROL HOLDS IT (§ 7: a
-     * stored value is not trusted): the door refuses an ask it cannot read,
-     * so a direction or a partition no option carries would turn every load
-     * into a refusal; a temperature is kelvin, 0 or more, the door's rule. */
+    /* A STORED VALUE IS RESTORED ONLY WHERE ITS CONTROL CAN HOLD IT (§ 7:
+     * a stored value is not trusted): a select's value among its options --
+     * the select has no other to show.  What a value means is the server's
+     * to judge: a remembered value it refuses is said, and that value's
+     * default asked instead (`_askedRefused`). */
     function _prefAdmissible(k, v) {
         const row = PREF_CONTROLS.find(([, knob]) => knob === k);
         const sel = row && els[row[0]];
         if (sel && sel.tagName === "SELECT")
             return [...sel.options].some(o => o.value === v);
-        if (k === "animTemperature") return v >= 0;
-        if (k === "irVector") return _vectorOf(v) !== null;
-        if (k === "ramanLaserNm" || k === "ramanBroadenEv")
-            return v === "" || _positiveOf(v) !== null;
-        if (k === "activityShare") return v === "" || _shareOf(v) !== null;
         return true;
     }
 
-    /* A SHARE AS THE BOX HOLDS IT -- a number strictly between 0 and 1 --
-     * or null: the door's rule for the share the verdicts are taken at
-     * (`spectra.activity.read_share`). */
-    function _shareOf(text) {
-        const v = _positiveOf(text);
-        return (v !== null && v < 1) ? v : null;
-    }
-
-    /* A POSITIVE NUMBER AS A BOX HOLDS IT, or null -- the door's rule for a
-     * laser's wavelength and a broadening (`spectra.raman.read_ask`). */
-    function _positiveOf(text) {
+    /* A NUMBER AS A BOX HOLDS IT, for the ask: nothing for an empty box,
+     * else the number typed -- the server reads it and refuses what it is
+     * not (web/spectra.md § 2.1); the page judges no value. */
+    function _numberOf(text) {
         const s = String(text == null ? "" : text).trim();
-        const v = Number(s);
-        return (s !== "" && Number.isFinite(v) && v > 0) ? v : null;
+        return s === "" ? null : Number(s);
     }
 
-    /* A DIRECTION GIVEN AS THREE NUMBERS -- "x y z", the remembered form --
-     * or null where it is not three finite numbers, not all zero (the door's
-     * rule, `spectra.infrared.read_ask`). */
+    /* THE LIGHT'S VECTOR, "x y z" as remembered, as the three texts its
+     * boxes held when Update applied it -- put back as typed, so a box that
+     * held "1.0" reads "1.0" again and the bar does not call itself
+     * changed (web/spectra.md § 2.1, § 7); the ask reads each as the
+     * browser reads a number (`_infraredAsk`), the server judging it. */
     function _vectorOf(text) {
-        const v = String(text == null ? "" : text).trim().split(/[\s,]+/)
-            .map(Number);
-        return (v.length === 3 && v.every(Number.isFinite)
-                && v.some(x => x !== 0)) ? v : null;
+        return String(text == null ? "" : text).trim().split(/[\s,]+/);
     }
 
-    // Backward-compat aliases.  ~3000 lines of existing render +
-    // event code reads/writes the legacy flat shape; the aliases
-    // route through to the bucketed canonical home so the body keeps
-    // working unchanged.  See trajectory/core.js for the same
-    // pattern + rationale.
-    (function _wireBackcompatAliases() {
+    // The flat names the render and event code reads and writes --
+    // ``state.results``, ``state.selectedMode`` and every knob -- route
+    // through to their bucket (results.md § 4.2), so one value has one
+    // home.  The lifecycle is written in its bucket by name.  See
+    // trajectory/core.js for the same pattern.
+    (function _wireFlatNamesToBuckets() {
         // The shared inspector helper (lib/inspectors/lifecycle.js).
         function alias(key, bucket) {
             root.molbuilder.inspectorLifecycle.alias(state, key, bucket);
@@ -495,41 +498,34 @@
             });
         }
         Object.keys(state.uiPrefs).forEach(prefAlias);
-        alias("watchTimer",     "lifecycle");
-        alias("watchInFlight",  "lifecycle");
-        alias("watchAbort",     "lifecycle");
-        alias("loadAbort",      "lifecycle");
-        alias("watchErrors",    "lifecycle");
     })();
 
-    // The defaults ARE whatever the bucket was declared with -- snapshotted
-    // rather than retyped, so a knob added to uiPrefs is persisted and
-    // type-checked the day it appears and the two cannot disagree.
-    PREFS_DEFAULTS = JSON.parse(JSON.stringify(state.uiPrefs));
 
-    // Transition orchestrator (contract § 2).  Single entry-point
+    // Transition orchestrator (results.md § 4.2).  Single entry-point
     // for state-machine transitions; mirrors trajectory's
     // transition() implementation.
     //
-    // Targets (per contract § 2):
+    // Targets:
     //   'LOADING'  -> { path }: empty fileState, reset viewState and the
     //                 drawings it holds (the mode box's structure, the
     //                 level diagram), abort in-flight controllers, clear
     //                 timer,
-    //   'LOADED'   -> {}:       stop watchTimer.  Used when
-    //                 allPhasesComplete, and when following stops --
-    //                 a tick's error, or WATCH_MAX_ERRORS consecutive
-    //                 network failures (stopWatch).
+    //   'LOADED'   -> {}:       stop watchTimer.  Used when the run the
+    //                 file belongs to is no longer live, and when
+    //                 following stops -- a tick's error, or
+    //                 WATCH_MAX_ERRORS consecutive network failures
+    //                 (stopWatch).
     //   'WATCHING' -> {}:       start watchTimer.  Used after a load or
     //                 a tick when the run is still progressing.
     //   'ERROR'    -> {}:       stop watchTimer.  Used by loadByPath
     //                 alone, when a load fails (network, missing file,
     //                 wrong schema) -- there is nothing on screen to
     //                 keep.
-    //   'IDLE'     -> {}:       full reset on dispose.
-    //   'APPLY'    -> {path?, results?}: atomic fileState write.
-    //                 Single canonical fileState writer per
-    //                 contract § 2.
+    //   'IDLE'     -> {}:       full reset on dispose -- the animation
+    //                 temperature's pause and ask among it.
+    //   'APPLY'    -> {path, results?, run?}: atomic fileState write,
+    //                 the one fileState writer; it starts the poll's
+    //                 count of passing failures again.
     function transition(target, payload) {
         payload = payload || {};
         if (target === "LOADING") {
@@ -573,6 +569,14 @@
         }
         if (target === "IDLE") {
             _abortViews();
+            // THE ANIMATION TEMPERATURE'S PAUSE AND ASK, which a load lets
+            // run on: put away with the panel.
+            clearTimeout(state.lifecycle.thermalTimer);
+            state.lifecycle.thermalTimer = null;
+            if (state.lifecycle.thermalAbort) {
+                try { state.lifecycle.thermalAbort.abort(); } catch (_) {}
+                state.lifecycle.thermalAbort = null;
+            }
             if (state.lifecycle.loadAbort) {
                 try { state.lifecycle.loadAbort.abort(); } catch (_) {}
                 state.lifecycle.loadAbort = null;
@@ -594,8 +598,9 @@
             return;
         }
         if (target === "LOADED") {
-            // Run finished (allPhasesComplete true), or following
-            // stopped.  Stop watchTimer if running.
+            // The run is no longer live (the server's `run`,
+            // `_settlePostLoad`), or following stopped.  Stop watchTimer
+            // if running.
             if (state.lifecycle.watchTimer) {
                 clearInterval(state.lifecycle.watchTimer);
                 state.lifecycle.watchTimer = null;
@@ -636,8 +641,8 @@
                 state.lifecycle.watchTimer = null;
             }
             // ABORT, as IDLE, LOADING and LOADED all do.  A no-op today:
-            // both callers of transition('ERROR') live in `loadByPath`,
-            // which passes through LOADING first, and LOADING aborts -- so
+            // the one caller of transition('ERROR') is `loadByPath`, which
+            // passes through LOADING first, and LOADING aborts -- so
             // nothing is ever in flight by the time we get here.
             //
             // It is here because the door is what `watchTick`'s resolution guard
@@ -687,6 +692,9 @@
                 state.fileState.results = payload.results;
             if (payload.run !== undefined)
                 state.fileState.run = payload.run;
+            // AN ANSWER LAID ends a run of passing failures: the poll's
+            // count starts again (`watchTick`).
+            state.lifecycle.watchErrors = 0;
             return;
         }
         // Unknown target: silent no-op.
@@ -722,8 +730,9 @@
      * constants from their one home (`molbuilder.constants`), the share
      * the marks are taken at when none is asked
      * (`spectra.activity.DEFAULT_ACTIVITY_SHARE`), the frame counts the
-     * doors offer (`vibration.OFFERED_NODES`) and each engine's name (the
-     * engine table) --
+     * doors offer (`vibration.OFFERED_NODES`), the frame-set dialog's box
+     * labels (`blueprints.spectra.FRAMESET_BOXES`) and each engine's name
+     * (the engine table) --
      * and `renderResults` takes it in before any panel draws
      * (`architecture.md` § 3; user: one source per fact). */
     const K = {};
@@ -1113,7 +1122,7 @@
         /* The structure through the tab's one read of the viewer
          * (`structureForRequest`).  Frozen atoms REACH THE CALCULATION THIS
          * WAY: they ride the structure's own files, not a form field
-         * (plan § 2). */
+         * (web/spectra.md § 8). */
         const _structure = structureForRequest();
         /* The engine is THE STRIP'S CHOICE -- the description's engine, the
          * same fact the Structure-optimization tab sends from its own strip
@@ -1207,11 +1216,11 @@
         path = String(path || "").trim();
         if (!path) return;
         setStatus(els.watchStatus, "Loading " + path + "…", "muted");
-        // Contract § 2: file-switch / Load -> transition('LOADING').
-        // Aborts loadAbort + watchAbort, clears watchInFlight, stops
-        // the watchTimer if running, empties fileState (sets path),
-        // and resets viewState -- the same reset for a new file and
-        // for this one again (contract § 5: no partial resets).
+        // A file switch or a load -> transition('LOADING') (results.md
+        // § 4): aborts loadAbort + watchAbort, clears watchInFlight,
+        // stops the watchTimer if running, empties fileState (sets
+        // path), and resets viewState -- the same reset for a new file
+        // and for this one again, no partial resets.
         transition("LOADING", { path: path });
         state.lifecycle.loadAbort = new AbortController();
         const signal = state.lifecycle.loadAbort.signal;
@@ -1219,7 +1228,8 @@
         // A cancelled ask: a newer loadByPath() superseded us, or dispose()
         // ran.  Silent -- the newer action owns the status banner now.
         if (a.aborted) return;
-        // Contract § 4 Invariant 1, asked of the ANSWER'S OWN IDENTITY.
+        // The file-identity guard (results.md § 4.2), asked of the
+        // ANSWER'S OWN IDENTITY.
         // Two questions:
         //   * is this still the file on screen?  A newer LOADING moved
         //     `fileState.path`, and dispose set it to null;
@@ -1228,10 +1238,20 @@
         //     file apart, which a path comparison cannot.
         if (signal.aborted) return;
         if (path !== state.fileState.path) return;
+        // A REMEMBERED VALUE THE SERVER REFUSES is said, and the file asked
+        // again with that value at its default (web/spectra.md § 7).
+        if (!a.ok && _askedRefused(a)) return;
+        // ...THE VALUES PUT BACK SO END WITH THIS ANSWER: the bar's line
+        // keeps naming each, and a later load's refusal starts afresh.
+        _putBack = [];
         if (!a.ok) {
             const msg = _refusedWords(a, path);
             setStatus(els.watchStatus, msg, "error");
             transition("ERROR");
+            // NOTHING OF THE LAST DRAWING STAYS UNDER THE ERROR: the results
+            // it was drawn from are gone with the load (results.md § 4).
+            renderResults(null, path);
+            renderModeViewer();
             _announceReady({ error: msg });
             return;
         }
@@ -1247,6 +1267,49 @@
         _showRunStatus(body.results);
         _announceReady({});
         _askAgainIfChanged(asked);
+        _askTypedTemperature();
+    }
+
+    /* THE ONE REMEMBERED CHOICE EACH VALUE A LOAD ASKS IS, by the key the
+     * load sends it as (`_askOf`) and the server names a refusal of it by
+     * (`ask`): what that refusal puts back (`_askedRefused`).  The light's
+     * direction is its select and, for a vector, its three numbers.  The
+     * frame-set dialog's state is no remembered choice: it rides with the
+     * dialog's own ask alone. */
+    const ASK_CHOICES = new Map([
+        ["temperature_k",  ["animTemperature"]],
+        ["direction",      ["irDirection", "irVector"]],
+        ["partition",      ["irPartition"]],
+        ["laser_nm",       ["ramanLaserNm"]],
+        ["broaden_ev",     ["ramanBroadenEv"]],
+        ["activity_share", ["activityShare"]],
+    ]);
+    /* What the bar's line says of each remembered value put back since the
+     * last answer a load laid, in order: two refused in turn, each named. */
+    let _putBack = [];
+
+    /* A LOAD REFUSED FOR ONE VALUE IT ASKED (`kind` `ask`, never a file's
+     * own fault, `field`), the server naming which (`ask`), WHERE THAT
+     * VALUE IS NOT THE DEFAULT -- a remembered choice the server will not
+     * read: it alone goes back to the page's default, its own controls
+     * with it, every other choice and box kept, the bar's line says it in
+     * the server's words -- and each put back before it since the last
+     * answer laid -- and the file is asked again (web/spectra.md § 7).
+     * ``true`` when it did so. */
+    function _askedRefused(a) {
+        const body = a.body || {};
+        if (body.kind !== "ask" || !PREFS_DEFAULTS) return false;
+        const knobs = ASK_CHOICES.get(body.ask) || [];
+        if (knobs.every(k => state.uiPrefs[k] === PREFS_DEFAULTS[k]))
+            return false;
+        knobs.forEach(k => { state[k] = PREFS_DEFAULTS[k]; });
+        _putBack.push("a remembered choice was refused: "
+                      + _refusedWords(a, state.fileState.path)
+                      + " — it is back at its default");
+        _prefsToControls(knobs);
+        _barError = _putBack.join(" · ");
+        loadByPath(state.fileState.path);
+        return true;
     }
 
     /* THE DOOR'S REFUSAL OF ``path``, in words, by its kind -- for a load
@@ -1268,6 +1331,17 @@
      * tick asks it (web/spectra.md § 2.1, § 7). */
     function _askAgainIfChanged(asked) {
         if (asked !== JSON.stringify(_askOf())) watchTick();
+    }
+
+    /* A TEMPERATURE TYPED WHILE A LOAD WAS ON ITS WAY -- the box holding
+     * another than the one the page has -- asked of the server now the
+     * file is on screen, through the box's own handler as if typed now: the
+     * temperature is the page's only once the server took it, never
+     * before (web/spectra.md § 4.1). */
+    function _askTypedTemperature() {
+        if (!els.animTemperature) return;
+        const t = _numberOf(els.animTemperature.value);
+        if (t !== null && t !== state.animTemperature) onTemperatureChange();
     }
 
     /* THE LOAD HAS ENDED -- drawn, or refused with its reason on the status
@@ -1309,21 +1383,21 @@
         }
     }
 
-    // ----- Live-watch poller (spec § 6.1) -----------------------
+    // ----- Live-watch poller (web/spectra.md § 7) ---------------
     //
     // Polls /api/spectra/load { path: <...> } every WATCH_INTERVAL_MS
-    // while a job is running -- started by `_settlePostLoad` when a load
-    // finds a phase still to finish.  The engine writes <job>.spectra.json
-    // atomically at each phase boundary, so each poll gets a parsed
-    // SpectraResults and re-renders the UI with whatever phases are
-    // populated so far.
+    // while the run the file belongs to is live -- started by
+    // `_settlePostLoad` when the server's `run` says so.  The engine
+    // writes <job>.spectra.json atomically at each phase boundary, so each
+    // poll gets a parsed SpectraResults and re-renders the UI with
+    // whatever phases are populated so far.
     //
     // Stops by itself when the run is no longer live (the server's `run`,
     // web/results.md § 4.1), when the file goes away, or after
     // WATCH_MAX_ERRORS consecutive transient failures -- and with the
     // inspector, when another file is picked or it is disposed.
     function stopWatch(reason) {
-        // Contract § 2: stop following -> LOADED (the file is no longer
+        // Stop following -> LOADED (the file is no longer
         // being polled but the loaded snapshot remains visible, and
         // fileState.path is kept so the status names what it was).
         transition("LOADED");
@@ -1404,8 +1478,8 @@
             return;
         }
         const body = a.body;
-        state.lifecycle.watchErrors = 0;
-        // How the run is doing, then whatever phases are populated so far.
+        // How the run is doing, then whatever phases are populated so far
+        // -- the count of passing failures started again by the write.
         transition("APPLY", { path: myPath,
                               run: body.run !== undefined ? body.run : null });
         renderResults(body.results, myPath);
@@ -1419,9 +1493,9 @@
 
     function _watchProgressLine(results) {
         // One-line summary of where the run is RIGHT NOW so the
-        // user knows what to expect.  Relaxation runs FIRST (it is
-        // the in-deck precondition, plan D3): frequencies of an
-        // unrelaxed structure would be wrong, so it gates the rest.
+        // user knows what to expect.  Relaxation runs FIRST
+        // (engines/vibration.md § 4.9): frequencies of an unrelaxed
+        // structure would be wrong, so it gates the rest.
         const rx = results.relaxation || {};
         if (rx.enabled && results.phase_relaxation !== "complete") {
             const n = (rx.n_steps != null)
@@ -1453,7 +1527,7 @@
 
     function allPhasesComplete(results) {
         // A run is "complete" when no phase its record states is still
-        // to finish.  L2 (frequencies) is always required.
+        // to finish.  The frequencies are always required.
         // Relaxation counts only when the deck ran it (`already_relaxed`
         // runs carry enabled: false).
         const rx = results.relaxation || {};
@@ -1556,17 +1630,15 @@
         return !!(r && r.config && (item in r.config));
     }
 
-    /* A SPECTRUM ONLY WHERE A STRENGTH WAS COMPUTED (web/spectra.md § 2):
-     * with none, a height would mean nothing, so none is drawn.  The
-     * chart's own rule, read off the same fields and the same flag this
-     * viewer hands it -- a strength on a REAL mode (spectrumchart.md
-     * § 6.2, § 6.4) -- so the heading and the controls always name the
-     * picture the chart draws.  Counting an imaginary mode's strength
-     * would title a positions picture "Spectrum". */
-    function _anyStrength(r) {
-        return ((r && r.modes) || []).some(m => !m.has_imag
-            && (Number.isFinite(_ramanOf(m, r))
-                || Number.isFinite(_irOf(m, r))));
+    /* THE CHART'S MODULE, imported once per mount: its `mount` and its one
+     * rule of which picture a list of modes makes (`strengthsKnown`,
+     * spectrumchart.md § 6.2). */
+    let _chartModule = null;
+    function _chartModuleOf() {
+        if (!_chartModule) {
+            _chartModule = import("/static/lib/spectrumchart/index.js");
+        }
+        return _chartModule;
     }
 
     /* A MODE'S INFRARED, ONE ACCESSOR (web/spectra.md § 3.2): the infrared
@@ -1589,15 +1661,14 @@
         const v = _irModeOf(m, r || state.results);
         return v ? v.charge_moved_e_per_amu12_ang : null;
     }
-    /* A MODE'S INFRARED MARK, the load door's for what its cell shows
-     * (web/spectra.md § 3): the view's where one is shown, else the mode's
-     * own as served at the share applied; true, false, or null where none
-     * was given.  The page judges nothing. */
-    function _irActiveOf(m, r) {
-        r = r || state.results;
-        const v = _irModeOf(m, r);
-        const got = v ? v.ir_active : (r && r.infrared) ? null : m.ir_active;
-        return typeof got === "boolean" ? got : null;
+    /* A MODE'S INFRARED MARK, as the load door serves it with the mode
+     * (`ir_active`, web/spectra.md § 2.1, § 3): the mark shown -- the
+     * infrared view's where one is shown, else the mode's own at the share
+     * applied, the server's choice of the two, which the rug's class is
+     * made of too; true, false, or null where none was given.  The page
+     * chooses and judges nothing. */
+    function _irActiveOf(m) {
+        return typeof m.ir_active === "boolean" ? m.ir_active : null;
     }
     /* A RESULT'S RAMAN, BY ITS ROUTE (engines/vibration.md § 5.11, part 8):
      * SIESTA's optical calls state `raman_route` `optical` once planned --
@@ -1618,6 +1689,12 @@
         return !!v && v !== "not requested";
     }
     function _ramanAsked(r) { return _asked(r, "raman"); }
+    /* THE PROBE ASKED: its route has one (`_routeHas`) and its phase is not
+     * `not requested` -- its columns, and the CSV's, only then
+     * (web/spectra.md § 3, § 9b.3). */
+    function _probeAsked(r) {
+        return _routeHas(r, "es_mode_selection") && _asked(r, "es");
+    }
     /* WHETHER THE RUN ASKED FOR ITS INFRARED -- the load door's one reading
      * of the result's own facts (`infrared_asked`,
      * engines/vibration.md § 5.11, part 8): the column, the CSV, the sentence
@@ -1654,17 +1731,14 @@
         const v = _ramanModeOf(m, r || state.results);
         return v ? v.strength_static_a4_amu : null;
     }
-    /* A MODE'S RAMAN MARK, the load door's for what its cell shows
-     * (web/spectra.md § 3, § 3.3): the view's where one is shown -- null for
-     * a mode it judged none (a side not done) -- else the mode's own as
-     * served at the share applied (PySCF's; a SIESTA mode's `partial`,
-     * none); true, false, or null. */
-    function _ramanActiveOf(m, r) {
-        r = r || state.results;
-        const v = _ramanModeOf(m, r);
-        const got = v ? v.raman_active : (r && r.raman) ? null
-                                                         : m.raman_active;
-        return typeof got === "boolean" ? got : null;
+    /* A MODE'S RAMAN MARK, as the load door serves it with the mode
+     * (`raman_active`, web/spectra.md § 2.1, § 3, § 3.3): the mark shown --
+     * the Raman view's where one is shown, null for a mode it judged none
+     * (a side not done) or was not computed on, else the mode's own at the
+     * share applied (PySCF's; a SIESTA mode's none); true, false, or null.
+     * The page chooses and judges nothing. */
+    function _ramanActiveOf(m) {
+        return typeof m.raman_active === "boolean" ? m.raman_active : null;
     }
     /* A RAMAN NUMBER AS A CELL SHOWS IT -- the cells' and the filter's one
      * reading: a view's strength, at the laser or static, or a PySCF
@@ -1700,13 +1774,13 @@
      * direction, the laser, the width; the static number names no laser,
      * it does not depend on one. */
     function _ramanViewWords(view, laser = true) {
-        return "light along " + _alongWords(view)
+        return "light along " + view.direction_words
              + (laser ? ", " + view.laser_nm + " nm" : "")
              + ", " + view.broaden_words + " eV";
     }
     /* The same, in a CSV column's name. */
     function _ramanCsvWords(view, laser = true) {
-        return ["along", _directionWords(view, "_")]
+        return ["along", _directionCsv(view)]
             .concat(laser ? [view.laser_nm + "nm"] : [])
             .concat([view.broaden_words + "eV"]).join("_");
     }
@@ -1714,7 +1788,7 @@
      * the light meets it, and the partition where it is the charges'. */
     function _irCsvWords(view) {
         return (view.orientation === "free" ? "averaged"
-                : "along_" + _directionWords(view, "_"))
+                : "along_" + _directionCsv(view))
             + (view.partition ? "_" + view.partition : "");
     }
     /* THE LINE ASKING FOR THE LASER, said on the bar's line and in the
@@ -1734,12 +1808,12 @@
     /* WHAT EVERY LOAD ASKS OF THE RAMAN (web/spectra.md § 3.3), from the
      * choices ``c``: once a laser is among them, it and the width -- the
      * run's own while no width is; nothing before, since no number is shown
-     * until a laser is applied. */
+     * until a laser is applied.  Each as typed: the server reads it. */
     function _ramanAsk(c) {
-        const nm = _positiveOf(c.ramanLaserNm);
+        const nm = _numberOf(c.ramanLaserNm);
         if (nm === null) return {};
         const ask = { laser_nm: nm };
-        const w = _positiveOf(c.ramanBroadenEv);
+        const w = _numberOf(c.ramanBroadenEv);
         if (w !== null) ask.broaden_ev = w;
         return { raman: ask };
     }
@@ -1747,7 +1821,7 @@
      * from the choices ``c``: the one typed, or nothing -- the door's
      * default. */
     function _shareAsk(c) {
-        const v = _shareOf(c.activityShare);
+        const v = _numberOf(c.activityShare);
         return v === null ? {} : { activity_share: v };
     }
     /* WHETHER A MARK IS DRAWN the share decides (web/spectra.md § 2.1): a
@@ -1765,8 +1839,8 @@
      * what applies to the result. */
     function _infraredAsk(c) {
         return { infrared: {
-            direction: c.irDirection === "vector" ? _vectorOf(c.irVector)
-                                                  : c.irDirection,
+            direction: c.irDirection === "vector"
+                ? _vectorOf(c.irVector).map(Number) : c.irDirection,
             partition: c.irPartition } };
     }
 
@@ -1821,27 +1895,27 @@
              + "log says why.";
     }
 
+    /* The direction's words in a CSV column's name (web/spectra.md § 3.2):
+     * the words the view serves (`direction_words`) with every run of
+     * characters a column name does not carry -- a space, a comma, a
+     * bracket -- one "_": (0.707, 0.707, 0) as 0.707_0.707_0, z as z. */
+    function _directionCsv(view) {
+        return view.direction_words.replace(/[^0-9A-Za-z.+-]+/g, "_")
+            .replace(/^_+|_+$/g, "");
+    }
     /* WHAT AN INFRARED VIEW IS, in the run summary's words (web/spectra.md
-     * § 3.2): the atoms, the direction, the partition. */
-    function _partitionName(p) {
-        return String(p).charAt(0).toUpperCase() + String(p).slice(1);
-    }
-    function _directionWords(view, sep) {
-        return view.direction_name
-            || view.direction.map(x => String(Number(x.toFixed(3)))).join(sep);
-    }
-    /* The light's direction in words: its axis, or the vector bracketed. */
-    function _alongWords(view) {
-        return view.direction_name || "(" + _directionWords(view, ", ") + ")";
-    }
+     * § 3.2): the atoms, the direction, the partition -- the direction and
+     * the partition in the words the server serves with the view
+     * (`direction_words`, `partition_words`; `spectra.infrared`), one way
+     * everywhere: the notes, the summary, the CSV and the Methods. */
     function _irViewWords(view) {
         const how = view.orientation === "free"
             ? "averaged over orientations"
-            : "along " + _alongWords(view);
+            : "along " + view.direction_words;
         // A stored dipole change is the whole system's, of no partition.
         return _irAtomsWords(view) + ", " + how
              + (view.source === "dipole" ? ""
-                : ", " + _partitionName(view.partition));
+                : ", " + view.partition_words);
     }
     /* The atoms a view is of, by name -- the free atoms with their count. */
     function _irAtomsWords(view) {
@@ -1872,10 +1946,10 @@
         const light = free
             ? "infrared light, averaged over all directions, as for a freely "
               + "tumbling molecule"
-            : "infrared light polarized along " + _alongWords(view);
-        const axis = free ? "" : " along " + _alongWords(view);
+            : "infrared light polarized along " + view.direction_words;
+        const axis = free ? "" : " along " + view.direction_words;
         const unseen = free ? "Zero means light does not see this vibration."
-            : "Zero means light along " + _alongWords(view)
+            : "Zero means light along " + view.direction_words
               + " does not see this vibration.";
         // A STORED DIPOLE CHANGE is every atom's, the held ones' included
         // -- a view of one is a held result's (web/spectra.md § 3.2).
@@ -1890,13 +1964,13 @@
                 + "the square of how much the free atoms' ("
                 + view.atoms.length + ") dipole" + axis + " changes as the "
                 + "vibration moves them, the dipole built from each free "
-                + "atom's " + _partitionName(view.partition) + " charge. "
+                + "atom's " + view.partition_words + " charge. "
                 + (free ? "" : "Held atoms are not counted. ") + unseen];
     }
     function _chargeNote(view) {
         return [" — how much electric charge the free atoms gain or lose as "
                 + "this vibration moves them, per unit of vibration ("
-                + _partitionName(view.partition) + " charges). Positive: "
+                + view.partition_words + " charges). Positive: "
                 + "they lose electrons. Negative: they gain electrons."];
     }
     function _ramanNote(view) {
@@ -1907,9 +1981,9 @@
         // to judge by there is none, and no mode reads inactive.
         const drawn = view.cut && view.cut.cut_a4_amu != null;
         return [" — how strongly this vibration scatters laser light of "
-                + view.laser_nm + " nm polarized along " + _alongWords(view)
+                + view.laser_nm + " nm polarized along " + view.direction_words
                 + ". It is the square of how much the structure's "
-                + "polarizability along " + _alongWords(view) + " changes as "
+                + "polarizability along " + view.direction_words + " changes as "
                 + "the vibration moves it, from SIESTA's optical calculation "
                 + "with the atoms pushed slightly each way — by "
                 + view.step_words + " — the absorption spectrum smoothed by "
@@ -2129,11 +2203,11 @@
         setStatus(els.viewStatus, parts.join(" · "), kind);
     }
 
-    /* THE BAR'S CHOICES AS TYPED, in the applied choices' shape -- or
-     * ``error``, the door's rule a box breaks: a direction is three
-     * numbers, not all zero; a box holds a positive number or nothing.
-     * What the browser could not read as a number reads as "" -- its
-     * `badInput` says it was not left empty. */
+    /* THE BAR'S CHOICES AS TYPED, in the applied choices' shape -- what
+     * Update sends, the server judging each (web/spectra.md § 2.1) -- or
+     * ``error`` where a box holds what the browser could not read as a
+     * number at all (its `badInput`: the box reads "" though it was not
+     * left empty), which no ask could carry. */
     function _barChoices() {
         const value = (el, dflt) => (el ? el.value.trim() : dflt);
         const unread = el => !!(el && el.validity && el.validity.badInput);
@@ -2143,26 +2217,15 @@
         PREF_CONTROLS.forEach(function ([ctl, knob, , onChange]) {
             if (onChange === onBarInput && knob) c[knob] = value(els[ctl], state[knob]);
         });
+        const boxes = [els.irVecX, els.irVecY, els.irVecZ, els.ramanLaser,
+                       els.ramanBroaden, els.activityShare];
+        if (boxes.some(unread))
+            return { error: "a box holds what the browser cannot read as a "
+                            + "number" };
         if (c.irDirection === "vector") {
-            const typed = [els.irVecX, els.irVecY, els.irVecZ]
-                .map(el => (el ? el.value : "")).join(" ");
-            const vec = _vectorOf(typed);
-            if (vec === null)
-                return { error: "a direction is three numbers, not all zero" };
-            c.irVector = vec.join(" ");
+            c.irVector = [els.irVecX, els.irVecY, els.irVecZ]
+                .map(el => (el ? el.value.trim() : "")).join(" ");
         }
-        if (unread(els.ramanLaser)
-            || (c.ramanLaserNm !== "" && _positiveOf(c.ramanLaserNm) === null))
-            return { error: "a wavelength is a positive number of nm" };
-        if (unread(els.ramanBroaden)
-            || (c.ramanBroadenEv !== ""
-                && _positiveOf(c.ramanBroadenEv) === null))
-            return { error: "a broadening is a positive number of eV, the "
-                            + "run's own or more" };
-        if (unread(els.activityShare)
-            || (c.activityShare !== "" && _shareOf(c.activityShare) === null))
-            return { error: "a share of the strongest is a number between 0 "
-                            + "and 1" };
         return c;
     }
 
@@ -2207,21 +2270,24 @@
             const held = state.fileState.results;
             if (a.aborted || asked.signal.aborted
                 || path !== state.fileState.path || !held) return;
-            if (!a.ok || !a.body.results) {
-                _barError = a.ok ? "the load door answered no results"
-                                 : _refusedWords(a, path);
+            // A REFUSAL OF THE ASK, in the server's words (web/spectra.md
+            // § 2.1): the bar still reads *changed*.
+            if (!a.ok) {
+                _barError = _refusedWords(a, path);
                 _renderBar(held);
                 return;
             }
             const body = a.body;
             Object.keys(choices).forEach(k => { state[k] = choices[k]; });
+            /* THE VIEWS THE ANSWER CARRIES, laid on the results on screen --
+             * the file has not changed (results.md § 4.2 names these
+             * writes beside `transition`). */
             held.infrared = body.results.infrared || null;
             held.infrared_said = body.results.infrared_said || null;
             held.raman = body.results.raman || null;
             held.raman_said = body.results.raman_said || null;
-            // EACH MODE'S CLASSES AT THE SHARE APPLIED, the door's -- the
-            // rug's colours -- and the share said back (web/spectra.md
-            // § 2.1).
+            // EACH MODE'S MARKS AND CLASS AS SHOWN, the door's -- the rug's
+            // colours -- and the share said back (web/spectra.md § 2.1).
             held.activity_share = body.results.activity_share;
             const served = new Map((body.results.modes || [])
                 .map(m => [m.index_1based, m]));
@@ -2233,8 +2299,6 @@
                 m.activity_class = got.activity_class;
             });
             held.methods_text = body.results.methods_text || held.methods_text;
-            held.bibliography_keys = body.results.bibliography_keys
-                || held.bibliography_keys;
             _renderInfraredColumns(held);
             _renderRamanColumns(held);
             _renderBar(held);
@@ -2271,9 +2335,22 @@
      * with. */
     /* THE SPECTRUM'S HEADING, ITS CONTROLS AND THE SENTENCE IN THEIR PLACE
      * (web/spectra.md § 2): a spectrum where a strength was computed, the
-     * mode positions where none was, and one sentence saying which case. */
+     * mode positions where none was, and one sentence saying which case --
+     * the picture named by the chart's own rule on the modes this viewer
+     * hands it (`strengthsKnown`, spectrumchart.md § 6.2), so the heading
+     * and the controls always name the picture the chart draws. */
     function _renderHeading(results) {
-        const drawn = _anyStrength(results);
+        _chartModuleOf().then(({ strengthsKnown }) => {
+            // A NEWER ANSWER DRAWS ITS OWN HEADING.
+            if (results !== state.results) return;
+            _headingFor(results, strengthsKnown(
+                _chartModes(results.modes),
+                CHART_CHANNELS.map((c) => c.key)));
+        // A CHART MODULE THAT DID NOT LOAD is said once, in the chart's own
+        // box (`renderSpectrumChart`); the heading has no picture to name.
+        }).catch(() => {});
+    }
+    function _headingFor(results, drawn) {
         if (els.spectrumHeading) {
             els.spectrumHeading.textContent = drawn ? "Spectrum" : "Mode positions";
         }
@@ -2307,10 +2384,8 @@
         if (results && results.constants) Object.assign(K, results.constants);
         if (!results) {
             els.resultsSummary.hidden = true;
-            // Contract § 2: route fileState writes through
-            // transition('APPLY').  selectedMode is viewState
-            // (event-mutable per matrix § 3) so direct write is
-            // allowed there.
+            // fileState writes go through transition('APPLY');
+            // selectedMode is viewState, written directly.
             transition("APPLY", { path: path, results: null });
             state.selectedMode = null;
             return;
@@ -2331,8 +2406,6 @@
             // Keep state.results pointing at the freshest object so any
             // downstream reads see the latest references (runtime_info
             // etc. can update even when the fingerprint is stable).
-            // Contract § 2: route fileState writes through
-            // transition('APPLY').
             transition("APPLY", { path: path, results: results });
             return;
         }
@@ -2361,9 +2434,9 @@
         // analytic rides on the Hessian's own CPHF solve, the sweep
         // spends 6N extra SCFs -- so a reader comparing two runs needs
         // to see which one they got.
-        /* R7's second half: what the harmonic analysis took out before
-         * diagonalising, and over which atoms the Hessian ran, said beside
-         * the result and not only in the file. */
+        /* What the harmonic analysis took out before diagonalising, and
+         * over which atoms the Hessian ran, said beside the result and not
+         * only in the file (web/spectra.md § 8). */
         function _removedMotionsLabel(r) {
             const rm = r.removed_motions || {};
             if (rm.count == null) return "not recorded";
@@ -2398,9 +2471,11 @@
                                    || results.engine)
                                   + " " + (results.engine_version || "?")],
             ["Atoms (total)",     results.n_atoms_total],
+            // THE HELD ATOMS AS THE READER READ THEM, served with the load
+            // (`frozen_atom_idxs`, engines/vibration.md § 6.10).
             ["Free / frozen",     (results.free_atom_idxs || []).length
                                     + " / "
-                                    + frozenAtomsOf(results).length],
+                                    + (results.frozen_atom_idxs || []).length],
             // ABSENT IS NOT ZERO (engines/vibration.md § 6.5): a SIESTA
             // file carries no reference energy, and Number(null) is 0.
             ["Equilibrium E (Eh)", (results.equilibrium
@@ -2443,20 +2518,24 @@
         // -- SIESTA's -- is not shown at all (the class toggles below).
         const anyES = (results.modes || []).some(m => !!m.electronic_structure);
 
-        // Auto-select the highest-Raman-activity real mode so the
-        // ES panel comes up populated (if any mode has ES).  If no
-        // mode has ES, fall back to the lowest-index real mode.
+        // Auto-select a mode (`_pickDefaultMode`): of the probed modes,
+        // the one with the strongest Raman number, so the Electronic
+        // structure tab comes up populated; with none probed, the real
+        // mode with the strongest Raman number, else the first real
+        // mode, else the first.
         //
         // The user's existing selection is preserved if it is still
         // valid: a live-watch tick must not reset a pick to the
         // auto-default.  Only auto-pick when the prior selection is
         // null OR no longer exists in the current modes list.
+        let autoPicked = false;
         if (results.modes && results.modes.length) {
             const prior = state.selectedMode;
             const priorStillValid = (prior != null) && results.modes.some(
                 m => m.index_1based === prior);
             if (!priorStillValid) {
                 state.selectedMode = _pickDefaultMode(results.modes, anyES);
+                autoPicked = true;
             }
         } else {
             state.selectedMode = null;
@@ -2482,19 +2561,21 @@
                                             !_irAsked(results));
             els.modesTable.classList.toggle("route-no-charge",
                                             !_irFromCharges(results));
+            // THE PROBE'S COLUMNS WHERE ITS ROUTE HAS ONE AND THE RUN ASKED
+            // IT (§ 9b.3): not on SIESTA, not at Mode selection `skip`.
             els.modesTable.classList.toggle("route-no-es",
-                                            !_routeHas(results, "es_mode_selection"));
+                                            !_probeAsked(results));
         }
         if (haveModes) renderSpectrumChart(results.modes || []);
-        renderModesTable();
+        renderModesTable(autoPicked);
         renderESPanel();
         renderThermoPanel(results);
         renderModeViewer();
     }
 
     function _relaxSummary(results) {
-        // The tracked relaxation phase (plan D3/D4): what the deck or the
-        // read-back recorded, in one line.
+        // The relaxation phase (engines/vibration.md § 4.3, § 5.5): what
+        // the deck or the read-back recorded, in one line.
         const rx = results.relaxation || {};
         // THE JUDGED FORCE FIRST, whichever route measured it (vibration.md
         // § 4.3 for PySCF, § 5.5 for SIESTA), on every path that carries
@@ -2541,7 +2622,7 @@
         // "running", no ES flip), and the bar heights ARE what the user
         // is watching.
         //
-        // ``actBits`` is a folded checksum (sum of activity values
+        // ``_actSum`` is a folded checksum (sum of activity values
         // truncated to 3 decimals).  Sum is order-stable because we
         // walk modes[] in index order, and 3-decimal precision keeps
         // the string short while catching real activity changes.
@@ -2628,11 +2709,15 @@
 
     // ----- Mode table: sort + filter + selection + CSV ----------
     //
-    // The table is the tabular twin of the spectrum chart (§ 9.2.2).
+    // The table is the tabular twin of the spectrum chart
+    // (web/spectra.md § 3).
     // Sort + filter + row click all run client-side against
     // state.results.modes; the table is re-rendered on each state
     // change.  Cheap (typical mode counts are <1000).
-    function renderModesTable() {
+    /* ``scroll``: bring the chosen row to the top -- on a selection or an
+     * auto-pick, never on a redraw for a poll, a sort or a filter, which
+     * leave the table where the person scrolled it. */
+    function renderModesTable(scroll = false) {
         if (!state.results) return;
         const modes = _modesForTable();
         const anyES = (state.results.modes || []).some(m => !!m.electronic_structure);
@@ -2658,7 +2743,7 @@
         }
 
         // Re-apply the active-row highlight after the rebuild.
-        _highlightActiveRow();
+        _highlightActiveRow(scroll);
         _updateSortIndicators();
     }
 
@@ -2691,8 +2776,7 @@
 
     function _modeMatchesFilter(m, filt) {
         // Match against the numbers the table shows, written as it shows
-        // them -- the gap's shift not among them -- and its two flags by
-        // name, "imag" and "es".
+        // them, and its two flags by name, "imag" and "es".
         const es = m.electronic_structure;
         const vals = [
             String(m.index_1based),
@@ -2712,6 +2796,7 @@
         for (const v of [_homoEq(m), _lumoEq(m), _gapEq(m)]) {
             if (v != null) vals.push(v.toFixed(3));
         }
+        if (_gapShift(m) != null) vals.push(_gapShift(m).toFixed(2));
         return vals.some(v => v.toLowerCase().includes(filt));
     }
 
@@ -2820,7 +2905,7 @@
         return tr;
     }
 
-    function _highlightActiveRow() {
+    function _highlightActiveRow(scroll = false) {
         const rows = els.modesTbody.querySelectorAll("tr");
         let chosen = null;
         rows.forEach(r => {
@@ -2830,7 +2915,7 @@
             if (active) chosen = r;
         });
         if (state.modeRows) state.modeRows.settle();
-        _scrollRowToTop(chosen);
+        if (scroll) _scrollRowToTop(chosen);
     }
 
     /* Put the chosen row at the top of the table, just under the header.
@@ -2903,7 +2988,7 @@
     function selectMode(idx) {
         if (!state.results) return;
         state.selectedMode = Number(idx) || null;
-        _highlightActiveRow();
+        _highlightActiveRow(true);
         renderESPanel();
         renderModeViewer();
         // The chart mirrors the selection through its cheap door: one mark
@@ -2929,7 +3014,7 @@
         const hasIr = _irAsked(state.results);
         const view = state.results.infrared;
         const hasCharge = _irFromCharges(state.results);
-        const hasEs = _routeHas(state.results, "es_mode_selection");
+        const hasEs = _probeAsked(state.results);
         // THE HEADER NAMES WHAT A VIEW IS (web/spectra.md § 3.2): the
         // direction and the partition the infrared was asked for -- the
         // atoms always the free atoms', or a stored dipole's whole system.
@@ -3011,12 +3096,12 @@
             new Blob([lines.join("\n") + "\n"], { type: "text/csv" }));
     }
 
-    // ----- ES panel (§ 9.2.4) ----------------------------------
+    // ----- The Electronic structure tab (web/spectra.md § 3.1) --
     //
-    // MO bar diagram for the selected mode: three columns (-A, eq, +A),
-    // each plotting MO energies in eV as horizontal bars.  HOMO and
-    // LUMO are highlighted; the gap drift Δ(LUMO−HOMO) between
-    // displaced and equilibrium geometries is annotated underneath.
+    // The level diagram for the selected mode: a stack of MO energies
+    // (eV) at each of the probe's nodes, at its coordinate Q, each
+    // orbital joined across them; HOMO and LUMO highlighted; the probe's
+    // numbers beside it.
     /* ---- the level diagram's own helpers ---------------------------------
      *
      * They serve the electronic-structure diagram alone (the spectrum is its
@@ -3212,17 +3297,18 @@
 
     /* THE LEVEL DIAGRAM, drawn by the same library as the spectrum above it.
      *
-     * The level shifts this panel exists to show are tiny -- 0.018 meV
-     * against an 11.4 eV span in the BDT result, which is 1/4000 of a pixel --
-     * so they cannot be seen without zooming, and zoom means pan, range
-     * memory, a reset control and a hover readout, which the chart library
-     * already loaded on this page provides.
+     * The level shifts this panel exists to show are tiny -- a tenth of a
+     * meV under a span of eleven eV is a fraction of a pixel (web/spectra.md
+     * § 3.1) -- so they cannot be seen without zooming, and zoom means pan,
+     * range memory, a reset control and a hover readout, which the chart
+     * library already loaded on this page provides.
      *
-     * WHAT IS FIXED AND WHAT MOVES.  The x axis is three geometries, not a
-     * quantity -- there is nothing between −A and eq -- so it is categorical and
-     * `fixedrange`, and dragging or scrolling only ever moves the ENERGY axis.
-     * That is the one axis worth exploring, and locking the other means a stray
-     * gesture cannot leave the figure in a state that has to be reasoned about.
+     * WHAT IS FIXED AND WHAT MOVES.  The x axis is the coordinate Q, each
+     * stack at its node's value -- the nodes are all the geometries there
+     * are -- so it is `fixedrange`, and dragging or scrolling only ever
+     * moves the ENERGY axis.  That is the one axis worth exploring, and
+     * locking the other means a stray gesture cannot leave the figure in a
+     * state that has to be reasoned about.
      *
      * ONE TRACE PER ROLE, not per level: a scatter trace draws every segment it
      * is given if the runs are separated by nulls, so the whole crowd of
@@ -3230,7 +3316,7 @@
      * carry their own so the legend can name them.
      */
     function _levelSegments(cols, index, centre, half) {
-        // The horizontal dash for one orbital, in each of the three columns.
+        // The horizontal dash for one orbital, at each node.
         const x = [], y = [];
         cols.forEach((col, c) => {
             if (index >= col.arr.length) return;
@@ -3381,7 +3467,7 @@
                  config: config, curves: curves };
     }
 
-    // ----- Mode-animation viewer (§ 9.2.3) ---------------------
+    // ----- Mode-animation viewer (web/spectra.md § 4) ----------
     //
     // The concealed VibrationView module (vibrationview.md) renders the
     // equilibrium structure inside #mode-viewer and animates the selected
@@ -3394,15 +3480,11 @@
     // user order (engines/vibration.md § 6.10, part 1; works after page
     // reload).
     //
-    // The mode shape is faithful (eigenvector_display carries the
-    // direction + relative amplitudes correctly, with max(|L|)=1 per
-    // mode so every mode reaches the same peak amplitude on screen).
-    // The display amplitude slider is a user-tunable visualisation
-    // knob, not a physical quantity -- thermal RMS amplitudes are
-    // typically < 0.05 Å and too small to see otherwise.  For
-    // physical-amplitude work (Raman re-projection, etc.), the JSON
-    // also ships eigenvector_canonical with the mass-weighted unit
-    // norm Σ_k m_k|L_k|² = 1.
+    // The mode's shape is faithful: eigenvector_display carries the
+    // directions and relative sizes, rescaled so its largest absolute
+    // component is 1, so every mode reaches the same peak on screen; the
+    // physical sizes take eigenvector_canonical, Σ_k m_k|L_k|² = 1
+    // (web/spectra.md § 4.1).
 
     /* ── How big a vibration actually is (vibrationview.md § 12.2) ──────────
      *
@@ -3435,14 +3517,8 @@
     // every serialisation from the one constant in constants.py
     // (vibration.md § 6.3, § 6.6), and `thermal_spread_amu12_ang`, which the
     // load door derives at the temperature this page asked for
-    // (`fetchResults` sends it; `_refreshThermal` asks again when it changes).
-
-    /* Above this, calling a nearest neighbour a "bond" would be a claim rather
-     * than a label, so the readout says "nearest contact" instead.  Generous on
-     * purpose: it has to cover the long ones this program actually builds, Au–Au
-     * at 2.88 Å and Au–S near 2.4 Å, and it decides one word of wording -- not
-     * chemistry, not what is drawn. */
-    const BOND_LIKE_ANG = 3.0;
+    // (`fetchResults` sends it; `_refreshThermal` asks again when it changes,
+    // and the temperature is the page's once the answer lands).
 
     function _physicalAmplitude(modeRow, mode) {
         // An imaginary or zero mode carries null: no physical amplitude, the
@@ -3508,12 +3584,23 @@
          * (`free_atom_idxs`), else every atom of the structure. */
         const free = Array.isArray(r.free_atom_idxs) ? r.free_atom_idxs : null;
 
+        /* THE TEMPERATURE THE SERVED SPREADS ARE AT -- said back with them
+         * (`temperature_k`, web/spectra.md § 4.1): the size and the words
+         * naming it come from one answer. */
+        const thermalAt = r.temperature_k;
         return {
             ready:     true,
             amplitude: usePhysical ? physical : state.animAmplitude,
+            /* HOW FAR THE ATOM THAT MOVES MOST GOES PER UNIT OF THIS
+             * PAIRING'S AMPLITUDE, and its nearest neighbour -- served
+             * (`swing`, web/spectra.md § 4.2); the page multiplies it by
+             * the amplitude it draws and sets the move against that
+             * neighbour's distance as a percentage, nothing more. */
+            swing:     mode.swing || null,
+            physical:  usePhysical,
             norm:      usePhysical
                 ? (state.animAmplitudeMode === "thermal"
-                    ? "physical, thermal at " + state.animTemperature + " K"
+                    ? "physical, thermal at " + thermalAt + " K"
                     : "physical, zero-point")
                 : "display",
             /* THE SAME FACT IN THE OTHER REGISTER.  `norm` is a record: it is
@@ -3523,7 +3610,7 @@
              * spellings of one fact built in two places drift apart. */
             saidPlainly: usePhysical
                 ? (state.animAmplitudeMode === "thermal"
-                    ? "real size at " + state.animTemperature + " K"
+                    ? "real size at " + thermalAt + " K"
                     : "real size, at absolute zero")
                 : "drawn exaggerated",
             structure: {
@@ -3536,11 +3623,11 @@
                                            : mode.eigenvector_display,
                 basis:         free,
                 /* WHICH ATOMS THE MODE BELONGS TO -- {"C": 0.914, "H": 0.086}.
-                 * Summed by the server at /api/spectra/load from each free
-                 * atom's share the result states, weighted by the masses it
-                 * states (`SpectraResults.atoms_weighted`); this page holds
-                 * no mass table.  Absent on a mode that states no shares, so
-                 * every reader treats it as optional. */
+                 * The mode's own sums of each free atom's share the result
+                 * states, served by /api/spectra/load
+                 * (`vibration.Mode.motion_shares`); this page holds no mass
+                 * table.  Absent on a mode that states no shares, so every
+                 * reader treats it as optional. */
                 share:         mode.motion_share_by_element || null,
                 // TEXT, not a number (§ 12.3): the sign carries meaning -- a
                 // negative frequency is a saddle point, not a small number -- and
@@ -3716,63 +3803,6 @@
         els.animToggle.textContent = state.animPaused ? "Play" : "Pause";
     }
 
-    /* HOW BIG THE MOTION IS, said in a way that means something.
-     *
-     * "0.173 Å" is a number, not a fact anyone can picture — is that a tremble or
-     * is the molecule coming apart?  What answers it is the yardstick every
-     * chemist already carries: a bond.  A swing of 0.17 Å is a tenth of a C–C
-     * bond, and stating it that way is the difference between a readout and a
-     * measurement.
-     *
-     * So this finds the atom that moves most, how far it goes, and the distance
-     * to its own nearest neighbour — which for any atom in a molecule is the bond
-     * it is attached by.  The caller reads the swing as a fraction of that.
-     *
-     * The furthest atom, not an average, because it bounds the picture: every
-     * other atom in the mode moves less than this.  The amplitude multiplies the
-     * eigenvector row, so the pairing in force (display or canonical, § 12.2)
-     * carries through without this needing to know which one it was.
-     */
-    function _swingReport(inputs) {
-        const rows  = inputs.mode.displacements;
-        const basis = Array.isArray(inputs.mode.basis) ? inputs.mode.basis : null;
-        const out   = { swing: 0, element: null, bond: null, neighbour: null };
-
-        let worst = -1, max = 0;
-        for (let k = 0; k < rows.length; k++) {
-            const r = rows[k];
-            const m = Math.sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
-            if (m > max) { max = m; worst = k; }
-        }
-        out.swing = inputs.amplitude * max;
-        if (worst < 0) return out;
-
-        // A row is indexed by MOVING atom; the basis names which structure atom
-        // that is (vibrationview _maths.scatter).  Without a basis every atom
-        // moves and the two indices are the same.
-        const at  = basis ? Math.floor(Number(basis[worst])) : worst;
-        const pos = inputs.structure.positions;
-        const el  = inputs.structure.elements;
-        if (!Array.isArray(pos[at])) return out;
-        out.element = el[at] || null;
-
-        let near = Infinity, nearAt = -1;
-        for (let j = 0; j < pos.length; j++) {
-            if (j === at || !Array.isArray(pos[j])) continue;
-            const dx = pos[j][0] - pos[at][0];
-            const dy = pos[j][1] - pos[at][1];
-            const dz = pos[j][2] - pos[at][2];
-            const d  = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (d < near) { near = d; nearAt = j; }
-        }
-        if (nearAt >= 0 && isFinite(near) && near > 0) {
-            out.bond      = near;
-            out.neighbour = el[nearAt] || null;
-        }
-        return out;
-    }
-
-
     /* ── Saving the animation (vibrationview.md § 12) ───────────────────────
      *
      * The module produces BYTES; where they go is the page's business, and here
@@ -3791,7 +3821,8 @@
      */
     /* WHAT A STATE MEANS FOR EACH MODE (web/spectra.md § 4.3): the load
      * door's answer at it -- ``{state, modes}``, ``state`` the state it
-     * computed at and each mode's ``frameset`` -- or null when it did not
+     * computed at and each mode's ``frameset`` -- or ``{refused}``, the
+     * door's refusal of the state in its words, or null when it did not
      * answer for this file.  The page's own results are left as they are. */
     async function _askFrameSet(asked) {
         const path = state.fileState.path;
@@ -3801,8 +3832,8 @@
         // door refuses would turn into refusals.
         const a = (await fetchResults(path, undefined, undefined,
                                       { frameset_state: asked })).answer;
-        if (path !== state.fileState.path || !a.ok || !a.body.results)
-            return null;
+        if (path !== state.fileState.path) return null;
+        if (!a.ok) return a.body ? { refused: _refusedWords(a, path) } : null;
         return { state: a.body.results.frameset_state,
                  modes: a.body.results.modes || [] };
     }
@@ -3814,16 +3845,16 @@
         : "";
 
     /* THE DIALOG'S STATES (web/spectra.md § 4.3's table), the one list the
-     * dialog's choice, the fields it shows and what it reads and checks come
-     * from: each state's label and fields -- each field, the argument the
-     * doors take it as, whether it is a whole number, and its words. */
+     * dialog's choice, the fields it shows and what it reads come from:
+     * each state's label and fields -- each field, the argument the doors
+     * take it as, and its name.  What a value may be is the doors' to say
+     * (`vibration_frames.read_state_ask`): the dialog shows their refusal. */
     const _DIALOG_STATES = {
         thermal: { label: "Thermal", fields: [
             { field: "temperature", arg: "temperature_k",
-              why: "the temperature is a number of kelvin, 0 or more" }] },
+              words: "the temperature" }] },
         quanta: { label: "n quanta", fields: [
-            { field: "quanta", arg: "quanta", whole: true,
-              why: "the quanta are a whole number, 0 or more" }] },
+            { field: "quanta", arg: "quanta", words: "the quanta" }] },
     };
     /* Every field a state shows, once: what a change of state shows or
      * hides. */
@@ -3834,17 +3865,14 @@
     /* The names of the fields the state in ``v`` shows: those it asks. */
     const _fieldsShown = (v) => new Set(_fieldsAsked(v).map(f => f.field));
 
-    /* THE STATE THE DIALOG'S FIELDS NAME: its arguments as the doors take
-     * them -- or, while a field it asks does not hold one, ``{why}``, the
-     * words of the first that does not.  The doors check them again; this
-     * is what the dialog's *Next* waits for. */
+    /* THE STATE THE DIALOG'S FIELDS NAME: its arguments as typed, the
+     * doors judging each -- or, while a field it asks is empty, ``{why}``,
+     * naming the first: an empty field names no state to ask. */
     function _dialogState(v) {
         const out = {};
         for (const f of _fieldsAsked(v)) {
-            const x = v[f.field] === "" ? NaN : Number(v[f.field]);
-            if (!(Number.isFinite(x) && x >= 0)
-                    || (f.whole && !Number.isInteger(x)))
-                return { why: f.why };
+            const x = _numberOf(v[f.field]);
+            if (x === null) return { why: "type " + f.words };
             out[f.arg] = x;
         }
         return out;
@@ -3874,6 +3902,10 @@
         // THE FRAME COUNTS THE DOORS OFFER, served with the load, the
         // default first (`vibration.OFFERED_NODES`, § 4.3).
         const RULES = (K.frameset_nodes || []).map(String);
+        // EACH BOX'S LABEL, served with the load by the argument the doors
+        // take its value as -- the words the routes' refusals name the box
+        // by (`blueprints.spectra.FRAMESET_BOXES`, § 4.3).
+        const BOXES = K.frameset_boxes || {};
         // WHAT THE DOOR SAID OF THIS MODE: ``{state, f}``, the state it
         // computed at and the mode's ``frameset`` there.
         const saidOf = (answer) => {
@@ -3882,31 +3914,38 @@
             return m && m.frameset ? { state: answer.state, f: m.frameset }
                                    : null;
         };
-        // WHAT THE STATE MEANS FOR THIS MODE, the door's (§ 4.3's table):
-        // the state in the set's words (``state``), what it holds -- its
-        // quanta and its spread against its zero-point amplitude, in the
-        // words the command line prints (``holds``, the server's one
-        // wording) -- the outermost move for the rule chosen, and what its
-        // straight line does to each bond (``straight_line_stretch``, the server's
-        // line: the sentence where a straight-line stretch exceeds its
-        // bond's zero-point width).
+        // WHAT THE STATE MEANS FOR THIS MODE, the door's (§ 4.3's table),
+        // each part in the server's words, the page adding the capital and
+        // the stop: the state in the set's words (``state``), what it holds
+        // -- its quanta and its spread against its zero-point amplitude
+        // (``holds``) -- how far the outermost frames move an atom for the
+        // frame count chosen (``outermost_words``), beside this mode's
+        // largest zero-point move, the record's; and what its straight line
+        // does to each bond (``straight_line_stretch``: the sentence where a
+        // straight-line stretch exceeds its bond's zero-point width).
         const sentence = (s) => s.charAt(0).toUpperCase() + s.slice(1);
         const meaning = (said, nodes) => {
             const f = said && said.f;
-            const move = f && f.outermost_move_ang
-                ? f.outermost_move_ang[nodes] : null;
+            const move = f && f.outermost_words
+                ? f.outermost_words[nodes] : null;
             if (!f || !f.state || move == null) return "";
             const head = sentence(f.state) + ".  " + sentence(f.holds) + ".";
             const bonds = f.straight_line_stretch
                 ? f.straight_line_stretch[nodes] : null;
-            return head + "  With " + nodes + " frames the outermost frames "
-                + "move the atom that moves most by " + move.toFixed(4) + " Å"
-                + (zp !== null ? " (its largest zero-point move: "
-                   + zp.toFixed(4) + " Å)." : ".")
+            return head + "  " + sentence(move)
+                + (zp !== null ? "; this mode's largest zero-point move is "
+                   + zp.toFixed(4) + " Å." : ".")
                 + (bonds ? "  " + sentence(bonds) + "." : "")
                 + (f.beyond_harmonic ? "  Note: " + f.beyond_harmonic + "."
                                      : "");
         };
+        // THE DOOR'S REFUSAL OF A STATE, in its words -- ``{state, words}``
+        // for the last state it refused: the dialog's *Next* waits on it
+        // while that state is the one the fields name.
+        let refusal = null;
+        const refusedNow = (named) => (refusal && !named.why
+            && _stateKey(refusal.state) === _stateKey(named))
+            ? refusal.words : null;
         // THE DIALOG STARTS THERMAL, ITS BOX AT THE RECORD'S TEMPERATURE,
         // every time (web/spectra.md § 4.3) -- the door asked again there
         // when the page holds its numbers at another state; a result that
@@ -3935,10 +3974,10 @@
                 { name: "state", label: "State", value: "thermal",
                   options: Object.entries(_DIALOG_STATES).map(
                       ([key, s]) => [key, s.label]) },
-                { name: "quanta", label: "Quanta n", type: "number",
+                { name: "quanta", label: BOXES.quanta, type: "number",
                   attrs: { min: "0", step: "1" }, value: "1",
                   hidden: !opening.has("quanta") },
-                { name: "temperature", label: "Temperature (K)",
+                { name: "temperature", label: BOXES.temperature_k,
                   type: "number", attrs: { min: "0", step: "any" },
                   value: recordT == null ? "" : recordT,
                   hidden: !opening.has("temperature") },
@@ -3947,8 +3986,7 @@
             ],
             note: said ? meaning(said, nodesNow) : "",
             validate: (v) => _dialogState(v).why
-                || (!RULES.includes(v.nodes)
-                    ? "the frames are " + RULES.join(", ") : null),
+                || refusedNow(_dialogState(v)),
             // THE NOTE SPEAKS ONLY OF THE STATE THE FIELDS HOLD: another
             // rule is said from what the door already answered there; a
             // state changed asks the door again once the typing pauses,
@@ -3962,11 +4000,19 @@
                 const named = _dialogState(v);
                 inBox = named.why ? null : named;
                 const now = said && _stateKey(said.state) === _stateKey(inBox);
-                setNote(now ? meaning(said, nodesNow) : "");
-                if (inBox === null || now) return;
+                setNote(now ? meaning(said, nodesNow)
+                            : (refusedNow(named) || ""));
+                if (inBox === null || now || refusedNow(named)) return;
                 const asking = inBox;
                 timer = setTimeout(async () => {
                     const got = await _askFrameSet(asking);
+                    if (_stateKey(asking) !== _stateKey(inBox)) return;
+                    // A STATE THE DOORS REFUSE, said in their words.
+                    if (got && got.refused) {
+                        refusal = { state: asking, words: got.refused };
+                        setNote(got.refused);
+                        return;
+                    }
                     const fresh = got && saidOf(got);
                     if (!fresh || _stateKey(fresh.state) !== _stateKey(inBox))
                         return;
@@ -4157,12 +4203,19 @@
      *
      * A BOUND, NOT A SUBJECT.  The size clause says "nothing moves further than"
      * rather than naming the busiest atom, and that wording is deliberate: the
-     * furthest-moving atom is a hydrogen in almost every mode (32 of the 36 in
-     * the BDT result this was read against), because a light atom travels
-     * furthest for the same energy.  "H moves 0.17 Å" therefore reads as a claim
-     * that the mode is a hydrogen motion -- which mode 30 disproves, being 91%
-     * carbon while its hydrogens move furthest.  What the number honestly is, is
-     * a ceiling: every atom in the picture stays inside it.
+     * furthest-moving atom is a hydrogen in almost every mode (in all 12 of
+     * the carried methanol's, web/spectra.md § 4.2), because a light atom
+     * travels furthest for the same energy.  "H moves 0.03 Å" therefore reads
+     * as a claim that the mode is a hydrogen motion -- which the C–O stretch
+     * disproves, 42% C and 36% O while its hydrogens move furthest.  What the
+     * number honestly is, is a ceiling: every atom in the picture stays
+     * inside it.
+     *
+     * THE NUMBERS ARE SERVED (`swing`, web/spectra.md § 4.2): how far the
+     * atom that moves most goes per unit of the pairing's amplitude, and its
+     * nearest neighbour's distance and word; the page multiplies by the
+     * amplitude it draws and divides the move by that distance for the
+     * percentage.
      *
      * FROM REST: to one extreme, not the sweep between them, so an atom covers
      * twice this between extremes.  THE YARDSTICK: a percentage of that atom's
@@ -4174,7 +4227,10 @@
      */
     function _reportSwing(inputs) {
         if (!els.viewerStatus) return;
-        const r = _swingReport(inputs);
+        const served = inputs.swing;
+        if (!served) return;
+        const swing = inputs.amplitude * (inputs.physical
+            ? served.largest_move_per_q : served.largest_move_per_display);
 
         let text = "";
         let why  = "";
@@ -4190,18 +4246,17 @@
                   + "a mode is assigned to the atoms it belongs to. ";
         }
 
-        text += "nothing moves further than " + r.swing.toFixed(3)
+        text += "nothing moves further than " + swing.toFixed(3)
               + " Å from rest";
         why  += "The distance is a ceiling over every atom: the furthest-moving "
               + "one gets this far from its rest position and all the others move "
               + "less. It is measured to one extreme of the swing, so an atom "
               + "covers twice this between extremes.";
 
-        if (r.bond) {
-            const share = 100 * r.swing / r.bond;
+        if (served.nearest_neighbour_ang) {
+            const share = 100 * swing / served.nearest_neighbour_ang;
             text += ", " + (share < 1 ? "<1" : Math.round(share))
-                  + "% of that atom's "
-                  + (r.bond <= BOND_LIKE_ANG ? "bond" : "nearest contact");
+                  + "% of that atom's " + served.nearest_word;
             why  += " The percentage compares it with that atom's own "
                   + "nearest-neighbour distance — the bond it hangs from — "
                   + "because a displacement means nothing except beside a bond "
@@ -4271,29 +4326,47 @@
      * restarting once per keystroke while somebody types "298".
      *
      * THE SIZE AT THE NEW TEMPERATURE IS THE SERVER'S (web/spectra.md § 4.1):
-     * the load door is asked again with it, and what it says of each mode's
-     * spread replaces what the page holds -- the file has not changed, so
-     * nothing else is repainted.  Debounced, so typing "298" asks once. */
-    let _thermalTimer = null, _thermalAbort = null;
+     * the load door is asked again with the temperature as typed -- the
+     * server judges it (`oscillator.checked_temperature_k`) -- and what it
+     * says of each mode's spread replaces what the page holds, the file not
+     * having changed, so nothing else is repainted; the temperature is the
+     * page's once the answer lands, and a refusal is said under the box in
+     * the server's words, the temperature kept as it was.  An empty box asks
+     * nothing.  Debounced, so typing "298" asks once. */
     function onTemperatureChange() {
-        const t = parseFloat(els.animTemperature.value);
-        // The door's rule (oscillator.checked_temperature_k): kelvin,
-        // 0 or more -- 0 K the zero-point motion alone.
-        if (!Number.isFinite(t) || t < 0) return;
-        state.animTemperature = t;
-        clearTimeout(_thermalTimer);
-        _thermalTimer = setTimeout(_refreshThermal, 250);
+        const t = _numberOf(els.animTemperature.value);
+        if (t === null) return;
+        clearTimeout(state.lifecycle.thermalTimer);
+        state.lifecycle.thermalTimer = setTimeout(() => {
+            state.lifecycle.thermalTimer = null;
+            _refreshThermal(t);
+        }, 250);
     }
 
-    async function _refreshThermal() {
+    async function _refreshThermal(t) {
         const path = state.fileState.path, held = state.fileState.results;
+        // NO FILE ON SCREEN YET -- a load on its way -- nothing to ask it
+        // of, and nothing written: the box keeps what was typed, and the
+        // load, its answer drawn, asks it (`_askTypedTemperature`).
         if (!path || !held || !Array.isArray(held.modes)) return;
-        if (_thermalAbort) _thermalAbort.abort();
-        _thermalAbort = new AbortController();
-        // Silent on a failure: aborted by a newer ask, or the server's
-        // trouble -- the watch says so.
-        const a = (await fetchResults(path, _thermalAbort.signal)).answer;
-        if (!a.ok) return;
+        // ITS OWN ASK, in the lifecycle bucket: a newer temperature aborts
+        // it, and dispose (`transition("IDLE")`); a load lets it run on, its
+        // answer laid only while its file is the one on screen.
+        if (state.lifecycle.thermalAbort) state.lifecycle.thermalAbort.abort();
+        const asked = new AbortController();
+        state.lifecycle.thermalAbort = asked;
+        const a = (await fetchResults(path, asked.signal,
+            Object.assign(_askOf(), { temperature_k: t }))).answer;
+        if (state.lifecycle.thermalAbort === asked)
+            state.lifecycle.thermalAbort = null;
+        if (a.aborted || path !== state.fileState.path) return;
+        // A REFUSAL IN THE SERVER'S WORDS, under the box; a passing trouble,
+        // the watch says.
+        if (!a.ok) {
+            if (a.body) _sayUnderBox(_refusedWords(a, path), "warn");
+            return;
+        }
+        state.animTemperature = t;
         const body = a.body;
         // INTO THE RESULTS ON SCREEN NOW: a poll may have replaced the ones
         // held when this ask left.
@@ -4412,19 +4485,21 @@
 
     /* WHAT DECIDES THE SPECTRUM'S NUMBERS, for its own Export: the width
      * and the floor the person set, and the views the load answered with --
-     * the infrared from the charges, its direction and partition; the Raman
-     * at a laser, its laser, width and direction -- only where it did. */
+     * the infrared, its direction and partition; the Raman at a laser, its
+     * laser, width and direction -- only where it did.  Each direction in
+     * the words the view serves (`direction_words`), the one way every
+     * note, column and paragraph names it (web/spectra.md § 3.2). */
     function _spectrumChosen() {
         const r = state.results || {};
         return Object.assign({
             fwhm_cm1: state.broadeningFWHM || 0,
             display_floor_percent: Number(
                 els.displayFloor && els.displayFloor.value) || 0,
-        }, r.infrared ? { infrared: { direction: r.infrared.direction,
+        }, r.infrared ? { infrared: { direction: r.infrared.direction_words,
                                       partition: r.infrared.partition } } : {},
            r.raman ? { raman: { laser_nm: r.raman.laser_nm,
                                 broaden_ev: r.raman.broaden_ev,
-                                direction: r.raman.direction_name } } : {});
+                                direction: r.raman.direction_words } } : {});
     }
 
     /* WHAT THE SPECTRUM DRAWS, as its own Export takes it, read through the
@@ -4465,7 +4540,8 @@
         }));
     }
 
-    // ----- Thermochemistry panel (the result's `thermo`; plan § 2b) -------
+    // ----- Thermochemistry panel (the result's `thermo`;
+    //       web/spectra.md § 3.1) -------
     //
     // The DECK computes, this panel draws, and it DERIVES NOTHING
     // (web/spectra.md § 3): the headline, the regime sentence and the
@@ -4483,8 +4559,8 @@
     // by role from the one chart theme (`_esTheme`, `lib/plot-theme.js`),
     // its layout through `themedLayout`, NO `height` in the layout (the
     // .thermo-chart box owns it), and a plain degrade when Plotly is
-    // not on the page (/results loads it; /spectra does not mount
-    // this panel at all).
+    // not on the page (/results loads it; /spectrum-calculation does not
+    // mount this panel at all).
     // Hartree in kcal/mol is `K.hartree_kcal_mol`, served with the
     // results (see `K`).
 
@@ -4546,6 +4622,12 @@
         }
 
         const t = _esTheme();
+        // THE BOX SAYS WHAT ITS CURVES ARE, by the regime (§ 3.1's table).
+        if (els.thermoCurves) els.thermoCurves.setAttribute("aria-label",
+            rrho ? "G − E_elec, H − E_elec and T·S against temperature, in "
+                   + "kcal/mol above the electronic energy"
+                 : "F_vib, ZPE + U_vib and T·S_vib against temperature, "
+                   + "the vibrational contributions in kcal/mol");
         const hRel = grid.h_eh.map((h) => kcal(h - eElec));
         const gRel = grid.g_eh.map((g) => kcal(g - eElec));
         const ts   = T.map((Ti, i) => kcal(Ti * grid.s_eh_k[i]));
@@ -4561,6 +4643,8 @@
               line: { color: t.series[2], width: 2 } },
         ], root.molbuilder.themedLayout({
             // NO height -- the .thermo-chart box owns it.
+            // THE ZOOM BELONGS TO THE FILE: a poll redraws under it.
+            uirevision: state.fileState.path,
             margin: { t: 8, r: 8, b: 34, l: 52 },
             font: { color: t.ink, size: 10 },
             showlegend: true,
@@ -4598,6 +4682,7 @@
             name: "kcal/mol at " + Math.round(T[i0]) + " K",
             marker: { color: bars.x.map((_, i) => t.series[i % t.series.length]) },
         }], root.molbuilder.themedLayout({
+            uirevision: state.fileState.path,
             margin: { t: 8, r: 8, b: 34, l: 52 },
             font: { color: t.ink, size: 10 },
             showlegend: false,
@@ -4614,7 +4699,7 @@
     function renderSpectrumChart(modes) {
         if (!els.spectrumChart) return;
         if (!chartReady) {
-            chartReady = import("/static/lib/spectrumchart/index.js")
+            chartReady = _chartModuleOf()
                 .then(({ mount }) => mount(els.spectrumChart, {
                     // Declared at mount because they decide the LAYOUT --
                     // how many panels, and which one each occupies.
@@ -4624,6 +4709,13 @@
                     onSelect: (index) => selectMode(index),
                 }))
                 .then((handle) => {
+                    // A CHART THAT ARRIVES AFTER ITS PANEL WAS PUT AWAY is
+                    // let go as it arrives -- its surface and its box
+                    // watcher with it -- never kept (web/spectra.md § 4).
+                    if (state.machine === "IDLE") {
+                        if (handle.ok) handle.dispose();
+                        return null;
+                    }
                     if (!handle.ok) {
                         showNotice(els.spectrumChart, handle.error, "muted");
                         return null;
@@ -4675,8 +4767,10 @@
         const raw = parseFloat(els.broadeningFwhm.value);
         const v = Number.isFinite(raw) ? Math.max(0, raw) : 0;
         state.broadeningFWHM = v;
-        if (state.results && _anyStrength(state.results)) {
-            renderSpectrumChart(state.results.modes || []);
+        // THE CHART TAKES THE WIDTH; a picture of mode positions draws none
+        // (spectrumchart.md § 6.2).
+        if (state.results && (state.results.modes || []).length) {
+            renderSpectrumChart(state.results.modes);
         }
     }
 
@@ -4781,8 +4875,19 @@
         els.noteCharge          = $("note-charge");
         els.noteRaman           = $("note-raman");
         els.noteRamanStatic     = $("note-raman-static");
+        // THE INFRARED'S DEFAULTS ARE THE SERVER'S: the options its partial
+        // rendered selected (`spectra.infrared`, web/spectra.md § 3.2),
+        // taken into the bucket itself, no save.
+        if (els.irDirection) state.uiPrefs.irDirection = els.irDirection.value;
+        if (els.irPartition) state.uiPrefs.irPartition = els.irPartition.value;
+        // ...and the vector's three boxes, the default direction's numbers.
+        if (els.irVecX && els.irVecY && els.irVecZ) {
+            state.uiPrefs.irVector = [els.irVecX, els.irVecY, els.irVecZ]
+                .map(el => el.value.trim()).join(" ");
+        }
 
-        // --- Generate-side wiring (only present on /spectra) -------
+        // --- Describe-side wiring (only present on
+        //     /spectrum-calculation) -------
         //
         // The /results inspector partial mounts only the inspect-side
         // ids (results table, mode viewer, ES panel);
@@ -4813,15 +4918,13 @@
 
         // --- Inspect-side wiring -----------------------------------
         //
-        // Gated on the partial's Results panel.  Post-step 2.5 /spectra
-        // drops the inspect-side partial entirely (the page becomes
-        // generate-only), so this whole block must no-op when none of
-        // the inspect-side ids exist; the same module mounts cleanly
-        // into either consumer.
+        // Gated on the partial's Results panel.  /spectrum-calculation
+        // carries no inspect-side partial (it describes, web/spectra.md
+        // § 1), so this whole block must no-op when none of the
+        // inspect-side ids exist; the same module mounts cleanly into
+        // either consumer.
         const hasInspectSide = Boolean(els.resultsSummary);
         if (hasInspectSide) {
-            // FWHM-controlled broadening re-renders the chart in
-            // place.
             /* THE METHODS COPY BUTTON AND THE DISPLAY FLOOR ARE
              * INSPECT-SIDE: both controls live in the RESULTS panel. */
             _on(els.methodsCopy, "click", copyMethodsText);
@@ -4870,6 +4973,13 @@
 
     init();
 
+    // The defaults ARE the knobs as the page starts -- the bucket's
+    // declaration with the bar's infrared choices the server's partial
+    // rendered selected (`init`) -- snapshotted rather than retyped, so a
+    // knob added to uiPrefs is persisted and type-checked the day it appears
+    // and the two cannot disagree.
+    PREFS_DEFAULTS = JSON.parse(JSON.stringify(state.uiPrefs));
+
     // Put the view knobs back (`spectra.md` § 7).  Kicked here, once per
     // mount, for the reason ui-context is attached after the model exists:
     // the read is async and writes stay disarmed until it has finished, so a
@@ -4893,8 +5003,8 @@
 
     // The file the caller mounted us for -- /results passes the
     // dropdown's pick as opts.file, the one route to a file.  Guarded on
-    // the inspect side because /spectra (generate-only after step 2.5)
-    // mounts this module with no Results panel and passes no file.
+    // the inspect side because /spectrum-calculation mounts this module
+    // with no Results panel and passes no file.
     if (opts.file && els.resultsSummary) {
         loadByPath(opts.file);
     }
@@ -4924,8 +5034,8 @@
 
     // The handle the caller uses to dispose the mounted inspector.
     // /results' registry calls dispose() before mounting the next
-    // inspector; /spectra's bootstrap holds it for completeness
-    // but never disposes (the tab lives forever).
+    // inspector; /spectrum-calculation's bootstrap holds it for
+    // completeness but never disposes (the tab lives forever).
     return {
         /**
          * Tear down every long-lived resource this mount created: the
@@ -4941,11 +5051,10 @@
             // It tears down in reverse, so the most recent registration goes
             // first -- the order they would be re-attached in on a remount.
             _listeners.disposeAll();
-            // Contract § 2: dispose -> transition('IDLE').  Single
-            // canonical site for the full reset matrix § 3 row
-            // "dispose / unmount" (aborts loadAbort +
-            // watchAbort, stops watchTimer, clears watchInFlight,
-            // clears fileState + viewState, sets machine='IDLE').
+            // dispose -> transition('IDLE') (results.md § 4): aborts
+            // loadAbort + watchAbort, stops watchTimer, clears
+            // watchInFlight, clears fileState + viewState, sets
+            // machine='IDLE'.
             transition("IDLE");
             // The viewer is an external resource rather than bucket state, so
             // it is torn down explicitly.
@@ -4986,21 +5095,15 @@
 
     }   // ----- end of mountInspector(rootEl, opts) -----
 
-    // The free-row -> global-atom eigenvector scatter (`web/spectra.md` § 8)
-    // belongs to VibrationView and is reached only through its one door: this file
-    // hands over a mode and the module reads its own basis (vibrationview.md § 6.3).
-
     // Export for both consumers (spectra/viewer.js bootstrap on
-    // /spectra, lib/inspectors/spectra.js on /results).  Each
+    // /spectrum-calculation, lib/inspectors/spectra.js on /results).  Each
     // consumer is responsible for picking when + where to mount;
     // this module does NOT self-bootstrap on page load.
     root.molbuilder = root.molbuilder || {};
     root.molbuilder.spectraInspector = {
         mount: mountInspector,
-        // `useViewer` is on what `mount` RETURNS, not here: it stores the
-        // viewer for one mounted inspector, and this object is shared by all of
-        // them.  (No structure setter either: the structure is read off the
-        // viewer the page mounted, so there is no in-memory holder to feed.)
+        // `useViewer` is on what `mount` RETURNS: it stores the viewer for
+        // one mounted inspector, and this object is shared by all of them.
     };
 
 })(typeof window !== "undefined" ? window : this);

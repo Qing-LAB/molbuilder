@@ -108,6 +108,7 @@ Where each of these lies on disk, and the one door that names each, is § 2.4.
 | **short of done** | any point not *done* — it failed, is not run, or ran and is not done — what the run's state names the first of (§ 4.4) |
 | **queued** | launched and not started yet: its job waits in the queue, or the walk has not reached it; *pending* before any launch |
 | **ended** | it ran or failed, it was taken over, or it is not run |
+| **not ended** | not ended yet — pending, queued or running, its result still to come: the one word (`runpoints.NOT_ENDED`) a reader says such a point by beside the ended ones — a transport record's pending points, the Raman view's side with no result ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10) |
 | **still to run** | not ended, and every need up its chain that has ended ran (§ 4.3) |
 | **the run finished** | by the kind's rule — **done**: every point done (a vibration's: its result is built from them all); **ran**: every point ran, converged or not (a transport rung's: the converged column says the rest). Otherwise failed, naming the first point short of done |
 
@@ -428,7 +429,7 @@ flowchart TD
         O10 -->|"points left"| O8
     end
     O7 --> O8
-    CP -->|"the run's own copy (where the run's steps predate 2.77.21: the stage's -- vibration § 5.11, part 2)"| O11
+    CP -->|"the run's own copy (vibration § 5.11, part 2)"| O11
     O5 -->|"files copied just before the point runs"| O9
     O10 -->|"none left: the run's finish"| R["12 to 16 judged, counted and read: status, the views"]
 ```
@@ -655,8 +656,9 @@ Every file has one reader; every side asks it.
   `round_outcome`, `outcomes`, `not_done_words`, a point's words once it has ended — `DONE`, `NOT_DONE`,
   `FAILED`, `NOT_RUN`, `ENDED_WORDS`, spelled beside `_run_ending.points_state` and read from there by
   the index's readers and the words that count a run's points (`transport.run_words`,
-  `siesta.vibration_phases.count_words`, the transport record) — `RAN` and `NEVER_REACHED`; a part
-  resolved beside the job: `part`.
+  `siesta.vibration_phases.count_words`, the transport record) — `RAN` and `NEVER_REACHED`; a point not
+  ended yet, `NOT_ENDED`, the word a reader names it by beside the ended ones (the transport record, the
+  Raman view, the optical calls' data file's states); a part resolved beside the job: `part`.
 - **`calcdirs`** — `where` reads which run and which point a folder is, and whether it is a run of points' root
   (`Where.of_points`); `read_with` the point a `shared/` folder is read with; `RunPlace` composes the folders —
   `point`, `prepared`, `scratch`, `walked`, `walked_all`; `prepared_folder` at prep.

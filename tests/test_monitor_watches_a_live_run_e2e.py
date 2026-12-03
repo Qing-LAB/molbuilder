@@ -161,8 +161,10 @@ def test_each_advance_is_a_status_line_stating_where_the_run_is(run,
         "the held carbon carries no larger force at move 2: the line's held "
         "part goes unasked")
     tol = o.criterion("Force")
-    assert (f"max force {free:.4g} eV/Ang (tol {tol:g}); "
-            f"{every:.4g} eV/Ang on the held atoms") in lines[-1], lines[-1]
+    # THE FORCE'S UNIT AS EVERY LINE WRITES IT, the units table's
+    # (`units.UNIT_ON_A_PAGE`), as the relaxation's milestones say it.
+    assert (f"max force {free:.4g} eV/Å (tol {tol:g}); "
+            f"{every:.4g} eV/Å on the held atoms") in lines[-1], lines[-1]
 
 
 def test_a_run_that_does_not_advance_writes_and_sends_nothing(run, tmp_path):

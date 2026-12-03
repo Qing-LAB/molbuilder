@@ -26,6 +26,11 @@ from .spectra.results import PARTITIONS
 
 #: Which layout this is, at which version (`model/datafiles.md` § 2b).
 DATA_SCHEMA = "molbuilder/run-steps@1"
+#: THE NAME AN OPTIMIZATION'S EXPORT WROTE THIS FILE UNDER BEFORE --
+#: ``<label>.optimization.nc`` at ``@1``-``@3``, 2.67 to 2.73 -- an older
+#: version of this file, so its refusal says this file's way on
+#: (`persist.check_schema`'s ``former``; `job-contracts.md` § 6.1).
+FORMER_SCHEMA_NAMES = ("molbuilder/optimization-data",)
 
 #: The stress's components, in SIESTA's order: its ``Voigt[x,y,z,yz,xz,xy]``.
 VOIGT = ("xx", "yy", "zz", "yz", "xz", "xy")
@@ -338,13 +343,17 @@ def read_data_file(path) -> Dict[str, Any]:
     -1 not stated; xarray masks both as NaN), a record as the record
     (`model/datafiles.md` § 3a), with its units, long name, definition and
     source -- the framework's one read of a file (`ncdata.read_file`).
-    Refuses another schema by name."""
+    Refuses another schema by name; an older version, under this name or
+    the one it was written under before (:data:`FORMER_SCHEMA_NAMES`), with
+    the way on, the export again."""
     from .ncdata import read_file
     got = read_file(path, schemas=(DATA_SCHEMA,), error=DataFileUnreadable,
-                    way="its export writes it again")
+                    way="its export writes it again",
+                    former=FORMER_SCHEMA_NAMES)
     return {"attrs": got["attrs"],
             "groups": {k: v for k, v in got["groups"].items() if k}}
 
 
-__all__ = ["DATA_SCHEMA", "DataFileError", "RUN_VARS", "STEP_VARS",
+__all__ = ["DATA_SCHEMA", "FORMER_SCHEMA_NAMES", "DataFileError",
+           "RUN_VARS", "STEP_VARS",
            "VOIGT", "data_file_bytes", "read_data_file"]

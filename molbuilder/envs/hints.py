@@ -123,6 +123,18 @@ def install_again_cmd(recipe) -> str:
             else install_cmd(recipe.name))
 
 
+def repair_cmd(recipe: str) -> str:
+    """The command that repairs a recipe's env, its optional packages too --
+    what a missing package names, required or optional alike: `doctor`'s
+    *enable:* line, the host env's packages a builder needs, and the PySCF
+    env's own (its recipe's self-test, and every PySCF script's word about a
+    package its env lacks, `pyscf.input.pyscf_repair_command`: the
+    optimization deck's stop at a missing geomeTRIC, the vibration script's
+    at a missing polarizability and its word at a missing analytic
+    infrared)."""
+    return fix_cmd("repair", recipe, "--include-optional")
+
+
 def rebuild_cmd(recipe: str) -> str:
     """The command that removes a recipe's env and installs it from
     scratch -- a backend's; the host env's is removed from outside it, then

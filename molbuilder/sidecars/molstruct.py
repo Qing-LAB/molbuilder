@@ -55,13 +55,14 @@ try:                                        # inside molbuilder
     from ..atom_permutation import MAP_KEY
     from ..persist import json_text, unknown_keys
     from .. import runrecord as _runrecord
-    from ..runfiles import PAIRED_SUFFIX, SIDECAR_SUFFIX, sidecar_of
+    from ..runfiles import (PAIRED_SUFFIX, SIDECAR_SUFFIX,
+                            paired_geometry_of, sidecar_of)
 except ImportError:                         # beside a job, in a bundle
     from atom_permutation import MAP_KEY  # type: ignore[no-redef]
     from persist import json_text, unknown_keys  # type: ignore[no-redef]
     import runrecord as _runrecord  # type: ignore[no-redef]
     from runfiles import (PAIRED_SUFFIX,  # type: ignore[no-redef]
-                          SIDECAR_SUFFIX, sidecar_of)
+                          SIDECAR_SUFFIX, paired_geometry_of, sidecar_of)
 
 
 #: The on-disk sidecar schema, READ STRICTLY (:data:`READABLE_VERSIONS`).
@@ -196,12 +197,13 @@ def is_sidecar(path: Union[str, Path]) -> bool:
 
 def geometry_for(sidecar: Union[str, Path]) -> Optional[Path]:
     """The geometry file a sidecar sits beside -- the pairing rule read
-    backwards: ``<stem>.xyz`` beside ``<stem>.molstruct.json``; ``None`` when
-    it is not there, or when ``sidecar`` is not one."""
+    backwards (`runfiles.paired_geometry_of`): ``<stem>.xyz`` beside
+    ``<stem>.molstruct.json``; ``None`` when it is not there, or when
+    ``sidecar`` is not one."""
     p = Path(sidecar)
     if not is_sidecar(p):
         return None
-    geometry = p.parent / (p.name[:-len(SIDECAR_SUFFIX)] + PAIRED_SUFFIX)
+    geometry = p.with_name(paired_geometry_of(p.name))
     return geometry if geometry.is_file() else None
 
 

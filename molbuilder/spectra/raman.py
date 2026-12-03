@@ -4,8 +4,11 @@ optical calls' eps2 (`engines/vibration.md` § 5.11, part 10;
 file holds, `model/datafiles.md` § 9.4).
 
 MODULE  spectra.raman (L2; numpy, the optical calls' data file, the variable
-        record, the activity rule, and `vibration`'s Raman step -- its rules,
-        each mode's dQ and its words -- and a mode's largest move)
+        record, the activity rule, the one reading of a number
+        (`units`), a point's words (`runpoints`) and an optical call's
+        side (`siesta.vibration_phases`), and from `vibration` the Raman
+        step in words, the picked modes its rule could not take and a
+        mode's largest move)
 ROLE    :func:`raman_view` -- the one derivation: each frame's eps2, the spin
         channels summed, broadened to the width asked (:func:`spreader`),
         its real part by Kramers-Kronig at the laser and static
@@ -20,7 +23,8 @@ ROLE    :func:`raman_view` -- the one derivation: each frame's eps2, the spin
         :func:`raman_data_bytes` / :func:`read_raman_data` -- the view as
         ``<label>.raman.nc``, an export's (`model/datafiles.md` § 1)
 USED-BY the load door (`web/blueprints/spectra.py`), the export
-        (`spectra.export`), `postprocess`
+        (`spectra.export`), `postprocess`, the Methods paragraph's width
+        (`spectra.methods`)
 
 **Nothing derived is written into the calculation**: the result keeps a
 SIESTA mode's Raman activity null, and the view is served beside it.
@@ -50,14 +54,17 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 import numpy as np
 
 from ..constants import HC_EV_NM
-from ..units import UNIT_ON_A_PAGE
+from ..units import UNIT_ON_A_PAGE, finite_number
 from ..persist import FileRefused
-from ..runpoints import FAILED, NOT_DONE, NOT_RUN
+from ..runpoints import FAILED, NOT_DONE, NOT_ENDED, NOT_RUN
+from ..siesta.vibration_phases import SIDE_WORDS
 from .activity import (DEFAULT_ACTIVITY_SHARE,
                        CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU, FOUND_WORDS,
                        channel_cut, read_share, share_words, words_beside)
-from .results import OPTICAL_FINISHED, OPTICAL_PENDING, ROUTE_OPTICAL
-from ..vibration import (largest_move, modes_the_step_could_not_take,
+from .results import (OPTICAL_FINISHED, OPTICAL_PENDING, PHASE_COMPLETE,
+                      PHASE_NOT_REQUESTED, ROUTE_FINITE_DIFFERENCE,
+                      ROUTE_OPTICAL)
+from ..vibration import (modes_the_step_could_not_take, outermost_move_ang,
                          raman_step_words)
 
 #: The view's data file, written only by an export (`model/datafiles.md` § 1).
@@ -78,11 +85,6 @@ RECORD_ATTRS = ("direction", "spins", "derived_from")
 #: THE VERDICT'S WORD, the unit it says its cut in (`activity.cut_words`).
 ACTIVE_WORD = "Raman-active"
 UNIT_WORDS = UNIT_ON_A_PAGE["angstrom^4/amu"]
-
-#: A side with no result yet, in the run's words
-#: (`execution/runs-of-points.md` § 1.3) -- a mode's state beside
-#: ``finished`` and ``failed``.
-NOT_ENDED = "not ended"
 
 #: How far SIESTA spreads one transition, in its widths (`Src/optical.F`:
 #: ``wi = ediff - 20*smooth``) -- the kernel's reach here too.
@@ -105,7 +107,16 @@ WHAT = ("the Raman strengths of a SIESTA vibration's picked modes at a "
 
 class RamanError(ValueError):
     """The view cannot be derived -- the message names what the result or
-    the ask lacks, ready to surface verbatim."""
+    the ask lacks, ready to surface verbatim.  ``key`` names the value of
+    the ask it refuses, as an ask sends it -- ``laser_nm`` or
+    ``broaden_ev`` -- so the load route says which one it was and the page
+    puts that one back alone (`web/spectra.md` § 7); ``None`` for a refusal
+    of no one value: an ask refused whole, a result or a file the view
+    cannot read."""
+
+    def __init__(self, *args, key: Optional[str] = None):
+        super().__init__(*args)
+        self.key = key
 
 
 class RamanDataUnreadable(RamanError, FileRefused):
@@ -145,12 +156,13 @@ def spreader(energies: Sequence[float], run_ev: float, width_ev: float):
     spectrum -- the spectrum itself when the two widths are one, else its
     convolution with SIESTA's Gaussian of ``sqrt(width^2 - run^2)``.  A
     width below the run's is refused, naming the run's -- the narrowest
-    there is."""
+    there is -- the width asked said as given, so it never reads as the
+    run's own shown rounded."""
     if math.isclose(width_ev, run_ev, rel_tol=1e-9, abs_tol=1e-12):
         return lambda y: np.array(y, dtype=float)
     if width_ev < run_ev:
         raise RamanError(
-            f"a broadening of {width_ev:g} eV is narrower than the run's own, "
+            f"a broadening of {width_ev!r} eV is narrower than the run's own, "
             f"{width_words(run_ev)} eV (Optical.Broaden) -- the narrowest "
             f"there is")
     e = np.asarray(energies, dtype=float)
@@ -289,6 +301,9 @@ class RamanView:
     #: the direction's axis by name, ``""`` for any other
     #: (`spectra.infrared.direction_name`)
     direction_name: str
+    #: the direction in words -- its axis by name, else the unit vector --
+    #: the one way every view names it (`spectra.infrared.direction_words`)
+    direction_words: str
     delta_ang: float
     alpha_static_a3: Optional[float]
     alpha_laser_real_a3: Optional[float]
@@ -320,6 +335,11 @@ class RamanView:
     #: (`activity.ChannelCut.band`) -- what the chart's
     #: lane draws by
     band: Optional[Dict[str, Any]]
+    #: what the door that read the result says of what it read, a sentence
+    #: each -- the run a folder path was read as (`postprocess.raman_view`);
+    #: ``()`` for a result named by its file.  Not on the wire: the page
+    #: always names a run's own file.
+    said: Tuple[str, ...] = ()
 
     def to_wire(self) -> Dict[str, Any]:
         return {"laser_nm": self.laser_nm,
@@ -331,6 +351,7 @@ class RamanView:
                 "run_broaden_words": width_words(self.run_broaden_ev),
                 "direction": list(self.direction),
                 "direction_name": self.direction_name,
+                "direction_words": self.direction_words,
                 "delta_ang": self.delta_ang,
                 "alpha_static_a3": self.alpha_static_a3,
                 "alpha_laser_real_a3": self.alpha_laser_real_a3,
@@ -395,25 +416,52 @@ def has_optical_route(result) -> bool:
     return result.raman_route == ROUTE_OPTICAL and bool(result.optical)
 
 
+def _way_on_without_a_spectrum(result) -> str:
+    """WHAT A RESULT WITH NO SPECTRUM TO TAKE A LASER TO OFFERS INSTEAD, from
+    its own facts (`engines/vibration.md` § 5.11, part 10): a run whose
+    Compute Raman was off, that setting; a PySCF result its Raman
+    activities, stored with its modes at no laser; a result whose optical
+    calls are not cited, the run again; a SIESTA run whose *Raman for* kept
+    no mode, that choice; a run whose Raman is still to come, that."""
+    if result.phase_raman == PHASE_NOT_REQUESTED:
+        return ("Compute Raman was off, so the run computed no Raman -- turn "
+                "it on and run the vibration again")
+    if result.raman_route == ROUTE_FINITE_DIFFERENCE:
+        return ("its Raman activities, computed at no laser, are stored with "
+                "its modes (each mode's raman_activity_a4_amu, "
+                "engines/vibration-postprocessing.md § 2)")
+    if result.raman_route == ROUTE_OPTICAL:
+        return "its optical calls are not cited -- run the vibration again"
+    if result.phase_raman == PHASE_COMPLETE:
+        return ("its Raman for kept no mode, so the run made no optical call "
+                "-- pick modes in Raman for and run the vibration again")
+    return "the run has not computed its Raman yet"
+
+
 def require_optical_route(result, where: str = "") -> None:
-    """Refused unless :func:`has_optical_route`."""
+    """Refused unless :func:`has_optical_route` -- saying what the result
+    offers instead (:func:`_way_on_without_a_spectrum`)."""
     if not has_optical_route(result):
         from ..engine_table import engine
         raise RamanError(
             f"{where}this {engine(result.engine).words} result's Raman is "
             f"not {engine('siesta').words}'s optical route "
             f"({result.raman_route!r}): there is no spectrum to take a "
-            f"laser to")
+            f"laser to; {_way_on_without_a_spectrum(result)}")
 
 
-def _positive(key: str, value: Any, what: str) -> float:
-    """An asked number -- finite and positive -- or refused by name: the
-    one rule :func:`read_ask` and :func:`raman_view` apply."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)) \
-            or not math.isfinite(float(value)) or float(value) <= 0.0:
-        raise RamanError(f"{key} is {what}, a positive number -- not "
-                         f"{value!r}")
-    return float(value)
+def _positive(key: str, value: Any, what: str, *, spell=str) -> float:
+    """An asked number -- one finite real number, numpy's among them, by the
+    one reading of a number (`units.finite_number`), and positive -- or
+    refused by name, a truth value and a text among them: the one rule
+    :func:`read_ask` and :func:`raman_view` apply.  ``key`` the value's
+    name as an ask sends it, which the refusal carries (its ``key``);
+    ``spell`` how its words name it (:func:`read_ask`)."""
+    number = finite_number(value)
+    if number is None or number <= 0.0:
+        raise RamanError(f"{spell(key)} is {what}, a positive number -- not "
+                         f"{value!r}", key=key)
+    return number
 
 
 def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
@@ -477,9 +525,8 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
             def shown(side):
                 said = (sides.get(side) or {}).get("state")
                 return NOT_ENDED if said in (None, OPTICAL_PENDING) else said
-            states = {name: shown(s)
-                      for name, s, a in (("+δQ", 1, plus), ("−δQ", -1, minus))
-                      if a is None}
+            states = {SIDE_WORDS[s]: shown(s)
+                      for s, a in ((1, plus), (-1, minus)) if a is None}
             said = set(states.values())
             rows.append((m, None, None,
                          next((w for w in (FAILED, NOT_RUN, NOT_DONE)
@@ -499,7 +546,7 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
     # (`engines/vibration.md` § 6.6; the user, 2026-11-22).
     c = channel_cut(strengths, reals,
                     present_floor=CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU,
-                    share=share)
+                    activity_share=share)
     relative = c.relative(strengths)
     by_index = {int(md.index_1based): md for md in result.modes}
     step = dict(result.optical["step"])
@@ -512,17 +559,21 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
         strength_static_a4_amu=None if ds is None else ds * ds,
         strength_laser_a4_amu=None if dl is None else abs(dl) ** 2,
         relative=rel, state=st, why=why,
-        largest_move_ang=float(m["dq_amu12_ang"]) * largest_move(
+        # HOW FAR ITS FRAMES PUSH ITS MOST-MOVING ATOM -- the outermost
+        # move's one formula (`vibration.outermost_move_ang`) at +-dQ.
+        largest_move_ang=outermost_move_ang(
+            float(m["dq_amu12_ang"]),
             by_index[int(m["mode"])].eigenvector_canonical),
         raman_active=active)
         for (m, ds, dl, st, why), rel, active
         in zip(rows, relative, c.active))
-    from .infrared import direction_name
+    from .infrared import direction_name, direction_words
     direction = tuple(float(x) for x in result.optical["direction"])
     return RamanView(
         laser_nm=laser, photon_energy_ev=omega, broaden_ev=width,
         run_broaden_ev=run_ev, direction=direction,  # type: ignore[arg-type]
         direction_name=direction_name(direction),
+        direction_words=direction_words(direction),
         delta_ang=float(result.optical["displacement_ang"]),
         alpha_static_a3=None if eq is None else eq[0],
         alpha_laser_real_a3=None if eq is None else eq[1].real,
@@ -567,6 +618,7 @@ def optical_data_of(result_path, result) -> Path:
 def raman_view_of(result_path, *, laser_nm: float,
                   broaden_ev: Optional[float] = None,
                   activity_share: Optional[float] = None, result=None,
+                  result_bytes: Optional[bytes] = None,
                   optical_bytes: Optional[bytes] = None) -> RamanView:
     """The view of the result at ``result_path`` -- ``<label>.spectra.json``
     or its data file ``<label>.spectra.nc``, read through the result's own
@@ -574,10 +626,12 @@ def raman_view_of(result_path, *, laser_nm: float,
     calls' data file it cites (:func:`optical_data_of`): the data file read
     through its reader, or from ``optical_bytes`` where the caller holds
     them (an export, which copies what it read), and each file named with
-    its sha256; each mode's verdict at ``activity_share`` (:func:`raman_view`).
-    ``result`` is the result file already read, where the
-    caller holds it.  The one door the load door, the export and
-    `postprocess` ask."""
+    its sha256 -- of the bytes a caller holds, where it holds them; each
+    mode's verdict at ``activity_share`` (:func:`raman_view`).  ``result``
+    is the result file already read, where the caller holds it, and
+    ``result_bytes`` the bytes it was read from (an export, which copies
+    them).  Nothing else is read whole into memory (`model/datafiles.md`
+    § 4).  The one door the load door, the export and `postprocess` ask."""
     from ..persist import sha256_of, sha256_of_bytes
     from ..sidecars.spectra import read_vibration_result
     from .optical_data import read_optical_data
@@ -594,7 +648,9 @@ def raman_view_of(result_path, *, laser_nm: float,
                       laser_nm=laser_nm, broaden_ev=broaden_ev,
                       activity_share=activity_share,
                       derived_from=({"name": path.name,
-                                     "sha256": sha256_of(path)},
+                                     "sha256": (sha256_of(path)
+                                                if result_bytes is None else
+                                                sha256_of_bytes(result_bytes))},
                                     {"name": data.name, "sha256": data_sha}))
 
 
@@ -603,10 +659,10 @@ def read_ask(raw: Any, *, spell=str) -> Dict[str, Any]:
     ``{laser_nm, broaden_ev?}`` -- read by the rule :func:`raman_view`
     applies (:func:`_positive`): the laser a positive number of nm, the
     width a positive number of eV or absent (the run's own); any other key,
-    or a value of another kind, refused by name (:class:`RamanError`) -- a
-    value's name as the door's caller wrote it (``spell``: the export's
-    ``--laser-nm`` on the command line; ``str``, the name itself, by
-    default)."""
+    or a value of another kind, refused by name (:class:`RamanError`, the
+    refusal of one value naming it, its ``key``) -- a value's name as the
+    door's caller wrote it (``spell``: the export's ``--laser-nm`` on the
+    command line; ``str``, the name itself, by default)."""
     if not isinstance(raw, Mapping):
         raise RamanError(f"raman is an object {{laser_nm, broaden_ev?}}, not "
                          f"{raw!r}")
@@ -615,12 +671,14 @@ def read_ask(raw: Any, *, spell=str) -> Dict[str, Any]:
     if said:
         raise RamanError(f"raman: {said}")
     if raw.get("laser_nm") is None:
-        raise RamanError("raman asks laser_nm: the laser's wavelength in nm")
-    return {"laser_nm": _positive(spell("laser_nm"), raw["laser_nm"],
-                                  "the laser's wavelength in nm"),
+        raise RamanError("raman asks laser_nm: the laser's wavelength in nm",
+                         key="laser_nm")
+    return {"laser_nm": _positive("laser_nm", raw["laser_nm"],
+                                  "the laser's wavelength in nm",
+                                  spell=spell),
             "broaden_ev": (None if raw.get("broaden_ev") is None else
-                           _positive(spell("broaden_ev"), raw["broaden_ev"],
-                                     "the broadening in eV"))}
+                           _positive("broaden_ev", raw["broaden_ev"],
+                                     "the broadening in eV", spell=spell))}
 
 
 # --------------------------------------------------------------------- #
@@ -769,10 +827,12 @@ def _mode_vars():
             "rule (engines/vibration.md 6.6), the cut in /verdict; -1 for a "
             "mode with a side not done, and for every mode with no real "
             "mode's strength to judge by", dtype="i1", flag=True),
+        # THE STATES IN THEIR OWN WORDS -- the file's finished
+        # (`results.OPTICAL_FINISHED`), a point's (`runpoints`).
         Var("state", ("mode",), "state", "", "the mode's state",
-            "finished; or, a side not done, that side's state -- failed, "
-            "not run, not done or not ended -- its numbers then the fill",
-            dtype=str),
+            f"{OPTICAL_FINISHED}; or, a side not done, that side's state -- "
+            f"{FAILED}, {NOT_RUN}, {NOT_DONE} or {NOT_ENDED} -- its numbers "
+            f"then the fill", dtype=str),
         Var("why", ("mode",), "state", "", "why a value is missing",
             "the side not done and its state; empty when finished",
             dtype=str),
@@ -859,14 +919,15 @@ def raman_data_bytes(view: RamanView, *, label: str) -> Tuple[str, bytes]:
 
 def read_raman_data(path) -> Dict[str, Any]:
     """``<label>.raman.nc`` back as data -- its attributes, its numbers,
-    frame 0's alpha and each mode's row; a schema it does not read refused
-    by name, with the way back: the view exported again."""
+    frame 0's alpha and each mode's row, keyed as the view keys its modes
+    (``index_1based``, :class:`RamanMode`); an older version refused by
+    name, with the way back: the view exported again."""
     from ..ncdata import (checked, key_of, put_at_key, read_variables,
                           unflag, unjson_attr, unnumber_attr)
     from .optical_data import step_of
     with checked(path, schemas=READABLE_RAMAN_SCHEMAS,
                  error=RamanDataUnreadable,
-                 way="export the view again (jobset export)") as (ds, attrs):
+                 way="export the view again") as (ds, attrs):
         out: Dict[str, Any] = {
             "label": str(attrs.get("label", "")),
             **{k: unjson_attr(attrs[k]) for k in RECORD_ATTRS},
@@ -888,7 +949,7 @@ def read_raman_data(path) -> Dict[str, Any]:
         rows: List[Dict[str, Any]] = []
         for k in range(int(mv["mode"]["data"].shape[0])):
             rows.append({
-                "mode": int(mv["mode"]["data"][k]),
+                "index_1based": int(mv["mode"]["data"][k]),
                 **{key_of(v): unnumber_attr(mv[v.name]["data"][k])
                    for v in _mode_numbers()},
                 "raman_active": unflag(mv["raman_active"]["data"][k]),

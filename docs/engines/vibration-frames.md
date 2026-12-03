@@ -86,7 +86,11 @@ flowchart LR
 
 **The dependency runs one way.** The toolkit reads the vibration's result
 and writes a frame set; a calculation reads the frame set. Transport — its
-record, its data file, its composition — imports nothing of the toolkit.
+record, its data file, its composition — reads a set through the frame-set
+container (`frameset`, `frame_average`) and asks nothing of the toolkit but
+the one value of the weights' rule, the sum's tolerance, which the
+toolkit's statistics hold because they travel beside a job
+(`sampling.WEIGHT_SUM_TOLERANCE`); what a number is, it asks of `units`.
 **Of a structure it cites, transport reads what it reads of every structure**
 — its atoms, labels and box, frame 0's `info.calculation` (the settings it
 takes its own from, required) and a relaxation record of its geometry
@@ -125,8 +129,9 @@ reader; beside them `frame_rows`, `weights_for_set`, `reaveraged` and
 `oscillator`, `sampling` (§ 9). What `reaveraged` joins, and what it
 answers, is § 7.
 
-**What `v` knows.** `v = vibration(path)` takes the vibration run's folder
-or either result file — its JSON or its `.nc`, one answer. **What a
+**What `v` knows.** `v = vibration(path)` takes a folder of the vibration
+calculation — its run's, or another read as the run it names (below) — or
+either result file — its JSON or its `.nc`, one answer. **What a
 `Vibration` holds of the result** — its modes and each mode's stored values,
 what every mode shares (the free atoms, every atom's mass, element and
 position, the record's temperature, the modes' temperatures), the force
@@ -140,7 +145,8 @@ read:
 | attribute | what | filled by |
 |---|---|---|
 | `v.read_path` | the path read, as given | the read |
-| `v.run` | the vibration run's folder; `None` where a result file was read | a run's folder read |
+| `v.run` | the vibration run's folder — the run the folder read names; `None` where a result file was read | a folder read |
+| `v.said` | which run was read, one sentence, where the folder named is not that run's own — *read CO2/01_freq/run-0, the stage's newest run*; `()` else | a folder read |
 | `v.result_sha256` | **the result JSON's sha256** — the `.nc` states it as `json_sha256`, so it is the same whichever file was read: the set's provenance row (§ 5) | the read, either file |
 | `v.relaxation_calculation` | **the settings of the relaxation frame 0's geometry came from** — frame 0's `info.calculation`, which a transport citation takes its own settings from ([`engines/transport.md`](?doc=engines/transport.md) § 3.1, § 2a.7): where the vibration's own run relaxed it, its `relax` call's settings ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 1); where the structure was stated already relaxed, the record that structure states (its `info.calculation`, written when it was saved from its optimization); `None` where there is none | a run's folder read |
 | `v.relaxation_said` | why `v.relaxation_calculation` is `None`, in the words a set written of it says | a run's folder read |
@@ -151,17 +157,101 @@ k-grid and 300 Ry and its relaxation at 5×5×1 and 400 Ry, and a transport
 calculation citing a set stamped with the vibration's settings took the
 cheaper ones.
 
-**Which paths it reads.** A run's folder is read with its run: the result,
-the JSON's sha256, the structure and frame 0's relaxation record. A result
-file — either of its two — is read alone, with the JSON's sha256. A path
-that is neither is refused, naming both forms it reads: not there
-(`SpectraJsonNotFoundError`, a `FileNotFoundError`), a file of another
-name (`SpectraJsonError`), a folder that holds no run's result
-(`FrameSetError`). What the result's reader refuses — a result of an older
-schema among it ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.1)
-— is passed on. The `frameset from-mode` command and *Write frame set…*
-read the run's folder, and `read_frame_set` reopens a set's vibration from
-it (§ 5).
+**Which paths it reads** *(the user, 2026-12-02: "read that run, and say
+which" — "it has to be explicit. I don't like implicit operations")*. A
+folder of a vibration calculation is read as **the run it names**, by the
+export's one rule ([`engines/vibration.md`](?doc=engines/vibration.md)
+§ 5.11, part 10, *the run the path names*), with its run: the result, the
+JSON's sha256, the structure and frame 0's relaxation record.
+
+| the folder named | the run read | said |
+|---|---|---|
+| a run's own folder, `01_freq/run-0` — a run, or a run of points' root | that run | nothing |
+| a folder inside a run — a call's, `run-0/fc`; a point's | that run | *read CO2/01_freq/run-0, the run CO2/01_freq/run-0/fc lies in* |
+| a stage's folder, `01_freq`, or one in it outside its runs | the stage's newest run | *read CO2/01_freq/run-0, the stage's newest run* |
+| the calculation's folder | its one stage's newest run | *read CO2/01_freq/run-0, the newest run of CO2's one stage* |
+
+**Every door says which run it read** where it is not the folder named,
+in the answer the person reads: `vibration` in `v.said`, the views
+(`raman_view`, `infrared_view`) first in their `said`, the frame-set doors
+— `frameset from-mode` and *Write frame set…* — first among the notes they
+print, and the export in its `said`
+([`model/datafiles.md`](?doc=model/datafiles.md) § 5a). One rule answers
+them all: `vibration_frames.result_file_of(path)` → `NamedResult(path, run,
+said)` — the result file, the run's folder, the sentence — which the
+vibration doors and the export (`spectra.export.result_path`) ask; the
+export, handed a file, asks it of the folder the file lies in
+([`model/datafiles.md`](?doc=model/datafiles.md) § 5a), where the vibration
+doors read a file as a result file or refuse it. **What the run read then
+refuses says which run it was, first** *(the user, 2026-12-02: a refusal
+after the resolution names the run too)*: every read a door makes of the
+run it resolved, in the same call, is held by
+`NamedResult.refusals_name_the_run()`, so what that call then refuses — a
+file the run lacks or a result of an older schema (`vibration` itself), a
+laser or a direction that is none (the views), a mode the result does not
+hold (the frame-set doors), a laser for a result with no spectrum to take
+it to (the export) — is refused with the sentence first,
+*read CO2/01_freq/run-0, the stage's newest run: the result has no mode 99:
+its modes are numbered 1 to 4*; the same refusal, of the same kind, with
+nothing before it where the run's own folder or a result file was named.
+A `Vibration` is answered once its run is read, so a later call on it —
+`vibration("methanol/01_freq").mode(99)`, the stage's folder read — refuses
+in its own words, *the result has no mode 99: its modes are numbered 1 to
+12*, the run read said already in `v.said`.
+`postprocess.outermost_move` answers a bare number, which cannot say which
+run it read, so it takes a run's own folder or a result file alone: a
+vibration read from another folder of the calculation is refused by name
+by the toolkit's door (`outermost_move_of`, § 4), naming the run's folder
+to give, and that `vibration(path).said` says which run a folder names (*…
+is not a run's own folder, and outermost_move answers a number, which
+cannot say which run it read -- name the run's folder, …/CO2/01_freq/run-0,
+or its result file; vibration(path).said says which run a folder names*).
+The sentence of a run that holds no result is
+`vibration_frames.no_result_words(calc, run, state, detail)` — the
+calculation as its verb opened it, the run's folder, and the state and its
+words the one door for a run's state answered its caller
+(`continuation.stage_run_state`), never read again — which the displacement
+sweep's record says too
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9). A run is
+named one way in every sentence: the calculation's folder's name and the
+path below it, as the ledger spells it (`CO2/01_freq/run-0`). The run's
+folder a `Vibration` and a `NamedResult` hold (`run`) is the folder itself,
+a path; a Raman view's `run` is another fact — the run its optical calls
+record they were computed in, as that file states it, which its export
+writes (`computed_in`).
+
+A result file — either of its two — is read alone, with the JSON's sha256.
+**Refused by name** (`FrameSetError` for a folder): a folder no run of ours
+lies in, or a path that is neither, naming both forms it reads — not there
+(`SpectraJsonNotFoundError`, a `FileNotFoundError`), a file of another name
+(`SpectraJsonError`); at the run door, which reads a folder alone, a file —
+naming the folder of the run it lies in — or nothing there; a calculation
+of another kind, named as a sentence names it (*methopt is an
+optimization, not a vibration*); a displacement sweep's own folder, its
+several stages each holding a result, by the sweep's one rule
+(`displacement_sweep.why_no_sweep`) — name a stage's folder or a run's
+(`SeveralResultsRefused`, whose `fact` the export says with its own way
+on); a folder of a stage the description no longer holds, outside its
+runs — name the folder of a run in it (*CO2/01_freq is a folder of the
+stage freq, which CO2's description no longer holds -- name the folder of
+a run in it*), each run's own folder in it still read; a stage with no
+run yet (*H2/01_freq has no run yet: there is no result to read*); and
+**a run that holds no result, named, with its state** as the status door
+reads it (`continuation.stage_run_state`) — not ended: *CO2/01_freq/run-1
+holds no vibration result yet (CO2.spectra.json): its state is pending
+(opened by a launch whose send was refused -- not launched; its next launch
+fills it anew) -- its finish writes it*; ended: *… holds no vibration
+result (CO2.spectra.json): its state is failed (…) -- it ended without
+one; the run's session log says why*; a state that cannot be read — its
+launch record does not read (`unreadable`), or its calculation does not
+open — *… holds no vibration result (CO2.spectra.json), and its state
+cannot be read: …*, never called ended — never another run's result read
+in its place. What the result's reader refuses — a result of an older
+schema among it ([`engines/vibration.md`](?doc=engines/vibration.md)
+§ 6.1) — is passed on, the run said first.
+The `frameset from-mode` command and *Write frame set…* read a folder so,
+and `read_frame_set` reopens a set's vibration from the run its
+`vibration_run` row names (§ 5).
 
 **What a set says of its provenance**, said and never refused:
 
@@ -212,7 +302,7 @@ scale (§ 5).
 | `distribution` (`dist`) | beside a job too | one coordinate's distribution (§ 9.1 module 3) |
 | `sampling` | beside a job too | keyed random streams; a mean and its error (§ 9.1 module 4) |
 | `vibration` | beside a job, in both vibration bundles, and on the host | the molecule: its modes, a state bound to a mode, the motion and its snapshots, the frames, the bond check |
-| `vibration_frames` | on the host only | frame sets: the one writer and reader, the rows' vocabulary, a run's folder read as a vibration, what the command line and the page share |
+| `vibration_frames` | on the host only | frame sets: the one writer and reader, the rows' vocabulary, a folder of a vibration calculation read as the run it names and as its vibration, what the command line and the page share |
 
 All six are import layer L2 ([`README.md`](?doc=README.md), *layer*).
 
@@ -224,14 +314,18 @@ beside a job, and only those its `TRAVELS_WITH` lists:
 
 - the constants (`constants`) and the four generic modules above;
 - `spectra.selection`, the frequency-window rule molbuilder's per-mode steps
-  choose by (beside a job the file `mode_selection.py`);
+  choose by, and the one wording of a window (beside a job the file
+  `mode_selection.py`);
 - `spectra.normal_modes`, which `with_masses` diagonalises with;
-- `spectra.activity`, whose share words the Raman step's wording uses.
+- `spectra.activity`, whose share words the Raman step's wording uses;
+- `structure`, the one spelling of a frame and of an atom in a message;
+- `units`, the units table's spelling of a unit on a page and what a
+  number is (§ 9.1, *Four facts*).
 
-On the host alone it asks `chemistry`'s mass words and `structure`'s atom
-spelling, for `mass_source`. Of the generic modules, `oscillator` imports
-the constants, and `oscillator_state`, `distribution` and `sampling` each
-import `oscillator`, nothing else of molbuilder.
+On the host alone it asks `chemistry`'s mass words, for `mass_source`. Of
+the generic modules, `oscillator` imports the constants and `units`,
+`oscillator_state` and `distribution` each import `oscillator` and `units`,
+and `sampling` `units` alone — nothing else of molbuilder.
 
 **`vibration` holds** the molecule, built on the generic tools:
 
@@ -258,27 +352,50 @@ are read by `vibration`, by the result's writers (`spectra.derived`,
 (`web.blueprints.spectra`) and by `vibration_frames`, and handed to a
 person's script as `postprocess.oscillator`.
 
-**`vibration_frames` holds** what needs the host — it imports `vibration`,
-the generic tools, the structure, `frameset`, the result's reader and the
-run reader (`runs`), never transport, and imports with the notebook env's
-packages (`molbuilder-jupyternb`, numpy beside molbuilder's own modules), so
-the example notebook runs it there ([`web/jupyter.md`](?doc=web/jupyter.md)
-§ 7):
+**`vibration_frames` holds** what needs the host. Its imports point down
+alone, never into transport: `vibration` and the generic tools, the
+result's own `spectra.derived` and `spectra.normal_modes` (the check on
+read's rule of two frequencies), the structure, its pair and its codec,
+`frameset`, the units table, the result's reader (`sidecars.spectra`), and
+for the run a folder names the run door (`runs`), the layout's doors
+(`identity`, `jobset.naming`, `jobset.rung`, `jobset.materialize`,
+`jobset.ledger`'s spelling of a folder), the one door for a run's state
+(`jobset.continuation`, `calculation`), the kinds' words (`kind_table`),
+the displacement sweep's one rule (`spectra.displacement_sweep`), the
+projects tree and the SIESTA calls' names (`siesta.vibration_phases`). It
+sits on no floor of
+[`execution/architecture.md`](?doc=execution/architecture.md) § 2.1: its
+callers are the surfaces, `postprocess`, the export (floor 6), which asks
+its one rule of the run a path names and holds its reads in the which-run
+sentence (`NamedResult.refusals_name_the_run`), the displacement sweep's
+record (`spectra.displacement_sweep`, the sentence of a run that holds no
+result, `no_result_words`) and the tool that carries the example runs
+(`tools/make_example_runs.py`, the run a calculation's folder names). It imports with the notebook
+env's packages (`molbuilder-jupyternb`, numpy beside molbuilder's own
+modules), so the example notebook runs it there
+([`web/jupyter.md`](?doc=web/jupyter.md) § 7):
 
 - the rows' vocabulary (`ROWS`, § 5.1), and a set's `assumptions` row
   (`assumptions_of_a_mode` for a mode's own set; a snapshot set's beside it);
-- a run's folder read as a `Vibration`, `vibration_of_run(run_folder)`: the
+- the result a path names and which run was read, `result_file_of(path)` →
+  `NamedResult(path, run, said)` — a folder of a vibration calculation the
+  result of the run it names, a result file itself (*Which paths it reads*,
+  above) — the one rule `vibration_of`, `vibration_of_run`,
+  `postprocess.raman_view`, `postprocess.infrared_view` and the export ask,
+  refusing a path that is neither by naming both forms (`TWO_FORMS`), a
+  displacement sweep's folder by `SeveralResultsRefused`; each read after
+  it held by `NamedResult.refusals_name_the_run()`, the which-run sentence
+  first in what it refuses; a run that holds no result in
+  `no_result_words(calc, run, state, detail)`'s sentence;
+- a folder read as its run's `Vibration`, `vibration_of_run(folder)`: the
   run's result through the result's reader, the run, the JSON's sha256
   (`sidecars.spectra.result_sha256_of`), the structure and frame 0's
-  relaxation record (`runs.view_of`, `parse.contract.contract_of`),
-  refusing by name (`FrameSetError`, naming the run's folder) what is no
-  run of ours and a run with no result;
+  relaxation record (`runs.view_of`, `parse.contract.contract_of`), and
+  `said`, refusing by name (`FrameSetError`, the way on naming the run's
+  folder) what `result_file_of` refuses;
 - either form read as a `Vibration`, `vibration_of(path)`, which
-  `postprocess.vibration` hands on, by the one rule of which form a path
-  is, `result_file_of(path)` — a run's folder its result, a result file
-  itself — which `postprocess.raman_view` and `postprocess.infrared_view`
-  ask too, refusing a path that is neither by naming both forms
-  (`TWO_FORMS`); `vibration` itself never reads a run's folder;
+  `postprocess.vibration` hands on; `vibration` itself never reads a run's
+  folder;
 - the one frame-set writer and its reader (`write_frame_set` → `Written`,
   `read_frame_set` → `Frames`, `Snapshots` or `FrameSet`, each carrying the
   set's rows as written, `rows`; § 5);
@@ -371,7 +488,11 @@ placed elsewhere (§ 7).
    generic tools' own;
 3. its draws are keyed by the mode's number (§ 3.3).
 
-**Refused by name**: an imaginary mode, which has no oscillator; anything but
+**Refused by name**: a mode of no positive frequency — an imaginary one, or
+one at 0 cm⁻¹, which is no imaginary mode ([`engines/vibration.md`](?doc=engines/vibration.md)
+§ 6.11, part 2) — which has no oscillator, named at its frequency, *mode 1,
+at -120 cm⁻¹, has no positive frequency (imaginary, or zero): it has no
+harmonic state*; anything but
 a chain or a distribution; what placing a chain refuses (§ 9.1).
 
 | `d.` | answers |
@@ -482,18 +603,18 @@ own:
 ("the temperature is the record's, 300 K",)
 >>> chosen = v.mode_selection().window(500.0, None).drop([12])   # the torsion below 500 cm⁻¹ out, the O–H stretch dropped
 >>> chosen
-ModeSelection(modes 2, 3, 4, 5, 6, 7, 8, 9, 10 and 11: every real mode; 500 cm-1 and up; mode 12 dropped)
+ModeSelection(modes 2, 3, 4, 5, 6, 7, 8, 9, 10 and 11: every real mode; from 500 cm⁻¹ up; mode 12 dropped)
 >>> motion = v.motion(warm, modes=chosen).with_mode(3, warm.add_quantum())   # the C–O stretch set apart: one photon
 >>> sorted(motion.distributions)                  # {mode number: its ModeDistribution}
 [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 >>> motion.said
-('the modes chosen: every real mode; 500 cm-1 and up; mode 12 dropped',)
+('the modes chosen: every real mode; from 500 cm⁻¹ up; mode 12 dropped',)
 >>> motion.set_apart_modes
 'mode 3: thermal at 300 K (0.00495 mean quanta); one quantum added'
 >>> v.motion(warm, modes=v.mode_selection().only([1]).window(500.0, None))
 Traceback (most recent call last):
   ...
-ValueError: the mode selection holds no mode -- nothing would move: every real mode; only mode 1; 500 cm-1 and up
+ValueError: the mode selection holds no mode -- nothing would move: every real mode; only mode 1; from 500 cm⁻¹ up
 ```
 
 `modes=` takes mode numbers too — `v.motion(warm, modes=[2, 3, 4])`.
@@ -511,7 +632,11 @@ order written:
 
 - `window(low_cm1, high_cm1)` keeps the modes whose frequency is inside the
   window, either end `None` for open — the rule molbuilder's per-mode steps
-  choose by (`spectra.selection`; an imaginary mode's frequency negative);
+  choose by (`spectra.selection`; an imaginary mode's frequency negative),
+  said in the one wording of a window the Methods paragraph and the PySCF
+  deck use too (`spectra.selection.frequency_range_words`: *from 500 cm⁻¹
+  up*, *up to 2000 cm⁻¹*, *from 500 to 2000 cm⁻¹*; an open window *every
+  frequency*);
 - `only([...])` keeps, of the modes the steps before left, only those
   listed;
 - `add([...])` and `drop([...])` put modes in and take them out;
@@ -560,7 +685,7 @@ electrodes' own vibrations are not among them.
 **`motion.said`**, shown in its repr, summary sentences:
 
 - how the modes were chosen, where a selection chose them — its steps in
-  order (*every real mode; 500 cm-1 and up; mode 12 dropped*);
+  order (*every real mode; from 500 cm⁻¹ up; mode 12 dropped*);
 - the modes left out as imaginary — those still out of the motion, so a mode
   added later at a measured frequency (`with_mode(k, d)`) is no longer said
   left out;
@@ -606,10 +731,10 @@ array([ 2,  3,  4,  5,  6,  7,  8,  9, 10, 11])
 >>> snaps.weights[:3]                             # frame 0 at weight 0, then 1/64 each
 array([0.    , 0.0156, 0.0156])
 >>> snaps.max_atom_displacement_ang[:3], snaps.max_atom_mode_index_1based[:3]
-(array([0.    , 0.1596, 0.1596]), array([0, 6, 6]))
+(array([0.    , 0.1603, 0.1603]), array([0, 6, 6]))
 >>> for line in snaps.said: print(line)
-the largest single-atom move is 0.3355 Å, frame 14 of 65, mode 4 moving it most; each mode's spread (amu^1/2·Å): mode 2 0.126, mode 3 0.214, mode 4 0.12, mode 5 0.111, mode 6 0.107, mode 7 0.107, mode 8 0.106, mode 9 0.0754, mode 10 0.0748, mode 11 0.0737
-the straight-line move of the snapshots' modes stretches C–H (atom indices 0 (C), 4 (H)) by 0.0541 Å beyond its first-order change at frame 14 of 65, 0.69 times that bond's zero-point width (0.0779 Å)
+the largest single-atom move is 0.3091 Å, frame 24 of 65, mode 6 moving it most; each mode's spread (amu½·Å): mode 2 0.126, mode 3 0.214, mode 4 0.12, mode 5 0.111, mode 6 0.107, mode 7 0.107, mode 8 0.106, mode 9 0.0754, mode 10 0.0748, mode 11 0.0737
+the straight-line move of the snapshots' modes stretches O–H (atom indices 1 (O), 5 (H)) by 0.0456 Å beyond its first-order change at frame 14 of 65, 0.67 times that bond's zero-point width (0.0682 Å)
 >>> motion.sample(64, seed=20261123, antithetic=True, start=3)
 Traceback (most recent call last):
   ...
@@ -665,9 +790,10 @@ repr):
 **A snapshot set's bond line is its farthest snapshot.** The line names the
 one snapshot and bond whose straight-line stretch is the largest against its
 width, so it speaks for the set's tail, not its typical frame — and a larger
-set reaches further into the tail, so the line grows with $N$ while the
-typical snapshot stays where it was. How much it grows, with the torsion
-among the modes and without it, is
+set reaches further into the tail, so the line grows with $N$ — or holds,
+a larger set of one seed beginning with the smaller's snapshots (`start`,
+above) — while the typical snapshot stays where it was. How much it grows,
+with the torsion among the modes and without it, is
 [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
 § 2b.6. What to make of it is the person's: the arrays —
 `snaps.bond_stretches.straight_line_stretch_ang` over
@@ -735,11 +861,11 @@ three frames at 300 K:
 >>> f.max_atom_displacement_ang
 array([0.    , 0.0575, 0.0575])
 >>> for line in f.said: print(line)
-the outermost frames move an atom by at most 0.0575 Å (frame 2 of 3, q = +0.2147 amu^1/2·Å)
-the straight-line move of mode 3 stretches C–H (atom indices 0 (C), 2 (H)) by 0.0015 Å beyond its first-order change at frame 2 of 3, 0.02 times that bond's zero-point width (0.0765 Å)
+the outermost frames move an atom by at most 0.0575 Å (frame 2 of 3, q = +0.2147 amu½·Å)
+the straight-line move of mode 3 stretches C–H (atom indices 0 (C), 2 (H)) by 0.0015 Å beyond its first-order change at frame 3 of 3, 0.02 times that bond's zero-point width (0.0765 Å)
 >>> from molbuilder.postprocess import outermost_move
 >>> outermost_move(run_folder, mode=3, chain_or_distribution=warm)        # before any set is written
-0.0574590967554032
+0.057459096687910396
 >>> round(outermost_move(run_folder, mode=3, chain_or_distribution=warm.add_quantum(), nodes=5), 4)
 0.1087
 ```
@@ -772,14 +898,24 @@ against a bond length.
   $q_{\mathrm{out}}$ the outermost frame's coordinate in the mode's state's
   own rule — $q_{\mathrm{out}} = \sqrt3\,\sigma$ for three frames of a
   thermal state — and $\max_A\lvert\mathbf L_A\rvert$ the mode's largest
-  atom row. `d.outermost_move(nodes=3)` computes it. Above, the C–O
-  stretch's $q_{\mathrm{out}} = 0.2147$ amu½·Å moves its most-moving atom
-  0.0575 Å.
+  atom row. Its one home is `vibration.outermost_move_ang(q, mode_rows)`
+  — the largest $\lvert q\rvert$ of the coordinates given, either side,
+  times the mode's largest row — which `d.outermost_move(nodes=3)` asks at
+  the state's own rule, the probe at its nodes
+  ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4) and
+  the PySCF script as it probes; the atom that row is,
+  `vibration.most_moving_atom(mode_rows)`. Above, the C–O stretch's
+  $q_{\mathrm{out}} = 0.2147$ amu½·Å moves its most-moving atom 0.0575 Å,
+  and the frames say it: `f.outermost_words`, *the outermost frames move
+  an atom by at most 0.0575 Å (frame 2 of 3, q = +0.2147 amu½·Å)*, first
+  in `f.said`.
 - `postprocess.outermost_move(path, *, mode, chain_or_distribution,
   nodes=None)` gives it before a set is written, the mode by its number, the
-  path a run's folder or either result file; it asks
+  path a run's own folder or either result file; it asks
   `vibration_frames.outermost_move_of(v, mode, chain_or_distribution, *,
-  nodes=None)` — an imaginary mode's `None`, a refusal `FrameSetError`. One
+  nodes=None)` — an imaginary mode's `None`, a refusal `FrameSetError`,
+  among them a vibration read from a folder that is not its run's own
+  (`v.said` says one): a bare number cannot say which run it read (§ 1). One
   photon on the C–O stretch at five nodes reaches 0.1087 Å.
 - the set's `max_displacement_ang` row is the same number.
 
@@ -945,7 +1081,11 @@ probe's nodes are made or shown:
 | the writer, `write_frame_set(path, frames)` | a recipe's frames' check | `Written.said`: the sentence where it exceeds; a person's own frames, no mode coordinate to split by, carry none |
 | what a state means for a mode before its set is written, `readout(m, chain)` | the outermost frames of each offered rule | `straight_line_stretch`, the line for each frame count, shown under the page's dialog (§ 6) |
 | the `frameset from-mode` command, *Write frame set…* | the set written | the line printed, and the sentence as a note where it exceeds (§ 6) |
-| the spectrum tab's load answer (`POST /api/spectra/load`) | each mode's `bond_stretches` and `results.bonds` ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.10 ①) | — numbers |
+
+The bonds' own numbers — each bond, its length and width, each mode's
+change per unit $Q$ — are a script's (`v.bonds`,
+`v.bond_zero_point_widths_ang`, `m.bond_change_per_q_per_amu12`); the
+spectrum tab's load serves the readout's line and the probe's, not them.
 
 The check is said when a set is made — by these holders, the writer's notes,
 the command line's and the page's lines — and stored nowhere: a set's rows
@@ -980,17 +1120,17 @@ each — the session of § 2:
 array([0.0466, 0.0765, 0.0779, 0.0779, 0.0682])
 >>> f = v.mode(1).bind(warm).frames(3)
 >>> bs = f.bond_stretches
->>> bs.largest                                    # (frame, bond) from 0: frame 3 of 3, O–H
-(2, 4)
->>> bs.straight_line_stretch_ang[2], bs.first_order_ang[2]       # frame 3 of 3, q = −0.4725
-(array([0.0003, 0.0079, 0.006 , 0.006 , 0.0929]), array([-0.    , -0.    , -0.0019,  0.0019, -0.    ]))
+>>> bs.largest                                    # (frame, bond) from 0: frame 2 of 3, O–H
+(1, 4)
+>>> bs.straight_line_stretch_ang[2], bs.first_order_ang[2]       # frame 3 of 3, q = −0.4725, its mirror: O–H alike
+(array([0.0003, 0.0079, 0.006 , 0.006 , 0.0929]), array([ 0.    ,  0.    ,  0.0019, -0.0019,  0.    ]))
 >>> print(bs.said[0])
-the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 3 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there
+the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there
 >>> v.mode(3).bond_change_per_q_per_amu12         # the C–O stretch: each bond's change per unit Q
-array([ 0.3352, -0.0044, -0.0118, -0.0118,  0.0084])
+array([-0.3352,  0.0044,  0.0118,  0.0118, -0.0084])
 >>> v.mode(3).bond_stretches([0.2147, -0.2147]).first_order_ang
-array([[ 0.072 , -0.001 , -0.0025, -0.0025,  0.0018],
-       [-0.072 ,  0.001 ,  0.0025,  0.0025, -0.0018]])
+array([[-0.072 ,  0.001 ,  0.0025,  0.0025, -0.0018],
+       [ 0.072 , -0.001 , -0.0025, -0.0025,  0.0018]])
 >>> v.mode(3).bind(warm).frames(3).bond_stretches.said
 ()
 ```
@@ -1000,8 +1140,9 @@ width — said; the C–O stretch's change of C–O is all first order — its l
 stated, nothing said. What the numbers mean, and how they grow with the
 frames and the temperature, is
 [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
-§ 2b.6. A mode's sign is the eigensolver's: the run's mode 3 lengthens C–O
-for $Q > 0$.
+§ 2b.6. A mode's sign is the eigensolver's
+([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6): the
+run's mode 3 shortens C–O for $Q > 0$.
 
 ---
 
@@ -1049,16 +1190,23 @@ flowchart LR
 - a pair already at the path — asked before anything is read: a
   calculation citing a pair is pinned to it, so a pair is never written
   over;
-- a person's frame row — in `frame_rows` or `frame0_rows` — named like one
-  of the writer's own (`weight`, `displacement_ang`,
-  `max_atom_displacement_ang`), or a person's structure row named like the
-  provenance rows (`vibration_run`, `vibration_result_sha256`,
-  `mass_source`, `frequency_scale`);
+- a name the structure's codec does not write — molbuilder writes a pair as
+  a `.xyz` with its sidecar; a `.pdb` is read, never written — the way on
+  the name it writes (`StructureCodec.refused_name`: *Name it set.xyz.*,
+  the pair's `.xyz` where its sidecar's name, `set.molstruct.json`, was
+  given);
+- a person's row — in `rows`, `frame_rows` or `frame0_rows` — named like
+  one of the rows the writer writes itself: each frame's `weight` and
+  measured moves (`displacement_ang`, `max_atom_displacement_ang`) and the
+  provenance (`vibration_run`, `vibration_result_sha256`, `mass_source`,
+  `frequency_scale`) — the names read off the writer's own builders, and
+  asked before the structure's own checks of a row;
 - a recipe's frames whose mode's state records nothing to bind again — a
   distribution of a person's own class, which can be drawn from and placed
   but not read back (§ 9.1's `to_record`);
-- a person's frames given without their vibration or their weights, or with
-  weights or frame rows not one per frame;
+- a person's frames given without their vibration or their weights, or not
+  shaped `(frames, atoms, 3)` over the vibration's atoms, or with weights
+  or frame rows not one per frame;
 - weights that are not every one a finite number or do not sum to 1 within
   the container's tolerance (the weights' rule,
   [`model/structure.md`](?doc=model/structure.md) § 2.2f, asked of the rows
@@ -1081,6 +1229,10 @@ its positions and weights, leaving out the writer's own rows:
   again);
 - a person's set read back, a `FrameSet`.
 
+A snapshot set read back and written again keeps the `rng` row it was
+written with (§ 5.1) — the generator and numpy that drew its frames, never
+the numpy of the process writing it again.
+
 A vibration read from its result file writes a set with no `vibration_run`,
 said (§ 1).
 
@@ -1098,7 +1250,7 @@ relaxed geometry first are the file's frames 1 … after the prepended one.
 |---|---|
 | **frame 0, the set's reference** ([`model/structure.md`](?doc=model/structure.md) § 2.2f) | the relaxed geometry — this rule's one home (below) |
 | **a prepended frame 0's rows** | for a recipe, every frame row its other frames state, at its value there: `q_amu12_ang` 0 (a mode's own set's; a snapshot set's per-mode coordinates are `info.sampling`'s, frame 0's all zero), `node_sigma` 0, `displacement_ang` 0, `max_atom_displacement_ang` 0, `weight` 0; for a person's frames, the writer's own measured rows computed there, `weight` 0, and the person's `frame0_rows` — a person's frame row absent at frame 0 said |
-| **each frame's `weight`**, the one row a calculation reads | as given, every frame's a finite number and their sum 1 within the container's tolerance ([`model/structure.md`](?doc=model/structure.md) § 2.2f) — a recipe's always (a rule's weights sum to 1, a snapshot's are $1/N$, a prepended frame 0's 0), a person's refused by name otherwise |
+| **each frame's `weight`**, the one row a calculation reads | as given, every frame's a finite number and their sum 1 within the container's tolerance ([`model/structure.md`](?doc=model/structure.md) § 2.2f) — a recipe's always (a rule's weights sum to 1, a snapshot's are $1/N$, a prepended frame 0's 0), a person's refused by name otherwise: each weight read by the one rule of a number (`units.finite_number`, § 9.1, *Four facts* — a truth value, a text, NaN or an infinity no weight), the first that is none named by its place and said in its own words (numpy's NaN as *nan*), *weight 2 of those given is True, no finite number: the weights given are each frame's share of the average -- …*, before anything is built |
 | **each frame's measured rows**, for every set | `displacement_ang`, `max_atom_displacement_ang` — computed from the coordinates alone |
 | the provenance, as rows | `vibration_run`, `vibration_result_sha256` (the JSON's, § 1), `mass_source` (the vibration's, `v.mass_source`), `frequency_scale` where one was applied |
 | **the maker's assumptions**, one row | `assumptions` (below) |
@@ -1120,7 +1272,10 @@ relaxed geometry first are the file's frames 1 … after the prepended one.
   relaxed geometry written there exactly, as
   `v.displaced({})` or a node at $Q = 0$ gives it (§ 4: every rule's middle
   node is 0 exactly); a first frame farther off is no frame 0 and gets it
-  prepended at weight 0.
+  prepended at weight 0. Rows given for a prepended frame 0
+  (`frame0_rows`) where the first frame is frame 0 itself have no frame to
+  land on: they are not written, said — its rows are the first frame's, in
+  `frame_rows`.
 
 Exact in memory; the file holds every position to $10^{-6}$ Å, as every
 pair does.
@@ -1197,7 +1352,11 @@ three kinds:
   rows are not read as a state. A set is a `Frames` only where it states the toolkit's own rule
   (§ 4) — `sampling_rule` `gauss-hermite` or `gauss` and `sampling_nodes`,
   its degree $2m - 1$ — its mode's number, frequency and zero-point
-  amplitude, and every frame's coordinate;
+  amplitude, and every frame's coordinate, each count as its writer writes
+  one: `sampling_nodes` and `mode_index_1based` whole numbers, integers of
+  1 or more by the one rule of a count (`units.whole_number`) — a `3.0`, a
+  `2.5` or a truth value makes it a person's set, read as written and said,
+  never truncated to another mode's set;
 - **a `Snapshots`** — a sampled set, from its `info.sampling`, each mode's
   recorded state bound again. A snapshot set an older molbuilder wrote,
   its motion recorded with no `background`, is refused by name, not read;
@@ -1219,16 +1378,16 @@ frame's, the weights), which `weights_for_set` takes (§ 7); `rows` is
 item $i$ is frame $i$, `[0]` the relaxed geometry. Every sentence molbuilder
 prints — a set's `said`, the command line's lines, the page — counts them
 from 1, as *frame k of n* (as [`model/structure.md`](?doc=model/structure.md)
-§ 2.2e names a frame to a person). So the *frame 14 of 65* in § 3.3's first
-line is `snaps.positions_ang[13]` — and in that mirrored set
-`snaps.positions_ang[14]` is its mirror, the opposite move — and the *frame
+§ 2.2e names a frame to a person). So the *frame 24 of 65* in § 3.3's first
+line is `snaps.positions_ang[23]` — and in that mirrored set
+`snaps.positions_ang[24]` is its mirror, the opposite move — and the *frame
 1 of 3* of a three-frame set is the relaxed geometry, `[0]`. No call takes
 a frame by number; an array is indexed from 0:
 
 ```python
->>> int(np.argmax(snaps.max_atom_displacement_ang)), round(float(snaps.max_atom_displacement_ang[13]), 4)
-(13, 0.3355)
->>> bool(np.allclose(snaps.q_amu12_ang[14], -snaps.q_amu12_ang[13]))
+>>> int(np.argmax(snaps.max_atom_displacement_ang)), round(float(snaps.max_atom_displacement_ang[23]), 4)
+(23, 0.3091)
+>>> bool(np.allclose(snaps.q_amu12_ang[24], -snaps.q_amu12_ang[23]))
 True
 ```
 
@@ -1284,7 +1443,12 @@ no frame set; a set whose weights break the rule — a frame stating none, one
 not a number, a sum off 1 — naming them and the way on,
 `frameset.with_weights` or `frameset.equal_weights`
 ([`model/structure.md`](?doc=model/structure.md) § 2.2f); a set that states
-no frame set's rows; a pair that does not read.
+no frame set's rows; a pair that does not read; a pair named by its
+sidecar, the way on its `.xyz` (*set.molstruct.json is a pair's sidecar: a
+frame set is read from its .xyz, set.xyz*); a folder, or a file no
+structure reader opens — a run's folder, its result — in the toolkit's
+words (*run-0 is a folder: a frame set is read from its pair's .xyz, the
+.molstruct.json beside it*).
 
 **An example** — § 4's C–O stretch set, and a set of the O–D stretch of
 CH₃OD, written and read back:
@@ -1353,7 +1517,7 @@ set's `set_apart_modes`.
 | | `rng` | given | a snapshot set: the generator, `numpy PCG64, SeedSequence([seed, mode, 0])`, and numpy's version — the same seed gives the same frames on the same numpy | — |
 | | `antithetic` | given | a snapshot set: 1 when each snapshot is followed by its mirror (frames $2j-1$ and $2j$ a pair), 0 when every snapshot is drawn alone | — |
 | | `modes` | given | a snapshot set: the modes included, by number ("every real mode" when all) — how a selection chose them in `info.sampling`'s `mode_selection` | — |
-| | `set_apart_modes` | given | a snapshot set: each mode given a state of its own, in words — its state, then its frequency where it is not the unscaled one, each its own clause, as `Motion.set_apart_modes` says them: "mode 7: 1 quantum exactly; mode 7 at 672 cm-1, the result's 700; mode 15: thermal at 77 K (0.0244 mean quanta), the motion's temperature" holds mode 7's state, mode 7's frequency and mode 15's state — at other masses "…, the harmonic one at the vibration's masses 700"; absent when none | — |
+| | `set_apart_modes` | given | a snapshot set: each mode given a state of its own, in words — its state, then its frequency where it is not the unscaled one, each its own clause, as `Motion.set_apart_modes` says them: "mode 7: 1 quantum exactly; mode 7 at 672 cm⁻¹, the result's 700; mode 15: thermal at 77 K (0.0244 mean quanta), the motion's temperature" holds mode 7's state, mode 7's frequency and mode 15's state — at other masses "…, the harmonic one at the vibration's masses 700"; absent when none | — |
 | | `quantum` | given | 1 when the set's state is quantum — zero-point motion included — 0 when classical: a mode's own set its chain's (absent for a distribution the person gave, which says neither); a snapshot set its background's, where a mode not set apart keeps it (absent where every mode is set apart), each set-apart mode's own in `info.sampling` | — |
 | | `mode_index_1based` | given | a mode's own set: which mode, counted as the vibration result counts it (`index_1based`) | — |
 | | `frequency_cm1` | given | a mode's own set: the wavenumber its frames were placed for — the result's own, the harmonic one at the set's masses (`mass_source`), or a scaled one, the unscaled then in `result_frequency_cm1` | cm⁻¹ |
@@ -1393,14 +1557,27 @@ there (§ 2's table).
 1. The choice the person named becomes a chain: a temperature
    `states.thermal(temperature_k=T)`, a mean `states.thermal(mean_quanta=N)`,
    $n$ quanta `states.level(N)`; none, two, or a value that is none is
-   refused by name (`vibration_frames.doors_chain`, refusing with
-   `StateRefused`; the page's write and its load answer read their asks into
-   the same chain, by `STATE_ASK_KEYS` and `read_state_ask`).
+   refused by name, and so is a value that is no number — a truth value, a
+   text (`units.finite_number`, the one rule of a number; a number of
+   quanta a whole number, never `2.0`) — (`vibration_frames.doors_chain`,
+   refusing with `StateRefused`; the page's write and its load answer read
+   their asks into the same chain, by `STATE_ASK_KEYS` and
+   `read_state_ask`). A refused value is named in the doors' own words —
+   *the number of quanta is a whole number, 0 or more; -1 is not one* —
+   at the command line and to a script (a script's `2.5` alike; the command
+   line's `--quanta` takes a whole number alone, so `2.5` there is its
+   option's usage error); the page names its box by its
+   label instead, handing the doors its words (`spell`;
+   [`web/spectra.md`](?doc=web/spectra.md) § 4.3).
 2. `vibration_frames.frameset_from_mode(run, *, mode, out, chain, nodes)`
-   reads the run's folder (§ 1), binds the chain to the mode (§ 2), takes
-   its frames and writes them by the one writer (§ 5) — the frame count one
-   of `OFFERED_NODES` (three, five or seven) and the pair's name refused by
-   name before the run is read.
+   reads the folder `run` names as its run (§ 1, *Which paths it reads*:
+   another folder of the calculation read as the run it names, said first
+   among the notes and first in what that run then refuses), binds the
+   chain to the mode (§ 2), takes its frames
+   and writes them by the one writer (§ 5) — the frame count one of
+   `OFFERED_NODES` (three, five or seven; `vibration.DEFAULT_NODES` when
+   unsaid), a whole number (`3.0` refused, as a mode's number is), and the
+   pair's name refused by name before the run is read.
 3. Many quanta — more than 1 eV in the mode, $\langle n\rangle hc\tilde\nu$
    (`HARMONIC_LIMIT_EV`) — are said in a note, the set written as asked,
    never refused; how the page's dialog asks first is
@@ -1413,8 +1590,10 @@ environment active:
 "${CONDA_PREFIX:?}/bin/python" -m molbuilder frameset from-mode RUN --mode M (--temperature T | --mean-quanta N | --quanta N) [--nodes 3|5|7] --out PAIR.xyz
 ```
 
-`RUN` is the vibration run's folder and `PAIR.xyz` the pair, each a path
-inside your projects tree, a relative one read from the tree's top —
+`RUN` is the vibration run's folder — or another folder of its
+calculation, read as the run it names and said in the first note, and
+first in a refusal of that run (§ 1) —
+and `PAIR.xyz` the pair, each a path inside your projects tree, a relative one read from the tree's top —
 `P/spectrum/methanol/01_freq/run-0` below — as `jobset`'s `--bundle` is
 read ([`execution/job-contracts.md`](?doc=execution/job-contracts.md)
 § 2.5b). A
@@ -1422,9 +1601,10 @@ refused state is a usage error (exit 2). It prints the mode's state in the
 set's words, its mean quanta and
 $\sigma/Q_{\mathrm{zp}}$, each frame — named from 1 (§ 5, *Two ways of
 counting*) — with its $q/\sigma$, largest atom move and weight, the bond
-check's line (§ 4.1, `ModeFrames.straight_line_stretch`), and notes: the
-provenance, and the bond check's sentence where a straight-line stretch
-exceeds its bond's width. On the torsion of a copy of the carried
+check's line (§ 4.1, `ModeFrames.straight_line_stretch`), and notes:
+which run was read, where `RUN` is not its folder, the provenance, and the
+bond check's sentence where a straight-line stretch exceeds its bond's
+width. On the torsion of a copy of the carried
 methanol placed in a project `P` of your projects tree:
 
 ```text
@@ -1435,9 +1615,9 @@ wrote …/projects/P/structure/methanol-m1-300K.xyz -- mode 1, 3 frames (and its
   frame 1 of 3: q/σ +0.0000, largest atom move 0.0000 Å, weight 0.666667
   frame 2 of 3: q/σ +1.7321, largest atom move 0.4044 Å, weight 0.166667
   frame 3 of 3: q/σ -1.7321, largest atom move 0.4044 Å, weight 0.166667
-  the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 3 of 3, 1.36 times that bond's zero-point width (0.0682 Å)
+  the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å)
 note: methanol's run does not record the settings it relaxed the structure with (a PySCF run's input records none), so a frame set made from it carries none, and a transport calculation, which takes its settings from that relaxation, cannot cite the set
-note: the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 3 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there
+note: the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there
 ```
 
 The C–O stretch, `--mode 3`, prints its state as *thermal at 300 K
@@ -1450,9 +1630,13 @@ number of frames, and what they would do, shown under the dialog before
 anything is written. That readout is `readout(m, chain)`, served with the
 spectrum tab's load answer as each mode's `frameset` block (the state asked
 as `frameset_state`): the state's mean quanta, its spread against its
-zero-point one, the outermost move for each offered frame count, the bond
-check's line for each (`straight_line_stretch`, § 4.1), and its words. The
-set is written by `POST /api/spectra/frameset`, through steps 1–3 above.
+zero-point one, the outermost move for each offered frame count and its
+sentence — the frames' own, *the outermost frames move an atom by at most
+0.4044 Å (frame 2 of 3, q = +0.4725 amu½·Å)* (`outermost_words`,
+`vibration.Frames.outermost_words`), which the page shows as served — the
+bond check's line for each (`straight_line_stretch`, § 4.1), and its
+words. The set is written by `POST /api/spectra/frameset`, through steps
+1–3 above.
 
 ### 6.1 The example notebook
 
@@ -1520,8 +1704,8 @@ as the user asked (2026-11-23):
   |---|---|---|
   | `task.json`, `job-request.json`, `<label>.template.toml` | `task.path_of`, `job_request.path_of`, the template's path (`calculation.open`'s `template.path`) | the calculation opens with the three (`calculation.open` refuses it without its job request or its template), and an export asks it |
   | `01_freq/calcdir.json` | `runfiles.CALCDIR_FILE` in the stage's folder, the folder above the run the result lies in | the stage folder's own record of what it is ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.4a): a path inside the stage's folder — the folder itself among them — names the calculation it lies in, so an export handed `01_freq` finds its calculation (the notebook's A13 exports from it) |
-  | `01_freq/run-0/calcdir.json` | `runfiles.CALCDIR_FILE` in the run the result lies in — the stage's one run, so its newest | the run's own record of its folder — a run, or a run of points' root: a path inside it names that run (`calcdirs.where`), the run an export by that path is of (`spectra.export.result_path`) |
-  | `01_freq/run-0/<label>.spectra.json`, `<label>.spectra.nc` | `spectra.export.result_path`; `runs.on_label_at` for the data file beside it | the result and its data file, which the export copies and `read_spectra_data` reads |
+  | `01_freq/run-0/calcdir.json` | `runfiles.CALCDIR_FILE` in the run the calculation's folder names (`vibration_frames.result_file_of`) — the stage's one run, so its newest | the run's own record of its folder — a run, or a run of points' root: a path inside it names that run (`calcdirs.where`), the run an export by that path is of (`spectra.export.result_path`, by the same rule) |
+  | `01_freq/run-0/<label>.spectra.json`, `<label>.spectra.nc` | `vibration_frames.result_file_of` of the calculation's folder, the one rule of a path a script's `vibration` and the export ask; `runs.on_label_at` for the data file beside it | the result and its data file, which the export copies and `read_spectra_data` reads |
   | `01_freq/run-0/<label>.optical.nc` — the SIESTA run's | `spectra.raman.optical_data_of`, the file the result cites | the optical calls a Raman view is composed from, at any laser |
   | `01_freq/run-0/fc/calcdir.json`, `fc/<label>_01_freq.fdf`, `fc/coordinates.fdf` — where the result lies at a run of points' root, the SIESTA run's | `vibration_phases.force_constants_call` and its run's deck (`runs.Run.deck`), and the coordinates that deck reads beside it (`runfiles.COORDINATES_FILE`) | the call that measured the result: the run reader (`runs`) finds the result's run by it (refused without it: *holds CO2.spectra.json but no run that measured it*), and frame 0's relaxation record is its deck's (`v.relaxation_calculation`) |
 
@@ -1604,19 +1788,19 @@ as the user asked (2026-11-23):
 
   | section | what it shows, and the calls | what it checks | its figure |
   |---|---|---|---|
-  | **A1** the vibrations, and where they came from | `vibration(run)` for both runs — `v.read_path`, `v.run`, `v.result_sha256`, `v.relaxation_calculation` and `v.relaxation_said` (none for the PySCF run, said; the relax call's settings for the SIESTA one); the data file by `read_spectra_data` and as labelled arrays (`xarray`); the mode count | the sha256 against the result's bytes; the data file read as a vibration giving the same sha256, and read as data and as arrays the JSON's frequencies, eigenvectors and force constants exactly; the rank rule ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 3.1) written in numpy against both runs' counts and their stated removed motions | — |
+  | **A1** the vibrations, and where they came from | `vibration(run)` for both runs — `v.read_path`, `v.run`, `v.result_sha256`, `v.relaxation_calculation` and `v.relaxation_said` (none for the PySCF run, said; the relax call's settings for the SIESTA one); the data file by `read_spectra_data` and as labelled arrays (`xarray`); the mode count; `vibration` of the stage's folder and of the calculation's, and `v.said`, which run each was read as (§ 1, *Which paths it reads*); a mode's number, `v.mode(n)` (§ 9.1, *Four facts*) | each folder read as the run's own record — its run, its sha256, its frequencies — `v.said` the sentence naming that run, empty for the run's folder and the result file; a numpy integer taken as a mode's number, `2.0`, a truth value and a text refused by name; the sha256 against the result's bytes; the data file read as a vibration giving the same sha256, and read as data and as arrays the JSON's frequencies, eigenvectors and force constants exactly; the rank rule ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 3.1) written in numpy against both runs' counts and their stated removed motions | — |
   | **A2** each mode's mechanics | $Q_{\mathrm{zp}}$, each atom's zero-point move and the largest, the shares of the motion (`m.motion_shares(by=...)`), Gaussian's reduced mass and force constant, `m.displacement(q)` and at a number of zero-point amplitudes, `m.coordinate(moves)`, `m.displaced(q)`, `v.displaced({k: q})`, the zero-point energy; `m.with_frequency`, `v.with_frequency_scale`, `v.frequency_scale`, `m.result_frequency_cm1` | each against CODATA within $10^{-8}$ or the record's own numbers within one epsilon; a coordinate to moves and back; the geometry along one mode and several, $\mathbf R^0 + \sum_k q_k\mathbf L_k$; a mode at another frequency, its pattern kept and its $Q_{\mathrm{zp}}$ CODATA's there; every mode scaled, the unscaled kept, two scales compounding; the zero-point energy against the stored thermochemistry | each mode's motion by atom — C, O, the methyl H, the hydroxyl H |
   | **A3** each mode at 300 K | `m.bind(states.thermal(temperature_k=300))`, the record's `m.thermal` row, `m.oscillator` (`Oscillator`); `states.thermal()` and `s.atom_rms_ang`; the torsion, the softest mode; the frames' two ways of counting (§ 5); the modes Part B moves, `v.mode_selection()` and its steps — `window`, `only`, `add`, `drop` — the torsion left out of Part B's snapshots, the user's choice (2026-11-27) | $\sigma$ and $\bar n$ against CODATA (science § 2d.3), the stored row and the oscillator, and the temperature back from $\bar n$; an open start taking the record's temperature; the torsion warm against science § 2e.2's table, most of its motion on the hydroxyl H; its outer frames' H–C–O–H dihedral and O–H length printed — a hindered rotation, outside the harmonic picture (science § 7, item 1) — and the mode with one photon on it holding under the 1 eV mark; a selection's steps against the same steps on the list | $\sigma_{300\,\mathrm K}/Q_{\mathrm{zp}}$ by frequency, the torsion marked |
   | **A4** the C–O stretch, found from the run — Part B's photon put on a stiff mode, the user's choice (2026-11-27) | the mode changing the C–O length most per unit $Q$; `projected_on_mode`; its infrared by `infrared_view`; one photon on it | its change per unit $Q$ three ways — $(\mathbf L_{\mathrm C} - \mathbf L_{\mathrm O})\cdot\hat{\mathbf u}$, the projection of the bond length's derivative, the bond check's own $s$ — within one epsilon; the mode with one photon on it holding under science § 7's 1 eV mark (a mark, not a bound), its frames' moves printed beside the bond | — |
   | **A5** the bond check (§ 4.1) | `v.bonds`, `v.bond_images_ang`, `v.engine_axis_kinds`, `v.bond_zero_point_widths_ang`, `f.bond_stretches`, `m.bond_stretches(q)` | the bonds from the covalent radii × 1.2, no image in a molecule; the widths from CODATA; each frame's change, first-order part and exact straight-line stretch rebuilt from the geometry; the sentence where a stretch passes a width — on the torsion, and none on the C–O stretch; the width the same at 0 K, where the torsion's frames stay within it | O–H along the torsion and C–O along the stretch, the width's band and the outer frames of 3, 5 and 7 |
-  | **A6** infrared and Raman strengths, and which modes are active ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6, § 6.6) | the record's dipole changes, intensities, activities and routes; `infrared_view(run, activity_share=)`, `activity_classes(modes, share=)` | each intensity $42.2561\,\lvert d\boldsymbol\mu/dQ\rvert^2$, the prefactor CODATA's to its last figure; the view's vector the record's, the three axes' mean the average; the activity rule written out — the band floor, the cut, the verdicts, the widest gap and its word — against both answers at a ten-thousandth, a hundredth and a tenth, and against the stored classes; every mode symmetric or antisymmetric under the mirror, its dipole change in the plane or across it, within $10^{-4}$ | both channels on a log scale, with the cuts at two shares |
+  | **A6** infrared and Raman strengths, and which modes are active ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6, § 6.6) | the record's dipole changes, intensities, activities and routes; `infrared_view(run, activity_share=)`, `activity_classes(modes, activity_share=)` | each intensity $42.2561\,\lvert d\boldsymbol\mu/dQ\rvert^2$, the prefactor CODATA's to its last figure; the view's vector the record's, the three axes' mean the average; the activity rule written out — the band floor, the cut, the verdicts, the widest gap and its word — against both answers at a ten-thousandth, a hundredth and a tenth, and against the stored classes; every mode symmetric or antisymmetric under the mirror, its dipole change in the plane or across it, within $10^{-4}$ | both channels on a log scale, with the cuts at two shares |
   | **A7** the polarizability, and PySCF's Raman | `equilibrium.polarizability_ang3`; the activities $45a'^2 + 7\gamma'^2$ | $\alpha$ symmetric and positive, the mirror's two zeros; its invariants from its components and from its eigenvalues; no activity below zero; the measured mean (CRC) printed with its ratio | — |
   | **A8** the probe ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4; science § 5.6) | `m.probe` on every mode — the record's nodes, weights, energies, averages, shifts and marks; the views, `p.largest_move_ang` among them; `p.at(temperature_k=)` | the nodes and weights against `scipy`'s Gauss–Hermite rule at the mode's own spread; the marks by their rule; the averages and shifts from the stored energies, and the views' blanks beside a mark by [`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4; the slope, coupling, Huang–Rhys factor, the even part's share, noise ratio and harmonicity from the stored energies; the largest move at the outer nodes by § 4's one formula; `.at` at the record's temperature giving the record's weights, at 77 and 600 K the closed form, the share beyond $\operatorname{erfc}(Q_+/\sigma'\sqrt2)$; the torsion `noise` on every orbital, by the mirror, its nodes past the O–H width | the HOMO and LUMO at the nodes of the C–O stretch and the torsion, over the thermal density on a second axis |
   | **A9** other masses ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 3.2a) | `v.with_masses({atom: amu})`, `masses_given_amu`, `mass_source`, `result_masses_amu`, `hessian_eh_per_bohr2`, `engine_axis_kinds`; with a frequency scale; a mass that is no number refused | the stored block diagonalised in numpy — at the record's masses the stored modes, on both runs, and at CH₃OD's and CD₃OD's masses `with_masses`'s modes, by the reader's rule of two frequencies; the masses given stated, the result's own kept beside, no probe at other masses, an atom's own mass again changing nothing; the O–D stretch against the two-body estimate $\tilde\nu_{\mathrm{OH}}\sqrt{\mu_{\mathrm{OH}}/\mu_{\mathrm{OD}}}$, within the share of the O–H stretch's motion on atoms other than O and H; a frequency scale and other masses compounding in either order; the C–H stretches moved by less than 0.5 cm⁻¹; the Teller–Redlich product rule within $10^{-3}$, the block's whole-body leak printed as the reason; CO₂ with both oxygens ¹⁸O every ratio $\sqrt{15.999/17.99916}$, the held carbon ¹³C changing nothing; a mass that is no number refused | the three isotopologues' modes |
-  | **A10** SIESTA's infrared from the charges | `atom_index_map`; the data file's `partial_charges` group as labelled arrays; `m.eigenvector_canonical_per_amu12` beside the every-atom form; `infrared_view(co2, direction=, partition=)` along x, y and z, Hirshfeld's and Voronoi's | your atom order against SIESTA's, the held atoms first in SIESTA's; the view's $\partial\boldsymbol\mu/\partial Q$ and $\partial q/\partial Q$ rebuilt from the charges at each push, for both partitions, within one epsilon; each strength $3\times42.2561\,(\hat{\mathbf e}\cdot\partial\boldsymbol\mu/\partial Q)^2$; the marks by A6's rule; the modes told apart by their patterns — the bends, the antisymmetric stretch (one C–O shortens as the other lengthens), the symmetric (both lengthen) — along z only the antisymmetric stretch active, across it the bends, their sum the same along x and y; the symmetric stretch at $\eta^2$ of the band within 10 %, $\eta$ the two stretches' mixing; the two partitions printed | the four modes along x, y, z and by Voronoi, on a log scale |
-  | **A11** SIESTA's Raman at a laser ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10) | `read_optical_data`; `raman_view(co2, laser_nm=633)`, at a ten-thousandth and a millionth | each optical call's push the view's and its geometry $\mathbf R^0 \pm \delta Q\,\mathbf L$ in your atom order; the photon's energy against CODATA; $R$ the real part's change squared plus the imaginary part's; the cut a share of the strongest and the verdicts by A6's rule at both shares; the one band the symmetric stretch, the antisymmetric at $\eta^2$ within 10 %; no mode active in both channels; the two files it was read from by their sha256 | the strengths at the laser and static, the cut, the band floor and the widest gap |
+  | **A10** SIESTA's infrared from the charges | `atom_index_map`; the data file's `partial_charges` group as labelled arrays; `m.eigenvector_canonical_per_amu12` beside the every-atom form; `infrared_view(co2, direction=, partition=)` along x, y and z, Hirshfeld's and Voronoi's; the view of the stage's folder | the stage folder's view the run's own, which run first in its `said`; your atom order against SIESTA's, the held atoms first in SIESTA's; the view's $\partial\boldsymbol\mu/\partial Q$ and $\partial q/\partial Q$ rebuilt from the charges at each push, for both partitions, within one epsilon; each strength $3\times42.2561\,(\hat{\mathbf e}\cdot\partial\boldsymbol\mu/\partial Q)^2$; the marks by A6's rule; the modes told apart by their patterns — the bends, the antisymmetric stretch (one C–O shortens as the other lengthens), the symmetric (both lengthen) — along z only the antisymmetric stretch active, across it the bends, their sum the same along x and y; the symmetric stretch at $\eta^2$ of the band within 10 %, $\eta$ the two stretches' mixing; the two partitions printed | the four modes along x, y, z and by Voronoi, on a log scale |
+  | **A11** SIESTA's Raman at a laser ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10) | `read_optical_data`; `raman_view(co2, laser_nm=633)`, at a ten-thousandth and a millionth; the view of the stage's folder, and a laser of −5 nm asked of it | the stage folder's view the run's own, which run first in its `said`, and the laser refused with that run named first; each optical call's push the view's and its geometry $\mathbf R^0 \pm \delta Q\,\mathbf L$ in your atom order; the photon's energy against CODATA; $R$ the real part's change squared plus the imaginary part's; the cut a share of the strongest and the verdicts by A6's rule at both shares; the one band the symmetric stretch, the antisymmetric at $\eta^2$ within 10 %; no mode active in both channels; the two files it was read from by their sha256 | the strengths at the laser and static, the cut, the band floor and the widest gap |
   | **A12** the Raman step ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9) | `RAMAN_STEPS`, `raman_step_q`, `raman_step_words`; the view's `step`, `step_words`, `dq_amu12_ang`, `largest_move_ang` | on every mode of both runs the force-constant step $\delta/\max_A\lvert\mathbf L_A\rvert$ and half the zero-point amplitude, and $\delta Q_{\mathrm{fc}}/Q_{\mathrm{zp}} = \delta/u_{\mathrm{zp}}$, $u_{\mathrm{zp}}$ the mode's largest zero-point atom move (`m.largest_zero_point_move_ang`); the view's pushes its run's rule's, each moving its atom $\delta$; an imaginary mode falling back, named, on a made-up case; a rule that is neither, and the zero-point rule with no fraction, refused by both calls in one wording | $\delta Q/Q_{\mathrm{zp}}$ per mode under both rules |
-  | **A13** the export ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a; the run it is of, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10) | `export(calculation, to, *, fmt="netcdf", **asks)` from the result file and from the stage's folder, `said`, `read_raman_data`; which run, in words — the run the path names: a path inside a run that run, a stage's folder its newest, a run with no result refused; `read_steps`' refusal on the carried runs; the command line, as typed | the three files, nothing written into the calculation, the data files copied as written; `said` a sentence for the steps it holds without; the `.raman.nc` read back equal to the view composed now; from the stage's folder at a millionth, both stretches active in the file; both exports `run-0`'s — its data file as written, its result and optical file cited by sha256 — the carried CO₂'s stage having run once, so the result file and the stage's folder name one run (two runs told apart: `tests/test_a_scripts_export.py`); a misspelled ask, another kind's ask and a laser for the PySCF methanol refused by name, nothing written | — |
+  | **A13** the export ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a; the run it is of, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10) | `export(calculation, to, *, fmt="netcdf", **asks)` from the result file and from the stage's folder, `said`, `read_raman_data`; which run, in words — the run the path names: a path inside a run that run, a stage's folder its newest, a run with no result refused; `read_steps`' refusal on the carried runs; the command line, as typed | the three files, nothing written into the calculation, the data files copied as written; `said` a sentence for the steps it holds without; the `.raman.nc` read back equal to the view composed now; from the stage's folder at a millionth, both stretches active in the file; both exports `run-0`'s — its data file as written, its result and optical file cited by sha256 — the one from the stage's folder saying which run it read (*read CO2/01_freq/run-0, the stage's newest run*), the one from the result file saying none — the carried CO₂'s stage having run once, so the result file and the stage's folder name one run (two runs told apart: `tests/test_a_scripts_export.py`); a misspelled ask, another kind's ask and a laser for the PySCF methanol refused by name, nothing written | — |
 
   **Part B — frames from the modes**, every snapshot set moving the stiff
   modes A3 chose, one photon on A4's stretch, against **a model response,
@@ -1645,7 +1829,7 @@ as the user asked (2026-11-23):
   | **B7** a set against its variation in one mode | one seed, the stretch set apart | every other mode's column identical; the difference against the closed forms', its error smaller than two seeds give | one seed against two |
   | **B8** more frames later | `sample(N, start=N)`, `write_frame_set`, `sampling.pair_means`, `sampling.mean_with_error` | the same seed drawn further; two sets written, read back and put end to end with their stored weights (§ 7's worked lines) the one set's of both; each writer's words carrying its set's provenance and bond line | the running average across the two sets |
   | **B9** a set written and read back; sets at other masses and a frequency scale; a set of one's own | `read_frame_set`, `rows`, `written_positions_ang`; `read_structure(...).get_channel("mass_amu")`; a set from `v.with_frequency_scale`; the writer's second form, `write_frame_set(path, positions, weights, vibration=, rows=, frame_rows=)`, on a grid of `v.displaced` geometries (§ 3.4) | the set as written — frames, weights, rows, geometries within $10^{-6}$ Å; CH₃OD's O–D stretch's own set, its `mass_amu` channel and `mass_source` row, read back on the mode at its masses; CH₃OD's snapshots read back on their motion at them; a scaled set's `frequency_scale` row, read back on the scaled mode; the grid read back as a `FrameSet`, its weights as given and its geometries within $10^{-6}$ Å | the file's own geometries frame by frame |
-  | **B10** a mode's own set, two states, each by its own rule, against one re-weighted | `d.frames(5)`, `weights_at(q, written=)`, `weights_for_set`, `outermost_move`, `d.outermost_move` | each set's moments to degree 9 within one epsilon and its average within the rule's remainder; the re-weighting's share beyond said, and worse than the photon's own set; the outermost move by § 4's one formula before any set is written, both calls, an open start the record's temperature | the two states' densities, each set's weights and the re-weighted ones |
+  | **B10** a mode's own set, two states, each by its own rule, against one re-weighted | `d.frames(5)`, `weights_at(q, written=)`, `weights_for_set`, `outermost_move`, `d.outermost_move`; `outermost_move` of the stage's folder | each set's moments to degree 9 within one epsilon and its average within the rule's remainder; the re-weighting's share beyond said, and worse than the photon's own set; the outermost move by § 4's one formula before any set is written, both calls, an open start the record's temperature; a folder that is not a run's own refused by name, naming the run's folder to give (§ 1) | the two states' densities, each set's weights and the re-weighted ones |
 
   It closes with *What was checked*, which points to these two tables for
   what each section checks.
@@ -1713,7 +1897,7 @@ array([0.5   , 0.2326, 0.2326, 0.0175, 0.0175])
 >>> round(pw.beyond, 5)                           # the share of 600 K's motion beyond the outermost frames
 0.00745
 >>> for line in pw.said: print(line)
-0.745 % of the state's motion lies beyond the outermost frames (q from -0.3542 to +0.3542 amu^1/2·Å), averaged by values the frames never computed
+0.745 % of the state's motion lies beyond the outermost frames (q from -0.3542 to +0.3542 amu½·Å), averaged by values the frames never computed
 ```
 
 - `weights` — each frame's weight for that state, summing to 1;
@@ -1777,8 +1961,9 @@ by `postprocess` as `postprocess.weights_for_set`:
   ([`model/structure.md`](?doc=model/structure.md) § 2.2d: a row is made
   so); an older set's row stating another unit is read as § 5.1 says;
 - **refused by name** — what is no frame set's rows (a path, say — naming
-  what it was given by its type, and `postprocess.frame_rows` and
-  `frameset.read`); no rows — one structure; rows whose weights break the
+  what it was given by its type, and the two ways a script has rows:
+  `postprocess.frame_rows(data_file)` and `read_frame_set(path).rows`); no
+  rows — one structure; rows whose weights break the
   rule ([`model/structure.md`](?doc=model/structure.md) § 2.2f), naming
   them; a snapshot set, its frames having no single mode's coordinate and
   its weights equal; a set stating no mode's frequency and zero-point
@@ -1796,7 +1981,7 @@ temperature:
 >>> hot.weights, hot.exact_to_degree
 (array([0.6201, 0.1899, 0.1899]), 3)
 >>> for line in hot.said: print(line)
-10.5 % of the state's motion lies beyond the outermost frames (q from -0.2147 to +0.2147 amu^1/2·Å), averaged by values the frames never computed
+10.5 % of the state's motion lies beyond the outermost frames (q from -0.2147 to +0.2147 amu½·Å), averaged by values the frames never computed
 three frames carry only the curvature: up to it every state of one spread agrees, so the re-averaged number is blind to the state's shape
 >>> own = weights_for_set(back.rows, states.thermal())      # an open start: the set's temperature
 >>> own.weights, own.own
@@ -1837,10 +2022,10 @@ calculation's result here: § 3.3's 64 paired snapshots' C–O length, frame
 ((65,), 1.407)
 >>> est = snaps.standard_error(co)
 >>> round(float(est.value), 5), round(float(est.error), 6), est.n
-(1.40742, 8e-05, 64)
+(1.40739, 6.7e-05, 64)
 >>> parts = snaps.parts(co)                         # the C–O length is mostly odd in Q: the pairs cancel it
 >>> round(float(parts.even), 5), round(float(parts.odd), 5)
-(0.00045, 0.07613)
+(0.00038, 0.07689)
 ```
 
 - `snaps.standard_error(values)` → `Estimate(value, error, n)`: the average
@@ -1908,7 +2093,28 @@ them, file by file:
   and against the science's closed forms, the draws, the refusals and the
   words, the search from deliberately wrong starts, the precision, the
   statistics of snapshots, a distribution in another unit, the records of a
-  distribution and of a chain;
+  distribution and of a chain; and the rules every door shares:
+  - the one door of a number (`units.finite_number`): one finite real,
+    Python's or numpy's, its float, anything else `None`, never raising
+    (`test_the_one_door_of_a_number`, which holds what is none: a truth
+    value, a text, NaN, an infinity, …); every door that reads a number —
+    a temperature, a thermal or classical start's, a mean, a frequency, …
+    — asking that door, a finite real taken and one value that is none
+    refused by name in the door's own words
+    (`test_a_number_is_one_finite_real_never_a_truth_value_or_a_text`);
+  - the weights' sum to 1 within one tolerance, `sampling`'s, at both doors
+    — the statistics and the container (`frameset`), which imports it: half
+    the tolerance over taken by both, twice over or under refused by both
+    (`test_the_weights_sum_to_1_within_one_tolerance_at_both_doors`);
+  - an $m$-point Gauss rule exact to degree $2m - 1$ and not beyond, the one
+    statement of it and its reverse (`distribution.rule_degree`,
+    `rule_nodes`), a count that is no whole number refused
+    (`test_a_rule_of_m_points_is_exact_to_degree_2m_minus_1`);
+  - a bell curve of spread 0 a point at 0 at every chance, its ends too
+    (`test_a_point_at_rest_sits_at_zero_at_every_chance`);
+  - points no weights can separate — none, two at one position — refused
+    by the one check, in its caller's words
+    (`test_points_no_weights_separate_are_refused_in_the_callers_words`);
 - `tests/test_vibration_mechanics.py` — § 2's binding (an open start's
   temperature and its words, a distribution given, the refusals; the bound
   distribution the generic one in $Q$, its moments against the closed
@@ -1931,15 +2137,30 @@ them, file by file:
   - a mode set's derived rows against science § 2b.3's closed forms; a
     person's frames and a person's set in the vocabulary's names; the
     refusals and what is said; the outermost move the written row's, and
-    its call by a mode's number;
+    its call by a mode's number — a folder that is not a run's own refused
+    there, its answer a bare number
+    (`test_the_outermost_move_refuses_a_folder_that_is_not_a_runs_own`);
   - what a set records of the state it was bound from, and its reading back
     — a mode's set of one photon on a warm mode, a person's list, a
     snapshot set with a photon mode set apart drawn again bit for bit, a
     set that records no state read without it, a person's own
     distribution class refused;
   - the command line's and the page's choice as one chain, and their
-    readout for each choice against the closed forms; sets at other masses
-    (below);
+    readout for each choice against the closed forms, its outermost move's
+    sentence for each frame count; sets at other masses (below);
+  - which run a folder names (§ 1), on the carried CO₂: its run's folder,
+    a call's folder in it, its stage's and its calculation's, each read as
+    the run and said by `vibration`, the views and the frame-set door
+    (`test_a_folder_of_a_vibration_calculation_is_read_as_the_run_it_names`);
+    a stage whose newest run holds no result refused by every road to it,
+    naming the run and its state
+    (`test_a_run_that_holds_no_result_is_refused_naming_it_and_its_state`);
+  - a re-weighted snapshot set analysed at the weights its file stores, by
+    § 9.1's closed form
+    (`test_a_snapshot_sets_analyses_take_the_weights_it_stores`); a set
+    whose run's result is no longer the one it was written from, read
+    without its vibration and said (§ 5), and a snapshot set written again
+    keeping its `rng` row, are seen by no test;
 - `tests/test_row_units.py` — a row's unit in one place;
 - `tests/spectra/test_what_a_temperature_means.py` — the readout at a
   temperature, the science's § 5 table;
@@ -1992,8 +2213,8 @@ them, file by file:
   `tests/test_vibration_frames.py`); the bond rule's measured cases
   (`tests/test_chemistry.py`);
 - the carried methanol run (§ 6.1) through every way in —
-  `postprocess.vibration`, `frameset from-mode`, the spectrum tab's load
-  answer at the record's temperature and at one asked — the torsion's O–H
+  `postprocess.vibration`, `frameset from-mode`, the readout the spectrum
+  tab's load serves at the record's temperature — the torsion's O–H
   stretch against its width said, the C–O stretch silent
   (`tests/test_the_bond_check.py`).
 
@@ -2039,38 +2260,44 @@ theory, with figures and worked numbers, is
 
 ```mermaid
 flowchart TB
-    subgraph G["generic: numpy, math and the constants, nothing molecular"]
+    subgraph G["generic: numpy, math, the constants and the units table, nothing molecular"]
         O["1 · oscillator<br/>one oscillator of a frequency:<br/>its levels, ħω, Q_zp, Bose–Einstein"]
         S["2 · oscillator_state<br/>chains of steps, and states:<br/>a start, the events, its list"]
         D["3 · distribution<br/>one coordinate's distribution:<br/>density P, cumulative F,<br/>averages, frames, draws"]
         R["4 · sampling<br/>keyed random streams,<br/>a mean and its error"]
         O --> S
         O --> D
-        O --> R
         S -.->|"a placed state, read by its fields"| D
     end
     subgraph X["molbuilder's own, travelling with vibration"]
-        SEL["spectra.selection<br/>the frequency window"]
+        SEL["spectra.selection<br/>the frequency window, and its words"]
         NM["spectra.normal_modes<br/>modes from the force constants"]
         ACT["spectra.activity<br/>a share in words"]
+        STR["structure<br/>a frame and an atom in words"]
+        UN["units<br/>a unit on a page,<br/>what a number is"]
     end
     V["5 · vibration<br/>the modes, a state bound to a mode,<br/>the motion and its snapshots,<br/>the bond check, the probe's record,<br/>other masses, the Raman step's rule"]
     F["6 · vibration_frames, host only<br/>frame sets: write, read, rows, words,<br/>the command line's and the page's choices"]
     P["molbuilder.postprocess<br/>the one import of a person's script"]
     G --> V
     X --> V
+    UN --> G
     V --> F
     F --> P
     V --> P
 ```
 
 An arrow runs from a module to one that imports it. Modules 1–5 **travel**
-with a job in the vibration bundles (§ 1) — numpy, `math` and the
-constants, and for `vibration` the three modules of molbuilder's own drawn
+with a job in the vibration bundles (§ 1) — numpy, `math`, the
+constants and of `units` the table (`units.UNIT_ON_A_PAGE`, the one spelling
+of a unit in a sentence: `oscillator`'s refusals say *cm⁻¹* by it) and the
+rule of a number (`units.finite_number`, `units.whole_number`, *Four facts*
+below), and for `vibration` the five modules of molbuilder's own drawn
 beside it — and module 6 is the host's. **Each module imports only the ones
-above it** in the drawing: `oscillator_state`, `distribution` and
-`sampling` each import `oscillator` alone; `distribution` reads a placed
-state by its fields (`of_state`) and imports no `oscillator_state`. 1–4
+above it** in the drawing: `oscillator_state` and `distribution` each import
+`oscillator`, and `sampling` none of the four — each asks `units` for the
+rule of a number; `distribution` reads a placed state by its fields
+(`of_state`) and imports no `oscillator_state`. 1–4
 compute nothing of molecules or frame sets — their notes name the
 molecule's use where that is why a rule stands, the rule itself a generic
 one — `vibration` builds on them, `vibration_frames` on it. A person
@@ -2090,7 +2317,7 @@ through one import:
 from molbuilder.postprocess import Oscillator, states, dist, oscillator, sampling
 ```
 
-**Three facts shape every call.**
+**Four facts shape every call.**
 
 - **The unit.** A state lives in the oscillator's own unit,
   $x = Q/Q_{\mathrm{zp}}$ — the coordinate $Q$ (amu½·Å) over the mode's
@@ -2109,7 +2336,25 @@ from molbuilder.postprocess import Oscillator, states, dist, oscillator, samplin
 - **A count is an integer.** A level, an average's order, a number of
   frames, a size, a start and a stream key's entries are Python or numpy
   integers, 0 or more (`nodes` 1 or more); `2.0` is refused by name, as a
-  truth value is.
+  truth value is — and so is a mode's number, 1 or more (`v.mode(2.0)`,
+  [`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6). One
+  door answers what a count is, `units.whole_number(raw, what, least)`.
+- **A number is one finite real number** — `units`' rule, its one home
+  ([`architecture.md`](?doc=architecture.md) § 3, *infrastructure*): a
+  temperature, a mean, a frequency, a spread, a scale, a mass, a weight, a
+  chance on a level, and a coordinate where points are placed — the frames
+  weights are asked at (`weights_at`), the bond check's and the outermost
+  move's — is a Python or numpy integer or real — a 0-d array of one too,
+  or for a list of them, a list, a tuple or an array of integers or reals —
+  never a truth value, a text, NaN or an infinity, each refused by name,
+  never turned into a number (`True` is no 1, `"300"` no 300). One door
+  answers what a number is, `units.finite_number(raw)` — the float, or
+  `None` for anything else — and each call refuses a `None` in its own
+  words, naming its argument and keeping its own range. A distribution's
+  density, distribution function, quantile and draw are evaluated where
+  numpy reads its points (`pdf(x)`, `cdf(x)`, `quantile(p)`, `draw(z)`):
+  they are the functions a person's own distribution implements too
+  (§ 3.4), so no rule of a number stands in front of them.
 
 **The road from a state to frames and snapshots:**
 
@@ -2217,7 +2462,7 @@ a temperature that is not a number of kelvin, 0 or more; a mean below 0.
 >>> Oscillator(-50.0)
 Traceback (most recent call last):
   ...
-ValueError: an oscillator needs a positive frequency, in cm-1; got -50.0
+ValueError: an oscillator needs a positive frequency, in cm⁻¹; got -50.0
 ```
 
 ##### The mechanics on a wavenumber
@@ -2227,10 +2472,10 @@ person's script (`from molbuilder.postprocess import oscillator`):
 
 | call | what it is | equation | refuses |
 |---|---|---|---|
-| `zero_point_amplitude_amu12_ang(frequency_cm1, has_imag=False)` | a mode's zero-point amplitude | $\sqrt{\hbar/2\omega}$; `None` for an imaginary mode (`has_imag`) or a frequency not above 0, which has no harmonic width | — |
+| `zero_point_amplitude_amu12_ang(frequency_cm1, has_imag=False)` | a mode's zero-point amplitude | $\sqrt{\hbar/2\omega}$; `None` for an imaginary mode (`has_imag`) or a frequency not above 0, which has no harmonic width | a frequency that is no number |
 | `bose_einstein_mean_quanta(frequency_cm1, temperature_k)` | the mean quanta in equilibrium | $\bar n = e^{-y}/(1 - e^{-y})$, $y = \hbar\omega/k_BT$ — no overflow for a stiff mode in the cold, no digits lost for a soft one in the heat; an array of frequencies gives an array | a temperature that is not a number of kelvin, 0 or more; a frequency not above 0 |
 | `bose_einstein_temperature(frequency_cm1, mean_quanta)` | the temperature of a mean | $T = hc\tilde\nu \big/ \big(k_B\ln(1 + 1/\bar n)\big)$ | a frequency not above 0; a mean below 0 |
-| `spread_of_quanta(zero_point_amplitude, quanta)` | the spread a mean number of quanta gives, in every state | $Q_{\mathrm{zp}}\sqrt{2\bar n + 1}$, in the unit of the amplitude given | a mean below 0 |
+| `spread_of_quanta(zero_point_amplitude, quanta)` | the spread a mean number of quanta gives, in every state | $Q_{\mathrm{zp}}\sqrt{2\bar n + 1}$, in the unit of the amplitude given | an amplitude that is no number; a mean below 0 |
 | `thermal_spread_amu12_ang(zero_point_amplitude, frequency_cm1, temperature_k)` | the thermal bell curve's spread | $Q_{\mathrm{zp}}\sqrt{2\bar n(T) + 1} = Q_{\mathrm{zp}}\sqrt{\coth(\hbar\omega/2k_BT)}$ | as `bose_einstein_mean_quanta` |
 | `classical_spread_amu12_ang(frequency_cm1, temperature_k)` | the classical bell curve's spread | $\sqrt{k_BT}/\omega = Q_{\mathrm{zp}}\sqrt{2k_BT/\hbar\omega}$, 0 at 0 K | as `bose_einstein_mean_quanta` |
 | `checked_temperature_k(raw)` | the temperature check every call here uses | the number, in kelvin | anything but a number of kelvin, 0 or more |
@@ -2585,10 +2830,10 @@ symmetric about 0. A mode's state is one of them, put in the mode's unit
 | `pdf(x)`, `cdf(x)` | $P(x)$; $F(x) = \int_{-\infty}^x P$ | the family's closed form, or its table (below) — arrays in, arrays out | — |
 | `moment(k)` | $\langle x^k\rangle = \int x^k P(x)\,dx$, 0 for odd $k$ | exactly, in closed form or level by level | $k$ not a whole number 0 or more |
 | `quantile(p)` | the $x$ with $F(x) = p$ | the bell curve's closed, $\sigma\Phi^{-1}(p)$; every other's by a bracketed Newton search (below) | — |
-| `gauss_rule(nodes)` | $m$ = `nodes` points $x_i$ and weights $w_i$ with $\sum_i w_i x_i^k = \langle x^k\rangle$ for every $k \le 2m-1$ | the distribution's own Gauss rule (below) | `nodes` not a whole number 1 or more |
+| `gauss_rule(nodes)` | $m$ = `nodes` points $x_i$ and weights $w_i$ with $\sum_i w_i x_i^k = \langle x^k\rangle$ for every $k \le 2m-1$ — the degree `rule_degree(m)` states, `rule_nodes(d)` its reverse, the one statement of it | the distribution's own Gauss rule (below) | `nodes` not a whole number 1 or more |
 | `draw(z)` | the $x$ with $F(x) = \Phi(z)$, $\Phi$ the standard normal's distribution | one coordinate per standard normal number (below) | — |
-| `weights_at(points, written=None)` | the weights with which `points` reproduce the averages | `points` in the distribution's own unit — a state's $x$, so a written set's coordinates in amu½·Å over $Q_{\mathrm{zp}}$; `points_weights` (below) with this distribution's `moment` and `cdf` | as `points_weights` |
-| `scaled(s)` | the distribution of $y = s\,x$ | a `Scaled` (below) | as `Scaled` |
+| `weights_at(points, written=None, *, noun="point", coincident=None)` | the weights with which `points` reproduce the averages | `points` in the distribution's own unit — a state's $x$, so a written set's coordinates in amu½·Å over $Q_{\mathrm{zp}}$; `points_weights` (below) with this distribution's `moment` and `cdf`, its refusals in the words `noun` and `coincident` give | as `points_weights` |
+| `scaled(a)` | the distribution of $y = a\,x$, $a$ the scale | a `Scaled` (below) | as `Scaled` |
 | `words` | the distribution in words | a family says what it is (*a bell curve of spread 1.3*, *1 quantum exactly*, *a list over 3 levels, 1 mean quantum*); a `Scaled`, its base's and its scale (*a bell curve of spread 1, scaled by 1.3*); a person's own class, its class's name | — |
 | `to_record()` | what a frame set records of it, to make it again (§ 5) | its family and its numbers — `{"family": "Gaussian", "sigma": …}`, `QuantumAdded`'s `nbar`, `Level`'s `n`, `LevelList`'s `populations`, `Scaled`'s `scale` and `base` | a distribution of a person's own class: it can be drawn from and placed, not read back |
 
@@ -2596,14 +2841,14 @@ symmetric about 0. A mode's state is one of them, put in the mode's unit
 
 | family | what it is | $P(x)$ and $F(x)$ | its Gauss rule | refuses |
 |---|---|---|---|---|
-| `Gaussian(sigma)` | a bell curve — a thermal state ($\sigma = \sqrt{2\bar n+1}$) or a classical one | $P = e^{-x^2/2\sigma^2}/\sqrt{2\pi}\,\sigma$, $F = \Phi(x/\sigma)$; $\sigma = 0$ a point at 0 | Gauss–Hermite scaled by $\sigma$; `quantile` $\sigma\Phi^{-1}(p)$, `draw` $\sigma z$ | a spread below 0, or a truth value |
-| `QuantumAdded(nbar)` | one quantum added to a thermal state of $\bar n$ | with $s = 2\bar n + 1$, $y = x/\sqrt s$: $P = \big(\tfrac{\bar n}{s} + \tfrac{\bar n+1}{s}\,y^2\big)\,\phi(y)/\sqrt s$, $F = \Phi(y) - \tfrac{\bar n+1}{s}\,y\,\phi(y)$; $\langle x^k\rangle = s^{k/2}(k-1)!!\,\big(\tfrac{\bar n}{s} + \tfrac{\bar n+1}{s}(k+1)\big)$ | the bell curve's and the one-quantum shape's $(m{+}1)$-point rules pooled, then that measure's $m$-point rule | $\bar n$ below 0 |
+| `Gaussian(sigma)` | a bell curve — a thermal state ($\sigma = \sqrt{2\bar n+1}$) or a classical one | $P = e^{-x^2/2\sigma^2}/\sqrt{2\pi}\,\sigma$, $F = \Phi(x/\sigma)$; $\sigma = 0$ a point at 0, its quantile 0 at every chance | Gauss–Hermite scaled by $\sigma$; `quantile` $\sigma\Phi^{-1}(p)$, `draw` $\sigma z$ | a spread below 0, or no number |
+| `QuantumAdded(nbar)` | one quantum added to a thermal state of $\bar n$ | with $\sigma^2 = 2\bar n + 1$ the thermal bell curve's variance, $y = x/\sigma$: $P = \big(\tfrac{\bar n}{\sigma^2} + \tfrac{\bar n+1}{\sigma^2}\,y^2\big)\,\phi(y)/\sigma$, $F = \Phi(y) - \tfrac{\bar n+1}{\sigma^2}\,y\,\phi(y)$; $\langle x^k\rangle = \sigma^{k}(k-1)!!\,\big(\tfrac{\bar n}{\sigma^2} + \tfrac{\bar n+1}{\sigma^2}(k+1)\big)$ | the bell curve's and the one-quantum shape's $(m{+}1)$-point rules pooled, then that measure's $m$-point rule | $\bar n$ below 0 |
 | `Level(n)` | $n$ quanta exactly | $P = \psi_n(x)^2$; $F$ from the level's table | Lanczos on $\hat x$ from $\lvert n\rangle$ | $n$ not a whole number 0 or more |
 | `LevelList(populations)` | a list over the levels — any quantum state, or a person's own model | $P = \sum_n p_n\,\psi_n(x)^2$, every level from one sweep of the recurrence; $F$ from one table of the whole list; $\langle x^k\rangle = \sum_n p_n\langle x^k\rangle_n$ | each level's $(m{+}1)$-point rule pooled with its $p_n$, then that measure's $m$-point rule | a chance below $-10^{-12}$ of the largest (a speck within it taken as 0); none above 0 |
 
 $\phi(y) = e^{-y^2/2}/\sqrt{2\pi}$. Each family keeps what it was made of:
-`Gaussian.sigma`; `QuantumAdded.nbar`, with `.var` $= s$ and the two
-shares, `.w_bell` $= \bar n/s$ and `.w_quantum` $= (\bar n+1)/s$;
+`Gaussian.sigma`; `QuantumAdded.nbar`, with `.var` $= \sigma^2$ and the two
+shares, `.w_bell` $= \bar n/\sigma^2$ and `.w_quantum` $= (\bar n+1)/\sigma^2$;
 `Level.n`; `LevelList.populations`, the list given divided by its sum — so
 a person's own model need not be normalised. A level's or a list's table is built
 the first time $F$, a draw or a quantile asks it: the density on
@@ -2611,18 +2856,19 @@ $\pm(\sqrt{2n_{\max}+1} + 9)$ in $\xi = x/\sqrt2$, cut in $2(n_{\max}+20)$
 panels, each by 40-point Gauss–Legendre, the running integral kept at every
 panel's edge (science § 2d.5, § 2e.6).
 
-##### `Scaled(base, scale)`, `d.scaled(s)` — a distribution in another unit
+##### `Scaled(base, scale)`, `d.scaled(scale)` — a distribution in another unit
 
-**What it is:** the distribution of $y = s\,x$, $x$ drawn from `base` — a
+**What it is:** the distribution of $y = a\,x$, $x$ drawn from `base` and
+$a$ the scale (`.scale`) — a
 mode's state in amu½·Å is its distribution of $x = Q/Q_{\mathrm{zp}}$ scaled
 by $Q_{\mathrm{zp}}$ (§ 2):
 
 $$
-P_y(y) = \frac{P_x(y/s)}{s},\qquad F_y(y) = F_x(y/s),\qquad
-\langle y^k\rangle = s^k\langle x^k\rangle ,
+P_y(y) = \frac{P_x(y/a)}{a},\qquad F_y(y) = F_x(y/a),\qquad
+\langle y^k\rangle = a^k\langle x^k\rangle ,
 $$
 
-its quantile, Gauss rule and draws the base's times $s$, its weights for
+its quantile, Gauss rule and draws the base's times $a$, its weights for
 points placed elsewhere the base's way, in $y$. A `Scaled` of a `Scaled` is
 one, the scales multiplied; `.base` and `.scale` say what it is. **Refuses:**
 a base that is no distribution, a scale that is no positive number.
@@ -2782,19 +3028,26 @@ array([-0.5473,  0.5473,  2.0754])
 0.0
 ```
 
-##### `points_weights(points, moment, cdf, scale, written=None)` → `PointWeights`
+##### `points_weights(points, moment, cdf, scale, written=None, *, noun="point", coincident=None)` → `PointWeights`
 
 **What it is:** the weights with which frames placed **elsewhere** — for
 another state, or by hand — reproduce this distribution's averages
 (science § 5.4). **What it does:**
 
 ```text
-m points x_i in the distribution's unit (refused: none, or two at one position)
+m points x_i in the distribution's unit, each a finite number (*Four facts*):
+    else refused first     — "each <noun>'s coordinate is a finite number, never a truth
+                             value or a text; got …"  (the one reading of points' coordinates,
+                             which a mode's weights, the bond check and the outermost move ask)
+refused, THE ONE CHECK of points no weights can be found for, in the caller's words where given:
+    none                   — "weights need one <noun> at least"
+    two at one position    — coincident(i, j) or "two <noun>s sit at one position",
+                             then ": no weights separate them"   (a frame set's words: § 7)
 moment(k) and cdf(x): the distribution's functions;  scale: a length near its spread
     (weights_at passes √⟨x²⟩) — the points are divided by it inside the solve only, so the
     system stays well scaled; the weights do not depend on it
 solve  Σ_i w_i x_i^k = ⟨x^k⟩   for k = 0 … m−1            (the Vandermonde system)
-exact_to_degree = the highest d, m−1 … 2m−1, for which every k ≤ d is reproduced
+exact_to_degree = the highest d, m−1 … 2m−1 = rule_degree(m), for which every k ≤ d is reproduced
                   within ε = 1e-12 of max(Σ_i |w_i x_i^k|, |⟨x^k⟩|, 1)
 own         = (d = 2m−1) or the weights equal `written` within ε  — the points are the distribution's own rule
 beyond      = F(min x) + 1 − F(max x)   — the share of the distribution outside the outermost points
@@ -2878,8 +3131,11 @@ $$
 
 (science § 5.5 derives it). The mean is NaN with no unit, the error with
 fewer than two of weight above 0. **Refuses:** weights not one finite
-number per unit, one below 0, or a sum off 1 by more than the container's
-tolerance (`frameset.WEIGHT_SUM_TOLERANCE`).
+number per unit, one below 0, or a sum off 1 by more than $10^{-6}$ —
+`sampling.WEIGHT_SUM_TOLERANCE`, the one value, which the container
+imports (`frameset`, [`model/structure.md`](?doc=model/structure.md)
+§ 2.2f), held here because this module travels beside a job and the
+container does not (the user, 2026-12-02).
 
 ##### `pair_means(values, weights)`, `even_odd_parts(values, weights)`
 

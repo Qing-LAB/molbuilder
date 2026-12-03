@@ -1036,7 +1036,8 @@ the picker's scan already holds — no request of its own — and owns
 
 Each viewer keeps a small amount of state, and it's worth knowing the shape
 because it explains how Reload behaves. A viewer holds: the **parsed file**
-(replaced whole on a file switch, never patched), your **per-file view** (which
+(replaced whole on a file switch; the spectra viewer lays on it only the
+views a person asks of the same file, § 4.2), your **per-file view** (which
 frame or which mode you're looking at — reset when you switch files), and your
 **per-session preferences** (which survive a file switch). While the run is
 live, a **poll timer** is running (§ 4.1).
@@ -1100,7 +1101,7 @@ Read from `lib/trajectory/core.js`, which is the shipped implementation:
 | `fileState` | path, mtime, format, label, the parsed data | replaced **atomically** on each `LOADING → LOADED` |
 | `viewState` | per-file interaction (first fit, picks) — **not the playhead**, MolView owns that | on a file switch |
 | `uiPrefs` | per-session knobs — empty on the trajectory viewer, whose playback knobs are MolView's; the spectra viewer's view preferences (`spectra.md` § 7) | never — this is the "survives a file switch" half |
-| `lifecycle` | the poll timer and the abort controllers | on `LOADING` |
+| `lifecycle` | the poll timer, the abort controllers and the poll's count of passing failures; the spectra viewer's animation temperature's pause and its ask (`thermalTimer`, `thermalAbort`) | on `LOADING` — the temperature's pause and ask aside, which run on, the temperature typed still the person's, one typed while the load is on its way asked once the load's answer is drawn — and every one on dispose (`IDLE`); the failure count again by each answer laid (`APPLY`) |
 | `derived` | recomputed from `fileState` — empty on both viewers today | with `fileState` |
 
 #### What "atomically" means
@@ -1175,10 +1176,32 @@ separate bucket for a reason: it is **recomputed**, never written by a
 handler, so it resets with its source and cannot outlive it.
 
 One `transition(target)` moves between `IDLE`, `LOADING`, `LOADED`,
-`WATCHING` and `ERROR`. **`fileState`, `lifecycle` and `derived` are written
-only inside it**; `viewState` and `uiPrefs` are the two an event handler may
-touch directly, because a frame scrub and a hide-frozen toggle are not state
-transitions.
+`WATCHING` and `ERROR`. **The file and its name are written only inside
+it** (`APPLY`), and so is every reset of `lifecycle` and `derived`;
+`viewState` and `uiPrefs` are the two an event handler may touch directly,
+because a frame scrub and a hide-frozen toggle are not state transitions.
+**Beside it, by name, the writes it does not make** — each the one door's
+own, so none can write another file's data:
+
+- **a request's own handles**: the abort controller a load, a poll, an
+  *Update* or an animation temperature makes for its own request, the
+  poll's in-flight mark, set as the request leaves, and the animation
+  temperature's pause before it asks (`loadAbort`, `watchAbort`,
+  `watchInFlight`, `viewsAbort`, `thermalAbort`, `thermalTimer`, each in
+  the `lifecycle` bucket) — `transition` is what aborts and clears them: a
+  load every one but the temperature's pause and ask, which run on — the
+  temperature typed is still the person's, and one typed while the load
+  is on its way is asked once the load's answer is drawn, never taken
+  before the server has (`spectra.md` § 4.1); dispose every one, so
+  nothing writes a choice once the panel has gone;
+- **the spectra viewer's views, laid on the file on screen**: an answer to
+  *Update* replaces the results' views — the infrared and the Raman, what
+  each could not give, the share said back, each mode's marks and class,
+  the Methods paragraph (`spectra.md` § 2.1) — and an answer for the
+  animation's temperature each mode's thermal spread and the temperature
+  they are at (§ 4.1 there): the file has not changed, so the parsed file's
+  other fields stay as they are; each lays its answer only while its own
+  file is still the one on screen.
 
 > **Both shapes exist in the source, on purpose.** The render code still reads
 > the flat `state.X` names, and the buckets carry

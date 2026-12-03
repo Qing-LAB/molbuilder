@@ -190,7 +190,7 @@ saved relaxations, frame sets — stops opening, with no rewrite command; and,
 of the composed junction every transport calculation keeps, "Everything
 before 2026-11-04")*.
 
-**A file of any other version is refused by name**
+**A file of an older version is refused by name**
 (`structure_pair.MolstructVersionError`): its version, the date before
 which such pairs were saved (`sidecars.molstruct.SCHEMA_SINCE`,
 2026-11-04), the one version read, and the way on — the pair made again,
@@ -209,7 +209,12 @@ without the way (*its .molstruct.json is version N, written by a later
 molbuilder than this one, and this molbuilder reads version M*) and `later` set, so a
 calculation's door says that way on too, never *described before*
 ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1, *The versions'
-words*). A transport calculation's composed junction of another
+words*). **A sidecar naming no version, or one that is no whole number** —
+no molbuilder wrote one; its first writer stated version 3 — is no older
+pair: it does not read (`structure_pair.MolstructUnreadable`), saying so
+and the one version read — *it names no schema_version, this molbuilder
+reads version M*, *its schema_version '17' is not a whole number, …* — with
+no date and no way on. A transport calculation's composed junction of another
 version is no usable record: while none of the calculation's stages is
 launched, its next prep composes the junction again from its citation; with
 one launched, the prep is refused with the calculation's own way on — a new

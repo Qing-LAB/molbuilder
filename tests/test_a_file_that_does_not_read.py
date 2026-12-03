@@ -93,7 +93,8 @@ _LATER = ("written by a later molbuilder than this one",
 #: file is told: its way on is the molbuilder that wrote it.
 _OLDER_WAYS = ("describe the calculation again", "writes it again",
                "probe --write", "jobset migrate", "Fix it by hand",
-               "give it back", "move it aside", "run the vibration again")
+               "give it back", "move it aside", "run the vibration again",
+               "export the view again")
 
 
 # --------------------------------------------------------------------- #
@@ -552,6 +553,99 @@ def test_the_sweep_page_says_a_record_it_cannot_read_in_its_readers_words(
               "this molbuilder reads molbuilder/fc-displacement-sweep@2",
               "jobset summarize task writes it again"):
         assert w in body["error"], (w, body)
+
+
+# --------------------------------------------------------------------- #
+#  A data file of another schema, a folder, or no NetCDF at all          #
+# --------------------------------------------------------------------- #
+
+#: EACH DATA FILE'S SCHEMA, as its writer states it (its module's constant).
+_SCHEMAS = {
+    "spectra-data": ("molbuilder.spectra.datafile", "DATA_SCHEMA"),
+    "optical-data": ("molbuilder.spectra.optical_data", "DATA_SCHEMA"),
+    "raman-view": ("molbuilder.spectra.raman", "RAMAN_SCHEMA"),
+    "run-steps": ("molbuilder.stepsdata", "DATA_SCHEMA"),
+}
+
+
+def _schema(name: str) -> str:
+    import importlib
+    module, constant = _SCHEMAS[name]
+    return getattr(importlib.import_module(module), constant)
+
+
+#: A FILE HANDED TO A READER OF ANOTHER SCHEMA, a row each (§ 6.1, *The
+#: versions' words*): the reader a person's script takes
+#: (`molbuilder.postprocess`), what of the carried CO2 it is handed -- a
+#: file of its run, the Raman view its export writes, or the run's folder
+#: (``""``) -- the schema that file says and the one the reader reads
+#: (``None``: what is no data file at all).
+_ANOTHER_SCHEMA = {
+    "the optical calls' file read as the result's data file": (
+        "read_spectra_data", "CO2.optical.nc", "optical-data",
+        "spectra-data"),
+    "the result's data file read as the optical calls'": (
+        "read_optical_data", "CO2.spectra.nc", "spectra-data",
+        "optical-data"),
+    "the result's data file read as a Raman view": (
+        "read_raman_data", "CO2.spectra.nc", "spectra-data", "raman-view"),
+    "a Raman view read as the runs' steps": (
+        "read_steps_data", "CO2.raman.nc", "raman-view", "run-steps"),
+    "the result read as the optical calls' data file": (
+        "read_optical_data", "CO2.spectra.json", None, None),
+    "the run's folder read as the result's data file": (
+        "read_spectra_data", "", None, None),
+}
+
+
+@pytest.mark.parametrize("row", list(_ANOTHER_SCHEMA))
+def test_a_data_file_of_another_schema_is_named_as_what_it_is(
+        row, isolated_projects_root, tmp_path):
+    """§ 6.1 (*The versions' words*; `model/datafiles.md` § 3a, *A file read
+    back by one door*): a file a reader is handed that is of another schema
+    says what it says it is -- a file of another schema -- and what the
+    reader reads, and no way on, which would send a person to run a
+    vibration again, or export again, for a file that was never that
+    reader's; a file that is no NetCDF at all is refused in the reader's
+    own kind, in the NetCDF library's words; a folder is said a folder, by
+    the path as given, and to name the data file in it (`ncdata.opened`).
+    Each a refusal of the one mark the two edges say, `persist.FileRefused`.
+    THE FILES the road writes: the carried CO2 (`engines/vibration-frames.md`
+    § 6.1) as the example notebook copies it, and the Raman view its export
+    writes at 633 nm.  THE SILENT FAILURES (to 2.94.1): another schema's
+    file told the reader's family's way on (*run the vibration again*, *its
+    export writes it again*); a JSON file handed to a data file's reader
+    escaping as the NetCDF library's bare `OSError`, which no edge says; a
+    run's folder said *does not open as a NetCDF file ... cut short*, its
+    path gone."""
+    from molbuilder import postprocess
+    from molbuilder.persist import FileRefused
+    from support.real_runs import carried
+    reader, name, says, reads = _ANOTHER_SCHEMA[row]
+    calc = carried(isolated_projects_root, "CO2")
+    run = calc / "01_freq" / "run-0"
+    path = run / name if name else run
+    if name.endswith(".raman.nc"):
+        path = postprocess.export(calc, tmp_path / "out",
+                                  laser_nm=633.0).path / name
+    try:
+        getattr(postprocess, reader)(path)
+    except Exception as exc:                            # noqa: BLE001
+        refused = exc
+    else:
+        pytest.fail(f"{reader} read {path}")
+    said = str(refused)
+    assert isinstance(refused, FileRefused), repr(refused)
+    words = ((f"it says '{_schema(says)}', a file of another schema",
+              f"this molbuilder reads {_schema(reads)}") if says else
+             (f"{name} does not open as a NetCDF file", "it is no data file")
+             if name else
+             (f"{path} is a folder, not a data file",
+              "name the data file in it"))
+    for w in words:
+        assert w in said, (w, said)
+    for way in (*_OLDER_WAYS, *_LATER):
+        assert way not in said, (way, said)
 
 
 # --------------------------------------------------------------------- #

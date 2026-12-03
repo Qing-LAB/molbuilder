@@ -5,17 +5,14 @@ computed here, § 3.1a says which whole-body motions a lattice permits, § 6
 R1-R4 are the rules these two functions hold, and § 7 is the test they are
 checked by.  This module is the ONE derivation of ``n_rigid`` (R1): no
 caller tabulates the count, branches on how many atoms are held, or asks
-whether a molecule is straight.  Those answers fall out of a rank.
+whether a molecule is straight.  Those answers fall out of a rank -- why a
+rank and never a table of cases is § 3.
 
-WHY A RANK AND NOT A TABLE.  The five-row table of § 3 (none held: six
-motions; one held: three; two held: one; ...) is a consequence of one
-statement -- *the whole-body motions that cost this system nothing and
-leave every held atom in place* -- and writing the table into code is
-writing five branches, each a chance to be wrong.  The table itself is
-wrong twice: it says one leftover motion for CO2 with both oxygens held,
-and the free carbon sits ON the O...O line, so the surviving turn moves
-nothing and the answer is zero.  The rank gets that right without being
-told.
+THE THERMOCHEMISTRY's sums live here too (`engines/vibration.md` § 4.7):
+the harmonic vibrational sums, the grid's one assembly both regimes write
+(:func:`thermo_grid`), the block both routes state (:func:`thermo_block`,
+:func:`vibrational_only_thermo`) and the one caveat on its entropy
+(:data:`LOW_MODES_CAVEAT`).
 
 TRAVELS AS ITSELF, in both bundles: the PySCF vibration script imports it
 from ``mb_pyscf.pyz`` and runs the projection inside its run
@@ -23,8 +20,9 @@ from ``mb_pyscf.pyz`` and runs the projection inside its run
 vibration's `fc` record step runs it from ``mb_vibration.pyz``
 (`runwrap.members`, `engines/vibration.md` § 5.11, part 3) -- both where
 this package is not installed, so it imports only the ``constants``, the
-oscillator's mechanics (`oscillator`) and the free atoms' rule
-(`atom_permutation.free_atoms`) that travel beside it.
+oscillator's mechanics (`oscillator`), the free atoms' rule
+(`atom_permutation.free_atoms`) and the units table's spelling of a unit
+(`units`, the caveat's wavenumber) that travel beside it.
 
 THE FORCE CONSTANTS' LAYOUT lives here too, both ways: the free-free block
 a result states (:func:`free_block`, `engines/vibration.md` § 6.2), the
@@ -51,12 +49,14 @@ try:                                        # inside molbuilder
                              CM1_PER_SQRT_HARTREE_BOHR2_AMU, HARTREE_CM1)
     from ..oscillator import bose_einstein_mean_quanta
     from ..atom_permutation import free_atoms
+    from ..units import UNIT_ON_A_PAGE
 except ImportError:                         # beside a job, in either bundle
     from constants import (BOLTZMANN_HARTREE_K, CM1_KELVIN,
                            CM1_PER_SQRT_HARTREE_BOHR2_AMU, HARTREE_CM1)
     from oscillator import (  # type: ignore[no-redef]
         bose_einstein_mean_quanta)
     from atom_permutation import free_atoms  # type: ignore[no-redef]
+    from units import UNIT_ON_A_PAGE  # type: ignore[no-redef]
 
 
 def rigid_motions(positions, held, axis_kind, cell=None, tol_ang=1e-3):
@@ -330,11 +330,11 @@ def eigenvalues_of(freqs_cm1):
 
 
 def display_form(canonical):
-    """Each mode rescaled so its largest component is 1 -- the form the
-    viewer animates alone; never for a physical amplitude, which the
-    canonical form carries (the probe's nodes too, `engines/vibration.md`
-    § 4.8).  A mode of zeros stays zeros.  ``canonical`` is the modes'
-    array, one mode per row."""
+    """Each mode rescaled so its largest absolute Cartesian component is 1
+    -- the form the viewer animates alone; never for a physical amplitude,
+    which the canonical form carries (the probe's nodes too,
+    `engines/vibration.md` § 4.8).  A mode of zeros stays zeros.
+    ``canonical`` is the modes' array, one mode per row."""
     import numpy as _np
     L = _np.asarray(canonical, dtype=float)
     out = _np.zeros_like(L)
@@ -382,30 +382,59 @@ def vibrational_thermo(freqs_cm1, temperature_K):
     return zpe, u, s
 
 
+#: THE THERMOCHEMISTRY GRID'S KEYS, in the order every grid states them
+#: (`engines/vibration.md` § 4.7, § 6.2): each temperature, and at each the
+#: zero-point energy, the thermal vibrational energy (the zero-point energy
+#: left out), and the enthalpy, entropy and free energy as the regime sums
+#: them -- the one list :func:`thermo_grid` builds a grid by, and the data
+#: file's grid table states (`spectra.datafile`).
+THERMO_GRID_KEYS = ("temperatures_K", "zpe_eh", "u_vib_eh", "h_eh", "s_eh_k",
+                    "g_eh")
+
+
+def thermo_grid(temperatures_K, row_at):
+    """THE THERMOCHEMISTRY OVER TEMPERATURE -- the one assembly of a
+    result's ``thermo.grid`` (`engines/vibration.md` § 4.7, § 6.2), both
+    regimes': the vibrational-only one (:func:`vibrational_thermo_grid`) and
+    the PySCF script's full RRHO, imported from ``mb_pyscf.pyz``.
+    ``row_at(T)`` gives the numbers at each temperature BY NAME -- a
+    mapping of every key of :data:`THERMO_GRID_KEYS` but
+    ``temperatures_K``, so no row is read by its position and a number
+    under the wrong name cannot pass; a row naming other keys is refused
+    (:class:`ValueError`, both sets named).  The grid is ``{key: list}``
+    over :data:`THERMO_GRID_KEYS`, ``temperatures_K`` in the order given."""
+    grid = {key: [] for key in THERMO_GRID_KEYS}
+    named = THERMO_GRID_KEYS[1:]
+    for T in temperatures_K:
+        T = float(T)
+        row = row_at(T)
+        if set(row) != set(named):
+            raise ValueError(
+                f"a thermochemistry row at {T:g} K names {sorted(row)}; a "
+                f"grid's row names {sorted(named)}")
+        grid["temperatures_K"].append(T)
+        for key in named:
+            grid[key].append(float(row[key]))
+    return grid
+
+
 def vibrational_thermo_grid(freqs_cm1, temperatures_K, e_ref_eh):
-    """The vibrational-only curves a viewer draws, at each temperature:
-    ``{temperatures_K, zpe_eh, u_vib_eh, h_eh, s_eh_k, g_eh}`` as lists.
+    """The vibrational-only curves a viewer draws, at each temperature
+    (:func:`thermo_grid`).
 
     ``h = e_ref + zpe + u_vib`` and ``g = h - T s``: the harmonic sums above
     a reference energy (the electronic energy when one is reported, zero
     when it is not), with NO ``kT`` term -- that is the ideal gas's ``pV``,
     which a system with atoms held has no claim to.  One home for the
-    assembly, so the deck's grid and the host-side derivation cannot
-    differ.
+    sums, so the PySCF script's grid and the SIESTA finish's cannot differ
+    (:func:`vibrational_only_thermo`, which both call).
     """
-    grid = {"temperatures_K": [], "zpe_eh": [], "u_vib_eh": [],
-            "h_eh": [], "s_eh_k": [], "g_eh": []}
-    for T in temperatures_K:
-        T = float(T)
+    def row_at(T):
         z, u, s = vibrational_thermo(freqs_cm1, T)
         h = float(e_ref_eh) + z + u
-        grid["temperatures_K"].append(T)
-        grid["zpe_eh"].append(z)
-        grid["u_vib_eh"].append(u)
-        grid["h_eh"].append(h)
-        grid["s_eh_k"].append(s)
-        grid["g_eh"].append(h - T * s)
-    return grid
+        return {"zpe_eh": z, "u_vib_eh": u, "h_eh": h, "s_eh_k": s,
+                "g_eh": h - T * s}
+    return thermo_grid(temperatures_K, row_at)
 
 
 def thermo_block(regime, temperature_K, pressure_atm, grid, *, n_modes,
@@ -457,11 +486,21 @@ def vibrational_only_thermo(freqs_cm1, has_imag, temperature_K, *,
                  f"vibrational free-energy correction of one structure "
                  f"against another computed the same way; not the free "
                  f"energy of the system: no translation or rotation is "
-                 f"added and no pressure enters.  Modes below about 100 "
-                 f"cm-1 are anharmonic in practice and carry most of S_vib, "
-                 f"so the entropy is the least reliable number; the "
-                 f"whole-body motions of the free atoms were removed before "
-                 f"diagonalising"))
+                 f"added and no pressure enters.  "
+                 f"{LOW_MODES_CAVEAT[:1].upper()}{LOW_MODES_CAVEAT[1:]}; "
+                 f"the whole-body motions of the free atoms were removed "
+                 f"before diagonalising"))
+
+
+#: WHAT A HARMONIC THERMOCHEMISTRY'S ENTROPY IS WORTH (`engines/vibration.md`
+#: § 4.7) -- the one caveat both regimes' notes say: the vibrational-only
+#: block's (:func:`vibrational_only_thermo`) and the PySCF script's full
+#: RRHO's.
+LOW_MODES_CAVEAT = (f"modes below about 100 {UNIT_ON_A_PAGE['cm-1']} -- "
+                    "torsions, hindered "
+                    "rotations, an adsorbate's frustrated translations and "
+                    "rotations -- are anharmonic in practice and carry most "
+                    "of S_vib, so the entropy is the least reliable number")
 
 
 #: The temperatures the viewer's curves run over -- a documented
@@ -497,12 +536,13 @@ def mode_temperatures(temperature_K, stated_k=None) -> list:
 __all__ = ["rigid_motions", "mode_count", "vibrational_modes", "free_block",
            "over_atoms", "modes_of_block", "signed_omega", "eigenvalues_of",
            "frequencies_cm1", "display_form", "thermo_temperatures",
-           "vibrational_thermo", "vibrational_thermo_grid",
-           "vibrational_only_thermo", "THERMO_GRID_K",
+           "vibrational_thermo", "THERMO_GRID_KEYS", "thermo_grid",
+           "vibrational_thermo_grid", "vibrational_only_thermo",
+           "LOW_MODES_CAVEAT", "THERMO_GRID_K",
            "MODE_TEMPERATURES_BELOW_GRID_K", "mode_temperatures"]
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
 #: imports there by their bare names (`runwrap.bundle_members`).
 TRAVELS_WITH = ("molbuilder.atom_permutation", "molbuilder.constants",
-                "molbuilder.oscillator")
+                "molbuilder.oscillator", "molbuilder.units")

@@ -1,23 +1,25 @@
-"""Engine-agnostic Methods-paragraph composer for the Spectra tab.
+"""A vibration's Methods paragraph -- what was done, in words a paper can
+use (`engines/vibration.md` § 4.10), and the sentences added to it.
 
-Produces the Markdown prose that ships in two places:
+MODULE  spectra.methods (L2; it travels beside a SIESTA vibration's calls,
+        `runwrap.members`, so it imports its siblings two ways)
+ROLE    each composer writes only what it knows when it runs:
 
-  * the header docstring of the emitted deck;
-  * the ``methods_text`` field of :class:`SpectraResults`, which the
-    run writes from the same paragraph and the Results panel's
-    "Methods text" block shows.
+  * before the result exists, one composer per engine: PySCF's at `prep`
+    (:func:`render_methods_md`), shipped in the script's header and copied
+    into the result, its engine's own sentences handed in as
+    ``fragment_md`` (`pyscf.vibration_emitters.pyscf_methods_fragment`);
+    SIESTA's by the job's finish, once the run has said its version, how
+    many motions it removed and which charges it printed
+    (:func:`siesta_methods_text`), with its Raman route's sentence
+    (:func:`with_siesta_raman_route`);
+  * at load, what only the result settles: which infrared route ran
+    (:func:`with_ir_route`), and the sentence of each infrared or Raman
+    view the page shows (:func:`with_infrared_view`,
+    :func:`with_raman_view`) -- never written into the file.
 
-The same prose appears in both, so the emitted script and the parsed
-JSON say the same thing.  It is
-composed ONCE, before the run, from the configured knobs: the count it
-states is R2's, equal to the run's by construction (R6), and the one
-thing only the run knows -- which dmu/dR route it took -- is added at
-load by :func:`with_ir_route`.
-
-Engine-specific fragments are PASSED IN as ``fragment_md`` by the
-caller that knows its own engine (today the vibration deck, with
-:func:`molbuilder.pyscf.vibration_emitters.pyscf_methods_fragment`).
-The composer here stays ignorant of which engine ran the job.
+The count PySCF's composer states is R2's, from the one derivation, equal
+to the run's by construction (R6).
 
 Citation keys appear inline as ``[KeyName]`` markers (e.g.
 ``[Sun2020]``).  Every key cited here must resolve against
@@ -39,13 +41,17 @@ try:                                        # inside molbuilder
                                                 charge_partition)
     from .results import (ROUTE_ANALYTIC, ROUTE_FINITE_DIFFERENCE,
                           ROUTE_OPTICAL)
-    from ..vibration import raman_step_words
+    from .selection import frequency_range_words, listed_modes
+    from ..vibration import modes_words, raman_step_words
 except ImportError:                         # beside a job, in a bundle
     from siesta_grammar import (  # type: ignore[no-redef]
         CHARGE_PARTITIONS, charge_partition)
     from results import (  # type: ignore[no-redef]
         ROUTE_ANALYTIC, ROUTE_FINITE_DIFFERENCE, ROUTE_OPTICAL)
-    from vibration import raman_step_words  # type: ignore[no-redef]
+    from mode_selection import (  # type: ignore[no-redef]
+        frequency_range_words, listed_modes)
+    from vibration import (  # type: ignore[no-redef]
+        modes_words, raman_step_words)
 if TYPE_CHECKING:            # annotations only -- importing
     # vibration_deck at run time would cycle (it imports this), and the
     # other is named in annotations and never called: this module travels
@@ -84,19 +90,22 @@ def render_methods_md(
     ----------
     cfg
         The vibration deck's config view being rendered.  Drives every
-        prose decision: functional / basis / dispersion / selector /
-        amplitude / frequency window.
+        prose decision: functional / basis / dispersion / the probe's
+        selection, nodes and temperature / frequency window.
     fragment_md
-        Optional engine-specific paragraph, supplied by the caller
-        (the vibration deck passes
+        The engine's own sentences, handed in by the caller that knows its
+        engine (the PySCF deck passes
         :func:`molbuilder.pyscf.vibration_emitters.
-        pyscf_methods_fragment`).  Empty means no engine paragraph.
-        This module is engine-IGNORANT by design; the caller knows its
-        own engine.
+        pyscf_methods_fragment`): its Hessian, its Raman sentence with
+        its step, its density fitting.  Empty means none.
     struct
-        Optional :class:`Structure`.  Used to phrase "N free atoms,
-        3N-6 modes" etc. when available; falls back to generic
-        prose when ``None``.
+        The :class:`Structure` the run is of: the count clause -- how many
+        atoms, free and held, how many modes and how many whole-body
+        motions were projected out (R2, from the one derivation) -- and
+        the count of the modes an explicit probe list names
+        (`selection.listed_modes`) are said from it.  Without one there is
+        no count: no count clause, and the probe's paragraph says the
+        modes listed, not how many of them the run has.
 
     Returns
     -------
@@ -105,12 +114,11 @@ def render_methods_md(
         carry it: the deck's own header docstring, and the Results
         panel's "Methods text" block.
 
-        INCOMPLETE BY DESIGN, since it is composed before the run.  Which
-        dmu/dR route a run took cannot be known here -- it is settled
-        inside the job -- so :func:`with_ir_route` adds that sentence
-        later, from the load path, where the results are in hand.
-        Use :func:`extract_citation_keys` on the result to obtain
-        the bibliography-key list.
+        Composed before the run, so which dmu/dR route a run took cannot
+        be known here -- it is settled inside the job -- and
+        :func:`with_ir_route` adds that sentence at load, where the
+        results are in hand.  :func:`extract_citation_keys` on the text
+        gives the bibliography-key list.
     """
     parts: List[str] = []
     parts.append("## Methods\n")
@@ -132,7 +140,7 @@ def render_methods_md(
     # selector == "skip" -- nothing was / will be computed there).
     # ------------------------------------------------------------------ #
     if cfg.es_mode_selection != "skip":
-        p2 = _paragraph_electronic_structure(cfg)
+        p2 = _paragraph_electronic_structure(cfg, struct=struct)
         parts.append(p2)
 
     # ------------------------------------------------------------------ #
@@ -169,14 +177,18 @@ def ir_route_sentence(ir_route: str,
     never drift into two different claims.  Returns "" when there is
     nothing to say.
     """
+    # THE SENTENCE NAMES ITS SUBJECT: it is placed at the paragraph's end,
+    # after the probe's sentences on a probe run, where "these" would name
+    # the probe's data.
     if ir_route == ROUTE_ANALYTIC:
-        return ("These were evaluated analytically, from the "
-                "coupled-perturbed self-consistent-field response also "
-                "used for the force constants.")
+        return ("The dipole-moment derivatives were evaluated analytically, "
+                "from the coupled-perturbed self-consistent-field response "
+                "also used for the force constants.")
     if ir_route == ROUTE_FINITE_DIFFERENCE:
         step = (f" (±{fd_step_ang:g} Å per Cartesian coordinate)"
                 if fd_step_ang else "")
-        return f"These were evaluated by central finite differences{step}."
+        return (f"The dipole-moment derivatives were evaluated by central "
+                f"finite differences{step}.")
     return ""
 
 
@@ -205,10 +217,12 @@ def _with_sentence(methods_md: str, sentence: str) -> str:
 
 
 def _direction_words(view: Mapping[str, Any]) -> str:
-    """The light's direction a view names -- its axis name, or the vector
-    itself where it is none."""
-    return view.get("direction_name") or "(" + ", ".join(
-        f"{float(x):g}" for x in view["direction"]) + ")"
+    """The light's direction a view names, in the one wording every view
+    and the page name it by (`infrared.direction_words`)."""
+    # ON THE HOST ALONE, as the two view sentences that ask it: the
+    # infrared's module does not travel beside a job.
+    from .infrared import direction_words
+    return direction_words(view["direction"])
 
 
 def infrared_view_sentence(view: Mapping[str, Any]) -> str:
@@ -277,26 +291,11 @@ def raman_view_sentence(view: Mapping[str, Any]) -> str:
                f"No mode's verdict is taken: {view['cut']['words']}."))
 
 
-def frequency_range_words(freq_min_cm1, freq_max_cm1) -> str:
-    """A frequency range in words, either end blank for none -- *from 1000
-    to 2000 cm⁻¹*, *from 1000 cm⁻¹ up*, *up to 2000 cm⁻¹* -- or ``""`` for
-    no range.  One wording for every place that says Raman for's range:
-    the Methods paragraph, the PySCF deck, migrate's account."""
-    if freq_min_cm1 is None and freq_max_cm1 is None:
-        return ""
-    if freq_max_cm1 is None:
-        return f"from {float(freq_min_cm1):g} cm⁻¹ up"
-    if freq_min_cm1 is None:
-        return f"up to {float(freq_max_cm1):g} cm⁻¹"
-    return (f"from {float(freq_min_cm1):g} to {float(freq_max_cm1):g} "
-            f"cm⁻¹")
-
-
 def siesta_raman_sentence(raman_route: str, raman=None, *,
                           imaginary_modes: Sequence[int]) -> str:
     """The Methods paragraph's Raman sentence on SIESTA's route, by the
     route the run took and what it asked (`engines/vibration.md` § 5.11,
-    part 8): its optical calls planned -- the strengths derived on request at
+    part 10): its optical calls planned -- the strengths derived on request at
     a laser, the step they were pushed by, naming ``imaginary_modes``, the
     picked modes its rule could not take
     (`vibration.modes_the_step_could_not_take`); Raman asked (``raman``, the
@@ -358,9 +357,16 @@ def siesta_methods_text(*, displacement_bohr: float, n_free: int,
             f"taken with respect to them -- partial Hessian vibrational "
             f"analysis [Head1997, LiJensen2002], the block taken from the "
             f"forces of the full system [Besley2008]." if n_held else "")
+    # THE REMOVED MOTIONS CITE THE MOBILE BLOCK HESSIAN WHERE ATOMS ARE HELD
+    # (the user, 2026-12-02), on both engines (:func:`_paragraph_vibrational`
+    # says it for PySCF): its stated concern is the global translations and
+    # rotations of a partially held system (`science/references.bib`,
+    # Ghysels2007).  A free system's are the standard Hessian's, cited
+    # nothing here.
     removed = (f" The {n_rigid} whole-body motion(s) "
                f"{'the held geometry permits' if n_held else 'of the free system'}"
-               f" were projected out before diagonalisation [Ghysels2008]."
+               f" were projected out before diagonalisation"
+               f"{' [Ghysels2007]' if n_held else ''}."
                if n_rigid else "")
     ver = f" (SIESTA {engine_version})" if engine_version else ""
     named = [CHARGE_PARTITION_WORDS[p] for p in charge_partitions]
@@ -425,9 +431,9 @@ _DISPERSION_PROSE = {
 def _paragraph_vibrational(cfg: "VibrationConfigView",
                            *,
                            struct: Optional[Structure]) -> str:
-    """First Methods paragraph: harmonic vibrational analysis +
-    (optional) Raman activities.  Always emitted -- L2 is the
-    foundation layer, you can't have a Spectra-tab run without it."""
+    """The first paragraph, always written: the level of theory, the count
+    clause and the infrared's method.  The Raman's method is the engine's
+    fragment's, with its step (`engines/vibration.md` § 4.10)."""
     basis = cfg.basis
     # THE LEVEL OF THEORY AS RUN (engines/vibration.md § 4.10): the one
     # answer the deck's SCF construction asks, `is_dft`.  Hartree-Fock is
@@ -450,42 +456,24 @@ def _paragraph_vibrational(cfg: "VibrationConfigView",
         name, cite = _DISPERSION_PROSE[cfg.dispersion]
         disp_clause = f" with the {name} dispersion correction [{cite}]"
 
-    # Atom-count clause -- only when we have a Structure to count from.
+    # THE COUNT CLAUSE -- and the one statement of the whole-body motions
+    # projected out, citing the mobile block Hessian [Ghysels2007] where
+    # atoms are held, as SIESTA's paragraph does (:func:`siesta_methods_text`)
+    # -- only when there is a Structure to count from.
     atom_clause = ""
     if struct is not None:
         n_atoms = len(struct.elements)
         if n_atoms:
-            # THE ONE COUNT prep's check states (`validation.spectra.
-            # modes_of`), imported here because this paragraph is written on
-            # this machine alone -- the module travels for SIESTA's.
-            from ..validation.spectra import modes_of
-            n_free, n_rigid, n_modes = modes_of(struct, "pyscf")
+            n_free, n_rigid, n_modes = _modes_of(struct)
+            cite = " [Ghysels2007]" if n_free < n_atoms else ""
             removed = (f" after projecting out the {n_rigid} whole-body "
-                       f"motion(s) the geometry permits" if n_rigid
+                       f"motion(s) the geometry permits{cite}" if n_rigid
                        else "")
             atom_clause = (f" The system contains {n_atoms} atoms "
                            f"({n_free} free, {n_atoms - n_free} frozen "
                            f"during the Hessian), giving "
                            f"{n_modes} non-translational / non-rotational "
                            f"vibrational modes{removed}.")
-
-    raman_clause = ""
-    if cfg.compute_raman:
-        # Mention Komornicki1979 + Wilson1955: dα/dR method paper +
-        # the canonical normal-coordinate framework that maps
-        # Cartesian polarizability derivatives to mode-projected
-        # Raman activities.
-        # ONE statement of the method (engines/vibration.md § 4.6): the polarizability
-        # is analytic at each displaced point, its DERIVATIVE is a central
-        # finite difference -- the engine's own fragment quotes the step.
-        raman_clause = (" Raman activities (Å⁴/amu) were computed from "
-                        "polarizability derivatives -- the static "
-                        "polarizability analytic at each displaced "
-                        "geometry, its derivative by central finite "
-                        "differences over the free Cartesian coordinates "
-                        "[Komornicki1979] -- projected onto the mode "
-                        "eigenvectors using the standard normal-"
-                        "coordinate framework [Wilson1955].")
 
     # IR.  DELIBERATELY ROUTE-NEUTRAL.  Methods text is composed at
     # EMIT time (the deck composer, before the run), and which dmu/dR route
@@ -507,8 +495,16 @@ def _paragraph_vibrational(cfg: "VibrationConfigView",
                      "mass-weighted normal coordinates [Wilson1955].")
 
     return (f"Harmonic vibrational analysis was performed at the "
-            f"{level} level{disp_clause}.{atom_clause}"
-            f"{ir_clause}{raman_clause}")
+            f"{level} level{disp_clause}.{atom_clause}{ir_clause}")
+
+
+def _modes_of(struct: Structure):
+    """``(n_free, n_rigid, n_modes)`` of the run, PySCF's -- THE ONE COUNT
+    prep's check states (`validation.spectra.modes_of`), imported here
+    because this paragraph is written on this machine alone: the module
+    travels for SIESTA's."""
+    from ..validation.spectra import modes_of
+    return modes_of(struct, "pyscf")
 
 
 #: A NODE COUNT AS THE PARAGRAPH SAYS IT -- the counts offered
@@ -516,11 +512,12 @@ def _paragraph_vibrational(cfg: "VibrationConfigView",
 _COUNT_WORDS = {3: "three", 5: "five", 7: "seven"}
 
 
-def _paragraph_electronic_structure(cfg: "VibrationConfigView") -> str:
-    """Second Methods paragraph: per-mode SCFs at the nodes of each mode's
-    thermal state (`engines/vibration.md` § 4.10, § 6.11, part 4).  Only
-    emitted when ``cfg.es_mode_selection != "skip"`` -- the L4 step is
-    opt-in."""
+def _paragraph_electronic_structure(cfg: "VibrationConfigView", *,
+                                    struct: Optional[Structure]) -> str:
+    """The probe's paragraph: per-mode SCFs at the nodes of each mode's
+    thermal state (`engines/vibration.md` § 4.8, § 6.11, part 4) -- written
+    where a probe is asked (``cfg.es_mode_selection`` other than
+    ``skip``)."""
     nodes = int(cfg.probe_nodes)
     temperature = float(cfg.probe_temperature_K)
     n_below = cfg.es_n_homo_below
@@ -530,8 +527,26 @@ def _paragraph_electronic_structure(cfg: "VibrationConfigView") -> str:
     if sel == "all":
         criterion = "every vibrational mode"
     elif sel == "explicit":
-        criterion = (f"a user-specified set of {len(cfg.explicit_modes)} "
-                     f"modes")
+        # THE MODES THE LIST NAMES, as the run probes them, by the one count
+        # (`selection.listed_modes`, of R2's count of the run's modes): a
+        # listed number that names no mode is dropped, and a list that names
+        # none says nothing was computed -- never "a set of 0 modes".  With
+        # no structure to count from, the list is said as listed.
+        listed = list(cfg.explicit_modes)
+        n_modes = (None if struct is None or not struct.elements
+                   else _modes_of(struct)[2])
+        named = (listed if n_modes is None
+                 else listed_modes(listed, n_modes)[0])
+        if not named:
+            return ("No per-mode electronic-structure data were computed: "
+                    + ("the list of modes to probe names none." if not listed
+                       else f"the list names {modes_words(listed)}, and the "
+                            f"run has {n_modes} mode"
+                            f"{'' if n_modes == 1 else 's'}."))
+        criterion = (f"the user-specified {modes_words(listed)}"
+                     if n_modes is None else
+                     f"a user-specified set of {len(named)} "
+                     f"mode{'' if len(named) == 1 else 's'}")
     else:  # pragma: no cover (filtered above)
         criterion = "the selected modes"
 
@@ -559,7 +574,8 @@ def _paragraph_electronic_structure(cfg: "VibrationConfigView") -> str:
 
 def _frequency_window_clause(cfg: "VibrationConfigView") -> str:
     """Inline phrase describing the frequency window when one is in
-    effect, in the one wording of a range (:func:`frequency_range_words`).
+    effect, in the one wording of a window
+    (`selection.frequency_range_words`).
     Empty string when no window or selector=explicit (window is ignored
     there)."""
     if cfg.es_mode_selection == "explicit":
@@ -571,7 +587,8 @@ def _frequency_window_clause(cfg: "VibrationConfigView") -> str:
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
 #: imports there by their bare names (`runwrap.bundle_members`).
 TRAVELS_WITH = ("molbuilder.parse.engines.siesta_grammar",
-                "molbuilder.spectra.results", "molbuilder.vibration")
+                "molbuilder.spectra.results", "molbuilder.spectra.selection",
+                "molbuilder.vibration")
 
 
 __all__ = ["render_methods_md", "extract_citation_keys"]

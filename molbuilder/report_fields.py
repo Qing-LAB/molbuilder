@@ -9,12 +9,26 @@ writes what the field is read from (`run-reports.md` § 2.3).  A description
 all read this table; none keeps a list.
 
 **Stdlib only, and it travels beside every job** (`runwrap.members`):
-the monitor reads it there, as `config_dir` travels.
+the monitor reads it there, as `config_dir` travels -- and so does the units
+table it spells a card's units by (`units`, stdlib alone).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
+
+# TWO WAYS, because this module travels beside the job (see the header).
+try:                                        # inside molbuilder
+    from .units import UNIT_ON_A_PAGE
+except ImportError:                         # beside the job
+    from units import UNIT_ON_A_PAGE  # type: ignore[no-redef]
+
+#: AN ENERGY'S, A FORCE'S, A SECOND'S AND A SHARE'S UNITS AS A CARD SAYS THEM
+#: after the number and a space -- the units table's (`units.UNIT_ON_A_PAGE`),
+#: the one spelling every page and line shows, the monitor's status line
+#: among them.
+_EV, _EV_PER_ANG, _S, _PERCENT = (" " + UNIT_ON_A_PAGE[u] for u in (
+    "eV", "eV/angstrom", "s", "%"))
 
 
 @dataclass(frozen=True)
@@ -107,7 +121,7 @@ FIELDS: Tuple[ReportField, ...] = (
                 "How long the calls or points left need at that pace",
                 "at that pace", span=True, runs_points=True),
     ReportField("n_iters", "SCF iterations", "SCF iters", part="scf"),
-    ReportField("energy", "The last energy", "energy", " eV"),
+    ReportField("energy", "The last energy", "energy", _EV),
     # The step the ENGINE began, in its own numbering: a relaxation's move, a
     # force-constant run's displacement.  A transport rung is a single point
     # and states none.
@@ -118,20 +132,20 @@ FIELDS: Tuple[ReportField, ...] = (
     # what a relaxation converges on; a force-constant run's displaced
     # geometries and a transport rung's single points state one too, but a
     # TranSIESTA device, which computes none (`run-reports.md` § 2.7).
-    ReportField("max_force", "The largest force", "max force", " eV/Ang"),
+    ReportField("max_force", "The largest force", "max force", _EV_PER_ANG),
     # Every atom's, only when it is the larger -- a held atom carries it.
     ReportField("max_force_held", "The largest force on a held atom",
-                "held atoms' force", " eV/Ang", engines=("siesta",)),
+                "held atoms' force", _EV_PER_ANG, engines=("siesta",)),
     # Each engine's stamped SCF rows, timed by one rule (`run-reports.md`
     # § 2.3, `scf_timing_rows.timing_of`): the SIESTA wrapper's tee, a PySCF
     # deck's progress log.
-    ReportField("per_iter_s", "Seconds per SCF iteration", "per iter", " s",
+    ReportField("per_iter_s", "Seconds per SCF iteration", "per iter", _S,
                 part="scf"),
     # THE ENGINE'S OWN ESTIMATE (`run-reports.md` § 4.1a): of the spin pass
     # underway, the share TBtrans says is done and the time it says is left,
     # read by the output's reading pass -- the transport calculation's
     # transmission; which pass it is, the summary line says.
-    ReportField("done_pct", "How much is done", "done", " %", percent=True,
+    ReportField("done_pct", "How much is done", "done", _PERCENT, percent=True,
                 engines=("siesta",), calculations=("transport",)),
     ReportField("eta_s", "How long it says is left", "left", span=True,
                 engines=("siesta",), calculations=("transport",)),
@@ -215,3 +229,8 @@ def refusal(name: str, engine: Optional[str] = None,
                 f"such a run writes states it. It can carry "
                 f"{can}")
     return None
+
+
+#: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
+#: imports there by their bare names (`runwrap.bundle_members`).
+TRAVELS_WITH = ("molbuilder.units",)

@@ -1,7 +1,6 @@
 """The SCF dresser's generator — one home for `_mb_configure_scf(mf)`.
 
-THE CONTRACT IS `docs/engines/pyscf.md` § 7a, written before this module
-(the user's process ruling, 2026-08-21): the framework never spells an
+THE CONTRACT IS `docs/engines/pyscf.md` § 7a: the framework never spells an
 SCF knob twice.  A deck that constructs MANY ``mf`` objects — the
 vibration deck builds an equilibrium one, one per displaced point, and a
 relaxation one — emits the function this module generates ONCE and calls
@@ -44,7 +43,7 @@ def emit_scf_configure_fn(cfg, *, verbose: bool = True) -> List[str]:
 
 def emit_theory_configure_fn(cfg, *, verbose: bool = True) -> List[str]:
     """Lines defining ``_mb_configure_theory(mf)`` for this ``cfg`` -- the
-    SCF dresser's symmetric sibling (M1.2, 2026-08-21): the level of
+    SCF dresser's symmetric sibling: the level of
     theory above the SCF class.
 
     The body is generated from the optimization deck's SAME section
@@ -192,8 +191,7 @@ def solvent_header_lines(cfg) -> List[str]:
 def emit_solvent_lines(cfg) -> List[str]:
     """The PCM decoration, ONE spelling for both decks.
 
-    Category 2 of the integration plan (2026-08-21, PROBED live against
-    pyscf 2.13): PCM supports the full derivative chain a vibration
+    PROBED live against pyscf 2.13 (2026-08-21): PCM supports the full derivative chain a vibration
     needs -- analytic gradient, analytic Hessian (RKS and UKS, with and
     without density fitting), and the CPHF polarizability WITH the
     solvent in the response (measured: the tensor shifts, it is not a

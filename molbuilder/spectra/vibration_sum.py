@@ -13,7 +13,8 @@ MODULE  spectra.vibration_sum (floor 6, the kind's summary
 """
 from __future__ import annotations
 
-from molbuilder.spectra.displacement_sweep import why_no_sweep
+from molbuilder.spectra.displacement_sweep import (
+    SweepError, collect_sweep, sweep_table_text, why_no_sweep, write_sweep)
 from molbuilder.jobset.summarize import Summed, SumError, TaskSum
 
 
@@ -23,8 +24,6 @@ def _run(calc, base, *, say, tolerance_cm1=None) -> Summed:
     write, nothing moved; ``tolerance_cm1`` flags a mode whose frequency
     spreads by more than it.  ``say`` is unused: the sweep says nothing as
     it reads."""
-    from molbuilder.spectra.displacement_sweep import (
-        SweepError, collect_sweep, sweep_table_text, write_sweep)
     try:
         rec = collect_sweep(calc, tolerance_cm1=tolerance_cm1)
     except SweepError as e:

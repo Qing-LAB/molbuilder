@@ -829,12 +829,14 @@ def vibration(tmp_path_factory) -> RealRun:
     return run
 
 
-def swept(run: RealRun) -> RealRun:
+def swept(run: RealRun, overrides: Optional[dict] = None) -> RealRun:
     """A DISPLACEMENT SWEEP (`engines/vibration.md` § 5.9) on ``run``, a
     SIESTA vibration whose `freq` has run, typed on the road ``run`` was
     made on (:func:`on_the_road`, :func:`road_at`): `freq_half` at 0.02
-    Bohr added beside `freq` in a group of its own -- a later stage builds
-    on the first, so it never shares that stage's job -- prepared, the sweep
+    Bohr -- and ``overrides``, what else the stage sets of its own -- added
+    beside `freq` in a group of its own, through Task setup's Save -- a
+    later stage builds on the first, so it never shares that stage's job --
+    prepared, the sweep
     summarized (``run.sweep["early"]``), `freq_half` launched -- taking
     `freq`'s relaxation over, where `freq` relaxed -- and summarized
     (``record``), and summarized again under a tolerance (``flagged``):
@@ -851,8 +853,8 @@ def swept(run: RealRun) -> RealRun:
     from molbuilder.task import of as task_of
     from support.road import group_words, ladder_edited
     record = run.bundle / f"{task_of(run.bundle).label}.fc-sweep.json"
-    assert ladder_edited({"added": [{"name": "freq_half", "overrides":
-                                     {"fc_displacement": 0.02}}]}, run.bundle)
+    assert ladder_edited({"added": [{"name": "freq_half", "overrides": {
+        "fc_displacement": 0.02, **(overrides or {})}}]}, run.bundle)
     taken(run, "prep freq_half", "prep", "task",
           *group_words(run.bundle, "freq_half"), "--target", "this")
     taken(run, "summarize early", "summarize", "task")

@@ -110,6 +110,20 @@ from ..envs.hints import fix_cmd as _fix_cmd, where_typed as _where_typed
 from . import layout as _layout
 
 
+def pyscf_repair_command() -> str:
+    """The command that repairs the PySCF env, its optional packages too --
+    the env's one repair (`envs.hints.repair_cmd`, the line `envs doctor`
+    prints and its recipe's self-test names) by the env's one name
+    (`diagnostics.DEFAULT_ENV_NAMES`), written into a PySCF script for each
+    word it says about a package the env lacks: the optimization deck's stop
+    at a missing geomeTRIC, the vibration script's at a missing
+    polarizability (Raman) and its word at the analytic infrared's absence
+    (`spectra.pyscf_vibration.dipole_derivatives`)."""
+    from ..diagnostics import DEFAULT_ENV_NAMES
+    from ..envs.hints import repair_cmd
+    return repair_cmd(DEFAULT_ENV_NAMES["pyscf"]) + _where_typed()
+
+
 #: How many times an open-shell SCF may be re-converged from the
 #: orbitals ``mf.stability()`` suggests before the script gives up and
 #: warns.  Three (user decision 2026-08-13): a genuine broken-symmetry
@@ -342,12 +356,12 @@ def spec_for(struct: Structure,
             out.append("except ImportError as _exc:")
             out.append("    raise SystemExit(")
             out.append('        "molbuilder PySCF script needs the geometric '
-                       'optimizer package.\\n"')
-            out.append('        "Bootstrap or repair the managed backend:\\n"')
-            # A PYTHON LITERAL, whatever the checkout's path holds
+                       'optimizer package, which this env lacks.\\n"')
+            out.append('        "Repair the env:\\n"')
+            # THE ENV'S ONE REPAIR (:func:`pyscf_repair_command`), as a
+            # PYTHON LITERAL, whatever the checkout's path holds
             # (`envs.hints.LAUNCHER` quotes it for a shell).
-            out.append("        " + repr(_fix_cmd("bootstrap", "--yes")
-                                         + _where_typed() + "\n"))
+            out.append("        " + repr(pyscf_repair_command() + "\n"))
             out.append('        f"(import error: {_exc})"')
             out.append("    )")
         if solvent_of(cfg):

@@ -286,13 +286,14 @@ def relaxation_of_output(path, traj, *,
     }
 
 
-def judged_force(rec: Mapping[str, Any]) -> Optional[float]:
+def relaxation_judged_force(rec: Mapping[str, Any]) -> Optional[float]:
     """THE FORCE A RELAXATION RECORD IS JUDGED BY (`engines/vibration.md`
     § 2.2; `model/parse.md` § 5b.1): the largest on the atoms it moved
     (``max_force_free_ev_ang``) where the record says, else on every atom
     (``max_force_ev_ang``) -- the rule :func:`relaxation_of_output` judges
     ``converged`` by, asked of its record by the finish's words and the
-    settings gate alike."""
+    settings gate alike.  Named for the record it reads: a force table at a
+    vibration's geometry is judged by `spectra.results.judged_force`."""
     free = rec.get("max_force_free_ev_ang")
     return free if free is not None else rec.get("max_force_ev_ang")
 

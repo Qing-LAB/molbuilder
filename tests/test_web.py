@@ -815,19 +815,34 @@ def test_modify_orient_then_rotate_chains_through_metadata(web_client):
 # --------------------------------------------------------------------- #
 
 
-def test_modify_translate_rejects_nan_offset(web_client):
-    """A NaN dx must not propagate through to the structure -- the
-    boundary helper ``_shared.finite_float`` rejects non-finite
-    values."""
+#: AN OFFSET NO MOVE CAN BE MADE BY, a row each: a NaN literal, a truth
+#: value, which the one reading of a number refuses (`units.finite_number`)
+#: -- never 1 Å -- an integer past every float, which Python's float()
+#: cannot take, and text that spells NaN, read by the one reading of text
+#: (`units.finite_number_in_text`).
+_NO_OFFSET = {"a NaN literal": float("nan"), "a truth value": True,
+              "an integer past every float": 10 ** 400,
+              "text that spells NaN": "nan"}
+
+
+@pytest.mark.parametrize("row", list(_NO_OFFSET))
+def test_modify_translate_rejects_an_offset_that_is_no_finite_number(
+        row, web_client):
+    """A dx that is no finite number must not reach the structure -- the
+    boundary helper ``_shared.finite_float`` refuses it by name, in one
+    sentence whatever it was given: a NaN, a truth value and an integer
+    past every float read by the one reading of a number (never 1 Å, never
+    a server error), text by the one reading of text."""
     # THE BODY AS RAW TEXT: the app's JSON provider writes a NaN as null
     # (`persist.json_safe`), and the test client encodes `json=` with it --
     # a NaN literal on the wire is what another client can still send.
     import json as _json
     r = web_client.post("/api/modify/translate", data=_json.dumps({
-        "structure": _env(_LINEAR_XYZ), "dx": float("nan"), "dy": 0.0, "dz": 0.0,
+        "structure": _env(_LINEAR_XYZ), "dx": _NO_OFFSET[row], "dy": 0.0,
+        "dz": 0.0,
     }), content_type="application/json")
-    assert r.status_code == 400
-    assert "finite" in r.get_json()["error"]
+    assert r.status_code == 400, r.get_data(as_text=True)[:300]
+    assert "'dx' must be a finite number; got " in r.get_json()["error"]
 
 
 def test_api_build_schema_returns_siesta_schema(web_client):

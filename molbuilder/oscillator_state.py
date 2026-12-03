@@ -3,8 +3,8 @@ list of chances of one harmonic oscillator, a chain of them, and the state a
 chain is on an oscillator (`engines/vibration-frames.md` § 9.1 module 2,
 each call defined there; `science/vibrational-averaging.md` § 2e).
 
-MODULE  oscillator_state (L2; numpy and math, and `oscillator` -- nothing
-        else of molbuilder)
+MODULE  oscillator_state (L2; numpy and math, `oscillator`, and `units`'
+        rule of a number -- nothing else of molbuilder)
 ROLE    the quantum mechanics of one oscillator's state, nothing molecular.
         A snapshot is one geometry; in it a mode sits at one coordinate,
         drawn at random, its moment in its own motion random too -- so the
@@ -31,8 +31,8 @@ USED-BY `distribution.of_state` (a state's distribution, by the route its
         recorded and made again), and a person's script (`postprocess` hands
         the module on as ``states``).
 TRAVELS with `vibration` in both vibration bundles, which binds a chain
-        to a mode (`engines/vibration-frames.md` § 2): numpy, math and
-        `oscillator`, imported two ways.
+        to a mode (`engines/vibration-frames.md` § 2): numpy, math,
+        `oscillator` and `units`, imported two ways.
 """
 from __future__ import annotations
 
@@ -46,12 +46,14 @@ import numpy as np
 # TWO WAYS, because this module travels beside the job (see the header).
 try:                                        # inside molbuilder
     from .oscillator import (Oscillator, _checked_quanta,
-                             _finite_non_negative, _quanta_words, _whole,
+                             _finite_non_negative, _quanta_words,
                              checked_temperature_k)
+    from .units import whole_number
 except ImportError:                         # beside a job, in a bundle
     from oscillator import (  # type: ignore[no-redef]
         Oscillator, _checked_quanta, _finite_non_negative, _quanta_words,
-        _whole, checked_temperature_k)
+        checked_temperature_k)
+    from units import whole_number  # type: ignore[no-redef]
 
 
 #: WHY A QUANTUM CANNOT BE REMOVED, in the one set of words every step says
@@ -81,7 +83,7 @@ _CUT_PLACED_WITHIN = 1e-4
 
 #: THE HIGHEST AVERAGE A LIST IS CUT FOR, unless more is asked:
 #: ``<x^12>``, the highest even average the largest rule the doors offer
-#: reproduces -- seven frames, exact to degree 13 (`vibration_frames`'
+#: reproduces -- seven frames, exact to degree 13 (`vibration`'s
 #: ``OFFERED_NODES``; science § 2e.4: 227 levels for a 50 cm-1 mode at
 #: 300 K).
 _DEFAULT_ORDER = 12
@@ -142,7 +144,7 @@ def _checked_values(name: Any, values: Any) -> Dict[str, Any]:
                          f"got {', '.join(map(repr, extra))}")
     given = {k: v for k, v in values.items() if v is not None}
     if name == "level":
-        return {"quanta": _whole(values.get("quanta"), "a level", 0)}
+        return {"quanta": whole_number(values.get("quanta"), "a level", 0)}
     checked = {}
     if "temperature_k" in given:
         checked["temperature_k"] = checked_temperature_k(
@@ -601,7 +603,7 @@ class OscillatorState:
         § 2e.4) -- a quantum state's; a classical one counts no quanta."""
         if self.is_classical:
             raise ValueError(_COUNTS_NO_QUANTA)
-        return _evolve(self.chain, _whole(order, "an average's order", 0),
+        return _evolve(self.chain, whole_number(order, "an average's order", 0),
                        self.precision, self._typed_start)
 
     @property
@@ -697,7 +699,7 @@ def _steps_words(steps: Tuple[Step, ...], source: Optional[str] = None,
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
 #: imports there by their bare names (`runwrap.bundle_members`).
-TRAVELS_WITH = ("molbuilder.oscillator",)
+TRAVELS_WITH = ("molbuilder.oscillator", "molbuilder.units")
 
 __all__ = ["Step", "Chain", "OscillatorState", "ground", "level", "thermal",
            "classical_thermal"]

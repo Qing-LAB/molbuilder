@@ -203,6 +203,14 @@ def _another_release_worded_the_way_back():
             {}, "Worded otherwise, the way back.")
 
 
+def _another_release_worded_why_a_node_failed():
+    from molbuilder.pyscf import vibration_emitters
+    return (lambda moved: moved.setattr(vibration_emitters,
+                                        "_NODE_UNCONVERGED",
+                                        "worded otherwise, a node"),
+            {}, "'worded otherwise, a node'")
+
+
 def _another_release_named_its_writer():
     from molbuilder.pyscf import vibration_deck
     return (lambda moved: moved.setattr(vibration_deck, "CREATED_BY",
@@ -237,13 +245,15 @@ def _another_job_request():
 #: docstring holds too, a message it prints, and a message it records in
 #: its result, the way back an unrelaxed structure's warning gives
 #: (`engines/vibration.md` § 5.5), held in its words
-#: (`pyscf.script_input.WORDS_NAME`), and its progress log's writer, a word
+#: (`pyscf.script_input.WORDS_NAME`), and why a probe's node failed, which it
+#: prints (§ 4.8), held there too, and its progress log's writer, a word
 #: handed to the log's writer by a keyword (`engines/pyscf.md` § 4) -- named
 #: otherwise, or held under another key; and the job request, which its
 #: settings copy echoes (§ 5: a launched stage's request may change).  Each
 #: row: how the other release is made while prep writes the deck, the
 #: request the other calculation is described with, and the words its deck
-#: holds that say so.
+#: holds that say so -- each deck with its probe on (`es_mode_selection`
+#: all), so it holds every phase a PySCF vibration writes.
 _BESIDE_THE_CALCULATION = [
     pytest.param(_an_older_release_numbered, id="the-release"),
     pytest.param(_an_older_release_recorded_each_settings_own_default,
@@ -254,6 +264,8 @@ _BESIDE_THE_CALCULATION = [
                  id="a-comment-beside-a-statement"),
     pytest.param(_another_release_worded_the_way_back,
                  id="a-message-it-records"),
+    pytest.param(_another_release_worded_why_a_node_failed,
+                 id="why-a-probes-node-failed"),
     pytest.param(_another_release_named_its_writer,
                  id="the-progress-logs-writer"),
     pytest.param(_another_release_keyed_its_writer,
@@ -278,12 +290,14 @@ def test_what_a_deck_says_beside_the_calculation_is_no_difference(
     computes."""
     from molbuilder.deck_record import same_calculation
     from molbuilder.runfiles import deck_role
-    from support.road import described, prep_groups, road_tree, stage_file
+    from support.road import (described, prep_groups, road_tree,
+                              set_by_the_person, stage_file)
 
     def deck(where, make=_UNCHANGED, request=None):
         bundle = described(
             road_tree(tmp_path / where, monkeypatch, engine="pyscf"),
             calculation="vibration", engine="pyscf", **(request or {}))
+        set_by_the_person(bundle, {"es_mode_selection": "all"})
         with monkeypatch.context() as moved:
             make(moved)
             prep_groups(bundle, "1")

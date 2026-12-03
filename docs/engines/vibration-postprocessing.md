@@ -120,7 +120,7 @@ flowchart LR
   PR --> AT["probe.at(temperature_k=...)"]
   P --> IR["infrared_view: marks at a share"]
   P --> RV["raman_view: SIESTA, at a laser"]
-  J["the result's rows of modes"] --> AC["activity_classes(modes, share=...)"]
+  J["the result's rows of modes"] --> AC["activity_classes(modes, activity_share=...)"]
   C["the calculation's folder, or a file in it"] --> EX["export(calculation, to, ...)"]
   EX --> RD["read_spectra_data, read_optical_data, read_raman_data, read_steps_data"]
 ```
@@ -181,13 +181,13 @@ launch again a new run, `run-1`, `run-2`, …
 
 | call | what you hand it | what it answers |
 |---|---|---|
-| `vibration(path)` | the run's folder, or its `.spectra.json` or `.spectra.nc` | the modes to compute with (§ 2a): each mode's frequency, shape and mechanics, its states and frames, the modes at other masses, PySCF's probe |
+| `vibration(path)` | the run's folder — or a folder inside it (a call's), its stage's or its calculation's, read as the run it names, said in `v.said` and first in what reading that run refuses — or its `.spectra.json` or `.spectra.nc` | the modes to compute with (§ 2a): each mode's frequency, shape and mechanics, its states and frames, the modes at other masses, PySCF's probe |
 | `read_spectra_data(path)` | `<label>.spectra.nc` | the whole result as data, with its atom index map (§ 2) |
-| `infrared_view(path, direction=, partition=, activity_share=)` | the run's folder or either result file | the infrared the Results tab draws, each mode marked at the share asked (§ 3) |
+| `infrared_view(path, direction=, partition=, activity_share=)` | the run's folder (another folder of the calculation read as the run it names, said first in its `said` and in what it refuses) or either result file | the infrared the Results tab draws, each mode marked at the share asked (§ 3) |
 | `raman_view(path, laser_nm=, broaden_ev=, activity_share=)` | the same, of a SIESTA run with optical calls | the Raman at a laser, each mode marked at the share asked (§ 3) |
-| `activity_classes(modes, share=)` | a result's rows of modes (its JSON's `modes`) | each mode's infrared and Raman marks and its class at another share (§ 3) |
+| `activity_classes(modes, activity_share=)` | a result's rows of modes (its JSON's `modes`) | each mode's infrared and Raman marks and its class at another share (§ 3) |
 | `RAMAN_STEPS`, `raman_step_q(...)`, `raman_step_words(...)` | a rule and a mode | SIESTA's Raman step: its two rules, a mode's push by a rule, the step in words (§ 3) |
-| `m.bind(state)`, `v.motion(state)`, `outermost_move(path, mode=, chain_or_distribution=, nodes=None)` | a mode and a state | frames, draws and snapshots; how far a set moves its most-moving atom (§ 2b) |
+| `m.bind(state)`, `v.motion(state)`, `outermost_move(path, mode=, chain_or_distribution=, nodes=None)` | a mode and a state — `outermost_move`'s path the run's own folder or a result file, since a number cannot say which run it read | frames, draws and snapshots; how far a set moves its most-moving atom (§ 2b) |
 | `write_frame_set(path, frames)`, `read_frame_set(path)`, `weights_for_set(rows, state)` | a set and a file name | a frame set written and read back; its weights for another state (§ 2b) |
 | `read_optical_data(path)` | `<label>.optical.nc` | the optical calls, each frame's ε₂ (§ 6) |
 | `read_steps(path)` | a run's folder (`relax`, `fc`, or a PySCF run) | its steps, in your atoms' order (§ 7) |
@@ -229,10 +229,12 @@ not among them. **A mode's rows are the free atoms, in `free`'s order**: row
 (6, 3)
 >>> of_atom = dict(zip(free, vector))
 >>> of_atom[1]
-array([-0.007, -0.15 ,  0.   ])
+array([ 0.007,  0.15 , -0.   ])
 ```
 
-The eigenvector is normalised with each atom's mass: the sum over atoms of
+The eigenvector's overall sign is the eigensolver's
+([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6). It is
+normalised with each atom's mass: the sum over atoms of
 $m_A\lvert\mathbf L_A\rvert^2$ is 1, $m$ in amu. So two modes are orthogonal
 once each atom's mass weighs its row — a check that every row stands on its
 atom:
@@ -255,7 +257,7 @@ meaning:
 ```python
 >>> ds = xr.load_dataset(methanol / "methanol.spectra.nc", group="modes")
 >>> ds.eigenvector_canonical_per_amu12.sel(mode=3, free_atom=1).values
-array([-0.007, -0.15 ,  0.   ])
+array([ 0.007,  0.15 , -0.   ])
 >>> ds.frequency_cm1.attrs["units"], ds.frequency_cm1.attrs["long_name"]
 ('cm-1', 'the frequency')
 ```
@@ -264,7 +266,13 @@ array([-0.007, -0.15 ,  0.   ])
 
 `vibration(path)` reads the run's folder — with it the run, the result's
 sha256 and the settings the geometry was relaxed with — or the result file
-itself, either one. It answers the modes to compute with, every atom in your
+itself, either one. Another folder of the calculation is read as the run
+it names — a folder inside a run that run, the stage's folder its newest
+run, the calculation's its one stage's newest — and `v.said` says which
+run was read, *read CO2/01_freq/run-0, the stage's newest run*; the
+run's own folder says nothing
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1,
+*Which paths it reads*). It answers the modes to compute with, every atom in your
 order. What each field is and how it is computed is
 [`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6
 (*Reading it, and computing with it*); the theory is
@@ -421,16 +429,16 @@ array([ 1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12])
 >>> snaps.atom_moves_ang.shape
 (65, 6, 3)
 >>> for line in snaps.said: print(line)
-the largest single-atom move is 0.4967 Å, frame 24 of 65, mode 1 moving it most; each mode's spread (amu^1/2·Å): mode 1 0.273, mode 2 0.126, mode 3 0.214, mode 4 0.12, mode 5 0.111, mode 6 0.107, mode 7 0.107, mode 8 0.106, mode 9 0.0754, mode 10 0.0748, mode 11 0.0737, mode 12 0.0664
-the straight-line move of the snapshots' modes stretches O–H (atom indices 1 (O), 5 (H)) by 0.1477 Å beyond its first-order change at frame 25 of 65, 2.17 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there
->>> int(np.argmax(snaps.max_atom_displacement_ang)), round(float(snaps.max_atom_displacement_ang[23]), 4)
-(23, 0.4967)
+the largest single-atom move is 0.5289 Å, frame 14 of 65, mode 1 moving it most; each mode's spread (amu½·Å): mode 1 0.273, mode 2 0.126, mode 3 0.214, mode 4 0.12, mode 5 0.111, mode 6 0.107, mode 7 0.107, mode 8 0.106, mode 9 0.0754, mode 10 0.0748, mode 11 0.0737, mode 12 0.0664
+the straight-line move of the snapshots' modes stretches O–H (atom indices 1 (O), 5 (H)) by 0.1581 Å beyond its first-order change at frame 15 of 65, 2.32 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there
+>>> int(np.argmax(snaps.max_atom_displacement_ang)), round(float(snaps.max_atom_displacement_ang[13]), 4)
+(13, 0.5289)
 ```
 
 - Frame 0 is the relaxed geometry; frames 1–64 are the snapshots, so the
   set holds 65.
 - The arrays count frames from 0 and the sentences from 1: the line's
-  *frame 24 of 65* is item 23 of each array, as the last line shows
+  *frame 14 of 65* is item 13 of each array, as the last line shows
   ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5,
   *Two ways of counting*).
 - The seed and the pairing are yours, and stated in the set.
@@ -499,7 +507,7 @@ Frames(q_amu12_ang=array([[ 0.    ],
 >>> [round(float(x), 4) for x in hot.weights]
 [0.6201, 0.1899, 0.1899]
 >>> print(hot.said[0])
-10.5 % of the state's motion lies beyond the outermost frames (q from -0.2147 to +0.2147 amu^1/2·Å), averaged by values the frames never computed
+10.5 % of the state's motion lies beyond the outermost frames (q from -0.2147 to +0.2147 amu½·Å), averaged by values the frames never computed
 ```
 
 - The frames sit at $0$ and $\pm\sqrt3\,\sigma$, weights ⅔, ⅙, ⅙ — the
@@ -517,7 +525,11 @@ Frames(q_amu12_ang=array([[ 0.    ],
   § 3.2, which also reads a snapshot set's average and its error).
 
 **How far a set moves its most-moving atom** — `outermost_move`, asked of
-any state before a set is written:
+any state before a set is written, of the run's own folder or a result
+file: its answer is a bare number, which cannot say which run it read, so
+another folder of the calculation — its stage's, its own, a call's — is
+refused by name, naming the run's folder to give
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1):
 
 ```python
 >>> round(outermost_move(methanol, mode=3, chain_or_distribution=warm), 4)
@@ -588,8 +600,8 @@ array([0.0466, 0.0765, 0.0779, 0.0779, 0.0682])
 >>> b1 = f1.bond_stretches
 >>> b1.first_order_ang
 array([[ 0.    ,  0.    ,  0.    ,  0.    ,  0.    ],
-       [ 0.    ,  0.    ,  0.0019, -0.0019,  0.    ],
-       [-0.    , -0.    , -0.0019,  0.0019, -0.    ]])
+       [-0.    , -0.    , -0.0019,  0.0019, -0.    ],
+       [ 0.    ,  0.    ,  0.0019, -0.0019,  0.    ]])
 >>> b1.straight_line_stretch_ang
 array([[0.    , 0.    , 0.    , 0.    , 0.    ],
        [0.0003, 0.0079, 0.006 , 0.006 , 0.0929],
@@ -597,12 +609,12 @@ array([[0.    , 0.    , 0.    , 0.    , 0.    ],
 >>> b1.beyond
 True
 >>> for line in b1.said: print(line)
-the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 3 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there
+the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there
 >>> b3 = f3.bond_stretches
 >>> b3.first_order_ang
 array([[ 0.    ,  0.    ,  0.    ,  0.    ,  0.    ],
-       [ 0.072 , -0.001 , -0.0025, -0.0025,  0.0018],
-       [-0.072 ,  0.001 ,  0.0025,  0.0025, -0.0018]])
+       [-0.072 ,  0.001 ,  0.0025,  0.0025, -0.0018],
+       [ 0.072 , -0.001 , -0.0025, -0.0025,  0.0018]])
 >>> b3.said
 ()
 ```
@@ -620,20 +632,21 @@ array([[ 0.    ,  0.    ,  0.    ,  0.    ,  0.    ],
 **A snapshot set's line names its farthest snapshot.** Each snapshot is
 checked, and the sentence names the one stretching a bond the most against
 its width. Drawing more snapshots reaches further into the tails, so that
-largest one grows with the number drawn while the typical snapshot stays
-well inside:
+largest one grows with the number drawn — or holds, a larger set of one
+seed beginning with the smaller's snapshots — while the typical snapshot
+stays well inside:
 
 ```python
 >>> bs = baseline.bond_stretches
 >>> over = bs.straight_line_stretch_ang / np.asarray(bs.zero_point_width_ang)
 >>> int((over > 1).any(axis=1).sum()), round(float(np.median(over.max(axis=1)[1:])), 2), round(float(over.max()), 2)
-(11, 0.42, 2.18)
+(12, 0.42, 2.27)
 ```
 
 Of the 64 snapshots of `baseline` — every mode thermal at 300 K, the
-torsion among them, in mirrored pairs, seed 20261123 — 11 stretch some bond
+torsion among them, in mirrored pairs, seed 20261123 — 12 stretch some bond
 beyond its width; the median snapshot's largest stretch is 0.42 of a width;
-the farthest, an O–H, is 2.18 widths, and that is the one the sentence
+the farthest, an O–H, is 2.27 widths, and that is the one the sentence
 names. The rule is
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3.3;
 how the line grows with the number of snapshots, with the torsion and
@@ -697,7 +710,7 @@ finite-difference sweep (`ir_route` `finite-difference`,
 >>> [k.index_1based for k in strict.modes if not k.ir_active]
 [4]
 >>> strict.cut["words"]
-'IR-active above 1.24 km/mol, 0.01 of the strongest; no gap of 2 decades separates the strengths (the widest, 0.5 decades, between 26.4 and 7.55 km/mol)'
+'IR-active above 1.24 km/mol, a hundredth of the strongest; no gap of 2 decades separates the strengths (the widest, 0.5 decades, between 26.4 and 7.55 km/mol)'
 >>> turned = infrared_view(methanol, direction="x", partition="voronoi")
 >>> [round(k.intensity_km_mol, 2) for k in turned.modes[:4]], turned.partition
 ([123.89, 89.51, 38.98, 0.8], '')
@@ -761,7 +774,7 @@ made at $\pm\delta Q$ along each mode, at the laser's photon energy
 ...     raman_view(methanol, laser_nm=633)
 ... except Exception as exc:
 ...     print(exc)
-methanol.spectra.json: this PySCF result's Raman is not SIESTA's optical route ('finite-difference'): there is no spectrum to take a laser to
+methanol.spectra.json: this PySCF result's Raman is not SIESTA's optical route ('finite-difference'): there is no spectrum to take a laser to; its Raman activities, computed at no laser, are stored with its modes (each mode's raman_activity_a4_amu, engines/vibration-postprocessing.md § 2)
 ```
 
 - 633 nm is 1.95868 eV; the light is along z, the run's own; the
@@ -784,7 +797,7 @@ result's rows of modes as its JSON holds them
 ```python
 >>> import json
 >>> modes = json.load(open(methanol / "methanol.spectra.json"))["modes"]
->>> marks = activity_classes(modes, share=1e-2)
+>>> marks = activity_classes(modes, activity_share=1e-2)
 >>> [n for n, k in enumerate(marks, 1) if not k["ir_active"]], [n for n, k in enumerate(marks, 1) if not k["raman_active"]]
 ([4], [2])
 >>> [k["activity_class"] for k in marks][:4]
@@ -844,9 +857,9 @@ last lines.
 >>> round(data["equilibrium"]["scf_energy_eh"], 6)
 -115.635024
 >>> np.asarray(data["equilibrium"]["polarizability_ang3"])
-array([[ 2.4351, -0.158 ,  0.    ],
-       [-0.158 ,  2.5733,  0.    ],
-       [ 0.    ,  0.    ,  2.1731]])
+array([[ 2.4351, -0.158 , -0.    ],
+       [-0.158 ,  2.5733, -0.    ],
+       [-0.    , -0.    ,  2.1731]])
 >>> round(0.5 * sum(k.frequency_cm1 for k in v.modes) / 219474.6313632, 6)
 0.051021
 ```
@@ -899,25 +912,27 @@ part 4. On the methanol's C–O stretch, at 300 K and three nodes:
 (5, 12)
 >>> meV = 27211.386
 >>> round(p.shift_eh[h] * meV, 3), round(p.coupling_eh[h] * meV, 2), round(p.harmonicity, 3)
-(8.674, -45.7, 1.012)
+(8.674, 45.7, 1.012)
 >>> p.marks
 [None, None, None, None, None, None, None, None, 'reordered', 'reordered', None, None]
 >>> cold = p.at(temperature_k=77.0)
 >>> [round(float(x), 4) for x in cold.weights]
 [0.6699, 0.165, 0.165]
 >>> print(cold.said[0])
-8.18 % of the state's motion lies beyond the outermost frames (q from -0.2147 to +0.2147 amu^1/2·Å), averaged by values the frames never computed
+8.18 % of the state's motion lies beyond the outermost nodes (q from -0.2147 to +0.2147 amu½·Å), averaged by values the nodes never computed
 >>> torsion = v.mode(1).probe
 >>> round(torsion.harmonicity, 2)
 4.79
 >>> for line in torsion.said: print(line)
 the outer nodes move an atom by at most 0.4044 Å
-the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at node 3 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the nodes leave the harmonic picture there
+the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at node 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the nodes leave the harmonic picture there
 ```
 
 - The window holds twelve orbitals, the HOMO at index 5. Over the 300 K
   state the HOMO shifts by 8.674 meV, its coupling to the mode is
-  −45.7 meV, and the C–O stretch is near-harmonic (1.012).
+  +45.7 meV — its sign the mode's, which is the eigensolver's
+  ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6) —
+  and the C–O stretch is near-harmonic (1.012).
 - LUMO+2 and LUMO+3 are marked `reordered`: they cross another level
   between the nodes, so their slope, shift and average are `None` in the
   views and kept in the record (`p.record["shift_eh"]`).
@@ -1069,7 +1084,7 @@ no CO2.steps.nc: it is made from the runs' own output files, and none of CO2's r
 >>> r = read_raman_data(w.path / "CO2.raman.nc")
 >>> r["laser_nm"], r["cut"]["share"], r["step"]["rule"]
 (633.0, 0.0001, 'force_constant_step')
->>> [(k["mode"], k["raman_active"], k["state"]) for k in r["modes"]]
+>>> [(k["index_1based"], k["raman_active"], k["state"]) for k in r["modes"]]
 [(1, False, 'finished'), (2, False, 'finished'), (3, False, 'finished'), (4, True, 'finished')]
 >>> try:
 ...     export(co2, to, dos_per_orbital=True)
@@ -1094,16 +1109,22 @@ spelled as molbuilder prints it, with the molbuilder environment active.
 `--bundle` is the calculation's path from the top of your projects tree,
 `--to` a folder (here one beside you); after its opening lines — its
 version, and where its configuration and projects are — the command prints
-what it wrote, and one `note:` line for each sentence of `said`. First on
-a copy of the carried CO₂ placed in a project `P`, then on the full CO₂
-run of a project `mine`, whose steps the export writes too:
+what it wrote, and one `note:` line for each sentence of `said` — the
+first which run it read, since `--bundle` names the calculation, read as
+its stage's newest run
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1,
+*Which paths it reads*). First on a copy of the carried CO₂ placed in a
+project `P`, then on the full CO₂ run of a project `mine`, whose steps the
+export writes too:
 
 ```console
 $ "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset export --bundle P/spectrum/CO2 --format netcdf --to exports --laser-nm 633 --activity-share 1e-4
 wrote …/exports/CO2.vibration-netcdf (1.2 MiB, 3 files)
+note: read CO2/01_freq/run-0, the newest run of CO2's one stage
 note: no CO2.steps.nc: it is made from the runs' own output files, and none of CO2's runs has one with a step in it
 $ "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset export --bundle mine/spectrum/CO2 --format netcdf --to exports-mine --laser-nm 633
 wrote …/exports-mine/CO2.vibration-netcdf (1.4 MiB, 4 files)
+note: read CO2/01_freq/run-0, the newest run of CO2's one stage
 ```
 
 The steps file the second line wrote, read back by `read_steps_data` —

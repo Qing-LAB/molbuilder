@@ -284,13 +284,15 @@ def carry(example: Example, places: Dict[str, Path]) -> None:
     from molbuilder.runs import on_label_at, run_of
     from molbuilder.sidecars.spectra import parse_spectra_json
     from molbuilder.siesta.vibration_phases import force_constants_call
-    from molbuilder.spectra.export import result_path
     from molbuilder.spectra.raman import has_optical_route, optical_data_of
     from molbuilder.task import path_of as task_path
+    from molbuilder.vibration_frames import result_file_of
     bundle = places["projects"] / example.bundle
     calc = open_calculation(bundle)
-    result = result_path(calc)
-    run = result.parent
+    # THE RUN A SCRIPT READS OF THE CALCULATION'S FOLDER, by the one rule
+    # of a path (`vibration_frames.result_file_of`): its one stage's newest.
+    named = result_file_of(bundle)
+    result, run = named.path, named.run
     # THE STAGE'S FOLDER'S OWN RECORD BESIDE THE RUN'S: every folder below a
     # calculation says what it is (`execution/project-layout.md` § 1.4a), so a
     # path naming the stage's folder finds the calculation it lies in.

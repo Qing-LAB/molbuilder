@@ -88,6 +88,17 @@ def sidecar_of(geometry: str) -> str:
     return Path(geometry).stem + SIDECAR_SUFFIX
 
 
+def paired_geometry_of(sidecar: str) -> str:
+    """The name of the geometry the sidecar named ``sidecar`` pairs with --
+    :func:`sidecar_of` read backwards: :data:`SIDECAR_SUFFIX` replaced by
+    :data:`PAIRED_SUFFIX`, the one geometry a sidecar pairs with
+    (``relaxed.molstruct.json`` -> ``relaxed.xyz``).  The name alone; that
+    it is a sidecar's is its asker's to know (`molstruct.is_sidecar`) --
+    the codec's name for a structure (`StructureCodec.named`) and the pair's
+    geometry beside a sidecar (`molstruct.geometry_for`)."""
+    return Path(sidecar).name[:-len(SIDECAR_SUFFIX)] + PAIRED_SUFFIX
+
+
 #: THE ROLES OF OUR FILES -- one constant per row of :data:`WRITTEN` named on
 #: the label, each spelled here and nowhere else (`model/parse.md` § 5.5
 #: R-RO1; `job-contracts.md` § 2.2): the rows are written with them, and

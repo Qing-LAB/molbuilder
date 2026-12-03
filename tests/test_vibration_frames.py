@@ -27,25 +27,6 @@ from molbuilder.postprocess import dist, states
 _H2 = "2\nH2\nH 0 0 0\nH 0 0 0.74\n"
 
 
-def _pair(tmp_path, rows=(), frame_rows=(), info=None, n=2, name="set.xyz"):
-    """A pair of ``n`` frames of H2 at ``tmp_path / name``: the structure's
-    ``rows`` and each frame's ``frame_rows`` -- each ``(name, value, unit,
-    note)`` -- and ``info`` keys, written by the structure's one writer."""
-    from molbuilder.structure import Structure
-    from molbuilder.workingcopy_structure import StructureCodec
-    s = Structure.from_xyz(_H2)
-    s = s.with_frames([s.positions] * n)
-    for name_, value, unit, note in rows:
-        s.set_customized(name_, value, unit=unit, note=note)
-    for f in range(n):
-        for name_, value, unit, note in frame_rows:
-            s.set_customized(name_, value(f) if callable(value) else value,
-                             unit=unit, note=note, frame=f)
-    for key, value in (info or {}).items():
-        s.set_info(key, value)
-    return StructureCodec().write(s, tmp_path / name)
-
-
 # ----------------------------------------------------------------------- #
 #  The weights for a set's rows at a state (§ 7)                           #
 # ----------------------------------------------------------------------- #
@@ -213,7 +194,8 @@ def test_an_open_start_takes_the_sets_temperature_and_says_so_first(
      "no frame set's rows -- one structure"),
     ("weights off 1", "at 300 K",
      "the frames' weights sum to 1.1.*, not 1 within 1e-06: every frame's "
-     "weight is required"),
+     "weight is required, their sum 1 \\(model/structure.md 2.2f\\) -- the "
+     "set's own weights are what its frames are re-weighted from$"),
     ("a path", "at 300 K", "not a str"),
 ], ids=["a snapshot set", "a set of no mode", "a frame stating no q",
         "a thermal open start, the set stating no temperature",
@@ -227,7 +209,9 @@ def test_a_set_the_state_cannot_weight_is_refused_by_name(rows, chain,
     stating no coordinate, an open start of a set stating no temperature
     (naming the temperature to give), rows whose own weights break their
     rule (`model/structure.md` § 2.2f: re-weighted from weights not summing
-    to 1), what is no set's rows (named by its kind, never printed whole).
+    to 1, the way on said: the set's own weights are what its frames are
+    re-weighted from), what is no set's rows (named by its kind, never
+    printed whole).
     A start of none -- n quanta -- needs none.  The silent failure: weights
     for a motion the frames cannot carry, or a temperature the person never
     named taken from nowhere."""
@@ -843,6 +827,12 @@ def test_a_persons_frames_are_written_with_what_every_set_needs(tmp_path):
     ("a weight short", "one weight per frame"),
     ("weights summing off 1", "the frames' weights sum to 1.1, not 1 within "
      "1e-06: the weights given are each frame's share of the average"),
+    ("a weight that is a truth value", "^weight 1 of those given is True, "
+     "no finite number: the weights given are each frame's share of the "
+     "average"),
+    ("a weight that is numpy's NaN", "^weight 1 of those given is nan, no "
+     "finite number: the weights given are each frame's share of the "
+     "average"),
     ("no vibration", "with the vibration they are of"),
     ("a recipe given weights", "bring their own vibration"),
     ("a row named mass_source", "the writer's own"),
@@ -854,7 +844,11 @@ def test_a_persons_frames_are_written_with_what_every_set_needs(tmp_path):
     ("a row that is no mapping", "a row is a mapping"),
     ("a frame 0 row that is no mapping", "a row is a mapping"),
     ("a frame 0 row named weight", "the writer's own"),
+    ("a structure row named weight", "a row named weight is the writer's "
+     "own"),
     ("a set of one frame", "two frames or more"),
+    ("frames of another shape", "the frames are \\(frames, 3, 3\\)"),
+    ("a pair named by its sidecar", "Name it set.xyz\\.$"),
 ])
 def test_the_writer_refuses_by_name(tmp_path, call, refused):
     """§ 5: refused by name, writing nothing -- a pair already at the path
@@ -863,12 +857,20 @@ def test_the_writer_refuses_by_name(tmp_path, call, refused):
     own class, which is drawn from and placed in memory, its frames and
     snapshots made, but cannot be read back), a person's row -- in rows,
     frame_rows or frame0_rows -- that is no mapping or is named like the
-    writer's own, weights not one per frame, a person's frames without
-    their vibration, a recipe's frames given what it brings, a set read
-    back that is written again otherwise, a set of one frame.  The silent
-    failures: a cited pair overwritten, a frame's weight replaced by the
-    person's row of that name, or a set written that reads back with no
-    state."""
+    writer's own, weights not one per frame, a weight that is no finite
+    number (§ 9.1, *Four facts*: ``True`` is no weight of 1), said as a
+    person reads it (numpy's NaN as ``nan``), a person's frames without
+    their vibration, a recipe's frames given what it
+    brings, a set read back that is written again otherwise, a set of one
+    frame, frames that are not the vibration's atoms, a name the codec does
+    not write -- a pair's sidecar named, the way on its .xyz.  The writer's
+    own names are asked of every row a person gives, before the structure's
+    own checks of a row.  The silent failures: a cited pair overwritten, a
+    frame's weight replaced by the person's row of that name, a set written
+    that reads back with no state, a set written at weights of ``True`` and
+    ``False`` read as 1 and 0, a weight said in numpy's spelling
+    (``np.float64(nan)``), which no person typed, or a way on that names
+    another wrong file."""
     from molbuilder.vibration_frames import FrameSetError, write_frame_set
     v = _model()
     path = tmp_path / "set.xyz"
@@ -893,6 +895,11 @@ def test_the_writer_refuses_by_name(tmp_path, call, refused):
             write_frame_set(path, grid, [1.0], vibration=v)
         elif call == "weights summing off 1":
             write_frame_set(path, grid, [0.5, 0.6], vibration=v)
+        elif call == "a weight that is a truth value":
+            write_frame_set(path, grid, [True, False], vibration=v)
+        elif call == "a weight that is numpy's NaN":
+            write_frame_set(path, grid, [np.float64("nan"), 0.5],
+                            vibration=v)
         elif call == "a row named mass_source":
             write_frame_set(path, grid, [0.5, 0.5], vibration=v,
                             rows=[{"name": "mass_source", "value": "mine"}])
@@ -917,8 +924,16 @@ def test_the_writer_refuses_by_name(tmp_path, call, refused):
             write_frame_set(path, grid[1:], [1.0], vibration=v,
                             frame0_rows=["mark"] if call.endswith("mapping")
                             else [{"name": "weight", "value": 0.0}])
+        elif call == "a structure row named weight":
+            write_frame_set(path, grid, [0.5, 0.5], vibration=v,
+                            rows=[{"name": "weight", "value": 1}])
         elif call == "a set of one frame":
             write_frame_set(path, v.mode(1).bind(_WARM).frames(1))
+        elif call == "frames of another shape":
+            write_frame_set(path, [g[:2] for g in grid], [0.5, 0.5],
+                            vibration=v)
+        elif call == "a pair named by its sidecar":
+            write_frame_set(tmp_path / "set.molstruct.json", f)
         else:
             write_frame_set(path, grid, [0.5, 0.5])
     assert (path.exists() and call == "a pair already there") \
@@ -927,16 +942,25 @@ def test_the_writer_refuses_by_name(tmp_path, call, refused):
 
 def test_the_writer_says_what_it_writes_as_given(tmp_path):
     """§ 5: written and said, never refused -- a person's frames moving a
-    held atom.  The silent failure: a held atom moved unseen."""
+    held atom; rows given for a prepended frame 0 (``frame0_rows``) where
+    the first frame given is the relaxed geometry, frame 0 itself, so none
+    is prepended and the rows land nowhere.  The silent failures: a held
+    atom moved unseen, a person's rows dropped unseen."""
     from molbuilder.vibration_frames import write_frame_set
     v = _model(held=True)
     moved = v.displaced({1: 0.1}).copy()
     moved[3] += 0.05
     got = write_frame_set(tmp_path / "set.xyz", [v.displaced({}), moved],
                           [0.5, 0.5], vibration=v,
-                          rows=[{"name": "assumptions", "value": "mine"}])
+                          rows=[{"name": "assumptions", "value": "mine"}],
+                          frame0_rows=[{"name": "q_mine", "value": 0.0,
+                                        "unit": "1"}])
     assert any("frame 2 of 2 moves a held atom" in w for w in got.said), \
         got.said
+    assert ("frame0_rows are not written: the first frame given is the "
+            "relaxed geometry, frame 0 itself, so no frame 0 is prepended -- "
+            "its rows are the first frame's, in frame_rows (q_mine given)"
+            ) in got.said, got.said
 
 
 @pytest.mark.parametrize("chain", [
@@ -1201,7 +1225,8 @@ def test_a_set_at_other_masses_and_a_scale_says_whose_frequency_it_keeps(
     for name in ("frequency_cm1", "result_frequency_cm1"):
         assert "at the set's masses" in rows.meaning(name), rows.meaning(name)
     words = vd.motion(_WARM).with_mode(3, states.level(1)).set_apart_modes
-    assert (f"at {mode.frequency_cm1:g} cm-1, the harmonic one at the "
+    # THE WAVENUMBER IN THE UNITS TABLE'S SPELLING (`units.UNIT_ON_A_PAGE`)
+    assert (f"at {mode.frequency_cm1:g} cm⁻¹, the harmonic one at the "
             f"vibration's masses {mode.result_frequency_cm1:g}") in words, words
     assert "the result's" not in words, words
 
@@ -1349,14 +1374,26 @@ def test_a_set_at_other_masses_read_elsewhere_keeps_its_modes_frequency(
     ("one structure stating a row", "FrameSetError",
      "a frame set holds two frames or more"),
     ("no run", "FrameSetError",
-     "no run of ours -- a vibration is read from its run's folder"),
+     "no run of ours -- a vibration is read from a folder of its "
+     "calculation"),
     ("no run, at the run door", "FrameSetError",
      "no run of ours -- name the folder of the vibration run whose modes "
      "are read \\(…/01_freq/run-0\\)$"),
     ("a path that is not there", "SpectraJsonNotFoundError",
-     "no file or folder .* a vibration is read from its run's folder"),
+     "no file or folder .* a vibration is read from a folder of its "
+     "calculation"),
     ("a file of another name", "SpectraJsonError",
-     "not a vibration result -- a vibration is read from its run's folder"),
+     "not a vibration result -- a vibration is read from a folder of its "
+     "calculation"),
+    ("a set named by its sidecar", "FrameSetError",
+     "set.molstruct.json is a pair's sidecar: a frame set is read from its "
+     ".xyz, set.xyz$"),
+    ("a run's folder named as a set", "FrameSetError",
+     "^run-0 is a folder: a frame set is read from its pair's .xyz, the "
+     ".molstruct.json beside it$"),
+    ("a result named as a set", "FrameSetError",
+     "^CO2.spectra.json is no structure file: a frame set is read from its "
+     "pair's .xyz, the .molstruct.json beside it$"),
 ])
 def test_the_reader_and_the_run_door_refuse_by_name(tmp_path, call, cls,
                                                     refused):
@@ -1367,7 +1404,10 @@ def test_the_reader_and_the_run_door_refuse_by_name(tmp_path, call, cls,
     set holds two frames or more); a folder that holds no run of ours, a path
     that is not there and a file of another name, each naming the two forms
     a vibration is read from where both are taken, the run door naming the
-    run's folder alone (the command line and the page ask it).  The model
+    run's folder alone (the command line and the page ask it); a set named
+    by its sidecar, which names its .xyz; a folder, or a file no structure
+    reader opens -- the carried CO2's run's folder, its result -- named as a
+    set, in the toolkit's words, never the codec's.  The model
     vibration has no result
     file: its sha256 is stated as the read door states one.  The silent
     failures: a set's results paired with another molecule's modes, a
@@ -1415,6 +1455,15 @@ def test_the_reader_and_the_run_door_refuse_by_name(tmp_path, call, cls,
             vibration(tmp_path)
         elif call == "no run, at the run door":
             vibration_frames.vibration_of_run(tmp_path)
+        elif call == "a set named by its sidecar":
+            read_frame_set(path.with_name("set.molstruct.json"))
+        elif call in ("a run's folder named as a set",
+                      "a result named as a set"):
+            # THE CARRIED CO2'S RUN (§ 6.1), its folder or its result.
+            from support.real_runs import carried
+            run = carried(tmp_path, "CO2") / "01_freq" / "run-0"
+            read_frame_set(run if call.startswith("a run's")
+                           else run / "CO2.spectra.json")
         else:
             vibration(tmp_path / "nowhere")
     assert type(refusal.value).__name__ == cls
@@ -1623,6 +1672,274 @@ def test_a_set_whose_run_does_not_read_now_is_read_without_it(tmp_path,
                for w in back.said), back.said
 
 
+#: A FOLDER OF THE CARRIED CO2 CALCULATION (`engines/vibration-frames.md`
+#: § 1, *Which paths it reads*; the user, 2026-12-02: read the run it names,
+#: and say which): the folder, below the calculation's, and what reading it
+#: says -- nothing where it is the run's own folder.
+_FOLDERS = {
+    "the run's folder": ("01_freq/run-0", ()),
+    "a call's folder in it": ("01_freq/run-0/fc", (
+        "read CO2/01_freq/run-0, the run CO2/01_freq/run-0/fc lies in",)),
+    "the stage's folder": ("01_freq", (
+        "read CO2/01_freq/run-0, the stage's newest run",)),
+    "the calculation's folder": ("", (
+        "read CO2/01_freq/run-0, the newest run of CO2's one stage",)),
+}
+
+
+@pytest.mark.parametrize("folder", list(_FOLDERS))
+def test_a_folder_of_a_vibration_calculation_is_read_as_the_run_it_names(
+        isolated_projects_root, folder):
+    """§ 1, *Which paths it reads*: a folder of a vibration calculation is
+    read as the run it names -- a folder inside a run that run, a stage's
+    folder its newest run, the calculation's its one stage's newest run --
+    and every door says which run it read where the folder is not the
+    run's own: `vibration` (``v.said``, ``v.run`` the run's folder,
+    ``v.read_path`` the path as given), the views (their ``said``) and the
+    frame-set doors (``ModeFrames.said``, the command line's notes) -- on
+    the carried SIESTA CO2 (`engines/vibration-frames.md` § 6.1), whose
+    stage ran once.  THE SILENT FAILURE: 2.94.1's -- the export read a
+    stage's folder as its newest run while every vibration door refused it,
+    and a door that reads another run than the one named without saying
+    which (the user: "I don't like implicit operations")."""
+    from molbuilder.postprocess import infrared_view, raman_view, vibration
+    from molbuilder.vibration_frames import (doors_chain, frameset_from_mode,
+                                             result_file_of)
+    from support.real_runs import carried
+    calc = carried(isolated_projects_root, "CO2")
+    below, said = _FOLDERS[folder]
+    path = calc / below if below else calc
+    run = (calc / "01_freq" / "run-0").resolve()
+    named = result_file_of(path)
+    assert (named.path, named.run, named.said) == (
+        run / "CO2.spectra.json", run, said)
+    v = vibration(path)
+    assert (v.said, v.run, v.read_path) == (said, run, str(path))
+    assert raman_view(path, laser_nm=633.0).said[:len(said)] == said
+    assert infrared_view(path).said[:len(said)] == said
+    (isolated_projects_root / "P" / "structure").mkdir(parents=True)
+    written = frameset_from_mode(
+        path, mode=3, out=isolated_projects_root / "P" / "structure" /
+        "CO2-m3.xyz", chain=doors_chain(temperature_k=300.0))
+    assert written.said[:len(said)] == said, written.said
+
+
+@pytest.mark.parametrize("folder", [f for f in _FOLDERS if _FOLDERS[f][1]])
+def test_the_outermost_move_refuses_a_folder_that_is_not_a_runs_own(
+        isolated_projects_root, folder):
+    """§ 1, *Which paths it reads*; § 4: `postprocess.outermost_move`
+    answers a bare number, which cannot say which run it read -- so a
+    folder that is not a run's own (a call's, the stage's, the
+    calculation's) is refused by name, naming the run's folder to give and
+    that `vibration(path).said` says which run a folder names -- by the
+    toolkit's own door (`vibration_frames.outermost_move_of`), handed such
+    a vibration, the layer adding no rule of its own; the run's own folder
+    answers the move (the user, 2026-12-02: "I don't like implicit
+    operations").  On the carried CO2.  THE SILENT FAILURE: a number of the
+    stage's newest run handed back with nothing saying which run that was."""
+    import re
+    from molbuilder.postprocess import outermost_move, states, vibration
+    from molbuilder.vibration_frames import FrameSetError, outermost_move_of
+    from support.real_runs import carried
+    calc = carried(isolated_projects_root, "CO2")
+    below, _said = _FOLDERS[folder]
+    path = calc / below if below else calc
+    run = (calc / "01_freq" / "run-0").resolve()
+    warm = states.thermal(temperature_k=300.0)
+    refused = re.escape(
+        f"{path} is not a run's own folder, and outermost_move answers a "
+        f"number, which cannot say which run it read -- name the run's "
+        f"folder, {run}, or its result file; vibration(path).said says "
+        f"which run a folder names")
+    with pytest.raises(FrameSetError, match=refused):
+        outermost_move(path, mode=3, chain_or_distribution=warm)
+    with pytest.raises(FrameSetError, match=refused):
+        outermost_move_of(vibration(path), 3, warm)
+    assert outermost_move(run, mode=3, chain_or_distribution=warm) > 0.0
+
+
+def test_a_run_that_holds_no_result_is_refused_naming_it_and_its_state(
+        isolated_projects_root):
+    """§ 1: the stage's newest run holding no result yet -- here a second
+    run opened (its folder's own record alone, as a launch opens one)
+    beside the carried CO2's first: a real state, the folder a launch whose
+    send was refused leaves (`continuation.REFUSED_OPEN`), made by hand by
+    copying that one record -- kept with its reason stated to the user
+    first (the user, 2026-12-02: kept, of the hand-made inputs put to them)
+    -- is refused by every road to it, the
+    stage's folder, the calculation's and its own, naming that run and its
+    state as the status door reads it, never another run's result read in
+    its place; the first run, named, still reads.  THE SILENT FAILURE: a
+    refusal that names no run and says its finish writes the result where
+    the run has ended and never will, or a stage's older run read unsaid."""
+    import re
+    import shutil
+    from molbuilder.postprocess import vibration
+    from molbuilder.vibration_frames import FrameSetError
+    from support.real_runs import carried
+    calc = carried(isolated_projects_root, "CO2")
+    stage = calc / "01_freq"
+    (stage / "run-1").mkdir()
+    shutil.copy(stage / "run-0" / "calcdir.json",
+                stage / "run-1" / "calcdir.json")
+    for path in (stage, calc, stage / "run-1"):
+        with pytest.raises(FrameSetError, match=re.escape(
+                "CO2/01_freq/run-1 holds no vibration result yet "
+                "(CO2.spectra.json): its state is pending (")) as refused:
+            vibration(path)
+        assert str(refused.value).endswith("-- its finish writes it")
+    assert vibration(stage / "run-0").said == ()
+
+
+#: A REFUSAL AFTER A FOLDER IS READ AS THE RUN IT NAMES (§ 1; the user,
+#: 2026-12-02: a refusal after the resolution names the run too): each door
+#: asked of the carried CO2 what its run refuses -- the door, and the
+#: refusal's words at the run's own folder.
+_REFUSED_AFTER = {
+    "a frame set's mode": ("frameset_from_mode",
+                           "the result has no mode 99: its modes are "
+                           "numbered 1 to 4"),
+    "the command line's mode": ("frameset from-mode",
+                                "the result has no mode 99: its modes are "
+                                "numbered 1 to 4"),
+    "the infrared's direction": ("infrared_view",
+                                 "the direction is one of ['x', 'y', 'z'] "
+                                 "or a vector, not 'w'"),
+    "the Raman's laser": ("raman_view",
+                          "laser_nm is the laser's wavelength in nm, a "
+                          "positive number -- not -633.0"),
+}
+
+
+@pytest.mark.parametrize("asked", list(_REFUSED_AFTER))
+def test_a_refusal_after_a_folder_is_read_as_its_run_names_that_run_first(
+        isolated_projects_root, asked):
+    """§ 1, *Which paths it reads*: a folder of the vibration calculation
+    that is not its run's own -- the stage's, the calculation's, a call's
+    in the run -- is read as the run it names, and what that run then
+    refuses is refused saying which run was read first, in the sentence
+    the door says when it answers (*read CO2/01_freq/run-0, the stage's
+    newest run: …*): the frame-set doors (a mode the result does not hold
+    -- the toolkit's door and the command line's), the views (a direction
+    or a laser that is none); named by the run's own folder, the refusal
+    alone.  On the carried CO2.  THE SILENT FAILURE: a refusal of the run
+    read in place of the folder named, which names no run -- the person
+    looks in another (the user: "I don't like implicit operations")."""
+    from click.testing import CliRunner
+    from molbuilder.cli import cli
+    from molbuilder.postprocess import infrared_view, raman_view
+    from molbuilder.vibration_frames import doors_chain, frameset_from_mode
+    from support.real_runs import carried
+    calc = carried(isolated_projects_root, "CO2")
+    door, words = _REFUSED_AFTER[asked]
+    out = isolated_projects_root / "P" / "structure"
+    out.mkdir(parents=True)
+
+    def refused(path) -> str:
+        if door == "frameset from-mode":
+            r = CliRunner().invoke(cli, [
+                "frameset", "from-mode",
+                str(path.relative_to(isolated_projects_root)), "--mode", "99",
+                "--temperature", "300", "--out", "P/structure/m99.xyz"])
+            assert isinstance(r.exception, SystemExit) and r.exit_code == 1, \
+                r.output
+            return next(line[len("Error: "):] for line in
+                        r.output.splitlines() if line.startswith("Error: "))
+        with pytest.raises(ValueError) as got:
+            if door == "frameset_from_mode":
+                frameset_from_mode(path, mode=99, out=out / "m99.xyz",
+                                   chain=doors_chain(temperature_k=300.0))
+            elif door == "infrared_view":
+                infrared_view(path, direction="w")
+            else:
+                raman_view(path, laser_nm=-633.0)
+        return str(got.value)
+
+    assert refused(calc / "01_freq" / "run-0") == words
+    for below, said in (
+            ("01_freq", "read CO2/01_freq/run-0, the stage's newest run"),
+            ("", "read CO2/01_freq/run-0, the newest run of CO2's one stage"),
+            ("01_freq/run-0/fc", "read CO2/01_freq/run-0, the run "
+                                 "CO2/01_freq/run-0/fc lies in")):
+        assert refused(calc / below if below else calc) == \
+            f"{said}: {words}", below
+    assert not (out / "m99.xyz").exists()
+
+
+def test_the_run_door_refuses_a_path_it_cannot_read_by_name(
+        isolated_projects_root, tmp_path):
+    """§ 1: the run door refuses by name, in words true of the path, with
+    the way on -- on the carried CO2: a file named where its folder is
+    read (a result, at the command line's and the page's door), naming the
+    folder of the run it lies in; nothing there; and, its one stage renamed
+    through the description's own writer as Task setup's Save writes it,
+    the old stage's folder, a stage the description no longer holds -- by
+    a script, and by the command line in words, exit 1, never a traceback
+    -- the run's own folder in it still read, and the calculation's folder
+    its new stage's, which has no run yet.  THE SILENT FAILURES: *no run
+    of ours* said of a file in a run; a stage removed from the description
+    answered by a traceback or by another stage's run."""
+    import re
+    from dataclasses import replace
+    from click.testing import CliRunner
+    from molbuilder import task as T
+    from molbuilder.cli import cli
+    from molbuilder.postprocess import vibration
+    from molbuilder.vibration_frames import FrameSetError, vibration_of_run
+    from support.real_runs import carried
+    calc = carried(isolated_projects_root, "CO2")
+    run = calc / "01_freq" / "run-0"
+    with pytest.raises(FrameSetError, match=re.escape(
+            f"{run / 'CO2.spectra.json'} is a file, not a folder: name the "
+            f"folder of the run it lies in, {run}")):
+        vibration_of_run(run / "CO2.spectra.json")
+    with pytest.raises(FrameSetError, match=re.escape(
+            f"no folder at {tmp_path / 'nowhere'}: name the folder of the "
+            f"vibration run whose modes are read (…/01_freq/run-0)")):
+        vibration_of_run(tmp_path / "nowhere")
+    described = T.of(calc)
+    T.write_task(calc, replace(described, stages=(
+        replace(described.stages[0], name="relaxed"),)))
+    gone = ("CO2/01_freq is a folder of the stage freq, which CO2's "
+            "description no longer holds -- name the folder of a run in it")
+    with pytest.raises(FrameSetError) as refused:
+        vibration(calc / "01_freq")
+    assert str(refused.value) == gone
+    r = CliRunner().invoke(cli, ["frameset", "from-mode",
+                                 "P/spectrum/CO2/01_freq", "--mode", "3",
+                                 "--temperature", "300", "--out",
+                                 "P/structure/m3.xyz"])
+    assert isinstance(r.exception, SystemExit) and r.exit_code == 1, r.output
+    assert f"Error: {gone}" in r.output.splitlines(), r.output
+    assert vibration(run).said == ()
+    with pytest.raises(FrameSetError, match=r"^CO2/\d+_relaxed has no run "
+                                            r"yet: there is no result to "
+                                            r"read$"):
+        vibration(calc)
+
+
+@pytest.mark.parametrize("calculation, refused", [
+    ("optimization", "H2 is an optimization, not a vibration"),
+    ("vibration", "H2/01_freq has no run yet: there is no result to read"),
+], ids=["a calculation of another kind", "a stage with no run yet"])
+def test_a_calculation_the_run_door_cannot_read_a_run_of_is_refused_by_name(
+        tmp_path, monkeypatch, calculation, refused):
+    """§ 1: a calculation's folder named where a vibration's run is read --
+    one of another kind, named with its kind as a sentence says it; a
+    vibration described and not yet run, its one stage named, with no run
+    -- refused by name, each as `molbuilder describe` leaves it.  THE
+    SILENT FAILURES: *methopt is a optimization calculation*; a stage with
+    no run answered as anything but that."""
+    from molbuilder.postprocess import vibration
+    from molbuilder.vibration_frames import FrameSetError
+    from support.road import described, road_tree
+    bundle = described(road_tree(tmp_path, monkeypatch),
+                       calculation=calculation)
+    with pytest.raises(FrameSetError) as got:
+        vibration(bundle)
+    assert str(got.value) == refused
+
+
 def test_a_snapshot_set_names_the_imaginary_modes_it_leaves_still(tmp_path):
     """§ 5, § 5.1; science § 7, item 1: a snapshot set of every real mode
     on a vibration with an imaginary mode states ``modes`` "every real
@@ -1687,6 +2004,14 @@ def test_what_a_state_means_for_a_mode_before_its_set_is_written(
         ratio * _q_zp(120.0), rel=1e-6)
     assert said["outermost_move_ang"] == {
         str(k): m.bind(chain).outermost_move(k) for k in OFFERED_NODES}
+    # THE OUTERMOST MOVE IN WORDS, each count's frames' own sentence (§ 4):
+    # the move above, and the outer frame of that count named from 1.
+    for k in OFFERED_NODES:
+        move = said["outermost_move_ang"][str(k)]
+        assert said["outermost_words"][str(k)].startswith(
+            f"the outermost frames move an atom by at most {move:.4f} Å "
+            f"(frame "), said["outermost_words"]
+        assert f" of {k}, q = " in said["outermost_words"][str(k)]
     assert readout(_with_imaginary_mode_1(_model()).mode(1), chain) is None
 
 
@@ -1815,26 +2140,34 @@ def test_the_doors_warn_of_many_quanta(quanta, warned):
 def test_a_snapshot_sets_analyses_take_the_weights_it_stores(tmp_path):
     """§ 3.3, § 7, science § 5.5 (the user, 2026-11-26: "weight is
     explicitly calculated and saved with multiframe data"): a snapshot set
+    whose stored weights are not 1/N -- its pair given weights of its own
+    by the weights' door (`postprocess.with_weights`) and written again --
     read back weighs each frame as its file stores it, and its average and
-    error are the statistics' own on the snapshots' values and those
-    weights, frame 0 left out.  (Every set the toolkit writes stores 0, then
-    1/N, so the weights read and the weights drawn agree on any set it
-    writes: this holds the read and the route to the statistics.)  THE
-    SILENT FAILURE: a set read back whose weights are not its file's, or an
-    error taken another way than the statistics take it."""
-    from molbuilder.frameset import read
-    from molbuilder.postprocess import read_frame_set, sampling, write_frame_set
+    error are § 9.1's closed form on its pairs at those weights: each
+    pair's mean ``m_j`` and weight ``W_j``, ``mean = sum W_j m_j``,
+    ``error^2 = (sum W_j^2) sum W_j (m_j - mean)^2 / (1 - sum W_j^2)``,
+    frame 0 at weight 0 adding nothing.  THE SILENT FAILURE: a set read
+    back analysed at the weights it was drawn with, 1/N, not the ones its
+    file stores."""
+    from molbuilder.postprocess import (read_frame_set, with_weights,
+                                        write_frame_set)
     from molbuilder.workingcopy_structure import StructureCodec
     v = _model()
-    path = write_frame_set(tmp_path / "set.xyz", v.motion(_WARM).sample(
+    drawn = write_frame_set(tmp_path / "set.xyz", v.motion(_WARM).sample(
         6, seed=3, antithetic=True)).path
-    stored = np.asarray(read(StructureCodec().load(path, frames=True))
-                        .weights)
-    back = read_frame_set(path, vibration=v)
-    assert np.array_equal(back.weights, stored)
+    w = [0.0, 0.1, 0.1, 0.2, 0.2, 0.2, 0.2]
+    again = StructureCodec().write(
+        with_weights(StructureCodec().load(drawn, frames=True), w),
+        tmp_path / "reweighted.xyz")
+    back = read_frame_set(again, vibration=v)
+    assert type(back).__name__ == "Snapshots"
+    assert np.array_equal(back.weights, w)
     values = np.array([9.0, 1.0, 3.0, 2.0, 2.0, 5.0, 1.0])
+    m = np.array([2.0, 2.0, 3.0])          # each pair's mean at its weights
+    big_w = np.array([0.2, 0.4, 0.4])      # each pair's weight
+    mean = float(big_w @ m)
+    error = math.sqrt(float(big_w @ big_w) * float(big_w @ (m - mean) ** 2)
+                      / (1.0 - float(big_w @ big_w)))
     est = back.standard_error(values)
-    mean, error = sampling.mean_with_error(
-        *sampling.pair_means(values[1:], stored[1:]))
-    assert (est.value, est.error) == (pytest.approx(float(mean), abs=1e-15),
-                                      pytest.approx(float(error), abs=1e-15))
+    assert (float(est.value), float(est.error)) == (
+        pytest.approx(mean, abs=1e-15), pytest.approx(error, abs=1e-15))

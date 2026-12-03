@@ -15,7 +15,9 @@ ROLE    :func:`write_optical_data` -- the optical calls' payload, composed by
 USED-BY the record step of each optical call and the run's finish
         (`spectra.siesta_vibration`); the Raman view
         (`spectra.raman`: the file read, δ's and dQ's definitions, the Raman
-        step's variable and attribute for its own file)
+        step's variable and attribute for its own file); the export
+        (`spectra.export`: the file read and copied); `postprocess`
+        (``read_optical_data``)
 
 **The groups** (`model/datafiles.md`): ``/`` what the calculation is, in
 words, and how it was computed -- SIESTA's version and the run -- with the
@@ -55,7 +57,10 @@ try:                                        # inside molbuilder
     from ..runfiles import ROLE_SIESTA_OUT, SIESTA_EPSIMG, compose
     from ..structure import Structure as _Structure
     from ..ncdata import read_structure_group, write_structure_group
-    from .datafile import REFUSED_WAY, UNSTATED
+    from .datafile import UNSTATED
+    from .result_keys import REFUSED_WAY
+    from .results import OPTICAL_FINISHED, OPTICAL_PENDING
+    from ..runpoints import FAILED, NOT_DONE, NOT_RUN
     from ..vibration import STEP_BEFORE_THE_CHOICE
 except ImportError:                         # beside a job, in mb_vibration.pyz
     from atom_permutation import AtomIndexMap  # type: ignore[no-redef]
@@ -71,19 +76,22 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
     from structure import Structure as _Structure  # type: ignore[no-redef]
     from ncdata import (  # type: ignore[no-redef]
         read_structure_group, write_structure_group)
-    from spectra_datafile import (  # type: ignore[no-redef]
-        REFUSED_WAY, UNSTATED)
+    from spectra_datafile import UNSTATED  # type: ignore[no-redef]
+    from result_keys import REFUSED_WAY  # type: ignore[no-redef]
+    from results import (OPTICAL_FINISHED,  # type: ignore[no-redef]
+                         OPTICAL_PENDING)
+    from runpoints import FAILED, NOT_DONE, NOT_RUN  # type: ignore[no-redef]
     from vibration import STEP_BEFORE_THE_CHOICE  # type: ignore[no-redef]
 
 DATA_SCHEMA = "molbuilder/optical-data@6"
-#: ``@5`` (2.91.0 and before, from 2026-11-23) states no Raman step: every
-#: optical call of it was pushed by the force-constant displacement, the only
-#: rule there was -- read as ``@6`` under it (`engines/vibration.md` § 5.11,
-#: part 8, § 6.1).
+#: ``@5`` (2.72.3 to 2.91.0) states no Raman step: every optical call of it
+#: was pushed by the force-constant displacement, the only rule there was --
+#: read as ``@6`` under it (`engines/vibration.md` § 5.11, part 8, § 6.1).
 BEFORE_RAMAN_STEP_DATA_SCHEMA = "molbuilder/optical-data@5"
 #: The schemas the reader reads: the one this molbuilder writes and the one
-#: it translates -- a file of any other is refused by its version, the
-#: vibration run again (the user's decision, 2026-11-26).
+#: it translates -- any other refused in the versions' words
+#: (`job-contracts.md` § 6.1), an older one with its way on, the vibration
+#: run again (the user's decision, 2026-11-26).
 READABLE_DATA_SCHEMAS = (DATA_SCHEMA, BEFORE_RAMAN_STEP_DATA_SCHEMA)
 
 #: WHAT THE CALCULATION IS, in words -- the file's own title.
@@ -215,13 +223,16 @@ def _frame_vars(label: str) -> Tuple[Var, ...]:
             "the atom's position",
             "the geometry the call computed at, in the user order; NaN for a "
             "call that wrote none", source=out),
+        # THE STATES IN THEIR OWN WORDS -- the file's two
+        # (`results.OPTICAL_FINISHED`, `OPTICAL_PENDING`), a point's
+        # (`runpoints`).
         Var("state", ("frame",), "state", "", "the call's state",
             "by the run's one done rule (engines/vibration.md § 5.11, part "
             "6): "
-            "finished; not done -- it ran to its end and is not done; "
-            "failed -- it ran and ended with an error; not run -- its run's "
-            "walk ended before starting it; pending -- not run yet, its row "
-            "the fill", dtype=str),
+            f"{OPTICAL_FINISHED}; {NOT_DONE} -- it ran to its end and is not "
+            f"done; {FAILED} -- it ran and ended with an error; {NOT_RUN} -- "
+            f"its run's walk ended before starting it; {OPTICAL_PENDING} -- "
+            f"no result yet, its row the fill", dtype=str),
         Var("computed_in", ("frame",), "state", "", "the run that computed it",
             "the run's folder below the calculation -- this run's, or the "
             "one a warm launch took the call over from; empty while pending",
@@ -307,20 +318,18 @@ def write_optical_data(payload: Mapping[str, Any], path) -> Path:
               computed_in=run)
         ds.setncatts({"label": label, "run": run})
         g = ds.createGroup("settings")
-        # THE RAMAN STEP, by its table (:data:`RAMAN_STEP_VARS`).  WHY ``if
-        # step``: the older-file test writes ``@5``'s shape -- no rule, no
-        # fraction -- by emptying this table; every write here has it.
-        step = tuple(RAMAN_STEP_VARS)
+        # THE RAMAN STEP: its rule an attribute (:func:`step_attrs`), its
+        # fraction by its table (:data:`RAMAN_STEP_VARS`).
         g.setncatts(json_attrs({
             "keywords": settings.get("keywords") or {},
             "direction": settings.get("direction"),
             "selection": settings.get("selection"),
-            **(step_attrs(settings["step"]) if step else {}),
+            **step_attrs(settings["step"]),
             "deck_name": str(settings.get("deck_name") or ""),
             "deck_text": str(settings.get("deck_text") or ""),
             "deck_sha256": str(settings.get("deck_sha256") or "")},
             RECORD_ATTRS))
-        vars_ = _SETTINGS_VARS + step
+        vars_ = _SETTINGS_VARS + tuple(RAMAN_STEP_VARS)
         delta = {v.name: empty(v, {}) for v in vars_}
         copy_stated(settings, vars_, (), delta)
         write_group(g, {}, vars_, delta,
@@ -467,6 +476,9 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.ncdata",
                 "molbuilder.persist",
                 "molbuilder.runfiles",
+                "molbuilder.runpoints",
                 "molbuilder.spectra.datafile",
+                "molbuilder.spectra.result_keys",
+                "molbuilder.spectra.results",
                 "molbuilder.structure",
                 "molbuilder.vibration")

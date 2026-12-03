@@ -18,10 +18,10 @@ from tests.spectra._helpers import _spectra_cfg
 
 
 class TestSpectraDefaults:
-    """The dataclass instantiates with all-defaults and the values
-    match the v1 spec defaults so a user's first-pass run is
-    cheap (es_mode_selection=skip) and uses production-defensible
-    method/basis choices (B3LYP/def2-SVP/D3BJ, grid 4)."""
+    """The config instantiates with all its defaults, and they are the
+    ones a first run gets: cheap (es_mode_selection=skip), with
+    production-defensible method and basis choices (B3LYP/def2-SVP/D3BJ,
+    grid 4)."""
 
     def test_a_spectra_calculations_science_defaults(self):
         """What a vibration run gets when the user chooses nothing:
@@ -30,10 +30,11 @@ class TestSpectraDefaults:
         from the structure (`science/chemistry-correctness.md` § 2a).
 
         Pinned HERE and nowhere else.  The catalogue-agreement gate
-        mirrors help / range / unit / choices / label / engine_key
-        between the class and the catalogue -- **not defaults** -- so
-        without this a silent change to the functional or the basis
-        would reach a user's spectrum with nothing failing.
+        (`tests/test_catalogue_agreement.py`) holds the class's default
+        and the catalogue's to each other, so a change made in both
+        places passes it -- without this, a silent change to the
+        functional or the basis would reach a user's spectrum with
+        nothing failing.
         """
         cfg = _spectra_cfg()
         assert cfg.job_name   == "pyscf_relax"

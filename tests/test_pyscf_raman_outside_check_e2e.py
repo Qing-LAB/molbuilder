@@ -98,6 +98,40 @@ def test_a_raman_run_states_the_polarizability_at_its_geometry(
                                    atol=5e-3 * np.trace(alpha0) / 3)
 
 
+def test_a_geometry_off_its_minimum_is_judged_on_its_free_atoms_alone(pushed):
+    """R5 (`science/normal-modes.md` § 6; `engines/vibration.md` § 4.3): a
+    structure stated relaxed has its gradient checked after the equilibrium
+    SCF, its largest force component judged over the FREE atoms alone -- a
+    held atom keeps the force that holds it -- against the calculation's
+    ``geom_gmax``, the figure over every atom recorded beside it, never
+    judged.  Each pushed water, stated relaxed with its oxygen and first
+    hydrogen held, sits off its minimum along a stretch: its one free
+    hydrogen's force is above the criterion, the run says so with that
+    number and carries on, and the held oxygen, pushed by both bonds, bears
+    the larger force.  THE SILENT FAILURE: the check judged over every atom
+    -- the held oxygen's force read as the free atoms', which warns on a
+    correct constrained minimum (§ 4.3, *Why the free atoms alone*).  The
+    warning gives the force and the criterion each with its unit, as every
+    page spells an atomic unit of force (`units.UNIT_ON_A_PAGE`).
+    MUTATION THIS MUST FAIL AGAINST: the judged force taken over every atom
+    (`results.judged_force`)."""
+    from molbuilder.units import UNIT_ON_A_PAGE
+    unit = UNIT_ON_A_PAGE["Eh/bohr"]
+    for (mode, side), (_dq, run) in sorted(pushed.items()):
+        rel = _result_of(run).relaxation
+        assert rel["already_relaxed"] is True and rel["converged"] is False, \
+            ((mode, side), rel)
+        assert rel["max_force_eh_bohr"] < rel["max_force_all_atoms_eh_bohr"], \
+            ((mode, side), rel)
+        assert f"{rel['max_force_eh_bohr']:.2e} {unit} against " in \
+            rel["warning"], ((mode, side), rel["warning"])
+        # ...against this calculation's own criterion, as its settings copy
+        # in the result states it.
+        gmax = float(_result_of(run).config["geom_gmax"])
+        assert f"(geom_gmax) of {gmax:.1e} {unit}." in rel["warning"], \
+            ((mode, side), rel["warning"])
+
+
 def test_each_stretchs_activity_is_its_polarizabilitys_change_along_it(
         real_water_vibration, pushed):
     """THE OUTSIDE CHECK (`engines/vibration.md` § 4.6): each stretch's

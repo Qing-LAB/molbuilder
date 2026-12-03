@@ -37,7 +37,6 @@ resolved by the floor it lives on, through :func:`part`.
 from __future__ import annotations
 
 import importlib
-import math
 import tomllib
 from dataclasses import dataclass
 from functools import lru_cache
@@ -46,6 +45,7 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 from . import data_dir
 from .identity import COMPUTES_PRODUCT, COMPUTES_SCF, electrode_hs_stem
 from .persist import unknown_keys
+from .units import finite_number_in_text
 
 #: The file, beside the parameter catalogue.
 TABLE_FILE = data_dir() / "kind_table.toml"
@@ -1067,9 +1067,13 @@ def export_asks_of(calculation: str, given: Mapping[str, Any], *,
     """THE ASKS ``given`` -- each ask's name and its value, as a request, a
     command line or a script's keywords hold it -- that ``calculation``'s
     export takes, each read by its row's type (:class:`ExportAsk`,
-    `model/datafiles.md` § 5a): a number as a finite float, its meaning the
-    kind's to judge (a laser's wavelength positive,
-    `spectra.raman.read_ask`); a flag set by ``1`` (or true), not set by
+    `model/datafiles.md` § 5a): a number given as text -- what a request and
+    a command line carry -- as a finite float; a number given as a value --
+    a script's keyword -- handed on as it is, the kind's own reader reading
+    it by the one reading of a number (`units.finite_number`), a truth
+    value refused there by name, and its meaning the kind's to judge (a
+    laser's wavelength positive, `spectra.raman.read_ask`; a share between
+    0 and 1, `spectra.activity.read_share`); a flag set by ``1`` (or true), not set by
     ``0`` (or false), asked with the one form its row names (``fmt`` the
     export's); an ask with no value -- absent, empty, ``None`` -- left out.
     A name no row of :func:`export_asks` has is refused first, by the one
@@ -1111,11 +1115,14 @@ def export_asks_of(calculation: str, given: Mapping[str, Any], *,
                                  f"{row.form}")
             out[row.name] = True
             continue
-        try:
-            number = float(value)
-        except (TypeError, ValueError):
-            number = math.nan
-        if not math.isfinite(number):
+        # A VALUE IS THE KIND'S READER'S TO READ -- a truth value is no
+        # number there, never 1 (`units.finite_number`); text is read here,
+        # the one number it spells (`units.finite_number_in_text`).
+        if not isinstance(value, str):
+            out[row.name] = value
+            continue
+        number = finite_number_in_text(value)
+        if number is None:
             raise ValueError(f"{spell(row.name)} is a finite number, not "
                              f"{value!r}")
         out[row.name] = number

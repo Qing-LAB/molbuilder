@@ -212,6 +212,7 @@ def test_both_routes_state_one_record_of_the_modes_in_the_user_order():
     from molbuilder.atom_permutation import SORT_HELD_FIRST
     from molbuilder.chemistry import atomic_mass
     from molbuilder.spectra.results import result_modes
+    from molbuilder.spectra.siesta_vibration import GEOMETRY_NOTE
     from molbuilder.spectra.vibrational_analysis import vibrational_analysis
     from molbuilder.structure import FROZEN_LABEL, Structure
     from molbuilder.transport.sort import sort_by
@@ -276,7 +277,8 @@ def test_both_routes_state_one_record_of_the_modes_in_the_user_order():
     siesta_route = vibrational_analysis(
         _springs_on(copy), masses(copy), copy.positions, copy.elements,
         copy.frozen_atoms, axis_kind=ISO, permutation=copy.atom_order,
-        engine="siesta", temperature_K=298.15)
+        structure=user.to_dict(view=False), engine="siesta",
+        geometry_note=GEOMETRY_NOTE, temperature_K=298.15)
     states_the_record(siesta_route)
     assert (siesta_route.thermo["n_rigid_removed"]
             == siesta_route.removed_motions["count"])
@@ -299,6 +301,45 @@ def test_both_routes_state_one_record_of_the_modes_in_the_user_order():
                                atol=1e-12)
     np.testing.assert_allclose(siesta_route.hessian_eh_per_bohr2,
                                pyscf_route.hessian_eh_per_bohr2, atol=1e-12)
+
+
+def test_the_classes_at_a_share_take_the_files_mode_rows_and_name_what_else():
+    """CONTRACT: `engines/vibration.md` § 6.6 -- the classes at another
+    share are asked of a result's mode rows as the file states them
+    (`postprocess.activity_classes(modes, activity_share=)`), the one
+    keyword every script door takes; a vibration's `Mode`, which states no
+    strength, is refused by name, naming the views that hold one, and a row
+    stating no frequency -- whose sign says whether the mode is real -- in
+    the same words, naming the rows.  THE SILENT FAILURES: an
+    AttributeError about ``get`` from inside molbuilder where a person
+    handed the modes they compute with; a bare KeyError
+    ``'frequency_cm1'`` where they handed rows kept for their strengths."""
+    from molbuilder.chemistry import atomic_mass
+    from molbuilder.postprocess import activity_classes
+    from molbuilder.spectra.siesta_vibration import GEOMETRY_NOTE
+    from molbuilder.spectra.vibrational_analysis import vibrational_analysis
+    from molbuilder.structure import Structure
+    user = Structure(elements=["N", "H", "H", "H"], positions=_NH3_ASKEW,
+                     frozen_atoms=[2])
+    r = vibrational_analysis(
+        _springs_on(user), [atomic_mass(e) for e in user.elements],
+        user.positions, user.elements, user.frozen_atoms, axis_kind=ISO,
+        structure=user.to_dict(view=False), engine="siesta",
+        geometry_note=GEOMETRY_NOTE, temperature_K=298.15)
+    rows = r.to_dict()["modes"]
+    assert [c["activity_class"] for c in activity_classes(
+        rows, activity_share=0.01)] == [m["activity_class"] for m in rows]
+    with pytest.raises(TypeError, match="takes a result's mode rows.*"
+                                        "infrared_view and raman_view"):
+        activity_classes(r.vibration().modes)
+    # A ROW STATING NO FREQUENCY -- one a person kept the strengths of --
+    # refused in the same words, the row named.
+    kept = [rows[0], {k: rows[1][k] for k in ("ir_intensity_km_mol",
+                                               "raman_activity_a4_amu")}]
+    with pytest.raises(TypeError, match="takes a result's mode rows.*"
+                                        "row 2 of those given states no "
+                                        "frequency_cm1"):
+        activity_classes(kept, activity_share=0.01)
 
 
 # --------------------------------------------------------------------- #
@@ -341,6 +382,27 @@ def test_one_modes_thermochemistry_is_the_harmonic_oscillators(
     assert got["s_eh_k"] == pytest.approx(s, rel=1e-6)
     assert got["g_eh"] == pytest.approx(zpe + u - temperature_k * s,
                                         rel=1e-6)
+
+
+def test_a_thermochemistry_row_is_read_by_its_names():
+    """CONTRACT: `engines/vibration.md` § 4.7, § 6.2 -- the grid's one
+    assembly (`normal_modes.thermo_grid`, both regimes': the vibrational-only
+    one and the PySCF script's full RRHO) reads each temperature's row by the
+    names of the grid's keys, whatever order the row lists them in, and
+    refuses a row that names them otherwise -- the five numbers by position
+    among them, both sets named.  THE SILENT FAILURE: a row whose enthalpy
+    and entropy are listed the other way round stored under each other's
+    names, every curve of the grid and the headline wrong with no refusal."""
+    from molbuilder.spectra.normal_modes import THERMO_GRID_KEYS, thermo_grid
+    row = {"g_eh": -0.5, "s_eh_k": 2e-5, "h_eh": 0.25, "u_vib_eh": 0.0625,
+           "zpe_eh": 0.125}
+    grid = thermo_grid([298.15, 500.0], lambda T: row)
+    assert grid == {"temperatures_K": [298.15, 500.0],
+                    **{key: [row[key]] * 2 for key in THERMO_GRID_KEYS[1:]}}
+    with pytest.raises(ValueError, match=r"names \[.*\]; a grid's row names "
+                                         r"\['g_eh', 'h_eh', 's_eh_k', "
+                                         r"'u_vib_eh', 'zpe_eh'\]"):
+        thermo_grid([298.15], lambda T: (0.125, 0.0625, 0.25, 2e-5, -0.5))
 
 
 def test_an_imaginary_mode_is_left_out_and_counted():

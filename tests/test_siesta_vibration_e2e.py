@@ -100,16 +100,26 @@ def unticked(real_co2_vibration, tmp_path_factory):
     of one stage; `freq` launched again, warm, with every call done and the
     result written; then a displacement sweep (`support.real_runs.swept`,
     `engines/vibration.md` § 5.9), its `freq_half` taking `freq`'s
-    relaxation over.  What each step answered is written down by its
-    name."""
+    relaxation over -- the stage stating a relaxation tolerance of its own,
+    :data:`FREQ_HALF_RELAX_FORCE_TOL`, as a person sets it on Task setup's
+    stage table, which a relaxation taken over never ran to.  What each
+    step answered is written down by its name."""
 
     def on_the_run(run):
         with road_at(run.tree.parent, tmp_path_factory):
             typed(run, "summarize", "summarize", "task")
             typed(run, "launch freq again", "launch", "task", "--stage",
                   "freq", "--mode", "direct", "--foreground", "--yes")
-            swept(run)
+            swept(run, overrides={
+                "relax_force_tol": FREQ_HALF_RELAX_FORCE_TOL})
     return copy_of(real_co2_vibration, "unticked", on_the_run)
+
+
+#: THE SWEEP'S LATER STAGE'S OWN RELAXATION TOLERANCE, eV/Å -- twice the
+#: vibration's recommended 0.01 `freq` relaxes to: a stage setting of its
+#: own, which its force-constant deck states, while the relaxation it takes
+#: over ran to `freq`'s.
+FREQ_HALF_RELAX_FORCE_TOL = 0.02
 
 
 @makes_a_real_run("module", "molbuilder-siesta")
@@ -679,6 +689,25 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
         for s in species], cited["pseudopotentials"]
     # ...each by the spelling the deck writes (vibration_deck: the run).
     assert cited["keywords"]["MD.TypeOfRun"] == "FC", cited["keywords"]
+    # THE FORCE JUDGED IS THE FREE ATOMS' (§ 5.5, R5; the one rule both
+    # routes judge by, `results.judged_force`): the largest component over
+    # the free oxygens at the force-constant run's undisplaced step, as
+    # SIESTA printed it -- the deck's held-first order, the free atoms last
+    # -- beside the same over every atom, the held carbon's larger and never
+    # judged.  THE SILENT FAILURE: every held vibration warned of a geometry
+    # that is a correct constrained minimum, by the force that holds it.
+    from molbuilder.constants import HARTREE_BOHR_EV_ANGSTROM_ASE
+    from molbuilder.parse.engines.siesta_fc import reference_frame_of
+    from molbuilder.parse.engines.siesta_reader import read_output
+    printed = np.abs(np.asarray(reference_frame_of(
+        read_output(fc_run.stdout).finish(),
+        name=fc_run.stdout.name)["forces"], dtype=float))
+    free_largest = printed[-len(d["free_atom_idxs"]):].max()
+    assert (d["relaxation"]["max_force_eh_bohr"]
+            * HARTREE_BOHR_EV_ANGSTROM_ASE) == pytest.approx(free_largest)
+    assert (d["relaxation"]["max_force_all_atoms_eh_bohr"]
+            * HARTREE_BOHR_EV_ANGSTROM_ASE) == pytest.approx(printed.max())
+    assert free_largest < printed.max(), printed
     assert d["relaxation"]["converged"] is True
     assert d["relaxation"]["already_relaxed"] is False
     assert d["phase_relaxation"] == "complete"
@@ -817,14 +846,17 @@ def test_the_finish_by_hand_states_what_the_runs_own_finish_states(
     beside that call's deck, analysed as the run's own finish analyses it:
     the run's relaxation and its Raman phase stated as that finish states
     them, its Raman read from the optical data written beside it -- and
-    the run's root left as the run left it.  Run on a copy of the shared
-    run (`support.real_runs.copy_of`), as a person runs it.  The silent
-    failures (F12's reviews, F-D1): a run that relaxed written "not
-    requested", its remedy "untick already_relaxed" on a box already
-    unticked, a run that asked Raman written as one that did not; then its
-    optical data written over the run's root, beside no result citing it."""
+    the run's root left as the run left it; and it says the reference
+    geometry's largest force against the tolerance the result's verdict was
+    taken against.  Run on a copy of the shared run
+    (`support.real_runs.copy_of`), as a person runs it: with the job
+    environment's own Python (`ops/installation.md` M6).  The silent
+    failures: a run that relaxed written "not requested", its remedy
+    "untick already_relaxed" on a box already unticked, a run that asked
+    Raman written as one that did not; then its optical data written over
+    the run's root, beside no result citing it."""
     import subprocess
-    import sys
+    from _road import env_bin
     from molbuilder.runfiles import (ROLE_OPTICAL, ROLE_SPECTRA,
                                      VIBRATION_BUNDLE, compose)
     from molbuilder.runs import on_label_at, run_of
@@ -836,8 +868,8 @@ def test_the_finish_by_hand_states_what_the_runs_own_finish_states(
         fc = run_of(copy.call("freq", FC))
         bundle = next(copy.attempt("freq").rglob(VIBRATION_BUNDLE))
         copy.said["finish"] = subprocess.run(
-            [sys.executable, str(bundle), "finish", fc.deck.name,
-             fc.stdout.name],
+            [str(env_bin("molbuilder-siesta") / "python"), str(bundle),
+             "finish", fc.deck.name, fc.stdout.name],
             cwd=fc.folder, capture_output=True, text=True, timeout=300)
     copy = copy_of(real_co2_vibration, "finished-by-hand", finished_by_hand)
     said = copy.said["finish"]
@@ -851,9 +883,83 @@ def test_the_finish_by_hand_states_what_the_runs_own_finish_states(
         assert by_hand[phase] == own[phase], (phase, by_hand[phase],
                                               own[phase])
     assert optical_data_of(written, result).parent == fc.folder
+    # THE VERDICT IN THE FORCE CONSTANTS' MILESTONE'S ONE SENTENCE
+    # (`run-reports.md` § 2.9), against the tolerance the verdict was taken
+    # against, the result's own (§ 5.5, *What the finish judges*) -- the
+    # stage's here, which ran its own relaxation.
+    from molbuilder.constants import HARTREE_BOHR_EV_ANGSTROM_ASE
+    from molbuilder.units import UNIT_ON_A_PAGE
+    tol = result.engine_metadata["reference_force_criterion_ev_ang"]
+    force = (result.relaxation["max_force_eh_bohr"]
+             * HARTREE_BOHR_EV_ANGSTROM_ASE)
+    verdict = {True: "a stationary point", False: "not a stationary point"}[
+        result.relaxation["converged"]]
+    assert (f"vibration: at the reference geometry the largest force on the "
+            f"free atoms {force:.4g} {UNIT_ON_A_PAGE['eV/angstrom']} (tol "
+            f"{float(tol):g}) -- {verdict} at this level of theory"
+            in said.stdout + said.stderr), said.stdout + said.stderr
     root = on_label_at(copy.attempt("freq"), ROLE_OPTICAL)
     shared = on_label_at(real_co2_vibration.attempt("freq"), ROLE_OPTICAL)
     assert root.read_bytes() == shared.read_bytes(), "the root was written"
+
+
+def test_a_later_stage_finished_by_hand_says_the_tolerance_its_relaxation_ran_to(
+        unticked):
+    """`engines/vibration.md` § 5.5, *What the finish judges*, and § 5.9: a
+    displacement sweep's later stage that took the first stage's relaxation
+    over is judged against the tolerance that relaxation ran to -- which its
+    relaxation record carries -- never its own stage's, and the finish by
+    hand (`mb_vibration.pyz finish`, the job environment's own Python) says
+    that one, in the force constants' milestone's sentence.  `freq_half`
+    states a relaxation tolerance of its own, set on the stage as a person
+    sets it (:data:`FREQ_HALF_RELAX_FORCE_TOL`), which prep writes into its
+    force-constant deck; the relaxation it took over ran to `freq`'s.  Run
+    on a copy of the sweep (`support.real_runs.copy_of`), as a person runs
+    it.  THE SILENT FAILURE (to 2.94.1): the finish by hand printed the
+    stage's own tolerance beside a verdict taken against the
+    relaxation's."""
+    import subprocess
+    from _road import env_bin
+    from molbuilder.constants import HARTREE_BOHR_EV_ANGSTROM_ASE
+    from molbuilder.deck_record import extract_vibration_record
+    from molbuilder.runfiles import ROLE_SPECTRA, VIBRATION_BUNDLE, compose
+    from molbuilder.runs import run_of
+    from molbuilder.sidecars.spectra import parse_spectra_json
+    from molbuilder.siesta.vibration_phases import FC
+    from molbuilder.units import UNIT_ON_A_PAGE
+
+    def finished_by_hand(copy):
+        fc = run_of(copy.call("freq_half", FC))
+        bundle = next(copy.attempt("freq_half").rglob(VIBRATION_BUNDLE))
+        copy.said["finish"] = subprocess.run(
+            [str(env_bin("molbuilder-siesta") / "python"), str(bundle),
+             "finish", fc.deck.name, fc.stdout.name],
+            cwd=fc.folder, capture_output=True, text=True, timeout=300)
+    copy = copy_of(unticked, "later-stage-finished-by-hand",
+                   finished_by_hand)
+    said = copy.said["finish"]
+    printed = said.stdout + said.stderr
+    assert said.returncode == 0, printed
+    fc = run_of(copy.call("freq_half", FC))
+    # ...THE STAGE'S OWN TOLERANCE, as prep wrote it into its deck.
+    assert extract_vibration_record(fc.deck.read_text())[
+        "force_criterion_ev_ang"] == FREQ_HALF_RELAX_FORCE_TOL
+    result = parse_spectra_json(str(fc.folder / compose(fc.label,
+                                                        ROLE_SPECTRA)))
+    relaxed_to = result.relaxation["record"]["force_tolerance_ev_ang"]
+    assert relaxed_to != FREQ_HALF_RELAX_FORCE_TOL, relaxed_to
+    force = (result.relaxation["max_force_eh_bohr"]
+             * HARTREE_BOHR_EV_ANGSTROM_ASE)
+    verdict = {True: "a stationary point", False: "not a stationary point"}[
+        result.relaxation["converged"]]
+    assert (f"vibration: at the reference geometry the largest force on the "
+            f"free atoms {force:.4g} {UNIT_ON_A_PAGE['eV/angstrom']} (tol "
+            f"{float(relaxed_to):g}) -- {verdict} at this level of theory"
+            in printed), printed
+    assert f"(tol {FREQ_HALF_RELAX_FORCE_TOL:g})" not in printed, printed
+    # ...THE VERDICT TAKEN AGAINST IT, the result's own record of it.
+    assert result.engine_metadata["reference_force_criterion_ev_ang"] == \
+        pytest.approx(relaxed_to)
 
 
 #: THE 18O ATOM'S MASS, amu (NIST, *Atomic Weights and Isotopic
@@ -1363,7 +1469,7 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
     # ...its words the line in exactly three significant figures.
     line = f"{1e-2 * strong:#.3g}".rstrip(".")
     assert strict["raman"]["cut"]["words"].startswith(
-        f"Raman-active above {line} Å⁴/amu, 0.01 of the strongest;"), \
+        f"Raman-active above {line} Å⁴/amu, a hundredth of the strongest;"), \
         strict["raman"]["cut"]["words"]
     # ...THE SCRIPT'S DOOR at it the load door's view.
     assert script_view(result, laser_nm=_LASER_NM,
@@ -1476,9 +1582,8 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
     for row in data["modes"]:
         # ...each strength's words are the page's, served beside the number
         # and never filed (`web/web-api.md`).
-        door = {k: v for k, v in rows[row["mode"]].items()
+        door = {k: v for k, v in rows[row["index_1based"]].items()
                 if not k.endswith("_words")}
-        door["mode"] = door.pop("index_1based")
         assert row == {k: pytest.approx(v, rel=1e-12)
                        if isinstance(v, float) else v
                        for k, v in door.items()}, (row, door)
@@ -1539,7 +1644,7 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
         assert said.exit_code == 0, said.output
     data = read_raman_data(tmp_path / "strict" / f"{label}.vibration-netcdf"
                            / f"{label}.raman.nc")
-    assert (data["cut"], {r["mode"]: r["raman_active"]
+    assert (data["cut"], {r["index_1based"]: r["raman_active"]
                           for r in data["modes"]}) == (
         {k: pytest.approx(v, rel=1e-12) if isinstance(v, float) else v
          for k, v in strict["raman"]["cut"].items()},
@@ -1657,6 +1762,25 @@ def test_the_result_keeps_the_structures_notes(ticked):
     d = _the_result(ticked)
     assert d["structure"]["info"] == {"source": NOTES["source"]}, \
         d["structure"]["info"]
+
+
+def test_a_raman_view_of_a_run_with_compute_raman_off_names_the_setting(
+        ticked):
+    """`engines/vibration.md` § 5.11, part 10: a Raman view asked of a
+    result whose run computed no Raman -- the box ticked, *Compute Raman*
+    left off, its default -- is refused naming the route, and says the
+    setting that turns it on.  Asked as a person's script asks it
+    (`postprocess.raman_view`), of the run's own result.  THE SILENT
+    FAILURE (to 2.94.1): a dead end -- *there is no spectrum to take a
+    laser to* and nothing after it."""
+    from molbuilder.postprocess import raman_view
+    from molbuilder.spectra.raman import RamanError
+    with pytest.raises(RamanError) as refused:
+        raman_view(_the_run(ticked)[1], laser_nm=633.0)
+    said = " ".join(str(refused.value).split())
+    assert ("there is no spectrum to take a laser to; Compute Raman was off, "
+            "so the run computed no Raman -- turn it on and run the "
+            "vibration again") in said, said
 
 
 #: named: a hidden Plotly node resized on load logs this, and nothing else
@@ -2251,7 +2375,8 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
         assert data["broaden_ev"] == pytest.approx(float(width), rel=1e-5), \
             (data["broaden_ev"], width)
         assert (data["cut"].get("share"),
-                {r["mode"]: r["raman_active"] for r in data["modes"]}) == (
+                {r["index_1based"]: r["raman_active"]
+                 for r in data["modes"]}) == (
             0.01, {m: m != together for m in _PICKED_MODES}), data["cut"]
 
     unexpected = [e for e in errors if _PLOTLY_HIDDEN_RESIZE not in e]
@@ -2279,9 +2404,9 @@ def test_a_displacement_sweep_compares_every_stages_force_constants(unticked):
     MUTATIONS THIS MUST FAIL AGAINST: the second stage's record step not
     writing its own result at its run's root -- the summary then lists it
     failed, and compares nothing; a later stage's result whose relaxation
-    steps are not the first stage's record's.  (Both stages here relax to
-    the same tolerance, so a criterion read from the later stage's own
-    deck would pass the criterion check: that mutation is not caught.)
+    steps are not the first stage's record's; a criterion read from the
+    later stage's own deck, which states a tolerance of its own
+    (:data:`FREQ_HALF_RELAX_FORCE_TOL`).
     """
     from molbuilder.siesta.vibration_phases import FC
     bundle = unticked.bundle
@@ -2292,6 +2417,16 @@ def test_a_displacement_sweep_compares_every_stages_force_constants(unticked):
     assert (waiting["stage"], waiting["state"]) == ("freq_half", "pending"), \
         waiting
     assert early["failed"] == []
+    # ...ITS ROW SAYS ITS STATE ONCE: the one sentence naming the run and
+    # its state (`vibration_frames.no_result_words`), printed alone, never
+    # after the state again (`displacement_sweep.row_words`).
+    from molbuilder.spectra.displacement_sweep import sweep_table_text
+    (row,) = [ln for ln in sweep_table_text(early).splitlines()
+              if ln.strip().startswith("freq_half")]
+    assert row.split() == ["freq_half", "pending", "--",
+                           *waiting["detail"].split()], row
+    assert (row.count(f"its state is {waiting['state']}") == 1
+            and "holds no vibration result yet" in row), row
 
     half = _deck_of(unticked.call("freq_half", FC))
     assert _said(half, "FC.Displacement")[:1] == ["0.02"]
@@ -2359,8 +2494,16 @@ def test_a_displacement_sweep_compares_every_stages_force_constants(unticked):
     # the displacement each stage USED, from its own spectrum
     d1, d2 = (s["fc_displacement_ang"] for s in rec["stages"])
     assert abs(d2 / d1 - 0.5) < 1e-6, (d1, d2)
-    assert rec["stages"][1]["varies"] == {"fc_displacement": 0.02}
-    assert rec["stages"][1]["varies_units"] == {"fc_displacement": "Bohr"}
+    # WHAT THE LATER STAGE SETS OF ITS OWN, each in the catalogue's unit
+    # (§ 5.9's `stages[]`): its displacement and its relaxation tolerance.
+    from molbuilder.template import catalogue, one
+    assert rec["stages"][1]["varies"] == {
+        "fc_displacement": 0.02,
+        "relax_force_tol": FREQ_HALF_RELAX_FORCE_TOL}
+    assert rec["stages"][1]["varies_units"] == {
+        "fc_displacement": "Bohr",
+        "relax_force_tol": one(catalogue(), "relax_force_tol",
+                               engine="siesta").unit}
     # every mode at both displacements; the stretches matched by shape -- a
     # degenerate bend pair's shapes are any two in their plane, so theirs
     # may mix between the stages

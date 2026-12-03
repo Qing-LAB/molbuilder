@@ -11,7 +11,7 @@
       * the run's progress  -- one status line + one dot per phase; the
                                file comes from the Results tab's dropdown
                                alone, and a run still going is followed
-                               until its phases finish (web/spectra.md § 7)
+                               while it is live (web/spectra.md § 7)
       * "Results"           -- summary + spectrum chart + modes table
                                + CSV export
       * the mode's animation -- the selected mode in 3-D, in a column
@@ -28,8 +28,8 @@
     <!-- ── The run's progress ───────────────────── -->
     {#- The file is the one the Results tab's dropdown picked -- the only
         route (web/results.md § 2.1).  A run still going is followed by
-        itself, every 2 s, until every phase its description asked for is
-        done (web/spectra.md § 7): one status line, and the phase dots. -#}
+        itself, every 2 s, while the run the server says it belongs to is
+        live (web/spectra.md § 7): one status line, and the phase dots. -#}
     <div class="spectra-section run-progress">
       <p id="watch-status" class="status" role="status" aria-live="polite"></p>
 
@@ -112,26 +112,32 @@
       <div id="view-bar" class="view-bar" hidden>
         <div class="view-bar-controls">
           {#- No direction for a free molecule: nothing held, its strength
-              is the orientation average (web/spectra.md § 3.2). -#}
+              is the orientation average (web/spectra.md § 3.2).  The axes
+              and the one taken when none is asked are the infrared view's
+              own (`infrared`, served by the partial's route), so the bar
+              offers what the load door reads. -#}
           <label class="inline-label" id="ir-direction-row"><span>Light along</span>
             <select id="ir-direction">
-              <option value="x">x</option>
-              <option value="y">y</option>
-              <option value="z" selected>z</option>
+              {%- for axis in infrared.directions %}
+              <option value="{{ axis }}"{% if axis == infrared.direction %} selected{% endif %}>{{ axis }}</option>
+              {%- endfor %}
               <option value="vector">a vector…</option>
             </select>
           </label>
           {#- THE FIELD'S DIRECTION AS THREE NUMBERS -- only its direction
-              counts; the door normalises it (web/spectra.md § 3.2). -#}
+              counts; the door normalises it (web/spectra.md § 3.2).  They
+              start at the view's default direction's (`infrared.vector`),
+              which the page reads in as the vector's default. -#}
           <span id="ir-vector" class="inline-label" hidden>
-            <input id="ir-vec-x" type="number" step="any" value="0" aria-label="x">
-            <input id="ir-vec-y" type="number" step="any" value="0" aria-label="y">
-            <input id="ir-vec-z" type="number" step="any" value="1" aria-label="z">
+            <input id="ir-vec-x" type="number" step="any" value="{{ infrared.vector[0] }}" aria-label="x">
+            <input id="ir-vec-y" type="number" step="any" value="{{ infrared.vector[1] }}" aria-label="y">
+            <input id="ir-vec-z" type="number" step="any" value="{{ infrared.vector[2] }}" aria-label="z">
           </span>
           <label class="inline-label" id="ir-partition-row"><span>Charges</span>
             <select id="ir-partition">
-              <option value="hirshfeld" selected>Hirshfeld</option>
-              <option value="voronoi">Voronoi</option>
+              {%- for name, words in infrared.partitions %}
+              <option value="{{ name }}"{% if name == infrared.partition %} selected{% endif %}>{{ words }}</option>
+              {%- endfor %}
             </select>
           </label>
           {#- THE RAMAN AT A LASER (§ 3.3): no laser until the person applies
@@ -181,7 +187,7 @@
           <label class="inline-label">
             <span>Lorentzian FWHM</span>
             <input id="broadening-fwhm" type="number"
-                   min="1" max="500" step="1" value="20">
+                   min="0" max="500" step="1" value="20">
             <span class="unit">cm⁻¹</span>
           </label>
           <span class="hint">
@@ -260,11 +266,15 @@
                       title="Zero-point motion plus what higher vibrational levels add at your temperature. Only changes soft modes.">physical, thermal</option>
             </select>
           </label>
+          {#- Its label the load route's words for it, which a refusal of
+              the temperature names it by (`temperature_box`, the box
+              where they say `…`). -#}
+          {%- set temperature_label = temperature_box.split(" … ") %}
           <label class="inline-label" id="anim-temperature-row" hidden>
-            <span>Temperature</span>
+            <span>{{ temperature_label[0] }}</span>
             <input id="anim-temperature" type="number" min="0" max="2000"
                    step="1" value="298">
-            <span class="unit">K</span>
+            <span class="unit">{{ temperature_label[1] }}</span>
           </label>
           <label class="inline-label" id="anim-amplitude-row">
             <span>Size</span>
@@ -301,10 +311,11 @@
              aria-label="3D structure with vibrational mode animation">
         </div>
         {#- HOW BIG what you are watching is, in a sentence, directly under the
-            picture it describes: its own line names the atom, the distance
-            from rest, the bond it is a fraction of, and whether that is real
-            or exaggerated, which is what the number is FOR.  Written by _reportSwing in
-            lib/spectra/core.js; the science is docs/web/spectra.md § 4.2. -#}
+            picture it describes: whose mode it is, the distance from rest,
+            the bond it is a fraction of, and whether that is real or
+            exaggerated, which is what the number is FOR.  Composed by
+            _reportSwing in lib/spectra/core.js from the numbers the load
+            door serves; the science is docs/web/spectra.md § 4.2. -#}
         <p id="viewer-status" class="status muted viewer-readout"
            aria-live="polite"></p>
         {#- Getting the animation out.  The three formats are not
@@ -363,20 +374,26 @@
               biggest-moving atom swings by the Size slider. Real amplitudes are
               too small to read, so every tool exaggerates.</p>
             <p><strong>zero-point</strong> — how far the atoms really move at
-              absolute zero; a quantum oscillator is never still. Falls as
-              1/√ν̃ and as 1/√mass, so <em>stiff bonds and heavy atoms move
-              less</em>: hydrogen swings 0.41 Å in a 100 cm⁻¹ torsion but only
-              0.075 Å in a C–H stretch, where carbon manages 0.022 Å.</p>
+              absolute zero; a quantum oscillator is never still. It falls
+              with the mode's frequency and with each atom's mass, so
+              <em>stiff bonds and heavy atoms move less</em> —
+              how far, by frequency and mass:
+              <a href="/documents?doc=science/vibrational-averaging.md"
+                 target="_blank" rel="noopener">the averaging chapter</a>,
+              § 2b.</p>
             <p><strong>thermal</strong> — adds the higher vibrational levels
-              populated at your temperature. Room temperature is worth only
-              ~207 cm⁻¹, so stiffer modes are frozen out and look identical:
-              ×2.1 at 100 cm⁻¹, ×1.27 at 300, ×1.01 at 1000. Worth setting for
-              torsions and librations, invisible on a stretch.</p>
+              populated at your temperature. A mode whose quantum lies far
+              above the thermal energy there is frozen out and looks the
+              same; worth setting
+              for torsions and librations, invisible on a stretch —
+              by how much, by frequency:
+              <a href="/documents?doc=science/vibrational-averaging.md"
+                 target="_blank" rel="noopener">the averaging chapter</a>,
+              § 2.</p>
             <p class="amplitude-help-note">
-              The full derivation, the constants and why the two normalisations
-              must never be crossed:
+              Why the two normalisations must never be crossed:
               <a href="/documents?doc=web/spectra.md" target="_blank"
-                 rel="noopener">the spectra page's document</a>.
+                 rel="noopener">the spectra page's document</a> (§ 4.1).
             </p>
           </div>
         </details>
@@ -461,13 +478,17 @@
           <p id="note-charge" hidden></p>
           <p id="note-raman" hidden></p>
           <p id="note-raman-static" hidden></p>
+          {#- The rules by the words SIESTA's table names them by, and the
+              default with its reason, the infrared view's own
+              (`infrared`, web/spectra.md § 3.2). -#}
           <p class="ir-explain" id="ir-explain"><strong>Charges</strong> — the
             infrared comes from the electric charge on each atom. The
             calculation gives the electrons spread over the whole structure,
             not atom by atom, so they have to be split among the atoms by a
-            rule; Hirshfeld and Voronoi are two such rules, and they give
-            different numbers. Hirshfeld is the default because its split
-            changes smoothly as the atoms move, which the calculation needs.
+            rule; {{ infrared.partitions | map("last") | join(" and ") }},
+            the rules offered here, give different numbers.
+            {{ infrared.partition_words }} is the default because
+            {{ infrared.partition_why }}.
             <em>More — <a href="/documents?doc=science/vibrational-optical-response.md"
             target="_blank" rel="noopener">the method</a>.</em></p>
         </div>
@@ -484,9 +505,10 @@
               halves. -#}
           <div class="es-body">
             <div id="es-bar-diagram" class="es-bar-diagram plot-box"
-                 aria-label="Molecular-orbital energies at -A, equilibrium and +A
-                             for the selected mode. Scroll to zoom the energy
-                             axis, drag to pan, double-click to fit."></div>
+                 aria-label="Molecular-orbital energies at the probe's nodes
+                             along the selected mode's coordinate. Scroll to
+                             zoom the energy axis, drag to pan, double-click
+                             to fit."></div>
             {#- Filled by core.js with three grouped <dl>s (where the levels sit /
                 how the gap moves / coupling), which is why this is a plain
                 container: each group carries its own heading. -#}
@@ -505,10 +527,10 @@
             free-energy decomposition at the headline temperature. -#}
         <p id="thermo-note" class="thermo-note"></p>
         <div class="thermo-charts">
+          {#- The curves' names follow the regime (web/spectra.md § 3.1):
+              core.js labels the box with them as it draws. -#}
           <div id="thermo-curves" class="thermo-chart plot-box"
-               aria-label="Gibbs free energy, enthalpy and T times entropy
-                           versus temperature, relative to the electronic
-                           minimum"></div>
+               aria-label="The thermochemistry over temperature"></div>
           <div id="thermo-decomp" class="thermo-chart plot-box"
                aria-label="Free-energy decomposition at the headline
                            temperature"></div>

@@ -22,7 +22,6 @@ contracts.
 from __future__ import annotations
 
 import dataclasses
-import math
 from dataclasses import fields
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -32,6 +31,7 @@ from molbuilder.structure import (
     Structure,
 )
 from molbuilder.cell import resolve_and_check
+from molbuilder.units import finite_number, finite_number_in_text
 from molbuilder.validation import validate_geometry
 from molbuilder.periodicity_gate import (notices_for_report,
                                          validate_periodicity)
@@ -334,18 +334,22 @@ def finite_float(name: str, value: Any, default: float = 0.0) -> float:
     rejected at the boundary instead of silently producing a
     NaN-coordinate structure.
 
+    Text -- what a form or another client may send -- is read by the one
+    reading of text that spells a number (`units.finite_number_in_text`);
+    every other value by the one reading of a number
+    (`units.finite_number`), so a truth value is refused, never read as 1.
+    Either refused in one sentence.
+
     Returns ``default`` when ``value`` is None or "" -- mirrors the
     ``body.get(field, default)`` pattern already in the route
     handlers.
     """
     if value is None or value == "":
         return float(default)
-    try:
-        f = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name!r} must be a finite number; got {value!r}") from exc
-    if not math.isfinite(f):
-        raise ValueError(f"{name!r} must be finite; got {value!r}")
+    f = (finite_number_in_text(value) if isinstance(value, str)
+         else finite_number(value))
+    if f is None:
+        raise ValueError(f"{name!r} must be a finite number; got {value!r}")
     return f
 
 

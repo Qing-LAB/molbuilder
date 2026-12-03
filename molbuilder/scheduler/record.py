@@ -1333,9 +1333,9 @@ def _unread(path) -> Tuple[Optional[str], bool, bool]:
     try:
         Environment.from_dict(raw)
     except SchemaMismatch as exc:
-        # ANOTHER ARTIFACT, OR A LATER MOLBUILDER'S: the versions' words --
-        # what it says, what this molbuilder reads, a later one's way on
-        # (`persist.check_schema`, `job-contracts.md` § 6.1).
+        # A FILE OF ANOTHER SCHEMA, OR A LATER MOLBUILDER'S: the versions'
+        # words -- what it says, what this molbuilder reads, a later one's
+        # way on (`persist.check_schema`, `job-contracts.md` § 6.1).
         return str(exc).rstrip("."), False, written_later(got, SCHEMA)
     except (ValueError, TypeError, KeyError) as exc:
         return str(exc), False, False

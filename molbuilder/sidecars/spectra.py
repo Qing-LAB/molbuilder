@@ -227,26 +227,32 @@ def _validate_dict_to_results(d: Dict[str, Any],
 
 
 def parse_spectra_json(
-        path: Union[str, "os.PathLike[str]"]) -> "SpectraResults":
+        path: Union[str, "os.PathLike[str]"], *,
+        data: Optional[bytes] = None) -> "SpectraResults":
     """Read a ``<job>.spectra.json`` file and return a typed
-    :class:`SpectraResults` -- the file's one reader.  Raises
+    :class:`SpectraResults` -- the file's one reader.  ``data`` the file's
+    bytes where the caller has read them already -- an export, which cites
+    the bytes it read by their sha256 -- read instead of the file, ``path``
+    naming it in what is said.  Raises
     :class:`SpectraJsonNotFoundError` / :class:`SpectraJsonMalformedError`
     / :class:`SpectraJsonSchemaError` / :class:`SpectraJsonFieldError`
     on the corresponding failure modes."""
     p = os.fspath(path)
 
-    if not os.path.exists(p):
+    if data is not None:
+        raw = data
+    elif not os.path.exists(p):
         raise SpectraJsonNotFoundError(
             f"spectra.json not found at {p!r} (engine hasn't "
             f"written its first phase checkpoint yet, or the path "
             f"is wrong)"
         )
-
-    try:
-        with open(p, "rb") as fh:
-            raw = fh.read()
-    except OSError as e:
-        raise SpectraJsonError(f"failed to read {p!r}: {e}") from e
+    else:
+        try:
+            with open(p, "rb") as fh:
+                raw = fh.read()
+        except OSError as e:
+            raise SpectraJsonError(f"failed to read {p!r}: {e}") from e
 
     # THE ONE RECORD READER (`persist.object_of`): one JSON object, its
     # text UTF-8 -- and no number JSON cannot hold: the writer refuses one
@@ -273,10 +279,16 @@ def result_role_of(path: Union[str, "os.PathLike[str]"]) -> Optional[str]:
     return role if role in (ROLE_SPECTRA, ROLE_SPECTRA_DATA) else None
 
 
+#: A VIBRATION RESULT'S TWO FILES IN WORDS (:func:`result_role_of`'s two
+#: roles) -- what a name that is neither is refused with here, and what the
+#: vibration door names as the result file a vibration is read from
+#: (`vibration_frames.TWO_FORMS`).
+RESULT_FORMS = (f"<label>{ROLE_SPECTRA}, or its data file "
+                f"<label>{ROLE_SPECTRA_DATA}")
+
+
 def _not_a_result(p: Path) -> "SpectraJsonError":
-    return SpectraJsonError(
-        f"{p.name}: a vibration result is <label>{ROLE_SPECTRA} or its data "
-        f"file <label>{ROLE_SPECTRA_DATA}")
+    return SpectraJsonError(f"{p.name}: a vibration result is {RESULT_FORMS}")
 
 
 def read_vibration_result(path: Union[str, "os.PathLike[str]"]
@@ -321,6 +333,7 @@ def result_sha256_of(path: Union[str, "os.PathLike[str]"]) -> str:
 
 
 __all__ = [
+    "RESULT_FORMS",
     "result_role_of",
     "result_sha256_of",
     "write_spectra_payload",

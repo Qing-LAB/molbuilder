@@ -463,7 +463,7 @@ A relaxation's log, shortened:
 [2026-09-26T10:00:01-0700] [NOTIFY] (stub) start: running | the run 0s
 [2026-09-26T10:25:41-0700] [STATUS] running | periodic SCF iteration 14 | 14 SCF rows | E -1740.201113 eV | dDmax 0.00231 (tol 0.0001) | dHmax 0.0412 eV (tol 0.001) | CG opt. move 0 | 12.80 s/iter | the run 26m
 [2026-09-26T16:02:17-0700] [MONITOR] job ended (stopped by SIGTERM); final notify + exit
-[2026-09-26T16:02:17-0700] [STATUS] finished (ended, exit 0) | periodic SCF iteration 9 | 1203 SCF rows | E -1740.213457 eV | dDmax 7.9e-05 (tol 0.0001) | dHmax 0.00088 eV (tol 0.001) | max force 0.0381 eV/Ang (tol 0.04) | CG opt. move 41 | 12.60 s/iter | each CG opt. move takes 9m (41 done) | converged: periodic yes | geometry relaxed | exit rc=0 | the run 6h
+[2026-09-26T16:02:17-0700] [STATUS] finished (ended, exit 0) | periodic SCF iteration 9 | 1203 SCF rows | E -1740.213457 eV | dDmax 7.9e-05 (tol 0.0001) | dHmax 0.00088 eV (tol 0.001) | max force 0.0381 eV/Å (tol 0.04) | CG opt. move 41 | 12.60 s/iter | each CG opt. move takes 9m (41 done) | converged: periodic yes | geometry relaxed | exit rc=0 | the run 6h
 [2026-09-26T16:02:17-0700] [UTIL-SUMMARY] cpu mean=86% (12-99)
 [2026-09-26T16:02:17-0700] [UTIL-BASIS] cpu% of 48 core(s) [affinity]; cpu time [cgroup-v2]; mem [cgroup-v2]; limit 180 GB
 [2026-09-26T16:02:18-0700] [NOTIFY] (stub) finish: finished (ended, exit 0) | … | exit rc=0 | the run 6h
@@ -576,8 +576,8 @@ neither phase's remaining time.
 **The force against its tolerance.** A relaxation stops when the largest force on any free atom falls below
 `redata: Force tolerance` (eV/Å); the report states both. **And the held atoms' when it is the larger** *(the
 user, 2026-10-17)*: SIESTA states the largest force over every atom beside the free atoms' after every step, and
-when the held atoms carry the larger the status line says it after the tolerance, *max force 0.0028 eV/Ang (tol
-0.01); 0.015 eV/Ang on the held atoms*, and the report carries it, `max_force_held`. **A TranSIESTA device
+when the held atoms carry the larger the status line says it after the tolerance, *max force 0.0028 eV/Å (tol
+0.01); 0.015 eV/Å on the held atoms*, and the report carries it, `max_force_held`. **A TranSIESTA device
 computes no forces**: it says so in its output ([`model/parse.md`](?doc=model/parse.md) § 5d.5), and its status
 line says *TranSIESTA does not compute forces in this run (it says they are wrong), and so not the stress either*
 where the force would be, with no number.
@@ -637,7 +637,7 @@ underway, its seconds per iteration; TBtrans's loop; the pace and what is left, 
 end how each phase converged, whether the geometry relaxed, and the exit; the clocks; the time limit —
 
 ```text
-running | the run: fc done · optical 0 of 121 done | this call: the equilibrium | SIESTA's optical calculation -- it prints nothing until it ends (since 20:02) | its SCF converged in 6 iterations (33s), dDmax 5e-06 (tol 1e-05), dHmax 0.000449 eV (tol 0.001) | E -1211078.894214 eV | max force 0.3789 eV/Ang; 0.4714 eV/Ang on the held atoms | the run 5h · this call 2h | time limit 12h: 7h left
+running | the run: fc done · optical 0 of 121 done | this call: the equilibrium | SIESTA's optical calculation -- it prints nothing until it ends (since 20:02) | its SCF converged in 6 iterations (33s), dDmax 5e-06 (tol 1e-05), dHmax 0.000449 eV (tol 0.001) | E -1211078.894214 eV | max force 0.3789 eV/Å; 0.4714 eV/Å on the held atoms | the run 5h · this call 2h | time limit 12h: 7h left
 ```
 
 ### 2.9 A run of points' milestones and failed parts
@@ -675,11 +675,11 @@ and why — *&lt;words&gt;: failed -- &lt;why&gt;*, *&lt;words&gt;: not done -- 
 | a transmission round | each frame's conductance at E_F, G/G₀ = T(E_F), and, where every frame's point is done and the frames' weights meet their rule ([`model/structure.md`](?doc=model/structure.md) § 2.2f), the frames' average at the voltage (below) | TBtrans's k-averaged text files (below) |
 | the last round — the optical calls, a sweep's last voltage | its end is the run's end, which the `finish` says, with the round's outcome | — |
 
-- **The relaxation**: *the relaxation converged in 41 moves: the largest force on the free atoms 0.0381 eV/Ang
+- **The relaxation**: *the relaxation converged in 41 moves: the largest force on the free atoms 0.0381 eV/Å
   (tol 0.04)*. One continued from an earlier run's geometry counts the moves since — *in 9 moves continuing
   freq/run-1/relax*.
 - **The force constants**, said in full: *the force constants: 60 modes, none imaginary; at the reference geometry
-  the largest force on the free atoms 0.38 eV/Ang (tol 0.04) -- not a stationary point at this level of theory;
+  the largest force on the free atoms 0.38 eV/Å (tol 0.04) -- not a stationary point at this level of theory;
   121 optical calls planned* (frame 0 and each mode's two sides). This is the moment the person may stop a Raman
   phase that would be wasted.
 - **A device round**: *0.2 V -- frame 1 of 3: converged in 41 NEGF iterations; frame 2 of 3: not
@@ -719,7 +719,7 @@ failure in its parentheses, then the run's count; and the run's clock (`elapsed_
 (§ 4.1c):
 
 ```text
-running (the relaxation converged in 41 moves: the largest force on the free atoms 0.0381 eV/Ang (tol 0.04)) | the run: relax done · fc queued · optical: after fc | the run 6h
+running (the relaxation converged in 41 moves: the largest force on the free atoms 0.0381 eV/Å (tol 0.04)) | the run: relax done · fc queued · optical: after fc | the run 6h
 ```
 
 **Said whatever the ticks**, as the wall's warning is, and written into the run's notification record (§ 2.5);
@@ -917,7 +917,7 @@ later with no session to ask:
 ```json
 {"run": "bdt_au_01_coarse", "job": "62238108", "host": "sg013",
  "sent_at": 1790449541.2, "event": "scf_converged",
- "text": "running | periodic SCF iteration 17 | 212 SCF rows | E -1740.209935 eV | dDmax 8.1e-05 (tol 0.0001) | dHmax 0.00094 eV (tol 0.001) | max force 0.1234 eV/Ang (tol 0.04) | CG opt. move 3 | 12.80 s/iter | each CG opt. move takes 29m (3 done) | the run 2h",
+ "text": "running | periodic SCF iteration 17 | 212 SCF rows | E -1740.209935 eV | dDmax 8.1e-05 (tol 0.0001) | dHmax 0.00094 eV (tol 0.001) | max force 0.1234 eV/Å (tol 0.04) | CG opt. move 3 | 12.80 s/iter | each CG opt. move takes 29m (3 done) | the run 2h",
  "state": "running", "elapsed_s": 5400.0, "n_iters": 212,
  "energy": -1740.209935, "geom_step": 3, "max_force": 0.1234, "per_iter_s": 12.8,
  "units_done": 3, "unit_s": 1740.0,
@@ -991,7 +991,8 @@ state — `bdt_au_01_coarse · 62238108 — running`; the summary line is its te
 blue, finished green, failed red (the layout file's colours, § 4.1c); and its fields are the report fields
 `notify.report` selected ([`job-request.md`](?doc=execution/job-request.md) § 3.5), in the order and up to the
 count the receiver's layout gives the event (§ 4.1c), each as its declaration says it (`ReportField.said`) — with
-its unit; a length of time in words (`6h`, `span_words`); a share as the engine printed it, its trailing zeros
+its unit as the units table shows it on a page, the status line's spelling (`units.UNIT_ON_A_PAGE`: *max force
+0.0123 eV/Å*); a length of time in words (`6h`, `span_words`); a share as the engine printed it, its trailing zeros
 dropped (`10.01 %`, `pct_words`) — an unstated one left out. **Discord ignores a bare `text`**: Execute Webhook
 refuses (`400`) a body carrying none of `content`, `embeds`, `components`, `file` or `poll`, so its card is an
 embed.

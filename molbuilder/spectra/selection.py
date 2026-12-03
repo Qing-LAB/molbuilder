@@ -2,10 +2,19 @@
 optical calls -- and which modes a motion moves, a mode selection's window
 (`vibration.ModeSelection.window`).
 
-One function, :func:`select_modes`, and both jobs import it: this file
-travels beside the job inside ``mb_pyscf.pyz`` and ``mb_vibration.pyz``
-(``engines/pyscf.md`` § 3, ``engines/vibration.md`` § 5.11), where
-molbuilder is not installed -- so it imports nothing.
+One function chooses, :func:`select_modes`; one says which numbers of an
+explicit list name a run's modes, :func:`listed_modes` -- the one answer
+the run's selector, the PySCF script's word on the numbers it drops,
+prep's count and the Methods paragraph ask; and one
+says a window in words, :func:`frequency_range_words` -- the wording every
+place that states a window uses: a mode selection's steps, the Methods
+paragraph, the PySCF deck and `jobset migrate`'s account.  Both jobs import
+them: this
+file travels beside the job inside ``mb_pyscf.pyz`` and
+``mb_vibration.pyz`` (``engines/pyscf.md`` § 3, ``engines/vibration.md``
+§ 5.11), where molbuilder is not installed -- so it imports one module of
+molbuilder's, the units table (`units`, a wavenumber's spelling on a page),
+two ways, and declares it (:data:`TRAVELS_WITH`).
 
 The selectors (`engines/vibration.md` § 3.1, § 4.8):
 
@@ -19,7 +28,16 @@ The selectors (`engines/vibration.md` § 3.1, § 4.8):
 
 from __future__ import annotations
 
-from typing import List, Optional, Sequence
+from typing import List, Optional, Sequence, Tuple
+
+# TWO WAYS, because this module travels beside the job (see the header).
+try:                                        # inside molbuilder
+    from ..units import UNIT_ON_A_PAGE
+except ImportError:                         # beside a job, in a bundle
+    from units import UNIT_ON_A_PAGE  # type: ignore[no-redef]
+
+#: A WAVENUMBER'S UNIT AS A SENTENCE WRITES IT -- the units table's.
+_WAVENUMBER_UNIT = UNIT_ON_A_PAGE["cm-1"]
 
 
 def select_modes(frequencies_cm1: Sequence[float], selection: str, *,
@@ -35,15 +53,15 @@ def select_modes(frequencies_cm1: Sequence[float], selection: str, *,
     ``[freq_min_cm1, freq_max_cm1]`` is closed, and either bound ``None``
     leaves that side open -- a negative minimum opts imaginary modes in.
 
-    A listed number that names no mode is dropped: nothing can be probed
-    for it, and the selection is what the run records.  The script says
-    which were dropped -- the mode count is known only once the Hessian is
-    done, so nothing before the run could refuse them.
+    A listed number that names no mode is dropped (:func:`listed_modes`):
+    nothing can be probed for it, and the selection is what the run
+    records.  Prep names such numbers from the count it states before the
+    run (R2's), and the script says which it dropped.
     """
     if selection == "skip":
         return []
     if selection == "explicit":
-        return [n for n in explicit if 1 <= n <= len(frequencies_cm1)]
+        return listed_modes(explicit, len(frequencies_cm1))[0]
     if selection in ("all", "range"):
         return [n for n, f in enumerate(frequencies_cm1, start=1)
                 if (freq_min_cm1 is None or f >= freq_min_cm1)
@@ -52,8 +70,44 @@ def select_modes(frequencies_cm1: Sequence[float], selection: str, *,
                      f"'skip', 'all', 'range' and 'explicit'")
 
 
-__all__ = ["select_modes"]
+def listed_modes(explicit: Sequence[int],
+                 n_modes: int) -> Tuple[List[int], List[int]]:
+    """THE MODES AN EXPLICIT LIST NAMES, of a run reporting ``n_modes``
+    (`engines/vibration.md` § 4.8): ``(named, unnamed)`` -- the listed
+    numbers that name one of its modes, 1 … ``n_modes``, and those that name
+    none, each in the list's order.  The one answer the run asks -- its
+    selector (:func:`select_modes`, its ``explicit`` arm) and the PySCF
+    script's word on the numbers it drops -- and prep's count and the
+    Methods paragraph ask of the count R2 states before the run
+    (`validation.spectra.modes_of`), so all of them count one set."""
+    n = int(n_modes)
+    return ([k for k in explicit if 1 <= k <= n],
+            [k for k in explicit if not 1 <= k <= n])
 
+
+def frequency_range_words(freq_min_cm1, freq_max_cm1) -> str:
+    """A frequency window in words, either end blank for none -- *from 1000
+    to 2000 cm⁻¹*, *from 1000 cm⁻¹ up*, *up to 2000 cm⁻¹* -- or ``""`` for
+    no window, which each caller says in its own words.  The one wording of
+    the window :func:`select_modes` takes: a mode selection's window step
+    (`vibration.ModeSelection.window`), the Methods paragraph and *Raman
+    for*'s range in the PySCF deck and in `jobset migrate`'s account."""
+    if freq_min_cm1 is None and freq_max_cm1 is None:
+        return ""
+    if freq_max_cm1 is None:
+        return f"from {float(freq_min_cm1):g} {_WAVENUMBER_UNIT} up"
+    if freq_min_cm1 is None:
+        return f"up to {float(freq_max_cm1):g} {_WAVENUMBER_UNIT}"
+    return (f"from {float(freq_min_cm1):g} to {float(freq_max_cm1):g} "
+            f"{_WAVENUMBER_UNIT}")
+
+
+__all__ = ["frequency_range_words", "listed_modes", "select_modes"]
+
+
+#: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
+#: imports there by their bare names (`runwrap.bundle_members`).
+TRAVELS_WITH = ("molbuilder.units",)
 
 #: ITS NAME BESIDE A JOB (`runwrap.bundle_members`): the name the PySCF
 #: script has always imported it by -- a rename would change the script's

@@ -109,11 +109,19 @@ def optical_block(struct: Structure, cfg, derived: dict) -> str:
     return "\n".join(out)
 
 
-def fc_facts(struct: Structure, cfg) -> dict:
+def fc_facts(struct: Structure, cfg) -> Optional[dict]:
     """What the force-constant run derives from the structure, worked out
     when the SPEC is built (`script-preparation.md` § 4.2, *The membership
     rule*): the free range
     as SIESTA numbers it, and the count of atoms held.
+
+    NO FREE ATOM, NO RANGE: ``None``, so the deck's layout holds no
+    force-constant section and the settings gate `render_deck` runs before
+    a line is written refuses the structure in the one sentence both
+    engines say it in (`validation.spectra`, `results.every_atom_held_words`;
+    `engines/vibration.md` § 3.3, § 5.8) -- the deck writer never meets it,
+    whichever phase's deck prep writes first: the relaxation's, or the force
+    constants' of a structure stated relaxed.
 
     Refuses a copy whose free atoms are not one trailing run -- the
     signature of a structure that did not come through the sort -- rather
@@ -126,9 +134,7 @@ def fc_facts(struct: Structure, cfg) -> dict:
     # the run nudges and the ones the finish diagonalises over.
     free = free_atoms(n, held)
     if not free:
-        raise ValueError(
-            "every atom is held: a force-constant run needs at least one "
-            "free atom to nudge")
+        return None
     if free != list(range(n - len(free), n)):
         raise ValueError(
             "the free atoms are not one trailing run of atom numbers, so "

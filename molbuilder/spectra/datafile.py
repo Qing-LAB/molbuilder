@@ -46,7 +46,9 @@ reaches the ``.nc`` with no edit here.  A key of a block this file does
 not know is refused by name -- a fact the writer thinks it saved and this
 file would drop -- and its tables state every key the result writes,
 checked as it loads against the result's one table of keys
-(`spectra.result_keys`).
+(`spectra.result_keys`) and against what each block's builder writes
+(`results.relaxation_block`, `normal_modes.thermo_block` and its grid, a
+mode's thermal row).
 """
 from __future__ import annotations
 
@@ -66,8 +68,11 @@ try:                                        # inside molbuilder
                           write_group, write_structure_group)
     from ..persist import FileRefused, unknown_keys, write_bytes
     from .derived import THERMAL_KEY
+    from .normal_modes import THERMO_GRID_KEYS, vibrational_only_thermo
     from .result_keys import (FORCE_CONSTANTS_KEY, OLD_PROBE_WORDS,
-                              WRITTEN_KEYS)
+                              REFUSED_WAY, WRITTEN_KEYS)
+    from .results import relaxation_block
+    from ..vibration import THERMAL_ROW_KEYS, is_imaginary
 except ImportError:                         # beside a job, in a bundle
     from atom_permutation import MAP_KEY, AtomIndexMap  # type: ignore[no-redef]
     from ncdata import (NC_LOCK, Var, as_bytes, axis_values, checked,
@@ -79,8 +84,13 @@ except ImportError:                         # beside a job, in a bundle
     from persist import (FileRefused, unknown_keys,  # type: ignore[no-redef]
                          write_bytes)
     from derived import THERMAL_KEY  # type: ignore[no-redef]
+    from normal_modes import (  # type: ignore[no-redef]
+        THERMO_GRID_KEYS, vibrational_only_thermo)
     from result_keys import (  # type: ignore[no-redef]
-        FORCE_CONSTANTS_KEY, OLD_PROBE_WORDS, WRITTEN_KEYS)
+        FORCE_CONSTANTS_KEY, OLD_PROBE_WORDS, REFUSED_WAY, WRITTEN_KEYS)
+    from results import relaxation_block  # type: ignore[no-redef]
+    from vibration import (  # type: ignore[no-redef]
+        THERMAL_ROW_KEYS, is_imaginary)
 
 #: Why a key a data file does not state is refused at its write -- this
 #: one's and the optical calls' (`spectra.optical_data`).
@@ -103,15 +113,12 @@ WITHOUT_FORCE_CONSTANTS_DATA_SCHEMA = "molbuilder/spectra-data@12"
 #: (`result_keys.OLD_PROBE_WORDS`), refused where a mode holds one.
 OLD_PROBE_DATA_SCHEMA = "molbuilder/spectra-data@11"
 #: The schemas the reader reads: the one this molbuilder writes and the ones
-#: it translates -- a file of any other is refused by its version, the
-#: vibration run again (the user's decisions, 2026-11-26, 2026-11-27 and
-#: 2026-11-28).
+#: it translates -- any other refused in the versions' words
+#: (`job-contracts.md` § 6.1), an older one with its way on, the vibration
+#: run again (the user's decisions, 2026-11-26, 2026-11-27 and 2026-11-28).
 READABLE_DATA_SCHEMAS = (DATA_SCHEMA, BEFORE_RAMAN_STEP_DATA_SCHEMA,
                          WITHOUT_FORCE_CONSTANTS_DATA_SCHEMA,
                          OLD_PROBE_DATA_SCHEMA)
-#: The way on a refused file's words name (`persist.check_schema`) -- this
-#: one's and the optical calls' (`spectra.optical_data`).
-REFUSED_WAY = "run the vibration again"
 #: The fill of an integer attribute that can be not stated.
 _INT_FILL = -1
 
@@ -178,7 +185,7 @@ _ROOT = {
         "step its own dQ (optical's step)")),
     "hessian_scope": "text", "n_atoms_in_hessian": "int?",
     "hessian_density_fit": "flag?",
-    # THE OPTICAL CALLS' CITATION (v13): the data file that holds them.
+    # THE OPTICAL CALLS' CITATION: the data file that holds them.
     "optical": "json",
 }
 #: The ``relaxation`` block, as ``relaxation_<key>`` attributes and
@@ -213,9 +220,6 @@ _THERMO = {
                 "has none"),
         _number("zpe_eh", "derived", "Eh", "the zero-point energy",
                 "the harmonic ZPE"),
-        _number("u_vib_eh", "derived", "Eh",
-                "the vibrational thermal energy",
-                "U_vib at the temperature, the zero-point energy excluded"),
         _number("h_eh", "derived", "Eh", "the enthalpy, as the regime sums it",
                 "rrho: H at the temperature; vibrational-only: the "
                 "vibrational sums above the electronic energy, no kT -- not "
@@ -247,8 +251,9 @@ _CHARGES = _numbers(_number(
     "the force-constant step's displacement",
     "each step but 0 moves its atom by it, either way, along its axis",
     key="displacement_ang"))
-#: The thermo grid's curves (`normal_modes.vibrational_thermo_grid`),
-#: each from its key in the grid block.
+#: The thermo grid's curves, each from its key in the grid block -- the
+#: block both regimes' grids are assembled by (`normal_modes.thermo_grid`,
+#: over `THERMO_GRID_KEYS`, which the table's check reads).
 _GRID_CURVES = (
     Var("zpe_eh", ("temperature_k",), "derived", "Eh",
         "the zero-point energy", "the harmonic ZPE at this temperature"),
@@ -473,7 +478,7 @@ def _mode_vars() -> Tuple[Var, ...]:
             "(engines/vibration.md 6.3)", key="eigenvector_canonical"),
         Var("eigenvector_display", ("mode", "free_atom", "xyz"), "derived",
             "1", "the eigenvector for drawing",
-            "scaled so its largest Cartesian component is 1 "
+            "scaled so its largest absolute Cartesian component is 1 "
             "(engines/vibration.md 6.3)"),
         Var("zero_point_amplitude_amu12_ang", ("mode",), "derived",
             "amu^1/2 angstrom", "the zero-point amplitude",
@@ -562,12 +567,12 @@ def _force_constant_vars() -> Tuple[Var, ...]:
             "from, d2E/dR_(a alpha) dR_(b beta) = -dF_(b beta)/dR_(a alpha): "
             "how the force on free atom b along beta changes when free atom "
             "a moves along alpha, its sign reversed -- as the route handed "
-            "the one harmonic path: symmetric to the engine's precision, "
-            "PySCF's analytic second derivatives as returned, SIESTA's "
-            "central differences of its forces symmetrised and converted; "
-            "take its symmetric part before diagonalising, as the one path "
-            "does (engines/vibration.md 4.5, 6.2); NaN before the modes "
-            "exist"),
+            "the one harmonic path: PySCF's analytic second derivatives as "
+            "returned, symmetric to the engine's precision -- take their "
+            "symmetric part before diagonalising, as the one path does; "
+            "SIESTA's central differences of its forces, symmetrised and "
+            "converted (engines/vibration.md 4.5, 6.2); NaN before the "
+            "modes exist"),
     )
 
 
@@ -1069,8 +1074,10 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
             tvars = _thermal_vars()
             _, temperature, spread, quanta = tvars
             tv = read_variables(g["thermal"])
-            # AN IMAGINARY MODE'S ROW IS NONE, by the mode's own flag.
-            rows = {v.name: [None if modes[k]["has_imag"] else
+            # AN IMAGINARY MODE'S ROW IS NONE, by the one rule of its
+            # frequency's sign.
+            rows = {v.name: [None if is_imaginary(modes[k]["frequency_cm1"])
+                             else
                              np.asarray(tv[v.name]["data"][k],
                                         dtype=float).tolist()
                              for k in range(n_modes)]
@@ -1080,13 +1087,13 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
                                       tv[temperature.name]["data"]],
                 key_of(spread): rows[spread.name],
                 key_of(quanta): rows[quanta.name]}
-        # THE FORCE CONSTANTS: none in a file before @13, the fill before
-        # the modes exist -- each null, as the JSON states it.
-        block = (np.asarray(mv[FORCE_CONSTANTS_KEY]["data"], dtype=float)
-                 if FORCE_CONSTANTS_KEY in mv else None)
-        put_at_key(out, MODE[FORCE_CONSTANTS_KEY],
-                   None if block is None or not np.isfinite(block).all()
-                   else block.tolist())
+        # THE FORCE CONSTANTS where the file holds their variable -- from
+        # @13 -- the fill before the modes exist null, as the JSON states
+        # it; a file before @13 states none, and its payload no key.
+        if FORCE_CONSTANTS_KEY in mv:
+            block = np.asarray(mv[FORCE_CONSTANTS_KEY]["data"], dtype=float)
+            put_at_key(out, MODE[FORCE_CONSTANTS_KEY],
+                       block.tolist() if np.isfinite(block).all() else None)
         out["removed_motions"] = {}
         if "removed_motions_count" in attrs:
             out["removed_motions"]["count"] = int(
@@ -1194,7 +1201,6 @@ __all__ = ["DATA_SCHEMA", "BEFORE_RAMAN_STEP_DATA_SCHEMA",
            "OLD_PROBE_DATA_SCHEMA", "FORCE_CONSTANT_VARS",
            "POLARIZABILITY_VARS", "GRID_VARS", "MODE",
            "MODE_VARS", "RECORD_ATTRS",
-           "REFUSED_WAY",
            "SpectraDataError", "UNSTATED",
            "json_sha256_of", "write_spectra_data", "read_spectra_data"]
 
@@ -1246,19 +1252,45 @@ def _refuse_unstated(block: Mapping[str, Any], name: str, where: str) -> None:
         raise SpectraDataError(f"{where}: {said}")
 
 
+def _builders_blocks() -> Dict[str, Tuple[frozenset, frozenset]]:
+    """WHAT EACH BLOCK'S BUILDER WRITES, against what this file's table of it
+    states -- ``{block: (the builder's keys, the table's keys)}``: the
+    relaxation's (`results.relaxation_block`), the thermochemistry's but its
+    grid (`normal_modes.thermo_block`, through the vibrational-only block
+    every route can write), the grid's (`normal_modes.THERMO_GRID_KEYS`, its
+    one assembly's) and a mode's thermal row's (`vibration.THERMAL_ROW_KEYS`,
+    `derived.thermal_block`'s), each asked of its builder."""
+    thermo = vibrational_only_thermo([], [], 300.0, n_rigid=0, why="")
+    return {
+        "relaxation": (
+            frozenset(relaxation_block(enabled=False, already_relaxed=False)),
+            frozenset(_RELAXATION)),
+        "thermo": (frozenset(thermo) - {"grid"}, frozenset(_THERMO)),
+        "thermo grid": (frozenset(THERMO_GRID_KEYS),
+                        frozenset(key_of(v) for v in _grid_vars())),
+        THERMAL_KEY: (frozenset(THERMAL_ROW_KEYS),
+                      frozenset(key_of(v) for v in _thermal_vars()[1:])),
+    }
+
+
 def _check_tables(written: Mapping[str, Any]) -> None:
     """Refuse a block whose keys this file states otherwise than the result
-    writes them (`spectra.result_keys.WRITTEN_KEYS`) -- at import, so the gap
-    stops the first thing that loads this module, not the first run that
-    fills the key: a key the result writes and this file has no row for
-    would be written to the JSON and left out of the ``.nc``."""
-    for name, keys in written.items():
-        missing = sorted(set(keys) - STATED_KEYS[name])
-        extra = sorted(STATED_KEYS[name] - set(keys))
+    writes them -- the blocks the reader reads key by key, by the result's
+    one table of keys (`spectra.result_keys.WRITTEN_KEYS`), and the blocks
+    their builders write whole (:func:`_builders_blocks`) -- at import, so
+    the gap stops the first thing that loads this module, not the first run
+    that fills the key: a key the result writes and this file has no row for
+    would be refused at that run's write, and a row for a key no writer
+    writes is a row of nothing."""
+    tables = {name: (frozenset(keys), STATED_KEYS[name])
+              for name, keys in written.items()}
+    for name, (keys, stated_keys) in {**tables, **_builders_blocks()}.items():
+        missing = sorted(keys - stated_keys)
+        extra = sorted(stated_keys - keys)
         if missing or extra:
             raise SpectraDataError(
                 f"spectra.datafile states the result's {name} block "
-                f"otherwise than the result writes it (spectra.result_keys): "
+                f"otherwise than the result writes it: "
                 + "; ".join(
                     [f"no row for {missing}" if missing else "",
                      f"a row for keys it does not write, {extra}"
@@ -1275,7 +1307,10 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.ncdata",
                 "molbuilder.persist",
                 "molbuilder.spectra.derived",
-                "molbuilder.spectra.result_keys")
+                "molbuilder.spectra.normal_modes",
+                "molbuilder.spectra.result_keys",
+                "molbuilder.spectra.results",
+                "molbuilder.vibration")
 
 
 #: ITS NAME BESIDE A JOB (`runwrap.bundle_members`) -- its own, apart from the transport data file's.

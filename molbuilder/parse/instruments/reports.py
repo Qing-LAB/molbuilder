@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from molbuilder.frameset import finite_number
+from molbuilder.units import finite_number
 from molbuilder.parse.base import FileParser
 from molbuilder.parse.types import InstrumentResult
 

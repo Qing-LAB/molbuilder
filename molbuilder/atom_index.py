@@ -174,21 +174,49 @@ def _counted(p: Path, atoms: AtomIndexMap) -> AtomIndexMap:
 
 def _of_folder(folder: Path) -> AtomIndexMap:
     """A run folder's map -- its deck's; a folder that is no run is
-    refused, naming the run folders it holds; a point's ``shared/`` folder
-    is the point's."""
-    from .runs import atom_index_map_of, run_of
+    refused, naming the run folders it holds -- a run of points' root, its
+    points (`calcdirs.Where.of_points`); a point's ``shared/`` folder is
+    the point's."""
+    from .calcdirs import where
+    from .runs import run_of
     run = run_of(read_with(folder))
     if run is not None:
-        return atom_index_map_of(run)
+        return _of_its_run(run)
     runs = _runs_under(folder)
     named = ", ".join(str(r.relative_to(folder)) for r in runs[:_RUNS_NAMED])
     more = (f" and {len(runs) - _RUNS_NAMED} more"
             if len(runs) > _RUNS_NAMED else "")
+    if where(folder).of_points:
+        # A RUN OF POINTS' ROOT: each point is a run of its own deck.
+        raise AtomIndexUnknown(
+            f"{folder.resolve().name} is a run of points: each point lists "
+            f"its atoms by its own deck -- "
+            + (f"name one of its points: {named}{more}" if runs
+               else "name a point's folder or a file"))
     raise AtomIndexUnknown(
         f"{folder.resolve().name} is no run's folder: each run lists its atoms by its "
         f"own deck -- "
         + (f"name one of its runs: {named}{more}" if runs
            else "name a run folder or a file"))
+
+
+def _of_its_run(run) -> AtomIndexMap:
+    """A run's map, its deck's (`runs.atom_index_map_of`, F3) -- a run kept
+    without its deck, a copy of its results alone as the carried examples
+    are, refused as nothing stating its atoms' indices
+    (:class:`AtomIndexUnknown`), in the run door's words, the way on its
+    result, a file molbuilder wrote, which states its own (F1;
+    `runs.openable`, the file a viewer opens in it)."""
+    from .runs import atom_index_map_of, openable
+    try:
+        return atom_index_map_of(run)
+    except ValueError as exc:
+        if run.deck is not None:
+            raise
+        result, _trail = openable(run.folder)
+        raise AtomIndexUnknown(
+            f"{exc}" + (f" -- its result states them: name "
+                        f"{Path(result).name}" if result else "")) from exc
 
 
 def _runs_under(folder: Path) -> List[Path]:
@@ -215,7 +243,7 @@ def _of_run(p: Path, folder: Path) -> AtomIndexMap:
     before it said so -- is that map listed by user index."""
     from .kind_table import kind, rung_label
     from .runfiles import parse as read_name
-    from .runs import atom_index_map_of, catalogue_row, place_of, run_of
+    from .runs import catalogue_row, place_of, run_of
     point = read_with(folder)
     run = (run_of(p) if point == folder else None) or run_of(point)
     task = (run.place if run is not None else place_of(point)).task
@@ -236,7 +264,7 @@ def _of_run(p: Path, folder: Path) -> AtomIndexMap:
                     f"answered by {_lead_run_words(p, point, stage)}")
     if run is None:
         raise AtomIndexUnknown(_no_run_words(p, point, task))
-    atoms = atom_index_map_of(run)
+    atoms = _of_its_run(run)
     row = catalogue_row(p)
     if row is not None and row.listed_by == LISTED_BY_USER:
         atoms = atoms.as_listed_by_user()
@@ -396,9 +424,12 @@ def _of_deck(deck: Path) -> Optional[AtomIndexMap]:
 def _of_nc(p: Path) -> Optional[AtomIndexMap]:
     """A NetCDF file's map -- the group of it that states one (a vibration
     result's and the transport data file's ``/structure``; a digest's
-    root); ``None`` where none does (an engine's ``.TBT.nc``)."""
-    from .ncdata import groups, read_atom_index_map, reading
-    with reading(p) as ds:
+    root); ``None`` where none does (an engine's ``.TBT.nc``).  A file
+    that does not open as NetCDF is refused as every data file is, in the
+    one opener's words (`ncdata.opened`): a file that does not read."""
+    from .ncdata import groups, opened, read_atom_index_map
+    from .persist import RecordUnreadable
+    with opened(p, error=RecordUnreadable) as ds:
         # THE FILE'S GROUPS by the one walk (`ncdata.groups`): every group
         # that states a map states the file's one.
         for _path, g in groups(ds):

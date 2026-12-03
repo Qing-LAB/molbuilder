@@ -183,6 +183,7 @@ page look (`Å`) read as its spelling (`units.unit_spelled`).
 | `e` | the elementary charge, 1.602176634×10⁻¹⁹ C | `e` | e |
 | `eV` | electronvolt, 1.602176634e-19 J | `ev` | eV |
 | `eV/angstrom` | electronvolt per ångström | `ev_per_ang` | eV/Å |
+| `eV/angstrom^2` | electronvolt per square ångström — a force constant as SIESTA's `.FC` states it; a displacement sweep's table ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) | `ev_per_ang2` | eV/Å² |
 | `kbar` | kilobar, 10⁸ Pa | `kbar` | kbar |
 | `1/eV` | per electronvolt | `per_ev` | 1/eV |
 | `Eh` | hartree, the atomic unit of energy, 27.211386 eV | `eh` | Eₕ |
@@ -458,16 +459,22 @@ only what it was derived from (the steps file, a TBtrans digest)
 states none.
 
 **A file read back by one door.** Every reader opens a data file through
-`ncdata.checked` — the one door (§ 4) and the schema checked by
-`persist.check_schema`, the one door of the schema convention for every
-record and every data file: a schema it does not read is refused by name,
-the schemas it reads listed, and the way on where a command writes the file
-again (the transport file's `summarize task`, the steps file's and the
-Raman view's export) or a run does (the vibration result's data file and the
-optical calls', *run the vibration again*); a file a later molbuilder wrote
-says that instead, its way on the molbuilder that wrote it. Each reader's
-refusal is its own type with one mark, `persist.FileRefused`, which the
-command line and the web server say at their edge
+`ncdata.checked` — the one door (§ 4) by the one opener of a data file,
+`ncdata.opened`, which refuses what is no data file (a folder, a file that
+does not open as NetCDF) in the reader's own kind, the atom index map's
+reader asking it too; and the schema checked by `persist.check_schema`, the
+one door of the schema convention for
+every record and every data file: a schema it does not read is refused by
+name, the schemas it reads listed, in the versions' words
+([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1, which owns
+them: an older version of its own — under its name, or one it was written
+under before — with its way on, a later molbuilder's, a file of another
+schema, what is no data file). For an older version the way on is where a
+command writes the file again (the transport file's `summarize task`, the
+steps file's and the Raman view's export) or a run does (the vibration
+result's data file and the optical calls', *run the vibration again*).
+Each reader's refusal is its own type with one mark, `persist.FileRefused`,
+which the command line and the web server say at their edge
 ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1). A TBtrans digest is not refused: one of another
 version is out of date and read again (`model/parse.md` § 5e). A file's
 groups are walked by one walk, `ncdata.groups`, a group after its parent —
@@ -607,16 +614,29 @@ each row's name. Every door reads a value through one door
   400);
 - then, together, the asks the calculation's kind does not take, naming
   the kinds that take them; and a kind with no export;
-- **a number** is read as a finite number — its meaning the kind's to
-  judge (a laser's wavelength positive, `spectra.raman.read_ask`) — **a
-  flag** is set by `1`, not by `0`; an ask with no value is left out.
+- **a number** given as text — what the route's request and the command
+  line carry — is read as a finite number; given as a value, a script's
+  keyword, it is handed on as it is to the kind's own reader, which reads it
+  by the one reading of a number (`units.finite_number`: numpy's
+  numbers among them, a truth value refused by name, never read as 1) —
+  its meaning the kind's to judge (a laser's wavelength positive,
+  `spectra.raman.read_ask`; a share between 0 and 1,
+  `spectra.activity.read_share`); **a flag** is set by `1`, not by `0`; an
+  ask with no value is left out.
 
 **Every other refusal, and every note, names an ask as its caller wrote
 it**: `--laser-nm`, `--activity-share` on the command line; `laser_nm`,
 `activity_share` in a script; on the route, as the page names it — by its
-box's or its button's words (below). **What an export holds
+box's or its button's words (below), as the spectrum's load route names
+its own asks ([`web/spectra.md`](?doc=web/spectra.md) § 2.1). A refusal
+of what a vibration's run holds, once a path was read as that run, says
+first which run it read, as the export's notes do (below; the user,
+2026-12-02). **What an export holds
 without is said**, a tuple of sentences, `()` when there is nothing to say
-(`ncdata.Exported.said`): the route's one attachment
+(`ncdata.Exported.said`) — and, first, which run it read where the path
+named reads as a run it does not name (a vibration's, *read
+CO2/01_freq/run-0, the stage's newest run*; [`engines/vibration.md`](?doc=engines/vibration.md)
+§ 5.11, part 10): the route's one attachment
 (`_shared.sent_export`) carries them on its one `X-Molbuilder-Said` header
 line, joined by `; `.
 
@@ -665,8 +685,9 @@ is there. It answers what it wrote, a
 - `path` — the one data file, or the folder its files lie in;
 - `files` — each file written; `size` — their bytes;
 - `said` — what the export holds without, a tuple of sentences, one for
-  each thing left out, `()` when nothing is; the command prints one
-  `note:` line for each.
+  each thing left out — which run it read first, where a vibration's path
+  named no run — `()` when nothing is; the command prints one `note:` line
+  for each.
 
 Nothing is written into the calculation, and its ledger has no line of
 it. A worked example on the carried SIESTA CO₂ is
@@ -711,7 +732,7 @@ variable is its owner's where a file declares it** — one concept, one name,
 one statement (§ 2a rule 1): `{of = "<module:NAME>", name}` a data file's
 table of variables, a tuple or a mapping by name (the transport file's
 `VARIABLES`, the steps file's `STEP_VARS` and `RUN_VARS`, the vibration
-file's `MODE` and `GRID`), its kind, units, words and source as they are
+file's `MODE_VARS` and `GRID_VARS`), its kind, units, words and source as they are
 there; `{of =
 "scf", name}` the calculation's engine's SCF column (the engine table's
 `scf_columns`, § 9.0.6); `{of = "axis"}` an axis's own row of
@@ -736,7 +757,9 @@ through `write_group`; **the reader**, `chartdata.read_data_file` —
 `postprocess.read_chart_data` (§ 6) — reads it back, another schema refused
 by name. Refused, naming what: a chart not in the table; a tag or a mark
 the chart does not draw; a curve whose x and y differ in length, or hold
-what is not a number; two marks of one tag; a chart that drew nothing; a
+what is not a finite number — by the one reading of a number
+(`units.finite_number`): a NaN, an infinity or a truth value is none,
+a gap `null` the fill; two marks of one tag; a chart that drew nothing; a
 tag's curves padded past `chartdata.MAX_CELLS` cells — more than any chart
 draws, so no request holds the server's memory; a path in no calculation.
 
@@ -1090,8 +1113,11 @@ True
 ```
 
 **Which versions are read.** Each reader reads the version its writer
-writes, and translates the older ones below; any other is refused by its
-version, the vibration run again (or, for an export, exported again):
+writes, and translates the older ones below; any other is refused by the
+one check of a schema (`persist.check_schema`, § 3a), in the versions'
+words ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1) — an
+older version of the reader's own told its family's way on, the vibration
+run again (or, for an export, exported again):
 
 | file | written | older, read | what an older one lacks, and how it is read |
 |---|---|---|---|
@@ -1099,8 +1125,8 @@ version, the vibration run again (or, for an export, exported again):
 | | | `@12` | the same, and no force constants (read as none, so the modes at other masses are refused for it) |
 | | | `@11` | the same as `@12`; a file whose probe group holds a mode is refused by name |
 | `.optical.nc` | `molbuilder/optical-data@6` | `@5` | no Raman step: read as the force-constant displacement |
-| `.raman.nc` | `molbuilder/raman-view@6` | — | any other refused: export the view again |
-| `.steps.nc` · `.optimization.nc` | `molbuilder/run-steps@1` | — | any other refused: export again |
+| `.raman.nc` | `molbuilder/raman-view@6` | — | an older one refused, its way on *export the view again* |
+| `.steps.nc` · `.optimization.nc` | `molbuilder/run-steps@1` | — | an older one refused, its way on *its export writes it again* — an optimization's file of 2.67–2.73 too, under the name it was written under then, `molbuilder/optimization-data@1`–`@3` (`stepsdata.FORMER_SCHEMA_NAMES`) |
 
 `postprocess.vibration` and the two views read an older `.spectra.nc`
 translated so; `postprocess.read_spectra_data` hands its contents back as
@@ -1406,8 +1432,7 @@ result's one writer (`write_spectra_payload`) with the JSON; schema
 | `relaxation_max_force_all_atoms_eh_per_bohr` | — | raw | Eh/bohr | the same over every atom, held atoms included — *from the engine's forces at that geometry* · *its JSON key* `max_force_all_atoms_eh_bohr` |
 
 Each of these four is always in the file, NaN — its fill value (9.0.2) —
-where the result states none: the carried CO₂'s `ir_fd_step_ang`, the
-carried methanol's `relaxation_max_force_all_atoms_eh_per_bohr`.
+where the result states none: the carried CO₂'s `ir_fd_step_ang`.
 
 | attribute | what it says |
 |---|---|
@@ -1436,16 +1461,17 @@ carried methanol's `relaxation_max_force_all_atoms_eh_per_bohr`.
 | `relaxation_n_steps` | how many relaxation steps ran |
 | `relaxation_converged` | `1`, `0`, `−1`: whether the judged force (`relaxation_max_force_eh_per_bohr`) is within the criterion |
 | `relaxation_warning` | the route's words on the geometry the modes were taken at — the result's `relaxation.warning`, what it holds on each route [`engines/vibration.md`](?doc=engines/vibration.md) § 6.2's: on SIESTA always a sentence, on PySCF a warning or none; empty where the result states none |
-| `relaxation_record` | **record**: the relaxing stage's record whole — on SIESTA the `relax` call's; null where no call relaxed |
+| `relaxation_record` | **record**: the relaxing call's record whole — on SIESTA the run's `relax` call's; null where no call relaxed |
 
-On the two carried runs, the numbers a result states none of, and the
-relaxation's words on each route:
+On the two carried runs, a number a result states none of beside one it
+states — the methanol's largest force over every atom, where its relaxation
+ended — and the relaxation's words on each route:
 
 ```python
 >>> co2_root = xr.load_dataset(runs / "CO2" / "01_freq" / "run-0" / "CO2.spectra.nc")
 >>> methanol_root = xr.load_dataset(methanol / "methanol.spectra.nc")
 >>> float(co2_root["ir_fd_step_ang"]), float(methanol_root["relaxation_max_force_all_atoms_eh_per_bohr"])
-(nan, nan)
+(nan, 1.3467114418302915e-05)
 >>> print(co2_root.attrs["relaxation_warning"])    # SIESTA: how the geometry was reached, then the force read back
 the force-constant run relaxes nothing: its reference geometry is taken as the stationary point.  The forces at the reference geometry were read back: the largest on the free atoms is 0.0031 eV/Å, within this calculation's relaxation tolerance (relax_force_tol) of 0.01 eV/Å
 >>> methanol_root.attrs["relaxation_warning"]      # PySCF, its relaxation within its criteria: none
@@ -1486,10 +1512,10 @@ and no HOMO.
 | `free_atom` | free_atom | coordinate | 1 | **atom indices**: which atom each eigenvector row is — the free atoms' user indices, from 0, counting by `/structure`'s map |
 | `force_free_atom` | force_free_atom | coordinate | 1 | **atom indices**: the free atoms again, as the atoms a force acts on — the force constants' columns, in `free_atom`'s order |
 | `force_xyz` | force_xyz | coordinate | — | the force's Cartesian component, `x`, `y`, `z` — the force constants' columns |
-| `hessian_eh_per_bohr2` | free_atom, xyz, force_free_atom, force_xyz | derived | Eh/bohr^2 | **the force constants** the modes are diagonalised from: $H_{a\alpha,b\beta} = \partial^2E/\partial R_{a\alpha}\partial R_{b\beta}$ over the free atoms, both atom axes in the user order. PySCF: its analytic second derivatives; SIESTA: central differences of the forces in `<label>.FC`. Symmetric only to the engine's precision — take $(H + H^{\mathsf T})/2$ before diagonalising, as molbuilder does ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.4, § 4.5, § 5.5). NaN before the modes exist |
+| `hessian_eh_per_bohr2` | free_atom, xyz, force_free_atom, force_xyz | derived | Eh/bohr^2 | **the force constants** the modes are diagonalised from: $H_{a\alpha,b\beta} = \partial^2E/\partial R_{a\alpha}\partial R_{b\beta}$ over the free atoms, both atom axes in the user order. PySCF: its analytic second derivatives as PySCF returned them, symmetric only to the engine's precision — take $(H + H^{\mathsf T})/2$ before diagonalising, as molbuilder does; SIESTA: central differences of the forces in `<label>.FC`, symmetrised by the finish ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.4, § 4.5, § 5.5). NaN before the modes exist |
 | `removed` | removed | coordinate | 1 | a whole-body motion removed before diagonalising, from 0 |
 | `frequency_cm1` | mode | derived | cm-1 | the harmonic frequency, as a wavenumber; negative for an imaginary mode |
-| `has_imag` | mode | derived | 1 | **flag**: 1 for an imaginary frequency |
+| `has_imag` | mode | derived | 1 | **flag**: 1 for an imaginary frequency — the frequency's sign, negative, by the one rule ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.3) |
 | `eigenvector_canonical_per_amu12` | mode, free_atom, xyz | derived | amu^-1/2 | the Cartesian eigenvector L, normalised so that Σ_atoms m\|L\|² = 1, m in amu — the form intensities and amplitudes pair with ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.3) · *its JSON key* `eigenvector_canonical` |
 | `eigenvector_display` | mode, free_atom, xyz | derived | 1 | the same, scaled so its largest absolute Cartesian component is 1 — for drawing only |
 | `zero_point_amplitude_amu12_ang` | mode | derived | amu^1/2 angstrom | the zero-point amplitude Q_zp = √(ħ/2ω) in mass-weighted coordinates ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6); NaN for an imaginary mode, which has none |
@@ -1514,7 +1540,8 @@ and no HOMO.
 *Axes* `mode` (its parent's, repeated: a group states its own axes, § 3),
 `temperature_k`. Always written: before the modes exist no mode is on it,
 and it reads back as the result's `modes_thermal` `null`; an imaginary
-mode's row reads back `null` by the mode's own `has_imag`. Which
+mode's row reads back `null` by the sign of the mode's frequency, the one
+rule (`vibration.is_imaginary`). Which
 temperatures the modes are stated at is
 [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6's list.
 
@@ -1955,7 +1982,7 @@ tag's `y` and `x` are the variables below, a mark's a variable on the root.
 | `label` | the calculation's label |
 | `chart` | the chart's name in the chart table |
 | `shown` | the file or folder the chart was drawn from, below the calculation |
-| `chosen` | **record**: what the person had chosen that the chart is of — the transport charts' `frame`, `voltage_v`, `frames`, a convergence chart's `stage`; the trajectory's SCF charts' `step_index`; the spectrum's `fwhm_cm1`, `display_floor_percent` and the asks its page sends (`infrared`: direction, partition; `raman`: `laser_nm`, `broaden_ev`); the levels' `mode`; the thermochemistry's `regime` and its parts' `temperature_k`; the bench's `setting` and `grouped_by` |
+| `chosen` | **record**: what the person had chosen that the chart is of — the transport charts' `frame`, `voltage_v`, `frames`, a convergence chart's `stage`; the trajectory's SCF charts' `step_index`; the spectrum's `fwhm_cm1`, `display_floor_percent` and the views the page shows (`infrared`: `direction`, in the words the view names it by — `direction_words`, *z* or *(0.707, 0.707, 0)*, `""` for a free molecule — and `partition`; `raman`: `laser_nm`, `broaden_ev` and its `direction` in those words; [`web/spectra.md`](?doc=web/spectra.md) § 3.2); the levels' `mode`; the thermochemistry's `regime` and its parts' `temperature_k`; the bench's `setting` and `grouped_by` |
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|

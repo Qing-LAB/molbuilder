@@ -163,17 +163,18 @@
             });
 
         /* THE STAGES WITHOUT A RESULT, in their attempt's own words: still
-         * to come is pending, never a failure; a run that failed says so. */
+         * to come is pending, never a failure; a run that failed says so.
+         * Each row's words as the route serves them beside it -- the
+         * record's printed table's, its state said once
+         * (`displacement_sweep.row_words`, `engines/vibration.md` § 5.9). */
         if (pending.length || failed.length) {
             const wt = _el("table", "fcsweep-table");
-            wt.appendChild(_row(["Stage", "", "State", "Why"]
+            wt.appendChild(_row(["Stage", "", "Why"]
                 .map((h) => _el("th", null, h))));
             pending.forEach((p) => wt.appendChild(_row(
-                [p.stage, "pending", p.state || "", p.detail || ""],
-                "fcsweep-pending")));
+                [p.stage, "pending", p.words], "fcsweep-pending")));
             failed.forEach((p) => wt.appendChild(_row(
-                [p.stage, "failed", p.state || "", p.detail || ""],
-                "fcsweep-failed")));
+                [p.stage, "failed", p.words], "fcsweep-failed")));
             wrap.appendChild(_scroller(wt));
         }
 

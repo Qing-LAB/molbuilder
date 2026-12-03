@@ -2,8 +2,8 @@
 (`engines/vibration-frames.md` § 3.3, § 7, § 9.1 module 4;
 `science/vibrational-averaging.md` § 2d.6, § 5.5).
 
-MODULE  sampling (L2; numpy and math, and `oscillator`'s whole-number rule
-        -- nothing else of molbuilder)
+MODULE  sampling (L2; numpy and math, and `units`' rule of a number --
+        nothing else of molbuilder)
 ROLE    random sampling, nothing vibrational:
 
         * the seed's streams of standard normal numbers, one per key --
@@ -18,9 +18,12 @@ ROLE    random sampling, nothing vibrational:
           (:func:`pair_means`, :func:`even_odd_parts`): the weights a set
           stores, never counted out here (the user, 2026-11-26).
 USED-BY `vibration` (a mode's draws and a motion's snapshots, their
-        analyses), and a person's script (`postprocess` hands the module on).
+        analyses), the frame-set container (`frameset`) and the frames'
+        post-process (`frame_average`) -- the weights' sum tolerance,
+        :data:`WEIGHT_SUM_TOLERANCE` -- and a person's script (`postprocess`
+        hands the module on).
 TRAVELS with `vibration` in both vibration bundles: numpy, math and
-        `oscillator`, imported two ways.
+        `units`, imported two ways.
 """
 from __future__ import annotations
 
@@ -31,9 +34,10 @@ import numpy as np
 
 # TWO WAYS, because this module travels beside the job (see the header).
 try:                                        # inside molbuilder
-    from .oscillator import _whole
+    from .units import finite_number, whole_number
 except ImportError:                         # beside a job, in a bundle
-    from oscillator import _whole  # type: ignore[no-redef]
+    from units import (  # type: ignore[no-redef]
+        finite_number, whole_number)
 
 
 # --------------------------------------------------------------------- #
@@ -51,7 +55,7 @@ def _key(key: Any) -> list:
         raise ValueError(f"a stream's key is a sequence of whole numbers -- "
                          f"(seed, mode, 0) a mode's normal numbers; got "
                          f"{key!r}")
-    return [_whole(k, "a stream key's entry", 0) for k in entries]
+    return [whole_number(k, "a stream key's entry", 0) for k in entries]
 
 
 def normal_stream(key: Tuple[int, ...], size: int, start: int = 0) -> np.ndarray:
@@ -60,7 +64,8 @@ def normal_stream(key: Tuple[int, ...], size: int, start: int = 0) -> np.ndarray
     § 3.3): ``numpy.random.default_rng(key)``, drawn in one block from the
     first, so draws ``start ... start + size - 1`` are the same however many
     were asked."""
-    size, start = _whole(size, "size", 0), _whole(start, "start", 0)
+    size = whole_number(size, "size", 0)
+    start = whole_number(start, "start", 0)
     return np.random.default_rng(_key(key)).standard_normal(start
                                                             + size)[start:]
 
@@ -71,17 +76,18 @@ def _checked_seed(seed: Any) -> int:
     if seed is None:
         raise ValueError("a draw needs its seed, a whole number 0 or more: "
                          "the same seed gives the same draws")
-    return _whole(seed, "seed", 0)
+    return whole_number(seed, "seed", 0)
 
 
 # --------------------------------------------------------------------- #
 #  The statistics of arrays (science § 5.5)                              #
 # --------------------------------------------------------------------- #
 
-#: HOW FAR THE WEIGHTS' SUM MAY BE FROM 1 -- the container's
-#: (`frameset.WEIGHT_SUM_TOLERANCE`, `model/structure.md` § 2.2f), restated:
-#: this module travels in a job's bundle without the structure, and a test
-#: holds the two one.
+#: HOW FAR THE WEIGHTS' SUM MAY BE FROM 1 -- THE ONE VALUE (the user,
+#: 2026-12-02): the statistics' here, and the container's rule of a frame
+#: set's weights (`frameset`, `model/structure.md` § 2.2f) and the frames'
+#: post-process (`frame_average`), which each import it from here -- held
+#: here because this module travels beside a job and the container does not.
 WEIGHT_SUM_TOLERANCE = 1e-6
 
 
@@ -94,23 +100,32 @@ class PairMeans(NamedTuple):
 
 
 def _checked_weights(weights, count: int) -> np.ndarray:
-    """``weights`` as the statistics take them: one finite number per value,
-    0 or more, summing to 1 within :data:`WEIGHT_SUM_TOLERANCE` -- each
-    value's share of the mean, a set's stored weights, never counted out
-    here (the user, 2026-11-26).  Refused by name otherwise."""
+    """``weights`` as the statistics take them: one finite number per value
+    -- each read by the one reading of a number (`units.finite_number`, a
+    truth value or a text none) -- 0 or more, summing to 1 within
+    :data:`WEIGHT_SUM_TOLERANCE` -- each value's share of the mean, a set's
+    stored weights, never counted out here (the user, 2026-11-26).  Refused
+    by name otherwise."""
     try:
-        w = np.asarray(weights, dtype=float)
+        cells = np.asarray(weights, dtype=object)
     except (TypeError, ValueError):
-        w = None
-    if w is None or w.ndim != 1 or w.shape[0] != count:
+        cells = None
+    if (cells is not None and cells.ndim == 0
+            and finite_number(weights) is None):
+        # NOT A NUMBER, let alone one per value -- a word, a record handed
+        # whole: named by what it is.
+        cells = None
+    if cells is None or cells.ndim != 1 or cells.shape[0] != count:
         raise ValueError(
             f"the weights are one per value, {count} here -- each value's "
             f"share of the mean; got "
-            + (f"a {type(weights).__name__}" if w is None
-               else _count_words(w)))
-    if not np.isfinite(w).all():
+            + (f"a {type(weights).__name__}" if cells is None
+               else _count_words(cells)))
+    read = [finite_number(cell) for cell in cells]
+    if any(v is None for v in read):
         raise ValueError("the weights are finite numbers -- each value's "
                          "share of the mean")
+    w = np.array(read, dtype=float)
     if (w < 0).any():
         raise ValueError(f"a weight is 0 or more -- each value's share of "
                          f"the mean; got {float(w[w < 0][0])!r}")
@@ -231,7 +246,7 @@ def even_odd_parts(values, weights) -> Tuple[np.ndarray, np.ndarray]:
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
 #: imports there by their bare names (`runwrap.bundle_members`).
-TRAVELS_WITH = ("molbuilder.oscillator",)
+TRAVELS_WITH = ("molbuilder.units",)
 
 __all__ = ["WEIGHT_SUM_TOLERANCE", "PairMeans", "normal_stream",
            "mean_with_error", "pair_means", "even_odd_parts"]

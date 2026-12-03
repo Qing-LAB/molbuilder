@@ -11,10 +11,11 @@ MODULE  spectra.derived (L2 by the index, `architecture.md`; it imports
         the package installed; the force constants' key from
         `spectra.result_keys`, asked where it is read, as that module asks
         this one as it loads)
-ROLE    from what a mode STATES -- its frequency, whether it is imaginary, its
-        canonical eigenvector and its two strengths -- and the masses the
-        modes were weighted by, the values a result states derived from them:
-        the activity classes (`spectra.activity`, a decision against the
+ROLE    from what a mode STATES -- its frequency, its canonical eigenvector
+        and its two strengths -- and the masses the modes were weighted by,
+        the values a result states derived from them: whether it is
+        imaginary (its frequency's sign, `vibration.is_imaginary`, the one
+        rule every derivation here reads it by), the activity classes (`spectra.activity`, a decision against the
         whole run), the zero-point amplitude and every free atom's
         displacement at it, each free atom's share of the motion, the
         largest zero-point move, the reduced mass and force constant, and
@@ -23,17 +24,20 @@ ROLE    from what a mode STATES -- its frequency, whether it is imaginary, its
         marks (`vibration.probe_derivations`, `engines/vibration.md` § 6.11,
         part 4) -- each by its one home (`oscillator`, `vibration`), composed
         there; this module states them -- and, where a result stores its
-        force constants (v17), the modes themselves checked against them by
+        force constants, the modes themselves checked against them by
         the one harmonic path (:func:`modes_disagreements`, § 6.6)
 USED-BY the one writer of a result file, every engine's
         (`sidecars.spectra.write_spectra_payload`); `SpectraResults.to_dict`;
         the reader's check (`SpectraResults.from_dict`) and its translation
-        of an older file's classes (`results.translated`); the load door's
-        classes at the share a person asks (:func:`activity_classes`) and its
-        band of each stored channel (`web.blueprints.spectra`,
-        :func:`channel_bands`); the one rule of two
+        of an older file's classes (`results.translated`); the classes at
+        the share a person asks (:func:`activity_classes`) -- the load
+        door's and a script's (`postprocess.activity_classes`) -- and the
+        load door's band of each stored channel (`web.blueprints.spectra`,
+        :func:`channel_bands`); the result's keys (`spectra.result_keys`:
+        :data:`DERIVED_MODE_KEYS`, :data:`THERMAL_KEY`) and its data file
+        (`spectra.datafile`: :data:`THERMAL_KEY`); the one rule of two
         frequencies (:func:`eigenvalues_agree`), which a frame set read back
-        at other masses asks too (`vibration_frames._same_frequency`)
+        at other masses asks too (`vibration_frames`)
 TRAVELS in both bundles -- the PySCF script's and a SIESTA vibration's
         (`runwrap.members`) -- so it imports its siblings two ways and
         nothing else of molbuilder
@@ -62,11 +66,11 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 try:                                        # inside molbuilder
     from ..oscillator import zero_point_amplitude_amu12_ang
     from ..vibration import (PROBE_DERIVED_KEYS, THERMAL_ROW_KEYS,
-                             force_constant_mdyn_per_ang,
+                             force_constant_mdyn_per_ang, is_imaginary,
                              largest_zero_point_move_ang, motion_shares_of,
                              probe_derivations, reduced_mass_amu,
                              thermal_row, zero_point_displacement_ang)
-    from .activity import DEFAULT_ACTIVITY_SHARE, channel_cuts, classify_modes
+    from .activity import channel_cuts, classify_modes
     from .normal_modes import (eigenvalues_of, frequencies_cm1,
                                mode_temperatures, modes_of_block)
 except ImportError:                         # beside a job, in a bundle
@@ -74,18 +78,21 @@ except ImportError:                         # beside a job, in a bundle
         zero_point_amplitude_amu12_ang)
     from vibration import (  # type: ignore[no-redef]
         PROBE_DERIVED_KEYS, THERMAL_ROW_KEYS, force_constant_mdyn_per_ang,
-        largest_zero_point_move_ang, motion_shares_of, probe_derivations,
-        reduced_mass_amu, thermal_row, zero_point_displacement_ang)
+        is_imaginary, largest_zero_point_move_ang, motion_shares_of,
+        probe_derivations, reduced_mass_amu, thermal_row,
+        zero_point_displacement_ang)
     from activity import (  # type: ignore[no-redef]
-        DEFAULT_ACTIVITY_SHARE, channel_cuts, classify_modes)
+        channel_cuts, classify_modes)
     from normal_modes import (  # type: ignore[no-redef]
         eigenvalues_of, frequencies_cm1, mode_temperatures, modes_of_block)
 
 #: THE KEYS A MODE'S ROW CARRIES THAT ARE DERIVED from its other keys
 #: (`engines/vibration.md` § 6.3): what every writer states and the reader
-#: checks.
-DERIVED_MODE_KEYS = ("ir_active", "raman_active", "activity_class",
-                     "zero_point_amplitude_amu12_ang",
+#: checks -- whether the mode is imaginary its frequency's sign
+#: (`vibration.is_imaginary`), the one rule every other derivation here reads
+#: it by.
+DERIVED_MODE_KEYS = ("has_imag", "ir_active", "raman_active",
+                     "activity_class", "zero_point_amplitude_amu12_ang",
                      "zero_point_displacement_ang",
                      "motion_share", "largest_zero_point_move_ang",
                      "reduced_mass_amu", "force_constant_mdyn_per_ang")
@@ -131,23 +138,43 @@ def eigenvalues_agree(a: float, b: float, largest: float) -> bool:
 def _channels_of(modes: Sequence[Mapping[str, Any]]):
     """``(ir, raman, real)`` -- what the mode rows state of their channels:
     the strengths ``ir_intensity_km_mol`` and ``raman_activity_a4_amu``, and
-    whether each frequency is real (``has_imag``), an imaginary mode never
-    the reference."""
+    whether each frequency is real, by its sign (`vibration.is_imaginary`),
+    an imaginary mode never the reference."""
     return ([m.get("ir_intensity_km_mol") for m in modes],
             [m.get("raman_activity_a4_amu") for m in modes],
-            [not m.get("has_imag") for m in modes])
+            [not is_imaginary(m["frequency_cm1"]) for m in modes])
 
 
-def activity_classes(modes: Sequence[Mapping[str, Any]], *, share: float
+def activity_classes(modes: Sequence[Mapping[str, Any]], *,
+                     activity_share: Optional[float] = None
                      ) -> List[Dict[str, Any]]:
     """Each mode's activity classes from what its row states
-    (:func:`_channels_of`), by the one rule at ``share``
+    (:func:`_channels_of`), by the one rule at ``activity_share``
     (`spectra.activity.classify_modes`, `engines/vibration.md` § 6.6): the
     writers', the reader's and the translation's of an older file -- whose
-    classes are those strengths' function (§ 6.1) -- at the default,
-    `activity.DEFAULT_ACTIVITY_SHARE`; the load door's at the share a person
-    asks."""
-    return classify_modes(*_channels_of(modes), share=share)
+    classes are those strengths' function (§ 6.1) -- at the default
+    (``None``, `activity.DEFAULT_ACTIVITY_SHARE`); the load door's at the
+    share a person asks.  ``modes`` are mode rows, each a mapping stating
+    its frequency and strengths, as a result file states them -- anything
+    else refused by name."""
+    rows = list(modes)
+    # A ROW THAT STATES NO FREQUENCY is refused in the same words, the rows
+    # named: its frequency's sign says whether the mode is real.
+    unstated = [k for k, m in enumerate(rows, start=1)
+                if isinstance(m, Mapping) and "frequency_cm1" not in m]
+    if unstated or not all(isinstance(m, Mapping) for m in rows):
+        raise TypeError(
+            "activity_classes takes a result's mode rows, each a mapping as "
+            "the file states it (frequency_cm1, ir_intensity_km_mol, "
+            "raman_activity_a4_amu) -- "
+            + (f"row{'s' if len(unstated) > 1 else ''} "
+               f"{', '.join(str(k) for k in unstated)} of those given "
+               f"state{'' if len(unstated) > 1 else 's'} no frequency_cm1"
+               if unstated else
+               "a vibration's Mode states no strength: its views are "
+               "infrared_view and raman_view"))
+    return classify_modes(*_channels_of(rows),
+                          activity_share=activity_share)
 
 
 def channel_bands(modes: Sequence[Mapping[str, Any]]
@@ -159,8 +186,7 @@ def channel_bands(modes: Sequence[Mapping[str, Any]]
     draws the file's own values.  The band and the widest gap's name are
     no share's (§ 6.6), so the cuts are asked at the default."""
     return {key: c.band()
-            for key, c in channel_cuts(*_channels_of(modes),
-                                       share=DEFAULT_ACTIVITY_SHARE).items()}
+            for key, c in channel_cuts(*_channels_of(modes)).items()}
 
 
 def mode_derivations(modes: Sequence[Mapping[str, Any]],
@@ -168,7 +194,7 @@ def mode_derivations(modes: Sequence[Mapping[str, Any]],
                      ) -> List[Dict[str, Any]]:
     """Each mode's derived values, ``{key: value}`` over
     :data:`DERIVED_MODE_KEYS`, from the mode rows as a result file states
-    them (``frequency_cm1``, ``has_imag``, ``eigenvector_canonical``,
+    them (``frequency_cm1``, ``eigenvector_canonical``,
     ``ir_intensity_km_mol``, ``raman_activity_a4_amu``) and the free atoms'
     masses in the free list's order (``None`` before any geometry exists:
     no shares), in mode order."""
@@ -176,16 +202,18 @@ def mode_derivations(modes: Sequence[Mapping[str, Any]],
         return []
     # THE STORED CLASSES ARE THE DEFAULT SHARE'S (§ 6.6): a file means the
     # same whoever reads it, whatever share is asked when reading.
-    flags = activity_classes(modes, share=DEFAULT_ACTIVITY_SHARE)
+    flags = activity_classes(modes)
     out: List[Dict[str, Any]] = []
     for m, flag in zip(modes, flags):
-        frequency, imaginary = m["frequency_cm1"], bool(m.get("has_imag"))
+        frequency = m["frequency_cm1"]
+        imaginary = is_imaginary(frequency)
         q = zero_point_amplitude_amu12_ang(frequency, imaginary)
         rows = m.get("eigenvector_canonical")
         mu = None if rows is None else reduced_mass_amu(rows)
         moves = (None if rows is None else
                  zero_point_displacement_ang(frequency, imaginary, rows))
         out.append({
+            "has_imag": imaginary,
             **flag,
             "zero_point_amplitude_amu12_ang": q,
             "zero_point_displacement_ang": (
@@ -214,7 +242,8 @@ def thermal_block(modes: Sequence[Mapping[str, Any]],
     if not modes:
         return None
     temps = [float(t) for t in temperatures_k]
-    rows = [thermal_row(m["frequency_cm1"], bool(m.get("has_imag")), temps)
+    rows = [thermal_row(m["frequency_cm1"], is_imaginary(m["frequency_cm1"]),
+                        temps)
             for m in modes]
     return dict(zip(THERMAL_ROW_KEYS,
                     (temps, [spreads for spreads, _ in rows],
@@ -355,7 +384,7 @@ def modes_disagreements(payload: Mapping[str, Any], *, masses_amu,
                         positions_ang, axis_kind: Sequence[str],
                         cell=None) -> List[str]:
     """WHAT A FILE'S MODES SAY THAT ITS FORCE CONSTANTS DO NOT
-    (`engines/vibration.md` § 6.6, v17) -- one sentence each: the modes'
+    (`engines/vibration.md` § 6.6) -- one sentence each: the modes'
     count, the removed motions', each mode's frequency and eigenvector, each
     mixed pair's; ``[]`` where the file's modes are the block's.  The force
     constants the file stores (`result_keys.FORCE_CONSTANTS_KEY`), the one

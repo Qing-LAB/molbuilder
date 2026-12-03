@@ -3509,7 +3509,9 @@ def _finish_main(module: str, what: str, name: str,
 # set-up, its threads sized
 # before numpy is imported (`runtime_info`, standard library only); the
 # progress-log writer and the unit factors it writes with; the structure
-# codec, with the structure module (its one XYZ reader among it), the order
+# codec, with the structure module (its one XYZ reader among it, and the
+# one spelling of an atom a message names, which a vibration's sweep
+# says, `structure.atom_words`), the order
 # record its ``atom_order`` field holds (`model/overview.md` § 2.2a) and the
 # sidecar module its ``write_moved`` reaches; the relaxation; and a
 # vibration's rules -- the PySCF route's, the harmonic path and
@@ -3537,6 +3539,7 @@ _PYSCF_IMPORTED = ("molbuilder.atom_permutation", "molbuilder.constants",
                    "molbuilder.spectra.pyscf_vibration",
                    "molbuilder.spectra.results",
                    "molbuilder.spectra.selection",
+                   "molbuilder.structure",
                    "molbuilder.trajectory_log.emitter",
                    "molbuilder.vibration",
                    "molbuilder.workingcopy_structure")

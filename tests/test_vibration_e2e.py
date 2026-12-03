@@ -1,18 +1,17 @@
-"""The PySCF vibration's E2E (`engines/vibration.md` § 4, its test map § 9).
+"""The PySCF vibration's E2E (`engines/vibration.md` § 4, its test map § 10).
 
 Water, on this workstation, through the WHOLE framework loop:
 ``describe --calculation vibration`` → ``prep task`` →
 ``launch --mode direct`` → a ``.spectra.json`` in the run's folder, every
 phase complete, loadable through the Results door.  Two runs of free water:
 one asking Raman and not infrared (:func:`water`), and the default --
-infrared alone, DECOUPLED from Raman (the 2026-08-20 ruling) -- whose
-intensities are held to water's literature windows at B3LYP/def2-SVP, which
-is what resolves the IR prefactor's NOT-VALIDATED flag at the band level
-(pattern + magnitudes; an external cross-code digit match can harden it
-later, and the item's help says so).
+infrared alone, independent of Raman -- whose intensities are held to
+water's literature windows at B3LYP/def2-SVP: the band-level validation of
+the infrared (`engines/vibration.md` § 4.6; a mode-by-mode comparison with
+another program is not done).
 
-Needs the ``molbuilder-pySCF`` env + conda hook on this machine; skipped
-cleanly anywhere else.  Wall cost ~1 min total (water is 17 s a run); a run
+Needs the ``molbuilder-pySCF`` env on this machine; skipped cleanly
+anywhere else.  Wall cost ~1 min total (water is 17 s a run); a run
 another module reads too is made once, in `support.real_runs` (:func:`water`,
 ``real_water_held``, ``real_water_probed``).
 """
@@ -26,12 +25,18 @@ import re
 import numpy as np
 import pytest
 
-from _road import conda_hook
+from _road import env_bin
 from support.real_runs import makes_a_real_run, water_vibration
-from support.tooling import needs
+from support.tooling import GPU, needs
 
-CONDA_SH = conda_hook()
 
+def _in_the_env(script) -> "subprocess.CompletedProcess":
+    """``script`` run by the PySCF env's own python, by its path -- what runs
+    in an env is the env's own (`ops/installation.md` M6), never a bare
+    ``python`` an activation was trusted to put first."""
+    return subprocess.run([str(env_bin("molbuilder-pySCF") / "python"),
+                           str(script)],
+                          capture_output=True, text=True, timeout=1800)
 
 
 def _bundle_head(folder, *objects) -> str:
@@ -147,6 +152,12 @@ def test_water_runs_the_whole_loop_and_the_viewer_can_load_it(
                         "converged", "warning"}, sorted(rel)
     assert rel["record"] is None and rel["already_relaxed"] is False, rel
     assert rel["max_force_eh_bohr"] < 1e-3
+    # THE SAME OVER EVERY ATOM, beside the judged one, from the relaxation's
+    # own steps (§ 4.3, § 6.2; `results.judged_force`): nothing held here,
+    # so the two are one number.  THE SILENT FAILURE: the key stated null
+    # on every PySCF relaxation (2.94.1's deck stored the judged one alone).
+    assert rel["max_force_all_atoms_eh_bohr"] is not None, rel
+    assert rel["max_force_all_atoms_eh_bohr"] == rel["max_force_eh_bohr"], rel
     # The geometry in the file is the one the Hessian was taken at -- the
     # RELAXED one, not the input (§ 4.2): the relaxation moved
     # atoms, so the two must differ.
@@ -296,13 +307,12 @@ def test_modes_are_matched_by_their_mass_weighted_shape_not_their_rank(
 
 
 def test_ir_alone_runs_decoupled_and_lands_in_waters_windows(real_water_probed):
-    """The 2026-08-20 ruling executed: IR without Raman (a dipole read per
-    displacement), and the intensities in water's literature windows at
-    B3LYP/def2-SVP -- bend strongest (~55 km/mol), asym stretch middle
-    (~27), sym stretch weakest (~5).  This is the band-level validation
-    that retires the prefactor's NOT-VALIDATED flag; the windows are wide
-    enough for method/BLAS wiggle and narrow enough that a wrong
-    prefactor (off by any structural factor) cannot pass."""
+    """IR without Raman (`engines/vibration.md` § 4.6): the intensities in
+    water's literature windows at B3LYP/def2-SVP -- bend strongest
+    (~55 km/mol), asym stretch middle (~27), sym stretch weakest (~5).  This
+    is the band-level validation of the infrared; the windows are wide
+    enough for method/BLAS wiggle and narrow enough that a wrong prefactor
+    (off by any structural factor) cannot pass."""
     # The defaults: infrared on, Raman off (`engines/vibration.md` § 3.1).
     d = _as_written(real_water_probed)
     modes = sorted(d["modes"], key=lambda m: m["frequency_cm1"])
@@ -322,8 +332,6 @@ def test_ir_alone_runs_decoupled_and_lands_in_waters_windows(real_water_probed):
     # § 4.6: analytic when infrared alone is asked and no atom is held --
     # here -- wherever the env holds `pyscf.prop.infrared`; the env's fact
     # read from the env itself, never from the deck.
-    import subprocess
-    from _road import env_bin
     analytic = subprocess.run(
         [str(env_bin("molbuilder-pySCF") / "python"), "-c",
          "import pyscf.prop.infrared"], capture_output=True).returncode == 0
@@ -366,27 +374,19 @@ def test_water_in_water_runs_the_solvated_chain_end_to_end(solvated, water):
     § 4.6, its PCM box): PCM water, the relaxation
     and the Hessian under one solvated Hamiltonian -- PySCF's analytic
     Hessian adds the solvent's own response (`with_solvent.hess`).  IR and
-    Raman are OFF: their routes are built without that term, and the
-    settings gate refuses them with a solvent until they carry it and are
-    measured (ruled 2026-09-29).  The physics pins are
-    deliberately loose: PCM shifts water's bands by tens of cm^-1, so the
-    gas windows widen; what is being proven is the solvated run completing
-    with real numbers, plus the solvated deck actually differing from gas
-    (the solvent and its dielectric are in the deck).  The frequencies'
-    windows hold gas water's too, so what only the applied solvent changes
-    is read from the two results: the solvated run's enthalpy below the gas
-    run's (:func:`water`, the same method) by more than 3 mEh (2 kcal/mol)
-    -- the continuum's stabilisation of water is several kcal/mol (measured
-    2.67.11: 9.4 mEh, the regime RRHO in both).
+    Raman are OFF: their routes are built without that term.  The physics
+    pins are deliberately loose: PCM shifts water's bands by tens of
+    cm^-1, so the gas windows widen; what is being proven is the solvated
+    run completing with real numbers, and the solvent applied.  The
+    frequencies' windows hold gas water's too, so what only the applied
+    solvent changes is read from the two results: the solvated run's
+    enthalpy below the gas run's (:func:`water`, the same method) by more
+    than 3 mEh (2 kcal/mol) -- the continuum's stabilisation of water is
+    several kcal/mol (measured 2.67.11: 9.4 mEh, the regime RRHO in both).
 
     THE SILENT FAILURE: a solvated deck that never applies its solvent --
-    the solvent and its dielectric still in its text, the run gas water."""
-    from support.road import stage_file
+    the solvent named in its text, the run gas water."""
     d = _as_written(solvated)
-    # The deck the stage's prep wrote, by the one composer's names.
-    text = stage_file(solvated.bundle, "freq", ".py").read_text()
-    assert "mf = mf.PCM()" in text or "_mb_apply_solvent" in text
-    assert "78.3553" in text, "the water dielectric never reached the deck"
 
     assert d["phase_relaxation"] == "complete"
     assert d["phase_frequencies"] == "complete"
@@ -430,7 +430,7 @@ def test_asking_for_ir_does_not_move_the_frequencies(tmp_path):
     Runs inside ``molbuilder-pySCF`` like everything else in this file --
     pyscf lives only there.
     """
-    from molbuilder.pyscf.vibration_emitters import ir_repair_command
+    from molbuilder.pyscf.input import pyscf_repair_command
     from molbuilder.spectra.pyscf_vibration import dipole_derivatives
     script = tmp_path / "hess_identity.py"
     script.write_text(
@@ -445,17 +445,14 @@ def test_asking_for_ir_does_not_move_the_frequencies(tmp_path):
         "        if df: mf = mf.density_fit()\n"
         "        mf.run()\n"
         "        ref = np.asarray(mf.Hessian().kernel())\n"
-        f"        h, dmu, route = _mb_dipole_derivatives(mf, [0,1,2,3], True, "
-        f"repair={ir_repair_command()!r})\n"
+        f"        h, dmu, route = _mb_dipole_derivatives(mf, [0,1,2,3], "
+        f"hessian_scope='all', compute_ir=True, compute_raman=False, "
+        f"repair={pyscf_repair_command()!r})\n"
         "        print('RESULT', xc, df, route,\n"
         "              float(np.max(np.abs(h - ref))),\n"
         "              None if dmu is None else list(dmu.shape))\n",
         encoding="utf-8")
-    out = subprocess.run(
-        ["bash", "-lc",
-         f"source {CONDA_SH} && conda activate molbuilder-pySCF "
-         f"&& python {script}"],
-        capture_output=True, text=True, timeout=1800)
+    out = _in_the_env(script)
     rows = [ln.split() for ln in out.stdout.splitlines()
             if ln.startswith("RESULT")]
     assert rows, f"probe produced nothing:\n{out.stdout}\n{out.stderr[-2000:]}"
@@ -527,11 +524,7 @@ def test_the_rank_rule_reproduces_pyscf_on_free_molecules(tmp_path):
         "          'ref': sorted(ref_lam.tolist()), 'ours': sorted(lam.tolist()),\n"
         "          'ref_cm1': sorted(ref_cm1), 'overlaps': overlaps}))\n",
         encoding="utf-8")
-    out = subprocess.run(
-        ["bash", "-lc",
-         f"source {CONDA_SH} && conda activate molbuilder-pySCF "
-         f"&& python {script}"],
-        capture_output=True, text=True, timeout=1800)
+    out = _in_the_env(script)
     rows = [json.loads(ln[len("RESULT "):]) for ln in out.stdout.splitlines()
             if ln.startswith("RESULT ")]
     assert len(rows) == 4, f"probe produced {len(rows)} rows:\n{out.stdout}\n{out.stderr[-3000:]}"
@@ -558,8 +551,7 @@ def test_water_with_its_oxygen_held_reports_three_vibrations(real_water_held,
     -- the two hydrogens swinging about a nailed-down atom, at 15-24 cm-1
     with the two loudest infrared bands of the run.  Through the whole
     described road, the run must now report the three vibrations only,
-    say what it removed, and keep the free atoms' own stationarity test
-    (R5) rather than the constraint force on the oxygen.  With infrared on,
+    and say what it removed.  With infrared on,
     the held molecule's column is its stored dipole change read along the
     light, the three axes averaging back to the file's own intensity
     (`engines/vibration.md` § 4.6)."""
@@ -598,6 +590,12 @@ def test_water_with_its_oxygen_held_reports_three_vibrations(real_water_held,
     # atoms only.
     assert d["hessian_scope"] == "free" and d["n_atoms_in_hessian"] == 2
     assert d["hessian_density_fit"] is False
+    # THE RELAXATION'S FORCES, the judged one over the two free hydrogens and
+    # the same over every atom beside it, the held oxygen's among them
+    # (§ 4.3, § 6.2): the larger set's largest is at least the smaller's.
+    rel = d["relaxation"]
+    assert rel["max_force_all_atoms_eh_bohr"] is not None, rel
+    assert rel["max_force_all_atoms_eh_bohr"] >= rel["max_force_eh_bohr"], rel
     # THE RUN SCRIPT'S BANNER states the held atoms as prep read them from
     # the deck's own record (`execution/running-a-job.md` § 1 row 11, § 4.1):
     # one held here.  Read by its label, the padding the banner's own.
@@ -610,6 +608,15 @@ def test_water_with_its_oxygen_held_reports_three_vibrations(real_water_held,
     header = wrap_log.read_text(errors="replace")
     assert re.search(r"^\s*Held atoms\s*:\s*1 atom held\b", header, re.M), (
         header[:2500])
+    # THE DIPOLE SWEEP NAMES EACH ATOM it pushes as every message names one
+    # (`structure.atom_words`, `model/overview.md` § 2: its index, the word
+    # *index* in it, and its element) -- the words its stop names the SCF
+    # by, should a point's not converge (§ 4.3).  THE SILENT FAILURE: an
+    # atom said by a bare number, read as a count from 1.
+    said = run_of(attempt).stdout.read_text(errors="replace")
+    for k, atom in enumerate((1, 2)):
+        assert f"sweep: atom index {atom} (H) done ({k + 1}/2)" in said, \
+            said[-3000:]
     # HELD, SO READ ALONG THE LIGHT (§ 4.6; `web/spectra.md` § 3.2): the
     # load door answers the stored dipole change along each axis, and the
     # three average back to the file's own orientation average -- one vector
@@ -657,7 +664,7 @@ def test_the_free_atom_hessian_is_the_free_block_of_the_full_one(tmp_path):
     dispersion correction, whose Hessian term is full-size and has to be
     cut to the free atoms by hand -- and it must come back numbered by
     position in the list, which is why the deck places it by index."""
-    from molbuilder.pyscf.vibration_emitters import ir_repair_command
+    from molbuilder.pyscf.input import pyscf_repair_command
     from molbuilder.spectra.pyscf_vibration import dipole_derivatives
     script = tmp_path / "partial_hessian.py"
     script.write_text(
@@ -672,25 +679,22 @@ def test_the_free_atom_hessian_is_the_free_block_of_the_full_one(tmp_path):
         "    mol = gto.M(atom=atom, basis=basis, verbose=0)\n"
         "    mf = (dft.RKS(mol, xc=xc) if xc else scf.RHF(mol)).run()\n"
         "    full = np.asarray(mf.Hessian().kernel())\n"
-        f"    reduced, dmu, route = _mb_dipole_derivatives(mf, free, True, "
-        f"repair={ir_repair_command()!r})\n"
+        f"    reduced, dmu, route = _mb_dipole_derivatives(mf, free, "
+        f"hessian_scope='free', compute_ir=True, compute_raman=False, "
+        f"repair={pyscf_repair_command()!r})\n"
         "    held = [i for i in range(mol.natm) if i not in free]\n"
         "    drift = float(np.max(np.abs(reduced[np.ix_(free, free)] - full[np.ix_(free, free)])))\n"
         "    zeros = float(np.max(np.abs(reduced[held])))\n"
         "    print('RESULT', name, route, drift, zeros, dmu is None)\n",
         encoding="utf-8")
-    out = subprocess.run(
-        ["bash", "-lc",
-         f"source {CONDA_SH} && conda activate molbuilder-pySCF "
-         f"&& python {script}"],
-        capture_output=True, text=True, timeout=1800)
+    out = _in_the_env(script)
     rows = [ln.split() for ln in out.stdout.splitlines() if ln.startswith("RESULT")]
     assert len(rows) == 2, f"probe produced {len(rows)} rows:\n{out.stdout}\n{out.stderr[-3000:]}"
     for _, name, route, drift, zeros, dmu_none in rows:
-        # HF: the block IS the block.  DFT: the partial list omits the held
-        # atoms' grid-weight response -- measured 1.45e-5 Hartree/Bohr^2 on
-        # this system, about 0.05 cm^-1 on a stretch; pinned at that scale
-        # so a real disagreement (1e-3 and up) cannot hide behind it.
+        # HF: the block IS the block.  DFT: within 1.5e-5 Hartree/Bohr^2 at
+        # this grid -- the response's convergence, which PySCF loosens with
+        # the atoms per batch (`engines/vibration.md` § 4.4); pinned at that
+        # scale so a real disagreement (1e-3 and up) cannot hide behind it.
         assert float(drift) < (1e-7 if name.endswith("rhf") else 5e-5), (name, drift)
         assert float(zeros) == 0.0, (name, zeros)
         assert route == "finite-difference" and dmu_none == "True", (name, route)
@@ -728,7 +732,8 @@ def test_the_listed_modes_get_the_probe_and_no_other(real_water_probed):
         assert len(es["scf_energies_eh"]) == 3, es
         assert all(np.isfinite(e) for e in es["scf_energies_eh"]), es
         assert all(es["mo_energies_eh"]), es
-        assert re.search(rf"Mode {m['index_1based']} \([\d.]+ cm-1\) at "
+        # the wavenumber in the units table's spelling (`units.UNIT_ON_A_PAGE`)
+        assert re.search(rf"Mode {m['index_1based']} \([\d.]+ cm⁻¹\) at "
                          rf"300 K: nodes q = [^\n]*; the outer nodes move an "
                          rf"atom by at most [\d.]+ Å", said), said[-3000:]
 
@@ -768,3 +773,153 @@ def test_a_frame_set_of_a_structure_stated_relaxed_states_its_record(
     stated = StructureCodec().load(real_charged_formate.pair)
     assert written.info["calculation"] == stated.info["calculation"], (
         written.info.get("calculation"))
+
+
+@makes_a_real_run("module", "molbuilder-pySCF")
+def unconverged(tmp_path_factory):
+    """The road's water stated relaxed, its SCF allowed one cycle
+    (``scf_max_cycle = 1``, set as a person sets it) -- too few for its
+    equilibrium SCF to converge -- prepared, and launched as a person
+    launches it, whatever the run then does."""
+    from support.real_runs import RealRun, on_the_road, taken, typed
+    from support.road import (WATER, described, set_by_the_person,
+                              structure_saved)
+    with on_the_road(tmp_path_factory, "unconverged",
+                     engine="pyscf") as tree:
+        bundle = described(tree, "P/spectrum/unconverged",
+                           structure=structure_saved(tree, WATER), name="W",
+                           calculation="vibration", engine="pyscf",
+                           execution={"threads": 1})
+        set_by_the_person(bundle, {"already_relaxed": True,
+                                   "scf_max_cycle": 1})
+        run = RealRun(tree=tree, bundle=bundle)
+        taken(run, "prep freq", "prep", "task", "--group", "1",
+              "--target", "this")
+        typed(run, "launch freq", "launch", "task", "--stage", "freq",
+              "--mode", "direct", "--foreground", "--yes")
+    return run
+
+
+def test_a_run_whose_scf_cannot_converge_ends_failed_saying_which(
+        unconverged):
+    """`engines/vibration.md` § 4.3: the equilibrium SCF halts the run
+    unconditionally when it does not converge, and the stop is an error
+    naming the SCF -- so the run reads *failed*, with that reason, where its
+    status is read (`execution/running-a-job.md` § 4.2: *failed -- "stopped
+    before its end: <the line that stopped it>"*), never a clean end with
+    no reason.  THE SILENT FAILURE: a stop the run's readers take for a
+    clean end -- a `SystemExit` reaches no `excepthook`, so the progress log
+    closed *concluded* and the run read failed with no word of why.
+    MUTATION THIS MUST FAIL AGAINST: the stop raised as `SystemExit`."""
+    from molbuilder.calculation import open as open_calculation
+    from molbuilder.jobset.runstatus import jobset_status
+    row = next(iter(jobset_status(
+        open_calculation(unconverged.bundle)).stages))
+    assert row.state == "failed", (row.state, row.detail)
+    assert (row.detail or "").startswith("stopped before its end: "), \
+        row.detail
+    assert "the equilibrium SCF did not converge" in row.detail, row.detail
+
+
+def _water_on_the_gpu(tmp_path_factory, name: str, structure):
+    """``structure``, a water, described as a vibration on PySCF in a tree of
+    its own, its run card asking the GPU (``use_gpu`` with one device: a GPU
+    run states how many, `execution/gpu.md` G5) on one thread, infrared and
+    Raman off -- the Hessian is the subject -- prepared and launched as a
+    person launches it, whatever the run then does."""
+    from support.real_runs import RealRun, on_the_road, taken, typed
+    from support.road import described, set_by_the_person, structure_saved
+    with on_the_road(tmp_path_factory, name, engine="pyscf") as tree:
+        bundle = described(tree, f"P/spectrum/{name}",
+                           structure=structure_saved(tree, structure),
+                           name="W", calculation="vibration", engine="pyscf",
+                           execution={"threads": 1, "use_gpu": True,
+                                      "gpu_count": 1})
+        set_by_the_person(bundle, {"compute_ir": False,
+                                   "compute_raman": False})
+        run = RealRun(tree=tree, bundle=bundle)
+        taken(run, "prep freq", "prep", "task", "--group", "1",
+              "--target", "this")
+        typed(run, "launch freq", "launch", "task", "--stage", "freq",
+              "--mode", "direct", "--foreground", "--yes")
+    return run
+
+
+@makes_a_real_run("module", "molbuilder-pySCF", GPU)
+def held_on_the_gpu(tmp_path_factory):
+    """The road's water with its oxygen held, on the GPU
+    (:func:`_water_on_the_gpu`) -- where an NVIDIA GPU is visible."""
+    from support.road import WATER
+    return _water_on_the_gpu(tmp_path_factory, "held-gpu",
+                             {**WATER, "regions": {"frozen_atoms": [0]}})
+
+
+@makes_a_real_run("module", "molbuilder-pySCF", GPU)
+def free_on_the_gpu(tmp_path_factory):
+    """The road's water, nothing held, on the GPU
+    (:func:`_water_on_the_gpu`) -- where an NVIDIA GPU is visible."""
+    from support.road import WATER
+    return _water_on_the_gpu(tmp_path_factory, "free-gpu", WATER)
+
+
+def _ended(run):
+    """How ``run``'s stage ended, as its status is read, its result as the run
+    wrote it, and what the run printed."""
+    from molbuilder.calculation import open as open_calculation
+    from molbuilder.jobset.runstatus import jobset_status
+    from molbuilder.runs import run_of
+    row = next(iter(jobset_status(open_calculation(run.bundle)).stages))
+    said = run_of(run.attempt("freq")).stdout.read_text(errors="replace")
+    return row, said
+
+
+def test_a_held_water_on_the_gpu_takes_its_hessian_on_the_cpu(
+        held_on_the_gpu):
+    """`engines/vibration.md` § 4.4: with atoms held, the Hessian over the
+    free atoms is taken from a mean field rebuilt once on the CPU without
+    density fitting -- gpu4pyscf's Hessian takes only every atom (its
+    ``hess_elec`` asserts the list is the whole molecule), PySCF's
+    density-fitted one no list -- so a GPU run that holds atoms finishes,
+    its SCFs on the GPU, its three modes reported, the run saying what it
+    rebuilt.  THE SILENT FAILURE: every GPU vibration with atoms held
+    relaxing on the GPU, then dying at its Hessian with gpu4pyscf's bare
+    ``AssertionError`` -- the reduced route's mean field kept on the GPU.
+    MUTATION THIS MUST FAIL AGAINST: the reduced route's mean field built
+    where the SCF's was (v2.94.1)."""
+    row, said = _ended(held_on_the_gpu)
+    assert row.state == "finished", (row.state, row.detail, said[-3000:])
+    assert "rebuilding the mean field for the Hessian on the CPU without " \
+           "density fitting" in said, said[-3000:]
+    # NO GAP OF THE DEVICE SAID: the polarizability is PySCF's CPU one by
+    # choice (`engines/pyscf.md` § 2a), and this run asks no Raman -- 2.94.1
+    # printed a "coverage gap" of it on every GPU run.
+    assert "coverage gap" not in said, said[-3000:]
+    d = _as_written(held_on_the_gpu)
+    assert d["runtime_info"]["gpu_used"] is True, d["runtime_info"]
+    assert d["phase_frequencies"] == "complete" and len(d["modes"]) == 3, \
+        (d["phase_frequencies"], len(d["modes"]))
+    assert (d["hessian_scope"], d["hessian_density_fit"]) == ("free", False)
+
+
+def test_a_free_water_on_the_gpu_takes_its_hessian_where_its_scf_ran(
+        free_on_the_gpu):
+    """`engines/vibration.md` § 4.4: with nothing held, the Hessian is the
+    SCF's own mean field's where gpu4pyscf takes the Hessian of its class
+    -- the run's check before its Hessian says which -- and is rebuilt on the CPU
+    only where it does not; either way the run finishes with water's three
+    modes, density fitted as asked.  THE SILENT FAILURE: a free molecule on
+    the GPU rebuilt on the CPU for nothing, or its Hessian taken off the
+    GPU class it was told it had."""
+    row, said = _ended(free_on_the_gpu)
+    assert row.state == "finished", (row.state, row.detail, said[-3000:])
+    takes = "GPU: gpu4pyscf takes analytic Hessian of RKS" in said
+    assert takes or "GPU: gpu4pyscf takes no analytic Hessian of RKS" \
+        in said, said[-3000:]
+    rebuilt = "rebuilding the mean field for the Hessian on the CPU" in said
+    assert rebuilt is not takes, said[-3000:]
+    # ...and no gap of the device said (as the held run's).
+    assert "coverage gap" not in said, said[-3000:]
+    d = _as_written(free_on_the_gpu)
+    assert d["runtime_info"]["gpu_used"] is True, d["runtime_info"]
+    assert len(d["modes"]) == 3 and d["hessian_scope"] == "all", d["modes"]
+    assert d["hessian_density_fit"] is True

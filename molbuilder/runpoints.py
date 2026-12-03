@@ -21,9 +21,14 @@ ROLE    the run's index -- one per run, at its root
         names (:func:`part`) are one for every kind: no kind, phase or file
         of one is named here.
 USED-BY `jobset.submit` (launch), `jobset.points`, `jobset.continuation`,
-        `monitor` (the report steps, a member's line,
-        `notify`), `spectra.siesta_vibration` (the vibration's own steps),
-        `parse.sidecars.run_points`
+        `jobset.prep` (:func:`taken_from`), `runs` (a point's own folder
+        read alone), `runwrap` (the relaunch words, a part's module),
+        `kind_table` (the run's finished words), `monitor` (the report
+        steps, a member's line, `notify`), `spectra.siesta_vibration` (the
+        vibration's own steps), `siesta.vibration_phases` and
+        `spectra.vibration_points` (the pair's declaration), the words a
+        reader names a point by -- `spectra.raman`, `spectra.optical_data`,
+        `transport.record` -- and `parse.sidecars.run_points`
 """
 from __future__ import annotations
 
@@ -75,6 +80,12 @@ NEVER_REACHED = "the run ended before it reached this point"
 #: the definition's words, true whichever the reason (`runs-of-points.md`
 #: § 1.3) -- its run's rows say which (:func:`why_not_run`).
 NOT_STARTED = "its run ended without starting it"
+
+#: A POINT NOT YET *ENDED* (`runs-of-points.md` § 1.3) -- queued, pending or
+#: running, its result still to come: the one word a reader that names such
+#: a point beside the ended ones says it by (a transport record's pending
+#: points, the Raman view's side with no result).
+NOT_ENDED = "not ended"
 
 # --------------------------------------------------------------------- #
 #  The file -- where it lies, read, written                              #
@@ -565,7 +576,7 @@ def part(ref: str) -> Any:
 
 __all__ = ["SCHEMA", "DONE", "RAN", "FAILED", "NOT_DONE", "ENDED_WORDS",
            "AGAIN", "CONTINUE", "NOT_RUN", "tally",
-           "NEVER_REACHED", "NOT_STARTED", "walk_began",
+           "NEVER_REACHED", "NOT_STARTED", "NOT_ENDED", "walk_began",
            "index_path",
            "index_of", "read_index", "index_at", "write_index",
            "taken_from",

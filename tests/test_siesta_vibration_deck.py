@@ -1,37 +1,22 @@
 """The vibration kind on SIESTA: the force-constant deck, the sorted copy
 it is rendered from, and the modes derived from what the run leaves.
 
-science/normal-modes.md § 4a.6 and design § 8: SIESTA nudges the free atoms
-(`MD.TypeOfRun FC`, one contiguous range) and writes `.FC`; everything after
-that is the one path both engines share.  The held-first sort is what makes
-a scattered held set a range (`model/overview.md` § 2.2), and the copy's
-order record is what puts the answer back in the user order.
+`science/normal-modes.md` § 4a.6 and `engines/vibration.md` § 5: SIESTA
+nudges the free atoms (`MD.TypeOfRun FC`, one contiguous range) and writes
+`.FC`; everything after that is the one path both engines share.  The
+held-first sort is what makes a scattered held set a range
+(`model/overview.md` § 2.2), and the copy's order record is what puts the
+answer back in the user order.  Every deck is read as the engine reads it,
+through the deck's reader (`parse.fdf`).
 """
 from __future__ import annotations
 
-import numpy as np
 import pytest
 
-from molbuilder.config.siesta import SiestaConfig
 from molbuilder.parse.fdf import (deck_atoms, fdf_key, parse_fdf_params,
                                   read_deck, read_fdf)
 from molbuilder.siesta.vibration_deck import FC_PART
-from molbuilder.structure import Structure
 from molbuilder.runfiles import RunNames
-
-
-def _three_h(held):
-    return Structure(
-        elements=["H", "H", "H"],
-        positions=np.array([[5.0, 5.0, 5.741], [5.0, 5.0, 5.0], [7.0, 5.0, 5.0]]),
-        regions={"frozen_atoms": list(held)},
-        cell=np.diag([10.0, 10.0, 10.0]),
-        axis_kind=("isolated",) * 3)
-
-
-def _lines(text, key):
-    return [ln for ln in text.splitlines()
-            if key in ln and not ln.lstrip().startswith("#")]
 
 
 def test_the_force_constant_deck_nudges_the_free_range_only(tmp_path,
@@ -52,29 +37,30 @@ def test_the_force_constant_deck_nudges_the_free_range_only(tmp_path,
     assert r.exit_code == 0, r.output
     names = RunNames("CO2", "01_freq")
     text = read_deck(bundle / "01_freq" / FC_PART / names.name(".fdf"))
-    assert _lines(text, "MD.TypeOfRun") == ["MD.TypeOfRun      FC"]
-    assert _lines(text, "FC.First") == ["FC.First          2"]
-    assert _lines(text, "FC.Last") == ["FC.Last           3"]
-    assert any(ln.startswith("FC.Displacement") and ln.rstrip().endswith("Bohr")
-               for ln in _lines(text, "FC.Displacement"))
-    assert _lines(text, "position ") == ["position 1"]
+    scalars, blocks = read_fdf(text)
+
+    def said(key):
+        return scalars.get(fdf_key(key))
+    assert said("MD.TypeOfRun") == ["FC"]
+    assert (said("FC.First"), said("FC.Last")) == (["2"], ["3"])
+    assert said("FC.Displacement")[-1] == "Bohr", said("FC.Displacement")
+    assert blocks.get(fdf_key("Geometry.Constraints")) == [["position", "1"]]
     from molbuilder.atom_permutation import order_record_of
     from molbuilder.deck_record import extract_atom_metadata
     order = order_record_of(extract_atom_metadata(text))
     assert list(order.sorted_to_original) == [2, 0, 1]
-    assert not _lines(text, "MD.Steps") and not _lines(text, "MD.MaxForceTol")
+    assert said("MD.Steps") is None and said("MD.MaxForceTol") is None
     # The start state is the kind's: the density is read, the geometry is
     # declined out loud (an FC run leaves its last displacement in .XV),
     # and there is no optimizer history to speak of.
-    assert _lines(text, "DM.UseSaveDM") == ["DM.UseSaveDM      .true."]
-    assert _lines(text, "MD.UseSaveXV") == ["MD.UseSaveXV      .false."]
-    assert not _lines(text, "MD.UseSaveCG")
+    assert said("DM.UseSaveDM") == [".true."]
+    assert said("MD.UseSaveXV") == [".false."]
+    assert said("MD.UseSaveCG") is None
     # Every atom's partial charge at every step, by both partitions, as
     # SIESTA reads the deck -- the first occurrence of each key
     # (`engines/vibration.md` § 5.3).
-    scalars, _ = read_fdf(text)
     for key in ("Charge.Hirshfeld", "Charge.Voronoi"):
-        assert scalars.get(fdf_key(key)) == ["geometry"], key
+        assert said(key) == ["geometry"], key
 
 
 def test_a_deck_with_its_coordinates_beside_it_reads_as_one_deck(tmp_path,
@@ -155,9 +141,9 @@ def test_compute_ir_and_compute_raman_reach_the_decks(
         tmp_path, monkeypatch, values, charges, optical):
     """The two settings both engines share, translated on SIESTA: *Compute
     IR* writes every atom's charges at every force-constant step, by both
-    partitions, and leaves them out -- saying so -- when off; *Compute
-    Raman* prepares the optical phase, and none when off.  Read as the
-    engine reads the deck.  MUTATIONS THIS MUST FAIL AGAINST: the charges
+    partitions, and leaves them out when off; *Compute Raman* prepares the
+    optical phase, and none when off.  Read as the engine reads the deck.
+    MUTATIONS THIS MUST FAIL AGAINST: the charges
     written whatever Compute IR says (the run computes a population nobody
     asked for, and its result claims an infrared); the optical phase
     switched by anything but Compute Raman."""
@@ -176,8 +162,6 @@ def test_compute_ir_and_compute_raman_reach_the_decks(
            for key in ("Charge.Hirshfeld", "Charge.Voronoi")}
     assert got == ({k: ["geometry"] for k in got} if charges
                    else {k: None for k in got}), got
-    if not charges:
-        assert "Compute IR is off" in text
     assert (bundle / "01_freq" / "optical").is_dir() is optical
 
 
@@ -239,13 +223,34 @@ def test_the_raman_step_set_reaches_the_force_constant_deck(
     assert words in r.output, r.output
 
 
-def test_every_atom_held_is_refused_by_the_gate():
-    from molbuilder.validation import validate
-    s = _three_h(held=[0, 1, 2])
-    issues = validate(s, SiestaConfig(system_label="h3"),
-                      calculation="vibration")
-    assert any(i.severity == "error" and "every atom is held" in i.message
-               for i in issues)
+#: The person's statement of the structure (`engines/vibration.md` § 2.2):
+#: unticked, the run's first deck is its relaxation's; ticked, there is no
+#: relaxation and the first deck is the force constants'.
+_STATED_RELAXED_ROWS = {"the box unticked": {},
+                        "stated relaxed": {"already_relaxed": True}}
+
+
+@pytest.mark.parametrize("row", list(_STATED_RELAXED_ROWS))
+def test_every_atom_held_is_refused_by_prep(tmp_path, monkeypatch, row):
+    """`engines/vibration.md` § 5.8 (*every atom held*: an error, nothing to
+    nudge; the deck writer never meets such a structure) and § 3.3: the
+    road's CO2 with all three atoms held, described and prepared as a person
+    does -- the box unticked, or the structure stated relaxed, so the first
+    deck prep writes is the force constants' -- is refused by prep in the
+    check's one sentence (`results.every_atom_held_words`), no deck written.
+    THE SILENT FAILURE: a force-constant deck with no free atom to name in
+    FC.First..FC.Last, prepared and paid for, or refused in a deck writer's
+    words a person cannot act on (*the free atoms are not one trailing
+    run*, with the box ticked)."""
+    from molbuilder.spectra.results import every_atom_held_words
+    from support.road import CO2, described_and_prepared, road_structure
+    every = road_structure({**CO2, "regions": {"frozen_atoms": [0, 1, 2]}})
+    calc, stage, said = described_and_prepared(
+        tmp_path, monkeypatch, every, "siesta", calculation="vibration",
+        template=_STATED_RELAXED_ROWS[row], refused=True)
+    assert every_atom_held_words(3) in " ".join(said.split()), said
+    assert "trailing run" not in said, said
+    assert not list(calc.rglob("*.fdf")), sorted(calc.rglob("*.fdf"))
 
 
 @pytest.mark.parametrize("step", ["plann", "loads", "finish"])

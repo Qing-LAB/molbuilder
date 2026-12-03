@@ -3,9 +3,11 @@
  * CALLERS: any page that wants a vibrational spectrum. Today: the spectra viewer
  *          on the Results tab (`lib/spectra/core.js`).
  *
- * `mount` is the whole importable surface of this module. Everything else here
- * is reached through the object it hands back: seven doors in, one door that
- * reads back what is drawn (`drawn`, § 8.3), one callback out.
+ * `mount` is the importable surface of this module, with the one rule of which
+ * picture a list makes (`strengthsKnown`, § 6.2), which a page names its
+ * picture by. Everything else here is reached through the object `mount` hands
+ * back: seven doors in, one door that reads back what is drawn (`drawn`,
+ * § 8.3), one callback out.
  * The modes, the selection and the broadening each live here once; the drawing
  * library is not visible from this file at all.
  *
@@ -68,6 +70,23 @@ const valueIn = (mode, key) => {
     const v = mode && mode.values ? mode.values[key] : undefined;
     return isFiniteNumber(v) ? v : null;
 };
+
+/* A LANE HAS HEIGHTS when a real mode carries a value in its channel (§ 6.2,
+ * § 6.4): an imaginary mode's value never makes one. */
+const laneKnownIn = (modes, key) => modes.some(
+    (m) => !m.imaginary && valueIn(m, key) !== null);
+
+/**
+ * WHICH PICTURE A LIST OF MODES MAKES (§ 6.2) — the one rule the chart draws
+ * by and a page names its picture by: `true`, the spectrum, where any real
+ * mode carries a value in any of `channelKeys` (the keys the chart was
+ * mounted with); `false`, the mode positions.  Modes in `setModes`'s shape
+ * (§ 6.1).
+ */
+export function strengthsKnown(modes, channelKeys) {
+    return (channelKeys || []).some(
+        (key) => laneKnownIn(Array.isArray(modes) ? modes : [], key));
+}
 
 /** § 7 — failure is a handle carrying three keys and no others. */
 const failedMount = (error) => ({ ok: false, error, dispose() {} });
@@ -151,13 +170,13 @@ export async function mount(host, options = {}) {
     let disposed = false;
 
     /* Which picture the data puts us in (§ 6.2), decided here and never set. */
-    const laneKnown = (key) => modes.some(
-        (m) => !m.imaginary && valueIn(m, key) !== null);
+    const laneKnown = (key) => laneKnownIn(modes, key);
     /* The chart is in its "no heights" picture only when NO channel has a
      * number -- one channel still pending is not the same as a run that
      * computed nothing, and saying otherwise would blank a half-finished
-     * spectrum that has real Raman in it. */
-    const strengthsKnown = () => channels.some((c) => laneKnown(c.key));
+     * spectrum that has real Raman in it.  The exported rule, on the
+     * channels declared. */
+    const heightsNow = () => strengthsKnown(modes, channels.map((c) => c.key));
 
     /* NOT COMPUTED, in a lane whose channel has numbers (§ 6.2): the one
      * reading of it, for the × marks and for the note that explains them. */
@@ -175,7 +194,7 @@ export async function mount(host, options = {}) {
     );
 
     const pictureNow = () => {
-        const anyKnown = strengthsKnown();
+        const anyKnown = heightsNow();
         const span = modes.length > 1
             ? Math.max(...modes.map((m) => m.freq)) - Math.min(...modes.map((m) => m.freq))
             : 100;

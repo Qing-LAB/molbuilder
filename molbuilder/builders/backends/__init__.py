@@ -106,11 +106,11 @@ def install_command(env: Optional[str]) -> Optional[str]:
     among them), another env installed.  ``None`` for what no env holds."""
     if env is None:
         return None
-    from ...envs.hints import fix_cmd, install_cmd
+    from ...envs.hints import install_cmd, repair_cmd
     from ...envs.recipes import recipe_of_category
     category = None if env == "host" else env
     recipe = recipe_of_category(category)
-    return (fix_cmd("repair", recipe.name, "--include-optional")
+    return (repair_cmd(recipe.name)
             if category is None else install_cmd(recipe.name))
 
 

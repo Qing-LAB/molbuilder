@@ -796,24 +796,65 @@ def groups(group, path: str = ""):
 
 
 @contextlib.contextmanager
+def opened(path, *, error, data: Optional[bytes] = None):
+    """A FILE OPENED AS A DATA FILE through the one door (:func:`reading`,
+    § 4; ``data`` its bytes already in hand) -- the ``netCDF4.Dataset`` --
+    or ``error``, a class carrying `persist.FileRefused`, where what was
+    named is no data file (`model/datafiles.md` § 3a): a folder, said with
+    the path as given, so a person sees which; a file that does not open as
+    NetCDF -- another format, or one cut short -- naming what the NetCDF
+    library found (:func:`_not_netcdf`).  A file that is not there stays
+    the system's own error.  The one opener every reader of a data file
+    asks, through :func:`checked` where it reads one schema's file, and
+    alone where any file may state what it asks (`atom_index`)."""
+    if data is None and Path(path).is_dir():
+        raise error(f"{path} is a folder, not a data file: name the data "
+                    f"file in it")
+    with contextlib.ExitStack() as access:
+        try:
+            ds = access.enter_context(reading(path, data=data))
+        except OSError as exc:
+            if not _not_netcdf(exc):
+                raise
+            raise error(f"{Path(path).name} does not open as a NetCDF file "
+                        f"({exc.strerror}): it is no data file, or one cut "
+                        f"short") from None
+        yield ds
+
+
+@contextlib.contextmanager
 def checked(path, *, schemas: Sequence[str], error=SchemaMismatch,
-            way: str = "", data: Optional[bytes] = None):
-    """A DATA FILE OPENED TO BE READ through the one door (:func:`reading`,
-    § 4; ``data`` its bytes already in hand), its schema one of ``schemas``
-    -- else ``error`` by `persist.check_schema`, the one check of every
-    record's and file's schema, with the way on (``way``) -- handing
-    ``(dataset, the root's attributes)`` (`model/datafiles.md` § 3a)."""
-    with reading(path, data=data) as ds:
+            way: str = "", former: Sequence[str] = (),
+            data: Optional[bytes] = None):
+    """A DATA FILE OPENED TO BE READ (:func:`opened`, which refuses what is
+    no data file as ``error``), its schema one of ``schemas`` -- else
+    ``error`` by `persist.check_schema`, the one check of every record's
+    and file's schema, with the way on (``way``) where the file is an
+    older version of the reader's own, under its name or one of its
+    ``former`` names -- handing ``(dataset, the root's attributes)``
+    (`model/datafiles.md` § 3a)."""
+    with opened(path, error=error, data=data) as ds:
         attrs = {k: ds.getncattr(k) for k in ds.ncattrs()}
         check_schema(str(attrs.get("schema") or ""), schemas,
-                     label=Path(path).name, error=error, way=way)
+                     label=Path(path).name, error=error, way=way,
+                     former=former)
         yield ds, attrs
 
 
+def _not_netcdf(exc: OSError) -> bool:
+    """Whether ``exc``, raised opening a file, is the NetCDF library's own
+    finding of what the file holds -- *Unknown file format*, an HDF error
+    of a file cut short: its status, a negative number (netCDF-C's
+    ``nc_strerror`` codes), where the system's own errors -- a file not
+    there, not readable -- carry their positive ``errno``."""
+    return isinstance(exc.errno, int) and exc.errno < 0
+
+
 def read_file(path, *, schemas: Sequence[str], error=SchemaMismatch,
-              way: str = "", records: Sequence[str] = ()
-              ) -> Dict[str, Any]:
-    """A DATA FILE READ BACK WHOLE (:func:`checked`): ``{"attrs": the
+              way: str = "", former: Sequence[str] = (),
+              records: Sequence[str] = ()) -> Dict[str, Any]:
+    """A DATA FILE READ BACK WHOLE (:func:`checked`, its ``schemas``,
+    ``error``, ``way`` and ``former``): ``{"attrs": the
     root's, "groups": {path: {"attrs", "variables"}}}`` -- every group by
     its path (:func:`groups`), the root's under ``""``, each variable as
     :func:`read_variables` hands it (records decoded, flags as stored), and
@@ -824,7 +865,8 @@ def read_file(path, *, schemas: Sequence[str], error=SchemaMismatch,
 
     def decoded(at: Dict[str, Any]) -> Dict[str, Any]:
         return unjson_attrs(at, held)
-    with checked(path, schemas=schemas, error=error, way=way) as (ds, attrs):
+    with checked(path, schemas=schemas, error=error, way=way,
+                 former=former) as (ds, attrs):
         out = {}
         for where, g in groups(ds):
             out[where] = {"attrs": decoded({k: g.getncattr(k)
@@ -1291,7 +1333,7 @@ def exported(files: Mapping[str, bytes], fmt: str, *, stem: str,
 __all__ = ["Var", "Axis", "AXES", "CONVENTIONS", "ROOT_FACTS",
            "check_axes", "check_said", "state", "ATOM_AXIS", "FLAG_FILL", "NC_LOCK", "as_tables", "empty",
            "read_atom_index_map", "size_of", "flag", "unflag", "number_attr",
-           "reading", "OpenedTwice",
+           "reading", "opened", "OpenedTwice",
            "unnumber_attr", "json_attr", "unjson_attr", "write_group",
            "in_memory",
            "as_bytes", "read_variables", "EXPORT_FORMATS", "ExportError",

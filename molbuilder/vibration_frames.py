@@ -1,21 +1,38 @@
-"""A VIBRATION'S FRAME SETS, ON THE HOST -- a run's folder read as its
-vibration, the one writer and reader of a frame set, the rows it is written
-in and what each means, and the weights a set's rows give for a state
-(`engines/vibration-frames.md` § 1, § 4, § 5, § 5.1, § 6, § 7).
+"""A VIBRATION'S FRAME SETS, ON THE HOST -- a folder of a vibration calculation
+read as the run it names and as that run's vibration, the one writer and
+reader of a frame set, the rows it is written in and what each means, and the
+weights a set's rows give for a state (`engines/vibration-frames.md` § 1,
+§ 4, § 5, § 5.1, § 6, § 7).
 
-MODULE  vibration_frames (L2, the host's; it imports `vibration`, the
-        generic tools (`oscillator`, `oscillator_state`, `distribution`),
-        the structure and its codec, its sidecar's path (`sidecars.molstruct`),
-        `frameset`, the units table (`units`), the result's reader
-        (`sidecars.spectra`) and its
-        files' roles (`runfiles`), the one refusal of an unknown key
-        (`persist`), and for a run's folder the
-        run door
-        (`runs`, `projects`, `jobset.rung`, `identity`) and the SIESTA calls'
-        names (`siesta.vibration_phases`) -- never transport)
-ROLE    a vibration from either of its forms (:func:`vibration_of`), the
-        result file either form names (:func:`result_file_of`) and a
-        run's folder read as its vibration (:func:`vibration_of_run`, § 1);
+MODULE  vibration_frames (L2, the host's; no floor of `execution/
+        architecture.md` § 2.1 -- its callers are the surfaces, `postprocess`
+        and the export (floor 6), and its imports point down alone: the
+        mechanics (`vibration`; the generic tools `oscillator`,
+        `oscillator_state`, `distribution`; the result's own
+        `spectra.derived`, `spectra.normal_modes`), the structure, its pair
+        and its codec (`structure`, `structure_pair`,
+        `workingcopy_structure`, `sidecars.molstruct`), `frameset`, the
+        units table (`units`), the result's reader (`sidecars.spectra`) and
+        its files' roles (`runfiles`), the one refusal of an unknown key
+        (`persist`), and for the run a folder names the run door (`runs`,
+        floor 2), the layout's doors (`identity`, `jobset.naming`,
+        `jobset.rung`, `jobset.materialize`, `jobset.ledger`'s spelling of
+        a folder, `jobset.errors`), the one door for a run's state
+        (`jobset.continuation`, `calculation`, `parse.dirs.job`), the
+        kinds' words (`kind_table`), the displacement sweep's one rule
+        (`spectra.displacement_sweep`), the projects tree (`projects`) and
+        the SIESTA calls' names (`siesta.vibration_phases`) -- never
+        transport)
+ROLE    the result a path names and which run was read
+        (:func:`result_file_of` -> :class:`NamedResult`, § 1: a folder of a
+        vibration calculation read as the run it names -- the one rule the
+        vibration doors and the export ask), each read after it holding
+        the which-run sentence first in what it refuses
+        (:meth:`NamedResult.refusals_name_the_run`), a displacement sweep's
+        folder refused (:class:`SeveralResultsRefused`), and the sentence of
+        a run that holds no result (:func:`no_result_words`); a vibration
+        from either of its forms (:func:`vibration_of`) and a folder read
+        as its run's vibration (:func:`vibration_of_run`, § 1);
         the one frame-set writer and its reader (:func:`write_frame_set`,
         :func:`read_frame_set`, § 5) and a mode's outermost move by its
         number (:func:`outermost_move_of`, § 4); the doors' set -- the command line's
@@ -34,8 +51,14 @@ USED-BY the command line (`molbuilder frameset from-mode`:
         :func:`frameset_from_mode`), the post-processing
         layer (`postprocess.vibration`, `write_frame_set`,
         `read_frame_set`, `outermost_move`, `weights_for_set`,
-        `reaveraged`, and `raman_view` and `infrared_view` the result file
-        a path names)
+        `reaveraged`, and `raman_view` and `infrared_view` the result a
+        path names), the export (`spectra.export`: the result a path
+        names, its reads held by the which-run sentence, a sweep's folder
+        refused in its own way on), the displacement sweep's record
+        (`spectra.displacement_sweep.collect_sweep`: a run that holds no
+        result, :func:`no_result_words`), and the tool that carries the
+        example runs (`tools/make_example_runs.py`: the run a
+        calculation's folder names)
 
 **The vocabulary is the maker's, never the calculation's** (the user,
 2026-10-18: "how to interpret and present the data is entirely result tab or
@@ -50,12 +73,15 @@ row it reads; the writer refuses by name what it is asked to write against
 from __future__ import annotations
 
 import os
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from .frameset import WEIGHT_ROW, finite_number
-from .runfiles import ROLE_SPECTRA, ROLE_SPECTRA_DATA
+from .frameset import FEWEST_FRAMES, TWO_FRAMES_OR_MORE, WEIGHT_ROW
+from .runfiles import ROLE_SPECTRA
+from .sidecars.spectra import RESULT_FORMS
+from .units import finite_number, whole_number
 from .vibration import DEFAULT_NODES, OFFERED_NODES
 
 #: Each atom's mass, the value channel a vibration's set weights its
@@ -286,11 +312,6 @@ class FrameSetError(ValueError):
     (§ 1, § 5)."""
 
 
-#: THE RESULT FILE'S TWO NAMES (`runfiles.WRITTEN`), the second form a
-#: vibration is read from.
-_RESULT_FORMS = (f"<label>{ROLE_SPECTRA}, or its data file "
-                 f"<label>{ROLE_SPECTRA_DATA}")
-
 #: WHAT A SET WITH NO RECORD OF ITS RELAXATION CANNOT BE -- a transport
 #: calculation's citation, which takes its settings from that record (§ 1,
 #: `engines/transport.md` § 3.1) -- said by each sentence that says why a set
@@ -300,21 +321,26 @@ TRANSPORT_CANNOT_CITE = ("a transport calculation, which takes its settings "
 
 #: THE TWO FORMS a vibration is read from (§ 1), said by every refusal of a
 #: path that is neither where both are taken (:func:`vibration_of`); the run
-#: door, which takes the run's folder alone, names that one.
-TWO_FORMS = (f"a vibration is read from its run's folder (…/01_freq/run-0) "
-             f"or its result file ({_RESULT_FORMS})")
+#: door, which takes a folder of its calculation alone, names that one.
+#: The result file's two names are the result's reader's
+#: (`sidecars.spectra.RESULT_FORMS`).
+TWO_FORMS = (f"a vibration is read from a folder of its calculation -- its "
+             f"run's (…/01_freq/run-0), its stage's or its own -- or its "
+             f"result file ({RESULT_FORMS})")
 
 
 def vibration_of(path):
     """A VIBRATION FROM EITHER OF ITS TWO FORMS (§ 1) -- the one door that
-    tells them apart, which `postprocess.vibration` hands on: a run's folder
-    through the run door (:func:`vibration_of_run`), a result file -- either
-    of its two (`sidecars.spectra.result_role_of`) -- through the result's
+    tells them apart, which `postprocess.vibration` hands on: a folder of
+    its calculation through the run door (:func:`vibration_of_run`), read as
+    the run it names (:func:`result_file_of`), a result file -- either of
+    its two (`sidecars.spectra.result_role_of`) -- through the result's
     reader, ``result_sha256`` the JSON's either way, ``read_path`` the path
-    as given.  A path that is neither is refused naming both
+    as given, ``said`` which run was read where the folder was not that
+    run's own.  A path that is neither is refused naming both
     (:data:`TWO_FORMS`): not there (`SpectraJsonNotFoundError`, a
     `FileNotFoundError`), a file of another name (`SpectraJsonError`), a
-    folder that holds no run's result (:class:`FrameSetError`)."""
+    folder that names no run's result (:class:`FrameSetError`)."""
     from .sidecars.spectra import read_vibration_result, result_sha256_of
     if Path(os.fspath(path)).is_dir():
         return _vibration_of_run(path, both_forms=True)
@@ -323,15 +349,77 @@ def vibration_of(path):
         read_path=os.fspath(path), result_sha256=result_sha256_of(path))
 
 
-def result_file_of(path) -> Path:
-    """THE RESULT FILE A PATH NAMES, in either of a vibration's two forms
-    (§ 1) -- the one rule that tells them apart, which :func:`vibration_of`
-    and the views' doors (`postprocess.raman_view`,
-    `postprocess.infrared_view`) ask: a run's
-    folder, the result its finish wrote there (:func:`_result_in_folder`);
+@dataclass(frozen=True)
+class NamedResult:
+    """THE VIBRATION RESULT A PATH NAMES (:func:`result_file_of`, § 1):
+    ``path`` the result file; ``run`` the run's folder it lies in -- a
+    run's own folder, or a run of points' root -- where a folder was named,
+    ``None`` for a result file named, read alone; ``said`` which run was
+    read, one sentence, where the folder named is not that run's own (a
+    call's or a point's folder in it, its stage's, its calculation's), else
+    nothing (the user, 2026-12-02: *"it has to be explicit. I don't like
+    implicit operations"*)."""
+    path: Path
+    run: Optional[Path] = None
+    said: Tuple[str, ...] = ()
+
+    @contextmanager
+    def refusals_name_the_run(self):
+        """EVERY REFUSAL AFTER THE RESOLUTION SAYS WHICH RUN WAS READ, first
+        (§ 1; the user, 2026-12-02: a refusal after a folder's resolution
+        names the run too) -- around every read of the run a folder named:
+        what a reader refuses inside it, words first (any refusal whose
+        first argument is its text), is raised on as the very same refusal
+        -- its type, its marks and its trace kept -- its words led by
+        :attr:`said`'s sentence, *read CO2/01_freq/run-1, the stage's newest
+        run: CO2.spectra.json cites CO2.optical.nc, which is not beside
+        it*, so the person looks in the run that was read.  Nothing is
+        added where the run's own folder or a result file was named (no
+        sentence), nor twice where two of these hold one read.  Asked by
+        the vibration's run door (:func:`vibration_of_run`), the frame-set
+        doors (:func:`frameset_from_mode`), the views
+        (`postprocess.raman_view`, `postprocess.infrared_view`) and the
+        export (`spectra.export`)."""
+        try:
+            yield self
+        except Exception as exc:
+            words = exc.args[0] if exc.args else None
+            if (self.said and isinstance(words, str)
+                    and not words.startswith(self.said[0])):
+                exc.args = (f"{self.said[0]}: {words}", *exc.args[1:])
+            raise
+
+
+class SeveralResultsRefused(FrameSetError):
+    """A FOLDER THAT NAMES SEVERAL RESULTS, NOT ONE RUN'S (§ 1): a
+    displacement sweep's calculation folder, or one of its own outside its
+    stages -- its several stages each holding a result
+    (`engines/vibration.md` § 5.9).  ``fact`` says so without a way on,
+    for a door whose way on is its own (the export's, `spectra.export`);
+    the message adds the vibration doors' -- name one stage's folder or a
+    run's."""
+
+    def __init__(self, message: str, *, fact: str):
+        super().__init__(message)
+        self.fact = fact
+
+
+def result_file_of(path) -> NamedResult:
+    """THE RESULT FILE A PATH NAMES, and which run was read (§ 1) -- the one
+    rule, which :func:`vibration_of`, the run door (:func:`vibration_of_run`),
+    the views' doors (`postprocess.raman_view`, `postprocess.infrared_view`)
+    and the export (`spectra.export.result_path`) ask: a folder of a
+    vibration calculation, the result of the run it names
+    (:func:`_result_in_folder`) -- a folder inside a run, that run; a
+    stage's folder, the stage's newest run; the calculation's folder, its
+    one stage's newest run -- the run said where it is not the folder named;
     a result file -- either of its two (`sidecars.spectra.result_role_of`)
     -- itself.  A path that is neither is refused naming both
-    (:data:`TWO_FORMS`), as :func:`vibration_of` says."""
+    (:data:`TWO_FORMS`), as :func:`vibration_of` says; what a folder is
+    refused for, :func:`_result_in_folder` says.  The export, handed any
+    file of a calculation, asks this of the folder the file lies in
+    (`model/datafiles.md` § 5a, ``asked_at``); the vibration doors ask it of
+    the path as given."""
     from .sidecars.spectra import (SpectraJsonError, SpectraJsonNotFoundError,
                                    result_role_of)
     where = Path(os.fspath(path))
@@ -343,43 +431,54 @@ def result_file_of(path) -> Path:
     if result_role_of(where) is None:
         raise SpectraJsonError(f"{where.name}: not a vibration result -- "
                                f"{TWO_FORMS}")
-    return where
+    return NamedResult(path=where)
 
 
 def vibration_of_run(run_folder):
-    """A RUN'S FOLDER, READ AS ITS VIBRATION (§ 1) -- the one door from a
-    vibration run's folder to its `vibration.Vibration`: its result read
-    through the result's reader, with what only the run knows -- ``run``
-    the folder, ``result_sha256`` the result JSON's, and frame 0's
+    """A FOLDER OF A VIBRATION CALCULATION, READ AS ITS RUN'S VIBRATION
+    (§ 1) -- the one door from a run's folder to its `vibration.Vibration`,
+    any other folder of the calculation read as the run it names
+    (:func:`result_file_of`): its result read through the result's reader,
+    with what only the run knows -- ``run`` the run's folder,
+    ``result_sha256`` the result JSON's, and frame 0's
     ``relaxation_calculation``, the record of the relaxation its geometry
     came from (:func:`_relaxation_record`), or ``relaxation_said``, why
-    there is none.  ``read_path`` the folder, as given.
+    there is none; ``said`` which run was read, where the folder named is
+    not its own.  ``read_path`` the folder, as given.
 
-    Refused by name (:class:`FrameSetError`), naming the run's folder, the
-    one form it reads -- the command line and the page ask it: no run of
-    ours -- or a calculation whose description does not read, in its
-    reader's words -- no result in it, and what the result's reader refuses
-    (a result of an older schema among it)."""
+    Refused by name (:class:`FrameSetError`), the way on naming the run's
+    folder, the one form it reads -- the command line and the page ask it:
+    what :func:`_result_in_folder` refuses, and what the result's reader
+    refuses (a result of an older schema among it)."""
     return _vibration_of_run(run_folder, both_forms=False)
 
 
 def _vibration_of_run(run_folder, *, both_forms: bool):
     """:func:`vibration_of_run`, its refusals' way on naming the run's
     folder alone or, where the door asking takes both (:func:`vibration_of`),
-    the two forms."""
+    the two forms; each refusal after the resolution saying which run was
+    read first (:meth:`NamedResult.refusals_name_the_run`)."""
+    named = _result_in_folder(run_folder, both_forms=both_forms)
+    with named.refusals_name_the_run():
+        return _vibration_of_named(named, run_folder)
+
+
+def _vibration_of_named(named: NamedResult, run_folder):
+    """The run's vibration, from the result ``named`` -- a folder's
+    (:func:`_result_in_folder`), ``run_folder`` the folder as given -- with
+    what only the run knows (:func:`vibration_of_run`)."""
     from .runs import run_of
     from .sidecars.spectra import (SpectraJsonError, parse_spectra_json,
                                    result_sha256_of)
     from .siesta.vibration_phases import force_constants_call
-    folder = Path(os.fspath(run_folder))
-    result = _result_in_folder(run_folder, both_forms=both_forms)
-    # THE RUN WHOSE DECK MEASURED THE FORCE CONSTANTS: the folder named --
+    folder, result = named.run, named.path
+    # THE RUN WHOSE DECK MEASURED THE FORCE CONSTANTS: the run's folder --
     # PySCF's one run -- or, a run of points' root, its force-constant call
     # (`vibration_phases.force_constants_call`).
     run = run_of(folder) or run_of(force_constants_call(folder))
     if run is None:
         raise FrameSetError(
-            f"{run_folder}: holds {result.name} but no run that measured it")
+            f"{folder}: holds {result.name} but no run that measured it")
     try:
         res = parse_spectra_json(result)
     except SpectraJsonError as exc:
@@ -392,41 +491,184 @@ def _vibration_of_run(run_folder, *, both_forms: bool):
         raise FrameSetError(f"{result.name}: {exc}") from exc
     calculation, why = _relaxation_record(run, res)
     return replace(v, run=folder, relaxation_calculation=calculation,
-                   relaxation_said=why)
+                   relaxation_said=why, said=named.said)
 
 
-def _result_in_folder(run_folder, *, both_forms: bool) -> Path:
-    """THE RESULT a vibration run's finish wrote in its folder, through the one door for a result on the label
-    (`runs.on_label_at`): a run's own folder, or a run of points' root
-    (`engines/vibration.md` § 5.11, part 2).  Refused (:class:`FrameSetError`)
-    where the folder is no run of ours, or its calculation's description
-    does not read, or no result is there yet -- the way on naming the run's
-    folder alone or, ``both_forms``, the two forms."""
+def _run_words(calculation: Path, folder: Path) -> str:
+    """A folder of a calculation as a sentence names it: the calculation's
+    folder's name and the path below it as the ledger and `prep` spell it
+    (`jobset.ledger.rel_to`) -- ``CO2/01_freq/run-0``."""
+    from .jobset.ledger import rel_to
+    return (Path(calculation.name) / rel_to(calculation, folder)).as_posix()
+
+
+def _result_in_folder(folder, *, both_forms: bool) -> NamedResult:
+    """THE RESULT OF THE RUN A FOLDER OF A VIBRATION CALCULATION NAMES (§ 1;
+    the user, 2026-12-02: *read that run, and say which*) -- the export's
+    one rule (`engines/vibration.md` § 5.11, part 10, *the run the path
+    names*): a folder inside a run -- its own, a call's or a point's --
+    that run (`calcdirs.where`'s ``run_folder``); a stage's folder or one
+    inside it outside its runs, the stage's newest run; the calculation's
+    folder, or one of its own, its one stage's newest run
+    (`materialize.newest_on_label`) -- each run's result through the one
+    door for a result on the label (`runs.on_label_at`: a run's own folder,
+    or a run of points' root, `engines/vibration.md` § 5.11, part 2).
+    ``said``, which run was read, where it is not the folder named.
+
+    Refused (:class:`FrameSetError`): a file, or nothing there -- the run
+    door reads a folder, the way on naming the folder of the run a file
+    lies in; a folder no run of ours lies in, or whose calculation's
+    description or own record does not read -- the way on naming the run's
+    folder alone or, ``both_forms``, the two forms; a calculation of
+    another kind; a displacement sweep's own folder, its several stages
+    each holding a result (:class:`SeveralResultsRefused`, by the sweep's
+    one rule, `displacement_sweep.why_no_sweep`); a folder of a stage the
+    description no longer holds, outside its runs; a stage with no run
+    yet; a run that holds no result, named, with its state as the one door
+    for a run's state reads it (`continuation.stage_run_state`,
+    :func:`no_result_words`)."""
+    from .identity import stage_name
+    from .jobset.errors import PrepError
+    from .jobset.materialize import newest_on_label
+    from .jobset.naming import stage_home
+    from .kind_table import kind
     from .runs import on_label_at, place_of
-    folder = Path(os.fspath(run_folder))
-    place = place_of(folder)
+    given = Path(os.fspath(folder))
+    if not given.is_dir():
+        # THE RUN DOOR READS A FOLDER: a file is named by the folder of the
+        # run it lies in, said where there is one.
+        lies_in = (place_of(given.parent).where.run_folder
+                   if given.exists() else None)
+        raise FrameSetError(
+            (f"no folder at {folder}" if not given.exists() else
+             f"{folder} is a file, not a folder")
+            + (f": name the folder of the run it lies in, {lies_in}"
+               if lies_in is not None else
+               ": name the folder of the vibration run whose modes are read "
+               "(…/01_freq/run-0)"))
+    place = place_of(given)
     if not place.ours or place.problem:
         # WHY IT IS NO RUN, in the run door's words: a calculation whose
         # description does not read says so, naming its way out -- and so
         # does a folder whose own record does not read (`runs.place_of`).
         raise FrameSetError(
-            f"{run_folder}: no run can be read here -- {place.problem}"
+            f"{folder}: no run can be read here -- {place.problem}"
             if place.problem else
-            f"{run_folder}: no run of ours -- "
+            f"{folder}: no run of ours -- "
             + (TWO_FORMS if both_forms else
                "name the folder of the vibration run whose modes are read "
                "(…/01_freq/run-0)"))
-    # THE RESULT, through the one door for a result on the label
-    # (`runs.on_label_at`): a run's own folder, or a run of points' root,
-    # where its finish writes it (`engines/vibration.md` § 5.11, part 2).
-    result = on_label_at(folder, ROLE_SPECTRA)
+    at, task = place.where, place.task
+    calculation = Path(at.root).resolve()
+    if task.calculation != "vibration":
+        raise FrameSetError(f"{calculation.name} is "
+                            f"{kind(task.calculation).with_article}, not "
+                            f"{kind('vibration').with_article}")
+    here = given.resolve()
+    if at.run_folder is not None:
+        # A FOLDER INSIDE A RUN names that run -- its own, a call's, a
+        # point's.
+        run = Path(at.run_folder).resolve()
+        result = on_label_at(run, ROLE_SPECTRA)
+        why = None if here == run else (
+            f"the run {_run_words(calculation, here)} lies in")
+        stage = stage_name(at.stage)
+    else:
+        if at.stage is not None:
+            stage = stage_name(at.stage)
+        else:
+            # THE CALCULATION'S FOLDER, or one of its own: its one stage --
+            # a displacement sweep, by the sweep's one rule, names several
+            # results (`engines/vibration.md` § 5.9).
+            from .spectra.displacement_sweep import sweep_stages, why_no_sweep
+            stages = sweep_stages(task)
+            if why_no_sweep(task) is None:
+                fact = (f"{calculation.name} sweeps the displacement over "
+                        f"{len(stages)} stages, each holding its own result")
+                raise SeveralResultsRefused(
+                    f"{fact} -- name one: a stage's folder (its newest run is "
+                    f"read) or a run's", fact=fact)
+            stage = stages[0]
+        try:
+            home = stage_home(calculation, task, stage).dir
+        except PrepError:
+            # A STAGE THE DESCRIPTION NO LONGER HOLDS has no newest run to
+            # read by the description: its runs are named one by one.
+            raise FrameSetError(
+                f"{_run_words(calculation, here)} is a folder of the stage "
+                f"{stage}, which {calculation.name}'s description no longer "
+                f"holds -- name the folder of a run in it") from None
+        run, result = newest_on_label(home, ROLE_SPECTRA)
+        if run is None:
+            raise FrameSetError(f"{_run_words(calculation, home)} has no run "
+                                f"yet: there is no result to read")
+        run = Path(run).resolve()
+        why = ("the stage's newest run" if here == Path(home).resolve()
+               else f"the newest run of the stage "
+                    f"{_run_words(calculation, here)} lies in"
+               if at.stage is not None
+               else f"the newest run of {calculation.name}'s one stage")
     if result is None:
-        raise FrameSetError(
-            f"{run_folder}: no vibration result here "
-            f"({place.task.label}{ROLE_SPECTRA}) -- a vibration run's "
-            f"folder holds it once its finish has written it"
-            + (f"; {TWO_FORMS}" if both_forms else ""))
-    return result
+        raise FrameSetError(_no_result_at(calculation, task.label, run,
+                                          *_state_of(calculation, stage,
+                                                     run)))
+    return NamedResult(
+        path=result, run=run,
+        said=() if why is None else (
+            f"read {_run_words(calculation, run)}, {why}",))
+
+
+def _state_of(calculation: Path, stage: str, run: Path
+              ) -> Tuple[Optional[str], str]:
+    """``(state, detail)`` of the run ``run`` of ``stage``, through the one
+    door for a run's state (`continuation.stage_run_state`), the
+    calculation opened for it alone -- or ``(None, why)`` where it cannot
+    be read: a calculation that does not open, a stage its description no
+    longer holds."""
+    from .calculation import open as open_calculation
+    from .jobset.continuation import stage_run_state
+    from .jobset.errors import PrepError
+    try:
+        return stage_run_state(open_calculation(calculation), stage, run)
+    except (ValueError, OSError, PrepError) as exc:
+        return None, str(exc)
+
+
+def no_result_words(calc, run: Path, state: Optional[str],
+                    detail: str) -> str:
+    """WHY A RUN HOLDS NO RESULT, NAMED, in its state's words -- ``calc``
+    the calculation as its verb opened it, ``run`` the run's folder,
+    ``state`` and ``detail`` what the one door for a run's state answered
+    its caller (`continuation.stage_run_state`: a run of points by its
+    points), never read again here: a run that has not ended, its finish
+    writes it; one that ended, it ended without one, its session log says
+    why; any other -- ``unreadable``, or ``None`` where the caller could
+    read none, ``detail`` then saying why -- its state cannot be read.
+    The run named one way, the calculation's name and the path below it
+    (:func:`_run_words`).  Asked by the run door (:func:`_result_in_folder`)
+    and the displacement sweep's record (`displacement_sweep.collect_sweep`,
+    `engines/vibration.md` § 5.9)."""
+    return _no_result_at(Path(calc.base), calc.task.label, run, state, detail)
+
+
+def _no_result_at(calculation: Path, label: str, run: Path,
+                  state: Optional[str], detail: str) -> str:
+    """:func:`no_result_words` of the calculation at ``calculation``, its
+    label ``label`` -- the one sentence, for the run door, which may hold
+    no opened calculation."""
+    from .parse.dirs.job import FINAL_STATES, NOT_ENDED_STATES
+    from .runfiles import compose
+    run_named, result = (_run_words(calculation, run),
+                         compose(label, ROLE_SPECTRA))
+    if state in NOT_ENDED_STATES:
+        return (f"{run_named} holds no vibration result yet ({result}): its "
+                f"state is {state} ({detail}) -- its finish writes it")
+    if state in FINAL_STATES:
+        return (f"{run_named} holds no vibration result ({result}): its state "
+                f"is {state} ({detail}) -- it ended without one; the run's "
+                f"session log says why")
+    return (f"{run_named} holds no vibration result ({result}), and its "
+            f"state cannot be read: {detail}")
 
 
 def _relaxation_record(run, res) -> Tuple[Optional[Dict[str, Any]], str]:
@@ -493,21 +735,6 @@ class Written:
     n_frames: int
     said: Tuple[str, ...] = ()
 
-
-#: THE WRITER'S OWN ROWS, which a person's rows may not name (§ 5): each
-#: frame's weight and its measured moves; the set's provenance.
-_WRITERS_FRAME_ROWS = (WEIGHT_ROW, "displacement_ang",
-                       "max_atom_displacement_ang")
-_WRITERS_ROWS = ("vibration_run", "vibration_result_sha256", "mass_source",
-                 "frequency_scale")
-
-
-def _nodes_of(frames) -> int:
-    """The nodes ``m`` of a mode's own rule, from the degree it averages
-    exactly, ``2m - 1`` (§ 4; the rule `vibration.ModeDistribution.frames` states) --
-    the toolkit's turning of a degree into nodes, :func:`_degree_of` the
-    reverse."""
-    return int((frames.exact_to_degree + 1) // 2)
 
 
 def _keeps_background(motion) -> bool:
@@ -600,7 +827,9 @@ def _row(row: Row, value: Any) -> Dict[str, Any]:
 def _measured(positions, f: int) -> Dict[str, float]:
     """Frame ``f``'s measured moves from frame 0, from the coordinates alone
     (§ 5.1): its plain displacement over every atom and its largest single
-    atom's (`vibration._largest_of_geometries`, the one rule)."""
+    atom's (`vibration._largest_of_geometries`, the one rule) -- the
+    writer's own frame rows beside the weight, by these keys
+    (:func:`_writers_own`)."""
     import numpy as np
     from .vibration import _largest_of_geometries
     p = np.asarray(positions, dtype=float)
@@ -608,6 +837,32 @@ def _measured(positions, f: int) -> Dict[str, float]:
     return {"displacement_ang": float(np.sqrt(np.sum(moves ** 2))),
             "max_atom_displacement_ang": float(
                 _largest_of_geometries(p[[0, f]], ())[0][1])}
+
+
+def _provenance_of(v) -> Dict[str, Any]:
+    """WHERE A SET'S MODES CAME FROM (§ 5, § 5.1), the writer's own
+    structure rows by these keys (:func:`_writers_own`): the vibration run's
+    folder in the projects tree, its result JSON's sha256 (§ 1), the
+    vibration's masses in its own words (`Vibration.mass_source`: the
+    standard atomic weights, or each atom `with_masses` set), and the factor
+    its frequencies were scaled by where they were -- ``None`` where it
+    states none."""
+    from .projects import address
+    return {"vibration_run": None if v.run is None else address(v.run),
+            "vibration_result_sha256": v.result_sha256,
+            "mass_source": v.mass_source,
+            "frequency_scale": (None if float(v.frequency_scale) == 1.0
+                                else float(v.frequency_scale))}
+
+
+def _writers_own(v, positions) -> List[str]:
+    """THE ROWS THE WRITER WRITES ITSELF, which a person's row may not name
+    wherever it is given (§ 5): each frame's weight and measured moves
+    (:func:`_measured`'s keys) and the set's provenance
+    (:func:`_provenance_of`'s keys) -- read off the two builders, so a row
+    one of them gains is refused by name with it."""
+    return [WEIGHT_ROW, *_measured(positions, 0), *_provenance_of(v)]
+
 
 
 def _checked_target(path) -> Path:
@@ -646,6 +901,12 @@ _GIVE_ITS_VIBRATION = (
     "a set read back without its vibration is written again once its "
     "vibration is given: read_frame_set(path, vibration=v)")
 
+#: WHAT A PERSON'S WEIGHTS ARE, said after what is wrong with the ones
+#: given -- a weight that is no number, or a sum off 1 (§ 5).
+_A_PERSONS_WEIGHTS = (
+    "the weights given are each frame's share of the average -- one finite "
+    "number per frame, summing to 1 (model/structure.md 2.2f)")
+
 
 def write_frame_set(path, frames=None, weights=None, *, vibration=None,
                     rows=(), frame_rows=(), frame0_rows=None) -> Written:
@@ -678,21 +939,25 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
     distribution of a person's own class), a person's set read back (a
     :class:`FrameSet`, written
     again as a person's frames), a person's frames without their weights or
-    vibration, or with as many weights or frame rows as frames not, a
-    person's row -- in ``rows``, ``frame_rows`` or ``frame0_rows`` -- that
-    is no mapping or is named like one of the writer's own, weights that
-    break the rule -- one not a finite number, a sum off 1 (`frameset`,
-    `model/structure.md` § 2.2f) -- a set of one frame, a recipe's frames
+    vibration, frames not ``(frames, atoms, 3)`` over the vibration's atoms,
+    or with as many weights or frame rows as frames not, a person's row --
+    in ``rows``, ``frame_rows`` or ``frame0_rows`` -- that is no mapping or
+    is named like one of the writer's own (:func:`_writers_own`), a
+    person's weight that is no finite number (`units.finite_number`, § 9.1,
+    *Four facts*: a truth value, a text, NaN or an infinity none), named
+    before anything is built, weights summing off 1 (`frameset`,
+    `model/structure.md` § 2.2f), a set of one frame, a recipe's frames
     given what it brings.
-    Said, never refused: a person's frames moving a held atom, a set with no record of the relaxation its geometry came
-    from, a person's set stating no ``assumptions`` row, a person's frame
-    row absent at a prepended frame 0."""
+    Said, never refused: a person's frames moving a held atom, a set with
+    no record of the relaxation its geometry came from, a person's set
+    stating no ``assumptions`` row, a person's frame row absent at a
+    prepended frame 0, ``frame0_rows`` given where the first frame is frame
+    0 itself."""
     import numpy as np
     from .frameset import read
-    from .projects import address
     from .structure import (SAME_PLACE_ANG, AtomChannel, atom_words,
                             farthest_apart, frame_words)
-    from .distribution import Gaussian
+    from .distribution import Gaussian, rule_nodes
     from .vibration import Frames, Snapshots, Vibration
     from .workingcopy_structure import StructureCodec
 
@@ -746,7 +1011,7 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
                 "sampling_rule": (_RULE_GAUSS_HERMITE
                                   if isinstance(d.distribution.base, Gaussian)
                                   else _RULE_GAUSS),
-                "sampling_nodes": _nodes_of(frames),
+                "sampling_nodes": rule_nodes(int(frames.exact_to_degree)),
                 "quantum": (None if st is None
                             else 0 if st.is_classical else 1),
                 "mode_index_1based": int(mode.index_1based),
@@ -763,7 +1028,8 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
                 "mean_quanta": (None if d.mean_quanta is None
                                 else float(d.mean_quanta)),
                 "spread_amu12_ang": sigma,
-                "max_displacement_ang": d.outermost_move(_nodes_of(frames))})
+                "max_displacement_ang": d.outermost_move(
+                    rule_nodes(int(frames.exact_to_degree)))})
         else:
             snaps = frames
             motion = snaps.motion
@@ -790,8 +1056,12 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
                 "samples": int(snaps.samples),
                 "seed": int(snaps.seed),
                 "start": int(snaps.start),
-                "rng": f"numpy PCG64, SeedSequence([seed, mode, 0]), "
-                       f"numpy {np.__version__}",
+                # THE GENERATOR THAT DREW THE FRAMES: a set read back keeps
+                # the row it was written with, never this process's numpy.
+                "rng": ((snaps.rows.value("rng") if snaps.rows is not None
+                         else None)
+                        or f"numpy PCG64, SeedSequence([seed, mode, 0]), "
+                           f"numpy {np.__version__}"),
                 "antithetic": 1 if snaps.antithetic else 0,
                 "modes": ("every real mode" if every_real
                           else ", ".join(str(k) for k in included)),
@@ -822,7 +1092,29 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
                 f"the frames are (frames, {len(v.masses_amu)}, 3) -- every "
                 f"frame the vibration's {len(v.masses_amu)} atoms; got shape "
                 f"{given_positions.shape}")
-        given_w = np.asarray(weights, dtype=float).reshape(-1)
+        # EACH WEIGHT A NUMBER BY THE ONE RULE (`units.finite_number`, § 9.1,
+        # *Four facts*): a truth value or a text is no weight of 1 or 0.5,
+        # NaN or an infinity none at all -- refused in the writer's words,
+        # naming the weight, before anything is built.
+        try:
+            cells = np.asarray(weights, dtype=object).reshape(-1)
+        except (TypeError, ValueError):
+            cells = None
+        if cells is None:
+            raise FrameSetError(f"the weights given are no list of numbers: "
+                                f"{_A_PERSONS_WEIGHTS}")
+        read_w = [finite_number(cell) for cell in cells]
+        unread = [k for k, w in enumerate(read_w) if w is None]
+        if unread:
+            # THE WEIGHT AS A PERSON READS IT: a number or a truth value in
+            # its own words (``nan``, ``True`` -- never numpy's
+            # ``np.float64(nan)``), a text in its quotes, so it reads as one.
+            cell = cells[unread[0]]
+            raise FrameSetError(
+                f"weight {unread[0] + 1} of those given is "
+                f"{repr(cell) if isinstance(cell, str) else cell}, no finite "
+                f"number: {_A_PERSONS_WEIGHTS}")
+        given_w = np.array(read_w, dtype=float)
         if len(given_w) != len(given_positions):
             raise FrameSetError(
                 f"{len(given_w)} weight(s) for {len(given_positions)} "
@@ -841,10 +1133,10 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
                 "(model/structure.md 2.2d), in rows, in each frame's "
                 "frame_rows and in frame0_rows")
         person_rows = [dict(r) for r in rows]
-        named = sorted(
-            ({r.get("name") for rs in [*person_frames, zero] for r in rs}
-             & set(_WRITERS_FRAME_ROWS))
-            | ({r.get("name") for r in person_rows} & set(_WRITERS_ROWS)))
+        own = _writers_own(v, given_positions)
+        named = [n for n in own if n in
+                 {r.get("name") for rs in [person_rows, *person_frames, zero]
+                  for r in rs}]
         if named:
             raise FrameSetError(
                 f"a row named {', '.join(named)} is the writer's own -- each "
@@ -859,6 +1151,15 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
         if farthest_apart(given_positions[0], relaxed)[1] <= SAME_PLACE_ANG:
             positions = np.concatenate([relaxed[None], given_positions[1:]])
             w = given_w
+            if zero:
+                # NO FRAME 0 IS PREPENDED, so the rows given for one have no
+                # frame to land on: said, never dropped unsaid.
+                said.append(
+                    f"frame0_rows are not written: the first frame given is "
+                    f"the relaxed geometry, frame 0 itself, so no frame 0 is "
+                    f"prepended -- its rows are the first frame's, in "
+                    f"frame_rows ({', '.join(str(r.get('name')) for r in zero)}"
+                    f" given)")
         else:
             positions = np.concatenate([relaxed[None], given_positions])
             w = np.concatenate([[0.0], given_w])
@@ -880,11 +1181,11 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
                 "\"assumptions\", \"value\": ...}]")
         per_frame = [{} for _ in positions]
 
-    if len(positions) < 2:
+    if len(positions) < FEWEST_FRAMES:
         raise FrameSetError(
-            "a frame set holds two frames or more (model/structure.md "
-            "2.2f): one frame is the relaxed geometry alone -- the "
-            "structure itself, which needs no set")
+            f"{TWO_FRAMES_OR_MORE} (model/structure.md 2.2f): one frame is "
+            f"the relaxed geometry alone -- the structure itself, which needs "
+            f"no set")
     base = v.structure
     if base is None:
         raise FrameSetError("the vibration states no structure to write the "
@@ -909,21 +1210,12 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
     written = read(built)
     if written is None or written.weights is None:
         raise FrameSetError(
-            f"{(written.warnings if written is not None else ('',))[0]}: the "
-            f"weights given are each frame's share of the average -- one "
-            f"finite number per frame, summing to 1 (model/structure.md "
-            f"2.2f)")
+            f"{(written.warnings if written is not None else ('',))[0]}: "
+            f"{_A_PERSONS_WEIGHTS}")
 
     # WHERE THE MODES CAME FROM, AND WHAT MADE THE FRAMES (§ 5, § 5.1), in
     # the vocabulary's order, after the person's own rows.
-    stated.update({
-        "vibration_run": None if v.run is None else address(v.run),
-        "vibration_result_sha256": v.result_sha256,
-        # WHICH MASSES, the vibration's own words (`Vibration.mass_source`):
-        # the standard atomic weights, or each atom `with_masses` set.
-        "mass_source": v.mass_source,
-        "frequency_scale": (None if float(v.frequency_scale) == 1.0
-                            else float(v.frequency_scale))})
+    stated.update(_provenance_of(v))
     try:
         for r in person_rows:
             built.set_customized(r.get("name"), r.get("value"),
@@ -999,7 +1291,18 @@ def outermost_move_of(v, mode, chain_or_distribution, *,
     `ModeDistribution.outermost_move`, three nodes where ``nodes`` is
     unsaid) -- ``None`` for an imaginary mode, which has no state; a mode the
     vibration does not hold, or what binding refuses, refused by name
-    (:class:`FrameSetError`)."""
+    (:class:`FrameSetError`).  The answer is a bare number, which cannot
+    say which run it read: a vibration read from a folder that is not its
+    run's own (one ``v.said`` names a run of -- a call's, its stage's, its
+    calculation's, § 1) is refused by name, naming the run's folder to give
+    (the user, 2026-12-02: "I don't like implicit operations")."""
+    if v.said:
+        # A FOLDER READ AS THE RUN IT NAMES: a number cannot say which.
+        raise FrameSetError(
+            f"{v.read_path} is not a run's own folder, and outermost_move "
+            f"answers a number, which cannot say which run it read -- name "
+            f"the run's folder, {v.run}, or its result file; "
+            f"vibration(path).said says which run a folder names")
     m = _mode_of(v, mode)
     if m.has_imag:
         return None
@@ -1025,10 +1328,17 @@ _ASK_THE_STATE = (
 #: spelled as options (``--temperature``, ``--quanta``, …).
 STATE_ASK_KEYS = ("temperature_k", "quanta", "mean_quanta")
 
-#: Each argument in the doors' words.
-_ARGUMENT_WORDS = {"temperature_k": "a temperature",
-                   "mean_quanta": "a mean number of quanta",
-                   "quanta": "a number of quanta"}
+#: EACH ARGUMENT IN THE DOORS' WORDS -- its noun (*a temperature* where two
+#: are named at once, *the temperature* where its value is refused, unless
+#: the caller names it otherwise: a page's box by its label) and what its
+#: value may be, which the refusal of a value says after the name.
+_ARGUMENT_WORDS = {
+    "temperature_k": ("temperature",
+                      "a number of kelvin, 0 or more -- the temperature the "
+                      "frames sample, the junction's or a pumped mode's "
+                      "effective one"),
+    "mean_quanta": ("mean number of quanta", "0 or more"),
+    "quanta": ("number of quanta", "a whole number, 0 or more")}
 
 
 class StateRefused(FrameSetError):
@@ -1039,34 +1349,47 @@ class StateRefused(FrameSetError):
 
 
 def _offered(nodes) -> int:
-    """``nodes`` when it is one of :data:`OFFERED_NODES`, refused by name
+    """``nodes`` when it is one of :data:`OFFERED_NODES` -- a whole number,
+    an integer of any type and never ``3.0`` or a truth value
+    (`units.whole_number`, the one rule of a count) -- refused by name
     otherwise (:class:`FrameSetError`)."""
-    if nodes not in OFFERED_NODES:
+    try:
+        whole = whole_number(nodes, "the frame count", 1)
+    except ValueError:
+        whole = None
+    if whole not in OFFERED_NODES:
         raise FrameSetError(
             f"the frame set is written at "
             f"{', '.join(str(n) for n in OFFERED_NODES[:-1])} or "
-            f"{OFFERED_NODES[-1]} nodes, not {nodes}")
-    return int(nodes)
+            f"{OFFERED_NODES[-1]} nodes, not {nodes!r}")
+    return whole
 
 
-def doors_chain(*, temperature_k=None, quanta=None, mean_quanta=None):
+def doors_chain(*, temperature_k=None, quanta=None, mean_quanta=None,
+                spell=None):
     """THE DOORS' CHOICE AS A CHAIN (§ 6: `frameset from-mode` and *Write
     frame set…* ask it every time) -- the one option given, made by the
     generic starts: a temperature ``states.thermal(temperature_k=T)``, a
     mean ``states.thermal(mean_quanta=n)``, a number of quanta
     ``states.level(n)``.  Asked before any run is read.  Refused by name
     (:class:`StateRefused`): none given, two at once, a value that is none
-    -- a temperature in the doors' words."""
+    -- a temperature in the doors' words; a value that is no number is the
+    generic starts' to refuse (`units.finite_number`, the one rule of
+    a number: a truth value or a text is none).  A refused value is named
+    as ``spell`` names its argument -- a page's box by its label
+    (`web/spectra.md` § 4.3) -- or, by default, by the doors' own noun for
+    it (*the temperature*), as the command line and a script are told."""
     from .oscillator_state import level, thermal
-    named = {k: v for k, v in zip(STATE_ASK_KEYS, (temperature_k, quanta,
-                                                   mean_quanta))
-             if v is not None}
+    # EACH ARGUMENT BY ITS KEY, in the keys' one order (:data:`STATE_ASK_KEYS`).
+    asked = {"temperature_k": temperature_k, "quanta": quanta,
+             "mean_quanta": mean_quanta}
+    named = {k: asked[k] for k in STATE_ASK_KEYS if asked[k] is not None}
     if not named:
         raise StateRefused(_ASK_THE_STATE)
     if len(named) > 1:
         raise StateRefused(
-            f"{' and '.join(_ARGUMENT_WORDS[k] for k in named)} name no "
-            f"one state -- {_ASK_THE_STATE}")
+            f"{' and '.join('a ' + _ARGUMENT_WORDS[k][0] for k in named)} "
+            f"name no one state -- {_ASK_THE_STATE}")
     (key, value), = named.items()
     try:
         if key == "temperature_k":
@@ -1075,25 +1398,21 @@ def doors_chain(*, temperature_k=None, quanta=None, mean_quanta=None):
             return thermal(mean_quanta=value)
         return level(value)
     except ValueError:
-        if key == "temperature_k":
-            raise StateRefused(
-                f"the temperature is the one the frames sample -- the "
-                f"junction's, or a pumped mode's effective one -- a number "
-                f"of kelvin, 0 or more; {value!r} is not one") from None
-        if key == "mean_quanta":
-            raise StateRefused(f"the mean number of quanta is 0 or more; "
-                               f"{value!r} is not one") from None
-        raise StateRefused(f"the number of quanta is a whole number, 0 or "
-                           f"more; {value!r} is not one") from None
+        noun, may_be = _ARGUMENT_WORDS[key]
+        raise StateRefused(
+            f"{'the ' + noun if spell is None else spell(key)} is {may_be}; "
+            f"{value!r} is not one") from None
 
 
-def read_state_ask(raw: Any):
+def read_state_ask(raw: Any, *, spell=None):
     """THE STATE A PAGE ASKS its readout at (`web/spectra.md` § 4.3, the
     load door's ``frameset_state``) -- ``{temperature_k?, quanta?,
     mean_quanta?}`` (:data:`STATE_ASK_KEYS`), made a chain by the doors'
     rule (:func:`doors_chain`).  Refused by name (:class:`StateRefused`):
     not that shape, a key it does not take -- with the key it is close to
-    (`persist.unknown_keys`) -- or a choice the doors do not take."""
+    (`persist.unknown_keys`) -- or a choice the doors do not take, its value
+    named as ``spell`` names the argument (the page: its box by its label),
+    else in the doors' own words."""
     from .persist import unknown_keys
     if not isinstance(raw, dict):
         raise StateRefused(f"frameset_state is {{{', '.join(STATE_ASK_KEYS)}"
@@ -1101,7 +1420,7 @@ def read_state_ask(raw: Any):
     said = unknown_keys(raw, STATE_ASK_KEYS)
     if said:
         raise StateRefused(f"frameset_state: {said}")
-    return doors_chain(**raw)
+    return doors_chain(**raw, spell=spell)
 
 
 def _bound_of(m, chain):
@@ -1156,12 +1475,14 @@ def readout(m, chain, node_counts=OFFERED_NODES) -> Optional[Dict[str, Any]]:
     (`web/spectra.md` § 4.3) -- the page's readout under the dialog, the
     load door's ``frameset`` block: ``{mean_quanta, spread_amu12_ang,
     spread_over_zero_point, outermost_move_ang: {"3": …, …},
-    straight_line_stretch: {"3": …, …}, state, holds, beyond_harmonic}``
-    for the mode bound to ``chain`` (:func:`doors_chain` makes it),
-    ``state`` its words, ``holds`` its quanta and spread in words
-    (:func:`_holds_words`), the outermost move and the bond check's line
-    (:func:`_straight_line_stretch`) for each frame count of
-    ``node_counts``; ``beyond_harmonic`` the words where its quanta put
+    outermost_words: {"3": …, …}, straight_line_stretch: {"3": …, …},
+    state, holds, beyond_harmonic}`` for the mode bound to ``chain``
+    (:func:`doors_chain` makes it), ``state`` its words, ``holds`` its
+    quanta and spread in words (:func:`_holds_words`), for each frame count
+    of ``node_counts`` the outermost move, its sentence -- the frames' own
+    (`vibration.Frames.outermost_words`), which the page shows as served --
+    and the bond check's line (:func:`_straight_line_stretch`);
+    ``beyond_harmonic`` the words where its quanta put
     more than :data:`HARMONIC_LIMIT_EV` into the mode, else ``None``.
     ``None`` for an imaginary mode, which has no state."""
     if m.has_imag:
@@ -1187,14 +1508,16 @@ def _readout_of(m, s, node_counts) -> Dict[str, Any]:
     write door binds once."""
     q_zp = float(m.zero_point_amplitude_amu12_ang)
     spread = float(s.spread_amu12_ang)
+    frames = {str(n): s.frames(n) for n in node_counts}
     return {
         "mean_quanta": None if s.mean_quanta is None else float(s.mean_quanta),
         "spread_amu12_ang": spread,
         "spread_over_zero_point": spread / q_zp,
         "outermost_move_ang": {str(n): s.outermost_move(n)
                                for n in node_counts},
-        "straight_line_stretch": {str(n): _straight_line_stretch(s.frames(n))
-                          for n in node_counts},
+        "outermost_words": {n: f.outermost_words for n, f in frames.items()},
+        "straight_line_stretch": {n: _straight_line_stretch(f)
+                                  for n, f in frames.items()},
         "state": s.words,
         "holds": _holds_words(s.mean_quanta, spread / q_zp),
         "beyond_harmonic": _beyond_harmonic(m, s)}
@@ -1253,35 +1576,37 @@ class ModeFrames:
 
 
 def frameset_from_mode(run_folder, *, mode, out, chain,
-                       nodes=OFFERED_NODES[0]) -> ModeFrames:
+                       nodes=DEFAULT_NODES) -> ModeFrames:
     """THE COMMAND LINE'S AND THE PAGE'S FRAME SET (§ 6; the user's decision,
-    `engines/vibration.md` § 6.11, part 9, item 2): vibration run
-    ``run_folder``'s mode ``mode`` -- counted as its result counts it --
-    bound to ``chain``, the doors' choice made a chain (:func:`doors_chain`),
-    its frames the ``nodes``-point rule of that state (one of
-    :data:`OFFERED_NODES`), written as one pair at ``out`` (its ``.xyz``) by
-    the one writer (:func:`write_frame_set`), its run read by the run door
-    (:func:`vibration_of_run`).
+    `engines/vibration.md` § 6.11, part 9, item 2): the vibration run
+    ``run_folder`` names -- its folder, or another of its calculation's,
+    read as the run it names (:func:`vibration_of_run`, said) -- its mode
+    ``mode``, counted as its result counts it, bound to ``chain``, the doors'
+    choice made a chain (:func:`doors_chain`), its frames the
+    ``nodes``-point rule of that state (one of :data:`OFFERED_NODES`,
+    :data:`vibration.DEFAULT_NODES` unsaid), written as one pair at ``out``
+    (its ``.xyz``) by the one writer (:func:`write_frame_set`).
 
     Refused by name (:class:`FrameSetError`), the frame count, the chain and
     the pair's name before the run is read: another frame count, anything
     but a chain, a pair already at ``out``; then what the run door and the
-    writer refuse, a mode the result does not hold or an imaginary one."""
+    writer refuse, a mode the result does not hold, and what binding
+    refuses -- an imaginary mode, in its words (`vibration.Mode.bind`) --
+    each after the run door's resolution saying which run was read first
+    (:meth:`NamedResult.refusals_name_the_run`)."""
     from .oscillator_state import Chain
     nodes = _offered(nodes)
     if not isinstance(chain, Chain):
         raise FrameSetError(f"the doors' frame set is of a chain "
                             f"(doors_chain(...)); got {type(chain).__name__}")
     _checked_target(out)
-    v = vibration_of_run(run_folder)
-    m = _mode_of(v, mode)
-    if m.has_imag:
-        raise FrameSetError(
-            f"mode {mode} is imaginary ({m.frequency_cm1:g} cm-1): it has no "
-            f"amplitude, and the geometry is no minimum along it")
-    s = _bound_of(m, chain)
-    frames = s.frames(nodes)
-    written = write_frame_set(out, frames)
+    named = _result_in_folder(run_folder, both_forms=False)
+    with named.refusals_name_the_run():
+        v = _vibration_of_named(named, run_folder)
+        m = _mode_of(v, mode)
+        s = _bound_of(m, chain)
+        frames = s.frames(nodes)
+        written = write_frame_set(out, frames)
     # WHAT IT WROTE, as the set states it -- each frame's coordinate in
     # units of the spread, largest move and weight, its rows -- and what the
     # state means, the readout's (one place each).
@@ -1299,7 +1624,10 @@ def frameset_from_mode(run_folder, *, mode, out, chain,
         mean_quanta=said["mean_quanta"],
         spread_over_zero_point=said["spread_over_zero_point"],
         frames=each,
-        said=((said["beyond_harmonic"],) if said["beyond_harmonic"] else ())
+        # WHICH RUN WAS READ first, where the folder named is not its own
+        # (`Vibration.said`); then the doors' warning and the writer's.
+        said=tuple(v.said)
+        + ((said["beyond_harmonic"],) if said["beyond_harmonic"] else ())
         + tuple(written.said),
         # THE BOND CHECK'S NUMBERS, printed always; its sentence, where a
         # straight-line stretch exceeds its bond's width, is the writer's
@@ -1359,6 +1687,18 @@ def _mode_set_of(rows) -> Tuple[float, float]:
             "(frequency_cm1, zero_point_amplitude_amu12_ang), which a mode's "
             "own set states: a state gives them no weights")
     return nu, q_zp
+
+
+def _count_of(raw) -> Optional[int]:
+    """A COUNT A SET'S ROW STATES -- the mode's number, its rule's nodes --
+    as its writer writes one: a whole number of 1 or more, read by the one
+    rule of a count (`units.whole_number`); ``None`` where the row states
+    none or another (``2.5``, ``3.0``, a text) -- :func:`read_frame_set`
+    then reads the set as a person's, as written, and says so."""
+    try:
+        return None if raw is None else whole_number(raw, "a count", 1)
+    except ValueError:
+        return None
 
 
 def _bound_again(mode, record):
@@ -1434,13 +1774,6 @@ def _at_scale(v, scale: float):
     return v if float(v.frequency_scale) == scale else v._at_total(scale)
 
 
-def _degree_of(nodes: float) -> int:
-    """The degree an ``nodes``-point rule averages exactly, ``2m - 1`` --
-    :func:`_nodes_of`'s reverse (`vibration.ModeDistribution.frames`
-    states it)."""
-    return int(2 * nodes - 1)
-
-
 def _run_of_set(provenance) -> Optional[Path]:
     """The vibration run a set names (:func:`_provenance`'s ``run``, its
     ``vibration_run`` row), as a folder: its address read back through the projects tree
@@ -1495,17 +1828,32 @@ def read_frame_set(path, *, vibration=None):
     written by 2.82-2.84 -- its motion recorded the old way, no
     ``background`` (the user's choice, 2026-11-26)."""
     import numpy as np
+    from .distribution import rule_degree
     from .frameset import FrameWeightsError, read, weights_of
+    from .sidecars.molstruct import is_geometry, is_sidecar
     from .vibration import Frames, Snapshots, Vibration
     from .workingcopy_structure import StructureCodec
     name = Path(os.fspath(path)).name
+    if is_sidecar(path):
+        # A PAIR IS NAMED BY ITS .xyz, its sidecar beside it read with it.
+        raise FrameSetError(
+            f"{name} is a pair's sidecar: a frame set is read from its .xyz, "
+            f"{StructureCodec.named(path).name}")
+    folder = Path(os.fspath(path)).is_dir()
+    if folder or not is_geometry(path):
+        # A FOLDER, OR A FILE NO STRUCTURE READER OPENS -- a run's folder, its
+        # result: no frame set, in the toolkit's words.
+        raise FrameSetError(
+            f"{name} is {'a folder' if folder else 'no structure file'}: a "
+            f"frame set is read from its pair's .xyz, the .molstruct.json "
+            f"beside it")
     try:
         struct = StructureCodec().load(path, frames=True, said_out=[])
     except (ValueError, OSError) as exc:
         raise FrameSetError(f"{name}: {exc}") from exc
-    if struct.frames is None or struct.n_frames < 2:
-        raise FrameSetError(f"{name} holds one structure: a frame set holds "
-                            f"two frames or more")
+    if struct.frames is None or struct.n_frames < FEWEST_FRAMES:
+        raise FrameSetError(f"{name} holds one structure: "
+                            f"{TWO_FRAMES_OR_MORE}")
     # EVERY FRAME'S WEIGHT, THEIR SUM 1 (`model/structure.md` § 2.2f): a set
     # that breaks the rule is refused, its frames named, the way on said.
     try:
@@ -1533,7 +1881,10 @@ def read_frame_set(path, *, vibration=None):
     # WHAT THE SET IS: the toolkit's own by what the toolkit writes.
     sampling = (struct.info or {}).get("sampling")
     kind = _kind_of(rows)
-    number = finite_number(rows.value("mode_index_1based"))
+    # THE MODE'S NUMBER, a whole number of 1 or more, as its writer wrote it
+    # -- an integer, never 2.5 nor 3.0 (`units.whole_number`, the one rule of
+    # a count); anything else is a person's row, read as a person's set.
+    number = _count_of(rows.value("mode_index_1based"))
     n = struct.n_frames
     q_rows = [finite_number(rows.value("q_amu12_ang", f)) for f in range(n)]
     if kind == _SNAPSHOT_SET and not isinstance(sampling, dict):
@@ -1553,7 +1904,9 @@ def read_frame_set(path, *, vibration=None):
             nu, _q_zp = _mode_set_of(rows)
         except ValueError:
             nu = None
-        nodes = finite_number(rows.value("sampling_nodes"))
+        # THE RULE'S NODES, a whole number of 1 or more, as its writer
+        # wrote it (`distribution.rule_degree` takes no other).
+        nodes = _count_of(rows.value("sampling_nodes"))
         if (nu is None or number is None or nodes is None
                 or rows.value("sampling_rule") not in _MODE_RULES
                 or any(x is None for x in q_rows)):
@@ -1620,7 +1973,7 @@ def read_frame_set(path, *, vibration=None):
             if bound is not None:
                 said.extend(_made_again_apart(mode.vibration, [int(number)],
                                               q, positions))
-        return Frames(q, weights, _degree_of(nodes), mode_distribution=bound,
+        return Frames(q, weights, rule_degree(nodes), mode_distribution=bound,
                       positions_ang=positions, read_said=tuple(said),
                       read_mode=int(number), rows=rows)
 
@@ -1744,9 +2097,9 @@ def weights_for_set(rows, chain_or_distribution):
         raise ValueError(
             f"the weights are for a frame set's rows -- "
             f"postprocess.frame_rows(data_file) for a transport "
-            f"calculation's, frameset.read(structure) for a structure's -- "
-            f"not a {type(rows).__name__}")
-    if rows is None or len(rows.frames) < 2:
+            f"calculation's, read_frame_set(path).rows for a set read back "
+            f"-- not a {type(rows).__name__}")
+    if rows is None or len(rows.frames) < FEWEST_FRAMES:
         raise ValueError("no frame set's rows -- one structure: there is no "
                          "mode's coordinate to weight it by")
     if rows.weights is None:
@@ -1785,6 +2138,7 @@ def weights_for_set(rows, chain_or_distribution):
 
 
 __all__ = ["FrameSetError", "TWO_FORMS", "vibration_of", "result_file_of",
+           "NamedResult", "SeveralResultsRefused", "no_result_words",
            "MASS_CHANNEL", "ROWS", "Row",
            "assumptions_of_a_mode",
            "vibration_of_run",

@@ -124,15 +124,20 @@ def at(path) -> Calculation:
     """THE CALCULATION A PATH NAMES -- its folder, or any file or folder
     below it, as a page names the file it shows: opened at its root
     (`calcdirs.where`) through :func:`open`.  A path that is not there is
-    refused (``FileNotFoundError``); one in no calculation, or whose
-    records do not read, as :func:`open` refuses it."""
+    refused (``FileNotFoundError``); one in no calculation -- a result file
+    copied out of its run, say -- in :func:`refusal`'s words naming the
+    path as given, the one sentence the command line, a script and the
+    page print (:class:`NotACalculation`); a calculation whose records do
+    not read, as :func:`open` refuses it."""
     from . import calcdirs
     p = Path(path)
     if not p.exists():
         raise FileNotFoundError(f"nothing at {path}")
     folder = p if p.is_dir() else p.parent
     root = calcdirs.where(folder).root
-    return open(root if root is not None else folder)
+    if root is None:
+        raise NotACalculation(refusal(folder, named=path))
+    return open(root)
 
 
 def _open(base) -> Optional[Calculation]:
@@ -152,12 +157,18 @@ def _open(base) -> Optional[Calculation]:
                        jobset=JobSet.of(base), request=request)
 
 
-def refusal(base) -> str:
+def refusal(base, *, named=None) -> str:
     """Why ``base`` is not a described calculation, in one sentence -- the
     one spelling every boundary shows: inside a calculation, its root;
     else which of the two records is missing, each asked of its owner's
     door (`task.of`, `job_request.of`), whose refusal of a record that
-    does not read is its own."""
+    does not read is its own; a folder whose own record (`calcdir.json`)
+    does not read, in its reader's words (`calcdirs.unread`); else that
+    it lies in no calculation, and the way on -- a folder: name a
+    calculation's folder, or describe one there; a file: it is read alone,
+    by its own reader, or name a calculation's folder or a file in one.
+    ``named`` the path as the person gave it, where it is not ``base``
+    itself -- a file in it (:func:`at`)."""
     from . import calcdirs
     base = Path(base).resolve()
     root = calcdirs.root_of(base)
@@ -175,6 +186,15 @@ def refusal(base) -> str:
                 f"-- a described calculation is the two together"
                 f"; run `{as_typed('describe')}` "
                 f"in a folder of its own.")
-    return (f"{base} is not a described calculation -- no "
-            f"{_task.FILENAME} + template pair; "
-            f"run `{as_typed('describe')}` first.")
+    said = base if named is None else named
+    why = calcdirs.unread(base)
+    if why is not None:
+        return f"{said}: {why}"
+    if named is not None and not Path(named).is_dir():
+        return (f"{said} lies in no calculation -- no {_task.FILENAME} "
+                f"beside it or above it: a file copied out of a calculation "
+                f"is read alone, by its own reader; name a calculation's "
+                f"folder, or a file in one.")
+    return (f"{said} is not a described calculation, and lies in none -- no "
+            f"{_task.FILENAME} at it or above it: name a calculation's "
+            f"folder, or describe one there (`{as_typed('describe')}`).")

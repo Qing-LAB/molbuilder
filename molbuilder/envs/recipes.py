@@ -1468,9 +1468,7 @@ def _pyscf(cuda_version: str) -> Recipe:
                             "the deck falls back to finite-difference "
                             "dipoles (6N extra SCFs per run, same "
                             "intensities).  Repair: "
-                            + _hints.fix_cmd("repair",
-                                             DEFAULT_ENV_NAMES["pyscf"],
-                                             "--include-optional"))
+                            + _hints.repair_cmd(DEFAULT_ENV_NAMES["pyscf"]))
                      + ")"),
         verify_expect_contains="prop: polarizability OK",
         # NOT A NOTEBOOK KERNEL, DELIBERATELY: being a kernel would cost this

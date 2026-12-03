@@ -773,8 +773,7 @@ setup's run card shows each default in its place before anyone fills it.
 - **Its runs are untouched.** Each holds its own copy of the deck and scripts it
   ran with ([`project-layout.md`](?doc=execution/project-layout.md) § 1.5) — a
   run of points its points' too, those its job plans while it goes among them
-  (a SIESTA vibration's optical calls, from its `optical/` container — where
-  the run's steps are 2.77.21's or later,
+  (a SIESTA vibration's optical calls, from its `optical/` container,
   [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 2). The
   next launch opens the next run with the new files, and that run's launch
   record says what it was sent with (`placed_on`, `command`): status shows a

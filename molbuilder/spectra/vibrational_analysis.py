@@ -22,8 +22,10 @@ come from the one assembly the PySCF script calls too,
 `results.result_modes`, and the vibrational-only thermochemistry from
 `normal_modes`.  What this module adds is the rest of the ONE result both
 engines write (§ 6): the stationarity verdict at the geometry the block
-belongs to, the equilibrium's per-atom rows in the user order, and what the
-route says of itself.
+belongs to, by the one rule both routes judge by and in the words both
+routes' warnings share (`results.judged_force`, `not_stationary_words`), the
+equilibrium's per-atom rows in the user order, and what the route says of
+itself.
 
 WHAT A CALLER HANDS IN, AND IN WHICH ORDER.  Everything per-atom -- the
 block, the masses, the positions, the elements, the held set, the reference
@@ -56,10 +58,13 @@ try:                                        # inside molbuilder
     from .methods import extract_citation_keys
     from .normal_modes import vibrational_only_thermo
     from .results import (PHASE_COMPLETE, PHASE_NOT_REQUESTED, ROUTE_NONE,
-                          SCHEMA_VERSION, SpectraResults, relaxation_block,
-                          result_modes)
+                          SCHEMA_VERSION, SpectraResults,
+                          every_atom_held_words, hessian_scope_of,
+                          judged_force, not_stationary_words,
+                          relaxation_block, result_modes)
     from ..runfiles import TASK_FILE
     from ..runrecord import stamp
+    from ..units import UNIT_ON_A_PAGE
 except ImportError:                         # beside a job, in mb_vibration.pyz
     from atom_permutation import (  # type: ignore[no-redef]
         AtomIndexMap, Permutation, free_atoms, map_rows_to_user_order,
@@ -71,10 +76,18 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
     from methods import extract_citation_keys
     from normal_modes import vibrational_only_thermo  # type: ignore[no-redef]
     from results import (PHASE_COMPLETE, PHASE_NOT_REQUESTED, ROUTE_NONE,
-                         SCHEMA_VERSION, SpectraResults, relaxation_block,
-                         result_modes)
+                         SCHEMA_VERSION, SpectraResults,
+                         every_atom_held_words, hessian_scope_of,
+                         judged_force, not_stationary_words,
+                         relaxation_block, result_modes)
     from runfiles import TASK_FILE  # type: ignore[no-redef]
     from runrecord import stamp  # type: ignore[no-redef]
+    from units import UNIT_ON_A_PAGE  # type: ignore[no-redef]
+
+#: A FORCE'S UNIT, as a page shows it (`units.UNIT_ON_A_PAGE`) -- every force
+#: the stationarity verdict's words say.
+_FORCE_UNIT = UNIT_ON_A_PAGE["eV/angstrom"]
+
 
 def vibrational_analysis(hessian, masses_amu: Sequence[float],
                          positions_ang, elements: Sequence[str],
@@ -82,16 +95,16 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
                          axis_kind: Sequence[str],
                          cell=None,
                          permutation: Optional[Permutation] = None,
-                         structure: Optional[Mapping[str, Any]] = None,
+                         structure: Mapping[str, Any],
                          engine: str,
                          engine_version: str = "",
                          molbuilder_version: str = "",
                          methods_text: str = "",
-                         geometry_note: str = "",
+                         geometry_note: str,
                          reference_forces_ev_ang=None,
                          force_criterion_ev_ang: Optional[float] = None,
                          already_relaxed: bool = False,
-                         ladder_relaxation: Optional[Mapping[str, Any]] = None,
+                         relaxation: Optional[Mapping[str, Any]] = None,
                          relaxation_stage: Optional[str] = None,
                          temperature_K: float,
                          config: Optional[Mapping[str, Any]] = None,
@@ -108,24 +121,28 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
 
     ``reference_forces_ev_ang`` are the forces at that geometry, in the same
     order; with ``force_criterion_ev_ang`` -- the description's own
-    `relax_force_tol` -- stationarity is judged as the largest absolute
-    Cartesian component over the free atoms (R5, `engines/vibration.md`
-    § 5.5).  ``already_relaxed`` is the person's statement, carried as made.
-    ``ladder_relaxation`` is the relaxation record of the stage that relaxed
-    first (`parse.contract.relaxation_of_output`): the result then says the
-    relaxation ran, how many steps it took, carries the record whole
-    (``relaxation.record``), and ``phase_relaxation`` is complete; without
-    it the phase is `not requested`.  ``relaxation_stage`` names that stage,
-    for the remedy (:func:`nonstationary_remedy`), beside this one, ``config``'s
-    ``stage``.  ``structure`` is the
-    equilibrium structure, whole and in the user order --
-    ``Structure.to_dict(view=False)``, the one serialiser
-    (`engines/vibration.md` § 6.10, part 1) -- which the result states; the reader checks its atom count,
-    coordinates and held label against the result's own.
+    `relax_force_tol` -- stationarity is judged by the one rule
+    (`results.judged_force`, R5, `engines/vibration.md` § 5.5), and
+    ``geometry_note`` -- the route's one sentence on how the geometry was
+    reached -- opens what the result says of it.  ``already_relaxed`` is the
+    person's statement, carried as made.  ``relaxation`` is the relaxation
+    record of the call that relaxed first (`parse.contract.
+    relaxation_of_output`): the result then says the relaxation ran, how
+    many steps it took, carries the record whole (``relaxation.record``),
+    and ``phase_relaxation`` is complete; without it the phase is `not
+    requested`.  ``relaxation_stage`` names that record's stage, for the
+    remedy (:func:`nonstationary_remedy`), beside this one, ``config``'s
+    ``stage``.  ``structure`` is the equilibrium structure, whole and in the
+    user order -- ``Structure.to_dict(view=False)``, the one serialiser
+    (`engines/vibration.md` § 6.10, part 1) -- which the result states; the
+    reader checks its atom count, coordinates and held label against the
+    result's own.
 
-    Raises ``ValueError`` naming the mismatch -- every atom held, a held
-    index that is no atom (`atom_permutation.free_atoms`), a permutation or a
-    force table that does not fit the atoms.
+    Raises ``ValueError`` naming the mismatch -- every atom held, in the
+    vibration's one sentence of it (`results.every_atom_held_words`, which
+    prep's check says first), a held index that is no atom
+    (`atom_permutation.free_atoms`), a permutation or a force table that
+    does not fit the atoms.
     """
     elements = [str(e) for e in elements]
     n = len(elements)
@@ -142,7 +159,7 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
     held_b = sorted({int(i) for i in held})
     free_b = free_atoms(n, held_b)
     if not free_b:
-        raise ValueError("every atom is held: there is nothing to vibrate")
+        raise ValueError(every_atom_held_words(n))
 
     # THE MODES, THE REMOVED MOTIONS AND THE FORCE CONSTANTS from the one
     # assembly the PySCF script calls too (`results.result_modes`, § 4.5):
@@ -172,11 +189,10 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
         why="this route hands in the force constants alone and carries no "
             "electronic energy")
 
-    relaxation = _stationarity(reference_forces_ev_ang, n, free_b,
-                               force_criterion_ev_ang, geometry_note,
-                               already_relaxed, ladder_relaxation,
-                               relaxation_stage,
-                               (config or {}).get("stage"))
+    block = _stationarity(reference_forces_ev_ang, n, free_b,
+                          force_criterion_ev_ang, geometry_note,
+                          already_relaxed, relaxation, relaxation_stage,
+                          (config or {}).get("stage"))
     return SpectraResults(
         schema_version=SCHEMA_VERSION,
         engine=str(engine),
@@ -184,7 +200,7 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
         molbuilder_version=str(molbuilder_version),
         # THE CLOCK every record of a run is stamped with (`runrecord.stamp`).
         timestamp=(timestamp or stamp()),
-        structure=(dict(structure) if structure is not None else None),
+        structure=dict(structure),
         # LISTED BY USER INDEX, each atom's engine index the deck's order
         # (`model/overview.md` § 2.2b, F2: a result for the user).
         atom_index_map=AtomIndexMap.of_engine_record(
@@ -209,12 +225,12 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
         phase_raman=PHASE_NOT_REQUESTED,
         phase_ir=PHASE_NOT_REQUESTED,
         phase_es=PHASE_NOT_REQUESTED,
-        phase_relaxation=(PHASE_COMPLETE if ladder_relaxation is not None
+        phase_relaxation=(PHASE_COMPLETE if relaxation is not None
                           else PHASE_NOT_REQUESTED),
-        relaxation=relaxation,
+        relaxation=block,
         thermo=thermo,
         removed_motions=stated.removed_motions,
-        hessian_scope=("free" if held_b else "all"),
+        hessian_scope=hessian_scope_of(held_b),
         n_atoms_in_hessian=len(free_b),
         hessian_density_fit=None,
         ir_route=ROUTE_NONE,
@@ -299,65 +315,47 @@ _RESTORE = f" ({checkpoint_words()})"
 def _stationarity(reference_forces_ev_ang, n: int, free: Sequence[int],
                   criterion_ev_ang: Optional[float], geometry_note: str,
                   already_relaxed: bool,
-                  ladder_relaxation: Optional[Mapping[str, Any]],
+                  relaxation: Optional[Mapping[str, Any]],
                   relaxation_stage: Optional[str],
                   stage: Optional[str]) -> dict:
     """The result's ``relaxation`` block: the forces at the block's geometry
-    judged against the criterion (R5 -- the largest absolute Cartesian
-    COMPONENT over the free atoms, the convention the PySCF deck judges its
-    own by, `engines/vibration.md` § 4.3), the person's statement as made,
-    and the relaxing stage's step count when one ran first."""
-    warning = geometry_note or ("the second derivatives are taken at the "
-                                "geometry given, which is taken as the "
-                                "stationary point")
-    max_free_eh = max_all_eh = None
-    converged = None
-    if reference_forces_ev_ang is not None:
-        f_ref = np.asarray(reference_forces_ev_ang, dtype=float)
-        if f_ref.shape != (n, 3):
-            raise ValueError(
-                f"the reference forces describe "
-                f"{f_ref.shape[0] if f_ref.ndim else '?'} atoms; the "
-                f"structure has {n}")
-        max_free_ev = float(np.max(np.abs(f_ref[list(free)])))
-        max_all_ev = float(np.max(np.abs(f_ref)))
-        max_free_eh = max_free_ev / HARTREE_BOHR_EV_ANGSTROM_ASE
-        max_all_eh = max_all_ev / HARTREE_BOHR_EV_ANGSTROM_ASE
-        if criterion_ev_ang is not None:
-            converged = bool(max_free_ev <= float(criterion_ev_ang))
-            if converged:
-                warning += (f".  The forces at the reference geometry were "
-                            f"read back: the largest on the free atoms is "
-                            f"{max_free_ev:.4f} eV/Å, within this "
-                            f"calculation's relaxation tolerance "
-                            f"(relax_force_tol) of "
-                            f"{float(criterion_ev_ang):g} eV/Å")
-            else:
-                warning = (f"the reference geometry is not a stationary point "
-                           f"at this level of theory: the largest force on the "
-                           f"free atoms is {max_free_ev:.4f} eV/Å against this "
-                           f"calculation's relaxation tolerance "
-                           f"(relax_force_tol) of "
-                           f"{float(criterion_ev_ang):g} eV/Å.  The "
-                           f"frequencies are the curvature at this point, not "
-                           f"at the minimum, and will be off.  "
-                           # the route is the record's presence; a
-                           # record always names its stage (the vibration
-                           # block refuses one that does not)
-                           + nonstationary_remedy(
-                               relaxation_stage if isinstance(
-                                   ladder_relaxation, Mapping) else None,
-                               stage=stage))
-    ladder = ladder_relaxation if isinstance(ladder_relaxation, Mapping) else None
+    judged against the criterion by the one rule both routes judge by
+    (`results.judged_force`, R5, `engines/vibration.md` § 4.3, § 5.5), the
+    person's statement as made, and the relaxing call's record when one ran
+    first."""
+    judged = judged_force(reference_forces_ev_ang, n, free, criterion_ev_ang)
+    warning = geometry_note
+    if judged.converged:
+        warning += (f".  The forces at the reference geometry were read "
+                    f"back: the largest on the free atoms is "
+                    f"{judged.largest_free:.4f} {_FORCE_UNIT}, within this "
+                    f"calculation's relaxation tolerance (relax_force_tol) "
+                    f"of {float(criterion_ev_ang):g} {_FORCE_UNIT}")
+    elif judged.converged is not None:
+        warning = (not_stationary_words(
+                       f"{judged.largest_free:.4f} {_FORCE_UNIT}",
+                       f"this calculation's relaxation tolerance "
+                       f"(relax_force_tol) of {float(criterion_ev_ang):g} "
+                       f"{_FORCE_UNIT}")
+                   # the route is the record's presence; a record always
+                   # names its stage (the vibration block refuses one that
+                   # does not)
+                   + "  " + nonstationary_remedy(
+                       relaxation_stage if isinstance(relaxation, Mapping)
+                       else None, stage=stage))
+    record = relaxation if isinstance(relaxation, Mapping) else None
+    eh_bohr = [None if f is None else f / HARTREE_BOHR_EV_ANGSTROM_ASE
+               for f in (judged.largest_free, judged.largest_all)]
     return relaxation_block(
-        enabled=ladder is not None, already_relaxed=already_relaxed,
-        n_steps=(int(ladder.get("n_steps") or 0) if ladder else 0),
-        # THE RELAXING STAGE'S RECORD, WHOLE (`engines/vibration.md`
+        enabled=record is not None, already_relaxed=already_relaxed,
+        n_steps=(int(record.get("n_steps") or 0) if record else 0),
+        # THE RELAXING CALL'S RECORD, WHOLE (`engines/vibration.md`
         # § 6.10, part 1) -- what the relaxation reached, as its reader states
         # it, not a step count alone.
-        record=(dict(ladder) if ladder else None),
-        max_force_eh_bohr=max_free_eh, max_force_all_atoms_eh_bohr=max_all_eh,
-        converged=converged, warning=warning)
+        record=(dict(record) if record else None),
+        # IN Eh/Bohr, as the result states every force (§ 6.2).
+        max_force_eh_bohr=eh_bohr[0], max_force_all_atoms_eh_bohr=eh_bohr[1],
+        converged=judged.converged, warning=warning)
 
 
 __all__ = ["vibrational_analysis", "nonstationary_remedy"]
@@ -372,4 +370,5 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.spectra.methods",
                 "molbuilder.runrecord",
                 "molbuilder.spectra.normal_modes",
-                "molbuilder.spectra.results")
+                "molbuilder.spectra.results",
+                "molbuilder.units")

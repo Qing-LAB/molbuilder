@@ -3,7 +3,8 @@
 Results tab's Export sends the same composition (`model/datafiles.md` § 5a,
 *Written into a folder*; the user, 2026-11-30: "Add the script export"); a
 path inside a run exports that run, the calculation's folder or a stage's
-the newest (the user, 2026-12-01: "The run the path names").
+the newest (the user, 2026-12-01: "The run the path names"), and says which
+run it read (the user, 2026-12-02: "it has to be explicit").
 
 THE FAILURE IT CATCHES: a script's export composed or written apart from the
 command's -- a second copy that drifts: a file left out, the Raman view taken
@@ -89,8 +90,12 @@ def test_a_scripts_export_writes_the_files_the_command_writes(co2, tmp_path):
     assert json.dumps(view, sort_keys=True) == json.dumps(
         read_raman_data(by_command / "CO2.raman.nc"), sort_keys=True)
     assert view["laser_nm"] == LASER_NM
-    assert isinstance(written.said, tuple) and len(written.said) == 1 \
-        and written.said[0].startswith("no CO2.steps.nc"), written.said
+    # WHICH RUN IT READ, said first: the calculation's folder names its
+    # stage's newest (the user, 2026-12-02: "it has to be explicit").
+    assert isinstance(written.said, tuple) and len(written.said) == 2 \
+        and written.said[0] == ("read CO2/01_freq/run-0, the newest run of "
+                                "CO2's one stage") \
+        and written.said[1].startswith("no CO2.steps.nc"), written.said
     assert _notes(said.output) == [f"note: {s}" for s in written.said], (
         said.output)
     inside = export(co2 / "01_freq" / "run-0" / "CO2.spectra.json",
@@ -150,24 +155,36 @@ def _ran_again(stage):
 
 #: WHICH RUN AN EXPORT IS OF, a row each: the door it is asked at -- a
 #: script, the command, the Results tab -- the path named, from the
-#: calculation's folder, and the run whose result it holds: a path inside a
+#: calculation's folder, the run whose result it holds -- a path inside a
 #: run, that run; the calculation's folder or its stage's, the newest
-#: (`model/datafiles.md` § 5a; `engines/vibration.md` § 5.11, part 10).
+#: (`model/datafiles.md` § 5a; `engines/vibration.md` § 5.11, part 10) --
+#: and the sentence saying which run it read, first among what it says,
+#: wherever the path named is not the run's own folder or its result
+#: (`None`): the user, 2026-12-02, "it has to be explicit".
 _WHICH_RUN = {
     "a run's result, by a script": (
-        "script", "01_freq/run-0/CO2.spectra.json", "run-0"),
-    "a run's folder, by a script": ("script", "01_freq/run-0", "run-0"),
+        "script", "01_freq/run-0/CO2.spectra.json", "run-0", None),
+    "a run's folder, by a script": ("script", "01_freq/run-0", "run-0",
+                                    None),
     "a file of a run's force-constant call, by a script": (
-        "script", "01_freq/run-0/fc/CO2_01_freq.fdf", "run-0"),
+        "script", "01_freq/run-0/fc/CO2_01_freq.fdf", "run-0",
+        "read CO2/01_freq/run-0, the run CO2/01_freq/run-0/fc lies in"),
     "the newest run's folder, by a script": ("script", "01_freq/run-1",
-                                             "run-1"),
-    "the stage's folder, by a script": ("script", "01_freq", "run-1"),
-    "the calculation's folder, by a script": ("script", ".", "run-1"),
-    "the calculation's folder, by the command": ("command", ".", "run-1"),
+                                             "run-1", None),
+    "the stage's folder, by a script": (
+        "script", "01_freq", "run-1",
+        "read CO2/01_freq/run-1, the stage's newest run"),
+    "the calculation's folder, by a script": (
+        "script", ".", "run-1",
+        "read CO2/01_freq/run-1, the newest run of CO2's one stage"),
+    "the calculation's folder, by the command": (
+        "command", ".", "run-1",
+        "read CO2/01_freq/run-1, the newest run of CO2's one stage"),
     "a run's result, by the Results tab": (
-        "route", "01_freq/run-0/CO2.spectra.json", "run-0"),
+        "route", "01_freq/run-0/CO2.spectra.json", "run-0", None),
     "a file of a run's force-constant call, by the Results tab": (
-        "route", "01_freq/run-0/fc/CO2_01_freq.fdf", "run-0"),
+        "route", "01_freq/run-0/fc/CO2_01_freq.fdf", "run-0",
+        "read CO2/01_freq/run-0, the run CO2/01_freq/run-0/fc lies in"),
 }
 
 
@@ -181,18 +198,23 @@ def test_a_path_inside_a_run_exports_that_run(row, co2, tmp_path,
     tab alike, as the tab exports the run it shows; the calculation's folder
     or its stage's exports the newest, as the command does.  Which run is
     read off the Raman view the export composes at a laser, which cites the
-    result it was computed from by its sha256.  THE SILENT FAILURE: a
-    script naming the run it means and handed the newest run's result."""
+    result it was computed from by its sha256; and where the path named is
+    not the run's own folder or its result, the export says first which run
+    it read -- in a script's ``said``, the command's first note, the page's
+    line.  THE SILENT FAILURES: a script naming the run it means and handed
+    the newest run's result; a folder read as a run nobody named, unsaid."""
     from molbuilder.postprocess import export, read_raman_data
-    door, named, run = _WHICH_RUN[row]
+    door, named, run, which = _WHICH_RUN[row]
     _ran_again(co2 / "01_freq")
     if door == "script":
-        view_file = export(co2 / named, tmp_path / "out",
-                           laser_nm=LASER_NM).path / "CO2.raman.nc"
+        written = export(co2 / named, tmp_path / "out", laser_nm=LASER_NM)
+        view_file = written.path / "CO2.raman.nc"
+        said = list(written.said)
     elif door == "command":
-        said = _command(co2, tmp_path / "out", {"laser_nm": LASER_NM})
-        assert said.exit_code == 0, said.output
+        out = _command(co2, tmp_path / "out", {"laser_nm": LASER_NM})
+        assert out.exit_code == 0, out.output
         view_file = tmp_path / "out" / "CO2.vibration-netcdf" / "CO2.raman.nc"
+        said = [n[len("note: "):] for n in _notes(out.output)]
     else:
         got = web_client.get("/api/export", query_string={
             "path": str(co2 / named), "format": "netcdf",
@@ -201,6 +223,11 @@ def test_a_path_inside_a_run_exports_that_run(row, co2, tmp_path,
         view_file = tmp_path / "CO2.raman.nc"
         view_file.write_bytes(zipfile.ZipFile(io.BytesIO(got.data)).read(
             "CO2.vibration-netcdf/CO2.raman.nc"))
+        said = got.headers["X-Molbuilder-Said"].split("; ")
+    if which is None:
+        assert not any(s.startswith("read ") for s in said), said
+    else:
+        assert said[0] == which, said
     cited = read_raman_data(view_file)["derived_from"][0]
     assert cited == {"name": "CO2.spectra.json", "sha256": _sha256(
         co2 / "01_freq" / run / "CO2.spectra.json")}, (
@@ -210,39 +237,134 @@ def test_a_path_inside_a_run_exports_that_run(row, co2, tmp_path,
         + f", not {run}")
 
 
-@pytest.mark.parametrize("door", ["script", "route"])
-def test_a_run_named_with_no_result_is_refused_never_another_exported(
-        door, co2, tmp_path, web_client):
-    """`engines/vibration.md` § 5.11, part 10: a run named that holds no
-    result yet -- its stage's newest holding one -- is refused, naming the
-    run, at a script and at the Results tab alike; nothing is written.  THE
-    SILENT FAILURE: the run on screen, or named, exported as another run's
-    result."""
+#: A RUN READ THAT HOLDS NO RESULT, a row each: the door, the path named
+#: from the calculation's folder, the run with no result, and how it came
+#: to hold none -- the run named, its result moved aside, the stage having
+#: run twice (:func:`_ran_again`), its newest holding one; or the newest
+#: itself, read for the calculation's folder or its stage's: a second run
+#: opened, its folder's own record alone -- the folder a launch whose send
+#: was refused leaves (`continuation.REFUSED_OPEN`), made by copying that
+#: one record, as `test_vibration_frames.py`'s run that holds no result is
+#: made, the reason stated there.
+_NO_RESULT = {
+    "the run named, by a script": (
+        "script", "01_freq/run-0", "run-0", "moved aside"),
+    "the run named, by the Results tab": (
+        "route", "01_freq/run-0", "run-0", "moved aside"),
+    "the calculation's newest, by a script": (
+        "script", ".", "run-1", "opened"),
+    "the stage's newest, by the Results tab": (
+        "route", "01_freq", "run-1", "opened"),
+}
+
+
+@pytest.mark.parametrize("row", list(_NO_RESULT))
+def test_a_run_read_with_no_result_is_refused_never_another_exported(
+        row, co2, tmp_path, web_client):
+    """`engines/vibration.md` § 5.11, part 10: a run read that holds no
+    result -- the run named, its stage's newest holding one; or the newest,
+    a run a refused launch opened, read for the calculation's folder or its
+    stage's -- is refused, naming the run and its state, at a script and at
+    the Results tab alike; nothing is written.  THE SILENT FAILURES: the
+    run on screen, or named, exported as another run's result -- the
+    stage's older run read in the newest's place; a refusal naming no run,
+    or saying its finish will write a result into a run that will never
+    write one."""
     from molbuilder.postprocess import export
-    _ran_again(co2 / "01_freq")
-    run = co2 / "01_freq" / "run-0"
-    (run / "CO2.spectra.json").rename(tmp_path / "moved-aside.json")
+    door, named, empty, made = _NO_RESULT[row]
+    stage = co2 / "01_freq"
+    if made == "opened":
+        (stage / "run-1").mkdir()
+        shutil.copy(stage / "run-0" / "calcdir.json",
+                    stage / "run-1" / "calcdir.json")
+    else:
+        _ran_again(stage)
+        (stage / empty / "CO2.spectra.json").rename(
+            tmp_path / "moved-aside.json")
     if door == "script":
         with pytest.raises(ValueError) as refused:
-            export(run, tmp_path / "out")
+            export(co2 / named, tmp_path / "out")
         said = str(refused.value)
         assert not (tmp_path / "out").exists()
     else:
         got = web_client.get("/api/export", query_string={
-            "path": str(run), "format": "netcdf"})
+            "path": str(co2 / named), "format": "netcdf"})
         assert got.status_code == 400, (got.status_code, got.headers)
         said = got.get_json()["error"]
-    assert "01_freq/run-0 holds no result yet" in said, said
+    assert said.startswith(f"CO2/01_freq/{empty} holds no vibration result")\
+        and "its state is " in said, said
 
 
-def test_a_sweeps_run_is_exported_by_naming_it(co2, tmp_path):
+#: A REFUSAL AFTER A FOLDER WAS READ AS A RUN, a row each: the door, the
+#: path named from the calculation's folder, and the sentence saying which
+#: run was read -- ``None`` where the run's own folder was named.  Each asks
+#: the carried CO2's Raman view at a laser of -633 nm, which the view
+#: refuses.
+_READ_THEN_REFUSED = {
+    "the calculation's folder, by a script": (
+        "script", ".",
+        "read CO2/01_freq/run-0, the newest run of CO2's one stage"),
+    "the calculation's folder, by the command": (
+        "command", ".",
+        "read CO2/01_freq/run-0, the newest run of CO2's one stage"),
+    "the stage's folder, by the Results tab": (
+        "route", "01_freq", "read CO2/01_freq/run-0, the stage's newest run"),
+    "the run's own folder, by a script": ("script", "01_freq/run-0", None),
+}
+
+
+@pytest.mark.parametrize("row", list(_READ_THEN_REFUSED))
+def test_a_refusal_after_a_folder_was_read_as_a_run_names_that_run(
+        row, co2, tmp_path, web_client):
+    """`engines/vibration.md` § 5.11, part 10 (the user, 2026-12-02: a
+    refusal after a folder's resolution names the run too): what the run
+    read refuses -- its Raman view asked at a laser that is no positive
+    number -- is said with which run was read first, at a script, the
+    command and the Results tab alike; where the run's own folder was
+    named, the refusal alone.  Nothing is written.  THE SILENT FAILURE: a
+    refusal of the run read in place of the folder named, which names no
+    run -- the person looks in another."""
+    from molbuilder.postprocess import export
+    door, named, which = _READ_THEN_REFUSED[row]
+    if door == "script":
+        with pytest.raises(ValueError) as refused:
+            export(co2 / named, tmp_path / "out", laser_nm=-633.0)
+        said = str(refused.value)
+    elif door == "command":
+        r = _command(co2, tmp_path / "out", {"laser_nm": -633.0})
+        assert r.exit_code != 0 and isinstance(r.exception, SystemExit), (
+            r.output, r.exception)
+        said = r.output
+    else:
+        got = web_client.get("/api/export", query_string={
+            "path": str(co2 / named), "format": "netcdf", "laser_nm": "-633"})
+        assert got.status_code == 400, (got.status_code, got.headers)
+        said = got.get_json()["error"]
+    flat = " ".join(said.split())
+    refusal = "the laser's wavelength in nm, a positive number -- not -633"
+    assert refusal in flat, said
+    if which is None:
+        assert "read CO2/" not in flat, said
+    else:
+        assert f"{which}: " in flat and flat.index(which) < flat.index(
+            refusal), said
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_sweeps_run_is_exported_by_naming_it(co2, tmp_path, web_client):
     """`model/datafiles.md` § 5a, `engines/vibration.md` § 5.11, part 10: a
     displacement sweep -- a second stage added through Task setup's Save,
     each stage holding a result -- exports from a script the run a path
-    names, that stage's result; named by its calculation's folder it is
-    refused, nothing written, the refusal saying to name one stage's run.
-    THE SILENT FAILURE: a sweep's run, open in the Results tab and
-    exportable there, refused to the script that names it."""
+    names, that stage's result.  Named by its calculation's folder -- by a
+    script, by the command, whose ``--bundle`` is a calculation's folder
+    alone, and by the Results tab at the calculation's root -- it is
+    refused, nothing written, in the export's own words: the sweep's
+    several results, and the two ways to the export of one of them, the
+    Results tab's Export of the run it shows or a script naming that run's
+    folder (the user, 2026-12-02: the export command does not grow).  THE
+    SILENT FAILURES: a sweep's run, open in the Results tab and exportable
+    there, refused to the script that names it; the command told to name a
+    stage's folder, which its ``--bundle`` refuses -- a loop."""
     from molbuilder.postprocess import export, read_raman_data
     from support.road import ladder_edited
     assert ladder_edited({"added": [{"name": "freq_half", "overrides": {
@@ -261,10 +383,29 @@ def test_a_sweeps_run_is_exported_by_naming_it(co2, tmp_path):
         0] == {"name": "CO2.spectra.json", "sha256": _sha256(result)}
     with pytest.raises(ValueError) as refused:
         export(co2, tmp_path / "of-the-calculation")
-    said = str(refused.value)
-    assert "sweeps the displacement over 2 stages" in said and (
-        "name one stage's run" in said), said
+    by_command = _command(co2, tmp_path / "of-the-command", {})
+    assert by_command.exit_code != 0 and isinstance(
+        by_command.exception, SystemExit), by_command.output
+    by_route = web_client.get("/api/export", query_string={
+        "path": str(co2), "format": "netcdf"})
+    assert by_route.status_code == 400, by_route.status_code
+    for said in (str(refused.value), by_command.output,
+                 by_route.get_json()["error"]):
+        flat = " ".join(said.split())
+        assert ("CO2 sweeps the displacement over 2 stages, each holding its "
+                "own result: an export is of one result -- open one run in "
+                "the Results tab and use its Export, or name that run's "
+                "folder in a script (postprocess.export)") in flat \
+            and "a stage's folder" not in flat, said
     assert not (tmp_path / "of-the-calculation").exists()
+    assert not (tmp_path / "of-the-command").exists()
+    # A STAGE'S FOLDER READS THAT STAGE'S NEWEST RUN, and says so.
+    staged = export(co2 / "02_freq_half", tmp_path / "of-the-stage",
+                    laser_nm=LASER_NM)
+    assert staged.said[0] == ("read CO2/02_freq_half/run-0, the stage's "
+                              "newest run"), staged.said
+    assert read_raman_data(staged.path / "CO2.raman.nc")["derived_from"][
+        0] == {"name": "CO2.spectra.json", "sha256": _sha256(result)}
 
 
 def test_what_an_export_holds_without_is_a_sentence_each_named_by_its_door(
@@ -280,18 +421,21 @@ def test_what_an_export_holds_without_is_a_sentence_each_named_by_its_door(
     written = export(co2, tmp_path / "by-script")
     said = _command(co2, tmp_path / "by-command", {})
     assert said.exit_code == 0, said.output
-    assert len(written.said) == 2, written.said
-    view, steps = written.said
+    assert len(written.said) == 3, written.said
+    which, view, steps = written.said
+    assert which == ("read CO2/01_freq/run-0, the newest run of CO2's one "
+                     "stage"), which
     assert "the Raman view is not in it" in view and "(laser_nm)" in view \
         and "--laser-nm" not in view, view
     assert steps == ("no CO2.steps.nc: it is made from the runs' own output "
                      "files, and none of CO2's runs has one with a step in "
                      "it"), steps
     notes = _notes(said.output)
-    assert len(notes) == 2, said.output
-    assert "the Raman view is not in it" in notes[0] \
-        and "(--laser-nm)" in notes[0], notes
-    assert notes[1] == f"note: {steps}", notes
+    assert len(notes) == 3, said.output
+    assert notes[0] == f"note: {which}", notes
+    assert "the Raman view is not in it" in notes[1] \
+        and "(--laser-nm)" in notes[1], notes
+    assert notes[2] == f"note: {steps}", notes
 
 
 #: A CARRIED RUN'S FOLDER ASKED FOR ITS STEPS, a row each: the carried
@@ -350,10 +494,11 @@ def test_the_results_tabs_export_says_its_sentences_in_the_pages_words(
     got = web_client.get("/api/export", query_string={
         "path": shown, "format": "netcdf"})
     assert got.status_code == 200, got.get_json()
+    # THE RESULT SHOWN IS ITS RUN'S OWN: nothing read in its place to say.
     view, steps = got.headers["X-Molbuilder-Said"].split("; ")
-    assert view == written.said[0].replace("(laser_nm)",
+    assert view == written.said[1].replace("(laser_nm)",
                                            f"(the {laser_box} box)"), view
-    assert steps == written.said[1], steps
+    assert steps == written.said[2], steps
     refused = web_client.get("/api/export", query_string={
         "path": shown, "format": "netcdf", "lazer_nm": LASER_NM})
     error = refused.get_json()["error"]
@@ -432,6 +577,14 @@ _REFUSED = {
                                   "activity_share": 2.0},
         ["--activity-share is a share of the strongest real mode's strength, "
          "between 0 and 1"]),
+    "a share that is a truth value, by a script": (
+        "CO2", "script", "out", {"laser_nm": LASER_NM,
+                                 "activity_share": True},
+        ["activity_share is a share of the strongest real mode's strength, "
+         "between 0 and 1 -- a ten-thousandth by default -- not True"]),
+    "a laser that is a truth value, by a script": (
+        "CO2", "script", "out", {"laser_nm": True},
+        ["laser_nm is the laser's wavelength in nm, a positive number"]),
     "a transport's ask, by a script": (
         "CO2", "script", "out", {"dos_per_orbital": True},
         ["dos_per_orbital is asked by the export of a transport calculation"]),

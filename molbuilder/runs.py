@@ -466,7 +466,8 @@ def atom_index_map_of(run: Run):
     where it states none; the engine column alone for a deck of a structure
     of its own (`kind_table.own_structure` -- an electrode cell).
     A deck written before the order was recorded is refused by name (I9);
-    one that states no atom count names it."""
+    one that states no atom count names it, and a run that keeps no deck
+    says so."""
     return deck_atom_index_map(declared(run), run.place.task, run.stage)
 
 
@@ -481,12 +482,17 @@ def deck_atom_index_map(said: Declared, task, stage: Optional[str]):
     n = (said.atom_metadata or {}).get("n_atoms_total")
     if n is None and record is not None:
         n = record.n_atoms
+    if n is None and said.deck is None:
+        # A RUN KEPT WITHOUT ITS DECK -- a copy of its results alone, as the
+        # carried examples are -- states nothing of its atoms.
+        raise ValueError("the run keeps no deck, which states its atoms' "
+                         "count and order -- so its atoms' indices cannot "
+                         "be stated")
     if n is None:
-        raise ValueError(f"{said.deck.name if said.deck else 'the run'} "
-                         f"states no atom count -- a deck written before "
-                         f"2.32.0 with no label, no named value and no "
-                         f"order record -- so its atoms' indices cannot be "
-                         f"stated")
+        raise ValueError(f"{said.deck.name} states no atom count -- a deck "
+                         f"written before 2.32.0 with no label, no named "
+                         f"value and no order record -- so its atoms' "
+                         f"indices cannot be stated")
     return replace(stage_atom_map(int(n), record, task.calculation, stage),
                    stated_by=str(said.deck or ""))
 

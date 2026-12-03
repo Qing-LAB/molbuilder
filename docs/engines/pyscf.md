@@ -71,9 +71,11 @@ flowchart LR
 - **Backend.** `spec_for(struct, config, *, names, calculation=…)` returns the
   `.py` deck's `script_emit.DeckSpec` — its layout, how each setting is
   spelled, the values its record carries and the rules the finished deck must
-  satisfy — and the framework renders it (`script_emit.render_deck`). The
-  public surface is `spec_for` and `PySCFConfig`, which `molbuilder.pyscf`
-  exports. Verbose comments are on by default so the script reads as
+  satisfy — and the framework renders it (`script_emit.render_deck`). Its
+  surface is `spec_for` (`molbuilder.pyscf.input`) and `PySCFConfig`
+  (`molbuilder.config.pyscf`), each imported from its module:
+  `molbuilder.pyscf` re-exports nothing, so what travels beside a job
+  (`pyscf.end_lines`) loads no deck writer. Verbose comments are on by default so the script reads as
   documentation of its own choices — its troubleshooting hints too, each
   that suggests a value beside **this deck's own value** of that setting, as
   the deck writes it (*this deck: 'def2-SVP'*), and none for a setting that
@@ -85,14 +87,14 @@ flowchart LR
   its queue, wall and memory too (`--domain`, `--time`, `--mem`):
 
   ```bash
-  molbuilder describe --structure P/structure/water.xyz --bundle P/optimization/water \
-      --engine pyscf --calculation optimization
-  molbuilder jobset prep task --group 1 --bundle P/optimization/water --target this \
-      --cpus-per-task 4
+  "${CONDA_PREFIX:?}/bin/python" -m molbuilder describe --structure P/structure/water.xyz \
+      --bundle P/optimization/water --engine pyscf --calculation optimization
+  "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset prep task --group 1 \
+      --bundle P/optimization/water --target this --cpus-per-task 4
   ```
 
   **A ladder is N decks** (§ 1.1a), declared in `task.json` and built by
-  `molbuilder describe --engine pyscf --stage-strategy …`, which is the one door
+  `describe --engine pyscf --stage-strategy …`, which is the one door
   either engine's ladder is authored through.
 
 - **Frontend.** The Structure-optimization tab **collects parameters and
@@ -206,9 +208,12 @@ handed. Promoting early hands it an incomplete one. `.newton()` is applied
 > **The Raman block runs on the CPU even with the GPU on, and that is not a
 > fallback.** molbuilder's Raman block calls PySCF's CPU CPHF polarizability;
 > gpu4pyscf ships one too (`gpu4pyscf.properties.polarizability`, 1.8.1),
-> which molbuilder does not call. § 3a's G-5 governs *availability* —
-> whether the GPU you asked for is there — not *coverage*, which is which
-> operations the engine can run on it.
+> which molbuilder does not call. **So does a held-atom Hessian**:
+> gpu4pyscf's analytic Hessian takes no list of atoms, so the reduced
+> route's mean field is the CPU's ([`vibration.md`](?doc=engines/vibration.md)
+> § 4.4 gives the rule and its evidence). § 3a's G-5 governs
+> *availability* — whether the GPU you asked for is there — not
+> *coverage*, which is which operations the engine can run on it.
 
 ## 3. The emitter's contracts
 
@@ -227,7 +232,10 @@ re-convergence at the relaxed geometry resets `mf` to it, `mf.reset(mol_eq)`);
 
 **Optimizer.** geomeTRIC is the one optimizer, a fact of the engine rather than a
 parameter: the `geometric` package is imported inside a `try/except ImportError`
-that raises `SystemExit` with an actionable message, not a traceback. `optimize=False` → a single-point `mf.kernel()`, no trajectory files.
+that raises `SystemExit` with an actionable message, not a traceback: that
+the env lacks it, and the env's one repair to type — the command `envs
+doctor` prints on its *enable:* line (`pyscf.input.pyscf_repair_command`,
+which the vibration script's words about a missing package name too). `optimize=False` → a single-point `mf.kernel()`, no trajectory files.
 An optimizing deck's header says this rung's criteria on its `Optimizer :`
 line — the step bound by its geomeTRIC keyword (`maxsteps=`), each gradient
 target with the catalogue's unit for it (`grms=3.0e-04 Ha/Bohr`,
@@ -237,7 +245,7 @@ target with the catalogue's unit for it (`grms=3.0e-04 Ha/Bohr`,
 criterion), nor a constraints file, nor a trajectory prefix, and `pyberny` is
 not in `molbuilder-pySCF` — so geomeTRIC is the one optimizer and no item
 chooses it. A template that names the retired `optimizer` item is refused,
-naming `molbuilder jobset migrate`, which takes out `optimizer = "geometric"`
+naming `jobset migrate`, which takes out `optimizer = "geometric"`
 and a blank one; any other value is the person's to delete
 (`template.RETIRED_ITEMS`, `engines/template.md` § 3).*
 
@@ -293,7 +301,7 @@ puts every output there: the bundle is found through it, so it cannot come from
 the bundle — and the run itself: its values, the SCF and theory dressers built
 from its settings (§ 7a), a vibration's per-run helpers, its choice of
 gpu4pyscf's classes and the relaxation's block, which it fills step by step,
-and the IR and Raman formulas, which have no branch
+and the Raman activity's formula, which has no branch
 ([`vibration.md`](?doc=engines/vibration.md) § 6.4). **Each import from the
 bundle is bound as `_mb_<its name>`** (`_mb_StructureCodec`, `_mb_constants`),
 so an import of ours can never take a name the engine owns (`gto`, `scf`); the
@@ -332,8 +340,11 @@ driver catches it, and `geometric_solver.kernel` returns the flag with the geome
 `kernel` and applies the policy to what it reports:
 
 - **`halt`** → the run stops with a `RuntimeError` naming the step budget and
-  the policy (exit status 1), so no later rung can start from a geometry nobody
-  accepted: a hand-over takes only a run that finished (exit code 0, its output
+  the policy (exit status 1) — *the relaxation did not meet geomeTRIC's
+  criteria in 1 step (on_nonconvergence = halt)*, the sentence every message
+  of an unmet relaxation opens with, a batch's warning, `proceed`'s and the
+  vibration result's own (`relax_policy.criteria_unmet_words`) — so no later
+  rung can start from a geometry nobody accepted: a hand-over takes only a run that finished (exit code 0, its output
   saying no stop) ([`job-system.md`](?doc=execution/job-system.md) § 5.4). **The geometry each
   step reached is kept** in `_optimized.xyz`, written after every geomeTRIC step
   as SIESTA writes its `.XV` *(user, 2026-10-06)* — so the rung launched again
@@ -903,7 +914,7 @@ D3BJ default, so switching dispersion off writes `none`, never an empty value.
 |---|---|---|
 | optimization `mf` | chkfile + continuation read; GPU promotion; `newton()` wrap; `on_nonconvergence` per config | as today (§ 7) |
 | vibration equilibrium | chkfile WRITE; GPU promotion; `newton()` wrap; halts UNCONDITIONALLY on non-convergence — `on_nonconvergence` is the RELAXATION phase's policy (proceed / continue / halt on geomeTRIC, per its own help text), not an SCF one | the equilibrium density feeds the Hessian, every intensity and the thermochemistry — no policy makes it optional |
-| vibration displaced point | `scf_init_guess` applies in full (measured 2026-08-21: the lifted code does NOT seed from the equilibrium density — `kernel()` is called bare; `dm0` seeding is a recorded future improvement, not a present fact); **no** chkfile (one file per point is churn); a failed point always halts | a silently-unconverged point poisons one column of the intensity derivatives ($d\alpha/dR$, $d\mu/dR$) and the per-mode probe — every mode's infrared and Raman from it are wrong; the frequencies, from the analytic Hessian, are not touched |
+| vibration displaced point | `scf_init_guess` applies in full: each point's `kernel()` is called bare, not seeded from the equilibrium density (measured 2026-08-21); **no** chkfile (one file per point is churn); a failed point always halts, naming the SCF it was by its atom as every message names one (*the SCF of atom index 2 (H) pushed +x did not converge*, [`vibration.md`](?doc=engines/vibration.md) § 4.3) — the probe's node apart, which is recorded as failed while the run goes on ([`vibration.md`](?doc=engines/vibration.md) § 4.8) | a silently-unconverged point poisons one column of the intensity derivatives ($d\alpha/dR$, $d\mu/dR$) and the per-mode probe — every mode's infrared and Raman from it are wrong; the frequencies, from the analytic Hessian, are not touched |
 | vibration relaxation | GPU promotion; `newton()` wrap; frozen atoms ride a geomeTRIC `$freeze` constraints file exactly as on the optimization deck (frozen means frozen through every phase — user ruling 2026-08-21); the `on_nonconvergence` policy applies HERE, through the one relaxation function of § 3 (halt stops before the Hessian; continue re-enters from the geometry reached; proceed takes it, with a warning in the artifact beside `converged`, the judged force's verdict) | the policy's own help text names geomeTRIC's criteria — this is the phase it governs |
 
 **The gate that keeps this true**: the honesty test (every parameter the

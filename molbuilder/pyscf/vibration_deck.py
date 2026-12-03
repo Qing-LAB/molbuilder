@@ -5,14 +5,15 @@ this serves).
 
 WHAT THIS IS.  ``vibration_spec(struct, cfg, names)`` returns the
 :class:`~molbuilder.script_emit.DeckSpec` for ``calculation = "vibration"``:
-one deck, one run — the relaxation as its mandatory first act (geomeTRIC
-straight into the Hessian, in-process; D3's final form), ONE harmonic
-analysis for free and held atoms (the whole-body motions that survive the
-frozen set projected out before diagonalising -- the modes' one assembly
-both routes call, `spectra.results.result_modes`, imported), IR and Raman as
-INDEPENDENT toggles over shared machinery, RRHO thermochemistry into the
-artifact's v5 ``thermo`` block, the per-mode electronic-structure loop,
-and the phase-writing ``.spectra.json`` the viewer live-watches.
+one deck, one run, Phase 0 to Phase 4 (`engines/vibration.md` § 4.1) — the
+relaxation first unless the structure is stated relaxed (geomeTRIC straight
+into the Hessian, in-process), ONE harmonic analysis for free and held atoms
+(the whole-body motions that survive the frozen set projected out before
+diagonalising -- the modes' one assembly both routes call,
+`spectra.results.result_modes`, imported), IR and Raman as INDEPENDENT
+toggles over one displaced-point sweep, the thermochemistry into the
+result's ``thermo`` block, the per-mode probe, and the phase-writing
+``.spectra.json`` the viewer live-watches.
 
 THE EMITTERS.  The science emitters live in this package
 (`vibration_emitters.py`) and this file is their one composer.
@@ -30,9 +31,9 @@ the first write under ``already_relaxed``, vibration.md § 4.9, with the
 post-SCF gradient check that WARNS and never refuses), the thermochemistry (headline at (T, P), the documented
 default temperature grid the viewer's G/H/S curves draw, and the regime
 word — ``rrho`` for a free molecule, ``vibrational-only`` when atoms are
-frozen, `web/spectra.md` § 8), and the IR-only
-displacement loop (a dipole read per displacement — far cheaper than
-Raman).
+frozen, `web/spectra.md` § 8), and the infrared-only arm of Phase 3 (the
+one sweep, a dipole read per displaced point — far cheaper than Raman's
+polarizability).
 """
 from __future__ import annotations
 
@@ -41,22 +42,26 @@ from typing import List
 from .. import script_emit as _sc
 from ..structure import Structure
 from ..constants import ATM_PA
+from ..units import UNIT_ON_A_PAGE
 from .input import (GEOMETRIC_APPENDS, emit_bundle_imports,
                     emit_constraints_file, emit_gpu_probe, emit_pyscf_threads,
                     emit_run_settings_block, emit_runtime_facts,
                     emit_save_call, emit_script_head, emit_title_by_verdict,
                     emit_words,
                     run_file_expr, ROLE_INITIAL, PYSCF_OPTIMIZED, ROLE_SPECTRA)
-from .layout import (GEOMETRY_SECTION, POLICY_CONSTANTS, geom_constant,
-                     geom_constants, keyword, keyword_on, policy_constants)
+from .layout import (POLICY_CONSTANTS, geom_constant, geom_constants,
+                     geom_kwargs, keyword_on, policy_constants)
 from .script_input import WORDS_NAME
 
 # The science emitters, composed here.
 from .vibration_emitters import (
     pyscf_methods_fragment,
+    _SITE,
+    _VIBRATIONAL_ONLY_HELD,
     _emit_build_mol,
     _emit_constants,
     _emit_displaced_scf_helpers,
+    _emit_displacement_sweep,
     _emit_equilibrium_scf,
     _emit_es_loop,
     _emit_final_summary,
@@ -97,8 +102,8 @@ class VibrationConfigView:
 
     @property
     def state(self):
-        """THE ELECTRONIC STATE, resolved once at the lift boundary
-        (`science/chemistry-correctness.md` § 2a) -- the charge, the count
+        """THE ELECTRONIC STATE, resolved once, where the view is asked for
+        it (`science/chemistry-correctness.md` § 2a) -- the charge, the count
         and the SCF class the deck writes all come from it.  Lazily, because
         the kind's science reads this view too and must not fail on a label
         naming no element: the state is an electron count, and the label
@@ -112,7 +117,7 @@ class VibrationConfigView:
     @property
     def axis_kind(self):
         """THE AXES THE DECK COMPUTES ON (`model/structure-periodicity.md`
-        § 2.1, plan § 5w K8): ``gto.M`` builds a molecule in free space, so a
+        § 2.1): ``gto.M`` builds a molecule in free space, so a
         cluster's, whatever the structure's -- asked of the one door
         (`cell.engine_axis_kinds`), and read by the deck's count, the
         Methods count and the settings check's note alike."""
@@ -131,28 +136,35 @@ class VibrationConfigView:
 
 
 def _vib_constants(cfg, names) -> List[str]:
-    """The vibration deck's own constants, beside the lifted ones; its
-    result's name through the stage's ``names`` (`input.run_file_expr`)."""
+    """The vibration deck's own constants, beside the emitters' ones
+    (`vibration_emitters._emit_constants`); its result's name through the
+    stage's ``names`` (`input.run_file_expr`)."""
     from ..atom_permutation import AtomIndexMap, free_atoms
     from ..sidecars.spectra import write_spectra_payload
     from ..spectra.results import (ModeElectronicStructure, SpectraResults,
                                    equilibrium_block, finite_or_none,
-                                   relaxation_block, result_modes)
+                                   hessian_scope_of, judged_force,
+                                   not_stationary_words, relaxation_block,
+                                   result_modes)
     from .. import constants
     from ..spectra.normal_modes import (signed_omega, thermo_block,
-                                        thermo_temperatures,
+                                        thermo_grid, thermo_temperatures,
                                         vibrational_only_thermo)
     from ..spectra.pyscf_vibration import (as_numpy, dipole_derivatives,
                                            equilibrium_structure, homo_index,
                                            mo_window, orbital_match)
     from ..runrecord import stamp
-    from ..vibration import (displaced, largest_move, mode_over_atoms,
-                             probe_rule, probe_state, projected_on_mode)
+    from ..structure import atom_words
+    from ..vibration import (displaced, imaginary_probe_words,
+                             mode_over_atoms, node_words, outer_nodes_words,
+                             outermost_move_ang, probe_rule, probe_state,
+                             projected_on_mode)
     from ..spectra.activity import ir_strength_km_mol
-    from ..spectra.selection import select_modes
+    from ..spectra.selection import listed_modes, select_modes
     from ..trajectory_log.emitter import MolwatchEmitter
     from ..workingcopy_structure import StructureCodec
-    from .relax_policy import relax, stop_if_past_wall, wall_deadline
+    from .relax_policy import (criteria_unmet_words, relax,
+                               stop_if_past_wall, wall_deadline)
     out = ["",
            "# ---- vibration-kind constants (framework deck) ----",
            f"ALREADY_RELAXED = {bool(cfg.already_relaxed)}",
@@ -175,16 +187,21 @@ def _vib_constants(cfg, names) -> List[str]:
            # `engines/vibration.md` § 4.1, the one list of the vibration's own.
            *emit_bundle_imports(
                StructureCodec, MolwatchEmitter, relax, wall_deadline,
-               stop_if_past_wall, stamp,
+               stop_if_past_wall, criteria_unmet_words, stamp,
                homo_index, mo_window, orbital_match, probe_state, probe_rule,
-               mode_over_atoms, displaced, largest_move, projected_on_mode,
+               mode_over_atoms, displaced, outermost_move_ang,
+               outer_nodes_words, node_words, imaginary_probe_words,
+               projected_on_mode, atom_words,
                dipole_derivatives, as_numpy, free_atoms, result_modes,
-               signed_omega, thermo_temperatures, vibrational_only_thermo,
+               signed_omega, thermo_temperatures, thermo_grid,
+               vibrational_only_thermo,
                equilibrium_structure,
                write_spectra_payload, finite_or_none, select_modes,
+               listed_modes,
                ir_strength_km_mol, constants, AtomIndexMap,
                SpectraResults, ModeElectronicStructure,
-               equilibrium_block, thermo_block, relaxation_block),
+               equilibrium_block, thermo_block, relaxation_block,
+               judged_force, not_stationary_words, hessian_scope_of),
            f"JSON_PATH = _mb_outfile({run_file_expr(names, ROLE_SPECTRA)})",
            # THE WALL (`engines/pyscf.md` § 3.9): the deadline this deck
            # keeps -- its relaxation stops at it, its displaced SCFs refuse
@@ -195,14 +212,17 @@ def _vib_constants(cfg, names) -> List[str]:
 
 
 def _vib_relax_block(cfg, names) -> List[str]:
-    """The mandatory precondition (D3's final form): geomeTRIC, in-process,
+    """Phase 0, the measurement's precondition unless the structure is
+    stated relaxed (`engines/vibration.md` § 4.2): geomeTRIC, in-process,
     BEFORE the equilibrium SCF — which then runs on the relaxed geometry
     unchanged, because this block rebinds ``mol`` and ``COORDS_EQ_ANG``.
     Every step writes the artifact, so the viewer's chip shows
     'step N, max force F' ticking down.
 
-    The workflow knobs are honored here — ``geom_etol`` joins the
-    convergence dict, ``on_nonconvergence`` and its retry budget go to the
+    The workflow knobs are honored here — the five criteria and the step
+    bound go to geomeTRIC by the one composition both decks' relaxations
+    hand them through (`layout.geom_kwargs`), ``on_nonconvergence`` and its
+    retry budget go to the
     ONE relaxation function both PySCF decks run (`relax_policy.relax`,
     `engines/pyscf.md` § 3), which asks geomeTRIC whether it converged;
     ``write_trajectory`` hands geomeTRIC its streaming-XYZ prefix,
@@ -211,9 +231,13 @@ def _vib_relax_block(cfg, names) -> List[str]:
     files.  geomeTRIC is the one optimizer (`engines/pyscf.md` § 3).
 
     ``relaxation.converged`` is the judged force at the geometry reached
-    against ``geom_gmax`` — the meaning the key has on every route
-    (`engines/vibration.md` § 4.2, § 4.3, § 5.5); geomeTRIC's own verdict,
-    all of its criteria, decides the policy."""
+    against ``geom_gmax``, by the one rule (`results.judged_force`) — the
+    meaning the key has on every route (`engines/vibration.md` § 4.2, § 4.3,
+    § 5.5) — with the same over every atom beside it; geomeTRIC's own
+    verdict, all of its criteria, decides the policy, and a warning names
+    those criteria unmet, going on in the stationarity check's words
+    (:func:`_not_stationary_words`) only where the judged force is above
+    ``geom_gmax`` too."""
     _gmax = geom_constant("geom_gmax")
     out: List[str] = [
         "",
@@ -221,10 +245,12 @@ def _vib_relax_block(cfg, names) -> List[str]:
         "#  Phase 0: relaxation -- the measurement's precondition",
         "# ============================================================",
         "if not ALREADY_RELAXED:",
-        "    print('=== Stage: relaxation (geomeTRIC) ===')",
+        "    print('=== Phase 0: the relaxation (geomeTRIC) ===')",
         "    state['phase_relaxation'] = PHASE_RUNNING",
         "    _mb_write_spectra_payload(state, JSON_PATH)",
-        "    _mf_relax = _build_mf_at(COORDS_EQ_ANG)",
+        # WHICH SCF, should it stop, in the deck's words (`_SITE`).
+        f"    {_SITE} = \"the relaxation's first geometry\"",
+        f"    _mf_relax = _build_mf_at(COORDS_EQ_ANG, site={_SITE})",
     ]
     if getattr(cfg, "scf_soscf", False):
         out += [
@@ -242,26 +268,33 @@ def _vib_relax_block(cfg, names) -> List[str]:
             "    _mf_relax.callback = _molwatch.scf_cycle_hook",
         ]
     out += [
+        "    # THE STEP'S FORCE, JUDGED BY THE ONE RULE (results.judged_force,",
+        "    # science/normal-modes.md R5): over the free atoms -- a held atom",
+        "    # carries the constraint force by definition, and geomeTRIC",
+        "    # converges the projected gradient, so the number the chip ticks",
+        "    # down is the one the criterion is about; the same over every atom",
+        "    # is recorded beside it, never judged.  The last step's verdict is",
+        "    # the relaxation's.",
+        "    _RELAX_JUDGED = _mb_judged_force(None, N_ATOMS, FREE_ATOM_IDXS)",
         "    def _relax_cb(envs):",
+        "        global _RELAX_JUDGED",
         "        # Tolerant by design: geomeTRIC's callback dict has varied",
-        "        # across versions; a missing key must not kill the run.",
+        "        # across versions; a missing key or a table of another shape",
+        "        # must not kill the run -- that step is judged by nothing.",
         "        try:",
         "            _g = envs.get('gradients')",
-        "            # The free atoms' force (science/normal-modes.md R5):",
-        "            # a held atom carries the constraint force by",
-        "            # definition, and geomeTRIC converges the projected",
-        "            # gradient, so the number the chip ticks down is the",
-        "            # one the criterion is about.",
-        "            _mx = None",
-        "            if _g is not None:",
-        "                _ga = np.abs(np.asarray(_g, dtype=float)).reshape(-1, 3)",
-        "                # R5: judged on the free atoms, or not at all -- never over every atom",
-        "                _mx = float(_ga[FREE_ATOM_IDXS].max()) if len(_ga) == N_ATOMS else None",
+        "            _jf = _mb_judged_force(",
+        "                None if _g is None",
+        "                else np.asarray(_g, dtype=float).reshape(-1, 3),",
+        f"                N_ATOMS, FREE_ATOM_IDXS, {_gmax})",
         "        except Exception:",
-        "            _mx = None",
+        "            _jf = None",
         "        state['relaxation']['n_steps'] += 1",
-        "        if _mx is not None:",
-        "            state['relaxation']['max_force_eh_bohr'] = _mx",
+        "        if _jf is not None and _jf.largest_free is not None:",
+        "            _RELAX_JUDGED = _jf",
+        "            state['relaxation']['max_force_eh_bohr'] = _jf.largest_free",
+        "            state['relaxation']['max_force_all_atoms_eh_bohr'] = (",
+        "                _jf.largest_all)",
         "        _mb_write_spectra_payload(state, JSON_PATH)",
     ]
     if getattr(cfg, "write_molwatch_log", False):
@@ -273,23 +306,16 @@ def _vib_relax_block(cfg, names) -> List[str]:
         _cb = "_relax_cb_both"
     else:
         _cb = "_relax_cb"
-    # The geomeTRIC keyword spellings are the catalogue's, as the optimization
-    # deck's section reads them (`layout.keyword`).
-    _conv_rows = [
-        f"'{keyword(_n)}': {geom_constant(_n)}"
-        for _n in GEOMETRY_SECTION.items if _n != "geom_max_steps"]
-    out += [
-        "    _conv = {" + ",\n             ".join(_conv_rows) + "}",
-    ]
-    # THE STEP BOUND under its own anchor (``maxsteps``), as every target.
-    _opt_kw = (f"{keyword('geom_max_steps')}="
-               f"{geom_constant('geom_max_steps')}, callback={_cb}")
+    # GEOMETRIC'S KEYWORDS -- the five criteria and the step bound, each
+    # under the catalogue's own anchor -- by the one composition both
+    # decks' relaxations hand them through (`layout.geom_kwargs`).
+    _opt_kw = [f"        callback={_cb},", *geom_kwargs()]
     _frozen = list(getattr(cfg, "frozen_indices", []) or [])
     if _frozen:
         out += [
             "    # Frozen atoms stay frozen through the pre-Hessian",
-            "    # relaxation (frozen means frozen -- user ruling",
-            "    # 2026-08-21; engines/pyscf.md § 7a role table).  geomeTRIC",
+            "    # relaxation (frozen means frozen through every phase,",
+            "    # engines/pyscf.md § 7a role table).  geomeTRIC",
             "    # takes the set as a $freeze constraints file, the",
             "    # optimization deck's own mechanism; it numbers atoms from 1",
             "    # (geomeTRIC's numbers, the atom indices + 1).  The SAME",
@@ -300,7 +326,7 @@ def _vib_relax_block(cfg, names) -> List[str]:
             # the run wrapper reads the frozen set back off the deck by its
             # comment line.
         ] + emit_constraints_file(_frozen, names, indent="    ")
-        _opt_kw += ", constraints=str(_FROZEN_CONSTRAINTS_PATH)"
+        _opt_kw.append("        constraints=str(_FROZEN_CONSTRAINTS_PATH),")
     if getattr(cfg, "write_trajectory", False):
         out += [
             "    # geomeTRIC streams its own multi-frame XYZ under this",
@@ -312,7 +338,8 @@ def _vib_relax_block(cfg, names) -> List[str]:
         # `job-contracts.md` § 2.2a): geomeTRIC's trajectory's name, less the
         # tail geomeTRIC appends.
         from .input import geometric_prefix_expr
-        _opt_kw += f", prefix=str(_mb_outfile({geometric_prefix_expr(names)}))"
+        _opt_kw.append(f"        prefix=str(_mb_outfile("
+                       f"{geometric_prefix_expr(names)})),")
     # THE ONE RELAXATION FUNCTION (`relax_policy.relax`, imported above):
     # it asks geomeTRIC whether it converged and applies this rung's
     # on_nonconvergence to the answer -- halt stops the run here, before
@@ -325,7 +352,8 @@ def _vib_relax_block(cfg, names) -> List[str]:
         "    mol, _geometric_converged = _mb_relax(",
         f"        _mf_relax, {', '.join(POLICY_CONSTANTS)},",
         "        deadline=_MB_WALL_DEADLINE,",
-        f"        {_opt_kw}, **_conv)",
+        *_opt_kw,
+        "    )",
         # THE RELAXATION'S OWN VERDICT, into the progress log's footer
         # (`MolwatchEmitter.relaxed`), so the run's ending states geometry
         # yes / NO as the optimization deck's does (`engines/pyscf.md` § 4).
@@ -335,17 +363,22 @@ def _vib_relax_block(cfg, names) -> List[str]:
         # computed past it -- the run ends failed, and a launch runs it
         # again; an unconverged relaxation below is `proceed`'s alone.
         "    _mb_stop_if_past_wall(_MB_WALL_DEADLINE)",
-        "    _judged = state['relaxation']['max_force_eh_bohr']",
-        "    state['relaxation']['converged'] = (",
-        "        None if _judged is None else bool(_judged <= "
-        f"{_gmax}))",
+        "    state['relaxation']['converged'] = _RELAX_JUDGED.converged",
         "    if not _geometric_converged:",
+        # GEOMETRIC'S CRITERIA UNMET, named alone: they may be its
+        # displacement and energy while the judged force is within
+        # geom_gmax (`engines/vibration.md` § 4.2).  Only where that force is
+        # above it too does the warning go on, in the stationarity check's
+        # words (§ 4.3).  The criteria unmet in the relaxation's own sentence
+        # (`relax_policy.criteria_unmet_words`, imported above).
         f"        {unmet} = (",
-        '            f"the relaxation did not meet geomeTRIC\'s criteria in "',
-        '            f"{' + geom_constant("geom_max_steps") + '} steps; '
-        'on_nonconvergence = proceed kept "',
-        '            f"the geometry it reached, so the frequencies below are the "',
-        '            f"curvature there, not at the minimum")',
+        "            _mb_criteria_unmet_words("
+        f"{geom_constant('geom_max_steps')})",
+        '            + "; on_nonconvergence = proceed kept the geometry it "',
+        '            "reached"',
+        "            + ('.' if _RELAX_JUDGED.converged is not False else",
+        "               ', and '",
+        f"               + {_not_stationary_words('_RELAX_JUDGED.largest_free')}))",
         f"        state['relaxation']['warning'] = {unmet}",
     ]
     if getattr(cfg, "save_optimized_xyz", False):
@@ -363,14 +396,33 @@ def _vib_relax_block(cfg, names) -> List[str]:
     return out
 
 
+def _not_stationary_words(largest: str) -> str:
+    """The expression a PySCF vibration's warning of a geometry off its
+    stationary point is said by, at run time: the one sentence both routes
+    say it in (`results.not_stationary_words`, imported from
+    ``mb_pyscf.pyz``) -- ``largest``, the script's expression for the judged
+    force, against this calculation's ``geom_gmax`` -- both numbers in the
+    unit every page spells a force in atomic units (`units.UNIT_ON_A_PAGE`).
+    The stated-relaxed gradient check (:func:`_vib_gradient_check`) and the
+    relaxation that stopped short of geomeTRIC's criteria with its force
+    above it too (:func:`_vib_relax_block`) say it."""
+    unit = UNIT_ON_A_PAGE["Eh/bohr"]
+    gmax = geom_constant("geom_gmax")
+    return (f"_mb_not_stationary_words(f'{{{largest}:.2e}} {unit}', "
+            f"f\"this calculation's largest-force criterion (geom_gmax) of "
+            f"{{{gmax}:.1e}} {unit}\")")
+
+
 def _vib_gradient_check() -> List[str]:
     """The already-relaxed assertion's honesty check — placed AFTER the
     equilibrium SCF (the mean field exists there), warns with the numbers,
-    never refuses: skipping was a deliberate choice.  Its remedy is THE one
-    text the SIESTA finish and `prep` write too
-    (`vibrational_analysis.nonstationary_remedy`, `engines/vibration.md`
-    § 5.5), written into the deck's words (`script_input.WORDS_NAME`) as a
-    literal at render time."""
+    never refuses: skipping was a deliberate choice.  The force is judged
+    by the one rule both routes judge by (`results.judged_force`, R5), and
+    its warning is the one both routes say (`results.not_stationary_words`,
+    `engines/vibration.md` § 4.3, § 5.5); its remedy is THE one text the
+    SIESTA finish and `prep` write too (`vibrational_analysis.
+    nonstationary_remedy`), written into the deck's words
+    (`script_input.WORDS_NAME`) as a literal at render time."""
     from ..spectra.vibrational_analysis import nonstationary_remedy
     _remedy = nonstationary_remedy(None)
     _gmax = geom_constant("geom_gmax")
@@ -378,30 +430,23 @@ def _vib_gradient_check() -> List[str]:
     return [
         "",
         "if ALREADY_RELAXED:",
-        "    print('=== gradient check (already_relaxed asserted) ===')",
+        "    print('=== Phase 1: the gradient check (already_relaxed stated) ===')",
         "    try:",
-        "        _g0 = _mb_as_numpy(mf.nuc_grad_method().kernel())",
         "        # Judged in the subspace that is diagonalised (science/",
         "        # normal-modes.md R5): a held atom carries the constraint",
         "        # force by definition, and that number says nothing about",
         "        # whether the free atoms sit at their stationary point.",
         "        # Both are recorded; only the free one is judged.",
-        "        _maxf_all = float(np.abs(_g0).max())",
-        "        _maxf = float(np.abs(_g0[FREE_ATOM_IDXS]).max())",
-        "        state['relaxation']['max_force_eh_bohr'] = _maxf",
-        "        state['relaxation']['max_force_all_atoms_eh_bohr'] = _maxf_all",
-        f"        state['relaxation']['converged'] = bool(_maxf <= {_gmax})",
-        f"        if _maxf > {_gmax}:",
-        f"            {warned} = (",
-        "                f'the input geometry is not a stationary point '",
-        "                f'at this level of theory: the largest force on '",
-        "                f'the free atoms is {_maxf:.2e} Eh/Bohr against '",
-        "                f'the geom_gmax of this calculation, {" + _gmax
-        + ":.1e}. '",
-        "                f'The frequencies are the curvature at this point, '",
-        "                f'not at the minimum, and will be off -- the low '",
-        "                f'ones most.  already_relaxed was stated, so this '",
-        "                f'run carries on.  '",
+        "        _jf0 = _mb_judged_force(",
+        "            _mb_as_numpy(mf.nuc_grad_method().kernel()), N_ATOMS,",
+        f"            FREE_ATOM_IDXS, {_gmax})",
+        "        state['relaxation']['max_force_eh_bohr'] = _jf0.largest_free",
+        "        state['relaxation']['max_force_all_atoms_eh_bohr'] = _jf0.largest_all",
+        "        state['relaxation']['converged'] = _jf0.converged",
+        "        if not _jf0.converged:",
+        f"            {warned} = ({_not_stationary_words('_jf0.largest_free')}",
+        "                + '  already_relaxed was stated, so this run '",
+        "                'carries on.  '",
         f"                + {_remedy!r})",
         f"            print('WARNING: ' + {warned})",
         f"            state['relaxation']['warning'] = {warned}",
@@ -425,14 +470,15 @@ def _vib_thermo_block() -> List[str]:
     same sum, and the headline temperature is on the grid.  ITS NOTES -- why
     a block is vibrational only, what the full one is -- are held in the
     deck's words (`script_input.WORDS_NAME`), one key each."""
+    from ..spectra.normal_modes import LOW_MODES_CAVEAT
     held, full, failed = (f"{WORDS_NAME}[{key!r}]" for key in (
         "vibrational_only_held", "full_rrho", "rrho_failed"))
     return [
         "",
         "# ============================================================",
-        "#  Thermochemistry (v5 `thermo`; D2's re-homing)",
+        "#  Phase 2: the thermochemistry (engines/vibration.md 4.7)",
         "# ============================================================",
-        "print('=== Stage: thermochemistry ===')",
+        "print('=== Phase 2: the thermochemistry ===')",
         "# Every mode is a vibration -- the whole-body motions were removed",
         "# before diagonalising -- so nothing here filters for one.  An",
         "# imaginary mode has no harmonic partition function; it is left out",
@@ -445,9 +491,9 @@ def _vib_thermo_block() -> List[str]:
         "# its one home (spectra/normal_modes, imported above), its note",
         "# saying why.",
         "_T_GRID = _mb_thermo_temperatures(THERMO_T_K)",
-        f"{held} = (",
-        "    'atoms are held, so the whole has no gas-phase '",
-        "    'translation or rotation to add')",
+        # WHY, in the one wording the Methods paragraph says it in
+        # (`vibration_emitters._VIBRATIONAL_ONLY_HELD`).
+        f"{held} = {_VIBRATIONAL_ONLY_HELD!r}",
         f"_why_vib_only = None if not FROZEN_ATOM_IDXS else {held}",
         "if _why_vib_only is None:",
         "    # The same signed omega the modes were reported from, in atomic",
@@ -460,29 +506,24 @@ def _vib_thermo_block() -> List[str]:
         "            _r = _pyscf_thermo.thermo(mf, _OMEGA_AU, float(_T),",
         # THE ATMOSPHERE IN PASCALS, from its one home (`constants`).
         f"                                   THERMO_P_ATM * {ATM_PA!r})",
-        "            return (float(_r['ZPE'][0]),",
-        "                    float(_r['E_vib'][0]) - float(_r['ZPE'][0]),",
-        "                    float(_r['H_tot'][0]), float(_r['S_tot'][0]),",
-        "                    float(_r['G_tot'][0]))",
-        "        _grid = {'temperatures_K': [], 'zpe_eh': [], 'u_vib_eh': [],",
-        "                 'h_eh': [], 's_eh_k': [], 'g_eh': []}",
-        "        for _T in _T_GRID:",
-        "            _z, _u, _h, _s, _g = _rrho_at(_T)",
-        "            _grid['temperatures_K'].append(float(_T))",
-        "            _grid['zpe_eh'].append(_z)",
-        "            _grid['u_vib_eh'].append(_u)",
-        "            _grid['h_eh'].append(_h)",
-        "            _grid['s_eh_k'].append(_s)",
-        "            _grid['g_eh'].append(_g)",
+        "            return {'zpe_eh': float(_r['ZPE'][0]),",
+        "                    'u_vib_eh': float(_r['E_vib'][0]) - float(_r['ZPE'][0]),",
+        "                    'h_eh': float(_r['H_tot'][0]),",
+        "                    's_eh_k': float(_r['S_tot'][0]),",
+        "                    'g_eh': float(_r['G_tot'][0])}",
+        "        # THE GRID'S ONE ASSEMBLY, both regimes' (normal_modes.thermo_grid):",
+        "        # the five numbers at each temperature, each by its key's name.",
+        "        _grid = _mb_thermo_grid(_T_GRID, _rrho_at)",
         f"        {full} = (",
         "            'Full rigid-rotor harmonic-oscillator (RRHO) thermochemistry of '",
         "            'the free molecule as an ideal gas at this temperature and '",
         "            'pressure -- electronic, translational, rotational and '",
         "            'vibrational -- via PySCF thermo, the headline and the grid '",
         "            'alike.  Good for gas-phase reaction and binding free energies '",
-        "            'against species computed the same way; the vibrations are '",
-        "            'harmonic, so modes below about 100 cm-1 (torsions, hindered '",
-        "            'rotations) make the entropy the least reliable number')",
+        "            'against species computed the same way; '",
+        # THE ONE CAVEAT on a harmonic entropy, both regimes' notes'
+        # (`normal_modes.LOW_MODES_CAVEAT`), written at render.
+        f"            + {LOW_MODES_CAVEAT!r})",
         "        state['thermo'] = _mb_thermo_block(",
         "            'rrho', THERMO_T_K, THERMO_P_ATM, _grid,",
         "            n_modes=len(state['modes']),",
@@ -506,7 +547,8 @@ def _vib_thermo_block() -> List[str]:
 
 
 def _vib_ir_only_block() -> List[str]:
-    """IR without Raman -- the decoupling the 2026-08-20 ruling asked for.
+    """Phase 3 with infrared asked and Raman not (`engines/vibration.md`
+    § 4.6): IR independent of Raman.
 
     TWO ROUTES TO THE SAME TENSOR, chosen at RUN time because the choice
     depends on the env the deck lands in, not the machine that wrote it:
@@ -514,45 +556,33 @@ def _vib_ir_only_block() -> List[str]:
     * ``dipole_derivatives`` already filled ``DMU_DR`` analytically, off
       the Hessian's own CPHF solution -- see
       ``spectra.pyscf_vibration``.  Nothing to do here but project.
-    * It could not (``pyscf.prop.infrared`` is absent, or the reference
-      is one it does not cover), so the dipole is finite-differenced
-      over the free Cartesians: 6N extra SCFs for the same numbers.
+    * It did not (an atom is held, ``pyscf.prop.infrared`` is absent, or
+      the analytic route failed and said why), so the dipole is
+      finite-differenced by the one displaced-point sweep
+      (`vibration_emitters._emit_displacement_sweep`): 6N extra SCFs for
+      the same numbers.
 
     Either way the one per-mode projection runs verbatim, so the two
     paths cannot disagree about the formula -- only about how dmu/dR was
-    obtained, which ``state['ir_route']`` records for the reader.
+    obtained, which ``state['ir_route']`` records for the reader.  Raman's
+    flag says *not requested* from the first write.
     """
     out = [
         "",
         "# ============================================================",
-        "#  Phase 3-IR: IR intensities",
+        "#  Phase 3: infrared intensities",
         "# ============================================================",
-        "state['phase_raman'] = PHASE_NOT_REQUESTED   # no Raman sweep was asked for (vibration.md 4.9)",
         "# The dipole sweep writes nothing until it ends, so the flag is what",
         "# tells a reader the intensities are still coming (vibration.md 4.9).",
         "state['phase_ir'] = PHASE_RUNNING",
         "_mb_write_spectra_payload(state, JSON_PATH)",
         "if DMU_DR is None:",
-        "    print('=== Stage: IR intensities (dipole finite differences) ===')",
-        "    _h_ang = RAMAN_FD_STEP_ANG   # ONE step for both dmu/dR paths",
-        "    DMU_DR = np.zeros((N_FREE, 3, 3))",
-        "    for _k, _atom in enumerate(FREE_ATOM_IDXS):",
-        "        for _a in range(3):",
-        "            _coords_p = np.array(COORDS_EQ_ANG, dtype=float)",
-        "            _coords_m = np.array(COORDS_EQ_ANG, dtype=float)",
-        "            _coords_p[_atom, _a] += _h_ang",
-        "            _coords_m[_atom, _a] -= _h_ang",
-        "            # _build_mf_at CONVERGES the SCF before returning (and",
-        "            # halts if it cannot) -- a second kernel() here re-ran",
-        "            # the whole SCF per displaced point, doubling the",
-        "            # loop's cost for identical numbers.",
-        "            _mfp = _build_mf_at(_coords_p)",
-        "            _mfm = _build_mf_at(_coords_m)",
-        "            _dp = _mb_as_numpy(_mfp.dip_moment(unit='Debye', verbose=0))",
-        "            _dm = _mb_as_numpy(_mfm.dip_moment(unit='Debye', verbose=0))",
-        "            DMU_DR[_k, _a, :] = (_dp - _dm) / (2.0 * _h_ang)",
+        "    print('=== Phase 3: infrared intensities (the dipole sweep) ===')",
+        *_emit_displacement_sweep(polarizability=False, dipole=True,
+                                  indent="    "),
         "else:",
-        "    print('=== Stage: IR intensities (analytic dmu/dR, no extra SCFs) ===')",
+        "    print('=== Phase 3: infrared intensities (analytic dmu/dR, no "
+        "extra SCFs) ===')",
         "modes_payload = state['modes']",
     ]
     # The projection emits ITS OWN per-mode loop (reading
@@ -622,7 +652,7 @@ def vibration_spec(struct: Structure, cfg, *, names) -> "_sc.DeckSpec":
                                 emit_density_fit_kw,
                                 emit_solvent_apply_fn)
         out += emit_scf_configure_fn(cfg, verbose=bool(getattr(cfg, 'verbose_comments', True)))
-        # The level-of-theory dresser beside the SCF one (M1.2):
+        # The level-of-theory dresser beside the SCF one:
         # functional / grid / dispersion get ONE spelling, generated from
         # the same section and line the optimization deck's layout walks
         # -- on every deck, since the dispersion correction applies to
@@ -653,7 +683,7 @@ def vibration_spec(struct: Structure, cfg, *, names) -> "_sc.DeckSpec":
             out.append("    _dft = None")
         out += _emit_build_mol(struct, view, names=names,
                                positions=_frame.positions)
-        # Category 3 (integration plan): the standalone-geometry writer
+        # The standalone-geometry writer
         # and the live-watch emitter ride the same homes the
         # optimization deck uses -- emit_save_helper and
         # _emit_molwatch_emitter are input.py's own, imported, so the
@@ -694,27 +724,22 @@ def vibration_spec(struct: Structure, cfg, *, names) -> "_sc.DeckSpec":
         out += _emit_initial_state()
         out += _emit_displaced_scf_helpers(view)
         # The VIEW, not the raw config: the relax block needs the frozen
-        # set (a structure-side fact the view lifted), and the view
-        # forwards every config field it does not bridge.
+        # set (a structure-side fact the view reads off the structure), and
+        # the view forwards every config field it does not bridge.
         out += _vib_relax_block(view, names)
         out += _emit_equilibrium_scf(view, names)
         out += _vib_gradient_check()
         out += _emit_gpu_coverage_probe()
         out += _emit_hessian_block()
         out += _vib_thermo_block()
+        # A PHASE NEVER ASKED FOR is `not requested` from the first write
+        # (`_emit_initial_state`, vibration.md § 4.9), so it has no block.
         if view.compute_raman:
             out += _emit_raman_block(view)
         elif view.compute_ir:
             out += _vib_ir_only_block()
-        else:
-            out += ["", "state['phase_raman'] = PHASE_NOT_REQUESTED  "
-                        "# neither IR nor Raman requested (vibration.md 4.9)",
-                    "_mb_write_spectra_payload(state, JSON_PATH)"]
         if view.es_mode_selection != "skip":
             out += _emit_es_loop()
-        else:
-            out += ["", "state['phase_es'] = PHASE_NOT_REQUESTED  # selector: skip -- nothing was asked (vibration.md 4.9)",
-                    "_mb_write_spectra_payload(state, JSON_PATH)"]
         out += _emit_final_summary()
         return "\n".join(out) + "\n"
 
@@ -723,7 +748,7 @@ def vibration_spec(struct: Structure, cfg, *, names) -> "_sc.DeckSpec":
         engine="pyscf",
         calculation="vibration",
         engine_frame=_frame,
-        layout=(_sc.Block("the vibration deck (lifted emitters + the "
+        layout=(_sc.Block("the vibration deck (the emitted blocks + the "
                           "relaxation/thermo/IR blocks)", _vib_deck),),
         # The engine's own line/provenance answers, shared with the
         # optimization deck -- one syntax per engine, not per kind.

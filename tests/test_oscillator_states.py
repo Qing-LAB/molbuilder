@@ -18,17 +18,30 @@ import warnings
 
 import numpy as np
 import pytest
+from scipy import constants as codata
 
-from molbuilder.constants import CM1_KELVIN
 # the tools as a person's script reaches them (`engines/vibration-frames.md`
 # § 9: every tool through `molbuilder.postprocess`)
 from molbuilder.postprocess import (Oscillator, dist, oscillator, sampling,
                                     states)
+from molbuilder import units
 
 #: AN OSCILLATOR THE NUMBERS NEED NO FREQUENCY FOR: every chain below names
 #: its thermal start by a mean number of quanta, so any frequency gives the
 #: same list.
 _ANY = Oscillator(100.0)
+
+#: ``h c / k_B``, kelvin per cm-1, from CODATA (`scipy.constants`) -- never
+#: molbuilder's own constant (`engines/vibration.md` § 6.11, part 7).  Its
+#: k_B to ten figures (`constants.BOLTZMANN_EV_K`, 8.617333262e-5 eV/K),
+#: molbuilder's differs from it by 1.7e-11; an expectation below holds the
+#: two within that, times the exponent ``h c nu / k_B T`` where it weighs.
+CM1_KELVIN = codata.h * codata.c * 100.0 / codata.k
+
+#: HOW CLOSE molbuilder's ``h c / k_B`` IS TO CODATA's -- its k_B to ten
+#: figures; an expectation in the exponent ``x = h c nu / k_B T`` is held
+#: to this times ``max(1, x)``, five times over.
+_K_B_FIGURES = 1e-10
 
 
 def _thermal(nbar, n):
@@ -111,9 +124,10 @@ def test_a_quantum_taken_from_a_cold_mode_leaves_twice_its_mean():
     silent failure: a mean of 0, the event lost to the cut."""
     state = states.thermal(temperature_k=4.0).remove_quantum().on(
         Oscillator(1000.0))
-    # AS A RATIO: the mean is 1e-156, which any absolute tolerance holds 0 to
+    # AS A RATIO: the mean is 1e-156, which any absolute tolerance holds 0 to;
+    # the exponent here is 360, so the constants' figures weigh 360 times
     assert state.mean_quanta / _bose_einstein(1000.0, 4.0) == pytest.approx(
-        2.0, rel=1e-12)
+        2.0, rel=_K_B_FIGURES * 1000.0 * CM1_KELVIN / 4.0)
 
 
 def test_a_quantum_taken_from_a_mode_too_cold_for_a_number_is_its_limit():
@@ -363,7 +377,7 @@ def test_an_open_temperature_is_filled_where_the_chain_is_placed(open_chain,
     assert state.temperature_k == 300.0
     if not state.is_classical:
         assert state.mean_quanta == pytest.approx(
-            _bose_einstein(200.0, 300.0), rel=1e-12)
+            _bose_einstein(200.0, 300.0), rel=_K_B_FIGURES)
 
 
 def test_a_thermal_states_two_routes_draw_one_coordinate_from_one_number():
@@ -589,7 +603,6 @@ def test_the_oscillators_own_numbers_are_the_constants():
     from CODATA; the temperature whose thermal state holds half a quantum,
     ``h c nu / (k_B ln 3)``, 1309.6 K.  THE SILENT FAILURE: a quantum's
     energy off by ``2 pi``, ``h`` read for ``hbar``."""
-    from scipy import constants as codata
     o = Oscillator(1000.0)
     assert o.quantum_ev == pytest.approx(
         codata.h * codata.c * 100.0 * 1000.0 / codata.e, rel=1e-9)
@@ -605,7 +618,6 @@ def test_a_mean_number_of_quanta_names_its_temperature():
     2075.7 K by CODATA -- 0 K for none; back through Bose and Einstein it is
     ``n``.  THE SILENT FAILURE: a pumped mode's set written at a temperature
     that holds other quanta than it was pumped to."""
-    from scipy import constants as codata
     hc_nu = codata.h * codata.c * 100.0 * 1000.0
     t = oscillator.bose_einstein_temperature(1000.0, 1.0)
     assert t == pytest.approx(hc_nu / (codata.k * math.log(2.0)), rel=1e-8)
@@ -657,28 +669,56 @@ def test_a_means_error_is_the_spread_at_the_weights(values, weights,
     ([0.5, 0.5], "the weights are one per value, 4 here.*got 2 values$"),
     ([0.25, 0.25, 0.75, -0.25], "a weight is 0 or more.*got -0.25$"),
     ([0.25, 0.25, 0.25, float("nan")], "the weights are finite numbers"),
+    ([True, False, False, False], "the weights are finite numbers"),
+    (["0.25", "0.25", "0.25", "0.25"], "the weights are finite numbers"),
     ("equal", "the weights are one per value, 4 here.*got a str$"),
 ], ids=["a sum off 1", "not one per value", "a weight below 0",
-        "a weight that is no number", "a word for weights"])
+        "a weight that is no number", "truth values for weights",
+        "weights in words", "a word for weights"])
 def test_weights_the_statistics_cannot_take_are_refused_by_name(weights,
                                                                refused):
     """`engines/vibration-frames.md` § 9.1: the statistics take the weights
-    given -- one finite number per value, 0 or more, summing to 1 -- and
-    count out none of their own; any other refused by name (the user,
-    2026-11-26: "weight ... will be checked for normalization").  THE
-    SILENT FAILURE: a mean at weights that do not sum to 1, its error
-    scaled with them."""
+    given -- one finite number per value, each read by the one reading of a
+    number (*Four facts*: a truth value or a text is none), 0 or more,
+    summing to 1 -- and count out none of their own; any other refused by
+    name (the user, 2026-11-26: "weight ... will be checked for
+    normalization").  THE SILENT FAILURES: a mean at weights that do not
+    sum to 1, its error scaled with them; ``[True, False, ...]`` read as one
+    value's whole weight, ``"0.25"`` as a quarter."""
     with pytest.raises(ValueError, match=refused):
         sampling.mean_with_error([1.0, 2.0, 3.0, 4.0], weights)
 
 
-def test_the_statistics_weigh_by_the_containers_rule():
-    """`model/structure.md` § 2.2f: the statistics, travelling in a job's
-    bundle without the structure, restate the container's tolerance for
-    the weights' sum -- held one here.  THE SILENT FAILURE: a set the
+#: THE WEIGHTS' SUM AT THE TOLERANCE'S EDGE, both doors that judge it: the
+#: statistics' (`sampling.mean_with_error`) and the container's
+#: (`frameset.sum_broken`), and whether each takes it.
+_SUM_EDGES = {
+    "half the tolerance over 1": (0.5e-6, True),
+    "twice the tolerance over 1": (2e-6, False),
+    "twice the tolerance under 1": (-2e-6, False),
+}
+
+
+@pytest.mark.parametrize("door", ["the statistics", "the container"])
+@pytest.mark.parametrize("edge", list(_SUM_EDGES))
+def test_the_weights_sum_to_1_within_one_tolerance_at_both_doors(edge, door):
+    """`model/structure.md` § 2.2f, `engines/vibration-frames.md` § 9.1
+    module 4: weights sum to 1 within 1e-6 -- one value, the statistics'
+    (`sampling.WEIGHT_SUM_TOLERANCE`, travelling beside a job), which the
+    container imports (`docs/architecture.md` § 3, `frameset`'s row): a sum
+    0.5e-6 over 1 taken by both, 2e-6 over or under refused by both.  THE SILENT FAILURE: a set the
     container accepts refused by its own analyses, or the reverse."""
-    from molbuilder.frameset import WEIGHT_SUM_TOLERANCE
-    assert sampling.WEIGHT_SUM_TOLERANCE == WEIGHT_SUM_TOLERANCE
+    from molbuilder.frameset import sum_broken
+    off, taken = _SUM_EDGES[edge]
+    weights = [0.25, 0.25, 0.5 + off]
+    if door == "the container":
+        assert (sum_broken(weights) is None) == taken
+        return
+    if taken:
+        sampling.mean_with_error([1.0, 2.0, 3.0], weights)
+    else:
+        with pytest.raises(ValueError, match="not 1 within 1e-06"):
+            sampling.mean_with_error([1.0, 2.0, 3.0], weights)
 
 
 @pytest.mark.parametrize("spreads", [
@@ -733,7 +773,7 @@ def test_the_classical_forms_have_no_zero_point_motion():
     o = Oscillator(200.0)
     bell = dist.of_state(states.classical_thermal(temperature_k=300.0).on(o))
     assert bell.moment(2) == pytest.approx(2.0 * 300.0 / (200.0 * CM1_KELVIN),
-                                           rel=1e-12)
+                                           rel=_K_B_FIGURES)
     rest = dist.of_state(states.classical_thermal(temperature_k=0.0).on(o))
     assert (rest.moment(2), rest.cdf(-1e-9), rest.cdf(0.0)) == (0.0, 0.0, 1.0)
 
@@ -761,7 +801,7 @@ def test_the_classical_forms_have_no_zero_point_motion():
      "of no mean quanta"),
     (lambda: states.thermal(temperature_k=300.0, mean_quanta=1.0), "not both"),
     (lambda: states.thermal().on(_ANY), "names no temperature"),
-    (lambda: Oscillator(0.0), "a positive frequency"),
+    (lambda: Oscillator(0.0), "a positive frequency, in cm⁻¹"),
     (lambda: Oscillator(True), "a positive frequency"),
     (lambda: states.classical_thermal(temperature_k=300.0).on(_ANY).populations,
      "counts no quanta"),
@@ -770,6 +810,10 @@ def test_the_classical_forms_have_no_zero_point_motion():
     (lambda: dist.Gaussian(True), "spread is 0 or more"),
     (lambda: dist.QuantumAdded(-1.0), "0 or more"),
     (lambda: Oscillator(np.array([100.0, 200.0])), "one frequency"),
+    (lambda: dist.LevelList([True, False]), "a list's chances are numbers"),
+    (lambda: dist.LevelList(["0.5", "0.5"]), "a list's chances are numbers"),
+    (lambda: oscillator.bose_einstein_mean_quanta([True, 200.0], 300.0),
+     "a positive frequency"),
 ], ids=["a quantum on a classical start", "a quantum from the ground state",
         "a chain written with a quantum from the ground state",
         "a quantum from a thermal state placed at 0 K", "a chain asked for its numbers",
@@ -782,19 +826,139 @@ def test_the_classical_forms_have_no_zero_point_motion():
         "a list of a classical state", "a list with a chance below 0",
         "a bell curve of a negative spread", "a bell curve of a truth value",
         "a photon on a thermal state of negative quanta",
-        "an oscillator of two frequencies"])
+        "an oscillator of two frequencies", "a list of truth values",
+        "a list's chances in words",
+        "a truth value among frequencies"])
 def test_a_step_that_is_none_is_refused_by_name(make, refused):
     """Science § 2e.2; `engines/vibration-frames.md` § 9.1: a classical
     state counts no quanta, and has no list; the ground state, or a thermal
     state at 0 K or of no mean quanta, has none to give; a chain has numbers
     once it is placed; a thermal state is named once, and given no other
     temperature where it is placed; an open temperature is given there; a
-    precision is a share; a list holds a chance, none below 0; a spread and
+    precision is a share; a list holds a chance, none below 0, each a
+    number (*Four facts*: a truth value or a text none, among frequencies
+    too); a spread and
     a mean number of quanta are 0 or more; an oscillator has one frequency;
     a stream's key is whole numbers; a window of levels runs upward.  The silent failure: a number
     for a state that is none, or a value given and silently not used."""
     with pytest.raises(ValueError, match=refused):
         make()
+
+
+#: EVERY DOOR OF THE GENERIC TOOLS THAT READS A NUMBER, a row each, asked
+#: at 300 (`engines/vibration-frames.md` § 9.1, *Four facts*: a number is
+#: one finite real number -- Python's or numpy's, a 0-d array too -- never a
+#: truth value or a text).
+_NUMBER_DOORS = {
+    "a temperature": lambda x: oscillator.checked_temperature_k(x),
+    "a thermal start's temperature": lambda x: states.thermal(temperature_k=x),
+    "a thermal start's mean": lambda x: states.thermal(mean_quanta=x),
+    "a classical start's temperature":
+        lambda x: states.classical_thermal(temperature_k=x),
+    "a temperature a chain is placed at":
+        lambda x: states.thermal().on(_ANY, temperature_k=x),
+    "an oscillator's frequency": lambda x: Oscillator(x),
+    "a zero-point amplitude's frequency":
+        lambda x: oscillator.zero_point_amplitude_amu12_ang(x),
+    "a mean's frequency": lambda x: oscillator.bose_einstein_mean_quanta(x, 77.0),
+    "a spread's zero-point amplitude":
+        lambda x: oscillator.spread_of_quanta(x, 0.5),
+    "a spread's mean": lambda x: oscillator.spread_of_quanta(0.3, x),
+    "a bell curve's spread": lambda x: dist.Gaussian(x),
+    "one quantum added to a mean": lambda x: dist.QuantumAdded(x),
+    "a scale": lambda x: dist.Gaussian(1.0).scaled(x),
+}
+
+@pytest.mark.parametrize("door", list(_NUMBER_DOORS))
+def test_a_number_is_one_finite_real_never_a_truth_value_or_a_text(door):
+    """`engines/vibration-frames.md` § 9.1, *Four facts*: every door that
+    reads a number asks the one door of a number, `units.finite_number`
+    (`units`, the home of what a number is: `docs/architecture.md` § 3) --
+    shown here at each door by one number as a script holds it, numpy's,
+    taken, and one value that is none, a truth value, refused by name; what
+    else is none is the one door's own test
+    (:func:`test_the_one_door_of_a_number`).  THE SILENT FAILURES: ``True``
+    read as 1 (a zero-point amplitude of a frequency of 1 cm-1,
+    4.1 amu^1/2.Å); a numpy number a script holds refused at one door."""
+    call = _NUMBER_DOORS[door]
+    call(np.float32(300.0))
+    with pytest.raises(ValueError) as refused:
+        call(True)
+    assert "True" in str(refused.value), str(refused.value)
+
+
+@pytest.mark.parametrize("raw, number", [
+    (3, 3.0), (np.int32(-2), -2.0), (np.float32(0.5), 0.5),
+    (np.array(1.25), 1.25), (np.array(3), 3.0), (2.0 ** 60, 2.0 ** 60),
+    (True, None), (np.False_, None), ("1", None), (None, None),
+    (float("nan"), None), (-float("inf"), None), (10 ** 400, None),
+    (np.array([1.0]), None), (np.array(True), None), (np.array("1"), None),
+    (np.array(np.inf), None), ([1.0], None)],
+    ids=["an int", "numpy's int", "numpy's float32", "a 0-d array",
+         "a 0-d array of an int", "a large float", "a truth value",
+         "numpy's truth value", "a text", "None", "NaN", "an infinity",
+         "an integer past every float", "an array of one",
+         "a 0-d array of a truth value", "a 0-d array of a text",
+         "a 0-d array of an infinity", "a list"])
+def test_the_one_door_of_a_number(raw, number):
+    """`engines/vibration-frames.md` § 9.1, *Four facts*: the one door,
+    `units.finite_number`, gives the float of one finite real number and
+    ``None`` for anything else -- never raising, each door's refusal its
+    own; written without numpy (`units` travels in the monitor's bundle,
+    which carries none), numpy's values read all the same."""
+    assert units.finite_number(raw) == number
+
+
+@pytest.mark.parametrize("nodes", [1, 2, 3, 5, 7])
+def test_a_rule_of_m_points_is_exact_to_degree_2m_minus_1(nodes):
+    """Science § 5.1, `engines/vibration-frames.md` § 9.1 module 3: an
+    ``m``-point Gauss rule reproduces every average to degree ``2m - 1`` and
+    not beyond -- the bell curve's own rule here, its averages
+    ``(k - 1)!!`` -- the one statement of it (`distribution.rule_degree`),
+    and its reverse; a count that is no whole number refused.  THE SILENT
+    FAILURE: a set read back stating another degree than its rule's."""
+    d = dist.Gaussian(1.0)
+    x, w = d.gauss_rule(nodes)
+    degree = dist.rule_degree(nodes)
+    assert degree == 2 * nodes - 1 and dist.rule_nodes(degree) == nodes
+    for k in range(degree + 1):
+        # TO ROUNDING: within 1e-12 of the terms summed, science § 2e.6
+        terms = w * x ** k
+        assert float(terms.sum()) == pytest.approx(
+            0.0 if k % 2 else float(math.prod(range(k - 1, 0, -2))),
+            rel=1e-12, abs=1e-12 * max(1.0, float(np.abs(terms).sum())))
+    assert float((w * x ** (degree + 1)).sum()) != pytest.approx(
+        float(math.prod(range(degree, 0, -2))), abs=1e-6)
+    with pytest.raises(ValueError, match="whole number"):
+        dist.rule_degree(float(nodes))
+
+
+def test_a_point_at_rest_sits_at_zero_at_every_chance():
+    """`engines/vibration-frames.md` § 9.1 module 3, `Gaussian(sigma)`:
+    ``sigma = 0`` is a point at 0 -- every quantile 0, its ends too.  THE
+    SILENT FAILURE: NaN, 0 times an infinite normal quantile, at a chance
+    of 0 or 1."""
+    q = dist.Gaussian(0.0).quantile(np.array([0.0, 0.3, 1.0]))
+    assert np.array_equal(q, [0.0, 0.0, 0.0])
+
+
+def test_points_no_weights_separate_are_refused_in_the_callers_words():
+    """`engines/vibration-frames.md` § 9.1 module 3, `points_weights`: the
+    one check of points no weights can be found for -- none, two at one
+    position -- in the words its caller gives, its own without.  THE SILENT
+    FAILURE: a singular solve's error, or one check worded twice."""
+    g = dist.Gaussian(1.0)
+    with pytest.raises(ValueError) as plain:
+        g.weights_at([0.5, -0.5, 0.5])
+    assert str(plain.value) == ("two points sit at one position: no weights "
+                                "separate them")
+    with pytest.raises(ValueError) as named:
+        g.weights_at([0.5, -0.5, 0.5], noun="frame",
+                     coincident=lambda i, j: f"frames {i} and {j} at 0.5")
+    assert str(named.value) == "frames 0 and 2 at 0.5: no weights separate them"
+    with pytest.raises(ValueError) as none:
+        g.weights_at([], noun="node")
+    assert str(none.value) == "weights need one node at least"
 
 
 @pytest.mark.parametrize("chain, words", [

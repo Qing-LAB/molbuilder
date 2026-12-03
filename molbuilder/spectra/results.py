@@ -1,4 +1,8 @@
-"""L1 result types of a vibration's result, ``<label>.spectra.json``.
+"""A vibration's result, ``<label>.spectra.json`` -- its record, its one
+reader's gates, and the blocks both routes write it from.
+
+MODULE  spectra.results (L2; numpy and its siblings, two ways -- it travels
+        beside the job in both bundles, `runwrap.members`)
 
 Pinned by `engines/vibration.md` § 6 (the result file).  Three dataclasses
 the record is made of:
@@ -6,10 +10,11 @@ the record is made of:
   * :class:`ModeElectronicStructure` -- the per-mode probe's block: the
     orbital window's energies and the SCF energy at each node of the
     mode's thermal state (`engines/vibration.md` § 6.11, part 4).  Populated
-    only when the user selected a mode for electronic-structure analysis.
+    only for a mode the probe's selection picked.
   * :class:`ModeData` -- one vibrational mode: frequency, eigenvector
-    (free atoms only), Raman activity, optional IR intensity, and the optional :class:`ModeElectronicStructure`.
-  * :class:`SpectraResults` -- the complete result of a Spectra run:
+    (free atoms only), its two strengths where computed, and the optional
+    :class:`ModeElectronicStructure`.
+  * :class:`SpectraResults` -- the complete result of a vibration run:
     metadata, equilibrium reference, list of modes, methods text,
     bibliography keys, and the per-phase status flags.
 
@@ -24,27 +29,31 @@ share one schema -- the dataclass is the canonical structure, the
 dict is its wire encoding.  numpy arrays serialise as nested
 Python lists (round-trip via :func:`numpy.asarray`).
 
-Type discipline: every numpy field is coerced to ``dtype=float``
-and shape-validated in ``__post_init__``.  Passing an int array,
-a list-of-lists, or a wrong-shape array fails LOUDLY at
-construction time, not silently 100 lines downstream when a
-caller assumes the float type.
+Type discipline: every numpy field is converted to ``dtype=float``
+and shape-validated in ``__post_init__``: an int array or a
+list-of-lists is converted, a complex one or a wrong shape refused at
+construction, not 100 lines downstream when a caller assumes the float
+type.
 
 Equality: ``a == b`` raises ``TypeError`` on all three dataclasses.
 Scientific comparison of two spectra is never a yes/no question --
 the real questions are "what's the Δfrequency at each mode?",
 "max ΔHOMO shift?", "is the spectrum converged within tolerance
-X cm⁻¹?".  None of those are bool-valued.  A future
-:func:`spectra.compare` (not yet implemented; build when a real
-caller needs it) will return structured deltas instead.  Until
-then, accidental ``==`` raises with a pointer at the right API.
+X cm⁻¹?".  None of those are bool-valued, so a comparison is made field
+by field.
 
 Beside the three, and no part of the file the parser reads: the one
 assembly of the modes both routes store, :func:`result_modes` ->
 :class:`ResultModes` (`engines/vibration.md` § 4.5) -- the one harmonic
-path and the steps after it, every row in the user order.  What it returns
-is handed to the route that called it, which writes the parts it stores
-under the record's own keys (§ 6.2).
+path and the steps after it, every row in the user order; and the blocks
+both routes write a result from -- the equilibrium's
+(:func:`equilibrium_block`), the relaxation's (:func:`relaxation_block`),
+with the one rule the geometry's forces are judged by
+(:func:`judged_force`) and the warning a geometry off its stationary point
+carries (:func:`not_stationary_words`), and the one decider of what the
+Hessian covered (:func:`hessian_scope_of`).  What each returns is handed to
+the route that called it, which writes it under the record's own keys
+(§ 6.2).
 
 Schema version: :data:`SCHEMA_VERSION`, the one the reader reads
 (:data:`READABLE_SCHEMA_VERSIONS`, :func:`readable_version`).
@@ -54,16 +63,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import math
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import (Any, Dict, List, Mapping, NamedTuple, Optional, Sequence,
+                    Tuple)
 
 import numpy as np
 
 # TWO WAYS, because this module travels beside the SIESTA finish and the PySCF
 # script (`runwrap.members`).
 try:                                        # inside molbuilder
-    from .activity import DEFAULT_ACTIVITY_SHARE
-    from .derived import (THERMAL_KEY, activity_classes, disagreements,
-                          free_masses_of, modes_disagreements,
+    from .derived import (DERIVED_MODE_KEYS, THERMAL_KEY, activity_classes,
+                          disagreements, free_masses_of, modes_disagreements,
                           stated_temperatures, thermal_block, with_derived)
     from .normal_modes import (display_form, free_block, frequencies_cm1,
                                mode_temperatures, vibrational_modes)
@@ -71,10 +80,11 @@ try:                                        # inside molbuilder
                               FORCE_CONSTANTS_KEY, MODE_KEYS,
                               OLD_PROBE_WORDS, OPTICAL_KEYS,
                               OPTICAL_MODE_KEYS, OPTICAL_STEP_KEYS,
-                              PARTIAL_CHARGES_KEYS, RESULT_KEYS)
-    from ..vibration import (RAMAN_STEP_FORCE_CONSTANT, RAMAN_STEPS,
-                             STEP_BEFORE_THE_CHOICE, Mode, Vibration,
-                             is_imaginary)
+                              PARTIAL_CHARGES_KEYS, REFUSED_WAY, RESULT_KEYS,
+                              STATED_WHERE_KNOWN)
+    from ..vibration import (PROBE_DERIVED_KEYS, STEP_BEFORE_THE_CHOICE,
+                             Mode, Vibration, is_imaginary,
+                             raman_step_fraction)
     from ..atom_permutation import (MAP_KEY, AtomIndexMap, Permutation,
                                     free_atoms, map_rows_to_user_order)
     from ..persist import LATER_WAY, check_keys
@@ -84,20 +94,21 @@ try:                                        # inside molbuilder
                                                 fc_step_count)
     from ..parse.engines._run_ending import FAILED, NOT_DONE, NOT_RUN
 except ImportError:                         # beside a job, in a bundle
-    from activity import DEFAULT_ACTIVITY_SHARE  # type: ignore[no-redef]
     from derived import (  # type: ignore[no-redef]
-        THERMAL_KEY, activity_classes, disagreements, free_masses_of,
-        modes_disagreements, stated_temperatures, thermal_block, with_derived)
+        DERIVED_MODE_KEYS, THERMAL_KEY, activity_classes, disagreements,
+        free_masses_of, modes_disagreements, stated_temperatures,
+        thermal_block, with_derived)
     from normal_modes import (  # type: ignore[no-redef]
         display_form, free_block, frequencies_cm1, mode_temperatures,
         vibrational_modes)
     from result_keys import (  # type: ignore[no-redef]
         CHARGE_STEP_KEYS, EQUILIBRIUM_KEYS, ES_KEYS, FORCE_CONSTANTS_KEY,
         MODE_KEYS, OLD_PROBE_WORDS, OPTICAL_KEYS, OPTICAL_MODE_KEYS,
-        OPTICAL_STEP_KEYS, PARTIAL_CHARGES_KEYS, RESULT_KEYS)
+        OPTICAL_STEP_KEYS, PARTIAL_CHARGES_KEYS, REFUSED_WAY, RESULT_KEYS,
+        STATED_WHERE_KNOWN)
     from vibration import (  # type: ignore[no-redef]
-        RAMAN_STEP_FORCE_CONSTANT, RAMAN_STEPS, STEP_BEFORE_THE_CHOICE, Mode,
-        Vibration, is_imaginary)
+        PROBE_DERIVED_KEYS, STEP_BEFORE_THE_CHOICE, Mode, Vibration,
+        is_imaginary, raman_step_fraction)
     from atom_permutation import (  # type: ignore[no-redef]
         MAP_KEY, AtomIndexMap, Permutation, free_atoms,
         map_rows_to_user_order)
@@ -163,11 +174,19 @@ def readable_version(actual: Any) -> int:
     if actual < min(READABLE_SCHEMA_VERSIONS):
         raise ValueError(f"the result is schema {actual}, written by a "
                          f"molbuilder before {SCHEMA_WRITTEN_SINCE}: {reads} "
-                         f"-- run the vibration again")
+                         f"-- {REFUSED_WAY}")
     if actual not in READABLE_SCHEMA_VERSIONS:
         raise ValueError(f"the result is schema {actual}, written by a later "
                          f"molbuilder than this one: {reads} -- {LATER_WAY}")
     return actual
+
+
+#: THE KEYS A MODE'S ROW AND ITS PROBE'S BLOCK STATE, each read by its name
+#: (`engines/vibration.md` § 6.3, § 6.7) -- every key but the derived
+#: values, whose absence the derivation's check refuses in its own words
+#: (`derived.disagreements`: *mode 3: has_imag is not stated*).
+_MODE_STATED = sorted(MODE_KEYS - set(DERIVED_MODE_KEYS))
+_PROBE_STATED = sorted(ES_KEYS - set(PROBE_DERIVED_KEYS))
 
 
 def translated(d: Mapping[str, Any]) -> Dict[str, Any]:
@@ -192,8 +211,8 @@ def translated(d: Mapping[str, Any]) -> Dict[str, Any]:
                   and m.get("electronic_structure") is not None]
         if probed:
             raise ValueError(f"the result is schema {version}, its modes "
-                             f"{probed} probed: {OLD_PROBE_WORDS} -- run the "
-                             f"vibration again")
+                             f"{probed} probed: {OLD_PROBE_WORDS} -- "
+                             f"{REFUSED_WAY}")
     out = {**d, "schema_version": SCHEMA_VERSION}
     if version < BEFORE_RAMAN_STEP_VERSION:
         out[FORCE_CONSTANTS_KEY] = None
@@ -202,17 +221,20 @@ def translated(d: Mapping[str, Any]) -> Dict[str, Any]:
     # THE ACTIVITY CLASSES BY THIS SCHEMA'S RULE, at the default share the
     # writers state them at: the stored strengths' own function, so derived
     # again from them -- nothing else of the file is.
+    # A mode that states no frequency is left as written, for the reader to
+    # refuse by name.
     modes = d.get("modes")
-    if isinstance(modes, list) and all(isinstance(m, Mapping) for m in modes):
-        out["modes"] = [{**m, **f} for m, f in zip(
-            modes, activity_classes(modes, share=DEFAULT_ACTIVITY_SHARE))]
+    if isinstance(modes, list) and all(isinstance(m, Mapping)
+                                       and "frequency_cm1" in m
+                                       for m in modes):
+        out["modes"] = [{**m, **f} for m, f in zip(modes,
+                                                   activity_classes(modes))]
     return out
 
 
-# Phase status vocabulary -- per-layer flag carried on
-# :class:`SpectraResults` and emitted in the on-disk JSON.  Pinned
-# here as a module constant so the engine, the parser, and the UI
-# all read from one source.
+# Phase status vocabulary -- each phase's flag, carried on
+# :class:`SpectraResults` and written in the JSON (`engines/vibration.md`
+# § 4.9): one home the writers, the reader and the page read.
 
 PHASE_EMPTY    = "empty"     # not yet computed
 PHASE_RUNNING  = "running"   # script is mid-way through this phase
@@ -253,25 +275,22 @@ def finite_or_none(values):
 
 
 def _reject_complex_then_asarray(value, *, field: str) -> np.ndarray:
-    """Coerce ``value`` to a 1-D-or-greater float ndarray, raising
-    ``TypeError`` LOUDLY if the input is complex.
+    """Convert ``value`` to a float ndarray, raising ``TypeError`` if the
+    input is complex.
 
-    Plain ``np.asarray(complex_input, dtype=float)`` silently drops
-    the imaginary part with only a numpy ComplexWarning -- the
-    `__post_init__` then sees a clean real array and we lose data
-    without ever raising.  Our wire format is all real-valued, so
-    a complex input is a programmer error (or a hand-edited file
-    gone wrong); fail with a clear message rather than corrupt
-    the result quietly.
+    Plain ``np.asarray(complex_input, dtype=float)`` drops the imaginary
+    part with only a numpy ComplexWarning -- the `__post_init__` then sees
+    a clean real array and the data is lost without a word.  The result
+    file holds real numbers only, so a complex input is a writer's error
+    (or a hand-edited file gone wrong), refused by name.
     """
     arr = np.asarray(value)
     if np.iscomplexobj(arr):
         raise TypeError(
-            f"{field}: complex values are not supported by the v1 "
-            f"Spectra wire format (the imaginary part would be "
-            f"silently discarded).  If you need complex polarizability "
-            f"or coupling tensors, encode as paired (re, im) real "
-            f"arrays.  Got dtype={arr.dtype}."
+            f"{field}: the result holds real numbers, not complex ones (the "
+            f"imaginary part would be dropped without a word).  A complex "
+            f"tensor is written as paired (re, im) real arrays.  Got "
+            f"dtype={arr.dtype}."
         )
     return np.asarray(arr, dtype=float)
 
@@ -279,21 +298,18 @@ def _reject_complex_then_asarray(value, *, field: str) -> np.ndarray:
 def _no_equality(self, other):  # noqa: ARG001
     """Shared explicit ``__eq__`` that refuses bool comparison.
 
-    Used by all three Spectra dataclasses so accidental ``a == b``
-    fails loudly with a pointer at the right API instead of either
-    (a) producing the numpy-ambiguous-truth-value TypeError on the
-    embedded ndarrays, or (b) silently giving a misleading False
-    when the user actually wanted "is the spectrum converged".
+    Used by all three dataclasses so an accidental ``a == b`` is refused
+    by name instead of either (a) producing the numpy ambiguous-truth-value
+    TypeError on the embedded ndarrays, or (b) giving a misleading False
+    when the question was "is the spectrum converged".
     """
     raise TypeError(
         f"{type(self).__name__} equality is intentionally undefined. "
         "Comparing two spectra is never a yes/no question; the "
         "scientific operations are Δfrequency / Δactivity / "
-        "Δ(HOMO,LUMO) per mode.  A structured comparator will live "
-        "at `molbuilder.spectra.compare(...)` when a concrete "
-        "caller needs it.  Until then, compare per-field "
+        "Δ(HOMO,LUMO) per mode -- compare field by field "
         "(np.testing.assert_allclose on arrays, pytest.approx on "
-        "scalars) or call the comparator above."
+        "scalars)."
     )
 
 
@@ -317,7 +333,7 @@ PARTITIONS = tuple(p.name for p in CHARGE_PARTITIONS)
 
 def checked_partial_charges(block: Mapping[str, Any], n_atoms: int,
                             free_atom_idxs: Sequence[int]) -> Dict[str, Any]:
-    """A result's ``partial_charges`` (v11), checked and in its one shape:
+    """A result's ``partial_charges``, checked and in its one shape:
     ``{displacement_ang, steps, charges_e}`` -- the steps the force-constant
     run's own (the reference, then each free atom along x, y, z, side -1
     before +1, SIESTA's order, `siesta_grammar.FC_STEP_PATTERN`), every
@@ -325,7 +341,7 @@ def checked_partial_charges(block: Mapping[str, Any], n_atoms: int,
     of :data:`PARTITIONS` with one finite charge per atom at every step.
     Refused by name otherwise (`engines/vibration.md` § 6.7)."""
     where = "SpectraResults.partial_charges"
-    check_keys(where, block, PARTIAL_CHARGES_KEYS, needed=())
+    check_keys(where, block, sorted(PARTIAL_CHARGES_KEYS))
     delta = float(block.get("displacement_ang", "nan"))
     if not (math.isfinite(delta) and delta > 0):
         raise ValueError(f"{where}: displacement_ang must be a positive "
@@ -338,7 +354,7 @@ def checked_partial_charges(block: Mapping[str, Any], n_atoms: int,
                          f"run over {len(free)} free atom(s) takes "
                          f"{expected}")
     for s in steps:
-        check_keys(f"{where}.steps", s, CHARGE_STEP_KEYS, needed=())
+        check_keys(f"{where}.steps", s, sorted(CHARGE_STEP_KEYS))
     if (steps[0].get("atom"), steps[0].get("axis"),
             steps[0].get("side")) != (None, None, 0):
         raise ValueError(f"{where}: step 0 is the reference geometry "
@@ -379,11 +395,11 @@ def checked_partial_charges(block: Mapping[str, Any], n_atoms: int,
 
 
 def checked_optical(block: Mapping[str, Any]) -> Dict[str, Any]:
-    """A result's ``optical`` citation (v13), checked and in its one shape
+    """A result's ``optical`` citation, checked and in its one shape
     (`engines/vibration.md` § 6.2): ``data_file`` the optical calls' data
     file's name, ``data_sha256`` its bytes' (``None`` before it exists),
     ``direction`` the light's three components, ``displacement_ang`` ``δ``,
-    ``step`` the Raman step ``{rule, zero_point_fraction}`` (v18: the rule
+    ``step`` the Raman step ``{rule, zero_point_fraction}`` (the rule
     each mode's ``δQ`` was taken by, and ``f`` under the zero-point one),
     ``selection`` as asked and as applied, ``reference`` frame 0's state,
     and ``modes`` -- one row per mode the selection applied, ``{mode,
@@ -403,12 +419,19 @@ def checked_optical(block: Mapping[str, Any]) -> Dict[str, Any]:
         raise ValueError(f"{where}.step is the Raman step {{rule, "
                          f"zero_point_fraction}}, not {step!r}")
     check_keys(f"{where}.step", step, sorted(OPTICAL_STEP_KEYS))
-    fraction = step.get("zero_point_fraction")
-    if step.get("rule") not in RAMAN_STEPS or (
-            (fraction is not None) != (step["rule"] != RAMAN_STEP_FORCE_CONSTANT)):
-        raise ValueError(f"{where}.step: the rule is one of "
-                         f"{', '.join(RAMAN_STEPS)}, with a zero-point "
-                         f"fraction under the second alone -- not {step!r}")
+    # THE STEP'S SHAPE BY ITS ONE CHECK (`vibration.raman_step_fraction`):
+    # a rule of the two, a positive fraction under the zero-point one ...
+    try:
+        fraction = raman_step_fraction(step.get("rule"),
+                                       step.get("zero_point_fraction"))
+    except ValueError as e:
+        raise ValueError(f"{where}.step: {e}") from None
+    # ... and the RECORD'S OWN CONDITION beside it: the citation states the
+    # step it took, so no fraction stands under the force-constant rule,
+    # which reads none.
+    if fraction is None and step.get("zero_point_fraction") is not None:
+        raise ValueError(f"{where}.step: the force-constant step takes no "
+                         f"zero-point fraction -- not {step!r}")
     direction = [float(x) for x in block.get("direction") or ()]
     if len(direction) != 3:
         raise ValueError(f"{where}.direction is three components, not "
@@ -426,8 +449,7 @@ def checked_optical(block: Mapping[str, Any]) -> Dict[str, Any]:
             "direction": direction,
             "displacement_ang": float(block["displacement_ang"]),
             "step": {"rule": str(step["rule"]),
-                     "zero_point_fraction": (None if fraction is None
-                                             else float(fraction))},
+                     "zero_point_fraction": fraction},
             "selection": (None if block.get("selection") is None
                           else dict(block["selection"])),
             "reference": str(block["reference"]),
@@ -591,7 +613,8 @@ class ModeElectronicStructure:
         """Inverse of :meth:`to_dict`; the derived keys a file states beside
         them (checked by the reader, `derived.disagreements`) are not held.
         An unknown key is refused by name, never ignored."""
-        check_keys("ModeElectronicStructure", d, ES_KEYS, needed=())
+        check_keys("ModeElectronicStructure", d, sorted(ES_KEYS),
+                   needed=_PROBE_STATED)
         return cls(
             state                = d["state"],
             mo_energies_eh       = d["mo_energies_eh"],
@@ -629,9 +652,8 @@ class ModeData:
     real number for plotting purposes.
 
     The optional :attr:`electronic_structure` is populated only for
-    modes the user selected via the Model 2 selector.
-    Unselected modes have ``electronic_structure = None`` -- the UI
-    renders an empty cell + "—" in the mode-list ES columns.
+    modes the probe's selection picked (``es_mode_selection``,
+    `engines/vibration.md` § 4.8); every other mode's is ``None``.
 
     ``ir_intensity_km_mol`` is ``None`` when IR was not requested, and a
     number (0.00 included -- a mode can be genuinely IR-inactive) when it
@@ -660,21 +682,23 @@ class ModeData:
     # gradients, normal-mode-analysis projections.
     eigenvector_canonical: np.ndarray
 
-    # Same mode, rescaled per mode so that max(|L_k|) = 1.  Dimensionless.
+    # Same mode, rescaled per mode so its largest absolute Cartesian
+    # component is 1 (`normal_modes.display_form`).  Dimensionless.
     # For 3D animation alone: each mode reaches the same peak amplitude on
     # screen regardless of mass distribution.  DO NOT feed this into
     # physical-amplitude formulas -- the units are wrong by a per-mode
     # factor.
     eigenvector_display:   np.ndarray
 
-    # Sign-of-eigenvalue marker: negative-ω modes are flagged here
-    # so the UI / parser / methods generator don't have to
-    # re-derive from the sign every time.
+    # WHETHER THE MODE IS IMAGINARY -- derived, its frequency's sign by the
+    # one rule (`vibration.is_imaginary`, `engines/vibration.md` § 6.3):
+    # written by both engines and checked on read with the other derived
+    # values (`derived.disagreements`).
     has_imag:              bool
 
     electronic_structure:  Optional[ModeElectronicStructure] = None
 
-    # THE DIPOLE CHANGE ALONG THE MODE, whole (v12): dmu/dQ, x, y, z in
+    # THE DIPOLE CHANGE ALONG THE MODE, whole: dmu/dQ, x, y, z in
     # D/(A amu^1/2), as the engine projected it -- the vector
     # ``ir_intensity_km_mol`` is the orientation average of, and every light
     # direction's strength is computed from (engines/vibration.md § 4.6).
@@ -742,20 +766,20 @@ class ModeData:
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ModeData":
-        check_keys("ModeData", d, MODE_KEYS, needed=())
-        es = d.get("electronic_structure")
+        check_keys("ModeData", d, sorted(MODE_KEYS), needed=_MODE_STATED)
+        es = d["electronic_structure"]
         return cls(
             index_1based          = int(d["index_1based"]),
             frequency_cm1         = float(d["frequency_cm1"]),
-            raman_activity_a4_amu = (None if d.get("raman_activity_a4_amu") is None
+            raman_activity_a4_amu = (None if d["raman_activity_a4_amu"] is None
                                      else float(d["raman_activity_a4_amu"])),
-            ir_intensity_km_mol   = (None if d.get("ir_intensity_km_mol") is None
+            ir_intensity_km_mol   = (None if d["ir_intensity_km_mol"] is None
                                      else float(d["ir_intensity_km_mol"])),
             eigenvector_canonical = np.asarray(d["eigenvector_canonical"],
                                                dtype=float),
             eigenvector_display   = np.asarray(d["eigenvector_display"],
                                                dtype=float),
-            has_imag              = bool(d.get("has_imag", False)),
+            has_imag              = bool(d["has_imag"]),
             electronic_structure  = (None if es is None
                                      else ModeElectronicStructure.from_dict(es)),
             dipole_derivative_d_per_ang_amu12 = d[
@@ -769,7 +793,7 @@ class ModeData:
 
 
 def _stated_mode_temperatures(d: Mapping[str, Any]) -> Optional[List[float]]:
-    """The modes' temperatures a result file states (v15, `derived.
+    """The modes' temperatures a result file states (`derived.
     stated_temperatures`, as `normal_modes.mode_temperatures` takes them)
     -- ``None`` where it states none."""
     stated = stated_temperatures(d.get(THERMAL_KEY))
@@ -788,7 +812,7 @@ def equilibrium_block(scf_energy_eh, mo_energies_eh, homo_idx,
     energy subgroup, which travels whole or not at all, the masses the
     modes are weighted by, beside the structure, and the static
     polarizability at the run's geometry -- PySCF's, where its Raman ran
-    (v18, § 4.6), a 3x3 tensor in Å³ -- each stated where it is known."""
+    (§ 4.6), a 3x3 tensor in Å³ -- each stated where it is known."""
     return {"scf_energy_eh": scf_energy_eh, "mo_energies_eh": mo_energies_eh,
             "homo_idx": homo_idx,
             **({"masses_amu": masses_amu} if masses_amu is not None else {}),
@@ -812,6 +836,94 @@ def relaxation_block(*, enabled, already_relaxed, n_steps=0, record=None,
             "converged": converged, "warning": warning}
 
 
+class JudgedForce(NamedTuple):
+    """THE FORCES AT A VIBRATION'S GEOMETRY, judged (:func:`judged_force`):
+    ``largest_free`` the largest absolute Cartesian component over the free
+    atoms, the number judged; ``largest_all`` the same over every atom,
+    recorded beside it; ``converged`` the verdict against the criterion --
+    ``None`` with no criterion, and all three ``None`` with no forces."""
+    largest_free: Optional[float]
+    largest_all: Optional[float]
+    converged: Optional[bool]
+
+
+def judged_force(forces, n_atoms: int, free_atom_idxs: Sequence[int],
+                 criterion: Optional[float] = None) -> JudgedForce:
+    """THE ONE RULE A VIBRATION'S GEOMETRY IS JUDGED BY (R5,
+    `science/normal-modes.md` § 6: stationarity is judged in the subspace
+    that is diagonalised; `engines/vibration.md` § 4.3, § 5.5): the largest
+    absolute Cartesian component -- the engines' own convention, which a
+    relaxation record's steps are read by too (`parse.contract.force_figures`,
+    `model/parse.md` § 5b.1; `engines/vibration.md` § 4.5 says why the two
+    spell it apart) -- of ``forces``, one row of three per atom,
+    ``n_atoms`` rows, in one unit, a gradient as well as a force -- over the
+    free atoms ``free_atom_idxs``, and over every atom, never judged: a held
+    atom keeps the force that holds it; with ``criterion``, in the same
+    unit, whether the free atoms' is within it.  ``forces`` ``None`` -- none
+    read -- judges nothing.  A table that is not ``n_atoms`` rows of three is
+    refused (:class:`ValueError`).  Asked by the SIESTA finish's analysis
+    (`vibrational_analysis`, its reference step's forces in eV/Å) and by the
+    PySCF script, imported from ``mb_pyscf.pyz`` (its relaxation's steps and
+    verdict, and its gradient check, in Eh/Bohr)."""
+    if forces is None:
+        return JudgedForce(None, None, None)
+    table = np.abs(np.asarray(forces, dtype=float))
+    if table.shape != (int(n_atoms), 3):
+        raise ValueError(
+            f"the forces describe "
+            f"{table.shape[0] if table.ndim else '?'} atoms; the structure "
+            f"has {int(n_atoms)}")
+    largest_free = float(table[[int(i) for i in free_atom_idxs]].max())
+    return JudgedForce(
+        largest_free, float(table.max()),
+        None if criterion is None else bool(largest_free <= float(criterion)))
+
+
+def hessian_scope_of(held: Sequence[int]) -> str:
+    """WHAT A VIBRATION'S HESSIAN COVERS (`engines/vibration.md` § 4.4,
+    § 6.2) -- the one decider the SIESTA finish's analysis
+    (`vibrational_analysis`), the PySCF script, imported from
+    ``mb_pyscf.pyz``, and the reader's check ask: ``"free"``, second
+    derivatives for the free atoms alone, where any atom is ``held``;
+    ``"all"``, every atom, where none is."""
+    return "free" if len(list(held)) else "all"
+
+
+def every_atom_held_words(n_atoms: int) -> str:
+    """WHY A VIBRATION HOLDING EVERY ATOM IS REFUSED -- the one sentence
+    (`engines/vibration.md` § 3.3, § 5.8): nothing moves, so no mode would
+    be reported.  Said by prep's one check, both engines'
+    (`validation.spectra`), and by the SIESTA finish's own guard beside the
+    job (`vibrational_analysis`), where that check does not travel."""
+    return (f"every atom is held: a vibration needs at least one free atom "
+            f"-- with all {int(n_atoms)} held, nothing moves and no mode "
+            f"would be reported.")
+
+
+#: WHAT A GEOMETRY OFF ITS STATIONARY POINT MEANS FOR THE MODES -- the one
+#: sentence :func:`not_stationary_words` says it in, every route's warning of
+#: a judged force above its criterion (`engines/vibration.md` § 4.3,
+#: § 5.5).
+NOT_STATIONARY_CONSEQUENCE = ("the frequencies are the curvature at this "
+                              "point, not at the minimum, and will be off")
+
+
+def not_stationary_words(largest: str, criterion: str) -> str:
+    """THE WARNING A GEOMETRY ABOVE ITS CRITERION CARRIES, both routes' --
+    the SIESTA finish's (`vibrational_analysis`) and the PySCF script's
+    gradient check, imported from ``mb_pyscf.pyz`` (`engines/vibration.md`
+    § 4.3, § 5.5): the largest force on the free atoms (:func:`judged_force`)
+    and the criterion it is above, each in its route's own unit and words
+    (``largest``, ``criterion``), then what that means
+    (:data:`NOT_STATIONARY_CONSEQUENCE`).  The route adds its remedy
+    (`vibrational_analysis.nonstationary_remedy`) after it."""
+    return (f"the geometry the frequencies are taken at is not a stationary "
+            f"point at this level of theory: the largest force on the free "
+            f"atoms is {largest} against {criterion}.  "
+            f"{NOT_STATIONARY_CONSEQUENCE[:1].upper()}"
+            f"{NOT_STATIONARY_CONSEQUENCE[1:]}.")
+
+
 def computed_on(engine: str, structure) -> Tuple[Tuple[str, str, str],
                                                   Optional[np.ndarray]]:
     """THE AXES ``engine`` COMPUTED ``structure`` ON, and its box where one
@@ -819,7 +931,9 @@ def computed_on(engine: str, structure) -> Tuple[Tuple[str, str, str],
     the block (`normal_modes.rigid_motions`): the axes `cell`'s one door
     answers (`cell.engine_axis_kinds`: a cluster's for an engine in free
     space), the box the structure's (`Structure.resolve_cell`).  On the host
-    alone: the reader's (`engines/vibration.md` § 6.6), never a job's."""
+    alone, never a job's: the reader's (`engines/vibration.md` § 6.6), and
+    the count `prep` states before the run (`validation.spectra.modes_of`),
+    so the two count on one answer."""
     from ..cell import engine_axis_kinds
     kinds = tuple(str(k) for k in engine_axis_kinds(engine, structure))
     if all(k == "isolated" for k in kinds):
@@ -1003,17 +1117,17 @@ class SpectraResults:
     #: stored.
     phase_ir:                  str = PHASE_EMPTY
     phase_es:                  str = PHASE_EMPTY
-    #: v5: the in-deck relaxation is a tracked step (user, 2026-08-20 --
-    #: the viewer tracks ALL the steps; a silent gap while geomeTRIC works
-    #: would betray that).  `not requested` from the first write under
-    #: already_relaxed (`engines/vibration.md` § 4.9), the gradient-check
-    #: number in `relaxation` beside it.
+    #: The relaxation is a tracked phase (`engines/vibration.md` § 4.9): the
+    #: viewer tracks every phase, and a silent gap while geomeTRIC works
+    #: would read as a stalled run.  `not requested` from the first write
+    #: under already_relaxed, the gradient check's number in `relaxation`
+    #: beside it.
     phase_relaxation:          str = PHASE_EMPTY
-    #: v5: relaxation progress/result, the one shape both writers write
-    #: (:func:`relaxation_block`).  Written live so the chip can show
-    #: "step 14, max force 0.0042" ticking down.
+    #: The relaxation's progress and result, the one shape both writers
+    #: write (:func:`relaxation_block`) -- written live, so the page shows
+    #: its step and largest force ticking down.
     relaxation:                Dict[str, Any] = field(default_factory=dict)
-    #: v5: RRHO thermochemistry -- headline numbers at
+    #: The thermochemistry -- headline numbers at
     #: temperature_K (and pressure_atm for "rrho"; null for
     #: "vibrational-only", which no pressure enters), the T-grid arrays the
     #: viewer's curves draw, and `regime`: "rrho" for a free molecule,
@@ -1023,46 +1137,46 @@ class SpectraResults:
     #: (`removed_motions`).  The headline and every grid point are ONE sum,
     #: and the headline temperature is on the grid (engines/vibration.md § 4.7).
     thermo:                    Dict[str, Any] = field(default_factory=dict)
-    #: v6: what the harmonic analysis removed before diagonalising --
+    #: What the harmonic analysis removed before diagonalising --
     #: {count, patterns: (count, n_free, 3) Cartesian, orthonormal over the
     #: free atoms}.  Every mode in `modes` is a vibration BECAUSE these were
     #: taken out first (science/normal-modes.md R3-R4); a reader that wants
     #: to see the difference between 3 N_free and len(modes) finds it here.
     #: Empty before the harmonic analysis has run (§ 6.5).
     removed_motions:           Dict[str, Any] = field(default_factory=dict)
-    #: v6: what the Hessian covered -- "free" (second derivatives for the
-    #: free atoms only; atoms are held) or "all" (every atom; nothing held)
-    #: -- and how many atoms that was.  A reader comparing two runs' costs
+    #: What the Hessian covered -- "free" (second derivatives for the free
+    #: atoms only; atoms are held) or "all" (every atom; nothing held), the
+    #: one decider's word (:func:`hessian_scope_of`) -- and how many atoms
+    #: that was.  A reader comparing two runs' costs
     #: or Methods paragraphs needs it stated, not inferred from the frozen
     #: list.  "" before the Hessian is computed (§ 6.5).
     hessian_scope:             str = ""
     n_atoms_in_hessian:        Optional[int] = None
-    #: v6: whether the Hessian itself was density fitted.  The SCF may be
+    #: Whether the Hessian itself was density fitted.  The SCF may be
     #: while the Hessian is not (the free-atom route), and a Methods
     #: paragraph has to say which.  None before the Hessian, and on SIESTA.
     hessian_density_fit:       Optional[bool] = None
 
     # Equilibrium geometry -- element symbols + Cartesian positions in Å:
-    # the structure's, filled from it where the result states one
-    # (``__post_init__``); handed in by a writer that builds the result in
-    # memory (`spectra.vibrational_analysis`), checked against the
-    # structure where both are stated.  ``None`` before any geometry
-    # exists; never a key of the file (§ 6.10, part 2).
+    # the structure's, filled from it (``__post_init__``); handed in beside
+    # the structure by the writer that builds the result in memory
+    # (`spectra.vibrational_analysis`), and checked against it.  ``None``
+    # before any geometry exists; never a key of the file (§ 6.10, part 2).
     equilibrium_elements:      Optional[List[str]]  = None
     equilibrium_positions_ang: Optional[np.ndarray] = None
-    #: v7: every atom's mass in amu, in the user order -- the masses the
+    #: Every atom's mass in amu, in the user order -- the masses the
     #: analysis weighted by, as the deck stated them (`engines/vibration.md`
     #: § 6.2, I3).  Travels with the geometry: stated wherever the geometry
     #: is, and refused without it.
     equilibrium_masses_amu:    Optional[np.ndarray] = None
-    #: v18: the static polarizability tensor at the run's geometry, Å³ --
+    #: The static polarizability tensor at the run's geometry, Å³ --
     #: PySCF's, where its Raman ran (`engines/vibration.md` § 4.6); ``None``
     #: before its sweep, on SIESTA and with Raman off.
     equilibrium_polarizability_ang3: Optional[np.ndarray] = None
 
-    # Engine-specific noise (parsing diagnostics, version detail) --
-    # kept here so the common schema doesn't bloat for engine-only
-    # fields and the UI can ignore it.
+    # THE ENGINE'S OWN FACTS (`engines/vibration.md` § 6.2): `{}` on PySCF;
+    # on SIESTA the force-constant file, its step and range, the block's
+    # asymmetry and the criterion the reference geometry was judged by.
     engine_metadata:           Dict[str, Any] = field(default_factory=dict)
 
     # Runtime facts captured by the emitted script when it ran.  The
@@ -1078,30 +1192,30 @@ class SpectraResults:
     # result states none, and the UI no-ops on missing keys.
     runtime_info:              Dict[str, Any] = field(default_factory=dict)
 
-    #: v9: THE STRUCTURE, WHOLE -- `Structure.to_dict(view=False)` of the
+    #: THE STRUCTURE, WHOLE -- `Structure.to_dict(view=False)` of the
     #: equilibrium structure (engines/vibration.md § 6.10): the geometry the Hessian is
     #: taken at, its box, its labels, the held atoms as `frozen_atoms`.
     #: ``None`` only while a PySCF run has no geometry yet.
     structure:                 Optional[Dict[str, Any]] = None
 
-    #: v10: THE ATOM INDEX MAP (model/overview.md § 2.2b) -- the result is
+    #: THE ATOM INDEX MAP (model/overview.md § 2.2b) -- the result is
     #: listed by user index, and each atom's engine index is its stages'
     #: deck order (held atoms first for SIESTA's; PySCF's the user order).
     #: Every writer states it, from the run's first write; a result without
     #: one is refused (:meth:`atom_index_map_stated`).
     atom_index_map:            Optional[Dict[str, Any]] = None
 
-    #: v11: THE FORCE-CONSTANT RUN'S CHARGES (engines/vibration.md § 5.10
+    #: THE FORCE-CONSTANT RUN'S CHARGES (engines/vibration.md § 5.10
     #: ②) -- :func:`checked_partial_charges`'s shape; ``None`` on PySCF and
     #: from a deck that asked for none.
     partial_charges:           Optional[Dict[str, Any]] = None
 
-    #: v13: THE OPTICAL CALLS' CITATION (engines/vibration.md § 5.11, part 8,
+    #: THE OPTICAL CALLS' CITATION (engines/vibration.md § 5.11, part 8,
     #: § 6.2) -- :func:`checked_optical`'s shape; ``None`` where no optical
     #: call was planned, and on PySCF.
     optical:                   Optional[Dict[str, Any]] = None
 
-    #: v15: THE MODES' TEMPERATURES the file states its ``modes_thermal`` at
+    #: THE MODES' TEMPERATURES the file states its ``modes_thermal`` at
     #: (engines/vibration.md § 6.6) -- the file's own list, kept so a file
     #: read and written again states the same block; ``None`` on a result
     #: built in memory, whose list is today's at the record's temperature
@@ -1109,7 +1223,7 @@ class SpectraResults:
     #: exist, which states none (§ 6.5).
     mode_temperatures_k:       Optional[List[float]] = None
 
-    #: v17: THE FORCE CONSTANTS (engines/vibration.md § 6.2) -- the free-free
+    #: THE FORCE CONSTANTS (engines/vibration.md § 6.2) -- the free-free
     #: block of the Hessian the route handed the one harmonic path, laid out
     #: ``(n_free, 3, n_free, 3)`` in Eh/bohr^2 over the free atoms in the
     #: free list's order (`normal_modes.free_block`); ``None`` before the
@@ -1177,17 +1291,17 @@ class SpectraResults:
                 "order of every mode's eigenvector rows")
         free_set   = set(free_list)
         frozen_set = set(int(i) for i in self.frozen_atom_idxs)
-        # THE SCOPE AGREES WITH THE HELD SET: `all` only where nothing is
-        # held, `free` only where something is (§ 6.10, part 2).
-        if self.hessian_scope == "all" and frozen_set:
+        # THE SCOPE AGREES WITH THE HELD SET (§ 6.10, part 2), by the one
+        # decider the writers ask (:func:`hessian_scope_of`); "" before the
+        # Hessian.
+        if self.hessian_scope and (self.hessian_scope
+                                   != hessian_scope_of(frozen_set)):
             raise ValueError(
-                "SpectraResults: hessian_scope 'all' with atoms held "
-                f"({sorted(frozen_set)[:20]}) -- a held atom is outside the "
-                "Hessian")
-        if self.hessian_scope == "free" and not frozen_set:
-            raise ValueError(
-                "SpectraResults: hessian_scope 'free' with no atom held -- "
-                "the Hessian is over every atom")
+                f"SpectraResults: hessian_scope {self.hessian_scope!r} with "
+                + (f"atoms held ({sorted(frozen_set)[:20]}) -- a held atom is "
+                   f"outside the Hessian, whose scope is 'free'"
+                   if frozen_set else
+                   "no atom held -- the Hessian is over every atom, 'all'"))
         if free_set & frozen_set:
             raise ValueError(
                 f"SpectraResults: free_atom_idxs and frozen_atom_idxs overlap "
@@ -1233,8 +1347,13 @@ class SpectraResults:
                     f"expected one of {routes}")
         # THE STRUCTURE, WHOLE (§ 6.10): stated, it IS the geometry -- the
         # file's own count, held list and coordinates are checked against it
-        # (§ 6.6).  A result built in memory from its geometry alone states
-        # the structure that geometry makes (:meth:`structure_stated`).
+        # (§ 6.6) -- and a geometry is never stated without it: both writers
+        # state the structure with the geometry it holds.
+        if self.structure is None and self.equilibrium_elements is not None:
+            raise ValueError(
+                "SpectraResults: the result states its geometry without its "
+                "structure -- the structure, whole, is the geometry "
+                "(engines/vibration.md 6.10)")
         if self.structure is not None:
             s = _Structure.from_dict(self.structure)
             if s.n_atoms != int(self.n_atoms_total):
@@ -1320,14 +1439,13 @@ class SpectraResults:
                     f"SpectraResults: equilibrium polarizability_ang3 is a "
                     f"3x3 tensor of finite numbers; got {a.tolist()}")
 
-        # THE HESSIAN'S SCOPE, stated and checked (§ 6.6): `free` holds the
-        # free atoms' count, `all` every atom's.
+        # THE HESSIAN'S ATOMS, stated and checked (§ 6.6): the free atoms --
+        # every atom where the scope is `all`, nothing being held.
         if self.n_atoms_in_hessian is not None and self.hessian_scope:
-            want = {"free": len(free_set), "all": n}.get(self.hessian_scope)
-            if want is not None and int(self.n_atoms_in_hessian) != want:
+            if int(self.n_atoms_in_hessian) != len(free_set):
                 raise ValueError(
                     f"SpectraResults: hessian_scope {self.hessian_scope!r} "
-                    f"holds {want} atoms, and n_atoms_in_hessian says "
+                    f"holds {len(free_set)} atoms, and n_atoms_in_hessian says "
                     f"{self.n_atoms_in_hessian}")
 
         # Cross-mode shape consistency.  Allow the empty-modes case
@@ -1422,23 +1540,8 @@ class SpectraResults:
 
     def structure_stated(self) -> Optional[Dict[str, Any]]:
         """THE STRUCTURE THE RESULT STATES (§ 6.10): the one it was read or
-        built with, or -- one built in memory from its geometry alone
-        (`spectra.vibrational_analysis` handed no structure) -- the one its
-        equilibrium geometry and held list make (`Structure.to_dict`: no
-        box, no other label -- stated absent, never invented); ``None``
-        before any geometry exists (§ 4.9)."""
-        if self.structure is not None:
-            return dict(self.structure)
-        if self.equilibrium_elements is None:
-            return None
-        s = _Structure(elements=list(self.equilibrium_elements),
-                       positions=np.asarray(self.equilibrium_positions_ang,
-                                            dtype=float),
-                       frozen_atoms=sorted(int(i)
-                                           for i in self.frozen_atom_idxs))
-        # A RESULT FILE'S STRUCTURE, as both writers state it: the view's
-        # fields left out (`Structure.to_dict(view=False)`).
-        return s.to_dict(view=False)
+        built with; ``None`` before any geometry exists (§ 4.9)."""
+        return None if self.structure is None else dict(self.structure)
 
     def atoms_weighted(self, atoms: Optional[Sequence[int]] = None):
         """EACH ATOM AS THE MODES WEIGHT IT -- its element, its species
@@ -1563,7 +1666,7 @@ class SpectraResults:
             "n_atoms_total":        int(self.n_atoms_total),
             "free_atom_idxs":       [int(i) for i in self.free_atom_idxs],
             # THE HELD ATOMS, stated once: the structure's `frozen_atoms`
-            # label where the structure is stated (v9); as their own list
+            # label where the structure is stated; as their own list
             # in a file written before any geometry exists (§ 6.10, part 2) --
             # never derived from the count.
             **({"structure": structure} if structure is not None
@@ -1592,7 +1695,7 @@ class SpectraResults:
             # largest zero-point move, the reduced mass and force constant.
             "modes":                self._modes_with_derived(),
             # EACH MODE'S SPREAD AND MEAN QUANTA at the modes' own
-            # temperatures (v15, § 6.11, part 3) -- null before the modes
+            # temperatures (§ 6.11, part 3) -- null before the modes
             # exist, stated so from the run's first write (§ 6.5).
             THERMAL_KEY:            thermal_block(
                 [m.to_dict() for m in self.modes], self._mode_temperatures()),
@@ -1629,8 +1732,8 @@ class SpectraResults:
             MAP_KEY:                self.atom_index_map_stated().to_dict(),
             "partial_charges":      self.partial_charges,
             "optical":              self.optical,
-            # THE FORCE CONSTANTS the modes were diagonalised from (v17,
-            # § 6.2) -- null before the modes exist.
+            # THE FORCE CONSTANTS the modes were diagonalised from
+            # (§ 6.2) -- null before the modes exist.
             FORCE_CONSTANTS_KEY:    (None if self.hessian_eh_per_bohr2 is None
                                      else self.hessian_eh_per_bohr2.tolist()),
         }
@@ -1642,10 +1745,29 @@ class SpectraResults:
         # whatever version the payload claims; an older one read only as
         # its translation.
         d = translated(d)
-        check_keys("SpectraResults", d, RESULT_KEYS, needed=())
+        # EVERY KEY A WRITER STATES FROM THE RUN'S FIRST WRITE is read by
+        # its name below (§ 6.5, § 6.7): one missing is refused by the
+        # reader, naming its block and itself, never read as a default --
+        # all but those stated only where known.
+        check_keys("SpectraResults", d, sorted(RESULT_KEYS),
+                   needed=sorted(RESULT_KEYS - STATED_WHERE_KNOWN["result"]))
         eq = d["equilibrium"]
-        check_keys("SpectraResults.equilibrium", eq, EQUILIBRIUM_KEYS,
-                   needed=())
+        check_keys("SpectraResults.equilibrium", eq, sorted(EQUILIBRIUM_KEYS),
+                   needed=sorted(EQUILIBRIUM_KEYS
+                                 - STATED_WHERE_KNOWN["equilibrium"]))
+        # EACH MODE'S ROW, before its values are compared (§ 6.3, § 6.7): a
+        # key it states missing, or one not the format's, refused naming the
+        # mode, and its probe's block naming both; a derived value missing
+        # is the derivation's check's, which names the mode too.
+        for k, m in enumerate(d["modes"], start=1):
+            where = f"SpectraResults.modes, mode {k}"
+            if not isinstance(m, Mapping):
+                raise ValueError(f"{where} is a block of keys, not {m!r}")
+            check_keys(where, m, sorted(MODE_KEYS), needed=_MODE_STATED)
+            if isinstance(m["electronic_structure"], Mapping):
+                check_keys(f"{where}, electronic_structure",
+                           m["electronic_structure"], sorted(ES_KEYS),
+                           needed=_PROBE_STATED)
         # THE HELD ATOMS: the file states them in its structure's
         # `frozen_atoms` label, or -- written before any geometry exists
         # (§ 6.10, part 2) -- as `frozen_atom_idxs`.  Stated nowhere, the file
@@ -1669,7 +1791,7 @@ class SpectraResults:
         # and states none, as its writer refuses (`derived.free_masses_of`)
         # -- and a file stating another value is refused by name.
         wrong = disagreements(d, free_masses_of(d) if d["modes"] else None)
-        # THE MODES ARE THE FORCE CONSTANTS' (v17, § 6.6): where the file
+        # THE MODES ARE THE FORCE CONSTANTS' (§ 6.6): where the file
         # stores the block, the one harmonic path runs on it again at the
         # file's masses and its modes are compared -- on the host, the
         # reader's: the axes its engine computed on are `cell`'s answer.
@@ -1702,11 +1824,11 @@ class SpectraResults:
             structure            = (dict(structure) if isinstance(structure, dict)
                                     else None),
 
-            equilibrium_scf_eh         = (None if eq.get("scf_energy_eh") is None
+            equilibrium_scf_eh         = (None if eq["scf_energy_eh"] is None
                                           else float(eq["scf_energy_eh"])),
-            equilibrium_mo_energies_eh = (None if eq.get("mo_energies_eh") is None
+            equilibrium_mo_energies_eh = (None if eq["mo_energies_eh"] is None
                                           else np.asarray(eq["mo_energies_eh"], dtype=float)),
-            equilibrium_homo_idx       = (None if eq.get("homo_idx") is None
+            equilibrium_homo_idx       = (None if eq["homo_idx"] is None
                                           else int(eq["homo_idx"])),
 
             # THE MASSES, stated with the geometry; none before it exists.
@@ -1720,34 +1842,34 @@ class SpectraResults:
 
             modes                = [ModeData.from_dict(m) for m in d["modes"]],
             selected_mode_idxs_1based = [int(i) for i in
-                                          d.get("selected_mode_idxs_1based", [])],
+                                          d["selected_mode_idxs_1based"]],
 
-            config               = dict(d.get("config", {})),
+            config               = dict(d["config"]),
 
-            methods_text         = str(d.get("methods_text", "")),
-            bibliography_keys    = [str(k) for k in d.get("bibliography_keys", [])],
+            methods_text         = str(d["methods_text"]),
+            bibliography_keys    = [str(k) for k in d["bibliography_keys"]],
 
-            phase_frequencies    = str(d.get("phase_frequencies", PHASE_EMPTY)),
-            phase_relaxation     = str(d.get("phase_relaxation", PHASE_EMPTY)),
+            phase_frequencies    = str(d["phase_frequencies"]),
+            phase_relaxation     = str(d["phase_relaxation"]),
             relaxation           = dict(d["relaxation"]),
             thermo               = dict(d["thermo"]),
             removed_motions      = dict(d["removed_motions"]),
-            hessian_scope        = str(d.get("hessian_scope", "")),
-            n_atoms_in_hessian   = (None if d.get("n_atoms_in_hessian") is None
+            hessian_scope        = str(d["hessian_scope"]),
+            n_atoms_in_hessian   = (None if d["n_atoms_in_hessian"] is None
                                     else int(d["n_atoms_in_hessian"])),
-            hessian_density_fit  = (None if d.get("hessian_density_fit") is None
+            hessian_density_fit  = (None if d["hessian_density_fit"] is None
                                     else bool(d["hessian_density_fit"])),
             ir_route             = str(d["ir_route"]),
-            ir_fd_step_ang       = (None if d.get("ir_fd_step_ang") is None
+            ir_fd_step_ang       = (None if d["ir_fd_step_ang"] is None
                                     else float(d["ir_fd_step_ang"])),
             raman_route          = str(d["raman_route"]),
-            raman_fd_step_ang    = (None if d.get("raman_fd_step_ang") is None
+            raman_fd_step_ang    = (None if d["raman_fd_step_ang"] is None
                                     else float(d["raman_fd_step_ang"])),
-            phase_raman          = str(d.get("phase_raman",       PHASE_EMPTY)),
+            phase_raman          = str(d["phase_raman"]),
             phase_ir             = str(d["phase_ir"]),
-            phase_es             = str(d.get("phase_es",          PHASE_EMPTY)),
+            phase_es             = str(d["phase_es"]),
             engine_metadata      = dict(d["engine_metadata"]),
-            runtime_info         = dict(d.get("runtime_info", {})),
+            runtime_info         = dict(d["runtime_info"]),
             atom_index_map       = dict(d[MAP_KEY]),
             partial_charges      = _partial_charges_read(d),
             optical              = _optical_read(d),
@@ -1761,7 +1883,9 @@ class SpectraResults:
 __all__ = [
     "SCHEMA_VERSION", "WITHOUT_FORCE_CONSTANTS_VERSION", "OLD_PROBE_VERSION",
     "translated", "computed_on", "OPTICAL_STATES",
-    "checked_optical",
+    "checked_optical", "equilibrium_block", "relaxation_block",
+    "JudgedForce", "judged_force", "NOT_STATIONARY_CONSEQUENCE",
+    "not_stationary_words", "hessian_scope_of", "every_atom_held_words",
     "ModeElectronicStructure",
     "ModeData",
     "ResultModes",
@@ -1776,7 +1900,6 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.parse.engines.siesta_grammar",
                 "molbuilder.persist",
                 "molbuilder.parse.engines._run_ending",
-                "molbuilder.spectra.activity",
                 "molbuilder.spectra.derived",
                 "molbuilder.spectra.normal_modes",
                 "molbuilder.spectra.result_keys",
