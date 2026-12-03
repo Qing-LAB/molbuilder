@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 
 from molbuilder.spectra.normal_modes import rigid_motions, vibrational_modes
+from support.model_vibration import each_first_as_large_is_positive
 
 ISO = ("isolated",) * 3
 SLAB = ("periodic", "periodic", "isolated")
@@ -182,8 +183,11 @@ def test_both_routes_state_one_record_of_the_modes_in_the_user_order():
     (the user order, no record) and the SIESTA finish's analysis
     (`vibrational_analysis`, § 5.5) on the held-first copy prep renders
     (`transport.sort.sort_by`, § 5.2) with that copy's record, state one
-    record: the same free list, modes, removed motions and force constants,
-    every row in the user order (I7; the order independence closing § 4.5);
+    record: the same free list, modes -- each mode's sign by the one rule,
+    so one block states one sign in whichever order it was computed --
+    removed motions and
+    force constants, every row in the user order (I7; the order independence
+    closing § 4.5);
     the finish's thermochemistry counts the motions the assembly removed
     (`n_rigid_removed`, § 4.7).  And what the record states (§ 6.2-6.4):
     each wavenumber sign(λ)·√|λ|·5140.487; imaginary exactly where negative;
@@ -240,6 +244,8 @@ def test_both_routes_state_one_record_of_the_modes_in_the_user_order():
         assert [m.has_imag for m in modes] == [f < 0 for f in nu]
         assert any(m.has_imag for m in modes) and not all(
             m.has_imag for m in modes)
+        assert each_first_as_large_is_positive(
+            [m.eigenvector_canonical for m in modes])
         for m in modes:
             L = np.asarray(m.eigenvector_canonical)
             np.testing.assert_allclose(m.eigenvector_display,
@@ -257,13 +263,15 @@ def test_both_routes_state_one_record_of_the_modes_in_the_user_order():
                                user.positions, user.frozen_atoms, ISO)
     states_the_record(pyscf_route)
     # NO RECORD, NO REORDER (§ 4.5): each free atom's row where the one path
-    # put it -- the rows the script's infrared and Raman derivatives, taken
-    # over the same free atoms, meet atom for atom.
+    # put it, the mode turned over where the sign rule asks -- the rows the
+    # script's infrared and Raman derivatives, taken over the same free
+    # atoms, meet atom for atom.
     _, path_rows, _ = vibrational_modes(_springs_on(user), masses(user),
                                         user.positions, user.frozen_atoms,
                                         ISO)
-    np.testing.assert_array_equal(pyscf_route.eigenvectors_canonical,
-                                  path_rows)
+    for stated, path in zip(pyscf_route.eigenvectors_canonical, path_rows):
+        assert (np.array_equal(stated, path)
+                or np.array_equal(stated, -path))
     lam = np.asarray(pyscf_route.eigenvalues)
     assert [m.frequency_cm1 for m in pyscf_route.modes] == pytest.approx(
         list(np.sign(lam) * np.sqrt(np.abs(lam)) * 5140.487), rel=1e-6)
@@ -283,24 +291,100 @@ def test_both_routes_state_one_record_of_the_modes_in_the_user_order():
     assert (siesta_route.thermo["n_rigid_removed"]
             == siesta_route.removed_motions["count"])
 
-    # ONE RECORD, both routes: the modes up to an eigenvector's sign, the
-    # removed motions as the space they span.
+    # ONE RECORD, both routes: the modes, each in one direction; the removed
+    # motions as the space they span.
     assert [m.frequency_cm1 for m in siesta_route.modes] == pytest.approx(
         [m.frequency_cm1 for m in pyscf_route.modes], rel=1e-12)
     for a, b in zip(pyscf_route.modes, siesta_route.modes):
         assert a.has_imag is b.has_imag
-        sign = np.sign(float((a.eigenvector_canonical
-                              * b.eigenvector_canonical).sum()))
         np.testing.assert_allclose(b.eigenvector_canonical,
-                                   sign * a.eigenvector_canonical, atol=1e-12)
+                                   a.eigenvector_canonical, atol=1e-12)
         np.testing.assert_allclose(b.eigenvector_display,
-                                   sign * a.eigenvector_display, atol=1e-12)
+                                   a.eigenvector_display, atol=1e-12)
     spans = [np.asarray(r.removed_motions["patterns"]).reshape(3, -1)
              for r in (pyscf_route, siesta_route)]
     np.testing.assert_allclose(spans[0].T @ spans[0], spans[1].T @ spans[1],
                                atol=1e-12)
     np.testing.assert_allclose(siesta_route.hessian_eh_per_bohr2,
                                pyscf_route.hessian_eh_per_bohr2, atol=1e-12)
+
+
+# --------------------------------------------------------------------- #
+#  Each mode in one direction -- the sign rule (§ 4.5)                  #
+# --------------------------------------------------------------------- #
+
+def _water_springs(stiffer_oh: float = 0.0, listed=(0, 1, 2)):
+    """A water of springs (`support.model_vibration.model_springs`), its two
+    hydrogens mirroring each other -- the first O-H spring ``stiffer_oh``
+    stiffer, as a grid or a mesh breaks a symmetry -- its atoms listed in
+    the order ``listed``: each mode's rows, in that order."""
+    from support.model_vibration import model_springs
+    order = list(listed)
+    at = {atom: place for place, atom in enumerate(order)}
+    k = 500.0                                                     # N/m
+    water = model_springs(
+        WATER[order], [(at[0], at[1], k * (1.0 + stiffer_oh)),
+                       (at[0], at[2], k), (at[1], at[2], k)],
+        np.array([15.999, 1.008, 1.008])[order],
+        elements=tuple(np.array(["O", "H", "H"])[order]))
+    return [m.eigenvector_canonical_per_amu12 for m in water.modes]
+
+
+def _carried_methanol_with_its_hydroxyl_deuterated(tree):
+    from molbuilder.postprocess import vibration
+    from support.model_vibration import M_D
+    from support.real_runs import carried
+    v = vibration(carried(tree, "methanol") / "01_freq" / "run-0")
+    return [m.eigenvector_canonical_per_amu12
+            for m in v.with_masses({5: M_D}).modes]
+
+
+#: EVERY ROUTE THAT MAKES MODES beside the two the record test runs on a
+#: model with no symmetry (above), a row each (§ 4.5): the one assembly on a
+#: water, whose mirror makes two components equal and opposite, in either
+#: listing of its hydrogens; and the path run again on a stored block at
+#: other masses (`Vibration.with_masses`), on the carried PySCF methanol.
+_ROUTES = {
+    "the assembly, a mirrored water": lambda tree: _water_springs(),
+    "the assembly, the water's hydrogens listed the other way":
+        lambda tree: _water_springs(listed=(0, 2, 1)),
+    "at other masses, the carried methanol's hydroxyl a D":
+        _carried_methanol_with_its_hydroxyl_deuterated,
+}
+
+
+@pytest.mark.parametrize("route", list(_ROUTES))
+def test_each_mode_is_stated_in_one_direction(route,
+                                              isolated_projects_root):
+    """`engines/vibration.md` § 4.5, *Each mode's sign, one rule*: every
+    route that makes modes states each one with the first of its
+    components, atom by atom in the person's order, x, y, z, within 1 % of
+    its largest positive -- the water's mirrored hydrogens, equal and
+    opposite in its symmetric stretch, settled by which the person lists
+    first.  THE SILENT FAILURE: a mode turned over from one run to
+    the next as the diagonalisation's last digits fall, and every signed
+    number taken along it -- a bond's change per unit Q, a level's slope,
+    which snapshot stands at +Q -- turned over with it."""
+    assert each_first_as_large_is_positive(
+        _ROUTES[route](isolated_projects_root))
+
+
+@pytest.mark.parametrize("stiffer_oh", [1e-4, -1e-4, 9e-3, -9e-3])
+def test_a_symmetry_broken_in_the_last_digits_turns_no_mode(stiffer_oh):
+    """`engines/vibration.md` § 4.5: components a symmetry makes equal and
+    the numbers do not quite -- the water's first O-H spring stiffer or
+    softer by 1e-4, which puts its mirrored hydrogens' deciding components
+    4e-5 apart, as a grid breaks the carried methanol's mirror, and by
+    9e-3, which puts them 4e-3 apart, as the carried CO2's 500 Ry mesh
+    breaks its oxygens' -- count as equally large, so each mode points as
+    the symmetric water's does.  THE SILENT FAILURE: the larger of two
+    mirrored components deciding a mode's direction, so the mesh or the
+    grid turns it over."""
+    for stated, mirrored in zip(_water_springs(stiffer_oh),
+                                _water_springs()):
+        cosine = float(np.sum(stated * mirrored)
+                       / (np.linalg.norm(stated) * np.linalg.norm(mirrored)))
+        assert cosine > 0.9, cosine
 
 
 def test_the_classes_at_a_share_take_the_files_mode_rows_and_name_what_else():

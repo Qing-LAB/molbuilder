@@ -2015,11 +2015,11 @@ def _made_again_apart(v, modes, q, positions) -> List[str]:
         return []
     return [f"its frames made again on its vibration's modes stand up to "
             f"{d:.2g} Å from the file's ({frame_words(f, len(positions))}, "
-            f"{atom_words(i, v.element_symbols)}) -- as where this "
-            f"machine's eigensolver turns a degenerate set, or a mode's "
-            f"sign, otherwise than the writer's, or a frame was edited: the "
-            f"set's geometries are the file's, its moves and bond check its "
-            f"vibration's modes'"]
+            f"{atom_words(i, v.element_symbols)}) -- as where the modes it "
+            f"was written on point otherwise than these (a degenerate set "
+            f"turned, a mode stated the other way) or a frame was edited: "
+            f"the set's geometries are the file's, its moves and bond check "
+            f"its vibration's modes'"]
 
 
 def _motion_of(v, sampling):

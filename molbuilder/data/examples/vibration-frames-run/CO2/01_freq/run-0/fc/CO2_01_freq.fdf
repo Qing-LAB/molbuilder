@@ -906,8 +906,8 @@ SaveHS             .false.
 
 # === molbuilder provenance BEGIN ===
 #   engine               siesta
-#   generator-version    2.94.2 (git e99149c63)
-#   generated-at         2026-12-02T20:56:52-07:00
+#   generator-version    2.94.3 (git cd8971b49)
+#   generated-at         2026-12-03T10:32:05-07:00
 #   parameters:          who set each value this deck is rendered from
 #     write_coor_step                 the stage's role
 #     write_forces                    the stage's role
@@ -973,7 +973,7 @@ SaveHS             .false.
 #   "customized":null,
 #   "atom_order":{"key":"held-first","sorted_to_original":[2,0,1],"original_to_sorted":[1,2,0]},
 #   "created_by":"molbuilder jobset prep",
-#   "created_at":"2026-12-02T20:56:52-07:00"
+#   "created_at":"2026-12-03T10:32:05-07:00"
 # }
 # === molbuilder atom-metadata END ===
 
@@ -998,7 +998,7 @@ SaveHS             .false.
 #   "relaxation_stage":null,
 #   "temperature_K":298.15,
 #   "masses_amu":[12.011,15.999,15.999],
-#   "molbuilder_version":"2.94.2",
+#   "molbuilder_version":"2.94.3",
 #   "raman":{"modes":"all","freq_min_cm1":null,"freq_max_cm1":null,"step_rule":"force_constant_step","zero_point_fraction":null},
 #   "title":"Built by molbuilder",
 #   "identity":{"atom_names":["C","O","O"],"residue_ids":[1,1,1],"residue_names":["MOL","MOL","MOL"],"chain_ids":["A","A","A"]},

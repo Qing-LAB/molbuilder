@@ -29,6 +29,10 @@ its modes and the force constants a result stores from the road's own
 assembly (`results.result_modes`) -- a spring's frequency at any masses
 known on paper, and the Teller-Redlich product rule exact, which holds only
 for a block a slide or a turn leaves unchanged, as a spring's at rest is.
+
+And the sign rule read off the numbers, :func:`each_first_as_large_is_positive`
+(`engines/vibration.md` § 4.5), which the assembly's tests and the engines'
+end-to-end tests ask of every mode they read.
 """
 from __future__ import annotations
 
@@ -219,3 +223,16 @@ def springs_water():
     molecule (the Teller-Redlich product rule exact on it)."""
     return model_springs(SPRINGS_WATER_POSITIONS, SPRINGS_WATER_SPRINGS,
                          SPRINGS_WATER_MASSES, elements=("O", "H", "H"))
+
+
+def each_first_as_large_is_positive(modes) -> bool:
+    """`engines/vibration.md` § 4.5's rule, read off the numbers: in each
+    mode -- its free atoms' rows in the user order, x, y, z -- the first
+    component whose size is within 1 % of the largest is positive."""
+    for mode in modes:
+        flat = np.asarray(mode, dtype=float).reshape(-1)
+        size = np.abs(flat)
+        first = next(i for i, s in enumerate(size) if s >= 0.99 * size.max())
+        if flat[first] <= 0.0:
+            return False
+    return True

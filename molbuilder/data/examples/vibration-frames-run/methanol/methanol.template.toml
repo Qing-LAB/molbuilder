@@ -1,6 +1,6 @@
 schema      = "molbuilder/template@2"
 engines     = ["pyscf"]
-written_by  = "2.94.2"
+written_by  = "2.94.3"
 
 [item.net_charge]
 kind = "deck"

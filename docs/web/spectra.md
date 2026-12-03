@@ -484,23 +484,23 @@ it (§ 1.1), the energies in eV as the page converts them:
 (300.0, [0.0, 0.2147, -0.2147], [0.6667, 0.1667, 0.1667])
 >>> h = p["homo_index_in_window"]
 >>> [(round(row[h] * ev, 4), round(row[h + 1] * ev, 4)) for row in p["mo_energies_eh"]]
-[(-7.2795, 1.4193), (-7.1739, 1.3472), (-7.333, 1.4458)]
+[(-7.2795, 1.4193), (-7.333, 1.4458), (-7.1739, 1.3472)]
 >>> round(p["shift_eh"][h] * ev * 1e3, 2), round(p["gap_shift_eh"] * ev * 1e3, 2), round(p["harmonicity"], 4)
 (8.67, -16.28, 1.0124)
 >>> p["said"]
-['the outer nodes move an atom by at most 0.0575 Å', "the straight-line move of mode 3 stretches C–H (atom indices 0 (C), 2 (H)) by 0.0015 Å beyond its first-order change at node 3 of 3, 0.02 times that bond's zero-point width (0.0765 Å)"]
+['the outer nodes move an atom by at most 0.0575 Å', "the straight-line move of mode 3 stretches C–H (atom indices 0 (C), 2 (H)) by 0.0015 Å beyond its first-order change at node 2 of 3, 0.02 times that bond's zero-point width (0.0765 Å)"]
 ```
 
 | node | $Q$ (amu^½·Å) | weight | HOMO (eV) | LUMO (eV) |
 |---|---|---|---|---|
 | the equilibrium | 0 | 2/3 | −7.2795 | 1.4193 |
-| $+\sqrt3\,\sigma$ | +0.2147 | 1/6 | −7.1739 | 1.3472 |
-| $-\sqrt3\,\sigma$ | −0.2147 | 1/6 | −7.3330 | 1.4458 |
+| $+\sqrt3\,\sigma$ | +0.2147 | 1/6 | −7.3330 | 1.4458 |
+| $-\sqrt3\,\sigma$ | −0.2147 | 1/6 | −7.1739 | 1.3472 |
 
 The diagram joins each orbital's three dashes. As the C–O bond lengthens
-(at $-\sqrt3\,\sigma$, 1.479 Å against 1.407 Å — which side lengthens it is
-the mode's sign, the eigensolver's:
-[`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6) the
+(at $+\sqrt3\,\sigma$, 1.479 Å against 1.407 Å — which side lengthens it is
+the mode's sign, which one rule fixes:
+[`engines/vibration.md`](?doc=engines/vibration.md) § 4.5) the
 HOMO falls and the LUMO
 rises; as it shortens they move the other way, and further. Averaged over the
 300 K state, the HOMO sits 8.67 meV above its equilibrium level and the gap
@@ -1349,8 +1349,8 @@ The note and the set for the carried methanol's torsion, mode 1, thermal at
 >>> f = r["modes"][0]["frameset"]
 >>> f["state"], f["holds"]
 ('thermal at 300 K (0.246 mean quanta)', 'it holds 0.2463 quanta on average; its spread is 1.222 times its zero-point amplitude')
->>> f["outermost_move_ang"]
-{'3': 0.4044289888356541, '5': 0.6670944575039066, '7': 0.8757171187477311}
+>>> {nodes: round(move, 8) for nodes, move in f["outermost_move_ang"].items()}
+{'3': 0.40442899, '5': 0.66709446, '7': 0.87571712}
 >>> f["straight_line_stretch"]["3"]
 "the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there"
 >>> topic_dir("P", "structure").mkdir(parents=True, exist_ok=True)
@@ -1552,8 +1552,8 @@ The reply on the carried methanol (§ 1.1), asked nothing but its path:
 >>> r["bands"]
 {'ir': {'found': 'no gap', 'holds_a_band': True}, 'raman': {'found': 'no gap', 'holds_a_band': True}}
 >>> m = r["modes"][0]
->>> m["frequency_cm1"], m["ir_intensity_km_mol_words"], m["ir_active"], m["raman_activity_a4_amu_words"], m["raman_active"], m["activity_class"]
-(338.0870561244352, '124', True, '3.68', True, 'both')
+>>> round(m["frequency_cm1"], 6), m["ir_intensity_km_mol_words"], m["ir_active"], m["raman_activity_a4_amu_words"], m["raman_active"], m["activity_class"]
+(338.087056, '124', True, '3.68', True, 'both')
 ```
 
 The carried run was copied, not launched here, so its `run` is not live and

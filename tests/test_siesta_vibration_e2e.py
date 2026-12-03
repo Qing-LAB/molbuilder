@@ -258,8 +258,9 @@ def _the_optical_record(run, computed_in, n: int = 0):
     spectrum the call's own `.EPSIMG` as the parse registry reads it
     (`postprocess.parse`); the result (:func:`_the_result`) cites the file
     by its bytes' sha256, each frame's state, the selection, the light's
-    direction and `δ` as the file states them.  Returns ``(result, data,
-    calls)``."""
+    direction and `δ` as the file states them; and each push stands along
+    the result's own mode, its mass-weighted coordinate side x `δQ` (§ 4.5,
+    § 5.11, part 10).  Returns ``(result, data, calls)``."""
     import xarray
     from molbuilder.persist import sha256_of
     from molbuilder.postprocess import parse as through_the_registry
@@ -349,6 +350,22 @@ def _the_optical_record(run, computed_in, n: int = 0):
         {"mode": f["mode"], "frequency_cm1": f["frequency_cm1"],
          "dq_amu12_ang": f["dq_amu12_ang"], "plus": "finished",
          "minus": "finished"} for f in frames if f["side"] == 1], cited
+    # EVERY PUSH ALONG ITS RESULT'S OWN MODE (`engines/vibration.md` § 4.5,
+    # § 5.11, part 10): its coordinate along the mode, the mass-weighted
+    # projection sum_A m_A (R_A - R0_A) . L_A, is side x dQ -- so a Raman
+    # derivative's sign is the stated mode's.
+    masses = np.asarray(d["equilibrium"]["masses_amu"])
+    free = d["free_atom_idxs"]
+    r0 = np.asarray(next(f for f in frames if f["mode"] is None)
+                    ["position_ang"])
+    for f in frames:
+        if f["mode"] is None:
+            continue
+        L = np.asarray(d["modes"][f["mode"] - 1]["eigenvector_canonical"])
+        move = (np.asarray(f["position_ang"]) - r0)[free]
+        q = float(np.sum(masses[free][:, None] * move * L))
+        assert q == pytest.approx(f["side"] * f["dq_amu12_ang"], rel=1e-3), \
+            (f["call"], q, f["side"], f["dq_amu12_ang"])
     return d, data, calls
 
 
@@ -479,10 +496,15 @@ def _states_its_masses_and_derived_values(d):
     """`engines/vibration.md` § 6.2, § 6.6, I3: the result states every
     atom's mass -- `chemistry.atomic_mass`'s, the table every deck's masses
     are stated from -- and its modes are weighted by those masses (each
-    canonical vector `Σ m|L|² = 1` in them); each mode's derived values sit
-    beside it -- which its reader took (:func:`_the_result`)."""
+    canonical vector `Σ m|L|² = 1` in them), each stated in one direction
+    (§ 4.5's sign rule, on the held-first deck's run put back in the user
+    order); each mode's derived values sit beside it -- which its reader
+    took (:func:`_the_result`)."""
     from molbuilder.chemistry import atomic_mass
     from molbuilder.spectra.derived import DERIVED_MODE_KEYS
+    from support.model_vibration import each_first_as_large_is_positive
+    assert each_first_as_large_is_positive(
+        [m["eigenvector_canonical"] for m in d["modes"]])
     eq = d["equilibrium"]
     # The elements are the structure's (schema 9, § 6.10, part 1); the masses
     # stay beside the geometry's energies, every atom's.
@@ -2647,7 +2669,6 @@ def test_a_sweep_measured_at_two_geometries_is_refused_and_its_way_out_runs(
     assert not record["failed"] and not record["pending"], record
 
 
-
 @makes_a_real_run("module", "molbuilder-siesta")
 def stopped(real_co2_vibration, tmp_path_factory):
     """THE PERSON STOPS THE RUN ONCE ITS FORCE CONSTANTS AND ITS FIRST
@@ -3025,7 +3046,6 @@ def test_a_call_taken_over_twice_names_the_run_that_computed_it(
     assert not [r for r in index3.values()
                 if (r.get("taken_from") or "").startswith(f"{run2}/")], \
         index3
-
 
 
 @makes_a_real_run("module", "molbuilder-siesta")

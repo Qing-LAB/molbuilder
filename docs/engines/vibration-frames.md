@@ -731,10 +731,10 @@ array([ 2,  3,  4,  5,  6,  7,  8,  9, 10, 11])
 >>> snaps.weights[:3]                             # frame 0 at weight 0, then 1/64 each
 array([0.    , 0.0156, 0.0156])
 >>> snaps.max_atom_displacement_ang[:3], snaps.max_atom_mode_index_1based[:3]
-(array([0.    , 0.1603, 0.1603]), array([0, 6, 6]))
+(array([0.    , 0.2059, 0.2059]), array([ 0, 10, 10]))
 >>> for line in snaps.said: print(line)
-the largest single-atom move is 0.3091 Å, frame 24 of 65, mode 6 moving it most; each mode's spread (amu½·Å): mode 2 0.126, mode 3 0.214, mode 4 0.12, mode 5 0.111, mode 6 0.107, mode 7 0.107, mode 8 0.106, mode 9 0.0754, mode 10 0.0748, mode 11 0.0737
-the straight-line move of the snapshots' modes stretches O–H (atom indices 1 (O), 5 (H)) by 0.0456 Å beyond its first-order change at frame 14 of 65, 0.67 times that bond's zero-point width (0.0682 Å)
+the largest single-atom move is 0.2988 Å, frame 26 of 65, mode 4 moving it most; each mode's spread (amu½·Å): mode 2 0.126, mode 3 0.214, mode 4 0.12, mode 5 0.111, mode 6 0.107, mode 7 0.107, mode 8 0.106, mode 9 0.0754, mode 10 0.0748, mode 11 0.0737
+the straight-line move of the snapshots' modes stretches O–H (atom indices 1 (O), 5 (H)) by 0.0456 Å beyond its first-order change at frame 15 of 65, 0.67 times that bond's zero-point width (0.0682 Å)
 >>> motion.sample(64, seed=20261123, antithetic=True, start=3)
 Traceback (most recent call last):
   ...
@@ -757,7 +757,7 @@ ValueError: mirrored pairs need an even number of snapshots and an even start: n
 | choice | rule | why ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)) |
 |---|---|---|
 | how many, `n` | the person's; with pairs, even — an odd `n` with `antithetic=True` is refused by name, the two settings conflicting; `sample(2, antithetic=True)` is one pair, whose error has nothing to be taken from, said | the average's error falls as $1/\sqrt N$; the spread of the results says how many are needed, and a small effect needs many (§ 5.5) |
-| `seed` | **required**, a whole number, 0 or more, written with the frames. **One stream per mode, keyed by the mode's number**, never its place among those included: `numpy.random.default_rng([seed, mode, 0])` its normal numbers; `[seed, 0, j]` is no mode's (no mode is numbered 0), free for a person's own draws. **Each stream is drawn in one block** | a `modes=` subset or a mode set apart leaves every other mode's draws as they were — so a set and its variation in one mode, one seed, differ by that mode's draw alone (§ 5.5); the same seed gives the same frames **on the same numpy** (numpy keeps its bit streams across versions, not every distribution's algorithm), so the set states the generator and numpy's version (`rng`) |
+| `seed` | **required**, a whole number, 0 or more, written with the frames. **One stream per mode, keyed by the mode's number**, never its place among those included: `numpy.random.default_rng([seed, mode, 0])` its normal numbers; `[seed, 0, j]` is no mode's (no mode is numbered 0), free for a person's own draws. **Each stream is drawn in one block** | a `modes=` subset or a mode set apart leaves every other mode's draws as they were — so a set and its variation in one mode, one seed, differ by that mode's draw alone (§ 5.5); the same seed gives the same frames **on the same numpy and the same result** (numpy keeps its bit streams across versions, not every distribution's algorithm; a frame is the modes at the drawn coordinates), so the set states the generator and numpy's version (`rng`) |
 | `antithetic` | **the person's explicit choice, no default**: on, each snapshot is followed by its mirror, every normal number $z \to -z$, so every $Q_k \to -Q_k$ | within each pair the odd part of a response cancels exactly; whether that helps the set depends on which part dominates, which a paired set's own results say (§ 5.5) |
 | `start` | snapshots `start` … `start + n − 1` of the seed's sequence, 0 when unsaid; with pairs even — an odd `start` with `antithetic=True` is refused by name, as an odd `n` is | **more frames later**: the streams are drawn in blocks, so `sample(2N)` begins with `sample(N)`'s frames for every kind of mode, pairs included, and `sample(N, seed=s, start=N)` draws the next $N$, written as their own set: two sets, their two calculations' results put end to end and averaged as § 7 says (`sampling.mean_with_error`, from pair means where paired) |
 
@@ -862,10 +862,10 @@ three frames at 300 K:
 array([0.    , 0.0575, 0.0575])
 >>> for line in f.said: print(line)
 the outermost frames move an atom by at most 0.0575 Å (frame 2 of 3, q = +0.2147 amu½·Å)
-the straight-line move of mode 3 stretches C–H (atom indices 0 (C), 2 (H)) by 0.0015 Å beyond its first-order change at frame 3 of 3, 0.02 times that bond's zero-point width (0.0765 Å)
+the straight-line move of mode 3 stretches C–H (atom indices 0 (C), 2 (H)) by 0.0015 Å beyond its first-order change at frame 2 of 3, 0.02 times that bond's zero-point width (0.0765 Å)
 >>> from molbuilder.postprocess import outermost_move
->>> outermost_move(run_folder, mode=3, chain_or_distribution=warm)        # before any set is written
-0.057459096687910396
+>>> round(outermost_move(run_folder, mode=3, chain_or_distribution=warm), 8)        # before any set is written
+0.0574591
 >>> round(outermost_move(run_folder, mode=3, chain_or_distribution=warm.add_quantum(), nodes=5), 4)
 0.1087
 ```
@@ -1127,10 +1127,10 @@ array([0.0466, 0.0765, 0.0779, 0.0779, 0.0682])
 >>> print(bs.said[0])
 the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there
 >>> v.mode(3).bond_change_per_q_per_amu12         # the C–O stretch: each bond's change per unit Q
-array([-0.3352,  0.0044,  0.0118,  0.0118, -0.0084])
+array([ 0.3352, -0.0044, -0.0118, -0.0118,  0.0084])
 >>> v.mode(3).bond_stretches([0.2147, -0.2147]).first_order_ang
-array([[-0.072 ,  0.001 ,  0.0025,  0.0025, -0.0018],
-       [ 0.072 , -0.001 , -0.0025, -0.0025,  0.0018]])
+array([[ 0.072 , -0.001 , -0.0025, -0.0025,  0.0018],
+       [-0.072 ,  0.001 ,  0.0025,  0.0025, -0.0018]])
 >>> v.mode(3).bind(warm).frames(3).bond_stretches.said
 ()
 ```
@@ -1140,9 +1140,9 @@ width — said; the C–O stretch's change of C–O is all first order — its l
 stated, nothing said. What the numbers mean, and how they grow with the
 frames and the temperature, is
 [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
-§ 2b.6. A mode's sign is the eigensolver's
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6): the
-run's mode 3 shortens C–O for $Q > 0$.
+§ 2b.6. A mode's sign is fixed by one rule
+([`engines/vibration.md`](?doc=engines/vibration.md) § 4.5): the
+run's mode 3 lengthens C–O for $Q > 0$.
 
 ---
 
@@ -1378,16 +1378,16 @@ frame's, the weights), which `weights_for_set` takes (§ 7); `rows` is
 item $i$ is frame $i$, `[0]` the relaxed geometry. Every sentence molbuilder
 prints — a set's `said`, the command line's lines, the page — counts them
 from 1, as *frame k of n* (as [`model/structure.md`](?doc=model/structure.md)
-§ 2.2e names a frame to a person). So the *frame 24 of 65* in § 3.3's first
-line is `snaps.positions_ang[23]` — and in that mirrored set
-`snaps.positions_ang[24]` is its mirror, the opposite move — and the *frame
+§ 2.2e names a frame to a person). So the *frame 26 of 65* in § 3.3's first
+line is `snaps.positions_ang[25]` — and in that mirrored set
+`snaps.positions_ang[26]` is its mirror, the opposite move — and the *frame
 1 of 3* of a three-frame set is the relaxed geometry, `[0]`. No call takes
 a frame by number; an array is indexed from 0:
 
 ```python
->>> int(np.argmax(snaps.max_atom_displacement_ang)), round(float(snaps.max_atom_displacement_ang[23]), 4)
-(23, 0.3091)
->>> bool(np.allclose(snaps.q_amu12_ang[24], -snaps.q_amu12_ang[23]))
+>>> int(np.argmax(snaps.max_atom_displacement_ang)), round(float(snaps.max_atom_displacement_ang[25]), 4)
+(25, 0.2988)
+>>> bool(np.allclose(snaps.q_amu12_ang[26], -snaps.q_amu12_ang[25]))
 True
 ```
 
@@ -1422,10 +1422,11 @@ the temperature it was bound at, its source as recorded.
      since another process's eigensolver may give the last bits otherwise.
      It is never a frequency given beside the mode, which a set written
      again would state as a scale;
-   - within a degenerate set, or for a mode's sign, this machine's
-     eigensolver may turn the mode otherwise than the writer's did
-     ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6);
-     the set's frames stay the file's;
+   - within a degenerate set this machine's eigensolver may turn the modes
+     otherwise than the writer's did; each mode's direction is § 4.5's rule,
+     the same as where the set was written but for a mode decided at its
+     1 % edge ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.5,
+     § 6.11, part 6); the set's frames stay the file's;
    - where `with_masses` refuses — a result that stores no force constants,
      a channel naming an atom the vibration has not — the set is read
      without its vibration, said;
@@ -1514,7 +1515,7 @@ set's `set_apart_modes`.
 | | `samples` | given | a snapshot set: $N$, the snapshots drawn — the frames after frame 0 | — |
 | | `seed` | given | a snapshot set: the seed, a whole number 0 or more, each mode's stream is keyed by (with the mode's number) | — |
 | | `start` | given | a snapshot set: the first snapshot of the seed's sequence drawn — 0, or where a set continues another (`sample(..., start=)`), its snapshots `start` … `start + samples − 1` | — |
-| | `rng` | given | a snapshot set: the generator, `numpy PCG64, SeedSequence([seed, mode, 0])`, and numpy's version — the same seed gives the same frames on the same numpy | — |
+| | `rng` | given | a snapshot set: the generator, `numpy PCG64, SeedSequence([seed, mode, 0])`, and numpy's version — the same seed gives the same frames on the same numpy and the same result | — |
 | | `antithetic` | given | a snapshot set: 1 when each snapshot is followed by its mirror (frames $2j-1$ and $2j$ a pair), 0 when every snapshot is drawn alone | — |
 | | `modes` | given | a snapshot set: the modes included, by number ("every real mode" when all) — how a selection chose them in `info.sampling`'s `mode_selection` | — |
 | | `set_apart_modes` | given | a snapshot set: each mode given a state of its own, in words — its state, then its frequency where it is not the unscaled one, each its own clause, as `Motion.set_apart_modes` says them: "mode 7: 1 quantum exactly; mode 7 at 672 cm⁻¹, the result's 700; mode 15: thermal at 77 K (0.0244 mean quanta), the motion's temperature" holds mode 7's state, mode 7's frequency and mode 15's state — at other masses "…, the harmonic one at the vibration's masses 700"; absent when none | — |
@@ -1791,12 +1792,12 @@ as the user asked (2026-11-23):
   | **A1** the vibrations, and where they came from | `vibration(run)` for both runs — `v.read_path`, `v.run`, `v.result_sha256`, `v.relaxation_calculation` and `v.relaxation_said` (none for the PySCF run, said; the relax call's settings for the SIESTA one); the data file by `read_spectra_data` and as labelled arrays (`xarray`); the mode count; `vibration` of the stage's folder and of the calculation's, and `v.said`, which run each was read as (§ 1, *Which paths it reads*); a mode's number, `v.mode(n)` (§ 9.1, *Four facts*) | each folder read as the run's own record — its run, its sha256, its frequencies — `v.said` the sentence naming that run, empty for the run's folder and the result file; a numpy integer taken as a mode's number, `2.0`, a truth value and a text refused by name; the sha256 against the result's bytes; the data file read as a vibration giving the same sha256, and read as data and as arrays the JSON's frequencies, eigenvectors and force constants exactly; the rank rule ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 3.1) written in numpy against both runs' counts and their stated removed motions | — |
   | **A2** each mode's mechanics | $Q_{\mathrm{zp}}$, each atom's zero-point move and the largest, the shares of the motion (`m.motion_shares(by=...)`), Gaussian's reduced mass and force constant, `m.displacement(q)` and at a number of zero-point amplitudes, `m.coordinate(moves)`, `m.displaced(q)`, `v.displaced({k: q})`, the zero-point energy; `m.with_frequency`, `v.with_frequency_scale`, `v.frequency_scale`, `m.result_frequency_cm1` | each against CODATA within $10^{-8}$ or the record's own numbers within one epsilon; a coordinate to moves and back; the geometry along one mode and several, $\mathbf R^0 + \sum_k q_k\mathbf L_k$; a mode at another frequency, its pattern kept and its $Q_{\mathrm{zp}}$ CODATA's there; every mode scaled, the unscaled kept, two scales compounding; the zero-point energy against the stored thermochemistry | each mode's motion by atom — C, O, the methyl H, the hydroxyl H |
   | **A3** each mode at 300 K | `m.bind(states.thermal(temperature_k=300))`, the record's `m.thermal` row, `m.oscillator` (`Oscillator`); `states.thermal()` and `s.atom_rms_ang`; the torsion, the softest mode; the frames' two ways of counting (§ 5); the modes Part B moves, `v.mode_selection()` and its steps — `window`, `only`, `add`, `drop` — the torsion left out of Part B's snapshots, the user's choice (2026-11-27) | $\sigma$ and $\bar n$ against CODATA (science § 2d.3), the stored row and the oscillator, and the temperature back from $\bar n$; an open start taking the record's temperature; the torsion warm against science § 2e.2's table, most of its motion on the hydroxyl H; its outer frames' H–C–O–H dihedral and O–H length printed — a hindered rotation, outside the harmonic picture (science § 7, item 1) — and the mode with one photon on it holding under the 1 eV mark; a selection's steps against the same steps on the list | $\sigma_{300\,\mathrm K}/Q_{\mathrm{zp}}$ by frequency, the torsion marked |
-  | **A4** the C–O stretch, found from the run — Part B's photon put on a stiff mode, the user's choice (2026-11-27) | the mode changing the C–O length most per unit $Q$; `projected_on_mode`; its infrared by `infrared_view`; one photon on it | its change per unit $Q$ three ways — $(\mathbf L_{\mathrm C} - \mathbf L_{\mathrm O})\cdot\hat{\mathbf u}$, the projection of the bond length's derivative, the bond check's own $s$ — within one epsilon; the mode with one photon on it holding under science § 7's 1 eV mark (a mark, not a bound), its frames' moves printed beside the bond | — |
+  | **A4** the C–O stretch, found from the run — Part B's photon put on a stiff mode, the user's choice (2026-11-27) | the mode changing the C–O length most per unit $Q$; `projected_on_mode`; its infrared by `infrared_view`; one photon on it | its change per unit $Q$ three ways — $(\mathbf L_{\mathrm C} - \mathbf L_{\mathrm O})\cdot\hat{\mathbf u}$, the projection of the bond length's derivative, the bond check's own $s$ — within one epsilon; every mode stated by [`engines/vibration.md`](?doc=engines/vibration.md) § 4.5's rule; the mode with one photon on it holding under science § 7's 1 eV mark (a mark, not a bound), its frames' moves printed beside the bond | — |
   | **A5** the bond check (§ 4.1) | `v.bonds`, `v.bond_images_ang`, `v.engine_axis_kinds`, `v.bond_zero_point_widths_ang`, `f.bond_stretches`, `m.bond_stretches(q)` | the bonds from the covalent radii × 1.2, no image in a molecule; the widths from CODATA; each frame's change, first-order part and exact straight-line stretch rebuilt from the geometry; the sentence where a stretch passes a width — on the torsion, and none on the C–O stretch; the width the same at 0 K, where the torsion's frames stay within it | O–H along the torsion and C–O along the stretch, the width's band and the outer frames of 3, 5 and 7 |
   | **A6** infrared and Raman strengths, and which modes are active ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6, § 6.6) | the record's dipole changes, intensities, activities and routes; `infrared_view(run, activity_share=)`, `activity_classes(modes, activity_share=)` | each intensity $42.2561\,\lvert d\boldsymbol\mu/dQ\rvert^2$, the prefactor CODATA's to its last figure; the view's vector the record's, the three axes' mean the average; the activity rule written out — the band floor, the cut, the verdicts, the widest gap and its word — against both answers at a ten-thousandth, a hundredth and a tenth, and against the stored classes; every mode symmetric or antisymmetric under the mirror, its dipole change in the plane or across it, within $10^{-4}$ | both channels on a log scale, with the cuts at two shares |
   | **A7** the polarizability, and PySCF's Raman | `equilibrium.polarizability_ang3`; the activities $45a'^2 + 7\gamma'^2$ | $\alpha$ symmetric and positive, the mirror's two zeros; its invariants from its components and from its eigenvalues; no activity below zero; the measured mean (CRC) printed with its ratio | — |
   | **A8** the probe ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4; science § 5.6) | `m.probe` on every mode — the record's nodes, weights, energies, averages, shifts and marks; the views, `p.largest_move_ang` among them; `p.at(temperature_k=)` | the nodes and weights against `scipy`'s Gauss–Hermite rule at the mode's own spread; the marks by their rule; the averages and shifts from the stored energies, and the views' blanks beside a mark by [`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4; the slope, coupling, Huang–Rhys factor, the even part's share, noise ratio and harmonicity from the stored energies; the largest move at the outer nodes by § 4's one formula; `.at` at the record's temperature giving the record's weights, at 77 and 600 K the closed form, the share beyond $\operatorname{erfc}(Q_+/\sigma'\sqrt2)$; the torsion `noise` on every orbital, by the mirror, its nodes past the O–H width | the HOMO and LUMO at the nodes of the C–O stretch and the torsion, over the thermal density on a second axis |
-  | **A9** other masses ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 3.2a) | `v.with_masses({atom: amu})`, `masses_given_amu`, `mass_source`, `result_masses_amu`, `hessian_eh_per_bohr2`, `engine_axis_kinds`; with a frequency scale; a mass that is no number refused | the stored block diagonalised in numpy — at the record's masses the stored modes, on both runs, and at CH₃OD's and CD₃OD's masses `with_masses`'s modes, by the reader's rule of two frequencies; the masses given stated, the result's own kept beside, no probe at other masses, an atom's own mass again changing nothing; the O–D stretch against the two-body estimate $\tilde\nu_{\mathrm{OH}}\sqrt{\mu_{\mathrm{OH}}/\mu_{\mathrm{OD}}}$, within the share of the O–H stretch's motion on atoms other than O and H; a frequency scale and other masses compounding in either order; the C–H stretches moved by less than 0.5 cm⁻¹; the Teller–Redlich product rule within $10^{-3}$, the block's whole-body leak printed as the reason; CO₂ with both oxygens ¹⁸O every ratio $\sqrt{15.999/17.99916}$, the held carbon ¹³C changing nothing; a mass that is no number refused | the three isotopologues' modes |
+  | **A9** other masses ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 3.2a) | `v.with_masses({atom: amu})`, `masses_given_amu`, `mass_source`, `result_masses_amu`, `hessian_eh_per_bohr2`, `engine_axis_kinds`; with a frequency scale; a mass that is no number refused | the stored block diagonalised in numpy — at the record's masses the stored modes, on both runs, and at CH₃OD's and CD₃OD's masses `with_masses`'s modes, by the reader's rule of two frequencies; the masses given stated, the result's own kept beside, no probe at other masses, an atom's own mass again changing nothing; the O–D stretch against the two-body estimate $\tilde\nu_{\mathrm{OH}}\sqrt{\mu_{\mathrm{OH}}/\mu_{\mathrm{OD}}}$, within the share of the O–H stretch's motion on atoms other than O and H; a frequency scale and other masses compounding in either order; the C–H stretches moved by less than 0.5 cm⁻¹; the Teller–Redlich product rule within $10^{-3}$, the block's whole-body leak printed as the reason; CO₂ with both oxygens ¹⁸O every ratio $\sqrt{15.999/17.99916}$, the held carbon ¹³C changing nothing; a mass that is no number refused; every mode of the CO₂ (as stored and with both oxygens ¹⁸O), CH₃OD and CD₃OD stated by A4's rule, and with ¹³C on the methanol's carbon the C–O stretch stated the other way — matched by its overlap, each mode a unit vector in its own masses' metric, its C–O change per unit $Q$ turned by that overlap's sign to the result's | the three isotopologues' modes; ¹³C's C–O stretch, its overlap and its change as stated and turned |
   | **A10** SIESTA's infrared from the charges | `atom_index_map`; the data file's `partial_charges` group as labelled arrays; `m.eigenvector_canonical_per_amu12` beside the every-atom form; `infrared_view(co2, direction=, partition=)` along x, y and z, Hirshfeld's and Voronoi's; the view of the stage's folder | the stage folder's view the run's own, which run first in its `said`; your atom order against SIESTA's, the held atoms first in SIESTA's; the view's $\partial\boldsymbol\mu/\partial Q$ and $\partial q/\partial Q$ rebuilt from the charges at each push, for both partitions, within one epsilon; each strength $3\times42.2561\,(\hat{\mathbf e}\cdot\partial\boldsymbol\mu/\partial Q)^2$; the marks by A6's rule; the modes told apart by their patterns — the bends, the antisymmetric stretch (one C–O shortens as the other lengthens), the symmetric (both lengthen) — along z only the antisymmetric stretch active, across it the bends, their sum the same along x and y; the symmetric stretch at $\eta^2$ of the band within 10 %, $\eta$ the two stretches' mixing; the two partitions printed | the four modes along x, y, z and by Voronoi, on a log scale |
   | **A11** SIESTA's Raman at a laser ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10) | `read_optical_data`; `raman_view(co2, laser_nm=633)`, at a ten-thousandth and a millionth; the view of the stage's folder, and a laser of −5 nm asked of it | the stage folder's view the run's own, which run first in its `said`, and the laser refused with that run named first; each optical call's push the view's and its geometry $\mathbf R^0 \pm \delta Q\,\mathbf L$ in your atom order; the photon's energy against CODATA; $R$ the real part's change squared plus the imaginary part's; the cut a share of the strongest and the verdicts by A6's rule at both shares; the one band the symmetric stretch, the antisymmetric at $\eta^2$ within 10 %; no mode active in both channels; the two files it was read from by their sha256 | the strengths at the laser and static, the cut, the band floor and the widest gap |
   | **A12** the Raman step ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9) | `RAMAN_STEPS`, `raman_step_q`, `raman_step_words`; the view's `step`, `step_words`, `dq_amu12_ang`, `largest_move_ang` | on every mode of both runs the force-constant step $\delta/\max_A\lvert\mathbf L_A\rvert$ and half the zero-point amplitude, and $\delta Q_{\mathrm{fc}}/Q_{\mathrm{zp}} = \delta/u_{\mathrm{zp}}$, $u_{\mathrm{zp}}$ the mode's largest zero-point atom move (`m.largest_zero_point_move_ang`); the view's pushes its run's rule's, each moving its atom $\delta$; an imaginary mode falling back, named, on a made-up case; a rule that is neither, and the zero-point rule with no fraction, refused by both calls in one wording | $\delta Q/Q_{\mathrm{zp}}$ per mode under both rules |
@@ -1806,6 +1807,7 @@ as the user asked (2026-11-23):
   modes A3 chose, one photon on A4's stretch, against **a model response,
   said as a model**: $X(Q) = e^{\sum_k a_kQ_k}$ over the modes the snapshots
   move, each $a_k = c_k/\sigma_k$ of a chosen $c_k$ — 0.6 on the C–O stretch,
+  its sign the one that makes $X$ fall as the C–O bond lengthens,
   $\pm 0.15$ on every other. The 0.6 is a model's:
   [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
   § 4.3's example of a strongly lopsided response, $a\sigma = 0.6$ for a
@@ -1820,14 +1822,14 @@ as the user asked (2026-11-23):
 
   | section | what it shows, and the calls | what it checks | its figure |
   |---|---|---|---|
-  | **B1** the model response | the closed forms, from lists built with numpy by science § 2e.2's rules | Mehler's sum: the thermal list's form the bell curve's, within one epsilon | — |
+  | **B1** the model response | the closed forms, from lists built with numpy by science § 2e.2's rules | Mehler's sum: the thermal list's form the bell curve's, within one epsilon; the stretch's $c$ signed against A4's $s_{\mathrm{CO}}$, so $X$ falls as the C–O bond lengthens | — |
   | **B2** each mode's draws against its state's density | `d.draw(N, seed=)`, `sampling.normal_stream` — the C–O stretch thermal and with two quanta | each draw where its distribution function reaches its normal number's (science § 2d.5); the mean square and the fourth moment science § 2b.3's | the draws over the density |
   | **B3** two kinds of quanta, and one photon on the C–O stretch | `states.level(1)`, `states.thermal(mean_quanta=1)`, `.add_quantum()`, `.remove_quantum()` | two distributions, two Gauss rules (science § 2b.4's $0, \pm\sqrt5\,Q_{\mathrm{zp}}$ at 0.4, 0.3, 0.3; the bell curve's $0, \pm3\,Q_{\mathrm{zp}}$ at $\tfrac23, \tfrac16, \tfrac16$); the photon's mean $2\bar n + 1$ and its share in level 1 $1/(\bar n + 1)^2$; the events' lists against science § 2e.2's rules | the densities and rules; the events' lists |
   | **B4** one snapshot's displacement map, every atom's covariance, and the bond check on snapshots | `v.motion(warm, modes=stiff).sample(4000, seed=, antithetic=False)`, `snaps.bond_stretches` | each atom's covariance against science § 2d.3's, element by element; each snapshot's straight-line stretch rebuilt from its geometry less every mode's first-order part; the set's line its farthest snapshot (§ 3.3), its sentence counting frames from 1 where the arrays count from 0; the share beyond a width, the farthest and the median printed, each set labelled — the independent snapshots, and the mirrored pairs at 64, 512 and 4000, each beginning with the smaller's snapshots, its farthest at least as far | the map seen across the C–O bond and along it, the mirror plane edge-on, every atom labelled; the covariance; each snapshot's largest stretch in widths |
   | **B5** the average against its closed form as $N$ grows | `motion.with_mode(k_s, warm.add_quantum())` — `k_s` the C–O stretch's number, A4's — and `snaps.standard_error` | the stretch's column the photon's own draws; the average within five of the error known before the draw at every $N$; the stated error its pair means' | the average and its error by $N$, a small set's own error said to understate a long-tailed response's |
   | **B6** an antithetic pair's cancellation, and `parts` | `sample(..., antithetic=True)`, `snaps.parts` | an odd response cancelling exactly; $X(Q)X(-Q) = 1$; the two parts' variances against science § 5.5's | the pairs; the parts |
   | **B7** a set against its variation in one mode | one seed, the stretch set apart | every other mode's column identical; the difference against the closed forms', its error smaller than two seeds give | one seed against two |
-  | **B8** more frames later | `sample(N, start=N)`, `write_frame_set`, `sampling.pair_means`, `sampling.mean_with_error` | the same seed drawn further; two sets written, read back and put end to end with their stored weights (§ 7's worked lines) the one set's of both; each writer's words carrying its set's provenance and bond line | the running average across the two sets |
+  | **B8** more frames later | `sample(N, start=N)`, `write_frame_set`, `sampling.pair_means`, `sampling.mean_with_error` | the same seed drawn further; two sets written, read back and put end to end with their stored weights (§ 7's worked lines) the one set's of both; each writer's words carrying its set's provenance, and its bond line where a snapshot passes a width | the running average across the two sets |
   | **B9** a set written and read back; sets at other masses and a frequency scale; a set of one's own | `read_frame_set`, `rows`, `written_positions_ang`; `read_structure(...).get_channel("mass_amu")`; a set from `v.with_frequency_scale`; the writer's second form, `write_frame_set(path, positions, weights, vibration=, rows=, frame_rows=)`, on a grid of `v.displaced` geometries (§ 3.4) | the set as written — frames, weights, rows, geometries within $10^{-6}$ Å; CH₃OD's O–D stretch's own set, its `mass_amu` channel and `mass_source` row, read back on the mode at its masses; CH₃OD's snapshots read back on their motion at them; a scaled set's `frequency_scale` row, read back on the scaled mode; the grid read back as a `FrameSet`, its weights as given and its geometries within $10^{-6}$ Å | the file's own geometries frame by frame |
   | **B10** a mode's own set, two states, each by its own rule, against one re-weighted | `d.frames(5)`, `weights_at(q, written=)`, `weights_for_set`, `outermost_move`, `d.outermost_move`; `outermost_move` of the stage's folder | each set's moments to degree 9 within one epsilon and its average within the rule's remainder; the re-weighting's share beyond said, and worse than the photon's own set; the outermost move by § 4's one formula before any set is written, both calls, an open start the record's temperature; a folder that is not a run's own refused by name, naming the run's folder to give (§ 1) | the two states' densities, each set's weights and the re-weighted ones |
 
@@ -2022,10 +2024,10 @@ calculation's result here: § 3.3's 64 paired snapshots' C–O length, frame
 ((65,), 1.407)
 >>> est = snaps.standard_error(co)
 >>> round(float(est.value), 5), round(float(est.error), 6), est.n
-(1.40739, 6.7e-05, 64)
+(1.40736, 6e-05, 64)
 >>> parts = snaps.parts(co)                         # the C–O length is mostly odd in Q: the pairs cancel it
 >>> round(float(parts.even), 5), round(float(parts.odd), 5)
-(0.00038, 0.07689)
+(0.00034, 0.0769)
 ```
 
 - `snaps.standard_error(values)` → `Estimate(value, error, n)`: the average

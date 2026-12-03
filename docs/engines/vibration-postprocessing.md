@@ -229,11 +229,13 @@ not among them. **A mode's rows are the free atoms, in `free`'s order**: row
 (6, 3)
 >>> of_atom = dict(zip(free, vector))
 >>> of_atom[1]
-array([ 0.007,  0.15 , -0.   ])
+array([-0.007, -0.15 ,  0.   ])
 ```
 
-The eigenvector's overall sign is the eigensolver's
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6). It is
+The eigenvector's overall sign is fixed by one rule
+([`engines/vibration.md`](?doc=engines/vibration.md) § 4.5), so a run made
+again states every mode the same way, but within a degenerate set (§ 4.5
+there names its limits). It is
 normalised with each atom's mass: the sum over atoms of
 $m_A\lvert\mathbf L_A\rvert^2$ is 1, $m$ in amu. So two modes are orthogonal
 once each atom's mass weighs its row — a check that every row stands on its
@@ -257,7 +259,7 @@ meaning:
 ```python
 >>> ds = xr.load_dataset(methanol / "methanol.spectra.nc", group="modes")
 >>> ds.eigenvector_canonical_per_amu12.sel(mode=3, free_atom=1).values
-array([ 0.007,  0.15 , -0.   ])
+array([-0.007, -0.15 ,  0.   ])
 >>> ds.frequency_cm1.attrs["units"], ds.frequency_cm1.attrs["long_name"]
 ('cm-1', 'the frequency')
 ```
@@ -377,7 +379,10 @@ modes were found from (`v.hessian_eh_per_bohr2`), so the modes at other
 masses are one more diagonalisation, the masses being the numbers you give
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6, its
 `with_masses` manual). Atom 5 is the hydroxyl hydrogen; made a deuterium,
-its stretch falls below the C–H stretches, so the modes renumber:
+its stretch falls below the C–H stretches, so the modes renumber — and a
+mode may be stated the other way (with ¹³C the C–O stretch), so a signed
+number is compared as
+[`engines/vibration.md`](?doc=engines/vibration.md) § 4.5 says:
 
 ```python
 >>> D = 2.01410177812
@@ -429,10 +434,10 @@ array([ 1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12])
 >>> snaps.atom_moves_ang.shape
 (65, 6, 3)
 >>> for line in snaps.said: print(line)
-the largest single-atom move is 0.5289 Å, frame 14 of 65, mode 1 moving it most; each mode's spread (amu½·Å): mode 1 0.273, mode 2 0.126, mode 3 0.214, mode 4 0.12, mode 5 0.111, mode 6 0.107, mode 7 0.107, mode 8 0.106, mode 9 0.0754, mode 10 0.0748, mode 11 0.0737, mode 12 0.0664
-the straight-line move of the snapshots' modes stretches O–H (atom indices 1 (O), 5 (H)) by 0.1581 Å beyond its first-order change at frame 15 of 65, 2.32 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there
+the largest single-atom move is 0.5295 Å, frame 14 of 65, mode 1 moving it most; each mode's spread (amu½·Å): mode 1 0.273, mode 2 0.126, mode 3 0.214, mode 4 0.12, mode 5 0.111, mode 6 0.107, mode 7 0.107, mode 8 0.106, mode 9 0.0754, mode 10 0.0748, mode 11 0.0737, mode 12 0.0664
+the straight-line move of the snapshots' modes stretches O–H (atom indices 1 (O), 5 (H)) by 0.1715 Å beyond its first-order change at frame 14 of 65, 2.51 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there
 >>> int(np.argmax(snaps.max_atom_displacement_ang)), round(float(snaps.max_atom_displacement_ang[13]), 4)
-(13, 0.5289)
+(13, 0.5295)
 ```
 
 - Frame 0 is the relaxed geometry; frames 1–64 are the snapshots, so the
@@ -598,9 +603,9 @@ with the arc against the line, is
 array([0.0466, 0.0765, 0.0779, 0.0779, 0.0682])
 >>> f1 = v.mode(1).bind(warm).frames(nodes=3)
 >>> b1 = f1.bond_stretches
->>> b1.first_order_ang
+>>> b1.first_order_ang.round(4) + 0.0     # + 0.0: a zero by symmetry printed unsigned
 array([[ 0.    ,  0.    ,  0.    ,  0.    ,  0.    ],
-       [-0.    , -0.    , -0.0019,  0.0019, -0.    ],
+       [ 0.    ,  0.    , -0.0019,  0.0019,  0.    ],
        [ 0.    ,  0.    ,  0.0019, -0.0019,  0.    ]])
 >>> b1.straight_line_stretch_ang
 array([[0.    , 0.    , 0.    , 0.    , 0.    ],
@@ -613,8 +618,8 @@ the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 
 >>> b3 = f3.bond_stretches
 >>> b3.first_order_ang
 array([[ 0.    ,  0.    ,  0.    ,  0.    ,  0.    ],
-       [-0.072 ,  0.001 ,  0.0025,  0.0025, -0.0018],
-       [ 0.072 , -0.001 , -0.0025, -0.0025,  0.0018]])
+       [ 0.072 , -0.001 , -0.0025, -0.0025,  0.0018],
+       [-0.072 ,  0.001 ,  0.0025,  0.0025, -0.0018]])
 >>> b3.said
 ()
 ```
@@ -640,13 +645,13 @@ stays well inside:
 >>> bs = baseline.bond_stretches
 >>> over = bs.straight_line_stretch_ang / np.asarray(bs.zero_point_width_ang)
 >>> int((over > 1).any(axis=1).sum()), round(float(np.median(over.max(axis=1)[1:])), 2), round(float(over.max()), 2)
-(12, 0.42, 2.27)
+(12, 0.41, 2.47)
 ```
 
 Of the 64 snapshots of `baseline` — every mode thermal at 300 K, the
 torsion among them, in mirrored pairs, seed 20261123 — 12 stretch some bond
-beyond its width; the median snapshot's largest stretch is 0.42 of a width;
-the farthest, an O–H, is 2.27 widths, and that is the one the sentence
+beyond its width; the median snapshot's largest stretch is 0.41 of a width;
+the farthest, an O–H, is 2.47 widths, and that is the one the sentence
 names. The rule is
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3.3;
 how the line grows with the number of snapshots, with the torsion and
@@ -856,10 +861,10 @@ last lines.
 ([50.0, 100.0, 150.0], [-115.586646, -115.590169, -115.594038])
 >>> round(data["equilibrium"]["scf_energy_eh"], 6)
 -115.635024
->>> np.asarray(data["equilibrium"]["polarizability_ang3"])
-array([[ 2.4351, -0.158 , -0.    ],
-       [-0.158 ,  2.5733, -0.    ],
-       [-0.    , -0.    ,  2.1731]])
+>>> np.asarray(data["equilibrium"]["polarizability_ang3"]).round(4) + 0.0   # + 0.0: a zero by symmetry printed unsigned
+array([[ 2.4351, -0.158 ,  0.    ],
+       [-0.158 ,  2.5733,  0.    ],
+       [ 0.    ,  0.    ,  2.1731]])
 >>> round(0.5 * sum(k.frequency_cm1 for k in v.modes) / 219474.6313632, 6)
 0.051021
 ```
@@ -912,7 +917,7 @@ part 4. On the methanol's C–O stretch, at 300 K and three nodes:
 (5, 12)
 >>> meV = 27211.386
 >>> round(p.shift_eh[h] * meV, 3), round(p.coupling_eh[h] * meV, 2), round(p.harmonicity, 3)
-(8.674, 45.7, 1.012)
+(8.674, -45.7, 1.012)
 >>> p.marks
 [None, None, None, None, None, None, None, None, 'reordered', 'reordered', None, None]
 >>> cold = p.at(temperature_k=77.0)
@@ -930,8 +935,8 @@ the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 
 
 - The window holds twelve orbitals, the HOMO at index 5. Over the 300 K
   state the HOMO shifts by 8.674 meV, its coupling to the mode is
-  +45.7 meV — its sign the mode's, which is the eigensolver's
-  ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6) —
+  −45.7 meV — its sign the mode's, which one rule fixes
+  ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.5) —
   and the C–O stretch is near-harmonic (1.012).
 - LUMO+2 and LUMO+3 are marked `reordered`: they cross another level
   between the nodes, so their slope, shift and average are `None` in the

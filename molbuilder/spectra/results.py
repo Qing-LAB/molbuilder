@@ -75,7 +75,8 @@ try:                                        # inside molbuilder
                           disagreements, free_masses_of, modes_disagreements,
                           stated_temperatures, thermal_block, with_derived)
     from .normal_modes import (display_form, free_block, frequencies_cm1,
-                               mode_temperatures, vibrational_modes)
+                               mode_temperatures, signs_fixed,
+                               vibrational_modes)
     from .result_keys import (CHARGE_STEP_KEYS, EQUILIBRIUM_KEYS, ES_KEYS,
                               FORCE_CONSTANTS_KEY, MODE_KEYS,
                               OLD_PROBE_WORDS, OPTICAL_KEYS,
@@ -100,7 +101,7 @@ except ImportError:                         # beside a job, in a bundle
         thermal_block, with_derived)
     from normal_modes import (  # type: ignore[no-redef]
         display_form, free_block, frequencies_cm1, mode_temperatures,
-        vibrational_modes)
+        signs_fixed, vibrational_modes)
     from result_keys import (  # type: ignore[no-redef]
         CHARGE_STEP_KEYS, EQUILIBRIUM_KEYS, ES_KEYS, FORCE_CONSTANTS_KEY,
         MODE_KEYS, OLD_PROBE_WORDS, OPTICAL_KEYS, OPTICAL_MODE_KEYS,
@@ -976,8 +977,10 @@ def result_modes(hessian, masses_amu, positions_ang, held, axis_kind,
     least over the free atoms -- at ``masses_amu``, ``positions_ang``, the
     ``held`` atoms (0-based), ``axis_kind`` and ``cell``, every per-atom
     input in the block's order.  Then the steps after it, each from its one
-    home: each mode's wavenumber (`normal_modes.frequencies_cm1`), its
-    imaginary flag (`vibration.is_imaginary`), its display form
+    home: each mode's sign by the one rule, in the user order
+    (`normal_modes.signs_fixed`), its wavenumber
+    (`normal_modes.frequencies_cm1`), its imaginary flag
+    (`vibration.is_imaginary`), its display form
     (`normal_modes.display_form`) and its record, :class:`ModeData`, with no
     strength and no probe; the removed motions, their count and patterns
     over the free atoms; the force constants as the result states them, the
@@ -999,6 +1002,9 @@ def result_modes(hessian, masses_amu, positions_ang, held, axis_kind,
     free_rows = free_atoms(n, held_rows)
     canonical, free_atom_idxs = map_rows_to_user_order(
         permutation, canonical_rows, free_rows, n)
+    # EACH MODE'S SIGN BY THE ONE RULE, taken in the user order so one
+    # block states one sign in whichever order it was computed (§ 4.5).
+    canonical = signs_fixed(canonical)
     patterns, _ = map_rows_to_user_order(permutation, pattern_rows,
                                          free_rows, n)
     display = display_form(canonical)

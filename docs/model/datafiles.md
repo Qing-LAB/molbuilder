@@ -1470,8 +1470,8 @@ ended — and the relaxation's words on each route:
 ```python
 >>> co2_root = xr.load_dataset(runs / "CO2" / "01_freq" / "run-0" / "CO2.spectra.nc")
 >>> methanol_root = xr.load_dataset(methanol / "methanol.spectra.nc")
->>> float(co2_root["ir_fd_step_ang"]), float(methanol_root["relaxation_max_force_all_atoms_eh_per_bohr"])
-(nan, 1.3467114418302915e-05)
+>>> float(co2_root["ir_fd_step_ang"]), round(float(methanol_root["relaxation_max_force_all_atoms_eh_per_bohr"]), 12)
+(nan, 1.3467114e-05)
 >>> print(co2_root.attrs["relaxation_warning"])    # SIESTA: how the geometry was reached, then the force read back
 the force-constant run relaxes nothing: its reference geometry is taken as the stationary point.  The forces at the reference geometry were read back: the largest on the free atoms is 0.0031 eV/Å, within this calculation's relaxation tolerance (relax_force_tol) of 0.01 eV/Å
 >>> methanol_root.attrs["relaxation_warning"]      # PySCF, its relaxation within its criteria: none

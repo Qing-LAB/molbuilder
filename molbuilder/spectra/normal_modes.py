@@ -31,6 +31,11 @@ run on a stored block (:func:`modes_of_block`) -- which the reader's check
 of a result's modes and `Vibration.with_masses` ask -- with each stored
 frequency's eigenvalue (:func:`eigenvalues_of`).
 
+EACH MODE'S SIGN is fixed here, by one rule (:func:`signs_fixed`,
+`engines/vibration.md` § 4.5), which the one assembly of a result's modes
+(`spectra.results.result_modes`) and :func:`modes_of_block` apply in the
+user order.
+
 THE MODES' TEMPERATURES live here too, beside the thermochemistry's grid
 they extend (:func:`mode_temperatures`, `engines/vibration.md` § 6.6,
 § 6.11, part 3): the list a result states each mode's spread and mean quanta
@@ -292,14 +297,19 @@ def modes_of_block(block, free_idxs, masses, positions, axis_kind,
     layout) at the free atoms ``free_idxs``, every other atom of ``masses``
     held -- :func:`over_atoms`' table handed to :func:`vibrational_modes`
     at ``masses``, ``positions``, ``axis_kind`` and ``cell``, its answer
-    returned as it gives it.  Asked by the reader's check of a result's
+    returned with each mode's sign by § 4.5's rule
+    (:func:`signs_fixed`).  Asked by the reader's check of a result's
     modes at the result's masses (`spectra.derived`, § 6.6) and by
     `Vibration.with_masses` at others (§ 6.11, part 6)."""
     n_atoms = len(masses)
     free = [int(i) for i in free_idxs]
     held = sorted(set(range(n_atoms)) - set(free))
-    return vibrational_modes(over_atoms(block, free, n_atoms), masses,
-                             positions, held, axis_kind, cell=cell)
+    eigenvalues, modes, patterns = vibrational_modes(
+        over_atoms(block, free, n_atoms), masses, positions, held, axis_kind,
+        cell=cell)
+    # THE ROWS ARE THE FREE ATOMS ASCENDING, the user order a result states
+    # them in: each mode's sign by § 4.5's rule (:func:`signs_fixed`).
+    return eigenvalues, signs_fixed(modes), patterns
 
 
 def signed_omega(eigenvalues):
@@ -343,6 +353,39 @@ def display_form(canonical):
         if peak > 0:
             out[k] = L[k] / peak
     return out
+
+
+#: THE SIGN RULE'S "AS LARGE" (`engines/vibration.md` § 4.5): a mode's
+#: components within this share of its largest count as equally large, the
+#: first of them in the user order made positive.  1 %, because the
+#: components a symmetry makes equal differ by up to 4e-3 of the largest in
+#: the carried runs (the CO2's two oxygens at SIESTA's mesh; the methanol's
+#: mirrored hydrogens by 4e-5) and a re-make moves one by about 1e-8: the
+#: person's atom order decides between them, never the numerical noise.
+SIGN_TIE_RTOL = 1e-2
+
+
+def signs_fixed(modes):
+    """EACH MODE'S SIGN, ONE RULE (`engines/vibration.md` § 4.5).
+    ``modes`` holds one mode per row, each mode's free atoms in the user
+    order, x, y, z per atom.  An eigenvector is fixed only up to its sign;
+    each mode here is turned, where it must be, so that the first of its
+    components whose size is within :data:`SIGN_TIE_RTOL` of its largest
+    is positive -- so a re-make states every mode in the same direction.  A
+    mode of zeros stays zeros.  A new array of ``modes``' shape."""
+    import numpy as _np
+    # A FRESH ROW-ORDERED COPY, so each row below is a view of it and its
+    # turn lands in the answer, whatever layout ``modes`` came in.
+    L = _np.array(modes, dtype=float, order="C")
+    rows = L.reshape(L.shape[0], int(_np.prod(L.shape[1:], dtype=int)))
+    for row in rows:
+        size = _np.abs(row)
+        largest = float(size.max()) if size.size else 0.0
+        if largest > 0.0:
+            first = int(_np.argmax(size >= largest * (1.0 - SIGN_TIE_RTOL)))
+            if row[first] < 0.0:
+                row *= -1.0
+    return L
 
 
 def thermo_temperatures(temperature_K):
@@ -535,7 +578,8 @@ def mode_temperatures(temperature_K, stated_k=None) -> list:
 
 __all__ = ["rigid_motions", "mode_count", "vibrational_modes", "free_block",
            "over_atoms", "modes_of_block", "signed_omega", "eigenvalues_of",
-           "frequencies_cm1", "display_form", "thermo_temperatures",
+           "frequencies_cm1", "display_form", "SIGN_TIE_RTOL", "signs_fixed",
+           "thermo_temperatures",
            "vibrational_thermo", "THERMO_GRID_KEYS", "thermo_grid",
            "vibrational_thermo_grid", "vibrational_only_thermo",
            "LOW_MODES_CAVEAT", "THERMO_GRID_K",

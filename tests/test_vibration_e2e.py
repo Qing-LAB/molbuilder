@@ -640,8 +640,12 @@ def test_water_with_its_oxygen_held_reports_three_vibrations(real_water_held,
             (m["index_1based"], along, m["ir_intensity_km_mol"])
     # Every mode is normalised and orthogonal to every removed motion in the
     # mass metric of the masses the result states (I3; science/normal-modes.md
-    # § 7 point 3), read off the artifact itself.
+    # § 7 point 3), and stated in one direction (§ 4.5's sign rule), read off
+    # the artifact itself.
     import numpy as np
+    from support.model_vibration import each_first_as_large_is_positive
+    assert each_first_as_large_is_positive(
+        [m["eigenvector_canonical"] for m in d["modes"]])
     masses = np.asarray(d["equilibrium"]["masses_amu"])
     free = d["free_atom_idxs"]
     sqm = np.sqrt(masses[free])

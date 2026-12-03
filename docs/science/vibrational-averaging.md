@@ -206,12 +206,12 @@ its data file
 
 ```python
 >>> m = v.mode(3)                                    # the C–O stretch
->>> np.round(m.displacement(0.12)[:2], 4)             # Q L_A at Q = 0.12 amu½·Å, Å: C and O
-array([[-0.0038, -0.0222,  0.    ],
-       [ 0.0008,  0.018 , -0.    ]])
->>> np.round(m.displaced(0.12)[:2] - v.positions_ang[:2], 4)    # the geometry R⁰ + Q L, less R⁰
-array([[-0.0038, -0.0222,  0.    ],
-       [ 0.0008,  0.018 , -0.    ]])
+>>> np.round(m.displacement(0.12)[:2], 4) + 0.0       # Q L_A at Q = 0.12 amu½·Å, Å: C and O (+ 0.0: a zero by symmetry unsigned)
+array([[ 0.0038,  0.0222,  0.    ],
+       [-0.0008, -0.018 ,  0.    ]])
+>>> np.round(m.displaced(0.12)[:2] - v.positions_ang[:2], 4) + 0.0    # the geometry R⁰ + Q L, less R⁰
+array([[ 0.0038,  0.0222,  0.    ],
+       [-0.0008, -0.018 ,  0.    ]])
 >>> v.displaced({3: 0.12, 1: -0.05}).shape           # two modes at once, R⁰ + Σ_k Q_k L_k
 (6, 3)
 ```
@@ -1169,15 +1169,15 @@ pairs, seed 20261127:
 
 | snapshots | beyond one width | the largest, and its bond | the median snapshot's largest |
 |---|---|---|---|
-| 64 | 1 (1.6 %) | 1.07 widths, a C–H | 0.26 |
-| 512 | 4 (0.78 %) | 1.57, a C–H | 0.21 |
-| 4000 | 19 (0.475 %) | 1.57, a C–H | 0.22 |
+| 64 | 0 | 0.95 widths, a C–H | 0.24 |
+| 512 | 1 (0.2 %) | 1.10, an O–H | 0.21 |
+| 4000 | 16 (0.4 %) | 1.38, an O–H | 0.22 |
 
 So on a snapshot set the sentence says that the farthest of $N$ snapshots
 leaves the harmonic picture; how many do is the share above, which the
 example below computes. With the torsion in the motion — every mode
-thermal at 300 K, the same seed and pairs — 652 of 4000 snapshots (16 %)
-pass one width — 645 of them at the O–H — the largest 5.4 times: the soft
+thermal at 300 K, the same seed and pairs — 644 of 4000 snapshots (16 %)
+pass one width — 637 of them at the O–H — the largest 5.3 times: the soft
 mode's turn, drawn straight, is most of the motion. (The guide's example,
 [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md)
 § 2c, draws 64 snapshots of every mode with another seed.)
@@ -1200,23 +1200,23 @@ names). The table above, and the snapshots' share:
 >>> np.round(v.bond_zero_point_widths_ang, 4)
 array([0.0466, 0.0765, 0.0779, 0.0779, 0.0682])
 >>> torsion = v.mode(1).bind(warm).frames(3).bond_stretches
->>> np.round(torsion.straight_line_stretch_ang[1], 4), np.round(torsion.first_order_ang[1], 4)    # [1], frame 2 of 3, Q = +0.4725; frame 3 of 3, its mirror, stretches O–H alike
-(array([0.0003, 0.0079, 0.006 , 0.006 , 0.0929]), array([-0.    , -0.    , -0.0019,  0.0019, -0.    ]))
+>>> np.round(torsion.straight_line_stretch_ang[1], 4), np.round(torsion.first_order_ang[1], 4) + 0.0    # [1], frame 2 of 3, Q = +0.4725; frame 3 of 3, its mirror, stretches O–H alike
+(array([0.0003, 0.0079, 0.006 , 0.006 , 0.0929]), array([ 0.    ,  0.    , -0.0019,  0.0019,  0.    ]))
 >>> torsion.said[0]
 "the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there"
 >>> stretch = v.mode(3).bind(warm).frames(3).bond_stretches
 >>> np.round(stretch.first_order_ang[1], 4), stretch.said
-(array([-0.072 ,  0.001 ,  0.0025,  0.0025, -0.0018]), ())
+(array([ 0.072 , -0.001 , -0.0025, -0.0025,  0.0018]), ())
 >>> stretch.words
-"the straight-line move of mode 3 stretches C–H (atom indices 0 (C), 2 (H)) by 0.0015 Å beyond its first-order change at frame 3 of 3, 0.02 times that bond's zero-point width (0.0765 Å)"
+"the straight-line move of mode 3 stretches C–H (atom indices 0 (C), 2 (H)) by 0.0015 Å beyond its first-order change at frame 2 of 3, 0.02 times that bond's zero-point width (0.0765 Å)"
 >>> stiff = v.motion(warm, modes=v.mode_selection().drop([1]))    # the torsion left out
 >>> for n in (64, 512, 4000):
 ...     b = stiff.sample(n, seed=20261127, antithetic=True).bond_stretches
 ...     ratio = (b.straight_line_stretch_ang[1:] / b.zero_point_width_ang).max(axis=1)
 ...     print(n, int((ratio > 1).sum()), round(float(ratio.max()), 2), round(float(np.median(ratio)), 2))
-64 1 1.07 0.26
-512 4 1.57 0.21
-4000 19 1.57 0.22
+64 0 0.95 0.24
+512 1 1.1 0.21
+4000 16 1.38 0.22
 ```
 
 ## 2c. The whole molecule — every mode at once
@@ -1371,7 +1371,7 @@ quantum exactly:
 >>> pull = np.array([ir.modes[k].dmu_dq_e_per_amu12[0] for k in (0, 1)])   # x̂·∂μ/∂Q of each bend
 >>> c = pull / np.linalg.norm(pull)                               # the combination the light raises
 >>> np.round(c, 4)
-array([-0.3188,  0.9478])
+array([-0.3188, -0.9478])
 >>> x = co2.mode(1).bind(warm.add_quantum()).draw(64, seed=1)     # that combination: one photon on its thermal state
 >>> y = co2.mode(2).bind(warm).draw(64, seed=1)                   # the one across it, thermal
 >>> pair = [co2.displaced({1: c[0] * xi - c[1] * yi, 2: c[1] * xi + c[0] * yi}) for xi, yi in zip(x, y)]
@@ -1504,9 +1504,9 @@ even in the C–O stretch's coordinate. A photon on the stretch raises
 $\langle Q_3^2\rangle$ by $2Q_{\mathrm{zp}}^2(\bar n + 1)$, so to first
 order $\langle X\rangle$ rises by $s^2 \cdot 2Q_{\mathrm{zp}}^2(\bar n + 1) =
 0.3352^2 \times 2 \times 0.1234^2 \times 1.005 = 0.00344$ Å², with $s$ =
-−0.3352 Å per amu½·Å the C–O bond's change per unit $Q_3$ (§ 2b.6; its
-sign the eigensolver's,
-[`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6, and
+0.3352 Å per amu½·Å the C–O bond's change per unit $Q_3$ (§ 2b.6; its
+sign fixed by one rule,
+[`engines/vibration.md`](?doc=engines/vibration.md) § 4.5, and
 gone in the square) and
 $\bar n$ = 0.005 at 300 K. Sixty-four paired snapshots against their
 baseline:
@@ -2395,10 +2395,10 @@ value per frame, frame 0 first:
 1.407
 >>> est = again.standard_error(r_co)                      # the average at the stored weights, its error
 >>> round(float(est.value), 5), round(float(est.error), 6), est.n
-(1.40754, 0.000115, 64)
+(1.40748, 9.5e-05, 64)
 ```
 
-The mean C–O length over the motion, 1.40754 ± 0.000115 Å, is 0.0006 Å
+The mean C–O length over the motion, 1.40748 ± 0.000095 Å, is 0.0005 Å
 longer than the relaxed 1.40697: the other modes' straight-line moves
 across the bond (§ 2b.6), averaged.
 
@@ -3855,14 +3855,14 @@ weights)` and `sampling.even_odd_parts(values, weights)`; more frames later,
 
 On § 2d.7's 64 paired snapshots, the C–O length is mostly odd in the
 modes' coordinates — the C–O stretch moves it to first order — so the pairs
-cancel nearly all of its spread: the pair means vary by 0.00065 Å, the
-half-differences by 0.073 Å, so the average's error is 0.00065/√32 = 0.000115
+cancel nearly all of its spread: the pair means vary by 0.00054 Å, the
+half-differences by 0.073 Å, so the average's error is 0.00054/√32 = 0.000095
 Å where 64 independent snapshots would give about 0.073/√64 = 0.009 Å.
 
 ```python
 >>> parts = again.parts(r_co)                     # the spreads of the even and odd parts
 >>> round(float(parts.even), 5), round(float(parts.odd), 5)
-(0.00065, 0.07304)
+(0.00054, 0.07304)
 >>> more = v.motion(warm).with_mode(3, states.level(1)).sample(64, seed=1, antithetic=True, start=64)   # the next 64
 >>> more.positions_ang.shape
 (65, 6, 3)
@@ -4005,15 +4005,14 @@ every mode at 300 K, three nodes; 1 Eh = 27 211.4 meV):
 | outer nodes | ±0.2147 amu½·Å | ±0.4725 amu½·Å |
 | the largest atom move there | 0.057 Å | 0.404 Å |
 | the HOMO's shift / the LUMO's / the gap's | +8.7 / −7.6 / −16.3 meV | +29.9 / −188.6 / −218.5 meV |
-| the HOMO's slope, coupling, Huang–Rhys factor | +0.0136 Eh/(amu½·Å), +45.7 meV, 0.111 | about zero: zero by symmetry, `noise` |
+| the HOMO's slope, coupling, Huang–Rhys factor | −0.0136 Eh/(amu½·Å), −45.7 meV, 0.111 | about zero: zero by symmetry, `noise` |
 | the even part's share, the HOMO's | 0.33 | blank (`noise`) |
 | harmonicity | 1.012 | 4.79 |
 | the bond check (§ 2b.6's numbers) | nothing said | said, of the O–H |
 | marks | `reordered` on two orbitals above the LUMO | `noise` on every orbital |
 
-The slope's and the coupling's sign is the mode's, which is the
-eigensolver's ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11,
-part 6).
+The slope's and the coupling's sign is the mode's, which one rule fixes
+([`engines/vibration.md`](?doc=engines/vibration.md) § 4.5).
 
 **Computed by** — `m.probe` → the mode's probe, or `None` where none was
 run: `q_amu12_ang`, `weights`, `temperature_k`, `mo_energies_eh`,
@@ -4039,7 +4038,7 @@ form: which modes, the probe temperature and the node count
 >>> [round(x * meV, 1) for x in (p.shift_eh[h], p.shift_eh[h + 1], p.gap_shift_eh)]    # HOMO, LUMO, gap
 [8.7, -7.6, -16.3]
 >>> round(p.slope_eh_per_amu12_ang[h], 4), round(p.coupling_eh[h] * meV, 1), round(p.huang_rhys[h], 3), round(p.even_share[h], 2)
-(0.0136, 45.7, 0.111, 0.33)
+(-0.0136, -45.7, 0.111, 0.33)
 >>> round(p.harmonicity, 3), p.marks
 (1.012, [None, None, None, None, None, None, None, None, 'reordered', 'reordered', None, None])
 >>> rows, match = p.mo_energies_eh, p.orbital_match    # each node's energies; which equilibrium orbital each is

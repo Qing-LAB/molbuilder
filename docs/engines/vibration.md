@@ -1143,7 +1143,8 @@ reader can see the difference between $3\,N_{\mathrm{free}}$ and `len(modes)` (R
 **The steps after it, from one assembly both routes call.**
 `spectra/results.py::result_modes(hessian, masses_amu, positions_ang, held, axis_kind, cell=None, permutation=None)`
 runs this path and takes every step after it that the result stores: each
-mode's wavenumber by the conversion above (`normal_modes.frequencies_cm1`),
+mode's sign by the rule below, in the user order (`normal_modes.signs_fixed`),
+its wavenumber by the conversion above (`normal_modes.frequencies_cm1`),
 its imaginary flag (`vibration.is_imaginary`, § 6.11, part 2), its display
 form (`normal_modes.display_form`) and its record (`ModeData`, the strengths
 and the probe left to the later phases); the removed motions; and the force
@@ -1157,6 +1158,7 @@ user order through its one inversion (I7). In the code's order:
                                          # every per-atom input in the block's order
 free = free_atoms(n_atoms, held)         # the block's own rows of the free atoms
 L, free_atom_idxs = map_rows_to_user_order(permutation, L, free)    # no record: the block's order is the user's
+L      = signs_fixed(L)                  # each mode's sign, in the user order (below)
 patterns          = map_rows_to_user_order(permutation, patterns, free)
 ν      = frequencies_cm1(λ)
 modes  = ModeData(k + 1, ν_k, canonical L_k, display display_form(L)_k,
@@ -1181,6 +1183,49 @@ finish's analysis calls it beside the job (§ 5.5).
 Neither route assembles a mode, the removed motions or the force constants
 itself.
 
+**Each mode's sign, one rule** *(the user, 2026-12-03: "you can make the
+rule such that the direction of vibration is more consistent")*. An eigenvector is fixed only up to its sign —
+$\mathbf L$ and $-\mathbf L$ are one motion, half a period apart — and a
+diagonalisation returns either: left to it, the last digits of a run turn a
+mode over, and with it every signed number taken along it — a bond's change
+per unit $Q$, a level's slope and coupling, which node or snapshot stands at
+$+Q$ (§ 6.11). The assembly fixes it, `normal_modes.signs_fixed(modes)`:
+**of each mode's Cartesian components, atom by atom in the user order, x, y,
+z, the first whose size is within 1 % of the largest is positive**. The 1 %
+(`normal_modes.SIGN_TIE_RTOL`) makes the components a symmetry makes equal
+count as equal where the numbers do not quite — the carried methanol's
+mirrored hydrogens differ by 4·10⁻⁵ of the largest, the carried CO₂'s two
+oxygens by 4·10⁻³ at its 500 Ry mesh — so where two such components are
+opposite (the CO₂'s symmetric stretch; the methanol's mirrored hydrogens in
+its modes 4 and 9) the first in the person's order decides, never the
+numerical noise: listing the other oxygen first states that stretch the
+other way. A re-make moves a component by about 10⁻⁸ of the largest (two
+makes of the carried methanol), far from the 1 %.
+
+**What it fixes, and what it does not.** It fixes each mode's direction
+within one calculation and its re-makes: one block states one sign in
+whatever order it was computed — SIESTA's held-first route is put back in
+the user order before the rule — and the path's other caller,
+`modes_of_block` (below), applies it too. It does not make one motion point
+the same way in another calculation: another mass, method, geometry or atom
+order changes a mode's components, and where its leading components are nearly
+equal and of opposite sign, a change that reorders them states the mode
+the other way — the carried methanol's C–O
+stretch is decided between three hydrogens within 0.1 % of each other, and
+with ¹³C its hydroxyl hydrogen leads, the stretch stated the other way
+(overlap −0.98 with the result's, each mode a unit vector in its own
+masses' metric, $\sqrt{m}\,\mathbf L$). To compare a signed number across
+calculations, match the modes by that overlap and turn each by its sign
+first — where each overlap is near ±1; modes that mix (CD₃OD's modes 4, 5
+and 8 against the result's) or share a frequency are matched as a set,
+the other set turned onto it by the orthogonal part of their overlap
+block. Two limits: a mesh coarser than
+the carried CO₂'s may break a symmetry by more than 1 %, and then the mesh,
+not the order, picks the leading component — the same on every re-make of
+that deck, but for a break of about 1 % itself, where the noise picks; and
+within a degenerate set, or a pair split by less than the run's
+noise, the turn among the set stays the eigensolver's (§ 6.11, part 6).
+
 The gate this rests on: the rank rule reproduces PySCF's own
 `harmonic_analysis` on free molecules — water, CO₂, HF, methane at
 RHF/STO-3G: eigenvalues to 1·10⁻⁸ relative, wavenumbers to 1·10⁻⁴ cm⁻¹,
@@ -1194,14 +1239,18 @@ SIESTA's symmetrised central differences (§ 5.5), PySCF's analytic block as
 PySCF returned it, whose symmetric part the function takes itself (it
 symmetrises the mass-weighted block before diagonalising, so a block and its
 symmetric part give one answer). The same function then runs twice more on
-the stored block, and nowhere else: the result's reader, at the result's
-own masses, to check that the stored modes are the block's (§ 6.6); and
-`Vibration.with_masses`, at masses a person gives (§ 6.11, part 6). The path
+the stored block, and nowhere else, through `normal_modes.modes_of_block`,
+which fixes each mode's sign by the rule above: the result's reader, at the
+result's own masses, to check that the stored modes are the block's
+(§ 6.6); and `Vibration.with_masses`, at masses a person gives (§ 6.11,
+part 6). The path
 does not depend on the order the atoms are listed in — listing them in
 another order permutes the block's rows and columns, the masses and the
 geometry, and gives the same frequencies and the same pattern on each atom
-— so the block a SIESTA finish diagonalised in its held-first order (§ 5.2)
-and the same block put back in the user order give one set of modes.
+up to its sign, which the rule above then fixes in the user order — so the
+block a SIESTA finish diagonalised in its held-first order (§ 5.2) and the
+same block put back in the user order give one set of modes, signs
+included.
 
 ### 4.6 Phase 3 — infrared and Raman strengths
 
@@ -1397,10 +1446,10 @@ reported, never deciding, § 6.6). The same classes at another share are
 2 1070.61 89.513 1.079 both
 3 1107.89 38.979 6.039 both
 4 1171.79 0.795 6.184 both
->>> [round(x, 4) for x in d["modes"][2]["dipole_derivative_d_per_ang_amu12"]]   # mode 3's dμ/dQ
-[-0.0027, -0.9604, 0.0]
->>> [[round(x, 4) for x in row] for row in d["equilibrium"]["polarizability_ang3"]]   # Å³
-[[2.4351, -0.158, -0.0], [-0.158, 2.5733, -0.0], [-0.0, -0.0, 2.1731]]
+>>> [round(x, 4) + 0.0 for x in d["modes"][2]["dipole_derivative_d_per_ang_amu12"]]   # mode 3's dμ/dQ; + 0.0 prints a zero by symmetry unsigned
+[0.0027, 0.9604, 0.0]
+>>> [[round(x, 4) + 0.0 for x in row] for row in d["equilibrium"]["polarizability_ang3"]]   # Å³
+[[2.4351, -0.158, 0.0], [-0.158, 2.5733, 0.0], [0.0, 0.0, 2.1731]]
 >>> view = infrared_view("methanol/01_freq/run-0")     # nothing held: the orientation average
 >>> view.orientation, round(view.modes[2].intensity_km_mol, 3)
 ('free', 38.979)
@@ -2369,7 +2418,8 @@ Two levels of that connection:
 - **Level one — displace along a mode and look.** $\mathrm{positions}(Q) = R_0 + Q\cdot L$
   swept from negative to positive gives real geometries caught at successive
   points of one vibration; transport at each gives how the current-carrying
-  ability changes across it (`Q < 0`: Au–S shorter, stronger coupling). This
+  ability changes across it (on the side where Au–S is shorter, the
+  stronger coupling — which side that is, the mode's sign, § 4.5). This
   is built: a mode's frame set (§ 5.10 ③) and a transport calculation at
   every frame ([`engines/transport.md`](?doc=engines/transport.md) § 2a.9);
   the PySCF probe displaces the same way for its orbital energies (§ 4.8).
@@ -5668,7 +5718,7 @@ zero and a positive wavenumber; and the projection of a quantity known on
 paper — the C–O bond's length, whose derivative is the unit vector along the
 bond on C and its opposite on O — onto the C–O stretch, which gives the
 bond's change per unit $Q$, $s$, the bond check states (§ 5.10 ①) — its
-sign the mode's, which is the eigensolver's (part 6):
+sign the mode's, which § 4.5's rule fixes:
 
 ```python
 >>> import numpy as np
@@ -5682,9 +5732,9 @@ sign the mode's, which is the eigensolver's (part 6):
 >>> dR = np.zeros((6, 3)); dR[0], dR[1] = e, -e      # d|R_C - R_O| / dR_k, each atom's x, y, z
 >>> m = v.mode(3)                                    # the C–O stretch
 >>> round(float(projected_on_mode(dR, m.eigenvector_canonical_over_atoms_per_amu12)), 4)
--0.3352
+0.3352
 >>> round(float(m.bond_change_per_q_per_amu12[0]), 4)   # C–O's s, its change per unit Q, as the bond check states it
--0.3352
+0.3352
 ```
 
 **Who asks it for what**:
@@ -5876,7 +5926,7 @@ the record's temperature gives them back.
 **On the carried methanol** (§ 0), every mode probed at 300 K with three
 nodes: the C–O stretch's nodes and weights; its HOMO's average, shift and
 slope, the coupling and the Huang–Rhys factor (the slope's and the
-coupling's sign the mode's, which is the eigensolver's, part 6); a harmonicity near 1 and two
+coupling's sign the mode's, which § 4.5's rule fixes); a harmonicity near 1 and two
 levels marked `reordered`; what is said of it; its node energies weighted
 again for 600 K, with the share of that state beyond the nodes said; and
 the soft torsion, whose harmonicity of 4.79 and stretched O–H say its
@@ -5890,13 +5940,13 @@ nodes are outside the harmonic picture:
 (300.0, [0.0, 0.2147, -0.2147], [0.6667, 0.1667, 0.1667])
 >>> h = p.homo_index_in_window               # the window's HOMO
 >>> round(p.average_eh[h], 6), round(p.shift_eh[h], 6), round(p.slope_eh_per_amu12_ang[h], 5)
-(-0.267197, 0.000319, 0.01362)
+(-0.267197, 0.000319, -0.01362)
 >>> round(p.coupling_eh[h], 6), round(p.huang_rhys[h], 4)
-(0.00168, 0.1107)
+(-0.00168, 0.1107)
 >>> round(p.harmonicity, 4), p.marks
 (1.0124, [None, None, None, None, None, None, None, None, 'reordered', 'reordered', None, None])
 >>> p.said
-('the outer nodes move an atom by at most 0.0575 Å', "the straight-line move of mode 3 stretches C–H (atom indices 0 (C), 2 (H)) by 0.0015 Å beyond its first-order change at node 3 of 3, 0.02 times that bond's zero-point width (0.0765 Å)")
+('the outer nodes move an atom by at most 0.0575 Å', "the straight-line move of mode 3 stretches C–H (atom indices 0 (C), 2 (H)) by 0.0015 Å beyond its first-order change at node 2 of 3, 0.02 times that bond's zero-point width (0.0765 Å)")
 >>> warm = p.at(temperature_k=600.0)         # the same node energies, weighted for 600 K
 >>> [round(float(w), 4) for w in warm.weights], warm.said[0]
 ([0.6201, 0.1899, 0.1899], "10.5 % of the state's motion lies beyond the outermost nodes (q from -0.2147 to +0.2147 amu½·Å), averaged by values the nodes never computed")
@@ -6139,7 +6189,7 @@ once; every frequency scaled; and snapshots of every mode from 500 cm⁻¹ up:
 >>> v.bonds, np.round(v.bond_zero_point_widths_ang, 4).tolist()
 (((0, 1), (0, 2), (0, 3), (0, 4), (1, 5)), [0.0466, 0.0765, 0.0779, 0.0779, 0.0682])
 >>> np.round(m.bond_change_per_q_per_amu12, 4).tolist()   # each bond's s, its change per unit Q, Å per amu½·Å
-[-0.3352, 0.0044, 0.0118, 0.0118, -0.0084]
+[0.3352, -0.0044, -0.0118, -0.0118, 0.0084]
 >>> v.mode(1).bond_stretches(0.4725).said      # the torsion at its outer node at 300 K
 ("the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 1 of 1, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there",)
 >>> v.displaced({3: 0.12, 9: -0.05}).shape        # every atom moved along two modes at once
@@ -6270,7 +6320,7 @@ masses as its reduced mass and frequency do (methanol's O–H stretch,
 same for both. Every call of `m` and `v` above works on it, `motion`,
 `bind` and the frame-set writer among them.
 
-Two things it does not carry:
+Three things it does not carry:
 
 - **the probe**, where a free atom's mass changes — its nodes were placed
   along the run's own modes, so a mode at other masses has none (`m.probe`
@@ -6283,10 +6333,16 @@ Two things it does not carry:
   own modes', which `v` itself still holds (the user, 2026-12-02);
 - **a mode's number across masses** — modes are numbered by ascending
   frequency, so the isotopologue's mode 7 need not be the pattern of the
-  result's mode 7.
+  result's mode 7;
+- **a mode's direction across masses** — each mode's sign at other masses
+  is § 4.5's rule, from its own components, so the isotopologue may state a
+  motion the other way: the carried methanol's C–O stretch, with ¹³C, at
+  overlap −0.98 with the result's; a signed number is compared across
+  masses as § 4.5 says (*What it fixes, and what it does not*). Within a
+  degenerate set the turn among the set is the eigensolver's, as for any
+  diagonalisation.
 
-Each mode's sign, and within a degenerate set its turn among the set, are
-the eigensolver's, as for any diagonalisation. **No strength and no
+**No strength and no
 thermochemistry at other masses**
 (part 9, item 3): the infrared and Raman strengths and the thermochemistry are
 the result's, at its own masses: a `Vibration` holds neither, and the views
@@ -6830,7 +6886,7 @@ each in § 1.2.
 
 | file | role |
 |---|---|
-| `molbuilder/spectra/normal_modes.py` | `rigid_motions`, `vibrational_modes`, the force constants' layout both ways, the path on a stored block — which the reader's check and `Vibration.with_masses` ask — and a stored frequency's eigenvalue (`free_block`, `over_atoms`, `modes_of_block`, `eigenvalues_of`, § 6.2, § 6.6, § 6.11, part 6), `vibrational_thermo`, `thermo_grid` over `THERMO_GRID_KEYS` (each row by those names), `vibrational_thermo_grid`, `thermo_block`, `vibrational_only_thermo`, `LOW_MODES_CAVEAT`, `THERMO_GRID_K`, `MODE_TEMPERATURES_BELOW_GRID_K`, `mode_temperatures` — the one harmonic path, the thermo sums, the grid's one assembly both regimes' grids are built by, the vibrational-only block both routes write and the entropy's one caveat (§ 4.7), and the modes' temperatures' one door (§ 6.6); travels in both bundles, `mb_pyscf.pyz` and `mb_vibration.pyz` |
+| `molbuilder/spectra/normal_modes.py` | `rigid_motions`, `vibrational_modes`, the force constants' layout both ways, the path on a stored block — which the reader's check and `Vibration.with_masses` ask — and a stored frequency's eigenvalue (`free_block`, `over_atoms`, `modes_of_block`, `eigenvalues_of`, § 6.2, § 6.6, § 6.11, part 6), each mode's sign by one rule (`signs_fixed`, `SIGN_TIE_RTOL`, § 4.5), which the assembly and `modes_of_block` apply, `vibrational_thermo`, `thermo_grid` over `THERMO_GRID_KEYS` (each row by those names), `vibrational_thermo_grid`, `thermo_block`, `vibrational_only_thermo`, `LOW_MODES_CAVEAT`, `THERMO_GRID_K`, `MODE_TEMPERATURES_BELOW_GRID_K`, `mode_temperatures` — the one harmonic path, the thermo sums, the grid's one assembly both regimes' grids are built by, the vibrational-only block both routes write and the entropy's one caveat (§ 4.7), and the modes' temperatures' one door (§ 6.6); travels in both bundles, `mb_pyscf.pyz` and `mb_vibration.pyz` |
 | `molbuilder/spectra/pyscf_vibration.py` | `equilibrium_structure`, `homo_index`, `dipole_derivatives`, `mo_window`, `orbital_match`, `as_numpy` — the PySCF route's rules, which the vibration script calls inside its run, imported from `mb_pyscf.pyz` |
 | `molbuilder/spectra/results.py` | `equilibrium_block`, `finite_or_none`, `SpectraResults`, `ModeData`, `ModeElectronicStructure`: <br/>• the relaxation's block both routes write (`relaxation_block`), the one rule its forces are judged by (`judged_force` → `JudgedForce`, R5, § 4.3, § 5.5), the warning a geometry above its criterion carries (`not_stationary_words`, `NOT_STATIONARY_CONSEQUENCE`) and the one decider of what the Hessian covered (`hessian_scope_of`) — the SIESTA finish's analysis and the PySCF script, from `mb_pyscf.pyz`, ask them; the one sentence a vibration holding every atom is refused in (`every_atom_held_words`, § 3.3), prep's check's and the SIESTA finish's own guard's; <br/>• the modes' one assembly both routes call, `result_modes` → `ResultModes` — the one harmonic path and the steps after it: each mode's record, the removed motions, the force constants, every row in the user order (§ 4.5); <br/>• the schema, the version it writes and the three it translates (`translated`: 17, read with its optical calls' step the force-constant displacement; 16, and 15 with no probe, read with no force constants; each older file's activity classes derived again by this schema's rule); <br/>• the reader's gates, and its check run with the force constants (`hessian_eh_per_bohr2`) and the axes the engine computed on (`computed_on`, `cell.engine_axis_kinds`, the host's); <br/>• the activity classes at serialisation; <br/>• `atoms_weighted()`, each atom's element and mass as the modes weight it (the species label's name, `Structure.chemical_symbols`, no lookup; the mass the result states) — the one reading the load door's shares, the derived values' masses, the free atoms' infrared, a displacement sweep's mode matching and `vibration()` ask; <br/>• the modes' temperatures the file states (`mode_temperatures_k`); <br/>• `vibration()`, its modes as `vibration.Mode`s |
 | `molbuilder/oscillator.py`, `molbuilder/oscillator_state.py`, `molbuilder/distribution.py`, `molbuilder/sampling.py` | the generic tools ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1): one oscillator's mechanics and levels, a state built in steps, one coordinate's distribution, random streams and the statistics of arrays — all four in both bundles, beside `vibration.py` |
@@ -7028,7 +7084,15 @@ list maps the rest.
   classes at another share asked of a result's mode rows, a `Mode` or a
   row stating no frequency refused naming what holds one
   (`::test_the_classes_at_a_share_take_the_files_mode_rows_and_name_what_else`,
-  § 6.6).
+  § 6.6). Each mode in one direction (§ 4.5): one block states one sign in
+  whichever order it was computed, every mode by the rule, on the model with
+  no symmetry above; the assembly on a mirrored water in either listing of
+  its hydrogens, and the carried methanol at other masses, state each by
+  the rule
+  (`::test_each_mode_is_stated_in_one_direction`); mirrored components
+  broken by 4·10⁻⁵, as the carried methanol's, and by 4·10⁻³, as the
+  carried CO₂'s, turn no mode
+  (`::test_a_symmetry_broken_in_the_last_digits_turns_no_mode`).
 - **`tests/test_transport_sort.py`** — beside TranSIESTA's sort, the
   held-first order's tail: the free atoms of a held set, ascending, and an
   index that is no atom refused (`atom_permutation.free_atoms`, § 4.5).
@@ -7042,7 +7106,8 @@ list maps the rest.
   - infrared alone, inside water's windows, with its route recorded;
   - the solvated chain;
   - frequencies unmoved by asking for infrared;
-  - water with its oxygen held, and the free-atom block check;
+  - water with its oxygen held, every mode stated by § 4.5's rule, and the
+    free-atom block check;
   - the probe on the modes an explicit list names, and no other;
   - an equilibrium SCF that cannot converge: the run read *failed*, its
     reason the stop naming that SCF, never a clean end
@@ -7128,6 +7193,10 @@ list maps the rest.
     written — the box unticked, or the structure stated relaxed
     (`test_siesta_vibration_deck.py::test_every_atom_held_is_refused_by_prep`,
     § 5.8, § 3.3);
+  - every mode of a SIESTA result stated by § 4.5's rule, its held-first
+    run put back in the user order; every optical push along its result's
+    own mode, its coordinate side × δQ (`_the_optical_record`, on the CO₂
+    run and on its relaunch after a stop; § 4.5, § 5.11, part 10);
   - a displacement sweep's later stage finished by hand saying the
     tolerance its relaxation ran to, the result's own, never its stage's
     (`test_siesta_vibration_e2e.py::test_a_later_stage_finished_by_hand_says_the_tolerance_its_relaxation_ran_to`,

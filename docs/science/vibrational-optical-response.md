@@ -380,14 +380,14 @@ On the carried CO₂:
 ...     print(m.index_1based, round(m.frequency_cm1, 1), [round(x, 4) + 0.0 for x in m.dmu_dq_e_per_amu12], f"{m.charge_moved_e_per_amu12_ang:.1e}")
 ...
 1 324.7 [-0.0126, -0.0373, 0.0] 4.6e-12
-2 324.7 [0.0373, -0.0126, 0.0] -3.5e-11
+2 324.7 [-0.0373, 0.0126, 0.0] 3.5e-11
 3 1244.6 [0.0, 0.0, -0.2721] -4.2e-05
-4 1305.3 [0.0, 0.0, 0.0005] -2.2e-02
+4 1305.3 [0.0, 0.0, -0.0005] 2.2e-02
 ```
 
 The bends' dipole changes lie across the molecule's axis, the stretches'
 along it. The symmetric stretch (mode 4) moves charge between the free
-oxygens and the held carbon ($-0.022\,e$ amu$^{-1/2}$ Å$^{-1}$, § 3.4); the
+oxygens and the held carbon ($+0.022\,e$ amu$^{-1/2}$ Å$^{-1}$, § 3.4); the
 antisymmetric one (mode 3), whose charge flow the mirror through the carbon
 forbids, reads $4\times10^{-5}$ — the mesh's grain (§ 6).
 
@@ -1402,11 +1402,11 @@ CO₂ (§ 0.3, § 7) the carbon is held and never moves, yet its charge changes 
 the oxygens do: over the run's 13 steps its Hirshfeld charge ranges from
 0.2215 to 0.2241 $e$. Along each mode:
 
-| mode | what the oxygens do | the held carbon's charge change ($e$ amu$^{-1/2}$ Å$^{-1}$), Hirshfeld / Voronoi |
+| mode | what the oxygens do at $+Q$, the atoms listed as the carried run lists them | the held carbon's charge change ($e$ amu$^{-1/2}$ Å$^{-1}$), Hirshfeld / Voronoi |
 |---|---|---|
 | 1, 2 — the bends | move off the axis | 0 / 0 |
 | 3 — the antisymmetric stretch | both shift the same way along z: one bond shorter, the other longer | 0 / 0.003 |
-| 4 — the symmetric stretch | each moves away from the carbon along z: both bonds longer | +0.022 / −0.037 |
+| 4 — the symmetric stretch | each moves away from the carbon along z: both bonds longer | −0.022 / +0.037 |
 
 Where symmetry forbids a change it reads zero (Voronoi's 0.003 is the mesh's
 leftover, § 6); where it allows one, the carbon's electrons rearrange though
@@ -1460,8 +1460,8 @@ carried CO₂, the table above:
 >>> for part in ("hirshfeld", "voronoi"):
 ...     print(part, [round(-m.charge_moved_e_per_amu12_ang, 3) + 0.0 for m in infrared_view(run, partition=part).modes])
 ...
-hirshfeld [0.0, 0.0, 0.0, 0.022]
-voronoi [0.0, 0.0, 0.003, -0.037]
+hirshfeld [0.0, 0.0, 0.0, -0.022]
+voronoi [0.0, 0.0, 0.003, 0.037]
 ```
 
 ---
