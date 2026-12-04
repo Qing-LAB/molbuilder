@@ -13,7 +13,7 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ## ▶ Where we are *(2026-12-03)*
 
-**2.94.3.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.95.0.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -21,7 +21,7 @@ sorted every finding into the releases below. **The finish plan** *(the
 user, 2026-11-19: "a consolidated plan to get things finished, not to drag
 things along")*: five releases, R1–R5, each with its review rounds. R1 and R2
 are done; R3, one home per fact on the server side, grew from one release
-into parts as reviews and the user's decisions added work, thirty-three of them
+into parts as reviews and the user's decisions added work, thirty-four of them
 shipped:
 
 | version | part | what it did | record |
@@ -62,6 +62,7 @@ shipped:
 | 2.94.1 | R3d2d6 | one assembly of a vibration's modes for both engines (`results.result_modes`) and the free atoms one rule (`atom_permutation.free_atoms`); no number a person reads changed; a PySCF vibration launched before it refused when prepared again | `fix39-review.md` |
 | 2.94.2 | R3d2d's close, the baseline review | the vibration area read whole by the full program (two rounds of 17 new readers, the full-text pair, a discipline reader, readers of the fixes): a PySCF vibration on the GPU with atoms held finishes, one holding every atom refused at prep; every door reading a folder says which run it read, a refusal after it too; the spectrum page decides nothing the server owns, a refused remembered value alone put back; one rule of a number (`units`); the shipped example runs made by this release; a PySCF vibration launched before it refused when prepared again | `fix40-review.md` |
 | 2.94.3 | fix 41, the user's ask | each vibrational mode stated in one direction by one rule (the first Cartesian component, in the person's atom order, within 1 % of the largest is positive, [`engines/vibration.md`](?doc=engines/vibration.md) § 4.5), so a run made again states every signed number along a mode the same way; within one calculation, not across masses or methods; the shipped example runs, the notebook and the chapters made true to it | `fix41-review.md` |
+| 2.95.0 | fix 42, the user's ask | the modes of one frequency marked, read from the structure's symmetry (each atom on one of its species and mass, held on held, within 0.01 Å; two modes one set where an operation mixes them by more than 0.2, [`engines/vibration.md`](?doc=engines/vibration.md) § 4.5), a table of their own checked on read; a set turned (`with_set_turned`) and two calculations' modes aligned (`aligned_to`) through one statement of every mode (`mode_coefficients`); each set's total; PySCF's dα/dQ per mode stored; the sweep matching sets by the alignment, their members rank for rank; each vibration file read at its writer's version alone (schema 19, `@15`, optical `@6`) | `fix42-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -99,19 +100,6 @@ plain and current, in 2.94.0; its sixth, one assembly of the modes for both engi
 program, in 2.94.2 — from then on every release touching the vibration module updates the notebook in that release). **R3d2d is
 closed.** Left, each read again in the code before it is worked (`fix40-review.md`, *Later*):
 
-- **Modes of one frequency, marked** *(the user, 2026-12-03: "mark them as \"degenerated\" with the paired mode so that
-  when we need special treatment in either polarized or non-polarized situation we can always do some customized process
-  (our api should support such combination). the mark can be a separate list/table in the data")* — the next release
-  after 2.94.3, a middle-number move, its design written into `engines/vibration.md` and shown to the user first: each
-  result states its sets of modes of one frequency (pairs and triples, by a stated tolerance, measured on a symmetric
-  PySCF molecule before its default is chosen), in the result and its data file, derived and checked on read; the
-  person's doors read the marks (`v.degenerate_sets`, a mode's partners) and combine a set's members — by coefficients,
-  or turned toward a field's direction, the dipole change of a combination the same combination of the members' stored
-  ones — usable wherever a mode is; the views state a set's total beside each member's. With it, the comparison of
-  two calculations' modes (an isotopologue, another method): modes matched by overlap, each a unit vector in its own
-  masses' metric, and turned by its sign before a signed number is compared — modes that mix or share a frequency
-  matched as a set, turned onto each other by the orthogonal part of their overlap block (2.94.3's science readers:
-  ¹³C methanol's C–O stretch stated the other way, overlap −0.98; CD₃OD's modes 4, 5 and 8 with no one-to-one match).
 - **Numpy's spelling in refusals**: a few doors quote a numpy number as numpy writes it (*got np.float64(2.0)* —
   `activity.read_share`, `units.whole_number`, `oscillator.checked_temperature_k`, each `{raw!r}`) — one way to say a value, at
   the number rule's home.
@@ -119,6 +107,12 @@ closed.** Left, each read again in the code before it is worked (`fix40-review.m
 - **Not verified on a run**: SIESTA's ε₂ summed over spin channels (no spin-polarised run carried); a GPU-held against a
   CPU-held PySCF vibration's frequencies at one geometry (by construction the same CPU Hessian).
 - **Named, the person's to change**: the snapshot line's wording; the `largest_move` / `largest_move_ang` name stem.
+- **The set check on a large crystal** (`fix42-review.md`, the final readers): reading a result runs the symmetry rule
+  again, 2 to 23 ms on a molecule but 2.6 s on a gold(111) slab with 72 free atoms and 4.3 s on a 64-atom silicon cell
+  with every atom free, each of the lattice's operations fitted on its own; a finder that finds the point operations
+  once and adds the lattice's translations would make it a fraction of that.
+- **`read_frame_set` reads sets written before 2.85.0** (`fix42-review.md`, round 2): the frame sets' older reading,
+  kept for nobody (a development version) — removed, a set of another version refused by name with its way on.
 
 ### 2. R3e — parse, structure and builders
 
