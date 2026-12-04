@@ -13,7 +13,7 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ## ▶ Where we are *(2026-12-04)*
 
-**2.95.2.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.95.3.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -21,7 +21,7 @@ sorted every finding into the releases below. **The finish plan** *(the
 user, 2026-11-19: "a consolidated plan to get things finished, not to drag
 things along")*: five releases, R1–R5, each with its review rounds. R1 and R2
 are done; R3, one home per fact on the server side, grew from one release
-into parts as reviews and the user's decisions added work, thirty-six of them
+into parts as reviews and the user's decisions added work, thirty-seven of them
 shipped:
 
 | version | part | what it did | record |
@@ -65,6 +65,7 @@ shipped:
 | 2.95.0 | fix 42, the user's ask | the modes of one frequency marked, read from the structure's symmetry (each atom on one of its species and mass, held on held, within 0.01 Å; two modes one set where an operation mixes them by more than 0.2, [`engines/vibration.md`](?doc=engines/vibration.md) § 4.5), a table of their own checked on read; a set turned (`with_set_turned`) and two calculations' modes aligned (`aligned_to`) through one statement of every mode (`mode_coefficients`); each set's total; PySCF's dα/dQ per mode stored; the sweep matching sets by the alignment, their members rank for rank; each vibration file read at its writer's version alone (schema 19, `@15`, optical `@6`) | `fix42-review.md` |
 | 2.95.1 | fix 43, the vibration area's last leftovers | one way a refusal quotes a value (`units.given_words`: a numpy number as the plain number it holds, an array as its list, cut as numpy prints one); a sweep's folder refused in words true before any stage has run; no old versions in the frame-set reader's words, its reading of a set that records no state kept — today a person's frames in the rule's rows | `fix43-review.md` |
 | 2.95.2 | R3e1 | the charge rules on the one bond rule (the user: "One rule: radii × 1.2"), a large molecule's bonds by a neighbour search; a phosphate oxygen a metal touches counting none, said where it lowers the count; a metal's bonds sharing one bond's worth in the dipole estimate (the user: "Share one bond's worth"), each element by its own Pauling value; the axis kinds named, the vacuum floors in `cell`, the builders' rows by `runpoints.part`, the composition record in the versions' words | `fix44-review.md` |
+| 2.95.3 | R3e2a | the charge's advisories one simple note (the user: "a simple note … a reported number reminder is fine") — the atoms a blank charge does not count named, an alkali or alkaline-earth metal among them ("Warn, don't count"), the charge the run takes reported; the P–O3′ link's two questions ("Two questions, two words"); the phosphorylated residues at −2 at pH 7.4; a phosphate group's charges said as one group | `fix45-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -120,7 +121,7 @@ closed.** Left, each read again in the code before it is worked (`fix40-review.m
 
 ### 2. R3e — parse, structure and builders
 
-R3e1 shipped as 2.95.2 (`fix44-review.md`). R3e2, what is left:
+R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review.md`). What is left:
 
 - **The user's R2**: a structure title pasted with a line separator (U+2028)
   cannot be saved — the title is one line, at its door (a plain field today;
@@ -147,7 +148,7 @@ R3e1 shipped as 2.95.2 (`fix44-review.md`). R3e2, what is left:
   (`cell`); C-14 `pyscf_numbering` deleted (shown first, with
   `model/overview.md`'s two mentions) and the binding test it lacks; C-21
   residues — `_amber`'s `"D"` prefix.
-- **Builders' geometry the bond rule reads truly** (`fix44-review.md`, round 1 —
+- **R3e2b, builders' geometry the bond rule reads truly** (`fix44-review.md`, round 1 —
   each the same on 2.95.1, the build check silent): `build_peptide("G[TPO]G[PTR]G")`
   (also `G[TPO]A[PTR]G`) puts TPO's phosphate oxygens 1.74 Å from PTR's ring,
   OpenBabel takes the contacts as bonds and leaves the phosphate a hydrogen
@@ -155,22 +156,11 @@ R3e1 shipped as 2.95.2 (`fix44-review.md`). R3e2, what is left:
   only under 1.3 Å); a Trp's ring gets the wrong tautomer (OpenBabel cannot
   kekulize it: NE1 no H, CE3 or CD1 two hydrogens 1.18 Å apart); the AMBER
   RNA's every O2′ misplaced (C1′–C2′–O2′ 81.6°, C1′···O2′ 1.94 Å against 3DNA's
-  2.41); 3DNA's `protonate_phosphates=False` still returns
-  protonated phosphates (an OpenBabel hydrogen on OP1; round 2).
-- **The pH 7.4 estimate leaves out the phosphorylated residues** (SEP, TPO, PTR,
-  each −2 at pH 7.4; `chemistry._CHARGED_RESIDUES_PH7`, `model/chemistry.md`'s
-  "only Asp/Glu, Lys/Arg, methylated lysines"): `K[SEP]K` is advised +2 where
-  its charge is 0 (`fix44-review.md`, the final readers) — a contract change,
-  the user's at R3e2.
-- **The charge's reason counts charges as groups**: a methyl phosphate dianion
-  is "2 deprotonated phosphate groups" (`electronic_state._charge`;
-  `fix44-review.md`, the reader of the last fixes) — its words by the count.
-- **The user's, at R3e2**: `chemistry.O3P_BRIDGE_A` (1.80 Å) is a second answer
-  to "are P and O3′ bonded" beside the bond rule's 2.08 Å — the builders'
-  backbone check against the charge rules' (`engines/builders.md` § 2); and a
-  metal ion's own charge on a blank net charge — a counter-ion a phosphate
-  oxygen does not touch, or a divalent ion on one phosphate (said, but the
-  count reads odd) — counted, warned, or left to the stated charge.
+  2.41).
+- **The peptide builder's termini** (`fix45-review.md`, round 2): a neutral NH₂
+  N-terminus and an aldehyde C-terminus, so the pH 7.4 estimate's "the termini
+  cancel" does not hold on molbuilder's own peptides — the termini as a free
+  peptide's (NH₃⁺, COO⁻ or their neutral forms) or the estimate counting them.
 
 ### 3. R3f — the web server
 
@@ -282,9 +272,10 @@ R3e1 shipped as 2.95.2 (`fix44-review.md`). R3e2, what is left:
 
 ## Waiting on the user
 
-- **Next**: R3e2 — parse, structure and builders; at it, the user's: the title's one line (where its door is),
-  `O3P_BRIDGE_A` beside the bond rule, a metal ion's own charge on a blank net charge, the phosphorylated residues in
-  the pH 7.4 estimate.
+- **Next**: R3e2b — the builders' geometry (a tryptophan's ring tautomer through the bond-order table the bases
+  already get; a modified residue's added group placed clear of its neighbours; the AMBER builds relaxed by their own
+  force field — the user's yes first, every AMBER build's positions changing; the peptide's termini); then the title's
+  one line (where its door is, the user's), structure and parse.
 - At their releases: R3f's
   Prep-as-a-process design, the side rail's change after measuring, and
   deletions #6, #26; R4's selection-route question; every deletion, listed
