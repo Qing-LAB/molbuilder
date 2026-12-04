@@ -519,9 +519,11 @@ replaced.
 
 **ES9 · One fact, one finding.** The parity check and the recommendation are one
 family, and at most one finding per fact is reported. The charge's advisories
-are one fact too: a quaternary ammonium a blank charge does not count, else a
-metal that lowers the phosphate count, else a peptide's charged side chains —
-one finding (`model/chemistry.md` § 1). Two statements are worth
+are one fact too: one note names every group a blank charge does not count —
+a quaternary ammonium, an alkali or alkaline-earth metal, a phosphate oxygen
+a metal touches — reports the charge the run takes, and asks the person to
+state it if it differs; with none of them, a peptide's charged side chains
+(`model/chemistry.md` § 1). Two statements are worth
 one: **a stated closed shell where the structure implies an open one** — *"you
 stated restricted; Fe suggests unrestricted, 2S = 2"*, the hemeC guard — and
 **unrestricted at 2S = 0 on a closed-shell structure** (a constrained singlet:
@@ -620,18 +622,19 @@ told to go open-shell.
 * **The charge.** Auto-detected only from phosphate groups (one −1 per bare
   phosphate oxygen beyond its P=O, `model/chemistry.md` § 1). A peptide's charged side chains are *not* detected —
   the run is the structure as built, at charge 0 (Asp/Glu protonated, Lys/Arg
-  neutral) — and are flagged (`config.net_charge`); a SMILES or PDB ion must
+  neutral, a phosphorylated residue's phosphate with both its protons) — and
+  are noted (`config.net_charge`), the estimate reported; a SMILES or PDB ion must
   state its charge. A
   quaternary ammonium nitrogen (a trimethyl-lysine's NZ, a choline's N) is
   +1 at any pH, but its molecule's net charge is that with any other charged
   group it holds (a zwitterion's carboxylate, a counter-ion), so it is not
-  counted either: a finite system holding one, its charge left blank, is
-  warned, naming it (`config.net_charge`; `model/chemistry.md` § 1). A
-  phosphate oxygen a metal touches — a counter-ion — is bonded to it by the
-  bond rule and so read as bridging, counting no charge for that oxygen:
-  where that lowers the count the phosphate rule set, a warning asks for the
-  net charge — naming the oxygen and the metal, or, beside a quaternary
-  ammonium, in that one's words (one finding, ES9).
+  counted either; nor an alkali or alkaline-earth ion (Na⁺, Mg²⁺) *(the
+  user, 2026-12-04: "Warn, don't count")*; and a phosphate oxygen a metal
+  touches — a counter-ion — is bonded to it by the bond rule and so read as
+  bridging, counting no charge. One note names these atoms, reports the
+  charge the run takes, and asks the person to state it if it differs
+  (`config.net_charge`; `model/chemistry.md` § 1) — a simple note, never a
+  computed value *(the user, 2026-12-04)*.
 * **In a periodic code (SIESTA).** The cell carries a compensating background,
   and the energy an image-charge error that decays only as 1/L. SIESTA corrects
   it itself for a molecule in a cubic cell (§ 2a.4) and not otherwise; molbuilder's

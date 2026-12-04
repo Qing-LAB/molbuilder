@@ -119,7 +119,7 @@ The construction surfaces are in [`engines/builders.md`](?doc=engines/builders.m
 **Assessment: clean, with two consistency nits.** Every builder returns a
 `molbuilder.Structure`; none persists to the workspace (backends only write
 scratch files into a `TemporaryDirectory` to feed an external tool). Build-time
-chemistry (H-addition, phosphate protonation, backbone-connectivity self-check,
+chemistry (H-addition, phosphate protonation, the backbone self-check,
 duplex clash relief) lives inline **by design** — it is structure *cleanup*,
 not the scientific *gate*; what a build finds is said by the one check after it
 (`validation.builders.check_built`, through the build door `builders.build`), and `modify.py` documents the boundary (it defers

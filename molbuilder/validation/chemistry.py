@@ -83,140 +83,23 @@ def check_species_labels(struct: Structure, *, engine: str = ""
 
 
 def _check_peptide_protonation(struct: Structure, charge) -> List[Issue]:
-    """Hint at the gap between the peptide as built, run at charge 0, and
-    its physiological charge state, for peptides with charged side
-    chains.
-
-    PeptideBuilder + AddHs builds Asp / Glu protonated and Lys / Arg as
-    uncharged amines.  At pH 7 the
-    charged side chains carry a net charge.  Most users don't realise
-    the run is the structure as built, at charge 0.
-
-    ``charge`` is the electronic state's resolved charge
-    (``electronic_state.Resolved``).  Triggered only when the structure
-    looks like a peptide, its estimated pH-7 charge is non-zero, and the
-    charge that will run is 0 -- whether the phosphate rule found nothing
-    (a peptide has no phosphates) or a person stated neutral: both run the
-    structure as built, so both deserve to hear about the side chains.
-
-    Severity: warn (not error).  The neutral build may be exactly
-    what the user wants -- the surface emits SIESTA / PySCF input
-    that runs without modification.  This warning surfaces the
-    INFORMATION gap, not a bug.
-    """
+    """A NOTE: a peptide whose side chains are charged at pH 7.4 (the
+    estimate, `model/chemistry.md` § 1) runs at 0, the structure as built
+    -- the number reported, the person's to state if it differs (the user,
+    2026-12-04: "a simple note … a reported number reminder is fine").
+    Triggered only when the structure looks like a peptide, its estimate
+    is non-zero, and the charge that will run is 0, stated or not."""
     from ..chemistry import expected_pH7_peptide_charge
     expected = expected_pH7_peptide_charge(struct)
     if expected is None or expected == 0 or charge.value != 0:
         return []
     return [Issue(
         "warn",
-        f"peptide has charged side chains (estimated charge at "
-        f"pH 7.4: {expected:+d}) but the net charge is 0 ({charge.said}); "
-        f"the run is the structure as built, at charge 0 (Asp/Glu "
-        f"protonated, Lys/Arg neutral).  For physiological-state runs "
-        f"state net_charge = {expected}"
-        + (" (and consider the basis: an anion needs diffuse functions such "
-           "as aug-cc-pVDZ)" if expected < 0 else ""),
+        f"peptide side chains charged at pH 7.4 (estimated {expected:+d}); "
+        f"the run takes the net charge as 0 ({charge.said}), the structure "
+        f"as built.  State the net charge if it differs.",
         "config.net_charge",
     )]
-
-
-def _check_quaternary_ammonium(struct: Structure, state) -> List[Issue]:
-    """A quaternary ammonium nitrogen in a finite system whose charge the
-    person left blank (`model/chemistry.md` § 1; the user, 2026-11-18:
-    "Don't count; warn"): +1 whatever the pH, which a blank charge does not
-    count -- the molecule's net charge is its +1 with any other charged
-    group it holds (a zwitterion's carboxylate, a counter-ion), which
-    molbuilder does not read -- so it is said, naming each, and the net
-    charge asked for; for a peptide, with its side chains' charge at pH 7.4
-    too, the one advisory on charge (ES9).  Never decided on the person's
-    behalf.  Any charge the person left blank, whatever filled it -- the
-    one detection gives, or the one carried from the run the structure came
-    out of (the user, 2026-11-18: "Warn on carried too"); a stated charge is
-    the person's.  A repeating cell is no molecule: a four-bonded nitrogen
-    there is the lattice's."""
-    from ..chemistry import quaternary_ammonium
-    charge = state.net_charge
-    if charge.source == "stated" or not state.finite:
-        return []
-    found = quaternary_ammonium(struct)
-    if not found:
-        return []
-    each = ("a quaternary ammonium nitrogen, +1" if len(found) == 1 else
-            f"quaternary ammonium nitrogens, +1 each ({len(found):+d} in all)")
-    return [Issue(
-        "warn",
-        f"{struct.atoms_named(found)}: {each}, which a blank net charge does "
-        f"not count.  "
-        + _the_net_charge_asked(
-            struct, charge,
-            f"{'its' if len(found) == 1 else 'their'} {len(found):+d} with "
-            f"any other charged group the structure holds (a carboxylate, a "
-            f"counter-ion)"),
-        "config.net_charge",
-    )]
-
-
-def _check_phosphate_on_a_metal(struct: Structure, state) -> List[Issue]:
-    """A metal that changes the phosphate rule's count, when that rule set
-    the charge (`model/chemistry.md` § 1; the user, 2026-12-04, choosing
-    "One rule: radii × 1.2": a metal contact a bond, said, never silent, as
-    the question put it): the bond rule bonds a phosphate oxygen to a metal
-    it touches, so the phosphate rule reads it as bridging and counts no
-    charge for it -- said, naming each oxygen beside its metal (a long
-    list's rest counted), and the net
-    charge asked for, the phosphates' with whatever charge the metal
-    carries.  A charge stated or carried from the run the structure came
-    out of is not the phosphate rule's, and hears nothing; a repeating cell
-    hears it as a molecule does, its charge the same rule's.  Never decided
-    on the person's behalf."""
-    from ..chemistry import BOND_RADII_FACTOR, phosphate_oxygens_on_a_metal
-    charge = state.net_charge
-    if charge.source != "detected":
-        return []
-    found = phosphate_oxygens_on_a_metal(struct)
-    if not found:
-        return []
-    n_oxygens = len({o for o, _ in found})
-    n_metals = len({m for _, m in found})
-    # Each oxygen beside its metal; a long list is cut after six pairs, so
-    # no oxygen is named without its metal.
-    atoms = list(dict.fromkeys(i for pair in found for i in pair))
-    shown = len(dict.fromkeys(i for pair in found[:6] for i in pair))
-    return [Issue(
-        "warn",
-        f"{struct.atoms_named(atoms, limit=shown)}: "
-        + ("a metal touches" if n_metals == 1 else
-           f"{n_metals} metals touch")
-        + (" a phosphate oxygen" if n_oxygens == 1 else
-           f" {n_oxygens} phosphate oxygens")
-        + f", within covalent radii x {BOND_RADII_FACTOR:g}, so a blank net "
-        f"charge -- worked out from the phosphate groups -- counts "
-        + ("that oxygen" if n_oxygens == 1 else "those oxygens")
-        + " as bridging, with no charge.  "
-        + _the_net_charge_asked(
-            struct, charge,
-            "the phosphates' with whatever charge "
-            + ("the metal carries" if n_metals == 1 else "the metals carry")
-            + " (a counter-ion's; none for a neutral metal's atoms)"),
-        "config.net_charge",
-    )]
-
-
-def _the_net_charge_asked(struct: Structure, charge, whose: str) -> str:
-    """THE NET CHARGE ASKED FOR, the sentence the quaternary ammonium's and
-    the metal's advisories end with: the charge the run takes, its
-    electrons, and the net charge asked -- ``whose``, the groups it is made
-    of -- with a peptide's estimated charge at pH 7.4, its side chains with
-    it, since either stands in for the peptide's own (ES9, one finding)."""
-    from ..chemistry import expected_pH7_peptide_charge, total_electrons
-    peptide = expected_pH7_peptide_charge(struct)
-    return (f"The run takes the charge as {charge.value} ({charge.said}): "
-            f"{total_electrons(struct, charge.value)} electrons.  State the "
-            f"net charge -- {whose}"
-            + (f"; this peptide's estimated charge at pH 7.4, its side chains "
-               f"with it, is {peptide:+d}" if peptide else "")
-            + ".")
 
 
 def check_electronic_state(struct: Structure, cfg, *, calculation: str,
@@ -272,14 +155,43 @@ def check_electronic_state(struct: Structure, cfg, *, calculation: str,
 
 
 def _charge_findings(struct: Structure, state) -> List[Issue]:
-    """The charge's advisories, at most one (ES9): a quaternary ammonium the
-    blank charge does not count, when there is one, else a metal that
-    changes the phosphate rule's count, else the peptide's charged side
-    chains at pH 7 -- the first two end with the net charge asked, a
-    peptide's estimate with it (:func:`_the_net_charge_asked`)."""
-    return (_check_quaternary_ammonium(struct, state)
-            or _check_phosphate_on_a_metal(struct, state)
-            or _check_peptide_protonation(struct, state.net_charge))
+    """THE CHARGE'S ONE NOTE (ES9; the user, 2026-12-04: "a simple note …
+    a reported number reminder is fine"): the atoms of groups a blank net
+    charge does not count -- a quaternary ammonium nitrogen and an alkali
+    or alkaline-earth metal atom, in a finite system whose charge was not
+    stated (the user, 2026-11-18: "Don't count; warn", "Warn on carried
+    too"; 2026-12-04: "Warn, don't count"), and a phosphate oxygen a metal
+    touches, where the phosphate rule set the charge ("said, never
+    silent") -- named, the charge the run takes reported with why, and the
+    person asked to state it if it differs; with none of them, the
+    peptide's note.  Never a computed value: the engine's is the chemistry
+    (`model/chemistry.md` § 1)."""
+    from ..chemistry import (alkali_and_alkaline_earth_atoms,
+                             phosphate_oxygens_on_a_metal,
+                             quaternary_ammonium)
+    charge = state.net_charge
+    blank_in_a_molecule = charge.source != "stated" and state.finite
+    groups = []
+    if blank_in_a_molecule:
+        groups.append(("quaternary ammonium", quaternary_ammonium(struct)))
+        groups.append(("alkali or alkaline-earth metal",
+                       alkali_and_alkaline_earth_atoms(struct)))
+    if charge.source == "detected":
+        groups.append(("phosphate oxygen a metal touches",
+                       [o for o, _ in phosphate_oxygens_on_a_metal(struct)]))
+    groups = [(word, atoms) for word, atoms in groups if atoms]
+    if not groups:
+        return _check_peptide_protonation(struct, charge)
+    atoms = sorted({i for _, found in groups for i in found})
+    return [Issue(
+        "warn",
+        f"{struct.atoms_named(atoms, limit=12)}: "
+        + ", ".join(word for word, _ in groups)
+        + f" -- groups a blank net charge does not count.  The run "
+        f"takes the net charge as {charge.value} ({charge.said}).  State the "
+        f"net charge if it differs.",
+        "config.net_charge",
+    )]
 
 
 def _spin_hint(cfg, st) -> List[Issue]:

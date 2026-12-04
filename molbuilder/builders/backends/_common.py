@@ -9,27 +9,31 @@ from typing import Optional
 from ...structure import Structure
 
 
-def verify_backbone_connectivity(struct: Structure) -> Optional[str]:
-    """Return None if every nucleotide's link to the one before it in its
-    chain is bridged (`chemistry.backbone_links`, the one rule), else a
-    string describing the worst violation.  A
+def stretched_backbone_link(struct: Structure) -> Optional[str]:
+    """Return None if no nucleotide's link to the one before it in its chain
+    is stretched past what a builder makes (`chemistry.backbone_links`,
+    ``stretched``), else a string describing the longest.  A
     duplex's strands number their residues on, so a residue's neighbour by
     number may be the other strand's, which no backbone joins -- the rule
     reads each chain on its own.
 
     The self-check of the backends whose programs write coordinates, not
-    bonds -- 3DNA's and AmberTools' (RDKit builds the bonds itself): if it
-    fails the backend raises rather than ship a broken structure.
+    bonds -- 3DNA's and AmberTools' (RDKit builds the bonds itself): a link
+    stretched past what a builder makes, the backend raises rather than ship
+    it (the user, 2026-12-04: "Two questions, two words") -- and a link the
+    bond rule does not bond either is said so.
     """
-    from ...chemistry import O3P_BRIDGE_A, backbone_links
-    broken = {where: link for where, link in backbone_links(struct).items()
-              if not link.bridged}
-    if not broken:
+    from ...chemistry import BUILT_O3P_MAX_A, backbone_links
+    stretched = {where: link for where, link in backbone_links(struct).items()
+                 if link.stretched}
+    if not stretched:
         return None
-    (chain, b), link = max(broken.items(), key=lambda kv: kv[1].distance)
+    (chain, b), link = max(stretched.items(), key=lambda kv: kv[1].distance)
     return (f"chain {chain} residue {b - 1} O3' -> residue {b} P distance = "
-            f"{link.distance:.2f} A (should be <= {O3P_BRIDGE_A}); backbone "
-            f"is broken")
+            f"{link.distance:.2f} A, stretched past what a builder makes "
+            f"(<= {BUILT_O3P_MAX_A} A)"
+            + ("" if link.linked else
+               f" and beyond a bond (P-O within {link.bonded_within:.2f} A)"))
 
 
 def first_chain(struct: Structure) -> Structure:

@@ -37,7 +37,7 @@ from ...residues import AMBER_SUFFIX
 from ...structure import Structure
 from . import Built
 from ._common import (first_chain,
-                      verify_backbone_connectivity)
+                      stretched_backbone_link)
 
 #: This backend builds a single strand only.
 DUPLEX = False
@@ -120,10 +120,10 @@ quit
     # not tleap's, and a multi-chain emission must not leak downstream.
     struct = first_chain(struct)
 
-    err = verify_backbone_connectivity(struct)
+    err = stretched_backbone_link(struct)
     if err is not None:
         raise RuntimeError(
-            f"tleap output failed connectivity check: {err}.  "
+            f"tleap output failed its backbone check: {err}.  "
             f"This is unexpected from tleap and probably indicates a "
             f"force-field mismatch."
         )

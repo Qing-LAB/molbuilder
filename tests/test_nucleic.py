@@ -36,15 +36,16 @@ def test_dna_4mer_connected(backend):
     tooling.needs_backend(backend)
     s = build_dna("ATGC", backend=backend)
     _no_isolated_atoms(s)
-    # Helix-aware backends must produce canonical P-O3' bonds -- the one
-    # bridge rule (`chemistry.backbone_links`, `engines/builders.md` § 2).
+    # Helix-aware backends must produce canonical P-O3' links, none
+    # stretched past what a builder makes (`chemistry.backbone_links`,
+    # `engines/builders.md` § 2).
     if backend != "rdkit":
         from molbuilder.chemistry import backbone_links
         links = backbone_links(s)
         assert len(links) == 3, links
-        broken = {where: round(link.distance, 2)
-                  for where, link in links.items() if not link.bridged}
-        assert not broken, f"{backend} dna ATGC: P-O3' too long at {broken}"
+        stretched = {where: round(link.distance, 2)
+                     for where, link in links.items() if link.stretched}
+        assert not stretched, f"{backend} dna ATGC: P-O3' too long at {stretched}"
 
 
 @pytest.mark.parametrize("backend", _BACKENDS)

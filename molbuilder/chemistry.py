@@ -251,6 +251,9 @@ _CHARGED_RESIDUES_PH7 = {
     # protonated as lysine's is, the trimethyl a quaternary ammonium, +1 at
     # any pH (`model/chemistry.md` § 1).
     "MLZ":  1, "MLY":  1, "M3L":  1,
+    # The phosphorylated residues, each a phosphate monoester whose second
+    # proton leaves near pH 5.8-6: -2 at pH 7.4.
+    "SEP": -2, "TPO": -2, "PTR": -2,
 }
 
 
@@ -847,7 +850,8 @@ def expected_pH7_peptide_charge(struct: Structure) -> Optional[int]:
     -------
     int    Estimated charge from charged side chains.  Asp/Glu
            contribute -1 each; Lys/Arg and the methylated lysines (MLZ,
-           MLY, M3L) +1 each.  N- and
+           MLY, M3L) +1 each; the phosphorylated residues (SEP, TPO, PTR)
+           -2 each.  N- and
            C-termini cancel each other for a free peptide.  His /
            Cys / Tyr are intentionally skipped (His ambiguous; the
            others have pKa > 8).
@@ -917,11 +921,20 @@ def formal_charge_from_phosphates(struct: Structure) -> int:
     Returns the sum across all P atoms (:func:`_phosphorus_charge`).
     Returns 0 for structures with no phosphates.
     """
+    return sum(phosphate_charges(struct).values())
+
+
+def phosphate_charges(struct: Structure) -> Dict[int, int]:
+    """EACH DEPROTONATED PHOSPHATE'S CHARGE, ``{phosphorus: charge}``, the
+    phosphorus atoms whose count is not 0 (`model/chemistry.md` § 1): what
+    :func:`formal_charge_from_phosphates` sums, and what the charge's words
+    count as groups."""
     elements  = struct.elements
     positions = np.asarray(struct.positions, dtype=float)
     nb_heavy, nb_h = bonded_neighbours(elements, positions)
-    return sum(_phosphorus_charge(elements, nb_heavy, nb_h, i)
-               for i, el in enumerate(elements) if is_atom(el, "P"))
+    found = {i: _phosphorus_charge(elements, nb_heavy, nb_h, i)
+             for i, el in enumerate(elements) if is_atom(el, "P")}
+    return {i: q for i, q in found.items() if q}
 
 
 def _non_bridging_oxygens(elements, nb_heavy, p: int) -> List[int]:
@@ -981,6 +994,23 @@ def covalent_radius(label: str) -> Optional[float]:
         return float(covalent_radii[atomic_numbers[resolve_element(label)]])
     except KeyError:
         return None
+
+
+def _reach_of_radii(r_a, r_b):
+    """THE BOND RULE'S REACH from two covalent radii (numbers or arrays of
+    them): their sum times :data:`BOND_RADII_FACTOR` -- the one formula
+    :func:`bond_reach` and :func:`bonds_of` ask."""
+    return (r_a + r_b) * BOND_RADII_FACTOR
+
+
+def bond_reach(label_a: str, label_b: str) -> Optional[float]:
+    """THE BOND RULE FOR ONE PAIR OF ELEMENTS: two atoms of these are bonded
+    when closer than this, Å (:func:`_reach_of_radii`); ``None`` when a
+    label names no element."""
+    r_a, r_b = covalent_radius(label_a), covalent_radius(label_b)
+    if r_a is None or r_b is None:
+        return None
+    return _reach_of_radii(r_a, r_b)
 
 
 class Bond(NamedTuple):
@@ -1045,19 +1075,19 @@ def bonds_of(elements, positions, *, cell=None,
             return ()
         from scipy.spatial import cKDTree
         pairs = cKDTree(pos[finite]).query_pairs(
-            float(2.0 * radii.max() * BOND_RADII_FACTOR),
+            float(_reach_of_radii(radii.max(), radii.max())),
             output_type="ndarray")
         if not len(pairs):
             return ()
         a, b = finite[pairs[:, 0]], finite[pairs[:, 1]]
         keep = (np.linalg.norm(pos[a] - pos[b], axis=1)
-                < (radii[a] + radii[b]) * BOND_RADII_FACTOR)
+                < _reach_of_radii(radii[a], radii[b]))
         return tuple(Bond(int(i), int(j))
                      for i, j in sorted(zip(a[keep].tolist(),
                                             b[keep].tolist())))
     apart = pos[:, None, :] - pos[None, :, :]          # R_a - R_b
     near = nearest_image(apart, cell, axes)
-    reach = (radii[:, None] + radii[None, :]) * BOND_RADII_FACTOR
+    reach = _reach_of_radii(radii[:, None], radii[None, :])
     a, b = np.nonzero(np.triu(np.linalg.norm(near, axis=-1) < reach, k=1))
     # THE IMAGE OF b THE BOND REACHES, IN WHOLE LATTICE STEPS: R_a - R_b -
     # image is the separation to the nearest image.  Taken as the steps the
@@ -1114,6 +1144,21 @@ def phosphate_oxygens_on_a_metal(struct: Structure) -> List[Tuple[int, int]]:
         found += [(o, m) for o in _non_bridging_oxygens(elements, apart, p)
                   if not nb_h[o] for m in nb_heavy[o] if metal[m]]
     return found
+
+
+#: THE ALKALI AND ALKALINE-EARTH METALS (`model/chemistry.md` § 1): a
+#: counter-ion's charge, which a blank net charge does not count -- noted,
+#: never counted (the user, 2026-12-04: "Warn, don't count").
+ALKALI_AND_ALKALINE_EARTH = frozenset({
+    "Li", "Na", "K", "Rb", "Cs", "Fr", "Be", "Mg", "Ca", "Sr", "Ba", "Ra"})
+
+
+def alkali_and_alkaline_earth_atoms(struct: Structure) -> List[int]:
+    """EACH ALKALI OR ALKALINE-EARTH METAL ATOM
+    (:data:`ALKALI_AND_ALKALINE_EARTH`; each atom by its element,
+    :func:`resolve_element`)."""
+    return [i for i, el in enumerate(struct.elements)
+            if resolve_element(el) in ALKALI_AND_ALKALINE_EARTH]
 
 
 def with_atoms(struct: Structure, added) -> Structure:
@@ -1584,11 +1629,12 @@ def min_nonbonded_contact(struct: Structure, search_radius: float = 2.5):
 CLASH_CONTACT_A   = 1.3
 NEAR_COINCIDENT_A = 1.0
 
-#: THE O3'-P BRIDGE, one rule (`engines/builders.md` § 2): a nucleotide's
-#: phosphorus is bonded to the O3' of the nucleotide before it in its chain
-#: when within this distance (Angstrom) -- a P-O single bond is near 1.6 A,
-#: and 1.80 leaves room for an unrelaxed starting geometry.
-O3P_BRIDGE_A = 1.80
+#: THE LONGEST O3'-P LINK A BUILDER MAKES, Angstrom (`engines/builders.md`
+#: § 2; the user, 2026-12-04: "Two questions, two words"): a P-O single bond
+#: is near 1.6 Å, and 1.80 leaves room for an unrelaxed starting geometry --
+#: the quality bound of the builders' self-check, not whether the two are
+#: bonded (the bond rule's, :attr:`BackboneLink.linked`).
+BUILT_O3P_MAX_A = 1.80
 
 #: The 3'-oxygen's name, as the PDB spells it now and as older files did.
 _O3_NAMES = ("O3'", "O3*")
@@ -1598,15 +1644,26 @@ _O3_NAMES = ("O3'", "O3*")
 class BackboneLink:
     """One nucleotide's link to the one before it in its chain: the atom
     index of residue *r*'s P and of residue *r* - 1's O3', their distance,
-    and whether they are bridged -- the one comparison with
-    :data:`O3P_BRIDGE_A`, made here and nowhere else."""
+    and two answers, each asked here and nowhere else (the user,
+    2026-12-04: "Two questions, two words") -- whether they are LINKED,
+    bonded by the bond rule (:func:`bond_reach`), and whether the link is
+    STRETCHED past what a builder makes (:data:`BUILT_O3P_MAX_A`)."""
     p: int
     o3: int
     distance: float
 
     @property
-    def bridged(self) -> bool:
-        return self.distance <= O3P_BRIDGE_A
+    def bonded_within(self) -> float:
+        """The bond rule's reach for a P and an O, Å -- what LINKED means."""
+        return bond_reach("P", "O")
+
+    @property
+    def linked(self) -> bool:
+        return self.distance < self.bonded_within
+
+    @property
+    def stretched(self) -> bool:
+        return self.distance > BUILT_O3P_MAX_A
 
 
 def backbone_links(struct: Structure) -> "dict":
@@ -1617,8 +1674,8 @@ def backbone_links(struct: Structure) -> "dict":
     the check of a polymer's orientation (`validation.geometry`), the self-
     check 3DNA's and AmberTools' builds run (`builders.backends._common`),
     clash relief's bond clean-up (:func:`relieve_clashes`) -- reading
-    ``bridged``, never comparing a distance of its own; a phosphoserine's
-    or any other residue's P is no backbone."""
+    ``linked`` or ``stretched``, never comparing a distance of its own; a
+    phosphoserine's or any other residue's P is no backbone."""
     from .residues import nucleobase
     p_at: dict = {}
     o3_at: dict = {}
@@ -1681,17 +1738,17 @@ def relieve_clashes(struct: Structure, steps: int = 1000) -> Structure:
         return (r.GetChain(), r.GetNum()) if r else None
 
     # Drop perceived inter-residue bonds except the O3'-P backbone links --
-    # the bridges THE ONE RULE names (:func:`backbone_links`), by atom; the
+    # the links THE ONE RULE names (:func:`backbone_links`), by atom; the
     # mis-perceived clash "bond" is what pins overlapping atoms together.
     # OpenBabel numbers the atoms of the PDB it read from 1, in its order.
-    bridges = {frozenset((link.p, link.o3))
-               for link in backbone_links(struct).values() if link.bridged}
+    linked = {frozenset((link.p, link.o3))
+              for link in backbone_links(struct).values() if link.linked}
     doomed = []
     for bond in ob.OBMolBondIter(mol):
         a1, a2 = bond.GetBeginAtom(), bond.GetEndAtom()
         if (_res_key(a1) != _res_key(a2)
                 and frozenset((a1.GetIdx() - 1, a2.GetIdx() - 1))
-                not in bridges):
+                not in linked):
             doomed.append(bond)
     for bond in doomed:
         mol.DeleteBond(bond)

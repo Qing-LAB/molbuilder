@@ -150,7 +150,7 @@ def test_threedna_not_found_says_where_it_was_looked_for(tmp_path,
 def test_threedna_builds_real_dna_when_installed():
     """When 3DNA is reachable on this machine, a tiny B-form DNA build
     must produce a chemically plausible Structure: at least one P, at
-    least one of each base (DA/DT/DG/DC), backbone connectivity check
+    least one of each base (DA/DT/DG/DC), backbone self-check
     passing.  Skipped on machines without 3DNA."""
     from molbuilder.builders.backends import _threedna
     tooling.needs_backend("threedna")

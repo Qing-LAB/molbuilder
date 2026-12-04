@@ -98,7 +98,7 @@ def test_polymer_orientation_normal_chain_no_warn():
 
 def test_polymer_orientation_reversed_listing_warns():
     """If a backend (or a user-loaded PDB) lists residues 3'->5', the
-    structural 5' end (no incoming O3'-P bridge) won't match
+    structural 5' end (no incoming O3'-P link) won't match
     residue_ids[0], so the validator must warn.
 
     Build a normal chain, then flip residue_ids so the highest-numbered
@@ -125,6 +125,60 @@ def test_polymer_orientation_reversed_listing_warns():
     )
     assert orient[0].severity == "warn"
 
+
+
+def _strand_with_link(link_ang):
+    """3DNA's ATGC with residue 3's P moved, with the strand after it, to
+    ``link_ang`` Å from residue 2's O3'."""
+    from support import tooling
+    tooling.needs_backend("threedna")
+    from molbuilder.nucleic import build_dna
+    s = build_dna("ATGC", backend="threedna")
+    p = next(i for i in range(s.n_atoms)
+             if s.residue_ids[i] == 3 and s.atom_names[i] == "P")
+    o3 = next(i for i in range(s.n_atoms)
+              if s.residue_ids[i] == 2 and s.atom_names[i] == "O3'")
+    along = s.positions[p] - s.positions[o3]
+    d = float(np.linalg.norm(along))
+    moved = s.positions.copy()
+    after = [i for i in range(s.n_atoms) if s.residue_ids[i] >= 3]
+    moved[after] += along / d * (link_ang - d)
+    return type(s)(elements=list(s.elements), positions=moved,
+                   atom_names=list(s.atom_names),
+                   residue_ids=list(s.residue_ids),
+                   residue_names=list(s.residue_names),
+                   chain_ids=list(s.chain_ids))
+
+
+@pytest.mark.parametrize("link_ang, linked", [(1.9, True), (2.3, False)],
+                         ids=["bonded, longer than a builder makes",
+                              "beyond the bond rule"])
+def test_a_link_the_bond_rule_bonds_is_a_link(link_ang, linked):
+    """`engines/builders.md` § 2 (the user, 2026-12-04: "Two questions, two
+    words"): a strand's P-O3' link moved to ``link_ang`` -- linked when the
+    bond rule bonds them (P-O within 2.08 Å), so a single strand holds one
+    5' end and the orientation check is silent; beyond it, a second 5' end,
+    warned.  THE SILENT FAILURE: a P-O3' link the charge rules bond read as
+    a break in the strand."""
+    orient = [i for i in validate(_strand_with_link(link_ang), SiestaConfig(),
+                                  calculation="optimization")
+              if i.where == "polymer.orientation"]
+    assert len(orient) == (0 if linked else 1), orient
+
+
+@pytest.mark.parametrize("link_ang, words", [
+    (1.9, "1.90 A, stretched past what a builder makes (<= 1.8 A)"),
+    (2.3, "2.30 A, stretched past what a builder makes (<= 1.8 A) and "
+          "beyond a bond (P-O within 2.08 A)"),
+], ids=["bonded, longer than a builder makes", "beyond the bond rule"])
+def test_the_builders_self_check_says_a_stretched_link(link_ang, words):
+    """`engines/builders.md` § 2: the builders' self-check refuses a link
+    stretched past what a builder makes (1.80 Å), and says too when the bond
+    rule does not bond it -- never that the backbone is broken.  THE SILENT
+    FAILURE: a link the bond rule bonds called a broken backbone."""
+    from molbuilder.builders.backends._common import stretched_backbone_link
+    said = stretched_backbone_link(_strand_with_link(link_ang))
+    assert said is not None and said.endswith(words), said
 
 
 @pytest.mark.parametrize("sequence", [

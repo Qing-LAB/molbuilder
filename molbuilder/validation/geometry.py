@@ -214,8 +214,8 @@ def _min_image_distance(positions: np.ndarray,
 #  residue_ids[0] (CIF / PDB writers, web "Watch this run" handoff,    #
 #  the X3DNA 5'-phosphate strip in `_threedna._five_prime_end`).      #
 #                                                                       #
-#  This check looks at the actual P-O3' bridges to find the structural  #
-#  5' end (the residue with NO incoming bridge) and warns when it       #
+#  This check looks at the actual P-O3' links to find the structural    #
+#  5' end (the residue with NO incoming link) and warns when it         #
 #  doesn't match the lowest-numbered residue.                          #
 # --------------------------------------------------------------------- #
 
@@ -229,16 +229,16 @@ def _check_polymer_orientation(struct: Structure) -> List[Issue]:
     nucleotides = sorted({(struct.chain_ids[i], struct.residue_ids[i])
                           for i in range(struct.n_atoms)
                           if nucleobase(struct.residue_names[i]) is not None})
-    # THE ONE BRIDGE RULE (`chemistry.backbone_links`): residue r's P to
+    # THE ONE LINK RULE (`chemistry.backbone_links`): residue r's P to
     # residue r-1's O3' in the same chain.  No link at all -- no named
     # backbone, or a single nucleotide -- is nothing to orient against.
     links = backbone_links(struct)
     if not links:
         return []
-    bridged = {where for where, link in links.items() if link.bridged}
+    linked = {where for where, link in links.items() if link.linked}
     rids = sorted({r for _, r in nucleotides})
     five_prime_ends = sorted({r for c, r in nucleotides
-                              if (c, r) not in bridged})
+                              if (c, r) not in linked})
     if not five_prime_ends:
         # cyclic polymer -- nothing to orient against
         return []
@@ -251,7 +251,7 @@ def _check_polymer_orientation(struct: Structure) -> List[Issue]:
             return [Issue(
                 "warn",
                 f"polymer has {len(five_prime_ends)} residues with no "
-                f"preceding O3'-P bridge (residues {five_prime_ends}); "
+                f"preceding O3'-P link (residues {five_prime_ends}); "
                 f"single-chain input expected exactly one 5' end.  "
                 f"Possible disconnected backbone or unintended branching.",
                 "polymer.orientation",

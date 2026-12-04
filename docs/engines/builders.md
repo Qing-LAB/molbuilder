@@ -191,7 +191,7 @@ modified residue's with the rest:
 | `PTR` | phospho-tyrosine | TYR |
 | `MLZ` | N6-methyl-lysine | LYS |
 | `MLY` | N6,N6-dimethyl-lysine | LYS |
-| `M3L` | N6,N6,N6-trimethyl-lysine — a quaternary ammonium, +1, which a blank net charge does not count: warned, asking for the net charge ([`model/chemistry.md`](?doc=model/chemistry.md) § 1) | LYS |
+| `M3L` | N6,N6,N6-trimethyl-lysine — a quaternary ammonium, +1, which a blank net charge does not count: noted, the charge the run takes reported ([`model/chemistry.md`](?doc=model/chemistry.md) § 1) | LYS |
 | `ALY` | N6-acetyl-lysine | LYS |
 
 **Lysine's side chain from the kit's own door, its amine corrected.**
@@ -218,17 +218,24 @@ strict parser** (`residues._strip_directionality`; `build_dna` reaches it via
 A validation check guards this from the other side: `_check_polymer_orientation`
 (`validation/geometry.py`, one of the structure checks every loaded structure
 gets, surfaced as a `polymer.orientation` issue) flags a chain whose
-*structural* 5′ end (the nucleotide with no incoming O3′–P bridge) doesn't match
+*structural* 5′ end (the nucleotide with no incoming O3′–P link) doesn't match
 its lowest-numbered nucleotide, protecting against a future backend that lists
 residues 3′→5′. It counts **nucleotides only** (`residues.nucleobase`, which
 reads DNA's `DA`, RNA's `A`, an older file's `T`, and AmberTools' terminal
 suffixes, `residues.AMBER_SUFFIX`): a phosphoserine's phosphorus is no
-backbone. The bridge is one rule,
-`chemistry.backbone_links` — residue *r*'s P within `O3P_BRIDGE_A` (1.80 Å) of
-residue *r* − 1's O3′ in the same chain, each link answered with its
-distance and whether it is bridged (`BackboneLink.bridged`), so no caller
-compares — which 3DNA's and AmberTools' self-check after a build asks too
-(`_common.verify_backbone_connectivity`; RDKit builds the bonds itself).
+backbone. The link is one rule,
+`chemistry.backbone_links` — residue *r*'s P and residue *r* − 1's O3′ in the
+same chain, each link answered with its distance and two answers, so no
+caller compares *(the user, 2026-12-04: "Two questions, two words")*:
+**linked** (`BackboneLink.linked`) when the bond rule bonds them (P–O within
+2.08 Å, [`model/chemistry.md`](?doc=model/chemistry.md) § 4), which this check
+and clash relief read; **stretched** (`BackboneLink.stretched`) past what a
+builder makes, `BUILT_O3P_MAX_A` (1.80 Å — a P–O single bond near 1.6, room
+for an unrelaxed start), which 3DNA's and AmberTools' self-check after a
+build reads, refusing to ship *"… P distance = 1.93 A, stretched past what a
+builder makes (<= 1.8 A)"* — and where the bond rule does not bond them
+either, *"… and beyond a bond (P-O within 2.08 A)"*
+(`_common.stretched_backbone_link`; RDKit builds the bonds itself).
 
 ---
 

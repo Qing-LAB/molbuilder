@@ -72,7 +72,7 @@ from ...chemistry import BackendUnavailable, BuildRefused, with_atoms
 from ...structure import Structure
 from . import Built
 from ._common import (first_chain,
-                      verify_backbone_connectivity)
+                      stretched_backbone_link)
 
 #: This backend builds a duplex: canonical by fiber, explicit by rebuild.
 DUPLEX = True
@@ -289,10 +289,10 @@ def build(kind: str, sequence: str, form: str, terminal: str,
     # first_chain so the 5'-terminal residue is unambiguous.
     struct = _five_prime_end(struct, terminal)
 
-    err = verify_backbone_connectivity(struct)
+    err = stretched_backbone_link(struct)
     if err is not None:
         raise RuntimeError(
-            f"fiber output failed connectivity check: {err}.  This is "
+            f"fiber output failed its backbone check: {err}.  This is "
             f"unexpected from fiber and probably indicates a config-"
             f"file mismatch ($X3DNA={found.root})."
         )
@@ -542,10 +542,10 @@ def _build_arbitrary_duplex(found: "_Threedna", strand1: str, strand2: str,
     # KEEP both chains -- that IS the duplex.  Each strand's 5' end as built
     # (:func:`_five_prime_end`); H is added downstream by chemistry.add_hydrogens.
     struct = _five_prime_end(struct, terminal)
-    err = verify_backbone_connectivity(struct)
+    err = stretched_backbone_link(struct)
     if err is not None:
         raise RuntimeError(
-            f"rebuild output failed connectivity check: {err} "
+            f"rebuild output failed its backbone check: {err} "
             f"($X3DNA={found.root}).")
     return struct
 

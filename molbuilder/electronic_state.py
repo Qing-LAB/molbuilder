@@ -27,7 +27,8 @@ the catalogue's ``DFT`` is written into a template like any other value, and
 SIESTA is DFT.
 
 Every value carries where it came from and why, so each place that shows the
-state can say *"-3 -- three deprotonated phosphates"* rather than a number.
+state can say *"-3 (detected: 3 deprotonated phosphate groups)"* rather than a
+number.
 """
 from __future__ import annotations
 
@@ -39,7 +40,7 @@ from .chemistry import (
     analyze_structure,
     count_element,
     explain_metal_spin,
-    formal_charge_from_phosphates,
+    phosphate_charges,
     total_electrons,
 )
 from .structure import Structure
@@ -270,11 +271,13 @@ def _charge(struct: Structure, cfg: Any, kind: str,
         return Resolved(int(stated), "stated", "stated")
     if recorded and "net_charge" in recorded:
         return recorded["net_charge"]
-    q = formal_charge_from_phosphates(struct)
+    each = phosphate_charges(struct)
+    q = sum(each.values())
     if q:
-        n = abs(q)
+        n = len(each)
         return Resolved(q, "detected",
-                        f"{n} deprotonated phosphate group{'s' if n != 1 else ''}")
+                        f"{n} deprotonated phosphate group{'s' if n != 1 else ''}"
+                        + (f", {q:+d} in all" if q != -n else ""))
     return Resolved(0, "detected", "none of the charged groups molbuilder "
                                    "counts (deprotonated phosphates)")
 

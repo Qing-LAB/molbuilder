@@ -7,6 +7,7 @@ layout).
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from molbuilder.config.pyscf import PySCFConfig
 from molbuilder.structure import Structure
@@ -28,8 +29,30 @@ def test_peptide_with_asp_glu_warns_on_zero_charge():
     issues = validate(s, cfg, calculation="optimization")
     msgs = [i for i in issues if i.where == "config.net_charge"]
     assert len(msgs) == 1
-    assert "-1" in msgs[0].message
-    assert "neutral" in msgs[0].message.lower()
+    assert "(estimated -1)" in msgs[0].message
+    assert msgs[0].message.endswith("State the net charge if it differs.")
+
+
+@pytest.mark.parametrize("sequence, said", [
+    ("A[SEP]A", "peptide side chains charged at pH 7.4 (estimated -2); the "
+                "run takes the net charge as 0"),
+    ("K[SEP]K", None),
+], ids=["a phosphoserine, -2", "beside two lysines, 0"])
+def test_a_phosphopeptide_is_noted_at_ph_7_4(sequence, said):
+    """`model/chemistry.md` § 1: the pH 7.4 estimate counts a
+    phosphorylated residue at -2, so a phosphoserine molbuilder builds is
+    noted, its estimate reported (the user, 2026-12-04: "a simple note");
+    beside two lysines it is 0, and nothing is said.  THE SILENT FAILURE:
+    A[SEP]A run at 0 unsaid, K[SEP]K noted +2."""
+    pytest.importorskip("PeptideBuilder")
+    from molbuilder.builders import build
+    msgs = [i.message for i in validate(build("peptide", sequence).structure,
+                                        PySCFConfig(),
+                                        calculation="optimization")
+            if i.where == "config.net_charge"]
+    assert len(msgs) == (1 if said else 0), msgs
+    if said:
+        assert said in msgs[0], msgs
 
 
 def test_peptide_with_explicit_charge_no_warn():
