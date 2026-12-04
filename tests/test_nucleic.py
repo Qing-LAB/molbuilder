@@ -8,6 +8,8 @@ P-O3' bond distance.
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pytest
 
@@ -518,3 +520,78 @@ def test_build_dna_notation_normalises_reverse_direction():
     assert parse_dna_notation("ATGC") == ("ss", "ATGC", None)
     # per-strand labels in a two-strand duplex are handled too
     assert parse_dna_notation("ATGC,3'-CGTA-5'") == ("ds", "ATGC", "ATGC")
+
+
+@pytest.mark.parametrize("sequence, said", [
+    ("ATGC", "this build is on 3DNA (canonical helix) -- choose AmberTools "
+             "(extended chain), or leave Minimize off."),
+    ("ds,ATGC", "a duplex is built by 3DNA (canonical helix), which offers "
+                "none -- leave Minimize off."),
+], ids=["a strand on 3DNA", "a duplex"])
+def test_minimize_is_asked_of_a_backend_that_offers_it(sequence, said):
+    """`engines/builders.md` § 1, § 5 (the user, 2026-12-04: "why not offer
+    the option?"): ``minimize`` relaxes a build with its backend's own force
+    field, so on a backend declaring none it is refused in the menu's words
+    -- naming the one that offers it, or, for a duplex none of them builds,
+    to leave it off.  THE SILENT FAILURE: a strand returned unminimized
+    after the person asked for a minimized one; a duplex sent after a
+    backend that builds none."""
+    with pytest.raises(BuildRefused, match=re.escape(said)):
+        build_dna(sequence, backend="threedna", minimize=True)
+
+
+@pytest.mark.parametrize("build, sequence", [(build_rna, "AUGC"),
+                                             (build_dna, "ATGC")],
+                         ids=["rna", "dna"])
+def test_a_minimized_amber_build_relaxes_its_strain(build, sequence):
+    """`engines/builders.md` § 5: tleap's extended chain puts hydrogens
+    1.14 Å apart, and an RNA's O2' at a C1'-C2'-O2' angle of 81.6 degrees;
+    minimized with its own force field, no two hydrogens are closer than
+    1.5 Å, each RNA sugar's angle is tetrahedral's (within 5 degrees of
+    109.5), and the atoms are the build's -- the same elements, names and
+    residues in the same order.  THE SILENT FAILURE: the minimization asked,
+    the strained chain returned, or its atoms renamed on the way back."""
+    tooling.needs_backend("amber")
+    raw = build(sequence, backend="amber")
+    r = build(sequence, backend="amber", minimize=True)
+    assert (r.elements, r.atom_names, r.residue_names, r.residue_ids) == (
+        raw.elements, raw.atom_names, raw.residue_names, raw.residue_ids)
+    if build is build_rna:
+        for res in sorted(set(r.residue_ids)):
+            at = {r.atom_names[i]: r.positions[i] for i in range(r.n_atoms)
+                  if r.residue_ids[i] == res}
+            u, v = at["C1'"] - at["C2'"], at["O2'"] - at["C2'"]
+            angle = np.degrees(np.arccos(u @ v / np.linalg.norm(u)
+                                         / np.linalg.norm(v)))
+            assert abs(angle - 109.5) < 5.0, (res, angle)
+    h = r.positions[[i for i, el in enumerate(r.elements) if el == "H"]]
+    apart = np.linalg.norm(h[:, None] - h[None], axis=-1)
+    np.fill_diagonal(apart, np.inf)
+    assert apart.min() > 1.5, apart.min()
+    assert "minimized with sander" in r.title
+
+
+@pytest.mark.parametrize("kind, sequence, terminal", [
+    ("dna", "GA", "3P"), ("dna", "ATGC", "PP"), ("rna", "AUGC", "3P")])
+def test_a_3prime_phosphate_keeps_its_link_when_hydrogens_are_placed(
+        kind, sequence, terminal):
+    """`model/chemistry.md` § 2, `engines/builders.md` § 5: RDKit writes a
+    3'-phosphate as its own residue after the last nucleotide, and its P
+    is linked to that nucleotide's O3' (`chemistry.backbone_links`), so
+    placing the hydrogens again keeps the bond -- no hydrogen on the
+    phosphorus, the same atoms as the build's own.  THE SILENT FAILURE: the
+    link dropped as a contact, a hydrogen put on the P 0.33 Å from the O3'
+    and another on the O3'."""
+    tooling.needs_backend("rdkit")
+    build = build_dna if kind == "dna" else build_rna
+    on = build(sequence, backend="rdkit", terminal=terminal,
+               add_hydrogens="on")
+    as_built = build(sequence, backend="rdkit", terminal=terminal)
+    assert on.n_atoms == as_built.n_atoms
+    phosphorus = on.positions[[i for i, el in enumerate(on.elements)
+                               if el == "P"]]
+    hydrogens = on.positions[[i for i, el in enumerate(on.elements)
+                              if el == "H"]]
+    assert np.linalg.norm(hydrogens[:, None] - phosphorus[None],
+                          axis=-1).min() > 1.6
+

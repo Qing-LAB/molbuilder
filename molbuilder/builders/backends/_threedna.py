@@ -76,6 +76,8 @@ from ._common import (first_chain,
 
 #: This backend builds a duplex: canonical by fiber, explicit by rebuild.
 DUPLEX = True
+#: It offers no force-field minimization of its own.
+MINIMIZE = False
 #: The line that installs it -- never fetched for the person: its licence
 #: is theirs to accept.
 INSTALL = ("download 3DNA from x3dna.org after accepting its non-commercial "

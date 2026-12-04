@@ -159,6 +159,38 @@ def _base_of(name: str):
             or DNA_THREE_TO_ONE.get("D" + name))
 
 
+#: EACH AROMATIC AMINO ACID'S RING BONDS whose orders a heavy-atom skeleton
+#: does not fix, as :data:`NUCLEOBASE_BONDS` holds the bases': the ring's
+#: atoms and the bonds DOUBLE in one Kekulé form of it -- every other bond
+#: between two of them single.  Read off PeptideBuilder's skeleton by
+#: OpenBabel, tryptophan's indole and histidine's imidazole are not
+#: kekulized (*"Failed to kekulize aromatic bonds"*) and their hydrogens land
+#: by where the residue sits (measured 2026-12-04): every Trp's NE1 none, a
+#: second on CD1, CE3 or CZ2; a His either the Nδ1 tautomer or neither ring
+#: nitrogen protonated and CD2 two (GHG, KHK, AHA).  On these orders, Trp one
+#: each on CD1, NE1, CE3, CZ3, CH2 and CZ2; His neutral, its hydrogen on NE2
+#: (the Nε2 tautomer most builders and AMBER take for a neutral histidine),
+#: one each on CD2 and CE1 -- the same tautomer wherever it sits.
+AMINO_ACID_RING_BONDS = {
+    "TRP": (("CG", "CD1", "CD2", "NE1", "CE2", "CE3", "CZ2", "CZ3", "CH2"),
+            (("CG", "CD1"), ("CD2", "CE3"), ("CZ3", "CH2"), ("CZ2", "CE2"))),
+    "HIS": (("CG", "ND1", "CD2", "CE1", "NE2"),
+            (("CG", "CD2"), ("ND1", "CE1"))),
+}
+
+
+def ring_bonds(residue_name: str):
+    """THE RING BONDS a residue named ``residue_name`` is given its hydrogens
+    on -- a nucleotide's base (:data:`NUCLEOBASE_BONDS`, by
+    :func:`nucleobase`) or an aromatic amino acid's ring
+    (:data:`AMINO_ACID_RING_BONDS`) -- as ``(atoms, doubles)``, or ``None``
+    for any other residue."""
+    base = nucleobase(residue_name)
+    if base is not None:
+        return NUCLEOBASE_BONDS[base]
+    return AMINO_ACID_RING_BONDS.get(residue_name.strip().upper())
+
+
 def nucleobase(residue_name: str):
     """The base of a nucleotide residue named ``residue_name`` -- DNA's
     ``DC``, RNA's ``C``, an older file's ``T``, with an AmberTools terminal

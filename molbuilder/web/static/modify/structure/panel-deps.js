@@ -155,8 +155,9 @@
         /** A NUCLEIC-ACID PANEL -- DNA's or RNA's, one shape: the sequence
          *  as typed (refused with ``empty`` when blank), the form and
          *  backend its menus hold (``opts.form``, ``opts.backend``, auto when
-         *  none), and the kind's own further fields (``extra``: DNA's clash
-         *  relief), built as ``kind`` under ``reason``. */
+         *  none), whether the build is minimized (``opts.minimize``, by a
+         *  backend that offers it), and the kind's own further fields (``extra``:
+         *  DNA's clash relief), built as ``kind`` under ``reason``. */
         function generateNucleic(kind, sequence, opts, empty, reason, extra) {
             opts = opts || {};
             var typed = typedOf(sequence);
@@ -165,7 +166,7 @@
             }
             var backend = opts.backend || "auto";
             var request = { kind: kind, input: typed, form: opts.form,
-                            backend: backend };
+                            backend: backend, minimize: !!opts.minimize };
             Object.keys(extra || {}).forEach(function (k) {
                 request[k] = extra[k];
             });
@@ -173,7 +174,8 @@
                             { kind: kind,
                               generator_input: { sequence: typed,
                                                  form: opts.form,
-                                                 backend: backend } },
+                                                 backend: backend,
+                                                 minimize: !!opts.minimize } },
                             reason);
         }
 
@@ -194,6 +196,7 @@
             var input = el("input"), button = el("generate-btn");
             var formSel = el("form-select"), backendSel = el("backend-select");
             var relax = el("relax-clashes"), status = el("status");
+            var minimize = el("minimize");
             deps.panel = el("findings") || null;
             if (!input || !button) return;
             var say = function (msg, severity) {
@@ -218,6 +221,7 @@
                     form: formSel ? formSel.value : undefined,
                     backend: backendSel ? backendSel.value : undefined,
                     relaxClashes: !!(relax && relax.checked),
+                    minimize: !!(minimize && minimize.checked),
                 }).then(function (r) {
                     button.disabled = false;
                     if (r.ok) {

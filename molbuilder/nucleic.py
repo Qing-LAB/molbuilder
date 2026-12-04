@@ -77,6 +77,7 @@ def build_dna(
     add_hydrogens: str = "auto",
     protonate_phosphates: bool = True,
     relax_clashes: bool = False,
+    minimize: bool = False,
     title: Optional[str] = None,
 ) -> Structure:
     """Build a DNA polymer from a 1-letter sequence.
@@ -128,6 +129,12 @@ def build_dna(
           * ``"off"`` -- never add.  Use when you want to inspect the
             heavy-atom skeleton or hand off to an external protonator.
 
+    minimize
+        If True, the build is relaxed after with its backend's own force
+        field, so it is asked of a backend that offers one
+        (``backends.minimizing_backends``) and refused on another (the
+        user, 2026-12-04: "why not offer the option?").  Off (default): the
+        chain as the backend builds it.
     protonate_phosphates
         If True (default), add an H to each deprotonated non-bridging
         phosphate oxygen so the molecule is formally **neutral**.
@@ -148,6 +155,7 @@ def build_dna(
     protonate_phosphates = _yes_or_no("protonate_phosphates",
                                       protonate_phosphates)
     relax_clashes = _yes_or_no("relax_clashes", relax_clashes)
+    minimize = _yes_or_no("minimize", minimize)
     # Notation: bare -> single strand; "ds,<seq>" -> canonical WC duplex;
     # "strand1,strand2" -> explicit (possibly mismatched) duplex -- each
     # strand read by the one grammar, once (`_strip_direction`).
@@ -161,7 +169,7 @@ def build_dna(
     struct = dispatch(
         "dna", seq,
         backend=backend, form=form, terminal=terminal, title=title,
-        double_strand=double_strand, strand2=seq2,
+        double_strand=double_strand, strand2=seq2, minimize=minimize,
     )
     struct = _maybe_add_hydrogens(struct, add_hydrogens)
     struct = _maybe_protonate(struct, protonate_phosphates)
@@ -186,6 +194,7 @@ def build_rna(
     terminal: Optional[str] = None,
     add_hydrogens: str = "auto",
     protonate_phosphates: bool = True,
+    minimize: bool = False,
     title: Optional[str] = None,
 ) -> Structure:
     """Build a single-stranded RNA polymer from a 1-letter sequence.
@@ -197,16 +206,19 @@ def build_rna(
     add_hydrogens = normalise_h_mode(add_hydrogens)
     protonate_phosphates = _yes_or_no("protonate_phosphates",
                                       protonate_phosphates)
+    minimize = _yes_or_no("minimize", minimize)
     struct = dispatch(
         "rna", "".join(parse_rna_sequence(sequence)),
         backend=backend, form=form, terminal=terminal, title=title,
+        minimize=minimize,
     )
     struct = _maybe_add_hydrogens(struct, add_hydrogens)
     return _maybe_protonate(struct, protonate_phosphates)
 
 
 def _yes_or_no(name: str, value) -> bool:
-    """A true-or-false ask (``protonate_phosphates``, ``relax_clashes``) as
+    """A true-or-false ask (``protonate_phosphates``, ``relax_clashes``,
+    ``minimize``) as
     it is; refused (:class:`chemistry.BuildRefused`) on anything else -- a
     ``"false"`` sent as text would read as true."""
     if isinstance(value, bool):

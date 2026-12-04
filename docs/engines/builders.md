@@ -48,8 +48,8 @@ and how molbuilder papers over each external tool's quirks so the API stays unif
 | Builder | Input | Module | Backends |
 |---|---|---|---|
 | `build_peptide(sequence, *, title=None, add_hydrogens=True)` | amino-acid sequence | `peptide.py` | PeptideBuilder (extended chain) |
-| `build_dna(sequence, *, backend="auto", form=None, terminal=None, add_hydrogens="auto", protonate_phosphates=True, relax_clashes=False, title=None)` | DNA sequence / duplex notation | `nucleic.py` | threedna / amber / rdkit |
-| `build_rna(sequence, *, backend="auto", form=None, terminal=None, add_hydrogens="auto", protonate_phosphates=True, title=None)` | RNA sequence (single strand) | `nucleic.py` | threedna / amber / rdkit |
+| `build_dna(sequence, *, backend="auto", form=None, terminal=None, add_hydrogens="auto", protonate_phosphates=True, relax_clashes=False, minimize=False, title=None)` | DNA sequence / duplex notation | `nucleic.py` | threedna / amber / rdkit |
+| `build_rna(sequence, *, backend="auto", form=None, terminal=None, add_hydrogens="auto", protonate_phosphates=True, minimize=False, title=None)` | RNA sequence (single strand) | `nucleic.py` | threedna / amber / rdkit |
 | `build_from_smiles(smiles, *, title=None, optimize=True, seed=ETKDG_SEED, return_backend=False)` | SMILES string | `smiles.py` | RDKit (OpenBabel fallback) |
 | `build_from_name(name, *, title=None, **smiles_kwargs)` | common / IUPAC name | `pubchem.py` | PubChem lookup → SMILES |
 
@@ -103,12 +103,14 @@ kind's forms; `DEFAULT_TERMINAL`). `build_dna`
 and `build_rna` refuse a form, terminal or backend outside them, naming them,
 before any backend runs (`backends.check_ask`), as they refuse a hydrogen
 mode they do not take (§ 7) and a true-or-false ask (`protonate_phosphates`,
-`relax_clashes`) sent as anything but true or false. The build door refuses an
+`relax_clashes`, `minimize`) sent as anything but true or false; `minimize`
+asked of a backend that offers none is refused, naming the backends that do
+(§ 4, `MINIMIZE`; § 5). The build door refuses an
 ask the kind does not take (`builders.GENERATORS`), and the route passes it
 every field it was sent beside the kind and the text. Every surface's choices read them — the command
 line's, and the Molbuilder tab's menus, which the server renders from them —
 and each backend's own table covers them. What a backend builds of an ask is
-its own to say (its module's `built` and `DUPLEX`, § 4): no rule, word or
+its own to say (its module's `built`, `DUPLEX` and `MINIMIZE`, § 4): no rule, word or
 page names one backend's abilities for it. **Every surface sends
 what the person typed** — the panels check nothing of the builders' own rules
 (a letter, a strand's notation, a form, a backend) and change nothing of the
@@ -338,7 +340,7 @@ pluggable backend (`builders/backends/__init__.py`):
 
 ```mermaid
 flowchart TD
-    REQ["build_dna(..., backend='auto')"] --> DISP["dispatch(kind, seq, backend, form, terminal,<br/>double_strand, strand2)"]
+    REQ["build_dna(..., backend='auto')"] --> DISP["dispatch(kind, seq, backend, form, terminal,<br/>double_strand, strand2, minimize)"]
     DISP --> AUTO{"backend == 'auto'?"}
     AUTO -->|yes| ORDER["resolved_backend → auto_backend_name():<br/>walk BACKENDS = threedna, amber, rdkit<br/>pick first installed"]
     AUTO -->|"no (named)"| NAMED["use the named backend"]
@@ -369,6 +371,10 @@ flowchart TD
   differs, in that backend's words (§ 5).
 - **`duplex_backend(backend)`** — the backend a duplex is built on, asking each
   module's **`DUPLEX`** (§ 3); no rule names a backend.
+- **`minimizing_backends()`** — the backends that relax a build with their own
+  force field when asked, each module's **`MINIMIZE`** (today AmberTools'): what
+  `dispatch` refuses `minimize` by, in the menu's words, and the page's
+  Minimize choice says.
 - **`BackendUnavailable`** (defined in `chemistry`, the lowest layer that raises
   it) is raised when no installed backend can satisfy the request — each
   backend's own account (`backends.unavailable_words`: its module's
@@ -380,7 +386,8 @@ flowchart TD
   (`chemistry.TOOLS`), `"hydrogens"`, or `"pubchem"` for PubChem out of
   reach — which the Build route reports as `backend`.
 - **Adding a backend** is two steps: drop a `_<name>.py` defining `build()`,
-  `is_available()`, `built()`, `DUPLEX`, `INSTALL` and `ENV` (and, where it can say
+  `is_available()`, `built()`, `DUPLEX`, `MINIMIZE` (its `build()` then taking
+  `minimize`), `INSTALL` and `ENV` (and, where it can say
   more of why it is not installed, `unavailable()`), and name it in
   `BACKENDS` with its words. A backend checks nothing of its own absence:
   `dispatch` asks its `is_available()` before any build and answers a
@@ -452,6 +459,26 @@ The **amber** backend post-processes `tleap`'s output with
 positions verbatim, which is wrong at the C5′ methylene between O5′ and C4′, so this
 recomputes *only* the -CH₂- hydrogen positions from tetrahedral sp3 geometry —
 touching no heavy atoms and adding/removing none.
+
+**`minimize`** — the person's choice, off by default *(the user, 2026-12-04:
+"why not offer the option?")*: tleap's extended chain carries strained angles
+and close hydrogens its library places (every RNA residue's C1′–C2′–O2′ at
+81.6°, H3′···H5′ at 1.14 Å, measured 2026-12-04). Asked, the build is relaxed
+after tleap with its own force field — tleap's `saveamberparm`, sander in vacuum
+(`_amber.MINIMIZE_INPUT`: 100 steepest-descent steps, conjugate gradient to
+500, no cut-off), the coordinates read back by cpptraj — each in the MDtools
+env through the one tool door (`envs.run_tool`, `installation.md` M6); the
+methylene repair (above) then places the C5′ hydrogens of sander's output, as
+of tleap's. Measured on AUGC: C1′–C2′–O2′ 109–111°, the closest hydrogens
+1.77 Å apart, about six seconds more; the title says *"minimized with
+sander"*. The backend declares it (`MINIMIZE`, § 4); the Molbuilder tab's DNA
+and RNA panels offer it as **Minimize**, its hover naming the backends that
+offer it. Asked of another, it is refused in the menu's words: *"Minimize
+relaxes a build with its backend's own force field, which AmberTools (extended
+chain) offers; this build is on 3DNA (canonical helix) -- choose AmberTools
+(extended chain), or leave Minimize off."* — and for a duplex, which no
+minimizing backend builds, *"… a duplex is built by 3DNA (canonical helix),
+which offers none -- leave Minimize off."*
 
 ---
 
@@ -566,13 +593,11 @@ Two independent controls decide the H content of a built nucleic acid:
   neutral, where the flag has nothing to do (measured 2026-11-14: a four-base
   strand's H, 50 with and without it on those, 50 against 47 on `amber`).
 
-The actual H placement lives in [`model/chemistry.md`](?doc=model/chemistry.md):
-`add_hydrogens` tries **OpenBabel first** (geometric, no ghost-coordinate failure
-mode; each base's bond orders given it from `residues.NUCLEOBASE_BONDS`, so every
-base is its canonical tautomer, and a bond it perceives from a base's atom to
-another residue deleted — two bases too close, a mismatched pair at the
-standard frame, never a bond, which kept would take the place of the
-hydrogens there), **RDKit as fallback** (which can leave "ghost" H at parent coordinates on
+The actual H placement lives in [`model/chemistry.md`](?doc=model/chemistry.md)
+§ 2 — each ring's bond orders from its chemistry (a base's, tryptophan's and
+histidine's), and two residues bonded only by their backbone: `add_hydrogens`
+tries **OpenBabel first** (geometric, no ghost-coordinate failure mode),
+**RDKit as fallback** (which can leave "ghost" H at parent coordinates on
 exocyclic -NH₂ sites — but only on the PDB-parse→`AddHs` path that the X3DNA
 heavy-skeleton takes; SMILES-built molecules are unaffected), then a
 `_drop_overlapping_hydrogens` pass strips any H that landed < 0.05 Å from another
@@ -605,8 +630,9 @@ build's findings on stderr (`warn [build.peptide_aldehyde]: …`), and the
 structure's own findings (`validation.structure_findings`, what `molbuilder
 validate` says with no engine named — atoms on top of each other among them),
 every severity printed; a refusal or a missing tool is an `Error: …` answer,
-never a traceback. The two controls
-the CLI doesn't expose — `relax_clashes` and the `add_hydrogens` tri-state — are
+never a traceback. The three controls
+the CLI doesn't expose — `relax_clashes`, `minimize` and the `add_hydrogens`
+tri-state — are
 reachable in Python through the same door, which answers the structure and what
 the build found (a builder called directly returns the structure alone):
 

@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 #: What a nucleic-acid builder takes beside its sequence.
 _NUCLEIC = ("backend", "form", "terminal", "add_hydrogens",
-            "protonate_phosphates")
+            "protonate_phosphates", "minimize")
 
 
 @dataclass(frozen=True)

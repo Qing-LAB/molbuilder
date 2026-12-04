@@ -264,6 +264,37 @@ class TestCanvasGate:
         assert out["loads"] == 0, out
 
 
+def test_the_minimize_box_reaches_the_request(app_at):
+    """`web/tabs.md` § 2: the nucleic panel's Minimize box, read at the click
+    (`panel-deps.js`, ``wirePanel``: ``<kind>-minimize``), is sent with the
+    text (the user, 2026-12-04: "why not offer the option?") -- on a
+    backend that offers none the build door refuses it, before any backend
+    runs.  THE SILENT FAILURE: the box ticked, the build sent unminimized."""
+    out = _run("""
+        globalThis.molbuilder.status = { set: () => {} };
+        rna.configure({ structurePage: {
+            loadIntoCanvas: async () => ({ ok: true }) } });
+        const handlers = {};
+        const els = {
+            "rna-input": { value: "ACGU", addEventListener: () => {} },
+            "rna-generate-btn": { disabled: false,
+                addEventListener: (ev, f) => { handlers[ev] = f; } },
+            "rna-backend-select": { value: "threedna",
+                options: [{ value: "threedna", text: "3DNA" }] },
+            "rna-minimize": { checked: true },
+            "rna-status": {},
+        };
+        rna.wirePanel({ doc: { getElementById: (id) => els[id] || null } });
+        handlers.click();
+        for (let i = 0; i < 600 && !__answered.length; i++) {
+            await new Promise((r) => setTimeout(r, 50));
+        }
+        console.log(JSON.stringify({
+            body: __calls[0] ? __calls[0].body : null }));
+    """, app_at, panel="rna")
+    assert out["body"]["minimize"] is True, out
+
+
 # ----- What each panel asks the server --------------------------- #
 
 
@@ -291,18 +322,28 @@ def _ask_panel(panel: str, typed: str, opts: dict, app_at) -> dict:
 
 @pytest.mark.parametrize("panel,typed,opts,asked,record", [
     ("rna", "ACGU", {"form": "A", "backend": "threedna"},
-     {"kind": "rna", "input": "ACGU", "form": "A", "backend": "threedna"},
-     {"sequence": "ACGU", "form": "A", "backend": "threedna"}),
+     {"kind": "rna", "input": "ACGU", "form": "A", "backend": "threedna",
+      "minimize": False},
+     {"sequence": "ACGU", "form": "A", "backend": "threedna",
+      "minimize": False}),
     ("rna", "5'-ACGU-3'", {},
-     {"kind": "rna", "input": "5'-ACGU-3'", "backend": "auto"},
-     {"sequence": "5'-ACGU-3'", "backend": "auto"}),
+     {"kind": "rna", "input": "5'-ACGU-3'", "backend": "auto",
+      "minimize": False},
+     {"sequence": "5'-ACGU-3'", "backend": "auto", "minimize": False}),
     ("rna", "3'-UGCA", {},
-     {"kind": "rna", "input": "3'-UGCA", "backend": "auto"}, None),
+     {"kind": "rna", "input": "3'-UGCA", "backend": "auto",
+      "minimize": False}, None),
+    # The person's choice to minimize an AMBER build reaches the builder
+    # and the record of what made the structure (the user, 2026-12-04:
+    # "why not offer the option?").
+    ("rna", "ACGU", {"backend": "amber", "minimize": True},
+     {"kind": "rna", "input": "ACGU", "backend": "amber", "minimize": True},
+     {"sequence": "ACGU", "backend": "amber", "minimize": True}),
     # The DNA panel's own copy of the strand reader dropped a dash and sent
     # the letters, which built (F12's review, 2026-11-18).
     ("dna", "AT-GC", {},
      {"kind": "dna", "input": "AT-GC", "backend": "auto",
-      "relax_clashes": False}, None),
+      "minimize": False, "relax_clashes": False}, None),
     # The peptide panel's own copy of the letters refused AR[SEP]C, which
     # the server builds (F12's review, 2026-11-18).
     ("peptide", "AR[SEP]C", {},
@@ -312,15 +353,17 @@ def _ask_panel(panel: str, typed: str, opts: dict, app_at) -> dict:
     # 2026-11-18) -- and the G-first repeat is built in Z.
     ("dna", "GCGC", {"form": "Z", "backend": "threedna"},
      {"kind": "dna", "input": "GCGC", "form": "Z", "backend": "threedna",
-      "relax_clashes": False},
-     {"sequence": "GCGC", "form": "Z", "backend": "threedna"}),
+      "minimize": False, "relax_clashes": False},
+     {"sequence": "GCGC", "form": "Z", "backend": "threedna",
+      "minimize": False}),
     # NOTHING TYPED: said in the panel's words, nothing sent -- each panel
     # door's (a line of text, a nucleic acid, a peptide).
     ("smiles", "   ", {}, None, None),
     ("dna", "", {}, None, None),
     ("peptide", "", {}, None, None),
 ], ids=["RNA with its form and backend", "a strand labelled with its ends",
-        "a strand missing an end", "a DNA strand the grammar refuses",
+        "a strand missing an end", "RNA minimized on AMBER",
+        "a DNA strand the grammar refuses",
         "a bracketed modified residue", "DNA in Z on 3DNA",
         "nothing typed: smiles", "nothing typed: dna",
         "nothing typed: peptide"])

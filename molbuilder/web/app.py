@@ -599,12 +599,15 @@ def create_app(*, config=None) -> Flask:
         # Molbuilder tab: build + edit + assemble (modify.html
         # template).  The nucleic panels' menus are the build door's own
         # words -- its forms, its backends in auto's order, the form shown
-        # chosen -- never the page's (`builders.backends`).
+        # chosen, the backends that minimize -- never the page's
+        # (`builders.backends`).
         from ..builders.backends import (BACKENDS, DEFAULT_FORM, FORMS,
-                                         KIND_FORMS)
+                                         KIND_FORMS, minimizing_backends)
         return render_template("modify.html", default_form=DEFAULT_FORM,
                                kind_forms=KIND_FORMS, forms=FORMS,
-                               backends=BACKENDS)
+                               backends=BACKENDS,
+                               minimizers=[BACKENDS[name] for name
+                                           in minimizing_backends()])
 
     @app.route("/molview-demo")
     def molview_demo_page():

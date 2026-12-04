@@ -81,6 +81,8 @@ TOOL_TO_CATEGORY: Mapping[str, str] = {
     "tleap":       "mdtools",
     "parmchk2":    "mdtools",
     "antechamber": "mdtools",
+    "sander":      "mdtools",
+    "cpptraj":     "mdtools",
 }
 
 

@@ -209,8 +209,8 @@ The sources, and what each produces (all POST `/api/build/molecule` with
 | **SMILES** | `smiles` | RDKit first, **OpenBabel fallback** | the fallback rescues big/awkward molecules RDKit chokes on; the response says which backend won |
 | **By name** | `name` | PubChem → SMILES → (same fallback) | type "aspirin", get a structure |
 | **Project file** | — (`/api/build/load`, `{path}`) | the server reads the `.xyz` and its `.molstruct.json` sidecar, or a `.pdb` alone — read, never written (`StructureCodec`) | asks which frame when the file holds several, and add-or-clear when a structure is open (above) |
-| **DNA** | `dna` | the builders' registry, its menus rendered by the server ([`engines/builders.md`](?doc=engines/builders.md) § 1, § 4) | a single strand or a duplex, in the forms DNA is built in; optional clash relief |
-| **RNA** | `rna` | the builders' registry, as DNA's | a single strand, in the one form RNA is built in |
+| **DNA** | `dna` | the builders' registry, its menus rendered by the server ([`engines/builders.md`](?doc=engines/builders.md) § 1, § 4) | a single strand or a duplex, in the forms DNA is built in; optional Minimize (a backend's own force field) and clash relief |
+| **RNA** | `rna` | the builders' registry, as DNA's | a single strand, in the one form RNA is built in; optional Minimize |
 | **Peptide** | `peptide` | PeptideBuilder | extended chain from a sequence; its C-terminus as the kit writes it, which the findings say |
 
 **One chain for the five generators** *(2026-10-13)*. Each source's panel
@@ -224,7 +224,7 @@ is its own `generate` and nothing else, in the one panel skeleton
 wiring, the Enter key, the status line): SMILES, name and peptide, whose input
 is one line of text, through the slot's `generateText` (blank refused, the text
 trimmed); DNA and RNA through the one nucleic-acid panel (`generateNucleic`,
-the menus' form and backend sent with the text). What follows is one chain, the
+the menus' form and backend, and the Minimize choice, sent with the text). What follows is one chain, the
 panels' shared slot (`generate`): its dependencies resolved at each call, the
 page not loaded said as the panel's error, then the POST,
 then the page's load gate (`structurePage.loadIntoCanvas`, with the record of

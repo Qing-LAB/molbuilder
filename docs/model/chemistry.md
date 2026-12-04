@@ -152,18 +152,29 @@ Two related counters:
   identity columns and title and nothing else (`model/structure.md` § 2.2a). **OpenBabel first**
   (`OBMol.AddHydrogens()`, no ghost-coordinate failure mode), **RDKit fallback**
   (`Chem.AddHs(mol, addCoords=True)`). This is what nucleic/3DNA builds route
-  through (see `engines/builders.md`). **A nucleobase's bond orders are its
+  through (see `engines/builders.md`). **A ring's bond orders are its
   chemistry, not its geometry**: OpenBabel perceives bond orders from the
   coordinates, which a heavy-atom skeleton does not fix — 3DNA's cytosine has
   C4–N3 1.34 Å and C4–N4 1.33 Å, and every cytosine came out the imino tautomer
   (an H on N3, measured 2026-10-31) — so each base's are set from
   `residues.NUCLEOBASE_BONDS` (the canonical amino/keto tautomer, the form in
-  DNA and RNA) before the hydrogens are placed — by OpenBabel. **A base's
-  atoms bond only within their nucleotide**: a bond OpenBabel perceives from
-  one to another residue is two bases too close — a mismatched pair at the
-  standard frame, a G's N1 1.17 Å from its A's N1 — and is deleted first,
-  else it takes the place of the hydrogens there (`AAAA,TTTG` was built three
-  short, an odd electron count; measured 2026-11-18). The RDKit
+  DNA and RNA), and tryptophan's indole and histidine's imidazole from
+  `residues.AMINO_ACID_RING_BONDS` (OpenBabel cannot kekulize them from
+  PeptideBuilder's skeleton: Trp's NE1 no hydrogen, a second on CD1, CE3 or
+  CZ2; a His the Nδ1 tautomer or, by where it sits, neither ring nitrogen
+  protonated and CD2 two — measured 2026-12-04; a neutral histidine taken,
+  wherever it sits, with its hydrogen on NE2, the tautomer most builders and
+  AMBER take), by `residues.ring_bonds`, before the hydrogens are placed — by
+  OpenBabel. **Two
+  residues bond only by their backbone** (a peptide bond's C–N; a nucleic
+  acid's O3′–P, its links `backbone_links` answers): a bond OpenBabel perceives between them otherwise is two residues
+  too close — a mismatched pair at the standard frame, a G's N1 1.17 Å from
+  its A's N1; G[TPO]G[PTR]G's phosphate oxygen 1.74 Å from the next
+  phosphotyrosine's ring — and is deleted first, each of its atoms given back
+  the hydrogen it displaced, else it takes the place of the hydrogens there
+  (`AAAA,TTTG` was built three short, G[TPO]GYG four: an odd electron count or
+  a ring a hydrogen short; measured 2026-11-18, 2026-12-04). The atoms stay
+  where the build put them. The RDKit
   fallback, used only where OpenBabel is absent, reads the bases' orders from
   its own residue templates but drops the hydrogens it cannot place (an amino
   group left one H short), so nucleic acids want OpenBabel. Pinned by

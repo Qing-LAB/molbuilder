@@ -22,6 +22,8 @@ from . import Built
 
 #: This backend builds a single strand only.
 DUPLEX = False
+#: It offers no force-field minimization of its own.
+MINIMIZE = False
 #: How it is installed: a tool the host env's recipe lists
 #: (`chemistry.INSTALL_TOOLS`) -- the host env's (``ENV``).
 INSTALL = INSTALL_TOOLS

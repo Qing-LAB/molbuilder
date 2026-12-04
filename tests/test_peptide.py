@@ -132,3 +132,69 @@ def test_lysine_ends_in_an_amine():
     on_nz = [i for i in range(s.n_atoms)
              if s.elements[i] == "H" and near[i] < 1.15]
     assert len(on_nz) == 2, f"NZ carries {len(on_nz)} hydrogens"
+
+
+#: AN AROMATIC RING'S HYDROGENS (`residues.AMINO_ACID_RING_BONDS`): each row
+#: a sequence, the ring's residue, and how many hydrogens each of its atoms
+#: carries in its canonical tautomer -- a neutral histidine's on NE2.
+_RING_HYDROGENS = {
+    "GWG": ("TRP", {"NE1": 1, "CD1": 1, "CE3": 1, "CZ3": 1, "CH2": 1,
+                    "CZ2": 1, "CG": 0, "CD2": 0, "CE2": 0}),
+    "GKCWK": ("TRP", {"NE1": 1, "CD1": 1, "CE3": 1, "CZ3": 1, "CH2": 1,
+                      "CZ2": 1, "CG": 0, "CD2": 0, "CE2": 0}),
+    "GHG": ("HIS", {"ND1": 0, "CD2": 1, "CE1": 1, "NE2": 1, "CG": 0}),
+    "KHK": ("HIS", {"ND1": 0, "CD2": 1, "CE1": 1, "NE2": 1, "CG": 0}),
+}
+
+
+@pytest.mark.parametrize("sequence", list(_RING_HYDROGENS))
+def test_an_aromatic_ring_gets_its_canonical_hydrogens(sequence):
+    """`engines/builders.md` § 7, `model/chemistry.md` § 2: tryptophan's
+    indole and histidine's imidazole are given their ring's bond orders
+    before their hydrogens are placed, so each ring atom carries its
+    canonical tautomer's hydrogens -- histidine neutral, on NE2.  THE SILENT
+    FAILURE: OpenBabel, unable to kekulize the ring, left Trp's NE1 none
+    and a second on CD1, CE3 or CZ2, a His in GHG or KHK neither ring
+    nitrogen protonated and CD2 two -- another molecule, the same electron
+    count, nothing said."""
+    import numpy as np
+    pytest.importorskip("PeptideBuilder")
+    residue, want = _RING_HYDROGENS[sequence]
+    s = build_peptide(sequence)
+    hydrogens = s.positions[[i for i, el in enumerate(s.elements)
+                             if el == "H"]]
+    got = {}
+    for name in want:
+        i = next(i for i in range(s.n_atoms)
+                 if s.residue_names[i] == residue and s.atom_names[i] == name)
+        got[name] = int((np.linalg.norm(hydrogens - s.positions[i], axis=1)
+                         < 1.15).sum())
+    assert got == want
+
+
+#: PEPTIDES WHOSE PHOSPHOTHREONINE SITS TWO RESIDUES BEFORE A RING -- the
+#: sequence and its atoms by its formula (each phosphate neutral, PO3H2; the
+#: kit's NH2 N-terminus and CHO C-terminus): heavy atoms and hydrogens.
+_CONTACTS = {
+    "G[TPO]G[PTR]G": 39 + 29,
+    "G[TPO]GYG": 35 + 28,
+    "G[TPO]GFG": 34 + 28,
+    "[TPO]G[PTR]": 31 + 23,
+}
+
+
+@pytest.mark.parametrize("sequence", list(_CONTACTS))
+def test_a_contact_between_two_residues_takes_no_hydrogen(sequence):
+    """`model/chemistry.md`, `engines/builders.md` § 7: two residues bond
+    only by their backbone, so a contact OpenBabel perceives as a bond
+    between them -- a phosphothreonine's phosphate oxygen 1.74 Å from a
+    ring two residues on -- is deleted before the hydrogens are placed, each
+    of its atoms given back the hydrogen it displaced: every atom its
+    formula's, both phosphates neutral.  THE SILENT FAILURE: the contact
+    taken for a bond, the phosphate and the ring each a hydrogen short -- a
+    blank charge read -1 or -2, another molecule."""
+    pytest.importorskip("PeptideBuilder")
+    from molbuilder.chemistry import formal_charge_from_phosphates
+    s = build_peptide(sequence)
+    assert s.n_atoms == _CONTACTS[sequence]
+    assert formal_charge_from_phosphates(s) == 0

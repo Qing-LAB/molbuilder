@@ -136,8 +136,9 @@ def _steric_clash(struct: Structure, asked: Asked) -> List[Issue]:
         f"({d:.2f} A): atoms of two residues closer than {CLASH_CONTACT_A} A, "
         f"as built on {BACKENDS.get(asked.backend, asked.backend)}."
         + danger
-        + "Minimize it with a force field before a geometry optimization, so "
-        "the first SCF step does not start from overlapping atoms."
+        + "Minimize it with a force field before a geometry optimization "
+        "(the Minimize choice, where the backend offers it), so the first "
+        "SCF step does not start from overlapping atoms."
         + ("  Clash relief applies to an explicit duplex only."
            if asked.relax_clashes else ""),
         "build.steric_clash")]

@@ -41,6 +41,9 @@ from ._common import (first_chain,
 
 #: This backend builds a single strand only.
 DUPLEX = False
+#: It relaxes a build with its own force field when asked (``minimize``):
+#: sander, :data:`MINIMIZE_INPUT`.
+MINIMIZE = True
 #: How it is installed: its own env, AmberTools' recipe's (``ENV``, its
 #: category; `ops/installation.md`) -- never a tleap on the host's PATH
 #: (`installation.md` M6).
@@ -60,12 +63,71 @@ def is_available() -> bool:
     return get_capabilities().tool_available("tleap")
 
 
+#: THE MINIMIZATION A PERSON MAY ASK OF A BUILD (`engines/builders.md` § 5;
+#: the user, 2026-12-04: "why not offer the option?"): sander, in vacuum,
+#: with the build's own force field -- tleap's extended chain carries
+#: strained angles (an RNA's C1'-C2'-O2' at 81.6 degrees) and close
+#: hydrogens (H3'...H5' at 1.14 Å) its library places; 100 steepest-descent
+#: steps, then conjugate gradient to 500.
+MINIMIZE_INPUT = """the tleap build, minimized in vacuum with its own force field
+ &cntrl
+  imin=1, maxcyc=500, ncyc=100,
+  ntb=0, igb=0, cut=999.0, ntpr=100,
+ /
+"""
+
+
+def _step(tool: str, argv: List[str], workdir: str, timeout: int,
+          leaves: str, what: str) -> None:
+    """ONE AMBERTOOLS STEP, in the MDtools env through the one tool door
+    (`envs.run_tool`, `installation.md` M6): ``tool argv`` run in
+    ``workdir`` within ``timeout`` seconds, the file ``leaves`` it must
+    write.  Refused in words: past its time, how to run the env's own
+    program by hand; no file written, the program's own transcript (through
+    the door stdout and stderr come back as one stream)."""
+    try:
+        ran = run_tool(tool, argv, cwd=workdir, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(
+            f"{tool} did not finish within {exc.timeout:g} s -- likely hung "
+            f"or stuck on a slow filesystem.  Try a shorter sequence, or run "
+            f"the env's own {tool} by hand to diagnose "
+            f"(\"${{CONDA_PREFIX:?}}/bin/{tool}\", its env active).") from exc
+    if not os.path.isfile(leaves):
+        raise RuntimeError(f"{tool} ran but wrote no {what}.  Output was:\n"
+                           f"{ran.stdout}{ran.stderr}")
+
+
+def _minimized(workdir: str, prmtop: str, inpcrd: str) -> str:
+    """The build ``prmtop``/``inpcrd`` minimized by sander
+    (:data:`MINIMIZE_INPUT`) and written as a PDB by cpptraj, in
+    ``workdir`` (:func:`_step`); its path."""
+    min_in = os.path.join(workdir, "min.in")
+    restart = os.path.join(workdir, "min.rst7")
+    with open(min_in, "w") as fh:
+        fh.write(MINIMIZE_INPUT)
+    _step("sander", ["-O", "-i", min_in, "-o", os.path.join(workdir, "min.out"),
+                     "-p", prmtop, "-c", inpcrd, "-r", restart],
+          workdir, 600, restart, "minimized coordinates")
+    pdb = os.path.join(workdir, "min.pdb")
+    convert = os.path.join(workdir, "to_pdb.in")
+    with open(convert, "w") as fh:
+        fh.write(f"parm {prmtop}\ntrajin {restart}\ntrajout {pdb} pdb\n"
+                 f"run\n")
+    _step("cpptraj", ["-i", convert], workdir, 120, pdb,
+          "PDB of the minimized build")
+    return pdb
+
+
 def build(kind: str, sequence: str, form: str, terminal: str,
           title: Optional[str] = None, double_strand: bool = False,
-          strand2: Optional[str] = None) -> Structure:
+          strand2: Optional[str] = None,
+          minimize: bool = False) -> Structure:
     """A single strand of ``kind`` from ``sequence`` -- read by the grammar
     already -- as tleap's extended polymer: no form is shaped here, the check
-    after the build says so (:func:`built`)."""
+    after the build says so (:func:`built`).  ``minimize``: relaxed after by
+    sander with the same force field (:data:`MINIMIZE_INPUT`), read back by
+    cpptraj -- each in the MDtools env, through the one tool door."""
     leaprc      = "leaprc.DNA.OL15" if kind == "dna" else "leaprc.RNA.OL3"
     res_codes   = _residue_codes_for_sequence(sequence, kind)
     seq_block   = " ".join(res_codes)
@@ -73,46 +135,30 @@ def build(kind: str, sequence: str, form: str, terminal: str,
     with tempfile.TemporaryDirectory(prefix="molbuilder_tleap_") as workdir:
         in_path  = os.path.join(workdir, "build.in")
         pdb_path = os.path.join(workdir, "out.pdb")
+        prmtop_path = os.path.join(workdir, "build.prmtop")
+        inpcrd_path = os.path.join(workdir, "build.inpcrd")
 
         with open(in_path, "w") as fh:
             fh.write(f"""\
 source {leaprc}
 m = sequence {{ {seq_block} }}
 savepdb m {pdb_path}
-quit
-""")
+""" + (f"saveamberparm m {prmtop_path} {inpcrd_path}\n" if minimize else "")
+              + "quit\n")
 
-        try:
-            # run_tool runs the molbuilder-MDtools env's own tleap, by its
-            # path, through the one door (`builds.dispatch_into_env`) --
-            # never the host's PATH (`installation.md` M6).  Through the
-            # door stdout and stderr come back as one stream.
-            result = run_tool(
-                "tleap", ["-f", in_path], cwd=workdir, timeout=120,
-            )
-        except subprocess.TimeoutExpired as exc:
-            raise RuntimeError(
-                "tleap did not finish within 120 s -- likely hung or "
-                "stuck on a slow filesystem.  Try shorter sequence, or "
-                "run the env's own tleap by hand to diagnose "
-                "(\"${CONDA_PREFIX:?}/bin/tleap\", its env active)."
-            ) from exc
-        # tleap returns 0 even on some errors; check the actual output instead.
-        if not os.path.isfile(pdb_path):
-            # One transcript: through the env door stdout and stderr come
-            # back as one stream, so a separate "stderr" heading would always
-            # be empty and read as "tleap said nothing there".
-            raise RuntimeError(
-                "tleap ran but produced no PDB.  Output was:\n"
-                f"{result.stdout}{result.stderr}"
-            )
+        # tleap returns 0 even on some errors: the PDB it leaves is checked.
+        _step("tleap", ["-f", in_path], workdir, 120, pdb_path, "PDB")
 
+        if minimize:
+            pdb_path = _minimized(workdir, prmtop_path, inpcrd_path)
         with open(pdb_path) as fh:
             pdb_text = fh.read()
 
     struct = Structure.from_pdb(
         pdb_text,
-        title=title or f"{kind} {sequence} (tleap, extended chain)",
+        title=title or (f"{kind} {sequence} (tleap, extended chain"
+                        + (", minimized with sander" if minimize else "")
+                        + ")"),
     )
 
     # A backend returns ONE chain.  tleap emits a single chain, so this is
@@ -123,9 +169,9 @@ quit
     err = stretched_backbone_link(struct)
     if err is not None:
         raise RuntimeError(
-            f"tleap output failed its backbone check: {err}.  "
-            f"This is unexpected from tleap and probably indicates a "
-            f"force-field mismatch."
+            f"tleap{' and sander' if minimize else ''} output failed its "
+            f"backbone check: {err}.  This is unexpected and probably "
+            f"indicates a force-field mismatch."
         )
 
     # tleap copies hydrogen positions verbatim from the residue

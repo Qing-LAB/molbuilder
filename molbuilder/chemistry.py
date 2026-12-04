@@ -1307,10 +1307,10 @@ def protonate_phosphate_oxygens(struct: Structure) -> Tuple[Structure, int]:
 #  OpenBabel `OBMol.AddHydrogens()` (preferred):                        #
 #    - Geometric H placement directly from each parent's hybridization  #
 #      and existing neighbours.  No "give up" failure mode.             #
-#    - The 20 amino acids by OpenBabel's residue templates; a           #
-#      nucleobase's bond orders set first from its chemistry            #
-#      (`residues.NUCLEOBASE_BONDS`): perceived from a 3DNA skeleton's  #
-#      geometry, every cytosine came out imino (measured 2026-10-31).   #
+#    - The amino acids by OpenBabel's residue templates; a ring's       #
+#      bond orders set first from its chemistry (`residues.ring_bonds`: #
+#      a nucleobase's -- perceived from a 3DNA skeleton every cytosine  #
+#      came out imino, 2026-10-31 -- tryptophan's and histidine's).    #
 #    - Doesn't reorder atoms, so PDB indices are preserved.             #
 #    - Verified: X3DNA fiber heavy-skeleton -> AddHydrogens produces    #
 #      the canonical 5 O-H + 37 C-H + 8 N-H breakdown for ATGC,         #
@@ -1415,8 +1415,9 @@ def _protonate_openbabel(struct: Structure, ob) -> Structure:
     """Geometric H placement via OBMol.AddHydrogens().
 
     OpenBabel's path: PDB -> OBMol (bond orders perceived from the
-    geometry, a nucleobase's then set from its chemistry,
-    :func:`_nucleobase_bond_orders`) -> AddHydrogens (geometric placement
+    geometry; every bond between two residues but the backbone's dropped,
+    :func:`_contacts_between_residues`; then a ring's set from its
+    chemistry, :func:`_ring_bond_orders`) -> AddHydrogens (geometric placement
     using sp3/sp2/sp vectors and existing neighbours) -> PDB.  Round-trip preserves
     atom order; placement is robust on ambiguous-valence amines that
     bite RDKit's PDB-then-AddHs path.
@@ -1425,7 +1426,24 @@ def _protonate_openbabel(struct: Structure, ob) -> Structure:
     obconv.SetInAndOutFormats("pdb", "pdb")
     mol = ob.OBMol()
     obconv.ReadString(mol, struct.to_pdb())
-    _nucleobase_bond_orders(mol, ob)
+    # TWO RESIDUES BOND ONLY BY THEIR BACKBONE: each contact OpenBabel took
+    # for a bond (:func:`_contacts_between_residues`) dropped, each of its
+    # atoms given back the hydrogens it took the place of -- its order, one
+    # for a single bond -- and no other count re-derived (an aromatic carbon
+    # keeps its one); kept, it takes the place of the hydrogens there
+    # (AAAA,TTTG built 3 short; G[TPO]GYG 4).  The atoms stay where the
+    # build put them.
+    for bond in _contacts_between_residues(mol, ob, struct):
+        for atom in (bond.GetBeginAtom(), bond.GetEndAtom()):
+            atom.SetImplicitHCount(atom.GetImplicitHCount()
+                                   + bond.GetBondOrder())
+        mol.DeleteBond(bond)
+    # A deleted bond clears OpenBabel's "chains perceived" mark, and the next
+    # residue asked would perceive them anew -- renaming every residue by its
+    # own template (DA -> A) and renumbering the second strand.  The residues
+    # are the file's, read as written.
+    mol.SetChainsPerceived()
+    _ring_bond_orders(mol, ob)
     mol.AddHydrogens()
     out = obconv.WriteString(mol)
     return _drop_overlapping_hydrogens(
@@ -1433,52 +1451,59 @@ def _protonate_openbabel(struct: Structure, ob) -> Structure:
     )
 
 
-def _nucleobase_bond_orders(mol, ob) -> None:
-    """Each nucleobase's bond orders from its chemistry
-    (`residues.NUCLEOBASE_BONDS`), set on an OpenBabel molecule read from a
-    PDB, and its atoms' implicit hydrogens counted again from them -- so
-    ``AddHydrogens`` places the canonical tautomer's.  OpenBabel perceives
-    the orders from the geometry, which a heavy-atom skeleton does not fix
-    (the table's note); no other residue's bonds are touched, but a bond
-    OpenBabel perceives from a base's atom to another residue is deleted."""
-    from .residues import NUCLEOBASE_BONDS, nucleobase
+#: A PEPTIDE BOND'S ATOMS, by name -- the one link a peptide's residues
+#: make; a nucleic acid's are :func:`backbone_links`'.
+_PEPTIDE_BOND = {"C", "N"}
 
-    def base_atom(atom) -> bool:
-        res = atom.GetResidue()
-        base = nucleobase(res.GetName()) if res is not None else None
-        return (base is not None
-                and res.GetAtomID(atom).strip() in NUCLEOBASE_BONDS[base][0])
 
-    # A BASE'S ATOMS BOND ONLY WITHIN ITS NUCLEOTIDE: a bond OpenBabel
-    # perceives from one to another residue is two bases too close -- a
-    # mismatched pair at the standard frame, its G's N1 1.17 A from its
-    # A's N1 (measured 2026-11-18) -- and, kept, it takes the place of the
-    # hydrogens there (AAAA,TTTG built 3 short, an odd electron count).
-    false = [bond for bond in ob.OBMolBondIter(mol)
-             if bond.GetBeginAtom().GetResidue() is not None
-             and bond.GetEndAtom().GetResidue() is not None
-             and (bond.GetBeginAtom().GetResidue().GetIdx()
-                  != bond.GetEndAtom().GetResidue().GetIdx())
-             and (base_atom(bond.GetBeginAtom())
-                  or base_atom(bond.GetEndAtom()))]
+def _contacts_between_residues(mol, ob, struct: Structure) -> list:
+    """TWO RESIDUES BOND ONLY BY THEIR BACKBONE (`model/chemistry.md` § 2):
+    the bonds OpenBabel perceives, on ``mol`` read from ``struct``'s PDB,
+    between two residues other than a peptide bond (:data:`_PEPTIDE_BOND`)
+    or a nucleic acid's linked O3'-P (:func:`backbone_links`, by atom --
+    OpenBabel numbers the PDB's atoms from 1, in order) -- contacts: a
+    mismatched pair at the standard frame, its G's N1 1.17 Å from its A's N1
+    (measured 2026-11-18); a phosphothreonine's phosphate oxygen 1.74 Å from
+    a ring two residues on (measured 2026-12-04).  The one rule the
+    hydrogens' placement (:func:`_protonate_openbabel`) and clash relief
+    (:func:`relieve_clashes`) drop them by."""
+    linked = {frozenset((link.p + 1, link.o3 + 1))
+              for link in backbone_links(struct).values() if link.linked}
+    found = []
+    for bond in ob.OBMolBondIter(mol):
+        a, b = bond.GetBeginAtom(), bond.GetEndAtom()
+        ra, rb = a.GetResidue(), b.GetResidue()
+        if ra is None or rb is None or ra.GetIdx() == rb.GetIdx():
+            continue
+        names = {ra.GetAtomID(a).strip(), rb.GetAtomID(b).strip()}
+        if names == _PEPTIDE_BOND or frozenset(
+                (a.GetIdx(), b.GetIdx())) in linked:
+            continue
+        found.append(bond)
+    return found
+
+
+def _ring_bond_orders(mol, ob) -> None:
+    """Each ring's bond orders from its chemistry -- a nucleobase's
+    (`residues.NUCLEOBASE_BONDS`) and an aromatic amino acid's
+    (`residues.AMINO_ACID_RING_BONDS`), by `residues.ring_bonds` -- set on
+    an OpenBabel molecule read from a PDB, and its atoms' implicit hydrogens
+    counted again from them, so ``AddHydrogens`` places the canonical
+    tautomer's.  OpenBabel perceives the orders from the geometry, which a
+    heavy-atom skeleton does not fix (the tables' notes); no other bond is
+    touched."""
+    from .residues import ring_bonds
+
     touched = set()
-    for bond in false:
-        touched.update((bond.GetBeginAtomIdx(), bond.GetEndAtomIdx()))
-        mol.DeleteBond(bond)
-    # A deleted bond clears OpenBabel's "chains perceived" mark, and the next
-    # residue asked would perceive them anew -- renaming every residue by its
-    # own template (DA -> A) and renumbering the second strand.  The residues
-    # are the file's, read as written.
-    mol.SetChainsPerceived()
     for bond in ob.OBMolBondIter(mol):
         a, b = bond.GetBeginAtom(), bond.GetEndAtom()
         res, other = a.GetResidue(), b.GetResidue()
         if res is None or other is None or res.GetIdx() != other.GetIdx():
             continue
-        base = nucleobase(res.GetName())
-        if base is None:
+        ring = ring_bonds(res.GetName())
+        if ring is None:
             continue
-        atoms, doubles = NUCLEOBASE_BONDS[base]
+        atoms, doubles = ring
         pair = (res.GetAtomID(a).strip(), res.GetAtomID(b).strip())
         if pair[0] not in atoms or pair[1] not in atoms:
             continue
@@ -1667,25 +1692,27 @@ class BackboneLink:
 
 
 def backbone_links(struct: Structure) -> "dict":
-    """Each nucleotide's link to the one before it in its chain, ``(chain,
-    r) -> BackboneLink``, for every NUCLEOTIDE residue *r*
-    (`residues.nucleobase`) holding a P whose chain holds a nucleotide
-    *r* - 1 with an O3'.  The one rule every reader of the backbone asks --
-    the check of a polymer's orientation (`validation.geometry`), the self-
-    check 3DNA's and AmberTools' builds run (`builders.backends._common`),
-    clash relief's bond clean-up (:func:`relieve_clashes`) -- reading
-    ``linked`` or ``stretched``, never comparing a distance of its own; a
-    phosphoserine's or any other residue's P is no backbone."""
+    """Each phosphorus's link to the nucleotide before it in its chain,
+    ``(chain, r) -> BackboneLink``, for every residue *r* holding a P whose
+    chain holds a NUCLEOTIDE *r* - 1 (`residues.nucleobase`) with an O3' --
+    a nucleotide's own P, or a 3'-phosphate cap's, the residue RDKit writes
+    after the last nucleotide.  The one rule every reader of the backbone
+    asks -- the check of a polymer's orientation (`validation.geometry`),
+    the self-check 3DNA's and AmberTools' builds run
+    (`builders.backends._common`), the bonds kept between residues when the
+    hydrogens are placed and in clash relief
+    (:func:`_contacts_between_residues`) -- reading ``linked`` or ``stretched``, never
+    comparing a distance of its own; a phosphoserine's P follows no
+    nucleotide's O3', and is no backbone."""
     from .residues import nucleobase
     p_at: dict = {}
     o3_at: dict = {}
     for i in range(struct.n_atoms):
-        if nucleobase(struct.residue_names[i]) is None:
-            continue
         where = (struct.chain_ids[i], struct.residue_ids[i])
         if struct.atom_names[i] == "P":
             p_at[where] = i
-        elif struct.atom_names[i] in _O3_NAMES:
+        elif (struct.atom_names[i] in _O3_NAMES
+              and nucleobase(struct.residue_names[i]) is not None):
             o3_at[where] = i
     return {(c, r): BackboneLink(
                 p_at[c, r], o3_at[c, r - 1],
@@ -1733,24 +1760,10 @@ def relieve_clashes(struct: Structure, steps: int = 1000) -> Structure:
     mol = ob.OBMol()
     conv.ReadString(mol, struct.to_pdb())
 
-    def _res_key(atom):
-        r = atom.GetResidue()
-        return (r.GetChain(), r.GetNum()) if r else None
-
-    # Drop perceived inter-residue bonds except the O3'-P backbone links --
-    # the links THE ONE RULE names (:func:`backbone_links`), by atom; the
-    # mis-perceived clash "bond" is what pins overlapping atoms together.
-    # OpenBabel numbers the atoms of the PDB it read from 1, in its order.
-    linked = {frozenset((link.p, link.o3))
-              for link in backbone_links(struct).values() if link.linked}
-    doomed = []
-    for bond in ob.OBMolBondIter(mol):
-        a1, a2 = bond.GetBeginAtom(), bond.GetEndAtom()
-        if (_res_key(a1) != _res_key(a2)
-                and frozenset((a1.GetIdx() - 1, a2.GetIdx() - 1))
-                not in linked):
-            doomed.append(bond)
-    for bond in doomed:
+    # The mis-perceived clash "bond" is what pins overlapping atoms
+    # together: every contact between two residues dropped, the backbone
+    # kept (:func:`_contacts_between_residues`).
+    for bond in _contacts_between_residues(mol, ob, struct):
         mol.DeleteBond(bond)
 
     ff = ob.OBForceField.FindForceField("UFF")

@@ -144,3 +144,21 @@ def test_every_page_hands_its_scripts_the_typed_command(web):
                           r.get_data(as_text=True))
         assert found, path
         assert html.unescape(found.group(1)) == TYPED, (path, found.group(1))
+
+
+@pytest.mark.parametrize("kind", ["dna", "rna"])
+def test_a_nucleic_panel_offers_minimize_by_the_backends_that_do(web, kind):
+    """`web/tabs.md` § 2, `engines/builders.md` § 4: the DNA and RNA panels
+    offer the Minimize box (``<kind>-minimize``, the id the panel's wiring
+    reads), its hover naming the backends that offer it in the menu's
+    words, from their declarations (`backends.minimizing_backends`).  THE
+    SILENT FAILURE: the box missing, or under an id the click never reads."""
+    from molbuilder.builders.backends import BACKENDS, minimizing_backends
+    html = web.get("/molbuilder").get_data(as_text=True)
+    box = re.search(r'<label[^>]*title="([^"]*)"[^>]*>\s*<span>Minimize</span>'
+                    r'\s*<input id="' + kind + r'-minimize" type="checkbox">',
+                    html)
+    assert box, kind
+    offered = ", ".join(BACKENDS[name] for name in minimizing_backends())
+    assert f"offered by {offered}" in box.group(1)
+

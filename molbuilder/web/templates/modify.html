@@ -13,9 +13,11 @@
 <body data-sidebars="projects">
 
 {#- A NUCLEIC PANEL'S MENUS, one shape for DNA and RNA: the forms the kind is
-    built in, in their words, its default chosen, and the backends in auto's
-    order with theirs -- the builders' registry, rendered by the server
-    (`builders.backends.KIND_FORMS`, `FORMS`, `BACKENDS`). -#}
+    built in, in their words, its default chosen, the backends in auto's
+    order with theirs, and the Minimize choice naming the backends that offer
+    it -- the builders' registry, rendered by the server
+    (`builders.backends.KIND_FORMS`, `FORMS`, `BACKENDS`,
+    `minimizing_backends`). -#}
 {%- macro nucleic_menus(kind) %}
         <label class="modify-source-row">
           <span>Form</span>
@@ -35,6 +37,11 @@
             <option value="{{ name }}">{{ words }}</option>
             {%- endfor %}
           </select>
+        </label>
+        <label class="modify-source-row"
+               title="Relax the build with its backend's own force field -- offered by {{ minimizers | join(', ') }}.  Unchecked, the chain is as the backend builds it.">
+          <span>Minimize</span>
+          <input id="{{ kind }}-minimize" type="checkbox">
         </label>
 {%- endmacro %}
 

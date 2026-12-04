@@ -273,7 +273,7 @@ request, and there the many threads cost: on the same machine running jobs
 (load 25 of 40), one 450-row eigensolve took 0.1 s on one thread and 10.7 s on
 forty, each thread waiting for a core. Only the server is capped, with the helper
 programs it starts while serving a page (`git` for a checkpoint, `nvidia-smi`,
-the scheduler's queries, the nucleic-acid builders' `tleap` and `fiber`); the
+the scheduler's queries, the nucleic-acid builders' `tleap`, `sander`, `cpptraj` and `fiber`); the
 notebook the supervisor starts keeps the environment it was given, a job keeps
 the one it was launched with, and the server launches no computation of its
 own. Run unsupervised (`--no-supervise`, under another process manager), set it

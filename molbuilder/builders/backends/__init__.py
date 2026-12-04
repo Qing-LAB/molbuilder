@@ -4,13 +4,15 @@ A backend is a module ``_<name>.py`` named in :data:`BACKENDS` with the
 words a person picks it by, in auto's order, and declaring:
 
   * ``build(kind, sequence, form, terminal, title, double_strand, strand2)``
-    -- the :class:`~molbuilder.structure.Structure` it builds;
+    -- the :class:`~molbuilder.structure.Structure` it builds, and
+    ``minimize`` where it declares ``MINIMIZE``;
   * ``is_available()`` -- whether it runs here, by its own detection
     (asked by the registry before any build: a backend checks nothing of
     its own absence), and, optionally, ``unavailable()`` -- why not, in
     more words than its ``INSTALL``;
   * ``built(kind, form, terminal)`` -- what it builds of an ask (:class:`Built`);
-  * ``DUPLEX`` -- whether it builds a duplex; ``INSTALL`` -- how it is
+  * ``DUPLEX`` -- whether it builds a duplex; ``MINIMIZE`` -- whether it
+    relaxes a build with its own force field when asked; ``INSTALL`` -- how it is
     installed, in words; ``ENV`` -- the env that holds it (a recipe's
     category, ``"host"`` the host env's), whose command
     :func:`install_command` spells, or ``None`` for a program no env holds.
@@ -24,7 +26,7 @@ enforce the tetrahedral phosphate-bridge geometry.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 from ...chemistry import BackendUnavailable, BuildRefused
 
@@ -46,7 +48,8 @@ DEFAULT_TERMINAL = "OH"
 #: form, terminal or backend before any backend runs (:func:`check_ask`);
 #: every surface's choices -- the command line's, the Molbuilder tab's menus
 #: -- read them, and each backend's own table covers them.  What a backend
-#: builds of them is its own to say (its module's ``built``, ``DUPLEX``).
+#: builds of them is its own to say (its module's ``built``, ``DUPLEX``,
+#: ``MINIMIZE``).
 FORMS = {"B": "right-handed",
          "A": "right-handed, wide",
          "Z": "left-handed"}
@@ -155,6 +158,14 @@ def duplex_backend(backend: Optional[str]) -> str:
         missing=able[0])
 
 
+def minimizing_backends() -> List[str]:
+    """The backends that relax a build with their own force field when
+    asked (their module's ``MINIMIZE``), in auto's order -- what the build
+    door refuses ``minimize`` by and the page's choice says."""
+    mods = _modules()
+    return [name for name in BACKENDS if mods[name].MINIMIZE]
+
+
 def resolved_backend(backend: str) -> Optional[str]:
     """The backend a build with ``backend`` runs: ``auto`` resolved by
     :func:`auto_backend_name` -- ``None`` when none is installed -- any
@@ -201,7 +212,8 @@ def dispatch(kind: str, sequence: str, *,
              terminal: Optional[str] = None,
              title=None,
              double_strand: bool = False,
-             strand2: "str | None" = None):
+             strand2: "str | None" = None,
+             minimize: bool = False):
     """Build a nucleic acid on ``backend`` -- one of :data:`BACKENDS`, or
     ``auto``, the first installed -- the ask checked already
     (:func:`check_ask`, and :func:`duplex_backend` for a duplex:
@@ -212,25 +224,45 @@ def dispatch(kind: str, sequence: str, *,
     cannot run here is :class:`BackendUnavailable`, by its module's own
     detection (``is_available``) before it builds, said in its own words
     (:func:`unavailable_words`) -- ``auto`` with none installed, each
-    backend's."""
+    backend's.  ``minimize`` -- the person's choice (the user, 2026-12-04:
+    "why not offer the option?") -- relaxes the build with its backend's own
+    force field, so it is asked of a backend declaring ``MINIMIZE``
+    (:func:`minimizing_backends`) and refused on another, saying which
+    offer it -- or, for a duplex none of them builds, to leave it off."""
     chosen = resolved_backend(backend)
     mods = _modules()
     if chosen is None:
         raise BackendUnavailable(
             "No nucleic-acid backend is installed; any of these builds one.\n"
             + "\n".join(unavailable_words(name) for name in BACKENDS))
+    if minimize and not mods[chosen].MINIMIZE:
+        able = minimizing_backends()
+        names = ", ".join(BACKENDS[name] for name in able)
+        if (double_strand or strand2) and not any(
+                mods[name].DUPLEX for name in able):
+            raise BuildRefused(
+                f"Minimize relaxes a build with its backend's own force "
+                f"field, which {names} offers; a duplex is built by "
+                f"{BACKENDS[chosen]}, which offers none -- leave Minimize "
+                f"off.")
+        raise BuildRefused(
+            f"Minimize relaxes a build with its backend's own force field, "
+            f"which {names} offers; this build is on {BACKENDS[chosen]} -- "
+            f"choose {names}, or leave Minimize off.")
     if not mods[chosen].is_available():
         raise BackendUnavailable(unavailable_words(chosen), missing=chosen)
     return mods[chosen].build(
         kind, sequence, form or DEFAULT_FORM[kind],
         terminal or DEFAULT_TERMINAL, title,
-        double_strand=double_strand, strand2=strand2)
+        double_strand=double_strand, strand2=strand2,
+        **({"minimize": True} if minimize else {}))
 
 
 __all__ = [
     "BACKENDS", "DEFAULT_FORM", "DEFAULT_TERMINAL", "FORMS", "KIND_FORMS",
     "TERMINALS",
     "Built", "auto_backend_name", "available_backends", "built",
-    "check_ask", "dispatch", "duplex_backend", "resolved_backend",
+    "check_ask", "dispatch", "duplex_backend", "minimizing_backends",
+    "resolved_backend",
     "unavailable_words",
 ]
