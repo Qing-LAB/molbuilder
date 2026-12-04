@@ -428,7 +428,7 @@ def test_a_calculation_composed_before_2_10_0_is_refused_by_name_at_every_door(
             said = body["error"]
     for words in ("'molbuilder/slot-provenance@1'",
                   "a transport calculation composed before 2.10.0",
-                  "reads molbuilder/slot-provenance@2 alone",
+                  "reads molbuilder/slot-provenance@2 --",
                   "describe a new transport calculation of the same junction "
                   "and run it"):
         assert words in " ".join(said.split()), (words, said)

@@ -567,7 +567,7 @@ class TestSpeciesLabel:
 
 
 # --------------------------------------------------------------------- #
-#  The vibration's bond rule (`model/chemistry.md` § 4)                 #
+#  The bond rule (`model/chemistry.md` § 4)                             #
 # --------------------------------------------------------------------- #
 
 #: THE BOND RULE'S MEASURED CASES, as the contract states them (the user,
@@ -579,6 +579,8 @@ _BONDS = {
     "Au–S": ("Au", "S", 2.89, None),
     "Au–Au": ("Au", "Au", 3.26, (2.88, True)),        # the bulk's; 1.0 loses it
     "H–H on one carbon": ("H", "H", 0.74, (1.78, False)),
+    "S–H, a cysteine's": ("S", "H", 1.63, (1.34, True)),
+    "S–S, a disulfide's": ("S", "S", 2.52, (2.05, True)),
 }
 
 
@@ -637,3 +639,105 @@ def test_a_large_cells_bonds_are_found_in_tens_of_megabytes():
         tracemalloc.stop()
     assert len(bonds) == len(grid) * 6 // 2
     assert peak < 100e6, f"{peak / 1e6:.0f} MB"
+
+
+#: THE CHARGE RULES READ BONDS BY THE ONE RULE (`model/chemistry.md` § 1,
+#: § 4; the user, 2026-12-04: "One rule: radii × 1.2"): each row a
+#: structure -- its elements and Å positions -- and what the rule makes
+#: true of its partial charges ``q`` or its dipole ``d`` (Debye).
+_WATER = [[0.0, 0.0, 0.0], [0.7572, 0.5865, 0.0], [-0.7572, 0.5865, 0.0]]
+_BENZENE_C = [[1.39 * np.cos(np.pi * k / 3), 1.39 * np.sin(np.pi * k / 3),
+               0.0] for k in range(6)]
+_BENZENE_H = [[2.47 * np.cos(np.pi * k / 3), 2.47 * np.sin(np.pi * k / 3),
+               0.0] for k in range(6)]
+def _PAULING(delta_en):
+    """Pauling's ionic fraction of a bond whose electronegativities differ by
+    ``delta_en`` (`model/chemistry.md` § 4, the partial charges)."""
+    return 1.0 - np.exp(-0.25 * delta_en ** 2)
+
+
+def _dipole_of(elements, positions):
+    """The dipole estimate of plain elements at ``positions`` -- what a
+    labelled copy of the same molecule is held to."""
+    from molbuilder.chemistry import estimate_dipole_moment_debye
+    return estimate_dipole_moment_debye(
+        Structure(elements=elements, positions=np.array(positions)))
+
+
+_CHARGE_RULE_CASES = {
+    "a water written with labels has the water's dipole": (
+        ["O1", "H1", "H2"], _WATER,
+        lambda q, d: d == pytest.approx(_dipole_of(["O", "H", "H"], _WATER),
+                                        abs=1e-9) and d > 1.0),
+    "a thiol's S-H, 1.34 Å, is a bond: its hydrogen more positive than the "
+    "methyl's": (
+        ["C", "S", "H", "H", "H", "H"],
+        [[0.0, 0.0, 0.0], [1.82, 0.0, 0.0], [-0.36, 1.03, 0.0],
+         [-0.36, -0.51, 0.89], [-0.36, -0.51, -0.89], [2.27, 1.27, 0.0]],
+        lambda q, d: q[5] > max(q[2:5])),
+    "a sodium over a benzene ring moves one C-Na bond's worth": (
+        ["C"] * 6 + ["H"] * 6 + ["Na"], _BENZENE_C + _BENZENE_H
+        + [[0.0, 0.0, 2.4]],
+        lambda q, d: q[12] == pytest.approx(_PAULING(2.55 - 0.93), abs=1e-9)),
+    "a lithium fluoride keeps its bond's 0.5 e": (
+        ["Li", "F"], [[0.0, 0.0, 0.0], [1.56, 0.0, 0.0]],
+        lambda q, d: q[0] == pytest.approx(0.5, abs=1e-12)),
+}
+
+
+@pytest.mark.parametrize("case", list(_CHARGE_RULE_CASES))
+def test_the_charge_rules_read_bonds_by_the_one_rule(case):
+    """`model/chemistry.md` § 1, § 4 (the user, 2026-12-04: the charge rules
+    ask the bond rule, covalent radii x 1.2): a water written with labels --
+    ``O1``, ``H1``, ``H2`` -- has the water's dipole, each atom's
+    electronegativity read by its element; a thiol's S-H, 1.34 Å, is a bond,
+    so its hydrogen is more positive than the methyl's (sulphur pulls harder
+    than carbon); a metal's bonds share one bond's worth (the user,
+    2026-12-04: "Share one bond's worth") -- a sodium over a benzene ring,
+    bonded to every carbon by the rule, carries one C-Na bond's Pauling
+    fraction (electronegativities 2.55 and 0.93), a lithium fluoride its
+    one bond's capped 0.5 e.  THE SILENT FAILURES: a labelled polar
+    molecule reading 0 D, the dipole warning silent; a cysteine's S-H left
+    out of every charge rule, beyond a fixed 1.30 Å; a sodium given three
+    electrons and a 33 D dipole; an ionic molecule's bond moving nothing,
+    its warning silent."""
+    from molbuilder.chemistry import (estimate_dipole_moment_debye,
+                                      estimate_partial_charges)
+    elements, positions, holds = _CHARGE_RULE_CASES[case]
+    s = Structure(elements=elements, positions=np.array(positions))
+    assert holds(estimate_partial_charges(s), estimate_dipole_moment_debye(s))
+
+
+def test_a_coordinate_no_number_bonds_nothing():
+    """`model/chemistry.md` § 4: an atom at no finite place -- a NaN a file
+    holds -- bonds nothing, and the rule answers for the rest, as comparing
+    every pair would.  THE SILENT FAILURE: a structure's every check
+    stopped by the neighbour search's own error."""
+    from molbuilder.chemistry import bonds_of
+    positions = np.array([[0.0, 0.0, 0.0], [1.41, 0.0, 0.0],
+                          [np.nan, 0.0, 0.0]])
+    assert [b[:2] for b in bonds_of(("C", "O", "H"), positions)] == [(0, 1)]
+
+
+def test_a_large_molecules_bonds_are_found_in_a_few_megabytes():
+    """`model/chemistry.md` § 4: where no axis repeats, the bonds are found
+    by a neighbour search, so a large structure every calculation is
+    checked from -- a protein, a strand of DNA -- pays for its bonds alone.
+    A 400-residue polyalanine the peptide builder makes, 4002 atoms, a
+    chain with no ring: 4001 bonds, in order, in a few MB.  THE SILENT FAILURE: every
+    pair of its atoms held at once, a gigabyte, for a rule every charge
+    check asks."""
+    pytest.importorskip("PeptideBuilder")
+    import tracemalloc
+    from molbuilder.builders import build
+    from molbuilder.chemistry import bonds_of
+    s = build("peptide", "A" * 400).structure
+    tracemalloc.start()
+    try:
+        bonds = bonds_of(s.elements, s.positions)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert len(bonds) == s.n_atoms - 1
+    assert [b[:2] for b in bonds] == sorted(b[:2] for b in bonds)
+    assert peak < 50e6, f"{peak / 1e6:.0f} MB"

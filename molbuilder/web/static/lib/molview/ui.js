@@ -2947,8 +2947,10 @@ function mountPanel(doc, card, model) {
             Vacuum:  "The empty gap left on each side of the molecule when the "
                    + "box is worked out — so the gap between the molecule and "
                    + "its periodic image is twice this. Ignored when you have "
-                   + "typed a lattice. ≥ 8 Å per side is the usual advice for "
-                   + "an isolated molecule.",
+                   + "typed a lattice. Too little lets the molecule feel its "
+                   + "own images: left blank, the box's notice says what it "
+                   + "chose; typed, the calculation's checks say when it is "
+                   + "too little.",
         };
 
         for (const [label, value, isDefault, inert] of [

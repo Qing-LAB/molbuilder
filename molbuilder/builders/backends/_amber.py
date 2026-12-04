@@ -173,39 +173,17 @@ def _fix_methylene_hydrogens(struct):
     Returns a new Structure (the input is not mutated).  If the structure
     contains no methylene groups, returns it unchanged.
     """
+    from ...chemistry import bonded_neighbours, is_atom
     elements   = list(struct.elements)
     positions  = struct.positions.copy()
     n          = len(positions)
 
-    # Build neighbour lists by simple covalent-distance bonding.  We
-    # iterate per-atom for clarity; an O(N^2) pass is fine at the scale
-    # this package targets (< 10k atoms).
-    nb_heavy: List[List[int]] = [[] for _ in range(n)]
-    nb_h:     List[List[int]] = [[] for _ in range(n)]
-    HX_CUT  = 1.30   # X-H bond cutoff (longer than 1.09 to be safe)
-    XX_CUT  = 1.95   # heavy-heavy cutoff (covers C-S, C-P, etc.)
-
-    for i in range(n):
-        ei = elements[i]
-        for j in range(i + 1, n):
-            ej = elements[j]
-            d  = float(np.linalg.norm(positions[i] - positions[j]))
-            if "H" in (ei, ej):
-                if d > HX_CUT:
-                    continue
-            else:
-                if d > XX_CUT:
-                    continue
-            # Bond accepted -- categorise neighbours.
-            if ej == "H": nb_h[i].append(j)
-            else:         nb_heavy[i].append(j)
-            if ei == "H": nb_h[j].append(i)
-            else:         nb_heavy[j].append(i)
+    # EACH ATOM'S BONDED NEIGHBOURS by the one bond rule (`chemistry`,
+    # covalent radii x 1.2), the charge rules' too.
+    nb_heavy, nb_h = bonded_neighbours(elements, positions)
 
     BOND_CH    = 1.09                     # C-H bond length, Ang
     HALF_HCH   = math.radians(109.471 / 2)  # tetrahedral half-angle
-
-    from ...chemistry import is_atom
 
     fixed = 0
     for i in range(n):

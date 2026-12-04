@@ -148,19 +148,40 @@ def test_a_calculation_composed_before_the_one_pair_version_is_refused(
         assert w not in said, (w, said)
 
 
-def test_a_composition_record_of_another_format_is_refused(tmp_path):
+#: EACH ROW: a composition record's schema, and what its refusal says --
+#: the versions' words (`execution/job-contracts.md` § 6.1).
+_PROVENANCE_REFUSED = {
+    "an older record, composed before 2.10.0, told its way on": (
+        "molbuilder/slot-provenance@1",
+        "it says 'molbuilder/slot-provenance@1', this molbuilder reads "
+        "molbuilder/slot-provenance@2 -- a transport calculation composed "
+        "before 2.10.0: describe a new transport calculation of the same "
+        "junction and run it."),
+    "a task description put where the record goes, no way on": (
+        "molbuilder/task@2",
+        "it says 'molbuilder/task@2', a file of another schema -- this "
+        "molbuilder reads molbuilder/slot-provenance@2."),
+    "a record naming no schema, no way on": (
+        None,
+        "it names no schema, this molbuilder reads "
+        "molbuilder/slot-provenance@2."),
+}
+
+
+@pytest.mark.parametrize("case", list(_PROVENANCE_REFUSED))
+def test_a_composition_record_of_another_format_is_refused(case, tmp_path):
     """`execution/job-contracts.md` § 6.1, `engines/transport.md` § 1.1: the
-    composition record reads its current format alone -- one of another, a
-    calculation composed before 2.10.0, refused by name with the way on.
-    The silent failure: an older record's absent fields read as defaults."""
+    composition record reads its current format alone, in the versions'
+    words -- its own older one, a calculation composed before 2.10.0,
+    refused with its family's way on; a file of another schema, or one
+    naming none, refused saying so, with none.  THE SILENT FAILURES: an older record's absent
+    fields read as defaults; another file told to be remade as a new
+    calculation, which would not read it either."""
     import json
     from molbuilder.runfiles import SLOT_PROVENANCE_FILE
     from molbuilder.transport.compose import read_provenance
+    schema, said = _PROVENANCE_REFUSED[case]
     (tmp_path / SLOT_PROVENANCE_FILE).write_text(json.dumps(
-        {"schema": "molbuilder/slot-provenance@1", "citation": "P/s/R"}))
-    with pytest.raises(ValueError, match=re.escape(
-            "'molbuilder/slot-provenance@1' -- a transport calculation "
-            "composed before 2.10.0 -- and this molbuilder reads "
-            "molbuilder/slot-provenance@2 alone: describe a new transport "
-            "calculation of the same junction and run it")):
+        {"citation": "P/s/R", **({"schema": schema} if schema else {})}))
+    with pytest.raises(ValueError, match=re.escape(said)):
         read_provenance(tmp_path)

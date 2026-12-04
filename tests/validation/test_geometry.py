@@ -225,12 +225,16 @@ def test_image_distance_generous_no_warn(water_structure):
 # --------------------------------------------------------------------- #
 
 
-def test_dipole_in_vacuum_polar_molecule_is_warn():
+@pytest.mark.parametrize("elements", [["F", "H"], ["F1", "H1"]],
+                         ids=["plain", "labelled"])
+def test_dipole_in_vacuum_polar_molecule_is_warn(elements):
     """An HF-shaped molecule (H + F at ~0.92 Å) has a strong dipole
-    (~1.8 D real, ~1.8 D heuristic).  In a Gamma-only vacuum cell
-    the validator should warn about image-image dipole interactions."""
+    (~1.8 D real, 2.2 D heuristic -- the 0.5 e cap).  In a Gamma-only vacuum
+    cell the validator should warn about image-image dipole interactions --
+    its atoms written with labels too, each read by its element
+    (`model/chemistry.md` § 4)."""
     s = Structure(
-        elements=["F", "H"],
+        elements=elements,
         positions=np.array([[0.0, 0.0, 0.0], [0.92, 0.0, 0.0]]),
     )
     cfg = SiestaConfig(kgrid=(1, 1, 1))

@@ -2676,9 +2676,9 @@ def _folder_frame_set(task, folder) -> Dict[str, Any]:
             pinned = (read_provenance(pathlib.Path(folder)) or {}).get(
                 "files")
         except ValueError as exc:
-            # A COMPOSITION RECORD OF ANOTHER FORMAT -- composed before
-            # 2.10.0 -- said in its reader's words; the folder still opens
-            # (`engines/transport.md` § 1.1).
+            # A COMPOSITION RECORD THAT DOES NOT READ -- an older one, another
+            # schema's, a later one's -- said in its reader's words; the
+            # folder still opens (`engines/transport.md` § 1.1).
             return {"frame_set": {"n_frames": None, "definition": None,
                                   "why": str(exc)}}
         frames["said"] = cited_pair_said(cited_at, tree, pinned)

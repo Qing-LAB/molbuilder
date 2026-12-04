@@ -407,9 +407,9 @@ restricted"*.
 ### 2a.1b What the structure implies — the detection table
 
 The charge: the phosphate rule, on any structure — one −1 per deprotonated
-backbone phosphate, 0 when there are none (`model/chemistry.md` § 1). It sees
-nothing else, and the help says so: a carboxylate or an ammonium states its
-charge.
+backbone phosphate, 0 when there are none, a phosphate oxygen a metal touches
+counting none (`model/chemistry.md` § 1; said, § 2b). It sees nothing else,
+and the help says so: a carboxylate or an ammonium states its charge.
 
 The spin, **at that charge**, and knowing whether the structure repeats:
 
@@ -518,7 +518,10 @@ warning goes. A person who disagrees types the value; a typed value is never
 replaced.
 
 **ES9 · One fact, one finding.** The parity check and the recommendation are one
-family, and at most one finding per fact is reported. Two statements are worth
+family, and at most one finding per fact is reported. The charge's advisories
+are one fact too: a quaternary ammonium a blank charge does not count, else a
+metal that lowers the phosphate count, else a peptide's charged side chains —
+one finding (`model/chemistry.md` § 1). Two statements are worth
 one: **a stated closed shell where the structure implies an open one** — *"you
 stated restricted; Fe suggests unrestricted, 2S = 2"*, the hemeC guard — and
 **unrestricted at 2S = 0 on a closed-shell structure** (a constrained singlet:
@@ -614,8 +617,8 @@ and 24 at −1, a closed shell. So parity and the open-shell recommendation are
 asked at the resolved charge (ES2, ES3), or every odd-charged closed-shell ion is
 told to go open-shell.
 
-* **The charge.** Auto-detected only for backbone phosphates (one −1 per
-  deprotonated phosphate). A peptide's charged side chains are *not* detected —
+* **The charge.** Auto-detected only from phosphate groups (one −1 per bare
+  phosphate oxygen beyond its P=O, `model/chemistry.md` § 1). A peptide's charged side chains are *not* detected —
   the run is the structure as built, at charge 0 (Asp/Glu protonated, Lys/Arg
   neutral) — and are flagged (`config.net_charge`); a SMILES or PDB ion must
   state its charge. A
@@ -623,7 +626,12 @@ told to go open-shell.
   +1 at any pH, but its molecule's net charge is that with any other charged
   group it holds (a zwitterion's carboxylate, a counter-ion), so it is not
   counted either: a finite system holding one, its charge left blank, is
-  warned, naming it (`config.net_charge`; `model/chemistry.md` § 1).
+  warned, naming it (`config.net_charge`; `model/chemistry.md` § 1). A
+  phosphate oxygen a metal touches — a counter-ion — is bonded to it by the
+  bond rule and so read as bridging, counting no charge for that oxygen:
+  where that lowers the count the phosphate rule set, a warning asks for the
+  net charge — naming the oxygen and the metal, or, beside a quaternary
+  ammonium, in that one's words (one finding, ES9).
 * **In a periodic code (SIESTA).** The cell carries a compensating background,
   and the energy an image-charge error that decays only as 1/L. SIESTA corrects
   it itself for a molecule in a cubic cell (§ 2a.4) and not otherwise; molbuilder's

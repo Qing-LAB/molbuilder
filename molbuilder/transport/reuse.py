@@ -79,8 +79,9 @@ def reused(raw, *, tree_root):
     (``tree_root`` ``None``); a folder outside the tree; one that is not a
     described calculation, in the door's words; one whose description does
     not read, in its reader's; another kind of calculation; one whose
-    composition record is of another format -- composed before 2.10.0 -- in
-    its reader's (`compose.read_provenance`, `engines/transport.md` § 1.1).
+    composition record does not read -- an older one (composed before
+    2.10.0), another schema's, a later one's -- in its reader's
+    (`compose.read_provenance`, `engines/transport.md` § 1.1).
     THE ONE DOOR every reuse opens a finished calculation through:
     `molbuilder describe --reuses`, the Transport tab's pick and its
     describe."""

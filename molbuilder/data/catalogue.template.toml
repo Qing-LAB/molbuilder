@@ -1109,7 +1109,7 @@ not_set = "the engine's own default is a neutral system -- SIESTA's NetCharge 0,
 help = """
 Net charge of the system, in units of |e|.  Sign convention: -1 = one extra electron; +1 = one missing electron.
 
-Left blank it is worked out from the phosphate groups -- one negative charge per deprotonated backbone phosphate, which is right for DNA/RNA from tleap -- and the chemistry card says what it came to and why.  For everything else (peptide, SMILES, PDB load) that comes to 0, so state the charge of a charged species: carboxylates (Asp/Glu), protonated amines (Lys/Arg/His+), sulfonates.  The spin is then worked out at this charge.
+Left blank it is the charge of the run the structure came out of, when it carries that run's record (not edited since); else it is worked out from the phosphate groups -- one negative charge per deprotonated backbone phosphate, which is right for DNA/RNA from tleap; a phosphate oxygen a metal touches counts none, and where that lowers the count a warning asks for the net charge -- and the chemistry card says what it came to and why.  Worked out, a structure with no deprotonated phosphate comes to 0, so state the charge of a charged species: carboxylates (Asp/Glu), protonated amines (Lys/Arg/His+), sulfonates, metal ions.  The spin is then worked out at this charge.
 
 Get it wrong and the run solves for the wrong number of electrons, which is a different molecule from the one you meant.
 """

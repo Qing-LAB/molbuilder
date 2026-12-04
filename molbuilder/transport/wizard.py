@@ -59,7 +59,7 @@ import numpy as np
 from ..cell import (LAYER_TOL_ANG, bulk_z_period, classify_seam,
                     detect_layers, uneven_layers)
 from ..issues import Issue
-from ..structure import Structure
+from ..structure import AXIS_KIND_PERIODIC, Structure
 from ..kmesh import TRANSPORT_AXIS
 from .sort import ELECTRODE_LABELS
 from .transiesta import _find_electrode_regions
@@ -89,7 +89,8 @@ class ElectrodeModel:
     #: `periodic, periodic`; a nanowire or chain lead is vacuum-surrounded
     #: and is `isolated, isolated` -- and `as_structure` must not assert the
     #: first about the second (user, 2026-09-23).
-    transverse_kind: Tuple[str, str] = ("periodic", "periodic")
+    transverse_kind: Tuple[str, str] = (AXIS_KIND_PERIODIC,
+                                        AXIS_KIND_PERIODIC)
     #: What was measured of this lead, each with its weight -- its period
     #: and its seam (:func:`seam_finding`): ``warn`` where the lead may not
     #: be the bulk crystal the self-energy needs, ``info`` otherwise.
@@ -168,7 +169,7 @@ class ElectrodeModel:
             title=f"bulk lead ({self.label})",
             cell=cell,
             axis_kind=(self.transverse_kind[0], self.transverse_kind[1],
-                       "periodic"))
+                       AXIS_KIND_PERIODIC))
 
 
 # --------------------------------------------------------------------- #

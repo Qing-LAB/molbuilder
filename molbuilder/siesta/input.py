@@ -1342,8 +1342,8 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
         # charged repeating cell -- a slab, a defect in a crystal -- does
         # not, and gets no formula.
         if q != 0 and v and state.finite:
-            # The floor the gate judges by, from the gate.
-            from ..validation.siesta import VACUUM_MIN_CHARGED_ANG
+            # The floor the gate judges by, from its home below the gate.
+            from ..cell import VACUUM_MIN_CHARGED_ANG
             from .makov_payne import MADELUNG_CUBIC
             out += [
                 "# Note: SIESTA adds a uniform compensating background charge",

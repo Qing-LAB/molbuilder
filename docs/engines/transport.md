@@ -714,17 +714,20 @@ in those words, launched or not, and nothing composes again over it
 (`compose.JunctionOfAnotherVersion`). **The composition record is read by its name and
 its major** (`persist.check_schema`,
 [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1): a same-major
-addition (`@2.1`) reads. **A record of another format** —
-`slot-provenance@1`, a calculation composed before 2.10.0 — is refused by name
-wherever it is read — prep, `status`, `launch` (the device rung's points ask
+addition (`@2.1`) reads. **A record that does not read** — an older one,
+`slot-provenance@1`, a calculation composed before 2.10.0, another schema's,
+or a later molbuilder's — is refused by name wherever it is read — prep, `status`, `launch` (the device rung's points ask
 it), `summarize`, the Results tab's record, its readings list and PDOS, and
 extending it (`molbuilder describe --reuses`, the Transport tab's pick:
 `reuse.reused`, the one door a reuse opens a finished calculation through);
 Task setup opens its folder, its frames saying why — in
-`compose.read_provenance`'s words: *…: 'molbuilder/slot-provenance@1' -- a
-transport calculation composed before 2.10.0 -- and this molbuilder reads
-molbuilder/slot-provenance@2 alone: describe a new transport calculation of
-the same junction and run it*; a record a later molbuilder wrote, in the
+`compose.read_provenance`'s words, the versions' (`persist.check_schema`):
+*… schema mismatch: it says 'molbuilder/slot-provenance@1', this molbuilder
+reads molbuilder/slot-provenance@2 -- a transport calculation composed before
+2.10.0: describe a new transport calculation of the same junction and run
+it.*; a file of another schema — a task description put where the record
+goes, *… it says 'molbuilder/task@2', a file of another schema -- this
+molbuilder reads molbuilder/slot-provenance@2.* — with no way on; a record a later molbuilder wrote, in the
 versions' words — *… written by a later molbuilder than this one -- this
 molbuilder reads molbuilder/slot-provenance@2 -- open it with the molbuilder
 that wrote it*. The refusal is said at the command line's and the web

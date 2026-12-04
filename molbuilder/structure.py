@@ -113,10 +113,13 @@ _CHANNEL_KINDS = ("tag", "flag", "value")
 #: boundary that touches both.
 FROZEN_LABEL = "frozen_atoms"
 
-#: A junction's transport axis's own kind (`model/structure-periodicity.md`),
-#: and what an axis off its transport direction may be -- every other kind.
+#: THE KINDS AN AXIS OF A STRUCTURE TAKES (`model/structure-periodicity.md`):
+#: repeating, standing in vacuum, and a junction's transport axis -- and
+#: what an axis off its transport direction may be, every other kind.
+AXIS_KIND_PERIODIC = "periodic"
+AXIS_KIND_ISOLATED = "isolated"
 AXIS_KIND_TRANSPORT = "transport"
-ACROSS_TRANSPORT = ("periodic", "isolated")
+ACROSS_TRANSPORT = (AXIS_KIND_PERIODIC, AXIS_KIND_ISOLATED)
 #: What an axis of a structure is.
 AXIS_KINDS = (*ACROSS_TRANSPORT, AXIS_KIND_TRANSPORT)
 
@@ -544,7 +547,8 @@ def split_species_label(label: str) -> "tuple[str, Optional[int]]":
 #:
 #: It keeps a cell well-formed; it is NOT a claim of physical adequacy.  A
 #: converged isolated-molecule run wants far more, and the validator says so
-#: (``cell.vacuum_thin``: ≥ 8 Å per side neutral, ≥ 25 Å charged).
+#: (``cell.vacuum_thin``, by ``cell.VACUUM_MIN_NEUTRAL_ANG`` per side
+#: neutral, ``cell.VACUUM_MIN_CHARGED_ANG`` charged).
 _DEFAULT_ISOLATED_VACUUM = 3.0
 
 
@@ -1159,7 +1163,8 @@ class Structure:
         keeps a derived cell three-dimensional even for a FLAT molecule (water,
         benzene — zero extent along one axis), while a converged
         isolated-molecule calculation wants far more.  The SIESTA validator
-        still asks for ≥ 8 Å per side, ≥ 25 Å charged (``cell.vacuum_thin``),
+        still asks for ``cell.VACUUM_MIN_NEUTRAL_ANG`` per side, and
+        ``cell.VACUUM_MIN_CHARGED_ANG`` charged (``cell.vacuum_thin``),
         and says so about the default too.
 
         This is a RESOLVED value, never written back: ``self.vacuum`` keeps

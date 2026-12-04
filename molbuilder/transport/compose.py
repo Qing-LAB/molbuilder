@@ -31,7 +31,8 @@ from ..cell import entering
 from ..frameset import FEWEST_FRAMES
 from ..parse.fdf import read_deck
 from ..persist import FileRefused, sha256_of
-from ..structure import (ACROSS_TRANSPORT, AXIS_KIND_TRANSPORT, SAME_PLACE_ANG,
+from ..structure import (ACROSS_TRANSPORT, AXIS_KIND_PERIODIC,
+                         AXIS_KIND_TRANSPORT, SAME_PLACE_ANG,
                          Structure, farthest_apart, frame_words)
 from ..kind_table import atom_order
 from .sort import REGION_LEFT_ELECTRODE, REGION_RIGHT_ELECTRODE, sort_by
@@ -96,6 +97,13 @@ from ..runfiles import SLOT_PROVENANCE_FILE as PROVENANCE_FILE  # noqa: E402
 #: order record, and no file of it lies beside (`model/overview.md` § 2.2a,
 #: I7).
 PROVENANCE_SCHEMA = "molbuilder/slot-provenance@2"
+#: AN OLDER TRANSPORT CALCULATION'S WAY ON (`job-contracts.md` § 6.1, the
+#: composition record's and the composed junction's rows): it is described
+#: anew -- the way both older records are told.
+_DESCRIBED_ANEW = ("describe a new transport calculation of the same "
+                   "junction and run it")
+_OLDER_PROVENANCE_WAY = ("a transport calculation composed before 2.10.0: "
+                         + _DESCRIBED_ANEW)
 
 
 def record_files(kind: str) -> Tuple[str, ...]:
@@ -556,7 +564,7 @@ def junction_axis_kind(cited: "CitedRun | CitedPair") -> Tuple[str, str, str]:
     except (DeckRecordUnreadable, PermutationError) as exc:
         raise ComposeFileUnreadable(str(exc)) from exc
     recorded = (said.engine_offset or {}).get("axis_kind")
-    return _with_transport(recorded or ("periodic",) * 3,
+    return _with_transport(recorded or (AXIS_KIND_PERIODIC,) * 3,
                            f"the cited deck {said.deck.name}"
                            if said.deck is not None else str(cited.path))
 
@@ -1034,16 +1042,18 @@ def read_provenance(base_dir, *, read=None) -> Optional[Dict]:
     check below, the transport record, and the frame count
     (`transport.rung.frames_had`).  ``read`` reads a path's text where the
     record is a prep's plan's, not yet on disk (`prepared_with.record`).
-    Read by :data:`PROVENANCE_SCHEMA`'s name and major, as every record is
-    (`persist.check_schema`, `job-contracts.md` § 6.1): a same-major
-    addition reads; an older one -- a calculation composed before 2.10.0 --
-    or another artifact is refused naming it, its way on a new calculation
-    of the same junction (the user, 2026-11-26: "Drop all as asked"); a
-    later one says a later molbuilder wrote it; one that does not read is
-    refused in its reader's words -- each a :class:`persist.SchemaMismatch`
-    or :class:`persist.RecordUnreadable`, which every door says."""
-    from ..persist import (RecordUnreadable, SchemaMismatch, check_schema,
-                           object_of, read_object, written_later)
+    Read by :data:`PROVENANCE_SCHEMA`'s name and major, as every record is,
+    in the versions' words (`persist.check_schema`, `job-contracts.md`
+    § 6.1): a same-major addition reads; an older one -- a calculation
+    composed before 2.10.0 -- is refused with its family's way on, a new
+    calculation of the same junction (the user, 2026-11-26: "Drop all as
+    asked"); a later one says a later molbuilder wrote it; a file of
+    another schema, or naming none, is refused saying so, with no way on;
+    one that does not read is refused in its reader's words -- each a
+    :class:`persist.SchemaMismatch` or :class:`persist.RecordUnreadable`,
+    which every door says."""
+    from ..persist import (RecordUnreadable, check_schema, object_of,
+                           read_object)
     path = Path(base_dir) / PROVENANCE_FILE
     try:
         if read is not None:
@@ -1057,17 +1067,8 @@ def read_provenance(base_dir, *, read=None) -> Optional[Dict]:
         return None
     except ValueError as exc:
         raise RecordUnreadable(f"{path}: {exc}") from None
-    got = str(record.get("schema") or "")
-    try:
-        check_schema(got, PROVENANCE_SCHEMA, label=str(path))
-    except SchemaMismatch:
-        if written_later(got, PROVENANCE_SCHEMA):
-            raise
-        raise SchemaMismatch(
-            f"{path}: {record.get('schema')!r} -- a transport calculation "
-            f"composed before 2.10.0 -- and this molbuilder reads "
-            f"{PROVENANCE_SCHEMA} alone: describe a new transport "
-            f"calculation of the same junction and run it") from None
+    check_schema(str(record.get("schema") or ""), PROVENANCE_SCHEMA,
+                 label=str(path), way=_OLDER_PROVENANCE_WAY)
     return record
 
 
@@ -1112,8 +1113,7 @@ def recorded_junction(base_dir) -> Optional[RecordedJunction]:
         # "Everything before 2026-11-04").
         raise JunctionOfAnotherVersion(
             f"the composed junction, {path.name}, was composed before "
-            f"{SCHEMA_SINCE}: {exc.fact}.  Describe a new transport "
-            f"calculation of the same junction and run it",
+            f"{SCHEMA_SINCE}: {exc.fact}.  {_DESCRIBED_ANEW.capitalize()}",
             later=False, fact=exc.fact) from exc
     except GeometryChangedError as exc:
         # EDITED SINCE PREP COMPOSED IT: the codec's fact, and THIS RECORD'S

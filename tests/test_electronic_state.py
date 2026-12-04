@@ -167,6 +167,200 @@ def test_a_quaternary_ammonium_is_one_charge_finding(sequence, net_charge,
         assert says in said[0], said
 
 
+#: A METAL THAT CHANGES THE PHOSPHATE RULE'S COUNT IS SAID (`model/chemistry.md`
+#: § 1): each row the diester's sodiums (Å), the oxygen given a hydrogen (a
+#: neutral phosphate's), the net charge stated, the charge a run's record
+#: carries, whether its axes repeat -- and the phosphate rule's count, the
+#: words of the one charge finding (``None``: none).
+_ON_THE_DIESTER = {
+    "on a bare oxygen, left blank": (
+        [(0.0, 3.85, 0.0)], None, None, None, False,
+        0, "atom indices 3 (O), 7 (Na): a metal touches a phosphate oxygen"),
+    "a sodium on each bare oxygen": (
+        [(0.0, 3.85, 0.0), (0.0, -2.03, 3.30)], None, None, None, False,
+        0, "2 metals touch 2 phosphate oxygens"),
+    "one sodium on both bare oxygens": (
+        [(0.0, 1.243, 2.308)], None, None, None, False,
+        0, "a metal touches 2 phosphate oxygens"),
+    "stated": (
+        [(0.0, 3.85, 0.0)], None, 0, None, False, 0, None),
+    "carried from the run it came out of": (
+        [(0.0, 3.85, 0.0)], None, None, 0, False, 0, None),
+    "in a repeating cell": (
+        [(0.0, 3.85, 0.0)], None, None, None, True,
+        0, "a metal touches a phosphate oxygen"),
+    "on an ester oxygen": (
+        [(-1.4, 0.0, -2.35)], None, None, None, False, -1, None),
+    "on a neutral phosphate's P=O": (
+        [(0.0, 3.85, 0.0)], (0.0, -1.3, 2.1), None, None, False, 0, None),
+}
+
+
+@pytest.mark.parametrize("case", list(_ON_THE_DIESTER))
+def test_a_metal_that_changes_the_phosphate_count_is_said(
+        deprotonated_diester, case):
+    """`model/chemistry.md` § 1 (the user, 2026-12-04, choosing "One rule:
+    radii × 1.2": a metal contact a bond, said, never silent, as the
+    question put it): a sodium 2.35 Å from a phosphate diester's bare oxygen
+    is bonded to it, so the phosphate rule reads that oxygen as bridging and
+    counts no charge for it -- said, naming the oxygen and the sodium, the
+    net charge asked for, a repeating cell's as a molecule's.  A charge
+    stated, or carried from the run the structure came out of, is not the
+    phosphate rule's, and hears nothing; a sodium on an ester oxygen, or on
+    a neutral phosphate's P=O, changes no count and is not said.  THE SILENT
+    FAILURE: a DNA read with its counter-ions run at a charge none of its
+    readers counted, nothing said; then a warning of a count that did not
+    move, with a cause that did not happen."""
+    import numpy as np
+    from molbuilder.chemistry import formal_charge_from_phosphates
+    from molbuilder.config.pyscf import PySCFConfig
+    from molbuilder.config.siesta import SiestaConfig
+    from molbuilder.structure import Structure
+    from molbuilder.validation import validate
+    sodiums, hydrogen, net_charge, carried, repeating, charge, said = \
+        _ON_THE_DIESTER[case]
+    d = deprotonated_diester
+    extra = ([("H", hydrogen, "HOP2")] if hydrogen else []) + [
+        ("Na", at, "NA") for at in sodiums]
+    struct = Structure(
+        elements=list(d.elements) + [e for e, _, _ in extra],
+        positions=np.vstack([d.positions] + [at for _, at, _ in extra]),
+        atom_names=list(d.atom_names) + [n for _, _, n in extra],
+        **({"cell": np.eye(3) * 14.0, "axis_kind": ("periodic",) * 3}
+           if repeating else {"vacuum": (12.0, 12.0, 12.0)}),
+        info=({"calculation": {"contract": {"net_charge": carried},
+                               "source": "relax-1"}}
+              if carried is not None else {}))
+    assert formal_charge_from_phosphates(struct) == charge
+    config = (SiestaConfig if repeating else PySCFConfig)(net_charge=net_charge)
+    words = [i.message for i in validate(struct, config,
+                                         calculation="optimization")
+             if i.where == "config.net_charge"]
+    assert len(words) == (1 if said else 0), words
+    if said:
+        assert said in words[0], words
+
+
+def test_a_long_list_of_metals_names_each_oxygen_beside_its_metal(
+        deprotonated_diester):
+    """`model/chemistry.md` § 1: seven diesters 20 Å apart, a sodium on each
+    one's bare oxygen -- the first one's on both -- their charge left blank:
+    one warning, counting seven metals and eight oxygens, and every oxygen
+    it names beside its own sodium, a long list's rest counted.  THE SILENT FAILURE: a cut list
+    naming an oxygen whose metal it left out."""
+    import re
+    import numpy as np
+    from molbuilder.config.pyscf import PySCFConfig
+    from molbuilder.structure import Structure
+    from molbuilder.validation import validate
+    d = deprotonated_diester
+    elements, positions = [], []
+    for k in range(7):
+        at = np.array([0.0, 0.0, 20.0 * k])
+        elements += list(d.elements) + ["Na"]
+        sodium = [0.0, 1.243, 2.308] if k == 0 else [0.0, 3.85, 0.0]
+        positions += list(d.positions + at) + [np.array(sodium) + at]
+    struct = Structure(elements=elements, positions=np.array(positions),
+                       vacuum=(12.0, 12.0, 12.0))
+    words = [i.message for i in validate(struct, PySCFConfig(),
+                                         calculation="optimization")
+             if i.where == "config.net_charge"]
+    assert len(words) == 1, words
+    assert "7 metals touch 8 phosphate oxygens" in words[0], words
+    named = [int(i) for i in re.findall(r"(\d+) \((?:O|Na)\)",
+                                        words[0].split(":")[0])]
+    each = len(d.elements) + 1
+    for i in named:
+        if elements[i] == "O":
+            assert (i // each) * each + each - 1 in named, (i, words)
+
+
+def _phosphoserine_oxygen(built, *, with_hydrogen: bool):
+    """The phosphoserine's phosphorus and one of its oxygens bonded to it
+    alone -- by distance, within 1.7 Å of the phosphorus and 1.7 Å of no
+    other heavy atom -- with a hydrogen within 1.1 Å, or bare of one; and
+    that hydrogen's index (``None`` when bare)."""
+    import numpy as np
+    pos = np.asarray(built.positions, dtype=float)
+    heavy = [i for i, el in enumerate(built.elements) if el != "H"]
+    p = next(i for i, el in enumerate(built.elements) if el == "P")
+    for o in heavy:
+        if built.elements[o] != "O" or np.linalg.norm(pos[o] - pos[p]) > 1.7:
+            continue
+        if any(np.linalg.norm(pos[o] - pos[k]) < 1.7 for k in heavy
+               if k not in (o, p)):
+            continue
+        h = next((k for k, el in enumerate(built.elements) if el == "H"
+                  and np.linalg.norm(pos[o] - pos[k]) < 1.1), None)
+        if (h is not None) == with_hydrogen:
+            return p, o, h
+    raise AssertionError("no such oxygen on the phosphoserine")
+
+
+def test_a_metal_on_a_phosphopeptide_asks_the_charge_with_its_side_chains():
+    """`model/chemistry.md` § 1, ES9: a sodium on the bare oxygen of a
+    phosphoserine a hydrogen short -- a phosphate the rule counts -1, the
+    sodium making it 0 -- is said, the net charge asked with whatever charge
+    the metal carries and the peptide's side chains at pH 7.4, +2: the one
+    charge finding standing in for the peptide's.  THE SILENT FAILURE: the
+    side chains' charge displaced by the metal's words."""
+    pytest.importorskip("PeptideBuilder")
+    import numpy as np
+    from molbuilder.builders import build
+    from molbuilder.config.pyscf import PySCFConfig
+    from molbuilder.structure import Structure
+    from molbuilder.validation import validate
+    built = build("peptide", "K[SEP]K").structure
+    p, o, h = _phosphoserine_oxygen(built, with_hydrogen=True)
+    keep = [i for i in range(built.n_atoms) if i != h]
+    away = built.positions[o] - built.positions[p]
+    sodium = built.positions[o] + 2.3 * away / np.linalg.norm(away)
+    struct = Structure(
+        elements=[built.elements[i] for i in keep] + ["Na"],
+        positions=np.vstack([built.positions[keep], sodium]),
+        atom_names=[built.atom_names[i] for i in keep] + ["NA"],
+        residue_ids=[built.residue_ids[i] for i in keep] + [99],
+        residue_names=[built.residue_names[i] for i in keep] + ["NA"],
+        chain_ids=[built.chain_ids[i] for i in keep] + ["B"])
+    words = [i.message for i in validate(struct, PySCFConfig(),
+                                         calculation="optimization")
+             if i.where == "config.net_charge"]
+    assert len(words) == 1, words
+    assert ("State the net charge -- the phosphates' with whatever charge "
+            "the metal carries" in words[0]), words
+    assert "its side chains with it, is +2" in words[0], words
+
+
+def test_a_metal_on_a_neutral_phosphate_leaves_the_peptide_said():
+    """`model/chemistry.md` § 1, ES9: a sodium on the P=O of the phosphoserine
+    molbuilder builds -- a neutral phosphate, its count unchanged -- leaves
+    the one charge finding the peptide's, its side chains' +2 at pH 7.4.
+    THE SILENT FAILURE: the side chains' charge displaced by a warning of a
+    count that did not move."""
+    pytest.importorskip("PeptideBuilder")
+    import numpy as np
+    from molbuilder.builders import build
+    from molbuilder.config.pyscf import PySCFConfig
+    from molbuilder.structure import Structure
+    from molbuilder.validation import validate
+    built = build("peptide", "K[SEP]K").structure
+    p, o, _ = _phosphoserine_oxygen(built, with_hydrogen=False)
+    away = built.positions[o] - built.positions[p]
+    sodium = built.positions[o] + 2.3 * away / np.linalg.norm(away)
+    struct = Structure(
+        elements=list(built.elements) + ["Na"],
+        positions=np.vstack([built.positions, sodium]),
+        atom_names=list(built.atom_names) + ["NA"],
+        residue_ids=list(built.residue_ids) + [99],
+        residue_names=list(built.residue_names) + ["NA"],
+        chain_ids=list(built.chain_ids) + ["B"])
+    words = [i.message for i in validate(struct, PySCFConfig(),
+                                         calculation="optimization")
+             if i.where == "config.net_charge"]
+    assert len(words) == 1 and "+2" in words[0] and "metal" not in words[0], \
+        words
+
+
 @pytest.mark.parametrize("engine, kind", [("siesta", "optimization"),
                                           ("pyscf", "optimization"),
                                           ("pyscf", "vibration")])

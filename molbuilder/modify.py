@@ -49,7 +49,8 @@ import numpy as np
 
 from . import cell as _cell, data_dir
 from .persist import read_object
-from .structure import FROZEN_LABEL, Structure, atom_words, copy_annotations
+from .structure import (AXIS_KIND_PERIODIC, AXIS_KIND_TRANSPORT, FROZEN_LABEL,
+                        Structure, atom_words, copy_annotations)
 
 
 # --------------------------------------------------------------------- #
@@ -714,7 +715,8 @@ def _finish_slab(struct, metal_pos, element, full):
             [slab_cell[1, 0], slab_cell[1, 1], 0.0],
             [0.0, 0.0, z_len],
         ], dtype=float)
-        elc_axis_kind = ("periodic", "periodic", "transport")
+        elc_axis_kind = (AXIS_KIND_PERIODIC, AXIS_KIND_PERIODIC,
+                         AXIS_KIND_TRANSPORT)
         # NO CORNER IS STATED: where the box sits is the engine offset's, and
         # the rule centres the atoms in it (model/structure-periodicity.md
         # § 6.0).

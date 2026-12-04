@@ -12,7 +12,6 @@ the build its own way.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from importlib import import_module
 from typing import Any, Dict, List, Optional, Tuple
 
 #: What a nucleic-acid builder takes beside its sequence.
@@ -68,6 +67,7 @@ def build(kind: str, text: str, *, title: Optional[str] = None,
     (:class:`chemistry.BuildRefused`), naming it; what the input holds is
     the builder's own to read and refuse, an empty one included."""
     from ..chemistry import BackendUnavailable, BuildRefused
+    from ..runpoints import part
     from ..validation.builders import Asked, check_built
     from .backends import (DEFAULT_FORM, DEFAULT_TERMINAL, resolved_backend,
                            with_install)
@@ -82,8 +82,9 @@ def build(kind: str, text: str, *, title: Optional[str] = None,
             f"{', '.join(gen.asks) or 'nothing beside its text'}, not "
             f"{', '.join(stray)}")
     asked = {k: v for k, v in asked.items() if v is not None}
-    module, name = gen.builder.split(":")
-    builder = getattr(import_module(module), name)
+    # THE BUILDER ITS ROW NAMES, ``module:NAME``, by the one reading of
+    # the form (`runpoints.part`).
+    builder = part(gen.builder)
     used: Optional[str] = None
     if gen.nucleic:
         used = resolved_backend(asked.get("backend", "auto"))

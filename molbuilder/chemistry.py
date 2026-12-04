@@ -330,7 +330,10 @@ CLOSED_D10_METALS = frozenset({
 #: atoms an organic molecule's hydrogens are counted against.  The H/heavy
 #: note's reference range is organic molecules', so a metal's atoms -- a gold
 #: lead, a junction's electrodes -- are no part of its count
-#: (`science/overview.md` § 4; 2026-10-13, a lead read 0/75).
+#: (`science/overview.md` § 4; 2026-10-13, a lead read 0/75).  What a metal
+#: is, too, wherever a rule asks: an element outside this set -- the metal a
+#: phosphate oxygen touches (:func:`phosphate_oxygens_on_a_metal`) and the
+#: partial charges' metal bonds (:func:`estimate_partial_charges`).
 NONMETALS = frozenset({
     "H", "He", "B", "C", "N", "O", "F", "Ne", "Si", "P", "S", "Cl", "Ar",
     "Ge", "As", "Se", "Br", "Kr", "Sb", "Te", "I", "Xe", "At", "Rn",
@@ -879,32 +882,24 @@ def expected_pH7_peptide_charge(struct: Structure) -> Optional[int]:
     return charge
 
 
-# Bond cutoffs used for proximity-based adjacency.  Wide enough to
-# catch slightly-distorted bonds, narrow enough not to misclassify
-# 1,3 contacts as bonds.
-_HX_CUT = 1.30   # X-H bond cutoff
-_XX_CUT = 1.95   # heavy-heavy bond cutoff
-
-
-def _adjacency(elements: List[str], positions: np.ndarray
-               ) -> Tuple[List[List[int]], List[List[int]]]:
-    """Return per-atom heavy-neighbour and H-neighbour lists."""
+def bonded_neighbours(elements: List[str], positions: np.ndarray
+                      ) -> Tuple[List[List[int]], List[List[int]]]:
+    """EACH ATOM'S BONDED NEIGHBOURS, heavy and hydrogen apart -- the one
+    bond rule (:func:`bonds_of`, covalent radii x 1.2; the user,
+    2026-12-04: "One rule: radii × 1.2"), each atom read by its element
+    (:func:`is_atom`), so ``O1`` is an oxygen.  The neighbours the phosphate
+    rule, its metal reading and the quaternary ammoniums
+    (`model/chemistry.md` § 1), the phosphate protonation (§ 2) and the
+    AMBER builder's methylene fix (`engines/builders.md` § 5) ask; the
+    partial charges walk :func:`bonds_of` itself."""
     n = len(elements)
     nb_heavy: List[List[int]] = [[] for _ in range(n)]
     nb_h:     List[List[int]] = [[] for _ in range(n)]
-    for i in range(n):
-        ei = elements[i]
-        for j in range(i + 1, n):
-            ej = elements[j]
-            d = float(np.linalg.norm(positions[i] - positions[j]))
-            hi, hj = is_atom(ei, "H"), is_atom(ej, "H")
-            cutoff = _HX_CUT if (hi or hj) else _XX_CUT
-            if d > cutoff:
-                continue
-            if hj: nb_h[i].append(j)
-            else:  nb_heavy[i].append(j)
-            if hi: nb_h[j].append(i)
-            else:  nb_heavy[j].append(i)
+    hydrogen = [is_atom(el, "H") for el in elements]
+    for bond in bonds_of(elements, positions):
+        i, j = bond.a, bond.b
+        (nb_h if hydrogen[j] else nb_heavy)[i].append(j)
+        (nb_h if hydrogen[i] else nb_heavy)[j].append(i)
     return nb_heavy, nb_h
 
 
@@ -919,30 +914,33 @@ def formal_charge_from_phosphates(struct: Structure) -> int:
         Missing Hs there each contribute -1 to the molecular charge:
             charge_contribution_per_P = -max(0, n_nb - 1 - n_h)
 
-    Returns the sum across all P atoms.  Returns 0 for structures with
-    no phosphates.
+    Returns the sum across all P atoms (:func:`_phosphorus_charge`).
+    Returns 0 for structures with no phosphates.
     """
     elements  = struct.elements
     positions = np.asarray(struct.positions, dtype=float)
-    nb_heavy, nb_h = _adjacency(elements, positions)
+    nb_heavy, nb_h = bonded_neighbours(elements, positions)
+    return sum(_phosphorus_charge(elements, nb_heavy, nb_h, i)
+               for i, el in enumerate(elements) if is_atom(el, "P"))
 
-    charge = 0
-    for i, el in enumerate(elements):
-        if not is_atom(el, "P"):
-            continue
-        # Non-bridging O = O whose only heavy neighbour is this P
-        non_bridging = [
-            j for j in nb_heavy[i]
-            if is_atom(elements[j], "O") and len(nb_heavy[j]) == 1
-        ]
-        if len(non_bridging) < 1:
-            continue
-        n_nb = len(non_bridging)
-        n_h  = sum(1 for j in non_bridging if len(nb_h[j]) > 0)
-        # Implicit P=O on the first one; (n_nb - 1) should be OH
-        missing = max(0, (n_nb - 1) - n_h)
-        charge -= missing
-    return charge
+
+def _non_bridging_oxygens(elements, nb_heavy, p: int) -> List[int]:
+    """THE PHOSPHORUS ``p``'S NON-BRIDGING OXYGENS (`model/chemistry.md`
+    § 1, step 1): each oxygen bonded to it whose only heavy neighbour it is
+    -- the one test the phosphate rule, the phosphate protonation and the
+    metal reading ask."""
+    return [j for j in nb_heavy[p]
+            if is_atom(elements[j], "O") and len(nb_heavy[j]) == 1]
+
+
+def _phosphorus_charge(elements, nb_heavy, nb_h, p: int) -> int:
+    """THE PHOSPHATE RULE AT ONE PHOSPHORUS (`model/chemistry.md` § 1,
+    step 2): of its ``n_nb`` non-bridging oxygens one is the implicit P=O
+    and the rest should carry a hydrogen; each that does not is -1 --
+    ``-max(0, n_nb - 1 - n_h)``."""
+    non_bridging = _non_bridging_oxygens(elements, nb_heavy, p)
+    n_h = sum(1 for j in non_bridging if nb_h[j])
+    return -max(0, len(non_bridging) - 1 - n_h)
 
 
 def van_der_waals_radius(label: str) -> Optional[float]:
@@ -998,11 +996,13 @@ class Bond(NamedTuple):
 
 def bonds_of(elements, positions, *, cell=None,
              axis_kinds=None) -> Tuple[Bond, ...]:
-    """THE VIBRATION'S BOND RULE (`model/chemistry.md` § 4; the user,
-    2026-11-28: "Covalent radii × 1.2") -- the bonds a vibration's bond
-    check reads, not the charge rules' adjacency (:func:`_adjacency`, its
-    own cutoffs): every pair ``a < b`` of atoms closer than ``(r_a + r_b) *
-    BOND_RADII_FACTOR`` -- each ``r`` the element's covalent radius
+    """THE BOND RULE (`model/chemistry.md` § 4; the user, 2026-11-28:
+    "Covalent radii × 1.2"; 2026-12-04, for the charge rules: "One rule:
+    radii × 1.2") -- the bonds a vibration's bond check reads, the
+    neighbours every charge rule asks (:func:`bonded_neighbours`) and the
+    bonds the partial charges walk: every pair ``a < b`` of atoms closer
+    than ``(r_a + r_b) * BOND_RADII_FACTOR`` -- each ``r`` the element's
+    covalent radius
     (:func:`covalent_radius`) -- in order, each a :class:`Bond`.  Given a
     ``cell`` and its ``axis_kinds``, a pair's separation is taken by its
     nearest image along every axis whose kind is not ``isolated`` -- a
@@ -1031,10 +1031,32 @@ def bonds_of(elements, positions, *, cell=None,
                                  f"{exc.args[0]}") from None
         radii.append(r)
     radii = np.asarray(radii, dtype=float)
-    apart = pos[:, None, :] - pos[None, :, :]          # R_a - R_b
     axes = ([] if cell is None or axis_kinds is None else
             [i for i, kind in enumerate(axis_kinds) if kind != "isolated"])
-    near = nearest_image(apart, cell, axes) if axes else apart
+    if not axes:
+        # NO AXIS REPEATS: the positions as they stand, the pairs within
+        # the longest reach found by a neighbour search (a k-d tree), so a
+        # protein of thousands of atoms pays for its bonds, not its N^2
+        # pairs -- the same bonds, in the same order.
+        # An atom at no finite place bonds nothing, as the comparison of
+        # every pair would find.
+        finite = np.flatnonzero(np.isfinite(pos).all(axis=1))
+        if len(finite) < 2:
+            return ()
+        from scipy.spatial import cKDTree
+        pairs = cKDTree(pos[finite]).query_pairs(
+            float(2.0 * radii.max() * BOND_RADII_FACTOR),
+            output_type="ndarray")
+        if not len(pairs):
+            return ()
+        a, b = finite[pairs[:, 0]], finite[pairs[:, 1]]
+        keep = (np.linalg.norm(pos[a] - pos[b], axis=1)
+                < (radii[a] + radii[b]) * BOND_RADII_FACTOR)
+        return tuple(Bond(int(i), int(j))
+                     for i, j in sorted(zip(a[keep].tolist(),
+                                            b[keep].tolist())))
+    apart = pos[:, None, :] - pos[None, :, :]          # R_a - R_b
+    near = nearest_image(apart, cell, axes)
     reach = (radii[:, None] + radii[None, :]) * BOND_RADII_FACTOR
     a, b = np.nonzero(np.triu(np.linalg.norm(near, axis=-1) < reach, k=1))
     # THE IMAGE OF b THE BOND REACHES, IN WHOLE LATTICE STEPS: R_a - R_b -
@@ -1042,11 +1064,8 @@ def bonds_of(elements, positions, *, cell=None,
     # wrap made, rounded, times the lattice -- never the difference itself,
     # whose fractional round trip leaves a last-digit residue an in-cell
     # bond would be read across the boundary by.
-    if axes:
-        box = np.asarray(cell, dtype=float).reshape(3, 3)
-        image = np.rint((apart - near) @ np.linalg.inv(box)) @ box + 0.0
-    else:
-        image = np.zeros_like(apart)
+    box = np.asarray(cell, dtype=float).reshape(3, 3)
+    image = np.rint((apart - near) @ np.linalg.inv(box)) @ box + 0.0
     return tuple(Bond(int(i), int(j), tuple(float(x) for x in image[i, j]))
                  for i, j in zip(a, b))
 
@@ -1055,23 +1074,45 @@ def quaternary_ammonium(struct: Structure) -> List[int]:
     """The nitrogens bonded to four carbons -- each a QUATERNARY AMMONIUM,
     +1 whatever the pH (a trimethyl-lysine's NZ, a choline's N), which a
     structure, holding no charge of its own, carries as a neutral atom.
-    Bonded by the phosphate rule's cutoff for two heavy atoms (``_XX_CUT``)
-    and its element test (:func:`is_atom`), measured from each nitrogen only,
-    so a large structure pays nothing for its other atoms.  A blank charge does not count them --
+    Bonded by the one bond rule (:func:`bonded_neighbours`, :func:`bonds_of`),
+    each atom read by its element.  A blank charge does not count them --
     the net charge is theirs with any other charged group the structure
     holds -- and the electronic state's checks warn of them
     (`model/chemistry.md` § 1)."""
     elements = struct.elements
-    pos = np.asarray(struct.positions, dtype=float)
-    heavy = np.array([not is_atom(el, "H") for el in elements], dtype=bool)
+    nb_heavy, _ = bonded_neighbours(
+        elements, np.asarray(struct.positions, dtype=float))
+    return [n for n, el in enumerate(elements)
+            if is_atom(el, "N") and len(nb_heavy[n]) == 4
+            and all(is_atom(elements[j], "C") for j in nb_heavy[n])]
+
+
+def phosphate_oxygens_on_a_metal(struct: Structure) -> List[Tuple[int, int]]:
+    """EACH PHOSPHATE OXYGEN WHOSE METAL CHANGES THE PHOSPHATE RULE'S COUNT,
+    ``(oxygen, metal)`` (`model/chemistry.md` § 1): the one bond rule
+    (:func:`bonded_neighbours`) bonds an oxygen to a metal it touches (an
+    element outside :data:`NONMETALS`), so the phosphate rule reads it as
+    bridging
+    and counts no charge for it.  Named where that lowers its phosphorus's
+    count -- each oxygen bare of hydrogen that the phosphorus alone bonds
+    but for the metal: a counter-ion beside a deprotonated backbone
+    phosphate the common case.  A metal on an ester oxygen, on the P=O of a
+    neutral phosphate or on its hydroxyl changes no count, and is none of
+    these (the user, 2026-12-04, choosing "One rule: radii × 1.2": a metal
+    contact a bond, said, never silent, as the question put it)."""
+    elements = struct.elements
+    nb_heavy, nb_h = bonded_neighbours(
+        elements, np.asarray(struct.positions, dtype=float))
+    metal = [resolve_element(el) not in NONMETALS for el in elements]
+    apart = [[k for k in each if not metal[k]] for each in nb_heavy]
     found = []
-    for n, el in enumerate(elements):
-        if not is_atom(el, "N"):
+    for p, el in enumerate(elements):
+        if not is_atom(el, "P") or (
+                _phosphorus_charge(elements, apart, nb_h, p)
+                == _phosphorus_charge(elements, nb_heavy, nb_h, p)):
             continue
-        d = np.linalg.norm(pos - pos[n], axis=1)
-        near = np.flatnonzero(heavy & (d <= _XX_CUT) & (d > 0.0))
-        if len(near) == 4 and all(is_atom(elements[j], "C") for j in near):
-            found.append(n)
+        found += [(o, m) for o in _non_bridging_oxygens(elements, apart, p)
+                  if not nb_h[o] for m in nb_heavy[o] if metal[m]]
     return found
 
 
@@ -1128,7 +1169,7 @@ def protonate_phosphate_oxygens(struct: Structure) -> Tuple[Structure, int]:
     if not elements:
         return struct, 0
 
-    nb_heavy, nb_h = _adjacency(elements, positions)
+    nb_heavy, nb_h = bonded_neighbours(elements, positions)
 
     BOND_OH = 0.96
     COS_SP3 = -1.0 / 3.0
@@ -1139,10 +1180,7 @@ def protonate_phosphate_oxygens(struct: Structure) -> Tuple[Structure, int]:
     for p_idx, el in enumerate(elements):
         if not is_atom(el, "P"):
             continue
-        non_bridging = [
-            j for j in nb_heavy[p_idx]
-            if is_atom(elements[j], "O") and len(nb_heavy[j]) == 1
-        ]
+        non_bridging = _non_bridging_oxygens(elements, nb_heavy, p_idx)
         if len(non_bridging) < 2:
             continue   # nothing to do (need >= 1 P=O + >= 1 OH)
         # Choosing the implicit P=O:
@@ -1458,10 +1496,9 @@ def _drop_overlapping_hydrogens(struct: Structure) -> Structure:
     What this does NOT do (and why):
       * Re-PLACE the ghost H at a sensible position.  That's the
         smarter remediation, but it requires hybridization perception
-        (already in `_adjacency`) plus open-valence vector computation
-        (new code).  Worth doing only if RDKit becomes the primary
-        engine; with OpenBabel preferred, the drop is a safety net,
-        not a load-bearing path.
+        and open-valence vector computation (new code).  Worth doing
+        only if RDKit becomes the primary engine; with OpenBabel
+        preferred, the drop is a safety net, not a load-bearing path.
       * Touch heavy atoms.  Only H-element atoms are candidates for
         removal; a heavy atom < 0.05 Å from another heavy atom is a
         broken structure that the validator should error on, not
@@ -1682,47 +1719,69 @@ def relieve_clashes(struct: Structure, steps: int = 1000) -> Structure:
 # --------------------------------------------------------------------- #
 
 
-# Pauling electronegativities for elements common in molbuilder targets.
-# Source: standard chemistry references (e.g. Cotton & Wilkinson).
-# Elements not in the table fall back to 2.20 (carbon-ish) -- the
-# heuristic is forgiving about exact values; what matters is that
-# polar bonds (>0.4 difference) tilt charge in the right direction.
+#: PAULING ELECTRONEGATIVITIES, each element that has one: Pauling's scale as
+#: Allred revised it (J. Inorg. Nucl. Chem. 17, 215 (1961)), as the Blue
+#: Obelisk data repository tabulates it -- OpenBabel's own table, value for
+#: value.  The bond rule bonds a metal to what it touches, so every element
+#: a molecule, a complex or a gold contact holds is read by its own value.
+#: An element with none (He, Ne, Ar, Rn, Pm, Eu, Tb, Yb, and Lr onwards) moves
+#: no charge along its bonds.
 _PAULING_EN = {
-    "H":  2.20, "Li": 0.98, "Be": 1.57, "B":  2.04, "C":  2.55,
-    "N":  3.04, "O":  3.44, "F":  3.98, "Na": 0.93, "Mg": 1.31,
-    "Al": 1.61, "Si": 1.90, "P":  2.19, "S":  2.58, "Cl": 3.16,
-    "K":  0.82, "Ca": 1.00, "Br": 2.96, "I":  2.66,
+    "H": 2.20, "Li": 0.98, "Be": 1.57, "B": 2.04, "C": 2.55, "N": 3.04,
+    "O": 3.44, "F": 3.98, "Na": 0.93, "Mg": 1.31, "Al": 1.61, "Si": 1.90,
+    "P": 2.19, "S": 2.58, "Cl": 3.16, "K": 0.82, "Ca": 1.00, "Sc": 1.36,
+    "Ti": 1.54, "V": 1.63, "Cr": 1.66, "Mn": 1.55, "Fe": 1.83, "Co": 1.88,
+    "Ni": 1.91, "Cu": 1.90, "Zn": 1.65, "Ga": 1.81, "Ge": 2.01, "As": 2.18,
+    "Se": 2.55, "Br": 2.96, "Kr": 3.00, "Rb": 0.82, "Sr": 0.95, "Y": 1.22,
+    "Zr": 1.33, "Nb": 1.6, "Mo": 2.16, "Tc": 1.9, "Ru": 2.2, "Rh": 2.28,
+    "Pd": 2.20, "Ag": 1.93, "Cd": 1.69, "In": 1.78, "Sn": 1.96, "Sb": 2.05,
+    "Te": 2.1, "I": 2.66, "Xe": 2.6, "Cs": 0.79, "Ba": 0.89, "La": 1.10,
+    "Ce": 1.12, "Pr": 1.13, "Nd": 1.14, "Sm": 1.17, "Gd": 1.20, "Dy": 1.22,
+    "Ho": 1.23, "Er": 1.24, "Tm": 1.25, "Lu": 1.27, "Hf": 1.3, "Ta": 1.5,
+    "W": 2.36, "Re": 1.9, "Os": 2.2, "Ir": 2.20, "Pt": 2.28, "Au": 2.54,
+    "Hg": 2.00, "Tl": 1.62, "Pb": 2.33, "Bi": 2.02, "Po": 2.0, "At": 2.2,
+    "Fr": 0.7, "Ra": 0.9, "Ac": 1.1, "Th": 1.3, "Pa": 1.5, "U": 1.38,
+    "Np": 1.36, "Pu": 1.28, "Am": 1.3, "Cm": 1.3, "Bk": 1.3, "Cf": 1.3,
+    "Es": 1.3, "Fm": 1.3, "Md": 1.3, "No": 1.3,
 }
-_DEFAULT_EN = 2.20
 
 
 def estimate_partial_charges(struct: Structure,
-                             total_charge: float = 0.0,
-                             *,
-                             bond_cutoff: float = 1.95,
-                             hx_cutoff:   float = 1.30) -> np.ndarray:
+                             total_charge: float = 0.0) -> np.ndarray:
     """Heuristic per-atom partial charges from electronegativity gaps.
 
-    For each bonded pair (heavy-heavy if d < bond_cutoff Å, X-H if
-    d < hx_cutoff Å), Pauling's ionic-character formula gives the
-    fractional charge transfer:
+    For each bonded pair -- by the one bond rule (:func:`bonds_of`,
+    covalent radii x 1.2) -- each atom's Pauling electronegativity read by
+    its element (``O1`` an oxygen; :data:`_PAULING_EN`, an element with none
+    moving no charge), Pauling's ionic-character formula gives the
+    fractional charge transfer of each bond.  The formula:
 
         ionic_fraction = 1 - exp(-0.25 * (Δχ)²)
 
     where Δχ is the Pauling EN difference.  The more electronegative
     atom receives a partial charge of -ionic_fraction; its partner
     receives +ionic_fraction.  Each per-bond shift is then capped at
-    ±0.5 e to avoid outsize numbers on extreme pairs (e.g. F-Na).
+    ±0.5 e to avoid outsize numbers on extreme pairs (H-F's is one).
+
+    A METAL'S BONDS SHARE ONE BOND'S WORTH (the user, 2026-12-04: "Share
+    one bond's worth"): the bond rule bonds a metal -- an element outside
+    :data:`NONMETALS` -- to everything it touches, and a metal gives its
+    charge once, not once per contact, so its bonds together move at most
+    what its strongest one alone would, each scaled down alike (a bond
+    between two metals by the smaller share).  A lithium fluoride keeps its
+    bond's 0.5 e; a sodium over a benzene ring moves one C-Na bond's worth
+    across its six.
 
     The result is shifted uniformly so that ``sum(q) == total_charge``,
     absorbing rounding error from any missed bonds at the edges.
 
-    Cross-checks (Pauling formula; agreement within ~10% of reality):
+    Cross-checks (measured: water and HF at their experimental bond
+    lengths, methanol as the SMILES builder makes it):
         H2O    -> 1.8 D   (vs 1.85 D experimental)
-        HF     -> 2.4 D   (vs 1.83 D)
+        HF     -> 2.2 D   (vs 1.83 D; the 0.5 e cap)
         N2     -> 0.0 D   (vs 0)
         CO2    -> 0.0 D   (vs 0)
-        CH3OH  -> 1.5 D   (vs 1.69 D)
+        CH3OH  -> 1.7 D   (vs 1.69 D)
 
     Not a substitute for QM partial charges.  Used by validation
     for the "polar molecule in vacuum" dipole warning, where the
@@ -1730,30 +1789,37 @@ def estimate_partial_charges(struct: Structure,
     """
     n         = struct.n_atoms
     elements  = list(struct.elements)
-    positions = struct.positions
     q         = np.zeros(n, dtype=float)
+    element = [resolve_element(el) for el in elements]
+    en = [_PAULING_EN.get(el) for el in element]
+    metal = [el not in NONMETALS for el in element]
 
-    for i in range(n):
-        ei   = elements[i]
-        en_i = _PAULING_EN.get(ei, _DEFAULT_EN)
-        for j in range(i + 1, n):
-            ej = elements[j]
-            d  = float(np.linalg.norm(positions[i] - positions[j]))
-            if "H" in (ei, ej):
-                if d > hx_cutoff:
-                    continue
-            elif d > bond_cutoff:
-                continue
-            en_j      = _PAULING_EN.get(ej, _DEFAULT_EN)
-            delta_en  = en_i - en_j     # positive when i is more EN
-            ionic     = 1.0 - math.exp(-0.25 * delta_en * delta_en)
-            # Sign: more-EN atom gets negative.  ionic is always >= 0;
-            # apply the sign of delta_en so i (more EN) ends up
-            # negative when delta_en > 0.
-            shift     = ionic if delta_en > 0 else -ionic
-            shift     = max(-0.5, min(0.5, shift))
-            q[i] -= shift          # more-EN atom: more negative
-            q[j] += shift          # less-EN atom: more positive
+    shifts: List[Tuple[int, int, float]] = []
+    for bond in bonds_of(elements, np.asarray(struct.positions, dtype=float)):
+        i, j = bond.a, bond.b
+        if en[i] is None or en[j] is None:
+            continue                # an element with no Pauling value
+        delta_en = en[i] - en[j]   # positive when i is more EN
+        ionic    = 1.0 - math.exp(-0.25 * delta_en * delta_en)
+        # Sign: more-EN atom gets negative.  ionic is always >= 0; apply
+        # the sign of delta_en so i (more EN) ends up negative when
+        # delta_en > 0.
+        shift    = ionic if delta_en > 0 else -ionic
+        shift    = max(-0.5, min(0.5, shift))
+        shifts.append((i, j, shift))
+
+    # Each metal's share: its strongest bond's shift over all its bonds'.
+    moved: Dict[int, List[float]] = {}
+    for i, j, shift in shifts:
+        for k in (i, j):
+            if metal[k]:
+                moved.setdefault(k, []).append(abs(shift))
+    share = {k: (max(each) / sum(each) if sum(each) > 0 else 1.0)
+             for k, each in moved.items()}
+    for i, j, shift in shifts:
+        shift *= min(share.get(i, 1.0), share.get(j, 1.0))
+        q[i] -= shift          # more-EN atom: more negative
+        q[j] += shift          # less-EN atom: more positive
 
     excess = q.sum() - total_charge
     if n > 0:

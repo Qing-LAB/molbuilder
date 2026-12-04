@@ -60,9 +60,11 @@ flowchart LR
 - **`formal_charge_from_phosphates(struct)` → int** — the auto-detect
   heuristic. It looks **only at phosphate groups**. For each phosphorus:
   1. Find non-bridging oxygen neighbours (an O whose only heavy neighbour is
-     this P). Adjacency is distance-based: `_HX_CUT = 1.30 Å` (X–H),
-     `_XX_CUT = 1.95 Å` (heavy–heavy), each atom read by its element
-     (`is_atom`: a labelled `H1` is a hydrogen).
+     this P). Adjacency is the one bond rule (`bonds_of`, covalent radii
+     × 1.2, § 4 — *the user, 2026-12-04: "One rule: radii × 1.2"*), each
+     atom read by its element (`is_atom`: a labelled `H1` is a hydrogen); an
+     oxygen touching a metal is bonded to it, and so bridging
+     (`phosphate_oxygens_on_a_metal`, below).
   2. Count them (`n_nb`) and how many already carry an H (`n_h`). One
      non-bridging O is the implicit `P=O` (contributes **0**); each remaining
      bare O without an H contributes **−1**. So per phosphorus the
@@ -71,12 +73,31 @@ flowchart LR
 
   It does **not** count carboxylates (Asp/Glu), protonated amines (Lys/Arg),
   histidine pKa, sulfonates/sulfates/nitrates, quaternary ammonium nitrogens,
-  or metal coordination — those groups are invisible to it. A user with such
-  a system **overrides** via `cfg.net_charge` (both engines); the docstring
-  and the emitter specs say so.
+  or a metal ion's own charge — those groups are invisible to it. A user with
+  such a system **overrides** via `cfg.net_charge` (both engines); the
+  docstring and the emitter specs say so.
+- **`phosphate_oxygens_on_a_metal(struct)` → (oxygen, metal) pairs** — where
+  a metal changes this rule's count: a phosphate oxygen a metal touches (an
+  element outside `NONMETALS`) is bonded to it, so step 1 reads it as
+  bridging and step 2 counts no charge for it; named are the oxygens bare of
+  hydrogen that the phosphorus alone bonds but for the metal, on each
+  phosphorus whose count that lowers — a counter-ion beside a deprotonated
+  backbone phosphate the common case (methyl phosphate's −2 reads −1 with one
+  sodium on an oxygen). A metal on an ester oxygen, on a neutral phosphate's
+  P=O or on its hydroxyl changes no count and is not named. *The user,
+  2026-12-04, choosing "One rule: radii × 1.2" — a metal contact a bond,
+  said, never silent, as the question put it*: when this rule set the charge
+  (the charge left blank, no run's record carried) and a metal changed its
+  count, the electronic state's checks warn, naming each oxygen beside its
+  metal (a long list's rest counted), and ask for the net charge — the phosphates' with whatever charge
+  the metal carries (`config.net_charge`, `validation/chemistry.py`), a
+  repeating cell as a molecule, its charge the same rule's. After a
+  quaternary ammonium's: the charge's advisories are one fact, one finding
+  (ES9); both end with the net charge asked and a peptide's estimate at
+  pH 7.4. A warning only.
 - **`quaternary_ammonium(struct)` → atom indices** — the nitrogens bonded to
-  four carbons (the phosphate rule's heavy–heavy cutoff, `_XX_CUT`; each atom
-  by its element, `is_atom`): each a +1 whatever the pH — a
+  four carbons (the one bond rule, `bonds_of`; each atom by its element,
+  `is_atom`): each a +1 whatever the pH — a
   trimethyl-lysine's NZ, a choline's N — which a structure carries as a
   neutral atom. A blank charge does **not** count them, since the molecule's
   net charge is theirs with any other charged group it holds (a zwitterion's
@@ -311,8 +332,8 @@ own element-column rules.
 | `TOOLS`, `require(missing, *, needed_for, module=None)`, `van_der_waals_radius(label)` | the Python packages a builder imports, one table by their `missing` name (each one's name and the module that proves it is here), and the one door that imports one or raises `BackendUnavailable` naming it, what needs it and that it is one of the host env's packages (`INSTALL_TOOLS`, raised with `env="host"`; the build door adds the command that installs it, `engines/builders.md` § 1); an element's van der Waals radius (ASE's table, Bondi 1964 and Mantina et al. 2009; RDKit's for the elements it lacks), what a SMILES's overlapping molecules are measured against (`engines/builders.md` § 6) |
 | `ETKDG_SEED`, `embed_conformer(mol, seed)`, `molecules_to_structure(elements, positions, molecules, *, pdb, title)`, `rdkit_to_structure(mol, *, title)` | the one RDKit embedding recipe (ETKDGv3, then a random-coordinates retry, the seed pinned) and the one conversion of an embedded molecule to a `Structure` — each molecule its own residue by the engine's own split, each atom its PDB record where the engine carries one — RDKit's (a SMILES's, an RDKit nucleic acid's) and OpenBabel's (`engines/builders.md` § 6) |
 | `with_atoms(struct, added)` | the structure with atoms added, each `(i, element, position, name)` in the residue and chain of atom `i`, after that residue's last atom — what a builder adds to what it built (a hydroxyl's hydrogen, 3DNA's third phosphate oxygen), joined through `Structure.concat` / `take`, which carry the structure's other facts |
-| `BOND_RADII_FACTOR`, `covalent_radius(label)`, `Bond`, `bonds_of(elements, positions, *, cell=None, axis_kinds=None)` | **the vibration's bond rule** *(the user, 2026-11-28: "Covalent radii × 1.2")* — the bonds a vibration's bond check reads ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.10 ①): two atoms bonded when closer than $(r_a + r_b)\times$ `BOND_RADII_FACTOR` (1.2), each element's covalent radius from ASE's table (`ase.data.covalent_radii`, Cordero et al. 2008 — `covalent_radius`, `None` for a label naming no element); `bonds_of` every bonded pair, $a < b$, in order, each a `Bond(a, b, image_ang)` — `image_ang` the lattice translation of $b$'s image the bond reaches, whole lattice steps, `(0, 0, 0)` inside the cell. Given a `cell` and its `axis_kinds`, a pair's separation is its nearest image's along the axes whose images are the structure's own (which those are: [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 2; `cell.nearest_image`, the one image rule), one bond per pair; none given, the positions as they stand; a label naming no element refused by name. **Its measured cases, this rule's one home**: C–O kept below 1.70 Å (methanol's 1.41), Au–S below 2.89, Au–Au below 3.26 against the bulk's 2.88 (a factor of 1.0 would lose it, 2.72), two hydrogens on one carbon out (below 0.74, at 1.78). Asked where a vibration's result is read (`SpectraResults.vibration`, which hands the bonds to `vibration` — a module that travels beside a job and holds no table). **Not the charge rules' bonds**: the phosphate and quaternary-ammonium inference's adjacency (`_adjacency`, 1.30 Å for a bond to a hydrogen, 1.95 Å between heavy atoms) and `estimate_partial_charges`' `bond_cutoff` (1.95 Å) are those rules' own cutoffs; nor the page's sentence under the viewer, whose nearest-neighbour yardstick is [`web/spectra.md`](?doc=web/spectra.md) § 4.2's |
-| `estimate_partial_charges(struct, total_charge=0.0, *, bond_cutoff=1.95, hx_cutoff=1.30)` | heuristic per-atom partial charges from electronegativity gaps (the cutoffs are keyword-only; same values as § 1) |
+| `BOND_RADII_FACTOR`, `covalent_radius(label)`, `Bond`, `bonds_of(elements, positions, *, cell=None, axis_kinds=None)` | **the bond rule** *(the user, 2026-11-28: "Covalent radii × 1.2"; 2026-12-04, for the charge rules: "One rule: radii × 1.2")* — the bonds a vibration's bond check reads ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.10 ①), every charge rule's neighbours (`bonded_neighbours`: the phosphate rule, its metal reading and the quaternary ammoniums, § 1; the phosphate protonation, § 2; the partial charges walk the bonds, below) and the AMBER builder's methylene fix's ([`engines/builders.md`](?doc=engines/builders.md) § 5); where no axis repeats, they are found by a neighbour search, so a large structure pays for its bonds alone: two atoms bonded when closer than $(r_a + r_b)\times$ `BOND_RADII_FACTOR` (1.2), each element's covalent radius from ASE's table (`ase.data.covalent_radii`, Cordero et al. 2008 — `covalent_radius`, `None` for a label naming no element); `bonds_of` every bonded pair, $a < b$, in order, each a `Bond(a, b, image_ang)` — `image_ang` the lattice translation of $b$'s image the bond reaches, whole lattice steps, `(0, 0, 0)` inside the cell. Given a `cell` and its `axis_kinds`, a pair's separation is its nearest image's along the axes whose images are the structure's own (which those are: [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 2; `cell.nearest_image`, the one image rule), one bond per pair; none given, the positions as they stand; an atom at no finite place bonds nothing; a label naming no element refused by name. **Its measured cases, this rule's one home**: C–O kept below 1.70 Å (methanol's 1.41), Au–S below 2.89, Au–Au below 3.26 against the bulk's 2.88 (a factor of 1.0 would lose it, 2.72), two hydrogens on one carbon out (below 0.74, at 1.78), S–H below 1.63 (a cysteine's 1.34), S–S below 2.52 (a disulfide's 2.05). Asked where a vibration's result is read (`SpectraResults.vibration`, which hands the bonds to `vibration` — a module that travels beside a job and holds no table) and by every charge rule (`bonded_neighbours`, `estimate_partial_charges`). **Not** the page's sentence under the viewer, whose nearest-neighbour yardstick is [`web/spectra.md`](?doc=web/spectra.md) § 4.2's |
+| `estimate_partial_charges(struct, total_charge=0.0)` | heuristic per-atom partial charges from electronegativity gaps over the bonds of the one rule (`bonds_of`), each atom's Pauling electronegativity read by its element (`O1` an oxygen; Pauling's scale as Allred revised it, 1961, OpenBabel's table value for value; an element with no value — He, Ne, Ar, Rn, Pm, Eu, Tb, Yb, and Lr onwards — moving no charge): a bond whose electronegativities differ by $\Delta\chi$ moves $1 - e^{-\Delta\chi^2/4}$ of an electron to its more electronegative atom, capped at 0.5 e; **a metal's bonds share one bond's worth** *(the user, 2026-12-04: "Share one bond's worth")* — a metal (an element outside `NONMETALS`) gives its charge once, not once per contact, so its bonds together move at most what its strongest one alone would, scaled down alike: lithium fluoride keeps its bond's 0.5 e (3.7 D at 1.56 Å), a sodium over a benzene ring one C–Na bond's worth across its six |
 | `estimate_dipole_moment_debye(struct, …)` | the molecular dipole moment, in Debye, taken about the centre of mass: an ion's dipole depends on the origin (`science/normal-modes.md` § 4a.5), and the centre of mass makes the number independent of where the molecule sits in its box (plan § 5q D8) |
 
 ---

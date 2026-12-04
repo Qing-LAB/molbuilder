@@ -14,6 +14,7 @@ import numpy as np
 from ..issues import Issue
 from ..units import volts_words
 from ..runfiles import MAKOV_PAYNE_SCRIPT
+from ..cell import VACUUM_MIN_CHARGED_ANG, VACUUM_MIN_NEUTRAL_ANG
 from ..structure import Structure
 from .sidecar import check_frozen_atoms_consumed
 
@@ -442,15 +443,6 @@ def _check_siesta_charged_makov_payne_notice(struct: Structure,
          f"SIESTA did not.  See Makov & Payne, PRB 51, 4014 (1995)."),
         "config.net_charge.makov_payne",
     )]
-
-
-# Recommended per-side vacuum (Angstrom) for an isolated molecule so its
-# periodic images don't interact: basis orbitals reach 4-7 A per atom with a DZP
-# basis and the inter-image gap is 2*vacuum, so the neutral floor is set above
-# the largest orbital radius; a charged system needs far more because the
-# image-charge Coulomb bias decays only as 1/L (see the Makov-Payne notice).
-VACUUM_MIN_NEUTRAL_ANG = 8.0
-VACUUM_MIN_CHARGED_ANG = 25.0
 
 
 def _check_siesta_vacuum_adequacy(struct: Structure,

@@ -135,8 +135,7 @@ def _check_quaternary_ammonium(struct: Structure, state) -> List[Issue]:
     out of (the user, 2026-11-18: "Warn on carried too"); a stated charge is
     the person's.  A repeating cell is no molecule: a four-bonded nitrogen
     there is the lattice's."""
-    from ..chemistry import (expected_pH7_peptide_charge,
-                             quaternary_ammonium, total_electrons)
+    from ..chemistry import quaternary_ammonium
     charge = state.net_charge
     if charge.source == "stated" or not state.finite:
         return []
@@ -145,21 +144,79 @@ def _check_quaternary_ammonium(struct: Structure, state) -> List[Issue]:
         return []
     each = ("a quaternary ammonium nitrogen, +1" if len(found) == 1 else
             f"quaternary ammonium nitrogens, +1 each ({len(found):+d} in all)")
-    peptide = expected_pH7_peptide_charge(struct)
     return [Issue(
         "warn",
         f"{struct.atoms_named(found)}: {each}, which a blank net charge does "
-        f"not count.  The run takes the charge as {charge.value} "
-        f"({charge.said}): {total_electrons(struct, charge.value)} "
-        f"electrons.  State the net charge -- "
-        f"{'its' if len(found) == 1 else 'their'} {len(found):+d} with any "
-        f"other charged group the structure holds (a carboxylate, a "
-        f"counter-ion)"
-        + (f"; this peptide's estimated charge at pH 7.4, its side chains "
-           f"with it, is {peptide:+d}" if peptide else "")
-        + ".",
+        f"not count.  "
+        + _the_net_charge_asked(
+            struct, charge,
+            f"{'its' if len(found) == 1 else 'their'} {len(found):+d} with "
+            f"any other charged group the structure holds (a carboxylate, a "
+            f"counter-ion)"),
         "config.net_charge",
     )]
+
+
+def _check_phosphate_on_a_metal(struct: Structure, state) -> List[Issue]:
+    """A metal that changes the phosphate rule's count, when that rule set
+    the charge (`model/chemistry.md` § 1; the user, 2026-12-04, choosing
+    "One rule: radii × 1.2": a metal contact a bond, said, never silent, as
+    the question put it): the bond rule bonds a phosphate oxygen to a metal
+    it touches, so the phosphate rule reads it as bridging and counts no
+    charge for it -- said, naming each oxygen beside its metal (a long
+    list's rest counted), and the net
+    charge asked for, the phosphates' with whatever charge the metal
+    carries.  A charge stated or carried from the run the structure came
+    out of is not the phosphate rule's, and hears nothing; a repeating cell
+    hears it as a molecule does, its charge the same rule's.  Never decided
+    on the person's behalf."""
+    from ..chemistry import BOND_RADII_FACTOR, phosphate_oxygens_on_a_metal
+    charge = state.net_charge
+    if charge.source != "detected":
+        return []
+    found = phosphate_oxygens_on_a_metal(struct)
+    if not found:
+        return []
+    n_oxygens = len({o for o, _ in found})
+    n_metals = len({m for _, m in found})
+    # Each oxygen beside its metal; a long list is cut after six pairs, so
+    # no oxygen is named without its metal.
+    atoms = list(dict.fromkeys(i for pair in found for i in pair))
+    shown = len(dict.fromkeys(i for pair in found[:6] for i in pair))
+    return [Issue(
+        "warn",
+        f"{struct.atoms_named(atoms, limit=shown)}: "
+        + ("a metal touches" if n_metals == 1 else
+           f"{n_metals} metals touch")
+        + (" a phosphate oxygen" if n_oxygens == 1 else
+           f" {n_oxygens} phosphate oxygens")
+        + f", within covalent radii x {BOND_RADII_FACTOR:g}, so a blank net "
+        f"charge -- worked out from the phosphate groups -- counts "
+        + ("that oxygen" if n_oxygens == 1 else "those oxygens")
+        + " as bridging, with no charge.  "
+        + _the_net_charge_asked(
+            struct, charge,
+            "the phosphates' with whatever charge "
+            + ("the metal carries" if n_metals == 1 else "the metals carry")
+            + " (a counter-ion's; none for a neutral metal's atoms)"),
+        "config.net_charge",
+    )]
+
+
+def _the_net_charge_asked(struct: Structure, charge, whose: str) -> str:
+    """THE NET CHARGE ASKED FOR, the sentence the quaternary ammonium's and
+    the metal's advisories end with: the charge the run takes, its
+    electrons, and the net charge asked -- ``whose``, the groups it is made
+    of -- with a peptide's estimated charge at pH 7.4, its side chains with
+    it, since either stands in for the peptide's own (ES9, one finding)."""
+    from ..chemistry import expected_pH7_peptide_charge, total_electrons
+    peptide = expected_pH7_peptide_charge(struct)
+    return (f"The run takes the charge as {charge.value} ({charge.said}): "
+            f"{total_electrons(struct, charge.value)} electrons.  State the "
+            f"net charge -- {whose}"
+            + (f"; this peptide's estimated charge at pH 7.4, its side chains "
+               f"with it, is {peptide:+d}" if peptide else "")
+            + ".")
 
 
 def check_electronic_state(struct: Structure, cfg, *, calculation: str,
@@ -216,10 +273,12 @@ def check_electronic_state(struct: Structure, cfg, *, calculation: str,
 
 def _charge_findings(struct: Structure, state) -> List[Issue]:
     """The charge's advisories, at most one (ES9): a quaternary ammonium the
-    blank charge does not count, when there is one -- its words cover the
-    peptide's other charged groups too -- else the peptide's charged side
-    chains at pH 7."""
+    blank charge does not count, when there is one, else a metal that
+    changes the phosphate rule's count, else the peptide's charged side
+    chains at pH 7 -- the first two end with the net charge asked, a
+    peptide's estimate with it (:func:`_the_net_charge_asked`)."""
     return (_check_quaternary_ammonium(struct, state)
+            or _check_phosphate_on_a_metal(struct, state)
             or _check_peptide_protonation(struct, state.net_charge))
 
 

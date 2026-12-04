@@ -33,9 +33,12 @@ WHAT IS NOT HERE, DELIBERATELY.
   geometry measurement.  They already are Issues with a ``where`` and they
   already reach both surfaces; they stay in ``validation/`` where the engine
   knowledge is.  This module owns the facts that are true of a box regardless
-  of what will be run on it -- and the one engine fact the box needs beside
+  of what will be run on it -- and two engine facts the box needs beside
   them: whether the engine computes IN it at all (a molecule in free space
-  does not), so which of those facts reach it (``box_findings_for``).
+  does not), so which of those facts reach it (``box_findings_for``); and
+  SIESTA's vacuum floors (``VACUUM_MIN_NEUTRAL_ANG``,
+  ``VACUUM_MIN_CHARGED_ANG``), kept here so the box's notice of a defaulted
+  vacuum says the number the validator judges by.
 * **Receipts.**  "explicit cell cleared", "vacuum cleared" -- what an edit just
   DID.  A receipt is true for a moment and then meaningless, which is not what a
   finding is.  They stay on the gate, and the door returns them beside these.
@@ -60,6 +63,17 @@ from .structure import AXIS_KIND_TRANSPORT, Structure, atom_words
 #: singular one.  A real cell is 10²–10⁴ Å³, and even a deliberately tiny one
 #: is ~1, so this only ever catches true degeneracy.
 ZERO_VOLUME_TOL = 1e-6
+
+#: THE VACUUM, PER SIDE (Å), AN ISOLATED MOLECULE WANTS so its periodic
+#: images do not interact: basis orbitals reach 4-7 Å per atom with a DZP
+#: basis and the inter-image gap is twice the vacuum, so the neutral floor
+#: is set above the largest orbital radius; a charged system needs far more,
+#: its image-charge Coulomb bias decaying only as 1/L (the Makov-Payne
+#: notice).  The SIESTA validator judges by them (``cell.vacuum_thin``,
+#: `validation.siesta`); here, below it, so the box's own notice of a
+#: defaulted vacuum says the same number.
+VACUUM_MIN_NEUTRAL_ANG = 8.0
+VACUUM_MIN_CHARGED_ANG = 25.0
 
 
 @dataclass(frozen=True)
@@ -443,8 +457,8 @@ def check(rc: ResolvedCell) -> List[Issue]:
             f"No vacuum set, so {plural} {where} got the default {gap:g} Å on "
             f"each side — leaving {2 * gap:g} Å between your molecule and the "
             f"next copy of it. That is enough to make a valid box, but usually "
-            f"too little for an accurate result: 8 Å per side or more is "
-            f"typical. Set a vacuum to choose your own.",
+            f"too little for an accurate result: {VACUUM_MIN_NEUTRAL_ANG:g} Å "
+            f"per side or more is typical. Set a vacuum to choose your own.",
             "cell.vacuum_defaulted"))
 
     # ONE CAUSE, ONE FINDING.  A box with no volume fails containment by
