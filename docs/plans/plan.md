@@ -13,7 +13,7 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ## ▶ Where we are *(2026-12-04)*
 
-**2.95.1.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.95.2.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -21,7 +21,7 @@ sorted every finding into the releases below. **The finish plan** *(the
 user, 2026-11-19: "a consolidated plan to get things finished, not to drag
 things along")*: five releases, R1–R5, each with its review rounds. R1 and R2
 are done; R3, one home per fact on the server side, grew from one release
-into parts as reviews and the user's decisions added work, thirty-five of them
+into parts as reviews and the user's decisions added work, thirty-six of them
 shipped:
 
 | version | part | what it did | record |
@@ -64,6 +64,7 @@ shipped:
 | 2.94.3 | fix 41, the user's ask | each vibrational mode stated in one direction by one rule (the first Cartesian component, in the person's atom order, within 1 % of the largest is positive, [`engines/vibration.md`](?doc=engines/vibration.md) § 4.5), so a run made again states every signed number along a mode the same way; within one calculation, not across masses or methods; the shipped example runs, the notebook and the chapters made true to it | `fix41-review.md` |
 | 2.95.0 | fix 42, the user's ask | the modes of one frequency marked, read from the structure's symmetry (each atom on one of its species and mass, held on held, within 0.01 Å; two modes one set where an operation mixes them by more than 0.2, [`engines/vibration.md`](?doc=engines/vibration.md) § 4.5), a table of their own checked on read; a set turned (`with_set_turned`) and two calculations' modes aligned (`aligned_to`) through one statement of every mode (`mode_coefficients`); each set's total; PySCF's dα/dQ per mode stored; the sweep matching sets by the alignment, their members rank for rank; each vibration file read at its writer's version alone (schema 19, `@15`, optical `@6`) | `fix42-review.md` |
 | 2.95.1 | fix 43, the vibration area's last leftovers | one way a refusal quotes a value (`units.given_words`: a numpy number as the plain number it holds, an array as its list, cut as numpy prints one); a sweep's folder refused in words true before any stage has run; no old versions in the frame-set reader's words, its reading of a set that records no state kept — today a person's frames in the rule's rows | `fix43-review.md` |
+| 2.95.2 | R3e1 | the charge rules on the one bond rule (the user: "One rule: radii × 1.2"), a large molecule's bonds by a neighbour search; a phosphate oxygen a metal touches counting none, said where it lowers the count; a metal's bonds sharing one bond's worth in the dipole estimate (the user: "Share one bond's worth"), each element by its own Pauling value; the axis kinds named, the vacuum floors in `cell`, the builders' rows by `runpoints.part`, the composition record in the versions' words | `fix44-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -119,27 +120,16 @@ closed.** Left, each read again in the code before it is worked (`fix40-review.m
 
 ### 2. R3e — parse, structure and builders
 
-- **A transport calculation's provenance record of another schema** is told a way on —
-  *composed before 2.10.0 … describe a new transport calculation* (`transport/compose.py`'s reader) — where
-  `execution/job-contracts.md` § 6.1 gives a file of another schema none (`fix40-review.md`, the last fixes).
-- **The vacuum floors** (`VACUUM_MIN_NEUTRAL_ANG`, `VACUUM_MIN_CHARGED_ANG`,
-  held by `validation.siesta`) restated by `cell.py`'s `cell.vacuum_defaulted`
-  issue and `structure.py`'s two notes (`siesta/input.py` imports them too):
-  the floors move below `validation` and the structure's words ask them
-  (`fix16-review.md`; `r2-8` C-16 is the same work).
-- **The electrode builder** in `modify.py` types its axis kinds,
-  `("periodic", "periodic", "transport")`, beside
-  `structure.AXIS_KIND_TRANSPORT` and `ACROSS_TRANSPORT` (`fix17-review.md`
-  round 2 #16).
+R3e1 shipped as 2.95.2 (`fix44-review.md`). R3e2, what is left:
+
 - **The user's R2**: a structure title pasted with a line separator (U+2028)
   cannot be saved — the title is one line, at its door (a plain field today;
-  `to_xyz` writes it raw, `from_xyz` splits on it). `builders` resolves
-  `module:NAME` itself, beside `runpoints.part` (left by R3a).
-- **Recommendations, no question needed** (`r2-7`, `r2-8`): a labelled O/N
-  gets the same dipole warning — the dipole check looks up raw labels, so `O1`
-  is read as 2.20 (a visible correction, said); MolView's single-field cell
-  operations — the page sends `block`s already; the server's single-field
-  operations made `block`s, or kept, decided at the release (C-6).
+  `to_xyz` writes it raw, `from_xyz` splits on it); reading does not judge, so
+  the door is where the title is written or typed — the choice of refusing it
+  there, folding it into a space and saying so, or the page's field.
+- **MolView's single-field cell operations** (`r2-8` C-6) — the page sends
+  `block`s already; the server's single-field operations made `block`s, or
+  kept, decided at the release.
 - **Parse** (`r2-7`): #1 the parsers build `TrajectoryResult` directly (SIESTA's
   `Trajectory` now made in `parse/engines/siesta_frames.py`; + T3); #18 one
   `iso_z`; #2 the recorded contract set from the catalogue's citation tag,
@@ -149,15 +139,7 @@ closed.** Left, each read again in the code before it is worked (`fix40-review.m
   (the `.FC` overflow still refused); #10 the FAILED tuple; #7 one series
   tuple; #8 key tuples; #19 a narrow except; #9 `ENVELOPE_KEYS` (its reader now
   `load_record`); #14 `siesta_reader`'s two methods.
-- **Structure and builders** (`r2-8`): C-3 symbols from ASE; **C-4 one
-  neighbour function** — `_adjacency` asks `is_atom` (2.77.4); left,
-  `estimate_partial_charges` and `_amber._fix_methylene_hydrogens` taking its
-  lists, their cut-off parameters gone. **Which bond rule the charge rules ask
-  is the user's, at this release**: 2.90.0's bond rule (`chemistry.bonds_of`,
-  covalent radii × 1.2, the vibration's) stands beside their fixed 1.30 Å (to a
-  hydrogen) and 1.95 Å (between heavy atoms), and the two disagree (S–H bonded
-  to 1.63 Å, P–O to 2.08, C–C to 1.82), so moving them changes which atoms
-  the phosphate, ammonium and charge rules see bonded; C-6 one reader per field
+- **Structure and builders** (`r2-8`): C-3 symbols from ASE; C-6 one reader per field
   and C-7 `Issue.to_json` (`periodicity_gate`); C-10, C-24 (`structure`); C-19
   concat (`modify.py` builds a `Structure` by hand); C-12 the bounds loops
   (`structure.py`, `modify.py`, `selection.py`, beside `atom_permutation`) and
@@ -165,6 +147,30 @@ closed.** Left, each read again in the code before it is worked (`fix40-review.m
   (`cell`); C-14 `pyscf_numbering` deleted (shown first, with
   `model/overview.md`'s two mentions) and the binding test it lacks; C-21
   residues — `_amber`'s `"D"` prefix.
+- **Builders' geometry the bond rule reads truly** (`fix44-review.md`, round 1 —
+  each the same on 2.95.1, the build check silent): `build_peptide("G[TPO]G[PTR]G")`
+  (also `G[TPO]A[PTR]G`) puts TPO's phosphate oxygens 1.74 Å from PTR's ring,
+  OpenBabel takes the contacts as bonds and leaves the phosphate a hydrogen
+  short, so a blank charge reads −1 and an odd count (`steric_clash` flags
+  only under 1.3 Å); a Trp's ring gets the wrong tautomer (OpenBabel cannot
+  kekulize it: NE1 no H, CE3 or CD1 two hydrogens 1.18 Å apart); the AMBER
+  RNA's every O2′ misplaced (C1′–C2′–O2′ 81.6°, C1′···O2′ 1.94 Å against 3DNA's
+  2.41); 3DNA's `protonate_phosphates=False` still returns
+  protonated phosphates (an OpenBabel hydrogen on OP1; round 2).
+- **The pH 7.4 estimate leaves out the phosphorylated residues** (SEP, TPO, PTR,
+  each −2 at pH 7.4; `chemistry._CHARGED_RESIDUES_PH7`, `model/chemistry.md`'s
+  "only Asp/Glu, Lys/Arg, methylated lysines"): `K[SEP]K` is advised +2 where
+  its charge is 0 (`fix44-review.md`, the final readers) — a contract change,
+  the user's at R3e2.
+- **The charge's reason counts charges as groups**: a methyl phosphate dianion
+  is "2 deprotonated phosphate groups" (`electronic_state._charge`;
+  `fix44-review.md`, the reader of the last fixes) — its words by the count.
+- **The user's, at R3e2**: `chemistry.O3P_BRIDGE_A` (1.80 Å) is a second answer
+  to "are P and O3′ bonded" beside the bond rule's 2.08 Å — the builders'
+  backbone check against the charge rules' (`engines/builders.md` § 2); and a
+  metal ion's own charge on a blank net charge — a counter-ion a phosphate
+  oxygen does not touch, or a divalent ion on one phosphate (said, but the
+  count reads odd) — counted, warned, or left to the stated charge.
 
 ### 3. R3f — the web server
 
@@ -276,8 +282,9 @@ closed.** Left, each read again in the code before it is worked (`fix40-review.m
 
 ## Waiting on the user
 
-- **Next**: the modes of one frequency, marked (R3d2d's *Left*, above) — its design shown to the user before it is built;
-  then R3e — parse, structure and builders; its bond rule for the charge rules (C-4) is the user's question.
+- **Next**: R3e2 — parse, structure and builders; at it, the user's: the title's one line (where its door is),
+  `O3P_BRIDGE_A` beside the bond rule, a metal ion's own charge on a blank net charge, the phosphorylated residues in
+  the pH 7.4 estimate.
 - At their releases: R3f's
   Prep-as-a-process design, the side rail's change after measuring, and
   deletions #6, #26; R4's selection-route question; every deletion, listed
@@ -324,6 +331,14 @@ closed.** Left, each read again in the code before it is worked (`fix40-review.m
 - The page doors' rest — O-STATE's one save door, O-WORDS, O-KEYS with X-UI
   and X-PLOT — internal tidying no page shows; the test framework's TF3–TF10
   and the page tests on jsdom.
+- The axis kinds' literals (`"periodic"`, `"isolated"`) in `structure.py`,
+  `cell.py`, `chemistry.bonds_of` and some forty more beside their names, and
+  "which axes repeat" derived in seven places beside `Structure.pbc()`
+  (`fix44-review.md` round 1, one-home #8) — they agree; R4's one home per fact.
+- "The vibration's bond rule" in some fifteen notes, chapters and one printed
+  line (`vibration.py`, `spectra/results.py`, `web/blueprints/spectra.py`,
+  `engines/vibration.md`, …) since the charge rules ask it too: "the bond rule"
+  (`fix44-review.md`, the final readers) — R4.
 
 ---
 
