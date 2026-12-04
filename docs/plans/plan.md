@@ -13,7 +13,7 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ## ▶ Where we are *(2026-12-04)*
 
-**2.95.3.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.96.0.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -21,7 +21,7 @@ sorted every finding into the releases below. **The finish plan** *(the
 user, 2026-11-19: "a consolidated plan to get things finished, not to drag
 things along")*: five releases, R1–R5, each with its review rounds. R1 and R2
 are done; R3, one home per fact on the server side, grew from one release
-into parts as reviews and the user's decisions added work, thirty-seven of them
+into parts as reviews and the user's decisions added work, thirty-eight of them
 shipped:
 
 | version | part | what it did | record |
@@ -66,6 +66,7 @@ shipped:
 | 2.95.1 | fix 43, the vibration area's last leftovers | one way a refusal quotes a value (`units.given_words`: a numpy number as the plain number it holds, an array as its list, cut as numpy prints one); a sweep's folder refused in words true before any stage has run; no old versions in the frame-set reader's words, its reading of a set that records no state kept — today a person's frames in the rule's rows | `fix43-review.md` |
 | 2.95.2 | R3e1 | the charge rules on the one bond rule (the user: "One rule: radii × 1.2"), a large molecule's bonds by a neighbour search; a phosphate oxygen a metal touches counting none, said where it lowers the count; a metal's bonds sharing one bond's worth in the dipole estimate (the user: "Share one bond's worth"), each element by its own Pauling value; the axis kinds named, the vacuum floors in `cell`, the builders' rows by `runpoints.part`, the composition record in the versions' words | `fix44-review.md` |
 | 2.95.3 | R3e2a | the charge's advisories one simple note (the user: "a simple note … a reported number reminder is fine") — the atoms a blank charge does not count named, an alkali or alkaline-earth metal among them ("Warn, don't count"), the charge the run takes reported; the P–O3′ link's two questions ("Two questions, two words"); the phosphorylated residues at −2 at pH 7.4; a phosphate group's charges said as one group | `fix45-review.md` |
+| 2.96.0 | R3e2b | Minimize, an AMBER build relaxed by its own force field when asked (the user: "why not offer the option?"), each backend declaring it; tryptophan's and histidine's rings their canonical hydrogens; two residues bonded only by their backbone, a contact's displaced hydrogens given back | `fix46-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -121,7 +122,7 @@ closed.** Left, each read again in the code before it is worked (`fix40-review.m
 
 ### 2. R3e — parse, structure and builders
 
-R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review.md`). What is left:
+R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review.md`), R3e2b as 2.96.0 (`fix46-review.md`). What is left:
 
 - **The user's R2**: a structure title pasted with a line separator (U+2028)
   cannot be saved — the title is one line, at its door (a plain field today;
@@ -148,19 +149,14 @@ R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review.md`).
   (`cell`); C-14 `pyscf_numbering` deleted (shown first, with
   `model/overview.md`'s two mentions) and the binding test it lacks; C-21
   residues — `_amber`'s `"D"` prefix.
-- **R3e2b, builders' geometry the bond rule reads truly** (`fix44-review.md`, round 1 —
-  each the same on 2.95.1, the build check silent): `build_peptide("G[TPO]G[PTR]G")`
-  (also `G[TPO]A[PTR]G`) puts TPO's phosphate oxygens 1.74 Å from PTR's ring,
-  OpenBabel takes the contacts as bonds and leaves the phosphate a hydrogen
-  short, so a blank charge reads −1 and an odd count (`steric_clash` flags
-  only under 1.3 Å); a Trp's ring gets the wrong tautomer (OpenBabel cannot
-  kekulize it: NE1 no H, CE3 or CD1 two hydrogens 1.18 Å apart); the AMBER
-  RNA's every O2′ misplaced (C1′–C2′–O2′ 81.6°, C1′···O2′ 1.94 Å against 3DNA's
-  2.41).
-- **The peptide builder's termini** (`fix45-review.md`, round 2): a neutral NH₂
-  N-terminus and an aldehyde C-terminus, so the pH 7.4 estimate's "the termini
-  cancel" does not hold on molbuilder's own peptides — the termini as a free
-  peptide's (NH₃⁺, COO⁻ or their neutral forms) or the estimate counting them.
+- **A modified group beside a ring two residues on** (`fix46-review.md`, round 1):
+  G[TPO]G[PTR]G, G[TPO]GYG, G[TPO]GFG, [TPO]xY put the phosphothreonine's
+  phosphate 1.74–1.88 Å from the ring, as the rows place it; since 2.96.0
+  every atom its formula's, but the hydrogens given back point into the
+  contact — [TPO]xY's phosphate and Tyr hydrogens 0.65 Å apart, an O3P
+  hydrogen 0.93–0.97 Å from CE1, G[TPO]xYG's 1.22–1.31 Å — said by no
+  peptide check; a turn of the group lands it on its own methyl — a
+  peptide's Minimize choice, as AMBER's, or another placement: the user's.
 
 ### 3. R3f — the web server
 
@@ -272,10 +268,9 @@ R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review.md`).
 
 ## Waiting on the user
 
-- **Next**: R3e2b — the builders' geometry (a tryptophan's ring tautomer through the bond-order table the bases
-  already get; a modified residue's added group placed clear of its neighbours; the AMBER builds relaxed by their own
-  force field — the user's yes first, every AMBER build's positions changing; the peptide's termini); then the title's
-  one line (where its door is, the user's), structure and parse.
+- **Next**: R3e2c — structure (the `r2-8` C-items; MolView's single-field cell operations), the title's one line
+  (where its door is, the user's); then the parsers (`r2-7`). At R3e2's close, the user's: a modified group beside a
+  ring two residues on (a peptide's Minimize, or another placement).
 - At their releases: R3f's
   Prep-as-a-process design, the side rail's change after measuring, and
   deletions #6, #26; R4's selection-route question; every deletion, listed
