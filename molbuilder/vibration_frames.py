@@ -12,7 +12,8 @@ MODULE  vibration_frames (L2, the host's; no floor of `execution/
         `spectra.derived`, `spectra.normal_modes`), the structure, its pair
         and its codec (`structure`, `structure_pair`,
         `workingcopy_structure`, `sidecars.molstruct`), `frameset`, the
-        units table (`units`), the result's reader (`sidecars.spectra`) and
+        units table and how a refusal quotes a value (`units`), the
+        result's reader (`sidecars.spectra`) and
         its files' roles (`runfiles`), the one refusal of an unknown key
         (`persist`), and for the run a folder names the run door (`runs`,
         floor 2), the layout's doors (`identity`, `jobset.naming`,
@@ -81,7 +82,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from .frameset import FEWEST_FRAMES, TWO_FRAMES_OR_MORE, WEIGHT_ROW
 from .runfiles import ROLE_SPECTRA
 from .sidecars.spectra import RESULT_FORMS
-from .units import finite_number, whole_number
+from .units import finite_number, given_words, whole_number
 from .vibration import DEFAULT_NODES, OFFERED_NODES
 
 #: Each atom's mass, the value channel a vibration's set weights its
@@ -395,9 +396,9 @@ class NamedResult:
 
 
 class SeveralResultsRefused(FrameSetError):
-    """A FOLDER THAT NAMES SEVERAL RESULTS, NOT ONE RUN'S (§ 1): a
-    displacement sweep's calculation folder, or one of its own outside its
-    stages -- its several stages each holding a result
+    """A FOLDER THAT NAMES NO ONE RUN'S RESULT (§ 1): a displacement
+    sweep's calculation folder, or one of its own outside its stages -- its
+    stages each a run of its own, whether or not one has run yet
     (`engines/vibration.md` § 5.9).  ``fact`` says so without a way on,
     for a door whose way on is its own (the export's, `spectra.export`);
     the message adds the vibration doors' -- name one stage's folder or a
@@ -524,8 +525,8 @@ def _result_in_folder(folder, *, both_forms: bool) -> NamedResult:
     lies in; a folder no run of ours lies in, or whose calculation's
     description or own record does not read -- the way on naming the run's
     folder alone or, ``both_forms``, the two forms; a calculation of
-    another kind; a displacement sweep's own folder, its several stages
-    each holding a result (:class:`SeveralResultsRefused`, by the sweep's
+    another kind; a displacement sweep's own folder, its stages each a run
+    of its own (:class:`SeveralResultsRefused`, by the sweep's
     one rule, `displacement_sweep.why_no_sweep`); a folder of a stage the
     description no longer holds, outside its runs; a stage with no run
     yet; a run that holds no result, named, with its state as the one door
@@ -582,13 +583,16 @@ def _result_in_folder(folder, *, both_forms: bool) -> NamedResult:
             stage = stage_name(at.stage)
         else:
             # THE CALCULATION'S FOLDER, or one of its own: its one stage --
-            # a displacement sweep, by the sweep's one rule, names several
-            # results (`engines/vibration.md` § 5.9).
+            # a displacement sweep, by the sweep's one rule, names no one
+            # result: its stages each a run of its own
+            # (`engines/vibration.md` § 5.9).
             from .spectra.displacement_sweep import sweep_stages, why_no_sweep
             stages = sweep_stages(task)
             if why_no_sweep(task) is None:
+                # THE FACT, true before any stage has run: several stages,
+                # each a run of its own -- so no one result is the folder's.
                 fact = (f"{calculation.name} sweeps the displacement over "
-                        f"{len(stages)} stages, each holding its own result")
+                        f"{len(stages)} stages, each a run of its own")
                 raise SeveralResultsRefused(
                     f"{fact} -- name one: a stage's folder (its newest run is "
                     f"read) or a run's", fact=fact)
@@ -890,12 +894,11 @@ def _checked_target(path) -> Path:
 
 
 #: What a mode's set read back with no state for its mode needs to be written
-#: again -- read without its vibration, or written before 2.85.0, which
-#: records no state (§ 5).
+#: again -- read without its vibration, or one that records no state (§ 5).
 _GIVE_ITS_STATE = (
     "the frames were read back with no state for their mode -- without their "
     "vibration (given it, read_frame_set(path, vibration=v) binds their "
-    "state again), or written before 2.85.0, which records none (written "
+    "state again), or read from a set that records none (written "
     "again as a person's frames: write_frame_set(path, f.positions_ang, "
     "f.weights, vibration=v, rows=...))")
 
@@ -938,9 +941,9 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
     Refused by name (:class:`FrameSetError`): a pair already at ``path``
     (a calculation citing it is pinned to it), a name the codec does not
     write, a mode's set read back with no state for its mode (without its
-    vibration, or written before 2.85.0) or a snapshot set read back without
-    its vibration, a recipe's state that records nothing to bind again (a
-    distribution of a person's own class), a person's set read back (a
+    vibration, or read from a set that records none) or a snapshot set read
+    back without its vibration, a recipe's state that records nothing to bind
+    again (a distribution of a person's own class), a person's set read back (a
     :class:`FrameSet`, written
     again as a person's frames), a person's frames without their weights or
     vibration, frames not ``(frames, atoms, 3)`` over the vibration's atoms,
@@ -1110,14 +1113,12 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
         read_w = [finite_number(cell) for cell in cells]
         unread = [k for k, w in enumerate(read_w) if w is None]
         if unread:
-            # THE WEIGHT AS A PERSON READS IT: a number or a truth value in
-            # its own words (``nan``, ``True`` -- never numpy's
-            # ``np.float64(nan)``), a text in its quotes, so it reads as one.
+            # THE WEIGHT AS A REFUSAL QUOTES IT (§ 9.1, *Four facts*,
+            # `units.given_words`).
             cell = cells[unread[0]]
             raise FrameSetError(
                 f"weight {unread[0] + 1} of those given is "
-                f"{repr(cell) if isinstance(cell, str) else cell}, no finite "
-                f"number: {_A_PERSONS_WEIGHTS}")
+                f"{given_words(cell)}, no finite number: {_A_PERSONS_WEIGHTS}")
         given_w = np.array(read_w, dtype=float)
         if len(given_w) != len(given_positions):
             raise FrameSetError(
@@ -1371,7 +1372,7 @@ def _offered(nodes) -> int:
         raise FrameSetError(
             f"the frame set is written at "
             f"{', '.join(str(n) for n in OFFERED_NODES[:-1])} or "
-            f"{OFFERED_NODES[-1]} nodes, not {nodes!r}")
+            f"{OFFERED_NODES[-1]} nodes, not {given_words(nodes)}")
     return whole
 
 
@@ -1411,7 +1412,7 @@ def doors_chain(*, temperature_k=None, quanta=None, mean_quanta=None,
         noun, may_be = _ARGUMENT_WORDS[key]
         raise StateRefused(
             f"{'the ' + noun if spell is None else spell(key)} is {may_be}; "
-            f"{value!r} is not one") from None
+            f"{given_words(value)} is not one") from None
 
 
 def read_state_ask(raw: Any, *, spell=None):
@@ -1426,7 +1427,7 @@ def read_state_ask(raw: Any, *, spell=None):
     from .persist import unknown_keys
     if not isinstance(raw, dict):
         raise StateRefused(f"frameset_state is {{{', '.join(STATE_ASK_KEYS)}"
-                           f"}}, the state's choice; got {raw!r}")
+                           f"}}, the state's choice; got {given_words(raw)}")
     said = unknown_keys(raw, STATE_ASK_KEYS)
     if said:
         raise StateRefused(f"frameset_state: {said}")
@@ -1847,11 +1848,11 @@ def read_frame_set(path, *, vibration=None):
     state bound again), a `vibration.Frames` for the toolkit's own mode set
     (its ``sampling_rule`` a mode's rule with its ``sampling_nodes``, every
     frame's coordinate stated; its ``info.state`` bound again to its mode,
-    of its vibration -- a set that records none, written before 2.85.0,
-    read without its state, said once, its run not reopened), or a
-    :class:`FrameSet` for any other -- a person's, said where it names a
-    recipe's rows.  The vibration is the one given, or the run the set
-    names reopened (:func:`vibration_of_run`), brought to the set's masses
+    of its vibration -- a set that records none, a person's frames in the
+    rule's rows, read without its state, said once, its run not reopened),
+    or a :class:`FrameSet` for any other -- a person's set built otherwise,
+    said where it names a recipe's rows.  The vibration is the one given,
+    or the run the set names reopened (:func:`vibration_of_run`), brought to the set's masses
     -- `Vibration.with_masses` on every atom of its ``mass_amu`` channel
     (§ 5) -- its modes made the combinations the set records
     (``info.mode_coefficients``), then to its frequency scale; where neither
@@ -1963,9 +1964,9 @@ def read_frame_set(path, *, vibration=None):
     if kind is None:
         return FrameSet(positions, weights, rows, tuple(said))
 
-    # A MODE'S SET THAT RECORDS NO STATE (written before 2.85.0) is read
-    # without it, whatever vibration is had: its run is not reopened, and
-    # no vibration is asked for, which could bind nothing.
+    # A MODE'S SET THAT RECORDS NO STATE (a person's frames in the rule's
+    # rows) is read without it, whatever vibration is had: its run is not
+    # reopened, and no vibration is asked for, which could bind nothing.
     record = (struct.info or {}).get("state")
     stateless = kind == _MODE_SET and not isinstance(record, dict)
     if v is None and not stateless:
@@ -2125,8 +2126,7 @@ def weights_for_set(rows, chain_or_distribution):
     written weights, a `distribution.PointWeights`.  Said first, where the
     set decides it: the set's temperature taken, named.  Each row it reads
     is taken in the unit its name carries (`model/structure.md` § 2.2d: a
-    row is made so); a set written before 2.81.1 whose row states another
-    is read the same, unsaid.
+    row is made so).
 
     Refused by name (``ValueError``): what is no frame set's rows; no rows
     -- one structure; rows whose weights break the rule (`frameset.read`'s

@@ -26,11 +26,13 @@ from molbuilder import vibration as V
 # the generic tools as a person's script reaches them (`engines/vibration-
 # frames.md` § 9): a mode's state is a chain or a distribution bound to it
 from molbuilder.postprocess import Oscillator, dist, oscillator, states
+from molbuilder.spectra.activity import read_share
 from molbuilder.spectra.normal_modes import frequencies_cm1
 from molbuilder.spectra.results import result_modes
+from molbuilder.units import whole_number
 from support.model_vibration import (M_D, SPRINGS_WATER_MASSES,
                                      SPRINGS_WATER_POSITIONS, model_springs,
-                                     springs_water)
+                                     springs_pyramid, springs_water)
 
 AMU_KG = codata.physical_constants["atomic mass constant"][0]
 BOHR_M = codata.physical_constants["Bohr radius"][0]
@@ -1524,6 +1526,146 @@ def test_a_number_numpy_holds_is_taken_at_every_door():
     l2 = v.mode(2).eigenvector_canonical_over_atoms_per_amu12
     assert np.array_equal(v.displaced({np.int64(2): np.float32(0.25)}),
                           v.positions_ang + 0.25 * l2)
+
+
+#: EACH ROW: a door given a numpy value it refuses, and the plain number
+#: its refusal says it as (`engines/vibration-frames.md` § 9.1, *Four
+#: facts*: `units.given_words`).
+_NUMPY_SAID_PLAINLY = {
+    "a mode's number": (lambda v: v.mode(np.float64(2.0)), "got 2.0"),
+    "a mode's number held in a 0-d array, said as one": (
+        lambda v: v.mode(np.array(2)), "got array(2)"),
+    "frequencies in an array of Python objects, said as one": (
+        lambda v: oscillator.bose_einstein_mean_quanta(
+            np.array([200.0, -300.0], dtype=object), 300.0),
+        "got array([200.0, -300.0], dtype=object)"),
+    "three runs' frequencies, every axis cut as numpy prints one": (
+        lambda v: oscillator.bose_einstein_mean_quanta(
+            np.r_[np.ones(2690), -1.0].reshape(3, 897), 300.0),
+        "got [[1.0, 1.0, 1.0, ..., 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, ..., "
+        "1.0, 1.0, 1.0], [1.0, 1.0, 1.0, ..., 1.0, 1.0, -1.0]]"),
+    "a temperature in a 0-d array of Python objects, said as one": (
+        lambda v: oscillator.checked_temperature_k(
+            np.array(-1.0, dtype=object)),
+        "got array(-1.0, dtype=object)"),
+    "a column of 2000 counts in a matrix, cut by its rows": (
+        lambda v: whole_number(np.matrix(np.arange(2000.0)).T, "a count", 0),
+        "got [[0.0], [1.0], [2.0], ..., [1997.0], [1998.0], [1999.0]]"),
+    "2000 frequencies, a list holding itself among them": (
+        lambda v: oscillator.bose_einstein_mean_quanta(
+            _objects_holding_a_list_that_holds_itself(), 300.0),
+        "got array([[[...]], 1.0, 1.0, ..., 1.0, 1.0, 1.0], dtype=object)"),
+    "frequencies read by xarray from a result's data file, an imaginary "
+    "mode among them": (
+        lambda v: oscillator.bose_einstein_mean_quanta(
+            __import__("xarray").DataArray([-338.08, 400.0], dims="mode"),
+            300.0),
+        "got [-338.08, 400.0]"),
+    "a value that breaks when read, as Python writes it": (
+        lambda v: whole_number(_breaks_when_read(), "a count", 0),
+        "got <a value that breaks when read>"),
+    "a list holding itself, as Python writes it": (
+        lambda v: whole_number(_holding_itself(), "a count", 0),
+        "got [1, [...]]"),
+    "a temperature": (
+        lambda v: oscillator.checked_temperature_k(np.float64(-1.0)),
+        "got -1.0"),
+    "a frequency scale": (
+        lambda v: v.with_frequency_scale(np.float64(-0.5)), "got -0.5"),
+    "a mass": (lambda v: v.with_masses({0: np.float64(-1.0)}),
+               "not -1.0 for"),
+    "an activity share": (lambda v: read_share(np.float64(2.0)),
+                          "not 2.0"),
+    "a coordinate": (
+        lambda v: v.displaced({2: np.array([1.0, 2.0])}),
+        "got [1.0, 2.0]"),
+    "a set's rotation": (
+        lambda v: springs_pyramid().with_set_turned(
+            (2, 3), np.array([[1.0, 0.0], [0.0, 2.0]])),
+        "got [[1.0, 0.0], [0.0, 2.0]]"),
+    "a window's ends, frequencies the vibration states": (
+        lambda v: v.mode_selection().window(np.float64(900.0),
+                                            np.float64(500.0)),
+        "got 900.0 and 500.0"),
+    "masses that are no mapping": (
+        lambda v: v.with_masses(np.array([12.0, 1.0])), "not [12.0, 1.0]"),
+    "a zero-point amplitude's frequency": (
+        lambda v: oscillator.zero_point_amplitude_amu12_ang(
+            np.float64("nan")), "got nan"),
+    "a chain placed on a frequency": (
+        lambda v: states.thermal(temperature_k=300.0).on(np.float64(700.0)),
+        "got 700.0"),
+    "an oscillator's frequency": (lambda v: Oscillator(np.float64(-200.0)),
+                                  "got -200.0"),
+    "a numpy class given for a count, said as Python writes a class": (
+        lambda v: whole_number(np.int64, "a count", 0),
+        "got <class 'numpy.int64'>"),
+    "an oscillator given two frequencies": (
+        lambda v: Oscillator(np.array([700.0, 800.0])), "got [700.0, 800.0]"),
+    "a Gaussian's width": (lambda v: dist.Gaussian(np.float64(-1.0)),
+                           "got -1.0"),
+    "a distribution's scale": (
+        lambda v: dist.Gaussian(1.0).scaled(np.float64(0.0)), "got 0.0"),
+    "a spread's quanta": (
+        lambda v: oscillator.spread_of_quanta(1.0, np.float64(-1.0)),
+        "got -1.0"),
+    "a record typed by hand, its family misspelled": (
+        lambda v: dist.from_record({"family": "Gausian",
+                                    "sigma": np.float64(0.7)}),
+        "'sigma': 0.7"),
+    "a long double, a number no Python number holds": (
+        lambda v: oscillator.checked_temperature_k(np.longdouble(-1.0)),
+        "got -1.0"),
+    "an array of 3001 frequencies, by its ends as numpy prints one": (
+        lambda v: oscillator.bose_einstein_mean_quanta(
+            np.r_[np.arange(1.0, 3001.0), -1.0], 300.0),
+        "got [1.0, 2.0, 3.0, ..., 2999.0, 3000.0, -1.0]"),
+}
+
+
+def _objects_holding_a_list_that_holds_itself():
+    a = np.empty(2000, dtype=object)
+    a[:] = 1.0
+    a[0] = []
+    a[0].append(a[0])
+    return a
+
+
+class _breaks_when_read:
+    """Carries a dtype and an ``__array__`` that raises, as a GPU tensor
+    holding a gradient does."""
+    dtype = "float64"
+
+    def __array__(self):
+        raise RuntimeError("cannot be read as an array")
+
+    def __repr__(self):
+        return "<a value that breaks when read>"
+
+
+def _holding_itself():
+    a = [1]
+    a.append(a)
+    return a
+
+
+@pytest.mark.parametrize("row", list(_NUMPY_SAID_PLAINLY))
+def test_a_numpy_value_refused_is_said_as_the_plain_number(row):
+    """`engines/vibration-frames.md` § 9.1, *Four facts*: a refusal quotes
+    what it was given one way -- a numpy number as the plain number it
+    holds, a numpy array as its list.  THE SILENT FAILURE: a person told
+    *got np.float64(-1.0)* by one door and *got -1.0* by the next, numpy's
+    spelling of the type in the place of the value; a value refused for
+    being an array quoted as the number it holds, the refusal contradicting
+    itself; a refusal that breaks on what it quotes (a class, a long
+    double, a list holding itself); a refused array of 3000 numbers quoted
+    whole."""
+    call, said = _NUMPY_SAID_PLAINLY[row]
+    with pytest.raises(ValueError) as refused:
+        call(_model_vibration())
+    words = str(refused.value)
+    assert said in words and "np." not in words and (
+        "array(" in said or "array(" not in words), words
 
 
 def test_what_reading_a_vibration_said_is_kept_by_its_views():

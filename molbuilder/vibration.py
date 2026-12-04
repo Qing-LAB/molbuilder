@@ -163,7 +163,8 @@ try:                                        # inside molbuilder
                                        frequencies_cm1, modes_of_block)
     from .spectra.selection import frequency_range_words, select_modes
     from .structure import atom_words, frame_words
-    from .units import UNIT_ON_A_PAGE, finite_number, whole_number
+    from .units import (UNIT_ON_A_PAGE, finite_number, given_words,
+                        whole_number)
 except ImportError:                         # beside a job, in a bundle
     from constants import (  # type: ignore[no-redef]
         FORCE_CONSTANT_MDYN_ANG_PER_AMU_CM2, HARTREE_CM1)
@@ -187,7 +188,7 @@ except ImportError:                         # beside a job, in a bundle
         frequency_range_words, select_modes)
     from structure import atom_words, frame_words  # type: ignore[no-redef]
     from units import (  # type: ignore[no-redef]
-        UNIT_ON_A_PAGE, finite_number, whole_number)
+        UNIT_ON_A_PAGE, finite_number, given_words, whole_number)
 
 #: A MODE'S COORDINATE'S UNIT AS A SENTENCE WRITES IT -- the units table's
 #: (`units.UNIT_ON_A_PAGE`), the one spelling every page and line shows.
@@ -342,7 +343,8 @@ def raman_step_fraction(rule: str,
         f = finite_number(zero_point_fraction)
         if f is None or f <= 0.0:
             raise ValueError(f"the Raman step {rule!r} takes a zero-point "
-                             f"fraction above 0, not {zero_point_fraction!r}")
+                             f"fraction above 0, not "
+                             f"{given_words(zero_point_fraction)}")
         return f
     if rule == RAMAN_STEP_FORCE_CONSTANT:
         return None
@@ -1755,7 +1757,7 @@ def degenerate_set_totals(values: Mapping[int, Optional[float]],
             numbers = [finite_number(v) for v in got]
             if any(x is None for x in numbers):
                 raise ValueError(f"the values of {modes_words(group.modes)} "
-                                 f"are numbers; got {got!r}")
+                                 f"are numbers; got {given_words(got)}")
             out.append((group.modes, float(sum(numbers))))
     return tuple(out)
 
@@ -2084,13 +2086,13 @@ class Mode:
             value = finite_number(q)
             if value is None:
                 raise ValueError(f"the coordinate q is a number, in "
-                                 f"{_Q_UNIT}; got {q!r}")
+                                 f"{_Q_UNIT}; got {given_words(q)}")
             return value
         count = finite_number(zero_point_amplitudes)
         if count is None:
             raise ValueError(f"zero_point_amplitudes is a number, a count of "
                              f"the mode's zero-point amplitude; got "
-                             f"{zero_point_amplitudes!r}")
+                             f"{given_words(zero_point_amplitudes)}")
         q_zp = self.zero_point_amplitude_amu12_ang
         if q_zp is None:
             raise ValueError(
@@ -2232,7 +2234,7 @@ class Vibration:
                     0 <= i < n for i in atoms):
                 raise ValueError(f"a bond is two atoms of the vibration's "
                                  f"{n}, by index from 0, and the image it "
-                                 f"reaches; got {bond!r}")
+                                 f"reaches; got {given_words(bond)}")
             image = (entry[2] if len(entry) == 3
                      else (list(images)[k] if images is not None
                            else (0.0, 0.0, 0.0)))
@@ -2353,7 +2355,7 @@ class Vibration:
             v = finite_number(value)
             if v is None:
                 raise ValueError(f"mode {k}'s coordinate is a number, in "
-                                 f"{_Q_UNIT}; got {value!r}")
+                                 f"{_Q_UNIT}; got {given_words(value)}")
             q.append(v)
         return self.positions_ang + self._moves(numbers, [q])[0]
 
@@ -2476,7 +2478,8 @@ class Vibration:
         if isinstance(modes, (str, bytes)) or not isinstance(
                 modes, (Sequence, np.ndarray)) or np.ndim(modes) != 1:
             raise ValueError(f"modes are two or more mode numbers of one "
-                             f"degenerate set, as a list -- not {modes!r}")
+                             f"degenerate set, as a list -- not "
+                             f"{given_words(modes)}")
         numbers = [self.mode(k).index_1based for k in modes]
         sets = self.degenerate_sets
         sets_said = ("its sets are " + "; ".join(
@@ -2500,7 +2503,7 @@ class Vibration:
             if any(x is None for x in values) or not any(values):
                 raise ValueError(f"the coefficients of the first new mode "
                                  f"are {k} numbers, not all zero; got "
-                                 f"{rotation!r}")
+                                 f"{given_words(rotation)}")
             R = self._completed(np.array(values, dtype=float))
         else:
             R = (None if given.shape != (k, k) or any(x is None
@@ -2510,7 +2513,7 @@ class Vibration:
                 raise ValueError(f"a rotation of {k} modes is a {k} x {k} "
                                  f"orthogonal matrix of numbers (within "
                                  f"1e-8), or {k} coefficients of the first "
-                                 f"new mode; got {rotation!r}")
+                                 f"new mode; got {given_words(rotation)}")
         index = list(_positions(numbers))
         C = self.mode_coefficients
         C[index] = R @ C[index]
@@ -2585,7 +2588,7 @@ class Vibration:
         f = finite_number(factor)
         if f is None or not f > 0.0:
             raise ValueError(f"a frequency scale is a positive number; got "
-                             f"{factor!r}")
+                             f"{given_words(factor)}")
         return self._at_total(f * self.frequency_scale)
 
     def _at_total(self, total: float) -> "Vibration":
@@ -2685,7 +2688,7 @@ class Vibration:
         label per atom (``species_labels``), which the sets are read by."""
         if not isinstance(masses, Mapping):
             raise ValueError(f"masses are a mapping {{atom index from 0: "
-                             f"mass in amu}} -- not {masses!r}")
+                             f"mass in amu}} -- not {given_words(masses)}")
         n = len(self.masses_amu)
         masses_new = np.array(self.masses_amu, dtype=float, copy=True)
         for key, value in masses.items():
@@ -2693,11 +2696,11 @@ class Vibration:
             if i >= n:
                 raise ValueError(f"an atom's index is at most {n - 1}, the "
                                  f"vibration's last atom in the user's "
-                                 f"order; got {key!r}")
+                                 f"order; got {given_words(key)}")
             mass = finite_number(value)
             if mass is None or not mass > 0.0:
                 raise ValueError(f"a mass is one positive number, in amu -- "
-                                 f"not {value!r} for "
+                                 f"not {given_words(value)} for "
                                  f"{atom_words(i, self.element_symbols)}")
             masses_new[i] = mass
         if not self.modes:
@@ -2848,10 +2851,11 @@ class ModeSelection:
             if end is not None and finite_number(end) is None:
                 raise ValueError(f"a window's {name} end is a number of "
                                  f"{_WAVENUMBER_UNIT}, or None for open; got "
-                                 f"{end!r}")
+                                 f"{given_words(end)}")
         if low_cm1 is not None and high_cm1 is not None and low_cm1 > high_cm1:
             raise ValueError(f"a window's low end is at its high end or "
-                             f"below; got {low_cm1!r} and {high_cm1!r}")
+                             f"below; got {given_words(low_cm1)} and "
+                             f"{given_words(high_cm1)}")
         inside = select_modes([m.frequency_cm1 for m in self.vibration.modes],
                               "range", freq_min_cm1=low_cm1,
                               freq_max_cm1=high_cm1)
@@ -3045,7 +3049,7 @@ class Motion:
         seed = _checked_seed(seed)
         if not isinstance(antithetic, (bool, np.bool_)):
             raise ValueError(f"antithetic is True or False, the person's "
-                             f"choice; got {antithetic!r}")
+                             f"choice; got {given_words(antithetic)}")
         antithetic = bool(antithetic)
         if antithetic and (n % 2 or start % 2):
             raise ValueError(

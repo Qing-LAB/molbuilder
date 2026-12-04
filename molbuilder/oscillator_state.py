@@ -48,12 +48,12 @@ try:                                        # inside molbuilder
     from .oscillator import (Oscillator, _checked_quanta,
                              _finite_non_negative, _quanta_words,
                              checked_temperature_k)
-    from .units import whole_number
+    from .units import given_words, whole_number
 except ImportError:                         # beside a job, in a bundle
     from oscillator import (  # type: ignore[no-redef]
         Oscillator, _checked_quanta, _finite_non_negative, _quanta_words,
         checked_temperature_k)
-    from units import whole_number  # type: ignore[no-redef]
+    from units import given_words, whole_number  # type: ignore[no-redef]
 
 
 #: WHY A QUANTUM CANNOT BE REMOVED, in the one set of words every step says
@@ -133,10 +133,11 @@ def _checked_values(name: Any, values: Any) -> Dict[str, Any]:
     each value's check refuses."""
     if name not in _START_KEYS:
         raise ValueError(f"a chain starts with ground, level, thermal or "
-                         f"classical_thermal; its first step is {name!r}")
+                         f"classical_thermal; its first step is "
+                         f"{given_words(name)}")
     if not isinstance(values, dict):
         raise ValueError(f"a start's values are a mapping of what it takes; "
-                         f"{name} got {values!r}")
+                         f"{name} got {given_words(values)}")
     takes = _START_KEYS[name]
     extra = sorted(set(values) - set(takes))
     if extra:
@@ -178,15 +179,16 @@ def _checked_steps(steps: Any) -> None:
     if (not isinstance(steps, tuple) or not steps
             or not all(isinstance(s, Step) for s in steps)):
         raise ValueError(f"a chain is a start and the events after it, each "
-                         f"a Step; got {steps!r}")
+                         f"a Step; got {given_words(steps)}")
     start = steps[0]
     if _start_step(start.name, dict(start.values)) != start:
         raise ValueError(f"a start's values are in their one form, as its "
-                         f"maker writes them; got {start!r}")
+                         f"maker writes them; got {given_words(start)}")
     for s in steps[1:]:
         if s.name not in _EVENTS or s.values:
             raise ValueError(f"after its start a chain holds add_quantum and "
-                             f"remove_quantum, each of no value; got {s!r}")
+                             f"remove_quantum, each of no value; got "
+                             f"{given_words(s)}")
     if steps[0].name == "classical_thermal" and len(steps) > 1:
         raise ValueError(f"{_COUNTS_NO_QUANTA}: a quantum is added or "
                          f"removed only on a quantum start -- ground, level "
@@ -270,7 +272,8 @@ class Chain:
         steps = list(record) if isinstance(record, (list, tuple)) else []
         if not steps or not all(isinstance(s, dict) for s in steps):
             raise ValueError(f"a chain's record is its steps in order, each "
-                             f"{{\"step\", \"values\"}}; got {record!r}")
+                             f"{{\"step\", \"values\"}}; got "
+                             f"{given_words(record)}")
         first = steps[0]
         chain = Chain((_start_step(first.get("step"),
                                    first.get("values") or {}),))
@@ -278,7 +281,7 @@ class Chain:
             if s.get("step") not in _EVENTS or s.get("values"):
                 raise ValueError(f"after its start a chain holds add_quantum "
                                  f"and remove_quantum, each of no value; its "
-                                 f"record holds {s!r}")
+                                 f"record holds {given_words(s)}")
             chain = (chain.add_quantum() if s["step"] == "add_quantum"
                      else chain.remove_quantum())
         return chain
@@ -342,11 +345,11 @@ class Chain:
         number above 0 and below 1."""
         if not isinstance(oscillator, Oscillator):
             raise ValueError(f"a chain is placed on an Oscillator; got "
-                             f"{oscillator!r}")
+                             f"{given_words(oscillator)}")
         share = _finite_non_negative(precision)
         if share is None or not 0.0 < share < 1.0:
             raise ValueError(f"precision is a share of the averages, above 0 "
-                             f"and below 1; got {precision!r}")
+                             f"and below 1; got {given_words(precision)}")
         start = self.start
         if temperature_k is not None and not self.temperature_open and (
                 start.name in ("thermal", "classical_thermal")):

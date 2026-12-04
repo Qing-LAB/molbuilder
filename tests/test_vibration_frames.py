@@ -694,8 +694,8 @@ def test_a_mode_set_records_the_state_it_was_bound_from(tmp_path, case):
 
 def test_a_mode_set_that_records_no_state_is_read_without_it(tmp_path):
     """§ 5 (the user's choice of 2026-11-26): a mode's own set that records
-    no ``info.state`` -- as molbuilder before 2.85.0 wrote one, or a
-    person's frames written in the toolkit's rule's rows -- reads back as
+    no ``info.state`` -- a person's frames written in the toolkit's rule's
+    rows -- reads back as
     its frames, weights, coordinates and moves whole (each atom's from the
     geometries as written, frame 0 the reference), said once that it
     records no state, its state none, its run not reopened and no

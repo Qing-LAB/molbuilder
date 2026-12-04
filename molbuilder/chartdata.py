@@ -35,7 +35,7 @@ import numpy as np
 
 from . import data_dir
 from .ncdata import ExportError, Var, check_said
-from .units import finite_number
+from .units import finite_number, given_words
 from .persist import FileRefused
 
 #: The table every chart's drawn data is laid out by.
@@ -254,7 +254,8 @@ def _numbers(values: Any, what: str) -> List[float]:
             continue
         number = finite_number(v)
         if number is None:
-            raise ExportError(f"{what} holds {v!r}, which is not a finite "
+            raise ExportError(f"{what} holds "
+                              f"{given_words(v)}, which is not a finite "
                               f"number")
         out.append(number)
     return out

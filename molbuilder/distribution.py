@@ -49,7 +49,7 @@ try:                                        # inside molbuilder
                              _position_times, _quanta_words, _table_shape,
                              _Table, level_density, level_moment,
                              spread_of_quanta)
-    from .units import whole_number
+    from .units import given_words, whole_number
 except ImportError:                         # beside a job, in a bundle
     from oscillator import (  # type: ignore[no-redef]
         _EPSILON, _FLOOR, _bracketed_newton, _checked_quanta,
@@ -57,7 +57,7 @@ except ImportError:                         # beside a job, in a bundle
         _number_distribution,
         _position_times, _quanta_words, _table_shape, _Table,
         level_density, level_moment, spread_of_quanta)
-    from units import whole_number  # type: ignore[no-redef]
+    from units import given_words, whole_number  # type: ignore[no-redef]
 
 _SQRT2 = math.sqrt(2.0)
 
@@ -287,7 +287,8 @@ def _checked_points(points, noun: str = "point") -> np.ndarray:
     q = _finite_reals(points)
     if q is None:
         raise ValueError(f"each {noun}'s coordinate is a finite number, "
-                         f"never a truth value or a text; got {points!r}")
+                         f"never a truth value or a text; got "
+                         f"{given_words(points)}")
     return q.reshape(-1)
 
 
@@ -419,7 +420,7 @@ class Gaussian(Distribution):
         width = _finite_non_negative(sigma)
         if width is None:
             raise ValueError(f"a bell curve's spread is 0 or more; got "
-                             f"{sigma!r}")
+                             f"{given_words(sigma)}")
         self.sigma = width
 
     def pdf(self, x):
@@ -651,7 +652,8 @@ class Scaled(Distribution):
                              f"{type(base).__name__}")
         s = _finite_non_negative(scale)
         if s is None or s == 0.0:
-            raise ValueError(f"a scale is a positive number; got {scale!r}")
+            raise ValueError(f"a scale is a positive number; got "
+                             f"{given_words(scale)}")
         if isinstance(base, Scaled):
             base, s = base.base, base.scale * s
         self.base, self.scale = base, s
@@ -709,12 +711,13 @@ def from_record(record: Any) -> Distribution:
     family = record.get("family") if isinstance(record, dict) else None
     if family not in _MAKERS:
         raise ValueError(f"a distribution's record names its family -- "
-                         f"{', '.join(_FAMILIES)}; got {record!r}")
+                         f"{', '.join(_FAMILIES)}; got "
+                         f"{given_words(record)}")
     try:
         return _MAKERS[family](record)
     except KeyError as exc:
         raise ValueError(f"a {family} record states its {exc.args[0]}; got "
-                         f"{record!r}") from None
+                         f"{given_words(record)}") from None
 
 
 def of_state(state) -> Distribution:
@@ -731,7 +734,7 @@ def of_state(state) -> Distribution:
         raise ValueError(
             f"of_state takes a state -- a chain placed on an oscillator, "
             f"chain.on(Oscillator(frequency_cm1)), which gives it its "
-            f"numbers; got {state!r}")
+            f"numbers; got {given_words(state)}")
     family = state._family
     start = state.chain.start
     if state.is_classical:

@@ -354,21 +354,38 @@ def test_a_refusal_after_a_folder_was_read_as_a_run_names_that_run(
 def test_a_sweeps_run_is_exported_by_naming_it(co2, tmp_path, web_client):
     """`model/datafiles.md` § 5a, `engines/vibration.md` § 5.11, part 10: a
     displacement sweep -- a second stage added through Task setup's Save,
-    each stage holding a result -- exports from a script the run a path
+    each a run of its own -- exports from a script the run a path
     names, that stage's result.  Named by its calculation's folder -- by a
     script, by the command, whose ``--bundle`` is a calculation's folder
     alone, and by the Results tab at the calculation's root -- it is
     refused, nothing written, in the export's own words: the sweep's
-    several results, and the two ways to the export of one of them, the
-    Results tab's Export of the run it shows or a script naming that run's
-    folder (the user, 2026-12-02: the export command does not grow).  THE
-    SILENT FAILURES: a sweep's run, open in the Results tab and exportable
-    there, refused to the script that names it; the command told to name a
+    stages, each a run of its own -- said so before the second has run, when
+    it holds no result yet -- and the two ways to the export of one
+    result, the Results tab's Export of the run it shows or a script naming
+    that run's folder (the user, 2026-12-02: the export command does not
+    grow).  THE SILENT FAILURES: a refusal claiming results no run holds; a
+    sweep's run, open in the Results tab and exportable there, refused to the
+    script that names it; the command told to name a
     stage's folder, which its ``--bundle`` refuses -- a loop."""
     from molbuilder.postprocess import export, read_raman_data
     from support.road import ladder_edited
     assert ladder_edited({"added": [{"name": "freq_half", "overrides": {
         "fc_displacement": 0.02}}]}, co2)
+    # BEFORE THE SECOND STAGE HAS RUN the folder is a sweep's already, and
+    # the refusal says only what is true of it: no stage claimed a result.
+    with pytest.raises(ValueError) as early:
+        export(co2, tmp_path / "before-the-run")
+    assert " ".join(str(early.value).split()).startswith(
+        "CO2 sweeps the displacement over 2 stages, each a run of its own: "
+        "an export is of one result"), str(early.value)
+    # ... and the vibration door's own refusal, the same fact, its own way on.
+    from molbuilder.postprocess import vibration
+    with pytest.raises(ValueError) as by_vibration:
+        vibration(co2)
+    assert " ".join(str(by_vibration.value).split()) == (
+        "CO2 sweeps the displacement over 2 stages, each a run of its own -- "
+        "name one: a stage's folder (its newest run is read) or a run's"), \
+        str(by_vibration.value)
     # THE SECOND STAGE'S RUN, its result the first's one byte apart.
     shutil.copytree(co2 / "01_freq", co2 / "02_freq_half")
     result = co2 / "02_freq_half" / "run-0" / "CO2.spectra.json"
@@ -392,8 +409,8 @@ def test_a_sweeps_run_is_exported_by_naming_it(co2, tmp_path, web_client):
     for said in (str(refused.value), by_command.output,
                  by_route.get_json()["error"]):
         flat = " ".join(said.split())
-        assert ("CO2 sweeps the displacement over 2 stages, each holding its "
-                "own result: an export is of one result -- open one run in "
+        assert ("CO2 sweeps the displacement over 2 stages, each a run of "
+                "its own: an export is of one result -- open one run in "
                 "the Results tab and use its Export, or name that run's "
                 "folder in a script (postprocess.export)") in flat \
             and "a stage's folder" not in flat, said

@@ -45,7 +45,7 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 from . import data_dir
 from .identity import COMPUTES_PRODUCT, COMPUTES_SCF, electrode_hs_stem
 from .persist import unknown_keys
-from .units import finite_number_in_text
+from .units import finite_number_in_text, given_words
 
 #: The file, beside the parameter catalogue.
 TABLE_FILE = data_dir() / "kind_table.toml"
@@ -1108,7 +1108,7 @@ def export_asks_of(calculation: str, given: Mapping[str, Any], *,
         if row.type == "flag":
             if value not in (True, "1"):
                 raise ValueError(f"{spell(row.name)} is a flag, 1 or 0 -- "
-                                 f"not {value!r}")
+                                 f"not {given_words(value)}")
             if fmt != row.form:
                 raise ValueError(f"{spell(row.name)} goes with the "
                                  f"{row.form} form, not {fmt} -- export as "
@@ -1124,7 +1124,7 @@ def export_asks_of(calculation: str, given: Mapping[str, Any], *,
         number = finite_number_in_text(value)
         if number is None:
             raise ValueError(f"{spell(row.name)} is a finite number, not "
-                             f"{value!r}")
+                             f"{given_words(value)}")
         out[row.name] = number
     return out
 

@@ -19,9 +19,9 @@ ROLE    :func:`export` -- a vibration calculation's export, which the one
         read: the result file the folder it was asked at names, by the one
         rule every vibration door reads a path by
         (`vibration_frames.result_file_of`) -- a displacement sweep's
-        several results refused in the export's own words, naming the two
-        ways to one of them.  **Nothing is written into the calculation**,
-        and the ledger has no line of it.
+        folder, its stages each a run of its own, refused in the export's own
+        words, naming the two ways to one of its results.  **Nothing is
+        written into the calculation**, and the ledger has no line of it.
 """
 from __future__ import annotations
 
@@ -67,8 +67,8 @@ def result_path(calc, folder=None):
     read, ``()`` where the run itself was named.  Refused by name
     (:class:`ncdata.ExportError`), in that door's words: a stage with no
     run; a run that holds no result, named with its state; a folder no run
-    of ours lies in.  A displacement sweep's own folder -- several results,
-    one in each stage (`vibration_frames.SeveralResultsRefused`) -- is
+    of ours lies in.  A displacement sweep's own folder -- its stages, each
+    a run of its own (`vibration_frames.SeveralResultsRefused`) -- is
     refused in the export's words: the sweep's fact and the two ways to
     the export of one of its results, the Results tab's Export of the run
     it shows, or a script's `postprocess.export` naming that run's folder

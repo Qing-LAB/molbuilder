@@ -55,7 +55,7 @@ from ..constants import DEBYE_E_ANGSTROM
 from ..parse.engines.siesta_grammar import charge_partition
 from .activity import (CHANNEL_PRESENT_FLOOR_IR_KM_MOL, channel_cut,
                        ir_strength_km_mol, read_share, words_beside)
-from ..units import UNIT_ON_A_PAGE, finite_number
+from ..units import UNIT_ON_A_PAGE, finite_number, given_words
 from ..structure import Structure
 from .results import (PARTITIONS, PHASE_EMPTY, PHASE_NOT_REQUESTED,
                       PHASE_RUNNING, SpectraResults)
@@ -321,7 +321,7 @@ def _unit(direction: Union[str, Sequence[float]]) -> Tuple[Tuple[float, ...],
         if direction not in DIRECTIONS:
             raise InfraredError(f"the direction is one of "
                                 f"{sorted(DIRECTIONS)} or a vector, not "
-                                f"{direction!r}", key="direction")
+                                f"{given_words(direction)}", key="direction")
         return DIRECTIONS[direction], direction
     # THREE NUMBERS, EACH BY THE ONE READING OF A NUMBER
     # (`units.finite_number`): a truth value, a text, NaN, an infinity and
@@ -332,7 +332,8 @@ def _unit(direction: Union[str, Sequence[float]]) -> Tuple[Tuple[float, ...],
     numbers = [finite_number(x) for x in parts]
     if len(numbers) != 3 or None in numbers or not any(numbers):
         raise InfraredError(f"the direction is three finite numbers, not "
-                            f"all zero -- not {direction!r}", key="direction")
+                            f"all zero -- not "
+                            f"{given_words(direction)}", key="direction")
     v = np.asarray(numbers, dtype=float)
     # SCALED FIRST, so neither a huge nor a tiny vector over- or underflows
     # its norm.
@@ -366,7 +367,7 @@ def direction_words(direction: Union[str, Sequence[float]]) -> str:
 def _partition_named(partition: Any) -> str:
     if not isinstance(partition, str) or partition not in PARTITIONS:
         raise InfraredError(f"the partition is one of {list(PARTITIONS)}, "
-                            f"not {partition!r}", key="partition")
+                            f"not {given_words(partition)}", key="partition")
     return partition
 
 
@@ -387,7 +388,7 @@ def read_ask(raw: Any) -> Dict[str, Any]:
     if not isinstance(raw, dict):
         raise InfraredError(f"infrared is {{direction: x, y, z or three "
                             f"numbers, partition: {' or '.join(PARTITIONS)}}}"
-                            f" -- not {raw!r}")
+                            f" -- not {given_words(raw)}")
     from ..persist import unknown_keys
     said = unknown_keys(raw, ASK_KEYS)
     if said:
@@ -440,7 +441,7 @@ def infrared_view(result: SpectraResults, *,
                             f"{no_charges_reason(result)}")
     if _partition_named(partition) not in pc["charges_e"]:
         raise InfraredError(f"the result states {sorted(pc['charges_e'])} "
-                            f"charges, not {partition!r}")
+                            f"charges, not {given_words(partition)}")
     # THE FREE ATOMS in the result's own order -- the canonical pattern's
     # rows follow it.
     free = [int(k) for k in result.free_atom_idxs]

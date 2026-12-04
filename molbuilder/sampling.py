@@ -2,8 +2,8 @@
 (`engines/vibration-frames.md` § 3.3, § 7, § 9.1 module 4;
 `science/vibrational-averaging.md` § 2d.6, § 5.5).
 
-MODULE  sampling (L2; numpy and math, and `units`' rule of a number --
-        nothing else of molbuilder)
+MODULE  sampling (L2; numpy and math, and `units`' rule of a number and
+        its quoting of a value -- nothing else of molbuilder)
 ROLE    random sampling, nothing vibrational:
 
         * the seed's streams of standard normal numbers, one per key --
@@ -34,10 +34,10 @@ import numpy as np
 
 # TWO WAYS, because this module travels beside the job (see the header).
 try:                                        # inside molbuilder
-    from .units import finite_number, whole_number
+    from .units import finite_number, given_words, whole_number
 except ImportError:                         # beside a job, in a bundle
     from units import (  # type: ignore[no-redef]
-        finite_number, whole_number)
+        finite_number, given_words, whole_number)
 
 
 # --------------------------------------------------------------------- #
@@ -54,7 +54,7 @@ def _key(key: Any) -> list:
     if not entries:
         raise ValueError(f"a stream's key is a sequence of whole numbers -- "
                          f"(seed, mode, 0) a mode's normal numbers; got "
-                         f"{key!r}")
+                         f"{given_words(key)}")
     return [whole_number(k, "a stream key's entry", 0) for k in entries]
 
 
@@ -128,7 +128,7 @@ def _checked_weights(weights, count: int) -> np.ndarray:
     w = np.array(read, dtype=float)
     if (w < 0).any():
         raise ValueError(f"a weight is 0 or more -- each value's share of "
-                         f"the mean; got {float(w[w < 0][0])!r}")
+                         f"the mean; got {given_words(w[w < 0][0])}")
     total = math.fsum(w)
     if count and abs(total - 1.0) > WEIGHT_SUM_TOLERANCE:
         raise ValueError(

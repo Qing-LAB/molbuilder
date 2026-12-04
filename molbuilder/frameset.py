@@ -51,7 +51,7 @@ from typing import Any, Dict, Optional, Sequence, Tuple
 
 from .sampling import WEIGHT_SUM_TOLERANCE
 from .structure import frame_words
-from .units import finite_number
+from .units import finite_number, given_words
 
 #: The one row a combination of the frames reads: each frame's share of it.
 WEIGHT_ROW = "weight"
@@ -153,7 +153,8 @@ def _weights(frows, n: int) -> Tuple[Optional[Tuple[float, ...]],
     if all(v is None for v in stated):
         return None, (f"no frame states a {WEIGHT_ROW}",)
     gone = [frame_words(f, n) for f, v in enumerate(stated) if v is None]
-    bad = [f"{frame_words(f, n)}'s is {v!r}" for f, v in enumerate(stated)
+    bad = [f"{frame_words(f, n)}'s is {given_words(v)}"
+           for f, v in enumerate(stated)
            if v is not None and finite_number(v) is None]
     if gone or bad:
         why = "; ".join(

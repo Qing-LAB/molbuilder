@@ -4369,13 +4369,14 @@ the carried CO₂ is
   in the words of the one rule of a path (`vibration_frames.result_file_of`):
   - a stage with no run yet; a stage's folder the description no longer
     holds; the run read with no result, named with its state;
-  - a displacement sweep named by its calculation's folder — its several
-    stages each hold a result — in the export's own words *(the user,
+  - a displacement sweep named by its calculation's folder — its stages,
+    each a run of its own, so no one result is the folder's, whether or not
+    a stage has run yet — in the export's own words *(the user,
     2026-12-02: the export command does not grow; its `--bundle` is a
     calculation's folder)*: the sweep's fact and the two ways to the export
     of one of its results, the Results tab's Export of the run it shows or
     a script's `postprocess.export` naming that run's folder — *CO2 sweeps
-    the displacement over 2 stages, each holding its own result: an export
+    the displacement over 2 stages, each a run of its own: an export
     is of one result -- open one run in the Results tab and use its Export,
     or name that run's folder in a script (postprocess.export)*;
   - a width or a share named with no laser — on a result whose Raman is not
@@ -6107,7 +6108,8 @@ through the result's one reader (`sidecars.spectra.read_vibration_result`),
 names (`vibration_frames.result_file_of`), the one `raman_view`,
 `infrared_view` and the export ask too, and a path that is neither is
 refused naming both; what a folder is refused for — no run in it yet, a run
-holding no result, a displacement sweep's several results — and the rule
+holding no result, a displacement sweep's folder, its stages each a run
+of its own — and the rule
 itself are
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1's,
 *Which paths it reads*.

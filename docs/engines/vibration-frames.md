@@ -228,14 +228,18 @@ lies in, or a path that is neither, naming both forms it reads — not there
 naming the folder of the run it lies in — or nothing there; a calculation
 of another kind, named as a sentence names it (*methopt is an
 optimization, not a vibration*); a displacement sweep's own folder, its
-several stages each holding a result, by the sweep's one rule
+stages each a run of its own — no one result is the folder's, before any
+stage has run too — by the sweep's one rule
 (`displacement_sweep.why_no_sweep`) — name a stage's folder or a run's
-(`SeveralResultsRefused`, whose `fact` the export says with its own way
-on); a folder of a stage the description no longer holds, outside its
-runs — name the folder of a run in it (*CO2/01_freq is a folder of the
-stage freq, which CO2's description no longer holds -- name the folder of
-a run in it*), each run's own folder in it still read; a stage with no
-run yet (*H2/01_freq has no run yet: there is no result to read*); and
+(*CO2 sweeps the displacement over 2 stages, each a run of its own -- name
+one: a stage's folder (its newest run is read) or a run's*;
+`SeveralResultsRefused`, whose `fact` the export says with a way on of its
+own); a folder of a
+stage the description no longer holds, outside its runs — name the folder of a
+run in it (*CO2/01_freq is a folder of the stage freq, which CO2's description
+no longer holds -- name the folder of a run in it*), each run's own folder in
+it still read; a stage with no run yet (*H2/01_freq has no run yet: there is no
+result to read*); and
 **a run that holds no result, named, with its state** as the status door
 reads it (`continuation.stage_run_state`) — not ended: *CO2/01_freq/run-1
 holds no vibration result yet (CO2.spectra.json): its state is pending
@@ -1253,7 +1257,7 @@ relaxed geometry first are the file's frames 1 … after the prepended one.
 |---|---|
 | **frame 0, the set's reference** ([`model/structure.md`](?doc=model/structure.md) § 2.2f) | the relaxed geometry — this rule's one home (below) |
 | **a prepended frame 0's rows** | for a recipe, every frame row its other frames state, at its value there: `q_amu12_ang` 0 (a mode's own set's; a snapshot set's per-mode coordinates are `info.sampling`'s, frame 0's all zero), `node_sigma` 0, `displacement_ang` 0, `max_atom_displacement_ang` 0, `weight` 0; for a person's frames, the writer's own measured rows computed there, `weight` 0, and the person's `frame0_rows` — a person's frame row absent at frame 0 said |
-| **each frame's `weight`**, the one row a calculation reads | as given, every frame's a finite number and their sum 1 within the container's tolerance ([`model/structure.md`](?doc=model/structure.md) § 2.2f) — a recipe's always (a rule's weights sum to 1, a snapshot's are $1/N$, a prepended frame 0's 0), a person's refused by name otherwise: each weight read by the one rule of a number (`units.finite_number`, § 9.1, *Four facts* — a truth value, a text, NaN or an infinity no weight), the first that is none named by its place and said in its own words (numpy's NaN as *nan*), *weight 2 of those given is True, no finite number: the weights given are each frame's share of the average -- …*, before anything is built |
+| **each frame's `weight`**, the one row a calculation reads | as given, every frame's a finite number and their sum 1 within the container's tolerance ([`model/structure.md`](?doc=model/structure.md) § 2.2f) — a recipe's always (a rule's weights sum to 1, a snapshot's are $1/N$, a prepended frame 0's 0), a person's refused by name otherwise: each weight read by the one rule of a number (`units.finite_number`, § 9.1, *Four facts* — a truth value, a text, NaN or an infinity no weight), the first that is none named by its place and said as a refusal quotes a value (`units.given_words`, § 9.1: numpy's NaN as *nan*), *weight 2 of those given is True, no finite number: the weights given are each frame's share of the average -- …*, before anything is built |
 | **each frame's measured rows**, for every set | `displacement_ang`, `max_atom_displacement_ang` — computed from the coordinates alone |
 | the provenance, as rows | `vibration_run`, `vibration_result_sha256` (the JSON's, § 1), `mass_source` (the vibration's, `v.mass_source`), `frequency_scale` where one was applied |
 | **the maker's assumptions**, one row | `assumptions` (below) |
@@ -1351,8 +1355,8 @@ three kinds:
   `info.state` bound again to its mode at the set's frequency, of its
   vibration — the one given, or the run its `vibration_run` names reopened
   through `vibration_of_run` (§ 1); `None` where that run does not read,
-  said. A mode's set that records no `info.state` — an older molbuilder's —
-  gives its frames, weights, coordinates and moves whole, said once that it
+  said. A mode's set that records no `info.state` — a person's frames
+  written in the toolkit's rule's rows — gives its frames, weights, coordinates and moves whole, said once that it
   records no state, its run not reopened and no vibration asked for: its
   rows are not read as a state. A set is a `Frames` only where it states the toolkit's own rule
   (§ 4) — `sampling_rule` `gauss-hermite` or `gauss` and `sampling_nodes`,
@@ -1365,9 +1369,10 @@ three kinds:
 - **a `Snapshots`** — a sampled set, from its `info.sampling`, each mode's
   recorded state bound again. A snapshot set an older molbuilder wrote,
   its motion recorded with no `background`, is refused by name, not read;
-- **a `FrameSet`** — any other: a set a person built, in the vocabulary's
-  names or not, its positions, weights and rows as written; said only where
-  it states a mode's or a snapshot set's rows not written the toolkit's way.
+- **a `FrameSet`** — any other: a set a person built otherwise, in the
+  vocabulary's names or not, its positions, weights and rows as written;
+  said only where it states a mode's or a snapshot set's rows not written
+  the toolkit's way.
 
 **One shape for all three**, item $i$ frame $i$ as in memory (§ 3.3):
 `q_amu12_ang` (frames × modes — one column for a mode's own set),
@@ -1505,10 +1510,7 @@ its unit (`frequency_cm1`, `temperature_k`, `displacement_ang`,
 `zero_point_amplitude_amu12_ang`) leaves `unit` blank, and a number whose name
 carries none — a count, a share — states `1` there. The table's last column
 gives the unit a row's name carries (`Row.unit`, `units.unit_of_name`),
-and a dash where the name carries none. A set an earlier molbuilder wrote
-is read as written — its counts stating no unit, a unit-named row's unit
-written again (not kept) — and read the same; the calculation checks nothing
-of it. Two rows are sentences — the maker's `assumptions` and a snapshot
+and a dash where the name carries none. Two rows are sentences — the maker's `assumptions` and a snapshot
 set's `set_apart_modes`.
 
 | where | name | kind | meaning | unit |
@@ -1799,7 +1801,7 @@ as the user asked (2026-11-23):
 
   | section | what it shows, and the calls | what it checks | its figure |
   |---|---|---|---|
-  | **A1** the vibrations, and where they came from | `vibration(run)` for both runs — `v.read_path`, `v.run`, `v.result_sha256`, `v.relaxation_calculation` and `v.relaxation_said` (none for the PySCF run, said; the relax call's settings for the SIESTA one); the data file by `read_spectra_data` and as labelled arrays (`xarray`); the mode count; `vibration` of the stage's folder and of the calculation's, and `v.said`, which run each was read as (§ 1, *Which paths it reads*); a mode's number, `v.mode(n)` (§ 9.1, *Four facts*) | each folder read as the run's own record — its run, its sha256, its frequencies — `v.said` the sentence naming that run, empty for the run's folder and the result file; a numpy integer taken as a mode's number, `2.0`, a truth value and a text refused by name; the sha256 against the result's bytes; the data file read as a vibration giving the same sha256, and read as data and as arrays the JSON's frequencies, eigenvectors and force constants exactly; the rank rule ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 3.1) written in numpy against both runs' counts and their stated removed motions | — |
+  | **A1** the vibrations, and where they came from | `vibration(run)` for both runs — `v.read_path`, `v.run`, `v.result_sha256`, `v.relaxation_calculation` and `v.relaxation_said` (none for the PySCF run, said; the relax call's settings for the SIESTA one); the data file by `read_spectra_data` and as labelled arrays (`xarray`); the mode count; `vibration` of the stage's folder and of the calculation's, and `v.said`, which run each was read as (§ 1, *Which paths it reads*); a mode's number, `v.mode(n)` (§ 9.1, *Four facts*) | each folder read as the run's own record — its run, its sha256, its frequencies — `v.said` the sentence naming that run, empty for the run's folder and the result file; a numpy integer taken as a mode's number, `2.0`, a truth value and a text refused by name, numpy's `2.0` in the same words as Python's (§ 9.1); the sha256 against the result's bytes; the data file read as a vibration giving the same sha256, and read as data and as arrays the JSON's frequencies, eigenvectors and force constants exactly; the rank rule ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 3.1) written in numpy against both runs' counts and their stated removed motions | — |
   | **A2** each mode's mechanics | $Q_{\mathrm{zp}}$, each atom's zero-point move and the largest, the shares of the motion (`m.motion_shares(by=...)`), Gaussian's reduced mass and force constant, `m.displacement(q)` and at a number of zero-point amplitudes, `m.coordinate(moves)`, `m.displaced(q)`, `v.displaced({k: q})`, the zero-point energy; `m.with_frequency`, `v.with_frequency_scale`, `v.frequency_scale`, `m.result_frequency_cm1` | each against CODATA within $10^{-8}$ or the record's own numbers within one epsilon; a coordinate to moves and back; the geometry along one mode and several, $\mathbf R^0 + \sum_k q_k\mathbf L_k$; a mode at another frequency, its pattern kept and its $Q_{\mathrm{zp}}$ CODATA's there; every mode scaled, the unscaled kept, two scales compounding; the zero-point energy against the stored thermochemistry | each mode's motion by atom — C, O, the methyl H, the hydroxyl H |
   | **A3** each mode at 300 K | `m.bind(states.thermal(temperature_k=300))`, the record's `m.thermal` row, `m.oscillator` (`Oscillator`); `states.thermal()` and `s.atom_rms_ang`; the torsion, the softest mode; the frames' two ways of counting (§ 5); the modes Part B moves, `v.mode_selection()` and its steps — `window`, `only`, `add`, `drop` — the torsion left out of Part B's snapshots, the user's choice (2026-11-27) | $\sigma$ and $\bar n$ against CODATA (science § 2d.3), the stored row and the oscillator, and the temperature back from $\bar n$; an open start taking the record's temperature; the torsion warm against science § 2e.2's table, most of its motion on the hydroxyl H; its outer frames' H–C–O–H dihedral and O–H length printed — a hindered rotation, outside the harmonic picture (science § 7, item 1) — and the mode with one photon on it holding under the 1 eV mark; a selection's steps against the same steps on the list | $\sigma_{300\,\mathrm K}/Q_{\mathrm{zp}}$ by frequency, the torsion marked |
   | **A4** the C–O stretch, found from the run — Part B's photon put on a stiff mode, the user's choice (2026-11-27) | the mode changing the C–O length most per unit $Q$; `projected_on_mode`; its infrared by `infrared_view`; one photon on it | its change per unit $Q$ three ways — $(\mathbf L_{\mathrm C} - \mathbf L_{\mathrm O})\cdot\hat{\mathbf u}$, the projection of the bond length's derivative, the bond check's own $s$ — within one epsilon; every mode stated by [`engines/vibration.md`](?doc=engines/vibration.md) § 4.5's rule; the mode with one photon on it holding under science § 7's 1 eV mark (a mark, not a bound), its frames' moves printed beside the bond | — |
@@ -1972,7 +1974,7 @@ by `postprocess` as `postprocess.weights_for_set`:
   temperature_k row), taken for thermal at 300 K (0.00495 mean quanta)*.
   Each row the weights read is taken in the unit its name carries
   ([`model/structure.md`](?doc=model/structure.md) § 2.2d: a row is made
-  so); an older set's row stating another unit is read as § 5.1 says;
+  so);
 - **refused by name** — what is no frame set's rows (a path, say — naming
   what it was given by its type, and the two ways a script has rows:
   `postprocess.frame_rows(data_file)` and `read_frame_set(path).rows`); no
@@ -2134,7 +2136,14 @@ them, file by file:
   forms, its frames and its draws on the mode's own stream); `weights_at`;
   the motion (its background bound to every mode, a mode set apart and the
   temperature it takes) and its snapshots, the modes chosen in steps, a
-  held atom still in every snapshot, beside the modes' own rows;
+  held atom still in every snapshot, beside the modes' own rows; how a
+  refusal quotes what it was given (`units.given_words`, § 9.1): a numpy
+  number as the plain number it holds, an array as its list, past 1000
+  items by its ends, a long double as its number, a class as Python
+  writes it — at a count, a temperature, a frequency, a scale, a width, a
+  mass, a share, a coordinate, a rotation, a window's ends, a chain's
+  oscillator, a record typed by hand
+  (`test_a_numpy_value_refused_is_said_as_the_plain_number`);
 - `tests/test_vibration_frames.py`:
   - the vocabulary's unit rule; a set that records no state;
   - `weights_for_set` — a set's own state its own rule; an even rule's set
@@ -2307,8 +2316,8 @@ An arrow runs from a module to one that imports it. Modules 1–5 **travel**
 with a job in the vibration bundles (§ 1) — numpy, `math`, the
 constants and of `units` the table (`units.UNIT_ON_A_PAGE`, the one spelling
 of a unit in a sentence: `oscillator`'s refusals say *cm⁻¹* by it) and the
-rule of a number (`units.finite_number`, `units.whole_number`, *Four facts*
-below), and for `vibration` the five modules of molbuilder's own drawn
+rule of a number (`units.finite_number`, `units.whole_number`, and how a
+refusal quotes a value, `units.given_words`, *Four facts* below), and for `vibration` the five modules of molbuilder's own drawn
 beside it — and module 6 is the host's. **Each module imports only the ones
 above it** in the drawing: `oscillator_state` and `distribution` each import
 `oscillator`, and `sampling` none of the four — each asks `units` for the
@@ -2366,7 +2375,17 @@ from molbuilder.postprocess import Oscillator, states, dist, oscillator, samplin
   never turned into a number (`True` is no 1, `"300"` no 300). One door
   answers what a number is, `units.finite_number(raw)` — the float, or
   `None` for anything else — and each call refuses a `None` in its own
-  words, naming its argument and keeping its own range. A distribution's
+  words, naming its argument and keeping its own range. A refusal quotes
+  what it was given one way, `units.given_words(raw)`: Python's spelling,
+  a numpy number as the plain number it holds and a numpy array as its
+  list, inside a plain list, tuple or dict too — *got 2.0*, never *got
+  np.float64(2.0)*; a text in its quotes. A 0-d array says it is an array,
+  *array(2)*, and an array of Python objects its *dtype=object* — the
+  arrays a count or a number may be refused for being; an array past 1000
+  items is cut on every axis longer than six to its first and last three,
+  as numpy prints one, and an empty one is *[]*; a value that breaks when
+  read is said as Python writes it.
+  A distribution's
   density, distribution function, quantile and draw are evaluated where
   numpy reads its points (`pdf(x)`, `cdf(x)`, `quantile(p)`, `draw(z)`):
   they are the functions a person's own distribution implements too

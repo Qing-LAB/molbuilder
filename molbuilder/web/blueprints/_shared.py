@@ -31,7 +31,8 @@ from molbuilder.structure import (
     Structure,
 )
 from molbuilder.cell import resolve_and_check
-from molbuilder.units import finite_number, finite_number_in_text
+from molbuilder.units import (finite_number, finite_number_in_text,
+                              given_words)
 from molbuilder.validation import validate_geometry
 from molbuilder.periodicity_gate import (notices_for_report,
                                          validate_periodicity)
@@ -349,7 +350,8 @@ def finite_float(name: str, value: Any, default: float = 0.0) -> float:
     f = (finite_number_in_text(value) if isinstance(value, str)
          else finite_number(value))
     if f is None:
-        raise ValueError(f"{name!r} must be a finite number; got {value!r}")
+        raise ValueError(f"{name!r} must be a finite number; got "
+                         f"{given_words(value)}")
     return f
 
 

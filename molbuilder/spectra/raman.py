@@ -54,7 +54,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 import numpy as np
 
 from ..constants import HC_EV_NM
-from ..units import UNIT_ON_A_PAGE, finite_number
+from ..units import UNIT_ON_A_PAGE, finite_number, given_words
 from ..persist import FileRefused
 from ..runpoints import FAILED, NOT_DONE, NOT_ENDED, NOT_RUN
 from ..siesta.vibration_phases import SIDE_WORDS
@@ -475,7 +475,7 @@ def _positive(key: str, value: Any, what: str, *, spell=str) -> float:
     number = finite_number(value)
     if number is None or number <= 0.0:
         raise RamanError(f"{spell(key)} is {what}, a positive number -- not "
-                         f"{value!r}", key=key)
+                         f"{given_words(value)}", key=key)
     return number
 
 
@@ -681,7 +681,7 @@ def read_ask(raw: Any, *, spell=str) -> Dict[str, Any]:
     command line; ``str``, the name itself, by default)."""
     if not isinstance(raw, Mapping):
         raise RamanError(f"raman is an object {{laser_nm, broaden_ev?}}, not "
-                         f"{raw!r}")
+                         f"{given_words(raw)}")
     from ..persist import unknown_keys
     said = unknown_keys(raw, ASK_KEYS)
     if said:

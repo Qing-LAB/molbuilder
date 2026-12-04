@@ -4,8 +4,8 @@ thermal quanta and spreads, and its levels in its own unit
 `science/vibrational-averaging.md` § 2, § 2b, § 2d.2, § 2d.5, § 2e).
 
 MODULE  oscillator (L2; numpy, math, the constants and of `units` the
-        table's spelling of a unit and what a number is, nothing else of
-        molbuilder)
+        table's spelling of a unit, what a number is and how a refusal
+        quotes one, nothing else of molbuilder)
 ROLE    the quantum mechanics of one harmonic oscillator, nothing molecular:
 
         * the mechanics every mode's numbers take -- the zero-point
@@ -47,12 +47,13 @@ import numpy as np
 try:                                        # inside molbuilder
     from .constants import (CM1_EV, CM1_KELVIN,
                             ZERO_POINT_Q2_AMU_ANG2_CM1)
-    from .units import UNIT_ON_A_PAGE, finite_number, whole_number
+    from .units import (UNIT_ON_A_PAGE, finite_number, given_words,
+                        whole_number)
 except ImportError:                         # beside a job, in a bundle
     from constants import (  # type: ignore[no-redef]
         CM1_EV, CM1_KELVIN, ZERO_POINT_Q2_AMU_ANG2_CM1)
     from units import (  # type: ignore[no-redef]
-        UNIT_ON_A_PAGE, finite_number, whole_number)
+        UNIT_ON_A_PAGE, finite_number, given_words, whole_number)
 
 #: A WAVENUMBER'S UNIT AS A SENTENCE WRITES IT -- the units table's
 #: (`units.UNIT_ON_A_PAGE`), the one spelling every page and line shows.
@@ -79,7 +80,7 @@ def checked_temperature_k(raw: Any, *, spell=str) -> float:
     t = _finite_non_negative(raw)
     if t is None:
         raise ValueError(f"{spell('temperature_k')} is a number of kelvin, "
-                         f"0 or more; got {raw!r}")
+                         f"0 or more; got {given_words(raw)}")
     return t
 
 
@@ -121,7 +122,7 @@ def _checked_frequency(raw: Any, what: str):
     if nu is not None and nu.ndim and nu.size and np.all(nu > 0.0):
         return nu
     raise ValueError(f"{what} needs a positive frequency, in "
-                     f"{_WAVENUMBER_UNIT}; got {raw!r}")
+                     f"{_WAVENUMBER_UNIT}; got {given_words(raw)}")
 
 
 def zero_point_amplitude_amu12_ang(frequency_cm1: float,
@@ -135,7 +136,7 @@ def zero_point_amplitude_amu12_ang(frequency_cm1: float,
     if nu is None:
         raise ValueError(f"a zero-point amplitude needs a frequency, a "
                          f"number of {_WAVENUMBER_UNIT}; got "
-                         f"{frequency_cm1!r}")
+                         f"{given_words(frequency_cm1)}")
     if has_imag or not nu > 0.0:
         return None
     return math.sqrt(ZERO_POINT_Q2_AMU_ANG2_CM1 / nu)
@@ -167,7 +168,8 @@ def spread_of_quanta(zero_point_amplitude: float, quanta: float) -> float:
     q_zp = finite_number(zero_point_amplitude)
     if q_zp is None:
         raise ValueError(f"a zero-point amplitude is a number, in the unit "
-                         f"the spread takes; got {zero_point_amplitude!r}")
+                         f"the spread takes; got "
+                         f"{given_words(zero_point_amplitude)}")
     return q_zp * math.sqrt(2.0 * _checked_quanta(quanta) + 1.0)
 
 
@@ -200,7 +202,8 @@ def _checked_quanta(n: Any) -> float:
     otherwise."""
     v = _finite_non_negative(n)
     if v is None:
-        raise ValueError(f"a mean number of quanta is 0 or more; got {n!r}")
+        raise ValueError(f"a mean number of quanta is 0 or more; got "
+                         f"{given_words(n)}")
     return v
 
 
@@ -511,7 +514,7 @@ class Oscillator:
         nu = self.frequency_cm1
         if np.ndim(nu):
             raise ValueError(f"an oscillator has one frequency, in "
-                             f"{_WAVENUMBER_UNIT}; got {nu!r}")
+                             f"{_WAVENUMBER_UNIT}; got {given_words(nu)}")
         object.__setattr__(self, "frequency_cm1",
                            _checked_frequency(nu, "an oscillator"))
 

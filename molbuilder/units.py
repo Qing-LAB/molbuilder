@@ -14,7 +14,8 @@ ROLE    the dialects — which words an energy, a length or a temperature may
         one (`engines/vibration-frames.md` § 9.1, *Four facts*): one finite
         real number (:func:`finite_number`), a whole number
         (:func:`whole_number`), and text that spells a finite number
-        (:func:`finite_number_in_text`)
+        (:func:`finite_number_in_text`); and how a refusal quotes a value
+        it was given (:func:`given_words`)
 USED-BY every reader of an engine file; the one data-file writer
         (`ncdata.check_said`); a structure's row validator
         (`structure._customized_row`, `model/structure.md` § 2.2d); the
@@ -94,7 +95,7 @@ __all__ = [
     "UNITS", "UNIT_IN_NAME", "UNIT_ON_A_PAGE",
     "UnknownUnit", "convert", "energy_ev", "energy_ry", "length_ang",
     "temperature_k", "unit_of_name", "unit_spelled",
-    "finite_number", "finite_number_in_text", "whole_number",
+    "finite_number", "finite_number_in_text", "whole_number", "given_words",
 ]
 
 
@@ -315,8 +316,112 @@ def whole_number(raw: Any, what: str, least: int) -> int:
     if (isinstance(raw, bool) or not isinstance(raw, numbers.Integral)
             or int(raw) < least):
         raise ValueError(f"{what} is a whole number, {least} or more; got "
-                         f"{raw!r}")
+                         f"{given_words(raw)}")
     return int(raw)
+
+
+#: PAST HOW MANY ITEMS AN ARRAY IS QUOTED BY ITS ENDS, and how many at each
+#: end -- numpy's own rule for printing one (``np.set_printoptions``'
+#: defaults, ``threshold`` 1000 and ``edgeitems`` 3), so a refused array of
+#: 3000 frequencies reads as a line, not as 3000 numbers.
+_QUOTED_WHOLE_UP_TO, _QUOTED_AT_EACH_END = 1000, 3
+
+
+def given_words(raw: Any) -> str:
+    """A VALUE AS A REFUSAL QUOTES IT (`engines/vibration-frames.md` § 9.1,
+    *Four facts*): Python's spelling of it, a numpy number as the plain
+    number it holds and a numpy array as its list -- *got 2.0*, never *got
+    np.float64(2.0)* -- inside a plain list, tuple or dict too; a text in
+    its quotes, so ``"300"`` reads as the text it is.  A 0-d array says it
+    is an array, ``array(2)``, and an array of Python objects its
+    ``dtype=object`` -- the arrays a count or a number may be refused for
+    being.  An array of more than :data:`_QUOTED_WHOLE_UP_TO` items is cut
+    on every axis longer than twice :data:`_QUOTED_AT_EACH_END`, as numpy
+    prints one, by position and before anything is converted; an empty
+    one is ``[]``.  Anything else -- a class, a set, a dict's or a tuple's
+    subclass, a value that breaks when read -- as Python writes it.
+    Written without numpy (the header): a numpy number is a value whose
+    type descends from numpy's ``generic`` -- a date or a duration said as
+    numpy writes it, a number no Python number holds (a long double) the
+    same, ``str`` -- and any other value carrying a ``dtype`` and an
+    ``__array__`` or a ``tolist`` an array, read through its plain
+    ``__array__`` where it has one (a matrix's, a Series', a DataArray's, a
+    masked array's data), each item said as a numpy number."""
+    inside: set = set()
+
+    def numpy_number(x):
+        return any(c.__name__ == "generic" and c.__module__ == "numpy"
+                   for c in type(x).__mro__)
+
+    def listing(array, whole):
+        # EACH AXIS ITEM BY ITEM -- of a long array every axis cut to its
+        # first and last few by position, numpy's printing rule; an axis's
+        # items are the next axis, or the array's own items at the last.
+        k, n = _QUOTED_AT_EACH_END, len(array)
+        picks = (list(array) if whole or n <= 2 * k
+                 else list(array[:k]) + [Ellipsis] + list(array[n - k:]))
+        deeper = array.ndim > 1
+        return "[" + ", ".join(
+            "..." if v is Ellipsis
+            else listing(v, whole) if deeper else words(v)
+            for v in picks) + "]"
+
+    def as_array(x):
+        if id(x) in inside:
+            return "..."
+        inside.add(id(x))
+        try:
+            plain = x.__array__() if hasattr(x, "__array__") else x
+            objects = getattr(plain.dtype, "kind", "") == "O"
+            if not plain.ndim:
+                listed = words(plain[()])
+                return (f"array({listed}, dtype=object)" if objects
+                        else f"array({listed})")
+            listed = ("[]" if not plain.size else listing(
+                plain, whole=plain.size <= _QUOTED_WHOLE_UP_TO))
+            return f"array({listed}, dtype=object)" if objects else listed
+        finally:
+            inside.discard(id(x))
+
+    def words(x):
+        if isinstance(x, type) or not hasattr(x, "dtype") or not (
+                hasattr(x, "__array__") or hasattr(x, "tolist")):
+            return held(x)
+        try:
+            if numpy_number(x):
+                plain = x.tolist()
+                if (getattr(x.dtype, "kind", "") in "Mm"
+                        or hasattr(plain, "dtype")):
+                    return str(x)
+                return words(plain)
+            return as_array(x)
+        except Exception:
+            # A VALUE THAT BREAKS WHEN READ: said as Python writes it --
+            # the refusal is about it, and stands.
+            return repr(x)
+
+    def held(x):
+        # A PLAIN LIST, TUPLE OR DICT item by item; anything else as Python
+        # writes it.
+        kind = type(x)
+        if kind not in (list, tuple, dict):
+            return repr(x)
+        if id(x) in inside:
+            # A CONTAINER HOLDING ITSELF, as Python's own spelling says it.
+            return {list: "[...]", tuple: "(...)", dict: "{...}"}[kind]
+        inside.add(id(x))
+        try:
+            if kind is dict:
+                return "{" + ", ".join(f"{words(k)}: {words(v)}"
+                                       for k, v in x.items()) + "}"
+            parts = [words(v) for v in x]
+            if kind is list:
+                return "[" + ", ".join(parts) + "]"
+            return "(" + ", ".join(parts) + ("," if len(parts) == 1
+                                             else "") + ")"
+        finally:
+            inside.discard(id(x))
+    return words(raw)
 
 
 def _scientific(value: float, digits: int) -> str:

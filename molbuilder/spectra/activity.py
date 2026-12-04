@@ -51,9 +51,10 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 # TWO WAYS, because this module travels beside the job (see the header).
 try:                                        # inside molbuilder
-    from ..units import finite_number
+    from ..units import finite_number, given_words
 except ImportError:                         # beside a job, in a bundle
-    from units import finite_number  # type: ignore[no-redef]
+    from units import (  # type: ignore[no-redef]
+        finite_number, given_words)
 try:                                        # inside molbuilder
     from ..constants import IR_KM_MOL_PER_D2_A2_AMU
 except ImportError:                         # beside a job, in a bundle
@@ -362,7 +363,8 @@ def read_share(raw: Any, *, spell=str) -> float:
         raise ValueError(
             f"{spell('activity_share')} is a share of the strongest real "
             f"mode's strength, between 0 and 1 -- "
-            f"{share_words(DEFAULT_ACTIVITY_SHARE)} by default -- not {raw!r}")
+            f"{share_words(DEFAULT_ACTIVITY_SHARE)} by default -- not "
+            f"{given_words(raw)}")
     return share
 
 
