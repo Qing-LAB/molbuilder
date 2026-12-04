@@ -7,8 +7,8 @@ MODULE  spectra.raman (L2; numpy, the optical calls' data file, the variable
         record, the activity rule, the one reading of a number
         (`units`), a point's words (`runpoints`) and an optical call's
         side (`siesta.vibration_phases`), and from `vibration` the Raman
-        step in words, the picked modes its rule could not take and a
-        mode's largest move)
+        step in words, the picked modes its rule could not take, a mode's
+        largest move and the degenerate sets with their totals)
 ROLE    :func:`raman_view` -- the one derivation: each frame's eps2, the spin
         channels summed, broadened to the width asked (:func:`spreader`),
         its real part by Kramers-Kronig at the laser and static
@@ -64,7 +64,8 @@ from .activity import (DEFAULT_ACTIVITY_SHARE,
 from .results import (OPTICAL_FINISHED, OPTICAL_PENDING, PHASE_COMPLETE,
                       PHASE_NOT_REQUESTED, ROUTE_FINITE_DIFFERENCE,
                       ROUTE_OPTICAL)
-from ..vibration import (modes_the_step_could_not_take, outermost_move_ang,
+from ..vibration import (DegenerateSet, degenerate_set_totals,
+                         modes_the_step_could_not_take, outermost_move_ang,
                          raman_step_words)
 
 #: The view's data file, written only by an export (`model/datafiles.md` § 1).
@@ -340,6 +341,20 @@ class RamanView:
     #: ``()`` for a result named by its file.  Not on the wire: the page
     #: always names a run's own file.
     said: Tuple[str, ...] = ()
+    #: the result's degenerate sets (§ 4.5) -- what
+    #: :attr:`degenerate_set_totals` sums over; not on the wire
+    degenerate_sets: Tuple[DegenerateSet, ...] = ()
+
+    @property
+    def degenerate_set_totals(self) -> Tuple[Tuple[Tuple[int, ...], float],
+                                             ...]:
+        """Each degenerate set's strength at the laser, Å⁴/amu, its members'
+        summed -- ``((modes, Å⁴/amu), ...)``, the same in every turn of the set
+        (`vibration.degenerate_set_totals`); a set a member of which the
+        view does not state left out."""
+        return degenerate_set_totals(
+            {m.index_1based: m.strength_laser_a4_amu for m in self.modes},
+            self.degenerate_sets)
 
     def to_wire(self) -> Dict[str, Any]:
         return {"laser_nm": self.laser_nm,
@@ -585,7 +600,8 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
         derived_from=tuple(dict(d) for d in derived_from),
         step=step, step_words=step_words_of(result),
         cut=c.stated("a4_amu", unit=UNIT_WORDS, active_word=ACTIVE_WORD),
-        band=c.band())
+        band=c.band(),
+        degenerate_sets=DegenerateSet.of_rows(result.degenerate_sets))
 
 
 def step_words_of(result) -> str:

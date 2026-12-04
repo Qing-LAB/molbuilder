@@ -7,7 +7,9 @@ from them (`engines/vibration.md` § 6.11; `engines/vibration-frames.md`
 MODULE  vibration (L2; numpy, the constants, the generic tools --
         `oscillator`, `oscillator_state`, `sampling`, `distribution` --
         the frequency-window rule `spectra.selection`, the one harmonic
-        path `spectra.normal_modes`, which `Vibration.with_masses` asks,
+        path `spectra.normal_modes`, which `Vibration.with_masses` asks --
+        with its degenerate sets and its alignment of two calculations'
+        modes, which `with_masses` and `Vibration.aligned_to` ask,
         the one table of a share in words, `spectra.activity`, which the
         Raman step's words ask, the one spelling of a frame and of an atom
         in a message, `structure`, and of a unit on a page and what a
@@ -39,8 +41,7 @@ ROLE    from what a result states of a mode -- its frequency, whether it is
           and those shares summed by any grouping -- element, species label,
           region (`engines/vibration.md` § 6.11, part 3);
         * the Raman step (`engines/vibration.md` § 5.11, parts 3 and 9): its
-          two rules (:data:`RAMAN_STEPS`; :data:`STEP_BEFORE_THE_CHOICE`, a
-          record's written before the choice), each mode's ``dQ`` by the
+          two rules (:data:`RAMAN_STEPS`), each mode's ``dQ`` by the
           rule (:func:`raman_step_q`), the picked modes the rule could not
           take (:func:`modes_the_step_could_not_take`) and the step in
           words (:func:`raman_step_words`);
@@ -71,8 +72,12 @@ ROLE    from what a result states of a mode -- its frequency, whether it is
           computes with (`postprocess.vibration`, § 6.11, part 6) -- the shared
           fields the vibration's, the modes at other masses an isotope's
           (:meth:`Vibration.with_masses`: the result's force constants
-          through the one harmonic path, `spectra.normal_modes`) -- and the
-          molecule's motion: the modes that
+          through the one harmonic path, `spectra.normal_modes`) -- its modes
+          of one frequency (:class:`DegenerateSet`, a set's total of a
+          strength :func:`degenerate_set_totals`), a set turned
+          (:meth:`Vibration.with_set_turned`), its modes in another
+          calculation's order (:meth:`Vibration.aligned_to`,
+          :class:`AlignedMode`) -- and the molecule's motion: the modes that
           move, a list or chosen in steps (:class:`ModeSelection`), a state
           bound to each mode, each drawn on its own (:class:`Motion`), its
           snapshots and their analyses (:class:`Snapshots`).
@@ -87,14 +92,11 @@ USED-BY the PySCF vibration deck's probe -- its node and its imaginary
         the result's derived values (`spectra.derived`) and its data file's
         (`spectra.datafile`: the thermal row's names, the imaginary flag),
         modes named in a message (:func:`modes_words`: the Methods paragraph,
-        prep's probe list, `validation.spectra`), the way on from a result
-        read in part (:data:`RUN_THE_VIBRATION_AGAIN`,
-        `spectra.result_keys`), the Raman step's
+        prep's probe list, `validation.spectra`), the Raman step's
         other readers -- prep's count line (`siesta.vibration_phases`), the
         Raman view (`spectra.raman`), the Methods paragraph
-        (`spectra.methods`), the result's and the optical calls' file's
-        readers of a record written before the choice (`spectra.results`,
-        `spectra.optical_data`) -- the motion toolkit's frame sets
+        (`spectra.methods`), the reader of a result's optical citation
+        (`spectra.results`) -- the motion toolkit's frame sets
         (`vibration_frames`: the writer and reader, the doors' set, the
         outermost move, the weights for a set's rows), the SIESTA
         vibration's Raman displacements by their step
@@ -104,8 +106,12 @@ USED-BY the PySCF vibration deck's probe -- its node and its imaginary
         `jobset migrate` writes (`jobset.migrate`), the probe's derived
         keys the result's names hold (`spectra.result_keys`), a result's
         modes (`spectra.results.SpectraResults.vibration`) and the script
-        door (`postprocess`: `vibration`, and the Raman step's rules and
-        words handed on)
+        door (`postprocess`: `vibration`, `degenerate_set_totals`, and the
+        Raman step's rules and words handed on); a result's sets read as
+        :class:`DegenerateSet` -- by the reader, the infrared and Raman views
+        with their sets' totals (`spectra.infrared`, `spectra.raman`) and the
+        displacement sweep, which matches two stages' modes as
+        :meth:`Vibration.aligned_to` does (`spectra.displacement_sweep`)
 TRAVELS in both bundles -- the PySCF script's and a SIESTA vibration's
         (`runwrap.members`) -- so it imports the constants, the generic
         tools, the window rule and its words, the harmonic path, the share
@@ -152,7 +158,9 @@ try:                                        # inside molbuilder
     from .distribution import (Distribution, PointWeights, _checked_points,
                                of_state, rule_degree)
     from .spectra.activity import share_words
-    from .spectra.normal_modes import frequencies_cm1, modes_of_block
+    from .spectra.normal_modes import (aligned_modes, degenerate_set_rows,
+                                       degenerate_sets, eigenvalues_of,
+                                       frequencies_cm1, modes_of_block)
     from .spectra.selection import frequency_range_words, select_modes
     from .structure import atom_words, frame_words
     from .units import UNIT_ON_A_PAGE, finite_number, whole_number
@@ -173,6 +181,7 @@ except ImportError:                         # beside a job, in a bundle
         Distribution, PointWeights, _checked_points, of_state, rule_degree)
     from activity import share_words  # type: ignore[no-redef]
     from normal_modes import (  # type: ignore[no-redef]
+        aligned_modes, degenerate_set_rows, degenerate_sets, eigenvalues_of,
         frequencies_cm1, modes_of_block)
     from mode_selection import (  # type: ignore[no-redef]
         frequency_range_words, select_modes)
@@ -198,20 +207,9 @@ _LENGTH_UNIT = UNIT_ON_A_PAGE["angstrom"]
 #: temperatures, and the spread and mean quanta at each.
 THERMAL_ROW_KEYS = ("temperature_k", "thermal_spread_amu12_ang", "mean_quanta")
 
-#: WHY A VIBRATION GIVES NO MODES AT OTHER MASSES, in the words its refusal
-#: says (`engines/vibration.md` § 6.1, § 6.11, part 6): a result written before
-#: the force constants were stored (the user, 2026-11-28: "Read them,
-#: isotopes refused").
-#: THE WAY ON from a result molbuilder does not read whole -- written before a
-#: block was kept, or of a schema this molbuilder refuses: the one wording
-#: this refusal and the result's readers' name (`spectra.result_keys`'s
-#: ``REFUSED_WAY`` asks it; `engines/vibration.md` § 6.1).
-RUN_THE_VIBRATION_AGAIN = "run the vibration again"
-NO_FORCE_CONSTANTS = (f"the result stores no force constants: it was "
-                      f"written before molbuilder 2.91.0 kept them -- "
-                      f"{RUN_THE_VIBRATION_AGAIN}")
-#: ...and a result that holds no modes yet: a run still going, or stopped
-#: before its force constants -- nothing to diagonalise.
+#: WHY A VIBRATION GIVES NO MODES AT OTHER MASSES: a result that holds no
+#: modes yet -- a run still going, or stopped before its force constants,
+#: nothing to diagonalise.
 NO_MODES_YET = ("the result holds no modes yet -- its vibration is still "
                 "running, or stopped before its force constants")
 
@@ -325,11 +323,6 @@ def q_for_largest_move(mode_rows, move_ang: float) -> float:
 RAMAN_STEP_FORCE_CONSTANT = "force_constant_step"
 RAMAN_STEP_ZERO_POINT = "zero_point_fraction"
 RAMAN_STEPS = (RAMAN_STEP_FORCE_CONSTANT, RAMAN_STEP_ZERO_POINT)
-#: THE RAMAN STEP OF A RECORD WRITTEN BEFORE IT WAS A CHOICE -- a result of
-#: schema 17 or older, an optical file of ``@5``: the force-constant
-#: displacement, the only rule its optical calls could have been taken by.
-STEP_BEFORE_THE_CHOICE = {"rule": RAMAN_STEP_FORCE_CONSTANT,
-                          "zero_point_fraction": None}
 
 
 def raman_step_fraction(rule: str,
@@ -1702,6 +1695,96 @@ class Probe:
 #  One mode, as a person computes with it (§ 6.11, part 6)              #
 # --------------------------------------------------------------------- #
 
+def _positions(numbers: Sequence[int]) -> Tuple[int, ...]:
+    """EACH MODE'S PLACE IN ITS VIBRATION'S ``modes``, from its number:
+    mode ``k`` at ``k - 1``, as every vibration orders its modes (§ 6.11,
+    part 6) -- the one conversion every door asks."""
+    return tuple(int(k) - 1 for k in numbers)
+
+
+@dataclass(frozen=True)
+class DegenerateSet:
+    """A SET OF MODES OF ONE FREQUENCY (`engines/vibration.md` § 4.5): its
+    modes' numbers, ascending; their mean frequency and their spread,
+    highest less lowest, cm-1 -- as the modes were diagonalised, so a turn
+    leaves the spread the calculation gave the set."""
+    modes: Tuple[int, ...]
+    frequency_cm1: float
+    spread_cm1: float
+
+    @property
+    def positions(self) -> Tuple[int, ...]:
+        """Its modes' places in its vibration's ``modes``, from 0
+        (:func:`_positions`)."""
+        return _positions(self.modes)
+
+    @classmethod
+    def of_rows(cls, rows: Sequence[Mapping[str, Any]]
+                ) -> Tuple["DegenerateSet", ...]:
+        """THE SETS A RESULT STATES (`degenerate_sets`, § 6.2;
+        `normal_modes.degenerate_set_rows`), each row a set -- the one
+        reading of the table every door asks."""
+        return tuple(cls(tuple(int(k) for k in x["modes"]),
+                         float(x["frequency_cm1"]), float(x["spread_cm1"]))
+                     for x in rows or ())
+
+
+def degenerate_set_totals(values: Mapping[int, Optional[float]],
+                          sets: Sequence["DegenerateSet"]
+                          ) -> Tuple[Tuple[Tuple[int, ...], float], ...]:
+    """EACH DEGENERATE SET'S TOTAL of a per-mode strength (`engines/
+    vibration.md` § 4.5, § 6.11, part 6): ``values`` a mapping ``{mode
+    number: a number}``, ``sets`` a vibration's degenerate sets
+    (`Vibration.degenerate_sets`); ``((modes, total), ...)``, each set's
+    members summed -- the number every turn of the set shares, where each
+    member's is the turn's; a set with a member the values do not state
+    left out.  Refused by name: values not a mapping, sets not a
+    vibration's, a value that is no number."""
+    if not isinstance(values, Mapping):
+        raise ValueError(f"values are a mapping {{mode number: a number}} -- "
+                         f"a view's {{r.index_1based: r.intensity_km_mol for r "
+                         f"in view.modes}}, say; not {type(values).__name__}")
+    if isinstance(sets, (str, bytes)) or not all(
+            isinstance(g, DegenerateSet) for g in sets):
+        raise ValueError("sets are a vibration's degenerate sets "
+                         "(v.degenerate_sets), each a DegenerateSet")
+    out = []
+    for group in sets:
+        got = [values.get(int(k)) for k in group.modes]
+        if all(v is not None for v in got):
+            numbers = [finite_number(v) for v in got]
+            if any(x is None for x in numbers):
+                raise ValueError(f"the values of {modes_words(group.modes)} "
+                                 f"are numbers; got {got!r}")
+            out.append((group.modes, float(sum(numbers))))
+    return tuple(out)
+
+
+@dataclass(frozen=True)
+class AlignedMode:
+    """ONE MODE OF A VIBRATION ALIGNED TO ANOTHER (`engines/vibration.md`
+    § 6.11, part 6, ``aligned_to``): its number, the reference's; the modes
+    of the vibration it was made from, by their numbers; its overlap with
+    the reference's mode, and with the span of that mode's degenerate set
+    (the same where it is in none), each mode a unit vector in its own
+    masses' metric.  The coefficients it is made with, on the modes as
+    diagonalised, are the aligned vibration's ``mode_coefficients``."""
+    index_1based: int
+    from_modes: Tuple[int, ...]
+    overlap: float
+    overlap_with_set: float
+
+
+@dataclass(frozen=True, eq=False)
+class _Combination:
+    """A VIBRATION'S MODES AS COMBINATIONS (`engines/vibration.md` § 6.11,
+    part 6): ``modes`` the modes as diagonalised, numbered 1 up;
+    ``coefficients`` a row per mode of the vibration, in its order, on
+    them -- what :attr:`Vibration.mode_coefficients` states."""
+    modes: Tuple["Mode", ...]
+    coefficients: np.ndarray
+
+
 @dataclass(frozen=True)
 class Mode:
     """One normal mode of a vibration -- every number of § 6.11, part 6 derived
@@ -1709,16 +1792,19 @@ class Mode:
     the data file's name, its unit in it: a value the record stores is
     worked out here by the function the record was written with, and the
     reader has checked the two agree (§ 6.6).  ``index_1based`` its number,
-    as the result counts it; ``eigenvector_canonical_per_amu12`` the
+    as the result counts it -- of a vibration turned or aligned, as that
+    vibration numbers it (:attr:`Vibration.mode_coefficients`);
+    ``eigenvector_canonical_per_amu12`` the
     record's canonical eigenvector, a row per free atom (§ 6.3);
     ``vibration`` the result it belongs to (left out of its repr and
     comparison), which holds what every mode shares -- the free atoms, the
     masses, the elements, the geometry, the record's temperature, the
     labels and regions, the modes' temperatures -- each reached here by its
     name; ``result_frequency_cm1`` the mode's unscaled harmonic frequency
-    -- the result's own, or at the vibration's masses where
-    :meth:`Vibration.with_masses` changed a free atom's -- where the mode's
-    is scaled or replaced (``None`` otherwise).  The pattern over
+    -- the result's own, at the vibration's masses where
+    :meth:`Vibration.with_masses` changed a free atom's, or its
+    combination's where a turn or an alignment made it of several -- where
+    the mode's is scaled or replaced (``None`` otherwise).  The pattern over
     every atom is :attr:`eigenvector_canonical_over_atoms_per_amu12`;
     ``probe_record`` the PySCF probe's block its result states (§ 6.11,
     part 4), ``None`` for a mode the run did not probe -- :attr:`probe` its
@@ -1971,6 +2057,16 @@ class Mode:
                        result_frequency_cm1=self._result_frequency)
 
     @property
+    def degenerate_partners(self) -> Tuple[int, ...]:
+        """The other modes of its degenerate set, by their numbers
+        (`engines/vibration.md` § 4.5); ``()`` for a mode of no set."""
+        for group in self._v.degenerate_sets:
+            if self.index_1based in group.modes:
+                return tuple(k for k in group.modes
+                             if k != self.index_1based)
+        return ()
+
+    @property
     def _result_frequency(self) -> float:
         return (self.frequency_cm1 if self.result_frequency_cm1 is None
                 else self.result_frequency_cm1)
@@ -2033,8 +2129,8 @@ class Vibration:
     beside ``bond_images_ang``: each bond's translation of ``b``'s image it
     reaches across the cell's boundary, zero inside it, kept here aligned
     with ``bonds``.  ``hessian_eh_per_bohr2`` the force constants the result
-    stores, ``(n_free, 3, n_free, 3)`` in Eh/bohr^2 (``None`` for a result
-    written before they were stored), ``engine_axis_kinds`` the axes its
+    stores, ``(n_free, 3, n_free, 3)`` in Eh/bohr^2 (``None`` for a
+    vibration built by hand without them), ``engine_axis_kinds`` the axes its
     engine computed on and ``engine_cell_ang`` the box, where one of them
     repeats -- what :meth:`with_masses` diagonalises with, the reader's one
     answer (`spectra.results.computed_on`);
@@ -2076,6 +2172,22 @@ class Vibration:
     engine_cell_ang: Optional[np.ndarray] = field(default=None, repr=False)
     result_masses_amu: Optional[np.ndarray] = field(default=None, repr=False)
     said: Tuple[str, ...] = field(default=(), repr=False)
+    #: THE MODES OF ONE FREQUENCY AS DIAGONALISED (`engines/vibration.md`
+    #: § 4.5) -- the result's, or at other masses the rule's on the new
+    #: modes -- numbered as the modes as diagonalised, each set's frequency
+    #: and spread unscaled; :attr:`degenerate_sets` states them numbered as
+    #: this vibration's modes, at its scale.
+    diagonalised_sets: Tuple[DegenerateSet, ...] = field(default=(),
+                                                        repr=False)
+    #: THE MODES AS DIAGONALISED AND EACH MODE'S COEFFICIENTS ON THEM,
+    #: where this vibration's are combinations of them
+    #: (:meth:`with_set_turned`, :meth:`aligned_to`, a frame set read back);
+    #: ``None`` where its modes are they -- :attr:`mode_coefficients`
+    #: states it.
+    combination: Optional[_Combination] = field(default=None, repr=False)
+    #: WHERE EACH MODE CAME FROM, where :meth:`aligned_to` made it.
+    alignment: Optional[Tuple[AlignedMode, ...]] = field(default=None,
+                                                         repr=False)
 
     def __post_init__(self):
         object.__setattr__(self, "masses_amu",
@@ -2087,6 +2199,11 @@ class Vibration:
                            np.asarray(self.positions_ang, dtype=float))
         object.__setattr__(self, "modes", tuple(
             replace(m, vibration=self) for m in self.modes))
+        if self.combination is not None:
+            object.__setattr__(self, "combination", replace(
+                self.combination, modes=tuple(
+                    replace(m, vibration=self)
+                    for m in self.combination.modes)))
         if self.bonds is not None:
             pairs, images = self._moving(self.bonds, self.bond_images_ang)
             object.__setattr__(self, "bonds", pairs)
@@ -2188,8 +2305,9 @@ class Vibration:
                                            self.bond_images_ang), axis=1)
 
     def mode(self, number: int) -> Mode:
-        """The mode numbered ``number``, as the result counts it
-        (``index_1based``) -- THE ONE RULE of a mode's number, every door
+        """The mode numbered ``number``, as the result counts it -- or, of a
+        vibration aligned to another, as that one does (``index_1based``)
+        -- THE ONE RULE of a mode's number, every door
         asking it: a whole number, 1 or more, an integer as every count is
         (`units.whole_number`: Python's or numpy's, never a float -- ``3.0``
         is no mode number -- never true/false), refused by name, as a number
@@ -2251,11 +2369,217 @@ class Vibration:
                                   dtype=float).tobytes())
                       for m in self.modes))
 
+    @property
+    def degenerate_sets(self) -> Tuple[DegenerateSet, ...]:
+        """THE MODES OF ONE FREQUENCY (`engines/vibration.md` § 4.5): each
+        set its modes' numbers and, as the modes were diagonalised -- the
+        result's, or at other masses the rule's -- their mean frequency and
+        spread, at this vibration's scale; a turn or an alignment keeps
+        them.  ``()`` where the structure has none."""
+        f = float(self.frequency_scale)
+        out = []
+        for x in self.diagonalised_sets:
+            out.append(DegenerateSet(self._numbered(x.modes),
+                                     x.frequency_cm1 * f, x.spread_cm1 * f))
+        return tuple(sorted(out, key=lambda g: g.modes))
+
+    def _numbered(self, diagonalised: Sequence[int]) -> Tuple[int, ...]:
+        """THE NUMBERS OF THIS VIBRATION'S MODES MADE OF the modes as
+        diagonalised numbered ``diagonalised`` -- each mode whose
+        coefficients lie on them (:attr:`mode_coefficients`): the set as
+        this vibration numbers it, a turn or an alignment's renumbering
+        read from the one statement."""
+        if self.combination is None:
+            return tuple(int(k) for k in diagonalised)
+        columns = list(_positions(diagonalised))
+        rows = np.abs(self.combination.coefficients)[:, columns].sum(axis=1)
+        return tuple(sorted(m.index_1based for m, w in zip(self.modes, rows)
+                            if w > 0.0))
+
+    @property
+    def mode_coefficients(self) -> np.ndarray:
+        """EACH MODE'S COEFFICIENTS ON THE MODES AS DIAGONALISED
+        (`engines/vibration.md` § 6.11, part 6): a row per mode, in the order
+        of ``modes``, a column per mode as diagonalised, in its number's
+        order -- the identity where no set was turned and nothing aligned.
+        At the result's own masses, a mode's dipole or polarizability change
+        is its row times the result's per-mode changes."""
+        if self.combination is not None:
+            return np.array(self.combination.coefficients, dtype=float,
+                            copy=True)
+        return np.eye(len(self.modes))
+
+    def _rebuilt(self, numbers: Sequence[int], coefficients) -> "Vibration":
+        """THE ONE DOOR A COMBINATION IS MADE BY: the vibration whose modes,
+        numbered ``numbers`` in order, are each row of ``coefficients`` on
+        the modes as diagonalised -- ``sum_c C_jc L_c``, its eigenvalue
+        ``sum_c C_jc^2 lambda_c`` from each frequency the modes hold, the
+        scaled and the unscaled, exact for modes of a diagonalisation; a row
+        that is one of them unturned keeps that mode, its probe with it, a
+        row of several or one turned over keeps none.  :meth:`with_set_turned`,
+        :meth:`aligned_to` and a frame set read back (`vibration_frames`)
+        ask it."""
+        base = (self.combination.modes if self.combination is not None
+                else self.modes)
+        C = np.asarray(coefficients, dtype=float)
+        # A COEFFICIENT ROUNDING LEFT AT ZERO OR ONE is that number: a mode
+        # aligned onto itself is the mode, not a combination of it.
+        C = np.where(np.abs(C) < 1e-12, 0.0, C)
+        C = np.where(np.abs(np.abs(C) - 1.0) < 1e-12, np.sign(C), C)
+        rows = np.array([m.eigenvector_canonical_per_amu12 for m in base])
+
+        def eigen(freqs, c):
+            # THE ONE CONVERSION both ways (`normal_modes.eigenvalues_of`,
+            # `frequencies_cm1`): sum_c c^2 lambda_c, back to cm-1.
+            return float(frequencies_cm1(
+                [float(np.asarray(c) ** 2 @ eigenvalues_of(freqs))])[0])
+        modes = []
+        for number, c in zip(numbers, C):
+            nonzero = np.flatnonzero(c)
+            if len(nonzero) == 1 and c[nonzero[0]] == 1.0:
+                modes.append(replace(base[nonzero[0]], index_1based=int(number)))
+                continue
+            nu = eigen([m.frequency_cm1 for m in base], c)
+            unscaled = (None if all(m.result_frequency_cm1 is None
+                                    for m in base)
+                        else eigen([m._result_frequency for m in base], c))
+            modes.append(Mode(index_1based=int(number), frequency_cm1=nu,
+                              has_imag=is_imaginary(nu),
+                              eigenvector_canonical_per_amu12=np.tensordot(
+                                  c, rows, axes=1),
+                              result_frequency_cm1=unscaled))
+        identity = (len(C) == len(base) and np.array_equal(C, np.eye(len(C)))
+                    and list(numbers) == [m.index_1based for m in base])
+        # AN ALIGNMENT IS OF THE MODES IT MADE: a new combination drops it
+        # (`aligned_to` states its own after).
+        return replace(self, modes=tuple(modes),
+                       combination=(None if identity
+                                    else _Combination(tuple(base), C.copy())),
+                       alignment=None)
+
+    def with_set_turned(self, modes: Sequence[int],
+                        rotation: Any) -> "Vibration":
+        """A DEGENERATE SET TURNED (`engines/vibration.md` § 6.11, part 6):
+        the vibration with ``modes`` -- two or more of one degenerate set,
+        in the order ``rotation``'s rows combine them -- replaced by
+        ``L'_j = sum_i R_ji L_i``, each under the number of the ``j``-th
+        mode given, its eigenvalue ``sum_c C'_jc^2 lambda_c`` on the modes
+        as diagonalised (``C'`` its row of :attr:`mode_coefficients`, the
+        rotation's rows of the given modes' rows), no probe.
+        ``rotation`` a ``k x k`` orthogonal matrix, or ``k`` coefficients --
+        the first new mode -- the others the given modes in their order,
+        each made orthogonal to the ones before it and normalised (one left
+        out where it lies in their span).  Turns compound, and
+        :attr:`mode_coefficients` states every mode on the modes as
+        diagonalised; an alignment it had is no longer its modes', and
+        goes."""
+        if isinstance(modes, (str, bytes)) or not isinstance(
+                modes, (Sequence, np.ndarray)) or np.ndim(modes) != 1:
+            raise ValueError(f"modes are two or more mode numbers of one "
+                             f"degenerate set, as a list -- not {modes!r}")
+        numbers = [self.mode(k).index_1based for k in modes]
+        sets = self.degenerate_sets
+        sets_said = ("its sets are " + "; ".join(
+            "(" + ", ".join(str(k) for k in g.modes) + ")" for g in sets)
+            if sets else "it has none")
+        twice = sorted({k for k in numbers if numbers.count(k) > 1})
+        if twice:
+            raise ValueError(f"{modes_words(twice)} given twice: a turn is "
+                             f"of two or more different modes of one "
+                             f"degenerate set")
+        if len(numbers) < 2:
+            raise ValueError(f"a turn is of two or more modes of one "
+                             f"degenerate set; got {modes_words(numbers)}")
+        if not any(set(numbers) <= set(g.modes) for g in sets):
+            raise ValueError(f"{modes_words(numbers)} are not of one "
+                             f"degenerate set of this vibration: {sets_said}")
+        k = len(numbers)
+        given = np.asarray(rotation, dtype=object)
+        values = [finite_number(x) for x in given.ravel()]
+        if given.shape == (k,):
+            if any(x is None for x in values) or not any(values):
+                raise ValueError(f"the coefficients of the first new mode "
+                                 f"are {k} numbers, not all zero; got "
+                                 f"{rotation!r}")
+            R = self._completed(np.array(values, dtype=float))
+        else:
+            R = (None if given.shape != (k, k) or any(x is None
+                                                      for x in values)
+                 else np.array(values, dtype=float).reshape(k, k))
+            if R is None or np.abs(R @ R.T - np.eye(k)).max() > 1e-8:
+                raise ValueError(f"a rotation of {k} modes is a {k} x {k} "
+                                 f"orthogonal matrix of numbers (within "
+                                 f"1e-8), or {k} coefficients of the first "
+                                 f"new mode; got {rotation!r}")
+        index = list(_positions(numbers))
+        C = self.mode_coefficients
+        C[index] = R @ C[index]
+        return self._rebuilt([m.index_1based for m in self.modes], C)
+
+    @staticmethod
+    def _completed(first: np.ndarray) -> np.ndarray:
+        """A ROTATION FROM ITS FIRST ROW'S COEFFICIENTS: the coefficients
+        normalised, then each of the given modes in their order made
+        orthogonal to the rows before it and normalised, one lying in their
+        span left out (Gram-Schmidt)."""
+        k = len(first)
+        rows = [first / np.linalg.norm(first)]
+        for e in np.eye(k):
+            v = e - sum((e @ r) * r for r in rows)
+            if np.linalg.norm(v) > 1e-8 and len(rows) < k:
+                rows.append(v / np.linalg.norm(v))
+        return np.array(rows)
+
+    def aligned_to(self, reference: "Vibration") -> "Vibration":
+        """THIS VIBRATION'S MODES IN ``reference``'S ORDER, each turned onto
+        the reference's mode it matches (`engines/vibration.md` § 6.11,
+        part 6): matched one to one on each mode's weight in the span of
+        the reference mode's degenerate set, a mode of no set turned by its
+        overlap's sign, a degenerate set of this vibration by the orthogonal
+        turn nearest its overlap block (`normal_modes.aligned_modes`) --
+        each overlap stated (:attr:`alignment`), each mode's coefficients on
+        the modes as diagonalised (:attr:`mode_coefficients`).  At its own
+        masses and frequencies, its sets numbered as the modes they went
+        to; a mode made of others, or turned over, has no probe.  Refused
+        by name: a reference that is not a vibration, or has other free
+        atoms or another count of modes."""
+        if not isinstance(reference, Vibration):
+            raise ValueError(f"a vibration is aligned to another vibration; "
+                             f"got {type(reference).__name__}")
+        if tuple(reference.free_atom_idxs) != tuple(self.free_atom_idxs):
+            raise ValueError("two vibrations are aligned over the same free "
+                             "atoms: the reference holds others")
+        if len(reference.modes) != len(self.modes):
+            raise ValueError(f"two vibrations are aligned mode for mode: "
+                             f"this one has {len(self.modes)}, the "
+                             f"reference {len(reference.modes)}")
+        rows_out = aligned_modes(
+            [m.eigenvector_canonical_per_amu12 for m in self.modes],
+            self.masses_amu[list(self.free_atom_idxs)],
+            [list(g.positions) for g in self.degenerate_sets],
+            [m.eigenvector_canonical_per_amu12 for m in reference.modes],
+            reference.masses_amu[list(reference.free_atom_idxs)],
+            [list(g.positions) for g in reference.degenerate_sets])
+        C_self = self.mode_coefficients
+        numbers, C, said = [], [], []
+        for j, (_, sources, coefficients, overlap, with_set) in enumerate(
+                rows_out):
+            numbers.append(reference.modes[j].index_1based)
+            C.append(np.asarray(coefficients) @ C_self[list(sources)])
+            said.append(AlignedMode(
+                index_1based=numbers[-1],
+                from_modes=tuple(sorted(self.modes[k].index_1based
+                                        for k in sources)),
+                overlap=overlap, overlap_with_set=with_set))
+        # ITS SETS FOLLOW from the one statement (:attr:`degenerate_sets`).
+        return replace(self._rebuilt(numbers, np.array(C)),
+                       alignment=tuple(said))
+
     def with_frequency_scale(self, factor: float) -> "Vibration":
         """Every mode at ``factor`` times its frequency, each pattern kept
         (science § 2b.1) -- applied to the frequencies it holds, so two scales
-        compound; the unscaled frequency -- the result's own, or at the
-        vibration's masses -- kept on each mode
+        compound; the unscaled frequency -- the result's own, at the
+        vibration's masses, or a combination's -- kept on each mode
         (:attr:`Mode.result_frequency_cm1`) and the factor from it stated
         (``frequency_scale``)."""
         f = finite_number(factor)
@@ -2266,21 +2590,27 @@ class Vibration:
 
     def _at_total(self, total: float) -> "Vibration":
         """The vibration at ``total`` times the unscaled frequencies -- the
-        result's own, or at the vibration's masses -- THE ONE PLACE a
+        result's own, at the vibration's masses, or a combination's -- THE
+        ONE PLACE a
         vibration is set at a scale (:meth:`with_frequency_scale` and a
         frame set read back at its own scale ask it): at 1 each mode at its
         unscaled frequency; else at ``total`` times it, the unscaled one
         kept."""
         total = float(total)
-        if total == 1.0:
-            modes = tuple(replace(m, frequency_cm1=m._result_frequency,
-                                  result_frequency_cm1=None)
-                          for m in self.modes)
-        else:
-            modes = tuple(replace(m, frequency_cm1=m._result_frequency * total,
-                                  result_frequency_cm1=m._result_frequency)
-                          for m in self.modes)
-        return replace(self, modes=modes, frequency_scale=total)
+
+        def at_total(modes):
+            if total == 1.0:
+                return tuple(replace(m, frequency_cm1=m._result_frequency,
+                                     result_frequency_cm1=None)
+                             for m in modes)
+            return tuple(replace(m, frequency_cm1=m._result_frequency * total,
+                                 result_frequency_cm1=m._result_frequency)
+                         for m in modes)
+        return replace(self, modes=at_total(self.modes), frequency_scale=total,
+                       combination=(
+                           None if self.combination is None
+                           else replace(self.combination, modes=at_total(
+                               self.combination.modes))))
 
     @property
     def masses_given_amu(self) -> Dict[int, float]:
@@ -2329,8 +2659,13 @@ class Vibration:
         mass it has, so two calls compound.  Every mode is diagonalised
         again from the force constants the result stores, through the one
         harmonic path on a stored block (`normal_modes.modes_of_block`,
-        § 4.5) at the new masses, the vibration's frequency scale kept;
-        where no free atom's mass changes (:meth:`_free_masses_differ`) --
+        § 4.5) at the new masses, the vibration's frequency scale kept, its
+        degenerate sets read again on the new modes by the structure's
+        symmetry (an isotope breaks the symmetry it breaks), and a turn or
+        an alignment of this vibration's modes not carried: the new modes
+        are the modes as diagonalised (``mode_coefficients`` the identity,
+        ``alignment`` none); where no free atom's mass changes
+        (:meth:`_free_masses_differ`) --
         only held atoms', or an atom given the mass it has -- the modes are
         kept as they are, and keep their probe: a held atom's mass enters
         no mode.  A view: a new
@@ -2343,10 +2678,11 @@ class Vibration:
         index that is not an atom of the vibration, a mass that is not one
         positive number (`units.finite_number`), a result that holds no
         modes yet (:data:`NO_MODES_YET`), and -- where a free atom's mass
-        changes -- a result that stores no force constants
-        (:data:`NO_FORCE_CONSTANTS`), and a vibration that states no axes
-        its engine computed on (``engine_axis_kinds``), or no box
-        (``engine_cell_ang``) where one of them repeats."""
+        changes -- a vibration built by hand that states no force constants,
+        and one that states no axes
+        its engine computed on (``engine_axis_kinds``), no box
+        (``engine_cell_ang``) where one of them repeats, or no species
+        label per atom (``species_labels``), which the sets are read by."""
         if not isinstance(masses, Mapping):
             raise ValueError(f"masses are a mapping {{atom index from 0: "
                              f"mass in amu}} -- not {masses!r}")
@@ -2369,7 +2705,9 @@ class Vibration:
         if not self._free_masses_differ(masses_new):
             return replace(self, masses_amu=masses_new)
         if self.hessian_eh_per_bohr2 is None:
-            raise ValueError(NO_FORCE_CONSTANTS)
+            raise ValueError("this vibration states no force constants "
+                             "(hessian_eh_per_bohr2): its modes cannot be "
+                             "diagonalised again")
         if self.engine_axis_kinds is None:
             raise ValueError("this vibration states no axes its engine "
                              "computed on (engine_axis_kinds): its modes "
@@ -2380,6 +2718,10 @@ class Vibration:
             raise ValueError("this vibration states no box (engine_cell_ang): "
                              "an axis it was computed on repeats, and its box "
                              "is needed")
+        if len(self.species_labels) != n:
+            raise ValueError("this vibration states no species label per "
+                             "atom (species_labels): its degenerate sets "
+                             "cannot be read again")
         # THE ONE HARMONIC PATH (`spectra.normal_modes.modes_of_block`).
         lam, rows, _ = modes_of_block(
             self.hessian_eh_per_bohr2, self.free_atom_idxs, masses_new,
@@ -2391,8 +2733,19 @@ class Vibration:
                  has_imag=is_imaginary(float(nu)),
                  eigenvector_canonical_per_amu12=rows[k])
             for k, nu in enumerate(frequencies_cm1(lam)))
-        return replace(self, modes=modes, masses_amu=masses_new)._at_total(
-            self.frequency_scale)
+        # THE SETS AT THE NEW MASSES, the rule's on the new modes (§ 4.5):
+        # an isotope breaks the symmetry it breaks.
+        held = [i for i in range(n) if i not in set(self.free_atom_idxs)]
+        sets = degenerate_set_rows(
+            degenerate_sets(rows, masses_new, self.positions_ang, held,
+                            kinds, cell=cell, species=self.species_labels),
+            [m.frequency_cm1 for m in modes])
+        # A NEW DIAGONALISATION: its modes are the modes as diagonalised, a
+        # turn or an alignment of the old ones no longer theirs.
+        return replace(self, modes=modes, masses_amu=masses_new,
+                       diagonalised_sets=DegenerateSet.of_rows(sets),
+                       combination=None,
+                       alignment=None)._at_total(self.frequency_scale)
 
     def mode_selection(self) -> "ModeSelection":
         """Which modes move, chosen in steps (:class:`ModeSelection`) --
@@ -2600,8 +2953,8 @@ class Motion:
         """Each mode given a state of its own, in words
         (`engines/vibration-frames.md` § 5.1's ``set_apart_modes``): its
         state and its frequency where it is not its unscaled one -- the
-        result's, or at the vibration's masses (:func:`_frequency_words`);
-        ``""`` when none."""
+        result's, at the vibration's masses, or its combination's
+        (:func:`_frequency_words`); ``""`` when none."""
         return "; ".join(
             f"mode {k}: {self.distributions[k].words}"
             f"{_frequency_words(self.distributions[k].mode)}"
@@ -2972,13 +3325,19 @@ def _frequency_words(mode: "Mode") -> str:
     """A mode's frequency where it is not its unscaled one -- said beside
     it as the result's, or, where the vibration's masses changed a free
     atom's (:meth:`Vibration.with_masses`), as the harmonic one at those
-    masses: the result states no frequency of that mode."""
+    masses, or, for a mode a turn or an alignment made of several
+    (:attr:`Vibration.mode_coefficients`), as its combination's: the result
+    states no frequency of such a mode."""
     if mode.result_frequency_cm1 is None:
         return ""
     v = mode.vibration
     at_other_masses = (v is not None
                        and v._free_masses_differ(v.result_masses_amu))
+    combined = (v is not None and v.combination is not None
+                and np.count_nonzero(v.combination.coefficients[
+                    _positions((mode.index_1based,))[0]]) > 1)
     whose = ("the harmonic one at the vibration's masses" if at_other_masses
+             else "its combination's unscaled" if combined
              else "the result's")
     return (f"; mode {mode.index_1based} at {mode.frequency_cm1:g} "
             f"{_WAVENUMBER_UNIT}, {whose} {mode.result_frequency_cm1:g}")
@@ -2988,12 +3347,11 @@ __all__ = ["DEFAULT_NODES", "OFFERED_NODES", "PROBE_DERIVED_KEYS",
            "DEGENERATE", "REORDERED", "NOISE", "probe_state", "probe_rule",
            "probe_average", "probe_marks", "probe_derivations", "Probe",
            "node_words", "imaginary_probe_words", "modes_words",
-           "RUN_THE_VIBRATION_AGAIN",
            "thermal_spread_of", "THERMAL_ROW_KEYS", "thermal_row",
            "mode_over_atoms", "largest_move", "most_moving_atom",
            "outermost_move_ang", "outer_nodes_words", "q_for_largest_move",
            "RAMAN_STEP_FORCE_CONSTANT", "RAMAN_STEP_ZERO_POINT", "RAMAN_STEPS",
-           "STEP_BEFORE_THE_CHOICE", "modes_the_step_could_not_take",
+           "modes_the_step_could_not_take",
            "raman_step_fraction", "raman_step_q", "raman_step_words",
            "atom_moves", "displaced", "coordinate_of", "is_imaginary",
            "projected_on_mode", "zero_point_displacement_ang", "largest_zero_point_move_ang",
@@ -3001,7 +3359,9 @@ __all__ = ["DEFAULT_NODES", "OFFERED_NODES", "PROBE_DERIVED_KEYS",
            "force_constant_mdyn_per_ang", "bond_rates", "bond_stretches_of",
            "BondStretches", "Frames", "weights_of_frames",
            "GIVEN", "THE_RECORDS", "THE_MOTIONS", "THE_SETS",
-           "ModeDistribution", "Mode", "Vibration", "ModeSelection",
+           "ModeDistribution", "Mode", "DegenerateSet", "AlignedMode",
+           "degenerate_set_totals",
+           "Vibration", "ModeSelection",
            "Motion", "Estimate", "Parts", "Snapshots"]
 
 

@@ -4,7 +4,8 @@
  * writes `<label>.fc-sweep.json` at the calculation root
  * (`spectra/displacement_sweep.py`, `engines/vibration.md` § 5.9): each
  * stage and what it varied, each mode's frequency at every stage (matched by
- * shape, not rank), how far the force constants moved, and where every
+ * shape; a degenerate set's members rank for rank), how far the force
+ * constants moved, and where every
  * stage's own files are.  This draws that record: two tables and the paths.
  *
  * WHAT THIS IS AND IS NOT.  It is the comparison the record carries.  It is
@@ -179,10 +180,13 @@
         }
 
         wrap.appendChild(_el("p", "fcsweep-note",
-            "Two modes a few wavenumbers apart can mix between stages: a low "
-            + "overlap there is the pair turning within its own plane, not a "
-            + "changed motion.  Each stage’s full result — every mode, both "
-            + "eigenvector forms, the thermochemistry — and its raw force "
+            "Modes of one frequency by the structure’s symmetry are matched "
+            + "as a set, so a turn within the set leaves its overlap whole, "
+            + "and its members are compared rank for rank, lowest with "
+            + "lowest; two other modes a few wavenumbers apart can mix "
+            + "between stages, and read a low overlap there.  Each stage’s "
+            + "full result — every mode, both eigenvector forms, the "
+            + "thermochemistry — and its raw force "
             + "constants stay in its own attempt (the Files column); open a "
             + "spectrum there to see it."));
         host.appendChild(wrap);

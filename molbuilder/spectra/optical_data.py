@@ -61,7 +61,6 @@ try:                                        # inside molbuilder
     from .result_keys import REFUSED_WAY
     from .results import OPTICAL_FINISHED, OPTICAL_PENDING
     from ..runpoints import FAILED, NOT_DONE, NOT_RUN
-    from ..vibration import STEP_BEFORE_THE_CHOICE
 except ImportError:                         # beside a job, in mb_vibration.pyz
     from atom_permutation import AtomIndexMap  # type: ignore[no-redef]
     from ncdata import (NC_LOCK, Var, as_bytes,  # type: ignore[no-redef]
@@ -81,18 +80,13 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
     from results import (OPTICAL_FINISHED,  # type: ignore[no-redef]
                          OPTICAL_PENDING)
     from runpoints import FAILED, NOT_DONE, NOT_RUN  # type: ignore[no-redef]
-    from vibration import STEP_BEFORE_THE_CHOICE  # type: ignore[no-redef]
 
 DATA_SCHEMA = "molbuilder/optical-data@6"
-#: ``@5`` (2.72.3 to 2.91.0) states no Raman step: every optical call of it
-#: was pushed by the force-constant displacement, the only rule there was --
-#: read as ``@6`` under it (`engines/vibration.md` § 5.11, part 8, § 6.1).
-BEFORE_RAMAN_STEP_DATA_SCHEMA = "molbuilder/optical-data@5"
-#: The schemas the reader reads: the one this molbuilder writes and the one
-#: it translates -- any other refused in the versions' words
-#: (`job-contracts.md` § 6.1), an older one with its way on, the vibration
-#: run again (the user's decision, 2026-11-26).
-READABLE_DATA_SCHEMAS = (DATA_SCHEMA, BEFORE_RAMAN_STEP_DATA_SCHEMA)
+#: THE ONE SCHEMA THE READER READS: the one this molbuilder writes, any
+#: other refused in the versions' words (`job-contracts.md` § 6.1) with its
+#: way on -- molbuilder is a development version (`engines/vibration.md`
+#: § 6.1).
+READABLE_DATA_SCHEMAS = (DATA_SCHEMA,)
 
 #: WHAT THE CALCULATION IS, in words -- the file's own title.
 WHAT = ("SIESTA's optical calculation: the imaginary part of the dielectric "
@@ -398,12 +392,8 @@ def read_optical_data(path, *, data=None) -> Dict[str, Any]:
         g = ds["settings"]
         sa = {k: g.getncattr(k) for k in g.ncattrs()}
         held = read_variables(g)
-        # THE RAMAN STEP: stated from @6; an @5 file's the force-constant
-        # displacement, the only rule its calls could have been taken by.
-        step = (dict(STEP_BEFORE_THE_CHOICE)
-                if attrs.get("schema") == BEFORE_RAMAN_STEP_DATA_SCHEMA else
-                step_of(sa, unnumber_attr(
-                    held["zero_point_fraction"]["data"])))
+        # THE RAMAN STEP the file states.
+        step = step_of(sa, unnumber_attr(held["zero_point_fraction"]["data"]))
         out["settings"] = {
             **{k: unjson_attr(sa[k]) for k in RECORD_ATTRS},
             "delta_ang": unnumber_attr(held["delta_ang"]["data"]),
@@ -455,7 +445,7 @@ def read_optical_data(path, *, data=None) -> Dict[str, Any]:
     return out
 
 
-__all__ = ["DATA_SCHEMA", "BEFORE_RAMAN_STEP_DATA_SCHEMA",
+__all__ = ["DATA_SCHEMA",
            "READABLE_DATA_SCHEMAS", "RECORD_ATTRS",
            "OpticalDataError", "WHAT", "write_optical_data",
            "read_optical_data"]
@@ -480,5 +470,4 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.spectra.datafile",
                 "molbuilder.spectra.result_keys",
                 "molbuilder.spectra.results",
-                "molbuilder.structure",
-                "molbuilder.vibration")
+                "molbuilder.structure")

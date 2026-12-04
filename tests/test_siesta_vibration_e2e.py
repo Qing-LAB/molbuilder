@@ -2428,8 +2428,12 @@ def test_a_displacement_sweep_compares_every_stages_force_constants(unticked):
     failed, and compares nothing; a later stage's result whose relaxation
     steps are not the first stage's record's; a criterion read from the
     later stage's own deck, which states a tolerance of its own
-    (:data:`FREQ_HALF_RELAX_FORCE_TOL`).
+    (:data:`FREQ_HALF_RELAX_FORCE_TOL`); the degenerate bend pair matched
+    member by member, its overlap the turn the two stages' eigensolvers
+    happened to choose rather than its span's, or its
+    frequencies paired by that turn rather than rank for rank.
     """
+    import json
     from molbuilder.siesta.vibration_phases import FC
     bundle = unticked.bundle
     early, rec, rec2 = (unticked.sweep[k]
@@ -2526,17 +2530,24 @@ def test_a_displacement_sweep_compares_every_stages_force_constants(unticked):
         "fc_displacement": "Bohr",
         "relax_force_tol": one(catalogue(), "relax_force_tol",
                                engine="siesta").unit}
-    # every mode at both displacements; the stretches matched by shape -- a
-    # degenerate bend pair's shapes are any two in their plane, so theirs
-    # may mix between the stages
+    # every mode at both displacements, matched by shape -- the degenerate
+    # bend pair, whose shapes are any two in their plane, matched as a set
+    # and turned onto the reference stage's (§ 4.5, § 5.9), so its overlap
+    # is whole as the stretches' are
     assert len(rec["modes"]) == 4
     for m in rec["modes"]:
         assert set(m["frequency_cm1"]) == {"freq", "freq_half"}
         assert m["spread_cm1"] == pytest.approx(
             abs(m["frequency_cm1"]["freq"] - m["frequency_cm1"]["freq_half"]))
         assert m["flagged"] is None
-    for m in rec["modes"][2:]:
         assert min(m["overlap"].values()) > 0.999, m
+    # THE BEND PAIR COMPARED RANK FOR RANK (§ 5.9): each bend row states, at
+    # each stage, that stage's bend of its rank -- its own spectrum's.
+    for stage in rec["stages"]:
+        bends = sorted(m["frequency_cm1"] for m in json.loads(
+            (bundle / stage["spectrum"]).read_text())["modes"][:2])
+        assert [rec["modes"][k]["frequency_cm1"][stage["name"]]
+                for k in (0, 1)] == bends, stage["name"]
     assert rec["tolerance_cm1"] is None
     (fc,) = rec["force_constants"]
     assert fc["against"] == "freq" and fc["max_abs_change_ev_ang2"] > 0.0

@@ -29,7 +29,9 @@ ROLE    ``parse`` -- an engine's file, a run's file → its result (the
         mode's push by a rule, and the step in its one wording
         (`vibration`); ``activity_classes`` -- each mode's
         marks and class from the rows a result states, at a share
-        (`spectra.derived`, the load door's); ``pdos`` -- a transport point's PDOS
+        (`spectra.derived`, the load door's); ``degenerate_set_totals`` --
+        each degenerate set's total of a per-mode number, the same in
+        every turn of the set (`vibration`); ``pdos`` -- a transport point's PDOS
         of a mixed selection from its data file and digests, summed as the
         report sums (`tbtnc.pdos_from_files`); ``frame_rows`` -- a
         transport calculation's frame set's rows, from its data file
@@ -92,7 +94,8 @@ from .projects import (list_projects, list_structures, list_topics,
                        project_dir, projects_root, structure_dir, topic_dir)
 from .runs import RunStepsError
 from .spectra.derived import activity_classes
-from .vibration import RAMAN_STEPS, raman_step_q, raman_step_words
+from .vibration import (RAMAN_STEPS, degenerate_set_totals, raman_step_q,
+                        raman_step_words)
 
 
 def parse(path, **kwargs):
@@ -558,7 +561,7 @@ def read_frame_set(path, *, vibration=None):
 
 __all__ = ["AtomIndexMap", "AtomIndexUnknown", "RunStepsError", "atom_index_map",
            "activity_classes", "export", "RAMAN_STEPS", "raman_step_q",
-           "raman_step_words",
+           "raman_step_words", "degenerate_set_totals",
            "infrared_view", "list_runs", "openable", "parse", "raman_view", "read_optical_data",
            "read_steps_data", "read_raman_data", "read_spectra_data", "read_steps",
            "read_chart_data",

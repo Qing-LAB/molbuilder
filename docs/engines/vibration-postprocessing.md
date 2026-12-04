@@ -186,6 +186,7 @@ launch again a new run, `run-1`, `run-2`, …
 | `infrared_view(path, direction=, partition=, activity_share=)` | the run's folder (another folder of the calculation read as the run it names, said first in its `said` and in what it refuses) or either result file | the infrared the Results tab draws, each mode marked at the share asked (§ 3) |
 | `raman_view(path, laser_nm=, broaden_ev=, activity_share=)` | the same, of a SIESTA run with optical calls | the Raman at a laser, each mode marked at the share asked (§ 3) |
 | `activity_classes(modes, activity_share=)` | a result's rows of modes (its JSON's `modes`) | each mode's infrared and Raman marks and its class at another share (§ 3) |
+| `degenerate_set_totals(values, sets)` | `{mode number: a number}` and a vibration's `degenerate_sets` | each degenerate set's total of that number, the same in every turn of the set (§ 3) |
 | `RAMAN_STEPS`, `raman_step_q(...)`, `raman_step_words(...)` | a rule and a mode | SIESTA's Raman step: its two rules, a mode's push by a rule, the step in words (§ 3) |
 | `m.bind(state)`, `v.motion(state)`, `outermost_move(path, mode=, chain_or_distribution=, nodes=None)` | a mode and a state — `outermost_move`'s path the run's own folder or a result file, since a number cannot say which run it read | frames, draws and snapshots; how far a set moves its most-moving atom (§ 2b) |
 | `write_frame_set(path, frames)`, `read_frame_set(path)`, `weights_for_set(rows, state)` | a set and a file name | a frame set written and read back; its weights for another state (§ 2b) |
@@ -234,8 +235,11 @@ array([-0.007, -0.15 ,  0.   ])
 
 The eigenvector's overall sign is fixed by one rule
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.5), so a run made
-again states every mode the same way, but within a degenerate set (§ 4.5
-there names its limits). It is
+again states every mode the same way. Within a degenerate set — modes of
+one frequency by the structure's symmetry, which the result marks
+(`v.degenerate_sets`) — the turn among the set stays the eigensolver's, and
+a script turns the set as it needs (`v.with_set_turned`; § 6.11, part 6
+there). Each mode is
 normalised with each atom's mass: the sum over atoms of
 $m_A\lvert\mathbf L_A\rvert^2$ is 1, $m$ in amu. So two modes are orthogonal
 once each atom's mass weighs its row — a check that every row stands on its
@@ -404,9 +408,8 @@ masses and reads back at them
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5, its
 O–D example). It carries no infrared or Raman strength,
 no thermochemistry and, where a free atom's mass changed, no probe — those
-belong to the result, at its own masses. Which results store no force
-constants, and what `with_masses` then refuses, is
-[`engines/vibration.md`](?doc=engines/vibration.md) § 6.1.
+belong to the result, at its own masses. What `with_masses` refuses is
+[`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6.
 
 ## 2b. Frames from the modes — the motion toolkit
 
@@ -685,6 +688,27 @@ word and what it means). A *gap* is
 the widest step between neighbouring strengths on a log scale, counted in
 *decades*, powers of ten; it is reported beside the cut and never decides
 a mark.
+
+**A degenerate set's total.** Where modes share one frequency by the
+structure's symmetry ([`engines/vibration.md`](?doc=engines/vibration.md)
+§ 4.5), each member's strength is the turn its eigensolver chose — the
+carried CO₂'s two bends along x, one strong and one weak, are the run's turn
+— and the set's total is not. Each view states it,
+`degenerate_set_totals`: per set, its modes and their strengths summed,
+along the view's direction or averaged; a set the view does not state every
+member of is left out. A combination of the members carries the same
+combination of their dipole changes (§ 6.11, part 6 there). Any per-mode
+number a script holds — PySCF's stored Raman activities, say, which no view
+re-reads — is totalled over the sets by `degenerate_set_totals`:
+
+```python
+>>> from molbuilder.postprocess import degenerate_set_totals
+>>> w = vibration(co2)
+>>> ir_x = infrared_view(co2, direction="x")
+>>> totals = degenerate_set_totals({r.index_1based: r.intensity_km_mol for r in ir_x.modes}, w.degenerate_sets)
+>>> [(modes, round(total, 3)) for modes, total in totals]
+[((1, 2), 4.538)]
+```
 
 **Which asks a view uses.** A free molecule's infrared — nothing held, as
 the methanol — is the average over the molecule's orientations, so a

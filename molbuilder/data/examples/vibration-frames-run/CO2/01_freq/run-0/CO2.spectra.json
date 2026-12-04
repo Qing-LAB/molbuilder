@@ -1,9 +1,9 @@
 {
-  "schema_version": 18,
+  "schema_version": 19,
   "engine": "siesta",
   "engine_version": "5.4.2",
-  "molbuilder_version": "2.94.3",
-  "timestamp": "2026-12-03T17:35:37Z",
+  "molbuilder_version": "2.95.0",
+  "timestamp": "2026-12-04T00:41:50Z",
   "n_atoms_total": 3,
   "free_atom_idxs": [
     0,
@@ -137,6 +137,7 @@
       "has_imag": false,
       "electronic_structure": null,
       "dipole_derivative_d_per_ang_amu12": null,
+      "polarizability_derivative_ang2_per_amu12": null,
       "ir_active": null,
       "raman_active": null,
       "activity_class": "partial",
@@ -193,6 +194,7 @@
       "has_imag": false,
       "electronic_structure": null,
       "dipole_derivative_d_per_ang_amu12": null,
+      "polarizability_derivative_ang2_per_amu12": null,
       "ir_active": null,
       "raman_active": null,
       "activity_class": "partial",
@@ -249,6 +251,7 @@
       "has_imag": false,
       "electronic_structure": null,
       "dipole_derivative_d_per_ang_amu12": null,
+      "polarizability_derivative_ang2_per_amu12": null,
       "ir_active": null,
       "raman_active": null,
       "activity_class": "partial",
@@ -305,6 +308,7 @@
       "has_imag": false,
       "electronic_structure": null,
       "dipole_derivative_d_per_ang_amu12": null,
+      "polarizability_derivative_ang2_per_amu12": null,
       "ir_active": null,
       "raman_active": null,
       "activity_class": "partial",
@@ -694,7 +698,7 @@
     "stage": "freq",
     "deck": {
       "name": "CO2_01_freq.fdf",
-      "sha256": "94a003d3f3b405e4004c18707d190387ce74f0e05d9aecf666d64755e534adf5",
+      "sha256": "1403fa79fdee12c8cb0518955a3dca7f53ce6727f36d288a9e6a4b6543456d2d",
       "keywords": {
         "SystemName": "CO2",
         "SystemLabel": "CO2",
@@ -1036,6 +1040,16 @@
       ]
     ]
   },
+  "degenerate_sets": [
+    {
+      "modes": [
+        1,
+        2
+      ],
+      "frequency_cm1": 324.7025913603334,
+      "spread_cm1": 4.268946270258311e-06
+    }
+  ],
   "hessian_scope": "free",
   "n_atoms_in_hessian": 2,
   "hessian_density_fit": null,
@@ -1279,7 +1293,7 @@
   },
   "optical": {
     "data_file": "CO2.optical.nc",
-    "data_sha256": "1f2f04dd967d7eb34116785043a9e7092072e044723dc44034269b42723b9ecf",
+    "data_sha256": "1552af83232075251f0f96132667ab3a1e282d191b4c62cc4b11fcc0d63fdaea",
     "direction": [
       0.0,
       0.0,

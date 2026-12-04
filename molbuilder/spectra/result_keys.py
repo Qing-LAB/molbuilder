@@ -1,11 +1,10 @@
 """THE VIBRATION RESULT'S KEYS, each block's -- the rows of
 `engines/vibration.md` § 6.2-6.4, and nothing else.
 
-MODULE  spectra.result_keys (L2; it imports five words -- the atom index
-        map's key, the derived mode keys, the probe's and the way on from a
-        refused result (`vibration`'s), and the modes' thermal block's key
-        -- and nothing else, two ways, for it travels beside the job in both
-        bundles, `runwrap.members`)
+MODULE  spectra.result_keys (L2; it imports four words -- the atom index
+        map's key, the derived mode keys, the probe's and the modes'
+        thermal block's key -- and nothing else, two ways, for it travels
+        beside the job in both bundles, `runwrap.members`)
 ROLE    the keys of each block the reader reads key by key
         (:data:`RESULT_KEYS`, :data:`EQUILIBRIUM_KEYS`, :data:`MODE_KEYS`,
         :data:`ES_KEYS`, :data:`PARTIAL_CHARGES_KEYS`,
@@ -14,13 +13,13 @@ ROLE    the keys of each block the reader reads key by key
         :data:`OPTICAL_MODE_KEYS`), the four the data file lays out key
         by key (:data:`WRITTEN_KEYS`) and those of them a writer states only
         where known (:data:`STATED_WHERE_KNOWN`); the words a refused result
-        names --
-        why an old probe is not read (:data:`OLD_PROBE_WORDS`) and the way
-        on (:data:`REFUSED_WAY`).  The `relaxation`, `thermo` and
-        `modes_thermal` blocks are their builders' (`results.relaxation_block`,
-        `normal_modes.thermo_block` and `thermo_grid`, `derived.thermal_block`
-        by `vibration.THERMAL_ROW_KEYS`), which the data file's tables state
-        and check, as it loads, against what each builder writes
+        names -- the way on (:data:`REFUSED_WAY`).  The `relaxation`,
+        `thermo`, `modes_thermal` and `degenerate_sets` blocks are their
+        builders' (`results.relaxation_block`, `normal_modes.thermo_block`
+        and `thermo_grid`, `derived.thermal_block` by
+        `vibration.THERMAL_ROW_KEYS`, `normal_modes.degenerate_set_rows` by
+        its `DEGENERATE_SET_KEYS`), which the data file's tables state and
+        check, as it loads, against what each builder writes
 USED-BY the result's reader (`spectra.results`), which refuses a key
         outside them BY NAME; the data file (`spectra.datafile`), which
         states each key a writer states and checks so as it loads; the check
@@ -33,7 +32,7 @@ USED-BY the result's reader (`spectra.results`), which refuses a key
 A format of ours keeps its words in one module (`model/parse.md` § 4a): a key
 that starts being written is a row in § 6.2-6.4 first, then here -- and then a
 row of the data file, which refuses to load without one.  Its imports are
-the five words above and nothing of the reader (`results`, which loads the
+the four words above and nothing of the reader (`results`, which loads the
 parse package for the SIESTA grammar); `derived`, whose keys it imports as
 it loads, asks :data:`FORCE_CONSTANTS_KEY` here inside its check, not as it
 loads.
@@ -44,12 +43,11 @@ from __future__ import annotations
 # TWO WAYS, because this module travels beside the job in both bundles.
 try:                                        # inside molbuilder
     from ..atom_permutation import MAP_KEY
-    from ..vibration import PROBE_DERIVED_KEYS, RUN_THE_VIBRATION_AGAIN
+    from ..vibration import PROBE_DERIVED_KEYS
     from .derived import DERIVED_MODE_KEYS, THERMAL_KEY
 except ImportError:                         # beside a job, in a bundle
     from atom_permutation import MAP_KEY  # type: ignore[no-redef]
-    from vibration import (  # type: ignore[no-redef]
-        PROBE_DERIVED_KEYS, RUN_THE_VIBRATION_AGAIN)
+    from vibration import PROBE_DERIVED_KEYS  # type: ignore[no-redef]
     from derived import (  # type: ignore[no-redef]
         DERIVED_MODE_KEYS, THERMAL_KEY)
 
@@ -66,6 +64,7 @@ MODE_KEYS = frozenset({
     "index_1based", "frequency_cm1", "raman_activity_a4_amu",
     "ir_intensity_km_mol", "eigenvector_canonical", "eigenvector_display",
     "electronic_structure", "dipole_derivative_d_per_ang_amu12",
+    "polarizability_derivative_ang2_per_amu12",
     # DERIVED (`spectra.derived`, `engines/vibration.md` § 6.3, § 6.6) --
     # stated by every writer, checked on read; whether the mode is imaginary
     # among them, its frequency's sign.
@@ -92,6 +91,9 @@ RESULT_KEYS = frozenset({
     "selected_mode_idxs_1based",
     "config", "methods_text", "bibliography_keys", "phase_frequencies",
     "phase_relaxation", "relaxation", "thermo", "removed_motions",
+    # THE MODES OF ONE FREQUENCY, by the structure's symmetry (§ 4.5) --
+    # stated by the one assembly, checked on read (§ 6.6).
+    "degenerate_sets",
     "hessian_scope", "n_atoms_in_hessian", "hessian_density_fit", "ir_route",
     "ir_fd_step_ang", "raman_route", "raman_fd_step_ang", "phase_raman",
     "phase_ir", "phase_es", "engine_metadata", "runtime_info",
@@ -118,18 +120,10 @@ OPTICAL_STEP_KEYS = frozenset({"rule", "zero_point_fraction"})
 OPTICAL_MODE_KEYS = frozenset({"mode", "frequency_cm1", "dq_amu12_ang",
                                "plus", "minus"})
 
-#: WHY A SCHEMA-15 RESULT HOLDING A PROBE, AND ITS DATA FILE AT ``@11``, ARE
-#: NOT READ (`engines/vibration.md` § 6.1, § 6.10, part 5): the refusal's
-#: words, the JSON's reader's and the data file's.
-OLD_PROBE_WORDS = ("its orbital check pushed each mode a fixed length; this "
-                   "molbuilder's checks at the nodes of each mode's state")
-
 #: THE WAY ON a refused result's words name -- the reader's
-#: (`spectra.results.readable_version`, `translated`), its data file's and
-#: the optical calls' file's (`persist.check_schema`): the vibration's one
-#: wording of it (`vibration.RUN_THE_VIBRATION_AGAIN`), which a result
-#: written before its force constants were kept names too.
-REFUSED_WAY = RUN_THE_VIBRATION_AGAIN
+#: (`spectra.results.readable_version`), its data file's and the optical
+#: calls' file's (`persist.check_schema`): the vibration's one wording of it.
+REFUSED_WAY = "run the vibration again"
 
 #: WHAT A WRITER STATES OF EACH BLOCK -- every key the reader takes.  The
 #: data file states each, and checks so as it loads (`spectra.datafile`), so
@@ -160,8 +154,9 @@ __all__ = ["ES_KEYS", "MODE_KEYS", "EQUILIBRIUM_KEYS", "RESULT_KEYS",
            "FORCE_CONSTANTS_KEY",
            "PARTIAL_CHARGES_KEYS", "CHARGE_STEP_KEYS", "OPTICAL_KEYS",
            "OPTICAL_STEP_KEYS",
-           "OPTICAL_MODE_KEYS", "WRITTEN_KEYS", "STATED_WHERE_KNOWN",
-           "OLD_PROBE_WORDS", "REFUSED_WAY"]
+           "OPTICAL_MODE_KEYS", "WRITTEN_KEYS",
+           "STATED_WHERE_KNOWN",
+           "REFUSED_WAY"]
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it

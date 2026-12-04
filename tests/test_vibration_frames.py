@@ -1196,6 +1196,64 @@ def test_a_set_at_other_masses_states_them_and_reads_back_at_them(tmp_path):
     assert min(np.abs(a - b).max(), np.abs(a + b).max()) < 1e-12
 
 
+def test_a_set_of_a_turned_or_aligned_mode_reads_back_bound_to_its_motion(
+        tmp_path):
+    """§ 5 (`engines/vibration.md` § 6.11, part 6): a mode's own set written
+    from a vibration whose modes are combinations of its modes as
+    diagonalised -- a degenerate pair turned (`with_set_turned`), an
+    isotopologue's modes put in another's order (`aligned_to`) -- records
+    each mode's coefficients (`info.mode_coefficients`), and read back with
+    the run's own vibration is bound to the very motion it moved: its
+    pattern and frequency the written mode's.  A pyramid of springs, its
+    pairs split as a mesh splits them; then one hydrogen deuterium, aligned
+    to the pyramid; then the pyramid aligned to the order of its form with
+    two deuteriums, its stretch pair numbered there (4, 6), not (4, 5) as
+    diagonalised -- its sets read back numbered as the written vibration's
+    modes; and a set of the modes
+    as diagonalised, read with a turned vibration, bound to the mode it
+    moved.  THE SILENT FAILURE: the set bound to the
+    mode of its number in the run -- another motion, at a frequency not its
+    own; its sets numbered otherwise than its modes.""" 
+    from molbuilder.postprocess import read_frame_set, write_frame_set
+    from support.model_vibration import M_D, springs_pyramid
+    v = springs_pyramid(stiffer_nh=1e-3)
+    pair = v.degenerate_sets[0].modes
+    turned = v.with_set_turned(pair, [1.0, 2.0])
+    aligned = v.with_masses({1: M_D}).aligned_to(v)
+    moved = next(r.index_1based for r in aligned.alignment
+                 if r.from_modes != (r.index_1based,))
+    renumbered = v.aligned_to(v.with_masses({2: M_D, 3: M_D}))
+    # ITS SETS NUMBERED AS ITS MODES: the stretch pair, (4, 5) as
+    # diagonalised, at the places the reference's order put it.
+    assert [g.modes for g in v.degenerate_sets] == [(2, 3), (4, 5)]
+    assert [g.modes for g in renumbered.degenerate_sets] == [(2, 3), (4, 6)]
+    member = 6
+    for name, w, k in (("turned", turned, pair[0]),
+                       ("aligned", aligned, moved),
+                       ("renumbered", renumbered, member)):
+        path = write_frame_set(tmp_path / f"{name}.xyz",
+                               w.mode(k).bind(_WARM).frames(3)).path
+        for given in (v, w):
+            mode = read_frame_set(path, vibration=given).mode_distribution.mode
+            assert mode.frequency_cm1 == pytest.approx(
+                w.mode(k).frequency_cm1, rel=1e-9), (name, given is v)
+            np.testing.assert_allclose(mode.eigenvector_canonical_per_amu12,
+                                       w.mode(k).eigenvector_canonical_per_amu12,
+                                       atol=1e-9)
+            # ITS SETS NUMBERED AS ITS MODES, as the written vibration's.
+            assert [s.modes for s in mode.vibration.degenerate_sets] == [
+                s.modes for s in w.degenerate_sets]
+            assert mode.degenerate_partners == w.mode(k).degenerate_partners
+    # A SET OF THE MODES AS DIAGONALISED, read with a turned vibration, is
+    # bound to the mode it moved, not to the turned one of its number.
+    plain = write_frame_set(tmp_path / "plain.xyz",
+                            v.mode(pair[0]).bind(_WARM).frames(3)).path
+    mode = read_frame_set(plain, vibration=turned).mode_distribution.mode
+    np.testing.assert_allclose(mode.eigenvector_canonical_per_amu12,
+                               v.mode(pair[0]).eigenvector_canonical_per_amu12,
+                               atol=1e-12)
+
+
 def test_a_set_at_other_masses_and_a_scale_says_whose_frequency_it_keeps(
         tmp_path):
     """§ 1, § 5.1: a vibration at other masses and a frequency scale -- a

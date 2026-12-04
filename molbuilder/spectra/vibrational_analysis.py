@@ -166,7 +166,7 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
     # the one path and the steps after it, each row back in the user order
     # through the record's one inversion (I7).
     stated = result_modes(hessian, masses, R, held_b, axis_kind, cell=cell,
-                          permutation=permutation)
+                          permutation=permutation, species=elements)
 
     # THE OTHER PER-ATOM ROWS BACK TO THE USER ORDER, through the same
     # record -- or none, for a run in the user order: every per-atom row
@@ -230,6 +230,7 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
         relaxation=block,
         thermo=thermo,
         removed_motions=stated.removed_motions,
+        degenerate_sets=stated.degenerate_sets,
         hessian_scope=hessian_scope_of(held_b),
         n_atoms_in_hessian=len(free_b),
         hessian_density_fit=None,

@@ -48,12 +48,12 @@ file would drop -- and its tables state every key the result writes,
 checked as it loads against the result's one table of keys
 (`spectra.result_keys`) and against what each block's builder writes
 (`results.relaxation_block`, `normal_modes.thermo_block` and its grid, a
-mode's thermal row).
+mode's thermal row, a degenerate set's row).
 """
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -68,8 +68,9 @@ try:                                        # inside molbuilder
                           write_group, write_structure_group)
     from ..persist import FileRefused, unknown_keys, write_bytes
     from .derived import THERMAL_KEY
-    from .normal_modes import THERMO_GRID_KEYS, vibrational_only_thermo
-    from .result_keys import (FORCE_CONSTANTS_KEY, OLD_PROBE_WORDS,
+    from .normal_modes import (DEGENERATE_SET_KEYS, THERMO_GRID_KEYS,
+                               vibrational_only_thermo)
+    from .result_keys import (FORCE_CONSTANTS_KEY,
                               REFUSED_WAY, WRITTEN_KEYS)
     from .results import relaxation_block
     from ..vibration import THERMAL_ROW_KEYS, is_imaginary
@@ -85,9 +86,9 @@ except ImportError:                         # beside a job, in a bundle
                          write_bytes)
     from derived import THERMAL_KEY  # type: ignore[no-redef]
     from normal_modes import (  # type: ignore[no-redef]
-        THERMO_GRID_KEYS, vibrational_only_thermo)
+        DEGENERATE_SET_KEYS, THERMO_GRID_KEYS, vibrational_only_thermo)
     from result_keys import (  # type: ignore[no-redef]
-        FORCE_CONSTANTS_KEY, OLD_PROBE_WORDS, REFUSED_WAY, WRITTEN_KEYS)
+        FORCE_CONSTANTS_KEY, REFUSED_WAY, WRITTEN_KEYS)
     from results import relaxation_block  # type: ignore[no-redef]
     from vibration import (  # type: ignore[no-redef]
         THERMAL_ROW_KEYS, is_imaginary)
@@ -97,28 +98,12 @@ except ImportError:                         # beside a job, in a bundle
 UNSTATED = (".  A key this data file does not know how to state is refused "
             "rather than dropped")
 
-DATA_SCHEMA = "molbuilder/spectra-data@14"
-#: THE OLDER SCHEMAS READ, TRANSLATED (`engines/vibration.md` § 6.10, part 5):
-#: ``@13`` (2.91.0) holds no polarizability at the equilibrium -- read as
-#: ``@14`` with none, its result schema 17 read as 18 (its optical calls'
-#: step the force-constant displacement, the only rule there was);
-#: ``@12`` (2.89.0-2.90.1) holds no force constants either -- read as ``@13`` with
-#: none, its result schema 16 read as 17 (the user, 2026-11-28: "Read them,
-#: isotopes refused"); ``@11`` (2.79.0-2.88.0) whose probe's group holds no
-#: mode reads the same, its result schema 15 -- one holding a probed mode
-#: refused by name.
-BEFORE_RAMAN_STEP_DATA_SCHEMA = "molbuilder/spectra-data@13"
-WITHOUT_FORCE_CONSTANTS_DATA_SCHEMA = "molbuilder/spectra-data@12"
-#: ``@11`` is set apart by its probe: the fixed push before 2.89.0
-#: (`result_keys.OLD_PROBE_WORDS`), refused where a mode holds one.
-OLD_PROBE_DATA_SCHEMA = "molbuilder/spectra-data@11"
-#: The schemas the reader reads: the one this molbuilder writes and the ones
-#: it translates -- any other refused in the versions' words
-#: (`job-contracts.md` § 6.1), an older one with its way on, the vibration
-#: run again (the user's decisions, 2026-11-26, 2026-11-27 and 2026-11-28).
-READABLE_DATA_SCHEMAS = (DATA_SCHEMA, BEFORE_RAMAN_STEP_DATA_SCHEMA,
-                         WITHOUT_FORCE_CONSTANTS_DATA_SCHEMA,
-                         OLD_PROBE_DATA_SCHEMA)
+DATA_SCHEMA = "molbuilder/spectra-data@15"
+#: THE ONE SCHEMA THE READER READS: the one this molbuilder writes, any
+#: other refused in the versions' words (`job-contracts.md` § 6.1) with its
+#: way on -- molbuilder is a development version, its results made again by
+#: the release that reads them (`engines/vibration.md` § 6.1).
+READABLE_DATA_SCHEMAS = (DATA_SCHEMA,)
 #: The fill of an integer attribute that can be not stated.
 _INT_FILL = -1
 
@@ -442,7 +427,7 @@ def _equilibrium_vars() -> Tuple[Var, ...]:
 
 
 def _polarizability_vars() -> Tuple[Var, ...]:
-    """``/equilibrium``'s static polarizability (from ``@14``,
+    """``/equilibrium``'s static polarizability
     `engines/vibration.md` § 4.6, § 6.2): a tensor over the induced dipole's
     component and the field's, the second an axis of its own -- a variable
     never runs over one axis twice (`model/datafiles.md` § 2a rule 1)."""
@@ -461,6 +446,7 @@ def _mode_vars() -> Tuple[Var, ...]:
     return (
         coordinate("mode"),
         coordinate("xyz"),
+        coordinate("field_xyz"),
         Var("removed", ("removed",), "coordinate", "1",
             "the removed motion's index", "from 0", dtype="i4"),
         Var("frequency_cm1", ("mode",), "derived", "cm-1", "the frequency",
@@ -505,6 +491,13 @@ def _mode_vars() -> Tuple[Var, ...]:
             "the canonical eigenvector -- the vector the IR intensity is "
             "the orientation average of (engines/vibration.md § 4.6); NaN "
             "where none was kept"),
+        Var("polarizability_derivative_ang2_per_amu12",
+            ("mode", "xyz", "field_xyz"), "derived",
+            "angstrom^2/amu^1/2", "the polarizability change along the mode",
+            "dalpha/dQ: the polarizability's derivatives dalpha/dR "
+            "projected on the canonical eigenvector -- the tensor the Raman "
+            "activity is Placzek's invariant of (engines/vibration.md "
+            "§ 4.6, § 6.3); NaN where none was kept"),
         Var("ir_active", ("mode",), "derived", "1", "whether IR active",
             "the activity class's IR verdict, at the default share "
             "(engines/vibration.md 6.6); -1 where not computed",
@@ -548,7 +541,7 @@ def _mode_vars() -> Tuple[Var, ...]:
 
 
 def _force_constant_vars() -> Tuple[Var, ...]:
-    """``/modes``' force constants (from ``@13``, `engines/vibration.md`
+    """``/modes``' force constants (`engines/vibration.md`
     § 6.10, part 5): the block over the free atoms' coordinates, its columns
     two axes of their own -- a variable never runs over one axis twice
     (`model/datafiles.md` § 2a rule 1)."""
@@ -726,6 +719,7 @@ def write_spectra_data(payload: Mapping[str, Any], path, *,
         g = _write_modes(ds, payload, modes)
         _write_thermal(g, payload.get(THERMAL_KEY) or {}, modes)
         _write_probe(g, modes)
+        _write_sets(g, payload.get("degenerate_sets") or ())
         _write_thermo(ds, dict(payload.get("thermo") or {}))
         _write_charges(ds, payload.get("partial_charges"), atoms, n_atoms)
         data = as_bytes(ds)
@@ -778,18 +772,14 @@ def _write_equilibrium(ds, eq: Mapping[str, Any]) -> None:
     numbers, held = _block_numbers(block, _EQUILIBRIUM)
     orbitals = _equilibrium_vars()
     # THE STATIC POLARIZABILITY, its variable and its two axes -- the file's
-    # table of them (:data:`POLARIZABILITY_VARS`).  WHY ``if tensor``: the
-    # older-file test writes ``@13``'s shape -- no tensor, no axes -- by
-    # emptying this table, as it empties :data:`FORCE_CONSTANT_VARS`; every
-    # write here has it.
+    # table of them (:data:`POLARIZABILITY_VARS`).
     tensor = tuple(POLARIZABILITY_VARS)
-    dims = {"mo": len(stated(eq, orbitals[1]) or ()),
-            **({"xyz": 3, "field_xyz": 3} if tensor else {})}
+    dims = {"mo": len(stated(eq, orbitals[1]) or ()), "xyz": 3,
+            "field_xyz": 3}
     values = {**_fill(numbers + orbitals + tensor, dims), **held}
     values["mo"][:] = np.arange(dims["mo"])
-    if tensor:
-        for axis in ("xyz", "field_xyz"):
-            values[axis][:] = axis_values(axis, 3)
+    for axis in ("xyz", "field_xyz"):
+        values[axis][:] = axis_values(axis, 3)
     copy_stated(eq, orbitals[1:] + tensor[2:], (), values)
     write_group(g, dims, numbers + orbitals + tensor, values,
                 title="the equilibrium SCF: its energy, its orbital "
@@ -813,23 +803,19 @@ def _write_modes(ds, payload: Mapping[str, Any], modes: Sequence[Mapping]):
     free = [int(i) for i in payload["free_atom_idxs"]]
     patterns = stated(payload, MODE["removed_motion"]) or ()
     # THE FORCE CONSTANTS, their variable and their two axes -- the file's
-    # table of them (:data:`FORCE_CONSTANT_VARS`).  WHY EACH ``if fc``: the
-    # older-file test writes ``@12``'s shape -- no block variable, no
-    # ``force_*`` axes -- by emptying this table, a today's run written down
-    # as the older version stated it (`process/testing.md` § 6's exception,
-    # the user's "Read them, isotopes refused"); every write here has it.
+    # table of them (:data:`FORCE_CONSTANT_VARS`).
     fc = tuple(FORCE_CONSTANT_VARS)
     dims = {"mode": len(modes), "free_atom": len(free),
-            "removed": len(patterns), "xyz": 3,
-            **({"force_free_atom": len(free), "force_xyz": 3} if fc else {})}
+            "removed": len(patterns), "xyz": 3, "field_xyz": 3,
+            "force_free_atom": len(free), "force_xyz": 3}
     vars_ = tuple(MODE_VARS) + fc
     values = _fill(vars_, dims)
     values["free_atom"][:] = free
     values["xyz"][:] = axis_values("xyz", 3)
+    values["field_xyz"][:] = axis_values("field_xyz", 3)
     values["removed"][:] = np.arange(len(patterns))
-    if fc:
-        values["force_free_atom"][:] = free
-        values["force_xyz"][:] = axis_values("force_xyz", 3)
+    values["force_free_atom"][:] = free
+    values["force_xyz"][:] = axis_values("force_xyz", 3)
     copy_stated(payload, (MODE["removed_motion"],
                           *(v for v in fc if v.kind != "coordinate")),
                 (), values)
@@ -844,6 +830,64 @@ def _write_modes(ds, payload: Mapping[str, Any], modes: Sequence[Mapping]):
                       "removed before diagonalising, and the force "
                       "constants they are diagonalised from")
     return g
+
+
+def _set_vars() -> Tuple[Var, ...]:
+    """``/modes/degenerate_sets`` -- the modes of one frequency, by the
+    structure's symmetry (`engines/vibration.md` § 4.5, § 6.2): per set, its
+    members' numbers, their mean frequency and their spread."""
+    return (
+        Var("degenerate_set", ("degenerate_set",), "coordinate", "1",
+            "a degenerate set", "the set's index, from 0, in the order of "
+            "its first mode", dtype="i4"),
+        Var("set_member", ("set_member",), "coordinate", "1",
+            "a mode's place in its set", "from 0, in the order of the "
+            "set's modes' numbers", dtype="i4"),
+        Var("member_mode", ("degenerate_set", "set_member"), "derived", "1",
+            "the set's modes", "each member's 1-based mode number, "
+            "ascending; -1 past the set's own size (engines/vibration.md "
+            "§ 4.5)", dtype="i4", fill=-1, key="modes"),
+        Var("frequency_cm1", ("degenerate_set",), "derived", "cm-1",
+            "the set's frequency", "its members' mean frequency"),
+        Var("spread_cm1", ("degenerate_set",), "derived", "cm-1",
+            "the set's spread", "its members' highest frequency less their "
+            "lowest"),
+    )
+
+
+def _write_sets(g, sets: Sequence[Mapping[str, Any]]) -> None:
+    """``/modes/degenerate_sets`` -- one row per set (§ 4.5), always
+    written, no row where the structure has none."""
+    vars_ = _set_vars()
+    members, rest = vars_[2], vars_[3:]
+    size = max((len(x[key_of(members)]) for x in sets), default=0)
+    dims = {"degenerate_set": len(sets), "set_member": size}
+    values = _fill(vars_, dims)
+    values["degenerate_set"][:] = np.arange(len(sets))
+    values["set_member"][:] = np.arange(size)
+    for k, x in enumerate(sets):
+        said = unknown_keys(x, [key_of(v) for v in vars_[2:]], note=UNSTATED)
+        if said:
+            raise SpectraDataError(f"the degenerate set {k + 1}: {said}")
+        row = [int(i) for i in x[key_of(members)]]
+        values[members.name][k, :len(row)] = row
+        for v in rest:
+            values[v.name][k] = float(x[key_of(v)])
+    write_group(g.createGroup("degenerate_sets"), dims, vars_, values,
+                title="the modes of one frequency, by the structure's "
+                      "symmetry: each set's modes, their mean frequency "
+                      "and their spread")
+
+
+def _sets_back(group) -> List[Dict[str, Any]]:
+    """``/modes/degenerate_sets`` back as the result states them."""
+    sv = read_variables(group)
+    vars_ = _set_vars()
+    members, rest = vars_[2], vars_[3:]
+    rows = np.asarray(sv[members.name]["data"], dtype=int)
+    return [{key_of(members): [int(i) for i in rows[k] if i > 0],
+             **{key_of(v): float(sv[v.name]["data"][k]) for v in rest}}
+            for k in range(rows.shape[0])]
 
 
 def _write_thermal(g, thermal: Mapping[str, Any],
@@ -1011,10 +1055,10 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
                    else [float(x) for x in qv[orbitals.name]["data"]])
         if masses is not None:
             eq["masses_amu"] = masses
-        # THE POLARIZABILITY, where the run computed one: none in a file
-        # before @14, the fill where it computed none.
+        # THE POLARIZABILITY, where the run computed one: the fill where it
+        # computed none.
         tensor = _polarizability_vars()[2]
-        if tensor.name in qv and np.isfinite(qv[tensor.name]["data"]).all():
+        if np.isfinite(qv[tensor.name]["data"]).all():
             put_at_key(eq, tensor, np.asarray(qv[tensor.name]["data"],
                                               dtype=float).tolist())
         out["equilibrium"] = eq
@@ -1023,8 +1067,7 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
         mv = read_variables(g)
         out["free_atom_idxs"] = [int(i) for i in mv["free_atom"]["data"]]
         n_modes = int(mv["mode"]["data"].shape[0])
-        es_rows = _probe_rows(g["electronic_structure"], path,
-                              str(attrs.get("schema") or ""))
+        es_rows = _probe_rows(g["electronic_structure"])
         modes = []
         for k in range(n_modes):
             idx = int(mv["mode"]["data"][k])
@@ -1064,8 +1107,14 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
                            dtype=float)
             m["dipole_derivative_d_per_ang_amu12"] = (
                 None if not np.all(np.isfinite(v)) else v.tolist())
+            # THE POLARIZABILITY CHANGE, the same way.
+            t = np.asarray(mv["polarizability_derivative_ang2_per_amu12"]
+                           ["data"][k], dtype=float)
+            m["polarizability_derivative_ang2_per_amu12"] = (
+                None if not np.all(np.isfinite(t)) else t.tolist())
             modes.append(m)
         out["modes"] = modes
+        out["degenerate_sets"] = _sets_back(g["degenerate_sets"])
         # /modes/thermal: null with no mode on it, before the modes exist
         # (§ 6.5).
         if not n_modes:
@@ -1087,13 +1136,11 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
                                       tv[temperature.name]["data"]],
                 key_of(spread): rows[spread.name],
                 key_of(quanta): rows[quanta.name]}
-        # THE FORCE CONSTANTS where the file holds their variable -- from
-        # @13 -- the fill before the modes exist null, as the JSON states
-        # it; a file before @13 states none, and its payload no key.
-        if FORCE_CONSTANTS_KEY in mv:
-            block = np.asarray(mv[FORCE_CONSTANTS_KEY]["data"], dtype=float)
-            put_at_key(out, MODE[FORCE_CONSTANTS_KEY],
-                       block.tolist() if np.isfinite(block).all() else None)
+        # THE FORCE CONSTANTS -- the fill before the modes exist null, as
+        # the JSON states it.
+        block = np.asarray(mv[FORCE_CONSTANTS_KEY]["data"], dtype=float)
+        put_at_key(out, MODE[FORCE_CONSTANTS_KEY],
+                   block.tolist() if np.isfinite(block).all() else None)
         out["removed_motions"] = {}
         if "removed_motions_count" in attrs:
             out["removed_motions"]["count"] = int(
@@ -1140,20 +1187,12 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
     return out
 
 
-def _probe_rows(group, path, schema: str) -> Dict[int, Dict[str, Any]]:
+def _probe_rows(group) -> Dict[int, Dict[str, Any]]:
     """``/modes/electronic_structure`` back as each probed mode's block, by
     its mode's index -- a node whose SCF energy is the fill a failed node,
-    its rows null; at ``@11`` none, a probed mode there refused by name, the
-    fixed push of the probe before 2.89.0 (`engines/vibration.md`
-    § 6.10, part 5)."""
+    its rows null."""
     ev = read_variables(group)
     probed = [int(i) for i in ev["probed_mode"]["data"]]
-    if schema == OLD_PROBE_DATA_SCHEMA:
-        if probed:
-            raise SpectraDataUnreadable(
-                f"{Path(path).name}: it says {schema!r}, its modes {probed} "
-                f"probed: {OLD_PROBE_WORDS} -- {REFUSED_WAY}")
-        return {}
     # EACH VALUE BY ITS VARIABLE'S RECORD KEY (:data:`_PROBE_STATED`), the
     # writer's table read the other way.
     v = {var.name: var for var in _PROBE_STATED}
@@ -1196,9 +1235,7 @@ def json_sha256_of(path) -> str:
         return str(attrs["json_sha256"])
 
 
-__all__ = ["DATA_SCHEMA", "BEFORE_RAMAN_STEP_DATA_SCHEMA",
-           "WITHOUT_FORCE_CONSTANTS_DATA_SCHEMA",
-           "OLD_PROBE_DATA_SCHEMA", "FORCE_CONSTANT_VARS",
+__all__ = ["DATA_SCHEMA", "READABLE_DATA_SCHEMAS", "FORCE_CONSTANT_VARS",
            "POLARIZABILITY_VARS", "GRID_VARS", "MODE",
            "MODE_VARS", "RECORD_ATTRS",
            "SpectraDataError", "UNSTATED",
@@ -1208,11 +1245,11 @@ __all__ = ["DATA_SCHEMA", "BEFORE_RAMAN_STEP_DATA_SCHEMA",
 #: The modes' variables by name -- what the writer and the reader ask a
 #: variable's record key of (`ncdata.key_of`).
 MODE_VARS = _mode_vars()
-#: THE FORCE CONSTANTS' VARIABLES, written in ``/modes`` beside its own
-#: (from ``@13``): the one table the writer writes them by.
+#: THE FORCE CONSTANTS' VARIABLES, written in ``/modes`` beside its own:
+#: the one table the writer writes them by.
 FORCE_CONSTANT_VARS = _force_constant_vars()
 #: THE STATIC POLARIZABILITY'S AXES AND VARIABLE, written in
-#: ``/equilibrium`` (from ``@14``): the one table the writer writes them by.
+#: ``/equilibrium``: the one table the writer writes them by.
 POLARIZABILITY_VARS = _polarizability_vars()
 MODE = {v.name: v for v in (*MODE_VARS, *FORCE_CONSTANT_VARS)}
 
@@ -1231,7 +1268,7 @@ STATED_KEYS = {
         *_ROOT, "schema_version", "free_atom_idxs", "frozen_atom_idxs",
         "structure", "equilibrium", "modes", "relaxation", "thermo",
         "removed_motions", MAP_KEY, "partial_charges", THERMAL_KEY,
-        FORCE_CONSTANTS_KEY}),
+        FORCE_CONSTANTS_KEY, "degenerate_sets"}),
     "equilibrium": frozenset({*_EQUILIBRIUM, "mo_energies_eh",
                               "masses_amu", "polarizability_ang3"}),
     "mode": frozenset({
@@ -1258,8 +1295,10 @@ def _builders_blocks() -> Dict[str, Tuple[frozenset, frozenset]]:
     relaxation's (`results.relaxation_block`), the thermochemistry's but its
     grid (`normal_modes.thermo_block`, through the vibrational-only block
     every route can write), the grid's (`normal_modes.THERMO_GRID_KEYS`, its
-    one assembly's) and a mode's thermal row's (`vibration.THERMAL_ROW_KEYS`,
-    `derived.thermal_block`'s), each asked of its builder."""
+    one assembly's), a mode's thermal row's (`vibration.THERMAL_ROW_KEYS`,
+    `derived.thermal_block`'s) and a degenerate set's row
+    (`normal_modes.DEGENERATE_SET_KEYS`, `degenerate_set_rows`' list), each
+    asked of its builder."""
     thermo = vibrational_only_thermo([], [], 300.0, n_rigid=0, why="")
     return {
         "relaxation": (
@@ -1270,6 +1309,8 @@ def _builders_blocks() -> Dict[str, Tuple[frozenset, frozenset]]:
                         frozenset(key_of(v) for v in _grid_vars())),
         THERMAL_KEY: (frozenset(THERMAL_ROW_KEYS),
                       frozenset(key_of(v) for v in _thermal_vars()[1:])),
+        "degenerate_sets": (frozenset(DEGENERATE_SET_KEYS),
+                            frozenset(key_of(v) for v in _set_vars()[2:])),
     }
 
 

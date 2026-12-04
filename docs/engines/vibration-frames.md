@@ -570,11 +570,13 @@ photon one more `.add_quantum()`. **A quantum two modes share is no chain
 of one mode's steps** — a photon raising a combination of a degenerate
 pair, or of two modes closer than the photon can tell apart: the two
 coordinates then move together, which a state per mode loses. A degenerate
-pair is set up by hand with the generic tools — turned to the light's
-axes, the combination the photon raises drawn excited and the one across
-it thermal, then turned back
+pair is turned first, so the photon's combination is one mode
+(`v.with_set_turned`, [`engines/vibration.md`](?doc=engines/vibration.md)
+§ 6.11, part 6: the coefficients $\hat{\mathbf e}\cdot\partial\mu/\partial
+Q_i$ toward the light's direction): the photon then raises that mode, the
+one across it stays thermal
 ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
-§ 2c.2) — the frames written as a person's own (§ 3.4). Two modes of
+§ 2c.2), and its frames record the turn and read back bound to it (§ 5). Two modes of
 nearby frequencies need a joint state over both modes' levels
 ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
 § 2e.5), which no tool here builds. **The command line's choices are three
@@ -1178,7 +1180,8 @@ flowchart LR
     PAIR --> R["read_frame_set(path)"]
     R --> V1["its vibration: the one given,<br/>or the run its vibration_run names, reopened"]
     V1 --> V2["with_masses, where the set's<br/>mass_amu is not the result's"]
-    V2 --> V3["with_frequency_scale,<br/>to the set's frequency_scale"]
+    V2 --> V2b["its modes made the combinations<br/>info.mode_coefficients records;<br/>none, the modes as diagonalised"]
+    V2b --> V3["with_frequency_scale,<br/>to the set's frequency_scale"]
     V3 --> K{"what the rows state"}
     K -->|"info.sampling"| S["Snapshots"]
     K -->|"a mode's own rule"| FR["Frames"]
@@ -1258,6 +1261,7 @@ relaxed geometry first are the file's frames 1 … after the prepended one.
 | what made the frames, as rows with their meanings | § 5.1's; for a set the person built, the rows and frame rows the person gives |
 | **what the state was bound from**, a mode's own set | `info.state`, the mode's state's record (below) |
 | per-frame coordinates along every mode, a snapshot set | `info.sampling`, everything that made its frames (below) |
+| **its modes as combinations**, where a degenerate set was turned or two calculations aligned | `info.mode_coefficients`, `[[number, [[diagonalised number, coefficient], ...]], ...]`: every mode of the vibration by its number and its coefficients that are not zero on the modes as diagonalised (`v.mode_coefficients`, [`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6); absent where every mode is its own |
 | frame 0's `info.calculation` | `v.relaxation_calculation` (§ 1) |
 
 **Frame 0** is the relaxed geometry:
@@ -1335,7 +1339,8 @@ The electrode check is transport's (§ 0); the bond check's sentence is
 **A mode at a scaled frequency** (`m.with_frequency(...)`,
 `v.with_frequency_scale(...)`) writes the frequency and $Q_{\mathrm{zp}}$ its
 frames were placed for, and its unscaled frequency beside them — the
-result's own, or the harmonic one at the vibration's masses
+result's own, the harmonic one at the vibration's masses, or, for a mode a
+turn or an alignment made of several, its combination's
 (`result_frequency_cm1`, § 5.1).
 
 **Reading a set back** — `read_frame_set(path, *, vibration=None)` —
@@ -1427,10 +1432,15 @@ the temperature it was bound at, its source as recorded.
      the same as where the set was written but for a mode decided at its
      1 % edge ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.5,
      § 6.11, part 6); the set's frames stay the file's;
-   - where `with_masses` refuses — a result that stores no force constants,
-     a channel naming an atom the vibration has not — the set is read
-     without its vibration, said;
-3. a vibration at another frequency scale than the set's is brought to the
+   - where `with_masses` refuses — a channel naming an atom the vibration
+     has not — the set is read without its vibration, said;
+3. its modes are made those the set moved: where it records them as
+   combinations of the modes as diagonalised — a degenerate set turned,
+   two calculations aligned (`info.mode_coefficients`) — those
+   combinations, on the vibration's modes at the set's masses; where it
+   records none, the modes as diagonalised, whatever turn or alignment the
+   vibration given holds (`Vibration._rebuilt`, the one door);
+4. a vibration at another frequency scale than the set's is brought to the
    set's (its `frequency_scale` row).
 
 A recorded state or motion that does not bind again — a hand-edited step,
@@ -1518,11 +1528,11 @@ set's `set_apart_modes`.
 | | `rng` | given | a snapshot set: the generator, `numpy PCG64, SeedSequence([seed, mode, 0])`, and numpy's version — the same seed gives the same frames on the same numpy and the same result | — |
 | | `antithetic` | given | a snapshot set: 1 when each snapshot is followed by its mirror (frames $2j-1$ and $2j$ a pair), 0 when every snapshot is drawn alone | — |
 | | `modes` | given | a snapshot set: the modes included, by number ("every real mode" when all) — how a selection chose them in `info.sampling`'s `mode_selection` | — |
-| | `set_apart_modes` | given | a snapshot set: each mode given a state of its own, in words — its state, then its frequency where it is not the unscaled one, each its own clause, as `Motion.set_apart_modes` says them: "mode 7: 1 quantum exactly; mode 7 at 672 cm⁻¹, the result's 700; mode 15: thermal at 77 K (0.0244 mean quanta), the motion's temperature" holds mode 7's state, mode 7's frequency and mode 15's state — at other masses "…, the harmonic one at the vibration's masses 700"; absent when none | — |
+| | `set_apart_modes` | given | a snapshot set: each mode given a state of its own, in words — its state, then its frequency where it is not the unscaled one, each its own clause, as `Motion.set_apart_modes` says them: "mode 7: 1 quantum exactly; mode 7 at 672 cm⁻¹, the result's 700; mode 15: thermal at 77 K (0.0244 mean quanta), the motion's temperature" holds mode 7's state, mode 7's frequency and mode 15's state — at other masses "…, the harmonic one at the vibration's masses 700", and for a mode a turn or an alignment made of several "…, its combination's unscaled 700"; absent when none | — |
 | | `quantum` | given | 1 when the set's state is quantum — zero-point motion included — 0 when classical: a mode's own set its chain's (absent for a distribution the person gave, which says neither); a snapshot set its background's, where a mode not set apart keeps it (absent where every mode is set apart), each set-apart mode's own in `info.sampling` | — |
-| | `mode_index_1based` | given | a mode's own set: which mode, counted as the vibration result counts it (`index_1based`) | — |
-| | `frequency_cm1` | given | a mode's own set: the wavenumber its frames were placed for — the result's own, the harmonic one at the set's masses (`mass_source`), or a scaled one, the unscaled then in `result_frequency_cm1` | cm⁻¹ |
-| | `result_frequency_cm1` | given | a mode's own set at a scaled frequency: the mode's harmonic wavenumber before the scale — as the result states it, or at the set's masses where they are not the result's; absent when `frequency_cm1` is unscaled | cm⁻¹ |
+| | `mode_index_1based` | given | a mode's own set: which mode, counted as the vibration result counts it (`index_1based`) — of a vibration turned or aligned, as that vibration numbers it, `info.mode_coefficients` stating what it is made of | — |
+| | `frequency_cm1` | given | a mode's own set: the wavenumber its frames were placed for — the result's own, the harmonic one at the set's masses (`mass_source`), or a scaled one, the unscaled then in `result_frequency_cm1`; of a turned or aligned mode, its combination's (`info.mode_coefficients`) | cm⁻¹ |
+| | `result_frequency_cm1` | given | a mode's own set at a scaled frequency: the mode's harmonic wavenumber before the scale — as the result states it, or at the set's masses where they are not the result's; of a turned or aligned mode, its combination's; absent when `frequency_cm1` is unscaled | cm⁻¹ |
 | | `zero_point_amplitude_amu12_ang` | given | a mode's own set: the zero-point amplitude $Q_{\mathrm{zp}} = \sqrt{\hbar/2\omega}$ at `frequency_cm1` | amu½·Å |
 | | `temperature_k` | given | the temperature of the state's start — a thermal or classical one's, whatever follows it (`info.state`'s steps say what does: a set of one photon on a warm mode states the warm mode's temperature): for a mode pumped at random moments its effective temperature, the one whose thermal state holds the same mean number of quanta ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2a.1; `oscillator.bose_einstein_temperature`); a snapshot set's background's, where a mode not set apart keeps it. Absent for a start of none — the ground state, a level, a thermal state named by its mean — and a distribution given | K |
 | | `quanta` | given | a mode's own set of $n$ quanta exactly — a chain whose one form is a level, `level(n)` or the ground state with $n$ quanta added: $n$ | — |
@@ -1795,13 +1805,14 @@ as the user asked (2026-11-23):
   | **A4** the C–O stretch, found from the run — Part B's photon put on a stiff mode, the user's choice (2026-11-27) | the mode changing the C–O length most per unit $Q$; `projected_on_mode`; its infrared by `infrared_view`; one photon on it | its change per unit $Q$ three ways — $(\mathbf L_{\mathrm C} - \mathbf L_{\mathrm O})\cdot\hat{\mathbf u}$, the projection of the bond length's derivative, the bond check's own $s$ — within one epsilon; every mode stated by [`engines/vibration.md`](?doc=engines/vibration.md) § 4.5's rule; the mode with one photon on it holding under science § 7's 1 eV mark (a mark, not a bound), its frames' moves printed beside the bond | — |
   | **A5** the bond check (§ 4.1) | `v.bonds`, `v.bond_images_ang`, `v.engine_axis_kinds`, `v.bond_zero_point_widths_ang`, `f.bond_stretches`, `m.bond_stretches(q)` | the bonds from the covalent radii × 1.2, no image in a molecule; the widths from CODATA; each frame's change, first-order part and exact straight-line stretch rebuilt from the geometry; the sentence where a stretch passes a width — on the torsion, and none on the C–O stretch; the width the same at 0 K, where the torsion's frames stay within it | O–H along the torsion and C–O along the stretch, the width's band and the outer frames of 3, 5 and 7 |
   | **A6** infrared and Raman strengths, and which modes are active ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6, § 6.6) | the record's dipole changes, intensities, activities and routes; `infrared_view(run, activity_share=)`, `activity_classes(modes, activity_share=)` | each intensity $42.2561\,\lvert d\boldsymbol\mu/dQ\rvert^2$, the prefactor CODATA's to its last figure; the view's vector the record's, the three axes' mean the average; the activity rule written out — the band floor, the cut, the verdicts, the widest gap and its word — against both answers at a ten-thousandth, a hundredth and a tenth, and against the stored classes; every mode symmetric or antisymmetric under the mirror, its dipole change in the plane or across it, within $10^{-4}$ | both channels on a log scale, with the cuts at two shares |
-  | **A7** the polarizability, and PySCF's Raman | `equilibrium.polarizability_ang3`; the activities $45a'^2 + 7\gamma'^2$ | $\alpha$ symmetric and positive, the mirror's two zeros; its invariants from its components and from its eigenvalues; no activity below zero; the measured mean (CRC) printed with its ratio | — |
+  | **A7** the polarizability, and PySCF's Raman | `equilibrium.polarizability_ang3`; the activities $45a'^2 + 7\gamma'^2$; each mode's stored polarizability change, `polarizability_derivative_ang2_per_amu12` | $\alpha$ symmetric and positive, the mirror's two zeros; its invariants from its components and from its eigenvalues; no activity below zero; each activity Placzek's invariant of its stored tensor; the measured mean (CRC) printed with its ratio | — |
   | **A8** the probe ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4; science § 5.6) | `m.probe` on every mode — the record's nodes, weights, energies, averages, shifts and marks; the views, `p.largest_move_ang` among them; `p.at(temperature_k=)` | the nodes and weights against `scipy`'s Gauss–Hermite rule at the mode's own spread; the marks by their rule; the averages and shifts from the stored energies, and the views' blanks beside a mark by [`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4; the slope, coupling, Huang–Rhys factor, the even part's share, noise ratio and harmonicity from the stored energies; the largest move at the outer nodes by § 4's one formula; `.at` at the record's temperature giving the record's weights, at 77 and 600 K the closed form, the share beyond $\operatorname{erfc}(Q_+/\sigma'\sqrt2)$; the torsion `noise` on every orbital, by the mirror, its nodes past the O–H width | the HOMO and LUMO at the nodes of the C–O stretch and the torsion, over the thermal density on a second axis |
   | **A9** other masses ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 3.2a) | `v.with_masses({atom: amu})`, `masses_given_amu`, `mass_source`, `result_masses_amu`, `hessian_eh_per_bohr2`, `engine_axis_kinds`; with a frequency scale; a mass that is no number refused | the stored block diagonalised in numpy — at the record's masses the stored modes, on both runs, and at CH₃OD's and CD₃OD's masses `with_masses`'s modes, by the reader's rule of two frequencies; the masses given stated, the result's own kept beside, no probe at other masses, an atom's own mass again changing nothing; the O–D stretch against the two-body estimate $\tilde\nu_{\mathrm{OH}}\sqrt{\mu_{\mathrm{OH}}/\mu_{\mathrm{OD}}}$, within the share of the O–H stretch's motion on atoms other than O and H; a frequency scale and other masses compounding in either order; the C–H stretches moved by less than 0.5 cm⁻¹; the Teller–Redlich product rule within $10^{-3}$, the block's whole-body leak printed as the reason; CO₂ with both oxygens ¹⁸O every ratio $\sqrt{15.999/17.99916}$, the held carbon ¹³C changing nothing; a mass that is no number refused; every mode of the CO₂ (as stored and with both oxygens ¹⁸O), CH₃OD and CD₃OD stated by A4's rule, and with ¹³C on the methanol's carbon the C–O stretch stated the other way — matched by its overlap, each mode a unit vector in its own masses' metric, its C–O change per unit $Q$ turned by that overlap's sign to the result's | the three isotopologues' modes; ¹³C's C–O stretch, its overlap and its change as stated and turned |
   | **A10** SIESTA's infrared from the charges | `atom_index_map`; the data file's `partial_charges` group as labelled arrays; `m.eigenvector_canonical_per_amu12` beside the every-atom form; `infrared_view(co2, direction=, partition=)` along x, y and z, Hirshfeld's and Voronoi's; the view of the stage's folder | the stage folder's view the run's own, which run first in its `said`; your atom order against SIESTA's, the held atoms first in SIESTA's; the view's $\partial\boldsymbol\mu/\partial Q$ and $\partial q/\partial Q$ rebuilt from the charges at each push, for both partitions, within one epsilon; each strength $3\times42.2561\,(\hat{\mathbf e}\cdot\partial\boldsymbol\mu/\partial Q)^2$; the marks by A6's rule; the modes told apart by their patterns — the bends, the antisymmetric stretch (one C–O shortens as the other lengthens), the symmetric (both lengthen) — along z only the antisymmetric stretch active, across it the bends, their sum the same along x and y; the symmetric stretch at $\eta^2$ of the band within 10 %, $\eta$ the two stretches' mixing; the two partitions printed | the four modes along x, y, z and by Voronoi, on a log scale |
   | **A11** SIESTA's Raman at a laser ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10) | `read_optical_data`; `raman_view(co2, laser_nm=633)`, at a ten-thousandth and a millionth; the view of the stage's folder, and a laser of −5 nm asked of it | the stage folder's view the run's own, which run first in its `said`, and the laser refused with that run named first; each optical call's push the view's and its geometry $\mathbf R^0 \pm \delta Q\,\mathbf L$ in your atom order; the photon's energy against CODATA; $R$ the real part's change squared plus the imaginary part's; the cut a share of the strongest and the verdicts by A6's rule at both shares; the one band the symmetric stretch, the antisymmetric at $\eta^2$ within 10 %; no mode active in both channels; the two files it was read from by their sha256 | the strengths at the laser and static, the cut, the band floor and the widest gap |
   | **A12** the Raman step ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9) | `RAMAN_STEPS`, `raman_step_q`, `raman_step_words`; the view's `step`, `step_words`, `dq_amu12_ang`, `largest_move_ang` | on every mode of both runs the force-constant step $\delta/\max_A\lvert\mathbf L_A\rvert$ and half the zero-point amplitude, and $\delta Q_{\mathrm{fc}}/Q_{\mathrm{zp}} = \delta/u_{\mathrm{zp}}$, $u_{\mathrm{zp}}$ the mode's largest zero-point atom move (`m.largest_zero_point_move_ang`); the view's pushes its run's rule's, each moving its atom $\delta$; an imaginary mode falling back, named, on a made-up case; a rule that is neither, and the zero-point rule with no fraction, refused by both calls in one wording | $\delta Q/Q_{\mathrm{zp}}$ per mode under both rules |
   | **A13** the export ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a; the run it is of, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10) | `export(calculation, to, *, fmt="netcdf", **asks)` from the result file and from the stage's folder, `said`, `read_raman_data`; which run, in words — the run the path names: a path inside a run that run, a stage's folder its newest, a run with no result refused; `read_steps`' refusal on the carried runs; the command line, as typed | the three files, nothing written into the calculation, the data files copied as written; `said` a sentence for the steps it holds without; the `.raman.nc` read back equal to the view composed now; from the stage's folder at a millionth, both stretches active in the file; both exports `run-0`'s — its data file as written, its result and optical file cited by sha256 — the one from the stage's folder saying which run it read (*read CO2/01_freq/run-0, the stage's newest run*), the one from the result file saying none — the carried CO₂'s stage having run once, so the result file and the stage's folder name one run (two runs told apart: `tests/test_a_scripts_export.py`); a misspelled ask, another kind's ask and a laser for the PySCF methanol refused by name, nothing written | — |
+  | **A14** modes of one frequency ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.5, § 6.11, part 6) | `v.degenerate_sets`, `DegenerateSet`, `m.degenerate_partners`, the result's `degenerate_sets` and the data file's `/modes/degenerate_sets`; `w.with_set_turned(modes, rotation)`, `mode_coefficients`; `infrared_view(...).degenerate_set_totals`, `postprocess.degenerate_set_totals`; `methanol_13c.aligned_to(v)`, `alignment` (`overlap`, `overlap_with_set`) | the methanol no set, the CO₂'s bends one (modes 1 and 2) in the result, its data file and the partners; a quarter turn about the axis, built by hand, carrying one bend wholly onto the other and each stretch onto itself; the pair turned toward x, the first combination carrying the pair's whole dipole change along x and the second none, both at the set's frequency, a stretch untouched; the pair's total along x the members' sum; one ¹⁸O keeping the pair a set; the ¹³C methanol's C–O stretch aligned from its mode 3, turned over, its overlap A9's and its set's its own, its C–O change the result's sign | — |
 
   **Part B — frames from the modes**, every snapshot set moving the stiff
   modes A3 chose, one photon on A4's stretch, against **a model response,
@@ -2228,6 +2239,9 @@ them, file by file:
   with the run's vibration, at the result's masses, is brought to the
   set's, its state binding to that mode again
   (`test_a_set_at_other_masses_states_them_and_reads_back_at_them`);
+  a set of a degenerate pair's turned mode, and of an isotopologue's mode
+  aligned to another calculation, reading back bound to the motion it moved
+  (`test_a_set_of_a_turned_or_aligned_mode_reads_back_bound_to_its_motion`);
 - with a frequency scale too, its `frequency_cm1` is the scaled one and its
   `result_frequency_cm1` the harmonic one at the set's masses, never the
   result's own

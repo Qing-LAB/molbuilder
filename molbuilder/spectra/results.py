@@ -56,7 +56,7 @@ the route that called it, which writes it under the record's own keys
 (§ 6.2).
 
 Schema version: :data:`SCHEMA_VERSION`, the one the reader reads
-(:data:`READABLE_SCHEMA_VERSIONS`, :func:`readable_version`).
+alone (:func:`readable_version`).
 """
 
 from __future__ import annotations
@@ -71,21 +71,22 @@ import numpy as np
 # TWO WAYS, because this module travels beside the SIESTA finish and the PySCF
 # script (`runwrap.members`).
 try:                                        # inside molbuilder
-    from .derived import (DERIVED_MODE_KEYS, THERMAL_KEY, activity_classes,
-                          disagreements, free_masses_of, modes_disagreements,
-                          stated_temperatures, thermal_block, with_derived)
-    from .normal_modes import (display_form, free_block, frequencies_cm1,
+    from .derived import (DERIVED_MODE_KEYS, THERMAL_KEY, disagreements,
+                          free_masses_of, modes_disagreements,
+                          sets_disagreements, stated_temperatures,
+                          thermal_block, with_derived)
+    from .normal_modes import (DEGENERATE_SET_KEYS, degenerate_set_rows,
+                               degenerate_sets, display_form, free_block,
+                               frequencies_cm1,
                                mode_temperatures, signs_fixed,
                                vibrational_modes)
     from .result_keys import (CHARGE_STEP_KEYS, EQUILIBRIUM_KEYS, ES_KEYS,
-                              FORCE_CONSTANTS_KEY, MODE_KEYS,
-                              OLD_PROBE_WORDS, OPTICAL_KEYS,
+                              FORCE_CONSTANTS_KEY, MODE_KEYS, OPTICAL_KEYS,
                               OPTICAL_MODE_KEYS, OPTICAL_STEP_KEYS,
                               PARTIAL_CHARGES_KEYS, REFUSED_WAY, RESULT_KEYS,
                               STATED_WHERE_KNOWN)
-    from ..vibration import (PROBE_DERIVED_KEYS, STEP_BEFORE_THE_CHOICE,
-                             Mode, Vibration, is_imaginary,
-                             raman_step_fraction)
+    from ..vibration import (PROBE_DERIVED_KEYS, DegenerateSet, Mode,
+                             Vibration, is_imaginary, raman_step_fraction)
     from ..atom_permutation import (MAP_KEY, AtomIndexMap, Permutation,
                                     free_atoms, map_rows_to_user_order)
     from ..persist import LATER_WAY, check_keys
@@ -96,20 +97,21 @@ try:                                        # inside molbuilder
     from ..parse.engines._run_ending import FAILED, NOT_DONE, NOT_RUN
 except ImportError:                         # beside a job, in a bundle
     from derived import (  # type: ignore[no-redef]
-        DERIVED_MODE_KEYS, THERMAL_KEY, activity_classes, disagreements,
-        free_masses_of, modes_disagreements, stated_temperatures,
+        DERIVED_MODE_KEYS, THERMAL_KEY, disagreements, free_masses_of,
+        modes_disagreements, sets_disagreements, stated_temperatures,
         thermal_block, with_derived)
     from normal_modes import (  # type: ignore[no-redef]
-        display_form, free_block, frequencies_cm1, mode_temperatures,
-        signs_fixed, vibrational_modes)
+        DEGENERATE_SET_KEYS, degenerate_set_rows, degenerate_sets,
+        display_form, free_block,
+        frequencies_cm1, mode_temperatures, signs_fixed, vibrational_modes)
     from result_keys import (  # type: ignore[no-redef]
         CHARGE_STEP_KEYS, EQUILIBRIUM_KEYS, ES_KEYS, FORCE_CONSTANTS_KEY,
-        MODE_KEYS, OLD_PROBE_WORDS, OPTICAL_KEYS, OPTICAL_MODE_KEYS,
+        MODE_KEYS, OPTICAL_KEYS, OPTICAL_MODE_KEYS,
         OPTICAL_STEP_KEYS, PARTIAL_CHARGES_KEYS, REFUSED_WAY, RESULT_KEYS,
         STATED_WHERE_KNOWN)
     from vibration import (  # type: ignore[no-redef]
-        PROBE_DERIVED_KEYS, STEP_BEFORE_THE_CHOICE, Mode, Vibration,
-        is_imaginary, raman_step_fraction)
+        PROBE_DERIVED_KEYS, DegenerateSet, Mode, Vibration, is_imaginary,
+        raman_step_fraction)
     from atom_permutation import (  # type: ignore[no-redef]
         MAP_KEY, AtomIndexMap, Permutation, free_atoms,
         map_rows_to_user_order)
@@ -121,64 +123,35 @@ except ImportError:                         # beside a job, in a bundle
         FAILED, NOT_DONE, NOT_RUN)
 
 
-#: THE ON-DISK JSON SHAPE'S VERSION, moved when the shape changes -- each
-#: version's change is `engines/vibration.md` § 6.1's table.  18: the Raman
-#: step, `optical.step` -- the rule each optical call's δQ was taken by --
-#: PySCF's static polarizability at the run's geometry,
-#: `equilibrium.polarizability_ang3`, and the activity classes by a share
-#: of the strongest real mode's strength (`spectra.activity`).
-SCHEMA_VERSION = 18
-#: THE OLDER VERSIONS READ, TRANSLATED (:func:`translated`): 17 (2.91.0) is
-#: 18 before the Raman step was a choice -- its optical calls taken by the
-#: force-constant displacement, the only rule there was; 16 (2.89.0 --
-#: 2.90.1) is 17 with no force constants stored (the user, 2026-11-28: "Read
-#: them, isotopes refused"); 15, which 2.79.0 first wrote (2026-11-23), is
-#: 16 with another number wherever no mode holds a probe (the user,
-#: 2026-11-27: "Read those without an old probe").
-BEFORE_RAMAN_STEP_VERSION = 17
-WITHOUT_FORCE_CONSTANTS_VERSION = 16
-#: 15 is set apart by its probe: the fixed push before 2.89.0
-#: (:data:`result_keys.OLD_PROBE_WORDS`), refused where a mode holds one.
-OLD_PROBE_VERSION = 15
-#: THE RELEASE THAT FIRST WROTE THE OLDEST VERSION READ, and its date -- said
-#: to a person whose result is older (:func:`readable_version`).
-SCHEMA_WRITTEN_SINCE = "2.79.0 (2026-11-23)"
-#: The versions the reader reads: the one this molbuilder writes, and the
-#: ones it translates -- a result of any other is refused and the vibration
-#: run again (the user's decisions, 2026-11-26, 2026-11-27 and 2026-11-28).
-READABLE_SCHEMA_VERSIONS = frozenset({SCHEMA_VERSION,
-                                      BEFORE_RAMAN_STEP_VERSION,
-                                      WITHOUT_FORCE_CONSTANTS_VERSION,
-                                      OLD_PROBE_VERSION})
+#: THE ON-DISK JSON SHAPE'S VERSION, moved when the shape changes -- the one
+#: version the reader reads (`engines/vibration.md` § 6.1): molbuilder is a
+#: development version, its results made again by the release that reads
+#: them.  19: the modes of one frequency (`degenerate_sets`, § 4.5) and each
+#: mode's polarizability change (§ 6.3).
+SCHEMA_VERSION = 19
 #: WHAT THIS MOLBUILDER READS, in a refusal's words.
-_READS = (f"this molbuilder reads schema {SCHEMA_VERSION}, "
-          f"{BEFORE_RAMAN_STEP_VERSION} and "
-          f"{WITHOUT_FORCE_CONSTANTS_VERSION}, and {OLD_PROBE_VERSION} "
-          f"without a probe")
+_READS = f"this molbuilder reads schema {SCHEMA_VERSION}"
 
 
 def readable_version(actual: Any) -> int:
     """THE RESULT FILE'S VERSION, if this build reads it -- the one rule,
     asked by the sidecar reader and :meth:`SpectraResults.from_dict` alike:
-    a whole number (never a bool, which ``True == 1`` would let past, nor a
-    string or a float) of :data:`READABLE_SCHEMA_VERSIONS`; else
-    :class:`ValueError` in a person's words, naming the version the file
-    states, the ones this molbuilder reads and the way on
-    (`engines/vibration.md` § 6.1, § 6.7).  Whether a schema-15 file reads
-    is its content's too: :func:`translated`."""
-    reads = _READS
+    the whole number :data:`SCHEMA_VERSION` (never a bool, which ``True ==
+    1`` would let past, nor a string or a float); else :class:`ValueError`
+    in a person's words, naming the version the file states, the one this
+    molbuilder reads and the way on (`engines/vibration.md` § 6.1,
+    § 6.7)."""
     if actual is None:
-        raise ValueError(f"the result states no schema version: {reads}")
+        raise ValueError(f"the result states no schema version: {_READS}")
     if not isinstance(actual, int) or isinstance(actual, bool):
         raise ValueError(f"the result's schema version {actual!r} is not a "
-                         f"whole number: {reads}")
-    if actual < min(READABLE_SCHEMA_VERSIONS):
-        raise ValueError(f"the result is schema {actual}, written by a "
-                         f"molbuilder before {SCHEMA_WRITTEN_SINCE}: {reads} "
-                         f"-- {REFUSED_WAY}")
-    if actual not in READABLE_SCHEMA_VERSIONS:
+                         f"whole number: {_READS}")
+    if actual < SCHEMA_VERSION:
+        raise ValueError(f"the result is schema {actual}, written by an "
+                         f"earlier molbuilder: {_READS} -- {REFUSED_WAY}")
+    if actual > SCHEMA_VERSION:
         raise ValueError(f"the result is schema {actual}, written by a later "
-                         f"molbuilder than this one: {reads} -- {LATER_WAY}")
+                         f"molbuilder than this one: {_READS} -- {LATER_WAY}")
     return actual
 
 
@@ -188,49 +161,6 @@ def readable_version(actual: Any) -> int:
 #: (`derived.disagreements`: *mode 3: has_imag is not stated*).
 _MODE_STATED = sorted(MODE_KEYS - set(DERIVED_MODE_KEYS))
 _PROBE_STATED = sorted(ES_KEYS - set(PROBE_DERIVED_KEYS))
-
-
-def translated(d: Mapping[str, Any]) -> Dict[str, Any]:
-    """THE RESULT AT THE VERSION THIS MOLBUILDER WRITES -- the one rule of
-    what an older file reads as (`engines/vibration.md` § 6.1): a version
-    :func:`readable_version` refuses, refused; a schema-17 file read as 18,
-    its optical calls' Raman step, where it cites any, the force-constant
-    displacement (`vibration.STEP_BEFORE_THE_CHOICE`), and its modes' activity
-    classes -- the widest-gap rule's -- derived again by this schema's
-    rule from their own stored strengths, as every older file's
-    are (`engines/vibration.md` § 6.6); a schema-16 file read as
-    17 is, with no force constants stored (``null``), its other keys as
-    written; a schema-15 file whose every mode states no probe read the
-    same; one whose modes hold the fixed push of the probe before 2.89.0
-    refused by name -- :class:`ValueError` in a person's words."""
-    version = readable_version(d.get("schema_version"))
-    if version == SCHEMA_VERSION:
-        return dict(d)
-    if version == OLD_PROBE_VERSION:
-        probed = [m.get("index_1based") for m in d.get("modes") or []
-                  if isinstance(m, Mapping)
-                  and m.get("electronic_structure") is not None]
-        if probed:
-            raise ValueError(f"the result is schema {version}, its modes "
-                             f"{probed} probed: {OLD_PROBE_WORDS} -- "
-                             f"{REFUSED_WAY}")
-    out = {**d, "schema_version": SCHEMA_VERSION}
-    if version < BEFORE_RAMAN_STEP_VERSION:
-        out[FORCE_CONSTANTS_KEY] = None
-    if isinstance(d.get("optical"), Mapping):
-        out["optical"] = {**d["optical"], "step": dict(STEP_BEFORE_THE_CHOICE)}
-    # THE ACTIVITY CLASSES BY THIS SCHEMA'S RULE, at the default share the
-    # writers state them at: the stored strengths' own function, so derived
-    # again from them -- nothing else of the file is.
-    # A mode that states no frequency is left as written, for the reader to
-    # refuse by name.
-    modes = d.get("modes")
-    if isinstance(modes, list) and all(isinstance(m, Mapping)
-                                       and "frequency_cm1" in m
-                                       for m in modes):
-        out["modes"] = [{**m, **f} for m, f in zip(modes,
-                                                   activity_classes(modes))]
-    return out
 
 
 # Phase status vocabulary -- each phase's flag, carried on
@@ -706,6 +636,14 @@ class ModeData:
     # ``None`` where the engine kept none (SIESTA, whose infrared is its
     # charges'; PySCF where no infrared was asked).
     dipole_derivative_d_per_ang_amu12: Optional[Tuple[float, float, float]] = None
+    # THE POLARIZABILITY CHANGE ALONG THE MODE, whole: dalpha/dQ, the 3x3
+    # tensor in A^2/amu^1/2 (A^3 per amu^1/2 A), as the engine projected it
+    # -- the tensor ``raman_activity_a4_amu`` is Placzek's invariant of, and
+    # every polarized Raman number, a degenerate set's combinations among
+    # them, is computed from (engines/vibration.md § 4.6, § 6.3).  ``None``
+    # where the engine kept none (SIESTA, whose Raman is its optical calls';
+    # PySCF where no Raman was asked).
+    polarizability_derivative_ang2_per_amu12: Optional[List[List[float]]] = None
 
     __eq__ = _no_equality
 
@@ -746,6 +684,15 @@ class ModeData:
                     f"finite numbers, x, y, z; got "
                     f"{self.dipole_derivative_d_per_ang_amu12!r}")
             self.dipole_derivative_d_per_ang_amu12 = tuple(float(x) for x in v)
+        if self.polarizability_derivative_ang2_per_amu12 is not None:
+            t = np.asarray(self.polarizability_derivative_ang2_per_amu12,
+                           dtype=float)
+            if t.shape != (3, 3) or not np.all(np.isfinite(t)):
+                raise ValueError(
+                    f"ModeData.polarizability_derivative_ang2_per_amu12 is a "
+                    f"3x3 tensor of finite numbers; got "
+                    f"{self.polarizability_derivative_ang2_per_amu12!r}")
+            self.polarizability_derivative_ang2_per_amu12 = t.tolist()
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -763,6 +710,10 @@ class ModeData:
             "dipole_derivative_d_per_ang_amu12": (
                 None if self.dipole_derivative_d_per_ang_amu12 is None
                 else list(self.dipole_derivative_d_per_ang_amu12)),
+            "polarizability_derivative_ang2_per_amu12": (
+                None if self.polarizability_derivative_ang2_per_amu12 is None
+                else [list(r) for r in
+                      self.polarizability_derivative_ang2_per_amu12]),
         }
 
     @classmethod
@@ -785,6 +736,8 @@ class ModeData:
                                      else ModeElectronicStructure.from_dict(es)),
             dipole_derivative_d_per_ang_amu12 = d[
                 "dipole_derivative_d_per_ang_amu12"],
+            polarizability_derivative_ang2_per_amu12 = d[
+                "polarizability_derivative_ang2_per_amu12"],
         )
 
 
@@ -954,18 +907,21 @@ class ResultModes:
     Eh/(Bohr^2 amu), whose signed square roots are the signed omega
     (`normal_modes.signed_omega`, § 4.1); ``eigenvectors_canonical``, the
     modes' canonical rows as one array ``(n_modes, n_free, 3)``, the rows a
-    derivative is projected onto (§ 4.6)."""
+    derivative is projected onto (§ 4.6); ``degenerate_sets``, the modes of
+    one frequency by the structure's symmetry, as the result states them
+    (`normal_modes.degenerate_set_rows`, § 4.5)."""
     modes: List[ModeData]
     removed_motions: Dict[str, Any]
     hessian_eh_per_bohr2: np.ndarray
     free_atom_idxs: List[int]
     eigenvalues: np.ndarray
     eigenvectors_canonical: np.ndarray
+    degenerate_sets: List[Dict[str, Any]]
 
 
 def result_modes(hessian, masses_amu, positions_ang, held, axis_kind,
-                 cell=None, permutation: Optional[Permutation] = None
-                 ) -> ResultModes:
+                 cell=None, permutation: Optional[Permutation] = None, *,
+                 species) -> ResultModes:
     """THE ONE ASSEMBLY OF A RESULT'S MODES (`engines/vibration.md` § 4.5),
     which both routes call: the PySCF script's Phase 2, imported from
     ``mb_pyscf.pyz``, and the SIESTA finish's analysis
@@ -975,8 +931,9 @@ def result_modes(hessian, masses_amu, positions_ang, held, axis_kind,
     The one harmonic path, `normal_modes.vibrational_modes`, on ``hessian``
     -- the second-derivative table ``(n, n, 3, 3)`` in Eh/Bohr^2, filled at
     least over the free atoms -- at ``masses_amu``, ``positions_ang``, the
-    ``held`` atoms (0-based), ``axis_kind`` and ``cell``, every per-atom
-    input in the block's order.  Then the steps after it, each from its one
+    ``held`` atoms (0-based), ``axis_kind`` and ``cell``, and ``species``
+    (each atom's label as the engine is handed it), every per-atom input in
+    the block's order.  Then the steps after it, each from its one
     home: each mode's sign by the one rule, in the user order
     (`normal_modes.signs_fixed`), its wavenumber
     (`normal_modes.frequencies_cm1`), its imaginary flag
@@ -984,7 +941,10 @@ def result_modes(hessian, masses_amu, positions_ang, held, axis_kind,
     (`normal_modes.display_form`) and its record, :class:`ModeData`, with no
     strength and no probe; the removed motions, their count and patterns
     over the free atoms; the force constants as the result states them, the
-    free block (`normal_modes.free_block`, § 6.2).
+    free block (`normal_modes.free_block`, § 6.2); and the modes of one
+    frequency, by the structure's symmetry (`normal_modes.degenerate_sets`,
+    § 4.5), read in the block's own order -- which modes an operation mixes
+    does not depend on the order the atoms are listed in.
 
     ``permutation`` is the order record of a sorted copy the block was
     computed in -- SIESTA's held-first deck (§ 5.2): every row then goes back
@@ -1000,6 +960,9 @@ def result_modes(hessian, masses_amu, positions_ang, held, axis_kind,
         hessian, masses_amu, positions_ang, held_rows, tuple(axis_kind),
         cell=cell)
     free_rows = free_atoms(n, held_rows)
+    sets = degenerate_sets(canonical_rows, masses_amu, positions_ang,
+                           held_rows, tuple(axis_kind), cell=cell,
+                           species=species)
     canonical, free_atom_idxs = map_rows_to_user_order(
         permutation, canonical_rows, free_rows, n)
     # EACH MODE'S SIGN BY THE ONE RULE, taken in the user order so one
@@ -1008,12 +971,13 @@ def result_modes(hessian, masses_amu, positions_ang, held, axis_kind,
     patterns, _ = map_rows_to_user_order(permutation, pattern_rows,
                                          free_rows, n)
     display = display_form(canonical)
+    frequencies = frequencies_cm1(eigenvalues)
     modes = [ModeData(index_1based=k + 1, frequency_cm1=float(f),
                       raman_activity_a4_amu=None, ir_intensity_km_mol=None,
                       eigenvector_canonical=canonical[k],
                       eigenvector_display=display[k],
                       has_imag=is_imaginary(f))
-             for k, f in enumerate(frequencies_cm1(eigenvalues))]
+             for k, f in enumerate(frequencies)]
     removed = [np.asarray(p, dtype=float).tolist() for p in patterns]
     return ResultModes(
         modes=modes,
@@ -1024,7 +988,8 @@ def result_modes(hessian, masses_amu, positions_ang, held, axis_kind,
             permutation, free_rows, free_rows, n)[0]),
         free_atom_idxs=free_atom_idxs,
         eigenvalues=eigenvalues,
-        eigenvectors_canonical=canonical)
+        eigenvectors_canonical=canonical,
+        degenerate_sets=degenerate_set_rows(sets, frequencies))
 
 
 @dataclass(eq=False)
@@ -1150,6 +1115,12 @@ class SpectraResults:
     #: to see the difference between 3 N_free and len(modes) finds it here.
     #: Empty before the harmonic analysis has run (§ 6.5).
     removed_motions:           Dict[str, Any] = field(default_factory=dict)
+    #: The modes of one frequency, by the structure's symmetry
+    #: (`engines/vibration.md` § 4.5): one row per set, ``{modes,
+    #: frequency_cm1, spread_cm1}`` (`normal_modes.degenerate_set_rows`) --
+    #: the one assembly's, checked on read against the stored modes (§ 6.6);
+    #: empty where the structure has none, and before the modes exist.
+    degenerate_sets:           List[Dict[str, Any]] = field(default_factory=list)
     #: What the Hessian covered -- "free" (second derivatives for the free
     #: atoms only; atoms are held) or "all" (every atom; nothing held), the
     #: one decider's word (:func:`hessian_scope_of`) -- and how many atoms
@@ -1233,8 +1204,7 @@ class SpectraResults:
     #: block of the Hessian the route handed the one harmonic path, laid out
     #: ``(n_free, 3, n_free, 3)`` in Eh/bohr^2 over the free atoms in the
     #: free list's order (`normal_modes.free_block`); ``None`` before the
-    #: modes exist, and in a result read from schema 16 or 15, which stores
-    #: none.
+    #: modes exist.
     hessian_eh_per_bohr2:      Optional[np.ndarray] = None
 
     __eq__ = _no_equality
@@ -1639,7 +1609,11 @@ class SpectraResults:
                          # part 6): the force constants the result stores,
                          # and the axes its engine computed on.
                          hessian_eh_per_bohr2=self.hessian_eh_per_bohr2,
-                         engine_axis_kinds=kinds, engine_cell_ang=box)
+                         engine_axis_kinds=kinds, engine_cell_ang=box,
+                         # THE MODES OF ONE FREQUENCY the result states
+                         # (§ 4.5).
+                         diagonalised_sets=DegenerateSet.of_rows(
+                             self.degenerate_sets))
 
     def _bonds(self, bonds_of, kinds, elements, structure):
         """The structure's bonds as the calculation computed it: the
@@ -1717,6 +1691,7 @@ class SpectraResults:
             "relaxation":           dict(self.relaxation),
             "thermo":               dict(self.thermo),
             "removed_motions":      dict(self.removed_motions),
+            "degenerate_sets":      [dict(x) for x in self.degenerate_sets],
             "hessian_scope":        str(self.hessian_scope),
             "n_atoms_in_hessian":   (None if self.n_atoms_in_hessian is None
                                      else int(self.n_atoms_in_hessian)),
@@ -1746,11 +1721,10 @@ class SpectraResults:
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SpectraResults":
-        # THE ONE VERSION RULE, the reader's too (:func:`translated`): a
-        # version missing or unreadable raises, never reconstituted at
-        # whatever version the payload claims; an older one read only as
-        # its translation.
-        d = translated(d)
+        # THE ONE VERSION RULE, the reader's too (:func:`readable_version`):
+        # a version missing or another than this molbuilder's raises, never
+        # reconstituted at whatever version the payload claims.
+        readable_version(d.get("schema_version"))
         # EVERY KEY A WRITER STATES FROM THE RUN'S FIRST WRITE is read by
         # its name below (§ 6.5, § 6.7): one missing is refused by the
         # reader, naming its block and itself, never read as a default --
@@ -1774,6 +1748,12 @@ class SpectraResults:
                 check_keys(f"{where}, electronic_structure",
                            m["electronic_structure"], sorted(ES_KEYS),
                            needed=_PROBE_STATED)
+        # EACH DEGENERATE SET'S ROW BY ITS KEYS (§ 6.7), as each mode's.
+        for k, x in enumerate(d["degenerate_sets"], start=1):
+            where = f"SpectraResults.degenerate_sets, set {k}"
+            if not isinstance(x, Mapping):
+                raise ValueError(f"{where} is a block of keys, not {x!r}")
+            check_keys(where, x, sorted(DEGENERATE_SET_KEYS))
         # THE HELD ATOMS: the file states them in its structure's
         # `frozen_atoms` label, or -- written before any geometry exists
         # (§ 6.10, part 2) -- as `frozen_atom_idxs`.  Stated nowhere, the file
@@ -1803,7 +1783,7 @@ class SpectraResults:
         # reader's: the axes its engine computed on are `cell`'s answer.
         # One guard here, the structure's: a block stated without it is
         # refused as the result is built (the geometry they were taken at);
-        # one in `modes_disagreements`, a file that stores no block.
+        # one in `modes_disagreements`, a file whose modes do not exist yet.
         if isinstance(structure, dict):
             s = _Structure.from_dict(structure)
             kinds, cell = computed_on(str(d["engine"]), s)
@@ -1811,6 +1791,12 @@ class SpectraResults:
                 d, masses_amu=d["equilibrium"].get("masses_amu"),
                 positions_ang=np.asarray(s.positions, dtype=float),
                 axis_kind=kinds, cell=cell)
+            # THE SETS ARE THE STRUCTURE'S AND THE MODES' (§ 4.5, § 6.6):
+            # read again from the stored modes, at the same axes.
+            wrong += sets_disagreements(
+                d, masses_amu=d["equilibrium"].get("masses_amu"),
+                positions_ang=np.asarray(s.positions, dtype=float),
+                species=list(s.elements), axis_kind=kinds, cell=cell)
         if wrong:
             raise ValueError(
                 "SpectraResults: the derived values this file states are "
@@ -1860,6 +1846,7 @@ class SpectraResults:
             relaxation           = dict(d["relaxation"]),
             thermo               = dict(d["thermo"]),
             removed_motions      = dict(d["removed_motions"]),
+            degenerate_sets      = [dict(x) for x in d["degenerate_sets"]],
             hessian_scope        = str(d["hessian_scope"]),
             n_atoms_in_hessian   = (None if d["n_atoms_in_hessian"] is None
                                     else int(d["n_atoms_in_hessian"])),
@@ -1887,8 +1874,7 @@ class SpectraResults:
 
 
 __all__ = [
-    "SCHEMA_VERSION", "WITHOUT_FORCE_CONSTANTS_VERSION", "OLD_PROBE_VERSION",
-    "translated", "computed_on", "OPTICAL_STATES",
+    "SCHEMA_VERSION", "readable_version", "computed_on", "OPTICAL_STATES",
     "checked_optical", "equilibrium_block", "relaxation_block",
     "JudgedForce", "judged_force", "NOT_STATIONARY_CONSEQUENCE",
     "not_stationary_words", "hessian_scope_of", "every_atom_held_words",

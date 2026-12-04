@@ -178,10 +178,11 @@ def model_springs(positions, springs, masses, held=(), elements=None,
         hessian[b, a] -= block
     held = sorted(int(i) for i in held)
     stated = result_modes(hessian, masses, positions, held,
-                          ("isolated",) * 3)
-    xyz = "".join(f"{el} {x!r} {y!r} {z!r}\n" for el, (x, y, z)
-                  in zip(elements, positions.tolist()))
-    structure = Structure.from_xyz(f"{n}\nsprings\n{xyz}")
+                          ("isolated",) * 3, species=elements)
+    # THE STRUCTURE AS A LABELLED ONE IS BUILT: each atom under the label
+    # the engine is handed (`model/chemistry.md` § 3).
+    structure = Structure(elements=list(elements), positions=positions,
+                          title="springs")
     if held:
         structure.frozen_atoms = held
     return V.Vibration(
@@ -194,10 +195,33 @@ def model_springs(positions, springs, masses, held=(), elements=None,
         free_atom_idxs=tuple(stated.free_atom_idxs),
         masses_amu=np.asarray(masses, float),
         element_symbols=elements, positions_ang=positions,
+        species_labels=elements,
         record_temperature_k=record_temperature_k, structure=structure,
         bonds=_bonded(elements, positions),
         hessian_eh_per_bohr2=stated.hessian_eh_per_bohr2,
-        engine_axis_kinds=("isolated",) * 3)
+        engine_axis_kinds=("isolated",) * 3,
+        diagonalised_sets=V.DegenerateSet.of_rows(stated.degenerate_sets))
+
+
+#: A PYRAMID OF SPRINGS -- a nitrogen and three hydrogens about a threefold
+#: axis, the N-H springs stiff and the H-H ones soft: six springs on four
+#: atoms, rigid, so six modes, two of them pairs by its axis
+#: (`engines/vibration.md` § 4.5).  ``stiffer_nh`` makes the first N-H
+#: spring stiffer, as a mesh breaks an axis; ``moved_ang`` moves the first
+#: hydrogen along x, as a relaxation leaves an atom off; ``elements`` the
+#: labels the engine is handed, each atom's species.
+def springs_pyramid(stiffer_nh=0.0, masses=(14.007, 1.008, 1.008, 1.008),
+                    moved_ang=0.0, elements=("N", "H", "H", "H")):
+    t = np.radians(68.0)
+    r = [[0.0, 0.0, 0.0]] + [[np.sin(t) * np.cos(2 * np.pi * k / 3),
+                              np.sin(t) * np.sin(2 * np.pi * k / 3),
+                              -np.cos(t)] for k in range(3)]
+    r = np.asarray(r) * 1.012
+    r[1, 0] += moved_ang
+    return model_springs(
+        r, [(0, 1, 600.0 * (1.0 + stiffer_nh)), (0, 2, 600.0),
+            (0, 3, 600.0), (1, 2, 50.0), (1, 3, 50.0), (2, 3, 50.0)],
+        np.asarray(masses, dtype=float), elements=elements)
 
 
 #: THE DEUTERIUM ATOM'S MASS, amu (NIST, *Atomic Weights and Isotopic

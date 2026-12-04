@@ -36,6 +36,15 @@ EACH MODE'S SIGN is fixed here, by one rule (:func:`signs_fixed`,
 (`spectra.results.result_modes`) and :func:`modes_of_block` apply in the
 user order.
 
+THE MODES OF ONE FREQUENCY are read here from the structure's symmetry
+(:func:`symmetry_operations`, :func:`degenerate_sets`, the table a result
+states them in, :func:`degenerate_set_rows`; `engines/vibration.md` § 4.5),
+which the one assembly, the reader's check (`spectra.derived`) and
+`Vibration.with_masses` ask; and two calculations' modes are aligned one by
+one (:func:`aligned_modes`, § 6.11, part 6), which `Vibration.aligned_to`
+and the displacement sweep ask -- on the host alone, its scipy imported
+there.
+
 THE MODES' TEMPERATURES live here too, beside the thermochemistry's grid
 they extend (:func:`mode_temperatures`, `engines/vibration.md` § 6.6,
 § 6.11, part 3): the list a result states each mode's spread and mean quanta
@@ -388,6 +397,405 @@ def signs_fixed(modes):
     return L
 
 
+#: HOW NEAR AN ATOM MUST LIE TO ITS IMAGE for an operation to be the
+#: structure's (`engines/vibration.md` § 4.5): far above a relaxation's
+#: leftover -- the relaxed structures measured lie within 2e-4 A of their
+#: images on SIESTA's mesh and 1e-6 A on PySCF -- and far below a bond.
+SYMMETRY_TOL_ANG = 1e-2
+#: HOW MUCH AN OPERATION MUST MIX TWO MODES to make them one set (§ 4.5):
+#: within a set of d modes some operation mixes any part with the rest by
+#: at least 1/sqrt(d) (Schur's orthogonality) -- 0.45 for five, the largest
+#: set a point group has; a repeating cell's larger sets joined through the
+#: members each operation mixes more, measured on spring crystals -- across
+#: sets nothing but the run's noise, measured at most 0.054 (SIESTA's ethane
+#: at 300 Ry).
+SET_MIXING = 0.2
+
+
+def _repeating(axis_kind, cell):
+    """The cell (vectors as rows) and the axes of it that repeat, or
+    ``(None, [])`` where every axis is isolated."""
+    import numpy as _np
+    kinds = tuple(str(k) for k in axis_kind)
+    repeating = [i for i, k in enumerate(kinds) if k != "isolated"]
+    if not repeating:
+        return None, []
+    if cell is None:
+        raise ValueError(f"axis_kind {kinds!r} has an axis that repeats, so "
+                         f"the structure's operations need its cell: pass "
+                         f"cell=")
+    return _np.asarray(cell, dtype=float).reshape(3, 3), repeating
+
+
+def symmetry_operations(positions, masses, held, axis_kind, cell=None,
+                        tol_ang=SYMMETRY_TOL_ANG, *, species):
+    """THE STRUCTURE'S OPERATIONS (`engines/vibration.md` § 4.5): every
+    rotation or reflection ``R``, with the translation it takes, that puts
+    each atom on an atom of the same species and mass, held on held, every
+    atom within ``tol_ang`` of its image -- ``species`` each atom's label as
+    the engine is handed it, since two labels of one element (``Au1``,
+    ``Au2``) may carry different basis sets or pseudopotentials
+    (`model/chemistry.md` § 3) -- by the nearest image along an axis that
+    repeats, whose lattice ``R`` must map onto itself: each repeating cell
+    vector within ``tol_ang`` of a whole-number combination of them.
+    Returns ``[(R, atom_map)]``, the identity among them, ``atom_map[i]``
+    the atom ``R`` puts atom ``i`` on.
+
+    Each candidate is fixed by where it puts one atom and the vectors to its
+    two nearest neighbours not in line (their periodic images among them):
+    the reference an atom of the free atoms' rarest kind, each atom of that
+    kind and each pair of its neighbours at the same distances (within twice
+    ``tol_ang``, and as far apart within four times it) giving ``R``
+    in either handedness and the translation that takes the one atom to the
+    other.  Where every atom then lies within five times ``tol_ang`` of an
+    image, ``R`` is fitted again to all of them (the orthogonal Procrustes
+    fit of its handedness), and kept where every atom lies within
+    ``tol_ang`` of its image under the fitted operation -- so a
+    relaxation's leftover in two atoms is not carried, magnified, onto the
+    far ones.  No centre is assumed: a molecule written across a cell face,
+    or a free layer that repeats, has its operations whatever the cell's
+    wrap.  A structure whose atoms all lie on one line, a line no repeating
+    axis leaves, is a linear one, and its finite operations that act on the
+    bends -- the quarter turns about the line, the mirrors through and
+    across it and the inversion -- about the free atoms' centre of mass
+    are the ones tried, each as built -- on one line a fit cannot fix a
+    turn about the line.  Its own nearest image here, not `cell`'s rule:
+    this module travels beside a job, and the two agree within
+    ``tol_ang``."""
+    import itertools
+    import numpy as _np
+    r = _np.asarray(positions, dtype=float).reshape(-1, 3)
+    m = _np.asarray(masses, dtype=float).reshape(-1)
+    n = len(r)
+    if len(species) != n:
+        raise ValueError(f"symmetry_operations: {len(species)} species "
+                         f"labels for {n} atoms")
+    held_set = {int(i) for i in held}
+    free = free_atoms(n, sorted(held_set))
+    if not free:
+        return []
+    C, repeating = _repeating(axis_kind, cell)
+    C_inv = None if C is None else _np.linalg.inv(C)
+    lattice = None if C is None else C[repeating]
+
+    def reduced(d):
+        # THE NEAREST IMAGE along the axes that repeat.
+        if C is None:
+            return d
+        frac = d @ C_inv
+        for axis in repeating:
+            d = d - _np.round(frac[..., axis])[..., None] * C[axis]
+        return d
+
+    kind = [(str(species[i]), round(float(m[i]), 9), i in held_set)
+            for i in range(n)]
+    kinds = _np.array([hash(k) for k in kind])
+    found = []
+    seen = set()
+
+    def keeps_the_lattice(R):
+        # EACH REPEATING CELL VECTOR within tol of a whole-number
+        # combination of them.
+        if lattice is None:
+            return True
+        moved = lattice @ R.T
+        coef, *_ = _np.linalg.lstsq(lattice.T, moved.T, rcond=None)
+        whole = _np.round(coef).T @ lattice
+        return _np.linalg.norm(whole - moved, axis=1).max() <= tol_ang
+
+    def matched(R, t, tol):
+        # EACH ATOM'S IMAGE: the atom of its kind nearest R x + t -- a few
+        # atoms tried first, so a candidate that is no operation costs few.
+        few = r[:min(n, 8)] @ R.T + t
+        near = _np.linalg.norm(reduced(r[None, :, :] - few[:, None, :]),
+                               axis=2)
+        near[kinds[:min(n, 8), None] != kinds[None, :]] = _np.inf
+        if (near.min(axis=1) > tol).any():
+            return None, None
+        moved = r @ R.T + t
+        d = _np.linalg.norm(reduced(r[None, :, :] - moved[:, None, :]),
+                            axis=2)
+        d[kinds[:, None] != kinds[None, :]] = _np.inf
+        mapped = d.argmin(axis=1)
+        if (d[_np.arange(n), mapped] > tol).any() \
+                or len(set(mapped.tolist())) != n:
+            return None, None
+        return mapped, moved + reduced(r[mapped] - moved)
+
+    def fitted(R, t):
+        # THE OPERATION FITTED AGAIN TO EVERY ATOM'S IMAGE -- and to the
+        # repeating cell vectors' whole-number images, which pin a turn the
+        # atoms alone may not (atoms on one line in a box, two in a cell)
+        # -- its handedness kept, and judged at tol.
+        mapped, target = matched(R, t, 5.0 * tol_ang)
+        if mapped is None:
+            return None
+        p0, q0 = r.mean(axis=0), target.mean(axis=0)
+        X, Y = r - p0, target - q0
+        if lattice is not None:
+            coef, *_ = _np.linalg.lstsq(lattice.T, (lattice @ R.T).T,
+                                        rcond=None)
+            X = _np.vstack([X, lattice])
+            Y = _np.vstack([Y, _np.round(coef).T @ lattice])
+        U, _, Vt = _np.linalg.svd(X.T @ Y)
+        flip = _np.diag([1.0, 1.0, _np.sign(_np.linalg.det(R))
+                         * _np.sign(_np.linalg.det(Vt.T @ U.T))])
+        R2 = Vt.T @ flip @ U.T
+        if not keeps_the_lattice(R2):
+            return None
+        mapped, _ = matched(R2, q0 - R2 @ p0, tol_ang)
+        return None if mapped is None else (R2, [int(j) for j in mapped])
+
+    def tried(R, t, refit=True):
+        if refit:
+            got = fitted(R, t)
+        else:
+            # ON ONE LINE a fit cannot fix a turn about the line: the
+            # linear structure's operations are judged as built.
+            mapped, _ = matched(R, t, tol_ang)
+            got = (None if mapped is None or not keeps_the_lattice(R)
+                   else (R, [int(j) for j in mapped]))
+        if got is not None:
+            # ONE OPERATION ONCE: its atom map and its turn, to 1e-6.
+            key = (tuple(got[1]), tuple(_np.round(got[0], 6).ravel() + 0.0))
+            if key not in seen:
+                seen.add(key)
+                found.append(got)
+
+    # THE POINTS A NEIGHBOUR IS TAKEN FROM: every atom, and along an axis
+    # that repeats its neighbouring cells' images too.
+    shifts = [_np.zeros(3)] if C is None else [
+        sum(k * C[axis] for k, axis in zip(ks, repeating))
+        for ks in itertools.product((-1, 0, 1), repeat=len(repeating))]
+
+    shift_rows = _np.array(shifts)
+
+    def neighbours(i):
+        # Each other point's vector from atom i, its atom, nearest first.
+        vectors = (reduced(r - r[i])[None, :, :]
+                   + shift_rows[:, None, :]).reshape(-1, 3)
+        atoms = _np.tile(_np.arange(n), len(shift_rows))
+        lengths = _np.linalg.norm(vectors, axis=1)
+        keep = _np.flatnonzero(lengths > tol_ang)
+        order = keep[_np.argsort(lengths[keep], kind="stable")]
+        return [(float(lengths[q]), int(atoms[q]), vectors[q]) for q in order]
+
+    # A LINEAR STRUCTURE: every atom on one line no repeating axis leaves.
+    whole = r[free[0]] + reduced(r - r[free[0]])
+    centre = (m[free, None] * whole[free]).sum(0) / m[free].sum()
+    spread = whole - centre
+    far = int(_np.argmax(_np.linalg.norm(spread, axis=1)))
+    if _np.linalg.norm(spread[far]) > tol_ang:
+        u = spread[far] / _np.linalg.norm(spread[far])
+        on_line = all(_np.linalg.norm(_np.cross(u, spread[i])) <= tol_ang
+                      for i in range(n)) and (lattice is None or all(
+                          _np.linalg.norm(_np.cross(u, a)) <= tol_ang
+                          for a in lattice))
+        if on_line:
+            q = _np.cross(u, [1.0, 0.0, 0.0] if abs(u[0]) < 0.9
+                          else [0.0, 1.0, 0.0])
+            q /= _np.linalg.norm(q)
+            F = _np.column_stack([u, q, _np.cross(u, q)])
+            ops = [F @ _np.array([[1, 0, 0], [0, _np.cos(a_), -_np.sin(a_)],
+                                  [0, _np.sin(a_), _np.cos(a_)]]) @ F.T
+                   for a_ in (0.0, 0.5 * _np.pi, _np.pi, 1.5 * _np.pi)]
+            ops += [F @ _np.diag(f) @ F.T for f in ((1, 1, -1), (1, -1, 1),
+                                                     (-1, 1, 1), (-1, -1, -1))]
+            for R in ops:
+                tried(R, centre - R @ centre, refit=False)
+            return found
+
+    # THE REFERENCE: an atom of the free atoms' rarest kind, and its two
+    # nearest neighbours not in line with it.
+    counts = {k: sum(1 for i in range(n) if kind[i] == k) for k in
+              {kind[i] for i in free}}
+    rare = min(counts, key=lambda k: (counts[k], min(
+        i for i in free if kind[i] == k)))
+    a = min(i for i in free if kind[i] == rare)
+    near = neighbours(a)
+    if not near:
+        tried(_np.eye(3), _np.zeros(3))
+        return found
+    _, jb, v1 = near[0]
+    rest = [x for x in near[1:] if _np.linalg.norm(_np.cross(v1, x[2]))
+            > tol_ang * _np.linalg.norm(x[2])]
+    if not rest:
+        tried(_np.eye(3), _np.zeros(3))
+        return found
+    _, jc, v2 = rest[0]
+
+    def frame(p, q, handed=1.0):
+        e1 = p / _np.linalg.norm(p)
+        e2 = q - (q @ e1) * e1
+        e2 = e2 / _np.linalg.norm(e2)
+        return _np.column_stack([e1, e2, handed * _np.cross(e1, e2)])
+
+    here = frame(v1, v2)
+    gap = float(_np.linalg.norm(v1 - v2))
+    l1, l2 = float(_np.linalg.norm(v1)), float(_np.linalg.norm(v2))
+    for a2 in (i for i in range(n) if kind[i] == kind[a]):
+        around = [x for x in neighbours(a2) if x[0] <= max(l1, l2)
+                  + 2 * tol_ang]
+        for (d1, j1, w1), (d2, j2, w2) in itertools.permutations(around, 2):
+            if (kind[j1] != kind[jb] or kind[j2] != kind[jc]
+                    or abs(d1 - l1) > 2 * tol_ang
+                    or abs(d2 - l2) > 2 * tol_ang
+                    or abs(_np.linalg.norm(w1 - w2) - gap) > 4 * tol_ang
+                    or _np.linalg.norm(_np.cross(w1, w2)) <= 1e-12):
+                continue
+            for handed in (1.0, -1.0):
+                R = frame(w1, w2, handed) @ here.T
+                tried(R, r[a2] - R @ r[a])
+    return found
+
+
+def degenerate_sets(modes, masses, positions, held, axis_kind, cell=None, *,
+                    species):
+    """THE MODES OF ONE FREQUENCY, by the structure's symmetry
+    (`engines/vibration.md` § 4.5): two modes are of one set where some
+    operation of the structure (:func:`symmetry_operations`) mixes them by
+    more than :data:`SET_MIXING` -- ``D_kl = sum_A m_A L_k[pi(A)] . R L_l[A]``
+    over the free atoms -- and the sets are the groups so joined.
+    ``modes`` the canonical rows ``(n_modes, n_free, 3)`` over the free
+    atoms (every atom not in ``held``, ascending); ``masses``, ``positions``
+    and ``species`` (the labels the engine is handed) every atom's.
+    Returns each set's 0-based mode indices, ascending, two or more, the
+    sets in the order of their first mode."""
+    import numpy as _np
+    r = _np.asarray(positions, dtype=float).reshape(-1, 3)
+    m = _np.asarray(masses, dtype=float).reshape(-1)
+    free = free_atoms(len(r), sorted(int(i) for i in held))
+    L = _np.asarray(modes, dtype=float).reshape(-1, len(free), 3)
+    k = len(L)
+    if k < 2:
+        return []
+    where = {a: i for i, a in enumerate(free)}
+    weighted = (L * m[free][None, :, None]).reshape(k, -1)
+    mixing = _np.zeros((k, k))
+    for R, mapped in symmetry_operations(r, m, held, axis_kind, cell,
+                                         species=species):
+        # EACH MODE CARRIED BY THE OPERATION, its free atoms' rows moved to
+        # their images', then its overlap with every mode -- one product.
+        carried = _np.empty_like(L)
+        carried[:, [where[mapped[a]] for a in free], :] = L @ R.T
+        mixing = _np.maximum(mixing, _np.abs(
+            weighted @ carried.reshape(k, -1).T))
+    joined = (mixing > SET_MIXING) | (mixing.T > SET_MIXING)
+    seen, sets = set(), []
+    for start in range(k):
+        if start in seen:
+            continue
+        group, todo = [], [start]
+        while todo:
+            i = todo.pop()
+            if i in seen:
+                continue
+            seen.add(i)
+            group.append(i)
+            todo += [j for j in range(k) if j != i and joined[i, j]
+                     and j not in seen]
+        if len(group) > 1:
+            sets.append(sorted(group))
+    return sets
+
+
+#: A DEGENERATE SET'S ROW'S KEYS (`engines/vibration.md` § 6.2), in its
+#: order: its modes' numbers, their mean frequency and their spread -- the
+#: one list :func:`degenerate_set_rows` builds a row by, which the reader
+#: checks each row against (`spectra.results`) and the data file's set table
+#: states (`spectra.datafile`).
+DEGENERATE_SET_KEYS = ("modes", "frequency_cm1", "spread_cm1")
+
+
+def degenerate_set_rows(sets, frequencies_cm1):
+    """THE SETS AS A RESULT STATES THEM (`engines/vibration.md` § 6.2), a
+    row each by :data:`DEGENERATE_SET_KEYS` -- each set's modes' numbers
+    from 1, ascending, their mean frequency and highest less lowest, cm-1."""
+    out = []
+    for group in sets:
+        nu = [float(frequencies_cm1[i]) for i in group]
+        out.append(dict(zip(DEGENERATE_SET_KEYS, (
+            [int(i) + 1 for i in group], sum(nu) / len(nu),
+            max(nu) - min(nu)))))
+    return out
+
+
+def aligned_modes(rows, masses, sets, reference_rows, reference_masses,
+                  reference_sets):
+    """TWO CALCULATIONS' MODES, ONE BY ONE (`engines/vibration.md` § 6.11,
+    part 6, ``aligned_to``): ``rows`` and ``reference_rows`` each side's
+    canonical modes over its free atoms, ``(n_modes, n_free, 3)``, and
+    ``masses`` and ``reference_masses`` those atoms' masses -- each mode
+    made here a unit vector in its own masses' metric, ``sqrt(m) L /
+    |sqrt(m) L|``; ``sets`` and ``reference_sets`` each side's degenerate
+    sets, 0-based.
+
+    1. Each mode to the reference's, one to one, so the total is largest
+       (`scipy.optimize.linear_sum_assignment`), on each mode's weight in
+       the span of the reference mode's set -- a set's members matched as a
+       set, whatever turn either side chose.
+    2. Each mode turned onto its match: a mode of no set by its overlap's
+       sign; a set of ``rows`` as a whole by the orthogonal ``T`` nearest
+       its overlap block with the modes it matched (``M = U S V^T``,
+       ``T = V U^T``) -- only modes of one set ever mixed.
+    3. Each match's overlap after the turn, with the reference's mode and
+       with the span of the reference mode's set.
+
+    Returns one row per reference mode, in its order: ``(matched, sources,
+    coefficients, overlap, overlap_with_set)`` -- the 0-based mode of
+    ``rows`` step 1 gave it, the modes it is made of and their
+    coefficients; ``None`` for a reference mode left unmatched where
+    ``rows`` holds fewer modes."""
+    import numpy as _np
+    from scipy.optimize import linear_sum_assignment
+
+    def unit(L, m):
+        L = _np.asarray(L, dtype=float)
+        u = (L.reshape(len(L), -1, 3) * _np.sqrt(_np.asarray(
+            m, dtype=float))[None, :, None]).reshape(len(L), -1)
+        norms = _np.linalg.norm(u, axis=1)
+        return u / _np.where(norms > 0, norms, 1.0)[:, None]
+    A, B = unit(rows, masses), unit(reference_rows, reference_masses)
+    n = len(B)
+    O = A @ B.T
+    block = {j: [j] for j in range(n)}
+    for group in reference_sets:
+        for j in group:
+            block[j] = list(group)
+    weight = _np.array([[float(_np.sum(O[k, block[j]] ** 2))
+                         for j in range(n)] for k in range(len(A))])
+    # THE SMALL SECOND TERM settles which member of a reference set a mode
+    # takes where the weights tie -- the turn below then finds the best.
+    rows_k, cols_j = linear_sum_assignment(-(weight + 1e-9 * _np.abs(O)))
+    match = {int(j): int(k) for k, j in zip(rows_k, cols_j)}
+    out = [None] * n
+    for group in {tuple(g) for g in sets}:
+        J = sorted(j for j, k in match.items() if k in group)
+        K = [match[j] for j in J]
+        if len(J) < 2:
+            continue
+        M = O[_np.ix_(K, J)]
+        U, _, Vt = _np.linalg.svd(M)
+        T = Vt.T @ U.T
+        for i, j in enumerate(J):
+            out[j] = (tuple(K), tuple(float(c) for c in T[i]))
+    for j, k in match.items():
+        if out[j] is None:
+            sign = -1.0 if O[k, j] < 0 else 1.0
+            out[j] = ((k,), (sign,))
+    rows_out = []
+    for j in range(n):
+        if out[j] is None:
+            rows_out.append(None)
+            continue
+        sources, coefficients = out[j]
+        turned = _np.asarray(coefficients) @ A[list(sources)]
+        overlap = float(turned @ B[j])
+        with_set = float(_np.sqrt(_np.sum((B[block[j]] @ turned) ** 2)))
+        rows_out.append((match[j], sources, coefficients, overlap, with_set))
+    return rows_out
+
+
 def thermo_temperatures(temperature_K):
     """The temperatures the viewer's curves run over -- :data:`THERMO_GRID_K`
     with the headline temperature added, sorted, so the curve passes through
@@ -579,6 +987,9 @@ def mode_temperatures(temperature_K, stated_k=None) -> list:
 __all__ = ["rigid_motions", "mode_count", "vibrational_modes", "free_block",
            "over_atoms", "modes_of_block", "signed_omega", "eigenvalues_of",
            "frequencies_cm1", "display_form", "SIGN_TIE_RTOL", "signs_fixed",
+           "SYMMETRY_TOL_ANG", "SET_MIXING", "symmetry_operations",
+           "degenerate_sets", "DEGENERATE_SET_KEYS", "degenerate_set_rows",
+           "aligned_modes",
            "thermo_temperatures",
            "vibrational_thermo", "THERMO_GRID_KEYS", "thermo_grid",
            "vibrational_thermo_grid", "vibrational_only_thermo",

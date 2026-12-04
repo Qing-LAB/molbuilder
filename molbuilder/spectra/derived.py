@@ -5,10 +5,11 @@ I16).
 MODULE  spectra.derived (L2 by the index, `architecture.md`; it imports
         the activity classes, the oscillator's mechanics (`oscillator`), a
         mode's numbers (`vibration`), and from `spectra.normal_modes` the
-        modes' temperatures and the one harmonic path on a stored block
-        with its wavenumbers both ways (`modes_of_block`,
-        `frequencies_cm1`, `eigenvalues_of`), numpy -- nothing that needs
-        the package installed; the force constants' key from
+        modes' temperatures, the one harmonic path on a stored block with
+        its wavenumbers both ways (`modes_of_block`, `frequencies_cm1`,
+        `eigenvalues_of`) and the degenerate sets' rule and table
+        (`degenerate_sets`, `degenerate_set_rows`), numpy -- nothing that
+        needs the package installed; the force constants' key from
         `spectra.result_keys`, asked where it is read, as that module asks
         this one as it loads)
 ROLE    from what a mode STATES -- its frequency, its canonical eigenvector
@@ -25,11 +26,14 @@ ROLE    from what a mode STATES -- its frequency, its canonical eigenvector
         part 4) -- each by its one home (`oscillator`, `vibration`), composed
         there; this module states them -- and, where a result stores its
         force constants, the modes themselves checked against them by
-        the one harmonic path (:func:`modes_disagreements`, § 6.6)
+        the one harmonic path (:func:`modes_disagreements`, § 6.6); the
+        degenerate sets a result states checked against its structure's
+        symmetry and its modes (:func:`sets_disagreements`, § 4.5, § 6.6)
 USED-BY the one writer of a result file, every engine's
         (`sidecars.spectra.write_spectra_payload`); `SpectraResults.to_dict`;
-        the reader's check (`SpectraResults.from_dict`) and its translation
-        of an older file's classes (`results.translated`); the classes at
+        the reader's check (`SpectraResults.from_dict`) -- the derived values,
+        the modes against the force constants and the degenerate sets
+        against the structure (:func:`sets_disagreements`); the classes at
         the share a person asks (:func:`activity_classes`) -- the load
         door's and a script's (`postprocess.activity_classes`) -- and the
         load door's band of each stored channel (`web.blueprints.spectra`,
@@ -71,7 +75,8 @@ try:                                        # inside molbuilder
                              probe_derivations, reduced_mass_amu,
                              thermal_row, zero_point_displacement_ang)
     from .activity import channel_cuts, classify_modes
-    from .normal_modes import (eigenvalues_of, frequencies_cm1,
+    from .normal_modes import (degenerate_set_rows, degenerate_sets,
+                               eigenvalues_of, frequencies_cm1,
                                mode_temperatures, modes_of_block)
 except ImportError:                         # beside a job, in a bundle
     from oscillator import (  # type: ignore[no-redef]
@@ -84,7 +89,8 @@ except ImportError:                         # beside a job, in a bundle
     from activity import (  # type: ignore[no-redef]
         channel_cuts, classify_modes)
     from normal_modes import (  # type: ignore[no-redef]
-        eigenvalues_of, frequencies_cm1, mode_temperatures, modes_of_block)
+        degenerate_set_rows, degenerate_sets, eigenvalues_of,
+        frequencies_cm1, mode_temperatures, modes_of_block)
 
 #: THE KEYS A MODE'S ROW CARRIES THAT ARE DERIVED from its other keys
 #: (`engines/vibration.md` § 6.3): what every writer states and the reader
@@ -151,8 +157,7 @@ def activity_classes(modes: Sequence[Mapping[str, Any]], *,
     """Each mode's activity classes from what its row states
     (:func:`_channels_of`), by the one rule at ``activity_share``
     (`spectra.activity.classify_modes`, `engines/vibration.md` § 6.6): the
-    writers', the reader's and the translation's of an older file -- whose
-    classes are those strengths' function (§ 6.1) -- at the default
+    writers' and the reader's at the default
     (``None``, `activity.DEFAULT_ACTIVITY_SHARE`); the load door's at the
     share a person asks.  ``modes`` are mode rows, each a mapping stating
     its frequency and strengths, as a result file states them -- anything
@@ -397,7 +402,8 @@ def modes_disagreements(payload: Mapping[str, Any], *, masses_amu,
     path's in the mass metric: as many modes and the same removed motions;
     ``O O^T = I``; ``O diag(lambda') O^T`` the stored eigenvalues, within
     :data:`DERIVED_RTOL` of the largest (:func:`eigenvalues_agree`).
-    ``[]`` for a file that stores no block -- the one guard."""
+    ``[]`` for a file that stores no block, its modes not yet computed --
+    the one guard."""
     import numpy as np
     # ASKED HERE, NOT AS THIS MODULE LOADS: `result_keys` asks this module's
     # keys as it loads.
@@ -457,6 +463,41 @@ def modes_disagreements(payload: Mapping[str, Any], *, masses_amu,
                     or not eigenvalues_agree(rayleigh[n, k], 0.0, largest)):
                 out.append(f"modes {numbers[n]} and {numbers[k]} are mixed "
                            f"in {words}")
+    return out
+
+
+def sets_disagreements(payload: Mapping[str, Any], *, masses_amu,
+                       positions_ang, species, axis_kind: Sequence[str],
+                       cell=None) -> List[str]:
+    """WHAT A FILE'S DEGENERATE SETS SAY THAT ITS STRUCTURE AND MODES DO NOT
+    (`engines/vibration.md` § 4.5, § 6.6): the sets read again from the
+    stored modes (`normal_modes.degenerate_sets`) at ``masses_amu``,
+    ``positions_ang`` and ``species`` (every atom's, the file's), its held
+    atoms and the axes the engine computed on (``axis_kind``, with ``cell``
+    where one repeats), each set's mean frequency and spread from the
+    stored frequencies -- one sentence where they differ, ``[]`` where they
+    are the file's."""
+    modes = payload["modes"]
+    stated = payload["degenerate_sets"]
+    free = {int(i) for i in payload["free_atom_idxs"]}
+    held = [i for i in range(len(species)) if i not in free]
+    rows = [m["eigenvector_canonical"] for m in modes]
+    derived = degenerate_set_rows(
+        degenerate_sets(rows, masses_amu, positions_ang, held,
+                        tuple(axis_kind), cell=cell, species=species)
+        if rows else [],
+        [m["frequency_cm1"] for m in modes])
+    if [list(x["modes"]) for x in stated] != [x["modes"] for x in derived]:
+        return [f"degenerate_sets are the modes "
+                f"{[x['modes'] for x in stated]}, the structure's "
+                f"symmetry makes them {[x['modes'] for x in derived]}"]
+    out: List[str] = []
+    for got, want in zip(stated, derived):
+        for key in ("frequency_cm1", "spread_cm1"):
+            if not _same(got[key], want[key], DERIVED_RTOL):
+                out.append(f"the degenerate set of modes {want['modes']}: "
+                           f"{key} is {got[key]!r}, its modes give "
+                           f"{want[key]!r}")
     return out
 
 

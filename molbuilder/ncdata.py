@@ -236,6 +236,9 @@ AXES: Dict[str, Axis] = {a.name: a for a in (
     Axis("probed_mode", "the modes the electronic-structure probe ran on",
          "1"),
     Axis("window", "an orbital's place in the probe's window", "1"),
+    Axis("degenerate_set", "a vibration's sets of modes of one frequency",
+         "1"),
+    Axis("set_member", "a mode's place in its degenerate set", "1"),
     Axis("node", "the nodes of a probed mode's state the probe computed at",
          "1"),
     Axis("temperature_k", "the thermochemistry's temperatures, and the "

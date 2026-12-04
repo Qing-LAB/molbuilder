@@ -97,7 +97,7 @@ class SpectraJsonMalformedError(SpectraJsonUnreadable):
 class SpectraJsonSchemaError(SpectraJsonUnreadable):
     """``schema_version`` is missing, the wrong type, or not the version
     this molbuilder reads (:data:`molbuilder.spectra.results.
-    READABLE_SCHEMA_VERSIONS`) -- ``said`` the reader's words for it, which
+    SCHEMA_VERSION`) -- ``said`` the reader's words for it, which
     name both versions and the way on (`spectra.results.readable_version`);
     ``expected`` and ``actual`` the two versions, for a caller that reacts
     without reading words (the load route's 422)."""
@@ -194,15 +194,14 @@ def dump_spectra_json(results: "SpectraResults",
 # --------------------------------------------------------------------- #
 
 
-def _at_this_version(d: Dict[str, Any], where: str) -> Dict[str, Any]:
-    """The result at the version this molbuilder writes, by the one rule
-    (`spectra.results.translated`, which `SpectraResults.from_dict` asks
-    too) -- a version it does not read, or a schema-15 file holding the old
-    probe, refused in this reader's own error, its words the rule's, naming
-    the file (``where``)."""
-    from ..spectra.results import SCHEMA_VERSION, translated
+def _refused_unless_this_version(d: Dict[str, Any], where: str) -> None:
+    """A result of another version than this molbuilder writes and reads,
+    refused by the one rule (`spectra.results.readable_version`, which
+    `SpectraResults.from_dict` asks too) in this reader's own error, its
+    words the rule's, naming the file (``where``)."""
+    from ..spectra.results import SCHEMA_VERSION, readable_version
     try:
-        return translated(d)
+        readable_version(d.get("schema_version"))
     except ValueError as exc:
         raise SpectraJsonSchemaError(SCHEMA_VERSION, d.get("schema_version"),
                                      f"{where}: {exc}") from None
@@ -263,7 +262,7 @@ def parse_spectra_json(
     except ValueError as e:
         raise SpectraJsonMalformedError(f"{p!r}: {e}") from e
 
-    d = _at_this_version(d, Path(p).name)
+    _refused_unless_this_version(d, Path(p).name)
 
     return _validate_dict_to_results(d, repr(p))
 

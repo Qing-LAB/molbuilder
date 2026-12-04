@@ -995,25 +995,10 @@ These are the durable patterns — follow them and the e2e tests stay stable:
   and no work goes into them — save the files the user dropped at 2.87.0
   ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1, the
   one list), each refused by name, which a test holds by stating the version
-  it is refused at — and the vibration results the user chose to read
-  (*"Read those without an old probe"*, 2026-11-27; *"Read them, isotopes
-  refused"*, 2026-11-28): a today's run written down as the older version
-  stated it — schema 16 and `@12` with no force constants, 15 and `@11`
-  with no probe, the JSON without the key and the data file without its
-  variable and two axes — and read, each with no force constants
-  (`tests/test_spectrum_results_e2e.py`,
-  `test_an_older_file_reads_with_no_force_constants_and_isotopes_refused`), the data
-  file's writer emptying its table of them for it
-  (`spectra.datafile.FORCE_CONSTANT_VARS`, and the polarizability's,
-  `POLARIZABILITY_VARS`, which neither stated either); and schema 17, `@13` and the
-  optical calls' `@5`, which state no Raman step, read under the
-  force-constant displacement — the step before the choice the only rule
-  there was, the one translation the user's rule allows (*"generic is the
-  correct way - with only exceptions where we know some versions can be
-  translated"*, 2026-11-27) — written down as 2.91.0 stated them, the
-  writers emptying their tables of what it did not state
-  (`spectra.datafile.POLARIZABILITY_VARS`, `spectra.optical_data.RAMAN_STEP_VARS`;
-  `test_a_file_before_the_raman_step_reads_under_the_force_constant_step`).
+  it is refused at; a vibration's files are read at the version their writer
+  writes alone, an older one refused by version (`tests/test_spectrum_results_e2e.py`,
+  `test_a_file_of_another_version_is_refused_by_that_version`) — molbuilder is
+  a development version (the user, 2026-12-03).
   One exception, the user's choice at 2.81.1's
   commit: `tests/test_row_units.py` hands today's doors a row an earlier
   molbuilder wrote — a count stating no unit, the one row no door makes now

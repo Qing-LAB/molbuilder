@@ -6,7 +6,10 @@ ROLE    `jobset summarize task` on a vibration calculation with two or more
         result where its run wrote it -- its spectrum and its raw force
         constants -- compare them as a function of what the stages varied
         (the displacement, the mesh), and write ``<label>.fc-sweep.json`` at the
-        calculation root with the table printed
+        calculation root with the table printed -- each mode matched by
+        the one alignment of two calculations' modes
+        (`normal_modes.aligned_modes`), a degenerate set as a set, read
+        from each result as `vibration.DegenerateSet`
 USED-BY spectra/vibration_sum.py (the vibration's summary, ``summarize task``);
         the sweep route (`web/blueprints/spectra.py`, ``GET
         /api/spectra/sweep``), which serves the record with each row's
@@ -63,43 +66,93 @@ def sweep_path(base_dir, label: str) -> Path:
 
 
 def match_modes(reference, other, masses_amu) -> "tuple[list, list]":
-    """Which mode of ``other`` is each mode of ``reference``, by SHAPE: the
-    overlap of the mass-weighted eigenvectors over the free atoms both
-    results share, assigned one-to-one so the total overlap is largest
-    (`scipy.optimize.linear_sum_assignment`).  Returns ``(index, overlap)``
-    per reference mode -- the matched 0-based index in ``other`` (``None``
-    when ``other`` has fewer modes) and ``|⟨ref|other⟩|``, 1 for the same
-    motion.
+    """Which mode of ``other`` is each mode of ``reference``, by SHAPE --
+    the one alignment of two calculations' modes
+    (`normal_modes.aligned_modes`, `engines/vibration.md` § 6.11, part 6):
+    the mass-weighted eigenvectors over the free atoms both results share,
+    assigned one to one so the total weight is largest, a degenerate set
+    matched as a set and turned onto the reference's.  Returns ``(index,
+    overlap)`` per reference mode -- the matched 0-based index in ``other``
+    (``None`` when ``other`` has fewer modes) and its overlap, after the
+    turn, with the span of the reference mode's degenerate set (with the
+    mode itself where it is in none), 1 for the same motion.
 
-    Ranks are not identities: two near-degenerate modes swap order between
-    two displacements, and comparing by rank would compare different motions.
+    Ranks are not identities for modes of no set: two near-degenerate modes
+    swap order between two displacements, and comparing them by rank would
+    compare different motions (a set's members are compared rank for rank
+    within the set, :func:`mode_rows`).
     ``masses_amu`` are the free atoms' masses, in the rows' order.  Both
     results carry the same free atoms in the same order -- the caller's
     check (:func:`collect_sweep` refuses anything else), since a row of one
     is compared with the row of the other at the same position."""
-    from scipy.optimize import linear_sum_assignment
-    sqm = np.sqrt(np.asarray(masses_amu, dtype=float))[:, None]
-
-    def _unit_rows(modes):
-        rows = [(np.asarray(m.eigenvector_canonical, dtype=float) * sqm)
-                .reshape(-1) for m in modes]
-        out = []
-        for v in rows:
-            n = float(np.linalg.norm(v))
-            out.append(v / n if n > 0 else v)
-        return np.array(out)
-
-    A, B = _unit_rows(reference.modes), _unit_rows(other.modes)
-    if A.size == 0 or B.size == 0:
+    from .normal_modes import aligned_modes
+    if not reference.modes or not other.modes:
         return [None] * len(reference.modes), [None] * len(reference.modes)
-    O = np.abs(A @ B.T)
-    rows, cols = linear_sum_assignment(-O)
-    index: List[Optional[int]] = [None] * len(reference.modes)
-    overlap: List[Optional[float]] = [None] * len(reference.modes)
-    for r, c in zip(rows, cols):
-        index[int(r)] = int(c)
-        overlap[int(r)] = float(O[r, c])
+    rows = aligned_modes(
+        [m.eigenvector_canonical for m in other.modes], masses_amu,
+        _set_positions(other),
+        [m.eigenvector_canonical for m in reference.modes], masses_amu,
+        _set_positions(reference))
+    index: List[Optional[int]] = [None if r is None else int(r[0])
+                                  for r in rows]
+    overlap: List[Optional[float]] = [None if r is None else float(r[4])
+                                      for r in rows]
     return index, overlap
+
+
+def mode_rows(ref, stages, masses_amu,
+              tolerance_cm1: Optional[float] = None) -> List[Dict[str, Any]]:
+    """THE SWEEP'S ROW OF EACH MODE OF THE REFERENCE STAGE (`engines/
+    vibration.md` § 5.9): ``stages`` each ``(name, result)``, the reference
+    among them; each mode matched by shape (:func:`match_modes`) -- a
+    degenerate set as a set -- and, at each stage, its frequency, the mode it
+    met, its change from the reference, its overlap, the spread across the
+    stages and the flag at ``tolerance_cm1``.  A MEMBER OF A DEGENERATE SET
+    IS COMPARED RANK FOR RANK: which member meets which is the two
+    eigensolvers' turn, but the set's sorted frequencies are not -- so each
+    member meets the other stage's member of its rank within the set, and a
+    change of the set's split is seen; its overlap is its set's, the least
+    of its members' with the set's span, one number for the set's rows."""
+    matched = {name: match_modes(ref, res, masses_amu) for name, res in stages}
+    set_of = {k: g for g in _set_positions(ref) for k in g}
+    rows: List[Dict[str, Any]] = []
+    for k, m in enumerate(ref.modes):
+        freq, idx, ovl, delta = {}, {}, {}, {}
+        members = set_of.get(k, [k])
+        rank = sorted(members, key=lambda i: (
+            float(ref.modes[i].frequency_cm1), i)).index(k)
+        for name, res in stages:
+            js = [matched[name][0][i] for i in members]
+            if any(j is None for j in js):
+                idx[name] = freq[name] = delta[name] = ovl[name] = None
+                continue
+            ovl[name] = min(matched[name][1][i] for i in members)
+            j = sorted(js, key=lambda i: (float(res.modes[i].frequency_cm1),
+                                          i))[rank]
+            idx[name] = j + 1
+            freq[name] = float(res.modes[j].frequency_cm1)
+            delta[name] = freq[name] - float(m.frequency_cm1)
+        present = [f for f in freq.values() if f is not None]
+        spread = (max(present) - min(present)) if len(present) > 1 else None
+        rows.append({
+            "index_1based": k + 1,
+            "frequency_cm1": freq,
+            "matched_index_1based": idx,
+            "overlap": ovl,
+            "change_from_reference_cm1": delta,
+            "spread_cm1": spread,
+            "flagged": (None if tolerance_cm1 is None or spread is None
+                        else bool(spread > float(tolerance_cm1))),
+        })
+    return rows
+
+
+def _set_positions(result) -> List[List[int]]:
+    """A result's degenerate sets (`vibration.DegenerateSet.of_rows`), each
+    by its modes' places among the result's modes."""
+    from ..vibration import DegenerateSet
+    return [list(g.positions)
+            for g in DegenerateSet.of_rows(result.degenerate_sets)]
 
 
 def sweep_stages(task) -> List[str]:
@@ -313,30 +366,8 @@ def collect_sweep(calc, *,
     # WHICH MODE IS WHICH, by shape, against the first stage with a result
     # -- its free atoms weighted by the masses the result states.
     masses = ref.atoms_weighted(ref.free_atom_idxs)[1]
-    matched = {name: match_modes(ref, res, masses)
-               for name, res, _f, _m in loaded}
-    modes: List[Dict[str, Any]] = []
-    for k, m in enumerate(ref.modes):
-        freq, idx, ovl, delta = {}, {}, {}, {}
-        for name, res, _f, _m in loaded:
-            j, o = matched[name][0][k], matched[name][1][k]
-            idx[name] = None if j is None else j + 1
-            ovl[name] = o
-            freq[name] = None if j is None else float(res.modes[j].frequency_cm1)
-            delta[name] = (None if freq[name] is None
-                           else freq[name] - float(m.frequency_cm1))
-        present = [f for f in freq.values() if f is not None]
-        spread = (max(present) - min(present)) if len(present) > 1 else None
-        modes.append({
-            "index_1based": k + 1,
-            "frequency_cm1": freq,
-            "matched_index_1based": idx,
-            "overlap": ovl,
-            "change_from_reference_cm1": delta,
-            "spread_cm1": spread,
-            "flagged": (None if tolerance_cm1 is None or spread is None
-                        else bool(spread > float(tolerance_cm1))),
-        })
+    modes = mode_rows(ref, [(name, res) for name, res, _f, _m in loaded],
+                      masses, tolerance_cm1)
 
     # THE FORCE CONSTANTS THEMSELVES, H(δ) against the reference's, over the
     # block both runs nudged -- read from the raw files, in eV/Å².
@@ -524,7 +555,7 @@ def row_words(row: Mapping[str, Any]) -> str:
     return f"{row['state']}: {detail}" if detail else str(row["state"])
 
 
-__all__ = ["SweepError", "sweep_path", "match_modes",
+__all__ = ["SweepError", "sweep_path", "match_modes", "mode_rows",
            "why_no_sweep", "collect_sweep",
            "write_sweep",
            "sweep_table_text", "row_words"]

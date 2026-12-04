@@ -729,6 +729,71 @@ is the oxygens' alone, so both oxygens ¹⁸O divide every frequency by
 $\sqrt{17.99916/15.999}$; a ¹³C on the held carbon is consequence 2, every
 frequency the same number.
 
+### 3.2b Modes of one frequency — what a structure's symmetry fixes, and what it leaves free
+
+**Why modes share a frequency.** An operation of the structure — a
+rotation or reflection $R$ that puts each atom on an atom of its kind (its
+element, its isotope and, in a calculation, the basis it is given), the map
+$\pi$ — leaves the energy unchanged, so in the mass metric it
+commutes with the mass-weighted Hessian $D$. Its matrix on the modes,
+$D_{kl}(R) = \sum_A m_A\,\mathbf L_{k,\pi(A)}\cdot R\,\mathbf L_{l,A}$, can
+mix only modes of one frequency, and the operations together act on each
+frequency's modes as one irreducible representation of the structure's
+group: one mode for a symmetry no operation turns into another, two for a
+threefold axis's pairs or a linear molecule's bends, three for a
+tetrahedron's triples [Wilson1955]. Within such a **degenerate set** every
+orthonormal turn is as much its modes as any other: the eigensolver returns
+one at random, and two calculations need not return the same.
+
+**What a turn changes, and what it does not.** A mode's own direction, the
+direction of its dipole change $\partial\mu/\partial Q$ and its
+polarizability change $\partial\alpha/\partial Q$ are the turn's: under
+$\mathbf L'_j = \sum_i R_{ji}\mathbf L_i$ each is the same combination of
+the members'. Any strength that is a square of them summed over the set is
+not — $\sum_j\lvert\sum_i R_{ji}\mathbf v_i\rvert^2 = \sum_i\lvert\mathbf
+v_i\rvert^2$ for any orthogonal $R$ — so the set's infrared and Raman
+totals, along any one light or averaged over all, are the set's own. Where
+the symmetry is exact and its representation stays irreducible over the
+real numbers, Schur's lemma makes each member's orientation-averaged
+strength the same too (NH₃'s bend pair on PySCF, measured for the rule of
+[`engines/vibration.md`](?doc=engines/vibration.md) § 4.5, equal to four
+figures in both channels; its stretch pair's infrared, a residue of 1.5·10⁻⁵ of the strongest (0.0017 km/mol), 0.6 % apart); a polarized one, a single light along a fixed direction, is the
+turn's.
+
+**Finding the sets from the structure.** The frequencies a calculation
+gives a set are equal only to its noise, and a real-space mesh, whose cube
+keeps a threefold axis only roughly, splits a pair by more than separates
+two of a molecule's single modes. So a set is
+read from the operations, never from the frequencies: two modes are one set
+where some operation mixes them. Modes of different symmetry are mixed by
+none, $D_{kl} = 0$ but for the noise. Within a set of $d$ modes, Schur's
+orthogonality puts the average of $\langle\mathbf w, D(g)\mathbf
+v\rangle^2$ over the group at $1/d$ for any two unit vectors of the set —
+for an absolutely irreducible set from $\tfrac1{\lvert G\rvert}\sum_g
+D_{ij}(g)D_{kl}(g) = \delta_{ik}\delta_{jl}/d$, and for the pairs of
+C₃, C₄, S₄, C₆ and their kin, irreducible over the real numbers but not
+over the complex ones, from the same with a further antisymmetric term,
+which that average cancels — so some operation mixes any part of the set
+with the rest by at least $1/\sqrt d$: 0.71 for a pair, 0.58 for a
+triple, 0.45 for five, the largest set a point group has; a repeating
+structure's translations can make larger sets, for which the bound alone
+does not reach the rule's threshold past 25 members. A linear molecule's
+group is infinite, and of it the rule tries the quarter turns about the
+axis, the mirrors through and across it and the inversion; the quarter
+turn alone carries one bend wholly onto the other. The rule's numbers and
+the runs they were measured on are
+[`engines/vibration.md`](?doc=engines/vibration.md) § 4.5.
+
+**Two calculations of one structure** — another isotope, another method —
+are compared mode by mode only after their modes are matched by overlap in
+each one's own masses' metric, each turned by its overlap's sign, and a set
+as a whole by the orthogonal turn nearest its overlap block (the orthogonal
+Procrustes problem: $M = U\Sigma V^{\mathsf T}$, $T = VU^{\mathsf T}$). An
+isotope may break the symmetry that made a set — methane's triples, one
+hydrogen made deuterium, become a pair and a single mode — and the match
+then states how much of each new mode lies within the old set
+([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6).
+
 ### 3.3 What other codes do, and why the testing weight sits on the rank rule
 
 Four places were checked for an implementation to borrow, so that this

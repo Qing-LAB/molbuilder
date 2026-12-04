@@ -2,8 +2,9 @@
 (`science/vibrational-optical-response.md` § 2; `engines/vibration.md`
 § 5.10 ②, § 6.6).
 
-MODULE  spectra.infrared (L2; numpy, the result, the structure and the one
-        projection of a derivative onto a mode, `vibration`)
+MODULE  spectra.infrared (L2; numpy, the result, the structure, and from
+        `vibration` the one projection of a derivative onto a mode and the
+        degenerate sets with their totals)
 ROLE    :func:`infrared_view` -- the ONE derivation of what a person asks of
         the charges a result states (``partial_charges``): for light
         polarized along a direction and a partition, per mode the free
@@ -58,7 +59,8 @@ from ..units import UNIT_ON_A_PAGE, finite_number
 from ..structure import Structure
 from .results import (PARTITIONS, PHASE_EMPTY, PHASE_NOT_REQUESTED,
                       PHASE_RUNNING, SpectraResults)
-from ..vibration import projected_on_mode
+from ..vibration import (DegenerateSet, degenerate_set_totals,
+                         projected_on_mode)
 
 #: The directions a person names by an axis.
 DIRECTIONS: Dict[str, Tuple[float, float, float]] = {
@@ -172,11 +174,26 @@ class InfraredView:
     #: it (`postprocess.infrared_view`, `vibration_frames.result_file_of`);
     #: ``()`` where the result itself was named
     said: Tuple[str, ...] = ()
+    #: the result's degenerate sets (§ 4.5) -- what
+    #: :attr:`degenerate_set_totals` sums over; like ``said``, not on the
+    #: wire
+    degenerate_sets: Tuple[DegenerateSet, ...] = ()
+
+    @property
+    def degenerate_set_totals(self) -> Tuple[Tuple[Tuple[int, ...], float],
+                                             ...]:
+        """Each degenerate set's intensity, km/mol, its members' summed --
+        ``((modes, km/mol), ...)``, the same in every turn of the set, along
+        this view's direction or averaged
+        (`vibration.degenerate_set_totals`)."""
+        return degenerate_set_totals(
+            {m.index_1based: m.intensity_km_mol for m in self.modes},
+            self.degenerate_sets)
 
     def to_wire(self) -> Dict[str, Any]:
         """As a page is answered: every field but ``said`` -- the load names
-        the result file itself, nothing read in its place -- each mode a
-        dict."""
+        the result file itself, nothing read in its place -- and the sets
+        (a script's, the page draws none), each mode a dict."""
         return {"atoms_label": self.atoms_label, "atoms": list(self.atoms),
                 "band": self.band, "cut": dict(self.cut),
                 "source": self.source, "orientation": self.orientation,
@@ -486,7 +503,9 @@ def infrared_view(result: SpectraResults, *,
                         direction_words=(direction_words(direction) if held
                                          else ""),
                         partition=partition, displacement_ang=delta,
-                        modes=modes, band=band, cut=cut)
+                        modes=modes, band=band, cut=cut,
+                        degenerate_sets=DegenerateSet.of_rows(
+                            result.degenerate_sets))
 
 
 def _strength(orientation: str, e: np.ndarray, dmu_debye: np.ndarray) -> float:
@@ -566,7 +585,9 @@ def dipole_view(result: SpectraResults, *,
                         direction_words=(direction_words(direction) if held
                                          else ""),
                         partition="", displacement_ang=0.0,
-                        modes=modes, band=band, cut=cut)
+                        modes=modes, band=band, cut=cut,
+                        degenerate_sets=DegenerateSet.of_rows(
+                            result.degenerate_sets))
 
 
 def infrared_view_of(result: SpectraResults, *,

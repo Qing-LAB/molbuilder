@@ -185,15 +185,19 @@ ROWS: Tuple[Row, ...] = (
         "set apart), each set-apart mode's own in info.sampling"),
     Row("mode_index_1based", "structure", "given",
         "a mode's own set: which mode, counted as the vibration result "
-        "counts it (index_1based)"),
+        "counts it (index_1based) -- of a vibration turned or aligned, as "
+        "that vibration numbers it, info.mode_coefficients stating what it "
+        "is made of"),
     Row("frequency_cm1", "structure", "given",
         "a mode's own set: the wavenumber its frames were placed for -- the "
         "result's own, the harmonic one at the set's masses (mass_source), "
-        "or a scaled one, the unscaled then in result_frequency_cm1"),
+        "or a scaled one, the unscaled then in result_frequency_cm1; of a "
+        "turned or aligned mode, its combination's (info.mode_coefficients)"),
     Row("result_frequency_cm1", "structure", "given",
         "a mode's own set at a scaled frequency: the mode's harmonic "
         "wavenumber before the scale -- as the result states it, or at the "
-        "set's masses where they are not the result's"),
+        "set's masses where they are not the result's; of a turned or "
+        "aligned mode, its combination's"),
     Row("zero_point_amplitude_amu12_ang", "structure", "given",
         "a mode's own set: the zero-point amplitude Q_zp = sqrt(hbar / 2 "
         "omega) at frequency_cm1"),
@@ -1231,6 +1235,12 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
         built.set_info("sampling", sampling)
     if state_record is not None:
         built.set_info("state", state_record)
+    # ITS MODES AS COMBINATIONS (§ 5): where a set was turned or two
+    # calculations aligned, each mode as its coefficients on the modes as
+    # diagonalised, so a set read back binds to the motion it moved.
+    combined = _combinations_of(v)
+    if combined is not None:
+        built.set_info("mode_coefficients", combined)
 
     # FRAME 0'S SETTINGS -- the record of the relaxation its geometry came
     # from, the one a transport citation takes its settings from (§ 1).
@@ -1763,6 +1773,40 @@ def _at_masses(v, struct):
     return v.with_masses({int(i): float(m) for i, m in channel.data.items()})
 
 
+def _combinations_of(v) -> Optional[List[List[Any]]]:
+    """A VIBRATION'S MODES AS COMBINATIONS, as a set records them (§ 5):
+    ``[[number, [[diagonalised number, coefficient], ...]], ...]``, each
+    mode by its number and its coefficients on the modes as diagonalised
+    that are not zero (`Vibration.mode_coefficients`); ``None`` where every
+    mode is its own."""
+    if v.combination is None:
+        return None
+    return [[m.index_1based, [[c + 1, float(x)] for c, x in enumerate(row)
+                              if x != 0.0]]
+            for m, row in zip(v.modes, v.mode_coefficients)]
+
+
+def _as_recorded(v, struct):
+    """The vibration ``v`` with its modes the combinations a set's
+    ``info.mode_coefficients`` records (§ 5), each on ``v``'s modes as
+    diagonalised (`Vibration._rebuilt`, the one door); where the set records
+    none, ``v`` at its modes as diagonalised -- the modes such a set moved,
+    whatever turn or alignment the ``v`` given holds."""
+    import numpy as np
+    combined = (struct.info or {}).get("mode_coefficients")
+    if not combined:
+        if v.combination is None:
+            return v
+        base = [m.index_1based for m in v.combination.modes]
+        return v._rebuilt(base, np.eye(len(base)))
+    n = len(v.modes)
+    C = np.zeros((len(combined), n))
+    for j, (_, row) in enumerate(combined):
+        for c, x in row:
+            C[j, int(c) - 1] = float(x)
+    return v._rebuilt([int(number) for number, _ in combined], C)
+
+
 def _at_scale(v, scale: float):
     """The vibration ``v`` at the frequency scale a set states (1 where it
     states none) -- set at that total from the unscaled frequencies, the
@@ -1809,9 +1853,10 @@ def read_frame_set(path, *, vibration=None):
     recipe's rows.  The vibration is the one given, or the run the set
     names reopened (:func:`vibration_of_run`), brought to the set's masses
     -- `Vibration.with_masses` on every atom of its ``mass_amu`` channel
-    (§ 5) -- then to its frequency scale; where neither is had, the run's
-    result is not the one the set names, or ``with_masses`` refuses (a
-    result that stores no force constants, an atom it has not), the
+    (§ 5) -- its modes made the combinations the set records
+    (``info.mode_coefficients``), then to its frequency scale; where neither
+    is had, the run's result is not the one the set names, or
+    ``with_masses`` refuses (an atom it has not), the
     set is read without it -- its geometries, weights, moves and analyses
     whole -- and said; a recorded state or motion that does not bind again
     is said, the set read without it.  A set's geometries are the file's:
@@ -1944,12 +1989,13 @@ def read_frame_set(path, *, vibration=None):
                             "vibration=v)")
                 v = None
 
-    # A SET AT OTHER MASSES (§ 5): its vibration brought to the set's masses
-    # first -- its mass channel's, through `with_masses` -- then to its
-    # frequency scale below.
+    # THE SET'S VIBRATION (§ 5): brought to the set's masses first -- its
+    # mass channel's, through `with_masses` -- then its modes made the
+    # combinations the set records (a set turned, two calculations aligned;
+    # none, the modes as diagonalised), then to its frequency scale below.
     if v is not None:
         try:
-            v = _at_masses(v, struct)
+            v = _as_recorded(_at_masses(v, struct), struct)
         except ValueError as exc:
             said.append(f"its vibration is not brought to the set's masses "
                         f"({exc}): it is read without its vibration")

@@ -139,7 +139,7 @@ def test_a_spring_between_two_masses_moves_as_the_two_body_problem_says():
     hessian[0, 1] = hessian[1, 0] = -k_au * z
     positions = np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 1.128]])
     stated = result_modes(hessian, [m1, m2], positions, [],
-                          ("isolated",) * 3)
+                          ("isolated",) * 3, species=["C", "O"])
     assert len(stated.modes) == 1
     stretch = stated.modes[0]
     nu = stretch.frequency_cm1
@@ -2650,25 +2650,31 @@ def test_masses_that_are_not_the_vibrations_are_refused_by_name(row):
     assert str(refused.value) == words
 
 
-def test_a_result_with_no_force_constants_gives_no_isotope_but_a_held_ones():
-    """`engines/vibration.md` § 6.11, part 6, § 6.1: a vibration whose result
-    stores no force constants -- written before 2.91.0 -- refuses a free
-    atom's other mass in the run-again words (the user, 2026-11-28: "Read
-    them, isotopes refused"), and keeps its modes, as they are, where only a
-    held atom's mass changes: no mode depends on it.  THE SILENT FAILURE: a
-    held atom's deuteration refused for a block no mode needs, or a free
-    atom's taken from modes that cannot stand in for the block."""
+def test_a_vibration_with_no_force_constants_gives_no_isotope_but_a_held_ones():
+    """`engines/vibration.md` § 6.11, part 6: a vibration built by hand that
+    states no force constants refuses a free atom's other mass, by name, and
+    keeps its modes, as they are, where only a held atom's mass changes: no
+    mode depends on it; one stating no species labels, which the sets are
+    read by, refuses it by name too.  THE SILENT FAILURE: a held atom's deuteration
+    refused for a block no mode needs, or a free atom's taken from modes
+    that cannot stand in for the block."""
     v = model_springs(_H2_AT, [(0, 1, K_HH_SI)], [M_H, M_H], held=(0,))
-    older = replace(v, hessian_eh_per_bohr2=None)
-    kept = older.with_masses({0: M_D})
+    by_hand = replace(v, hessian_eh_per_bohr2=None)
+    kept = by_hand.with_masses({0: M_D})
     assert [m.frequency_cm1 for m in kept.modes] == [
         m.frequency_cm1 for m in v.modes]
     assert list(kept.masses_amu) == [M_D, M_H]
     with pytest.raises(ValueError) as refused:
-        older.with_masses({1: M_D})
+        by_hand.with_masses({1: M_D})
     assert str(refused.value) == (
-        "the result stores no force constants: it was written before "
-        "molbuilder 2.91.0 kept them -- run the vibration again")
+        "this vibration states no force constants (hessian_eh_per_bohr2): "
+        "its modes cannot be diagonalised again")
+    # ... AND ONE STATING NO LABELS, which the sets are read by, by name.
+    with pytest.raises(ValueError) as refused:
+        replace(v, species_labels=()).with_masses({1: M_D})
+    assert str(refused.value) == (
+        "this vibration states no species label per atom (species_labels): "
+        "its degenerate sets cannot be read again")
 
 
 def test_an_atom_given_its_own_mass_again_is_at_the_results_masses():

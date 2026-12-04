@@ -138,12 +138,18 @@ def test_each_stretchs_activity_is_its_polarizabilitys_change_along_it(
     Raman activity, as the script stored it -- its Cartesian sweep projected
     on the mode, Placzek's formula, the unit factor -- against Placzek's
     45 a'^2 + 7 gamma'^2 of the central difference of PySCF's polarizability
-    at the two pushed geometries, within 3 %.  THE SILENT FAILURE: an
-    activity off by a factor on every mode -- the projection doubled, a step
-    divided twice, the unit factor dropped -- which the ratios and orderings
-    every other test reads cannot see."""
-    stored = {m.index_1based: m.raman_activity_a4_amu
-              for m in _result_of(real_water_vibration).modes}
+    at the two pushed geometries, within 3 %; and the polarizability change
+    the result stores per mode (`polarizability_derivative_ang2_per_amu12`,
+    § 6.3) that difference itself, component by component, within 3 % of
+    its largest.  THE SILENT FAILURES: an activity off by a factor on every
+    mode -- the projection doubled, a step divided twice, the unit factor
+    dropped -- which the ratios and orderings every other test reads cannot
+    see; a stored tensor turned or of the wrong sign, which Placzek's
+    invariants cannot see and every polarized number reads."""
+    modes = _result_of(real_water_vibration).modes
+    stored = {m.index_1based: m.raman_activity_a4_amu for m in modes}
+    tensor = {m.index_1based: np.asarray(
+        m.polarizability_derivative_ang2_per_amu12) for m in modes}
     for (mode, side), (dq, run) in pushed.items():
         if side == -1:
             continue
@@ -156,3 +162,5 @@ def test_each_stretchs_activity_is_its_polarizabilitys_change_along_it(
                   + 3.0 * (d[0, 1] ** 2 + d[1, 2] ** 2 + d[0, 2] ** 2))
         assert stored[mode] == pytest.approx(45.0 * a * a + 7.0 * gamma2,
                                              rel=0.03), (mode, stored)
+        assert np.abs(tensor[mode] - d).max() <= 0.03 * np.abs(d).max(), (
+            mode, tensor[mode], d)
