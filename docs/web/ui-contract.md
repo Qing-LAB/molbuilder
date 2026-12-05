@@ -710,7 +710,7 @@ rules: one dialog at a time, a dialog opened over it answering it no, and Esc
 or a click off it answering no. The costliest questions — deleting a project or a topic folder with everything in
 it — are answered by **typing the thing's name** (`confirmByTyping`), so a
 stray Enter cannot answer them. A control that arms on its first click and acts
-on its second — Task setup's column removal, This machine's channel removal —
+on its second — Task setup's column removal, This machine's channel removal and its clean-up of old reports —
 asks no question, and is not one.
 
 **Never the browser's own.** No `prompt()`, `confirm()` or `alert()`: a native

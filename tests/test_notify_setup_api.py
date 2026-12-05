@@ -1098,3 +1098,137 @@ def test_the_older_reports_rotated_aside_are_listed_too(client):
     current.with_name(current.name + ".1").write_text(line("older", now - 60))
     d = c.get("/api/notify/reports").get_json()
     assert [r["run"] for r in d["reports"]] == ["newer", "older"], d
+
+
+# --------------------------------------------------------------------- #
+#  the clean-up, an admin's (this-machine.md 4.2)                        #
+# --------------------------------------------------------------------- #
+
+def _clean_app(monkeypatch, tmp_path, admins):
+    """An app whose admin list is ``admins`` (empty: anyone signed in), a
+    session's signing key supplied as the admin tests do."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
+    app = create_app(config={"rate_limit": {"enabled": False},
+                             "admin": {"emails": admins}})
+    app.secret_key = "test-only-not-a-real-key"
+    return app.test_client()
+
+
+def _signed_in(c, email):
+    with c.session_transaction() as s:
+        s["user"] = {"email": email}
+    return c
+
+
+def _report(run, sent_at, user="alice"):
+    from molbuilder.web.blueprints.notify import SCHEMA
+    return json.dumps({"run": run, "job": "62238108", "host": "scc010",
+                       "sent_at": sent_at, "event": "periodic",
+                       "text": "running", "state": "running", "v": SCHEMA,
+                       "user": user, "received_at": sent_at}) + "\n"
+
+
+def test_an_admin_removes_the_reports_older_than_the_days_given(
+        tmp_path, monkeypatch):
+    """THE FAILURES IT CATCHES: a clean-up that removes a newer report, a
+    line it cannot date, or a report arriving after it -- or a first click
+    that removes anything.  `this-machine.md` § 4.2 (the user, 2026-12-05:
+    "a clean up button to remove old record"): the first ask counts and
+    writes nothing; the second removes the reports sent more than ``days``
+    ago from every person's file and the rotated ones, keeps the newer ones
+    and a line that does not read, and deletes a rotated file left with
+    nothing; a report arriving after lands in the file as before."""
+    import time
+
+    from molbuilder.web.blueprints import notify as N
+    N._loggers.clear()            # rotating handlers are cached per user
+    c = _signed_in(_clean_app(monkeypatch, tmp_path, []), "alice@asu.edu")
+    day, now = 86400, time.time()
+    N._logger_for("alice").info(_report("new_alice", now - 1 * day).strip())
+    alice = N.reports_path("alice")
+    with open(alice, "a") as fh:
+        fh.write(_report("old_alice", now - 40 * day))
+        fh.write("not a report\n")
+    alice.with_name(alice.name + ".1").write_text(
+        _report("older_alice", now - 90 * day))
+    N.reports_path("bob").write_text(_report("old_bob", now - 31 * day)
+                                     + _report("new_bob", now - 2 * day))
+    assert c.get("/api/notify/reports").get_json().get("can_clean") is True
+    r = c.post("/api/notify/reports/clean", json={"days": 30, "dry": True})
+    assert r.status_code == 200 and r.get_json()["count"] == 3, r.get_json()
+    assert c.get("/api/notify/reports").get_json()["total"] == 5
+    r = c.post("/api/notify/reports/clean", json={"days": 30})
+    assert r.status_code == 200 and r.get_json()["removed"] == 3, r.get_json()
+    runs = [x["run"] for x in c.get("/api/notify/reports").get_json()["reports"]]
+    assert runs == ["new_alice", "new_bob"], runs
+    assert "not a report" in alice.read_text()
+    assert not alice.with_name(alice.name + ".1").exists()
+    N._logger_for("alice").info(_report("after", now).strip())
+    runs = [x["run"] for x in c.get("/api/notify/reports").get_json()["reports"]]
+    assert runs == ["after", "new_alice", "new_bob"], runs
+
+
+def test_only_an_admin_may_clean_up(tmp_path, monkeypatch):
+    """THE FAILURE IT CATCHES: a signed-in person the admin list leaves
+    out, or nobody signed in, removing everyone's reports.
+    `this-machine.md` § 4.2, `access-control.md` § 5: both are refused with
+    the one 403 and told no button; nothing is removed.  ``days`` a whole
+    number, 0 or more."""
+    import time
+
+    from molbuilder.web.blueprints import notify as N
+    from molbuilder.web.admin import NOT_AN_ADMIN
+    N._loggers.clear()
+    c = _clean_app(monkeypatch, tmp_path, ["boss@example.org"])
+    N.reports_path("alice").parent.mkdir(parents=True, exist_ok=True)
+    N.reports_path("alice").write_text(_report("old", time.time() - 99 * 86400))
+    for who in (None, "alice@asu.edu"):
+        if who:
+            _signed_in(c, who)
+        assert c.get("/api/notify/reports").get_json().get("can_clean") is False
+        r = c.post("/api/notify/reports/clean", json={"days": 30})
+        assert r.status_code == 403 and r.get_json()["error"] == NOT_AN_ADMIN
+    assert c.get("/api/notify/reports").get_json()["total"] == 1
+    _signed_in(c, "boss@example.org")
+    for bad in (-1, 1.5, "30", True, None):
+        r = c.post("/api/notify/reports/clean", json={"days": bad})
+        assert r.status_code == 400, (bad, r.get_json())
+
+
+def test_a_person_whose_every_report_is_old_still_receives_the_next(
+        tmp_path, monkeypatch):
+    """THE FAILURE IT CATCHES: a person whose every report was older than
+    the days -- a colleague quiet for 40 days -- has their own file deleted
+    while the listener holds it open, and every later report of theirs
+    goes into a deleted file the tab never lists.  `this-machine.md` § 4.2:
+    a person's own file is emptied and kept."""
+    import time
+
+    from molbuilder.web.blueprints import notify as N
+    N._loggers.clear()            # rotating handlers are cached per user
+    c = _signed_in(_clean_app(monkeypatch, tmp_path, []), "alice@asu.edu")
+    now = time.time()
+    N._logger_for("bob").info(_report("old_bob", now - 40 * 86400,
+                                      user="bob").strip())
+    r = c.post("/api/notify/reports/clean", json={"days": 30})
+    assert r.get_json()["removed"] == 1, r.get_json()
+    N._logger_for("bob").info(_report("new_bob", now, user="bob").strip())
+    runs = [x["run"] for x in c.get("/api/notify/reports").get_json()["reports"]]
+    assert runs == ["new_bob"], runs
+
+
+def test_zero_days_removes_every_report(tmp_path, monkeypatch):
+    """THE FAILURE IT CATCHES: 0 days refused, or keeping the reports of the
+    last day.  `this-machine.md` § 4.2: 0 removes every report."""
+    import time
+
+    from molbuilder.web.blueprints import notify as N
+    N._loggers.clear()
+    c = _signed_in(_clean_app(monkeypatch, tmp_path, []), "alice@asu.edu")
+    now = time.time()
+    N.reports_path("alice").parent.mkdir(parents=True, exist_ok=True)
+    N.reports_path("alice").write_text(_report("a", now - 3600)
+                                       + _report("b", now - 60))
+    r = c.post("/api/notify/reports/clean", json={"days": 0})
+    assert r.status_code == 200 and r.get_json()["removed"] == 2, r.get_json()
+    assert c.get("/api/notify/reports").get_json()["total"] == 0

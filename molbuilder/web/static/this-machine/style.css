@@ -125,6 +125,10 @@
 /* A NAME IS SHORT AND AN ADDRESS IS NOT.  Sizing the name box to the value
    it holds is what stops a two-word field spanning the card. */
 .tm-input-name { max-width: 22ch; }
+/* A COUNT OF DAYS is a few digits. */
+.tm-input-days { max-width: 8ch; }
+/* THE CLEAN-UP ROW is a flex row, so its hidden attribute needs saying. */
+.tm-clean[hidden] { display: none; }
 
 .tm-sub-note {
     display: block;

@@ -2,11 +2,14 @@
 
 MODULE: admin identity  (web/admin.py).  Contract: docs/ops/access-control.md § 5.
   Callers: web/app.py (installs it; gates the reload route),
-           web/rate_limit.py (the block-list routes).
+           web/rate_limit.py (the block-list routes),
+           web/blueprints/jupyter.py (the notebook's start),
+           web/blueprints/notify_setup.py (the run reports' clean-up).
 
-ONE LIST, ONE MEANING.  Two subsystems ask this question -- who may read and
-clear the rate limiter's block list, and who may restart the server everyone is
-using -- and they get the same answer.
+ONE LIST, ONE MEANING.  Four subsystems ask this question -- who may read and
+clear the rate limiter's block list, who may restart the server everyone is
+using, who may start the notebook, and who may remove old run reports -- and
+they get the same answer.
 
 **BY DEFAULT, ANYONE WHO CAN SIGN IN AT ALL.**  Not because the door is open, but
 because it was already locked upstream: ``auth.providers[].allowed_users`` is a
@@ -69,8 +72,9 @@ def named_admins(app=None) -> frozenset:
         return frozenset()
 
 
-#: What a request that is not an admin's is told.  ONE sentence for both
-#: routes that ask -- the restart and the rate limiter's block list.
+#: What a request that is not an admin's is told.  ONE sentence for every
+#: route that answers with it -- the restart, the rate limiter's block list
+#: and the run reports' clean-up.
 NOT_AN_ADMIN = ("admin auth required: sign in first -- or, if an `admin` "
                 "section in molbuilder.json names specific addresses, sign "
                 "in as one of them")

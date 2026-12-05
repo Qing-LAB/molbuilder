@@ -26,7 +26,7 @@ USED-BY every reader of an engine file; the one data-file writer
         (`spectra.activity`'s share, `spectra.raman`'s asks, the infrared
         view's direction, `spectra.infrared`), a frame set's
         weights (`frameset`, `frame_average`'s data file), the report log's
-        reader (`parse.instruments.reports`), the chart export's values
+        reader and its clean-up (`parse.instruments.reports`, `notify`), the chart export's values
         (`chartdata`), the export's asks (`kind_table.export_asks_of`,
         text) and the Modify routes' numbers
         (`web.blueprints._shared.finite_float`, text and values)

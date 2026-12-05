@@ -9,8 +9,9 @@ silently** — absent or malformed means no notifier, which is indistinguishable
 from never having set it up.
 
 **This is not `notify.py`, and the separation is deliberate.**  That module
-is the *public receiving end*: one route, no session, append-only, and its
-whole value is being small enough to reason about.  This one is the opposite
+is the *public receiving end*: one route, no session, append-only to a
+sender, and its whole value is being small enough to reason about (the
+admin's clean-up it holds is asked from here, `clean_reports`).  This one is the opposite
 in every respect — it is **login-gated**, it writes files, and it reads local
 configuration.  Putting them together would blur a boundary that took real
 work to make crisp.
@@ -569,7 +570,7 @@ def reports():
         return err("limit is a count and since an epoch second", 400)
     total = skipped = 0
     rows = []
-    for path in reports_files():
+    for _user, path in reports_files():
         got = read_reports(path, since=since_f, limit=limit)
         total += got["total"]
         skipped += got["skipped"]
@@ -583,8 +584,30 @@ def reports():
     layout = load_layout()
     for r in rows:
         r["card"] = card(r, receiver="web", layout=layout)
+    from ..admin import is_admin_request
     return jsonify({"ok": True, "total": total, "skipped": skipped,
-                    "reports": rows})
+                    "can_clean": is_admin_request(), "reports": rows})
+
+
+@bp.route("/api/notify/reports/clean", methods=["POST"])
+def clean_reports():
+    """THE CLEAN-UP, an admin's (`this-machine.md` § 4.2): the reports sent
+    more than ``days`` days ago -- counted with ``dry``, else removed
+    (`notify.remove_reports_before`) -- from every person's file and the
+    rotated ones.  ``days`` a whole number, 0 or more; 0 is every report."""
+    from ..admin import is_admin_request, not_an_admin
+    from .notify import remove_reports_before
+    if not is_admin_request():
+        return not_an_admin()
+    body = request.get_json(silent=True) or {}
+    days = body.get("days")
+    if isinstance(days, bool) or not isinstance(days, int) or days < 0:
+        return err("days is a whole number of days, 0 or more", 400)
+    cutoff = time.time() - days * 86400
+    if body.get("dry"):
+        return jsonify({"ok": True,
+                        "count": remove_reports_before(cutoff, dry=True)})
+    return jsonify({"ok": True, "removed": remove_reports_before(cutoff)})
 
 
 @bp.route("/api/notify/listener/keys/<user>", methods=["POST"])

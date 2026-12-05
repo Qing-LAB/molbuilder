@@ -62,8 +62,9 @@ def _maybe_install_auth(app, cfg) -> None:
 def _install_admins(app, cfg) -> None:
     """Resolve who is an admin, once, from the top-level ``admin`` section.
 
-    ONE LIST, TWO CONSUMERS, ONE MEANING: the rate limiter's block-list routes
-    and the reload route both ask ``admin.is_admin_request()``.  Absent or empty
+    ONE LIST, ONE MEANING: the rate limiter's block-list routes, the reload
+    route, the notebook's start and the run reports' clean-up all ask
+    ``admin.is_admin_request()``.  Absent or empty
     means anyone who can sign in -- a provider's ``allowed_users`` already named
     them -- and naming addresses narrows it (`access-control.md` § 5).
 

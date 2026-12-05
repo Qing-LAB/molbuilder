@@ -637,7 +637,7 @@ the file may hold, what it is for and who reads it is
 | `auth.trust_proxy` | install `ProxyFix` for a reverse proxy |
 | *(run reports)* | **nothing goes here.** `molbuilder notify-token`, or the *This machine* tab, writes `notify_keys` in the config directory, and **that file is the switch**: it carries its own route, and the listener is registered because the file exists and names one. `notify_keys_file` and `notify_route` were retired on 2026-08-31 and are now refused ([`run-reports.md`](?doc=execution/run-reports.md) § 4.3) |
 | `rate_limit: {…}` | tune the limiter (§4 defaults) |
-| `admin: {emails:[…]}` | who may clear the block list, restart the server and start the notebook (§ 4) |
+| `admin: {emails:[…]}` | who may clear the block list, restart the server, start the notebook and remove old run reports (§ 4) |
 | `paths: {projects}` | where the projects tree lives (§ 6) |
 | `envs: {siesta, pyscf, …}` | the conda-env names for the backends |
 

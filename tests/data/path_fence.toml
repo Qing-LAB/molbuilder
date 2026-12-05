@@ -432,6 +432,11 @@ method = "GET"
 takes_no_path = "A count and an epoch second; the reports files' paths are the server's own (notify.reports_files)."
 
 [[route]]
+rule = "/api/notify/reports/clean"
+method = "POST"
+takes_no_path = "A count of days and a dry flag; the reports files' paths are the server's own (notify.reports_files)."
+
+[[route]]
 rule = "/api/notify/report-fields"
 method = "GET"
 takes_no_path = "An engine and a calculation kind narrowing the declared report fields."

@@ -419,7 +419,7 @@ first report step, the index never seeing it end.
 | `<stem>.monitor.log` | the monitor; at a run of points' root, the `notify` verb too | from its start to its closing lines | a person; `parse/instruments/monitor.py` ([`model/parse.md`](?doc=model/parse.md) § 5c.1); `run_status`, its closing record ([`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2) | the monitor never started, or died loading (below) |
 | `<stem>.util.csv` | the monitor | a header and a first row at start, then change-gated rows (§ 2.1) | the bench summary; `utilisation` ([`model/parse.md`](?doc=model/parse.md) § 5c.1) | nothing was sampled |
 | `notified.json`, beside the run's launch record | every monitor; for a run of points, the `notify` verb | each event said for the run, with its time, and a failed part's reason | the member monitors; the `notify` verb (below); the Results tab, which lists it with the run through the registry's parser (`parse/sidecars/notified.py`) | no event said for the run |
-| `<state dir>/reports/<user>.jsonl` | the listener, on the server | one line per accepted report | `jq`, pandas (§ 4.1a) | no report reached the listener |
+| `<state dir>/reports/<user>.jsonl` | the listener, on the server; old lines removed by an admin's clean-up ([`web/this-machine.md`](?doc=web/this-machine.md) § 4.2) | one line per accepted report | `jq`, pandas (§ 4.1a) | no report reached the listener |
 
 - **A monitor log that is not there**: the monitor never started — the session log says why (*monitor: not started
   …*) — or it died loading: the session log's `starting` line and the error, no `started` (§ 2.6).
@@ -909,7 +909,7 @@ it.
 `logs/` is molbuilder's own operational output, read when something is wrong and deleted when it is fixed; these
 are measurements from calculations — kept, grepped a year later, plotted. One file per user, **JSON Lines**, so
 `jq` and pandas read it with no parser of ours; it takes the umask like any other file of yours, and rotates at
-1 MB × 5 — the This machine tab reads the rotated files too ([`web/this-machine.md`](?doc=web/this-machine.md) § 4.1).
+1 MB × 5 — the This machine tab reads the rotated files too ([`web/this-machine.md`](?doc=web/this-machine.md) § 4.1), and an admin removes the reports older than a number of days there ([`web/this-machine.md`](?doc=web/this-machine.md) § 4.2).
 
 **Every line stands on its own** — which calculation, on which machine, sent when — because somebody parses it
 later with no session to ask:

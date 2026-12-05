@@ -617,7 +617,7 @@ molbuilder/parse/
 │   └── _helpers.py            # StructureResult envelope · the codec's read, wrapped as a parser's FileUnreadable
 │
 ├── instruments/   # what the WRAPPER measured → InstrumentResult (FileParsers, § 5c)
-│   ├── reports.py  # registered reports-log: the listener's reports/<user>.jsonl; read_reports answers GET /api/notify/reports
+│   ├── reports.py  # registered reports-log: the listener's reports/<user>.jsonl; read_reports answers GET /api/notify/reports; report_of, the one rule of what reads, the clean-up asks too
 │   ├── scf_timing.py · monitor.py · util_csv.py
 │   ├── scf_timing_rows.py     # the timing log's rows, by phase — stdlib, travels (§ 4a)
 │   ├── utilisation.py         # the § 5a resolver: monitor's means over the csv's

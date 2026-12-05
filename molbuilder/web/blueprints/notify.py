@@ -11,7 +11,11 @@ decides, and never mutates the calculation."*  The same holds one hop out.
 A message that arrives becomes a line in a file: it is not parsed into
 application state, does not touch a project, and cannot start, stop or
 alter a job.  So the worst a stolen key buys is noise in a file, which the
-This machine tab reads back as lines of text (`notify_setup.reports`).
+This machine tab reads back as lines of text (`notify_setup.reports`).  The
+one other writer of these files is an admin's clean-up of old reports
+(:func:`remove_reports_before`, `this-machine.md` § 4.2) -- here, beside the
+writer whose lock it holds, and reached only from the signed-in tab, never
+by a sender.
 
 **Four gates, and only one of them is the control.**
 
@@ -211,12 +215,13 @@ def reports_path(user: str) -> Path:
     return reports_dir() / f"{user}.jsonl"
 
 
-def reports_files() -> "list[Path]":
-    """Every reports file this listener keeps: each person's
-    (:func:`reports_path`, named by a run-report user id) and the older ones
-    rotated beside it, ``<user>.jsonl.1`` to ``.LOG_KEEP`` -- what the This
-    machine tab lists, its filter the only narrowing (`this-machine.md`
-    § 4.1; the user, 2026-12-05: "Send all")."""
+def reports_files() -> "list[tuple[str, Path]]":
+    """Every reports file this listener keeps, each with the user whose it
+    is: each person's (:func:`reports_path`, named by a run-report user id)
+    and the older ones rotated beside it, ``<user>.jsonl.1`` to
+    ``.LOG_KEEP`` -- what the This machine tab lists, its filter the only
+    narrowing (`this-machine.md` § 4.1; the user, 2026-12-05: "Send
+    all")."""
     from ...config_dir import reports_dir
     from ...monitor import is_notify_user
     here = reports_dir()
@@ -226,11 +231,63 @@ def reports_files() -> "list[Path]":
     for p in sorted(here.glob(reports_path("*").name)):
         if not (p.is_file() and is_notify_user(p.stem)):
             continue
-        out.append(p)
-        out.extend(b for b in (p.with_name(f"{p.name}.{n}")
-                               for n in range(1, LOG_KEEP + 1))
+        out.append((p.stem, p))
+        out.extend((p.stem, b) for b in (p.with_name(f"{p.name}.{n}")
+                                         for n in range(1, LOG_KEEP + 1))
                    if b.is_file())
     return out
+
+
+def _sent_before(line: str, cutoff: float) -> bool:
+    """Whether a kept line is a report sent before ``cutoff`` (an epoch
+    second): its ``sent_at``, else the listener's own ``received_at``.  A
+    line that does not read by the reader's one rule
+    (`parse/instruments/reports.report_of`), or states no time, is not -- a
+    clean-up by age keeps what it cannot date."""
+    from ...parse.instruments.reports import report_of
+    from ...units import finite_number
+    d = report_of(line)
+    if d is None:
+        return False
+    when = finite_number(d.get("sent_at"))
+    if when is None:
+        when = finite_number(d.get("received_at"))
+    return when is not None and when < cutoff
+
+
+def remove_reports_before(cutoff: float, *, dry: bool = False) -> int:
+    """THE CLEAN-UP (`this-machine.md` § 4.2): the reports sent before
+    ``cutoff`` (an epoch second, :func:`_sent_before`), counted -- and,
+    unless ``dry``, removed from every file :func:`reports_files` names.
+    Each file is rewritten in place holding its person's writer's lock
+    (the rotating handler :func:`_logger_for` keeps), so a report arriving
+    meanwhile waits and lands after; the writer's stream, in append mode,
+    writes at the new end.  The writer is made when no report has come
+    since the server started, so the lock is always the one the listener
+    takes.  A rotated file left with nothing is deleted; a person's own
+    file is emptied and kept, the listener writing to it.  Answers how
+    many."""
+    count = 0
+    for user, path in reports_files():
+        held = _logger_for(user).handlers[0]
+        held.acquire()
+        try:
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                lines = fh.readlines()
+            kept = [ln for ln in lines if not _sent_before(ln, cutoff)]
+            gone = len(lines) - len(kept)
+            count += gone
+            if dry or not gone:
+                continue
+            if not kept and path != reports_path(user):
+                path.unlink()
+                continue
+            with open(path, "r+", encoding="utf-8") as fh:
+                fh.write("".join(kept))
+                fh.truncate()
+        finally:
+            held.release()
+    return count
 
 
 def _logger_for(user: str) -> logging.Logger:

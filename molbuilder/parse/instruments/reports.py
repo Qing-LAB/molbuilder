@@ -4,9 +4,11 @@ notify.py` writes it (`run-reports.md` § 4.1a) -- read back for the This
 machine tab (`this-machine.md` § 4.1).
 
 MODULE  parse.instruments.reports (L3; the parse registry)
-ROLE    the one reader of that file: newest first, each line the report's own
-        fields, a line that does not read skipped and counted
-USED-BY `GET /api/notify/reports` (`notify_setup.py`)
+ROLE    the reader of that file: newest first, each line the report's own
+        fields, a line that does not read skipped and counted -- and the one
+        rule of what reads (`report_of`)
+USED-BY `GET /api/notify/reports` (`notify_setup.py`); the clean-up
+        (`notify.remove_reports_before`, through `report_of`)
 """
 from __future__ import annotations
 
@@ -19,6 +21,23 @@ from molbuilder.parse.base import FileParser
 from molbuilder.parse.types import InstrumentResult
 
 from ._helpers import build_instrument_result
+
+
+def report_of(line: str) -> Optional[Dict[str, Any]]:
+    """A line of the listener's file as the report it holds -- or ``None``
+    when it does not read: no JSON object, or a sent time that is no number
+    of seconds (the listener keeps any short text a sender puts there,
+    `notify._clean`).  The one rule, asked by :func:`read_reports` and by
+    the clean-up (`notify.remove_reports_before`)."""
+    try:
+        d = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(d, dict) or (
+            d.get("sent_at") is not None
+            and finite_number(d["sent_at"]) is None):
+        return None
+    return d
 
 
 def read_reports(path, *, since: Optional[float] = None,
@@ -38,17 +57,8 @@ def read_reports(path, *, since: Optional[float] = None,
             ln = ln.strip()
             if not ln:
                 continue
-            try:
-                d = json.loads(ln)
-            except ValueError:
-                skipped += 1
-                continue
-            # A LINE THAT DOES NOT READ: no object, or a sent time that
-            # is no number of seconds (the listener keeps any short text
-            # a sender puts there, `notify._clean`).
-            if not isinstance(d, dict) or (
-                    d.get("sent_at") is not None
-                    and finite_number(d["sent_at"]) is None):
+            d = report_of(ln)
+            if d is None:
                 skipped += 1
                 continue
             rows.append(d)

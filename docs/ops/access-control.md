@@ -30,7 +30,7 @@ setup guide: how to *turn on* SSO or *tune* the limiter is
 > - **The limiter** — the per-IP check that answers *does this traffic look like
 >   somebody probing for a way in*. It judges **behaviour**, never identity.
 > - **An admin** — a session whose email is in a named list. Not a role, not a
->   permission system: one list, read by two subsystems.
+>   permission system: one list, read by four subsystems.
 > - **The supervisor** — the parent process that can start a fresh server.
 >   Present by default; absent under `--no-supervise` or `--debug`.
 > - **Allowlisted** — an IP the limiter never counts against (loopback, by
@@ -77,7 +77,7 @@ a supervisor, and only for an admin — anyone who can sign in, unless the
 
 ---
 
-## 2. Six questions, six gates
+## 2. Seven questions, seven gates
 
 They are separate because they are different questions, and one answer would be
 wrong for at least one of them.
@@ -89,11 +89,12 @@ wrong for at least one of them.
 | **May this person read and clear the block list?** | the `admin` list | `403` | `web/admin.py` |
 | **May this person stop the process everyone shares?** | supervisor **and** the `admin` list | `404` with no supervisor — the route **does not exist** — and `403` with one | `web/app.py` |
 | **May this person run arbitrary code on this machine?** | supervisor **and** the `admin` list — *or*, on a server with no sign-in, loopback asked by a loopback name | `404` unless a `serve start` supervisor holds this port (under `serve foreground` or `--no-supervise` there is none to ask), `403` with one | `web/blueprints/jupyter.py` |
+| **May this person remove old run reports?** | the `admin` list | `403` | `web/blueprints/notify_setup.py` ([`web/this-machine.md`](?doc=web/this-machine.md) § 4.2) |
 | **May this program write a run report?** | the listener's signature over the exact body — the route registered only where `notify_keys` names a route and holds keys; it takes no session (§ 3.2) | a plain `404`, whatever failed | `web/blueprints/notify.py` ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 4.1) |
 
-Read rows three to five together: **one list answers all of them**, and they
-refuse in two ways — a 403 for the block list, and 404-then-403 for the
-restart and the notebook: nothing there with no supervisor to ask, a refusal
+Read rows three to six together: **one list answers all of them**, and they
+refuse in two ways — a 403 for the block list and the reports' clean-up, and
+404-then-403 for the restart and the notebook: nothing there with no supervisor to ask, a refusal
 with one. § 5 and § 6 are why.
 
 ### 2.0 The fifth gate — a live kernel
@@ -166,7 +167,7 @@ flowchart TB
     L -->|"hostile"| B
     L -->|"fine, or allowlisted,<br/>or authenticated"| ADM
     ADM -->|"no"| OK
-    ADM -->|"the block list"| LIST
+    ADM -->|"the block list or<br/>the reports' clean-up"| LIST
     ADM -->|"the restart or the notebook"| SUP
     SUP -->|"no"| A404
     SUP -->|"yes"| LIST
@@ -319,9 +320,12 @@ recommended floor is 600 (10/s sustained), well above any poll cadence.
 "admin": { "emails": ["operator@asu.edu"] }
 ```
 
-Three subsystems ask it — who may read and clear the rate limiter's block list
+Four subsystems ask it — who may read and clear the rate limiter's block list
 (`GET /api/admin/rate_limit/status`, `POST …/clear`), who may restart the
-server (§ 6), and who may start the notebook (§ 2.0) — and they get the same answer.
+server (§ 6), who may start the notebook (§ 2.0), and who may remove old run
+reports (`POST /api/notify/reports/clean`,
+[`web/this-machine.md`](?doc=web/this-machine.md) § 4.2) — and they get the
+same answer.
 
 **Absent or empty means ANYONE WHO CAN SIGN IN** — and that is not an open door,
 because the door was already locked upstream. `auth.providers[].allowed_users` is
@@ -348,7 +352,7 @@ at all, since it needs a session and a supervisor (`molbuilder serve restart`
 from a shell does the same).
 
 > **`rate_limit.admin_emails` is refused by name**, pointing at the `admin`
-> section. One list answers both questions, and it is installed apart from the
+> section. One list answers every question, and it is installed apart from the
 > limiter, so turning the limiter off never changes who is an admin.
 
 ## 6. Stopping the process — absent without a supervisor, refused to a non-admin

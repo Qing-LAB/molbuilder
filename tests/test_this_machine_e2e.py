@@ -409,14 +409,19 @@ def test_a_name_the_page_forbids_is_refused(page, flask_server):
         f"it on the compute node.")
 
 
-def test_the_reports_line_says_nothing_received(page, flask_server):
-    """`this-machine.md` § 4.1, `ui-contract.md` § 12.1: with no report
-    received, the reports line says so -- the server narrows nothing, so
-    there is no other reason for an empty list."""
+def test_an_empty_list_says_none_kept_and_a_non_admin_sees_no_clean_up(
+        page, flask_server):
+    """`this-machine.md` § 4.1, § 4.2: with no report kept, the reports line
+    says so -- true whether none came or a clean-up removed them all; and a
+    page nobody signed into is no admin's, so the clean-up row stays
+    hidden.  THE SILENT FAILURES: *Nothing received yet.* beside *Removed
+    256 reports.*; a Clean up button shown to a person the server refuses."""
     errors = _open(page, flask_server)
     page.wait_for_function(
         "() => (document.getElementById('tm-reports-state') || {})"
-        "  .textContent === 'Nothing received yet.'", timeout=5000)
+        "  .textContent === 'No reports kept.'", timeout=5000)
+    assert not page.locator("#tm-clean").is_visible(), (
+        "the clean-up row is shown on a page no admin is signed into")
     assert not errors, errors
 
 

@@ -170,8 +170,9 @@
         // ANY OTHER ACTION CANCELS A PENDING REMOVE.  An arm is a momentary
         // intent; leaving it standing across a save means a later single
         // click on that row deletes a channel the person had stopped
-        // thinking about.
+        // thinking about.  The clean-up's arm too (this-machine.md § 4.2).
         armed = null;
+        disarmClean();
         say("tm-form-note", "saving…", "muted");
         var answer = await window.molbuilder.server.ask(
             CHANNELS + "/" + encodeURIComponent(name), {
@@ -198,6 +199,7 @@
 
     async function testChannel(name, button) {
         armed = null;
+        disarmClean();
         say("tm-form-note", "sending one report to " + name + "…", "muted");
         // ONE REPORT PER CLICK: the button waits for its answer.
         if (button) button.disabled = true;
@@ -216,6 +218,7 @@
     }
 
     async function removeChannel(name) {
+        disarmClean();
         if (armed !== name) {
             armed = name;
             say("tm-form-note", "Click again to remove " + name
@@ -281,6 +284,7 @@
 
     async function issueKey(ev) {
         if (ev) ev.preventDefault();
+        disarmClean();
         var user = (($("tm-user") || {}).value || "").trim();
         if (!user) {
             say("tm-listener-note", "a user id is required", "error");
@@ -400,6 +404,16 @@
         loadListener();
         var filter = $("tm-reports-filter");
         if (filter) filter.addEventListener("input", paintReports);
+        var cleanBtn = $("tm-clean-btn");
+        if (cleanBtn) cleanBtn.addEventListener("click", cleanReports);
+        /* ANY OTHER CLICK OR TYPING ON THE TAB CANCELS AN ARMED CLEAN-UP
+         * (the user, 2026-12-05: "Anything else"), seen before the control
+         * it lands on acts; a key that sends a form is said by its handler. */
+        document.addEventListener("click", function (ev) {
+            var t = ev.target;
+            if (!(t && t.closest && t.closest("#tm-clean-btn"))) disarmClean();
+        }, true);
+        document.addEventListener("input", disarmClean, true);
         loadReports();
         /* FOLLOW THE FILE while the tab is open (this-machine.md § 4.1),
          * as a results viewer follows a live run: a poll, never a push. */
@@ -488,7 +502,7 @@
         // (this-machine.md § 4.1; ui-contract.md § 12.1).
         say("tm-reports-state",
             told.error ? told.error
-            : !reports.length ? "Nothing received yet."
+            : !reports.length ? "No reports kept."
             : q ? shown + " of " + reports.length + " shown."
             : told.total + " report" + (told.total === 1 ? "" : "s")
               + " received", told.error ? "warn" : "muted");
@@ -506,6 +520,9 @@
         var d = answer.body;
         reports = d.reports || [];
         told = { total: d.total, error: "" };
+        // THE CLEAN-UP, an admin's (this-machine.md § 4.2).
+        var clean = $("tm-clean");
+        if (clean) clean.hidden = !d.can_clean;
         var seen = _seen();
         var fresh = reports.filter(function (x) { return Number(x.sent_at || 0) > seen; }).length;
         var count = $("tm-reports-count");
@@ -514,6 +531,81 @@
             : "";
         paintReports();
         if (reports.length) _markSeen(Number(reports[0].sent_at || 0));
+    }
+
+    /* ---------- the clean-up (this-machine.md § 4.2) ---------- */
+
+    /* A CONTROL THAT ARMS ON ITS FIRST CLICK AND ACTS ON ITS SECOND
+     * (ui-contract.md § 11), as a channel's Remove: the first click asks
+     * the server how many, and says it; the next removes.  ANYTHING ELSE
+     * DISARMS IT -- any other click or typing on the tab (the user,
+     * 2026-12-05: "Anything else"), and a channel's save or a key issued by
+     * the keyboard -- and it disarms a channel's pending Remove. */
+    var cleanArmed = null;     // the days the last count was asked for
+
+    function disarmClean() {
+        if (cleanArmed === null) return;
+        cleanArmed = null;
+        var b = $("tm-clean-btn");
+        if (b) b.textContent = "Clean up";
+        say("tm-clean-note", "", "muted");
+    }
+
+    function _days(n) { return n + " day" + (n === 1 ? "" : "s"); }
+
+    async function cleanReports() {
+        var button = $("tm-clean-btn");
+        var raw = (($("tm-clean-days") || {}).value || "").trim();
+        var days = /^\d+$/.test(raw) ? parseInt(raw, 10) : NaN;
+        if (isNaN(days)) {
+            say("tm-clean-note", "days is a whole number of days, 0 or more",
+                "error");
+            return;
+        }
+        var dry = cleanArmed !== days;
+        // A CHANNEL'S PENDING REMOVE is cancelled by this click too, its
+        // "Click again" sentence with it.
+        if (armed !== null) {
+            armed = null;
+            say("tm-form-note", "", "muted");
+            loadChannels();
+        }
+        if (button) button.disabled = true;
+        try {
+            var answer = await window.molbuilder.server.ask(
+                REPORTS + "/clean",
+                { method: "POST", body: { days: days, dry: dry } });
+            if (!answer.ok) {
+                cleanArmed = null;
+                if (button) button.textContent = "Clean up";
+                say("tm-clean-note", answer.error, "error");
+                return;
+            }
+            var n = dry ? answer.body.count : answer.body.removed;
+            var some = n + " report" + (n === 1 ? "" : "s");
+            if (dry) {
+                // A COUNT ANSWERED AFTER THE DAYS CHANGED is for days no
+                // longer asked: dropped.
+                if ((($("tm-clean-days") || {}).value || "").trim() !== raw) {
+                    return;
+                }
+                if (!n) {
+                    say("tm-clean-note", "No report was sent more than "
+                        + _days(days) + " ago.", "muted");
+                    return;
+                }
+                cleanArmed = days;
+                if (button) button.textContent = "Really remove " + some;
+                say("tm-clean-note", "Click again to remove " + some
+                    + " sent more than " + _days(days) + " ago \u2014 "
+                    + (n === 1 ? "it cannot" : "they cannot")
+                    + " be brought back.", "warn");
+                return;
+            }
+            disarmClean();
+            say("tm-clean-note", "Removed " + some + ".", "ok");
+            loadReports();
+        } finally { if (button) button.disabled = false; }
     }
 
     if (document.readyState === "loading") {
