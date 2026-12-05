@@ -152,6 +152,13 @@ export function init(viewer) {
     function norm(v) {
         return Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     }
+    function cross(u, v) {
+        return [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2],
+                u[0] * v[1] - u[1] * v[0]];
+    }
+    function dot(u, v) {
+        return u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+    }
     function chosenAxis() {
         var sel = $("pv-cell-axis");
         var at = sel ? "abc".indexOf(sel.value) : -1;
@@ -266,35 +273,43 @@ export function init(viewer) {
         }
     }
 
-    /* THE ATOMS' SPAN ALONG THE CHOSEN AXIS, and the gap a person adds to it.
-     *
-     * `c` is measured and set, never invented (`junction-cell.md` § 6).  The
-     * builder does not pad, so this is where a slab's box
-     * gets its length along the transport axis -- and these two controls exist
-     * to make the measuring cheap, not to make the decision.
-     *
-     * The SPAN is a fact about the atoms, so it is displayed rather than left
-     * as arithmetic for a person to redo.  The GAP is theirs: for a boundary
-     * meant to continue the crystal it is the layer spacing (pick two atoms in
-     * adjacent layers, read the ruler's signed Δ); for a free surface it is
-     * however much vacuum the run needs.  Nothing here judges which was meant
-     * -- `classify_seam` reports on what was set, on every build. */
+    /* THE WHOLE STRUCTURE'S REACH ALONG THE CHOSEN AXIS -- a reference
+     * number, applied by nothing (the user, 2026-12-05: "the span is only
+     * displayed as a reference number ... the gap is only applied to the
+     * axis itself").  The axis is lengthened by Add and set by Set, each the
+     * number typed; this says how far the atoms reach, so a person can see
+     * what the length must clear.  Nothing here judges what was meant --
+     * `classify_seam` reports on what was set, on every build. */
     function spanAlong(axisRow) {
         var w = data();
         var frame = w ? w.getFrameAllAtoms(w.currentFrame()) : null;
         if (!frame || !frame.length) return null;
-        var row = stagedCell()[axisRow];
+        var m = stagedCell();
+        var row = m[axisRow];
         var len = norm(row);
-        /* Along the axis's own direction when it has one, so a tilted `c`
-           measures the span that matters rather than the bounding box's.
-           With no direction yet, z is the honest reading FOR `c` ONLY -- it is
-           the axis this control exists for and the one a slab is built along.
-           For `a` or `b` it is not honest at all: it reported the span
-           measured along z under `a`'s label, and pressing Use then wrote
-           `a = (0, 0, want)`, which lies on top of `c` and collapses the box
-           to no volume.  No direction, no answer. */
+        var across = cross(m[(axisRow + 1) % 3], m[(axisRow + 2) % 3]);
+        var volume = dot(row, across);
+        /* ALONG THE AXIS IN THE CELL'S OWN TERMS: how far apart the atoms are
+           in steps of this lattice vector, the other two held -- the atoms'
+           fractional span along it, times its length, the server's own
+           measure of the room along a vector (`cell.resolve`,
+           `model/structure-periodicity.md` § 6.0, *Fractional*).  That is what the periodic
+           images are spaced by.  The shadow on the axis's direction is not:
+           on a hexagonal cell, atoms spread along `a` stretch `b`'s (measured
+           19.089 Å against |b| = 11.746 Å).  For an axis at right angles to
+           the other two the two agree.  The fraction is
+           ``pos · (other × other) / volume``, so ``u`` below is that dual
+           vector scaled by the length.
+           UNTIL THE CELL HAS VOLUME there are no fractions: the axis's own
+           direction, and with no direction yet z FOR `c` ONLY -- the axis a
+           slab is built along.  For `a` or `b` with no direction there is no
+           honest answer, and none is shown. */
         var u;
-        if (len > LENGTH_QUIET) {
+        var size = len * norm(m[(axisRow + 1) % 3]) * norm(m[(axisRow + 2) % 3]);
+        if (len > LENGTH_QUIET && Math.abs(volume) > 1e-9 * size) {
+            u = [across[0] * len / volume, across[1] * len / volume,
+                 across[2] * len / volume];
+        } else if (len > LENGTH_QUIET) {
             u = [row[0] / len, row[1] / len, row[2] / len];
         } else if (axisRow === 2) {
             u = [0, 0, 1];
@@ -311,42 +326,51 @@ export function init(viewer) {
         return (hi > lo || hi === lo) ? hi - lo : null;
     }
 
-    /* WHAT GAP DID THE USER ASK FOR -- one reader.  An empty box is
-       UNANSWERED (NaN), not zero: `Number("")` is 0. */
-    function askedGap() {
-        var box = $("pv-cell-gap");
+    /* HOW MUCH LENGTH DID THE PERSON ASK TO ADD -- one reader.  An empty
+       box is UNANSWERED (NaN), not zero: `Number("")` is 0. */
+    function askedAdd() {
+        var box = $("pv-cell-add-len");
         var raw = box ? box.value : "";
         return (raw === "" || raw == null) ? NaN : Number(raw);
     }
 
     function renderSpan() {
+        var r = chosenAxis();
+        var name = "abc".charAt(r);
         var out = $("pv-cell-span");
-        var btn = $("pv-cell-span-plus-gap");
-        var note = $("pv-cell-span-note");
-        if (!out) return;
-        var span = spanAlong(chosenAxis());
-        var gap = askedGap();
-        out.textContent = span == null ? "\u2014" : round(span) + " \u00c5";
-        var ready = span != null && isFinite(gap) && gap >= 0;
+        if (out) {
+            var span = spanAlong(r);
+            out.textContent = span == null ? "" : "The whole structure reaches "
+                + round(span) + " \u00c5 along " + name + ".";
+            out.hidden = span == null;
+        }
+        // ADD: the chosen axis lengthened by the number typed, its
+        // direction kept -- said before it is pressed.
+        var btn = $("pv-cell-add");
+        var note = $("pv-cell-add-note");
+        var have = norm(stagedCell()[r]);
+        var add = askedAdd();
+        var ready = have > LENGTH_QUIET && isFinite(add) && add > 0;
         if (btn) {
             btn.disabled = !ready;
-            btn.title = span == null
-                ? "Load a structure first."
-                : !isFinite(gap)
-                ? "Type the gap to add to the span."
-                : "Set this axis to " + round(span) + " + " + round(gap)
-                  + " = " + round(span + gap) + " \u00c5.";
+            btn.title = have <= LENGTH_QUIET
+                ? "Give " + name + " a direction first: two picked atoms, "
+                  + "or type it."
+                : !(isFinite(add) && add > 0)
+                ? "Type the length to add."
+                : name + " becomes " + round(have) + " + " + round(add)
+                  + " = " + round(have + add) + " \u00c5.";
         }
         if (note) {
             note.hidden = !ready;
             if (ready) {
-                note.textContent =
-                    "abc".charAt(chosenAxis()) + " = "
-                    + round(span) + " + " + round(gap) + " = "
-                    + round(span + gap) + " \u00c5.  For a boundary that "
-                    + "continues the crystal the gap is one layer spacing -- "
-                    + "measure it with the ruler.  The seam check reports on "
-                    + "what you set.";
+                note.textContent = name + " becomes " + round(have) + " + "
+                    + round(add) + " = " + round(have + add) + " \u00c5, "
+                    + "along its own direction.  For a boundary that "
+                    + "continues the crystal, the axis is the whole "
+                    + "structure's reach plus one layer spacing -- measure "
+                    + "the spacing with the ruler.  The seam check reports "
+                    + "on what you set.";
             }
         }
     }
@@ -637,33 +661,20 @@ export function init(viewer) {
             renderSpan();       /* the direction moved, so the span did too */
         });
 
-        var gapBox = $("pv-cell-gap");
-        if (gapBox) gapBox.addEventListener("input", renderSpan);
+        var addBox = $("pv-cell-add-len");
+        if (addBox) addBox.addEventListener("input", renderSpan);
         var axisPickForSpan = $("pv-cell-axis");
         if (axisPickForSpan) axisPickForSpan.addEventListener("change", renderSpan);
-        var spanPlus = $("pv-cell-span-plus-gap");
-        if (spanPlus) spanPlus.addEventListener("click", function () {
-            var span = spanAlong(chosenAxis());
-            var gap = askedGap();
-            if (span == null || !isFinite(gap) || gap < 0) return;
+        var addBtn = $("pv-cell-add");
+        if (addBtn) addBtn.addEventListener("click", function () {
+            var add = askedAdd();
             var r = chosenAxis();
             var row = stagedCell()[r];
             var have = norm(row);
-            var want = span + gap;
-            if (have < LENGTH_QUIET) {
-                /* No direction yet.  `c` gets z -- it is the axis this control
-                   exists for and the one a slab is built along.  `a` and `b`
-                   are refused, because writing (0, 0, want) into either puts
-                   it on top of `c`: determinant zero, and the gate answers
-                   NO VOLUME.  `spanAlong` already returns null for them, so
-                   this is unreachable through the button; it stays because a
-                   guard that depends on a caller checking first is not one. */
-                if (r !== 2) return;
-                setStagedRow(r, [0, 0, want]);
-            } else {
-                var k = want / have;
-                setStagedRow(r, [row[0] * k, row[1] * k, row[2] * k]);
-            }
+            // A row with no direction has none to lengthen along.
+            if (!(isFinite(add) && add > 0) || have < LENGTH_QUIET) return;
+            var k = (have + add) / have;
+            setStagedRow(r, [row[0] * k, row[1] * k, row[2] * k]);
             labelCellAxes(); syncLengthBox(); renderSpan();
         });
 
@@ -680,7 +691,7 @@ export function init(viewer) {
             if (have < LENGTH_QUIET) return;
             var k = want / have;
             setStagedRow(r, [row[0] * k, row[1] * k, row[2] * k]);
-            labelCellAxes();
+            labelCellAxes(); renderSpan();
         });
 
         var orgFromSel = $("pv-org-from-selection");

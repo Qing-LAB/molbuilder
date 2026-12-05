@@ -697,6 +697,84 @@ def test_the_click_order_is_the_axis_direction(page, flask_server, labelled_xyz)
         f"{forward} vs {back}")
 
 
+@pytest.fixture
+def hexagonal_sheet_xyz(isolated_projects_root):
+    """A 3 x 3 patch of a hexagonal sheet: a0 = (2.5, 0, 0), b0 at 60° to it
+    (2.5 Å), each atom at i a0 + j b0 -- the shape the person's hexagonal
+    cell was set on, written by the codec that owns the pair."""
+    import numpy as np
+    from molbuilder.structure import Structure
+    from molbuilder.workingcopy_structure import StructureCodec
+    a0 = np.array([2.5, 0.0, 0.0])
+    b0 = np.array([1.25, 2.5 * np.sqrt(3) / 2, 0.0])
+    struct = Structure(elements=["C"] * 9, positions=np.array(
+        [i * a0 + j * b0 for i in range(3) for j in range(3)]))
+    xyz = isolated_projects_root.resolve() / "sheet.xyz"
+    StructureCodec().write(struct, xyz)
+    return xyz
+
+
+def test_add_lengthens_the_axis_and_the_span_is_said_for_reference(
+        page, flask_server, hexagonal_sheet_xyz):
+    """`science/junction-cell.md` § 6.1 (the user, 2026-12-05: "the span is
+    only displayed as a reference number ... the gap is only applied to the
+    axis itself"): Add lengthens the chosen axis by the number typed, its
+    direction kept, and says the result first; the whole structure's reach
+    along the axis is said beside it, in steps of that axis.  A hexagonal b
+    from the first row's atom to the last (two steps of b0, 5 Å): the atoms
+    reach 5 Å along it, and adding 1 Å makes b 6 Å.
+    THE SILENT FAILURE (the person's, 2026-12-05): the reach taken as the
+    atoms' shadow on b's direction, which atoms spread along a stretch (7.5 Å
+    here), and the gap added to that rather than to b."""
+    _open(page, flask_server)
+    _load(page, hexagonal_sheet_xyz)
+    page.locator("#optab-btn-cell").click()
+    _cell_explicit(page)
+    rows = ["7.5", "0", "0",
+            "2.5", str(2.5 * 3 ** 0.5), "0",
+            "0", "0", "10"]
+    for i, value in enumerate(rows):
+        page.locator("#pv-cell-grid input").nth(i).fill(value)
+    page.select_option("#pv-cell-axis", "b")
+
+    said = page.locator("#pv-cell-span").inner_text()
+    assert "reaches 5 Å along b" in said, said
+
+    page.fill("#pv-cell-add-len", "1")
+    note = page.locator("#pv-cell-add-note").inner_text()
+    assert "b becomes 5 + 1 = 6 Å" in note, note
+    page.locator("#pv-cell-add").click()
+    b = [float(v) for v in _cell_boxes(page)[3:6]]
+    length = sum(v * v for v in b) ** 0.5
+    assert abs(length - 6.0) < 1e-3, f"b is {b}, {length:.4f} Å, not 6"
+    assert abs(b[1] / b[0] - 3 ** 0.5) < 1e-4, f"b turned: {b}"
+    assert abs(float(page.input_value("#pv-cell-len")) - 6.0) < 1e-3
+
+
+def test_the_length_box_follows_the_matrix_as_it_is_typed(
+        page, flask_server, hexagonal_sheet_xyz):
+    """`structure-periodicity.md` § 7: the Length box states the chosen
+    axis's length as staged -- typed into the nine boxes, taken off two
+    picked atoms, or lengthened by Add -- and the axis chooser names every
+    axis's.  THE SILENT FAILURE: the box kept an old length after the matrix
+    changed, so Set read a number the matrix no longer held."""
+    _open(page, flask_server)
+    _load(page, hexagonal_sheet_xyz)
+    page.locator("#optab-btn-cell").click()
+    _cell_explicit(page)
+    page.select_option("#pv-cell-axis", "b")
+    boxes = page.locator("#pv-cell-grid input")
+    for i, value in enumerate(["7.5", "0", "0", "2.5", str(2.5 * 3 ** 0.5),
+                               "0", "0", "0", "10"]):
+        boxes.nth(i).fill(value)
+    assert abs(float(page.input_value("#pv-cell-len")) - 5.0) < 1e-3, (
+        page.input_value("#pv-cell-len"))
+    boxes.nth(3).fill("5")                      # b = (5, 4.33, 0): 6.614 Å
+    assert abs(float(page.input_value("#pv-cell-len"))
+               - (25 + 18.75) ** 0.5) < 1e-3, page.input_value("#pv-cell-len")
+    assert "6.614" in page.locator("#pv-cell-axis").inner_text()
+
+
 def test_setting_a_length_keeps_the_direction(page, flask_server, labelled_xyz):
     """§ 7: *Set length* rescales the row to the stated magnitude — the spacing
     between periodic images, set without touching where the axis points."""

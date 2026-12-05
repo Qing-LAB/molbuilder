@@ -550,13 +550,26 @@ two measurements cheap, not to make the decision:
 
 1. **The layer spacing** — pick two atoms in adjacent layers with the ruler.
    The readout's signed $\Delta = (\Delta x, \Delta y, \Delta z)$ gives it directly.
-2. **The span** — the Cell page shows `z range (max − min)` for the current
-   structure. Displayed rather than left to arithmetic, because it is a fact
-   about the atoms and a person should not be recomputing it.
-3. **The gap** — a box beside the $c$ axis: $c = \text{z range} + \text{gap}$. For a
-   boundary meant to continue the crystal, the gap **is** the layer spacing
-   from step 1. For a slab with a free surface, it is however much vacuum the
-   calculation needs.
+2. **The span, for reference** — the Cell page says how far the whole
+   structure reaches along the chosen axis, every atom counted: how far apart
+   they are in steps of that lattice vector, the other two held — their
+   fractional span along it times its length, the server's own measure of the
+   room along a vector (`cell.resolve`). For an axis at right angles to the
+   other two, as a slab's $c$, it is the atoms' extent along it; on a skewed
+   axis, such as a hexagonal $b$, it is not the extent along the axis's
+   direction, which atoms spread along $a$ stretch. Until the cell has volume
+   it is measured along the axis's own direction (along $z$ for a $c$ with
+   none yet). Shown rather than left to arithmetic, because it is a fact about
+   the atoms; nothing applies it *(the user, 2026-12-05: "the span is only
+   displayed as a reference number")*.
+3. **Add** — the chosen axis lengthened by the number typed, its direction
+   kept, the result said before it is pressed; **Set** makes it exactly as
+   long as typed. A freshly built slab's $c$ is the atoms' span (§ 6), so
+   adding one layer spacing gives $c = \text{span} + \text{spacing}$. For a
+   boundary meant to continue the crystal, the axis is the whole structure's
+   reach plus the layer spacing from step 1 — on an axis already as long as
+   the reach, as a fresh slab's $c$, that is the spacing added. For a slab with a free surface, it is however much
+   vacuum the calculation needs.
 
 **Nothing checks that you typed the spacing rather than something else**, and
 nothing should: a slab calculation wants vacuum there, and only you know which
