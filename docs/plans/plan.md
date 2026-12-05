@@ -13,7 +13,7 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ## ▶ Where we are *(2026-12-05)*
 
-**2.98.4.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.99.0.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -21,7 +21,7 @@ sorted every finding into the releases below. **The finish plan** *(the
 user, 2026-11-19: "a consolidated plan to get things finished, not to drag
 things along")*: five releases, R1–R5, each with its review rounds. R1 and R2
 are done; R3, one home per fact on the server side, grew from one release
-into parts as reviews and the user's decisions added work, forty-three of them
+into parts as reviews and the user's decisions added work, forty-four of them
 shipped — R3 is done; R4 is next:
 
 | version | part | what it did | record |
@@ -73,6 +73,7 @@ shipped — R3 is done; R4 is next:
 | 2.98.2 | R3e3 | the parsers, one home each | `fix50-review.md` |
 | 2.98.3 | fix 51, the user's ask | the Cell page's Add; the whole structure's reach along an axis said for reference | `fix51-review.md` |
 | 2.98.4 | R3f | the web server one door each; Task setup's Preview and Prep with the code on disk, one prep of a calculation at a time, the wait counted on the cover; the This machine tab lists every report the server keeps, each naming its sender | `fix52-review.md` |
+| 2.99.0 | fix 53, the user's ask | an admin cleans up the run reports older than a number of days on the This machine tab — a first click that only counts, any other click or typing cancelling it | `fix53-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -149,6 +150,7 @@ Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4,
   slab panel's own reference list beside `modify.LATTICE_REFERENCES`; the
   command line's orient defaults and the pages' centre words beside the ops'
   own; the parser's directory sentence beside the command line's.
+- **The transport calculation page's hint overflows at 1024 px**: `test_layout_fits_e2e.py::test_every_page_fits_its_width[chromium-1024]` — a `div.hint` ("Prepare the task, then launch what it prepares…") 15 px past its container; failing at 2.98.4 and 2.99.0 alike.
 - **The DNA clash-relief test near its limit**: `test_structure_smiles_js.py::test_what_a_panel_asks_the_server[DNA with its clash relief recorded]`
   timed out at 20 s under the full suite's load at 2.98.4 and passed alone.
 - **Carried from R3c** (`fix16-review.md`): the path tool's
