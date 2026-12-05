@@ -123,18 +123,7 @@ closed.** Left, each read again in the code before it is worked (`fix40-review.m
 
 ### 2. R3e — the checks, structure and builders, parse: three releases, in this order
 
-R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review.md`), R3e2b as 2.96.0 (`fix46-review.md`), R3e2c as 2.97.0 (`fix47-review.md`), R3e2d as 2.98.0 (`fix48-review.md`). What is left:
-
-**2c. R3e3 — parse** (`r2-7`), last of R3e: it touches no check and no
-structure door. #1 the parsers build `TrajectoryResult` directly (SIESTA's
-`Trajectory` now made in `parse/engines/siesta_frames.py`; + T3); #18 one
-`iso_z`; #2 the recorded contract set from the catalogue's citation tag,
-lazily (+ T4 retired); #3 four unread `FdfParams` fields deleted (shown
-first); #4 `targets_of(stage=)`; #5 `fortran_float` with D/d, one exponent
-reader — `siesta_fc` reads capital D alone, `siesta_epsimg_reader` its own
-(the `.FC` overflow still refused); #10 the FAILED tuple; #7 one series
-tuple; #8 key tuples; #19 a narrow except; #9 `ENVELOPE_KEYS` (its reader now
-`load_record`); #14 `siesta_reader`'s two methods.
+Done. R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review.md`), R3e2b as 2.96.0 (`fix46-review.md`), R3e2c as 2.97.0 (`fix47-review.md`), R3e2d as 2.98.0 (`fix48-review.md`) and its checkboxes as 2.98.1 (`fix49-review.md`), R3e3 as 2.98.2 (`fix50-review.md`).
 
 ### 3. R3f — the web server
 
@@ -247,7 +236,9 @@ tuple; #8 key tuples; #19 a narrow except; #9 `ENVELOPE_KEYS` (its reader now
 
 ## Waiting on the user
 
-- **Next**: R3e3, the parsers (§ 2c).
+- **Next**: the Cell page's **Add** and its span said for reference (the user, 2026-12-05: "the span is only
+  displayed as a reference number ... the gap is only applied to the axis itself") — built and tested, its
+  pages reader and its release (2.98.3); then R3f, the web server (§ 3).
 - At their releases: R3f's
   Prep-as-a-process design, the side rail's change after measuring, and
   deletions #6, #26; R4's selection-route question; every deletion, listed
