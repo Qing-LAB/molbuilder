@@ -130,9 +130,9 @@ def check_electronic_state(struct: Structure, cfg, *, calculation: str,
       shell**; a stated open-shell count on an even structure is not a
       finding -- triplet O2 is exactly that, and parity cannot see it;
     * **ES8 -- a count a metal decided** warns until it is stated;
-    * **ES7 -- a charge on a transport calculation** is refused: the rule
-      makes the junction neutral, so a stated charge would otherwise be
-      dropped without a word.
+    * **ES7 -- a charge stated on a transport calculation** is said to have
+      no effect: the rule makes the junction neutral, so a stated charge
+      would otherwise be dropped without a word.
 
     ``state`` is the one the settings gate worked out (``validate``); the
     spin's findings stand down where it is ``None`` -- a label naming no
@@ -147,8 +147,8 @@ def check_electronic_state(struct: Structure, cfg, *, calculation: str,
         return out
     # The charge's own advisory is a separate fact from the spin's, so it
     # rides beside whichever spin finding holds -- except on a kind that
-    # fixes its charge, refused when stated (ES7): advice to state one
-    # there would be advice this family refuses.
+    # fixes its charge, where a stated one has no effect (ES7): advice to
+    # state one there would be advice to set what enters nothing.
     return (out + _spin_findings(struct, state, engine, calculation)
             + _spin_hint(cfg, state)
             + (_charge_findings(struct, state) if fixed is None else []))
@@ -212,19 +212,19 @@ def _charge_fixed(cfg, kind) -> List[Issue]:
 
     The one place that reads the STATED charge of such a config: the
     state's rule fixes it (``electronic_state._charge``), so a value in the
-    template would otherwise be dropped without a word -- silently
-    neutralising someone's charged junction is the defect; saying so is the
-    fix -- in the record's own reason (its ``charge.why``)."""
+    template enters nothing and would otherwise be dropped without a word.
+    Said in the words every setting that enters nothing is said in
+    (`metadata.check_inactive`), in the record's own reason (its
+    ``charge.why``), and never refused (the user, 2026-12-04: "they're all
+    advisory")."""
+    from .metadata import check_inactive
     fixed = kind.charge
     charge = getattr(cfg, "net_charge", None)
     if charge is None or int(charge) == fixed.value:
         return []
-    return [Issue(
-        "error",
-        f"net_charge = {int(charge):+d}, and {kind.with_article} carries "
-        f"{fixed.value:+d} -- {fixed.why}.  Remove net_charge from this "
-        f"calculation's template.",
-        "config.net_charge")]
+    return check_inactive(cfg, kind.name,
+                          {"net_charge": f"{fixed.why}; the run takes "
+                                         f"{fixed.value}"})
 
 
 def _spin_findings(struct: Structure, st, engine: str,

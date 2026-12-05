@@ -891,6 +891,19 @@ What the phase honours from the description:
 The optimizer is geomeTRIC, the engine's one
 ([`pyscf.md`](?doc=engines/pyscf.md) § 3).
 
+**Point-group symmetry** (`symmetry`) is off for the relaxation, as it is for
+every displaced point (§ 4.6, § 4.8): a geometry step leaves the point group. It is
+turned on again at the geometry the relaxation reached, for the equilibrium
+SCF, and PySCF uses the group it finds there (its own detection,
+`gto.Mole._build_symmetry`, which moves no atom) — a lower one if the
+relaxation broke a symmetry by more than PySCF's tolerance. The Hessian keeps
+it where it is taken from that SCF; a mean field the script rebuilds for the
+Hessian (§ 4.4: atoms held under density fitting, or a Hessian moved off the
+GPU) is built without it, and gpu4pyscf's SCF uses no point group at all (its
+`scf/hf.py` has none) — the results are the same, only without the group's
+saving. Said as information, never refused *(the user, 2026-12-04: "Relax
+without, Hessian with"; "Fix the words")*.
+
 `already_relaxed = true` skips the optimiser, and the phase is **`not
 requested`** from the first write, as on SIESTA (§ 4.9): nothing was relaxed
 here; the gradient check of § 4.3 carries the number the assertion is judged

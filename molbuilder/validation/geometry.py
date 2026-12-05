@@ -6,7 +6,7 @@ from typing import List, Optional, Sequence
 
 import numpy as np
 
-from ..cell import image_shifts
+from ..cell import ZERO_VOLUME_TOL, image_shifts
 from ..chemistry import NONMETALS, is_atom, resolve_element
 from ..issues import Issue
 from ..structure import Structure
@@ -90,15 +90,13 @@ def validate_geometry(struct: Structure,
     if cell is None:
         return issues
 
-    # A BROKEN CELL STOPS HERE, and says nothing -- `cell.check` owns the
-    # verdict (molbuilder/cell.py): `cell.no_volume` and `cell.left_handed`,
-    # reported once each by the one checker, which validate() runs just above
-    # this call.
-    #
-    # The early return stays: the volume and image measurements below are
-    # meaningless on a cell with no volume or a mirrored frame.
-    det = float(np.linalg.det(cell))
-    if det <= 0:
+    # A BOX WITH NO VOLUME STOPS HERE, and says nothing -- `cell.check` owns
+    # the verdict (molbuilder/cell.py), `cell.no_volume`, which validate()
+    # runs just above this call: the volume and image measurements below are
+    # meaningless without a volume.  A mirrored box has one, and is measured
+    # as any other (`cell.left_handed` says its handedness).
+    volume = abs(float(np.linalg.det(cell)))
+    if volume < ZERO_VOLUME_TOL:
         return issues
 
     # Which axis an image belongs to decides whether it is a defect
@@ -116,7 +114,7 @@ def validate_geometry(struct: Structure,
     if n >= 1 and all(k == "isolated" for k in _kinds):
         extent = pos.max(axis=0) - pos.min(axis=0)
         atom_box = float(np.prod(np.maximum(extent, 1.0)))   # min 1 Å on each side
-        ratio = det / atom_box
+        ratio = volume / atom_box
         if ratio < 3:
             issues.append(Issue(
                 "warn",

@@ -109,7 +109,8 @@ def _atoms_from(lines: List[str], name: str):
                 f"{name}: the row of {atom_words(i)} (in the file's own "
                 f"order) has non-integer Z {toks[1]!r}."
             ) from exc
-        # MOLBUILDER'S OWN TABLE, not ase's.
+        # The one table every element reader asks (`chemistry.symbol_for_z`,
+        # `model/chemistry.md` § 3).
         try:
             elements.append(symbol_for_z(iza))
         except ValueError as exc:

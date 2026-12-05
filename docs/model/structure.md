@@ -359,20 +359,15 @@ finding *(measured 2026-09-23)*:
 
 | what is wrong | finding | severity |
 |---|---|---|
-| the atom span **exceeds** the box on a non-periodic axis — no corner can help | `cell.unfittable` | **error** |
+| the atom span **exceeds** the box on a non-periodic axis — no corner can help | `cell.unfittable` | warn |
 | the box is big enough but the atoms sit outside it | `cell.atoms_outside` | warn |
 
-`cell.py`'s gate gives the second only when the first does not apply
-(`not rc.contains_atoms and rc.has_volume and not rc.unfittable_axes`) — one
-cause, one finding.
-
-**And `cell.unfittable` does not merely stand.** It is severity `error`, and
-`validation.report()` raises `ValidationError` on any error unless the caller
-passes `raise_on_error=False`, so **generation refuses**. The merge itself
-succeeds and says nothing; the refusal comes at the door that would act on
-the result. That is `structure-periodicity.md` § 8.2's division — reading
-does not judge, the doors that act do — not an outcome left for the user to
-notice.
+If the cell is too short in one direction, that direction gets the "too
+short" note. Atoms outside the box in any other direction get the "atoms
+outside" note. Both are said wherever the box is — the merge's answer,
+the Cell page, the report of every deck whose engine computes in the cell —
+and neither stops anything: the person decides (`structure-periodicity.md`
+§ 6.0, check 1).
 
 **Why row 2 is load-bearing for this.** If `axis_kind` rode in from the
 cell-carrier, the axes would be `periodic` and both `_unfittable` and the
@@ -400,10 +395,19 @@ A text pasted or uploaded is read the same way: its title is the text's own;
 the name it carries picks its format and names it in what the read says,
 never its title.
 
+**A title is one line** *(the user, 2026-12-04: "Fold to a space, say so")*:
+wherever molbuilder writes it, each line break (a newline, a carriage return,
+Unicode's line separator, any break `str.splitlines` reads) is a space
+(`structure.one_line`), so the file reads back whole; the save, the export,
+the hand-over and the command line's save say so (`structure.title_folded`,
+*"the title's line break became a space: it is written as 'water copy'"*).
+Nothing is refused, and the structure in hand keeps its title as given.
+
 | written to | how |
 |---|---|
-| `to_xyz` | the comment line — `(comment or self.title or "Built by molbuilder")` |
-| `to_pdb` | the TITLE record, columns 11–80 — seventy characters a record; a longer title continues on further TITLE records, numbered in columns 9–10, broken between words, which `from_pdb` joins with one space — never cut, never past column 80 |
+| `to_xyz` | the comment line — `(comment or self.title or "Built by molbuilder")`, on one line |
+| `to_pdb` | the TITLE record, columns 11–80, on one line — seventy characters a record; a longer title continues on further TITLE records, numbered in columns 9–10, broken between words, which `from_pdb` joins with one space — never cut, never past column 80 |
+| a PySCF script's header, optimization and vibration | the `System` line of its opening docstring, through `pyscf.input.docstring_words`: on one line, each backslash and double quote escaped, so the docstring reads the title unchanged and no title closes it |
 
 **The sidecar never carries it.** `identity_to_dict` does not emit it, so a
 comment line is never something the sidecar says; `apply_to_structure` leaves
@@ -756,6 +760,7 @@ lays out the atom lines by a `Properties=` key when the line has one, the plain
 each frame's species and positions and nothing more (`Structure.from_xyz`),
 so no key on the line becomes metadata. And molbuilder writes nothing else there: a frame set is written as plain
 XYZ, one block per frame (§ 2.4), so the cell has one home, the sidecar.
+The title it writes there is one line (§ 2.2c).
 
 **`from_pdb` / TER handling** (pinned by `test_pdb_ter.py`): a segment counter
 increments on every `TER`; each atom records `(chain_letter_or_"_",

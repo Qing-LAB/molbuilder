@@ -232,8 +232,8 @@ structure is wrong for an ion or a repeating cell.)*
 asked **once** by `validate()` for every engine and every kind: what the engine
 cannot run (ES4–ES6), parity at the resolved charge for a finite system (ES3), a
 stated closed shell on an open-shell structure and a constrained singlet (ES9), a
-count a metal decided until it is stated (ES8), a charge on a transport
-calculation (ES7). At most one finding per fact. The engine validators READ the
+count a metal decided until it is stated (ES8), a charge stated on a transport
+calculation, which has no effect there (ES7). At most one finding per fact. The engine validators READ the
 state — SIESTA's charged-cell notice and vacuum threshold, its spin-orbit
 pseudopotential check — but raise none of its findings.
 [`overview.md`](?doc=science/overview.md) § 4 lists them with their severities.
@@ -290,7 +290,7 @@ nothing of its own. Everything below follows from that.
 | **R1** | **One result type, web-shaped by construction.** Every finding is an `Issue` → `{severity, message, where, card?, stage?}` from the one serializer (`_shared.issues_to_json`). `where` is the **stable machine-readable identifier** (`geometry.min_distance`, `cell.image_distance`, `config.mesh_cutoff`) — the UI binds behaviour to it, carrying it on the row as `data-where` and never showing it, and never parses `message`, which is prose for humans and may be reworded freely. | `issues_to_json`; contract tests |
 | **R1a** | **A stage label rides beside `where`, never inside it** ([`engines/stages.md`](?doc=engines/stages.md) § 4 R2). A stage is validated as a *resolved whole*, so the same check fires for a stage as for a single run and produces the **same** id — folding the stage into the id would give one check as many ids as the ladder has stages, and R1 says the UI binds to the id. `stage` is **absent** for a single run *and* for a finding about the **sequence** (`engines/stages.md` § 4 R3 — a ladder that loosens is a fact about the description, not about a member of it). | `issues_to_json` omits the key when unset; `test_validation_across_stages.py` |
 | **R2** | **One channel into the UI.** The layer that holds the facts also takes the result: a single client module (`lib/validation-findings.js`) receives `issues[]` and routes them — beside the control when the page hands it the ids its form rendered (`fieldIds` — each form's map from the renderer, `formSchema.fieldIds`, which the page assembles — keyed by stage first when one form holds several stages' controls, the finding's `stage` picking its map; a `where` outside `config.` such as `task.bias` looked up whole), on the card its field is drawn in where the finding names a config field, residual structure panel otherwise — and every page mounts it. No page implements its own renderer. | `validation-findings.js`; each page that shows findings draws every one its check returned, a row each and nothing besides — the optimization tab (`test_build_e2e.py`), the Spectrum tab (`test_spectrum_form_e2e.py`), the Transport tab (`test_transport_on_a_real_junction_e2e.py`, what a citation measured); one renderer held by review ([`code-audit.md`](?doc=process/code-audit.md) § 1c) |
-| **R2a** | **A NOTICE IS A FINDING.** `{severity, message, where, about}` beside `ok` ([`web/web-api.md`](?doc=web/web-api.md)) is the same row the same module draws — a different word for the same channel, never a reason for a renderer of its own. An outcome line that carries its notices — a save's, a load's, an upload's — takes them from the module too: `outcome(sentence, notices, tone)` gives the line's words and the tone of the most severe notice (R4), the one composer those lines ask. | held by review: a severity reaching markup outside the module is a finding ([`code-audit.md`](?doc=process/code-audit.md) § 1c) |
+| **R2a** | **A NOTICE IS A FINDING.** `{severity, message, where, stage?, about}` beside `ok` — the finding's own wire object (`Issue.to_json`) and its subject — ([`web/web-api.md`](?doc=web/web-api.md)) is the same row the same module draws — a different word for the same channel, never a reason for a renderer of its own. An outcome line that carries its notices — a save's, a load's, an upload's — takes them from the module too: `outcome(sentence, notices, tone)` gives the line's words and the tone of the most severe notice (R4), the one composer those lines ask. | held by review: a severity reaching markup outside the module is a finding ([`code-audit.md`](?doc=process/code-audit.md) § 1c) |
 | **R2b** | **Reuse is by IMPORT, downward, and it is not a breach of a module's boundary.** A module with its own design system may compose around the shared row — MolView sets its own type scale on `.issues-panel .issue-item` — but may not re-implement it: [`ui-contract.md § 5`](?doc=web/ui-contract.md) already rules that a surface owns *where* a message sits and never what a severity looks like. What a self-contained module may NOT do is take the renderer off a global: [`web/molview.md`](?doc=web/molview.md) § 4 is *"nothing it needs comes from a global"*, and mounting publishes nothing. So `lib/validation-findings.js` has **two delivery forms** — `export`s for the modules that import it, and `lib/validation-findings-global.js`, a separate entry point that publishes `molbuilder.validationFindings` for the classic scripts that cannot import. One implementation; the registration is not part of it. | `tests/test_molview_mount.py::test_mounting_needs_only_what_it_is_handed` |
 | **R3** | **Nothing is dropped.** Rendered count equals received count. An unknown or missing `card` falls to the residual panel; it is never skipped, and the list is never truncated. | contract tests |
 | **R4** | **Severity means the same everywhere.** `error` blocks generation and says why; `warn` renders without blocking; `info` is advisory. No surface downgrades a severity to keep a screen quiet, and the CLI prints the same three. **One exception, named:** a door that loads, builds or modifies a structure answers an `error` as a `warn` notice beside the structure (`periodicity_gate.notices_for_report`) — a load that refused would leave the structure unopenable, and so unfixable ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 8.2), and findings while editing never block ([`overview.md`](?doc=science/overview.md) § 3, the user's ruling); the same finding is an `error` at generation, where it refuses. | contract tests |
@@ -358,22 +358,27 @@ either nagging or dangerous:
   axis kinds were lost between tabs and kept its `2 2 1` grid is still
   caught: each wrongly-isolated axis sampled twice earns a warning.)*
 
-* **Can this cell exist at all?** — `cell.no_volume`, `cell.left_handed` and
-  `cell.unfittable`, all **errors**, from the one checker (`molbuilder/cell.py`), asked with
+* **Can this cell exist at all?** — `cell.no_volume` and `cell.unresolvable`,
+  **errors**, from the one checker (`molbuilder/cell.py`), asked with
   the geometry's own checks by `validation.structure_findings` — the
   structural half of `validate()`, which `molbuilder validate` asks with no
-  engine named, every finding of the box heard — a mirrored cell is an error
-  with or without `--engine`. Upstream of
-  them the gate refuses the edit outright (the frame contract,
+  engine named, every finding of the box heard. Upstream of
+  them the Cell page refuses the value typed (the frame contract,
   [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)
   § 6.1). Not a judgement about
-  quality: a zero-volume lattice makes SIESTA fail when it builds reciprocal
-  vectors, so emitting it with a warning would hand the user a
-  guaranteed-failed run dressed as a choice.
+  quality: a zero-volume lattice has nothing to place the atoms in, and makes
+  SIESTA fail when it builds reciprocal vectors; a periodic axis with no
+  lattice has no cell to write.
 
-  They are separate ids because they are separate faults with separate
-  repairs: a flat box needs volume, a mirrored one two vectors swapped.
-  [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)
+  **A mirrored cell and a cell shorter than its atoms can exist, and are
+  said**: `cell.left_handed` and `cell.unfittable`, **warnings** *(the user,
+  2026-12-04: "make sure that the current validation, check-in, etc., they're
+  all advisory")*. SIESTA takes the volume's absolute value (`volcel.f`) and
+  runs a mirrored cell; atoms longer than the cell along a direction that does
+  not repeat meet their own images, which SIESTA computes as set; along a
+  transport axis TranSIESTA stops on a lead atom outside its cell, and on a
+  device atom under a bias — its own stop, said before the run. Each note names its way out: two vectors swapped, the cell made
+  longer. [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)
   § 6.1a lists every id and which surface each reaches.
 
 So: **adequacy is advisory, representability is blocking.** A check that reports

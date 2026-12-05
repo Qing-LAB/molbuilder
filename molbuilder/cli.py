@@ -148,11 +148,15 @@ def _write_pair(struct: Structure, path) -> None:
     ``modify``'s and ``xv2xyz``'s output, each name asked before the work
     (:func:`_a_structure_path`) -- a refusal the codec still raises said as
     the command's error."""
+    from .structure import title_folded_said
     from .workingcopy_structure import StructureCodec
     try:
         StructureCodec().write(struct, path)
     except ValueError as exc:
         raise click.ClickException(str(exc)) from exc
+    folded = title_folded_said(struct.title)
+    if folded is not None:
+        click.echo(f"note: {folded}", err=True)
 
 
 def _emit(struct: Structure, *,
@@ -423,8 +427,8 @@ def cmd_validate(input_path, engine, calculation, exit_on_error, pretty):
     """Run molbuilder's validation suite on a structure file.
 
     Reads an XYZ or PDB (or `-` for stdin), runs the structure's own
-    checks -- its box's (a cell with no volume or a mirrored one is an
-    error) and its geometry's (min atom distance, h_ratio, polymer
+    checks -- its box's (a cell with no volume, or a periodic axis with no
+    lattice, is an error) and its geometry's (min atom distance, h_ratio, polymer
     orientation, image distance, cell volume) -- plus optional
     engine-specific config checks, and emits the resulting Issue list as
     JSON to stdout.

@@ -244,6 +244,24 @@ def test_a_build_says_the_structures_own_findings(tmp_path, capsys):
     assert pair.exists()
 
 
+def test_a_title_typed_with_a_line_break_is_built_on_one_line_and_said(
+        tmp_path, capsys):
+    """`model/structure.md` § 2.2c (the user, 2026-12-04: "Fold to a space,
+    say so"): a builder's ``--title`` holding a line break is written on one
+    line, and the command line says so.  THE FAILURE: on 2.96.0 the command
+    stopped, the line break splitting the pair's comment line."""
+    from molbuilder.workingcopy_structure import StructureCodec
+    pair = tmp_path / "a.xyz"
+    try:
+        cli.main(["peptide", "A", "--title", "my\nrun", "--out", str(pair)])
+    except SystemExit as exc:
+        assert not exc.code, capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert ("note: the title's line break became a space: it is written "
+            "as 'my run'") in err, err
+    assert StructureCodec().load(pair).title == "my run"
+
+
 def test_a_title_typed_is_the_title_built(tmp_path):
     """``--title`` reaches the builder: what was built is called by it."""
     assert _built(tmp_path, "peptide", "A", "--title", "my run").title == (
@@ -381,7 +399,7 @@ def test_validate_judges_a_kind_on_what_its_description_starts_from(
 
 def test_validate_exit_on_error_returns_2(monkeypatch, capsys, tmp_path):
     """--exit-on-error makes the command non-zero when any error-severity
-    issue fires: a structure whose cell is mirrored (`cell.left_handed`),
+    issue fires: a structure whose box has no volume (`cell.no_volume`),
     saved as a pair through the codec."""
     import json
     import numpy as np
@@ -390,7 +408,7 @@ def test_validate_exit_on_error_returns_2(monkeypatch, capsys, tmp_path):
     bad = tmp_path / "bad.xyz"
     StructureCodec().write(Structure(
         elements=["H", "H"], positions=np.array([[5.0, 5, 5], [5, 5, 5.74]]),
-        cell=np.array([[0, 10.0, 0], [10.0, 0, 0], [0, 0, 10.0]])), bad)
+        cell=np.array([[10.0, 0, 0], [0, 10.0, 0], [0, 0, 0.0]])), bad)
     with pytest.raises(SystemExit) as exc:
         cli.main(["validate", str(bad), "--exit-on-error"])
     assert exc.value.code == 2
@@ -826,32 +844,45 @@ def test_electrode_registry_is_per_slab_and_reaches_the_builder(tmp_path):
 
 
 @pytest.mark.parametrize("engine", [None, "siesta"])
-def test_validate_refuses_a_mirrored_cell_with_or_without_an_engine(
+def test_validate_judges_the_box_with_or_without_an_engine(
         capsys, tmp_path, engine):
-    """`science/validation.md` § 4.1: a box that is no box -- a mirrored,
-    left-handed lattice -- is an error whatever will be run on it
-    (*representability is blocking*), so `molbuilder validate` says
-    `cell.left_handed` and exits 2 under --exit-on-error with no engine named
-    as with one.  The silent failure (plan A1.1): with no --engine the
+    """`science/validation.md` § 4.1: a box that is no box -- one with no
+    volume -- is an error whatever will be run on it (*representability is
+    blocking*), so `molbuilder validate` says `cell.no_volume` and exits 2
+    under --exit-on-error with no engine named as with one; a mirrored box
+    is said as a warning and refuses nothing (the user, 2026-12-04: "they're
+    all advisory").  The silent failure (plan A1.1): with no --engine the
     structure's box was never checked -- n_errors 0, exit 0 -- while
     --engine siesta refused the same file."""
     import json
 
     from molbuilder.structure import Structure
     from molbuilder.workingcopy_structure import StructureCodec
-    mirrored = np.array([[10.0, 0.0, 0.0], [0.0, 10.0, 0.0], [0.0, 0.0, -10.0]])
-    path = StructureCodec().write(
-        Structure(elements=["H", "H"],
-                  positions=np.array([[1.0, 1.0, 1.0], [1.0, 1.0, 1.74]]),
-                  cell=mirrored), tmp_path / "h2.xyz")
-    with pytest.raises(SystemExit) as exc:
-        cli.main(["validate", str(path), "--exit-on-error",
-                  *(["--engine", engine, "--calculation", "optimization"]
-                    if engine else [])])
-    assert exc.value.code == 2
-    body = json.loads(capsys.readouterr().out)
+    engine_words = (["--engine", engine, "--calculation", "optimization"]
+                    if engine else [])
+
+    def validated(cell, name):
+        path = StructureCodec().write(
+            Structure(elements=["H", "H"],
+                      positions=np.array([[1.0, 1.0, 1.0], [1.0, 1.0, 1.74]]),
+                      cell=cell), tmp_path / name)
+        try:
+            cli.main(["validate", str(path), "--exit-on-error",
+                      *engine_words])
+            code = 0
+        except SystemExit as exc:
+            code = exc.code
+        return code, json.loads(capsys.readouterr().out)
+
+    code, body = validated(np.diag([10.0, 10.0, 0.0]), "flat.xyz")
+    assert code == 2
     assert [i["where"] for i in body["issues"]
-            if i["severity"] == "error"] == ["cell.left_handed"], body
+            if i["severity"] == "error"] == ["cell.no_volume"], body
+    code, body = validated(np.diag([10.0, 10.0, -10.0]), "mirrored.xyz")
+    assert code == 0, body
+    assert [(i["where"], i["severity"]) for i in body["issues"]
+            if i["where"] == "cell.left_handed"] == [
+                ("cell.left_handed", "warn")], body
 
 
 def _every_command(group=cli.cli, path=()):

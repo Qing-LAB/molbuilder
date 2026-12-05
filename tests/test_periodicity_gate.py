@@ -9,6 +9,8 @@ endpoint envelope.
 """
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pytest
 
@@ -115,51 +117,49 @@ class TestTheStateTable:
         assert all(n["about"] == "cell" for n in notes), notes
 
 
-    def test_too_small_cell_is_a_hard_error(self):
-        """SCIENCE. A cell shorter than the molecule's extent is REFUSED outright,
-        naming the axis that is too short.
+    def test_too_small_cell_is_kept_and_said_naming_the_axis(self):
+        """SCIENCE. A cell shorter than the molecule's extent is the person's:
+        kept, and said naming the axis that is too short -- along it SIESTA
+        computes the molecule meeting its own periodic image, a system the
+        person may not mean (`model/structure-periodicity.md` § 6.0, check 1;
+        the user, 2026-12-04: "they're all advisory").  `_mol()` is 2 Å
+        across and the cell is 1 Å, so no choice of origin can fit it.
 
-        Catches a box that cannot hold the structure reaching an emitter: SIESTA
-        would fold the molecule onto its own periodic image and return numbers for
-        a system nobody asked for. `_mol()` is 2 Å across and the cell is 1 Å, so
-        no choice of origin can fit it -- the refusal is unconditional, not a
-        warning.
-
-        Contract: `model/structure-periodicity.md` § 6.0, check 1 (a span wider
-        than the cell along a non-periodic axis is refused naming the axis) +
-        § 6.1a.
+        Catches the box refused, and the note naming no axis or the wrong one.
         """
         s = _mol()
         s.cell = np.eye(3) * 1.0                     # extent 2 Å can't fit
         s.__post_init__()
-        # What this test means is that the state is REFUSED and the user is
-        # told which axis -- not that a particular phrasing survives.
-        with pytest.raises(ValueError) as exc:
-            validate_periodicity(s)
-        # `along a` is the emitter's own phrasing and is the smallest string
-        # that can only come from naming this axis.
-        msg = str(exc.value)
-        assert "along a" in msg, (
-            f"the refusal does not name the offending axis: {msg}")
-        assert "along b" not in msg and "along c" not in msg, (
-            f"the refusal names an axis that fits: {msg}")
+        kept, notes = validate_periodicity(s)
+        assert np.allclose(kept.cell, np.eye(3))
+        said = [n for n in notes if n["where"] == "cell.unfittable"]
+        assert [n["severity"] for n in said] == ["warn"], notes
+        # `along a` is the smallest string that can only come from naming
+        # this axis.
+        msg = said[0]["message"]
+        assert "along a" in msg and "along b" not in msg \
+            and "along c" not in msg, msg
 
-    def test_left_handed_cell_is_refused(self):
-        """SCIENCE. A lattice with det < 0 is refused before anything else is judged.
+    def test_a_left_handed_cell_is_kept_and_said(self):
+        """A lattice with det < 0 is the person's: kept, and said.
 
-        Catches a left-handed frame reaching an engine. Handedness is not
-        cosmetic: reciprocal vectors, k-point sampling and any cross-product
-        convention flip sign with it, so the run completes and the numbers are
-        wrong rather than absent. `diag(7, 7, -7)` is the minimal such cell.
+        SIESTA takes the volume's absolute value (`volcel.f`) and divides by
+        the signed triple product for its reciprocal vectors (`reclat.f`), so
+        b_i · a_i = 2π whatever the handedness and a mirrored cell runs.  The
+        silent failure: a box the engine runs, refused by molbuilder.
 
-        Contract: `model/structure-periodicity.md` § 6.1 (`_require_right_handed`);
-        the door-level half of the same rule is `TestARefusedCellIsA400`.
+        Contract: `model/structure-periodicity.md` § 6.1a table B
+        (`cell.left_handed`, warn); the user, 2026-12-04: "they're all
+        advisory".
         """
         s = _mol()
         s.cell = np.diag([7.0, 7.0, -7.0])
         s.__post_init__()
-        with pytest.raises(ValueError, match="left-handed"):
-            validate_periodicity(s)
+        kept, notes = validate_periodicity(s)
+        assert np.allclose(kept.cell, np.diag([7.0, 7.0, -7.0]))
+        assert [(n["where"], n["severity"]) for n in notes
+                if n["where"] == "cell.left_handed"] == [
+                    ("cell.left_handed", "warn")], notes
 
 
 # ------------------------------------------------------------------ #
@@ -290,7 +290,7 @@ class TestApplyEditV3:
         Contract: `model/structure-periodicity.md` § 2 + § 6.2; the atomic form of
         the same pairing rule is `TestTheBlockOp`.
         """
-        with pytest.raises(ValueError, match="explicit commensurate cell"):
+        with pytest.raises(ValueError, match="needs an explicit cell"):
             apply_edit(_mol(), "axis_kind",
                        ["isolated", "isolated", "periodic"])
 
@@ -479,16 +479,23 @@ class TestTheBlockOp:
         with pytest.raises(ValueError, match="whole cell"):
             apply_edit(_mol(), "block", [[10, 0, 0], [0, 10, 0], [0, 0, 10]])
 
-    def test_a_left_handed_cell_is_refused_by_the_one_checker(self):
+    def test_a_flat_block_is_refused_by_the_one_checker(self):
         """`block` runs the same check the field-at-a-time ops run -- once, on
-        the result -- so nothing is enforced less because it arrived together.
+        the result -- so nothing is enforced less because it arrived together;
+        a mirrored block is applied, as a mirrored cell op is.
         """
-        with pytest.raises(ValueError, match="left-handed"):
+        with pytest.raises(ValueError, match="flat"):
             apply_edit(_mol(), "block", {
-                "cell": [[-4, 0, 0], [0, 4, 0], [0, 0, 4]],
+                "cell": [[4, 0, 0], [0, 4, 0], [0, 0, 0]],
                 "box_corner": None,
                 "axis_kind": ["isolated"] * 3, "vacuum": None,
             })
+        mirrored, _ = apply_edit(_mol(), "block", {
+            "cell": [[-4, 0, 0], [0, 4, 0], [0, 0, 4]],
+            "box_corner": None,
+            "axis_kind": ["isolated"] * 3, "vacuum": None,
+        })
+        assert float(np.linalg.det(mirrored.cell)) < 0
 
     def test_a_null_vacuum_stays_never_chosen(self):
         """Vacuum has three states (§ 6.1) and `block` must carry all three:
@@ -861,15 +868,16 @@ class TestPeriodicAxesAreNeverContained:
     atoms are outside boundary for all cases"*).  Requiring containment there
     made real crystal and junction files unopenable."""
 
-    @pytest.mark.parametrize("kinds, refused", [
+    @pytest.mark.parametrize("kinds, too_long", [
         (("periodic",) * 3, False),
         (("periodic", "periodic", "transport"), True)],
         ids=["crystal", "junction"])
     def test_a_span_wider_than_the_cell_is_legal_only_along_a_periodic_axis(
-            self, kinds, refused):
+            self, kinds, too_long):
         """SCIENCE. Two atoms 12 Å apart along c, in a 10 Å cell.  Along a
         PERIODIC c that is an image the engine wraps -- legal, and warned; along
-        a TRANSPORT c it is a device longer than its box, refused naming c.
+        a TRANSPORT c it is a device longer than its box, said naming c, and
+        kept (§ 6.0, check 1; the user, 2026-12-04: "they're all advisory").
 
         Catches the containment check being applied to periodic axes -- it was,
         and it made real crystal and junction files unopenable: a fractional
@@ -884,25 +892,31 @@ class TestPeriodicAxesAreNeverContained:
         s = Structure(elements=["H", "H"],
                       positions=np.array([[0.0, 0, 0], [0.0, 0, 12.0]]),
                       cell=np.eye(3) * 10.0, axis_kind=kinds)
-        if refused:
-            with pytest.raises(ValueError, match="along c"):
-                validate_periodicity(s)
+        _, notes = validate_periodicity(s)
+        if too_long:
+            said = [n for n in _problems(notes)
+                    if n["where"] == "cell.unfittable"]
+            assert [n["severity"] for n in said] == ["warn"], notes
+            assert "along c" in said[0]["message"], said
         else:
-            _, notes = validate_periodicity(s)
             assert [(n["where"], n["severity"]) for n in _problems(notes)] == [
                 ("cell.beyond_periodic_face", "warn")], notes
 
 
-    def test_unfittable_cell_edit_is_refused_naming_the_axis(self):
-        """A cell the structure cannot fit is refused at the edit, naming the
-        axis it is too short along -- a stored-but-invalid cell locked every
-        later door.
+    def test_an_unfittable_cell_edit_is_applied_and_said_naming_the_axis(self):
+        """A cell the structure cannot fit is the person's: applied, and said
+        naming the axis it is too short along.  The silent failure: a box
+        SIESTA computes refused by molbuilder.
 
-        CONTRACT: `model/structure-periodicity.md` § 6.0, check 1 (refused
-        naming the axis).  The molecule is 2 Å along x in a 1 Å cube, so a is
-        the axis; the sentence is the checker's (``cell.unfittable``)."""
-        with pytest.raises(ValueError, match=r"along a\b"):
-            apply_edit(_mol(), "cell", (np.eye(3) * 1.0).tolist())
+        CONTRACT: `model/structure-periodicity.md` § 6.0, check 1.  The
+        molecule is 2 Å along x in a 1 Å cube, so a is the axis; the
+        sentence is the checker's (``cell.unfittable``)."""
+        out, _ = apply_edit(_mol(), "cell", (np.eye(3) * 1.0).tolist())
+        assert np.allclose(out.cell, np.eye(3))
+        said = [i for i in cellmod.resolve_and_check(out)[1]
+                if i.where == "cell.unfittable"]
+        assert [i.severity for i in said] == ["warn"], said
+        assert re.search(r"along a\b", said[0].message), said
 
     def test_reset_to_derived_survives_a_zero_extent_isolated_axis(self):
         """A structure with a zero-extent ISOLATED axis can go back to the
@@ -992,8 +1006,8 @@ class TestReadingDoesNotJudge:
             tmp_path / "wire.xyz")
 
     def test_an_unusable_box_still_opens_with_its_labels(self, tmp_path):
-        """A pair whose sidecar holds a left-handed cell OPENS -- with its regions
-        intact and the bad cell still present.
+        """A pair whose sidecar holds a cell with no volume OPENS -- with its
+        regions intact and the bad cell still present.
 
         Catches two distinct traps. Raising at the read leaves the user unable to
         reach the one page where a box can be corrected (the Cell page needs the
@@ -1005,7 +1019,7 @@ class TestReadingDoesNotJudge:
         (2026-08-03).
         """
         from molbuilder.workingcopy_structure import StructureCodec
-        path = self._pair(tmp_path, [[7, 0, 0], [0, 7, 0], [0, 0, -7]])
+        path = self._pair(tmp_path, [[7, 0, 0], [0, 7, 0], [0, 0, 0]])
         struct = StructureCodec().load(path)          # must not raise
         assert len(struct.elements) == 2
         assert dict(struct.regions) == {"frozen_atoms": [0]}, (
@@ -1642,7 +1656,7 @@ class TestARefusedCellIsA400:
     """A cell the gate REFUSES is the user's to fix, so the door has to say so.
 
     ``validate_periodicity`` raises ``ValueError`` for a state that cannot be
-    represented at all -- here a left-handed cell (det < 0).
+    represented at all -- here a box with no volume.
     ``_shared.checked_periodicity`` raises ``PeriodicityRefused`` and ONE
     handler in ``web/app.py`` answers it, the way the 413 handler beside it
     works.  Each test asserts the gate's OWN
@@ -1650,9 +1664,9 @@ class TestARefusedCellIsA400:
     this test while the bug survived.
     """
 
-    #: det = -64.  Refused by ``_require_right_handed`` before anything else in
-    #: the gate runs, so no test here depends on containment or atom count.
-    LEFT_HANDED = [[-4.0, 0.0, 0.0], [0.0, 4.0, 0.0], [0.0, 0.0, 4.0]]
+    #: c has no length: no volume, refused by the one checker whatever the
+    #: atoms, so no test here depends on containment or atom count.
+    FLAT = [[4.0, 0.0, 0.0], [0.0, 4.0, 0.0], [0.0, 0.0, 0.0]]
     XYZ = "1\nrefused-cell fixture\nH 0.000 0.000 0.000\n"
 
     @pytest.fixture
@@ -1670,27 +1684,27 @@ class TestARefusedCellIsA400:
         # PROSE, because a refusal raises and only its sentence reaches the
         # wire -- there is no `where` on an error body. Matched on the term the
         # message is built around; if that has to change, this changes with it.
-        assert "left-handed" in (body.get("error") or ""), (
+        assert "flat" in (body.get("error") or ""), (
             f"{door}: answered 400, but not with the gate's reason: "
             f"{body.get('error')!r}")
 
 
     def test_the_preflight_door_refuses(self, client):
-        """The preflight door answers a left-handed cell with 400 and the GATE's own
-        sentence.
+        """The preflight door answers a box with no volume with 400 and the
+        GATE's own sentence.
 
         Catches the refusal escaping as an unhandled exception: Flask answers 500
         with HTML, the browser's `r.json()` throws, and the one line that says what
-        to do ("swap two lattice vectors") never reaches the user. Asserting the
+        to do ("give that row a real length") never reaches the user. Asserting the
         gate's own word rather than just the status matters -- a 400 from some
         earlier check would otherwise pass while the bug survived.
 
-        Contract: `model/structure-periodicity.md` § 6.1 (right-handedness) +
+        Contract: `model/structure-periodicity.md` § 6.1a (`cell.no_volume`) +
         § 8.1 (the seven doors that run the gate on the way in).
         """
         self._assert_refused(client.post("/api/build/preflight", json={
             # THE BOX IS PART OF THE STRUCTURE.
-            "structure": _env_per(self.XYZ, {"cell": self.LEFT_HANDED}), "engine": "siesta",
+            "structure": _env_per(self.XYZ, {"cell": self.FLAT}), "engine": "siesta",
             "calculation": "optimization",
             "params": {}}), "/api/build/preflight")
 
@@ -1698,7 +1712,7 @@ class TestARefusedCellIsA400:
         """The export door reads the cell off the ENVELOPE and runs the same
         wrapper (``checked_periodicity``)."""
         s = Structure(elements=["H"], positions=np.zeros((1, 3)))
-        s.cell = self.LEFT_HANDED
+        s.cell = self.FLAT
         s.__post_init__()
         self._assert_refused(client.post("/api/structure/export", json={
             "structure": s.to_dict(), "name": "refused"}),
@@ -1714,33 +1728,67 @@ class TestTheCellPageCanRepairWhatItRefuses:
     refused with the very sentence that asks the user to perform it.
     """
 
-    def _mirrored(self):
+    def _flat(self):
         import numpy as np
         from molbuilder.structure import Structure
         s = Structure(elements=["H", "H"],
                       positions=np.array([[0., 0., 0.], [0., 0., 1.]]))
-        s.cell = np.array([[10., 0, 0], [0, 0, 10.], [0, 10., 0]])
+        s.cell = np.array([[10., 0, 0], [0, 10., 0], [0, 0, 0.]])
         return s
 
-    def test_setting_a_good_cell_over_a_mirrored_one_is_ACCEPTED(self):
-        """The fix the refusal asks for -- 'swap any two of the three
-        rows' -- is accepted."""
+    def test_setting_a_good_cell_over_a_flat_one_is_ACCEPTED(self):
+        """The fix the refusal asks for -- 'give that row a real length' --
+        is accepted."""
         import numpy as np
         from molbuilder.periodicity_gate import apply_edit
-        out, _receipts = apply_edit(self._mirrored(), "cell",
+        out, _receipts = apply_edit(self._flat(), "cell",
                                     [[10., 0, 0], [0, 10., 0], [0, 0, 10.]])
-        assert float(np.linalg.det(np.asarray(out.cell, float))) > 0
+        assert abs(float(np.linalg.det(np.asarray(out.cell, float)))) > 0
 
-    def test_clearing_a_mirrored_cell_is_ACCEPTED(self):
+    def test_clearing_a_flat_cell_is_ACCEPTED(self):
         from molbuilder.periodicity_gate import apply_edit
-        out, _receipts = apply_edit(self._mirrored(), "cell", None)
+        out, _receipts = apply_edit(self._flat(), "cell", None)
         assert out.cell is None
 
-    def test_an_edit_that_LEAVES_the_box_mirrored_is_still_refused(self):
+    def test_an_edit_that_LEAVES_the_box_flat_is_still_refused(self):
         """The result is what is gated, so a repair that does not repair
         must still be refused -- otherwise this fix would open a hole."""
         import pytest as _pytest
         from molbuilder.periodicity_gate import apply_edit
-        with _pytest.raises(ValueError, match="mirrored"):
-            apply_edit(self._mirrored(), "cell",
-                       [[10., 0, 0], [0, 0, 10.], [0, 20., 0]])
+        with _pytest.raises(ValueError, match="flat"):
+            apply_edit(self._flat(), "cell",
+                       [[10., 0, 0], [0, 20., 0], [0, 0, 0.]])
+
+
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("vacuum", [-1.0, 0.0, 0.0]),
+    ("vacuum", [float("inf"), 3.0, 3.0]),
+    ("axis_kind", ["bogus", "isolated", "isolated"]),
+    ("cell", "not a matrix"),
+    ("box_corner", [1.0, "x", 2.0]),
+    ("box_corner", [1.0, True, 2.0]),
+], ids=["vacuum", "vacuum-infinite", "axis_kind", "cell", "box_corner",
+        "box_corner-a-truth-value"])
+def test_a_bad_value_is_refused_in_one_sentence_whichever_op_carries_it(
+        field, bad):
+    """`r2-8` C-6: the Cell page's ``block`` and the single-field op read each
+    field through one reader, so a bad value is refused in the same words
+    whichever op carried it; each number is read as every door reads one
+    (`units.finite_number`), so an infinity or a truth value is no number
+    here -- no engine takes an infinite box.  THE SILENT FAILURE: a rule
+    changed for one op still enforced by the other -- the two refusals of a
+    bad origin already differed, "or null for Automatic" in one only -- and
+    ``--vacuum inf`` describing a calculation in an infinite box, said
+    nowhere."""
+    s = _mol()
+    s.cell = np.eye(3) * 20.0
+    s.__post_init__()
+    block = {"cell": (np.eye(3) * 20.0).tolist(), "box_corner": None,
+             "axis_kind": ["isolated"] * 3, "vacuum": None, field: bad}
+    with pytest.raises(ValueError) as by_block:
+        apply_edit(s, "block", block)
+    with pytest.raises(ValueError) as by_field:
+        apply_edit(s, field, bad)
+    assert str(by_block.value) == str(by_field.value)

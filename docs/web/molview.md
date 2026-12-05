@@ -1051,7 +1051,7 @@ words the server sends beside the structure (`orderSaid`, § 6.2). The Molbuilde
 as a notice of that load — `structure.restored`, info, naming the order in its words — that it
 restored it: true of the load, and the editor then holds the user order.)*
 
-Some answers come back with **notices**: `{severity, message, where, about}`, in plain language,
+Some answers come back with **notices**: `{severity, message, where, stage?, about}`, in plain language,
 about the structure the answer describes. They are not errors — an error fails
 the request. A notice is the server saying "this worked, and here is something
 you should know about the result".

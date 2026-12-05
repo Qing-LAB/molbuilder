@@ -162,16 +162,14 @@ def test_a_gas_phase_script_hears_no_advice_about_a_box_it_does_not_use():
     -- its vacuum, its images -- is for an engine that computes in a cell.
     Water in a tight box draws SIESTA's finding about its images; the PySCF
     script, a molecule in free space, hears none of it, the same structure
-    through the same live check (the M11 review's PO-C13).  What binds every
-    engine it still hears: an impossible box is refused on every engine (§ 8.2;
-    `test_periodicity_gate.py`), and an atom an assigned origin leaves outside
-    is forecast as it is to SIESTA -- the hand-off places PySCF's atoms in the
-    box too, and refuses that one at prep
-    (`test_engine_offset_reaches_every_deck.py`; the K8 review found the
-    forecast dropped with the advice).
+    through the same live check (the M11 review's PO-C13), an atom an
+    assigned origin leaves outside among it -- nothing refuses it now (the
+    user, 2026-12-04: "they're all advisory").  What binds every engine it
+    still hears: a box nothing can be placed in is refused on every engine
+    (§ 8.2; `test_periodicity_gate.py`).
 
-    MUTATIONS THIS MUST FAIL AGAINST: the gate giving every engine the box's
-    advice; a free-space engine hearing only the box's errors."""
+    MUTATION THIS MUST FAIL AGAINST: the gate giving every engine the box's
+    advice."""
     from molbuilder.web.app import create_app
 
     client = create_app(config={}).test_client()
@@ -181,16 +179,16 @@ def test_a_gas_phase_script_hears_no_advice_about_a_box_it_does_not_use():
     from support.road import water_with_an_assigned_origin
     _typed, outside = water_with_an_assigned_origin([-0.5, -1.0, -1.0])
     # A tight box (the geometry's measure of the images), a typed box beside
-    # a vacuum it makes inert (the one checker's note) -- advice, SIESTA's
-    # alone -- and an assigned origin that leaves an atom outside, the
-    # forecast every engine hears.
+    # a vacuum it makes inert (the one checker's note) and an assigned origin
+    # that leaves an atom outside -- advice about a calculation in the box,
+    # SIESTA's alone (`model/structure-periodicity.md` § 2.1).
     for water, advice, heard in (
             (Structure(**atoms, vacuum=(1.0, 1.0, 1.0)),
              "cell.image_distance", set()),
             (Structure(**atoms, cell=np.eye(3) * 10.0,
                        axis_kind=("isolated",) * 3, vacuum=(3.0, 3.0, 3.0)),
              "cell.vacuum_ignored", set()),
-            (outside, "cell.atoms_outside", {"cell.atoms_outside"})):
+            (outside, "cell.atoms_outside", set())):
         said = {}
         for engine in ("siesta", "pyscf"):
             r = client.post("/api/build/preflight",

@@ -303,8 +303,9 @@ def test_continue_reenters_from_the_geometry_reached(continued):
 @makes_a_real_run("module", "molbuilder-pySCF")
 def proceeded(tmp_path_factory):
     """H2's vibration from 0.95 Å, its relaxation one step allowed under
-    ``proceed`` (:func:`_run`)."""
+    ``proceed``, with point-group symmetry on (:func:`_run`)."""
     return _run(tmp_path_factory, "proceeded", calculation="vibration",
+                template={"symmetry": True},
                 overrides={"geom_max_steps": 1,
                            "on_nonconvergence": "proceed"})
 
@@ -342,6 +343,23 @@ def test_proceed_keeps_the_geometry_and_the_result_says_so(proceeded):
     chk = run.on_label(".chk")
     os.utime(chk)
     assert written_as_ended(run.folder, run.label, [chk.name]) == {}
+
+
+def test_symmetry_is_back_on_for_the_hessian_after_the_relaxation(proceeded):
+    """`engines/vibration.md` § 4.2 (the user, 2026-12-04: "Relax without,
+    Hessian with"): a vibration that relaxes in its script with symmetry on
+    finishes, and the run's own record of what PySCF held at the
+    equilibrium SCF -- the third column, read off the live ``mol`` -- says
+    the point group was on there, after a relaxation run without it.  THE
+    SILENT FAILURE: the Hessian taken on the relaxation's symmetry-free
+    copy, the person's setting dropped without a word."""
+    from molbuilder.deck_record import read_parameters_fence
+
+    _run_, state, said = proceeded
+    assert state == "finished", said[-3000:]
+    rows = {r["item"]: r for r in read_parameters_fence(said)}
+    assert rows["symmetry"]["asked"] is True, rows.get("symmetry")
+    assert rows["symmetry"]["used"] is True, rows.get("symmetry")
 
 
 @makes_a_real_run("module", "molbuilder-pySCF", GPU)

@@ -473,11 +473,9 @@ def junction(tmp_path_factory):
         set_by_the_person(from_pair.bundle,
                           {"spin_treatment": "restricted"})
 
-        # A PAIR WHOSE ASSIGNED ORIGIN PUTS ATOMS OUTSIDE ITS CELL ALONG Z
-        # -- one geometry, which the Molbuilder tab opens and saves -- cited
-        # and described: its prep is refused, naming the way out; the
-        # origin set back to Automatic and the pair saved, the same folder's
-        # next prep composes it (`engines/transport.md` § 4, decided 1).
+        # A PAIR WHOSE ASSIGNED ORIGIN PUTS ATOMS OUTSIDE ITS CELL ALONG Z,
+        # cited and described: its prep writes every rung as set and says
+        # which atoms are outside (`engines/transport.md` § 4).
         codec = StructureCodec()
         relaxed = codec.load(tree / pair)
         outside_pair = tree / "P" / "structure" / "outside.xyz"
@@ -490,10 +488,6 @@ def junction(tmp_path_factory):
             bias="0.0", execution={"mpi_np": 1, "omp_threads": 1}))
         set_by_the_person(outside.bundle, {"spin_treatment": "restricted"})
         typed(outside, "prep outside its cell", "prep", "task",
-              *seed_and_leads(outside), "--target", "this")
-        codec.write(relaxed.replace(engine_offset=None, offset_by=None),
-                    outside_pair)
-        typed(outside, "prep with its origin set back", "prep", "task",
               *seed_and_leads(outside), "--target", "this")
         run.outside = outside
         taken(from_pair, "prep seed and leads", "prep", "task",
@@ -975,23 +969,18 @@ def test_a_run_that_relaxed_no_geometry_is_not_cited(junction):
         classify_citation(seed)
 
 
-def test_a_junction_refused_outside_its_cell_is_prepared_once_its_origin_is_set_back(
-        junction):
-    """`engines/transport.md` § 4 *(decided with the user, 2026-10-31)*: a
-    cited pair whose assigned origin leaves atoms outside the cell along z
-    is refused at prep, the refusal naming the way out -- the origin moved
-    or set back to Automatic, the pair saved -- and the same folder's next
-    prep composes the junction from it again: a transport description names
-    no structure of its own (§ 3.1).  The refusal told the person to cite
-    the pair again, which the folder already does, and citing into it is
-    refused (one calculation per folder)."""
-    refused = junction.outside.said["prep outside its cell"]
-    assert refused.exit_code != 0, refused.output
-    assert "outside its cell along z" in refused.output, refused.output
-    assert "the next prep composes the junction from it again" \
-        in refused.output, refused.output
-    again = junction.outside.said["prep with its origin set back"]
-    assert again.exit_code == 0, again.output
+def test_a_junction_outside_its_cell_is_prepared_and_said(junction):
+    """`engines/transport.md` § 4 (the user, 2026-12-04: "make sure that the
+    current validation, check-in, etc., they're all advisory"): a cited pair
+    whose assigned origin leaves atoms outside the cell along z is prepared
+    as set, prep naming the atoms outside and TranSIESTA's own stop.  THE
+    SILENT FAILURE: a prep refused for a box the person set."""
+    said = junction.outside.said["prep outside its cell"]
+    assert said.exit_code == 0, said.output
+    lines = [ln for ln in said.output.splitlines()
+             if "[cell.atoms_outside]" in ln]
+    assert lines and "TranSIESTA stops when a lead atom" in lines[0], \
+        said.output
 
 
 def test_the_rename_is_the_calculations_own_copy_and_the_cited_run_untouched(

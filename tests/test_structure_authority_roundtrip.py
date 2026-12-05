@@ -227,6 +227,77 @@ def test_save_endpoint_gates_a_corrupted_blob_without_inventing_an_origin(
                        [7.5, 6.5, 6.5])
 
 
+@pytest.mark.parametrize("title", ["water\ncopy", "water\u2028copy",
+                                   "water\r\ncopy"],
+                         ids=["a newline", "Unicode's line separator",
+                              "a carriage return and newline"])
+def test_a_title_with_a_line_break_saves_on_one_line(title,
+                                                     isolated_projects_root):
+    """`model/structure.md` § 2.2c (the user, 2026-12-04: "Fold to a space,
+    say so"): a title holding a line break is written on one line -- the
+    saved pair reads back whole, its title "water copy" -- and the save says
+    so.  THE FAILURE: on 2.96.0 the save of each of these answered 400, the
+    line break splitting the file's comment line from its title."""
+    import numpy as np
+    from molbuilder.structure import Structure
+    from molbuilder.workingcopy_structure import StructureCodec
+    from molbuilder.web.app import create_app
+    sdir = isolated_projects_root / "P" / "structure"
+    sdir.mkdir(parents=True)
+    s = Structure(elements=["O", "H", "H"],
+                  positions=np.array([[0.0, 0.0, 0.0], [0.96, 0.0, 0.0],
+                                      [-0.24, 0.93, 0.0]]), title=title)
+    r = create_app(config={}).test_client().post(
+        "/api/structure/save",
+        json={"path": str(sdir / "w.xyz"), "structure": s.to_dict()})
+    assert r.status_code == 200, r.get_json()
+    said = [n["message"] for n in r.get_json()["notices"]
+            if n["where"] == "structure.title_folded"]
+    assert said == ["the title's line break became a space: it is written "
+                    "as 'water copy'"], r.get_json()["notices"]
+    back = StructureCodec().load(sdir / "w.xyz")
+    assert (back.n_atoms, back.title) == (3, "water copy")
+
+
+@pytest.mark.parametrize("calculation", ["optimization", "vibration"])
+def test_a_title_any_words_reads_unchanged_in_the_pyscf_scripts_header(
+        prepared, calculation):
+    """`model/structure.md` § 2.2c: both PySCF scripts write the title inside
+    their opening docstring, through one door (`pyscf.input.docstring_words`),
+    so a title holding three quote marks or a backslash escape neither closes
+    nor breaks it -- the script parses, and its docstring says the title as
+    given.  THE FAILURE: on 2.96.0 such a title closed the docstring and prep
+    refused, "the generated script does not parse".  A line break is the save
+    test's, above.  The script is read through its parser."""
+    import ast
+    import numpy as np
+    from molbuilder.structure import Structure
+    title = 'my """best""" water \\N{x} again'
+    s = Structure(elements=["O", "H", "H"],
+                  positions=np.array([[0.0, 0.0, 0.0], [0.96, 0.0, 0.0],
+                                      [-0.24, 0.93, 0.0]]), title=title)
+    _d, _s, deck = prepared(s, "pyscf", calculation=calculation,
+                            template=(dict(already_relaxed=True)
+                                      if calculation == "vibration" else None))
+    doc = ast.get_docstring(ast.parse(deck), clean=False)
+    (line,) = [ln for ln in doc.splitlines() if ln.startswith("System")]
+    assert line.split(":", 1)[1].strip() == title, line
+
+
+def test_a_pdb_title_with_a_line_break_reads_back_on_one_line():
+    """`model/structure.md` § 2.2c: the PDB's TITLE records carry the title
+    on one line.  THE SILENT FAILURE: 2.96.0 wrote ``TITLE     water`` and a
+    bare ``copy`` line, and the title read back as "water"."""
+    import numpy as np
+    from molbuilder.structure import Structure
+    s = Structure(elements=["O", "H", "H"],
+                  positions=np.array([[0.0, 0.0, 0.0], [0.96, 0.0, 0.0],
+                                      [-0.24, 0.93, 0.0]]),
+                  title="water\ncopy")
+    back = Structure.from_pdb(s.to_pdb())
+    assert (back.n_atoms, back.title) == (3, "water copy")
+
+
 class TestAnAppendKeepsTheCanvasFacts:
     """`model/structure.md` § 2.2b.  What an edit does to the record a real run
     left on its structure: `test_an_edit_on_a_recorded_structure_e2e.py`."""

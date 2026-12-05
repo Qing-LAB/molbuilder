@@ -58,7 +58,7 @@ export function init(viewer) {
      * rounding is part of what gets stored.  At the 6th decimal it is off by
      * at most 5e-7 Å, half the hand-off's own tolerance (1e-6 Å,
      * `cell.PLACED_TOL_ANG`), so a re-sent lattice, vacuum or origin cannot
-     * carry an atom past a face by what the deck refuses.  Three decimals is
+     * carry an atom past a face.  Three decimals is
      * wrong when an atom bounds the structure: it put one 1.6e-5 Å past the
      * face on 2026-09-25 (model/structure-periodicity.md § 6.0). */
     function round(n) { return Math.round(Number(n) * 1e6) / 1e6; }
@@ -172,48 +172,9 @@ export function init(viewer) {
         return w.measurement.getState().picks;
     }
 
-    /* THE REFUSAL THIS GESTURE WILL ACTUALLY HIT, said before the request.
-     *
-     * The gate refuses a left-handed cell outright (det <= 0, HTTP 400).  Typing
-     * nine numbers rarely produces one by accident; picking three atom pairs
-     * will produce one about half the time, so this stops being rare the moment
-     * the gesture ships.
-     *
-     * ADVISORY, AND THE GATE STILL DECIDES.  This predicts the refusal rather
-     * than replacing it -- there is no second rule here, only the same sign
-     * read early.  Silent near zero: that is the NO-VOLUME finding, which
-     * `cell.py` reports instead and deliberately does not also call
-     * "left-handed", because giving one cause two names is what it avoids by
-     * checking volume first. */
-    //: Å³.  Below this the box has no VOLUME, which `cell.py` reports as its own
-    //  finding -- so the handedness note stays quiet rather than giving one
-    //  cause two names.
-    var DET_QUIET = 1e-6;
     //: Å.  A row with no direction has no length to scale: rescaling (0,0,0) is
-    //  a division by zero dressed as an edit.  Separate from DET_QUIET above
-    //  because a determinant and a length are not the same quantity, and one
-    //  constant standing for both is a coincidence waiting to be edited.
+    //  a division by zero dressed as an edit.
     var LENGTH_QUIET = 1e-9;
-    function refreshHandedness() {
-        var note = $("pv-cell-hand");
-        if (!note) return;
-        var m = stagedCell();
-        var det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
-                - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
-                + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
-        if (det < -DET_QUIET) {
-            note.textContent =
-                // The server prints `det:.6g`; 3 dp would render a small
-                // negative determinant as "-0", which reads as a typo.
-                "These three vectors are left-handed (det = "
-                + Number(det.toPrecision(6))
-                + "), and the server will refuse them. Swap any two rows, or "
-                + "pick one axis's two atoms in the other order.";
-            note.hidden = false;
-        } else {
-            note.hidden = true;
-        }
-    }
 
     function fillCellAxisOptions() {
         var sel = $("pv-cell-axis");
@@ -497,7 +458,6 @@ export function init(viewer) {
             tag("pv-cell-tag", !explicitCell);
             labelCellAxes();
             syncLengthBox();
-            refreshHandedness();
         }
         refreshPickButtons();
         renderSpan();
@@ -536,8 +496,8 @@ export function init(viewer) {
      *
      *   the cell block  the edit happened
      *   a THROW         the server refused it, and the reason it threw IS the
-     *                   server's own sentence -- "swap two lattice vectors or
-     *                   negate one" -- which is what the user needs to read
+     *                   server's own sentence -- "Give that row a real
+     *                   length." -- which is what the user needs to read
      *   null            there was nothing to do; nothing to say either
      *
      * The notices are NOT in the answer: they are delivered inside the door and
@@ -652,11 +612,11 @@ export function init(viewer) {
                 if (el) el.value = "";
             });
         });
-        // Editing any of the nine restates the lengths and re-checks the sign,
-        // so the note tracks what is staged rather than what was last committed.
+        // Editing any of the nine restates the lengths and the span, so they
+        // track what is staged rather than what was last committed.
         cellInputs.forEach(function (inp) {
             inp.addEventListener("input", function () {
-                labelCellAxes(); syncLengthBox(); refreshHandedness();
+                labelCellAxes(); syncLengthBox();
                 renderSpan();   /* the span is measured ALONG this row */
             });
         });
@@ -673,7 +633,7 @@ export function init(viewer) {
             setStagedRow(chosenAxis(), [pos[1][0] - pos[0][0],
                                         pos[1][1] - pos[0][1],
                                         pos[1][2] - pos[0][2]]);
-            labelCellAxes(); syncLengthBox(); refreshHandedness();
+            labelCellAxes(); syncLengthBox();
             renderSpan();       /* the direction moved, so the span did too */
         });
 
@@ -704,7 +664,7 @@ export function init(viewer) {
                 var k = want / have;
                 setStagedRow(r, [row[0] * k, row[1] * k, row[2] * k]);
             }
-            labelCellAxes(); syncLengthBox(); refreshHandedness(); renderSpan();
+            labelCellAxes(); syncLengthBox(); renderSpan();
         });
 
         var setLen = $("pv-cell-set-len");
@@ -720,7 +680,7 @@ export function init(viewer) {
             if (have < LENGTH_QUIET) return;
             var k = want / have;
             setStagedRow(r, [row[0] * k, row[1] * k, row[2] * k]);
-            labelCellAxes(); refreshHandedness();
+            labelCellAxes();
         });
 
         var orgFromSel = $("pv-org-from-selection");
@@ -744,8 +704,8 @@ export function init(viewer) {
 
         /* The nine inputs have NO commit of their own.  They are
          * read by `applyCell` through `stagedCell()` -- the same reader the
-         * length box and the handedness note already use -- so what the note
-         * describes and what Apply sends cannot differ. */
+         * length box already uses -- so what the box describes and what
+         * Apply sends cannot differ. */
     }
 
     function start() {

@@ -385,8 +385,21 @@ def _vib_relax_block(cfg, names) -> List[str]:
         out.append(emit_title_by_verdict("_geometric_converged",
                                          indent="    "))
         out.append(emit_save_call("mol", PYSCF_OPTIMIZED, names, indent="    "))
+    out += ["    COORDS_EQ_ANG = mol.atom_coords(unit='Angstrom')"]
+    if bool(getattr(cfg, "symmetry", False)):
+        # SYMMETRY BACK ON at the geometry reached (`engines/vibration.md`
+        # § 4.2; the user, 2026-12-04: "Relax without, Hessian with"): the
+        # relaxation ran on a copy without it (`_build_mf_at`), as every
+        # displaced point does, and the equilibrium SCF on the CPU runs in
+        # the group PySCF finds here -- its detection moves no atom -- as does the
+        # Hessian where it is taken from that SCF (§ 4.4 says where not).
+        out += [
+            "    # Point-group symmetry back on for the equilibrium SCF, in the",
+            "    # group PySCF finds at the relaxed geometry.",
+            "    mol.symmetry = True",
+            "    mol.build(dump_input=False)",
+        ]
     out += [
-        "    COORDS_EQ_ANG = mol.atom_coords(unit='Angstrom')",
         "    state['phase_relaxation'] = PHASE_COMPLETE",
         "    _mb_write_spectra_payload(state, JSON_PATH)",
         "# A structure stated relaxed is not relaxed here: its gradient is",

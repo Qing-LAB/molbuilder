@@ -130,6 +130,26 @@ class TestTheFailuresAreToldApart:
         assert verdict.z_room == pytest.approx(d, abs=0.01)
         assert np.allclose(verdict.seam_step, (0.0, 0.0), atol=1e-6)
 
+    @pytest.mark.parametrize("plane, orthogonal", _SURFACES)
+    def test_c_pointing_down_is_the_same_boundary(self, plane, orthogonal):
+        """+c and -c are one lattice, so the boundary's verdict and its room
+        do not depend on which way ``c`` points -- a cell picked on the Cell
+        page top atom first states ``c`` down, a mirrored cell said and never
+        refused (`model/structure-periodicity.md` § 6.1a).  THE SILENT
+        FAILURE: measured as if ``c`` pointed up, such a junction was told
+        its leads' end layers collide, -25.9 Å of room."""
+        from molbuilder.cell import transport_room
+        pos, cell = _padded(plane, orthogonal, STACKING_PERIOD[plane] * 2)
+        down = cell.copy()
+        down[2] = -down[2]
+        up_v, down_v = classify_seam(pos, cell), classify_seam(pos, down)
+        assert (down_v.verdict, round(down_v.z_room, 6)) == (
+            up_v.verdict, round(up_v.z_room, 6)) == ("continues",
+                                                     round(up_v.z_room, 6))
+        leads = [list(range(len(pos)))]
+        assert transport_room(pos, down, leads) == transport_room(
+            pos, cell, leads)
+
     def test_the_message_names_which_condition_failed(self):
         """§ 4.1: name which condition failed -- layer count or placement.
 

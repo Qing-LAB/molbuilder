@@ -161,33 +161,54 @@ class TestWhatIsChecked:
         found = _by_id(_mol(vacuum=(5.0, 5.0, 0.0)), "cell.no_volume")
         assert found is not None and found.severity == "error"
 
-    def test_a_cell_shorter_than_the_structure_is_an_error(self):
+    def test_a_cell_shorter_than_the_structure_is_said_never_refused(self):
+        """SIESTA computes it, the molecule meeting its own image; nothing
+        stops the person's box (`model/structure-periodicity.md` § 6.0,
+        check 1; the user, 2026-12-04: "they're all advisory").  The
+        silent failure: a box the engine runs, refused by molbuilder."""
         found = _by_id(_mol(cell=np.eye(3) * 1.0, axis_kind=ISOLATED),
                        "cell.unfittable")
-        assert found is not None and found.severity == "error"
+        assert found is not None and found.severity == "warn"
 
-    def test_a_left_handed_cell_is_an_error(self):
+    def test_a_left_handed_cell_is_said_never_refused(self):
+        """SIESTA takes the volume's absolute value (`volcel.f`) and runs a
+        mirrored cell (§ 6.1a table B)."""
         found = _by_id(_mol(cell=np.diag([20.0, 20.0, -20.0]),
                             axis_kind=ISOLATED),
                        "cell.left_handed")
-        assert found is not None and found.severity == "error"
+        assert found is not None and found.severity == "warn"
 
     def test_atoms_outside_an_assigned_origin_is_a_warning(self):
         """An origin the person assigned that leaves the atoms outside is
         WARNED -- the edit stands -- and the clearances say which side sticks
         out.  Under the rule it cannot happen: the rule centres atoms that fit.
 
-        Contract: `model/structure-periodicity.md` § 6.0, check 1 (and check 3:
-        the deck is refused until they are inside)."""
+        Contract: `model/structure-periodicity.md` § 6.0, check 1."""
         s = _mol(cell=np.eye(3) * 20, axis_kind=ISOLATED,
                  engine_offset=np.array([-50.0, -50.0, -50.0]))   # corner at 50 Å
         found = _by_id(s, "cell.atoms_outside")
         assert found is not None and found.severity == "warn"
+        assert "TranSIESTA" not in found.message, (
+            "an isolated molecule told of TranSIESTA's stop on a transport "
+            "axis it does not have")
         rc = cellmod.resolve(s)
         assert rc.clearances[0][0] < 0, rc.clearances
         assert _by_id(_mol(cell=np.eye(3) * 20, axis_kind=ISOLATED),
                       "cell.atoms_outside") is None, (
             "the rule left atoms that fit outside the box")
+
+    def test_atoms_outside_are_said_beside_an_axis_too_short(self):
+        """§ 6.0, check 1: with an assigned origin the question is where the
+        atoms are, so atoms the origin leaves outside along one axis are
+        named even where another axis is too short for any placement -- each
+        axis said once, by the one note that covers it.  THE SILENT FAILURE:
+        the too-short note alone, the atoms outside along a never named."""
+        s = _mol(cell=np.diag([20.0, 0.3, 20.0]), axis_kind=ISOLATED,
+                 engine_offset=np.array([-50.0, 0.0, -10.0]))
+        assert "along b" in _by_id(s, "cell.unfittable").message
+        found = _by_id(s, "cell.atoms_outside")
+        assert found is not None and "a (isolated)" in found.message \
+            and "b (" not in found.message, found
 
     def test_an_empty_structure_has_nothing_to_say(self):
         assert _wheres(Structure(elements=[], positions=np.zeros((0, 3)))) == []
@@ -222,11 +243,13 @@ class TestOneFindingPerCause:
         assert "cell.atoms_outside" not in got
         assert "cell.unfittable" in got
 
-    def test_a_left_handed_cell_reports_nothing_else(self):
-        """In a mirrored frame the fractional coordinates run backwards, so
-        containment and clearances describe a box nobody has."""
-        got = _wheres(_mol(cell=np.diag([20.0, 20.0, -20.0]), axis_kind=ISOLATED))
-        assert got == ["cell.left_handed"], got
+    def test_a_left_handed_cell_is_measured_as_any_other(self):
+        """A mirrored box has a volume and a projection like any other, so
+        what else is true of it is said too -- here a cell shorter than the
+        molecule along ``a`` (§ 6.1a table B).  The silent failure: a second
+        fact about a mirrored box never said."""
+        got = _wheres(_mol(cell=np.diag([0.5, 20.0, -20.0]), axis_kind=ISOLATED))
+        assert got == ["cell.left_handed", "cell.unfittable"], got
 
     def test_an_unresolvable_box_reports_nothing_else(self):
         got = _wheres(_mol(axis_kind=("periodic", "isolated", "isolated")))
@@ -598,19 +621,18 @@ def test_the_atoms_move_rigidly_so_a_device_is_never_cut():
 
 @pytest.mark.parametrize("miss, outside", [(1.6e-5, True), (0.0, False)],
                          ids=["past-the-face", "on-the-face"])
-def test_the_cell_page_and_the_deck_give_one_containment_answer(miss, outside):
+def test_an_atom_past_a_face_is_named_to_a_distance(miss, outside):
     """An origin assigned so the lowest atom sits `miss` Å below the c face:
-    the Cell page names it (`cell.atoms_outside`) exactly when the deck refuses
-    it -- one tolerance, a distance (`cell.PLACED_TOL_ANG`) -- and an atom ON
-    the face passes both.
+    the box names it (`cell.atoms_outside`) when it is past the face by a
+    DISTANCE (`cell.PLACED_TOL_ANG`), and not when it is on the face.  That
+    the deck is written either way is pinned through prep
+    (`test_engine_offset_reaches_every_deck.py`).
 
-    Catches the edit and the hand-off disagreeing: with a FRACTIONAL tolerance
-    the Cell page stayed silent about the 2026-09-25 miss, 1.6e-5 Å, while the
-    deck (and TranSIESTA) refused it.
+    Catches a fractional tolerance: it stayed silent about the 2026-09-25
+    miss, 1.6e-5 Å, which TranSIESTA stopped on.
 
-    Contract: `model/structure-periodicity.md` § 6.0, checks 1 and 3 ("named
-    on the Cell page … and the deck is refused"); § 6.1a table B
-    (`cell.atoms_outside` names the atoms; `deck.atoms_outside` refuses)."""
+    Contract: `model/structure-periodicity.md` § 6.0, check 1; § 6.1a table
+    B."""
     s = _junction_like()
     frame = cellmod.to_engine(s)
     lo = int(np.argmin(frame.positions[:, 2]))
@@ -618,21 +640,14 @@ def test_the_cell_page_and_the_deck_give_one_containment_answer(miss, outside):
     off[2] -= frame.positions[lo, 2] + miss
     assigned = s.replace(engine_offset=off)
     found = _by_id(assigned, "cell.atoms_outside")
-    try:
-        cellmod.require_placed(cellmod.to_engine(assigned), assigned)
-        refused = None
-    except ValueError as exc:
-        refused = str(exc)
-    assert (found is not None, refused is not None) == (outside, outside), (
-        f"Cell page named={found is not None}, deck refused={refused}")
+    assert (found is not None) == outside, found
     if outside:
-        # The SAME atom, named by both by its index (`model/overview.md`
-        # § 2) -- under the deck's own id (D11, D12).
+        # The atom named by its index (`model/overview.md` § 2).
         import re
         where = re.compile(rf"c \(transport\): atom index {lo}(?!\d)")
         assert where.search(found.message), found.message
-        assert where.search(refused) and "[deck.atoms_outside]" in refused, \
-            refused
+        # Along a transport axis TranSIESTA's own stop is said with it.
+        assert "TranSIESTA stops when a lead atom" in found.message, found
 
 
 def test_where_the_atoms_go_does_not_depend_on_the_axis_kind():

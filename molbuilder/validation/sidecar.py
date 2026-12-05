@@ -63,12 +63,12 @@ def check_electrode_labels_are_frozen(struct: Structure) -> List[Issue]:
     their label. The leads must come through the relaxation untouched, or the
     self-energies attach to a geometry that is not the bulk they claim to be.
 
-    **There is already a gate for that, and it is not this one.**
-    `transport.wizard.extract_electrode_model` refuses a lead whose atoms are
-    not frozen, and refuses one that moved when the caller hands it the
-    geometry the relaxation started from. Those refusals are correct and they
-    are also **too late**: they run when transport composes, which is after the
-    relaxation has been paid for. Label the leads, forget to freeze them, and
+    **There is already a check for that, and it is not this one.**
+    `transport.wizard.extract_electrode_model` asks it of a lead whose atoms
+    are not frozen, or that moved from the geometry the relaxation started
+    from. These checks warn. They never stop a run. And they come **too
+    late**: they run when transport composes, which is after the relaxation
+    has been paid for. Label the leads, forget to freeze them, and
     nothing objects until a metal junction's relaxation has already run and
     must be thrown away.
 
@@ -161,9 +161,10 @@ def check_junction_boundary(struct: Structure, cell=None, *,
             f"across the cell's edge along z is right -- cannot be "
             f"measured.",
             where="cell.transport_vacuum")]
-    import numpy as np
-    c_now = float(np.asarray(box, dtype=float).reshape(3, 3)[
-        TRANSPORT_AXIS, TRANSPORT_AXIS])
+    # THE CELL'S LENGTH ALONG z, whichever way c points: the one rule's
+    # (`cell.c_up`, +c and -c one lattice).
+    from ..cell import c_up
+    c_now = float(c_up(box)[TRANSPORT_AXIS])
     # WHERE THE ROOM IS, and THE WAY OUT both findings name: on a junction,
     # between its two leads, closed on the Cell page; on a lead's own stage,
     # between the lead and its own repeat, whose cell molbuilder builds from

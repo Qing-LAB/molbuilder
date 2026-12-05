@@ -431,8 +431,8 @@ class StructureCodec:
             # passes no list, and its restore is a guard.
             said_out.append(read_notice(RESTORED, restored_said))
         # READING DOES NOT JUDGE (structure-periodicity.md § 8.2, decided
-        # 2026-08-03).  A file whose sidecar holds an unusable box -- a
-        # left-handed cell, or one too small for any origin -- OPENS, and what
+        # 2026-08-03).  A file whose sidecar holds an unusable box -- a box
+        # with no volume, a periodic axis with no lattice -- OPENS, and what
         # is wrong with it is reported by whoever hands the structure on.
         #
         # Raising here would make such a file unopenable and therefore
@@ -441,7 +441,7 @@ class StructureCodec:
         #
         # NOTHING IS LEFT UNGUARDED BY THIS.  What must not happen is a
         # CALCULATION built on an impossible box, and that is refused where it
-        # belongs: `validate()` reports a left-handed cell as an ERROR, and
+        # belongs: `validate()` reports a box with no volume as an ERROR, and
         # every deck runs `report(validate(...))` before writing anything
         # (`script_emit.render_deck`).  So the box is stopped at
         # every door that would ACT on it, and at none that would merely show it.

@@ -100,11 +100,11 @@ parameter tab could not know, and on save writes `task.json` and
 ### 2.1 The cell gate — the rule this procedure owns *(workflow.md § 9 gate ②)*
 
 **Step 1's render runs the periodicity gate on the exported envelope, and its
-verdicts split two ways.** A box the calculation cannot use — a degenerate
-cell, left-handed axes — is a **refusal**: the door answers 400 and nothing is
+verdicts split two ways.** A box the calculation cannot use — a cell with
+no volume, a periodic axis with no lattice — is a **refusal**: the door answers 400 and nothing is
 written. A box the gate accepted but wants read — an axis it could not tell
 was periodic, vacuum thinner than it expects — comes back as **notices**
-(the gate's four-key dicts: `severity`, `message`, `where`, `about` —
+(each the finding's own wire object and its `about` —
 `periodicity_gate.py`), and a notice **never holds back the write**: the
 files are the person's own parameters and refusing to save them helps nobody;
 the page does not navigate, so the notice is read where the person is. The

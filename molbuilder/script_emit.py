@@ -1326,8 +1326,9 @@ def render_deck(spec: "DeckSpec", struct, cfg, *,
                                      created_at=written_at))
     in_record.append("ATOM-METADATA")
     # PLACED AT THE HAND-OFF (user, 2026-09-25): the cell origin at (0,0,0)
-    # and every atom inside the cell, or the deck refuses (§ 6.0, check 3).
-    # EVERY deck places its atoms and says so, so a spec without a frame is
+    # and the atoms where the rule placed them, or the deck refuses (§ 6.0,
+    # check 3); what the placement leaves outside a face is the box's to say,
+    # in step 3.3 (check 1).  EVERY deck places its atoms and says so, so a spec without a frame is
     # refused rather than logged: a new engine or kind that forgot it would
     # otherwise walk past the gate and the record without a word.
     if spec.engine_frame is None:
@@ -1337,10 +1338,7 @@ def render_deck(spec: "DeckSpec", struct, cfg, *,
             f"cell.to_engine and hands the frame over")
     from .cell import require_placed as _require_placed
     _kinds = tuple(struct.axis_kind)
-    _require_placed(spec.engine_frame, struct)
-    # An atom past a PERIODIC face is not refused -- the engine wraps it as an
-    # image -- and `cell.check` has already said so in step 3.3, which is where
-    # a box is judged: once, not here again.
+    _require_placed(spec.engine_frame)
     record.append(emit_engine_offset(spec.engine_frame, _kinds))
     in_record.append("ENGINE-OFFSET")
     if spec.vibration is not None:

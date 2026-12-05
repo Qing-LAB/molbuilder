@@ -183,55 +183,24 @@ def rdkit_to_structure(mol, *, title: Optional[str] = None) -> Structure:
         title=title)
 
 
-# --------------------------------------------------------------------- #
-#  The periodic table, Z-indexed                                        #
-# --------------------------------------------------------------------- #
-#
-# ONE home, here: SIESTA's outputs (``parse/engines/siesta_mdnc.py``,
-# ``parse/coords/siesta_xv.py``) store ``iza`` (atomic numbers), never
-# symbols, so a reader must name the elements itself.
-#
-# ``chemistry`` is the right layer for it: it imports only
-# ``structure``, so nothing gains a dependency by reaching for this.
-#
-# Index IS the atomic number -- position 0 is the placeholder that
-# makes that true.
-PERIODIC_TABLE: List[str] = [
-    "",
-    "H", "He",
-    "Li", "Be", "B", "C", "N", "O", "F", "Ne",
-    "Na", "Mg", "Al", "Si", "P", "S", "Cl", "Ar",
-    "K", "Ca",
-    "Sc", "Ti", "V", "Cr", "Mn", "Fe", "Co", "Ni", "Cu", "Zn",
-    "Ga", "Ge", "As", "Se", "Br", "Kr",
-    "Rb", "Sr",
-    "Y", "Zr", "Nb", "Mo", "Tc", "Ru", "Rh", "Pd", "Ag", "Cd",
-    "In", "Sn", "Sb", "Te", "I", "Xe",
-    "Cs", "Ba",
-    "La", "Ce", "Pr", "Nd", "Pm", "Sm", "Eu", "Gd", "Tb", "Dy",
-    "Ho", "Er", "Tm", "Yb", "Lu",
-    "Hf", "Ta", "W", "Re", "Os", "Ir", "Pt", "Au", "Hg",
-    "Tl", "Pb", "Bi", "Po", "At", "Rn",
-    "Fr", "Ra",
-    "Ac", "Th", "Pa", "U", "Np", "Pu", "Am", "Cm", "Bk", "Cf",
-    "Es", "Fm", "Md", "No", "Lr",
-]
-
 def symbol_for_z(z: int) -> str:
-    """The element symbol for atomic number *z*.
-
-    Raises rather than returning a placeholder: a Z this table does not
-    cover means the file names an element molbuilder cannot represent,
-    and a silent ``"X"`` would flow into a Structure and be drawn,
-    measured and written out as if it were real.
-    """
-    if not isinstance(z, (int, np.integer)) or z < 1 or z >= len(PERIODIC_TABLE):
+    """The element symbol for atomic number *z* -- ASE's table
+    (``ase.data.chemical_symbols``), the one :func:`atomic_number` and
+    :func:`atomic_mass` read: SIESTA's outputs (``parse/engines/siesta_mdnc.py``,
+    ``parse/coords/siesta_xv.py``) store atomic numbers, never symbols, so a
+    reader names the elements by it.  Raises rather than returning a
+    placeholder: a Z outside the table names an element no symbol stands
+    for, and a silent ``"X"`` would flow into a Structure and be drawn,
+    measured and written out as if it were real."""
+    from ase.data import chemical_symbols
+    from .units import whole_number
+    z = whole_number(z, "an atomic number", 1)
+    if z >= len(chemical_symbols):
         raise ValueError(
-            f"atomic number {z!r} is outside the table this build carries "
-            f"(1..{len(PERIODIC_TABLE) - 1}).  A file naming it describes an "
-            f"element molbuilder has no symbol for; extend PERIODIC_TABLE "
-            f"rather than letting an unnamed atom through.")
-    return PERIODIC_TABLE[int(z)]
+            f"atomic number {z} is outside the periodic table "
+            f"(1..{len(chemical_symbols) - 1}): a file naming it describes "
+            f"an element no symbol stands for.")
+    return chemical_symbols[z]
 
 
 # Charged amino-acid side chains at physiological pH (7.4).  Used by

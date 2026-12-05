@@ -115,8 +115,9 @@ class ResolvedCell:
     #: Set when the box could not be worked out; the reason, in the user's
     #: words.  :func:`check` promotes it to an error Issue.
     unresolvable: Optional[str] = None
-    #: det(box) > 0.  A left-handed cell is not a representable state: SIESTA's
-    #: reciprocal vectors come out mirrored.
+    #: det(box) > 0.  A left-handed (mirrored) cell is said, never refused:
+    #: SIESTA takes the volume's absolute value (volcel.f) and divides by the
+    #: signed triple product for its reciprocal vectors (reclat.f).
     right_handed: bool = True
     #: Non-periodic axes whose FRACTIONAL extent exceeds 1 — the structure
     #: cannot fit along them for ANY origin, so moving the corner cannot help.
@@ -254,10 +255,7 @@ def _fractional(struct: Structure, box: np.ndarray,
 
 def _tolerances(box: np.ndarray) -> np.ndarray:
     """The containment tolerance per lattice vector, as a FRACTION of it:
-    :data:`PLACED_TOL_ANG` Å, the hand-off gate's own.  One tolerance for the
-    edit and the deck, so an atom the deck refuses is named at the edit -- a
-    fractional 1e-6 was 3.7e-5 Å on a 37 Å cell, and TranSIESTA refused an atom
-    1.6e-5 Å outside (2026-09-25)."""
+    :data:`PLACED_TOL_ANG` Å, a distance (:func:`_outside` says why)."""
     lens = np.linalg.norm(box, axis=1)
     return np.where(lens > 0.0, PLACED_TOL_ANG / np.where(lens > 0.0, lens, 1.0),
                     0.0)
@@ -266,8 +264,10 @@ def _tolerances(box: np.ndarray) -> np.ndarray:
 def _outside(frac: Optional[np.ndarray],
              box: np.ndarray) -> Dict[int, List[int]]:
     """Lattice vector -> the atoms past one of its faces (0-based), to
-    :data:`PLACED_TOL_ANG` Å -- the ONE answer the Cell page's containment,
-    its periodic-face warning and the deck's refusal all read.
+    :data:`PLACED_TOL_ANG` Å -- the ONE answer the box's containment and its
+    periodic-face warning read.  The tolerance is a DISTANCE, never a
+    fraction: TranSIESTA stopped on an atom 1.6e-5 Å outside (2026-09-25),
+    and a fractional 1e-6 is 3.7e-5 Å on a 37 Å cell.
 
     The caller splits it by axis kind: along a NON-periodic axis an atom
     outside is outside the box; along a periodic one it is an image the engine
@@ -286,11 +286,23 @@ def _outside(frac: Optional[np.ndarray],
     return out
 
 
+def _transiesta_stops(axes, kinds: Sequence[str]) -> str:
+    """TranSIESTA's own stop, said where it can apply -- atoms outside the
+    cell along the transport axis (§ 6.0, check 2) -- as a sentence after a
+    note's own, else ``""``.  What it stops on is its own rule
+    (`m_ts_options.F90`): a lead atom outside, and a device atom under a
+    bias; a buffer atom may lie anywhere."""
+    if not any(kinds[i] == AXIS_KIND_TRANSPORT for i in axes):
+        return ""
+    return (" TranSIESTA stops when a lead atom lies outside its cell along "
+            "the transport direction, and when a device atom does under a "
+            "bias.")
+
+
 def _name_outside(bad, kinds: Sequence[str]) -> str:
     """``{axis: atoms}`` in words -- "a (isolated): atom index 2; c
     (transport): atom indices 0, 1", each atom by its index in the user order
-    (`structure.atom_words`) -- the one wording both the Cell page and the
-    deck use."""
+    (`structure.atom_words`)."""
     return "; ".join(
         f"{'abc'[i]} ({kinds[i]}): {atom_words(list(atoms), limit=8)}"
         for i, atoms in sorted(dict(bad).items()))
@@ -393,28 +405,32 @@ def check(rc: ResolvedCell) -> List[Issue]:
     # ``has_volume`` first: a degenerate box has det == 0, which is not
     # "left-handed" -- it is the no-volume finding below, and reporting both
     # would give one cause two names.  Left-handed means genuinely MIRRORED
-    # (det < 0), which is a different repair: swap two vectors.
+    # (det < 0): SAID, NEVER REFUSED (the user, 2026-12-04: "they're all
+    # advisory") -- SIESTA takes the volume's absolute value (volcel.f) and
+    # runs it.  The fractional projection is the box's whatever its
+    # handedness, so everything below is asked of it as of any other.
     if not rc.right_handed and rc.has_volume:
         det = float(np.linalg.det(rc.box))
         out.append(Issue(
-            "error",
+            "warn",
             f"This cell is mirrored: its three vectors turn the wrong way "
-            f"round (left-handed, det = {det:.6g}). Fix it by swapping any two "
-            f"of the three rows, or by flipping the sign of one.",
+            f"round (left-handed, det = {det:.6g}). SIESTA runs it as given. "
+            f"If it is not meant, swap any two of the three rows, or flip "
+            f"the sign of one.",
             "cell.left_handed"))
-        # SHORT-CIRCUIT: in a mirrored frame the fractional coordinates run backwards, so
-        # containment and clearances describe a box nobody has.  Fix the
-        # handedness and the rest can be asked honestly.
-        return out
 
+    # SAID, NEVER REFUSED (§ 6.0, check 1): along a direction that does not
+    # repeat, the molecule then meets its own image -- SIESTA computes it as
+    # set; TranSIESTA's own stop is said where the axis is the transport one.
     if rc.unfittable_axes:
         names = ", ".join("abc"[i] for i in rc.unfittable_axes)
         out.append(Issue(
-            "error",
-            f"The molecule is longer than the cell along {names}, so it "
-            f"cannot fit wherever you put the box. Make the cell bigger along "
-            f"{names}, or clear the cell and let the box be sized around the "
-            f"molecule.",
+            "warn",
+            f"The molecule is longer than the cell along {names}, so no "
+            f"placement fits it inside: there it meets its own periodic "
+            f"image.{_transiesta_stops(rc.unfittable_axes, rc.axis_kind)} "
+            f"Make the cell longer along {names}, or clear the cell and let "
+            f"the box be sized around the molecule.",
             "cell.unfittable"))
 
     if not rc.has_volume:
@@ -465,29 +481,34 @@ def check(rc: ResolvedCell) -> List[Issue]:
     # construction -- nothing fits in nothing -- so reporting both would hand
     # the user two problems to chase where there is one to fix.  The volume is
     # the cause; containment is its shadow.
-    # ``unfittable`` already says the cell is too short, and says it better --
-    # it names the axes and rules out moving the corner.  Repeating it as a
-    # containment warning would be the same defect twice.
+    # ``unfittable`` already says the cell is too short along its axes, and
+    # says it better -- it names them and rules out moving the corner.
+    # Repeating it there as a containment warning would be the same defect
+    # twice; the axes it does not cover are said here.
     #
     # With the rule placing the atoms, an atom outside along a non-periodic
     # axis IS an unfittable axis -- centring leaves one outside only when the
     # span is wider than the cell -- so what is left to say here is the STATED
-    # offset's: an origin that no longer wraps the atoms.  Warned, not
-    # refused, because the edit stands; the deck refuses (§ 6.0, check 3).
-    if not rc.contains_atoms and rc.has_volume and not rc.unfittable_axes:
+    # offset's: an origin that no longer wraps the atoms.  Said wherever the
+    # box is -- the edit, the report of every deck whose engine computes in
+    # the cell -- and nothing refuses it (§ 6.0, check 1).
+    rest = tuple((i, atoms) for i, atoms in rc.outside_atoms
+                 if i not in rc.unfittable_axes)
+    if rest and rc.has_volume:
         gaps = ", ".join(f"{'abc'[i]} {n:.2f}/{f:.2f}"
                          for i, (n, f) in enumerate(rc.clearances))
         out.append(Issue(
             "warn",
             f"Some atoms are outside the box -- "
-            f"{_name_outside(rc.outside_atoms, rc.axis_kind)}. "
+            f"{_name_outside(rest, rc.axis_kind)}. "
             f"Room to spare at each end, in "
             f"Å — a negative number means atoms stick out that side: {gaps}. "
             f"The box sits at the origin this structure states -- one you "
-            f"assigned, or the engine's own -- and nothing moves it for you. "
-            f"Move the origin, or set it back to Automatic, or make the cell "
-            f"bigger. An input file is refused until every atom is inside.",
-            ATOMS_OUTSIDE))
+            f"assigned, or the engine's own -- and nothing moves it for you."
+            f"{_transiesta_stops([i for i, _ in rest], rc.axis_kind)}"
+            f" Move the origin, or set it back to Automatic, or make the cell "
+            f"bigger.",
+            "cell.atoms_outside"))
 
     # PAST A PERIODIC FACE: legal -- an image the engine wraps -- and said,
     # now that every engine is handed placed coordinates (user, 2026-09-25:
@@ -547,7 +568,8 @@ class EngineFrame:
     #: True when the offset was the structure's own STATED one -- an origin
     #: the person assigned, or an engine's output (0) -- rather than the
     #: rule's.  A stated offset need not centre the atoms, so the hand-off
-    #: gate asks only that they be inside (:func:`require_placed`).
+    #: gate asks nothing of it (:func:`require_placed`); what it leaves
+    #: outside a face is the box's to say (:func:`check`).
     stated: bool = False
 
 
@@ -609,41 +631,18 @@ def _centring(lattice: np.ndarray, positions: np.ndarray) -> np.ndarray:
 PLACED_TOL_ANG = 1e-6
 
 
-def atoms_outside(frame: "EngineFrame") -> Dict[int, List[int]]:
-    """Lattice vector -> the atoms past one of its faces, in the frame the
-    engine gets (the cell at the origin), to :data:`PLACED_TOL_ANG` Å.
-
-    The tolerance is a DISTANCE, never a fraction: TranSIESTA refused an atom
-    1.6e-5 Å outside (2026-09-25), and a fractional 1e-6 is 3.7e-5 Å on a 37 Å
-    cell.
-    """
-    if len(frame.positions) == 0:
-        return {}
-    return _outside(np.linalg.solve(frame.cell.T, frame.positions.T).T,
-                    frame.cell)
-
-
-def require_placed(frame: "EngineFrame", struct: Structure) -> None:
-    """At the hand-off the cell origin is (0,0,0) and every atom is inside
-    the cell -- the correction applied (user, 2026-09-25: *"the siesta receives
-    a cell origin at 0,0,0 always as it expects with all coordinates
-    corrected"*).  Raises when that is not so:
-
-    * ``ValueError`` -- a COMPUTED frame whose atoms are not centred reached
-      the engine without :func:`to_engine`, the one door.  A bug in an
-      emitter, and it should look like one;
-    * ``ValidationError`` (``deck.atoms_outside``, error) -- any frame with an
-      atom outside the cell along a NON-periodic lattice vector would hand the
-      engine an atom outside its box, what TranSIESTA refused.  A state of the
-      structure -- a stated origin -- so it is refused as a finding, the class
-      every prep door answers with its sentence (`workflow.md` § 9); the Cell
-      page warned of the same atoms as ``cell.atoms_outside``.  Its own id,
-      because one id carries one severity (plan § 5q D11).  Along a periodic
-      vector an atom past a face is an image the engine wraps, and is warned
-      about, not refused (§ 6.0, check 1).
-
-    ``struct`` is the structure the frame placed: its axis kinds, and its
-    order, through which the refusal names the atoms in the user order.
+def require_placed(frame: "EngineFrame") -> None:
+    """At the hand-off the cell origin is (0,0,0) and the atoms are where the
+    rule placed them -- the correction applied (user, 2026-09-25: *"the siesta
+    receives a cell origin at 0,0,0 always as it expects with all coordinates
+    corrected"*).  Raises ``ValueError`` when a COMPUTED frame whose atoms are
+    not centred reached the engine without :func:`to_engine`, the one door:
+    molbuilder's own placement, a bug in an emitter, and it should look like
+    one.  What a placement leaves outside a face -- a stated origin, a cell
+    shorter than the atoms -- is the box's to say (:func:`check`,
+    ``cell.atoms_outside``, ``cell.unfittable``; § 6.0, check 1), in the
+    report of every deck whose engine computes in the cell, and the deck is
+    written as set.
     """
     if not frame.stated:
         left = _centring(frame.cell, frame.positions)
@@ -654,22 +653,6 @@ def require_placed(frame: "EngineFrame", struct: Structure) -> None:
                 + " Å: they were not placed by cell.to_engine"
                 ", so the engine would "
                 "see them where nobody put them")
-    kinds = tuple(struct.axis_kind)
-    # THE ATOMS NAMED IN THE USER ORDER: the frame is the deck's copy, in the
-    # engine's order when it is a sorted one (`Structure.map_to_user_index`).
-    bad = {i: struct.map_to_user_index(atoms)
-           for i, atoms in atoms_outside(frame).items()
-           if kinds[i] != "periodic"}
-    if bad:
-        raise ValidationError([Issue(
-            "error",
-            f"atoms lie outside the cell after placement -- "
-            f"{_name_outside(bad, kinds)}. "
-            f"Along a non-periodic axis the engine would get an atom outside "
-            f"its box. Make the cell longer there, or move the origin the "
-            f"structure states -- one you assigned, or an engine's own -- or "
-            f"set it back to Automatic on the Cell page",
-            "deck.atoms_outside")])
 
 
 def entering(struct: Structure, *, keep_engine_frame: bool = False
@@ -725,11 +708,6 @@ def to_engine(struct: Structure, *,
 #  Contract: docs/model/structure-periodicity.md § 2.1 (plan § 5w K8).  #
 # --------------------------------------------------------------------- #
 
-#: The forecast of the hand-off's own refusal (:func:`require_placed`, § 6.0
-#: check 3): an atom the stated origin leaves outside the box.  Every engine's
-#: atoms are placed in the box, so every engine hears it (§ 2.1).
-ATOMS_OUTSIDE = "cell.atoms_outside"
-
 _CLUSTER = ("isolated", "isolated", "isolated")
 
 
@@ -758,15 +736,12 @@ def computes_in_cell(engine: str) -> bool:
 def box_findings_for(engine: str, findings: Sequence[Issue]) -> List[Issue]:
     """Which of the box's findings (:func:`check`) ``engine`` hears (§ 2.1,
     § 6.1a table B).  An engine that computes in the cell hears all of them.
-    One in free space hears what binds every engine: the box's refusals -- an
-    impossible box is a broken structure, refused on every road -- and the
-    forecast of the hand-off's refusal (:data:`ATOMS_OUTSIDE`), since its
-    atoms are placed in the box too; the rest is advice about a calculation
-    in the box."""
+    One in free space hears the box's refusals alone -- a box nothing can be
+    placed in, and every engine's atoms are placed in the box; the rest is
+    advice about a calculation in the box."""
     if computes_in_cell(engine):
         return list(findings)
-    return [i for i in findings
-            if i.severity == "error" or i.where == ATOMS_OUTSIDE]
+    return [i for i in findings if i.severity == "error"]
 
 
 # --------------------------------------------------------------------- #
@@ -1246,7 +1221,9 @@ def classify_seam(positions, cell) -> SeamVerdict:
         return unknown("a layer came back empty")
     N = len(sets)
     top = sets[-1]
-    up = sets[0] + box[2]
+    # ONE CELL UP is along whichever of +c and -c points up: the two are one
+    # lattice, and a cell picked top atom first states c pointing down.
+    up = sets[0] + c_up(box)
 
     gap = float(np.linalg.norm(
         up[None, :, :] - top[:, None, :], axis=2).min())
@@ -1325,6 +1302,15 @@ def classify_seam(positions, cell) -> SeamVerdict:
 #  (`engines/transport.md` § 6.1c, I12)                                  #
 # --------------------------------------------------------------------- #
 
+def c_up(box: np.ndarray) -> np.ndarray:
+    """The lattice vector one cell UP along ``c`` -- ``c`` or ``-c``,
+    whichever has the larger z: the two are one lattice, and a cell picked
+    top atom first states ``c`` pointing down (a mirrored cell, said and
+    never refused)."""
+    c = np.asarray(box, dtype=float).reshape(3, 3)[TRANSPORT_AXIS]
+    return c if c[TRANSPORT_AXIS] >= 0.0 else -c
+
+
 def transport_room(positions, cell,
                    leads: Sequence[Sequence[int]]
                    ) -> Tuple[float, Optional[float]]:
@@ -1345,7 +1331,7 @@ def transport_room(positions, cell,
     pos = np.asarray(positions, dtype=float).reshape(-1, 3)
     box = np.asarray(cell, dtype=float).reshape(3, 3)
     z = pos[:, TRANSPORT_AXIS]
-    room = float(z.min() + box[TRANSPORT_AXIS, TRANSPORT_AXIS] - z.max())
+    room = float(z.min() + c_up(box)[TRANSPORT_AXIS] - z.max())
     steps: List[float] = []
     for lead in leads:
         layers = detect_layers(z[list(lead)])

@@ -221,15 +221,15 @@ def test_one_frame_is_the_request_it_always_was(web):
 def test_the_gate_judges_a_save_exactly_as_an_export(web):
     """2026-08-20: a save and a download cannot produce different bytes — and
     they must not disagree about a refusal either.  Until this landed,
-    ``/api/structure/save`` wrote the left-handed cell that
-    ``/api/structure/export`` refuses, without a word."""
+    ``/api/structure/save`` wrote a cell that ``/api/structure/export``
+    refuses, without a word -- here a flat one, a box with no volume."""
     client, tmp_path = web, web._root
     body = {
         "structure": {
             "elements": ["O"],
             "positions": [[0.0, 0.0, 0.0]],
             "metadata": {
-                "cell": [[3, 0, 0], [0, 3, 0], [0, 0, -3]],   # det < 0
+                "cell": [[3, 0, 0], [0, 3, 0], [0, 0, 0]],    # no volume
                 "axis_kind": ["periodic", "periodic", "periodic"],
             },
         },

@@ -656,8 +656,9 @@ def test_the_click_order_is_the_axis_direction(page, flask_server, labelled_xyz)
     """§ 7: the axis runs from the atom clicked FIRST to the one clicked SECOND,
     so the same pair the other way round negates it.
 
-    That is not a nicety — it is the stated way out of the left-handed refusal
-    below, so it has to be true rather than approximately true.
+    That is not a nicety — it is the stated way out of a mirrored cell
+    (`cell.left_handed`'s note), so it has to be true rather than
+    approximately true.
 
     The gesture reads the RULER, whose list is ordered by construction and is
     a different track from the selection (`molview.md` §§ 9.5, 11.6).
@@ -809,37 +810,6 @@ def test_an_origin_is_assigned_on_a_typed_cell_and_automatic_returns(
     assert [b.input_value() for b in org] == ["", "", ""]
     assert "default" in page.locator("#pv-org-tag").inner_text().lower()
     assert "(default)" in _cell_row(page, "Origin")
-
-
-def test_the_panel_says_left_handed_before_the_server_refuses_it(
-        page, flask_server, labelled_xyz):
-    """§ 7: the gate refuses `det <= 0` with a 400, and picking three atom pairs
-    produces one about half the time — so the panel says it while the row is
-    still being built, with the gesture's own way out.
-
-    Advisory, not a second rule: the note appears and disappears with the sign,
-    and the server remains the thing that refuses.
-    """
-    _open(page, flask_server)
-    _load(page, labelled_xyz)
-    page.locator("#optab-btn-cell").click()
-    _cell_explicit(page)
-
-    # A deliberately mirrored frame: x, y, and MINUS z.
-    for i, v in enumerate([1, 0, 0, 0, 1, 0, 0, 0, -1]):
-        page.locator("#pv-cell-grid input").nth(i).fill(str(v))
-    note = page.locator("#pv-cell-hand")
-    page.wait_for_function(
-        "() => !document.getElementById('pv-cell-hand').hidden", timeout=WAIT_MS)
-    said = note.inner_text()
-    assert "left-handed" in said, said
-    # It must carry the way OUT, not just the diagnosis.
-    assert "other order" in said or "swap" in said.lower(), said
-
-    # Flip that axis back and the note goes — the sign is read live.
-    page.locator("#pv-cell-grid input").nth(8).fill("1")
-    page.wait_for_function(
-        "() => document.getElementById('pv-cell-hand').hidden", timeout=WAIT_MS)
 
 
 # --------------------------------------------------------------------- #

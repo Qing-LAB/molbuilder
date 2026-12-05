@@ -29,6 +29,7 @@ from flask import jsonify
 
 from molbuilder.structure import (
     Structure,
+    title_folded_said,
 )
 from molbuilder.cell import resolve_and_check
 from molbuilder.units import (finite_number, finite_number_in_text,
@@ -789,8 +790,8 @@ class PeriodicityRefused(Exception):
     """The gate REFUSED the periodicity a request carried.
 
     Not a warning about a box: a state that cannot be represented at all -- a
-    left-handed cell, or one too small to hold the structure whatever origin it
-    is given (periodicity_gate, "Errors vs notices").  The user has to change
+    box with no volume, or a periodic axis with no lattice (periodicity_gate,
+    "Errors vs notices").  The user has to change
     something before the request can be answered, which is what a 400 means.
 
     It exists so that answer cannot be forgotten.  ``validate_periodicity``
@@ -814,15 +815,23 @@ def for_writing(struct: Structure, *, judged_as=None, engine=None):
     refused.  ``judged_as`` -- the hand-over's -- is what the gate judges in
     the structure's place: the box as prep will place it (`cell.entering`);
     what is written stays as given.  ``engine`` -- the hand-over's too --
-    the engine its findings are said to (`cell.box_findings_for`)."""
+    the engine its findings are said to (`cell.box_findings_for`).  A title
+    holding a line break is said to be written on one line
+    (`structure.title_folded_said`; the user, 2026-12-04: "Fold to a space,
+    say so")."""
     struct, said = struct.in_user_order("the structure")
-    restored = []
+    said_first = []
     if said is not None:
         from molbuilder.workingcopy_structure import RESTORED, read_notice
-        restored = notices_for_report([read_notice(RESTORED, said)])
+        said_first = notices_for_report([read_notice(RESTORED, said)])
+    folded = title_folded_said(struct.title)
+    if folded is not None:
+        from molbuilder.issues import Issue
+        said_first += notices_for_report([Issue("info", folded,
+                                                "structure.title_folded")])
     _judged, notices = checked_periodicity(
         judged_as(struct) if judged_as is not None else struct, engine=engine)
-    return struct, restored + notices
+    return struct, said_first + notices
 
 
 def checked_periodicity(struct, engine=None):

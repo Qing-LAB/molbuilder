@@ -188,26 +188,36 @@ def test_an_assigned_origin_places_the_deck_at_design_minus_it(
 
 
 @pytest.mark.parametrize("engine", ["siesta", "pyscf"])
-def test_an_origin_that_leaves_an_atom_outside_is_refused_naming_it(
+def test_an_origin_that_leaves_an_atom_outside_writes_the_deck_as_set(
         prepared, engine):
     """The same box with its origin assigned at (-0.5, -1, -1): one hydrogen,
     atom 2, would land at x = -0.257 -- outside along a, every other atom
-    inside and every other axis clear.  The deck is refused, and prep names
-    that atom and that axis, in a sentence rather than a traceback.
+    inside and every other axis clear.  The deck is written as set; SIESTA,
+    which computes in the box, is told that atom and that axis; PySCF, which
+    builds the molecule in free space, is told nothing of a box it does not
+    use.  The silent failure: a deck refused for a box the person set, or
+    its atoms moved where the person did not put them.
 
-    CONTRACT: `model/structure-periodicity.md` § 6.0, check 3 (an origin that
-    leaves an atom outside is refused naming it); `workflow.md` § 9
-    (a gate refuses with the reason, never a stack trace).
+    CONTRACT: `model/structure-periodicity.md` § 6.0, check 1; § 2.1 (what a
+    free-space engine hears); the user, 2026-12-04: "make sure that the
+    current validation, check-in, etc., they're all advisory".
     """
     _typed, assigned = water_with_an_assigned_origin([-0.5, -1.0, -1.0])
-    _dest, _stage, said = prepared(assigned, engine,
-                                                  refused=True)
-    assert "outside the cell" in said, said
-    assert re.search(r"a \(isolated\): atom index 2(?!\d)", said), said
-    assert "b (" not in said and "c (" not in said, said
-    # Under the hand-off's own id: the Cell page warned of the same atom as
-    # `cell.atoms_outside`, and one id carries one severity (plan § 5q D11).
-    assert "[deck.atoms_outside]" in said, said
+    dest, _stage, deck, said = prepared(assigned, engine, said_too=True)
+    # WRITTEN AS SET: the design coordinates plus the origin the person
+    # stated -- atom 2 past the face, never moved inside (§ 6.0, check 1).
+    design = _design(dest)
+    np.testing.assert_allclose(_written(engine, deck),
+                               design.positions + cellmod.engine_offset(design),
+                               atol=1e-7)
+    assert _written(engine, deck)[2, 0] < 0.0, "atom 2 was moved inside"
+    lines = [ln for ln in said.splitlines() if "[cell.atoms_outside]" in ln]
+    if engine == "pyscf":
+        assert not lines, said
+        return
+    assert len(lines) == 1, said
+    assert re.search(r"a \(isolated\): atom index 2(?!\d)", lines[0]), lines
+    assert "b (" not in lines[0] and "c (" not in lines[0], lines
 
 
 @pytest.mark.parametrize("engine", ["siesta", "pyscf"])

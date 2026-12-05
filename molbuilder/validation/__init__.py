@@ -98,7 +98,7 @@ def _the_structure(struct: Structure, *, cell: Optional[np.ndarray],
     compute on it, and so which of the box's findings it hears
     (`cell.box_findings_for`); ``None`` -- `molbuilder validate` with no
     engine -- is whatever will be run on it, every fact of the box: a box
-    that is no box (`cell.no_volume`, `cell.left_handed`) is an error on
+    that is no box (`cell.no_volume`, `cell.unresolvable`) is an error on
     every road (`science/validation.md` § 4.1, *representability is
     blocking*).  ``cell`` as :func:`validate` takes it (F4: omitted, the
     structure's own, when it declares one); ``box`` is the one every
@@ -266,10 +266,10 @@ def validate(struct: Structure, cfg, *,
     # A JUNCTION, WHERE THE KIND'S DECK RELAXES IT (`science/validation.md`
     # § 7; the kind table's ``relaxes``): a lead must come through the
     # relaxation unmoved, and its transport boundary keeps a layer's room.
-    # Asked HERE, where it is cheap -- the compose-time gate that refuses a
-    # MOVED lead is correct and runs after the relaxation is paid for.  A
-    # vibration's held atoms are its own question; a transport rung relaxes
-    # nothing, and its kind refuses the boundary itself.
+    # Asked HERE, where it is cheap -- the compose-time check of a MOVED lead
+    # runs after the relaxation is paid for.  These checks warn.  They never
+    # stop a run.  A vibration's held atoms are its own question; a transport
+    # rung relaxes nothing, and its kind says the boundary itself.
     if kind.relaxes:
         from .sidecar import (check_electrode_labels_are_frozen,
                               check_junction_boundary)

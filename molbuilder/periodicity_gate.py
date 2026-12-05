@@ -26,8 +26,7 @@ regime model:
   Nothing on the Cell page moves atoms.  The engine gets them placed at
   emission (model/structure-periodicity.md § 6.0).
 
-Three box states (model/structure-periodicity.md § 6.0; right-handed cells
-only, det > 0).  Every one
+Three box states (model/structure-periodicity.md § 6.0).  Every one
 is legal -- the gate reports, it does not repair:
 
   | stored state                 | what is said                              |
@@ -46,7 +45,8 @@ Nothing here derives a corner and nothing is materialised: what is stored is
 exactly what the person set, and absent means the rule.
 
 Notices (the machine-readable half of the contract).  Every entry is
-``{"severity", "message", "where", "about"}`` -- FOUR keys.
+the finding's own wire object (``Issue.to_json``: ``severity``,
+``message``, ``where``, and ``stage`` where it has one) and ``about``.
 ``where`` is the stable id ``Issue`` carries, because the conditions come
 from ``cell.check`` and a finding has to be identifiable without reading its
 prose; ``about`` is the subject, which is what decides where it is shown.
@@ -64,13 +64,14 @@ user decides.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
 from .issues import Issue
 from .persist import unknown_keys
-from .structure import AXIS_KINDS, Structure
+from .structure import AXIS_KINDS, PERIODIC_NEEDS_A_CELL, Structure
 
 
 #: The ops the unified door accepts (§ 6.2 v3).  ``box_corner`` assigns the
@@ -83,24 +84,82 @@ OPS = ("vacuum", "axis_kind", "cell", "box_corner", "block")
 #: Named once so the door and its refusal cannot disagree about the set.
 BLOCK_KEYS = ("cell", "box_corner", "axis_kind", "vacuum")
 
+#: THE ORIGIN'S PAIRING RULE in the one sentence every op that meets it says
+#: (the periodic axis's is the structure's, `PERIODIC_NEEDS_A_CELL`).
+ORIGIN_ON_A_TYPED_CELL = ("an origin is assigned on a typed cell only -- a "
+                          "box sized from the vacuum stays centred, its "
+                          "vacuum a per-side gap")
+
+
+# --------------------------------------------------------------------- #
+#  ONE READER PER FIELD of § 6.2's cell -- the block and the single-field #
+#  ops read each field through it, so one value meets one rule and one    #
+#  sentence whichever op carried it.                                     #
+# --------------------------------------------------------------------- #
+
+def _read_axis_kind(raw: Any) -> Tuple[str, ...]:
+    """Three axis kinds, each one of :data:`structure.AXIS_KINDS`."""
+    kinds = tuple(str(k) for k in (raw or []))
+    if len(kinds) != 3 or any(k not in AXIS_KINDS for k in kinds):
+        raise ValueError(f"axis_kind must be 3 of {'|'.join(AXIS_KINDS)}")
+    return kinds
+
+
+def _three_numbers(raw: Any) -> Optional[List[float]]:
+    """``raw`` as three numbers, each read as every door reads one
+    (`units.finite_number`: never a truth value, a text, NaN or an
+    infinity), or ``None`` when it is not three of them."""
+    from .units import finite_number
+    if isinstance(raw, (str, bytes)):
+        return None
+    try:
+        got = [finite_number(x) for x in raw]
+    except TypeError:
+        return None
+    return got if len(got) == 3 and None not in got else None
+
+
+def _read_cell(raw: Any) -> Optional[np.ndarray]:
+    """A 3x3 lattice in Å, or ``None`` -- no typed cell."""
+    if raw is None:
+        return None
+    try:
+        rows = [_three_numbers(row) for row in raw]
+    except TypeError:
+        rows = []
+    if isinstance(raw, (str, bytes)) or len(rows) != 3 or None in rows:
+        raise ValueError("cell must be a 3×3 matrix of numbers (Å)")
+    return np.asarray(rows, dtype=float)
+
+
+def _read_corner(raw: Any) -> Optional[List[float]]:
+    """The box's corner in Å, or ``None`` -- Automatic."""
+    if raw is None:
+        return None
+    corner = _three_numbers(raw)
+    if corner is None:
+        raise ValueError("the origin must be 3 numbers (Å), or null for "
+                         "Automatic")
+    return corner
+
+
+def _read_vacuum(raw: Any) -> Optional[List[float]]:
+    """A vacuum per axis in Å, or ``None`` -- none set (the default gap)."""
+    if raw is None:
+        return None
+    vac = _three_numbers(raw)
+    if vac is None or any(x < 0 for x in vac):
+        raise ValueError("vacuum must be 3 non-negative numbers (Å), or null "
+                         "to clear it")
+    return vac
+
 
 def _notice(level: str, message: str, where: str = "cell.edit") -> Dict[str, str]:
-    """One notice: how loud, what it says, and WHAT IT IS ABOUT.
-
-    ``about`` is the subject, and it is what decides where the message is shown
-    -- a message about the box belongs beside the box, on the page where a user
-    would go to change it.  Everything this module produces is about the cell,
-    because this module IS the cell's gate; a notice from somewhere else says
-    its own subject.
-
-    ``where`` IS THE STABLE ID, the same one ``Issue`` carries, because these
-    entries come from ``cell.check`` and a finding must be identifiable
-    without reading its prose.
-
-    CONDITIONS take the checker's id (``cell.no_volume``, ``cell.atoms_outside``
-    …).  RECEIPTS -- what an edit just did -- default to ``cell.edit``: they are
-    not findings, they have no verdict, and nothing should key on an individual
-    one.
+    """One RECEIPT -- what an edit, a merge or a seam check just did -- as a
+    wire notice, through :func:`_wire`; ``where`` defaults to ``cell.edit``.
+    Receipts are not findings: they have no verdict, and nothing should key
+    on an individual one.  A FINDING goes on the wire through :func:`_wire`
+    itself (:func:`notices_for_report`, :func:`validate_periodicity`).
     """
     # BUILT THROUGH `issues.Issue`, and `about` is DERIVED (`_wire`).
     # Constructing an `Issue` first borrows its validated `severity`, so a
@@ -121,17 +180,20 @@ def _refuse_on_error(s: Structure, lead: str = "") -> None:
     """
     from .cell import resolve_and_check
     _rc, issues = resolve_and_check(s)
+    _refuse_first_error(issues, lead)
+
+
+def _refuse_first_error(issues, lead: str = "") -> None:
+    """THE ONE REFUSAL of a box the one checker found nothing could be placed
+    in: the first error-severity finding, in its sentence, after ``lead``."""
     for i in issues:
         if i.severity == "error":
             raise ValueError(lead + i.message)
 
 
 def notices_for_report(issues) -> List[Dict[str, str]]:
-    """Findings as wire notices, for a door that REPORTS rather than refuses.
-
-    THE ONE SERIALIZER.  Every notice on the wire is made here, from an
-    ``Issue`` that ``cell.check`` produced -- so the id, the wording and the
-    subject travel together and no door invents its own shape.
+    """Findings as wire notices (:func:`_wire`), for a door that REPORTS
+    rather than refuses -- the box's, a read's, a build's, a title's.
 
     **Error becomes warn here, deliberately.**  § 8.2: a request that is
     *loading or modifying* reports a bad box, with the structure, so the user
@@ -140,22 +202,18 @@ def notices_for_report(issues) -> List[Dict[str, str]]:
     ``report(validate(...))`` still raises on the same finding at the emit
     door.  What changes is who is being answered.
     """
-    return [
-        _notice("warn" if i.severity == "error" else i.severity,
-                i.message, i.where)
-        for i in issues
-    ]
+    return [_wire(replace(i, severity="warn") if i.severity == "error"
+                  else i)
+            for i in issues]
 
 
-def _wire(i: "Issue") -> Dict[str, str]:
-    """One `Issue` as the wire notice the browser reads.
-
-    THE ONLY PLACE the wire shape is written.  `about` is DERIVED from
-    `where`, so the two cannot drift.  `molview/ui.js` filters notices by it
+def _wire(i: "Issue") -> Dict[str, Any]:
+    """One `Issue` as the wire notice the browser reads: the finding's own
+    wire object (`Issue.to_json`, THE key set) and ``about``, DERIVED from
+    `where` so the two cannot drift.  `molview/ui.js` filters notices by it
     (`n.about === subject`), which is why it is emitted rather than dropped.
     """
-    return {"severity": i.severity, "message": i.message,
-            "where": i.where, "about": i.where.split(".")[0]}
+    return {**i.to_json(), "about": i.where.split(".")[0]}
 
 
 def validate_periodicity(struct: Structure, engine: Optional[str] = None
@@ -174,8 +232,9 @@ def validate_periodicity(struct: Structure, engine: Optional[str] = None
     The struct is still returned, and callers still adopt it, so that this stays
     the one seam every structure passes through rather than an optional check.
 
-    Raises ``ValueError`` (the door maps it to HTTP 400) for a left-handed
-    cell (``det <= 0``) or one no origin could make contain the structure.
+    Raises ``ValueError`` (the door maps it to HTTP 400) for a box with no
+    volume or a periodic axis with no lattice -- a box nothing can be placed
+    in.
 
     It does what every other consumer does: ``cell.resolve_and_check(struct)``,
     once, and hands the findings on -- the row-by-row reasoning is
@@ -191,16 +250,14 @@ def validate_periodicity(struct: Structure, engine: Optional[str] = None
     # than a calculation (§ 8.2).  The LOADING doors call ``cell.check``
     # directly and report the same Issues instead -- one checker, two
     # verdicts, exactly as the contract says.
-    fatal = [i for i in issues if i.severity == "error"]
-    if fatal:
-        raise ValueError(fatal[0].message)
+    _refuse_first_error(issues)
     # ...AND WHAT THE ENGINE HEARS, where one is named -- a calculation's
     # structure: an engine in free space is told only what binds every
     # engine (`cell.box_findings_for`, structure-periodicity.md § 2.1).
     if engine is not None:
         from .cell import box_findings_for
         issues = box_findings_for(engine, issues)
-    return struct, [_notice(i.severity, i.message, i.where) for i in issues]
+    return struct, [_wire(i) for i in issues]
 
 
 def _reset_to_derived(s: Structure, what: str,
@@ -259,56 +316,17 @@ def _apply_block(s: Structure, payload: Any,
     if said:
         raise ValueError(f"op 'block': {said}")
 
-    kinds = tuple(str(k) for k in (payload.get("axis_kind") or []))
-    if len(kinds) != 3 or any(k not in AXIS_KINDS for k in kinds):
-        raise ValueError("axis_kind must be 3 of isolated|transport|periodic")
-
-    raw_cell = payload.get("cell")
-    if raw_cell is None:
-        cell = None
-    else:
-        try:
-            cell = np.asarray(raw_cell, dtype=float).reshape(3, 3)
-        except (TypeError, ValueError):
-            raise ValueError("cell must be a 3×3 matrix of numbers (Å)") from None
-
-    # THE ONE PAIRING RULE, stated on the whole block rather than on the order
+    kinds = _read_axis_kind(payload.get("axis_kind"))
+    cell = _read_cell(payload.get("cell"))
+    # THE PAIRING RULES, stated on the whole block rather than on the order
     # the fields arrived in: a periodic direction is a lattice, and there is
-    # nothing to derive one from.
+    # nothing to derive one from; an origin sits on a typed cell.
     if "periodic" in kinds and cell is None:
-        raise ValueError(
-            "a periodic axis needs an explicit cell — a derived bounding box "
-            "is not a lattice")
-
-    raw_corner = payload.get("box_corner")
-    if raw_corner is None:
-        corner = None
-    else:
-        try:
-            corner = [float(x) for x in raw_corner]
-        except (TypeError, ValueError):
-            raise ValueError("the origin must be 3 numbers (Å), or null for "
-                             "Automatic") from None
-        if len(corner) != 3 or not np.all(np.isfinite(corner)):
-            raise ValueError("the origin must be 3 numbers (Å), or null for "
-                             "Automatic")
-        if cell is None:
-            raise ValueError(
-                "an origin is assigned on a typed cell only -- a box sized "
-                "from the vacuum stays centred, its vacuum a per-side gap")
-
-    raw_vac = payload.get("vacuum")
-    if raw_vac is None:
-        vac = None
-    else:
-        try:
-            vac = [float(x) for x in raw_vac]
-        except (TypeError, ValueError):
-            raise ValueError("vacuum must be 3 non-negative floats (Å), or "
-                             "null to clear it") from None
-        if len(vac) != 3 or any(x < 0 for x in vac):
-            raise ValueError("vacuum must be 3 non-negative floats (Å), or "
-                             "null to clear it")
+        raise ValueError(PERIODIC_NEEDS_A_CELL)
+    corner = _read_corner(payload.get("box_corner"))
+    if corner is not None and cell is None:
+        raise ValueError(ORIGIN_ON_A_TYPED_CELL)
+    vac = _read_vacuum(payload.get("vacuum"))
 
     s.cell = cell
     prev_offset, prev_by = s.engine_offset, s.offset_by
@@ -415,24 +433,12 @@ def _edit(s: Structure, op: str, payload: Any,
 
     if op == "vacuum":
         # ``null`` CLEARS (molview.md § 9.5).
-        if payload is None:
-            v = None
-        else:
-            try:
-                v = [float(x) for x in payload]
-            except (TypeError, ValueError):
-                raise ValueError(
-                    "vacuum must be 3 non-negative floats (Å), or null to "
-                    "clear it") from None
-            if len(v) != 3 or any(x < 0 for x in v):
-                raise ValueError(
-                    "vacuum must be 3 non-negative floats (Å), or null to "
-                    "clear it")
+        v = _read_vacuum(payload)
         if "periodic" in kinds:
             raise ValueError(
-                "cannot re-derive the box while an axis is periodic (a "
-                "bounding box is not a lattice) — make the axis isolated "
-                "first, or edit the cell explicitly")
+                f"cannot re-derive the box while an axis is periodic: "
+                f"{PERIODIC_NEEDS_A_CELL}. Make the axis isolated first, or "
+                f"edit the cell explicitly")
         s.vacuum = None if v is None else tuple(v)
         if v is None:
             # A RECEIPT, not an explanation: what the default now is, and what
@@ -445,18 +451,14 @@ def _edit(s: Structure, op: str, payload: Any,
         return s
 
     if op == "axis_kind":
-        new_kinds = tuple(str(k) for k in (payload or []))
-        if len(new_kinds) != 3 or any(k not in AXIS_KINDS for k in new_kinds):
-            raise ValueError(
-                "axis_kind must be 3 of isolated|transport|periodic")
+        new_kinds = _read_axis_kind(payload)
         if "periodic" in new_kinds:
             # Entering (or staying in) a periodic direction needs a real
             # lattice: keep an existing explicit cell (respected), else
             # refuse — there is nothing to derive one from.
             if s.cell is None:
-                raise ValueError(
-                    "a periodic axis needs an explicit commensurate cell "
-                    "first — set the cell, then the axis kind")
+                raise ValueError(f"{PERIODIC_NEEDS_A_CELL}. Set the cell "
+                                 f"first, then the axis kind")
             s.axis_kind = new_kinds
             s.__post_init__()
             notices.append(_notice(
@@ -472,9 +474,8 @@ def _edit(s: Structure, op: str, payload: Any,
     if op == "cell":
         if payload is None:
             if "periodic" in kinds:
-                raise ValueError(
-                    "cannot clear the cell while an axis is periodic — a "
-                    "derived bounding box is not a lattice")
+                raise ValueError(f"cannot clear the cell while an axis is "
+                                 f"periodic: {PERIODIC_NEEDS_A_CELL}")
             s.cell = None
             s.engine_offset = None      # an assigned origin goes with the cell
             s.__post_init__()
@@ -484,17 +485,13 @@ def _edit(s: Structure, op: str, payload: Any,
                 "(structure size + 2·vacuum, molecule centred) and vacuum "
                 "is authoritative."))
             return s
-        try:
-            cell = np.asarray(payload, dtype=float).reshape(3, 3)
-        except (TypeError, ValueError):
-            raise ValueError(
-                "cell must be a 3×3 matrix of numbers (Å)") from None
-        s.cell = cell
-        # A cell the structure cannot fit for ANY origin is REFUSED at the
-        # exit, not stored — a stored-but-invalid cell would lock every later
-        # door.  An origin the person assigned is kept: it is theirs, and
-        # whether the atoms still fit is a CONDITION the door reports on the
-        # result (molview.md § 6.8).
+        s.cell = _read_cell(payload)
+        # The cell is the person's: one the atoms do not fit, or a mirrored
+        # one, is stored and said on the result (`cell.unfittable`,
+        # `cell.left_handed`); only a box nothing can be placed in is refused
+        # at the exit.  An origin the person assigned is kept: it is theirs,
+        # and whether the atoms still fit is a CONDITION the door reports on
+        # the result (molview.md § 6.8).
         s.__post_init__()
         notices.append(_notice(
             "info",
@@ -517,15 +514,8 @@ def _edit(s: Structure, op: str, payload: Any,
             "."))
         return s
     if s.cell is None:
-        raise ValueError(
-            "an origin is assigned on a typed cell only -- a box sized from "
-            "the vacuum stays centred, its vacuum a per-side gap")
-    try:
-        corner = [float(x) for x in payload]
-    except (TypeError, ValueError):
-        raise ValueError("the origin must be 3 numbers (Å)") from None
-    if len(corner) != 3 or not np.all(np.isfinite(corner)):
-        raise ValueError("the origin must be 3 numbers (Å)")
+        raise ValueError(ORIGIN_ON_A_TYPED_CELL)
+    corner = _read_corner(payload)
     s.engine_offset = -np.asarray(corner, dtype=float)
     s.offset_by = "person"          # the person's origin, kept by every door
     s.__post_init__()

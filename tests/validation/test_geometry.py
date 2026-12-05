@@ -219,13 +219,32 @@ def test_cell_determinant_zero_is_error(water_structure):
         "a flat cell is not a handedness problem")
 
 
-def test_cell_determinant_negative_is_error(water_structure):
-    """A left-handed cell (negative det) breaks SIESTA's PBC math."""
+def test_a_mirrored_box_is_measured_as_any_other(water_structure):
+    """A mirrored cell has a volume and images like any other, so the
+    geometry's measurements are asked of it (`validation/geometry.py`; the
+    user, 2026-12-04: "they're all advisory").  THE SILENT FAILURE: 2.96.0
+    stopped measuring at a negative determinant, so a mirrored 4 Å box's
+    images were never said."""
+    heard = {}
+    for name, cell in (("right", np.diag([4.0, 4.0, 4.0])),
+                       ("mirrored", np.diag([4.0, 4.0, -4.0]))):
+        heard[name] = [(i.where, i.severity) for i in validate(
+            water_structure, SiestaConfig(), cell=cell,
+            calculation="optimization") if i.where == "cell.image_distance"]
+    assert heard["mirrored"] == heard["right"] == [
+        ("cell.image_distance", "warn")], heard
+
+
+def test_cell_determinant_negative_is_said_never_refused(water_structure):
+    """A left-handed cell (negative det) runs in SIESTA -- the volume's
+    absolute value (`volcel.f`), the reciprocal vectors by the signed triple
+    product (`reclat.f`) -- so it is said, never refused
+    (`model/structure-periodicity.md` § 6.1a)."""
     cell = np.array([[-1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=float) * 10
     issues = validate(water_structure, SiestaConfig(), cell=cell, calculation="optimization")
     errs = [i for i in issues if i.where == "cell.left_handed"]
     assert len(errs) == 1, [i.where for i in issues]
-    assert errs[0].severity == "error"
+    assert errs[0].severity == "warn"
     assert not [i for i in issues if i.where == "cell.no_volume"], (
         "a mirrored cell has volume; it is the wrong way round, not empty")
 

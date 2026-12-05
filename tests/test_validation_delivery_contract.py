@@ -185,9 +185,10 @@ class TestSpatialAdequacyIsAdvisoryNotBlocking:
     well-formed; what is in question is the physics quality of the result, and
     that is the user's call (probing convergence, reproducing a tight-box paper,
     deliberately accepting image interaction).  A check about whether the cell
-    can EXIST — zero volume, left-handed — stays an `error`, because a
-    zero-volume lattice makes SIESTA fail when it builds reciprocal vectors, so
-    a warning there would hand over a guaranteed-failed run dressed as a choice.
+    can EXIST — zero volume — stays an `error`, because a zero-volume lattice
+    makes SIESTA fail when it builds reciprocal vectors, so a warning there
+    would hand over a guaranteed-failed run dressed as a choice; a mirrored
+    cell exists and runs, and is said.
 
     PREVENTS: the two opposite failures — nagging (blocking a legitimate tight
     box) and dangerous (emitting an unrunnable cell with a shrug).

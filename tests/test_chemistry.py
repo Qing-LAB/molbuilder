@@ -741,3 +741,27 @@ def test_a_large_molecules_bonds_are_found_in_a_few_megabytes():
     assert len(bonds) == s.n_atoms - 1
     assert [b[:2] for b in bonds] == sorted(b[:2] for b in bonds)
     assert peak < 50e6, f"{peak / 1e6:.0f} MB"
+
+
+@pytest.mark.parametrize("z, symbol", [(1, "H"), (79, "Au"), (103, "Lr"),
+                                       (104, "Rf"), (118, "Og")])
+def test_an_atomic_number_is_named_by_the_one_periodic_table(z, symbol):
+    """`model/chemistry.md` § 3 (`r2-8` C-3): an atomic number a SIESTA file
+    stores is named by ASE's table, the one :func:`atomic_number` reads, so
+    an element labelled by symbol reads back from a run's own file.  THE
+    SILENT FAILURE: a hand table stopping at Lr, a structure labelled Rf
+    passing every check and its run's .XV refused."""
+    from molbuilder.chemistry import atomic_number, symbol_for_z
+    assert symbol_for_z(z) == symbol
+    assert atomic_number(symbol) == z
+
+
+@pytest.mark.parametrize("z", [0, 119])
+def test_an_atomic_number_outside_the_table_is_refused(z):
+    """`model/chemistry.md` § 3: no placeholder for a number no element
+    holds -- an unnamed atom would be drawn and written as real.  A guard:
+    2.96.0 refused these too."""
+    from molbuilder.chemistry import symbol_for_z
+    with pytest.raises(ValueError, match="atomic number"):
+        symbol_for_z(z)
+

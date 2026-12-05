@@ -578,8 +578,7 @@ footer a:hover { color: var(--accent-hover); }
     font: italic var(--text-xs)/1.4 var(--font-sans);
     margin: 0 0 var(--space-sm);
 }
-/* A hint that warns (the handedness note, structure-periodicity.md § 7; a
-   slab's layers off its period) is not an aside: it takes the shell's
+/* A hint that warns (a slab's layers off its period) is not an aside: it takes the shell's
    warning tone (`status.tone`), set upright like any message. */
 .modify-op-hint.tone { font-style: normal; }
 

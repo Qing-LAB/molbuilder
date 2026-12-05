@@ -204,6 +204,7 @@ One door does it, and it is **explicit, never clever**:
 | `resolve_element(label)` → symbol | splits, then looks the name up **verbatim**. `Au1` → `Au` ✓ · `au` ✗ · `FE` ✗ · `Au_1` ✗ (its name is `Au_`) · `X` ✗ (below). Raises `KeyError` carrying the correction when one exists |
 | `atomic_number(label)` → int | `resolve_element`, then one lookup. The Z an engine input needs beside the label |
 | `atomic_mass(label)` → float | the standard atomic weight, through the same resolution |
+| `symbol_for_z(z)` → symbol | the reverse, for a file that stores atomic numbers (SIESTA's `.XV`, its `MD.nc`): ASE's table (`ase.data.chemical_symbols`), the one `atomic_number` reads, so every element it names reads back; a number no element holds is refused — never a placeholder an atom would be drawn and written as. The number is read as every door reads a whole number (`units.whole_number`) |
 | `is_atom(label, symbol)` → bool | **is this atom that element?** `is_atom("Au1", "Au")` is True. The one way to ask — a bare `el == "P"` says a labelled species is not phosphorus, and writing `el.capitalize() == sym` to fix that makes `CA` calcium again |
 
 **A file holds the name; the pair keeps the label.** A geometry file has one

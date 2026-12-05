@@ -287,9 +287,9 @@ def api_periodicity():
     ``web-api.md`` § 1) and ``notices`` -- the box the edit set in the
     structure's ``metadata``, the box resolved beside it, so the client reads it
     through the same translator a load's answer goes through and there is one
-    shape rather than two.  ``notices`` is a list of
-    ``{severity, message, where, about}`` for the Cell page (molview.md
-    § 6.8).  There is no
+    shape rather than two.  ``notices`` is a list of the gate's notices
+    (`periodicity_gate._wire`: the finding's own wire object and its
+    ``about``) for the Cell page (molview.md § 6.8).  There is no
     "the gate changed this" marker and there should not be: clause 1 forbids the
     gate writing a resolved value back, so nothing is ever changed to mark.
 
@@ -300,9 +300,8 @@ def api_periodicity():
     the only way to describe a change to two of them atomically (§ 6.2).
 
     400 on: an unknown op, a missing payload for ``cell`` / ``box_corner``, a
-    malformed envelope, and every contract violation the gate raises (a
-    left-handed cell, a cell no origin could make fit, a box with no volume,
-    a periodic axis with no explicit cell)."""
+    malformed envelope, and every contract violation the gate raises (a box
+    with no volume, a periodic axis with no explicit cell)."""
     from molbuilder.periodicity_gate import apply_edit, OPS
     body = request.get_json(silent=True) or {}
     op = body.get("op")

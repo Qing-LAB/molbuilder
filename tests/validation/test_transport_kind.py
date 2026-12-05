@@ -48,24 +48,28 @@ def _find(issues, where, severity=None):
             and (severity is None or i.severity == severity)]
 
 
-class TestANetChargeIsRefusedRatherThanDropped:
-    """§ 2a.7 defers net charge and gating; the deck wrote nothing either way.
+class TestANetChargeIsSaidRatherThanDropped:
+    """§ 2a.7 defers net charge and gating; every rung is written at 0.
 
     Measured on 2026-09-16: an optimization deck carried ``NetCharge -2`` and
     all five transport decks carried no such line, while the validation report
     written beside the transport deck *asserted* the charge was there. So a
-    charged junction ran neutral -- the transmission curve is simply for a
-    different molecule, and TranSIESTA does not complain.
+    charged junction ran neutral without a word -- the transmission curve is
+    simply for a different molecule, and TranSIESTA does not complain.
     """
 
-    def test_a_charged_junction_is_refused_by_name(self, junction):
+    def test_a_charged_junction_is_said_to_have_no_effect(self, junction):
+        """Said in the words every setting that enters nothing is said in,
+        never refused (`engines/transport.md` § 0.4, row 3a; the user,
+        2026-12-04: "they're all advisory")."""
         cfg = SiestaConfig(system_label="j", kgrid=(2, 2, 1), net_charge=-2)
         found = _find(validate(junction, cfg, calculation="transport"),
                       "config.net_charge")
-        assert found and found[0].severity == "error"
+        assert [i.severity for i in found] == ["warn"], found
+        assert "has no effect here" in found[0].message, found[0].message
         assert "chemical potentials" in found[0].message, (
-            "the refusal must say WHY -- the boundaries are open, so the "
-            "electron count is the leads' to set -- and where to go instead")
+            "the note must say WHY -- the boundaries are open, so the "
+            "electron count is the leads' to set")
 
     def test_a_neutral_junction_is_fine(self, junction):
         """The half that stops this being satisfied by refusing always."""
@@ -207,16 +211,21 @@ class TestTheCellWrapsAlongTransport:
                                   calculation="transport"),
                          "cell.transport_vacuum")
 
-    def test_a_fused_cell_is_said_on_the_rung_and_its_relaxation(self, junction):
+    @pytest.mark.parametrize("c_sign", [1.0, -1.0], ids=["c-up", "c-down"])
+    def test_a_fused_cell_is_said_on_the_rung_and_its_relaxation(
+            self, junction, c_sign):
         """I12 the other way: c equal to the atoms' span puts the two leads'
         end layers in one plane through the image -- a collision the engines
         only note by removing couplings (the 2026-10-08 road walk ran its
         whole ladder on one).  A transport rung and the junction's
         relaxation both say it, naming the c that closes the boundary to
-        one spacing -- never a stop (the user, 2026-11-18)."""
+        one spacing -- never a stop (the user, 2026-11-18) -- whichever way
+        c points, +c and -c being one lattice (`cell.c_up`): a cell picked
+        on the Cell page top atom first states c down, and was told a
+        negative length."""
         span = float(junction.positions[:, 2].max()
                      - junction.positions[:, 2].min())
-        s = self._with_c(junction, span)
+        s = self._with_c(junction, c_sign * span)
         said = _find(validate(s, SiestaConfig(system_label="j"),
                               calculation="transport"),
                      "cell.transport_collision")

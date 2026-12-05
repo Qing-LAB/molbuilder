@@ -77,13 +77,13 @@ def _run(app_at, pairs, snippet: str, **given):
 #: person can reach and the route really makes: a file gone from disk; an
 #: element the Add box was typed (`modify.html`'s free-text symbol) that is no
 #: element; and the Cell page's Apply -- its one ``block`` -- with a cell typed
-#: mirrored (`modify/periodicity.js`).
+#: flat, a row of no length (`modify/periodicity.js`).
 REFUSED = {
     "install": "m.installMolecule({ path: CO_GONE })",
     "op":      'm.applyOp("add_atom", { element: "Xx", offset: [0, 0, 1.5] })',
     "cell":    ('m.commitPeriodicityOp("block", { axis_kind: '
                 '["periodic", "periodic", "periodic"], vacuum: null, '
-                'cell: [[-4,0,0],[0,4,0],[0,0,4]], box_corner: null })'),
+                'cell: [[4,0,0],[0,4,0],[0,0,0]], box_corner: null })'),
 }
 
 

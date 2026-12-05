@@ -514,7 +514,7 @@ rather than a crash — which is why they are guards in code and not advice.
 | 1 | device `kz = 1` | **fixed**: the rung's mesh writes 1 (`kmesh.mesh_for`), the form draws the component locked, and every door refuses another value (`kmesh.fixed` through `template.why_not`, [`siesta.md`](?doc=engines/siesta.md) § 6.1) | ✅ on every door. |
 | 2 | the leads' k-points along z are many (dense) | default **100**, a catalogue row (`electrode_kz`) that each lead's k-point grid reads for its count along z (§ 0.2) | ✅ **held** — the value reaches the deck (the lead's grid writes `0 0 100` as its row along z), it is editable in the template, and it is refused only at 0, which samples nothing, by its own limit (`above`) and warned below 50 and above 200 by its range, on every door ([`siesta.md`](?doc=engines/siesta.md) § 6.1).
 | 3 | the k-point grid in the electrode plane (x, y) and its offset are identical in lead and device — so the lead is the bulk of the device's electrode region (§ 0.2) | one shared `kgrid` and `kgrid_displacement`, which every stage's k-point grid reads (`kmesh.mesh_for`) — and TranSIESTA itself stops on *"found incompatible k-grids"* (`ts_electrode.F90:1235`) | ✅ by construction |
-| 3a | the junction is neutral | **error** on a charge stated in the template, the electronic state's family (`validation/chemistry.py`, ES7) — and a cited run that carried a charge is warned of at `molbuilder describe` and at every prep, the junction computed neutral (`citation_defaults.charge_finding`, kept with the composed junction, `compose.junction_said`), both in the kind table's own reason (`[transport.charge]`, its `why`) — the boundaries are open, so the electron count is the electrodes' to set, and a lead must stay neutral or the Fermi level every stage is measured against moves | ✅ on every prep (§ 2a.7's deferral, declared on the row and enforced at the gate) |
+| 3a | the junction is neutral | every rung written at 0; a charge stated in the template is **warned** as having no effect, the electronic state's family (`validation/chemistry.py`, ES7) in the "has no effect here" words of every setting that enters nothing (`metadata.check_inactive`) *(the user, 2026-12-04: "they're all advisory")* — and a cited run that carried a charge is warned of at `molbuilder describe` and at every prep, the junction computed neutral (`citation_defaults.charge_finding`, kept with the composed junction, `compose.junction_said`), both in the kind table's own reason (`[transport.charge]`, its `why`) — the boundaries are open, so the electron count is the electrodes' to set, and a lead must stay neutral or the Fermi level every stage is measured against moves | ✅ on every prep (§ 2a.7's deferral, declared on the row and enforced at the gate) |
 | 4 | basis, XC and mesh identical | ONE value shared by every stage, so they cannot disagree; the cited run defaults it and the person may change it, for every stage at once (§ 2a.7). | ✅ |
 
 Number 4 holds because every stage renders from one template: the cited
@@ -3824,7 +3824,7 @@ nearly free — so these *should* differ across stages.
 
 | parameter | why |
 |---|---|
-| `net_charge` | Held over with gating (§ 2a.7). In NEGF the charge is set by the leads' chemical potentials, so for a neutral junction it is moot; a gated or electrochemical junction is a separate design. **Declared and enforced** — the catalogue row carries `calculations = ["optimization", "vibration"]`, so no transport template offers it; the transport kind fixes its charge at 0 (the kind table's `charge`), so the settings gate refuses a transport config that states another, and describe and every prep warn of a cited run recorded at another, the junction computed at 0 on that geometry (`citation_defaults.charge_finding`). A charge that no rung wrote would run a charged junction neutral without a word — TranSIESTA does not complain, and the transmission curve is simply for a different molecule |
+| `net_charge` | Held over with gating (§ 2a.7). In NEGF the charge is set by the leads' chemical potentials, so for a neutral junction it is moot; a gated or electrochemical junction is a separate design. **Declared and enforced** — the catalogue row carries `calculations = ["optimization", "vibration"]`, so no transport template offers it; the transport kind fixes its charge at 0 (the kind table's `charge`), so a transport config that states another is said to have no effect (`metadata.check_inactive`), every rung written at 0, and describe and every prep warn of a cited run recorded at another, the junction computed at 0 on that geometry (`citation_defaults.charge_finding`). A charge that no rung wrote would run a charged junction neutral without a word — TranSIESTA does not complain, and the transmission curve is simply for a different molecule |
 
 ### 2a.14 The map in the code
 
@@ -6022,16 +6022,13 @@ as-is, no Bloch expansion in the shipped 2-terminal scope.)
 > the same way when its stated origin is the engine's, and keeps an origin a
 > person assigned. The cited run's geometry and labels are never written.
 >
-> **An atom outside the cell along z is refused when the junction is
-> composed** — only a person's assigned origin can leave one there:
-> `cell.atoms_outside`, the hand-off's own check
-> (`model/structure-periodicity.md` § 6.0, check 3), asked at compose so the
-> refusal names the way out — the origin on the pair's Cell page, or
-> *Automatic*, the pair saved (a frame set, which the Molbuilder tab opens
-> one frame of, written again by what made it, `model/structure.md`
-> § 2.2e); the next prep composes the junction from it again, since a transport description names no structure of its own
-> (§ 3.1) and the folder citing the pair needs nothing else *(decided with
-> the user, 2026-10-31: the refusal stays at prep)* — or, centred, that the atoms span more than the cell along z: the leads' end layers meet through the periodic image, I12's collision, said by its own check with the `c` that closes the boundary to one layer spacing (§ 6.1c).
+> **An atom outside the cell along z is said at every prep, and every rung
+> written as set.** TranSIESTA stops if a lead atom is outside the cell. It
+> also stops if a device atom is outside, but only when a voltage is applied.
+> Buffer atoms can be anywhere. molbuilder says this before the run and
+> writes the input as you set it (`model/structure-periodicity.md` § 6.0,
+> checks 1 and 2) *(the user, 2026-11-02; 2026-12-04: "make sure that the
+> current validation, check-in, etc., they're all advisory")*.
 
 > **Bias direction.** The bias $V$ is the leads' difference in electron energy,
 > $eV = \mu_L - \mu_R$; the emitter binds `L-electrode` → `chem-pot Left` →

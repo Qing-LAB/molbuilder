@@ -63,9 +63,6 @@ _ENABLING = {
         "ecp_atoms":             [{"ecp": "lanl2dz"}],
         "ecp":                   [{"ecp_atoms": ["O"]}],
         "geom_continue_retries": [{"on_nonconvergence": "continue"}],
-        # A relaxed start is where symmetry is honoured; a deck that relaxes
-        # refuses it by name.
-        "symmetry":              [{"already_relaxed": True}],
         # With infrared and Raman off, the one route PCM reaches
         # (`engines/vibration.md` § 4.6).
         "solvent":               [{"compute_raman": False,

@@ -740,70 +740,6 @@ def with_swapped_leads(struct, source_name: str):
 from ..kmesh import TRANSPORT_AXIS as _TRANSPORT_AXIS  # noqa: E402
 
 
-def _refuse_outside(struct: Structure) -> None:
-    """An atom outside the cell along z is refused as the junction is
-    composed (`engines/transport.md` § 4): TranSIESTA requires every atom
-    inside, and the hand-off would refuse it (`cell.require_placed`) in
-    words that cannot name the way out a transport calculation has.  The
-    junction enters centred (`cell.entering`), so only an origin a person
-    assigned on a cited pair can leave one there -- or a cell shorter than
-    the junction's period, the leads' end layers meeting through the
-    periodic image: I12's collision, said by its own check
-    (`validation.sidecar.check_junction_boundary`).
-    Asked as every rung's deck will place it, in any frame: the one
-    placement rule (`cell.to_engine`) and the hand-off's own containment
-    check (`cell.atoms_outside`)."""
-    from ..cell import atoms_outside, to_engine
-    outside = set()
-    for i in range(struct.n_frames):
-        outside |= set(atoms_outside(to_engine(struct.frame_at(i)))
-                       .get(_TRANSPORT_AXIS, ()))
-    outside = sorted(outside)
-    if not outside:
-        return
-    where = struct.atoms_named(outside, limit=8)
-    if struct.engine_offset is None:
-        # CENTRED AND STILL OUTSIDE: the atoms span more than the cell along
-        # z -- the length that holds them with one layer spacing of the lead
-        # at the edge measured as I12 measures the room there
-        # (`cell.transport_room`).
-        from ..cell import transport_room
-        from .sort import ELECTRODE_LABELS
-        box = np.asarray(struct.cell, dtype=float).reshape(3, 3)
-        z = np.asarray(struct.positions, dtype=float)[:, _TRANSPORT_AXIS]
-        leads = [list(idx) for label, idx in (struct.regions or {}).items()
-                 if label in ELECTRODE_LABELS and idx]
-        room, spacing = (transport_room(struct.positions, box, leads)
-                         if leads else (None, None))
-        length = float(box[_TRANSPORT_AXIS, _TRANSPORT_AXIS])
-        fits = (f"set the cell's length along z to "
-                f"{length - room + spacing:.3f} Å, one layer "
-                f"spacing of the lead at its edge"
-                if spacing is not None else
-                f"make the cell longer along z than {float(np.ptp(z)):.3f} Å")
-        raise ComposeError(
-            f"the junction, centred in its cell, has {where} outside it "
-            f"along z, the transport direction: its atoms span "
-            f"{float(np.ptp(z)):.3f} Å there, and the cell is "
-            f"{length:.3f} Å long.  TranSIESTA needs every atom "
-            f"inside the cell along the transport direction: on the Cell "
-            f"page, {fits}.")
-    # THE WAY OUT IS THE PAIR'S OWN: a one-geometry pair is saved on the
-    # Molbuilder tab; a frame set, which the tab opens one frame of, is
-    # written again by what made it (`model/structure.md` § 2.2e).
-    how = ("write the frame set again with that origin set back -- the "
-           "Molbuilder tab opens one frame of it, so it saves no set"
-           if struct.n_frames >= FEWEST_FRAMES else
-           "move that origin on the pair's Cell page, or set it back to "
-           "Automatic, and save the pair")
-    raise ComposeError(
-        f"the cited junction has {where} outside its cell along z, the "
-        f"transport direction, where TranSIESTA requires every atom inside "
-        f"-- the origin assigned on the cited pair puts them there.  "
-        f"{how[0].upper()}{how[1:]}: the next prep composes the junction "
-        f"from it again.")
-
-
 def _held_by_its_relaxation(relaxed: Structure):
     """The atoms the cited junction's relaxation held, in the user order, as its
     record says (`parse.contract.held_atoms_of`) -- read from the junction
@@ -840,7 +776,6 @@ def compose_junction(citation: str, *, tree_root, engine: str,
     # it, so the one rule centres it for every rung; a person's assigned
     # origin on a cited pair is kept.
     relaxed = entering(relaxed)
-    _refuse_outside(relaxed)
 
     # THE JUNCTION'S SORTED COPY, by the order its decks list atoms in on
     # ``engine`` (the pair's `atom_order`, `kind_table.atom_order`).

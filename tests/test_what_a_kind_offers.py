@@ -157,3 +157,31 @@ def test_the_form_and_the_stage_table_offer_the_kinds_set():
                                         "non-collinear", "spin-orbit"], shared
     assert shared["unpaired_electrons"] == list(range(11)) + ["free"], \
         shared
+
+
+def test_symmetry_with_the_relaxation_on_is_honoured_where_the_script_can(
+        prepared):
+    """`engines/vibration.md` § 4.2 (the user, 2026-12-04: "Relax without,
+    Hessian with"): a PySCF vibration that relaxes in its script, with
+    symmetry on, is prepared -- said as information, never refused -- and
+    its script turns the point group back on after the relaxation, which
+    runs on a copy without it, before the equilibrium SCF the Hessian is
+    taken from.  THE SILENT FAILURE: a setting the script can honour refused,
+    or the Hessian taken without the symmetry the person set.  The script is
+    read through its parser."""
+    import ast
+    _d, _s, deck, said = prepared(water_in_vacuum(), "pyscf",
+                                  calculation="vibration",
+                                  template=dict(symmetry=True), said_too=True)
+    assert "info [config.symmetry]" in said, said     # information, never refused
+    tree = ast.parse(deck)
+    relax = next(n for n in tree.body if isinstance(n, ast.If)
+                 and ast.unparse(n.test) == "not ALREADY_RELAXED")
+    body = [ast.unparse(n) for n in relax.body]
+    relaxed_at = next(i for i, s in enumerate(body) if "_mb_relax(" in s)
+    assert body.index("mol.symmetry = True") > relaxed_at, body
+    assert body.index("mol.build(dump_input=False)") > body.index(
+        "mol.symmetry = True"), body
+    scf_at = next(i for i, n in enumerate(tree.body)
+                  if ast.unparse(n).startswith("E_eq = mf.kernel()"))
+    assert tree.body.index(relax) < scf_at, "the SCF comes after"

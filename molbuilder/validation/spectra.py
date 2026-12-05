@@ -370,24 +370,22 @@ def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
     # `active_when` waiting on a solvent being set (engines/template.md § 5)
     # -- the settings gate says it once, for every kind.
 
-    # --- symmetry (category 2; probed 2026-08-21) -------------------
+    # --- symmetry: honoured where the deck can (engines/vibration.md § 4.2)
+    # A geometry step leaves the point group, so the relaxation runs without
+    # it, as every displaced point does; the equilibrium SCF on the CPU runs
+    # with it, and the Hessian where it is taken from that SCF -- said, never
+    # refused (the user, 2026-12-04: "Relax without, Hessian with"; "Fix the
+    # words").
     if bool(getattr(cfg, "symmetry", False)) and not bool(
             getattr(cfg, "already_relaxed", False)):
         issues.append(Issue(
-            severity="error",
+            severity="info",
             message=(
-                "symmetry = true with in-deck relaxation: a geomeTRIC "
-                "step leaves the point group, and PySCF's "
-                "re-symmetrization would reorient the frame under the "
-                "optimizer (probed: C2v -> Cs on a 0.005 A "
-                "displacement).  Symmetry is honored on the "
-                "already_relaxed path, where the equilibrium SCF and "
-                "Hessian run under the group (PCM included) and the "
-                "displaced points force it off.  Set already_relaxed = "
-                "true (relax first, without symmetry), or drop "
-                "symmetry.  Wilson, Decius & Cross (1955) [Wilson1955] "
-                "for the symmetry classification of modes -- irrep "
-                "labels in the results are a planned follow-up."),
+                "symmetry = true: the relaxation runs without the point "
+                "group, since a geometry step leaves it; the equilibrium SCF "
+                "on the CPU runs with it, in the group PySCF finds at the "
+                "relaxed geometry, and so does the Hessian where it is taken "
+                "from that SCF."),
             where="config.symmetry",
         ))
 

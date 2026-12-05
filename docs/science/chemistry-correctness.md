@@ -714,8 +714,9 @@ defect-specific treatment and leaves it to the person.
 ### Transport junctions
 
 Neutral by construction: the boundaries are open and the leads' chemical
-potentials set the electron number (`engines/transport.md` § 2a.7), so a net
-charge is refused — on the template, and on the run it cites (ES7). The spin is
+potentials set the electron number (`engines/transport.md` § 2a.7), so every
+rung is written at 0, and a net charge stated on the template, or carried by the
+run it cites, is said to have no effect — never a stop (ES7). The spin is
 one answer shared by all five rungs, written into the template from the cited
 relaxation when the calculation is described, and changeable there; left blank on
 the shared panel, it is worked out on the whole junction at prep. A cited record

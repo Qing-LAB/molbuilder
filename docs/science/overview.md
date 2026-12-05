@@ -132,11 +132,15 @@ nobody said otherwise.
 **What may carry `error` severity** is deliberately narrow — only what leaves
 nothing to compute, a file the engine cannot open, what a deck or molbuilder's
 records cannot express, and two stated values that conflict or a value stated
-nowhere (a degenerate cell, a missing
+nowhere (a cell with no volume, a missing
 pseudopotential, a spin treatment or count the kind does not offer on
-its engine, `restricted` with unpaired electrons, a charge on a transport
-calculation); nothing stops a calculation the person set *(the user,
-2026-11-18: "None of these things should stop any calculation…")*.
+its engine, `restricted` with unpaired electrons); nothing stops a
+calculation the person set *(the user, 2026-11-18: "None of these things
+should stop any calculation…"; 2026-12-04: "make sure that the current
+validation, check-in, etc., they're all advisory")*. Every note serves one
+purpose: before the run, a pointer to what may be worth checking in the
+settings or the structure, so a calculation is not spent on an overlook —
+whether to act on it is the person's *(the user, 2026-12-04)*.
 Everything advisory stays `warn` — two atoms closer than any bond, however
 close, among it — and so do a
 closed shell stated on an open-shell structure and a spin count decided from a
@@ -165,8 +169,8 @@ states the *why* so the thresholds don't drift silently.
 | Check | Severity | Why |
 |---|---|---|
 | `cell.no_volume` (det ≈ 0) | **error** | the box has no volume — nothing to calculate in |
-| `cell.left_handed` (det < 0) | **error** | mirrored lattice vectors; swap two of them |
-| `cell.unfittable` | **error** | the structure is longer than the cell — no corner can fit it |
+| `cell.left_handed` (det < 0) | warn | mirrored lattice vectors — SIESTA takes the volume's absolute value (`volcel.f`) and runs it; swap two if not meant |
+| `cell.unfittable` | warn | the structure is longer than the cell along a direction that does not repeat — no corner can fit it, and the molecule meets its own image there; along the transport axis TranSIESTA stops on a lead atom outside its cell, and on a device atom under a bias — its own stop, said before the run |
 | cell volume / atom-bounding-volume < 3, on a box that is vacuum on all three axes | warn | cell suspiciously tight. Not asked of a crystal, a lead or a junction, which fill their cells by construction; a slab's or a wire's vacuum is measured per axis by the image-distance row below ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 2) |
 | atom-to-nearest-image distance < 6 Å | warn | atoms interact with their own periodic images; suggest a larger vacuum box (`geometry.py`) |
 | charged supercell (Makov-Payne) | warn | image-charge bias padding alone doesn't remove |
@@ -200,7 +204,7 @@ first that holds wins.
 | `unrestricted` at 2S = 0 on a closed shell (ES9) | warn | a constrained singlet — the same answer as restricted at twice the cost; kept only for a broken-symmetry singlet |
 | a count decided from a metal's usual count, the spin fields blank (ES8) | warn | the right count depends on the coordination, not the element — verify it and state it; the warning goes when the count is stated |
 | a count somebody stated on an open-d metal | info | what it implies for each metal, to check against the chemistry |
-| a charge on a transport calculation (ES7) | **error** | its boundaries are open and the leads set the electron number |
+| a charge stated on a transport calculation | warn | it has no effect: the boundaries are open and the leads set the electron number, so the deck writes 0 — the setting's "has no effect here" note (`metadata.check_inactive`) |
 
 A triplet O₂ stated as such is not a finding: an open shell on an even count is
 exactly what parity cannot see, and a person who stated it meant it. *(A

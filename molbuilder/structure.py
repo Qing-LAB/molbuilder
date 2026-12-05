@@ -123,6 +123,12 @@ ACROSS_TRANSPORT = (AXIS_KIND_PERIODIC, AXIS_KIND_ISOLATED)
 #: What an axis of a structure is.
 AXIS_KINDS = (*ACROSS_TRANSPORT, AXIS_KIND_TRANSPORT)
 
+#: THE PAIRING RULE of a periodic axis and a lattice, in the one sentence the
+#: box's resolution (:meth:`Structure.resolve_cell`, said as
+#: ``cell.unresolvable``) and the Cell page's door (`periodicity_gate`) say.
+PERIODIC_NEEDS_A_CELL = ("a periodic axis needs an explicit cell -- a "
+                         "derived bounding box is not a lattice")
+
 #: How many decimals of an Angstrom :meth:`Structure.to_xyz` writes each
 #: coordinate to -- the precision a geometry file keeps
 #: (``model/structure.md`` § 2.3), and what a frame set's checks allow for
@@ -738,13 +744,33 @@ def merge_annotations(base: "dict[str, AtomChannel]",
     return out
 
 
+def one_line(title: str) -> str:
+    """A TITLE ON ONE LINE (`model/structure.md` § 2.2c; the user,
+    2026-12-04: "Fold to a space, say so"): each line break -- a newline, a
+    carriage return, Unicode's line and paragraph separators, any break
+    ``str.splitlines`` reads -- a space, so every file a title is written to
+    holds it on one line and reads it back whole."""
+    return " ".join(title.splitlines())
+
+
+def title_folded_said(title: Optional[str]) -> Optional[str]:
+    """What a save says of a title :func:`one_line` folds -- ``None`` when
+    it is one line already."""
+    if not title or one_line(title) == title:
+        return None
+    return (f"the title's line break became a space: it is written as "
+            f"{one_line(title)!r}")
+
+
 def _pdb_title_records(title: str) -> List[str]:
     """The TITLE records ``title`` takes (PDB 3.3, *TITLE*): its text in
     columns 11-80, seventy characters a record.  A longer title CONTINUES on
     further records, numbered in columns 9-10, each continuation's text from
     column 12 -- broken between words, which `from_pdb` joins with one
     space, so the title reads back as it was written; never cut, and never
-    past column 80 (`model/structure.md` § 2.2c)."""
+    past column 80 (`model/structure.md` § 2.2c); on one line first
+    (:func:`one_line`)."""
+    title = one_line(title)
     if len(title) <= 70:
         return [f"TITLE     {title:<70s}"]
     import textwrap
@@ -1129,10 +1155,8 @@ class Structure:
         for i, kind in enumerate(self.axis_kind):
             if kind == "periodic":
                 raise ValueError(
-                    f"axis {i} is 'periodic' but Structure.cell is None; a "
-                    f"periodic axis needs a commensurate lattice from "
-                    f"construction/import (never a bounding box)."
-                )
+                    f"axis {'abc'[i]} is periodic and no cell is stated: "
+                    f"{PERIODIC_NEEDS_A_CELL}.")
             # vacuum is the PER-SIDE gap -> 2*vacuum total padding, which is
             # also the distance between the molecule and its periodic image.
             # The EFFECTIVE vacuum supplies the § 6.1 default where the user
@@ -2442,7 +2466,7 @@ class Structure:
         `model/structure.md` § 2.4 states the rule both halves keep -- *every
         structure-to-bytes translation goes through this codec*.
         """
-        title = (comment or self.title or "Built by molbuilder").strip()
+        title = one_line(comment or self.title or "Built by molbuilder").strip()
         blocks = list(self.frames) if self.n_frames > 1 else [self.positions]
         buf = StringIO()
         for frame in blocks:

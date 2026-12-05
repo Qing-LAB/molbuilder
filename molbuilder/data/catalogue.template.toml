@@ -1266,8 +1266,9 @@ group = "profile"
 label = "Use point-group symmetry"
 help = """
 Have PySCF detect the molecule's point group and use it, skipping the integrals that symmetry makes redundant.
-A symmetric molecule can run 2-10x faster with this on. It is unforgiving of numerical drift, though: builder output rarely places atoms on the symmetry elements to the precision PySCF checks, and a near miss is refused rather than approximated.
+A symmetric molecule can run 2-10x faster with this on. It is unforgiving of numerical drift, though: builder output rarely places atoms on the symmetry elements to the precision PySCF checks (1e-5 Bohr), and on a near miss PySCF finds a lower group, or none.
 Leave it off unless you know the geometry is exact.
+On a vibration, the relaxation and every displaced point run without it -- a geometry step leaves the point group -- and the equilibrium SCF on the CPU with it, in the group PySCF finds at the relaxed geometry, and the Hessian where it is taken from that SCF; gpu4pyscf's SCF uses no point group.
 """
 
 [item.method]
