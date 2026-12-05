@@ -192,9 +192,11 @@
     padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-sm2);
 }
 /* ---- Choice list: a radio or checkbox beside its sentence, one choice a
- * line.  The one owner of the shape This machine's kinds and the transport
- * tab's bias treatment share (ui-contract.md § 1: a widget used on more than
- * one page lives in a shared sheet). ---- */
+ * line.  The one owner of the shape This machine's kinds, the transport
+ * tab's bias treatment and the Molbuilder tab's checkboxes (Minimize,
+ * Relieve clashes, Orthogonal cell) share (ui-contract.md § 1: a widget used
+ * on more than one page lives in a shared sheet).  The row is the <label>,
+ * so a click anywhere on it is the choice's. ---- */
 .choice-list {
     display: flex;
     flex-direction: column;

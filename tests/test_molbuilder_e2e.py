@@ -1365,27 +1365,53 @@ def test_a_generated_structure_claims_no_file(page, flask_server, labelled_xyz):
 #  The bug is in the cascade, so this test measures the painted result. #
 # --------------------------------------------------------------------- #
 
-def test_a_checkbox_sits_beside_its_own_text(page, flask_server):
-    """The box is before the words and on the same line, at box width.
+#: Every checkbox row on the page: the control that opens its panel, the
+#: panel, and the box.
+_CHECKBOXES = [
+    pytest.param("#optab-btn-slab", "#optab-panel-slab", "#slab-orthogonal",
+                 id="slab-orthogonal-cell"),
+    pytest.param('.modify-init-tab[data-tab="dna"]', "#init-panel-dna",
+                 "#dna-minimize", id="dna-minimize"),
+    pytest.param('.modify-init-tab[data-tab="dna"]', "#init-panel-dna",
+                 "#dna-relax-clashes", id="dna-relieve-clashes"),
+    pytest.param('.modify-init-tab[data-tab="rna"]', "#init-panel-rna",
+                 "#rna-minimize", id="rna-minimize"),
+    pytest.param('.modify-init-tab[data-tab="peptide"]', "#init-panel-peptide",
+                 "#peptide-minimize", id="peptide-minimize"),
+]
 
-    Three questions, because the stacked treatment got all three wrong: is
-    the label BESIDE the box (not under it), do the two share a row, and is
-    the box still a box (not stretched across the panel)?
-    """
+
+def _open_panel(page, flask_server, opener, panel):
     _open(page, flask_server)
-    page.locator("#optab-btn-slab").click()
-    page.wait_for_selector("#optab-panel-slab", state="visible",
-                           timeout=WAIT_MS)
+    page.locator(opener).click()
+    page.wait_for_selector(panel, state="visible", timeout=WAIT_MS)
 
-    box = page.locator("#slab-orthogonal").bounding_box()
-    txt = page.locator('label[for="slab-orthogonal"]').bounding_box()
-    row = page.locator("#slab-orthogonal").locator("xpath=..").bounding_box()
-    assert box and txt and row, "the slab panel's checkbox row did not render"
+
+@pytest.mark.parametrize("opener, panel, box_id", _CHECKBOXES)
+def test_a_checkbox_sits_beside_its_own_text(page, flask_server, opener,
+                                             panel, box_id):
+    """The box is before the words and on the same line, at box width; in a
+    source panel it starts where the labels above it start, so the panel's
+    boxes line up (the shared choice row, `lib/form-components.css`).
+
+    Four questions, because the stacked treatment got the first three wrong
+    and 2.98.0 the fourth (its boxes after their words, at x = 423 and 475
+    where the labels were at 344): is the label BESIDE the box (not under
+    it), do the two share a row, is the box still a box (not stretched
+    across the panel), and does it line up with the labels?
+    """
+    _open_panel(page, flask_server, opener, panel)
+    box_at = page.locator(box_id)
+    box = box_at.bounding_box()
+    # The row's words, wherever they sit in it.
+    txt = box_at.locator("xpath=../*[not(self::input)][1]").bounding_box()
+    row = box_at.locator("xpath=..").bounding_box()
+    assert box and txt and row, f"{box_id}'s checkbox row did not render"
 
     assert txt["x"] >= box["x"] + box["width"] - 1, (
         f"the label starts at x={txt['x']:.1f}, not clear of the box's right "
-        f"edge at {box['x'] + box['width']:.1f} -- the box is above its own "
-        f"text, not before it")
+        f"edge at {box['x'] + box['width']:.1f} -- the box is not before "
+        f"its own text (above it, or after it)")
 
     box_mid = box["y"] + box["height"] / 2
     txt_mid = txt["y"] + txt["height"] / 2
@@ -1397,6 +1423,26 @@ def test_a_checkbox_sits_beside_its_own_text(page, flask_server):
         f"the checkbox is {box['width']:.1f}px wide inside a "
         f"{row['width']:.1f}px row -- it has been stretched by the row's "
         f"align-items, which paints the tick centred in empty space")
+
+    if panel.startswith("#init-panel-"):
+        label = page.locator(f"{panel} .modify-source-row > span").first
+        label_x = label.bounding_box()["x"]
+        assert abs(box["x"] - label_x) <= 1, (
+            f"the box starts at x={box['x']:.1f} and the labels above it at "
+            f"x={label_x:.1f} -- the panel's boxes do not line up")
+
+
+@pytest.mark.parametrize("kind", ["dna", "rna"])
+def test_a_nucleic_panels_fields_start_at_one_x(page, flask_server, kind):
+    """The Sequence field and the Form and Backend menus under it start at
+    one x: the label column fits the widest label ("Sequence").  2.98.0's
+    menus started about 14 px left of the field."""
+    _open_panel(page, flask_server, f'.modify-init-tab[data-tab="{kind}"]',
+                f"#init-panel-{kind}")
+    xs = {name: page.locator(sel).bounding_box()["x"] for name, sel in (
+        ("Sequence", f"#{kind}-input"), ("Form", f"#{kind}-form-select"),
+        ("Backend", f"#{kind}-backend-select"))}
+    assert max(xs.values()) - min(xs.values()) <= 1, xs
 
 
 # --------------------------------------------------------------------- #

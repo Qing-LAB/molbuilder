@@ -155,8 +155,8 @@ def test_a_nucleic_panel_offers_minimize_by_the_backends_that_do(web, kind):
     SILENT FAILURE: the box missing, or under an id the click never reads."""
     from molbuilder.builders.backends import BACKENDS, minimizing_backends
     html = web.get("/molbuilder").get_data(as_text=True)
-    box = re.search(r'<label[^>]*title="([^"]*)"[^>]*>\s*<span>Minimize</span>'
-                    r'\s*<input id="' + kind + r'-minimize" type="checkbox">',
+    box = re.search(r'<label[^>]*title="([^"]*)"[^>]*>\s*<input id="' + kind
+                    + r'-minimize" type="checkbox">\s*<span>Minimize</span>',
                     html)
     assert box, kind
     offered = ", ".join(BACKENDS[name] for name in minimizing_backends())

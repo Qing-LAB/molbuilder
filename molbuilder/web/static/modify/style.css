@@ -50,9 +50,11 @@ html, body { height: 100%; }
     gap: var(--space-sm);
     margin: var(--space-xs) 0 var(--space-sm);
 }
+/* The label column fits the widest label ("Sequence"), so each field and
+   menu starts at one x. */
 .modify-source-row > span {
     color: var(--text-secondary);
-    min-width: 4em;
+    min-width: 5em;
 }
 .modify-source-row > input {
     flex: 1;
@@ -62,11 +64,6 @@ html, body { height: 100%; }
     border: 1px solid var(--border-soft);
     border-radius: var(--radius-sm);
     font: var(--text-base)/1.2 var(--font-mono);
-}
-/* A checkbox in a source row (Minimize, Relieve clashes) is a fixed-size
-   glyph beside its text, never stretched across the row. */
-.modify-source-row > input[type="checkbox"] {
-    flex: 0 0 auto;
 }
 .modify-source-actions {
     display: flex;
@@ -524,19 +521,17 @@ html, body { height: 100%; }
     padding: var(--space-xs) var(--space-sm);
     font: inherit;
 }
-/* A checkbox sits INLINE, before its text -- the box is a fixed-size glyph,
-   never a stretched row.  Carried by the Slab panel's "Orthogonal cell"
-   switch; page-shell already owns how the box itself is painted, so this is
-   arrangement only (ui-contract.md § 1). */
-.modify-edit-panel .modify-check-row {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: var(--space-sm);
+/* The page's checkbox rows -- the Slab panel's "Orthogonal cell", the source
+   panels' Minimize and Relieve clashes -- are the shared choice row
+   (`.choice-row`, lib/form-components.css: the box first, then its text).
+   Composition only here: each place gives it its neighbours' text and
+   spacing (ui-contract.md § 1). */
+.modify-edit-panel .choice-row {
     font-size: var(--text-sm);
 }
-.modify-edit-panel .modify-check-row input[type="checkbox"] {
-    flex: 0 0 auto;
+.modify-source-body .choice-row {
+    margin: var(--space-xs) 0 var(--space-sm);
+    color: var(--text-secondary);
 }
 
 

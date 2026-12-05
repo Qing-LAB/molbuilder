@@ -38,10 +38,10 @@
             {%- endfor %}
           </select>
         </label>
-        <label class="modify-source-row"
+        <label class="choice-row"
                title="Relax the build with its backend's own force field -- offered by {{ minimizers | join(', ') }}.  Unchecked, the chain is as the backend builds it.">
-          <span>Minimize</span>
           <input id="{{ kind }}-minimize" type="checkbox">
+          <span>Minimize</span>
         </label>
 {%- endmacro %}
 
@@ -194,10 +194,10 @@
                  autocomplete="off" spellcheck="false">
         </label>
         {{ nucleic_menus("dna") }}
-        <label class="modify-source-row"
+        <label class="choice-row"
                title="Two-strand duplexes only: a non-complementary (mismatched) base pair interpenetrates at the standard frame.  When checked, a short force-field minimization pushes the overlapping atoms apart (removes near-coincidence) so a later DFT/SIESTA relaxation doesn't explode.  Unchecked, a clash is only reported.">
-          <span>Relieve clashes</span>
           <input id="dna-relax-clashes" type="checkbox">
+          <span>Relieve clashes</span>
         </label>
         <div class="modify-source-actions">
           <button id="dna-generate-btn" class="modify-ghost">Generate</button>
@@ -252,10 +252,10 @@
                  placeholder="e.g. ACDEF"
                  autocomplete="off" spellcheck="false">
         </label>
-        <label class="modify-source-row"
+        <label class="choice-row"
                title="Relax the built peptide with OpenBabel's UFF force field, the toolkit that places its hydrogens.  Unchecked, the chain is as PeptideBuilder builds it.">
-          <span>Minimize</span>
           <input id="peptide-minimize" type="checkbox">
+          <span>Minimize</span>
         </label>
         <div class="modify-source-actions">
           <button id="peptide-generate-btn" class="modify-ghost">Generate</button>
@@ -673,10 +673,10 @@
               box is set and disabled from /api/modify/meta's
               `orthogonal_choices` on those, with the note saying why, so the
               panel cannot offer a slab that does not exist. -#}
-          <div class="modify-check-row">
+          <label class="choice-row">
             <input type="checkbox" id="slab-orthogonal" />
-            <label for="slab-orthogonal">Orthogonal cell</label>
-          </div>
+            <span>Orthogonal cell</span>
+          </label>
           <p id="slab-orthogonal-note" class="modify-op-hint" hidden></p>
           {#- § 3.1: a seam only continues the crystal when the layer count is
               a whole multiple of the stacking period.  The note is rendered
