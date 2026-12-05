@@ -123,27 +123,7 @@ closed.** Left, each read again in the code before it is worked (`fix40-review.m
 
 ### 2. R3e — the checks, structure and builders, parse: three releases, in this order
 
-R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review.md`), R3e2b as 2.96.0 (`fix46-review.md`), R3e2c as 2.97.0 (`fix47-review.md`). What is left, ordered so no file is opened twice for one concern:
-
-**2b. R3e2d — structure and builders, one home each** (`r2-8`), what a build
-says said by R3e2c's rule (every check advisory):
-- C-10, C-24 (`structure`); C-19
-  concat (`modify.py` builds a `Structure` by hand); C-12 the bounds loops
-  (`structure.py`, `modify.py`, `selection.py`, beside `atom_permutation`) and
-  C-23 (`atom_permutation`); C-13 one plane table, C-20 `detect_layers`, C-22
-  (`cell`); C-14 `pyscf_numbering` deleted (shown first, with
-  `model/overview.md`'s two mentions) and the binding test it lacks; C-21
-  residues — `_amber`'s `"D"` prefix.
-- **A modified group beside a ring two residues on** (`fix46-review.md`, round 1):
-  G[TPO]G[PTR]G, G[TPO]GYG, G[TPO]GFG, [TPO]xY put the phosphothreonine's
-  phosphate 1.74–1.88 Å from the ring, as the rows place it; since 2.96.0
-  every atom its formula's, but the hydrogens given back point into the
-  contact — [TPO]xY's phosphate and Tyr hydrogens 0.65 Å apart, an O3P
-  hydrogen 0.93–0.97 Å from CE1, G[TPO]xYG's 1.22–1.31 Å — said by no
-  peptide check; a turn of the group lands it on its own methyl. The user:
-  "Note it, offer Minimize" — the steric-clash note covers peptides as it
-  does nucleic acids, and the peptide builder offers Minimize with a force
-  field.
+R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review.md`), R3e2b as 2.96.0 (`fix46-review.md`), R3e2c as 2.97.0 (`fix47-review.md`), R3e2d as 2.98.0 (`fix48-review.md`). What is left:
 
 **2c. R3e3 — parse** (`r2-7`), last of R3e: it touches no check and no
 structure door. #1 the parsers build `TrajectoryResult` directly (SIESTA's
@@ -267,8 +247,7 @@ tuple; #8 key tuples; #19 a narrow except; #9 `ENVELOPE_KEYS` (its reader now
 
 ## Waiting on the user
 
-- **Next**: R3e2d, structure and builders (§ 2b), its decision answered 2026-12-04 (a peptide's clash noted, Minimize
-  offered); then R3e3, the parsers (§ 2c).
+- **Next**: R3e3, the parsers (§ 2c).
 - At their releases: R3f's
   Prep-as-a-process design, the side rail's change after measuring, and
   deletions #6, #26; R4's selection-route question; every deletion, listed
