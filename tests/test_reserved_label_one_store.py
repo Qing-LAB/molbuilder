@@ -198,9 +198,30 @@ def test_it_is_validated_by_the_same_validator_as_every_other_label():
     the same message a bad `L-electrode` index gets."""
     s = Structure.from_xyz("2\n\nC 0 0 0\nO 1 0 0\n")
 
-    with pytest.raises(ValueError, match=r"out of range"):
+    with pytest.raises(ValueError, match=r"is not one of the"):
         s.regions = {FROZEN_LABEL: [5]}
         s.__post_init__()
+
+
+def test_the_held_atoms_door_asks_the_one_index_rule_and_changes_nothing_refused():
+    """`model/structure-annotations.md` § 2: a write through ``frozen_atoms``
+    is checked as every label is -- a text or an atom the structure does not
+    have refused at the write -- takes any list of indices a script holds (a
+    numpy array, a set), and a refused write leaves the label as it was.
+    THE SILENT FAILURE: "1" stored as atom 1 and atom 99 stored unchecked
+    (a rule of the setter's own beside the store's), or a refusal that kept
+    the bad value."""
+    import numpy as np
+    s = Structure.from_xyz("3\n\nC 0 0 0\nO 1 0 0\nH 2 0 0\n")
+    s.frozen_atoms = {2, 0}
+    assert s.frozen_atoms == [0, 2]
+    s.frozen_atoms = np.where(np.array([1, 0, 1]) > 0)[0]
+    assert s.frozen_atoms == [0, 2]
+    for bad, words in ((["1"], "is not a whole number"),
+                       ([99], "is not one of the")):
+        with pytest.raises(ValueError, match=words):
+            s.frozen_atoms = bad
+        assert s.frozen_atoms == [0, 2], "a refused write changed the label"
 
 
 def test_an_extra_channel_may_not_shadow_it_any_more_than_another_label():
@@ -442,7 +463,7 @@ def test_a_deck_label_block_is_validated_like_a_sidecar_one():
     from molbuilder.structure import Structure as _S
 
     bad = _S(elements=["H", "H"], positions=_np.array([[0., 0, 0], [1., 0, 0]]))
-    with pytest.raises(ValueError, match="out of range"):
+    with pytest.raises(ValueError, match="is not one of the"):
         bad.apply_atom_metadata({"n_atoms_total": 2,
                                  "regions": {"lead": [0, 99]}})
 

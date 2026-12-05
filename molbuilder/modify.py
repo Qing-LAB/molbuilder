@@ -48,9 +48,10 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from . import cell as _cell, data_dir
+from .atom_permutation import checked_indices
 from .persist import read_object
 from .structure import (AXIS_KIND_PERIODIC, AXIS_KIND_TRANSPORT, FROZEN_LABEL,
-                        Structure, atom_words, copy_annotations)
+                        Structure)
 
 
 # --------------------------------------------------------------------- #
@@ -90,7 +91,7 @@ def add_atom(
     then measured from the world origin, the same origin ``add_slab`` and
     ``translate`` already place against.
 
-    By default a fresh residue id is allocated (``max(residue_ids) + 1``)
+    By default a fresh residue id is allocated (:func:`_fresh_residue_id`)
     so the added atom isn't lumped into the anchor's residue -- handy
     when the user wants to delete just-added atoms in one shot, and
     matches the way molbuilder treats added thiol caps / explicit
@@ -132,11 +133,11 @@ def add_atom(
         If provided, place the new atom in this existing residue.
         Default ``None`` -> allocate a fresh residue id.
     """
-    if anchor_index is not None and not (0 <= anchor_index < struct.n_atoms):
-        raise IndexError(
-            f"anchor_index {anchor_index} out of range for "
-            f"{struct.n_atoms}-atom structure"
-        )
+    if anchor_index is not None:
+        # THE ONE BOUNDS CHECK (`atom_permutation.checked_indices`): a stale
+        # index refused by name, never wrapped round by numpy.
+        anchor_index = checked_indices([anchor_index], struct.n_atoms,
+                                       what="anchor index")[0]
     # THE GATE.  A file is authoritative and is not second-guessed; this is
     # the other side of that rule -- we are CREATING an atom, so the label is
     # checked here, once, while the user is still looking at the field.
@@ -174,26 +175,20 @@ def add_atom(
     new_chain = (struct.chain_ids[anchor_index] if anchor_index is not None
                  else "A")
     new_pos = base + offset_arr
-    if residue_id is None:
-        new_residue_id = (max(struct.residue_ids) if struct.residue_ids else 0) + 1
-    else:
-        new_residue_id = int(residue_id)
+    new_residue_id = (_fresh_residue_id(struct) if residue_id is None
+                      else int(residue_id))
     # New atom inherits a fresh index (= old n_atoms) and is NOT frozen
     # by default + NOT a member of any region.  Existing frozen_atoms +
     # region indices carry through unchanged: their atom-index space
-    # only grows at the high end, so no remap needed.
-    out = Structure(
-        elements=struct.elements + [element],
-        positions=np.vstack([struct.positions, new_pos[None, :]]),
-        atom_names=struct.atom_names + [atom_name or element],
-        residue_ids=struct.residue_ids + [new_residue_id],
-        residue_names=struct.residue_names + [residue_name],
-        chain_ids=struct.chain_ids + [new_chain],
-        title=struct.title,
-        regions={k: list(v) for k, v in struct.regions.items()},
-        annotations=copy_annotations(struct.annotations),
-        **struct._carry_nonatom(),   # appending an atom keeps the lattice
-    )
+    # only grows at the high end, so no remap needed.  JOINED BY THE ONE
+    # MERGE (`Structure.concat`, `model/structure.md` § 2.2b), every residue id kept; the
+    # structure's lattice, labels, channels and record its own.
+    atom = Structure(elements=[element], positions=new_pos[None, :],
+                     atom_names=[atom_name or element],
+                     residue_ids=[new_residue_id],
+                     residue_names=[residue_name], chain_ids=[new_chain])
+    out = Structure.concat([struct, atom], renumber_residues=False,
+                           title=struct.title)
     # AN EDIT OUTDATES THE RECORD, it does not erase it
     # (`model/structure.md` § 2.2a; the same mark
     # `molview/model.js` sets on every `applyOp`).
@@ -253,13 +248,7 @@ def _moved_subset(struct: Structure, R, t, indices: Sequence[int]) -> Structure:
     (no atom is added or removed), so they carry through untouched: the atom at
     index i before is the atom at index i after.
     """
-    keep = sorted({int(i) for i in indices})
-    n = struct.n_atoms
-    for i in keep:
-        if not 0 <= i < n:
-            raise ValueError(
-                f"{atom_words(i)} out of range [0, {n}) for a {n}-atom "
-                f"structure")
+    keep = sorted(set(checked_indices(indices, struct.n_atoms)))
     pos = struct.positions.copy()
     if keep:
         pos[keep] = pos[keep] @ np.asarray(R, dtype=float).T + np.asarray(t, dtype=float)
@@ -340,14 +329,10 @@ def orient_along_axis(
         raise ValueError(
             f"center must be 'first', 'midpoint', or 'none'; got {center!r}"
         )
-    a0, a1 = int(anchor_indices[0]), int(anchor_indices[1])
+    a0, a1 = checked_indices(list(anchor_indices)[:2], struct.n_atoms,
+                             what="anchor index")
     if a0 == a1:
         raise ValueError("anchor_indices must be two distinct atom indices")
-    for i in (a0, a1):
-        if not (0 <= i < struct.n_atoms):
-            raise IndexError(
-                f"anchor index {i} out of range for {struct.n_atoms}-atom structure"
-            )
 
     p0 = struct.positions[a0]
     p1 = struct.positions[a1]
@@ -455,7 +440,9 @@ def rotate_around_axis(
     # SELECTION's centroid, because "spin this piece in place" is what a partial
     # rotate means.
     if indices is not None:
-        subset = sorted({int(i) for i in indices})
+        # THE ONE BOUNDS CHECK before the pivot reads the atoms: a stale index
+        # refused by name, never an IndexError deep in numpy.
+        subset = sorted(set(checked_indices(indices, struct.n_atoms)))
         pivot = (struct.positions[subset].mean(axis=0) if center == "centroid"
                  else np.zeros(3))
         return _moved_subset(struct, R, pivot - pivot @ R.T, subset)
@@ -564,7 +551,10 @@ def _load_fcc_lattice() -> dict:
 # update this tuple AND extend the JSON.
 SUPPORTED_FCC_ELEMENTS: Tuple[str, ...] = ("Au", "Ag", "Cu", "Ni", "Pt", "Pd")
 
-SUPPORTED_FCC_PLANES: Tuple[str, ...] = ("100", "110", "111")
+#: THE FCC SURFACES the slab builder makes: the planes the stacking table
+#: knows, in its order (`cell.STACKING_PERIOD`, the one plane table;
+#: `science/junction-cell.md` § 5).
+SUPPORTED_FCC_PLANES: Tuple[str, ...] = tuple(_cell.STACKING_PERIOD)
 
 #: Which values of ``orthogonal`` each fcc surface can actually be built with
 #: (science/junction-cell.md § 2b).
@@ -634,18 +624,17 @@ def _ase_slab_builder(plane: str):
     geometry (principle #8 in ``docs/design.md``: "Don't reinvent
     wheels").
     """
-    from ase.build import fcc100, fcc110, fcc111
-    builders = {"100": fcc100, "110": fcc110, "111": fcc111}
-    if plane not in builders:
+    import ase.build
+    if plane not in SUPPORTED_FCC_PLANES:
         raise ValueError(
-            f"unsupported crystal plane {plane!r}; expected '100', '110', or '111'"
-        )
-    return builders[plane]
+            f"unsupported crystal plane {plane!r}; expected one of "
+            f"{', '.join(repr(p) for p in SUPPORTED_FCC_PLANES)}")
+    return getattr(ase.build, f"fcc{plane}")
 
 
 def _build_ase_slab(element: str, plane: str, size: Tuple[int, int, int],
                     orthogonal: bool, a: float):
-    """Call ASE's ``fcc{100,110,111}`` builder and pass through any
+    """Call ASE's ``fcc<plane>`` builder and pass through any
     error message verbatim, prefixed with our operation context.
 
     ASE's own messages already explain the constraint clearly
@@ -679,6 +668,12 @@ def _build_ase_slab(element: str, plane: str, size: Tuple[int, int, int],
 # --------------------------------------------------------------------- #
 
 
+def _fresh_residue_id(struct: Structure) -> int:
+    """The residue id after every one the structure holds: what an appended
+    atom or slab is numbered by, the one rule both ask."""
+    return (max(struct.residue_ids) if struct.residue_ids else 0) + 1
+
+
 def _finish_slab(struct, metal_pos, element, full):
     """Append placed metal atoms and capture the box they imply.
 
@@ -689,7 +684,7 @@ def _finish_slab(struct, metal_pos, element, full):
     """
     # Assemble metadata for the new metal atoms.
     n_new = metal_pos.shape[0]
-    new_residue_id = (max(struct.residue_ids) if struct.residue_ids else 0) + 1
+    new_residue_id = _fresh_residue_id(struct)
 
     # Capture the electrode's cell (structure-periodicity.md § 5).  In-plane (x,y) = the ASE slab's lattice (rows 0,1; hexagonal for
     # fcc(111)).  axis_kind = (periodic, periodic, transport): the transport z is
@@ -742,18 +737,14 @@ def _finish_slab(struct, metal_pos, element, full):
                  "axis_kind": elc_axis_kind}
                 if elc_cell is not None else
                 {"cell": None, "engine_offset": None, "axis_kind": None})
-    out = Structure(
-        **{**struct._carry_nonatom(), **captured},
-        elements=list(struct.elements) + [element] * n_new,
-        positions=np.vstack([struct.positions, metal_pos]),
-        atom_names=list(struct.atom_names) + [element] * n_new,
-        residue_ids=list(struct.residue_ids) + [new_residue_id] * n_new,
-        residue_names=list(struct.residue_names) + ["ELC"] * n_new,
-        chain_ids=list(struct.chain_ids) + ["A"] * n_new,
-        title=struct.title,
-        regions={k: list(v) for k, v in struct.regions.items()},
-        annotations=copy_annotations(struct.annotations),
-    )
+    # JOINED BY THE ONE MERGE (`Structure.concat`, `model/structure.md` § 2.2b), every
+    # residue id kept, then the box this op decides laid on.
+    slab = Structure(elements=[element] * n_new, positions=metal_pos,
+                     atom_names=[element] * n_new,
+                     residue_ids=[new_residue_id] * n_new,
+                     residue_names=["ELC"] * n_new, chain_ids=["A"] * n_new)
+    out = Structure.concat([struct, slab], renumber_residues=False,
+                           title=struct.title).replace(**captured)
     # AN EDIT OUTDATES THE RECORD, it does not erase it
     # (`model/structure.md` § 2.2a; the same mark
     # `molview/model.js` sets on every `applyOp`).
@@ -848,23 +839,14 @@ def add_slab(
         raise ValueError(
             f"sequence must be 'ABC' or 'ACB'; got {sequence!r}")
     _check_fcc_element(element)
-    # THE PLANE IS CHECKED BEFORE THE REGISTRY, and the order is the whole
-    # point.  The registry lookup below also rejects an unknown plane, but it
-    # says "no stacking period is known for fcc(101)" -- which names neither
-    # what is wrong nor what is allowed.  `_ase_slab_builder` names the closed
-    # list.
+    # THE PLANE IS CHECKED BEFORE THE REGISTRY: the lookup below is by the
+    # table's own keys, so an unknown plane is refused here first, by name,
+    # with the planes it can be (`_ase_slab_builder`).
     _ase_slab_builder(plane)
     a = (lattice_constant if lattice_constant is not None
          else _get_fcc_lattice()[element])
 
-    period = _cell.STACKING_PERIOD.get(plane)
-    if period is None:                              # pragma: no cover
-        # Unreachable while STACKING_PERIOD covers the three supported
-        # planes; kept because the two lists are separate facts and this is
-        # the message if they ever disagree.
-        raise ValueError(
-            f"no stacking period is known for fcc({plane}), so a start "
-            f"registry cannot be interpreted")
+    period = _cell.STACKING_PERIOD[plane]      # the planes are its keys
     k0 = int(start_registry) % period
 
     # BUILD TALL, TRIM, THEN MOVE AS ONE PIECE (user, 2026-08-30: "you can
@@ -887,7 +869,9 @@ def add_slab(
     tall = n_layers + period - 1
     full = _build_ase_slab(element, plane, (m, n, tall), orthogonal, a)
     all_pos = np.asarray(full.positions, dtype=float)
-    zs = sorted({round(float(z), 6) for z in all_pos[:, 2]})
+    # THE LAYERS BY THE ONE RULE (`cell.detect_layers`, `science/junction-cell.md` § 5): a
+    # layer's z wobbling by round-off is one layer, not two.
+    zs = _cell.detect_layers(all_pos[:, 2])
 
     # WHICH LAYER LANDS ON `start_z`, and therefore which window of the
     # superset carries the registry the caller asked for.
@@ -906,7 +890,8 @@ def add_slab(
         raise RuntimeError(
             f"a {tall}-layer slab could not supply {n_layers} layers from "
             f"registry {k0}; this is a builder bug, not a bad request")
-    lo, hi = keep_z[0] - 1e-6, keep_z[-1] + 1e-6
+    lo = keep_z[0] - _cell.LAYER_TOL_ANG
+    hi = keep_z[-1] + _cell.LAYER_TOL_ANG
     metal_pos = all_pos[(all_pos[:, 2] >= lo) & (all_pos[:, 2] <= hi)].copy()
 
     # EVERYTHING FROM HERE IS RIGID -- it acts on the whole slice, never on a

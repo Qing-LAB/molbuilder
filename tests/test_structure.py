@@ -147,13 +147,13 @@ class TestStructureRegions:
         assert s.regions["bridge"] == [0, 1, 3]
 
     def test_out_of_range_index_raises(self):
-        with pytest.raises(ValueError, match="out of range"):
+        with pytest.raises(ValueError, match="is not one of the"):
             Structure(
                 elements=["C", "C"], positions=np.zeros((2, 3)),
                 regions={"L-electrode": [5]}, vacuum=(12.0, 12.0, 12.0))
 
     def test_negative_index_raises(self):
-        with pytest.raises(ValueError, match="out of range"):
+        with pytest.raises(ValueError, match="is not one of the"):
             Structure(
                 elements=["C", "C"], positions=np.zeros((2, 3)),
                 regions={"L-electrode": [-1]}, vacuum=(12.0, 12.0, 12.0))
@@ -184,7 +184,7 @@ class TestStructureFrozenAtoms:
         assert s.frozen_atoms == [0, 1, 3]
 
     def test_out_of_range_raises(self):
-        with pytest.raises(ValueError, match="out of range"):
+        with pytest.raises(ValueError, match="is not one of the"):
             Structure(
                 elements=["C", "C"], positions=np.zeros((2, 3)),
                 frozen_atoms=[7], vacuum=(12.0, 12.0, 12.0))

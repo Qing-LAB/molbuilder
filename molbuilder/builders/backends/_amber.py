@@ -33,7 +33,7 @@ import numpy as np
 
 from ...diagnostics import get_capabilities
 from ...envs import run_tool
-from ...residues import AMBER_SUFFIX
+from ...residues import AMBER_SUFFIX, DNA_ONE_TO_THREE, RNA_ONE_TO_THREE
 from ...structure import Structure
 from . import Built
 from ._common import (first_chain,
@@ -304,11 +304,15 @@ def built(kind: str, form: str, terminal: str) -> Built:
 def _residue_codes_for_sequence(seq: str, kind: str) -> List[str]:
     # ONLY 5'-OH / 3'-OH TERMINI are written, whatever is asked; the check
     # after the build says so (`built`).
+    # THE RESIDUE'S NAME FROM ITS KIND'S ONE TABLE (`residues.DNA_ONE_TO_THREE`
+    # DNA's ``DA``, `RNA_ONE_TO_THREE` RNA's ``A``), its terminal suffix from
+    # the one beside them
+    # (`residues.AMBER_SUFFIX`, which `residues.nucleobase` reads back).
+    three = DNA_ONE_TO_THREE if kind == "dna" else RNA_ONE_TO_THREE
     n = len(seq)
-    prefix = "D" if kind == "dna" else ""
     out: List[str] = []
     for i, letter in enumerate(seq):
         where = ("single" if n == 1 else "5'" if i == 0
                  else "3'" if i == n - 1 else "inner")
-        out.append(f"{prefix}{letter}{AMBER_SUFFIX[where]}")
+        out.append(f"{three[letter]}{AMBER_SUFFIX[where]}")
     return out

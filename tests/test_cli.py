@@ -665,6 +665,39 @@ def test_modify_asks_to_agree_that_atom_indices_count_from_0(row, tmp_path):
     assert StructureCodec().load(outp).elements == row["left"]
 
 
+def test_modify_names_every_index_outside_the_structure(tmp_path):
+    """`model/overview.md` § 2.2a: indices typed at the command line that
+    are not the structure's atoms are refused by the one bounds check, every
+    one named at once, so a person mends them in one go; nothing is written.
+    THE SILENT FAILURE: the second bad index heard of only after the first
+    was mended."""
+    from click.testing import CliRunner
+    inp, outp = tmp_path / "in.xyz", tmp_path / "out.xyz"
+    inp.write_text(_bdt_stub_xyz())                     # S C C S
+    res = CliRunner().invoke(cli.cli, ["modify", str(inp), str(outp),
+                                       "--delete", "5,7", "--yes"])
+    assert res.exit_code != 0, res.output
+    assert "atom indices 5 and 7 are not among the 4 atoms" in res.output, \
+        res.output
+    assert not outp.exists()
+
+
+def test_an_electrode_centred_on_no_atom_is_refused_naming_each(tmp_path):
+    """`model/overview.md` § 2.2a: an `--electrode` centred on indices that
+    are not the structure's atoms is refused by the one bounds check, every
+    one named, and nothing is written."""
+    from click.testing import CliRunner
+    inp, outp = tmp_path / "in.xyz", tmp_path / "out.xyz"
+    inp.write_text(_bdt_stub_xyz())                     # S C C S
+    res = CliRunner().invoke(cli.cli, [
+        "modify", str(inp), str(outp),
+        "--electrode", "Au:111:2x2x3@contact=2.4:+z=8,9", "--yes"])
+    assert res.exit_code != 0, res.output
+    assert "centre atom indices 8 and 9 are not among the 4 atoms" \
+        in res.output, res.output
+    assert not outp.exists()
+
+
 def test_modify_refuses_a_file_of_several_frames(tmp_path):
     """`model/structure.md` § 2.3: an edit acts on one structure, and the
     command line has no one to ask which frame -- so a file of several

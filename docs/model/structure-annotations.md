@@ -54,8 +54,9 @@ with everything else — `frozen_atoms` is a label, not a kind of its own.
 a cut of `regions`, so it cannot go stale, and it is the only place the name is
 spelled — callers ask it rather than reaching into the store for the name, which
 is how a second spelling gets into a second place. Assigning to it writes the
-label; assigning an empty set removes it, so "carries no label" and "carries an
-empty label" cannot both exist.
+label — any list of indices (a numpy array, a set), read as every label's are, a
+refused write changing nothing; assigning an empty list removes it, so "carries
+no label" and "carries an empty label" cannot both exist.
 
 > One store means one validator, one remap on every atom-count change, one key
 > in the saved file, and one answer on every route.

@@ -198,3 +198,24 @@ def test_a_contact_between_two_residues_takes_no_hydrogen(sequence):
     s = build_peptide(sequence)
     assert s.n_atoms == _CONTACTS[sequence]
     assert formal_charge_from_phosphates(s) == 0
+
+
+@pytest.mark.parametrize("sequence", ["[TPO]GY", "G[TPO]GYG"])
+def test_minimize_keeps_every_atom_and_clears_the_clash(sequence):
+    """`engines/builders.md` § 5 (the user, 2026-12-04: "Note it, offer
+    Minimize"): a peptide built with ``minimize`` keeps every atom -- its
+    element, name, residue and chain, in order -- its closest contact
+    between two residues above the clash line, and its title says how.
+    THE SILENT FAILURE: a relaxation that dropped, renamed or reordered an
+    atom, or left the clash it was asked to clear."""
+    from molbuilder.chemistry import CLASH_CONTACT_A, steric_clash
+    from molbuilder.peptide import build_peptide
+    built = build_peptide(sequence)
+    relaxed = build_peptide(sequence, minimize=True)
+    assert steric_clash(built) is not None, "the fixture must clash"
+    for column in ("elements", "atom_names", "residue_ids", "chain_ids"):
+        assert getattr(relaxed, column) == getattr(built, column), column
+    assert steric_clash(relaxed) is None, steric_clash(relaxed)
+    assert relaxed.title.endswith("(minimized with OpenBabel UFF)"), \
+        relaxed.title
+

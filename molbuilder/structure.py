@@ -195,18 +195,23 @@ ATOM_METADATA_FIELDS = tuple(f for f in FILE_FIELDS
                              if f not in BOX_FIELDS)
 
 
-def _atom_index(raw: Any, n: int, said: str) -> int:
-    """An atom's index, as a label or a channel states it: a REAL int, in
-    ``[0, n)``.  `int(raw)` would accept "3" (a string index from a JSON round
-    trip that lost its typing), truncate 3.7 to 3 without telling anyone, and
-    take True as atom 1."""
-    if isinstance(raw, bool) or not isinstance(raw, (int, np.integer)):
-        raise ValueError(f"{said}: atom index must be an int; got "
-                         f"{type(raw).__name__} ({raw!r})")
-    idx = int(raw)
-    if not 0 <= idx < n:
-        raise ValueError(f"{said}: atom index {idx} out of range [0, {n})")
-    return idx
+def _atom_indices(indices, n: int, said: str) -> List[int]:
+    """Atoms' indices, as a label or a channel states them: each a REAL int,
+    in ``[0, n)``, every index outside named at once -- the one bounds check
+    (`model/overview.md` § 2.2a).  `int(raw)` would accept "3" (a string
+    index from a JSON round trip that lost its typing), truncate 3.7 to 3
+    without telling anyone, and take True as atom 1."""
+    return _atom_permutation().checked_indices(
+        list(indices), n, what=f"{said}: atom index")
+
+
+def _label_indices(name: str, indices, n: int) -> List[int]:
+    """A label's atoms as the store keeps them: read by :func:`_atom_indices`,
+    then sorted and deduped for stable equality and serialisation.  THE ONE
+    READER of a label's list, asked by the store's validator and the
+    held-atoms door."""
+    return sorted(set(_atom_indices(indices, n,
+                                    f"Structure.regions[{name!r}]")))
 
 
 def atom_metadata_has_something(payload: Optional[Mapping[str, Any]]) -> bool:
@@ -253,15 +258,17 @@ def restored_said(what: str, order) -> str:
             f"back in the user order")
 
 
-def _checked_indices():
-    """The map doors' one bounds check (``atom_permutation.checked_indices``)
-    -- an atom index that is not one of the structure's atoms refused by
-    name, never wrapped (`model/overview.md` § 2.2a)."""
+def _atom_permutation():
+    """The atom-order module, imported both ways (it travels beside a job
+    with this one): its one bounds check (``checked_indices``) -- an atom
+    index that is not one of the structure's atoms refused by name, never
+    wrapped -- its index maps and the order record's class
+    (``Permutation``; `model/overview.md` § 2.2a)."""
     try:                                        # inside molbuilder
-        from .atom_permutation import checked_indices
+        from . import atom_permutation
     except ImportError:                         # beside a job, in a bundle
-        from atom_permutation import checked_indices  # type: ignore
-    return checked_indices
+        import atom_permutation  # type: ignore
+    return atom_permutation
 
 
 def _persist():
@@ -282,16 +289,6 @@ def _units():
     except ImportError:                     # beside a job
         import units  # type: ignore[no-redef]
     return units
-
-
-def _order_record_type():
-    """The order record's class, imported both ways: this module travels in
-    ``mb_pyscf.pyz`` beside ``atom_permutation``."""
-    try:                                    # inside molbuilder
-        from .atom_permutation import Permutation
-    except ImportError:                     # beside a job
-        from atom_permutation import Permutation  # type: ignore
-    return Permutation
 
 
 #: The keys of one ``customized`` row (``model/structure.md`` § 2.2d).
@@ -602,9 +599,9 @@ def _vacuum_from_stored(raw) -> Optional[Tuple[float, float, float]]:
     """
     if raw is None:
         return None
+    # ITS SHAPE IS CHECKED ONCE, by the structure (`Structure.__post_init__`),
+    # which runs on what this returns.
     values = tuple(float(x) for x in raw)
-    if len(values) != 3:
-        raise ValueError("Structure.vacuum must have exactly 3 entries")
     return values
 
 
@@ -1089,7 +1086,7 @@ class Structure:
         # from a structure whose atoms were then added or removed is that
         # edit, refused in its one sentence.
         if self.atom_order is not None:
-            Permutation = _order_record_type()
+            Permutation = _atom_permutation().Permutation
             if (isinstance(self.atom_order, Permutation)
                     and self.atom_order.n_atoms != n):
                 raise ValueError(REMAPPED_NOT_EDITED)
@@ -1598,9 +1595,7 @@ class Structure:
                 raise ValueError(
                     f"Structure.regions[{region_name!r}] must be a list of "
                     f"atom indices; got {type(idxs).__name__}")
-            normalised[region_name] = sorted({
-                _atom_index(raw, n, f"Structure.regions[{region_name!r}]")
-                for raw in idxs})
+            normalised[region_name] = _label_indices(region_name, idxs, n)
         self.regions = normalised
 
     def _validate_annotations(self, n: int, channels=None) -> None:
@@ -1619,10 +1614,10 @@ class Structure:
                     f"AtomChannel; got {type(ch).__name__}")
             said = f"Structure.annotations[{name!r}]"
             if ch.kind == "value":
-                ch.data = {_atom_index(i, n, said): v
-                           for i, v in ch.data.items()}
+                ch.data = dict(zip(_atom_indices(ch.data, n, said),
+                                   ch.data.values()))
             else:
-                ch.data = sorted({_atom_index(i, n, said) for i in ch.data})
+                ch.data = sorted(set(_atom_indices(ch.data, n, said)))
 
     # ------------------------------------------------------------------ #
     #  Unified annotation channels (model/structure-annotations.md § 2)  #
@@ -1769,15 +1764,17 @@ class Structure:
 
     @_frozen_atoms.setter
     def _frozen_atoms(self, indices) -> None:
-        """Write the reserved label -- an ordinary label write, normalised
-        (sorted + deduped) the way ``_validate_regions`` normalises every other.
-        An empty set REMOVES the label rather than storing an empty one, so
-        "carries no label" and "carries an empty label" cannot both exist.
-        ``None`` says nothing about it and leaves the store untouched, which is
-        what an omitted constructor argument means."""
+        """Write the reserved label -- an ordinary label write: any list of
+        indices (a numpy array, a set), read by the store's one label reader
+        (:func:`_label_indices`) as every other label is
+        (`model/structure-annotations.md` § 2).  A refused write changes
+        nothing.  An empty one REMOVES the label rather than storing an empty
+        one, so "carries no label" and "carries an empty label" cannot both
+        exist.  ``None`` says nothing about it and leaves the store
+        untouched, which is what an omitted constructor argument means."""
         if indices is None:
             return
-        kept = sorted({int(i) for i in indices})
+        kept = _label_indices(FROZEN_LABEL, indices, self.n_atoms)
         if kept:
             self.regions[FROZEN_LABEL] = kept
         else:
@@ -1954,9 +1951,8 @@ class Structure:
         of a structure that may be remapped is named in the user order -- a
         refusal naming atoms (:meth:`atoms_named`), a geometry held in the
         user order compared atom for atom."""
-        if self.atom_order is None:
-            return _checked_indices()(indices, self.n_atoms)
-        return self.atom_order.map_to_user_index(indices)
+        return _atom_permutation().map_to_user_index(
+            self.atom_order, indices, self.n_atoms)
 
     def map_from_user_index(self, indices) -> List[int]:
         """The atoms named by their index in the user order, as indices
@@ -1964,9 +1960,8 @@ class Structure:
         the other way: through the order record (``map_to_engine_index``) in an engine's
         order, as they stand in the user order.  A selection made in the user order asked
         of data in the engine's (the transport report's PDOS)."""
-        if self.atom_order is None:
-            return _checked_indices()(indices, self.n_atoms)
-        return self.atom_order.map_to_engine_index(indices)
+        return _atom_permutation().map_from_user_index(
+            self.atom_order, indices, self.n_atoms)
 
     def atoms_named(self, indices, *, limit: Optional[int] = None) -> str:
         """The atoms named by their index here, as every message names them
@@ -2089,7 +2084,7 @@ class Structure:
         because a deck's copy may reorder them.
         """
         pos = np.asarray(self.positions, dtype=float).reshape(-1, 3)
-        return [f"{str(el)} " + " ".join(f"{round(float(v), 6) + 0.0:.6f}"
+        return [f"{str(el)} " + " ".join(f"{round(float(v), XYZ_DECIMALS) + 0.0:.{XYZ_DECIMALS}f}"
                                          for v in xyz)
                 for el, xyz in zip(self.chemical_symbols(), pos)]
 

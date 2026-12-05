@@ -61,6 +61,7 @@ def build_peptide(
     *,
     title: Optional[str] = None,
     add_hydrogens: bool = True,
+    minimize: bool = False,
 ) -> Structure:
     """Build a fully-extended polypeptide from a sequence string.
 
@@ -81,6 +82,13 @@ def build_peptide(
         chemistry calculation.  If neither is installed and this is True,
         :class:`~molbuilder.chemistry.BackendUnavailable` is raised,
         naming both.
+    minimize
+        The person's choice, off by default (the user, 2026-12-04: "Note
+        it, offer Minimize"): the built chain relaxed with OpenBabel's UFF,
+        the toolkit that placed its hydrogens, through the one door the
+        duplex's clash relief runs (:func:`chemistry.relieve_clashes`) --
+        a modified group's atoms clear of a residue two on
+        (`engines/builders.md` § 3).
 
     Returns
     -------
@@ -88,6 +96,8 @@ def build_peptide(
         All-atom structure with PDB-style metadata (atom names, residue
         ids/names) filled in.
     """
+    from .builders import yes_or_no
+    minimize = yes_or_no("minimize", minimize)
     # PeptideBuilder declares Bio.PDB as a dependency and imports it at
     # load, so the one import is the probe for both.
     PeptideBuilder = chemistry.require("peptidebuilder",
@@ -135,10 +145,14 @@ def build_peptide(
         [list(range(len(atoms)))],
         pdb=[(atom.get_name(), res.get_id()[1], codes[res.get_id()[1] - 1],
               res.get_parent().id or "A") for res, atom in atoms],
-        title=title or f"peptide {sequence}")
+        title=title or (f"peptide {sequence}"
+                        + (" (minimized with OpenBabel UFF)" if minimize
+                           else "")))
 
     if add_hydrogens:
         struct = chemistry.add_hydrogens(struct)
+    if minimize:
+        struct = chemistry.relieve_clashes(struct)
 
     # ITS C-TERMINUS AS THE KIT WROTE IT -- an aldehyde, no OXT; the check
     # after the build says so (`validation.builders.check_built`).

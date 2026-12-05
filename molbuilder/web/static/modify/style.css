@@ -63,6 +63,11 @@ html, body { height: 100%; }
     border-radius: var(--radius-sm);
     font: var(--text-base)/1.2 var(--font-mono);
 }
+/* A checkbox in a source row (Minimize, Relieve clashes) is a fixed-size
+   glyph beside its text, never stretched across the row. */
+.modify-source-row > input[type="checkbox"] {
+    flex: 0 0 auto;
+}
 .modify-source-actions {
     display: flex;
     align-items: center;

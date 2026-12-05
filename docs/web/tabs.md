@@ -211,7 +211,7 @@ The sources, and what each produces (all POST `/api/build/molecule` with
 | **Project file** | — (`/api/build/load`, `{path}`) | the server reads the `.xyz` and its `.molstruct.json` sidecar, or a `.pdb` alone — read, never written (`StructureCodec`) | asks which frame when the file holds several, and add-or-clear when a structure is open (above) |
 | **DNA** | `dna` | the builders' registry, its menus rendered by the server ([`engines/builders.md`](?doc=engines/builders.md) § 1, § 4) | a single strand or a duplex, in the forms DNA is built in; optional Minimize (a backend's own force field) and clash relief |
 | **RNA** | `rna` | the builders' registry, as DNA's | a single strand, in the one form RNA is built in; optional Minimize |
-| **Peptide** | `peptide` | PeptideBuilder | extended chain from a sequence; its C-terminus as the kit writes it, which the findings say |
+| **Peptide** | `peptide` | PeptideBuilder | extended chain from a sequence; its C-terminus as the kit writes it, which the findings say; optional Minimize (OpenBabel's UFF) |
 
 **One chain for the five generators** *(2026-10-13)*. Each source's panel
 says an empty field and names its request — it checks none of the builders'
@@ -223,8 +223,10 @@ is its own `generate` and nothing else, in the one panel skeleton
 (`modify/structure/panel-deps.js`, `panel`: the page's ids by the kind, the
 wiring, the Enter key, the status line): SMILES, name and peptide, whose input
 is one line of text, through the slot's `generateText` (blank refused, the text
-trimmed); DNA and RNA through the one nucleic-acid panel (`generateNucleic`,
-the menus' form and backend, and the Minimize choice, sent with the text). What follows is one chain, the
+trimmed, a kind's own asks — the peptide's Minimize — sent and recorded beside
+it); DNA and RNA through the one nucleic-acid panel (`generateNucleic`,
+the menus' form and backend, the Minimize choice and DNA's Relieve clashes,
+sent and recorded with the text). What follows is one chain, the
 panels' shared slot (`generate`): its dependencies resolved at each call, the
 page not loaded said as the panel's error, then the POST,
 then the page's load gate (`structurePage.loadIntoCanvas`, with the record of
@@ -235,7 +237,7 @@ result), and **one answer for every panel**: `{ok: true, n_atoms,
 backend_used}` — the backend that built it when the server names it — the
 answer's notices drawn under the panel's status through the one renderer, all
 of them ([`science/validation.md`](?doc=science/validation.md) § 4.1 R5, R3:
-what the build found — a peptide's aldehyde end, a nucleic acid's steric clash, a
+what the build found — a peptide's aldehyde end, a steric clash, a
 SMILES's or a name's molecules overlapping, a form or terminal the backend does not build — and what the structure check says
 of what was built, a defaulted cell's vacuum), the panel's earlier findings
 cleared at every build —

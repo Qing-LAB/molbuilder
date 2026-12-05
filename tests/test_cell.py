@@ -485,8 +485,14 @@ def test_stacking_period_is_abc_on_111_and_abab_otherwise():
     """junction-cell.md § 3.1: (111) repeats every 3 layers, (100)/(110)
     every 2.  The Junction panel's note is driven by this table (served via
     /api/modify/meta), so a wrong number here misinforms the user about
-    whether their layer count makes a natural boundary."""
+    whether their layer count makes a natural boundary.  § 5: its surfaces,
+    in its order -- (100), (110), (111) -- are the ones the Slab panel
+    lists."""
+    from molbuilder.web.app import create_app
     assert cellmod.STACKING_PERIOD == {"111": 3, "100": 2, "110": 2}
+    meta = create_app(config={}).test_client().get(
+        "/api/modify/meta").get_json()
+    assert meta["fcc_planes"] == ["100", "110", "111"], meta["fcc_planes"]
 
 
 class TestInterplanarSpacingIsDerivedNotTabulated:

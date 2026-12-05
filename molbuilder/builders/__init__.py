@@ -19,6 +19,18 @@ _NUCLEIC = ("backend", "form", "terminal", "add_hydrogens",
             "protonate_phosphates", "minimize")
 
 
+def yes_or_no(name: str, value) -> bool:
+    """A builder's true-or-false ask (``protonate_phosphates``,
+    ``relax_clashes``, ``minimize``) as it is; refused
+    (:class:`chemistry.BuildRefused`) on anything else -- a ``"false"`` sent
+    as text would read as true.  THE ONE READER of every true-or-false ask
+    the build door passes."""
+    from ..chemistry import BuildRefused
+    if isinstance(value, bool):
+        return value
+    raise BuildRefused(f"{name} takes true or false; got {value!r}")
+
+
 @dataclass(frozen=True)
 class Generator:
     """One builder kind: its builder, named ``module:function`` and looked
@@ -35,7 +47,7 @@ class Generator:
 
 #: THE BUILDER KINDS, the panels' five generators (`web/tabs.md`).
 GENERATORS: Dict[str, Generator] = {
-    "peptide": Generator("molbuilder.peptide:build_peptide"),
+    "peptide": Generator("molbuilder.peptide:build_peptide", ("minimize",)),
     "dna":     Generator("molbuilder.nucleic:build_dna",
                          _NUCLEIC + ("relax_clashes",), nucleic=True),
     "rna":     Generator("molbuilder.nucleic:build_rna", _NUCLEIC,

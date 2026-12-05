@@ -17,8 +17,9 @@ WHERE THE CONVERSION HAPPENS (this module).
     where a 0-based identity becomes an engine's atom number (FORWARD), and
     where an engine's atom number in parsed OUTPUT becomes the 0-based identity
     again (INVERSE, :func:`convert_from_engine_numbering`).  Engines DIFFER, so each
-    convention is one named, documented FACT function (forward) plus a base in
-    the dispatch registry (both directions).  **Nothing else in the codebase
+    convention is one base in the dispatch registry (both directions), and a
+    convention a deck writes by name has its named FACT function, answering
+    from that registry.  **Nothing else in the codebase
     may apply a bare ``i + 1`` OR ``n - 1`` to an atom index** — route it here
     so the convention is auditable in one place and bound by tests.
 
@@ -40,7 +41,7 @@ def siesta_numbering(i: int) -> int:
     block — ``AtomicCoordinatesAndAtomicSpecies`` order, ``%block
     Geometry.Constraints``, ``TS.Atoms`` (verified against SIESTA 5.4.2).
     """
-    return i + 1
+    return convert_to_engine_numbering(i, "siesta")
 
 
 def siesta_numbering_from_end(i: int, n_atoms: int) -> int:
@@ -62,7 +63,7 @@ def geometric_numbering(i: int) -> int:
     list (below) is 0-based.  This split is exactly why the translation must be
     engine-specific and not copied from SIESTA.
     """
-    return i + 1
+    return convert_to_engine_numbering(i, "geometric")
 
 
 def pdb_numbering(i: int) -> int:
@@ -73,36 +74,25 @@ def pdb_numbering(i: int) -> int:
     engine's, kept here all the same: this module is the one place an index
     becomes a number counted from anything but 0.
     """
-    return i + 1
-
-
-def pyscf_numbering(i: int) -> int:
-    """0-based ``Structure`` index → PySCF ``Mole.atom`` list index.
-
-    FACT: PySCF's ``Mole.atom`` is a **0-based** Python list, so the identity
-    maps through unchanged.  (Kept explicit so a reader sees the difference from
-    :func:`geometric_numbering`; and so any future ``mol.atom`` index emission
-    routes through here rather than assuming a base.)
-    """
-    return i
+    return convert_to_engine_numbering(i, "pdb")
 
 
 # ── The parametrized single-dispatch surface (both directions) ─────────────
 #
-# The three functions above are the per-engine FACTs (forward: internal →
-# engine).  For code that handles the engine as a VARIABLE — a generic parser
-# reading whatever engine's output, or the round-trip below — the dispatch
-# entry points take the engine as an argument.  Each engine's convention is one
-# BASE OFFSET (its lowest atom number): forward = ``i + base``, inverse =
-# ``n - base``.  Adding an engine is one registry line, and its two directions
-# can never disagree because they derive from the same base.  A test binds the
-# named functions above to ``convert_to_engine_numbering`` so the two surfaces
-# cannot drift.  THE ENGINE IS ALWAYS NAMED -- no default: a default of SIESTA
+# The functions above name each convention where a deck writes it; each
+# answers from this one table, so the named fact and the dispatch cannot
+# drift (`model/overview.md` § 2.1).  For code that handles the engine as a VARIABLE — a
+# generic parser reading whatever engine's output, or the round-trip below —
+# the dispatch entry points take the engine as an argument.  Each engine's
+# convention is one BASE OFFSET (its lowest atom number): forward =
+# ``i + base``, inverse = ``n - base``.  Adding an engine is one registry
+# line, and its two directions can never disagree because they derive from
+# the same base.  THE ENGINE IS ALWAYS NAMED -- no default: a default of SIESTA
 # made the dispatch read as SIESTA's own (the user, 2026-10-23).
 _ENGINE_INDEX_BASE = {
     "siesta":    1,   # SIESTA .fdf atom numbers are 1-based
     "geometric": 1,   # geomeTRIC $freeze / $set are 1-based
-    "pyscf":     0,   # PySCF Mole.atom is a 0-based list
+    "pyscf":     0,   # PySCF Mole.atom is a 0-based list, its index the identity
     "pdb":       1,   # a PDB file's atom serial is 1-based
 }
 

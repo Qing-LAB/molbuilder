@@ -15,12 +15,15 @@
 
     root.molbuilder.panelDeps.panel(root, mod, {
         kind: "peptide", label: "the peptide", global: "structurePeptide",
-        /** A peptide from the sequence typed, recorded as its sequence. */
+        /** A peptide from the sequence typed, recorded as its sequence and
+         *  whether it was minimized (the Minimize box). */
         generate: function (slot) {
-            return function (sequence) {
+            return function (sequence, opts) {
+                opts = opts || {};
                 return slot.generateText(sequence, "peptide",
                     "Enter a peptide sequence first (one-letter codes).",
-                    "Building the peptide\u2026", "sequence");
+                    "Building the peptide\u2026", "sequence",
+                    { minimize: !!opts.minimize });
             };
         },
     });

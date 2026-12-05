@@ -47,7 +47,7 @@ and how molbuilder papers over each external tool's quirks so the API stays unif
 
 | Builder | Input | Module | Backends |
 |---|---|---|---|
-| `build_peptide(sequence, *, title=None, add_hydrogens=True)` | amino-acid sequence | `peptide.py` | PeptideBuilder (extended chain) |
+| `build_peptide(sequence, *, title=None, add_hydrogens=True, minimize=False)` | amino-acid sequence | `peptide.py` | PeptideBuilder (extended chain) |
 | `build_dna(sequence, *, backend="auto", form=None, terminal=None, add_hydrogens="auto", protonate_phosphates=True, relax_clashes=False, minimize=False, title=None)` | DNA sequence / duplex notation | `nucleic.py` | threedna / amber / rdkit |
 | `build_rna(sequence, *, backend="auto", form=None, terminal=None, add_hydrogens="auto", protonate_phosphates=True, minimize=False, title=None)` | RNA sequence (single strand) | `nucleic.py` | threedna / amber / rdkit |
 | `build_from_smiles(smiles, *, title=None, optimize=True, seed=ETKDG_SEED, return_backend=False)` | SMILES string | `smiles.py` | RDKit (OpenBabel fallback) |
@@ -85,7 +85,7 @@ check after it (`validation.builders.check_built`,
 (`builders.Build`) is the structure, the backend that built it, and the build's
 **findings** — `Issue`s, never Python warnings: the structure's own, read off what
 was built — a peptide's aldehyde end (`build.peptide_aldehyde`), a
-nucleic acid's steric clash (`build.steric_clash`), a SMILES's or a name's
+steric clash (`build.steric_clash`, § 3), a SMILES's or a name's
 molecules overlapping (`build.molecules_overlap`, § 6) — and what the backend that
 ran does not build of what was asked (`build.form`, `build.terminal`, § 5).
 Each kind's row of `validation.builders._STRUCTURE_CHECKS` names its own
@@ -102,8 +102,9 @@ words a person picks each by, and the terminal states (`backends.TERMINALS`:
 kind's forms; `DEFAULT_TERMINAL`). `build_dna`
 and `build_rna` refuse a form, terminal or backend outside them, naming them,
 before any backend runs (`backends.check_ask`), as they refuse a hydrogen
-mode they do not take (§ 7) and a true-or-false ask (`protonate_phosphates`,
-`relax_clashes`, `minimize`) sent as anything but true or false; `minimize`
+mode they do not take (§ 7); every builder refuses a true-or-false ask
+(`protonate_phosphates`, `relax_clashes`, `minimize`) sent as anything but
+true or false (`builders.yes_or_no`); `minimize`
 asked of a backend that offers none is refused, naming the backends that do
 (§ 4, `MINIMIZE`; § 5). The build door refuses an
 ask the kind does not take (`builders.GENERATORS`), and the route passes it
@@ -134,8 +135,8 @@ the command line.
 **A tool this install lacks** is `chemistry.BackendUnavailable`, its
 `missing` naming it, whichever builder needs it. A Python package a builder
 imports — PeptideBuilder for a peptide, RDKit for a SMILES, a name or an
-RDKit nucleic acid, PubChemPy for a name, OpenBabel for a SMILES's fallback
-or a duplex's clash relief — is imported through one door,
+RDKit nucleic acid, PubChemPy for a name, OpenBabel for a SMILES's fallback,
+a duplex's clash relief or a peptide's Minimize — is imported through one door,
 `chemistry.require(missing, needed_for=…)`, reading one table,
 `chemistry.TOOLS`: each tool's name and the module that proves it is here.
 How a tool is installed is its env's recipe's alone, and how a command is
@@ -278,11 +279,11 @@ form RNA is asked in.
 ### Steric clashes — said on every build, relieved on request for a mismatch
 
 Atoms of two residues far too close make the first SCF step of a later DFT
-relaxation explode. On **every DNA and RNA build** the closest inter-residue contact
+relaxation explode. On **every DNA, RNA and peptide build** the closest inter-residue contact
 is measured (`chemistry.steric_clash`, over `min_nonbonded_contact`) against two
 thresholds, and the check after the build (`validation.builders`,
 `build.steric_clash`) says a clash, the pair named — never repaired unasked
-*(decided with the user, 2026-10-31, (b))*. Two ways one is built:
+*(decided with the user, 2026-10-31, (b))*. Three ways one is built:
 
 - **Between the two strands of a duplex**: a non-Watson-Crick pair placed at
   the standard frame *interpenetrates* (a canonical pair never does) — read off
@@ -295,6 +296,12 @@ thresholds, and the check after the build (`validation.builders`,
   (`_fix_methylene_hydrogens`) on DNA — end with H3′ and the next H5′ 1.14 Å
   apart (measured 2026-10-31, every link of `ATGC` and `ACGU`). Said, with a
   force-field minimization before the optimization as the way on.
+- **A peptide as built**: a modified residue's group, placed as its row
+  states, can sit against a tyrosine two residues on — `[TPO]GY`'s phosphate
+  hydrogen 0.65 Å from the tyrosine's hydroxyl hydrogen, `G[TPO]GYG`'s
+  phosphate oxygen 1.28 Å from it (measured 2026-12-04). Said, with **Minimize** as the way on *(the user, 2026-12-04:
+  "Note it, offer Minimize")*. The peptide bond between two residues, 1.33 Å,
+  is above the line and never said.
 
 For the explicit duplex:
 
@@ -326,7 +333,7 @@ the engine names every one plain `H`.
 legitimate canonical contact) and `chemistry.NEAR_COINCIDENT_A = 1.0 Å` (near-
 coincident nuclei — the actual explosion risk). The relief
 ([`model/chemistry.md`](?doc=model/chemistry.md) owns the mechanism) first deletes
-every mis-perceived inter-residue bond except the real O3′–P backbone link, then runs
+every mis-perceived inter-residue bond except the backbone (a peptide bond, a linked O3′–P), then runs
 steepest-descent + conjugate gradients so the overlapping atoms repel instead of
 staying pinned. The goal is only to clear the near-coincidence — the DFT relaxation
 does the rest.
@@ -479,6 +486,17 @@ chain) offers; this build is on 3DNA (canonical helix) -- choose AmberTools
 (extended chain), or leave Minimize off."* — and for a duplex, which no
 minimizing backend builds, *"… a duplex is built by 3DNA (canonical helix),
 which offers none -- leave Minimize off."*
+
+**A peptide's `minimize`**, the same choice, off by default *(the user,
+2026-12-04: "Note it, offer Minimize")*: the built chain, its hydrogens
+placed, relaxed with OpenBabel's UFF — the toolkit that placed them — through
+the one door the duplex's clash relief runs (`chemistry.relieve_clashes`:
+every contact between two residues but the backbone released, steepest descent,
+then conjugate gradients). Measured: `[TPO]GY`'s clash (0.65 Å) and
+`G[TPO]GYG`'s (1.28 Å) cleared, the closest contact between residues then the
+peptide bond, 1.36 Å; `[TPO]GY` in 0.3 s, a 20-residue chain 5 s; every atom
+kept. The title says *"minimized with OpenBabel UFF"*; the Molbuilder tab's
+peptide panel offers it as **Minimize**.
 
 ---
 

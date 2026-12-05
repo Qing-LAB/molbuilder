@@ -140,15 +140,22 @@
          *  peptide sequence: the text refused with ``empty`` when blank,
          *  else trimmed and built as ``kind`` (the request's ``input``, the
          *  record's ``generator_input[key]``, ``key`` the kind's own name
-         *  for it, ``kind`` when none) under ``reason``. */
-        function generateText(text, kind, empty, reason, key) {
+         *  for it, ``kind`` when none) under ``reason``; the kind's own
+         *  further asks (``asks``: the peptide's Minimize) sent and recorded
+         *  beside it, as a nucleic panel's ``extra`` is. */
+        function generateText(text, kind, empty, reason, key, asks) {
             var typed = typedOf(text);
             if (typed === null) {
                 return Promise.resolve({ ok: false, error: empty });
             }
+            var request = { kind: kind, input: typed };
             var said = {};
             said[key || kind] = typed;
-            return generate({ kind: kind, input: typed },
+            Object.keys(asks || {}).forEach(function (k) {
+                request[k] = asks[k];
+                said[k] = asks[k];
+            });
+            return generate(request,
                             { kind: kind, generator_input: said }, reason);
         }
 
@@ -157,7 +164,8 @@
          *  backend its menus hold (``opts.form``, ``opts.backend``, auto when
          *  none), whether the build is minimized (``opts.minimize``, by a
          *  backend that offers it), and the kind's own further fields (``extra``:
-         *  DNA's clash relief), built as ``kind`` under ``reason``. */
+         *  DNA's clash relief), each sent and recorded, built as ``kind``
+         *  under ``reason``. */
         function generateNucleic(kind, sequence, opts, empty, reason, extra) {
             opts = opts || {};
             var typed = typedOf(sequence);
@@ -167,15 +175,13 @@
             var backend = opts.backend || "auto";
             var request = { kind: kind, input: typed, form: opts.form,
                             backend: backend, minimize: !!opts.minimize };
+            var said = { sequence: typed, form: opts.form, backend: backend,
+                         minimize: !!opts.minimize };
             Object.keys(extra || {}).forEach(function (k) {
                 request[k] = extra[k];
+                said[k] = extra[k];
             });
-            return generate(request,
-                            { kind: kind,
-                              generator_input: { sequence: typed,
-                                                 form: opts.form,
-                                                 backend: backend,
-                                                 minimize: !!opts.minimize } },
+            return generate(request, { kind: kind, generator_input: said },
                             reason);
         }
 

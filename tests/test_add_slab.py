@@ -24,7 +24,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from molbuilder.cell import STACKING_PERIOD
+from molbuilder.cell import LAYER_TOL_ANG, STACKING_PERIOD, detect_layers
 from molbuilder.modify import _build_ase_slab, add_slab
 from molbuilder.structure import Structure
 
@@ -50,11 +50,12 @@ def _metal(out):
     return np.asarray(out.positions, dtype=float)[1:]
 
 
-def _by_layer(pos, tol=1e-6):
-    """[(z, the layer's atoms as a sorted xy array)], low z first."""
+def _by_layer(pos):
+    """[(z, the layer's atoms as a sorted xy array)], low z first -- the
+    layers by the one rule (`cell.detect_layers`)."""
     out = []
-    for z in sorted({round(float(v), 6) for v in pos[:, 2]}):
-        lay = pos[np.abs(pos[:, 2] - z) < tol][:, :2]
+    for z in detect_layers(pos[:, 2]):
+        lay = pos[np.abs(pos[:, 2] - z) < LAYER_TOL_ANG][:, :2]
         out.append((z, lay[np.lexsort((lay[:, 1], lay[:, 0]))]))
     return out
 
@@ -466,7 +467,7 @@ class TestTheRegistryIsNotContaminatedByTheTrim:
                        start_registry=registry, start_z=0.0,
                        orthogonal=orthogonal, lattice_constant=self.A)
         pos = np.asarray(out.positions, dtype=float)
-        z0 = sorted({round(float(z), 6) for z in pos[:, 2]})[0]
+        z0 = detect_layers(pos[:, 2])[0]
         return pos[np.abs(pos[:, 2] - z0) < 0.1][:, :2].mean(axis=0)
 
     @pytest.mark.parametrize("layers", [3, 4, 5, 6, 7])
@@ -538,7 +539,7 @@ class TestTheRegistryIsNotContaminatedByTheTrim:
                              start_z=0.0, offset=(3.0, -2.0),
                              lattice_constant=self.A)
             pos = np.asarray(out.positions, dtype=float)
-            z0 = sorted({round(float(z), 6) for z in pos[:, 2]})[0]
+            z0 = detect_layers(pos[:, 2])[0]
             moved = pos[np.abs(pos[:, 2] - z0) < 0.1][:, :2].mean(axis=0)
             assert np.allclose(moved - here, (3.0, -2.0), atol=1e-6), (
                 f"registry {registry}: dx,dy did not translate rigidly")

@@ -26,7 +26,10 @@ USED-BY structure.py (the type of ``Structure.atom_order``), transport/sort.py
         listed or an index crosses orders (`model/overview.md` § 2.2b): the
         data files' writer and readers (ncdata, atom_index, postprocess and
         each kind's datafile), the structure and its sidecar and working
-        copy, the deck writers, prep, the run door, the transport record
+        copy, the deck writers, prep, the run door, the transport record;
+        the bounds check alone by a label's and a channel's atoms, the edit
+        operations that read the atoms they name and their routes, a
+        selection by click, and the command line's indices (§ 2.2a)
 TRAVELS in ``mb_vibration.pyz`` beside each call of a SIESTA vibration
         (`runwrap.members`), and in ``mb_pyscf.pyz``
         (`runwrap.members`): the type ``structure.py`` holds, the atom
@@ -299,6 +302,16 @@ def map_to_user_index(record: "Optional[Permutation]", engine_indices,
     return checked_indices(engine_indices, n_atoms)
 
 
+def map_from_user_index(record: "Optional[Permutation]", user_indices,
+                        n_atoms: int) -> List[int]:
+    """User indices as engine indices -- :func:`map_to_user_index` the other
+    way: ``record``'s own method, or the same indices for a run that
+    recorded none (I2); each one of the ``n_atoms`` atoms."""
+    if record is not None:
+        return record.map_to_engine_index(user_indices)
+    return checked_indices(user_indices, n_atoms)
+
+
 class AtomIndexError(ValueError):
     """A map that does not read, or a mapping its file cannot answer -- the
     message says which column is not known and why, ready to surface."""
@@ -306,20 +319,29 @@ class AtomIndexError(ValueError):
 
 def checked_indices(indices, n_atoms: int, what: str = "atom index"
                     ) -> List[int]:
-    """THE ONE BOUNDS CHECK of every map door (`model/overview.md` § 2.2a,
-    *Forbidden*): ``indices`` as whole numbers, each one of the ``n_atoms``
+    """THE ONE BOUNDS CHECK of every door that refuses an atom index outside
+    the structure (`model/overview.md` § 2.2a, *Forbidden*): ``indices`` as whole numbers, each one of the ``n_atoms``
     atoms, counted from 0 -- refused by name otherwise, never wrapped (``-1``
-    is no atom) and never passed through.  A :class:`AtomIndexError`, so a
-    door answers it as the refusal it is."""
+    is no atom) and never passed through.  Every index outside is named in
+    the one refusal, so a person mends them all at once.  A
+    :class:`AtomIndexError`, so a door answers it as the refusal it is."""
     out = []
     for i in indices:
         if isinstance(i, bool) or not isinstance(i, (int, np.integer)):
             raise AtomIndexError(f"{what} {i!r} is not a whole number")
-        if not 0 <= int(i) < int(n_atoms):
-            raise AtomIndexError(
-                f"{what} {int(i)} is not one of the {int(n_atoms)} atoms "
-                f"(0 to {int(n_atoms) - 1}, counted from 0)")
         out.append(int(i))
+    n = int(n_atoms)
+    outside = sorted({i for i in out if not 0 <= i < n})
+    if len(outside) == 1:
+        raise AtomIndexError(f"{what} {outside[0]} is not one of the {n} "
+                             f"atoms (0 to {n - 1}, counted from 0)")
+    if outside:
+        listed = ", ".join(str(i) for i in outside[:-1])
+        plural = what[:-len("index")] + "indices" if what.endswith(
+            "index") else what
+        raise AtomIndexError(f"{plural} {listed} and {outside[-1]} are not "
+                             f"among the {n} atoms (0 to {n - 1}, counted "
+                             f"from 0)")
     return out
 
 
@@ -573,7 +595,7 @@ __all__ = ["ATOM_INDEX_BASE", "AtomIndexError", "AtomIndexMap",
            "FIELD_BASE", "FIELD_ENGINE", "FIELD_LISTED_BY", "FIELD_USER",
            "FIELD_WHY", "checked_indices", "free_atoms",
            "map_rows_to_user_order",
-           "map_to_user_index",
+           "map_from_user_index", "map_to_user_index",
            "LISTED_BY", "LISTED_BY_ENGINE", "LISTED_BY_USER",
            "LISTED_NOT_STATED", "MAP_KEY", "Permutation", "PermutationError",
            "order_record_of",

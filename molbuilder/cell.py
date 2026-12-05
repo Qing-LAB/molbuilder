@@ -785,10 +785,8 @@ def detect_layers(z, tol_ang: float = LAYER_TOL_ANG) -> List[float]:
 #: A frozen lead's spacings are equal by construction: `modify.add_slab`
 #: gives every atom in a layer the SAME z, and measuring an Au(111)
 #: 2x2x4 slab shows it -- within-layer spread 0.0, and the three
-#: spacings agreeing to 4e-16.  The builder contributes nothing.
-#: (`modify.py`'s `round(float(z), 6)` picks which layers to keep; the
-#: stored coordinates come from `all_pos` unrounded, so it is not a
-#: source of error here.)
+#: spacings agreeing to 4e-16.  The builder contributes nothing; `add_slab`
+#: picks its layers by this same rule (:func:`detect_layers`).
 #:
 #: So this is the noise floor of the FILE ROUND TRIP and nothing else,
 #: DERIVED FROM THE WRITER rather than from any file on disk: a lead
@@ -1031,7 +1029,7 @@ def measure_fcc(positions, cell) -> FccMeasurement:
 
     return FccMeasurement(
         d_nn=d_nn,
-        a=float(np.sqrt(2.0) * d_nn),
+        a=float(d_nn / _NEAREST_NEIGHBOUR["fcc"]),    # the one ratio
         coordination=int(np.median(counts)) if counts else 0,
         second_shell=second,
         n_atoms=n,
@@ -1369,14 +1367,16 @@ def transverse_reach(positions, cell, axis: int,
 
 #: Layers per stacking period, by fcc surface.  (111) is ABCABC, the
 #: others ABAB -- so a seam only continues the crystal when the layer
-#: count is a whole multiple (junction-cell.md § 3.1).
+#: count is a whole multiple (junction-cell.md § 3.1).  Its keys, in their
+#: order, are the surfaces the slab builder makes and the Slab panel lists
+#: (`modify.SUPPORTED_FCC_PLANES`).
 #:
 #: Served to the Slab panel by /api/modify/meta, which is the whole
 #: reason it is a table rather than a function: the note re-renders as the
 #: user types a layer count, so the arithmetic happens client-side and only
 #: the crystallography travels.  A plane absent from this table means "not
 #: known" -- the note then says nothing instead of asserting a verdict.
-STACKING_PERIOD = {"111": 3, "100": 2, "110": 2}
+STACKING_PERIOD = {"100": 2, "110": 2, "111": 3}
 
 
 #: WHICH REFLECTIONS A LATTICE CENTRING ALLOWS -- the one fact the spacing
@@ -1401,6 +1401,19 @@ _NEAREST_NEIGHBOUR = {
     "bcc": _math.sqrt(3.0) / 2.0,
     "sc":  1.0,
 }
+
+
+def _lattice_constant(a) -> float:
+    """A lattice constant as both cubic rules read it: a positive length in
+    Angstrom, read as every door reads a number (`units.finite_number`: never
+    a truth value, a text, NaN or an infinity) -- the one check
+    (`science/junction-cell.md` § 2.1, § 2.2)."""
+    from .units import finite_number
+    value = finite_number(a)
+    if value is None or not value > 0.0:
+        raise ValueError(f"lattice constant must be a positive length in "
+                         f"Angstrom; got {a!r}")
+    return value
 
 
 def parse_miller(plane: str) -> Tuple[int, int, int]:
@@ -1429,11 +1442,7 @@ def interplanar_spacing(system: str, plane: str, a: float) -> float:
     Verified against ASE's own slabs at a = 4.0782 Å to 6 dp:
     (100) 2.039100, (110) 1.441861, (111) 2.354550.
     """
-    a = float(a)
-    if not (a > 0.0) or not _math.isfinite(a):
-        raise ValueError(
-            f"lattice constant must be a positive length in Angstrom; "
-            f"got {a!r}")
+    a = _lattice_constant(a)
     allows = _CENTRING_ALLOWS.get(str(system).lower())
     if allows is None:
         raise ValueError(
@@ -1458,11 +1467,7 @@ def interplanar_spacing(system: str, plane: str, a: float) -> float:
 def nearest_neighbour_distance(system: str, a: float) -> float:
     """Closest atom-atom distance (Å) in a cubic crystal of type *system*.
     The bond length a seam is compared against (`junction-cell.md` § 3.1)."""
-    a = float(a)
-    if not (a > 0.0) or not _math.isfinite(a):
-        raise ValueError(
-            f"lattice constant must be a positive length in Angstrom; "
-            f"got {a!r}")
+    a = _lattice_constant(a)
     factor = _NEAREST_NEIGHBOUR.get(str(system).lower())
     if factor is None:
         raise ValueError(

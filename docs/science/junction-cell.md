@@ -510,10 +510,13 @@ their own structure.
 | the rule $z_{\mathrm{period}} = z_{\mathrm{span}} + d$, $d$ the first spacing | `cell.bulk_z_period` |
 | **the warning when the spacings differ** | `cell.uneven_layers` |
 | grouping atoms into layers | `cell.detect_layers` |
-| layers per stacking period, by surface | `cell.STACKING_PERIOD` |
+| the surfaces made, and layers per stacking period, by surface | `cell.STACKING_PERIOD` |
 | **what the boundary does to the crystal** | **`cell.classify_seam`** (§ 4.1) — the measurement; the wording is `blueprints/modify.py`, the same split `_lattice_notes` uses |
 | applying it to the bulk lead | `transport.wizard.extract_electrode_model` |
 | **setting it on a built slab** | **you**, on the Molbuilder tab's Cell page (§ 6) |
+
+Its surfaces, in its order — (100), (110), (111) — are the ones the slab
+builder makes and the Slab panel lists.
 
 `STACKING_PERIOD` is a table rather than a verdict function on purpose: the
 panel's note re-renders as the user types a layer count, so `/api/modify/meta`

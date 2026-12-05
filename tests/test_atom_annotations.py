@@ -48,11 +48,14 @@ def test_channels_unify_every_label_and_the_extras():
 
 
 @pytest.mark.parametrize("channel, says", [
-    (AtomChannel("tag", ["1"]), "must be an int"),
-    (AtomChannel("flag", [1.7]), "must be an int"),
-    (AtomChannel("flag", [True]), "must be an int"),
-    (AtomChannel("value", {"1": 0.5}), "must be an int"),
-    (AtomChannel("tag", [9]), "out of range"),
+    (AtomChannel("tag", ["1"]), "is not a whole number"),
+    (AtomChannel("flag", [1.7]), "is not a whole number"),
+    (AtomChannel("flag", [True]), "is not a whole number"),
+    (AtomChannel("value", {"1": 0.5}), "is not a whole number"),
+    (AtomChannel("tag", [9]), "is not one of the"),
+    (AtomChannel("tag", [9, 5]), "atom indices 5 and 9 are not among the 2"),
+    (AtomChannel("value", {7: 0.1, 4: 0.2}),
+     "atom indices 4 and 7 are not among the 2"),
 ])
 def test_a_channel_states_real_atom_indices_as_a_label_does(channel, says):
     """One rule for an atom's index, a label's and a channel's: a string, a
@@ -69,7 +72,7 @@ def test_a_refused_channel_leaves_the_one_it_would_have_replaced():
     structure raises."""
     s = _struct()
     s.set_channel("charge", AtomChannel("value", {0: -1.0}))
-    with pytest.raises(ValueError, match="out of range"):
+    with pytest.raises(ValueError, match="is not one of the"):
         s.set_channel("charge", AtomChannel("value", {999: 1.0}))
     assert s.annotations["charge"].data == {0: -1.0}
     assert s.copy().annotations["charge"].data == {0: -1.0}
@@ -96,12 +99,12 @@ def test_set_channel_rejects_a_name_a_label_already_has():
         s.set_channel(FROZEN_LABEL, AtomChannel("flag", [1]))
     with pytest.raises(ValueError, match="already a label"):
         s.set_channel("L", AtomChannel("tag", [1]))
-    with pytest.raises(ValueError, match="out of range"):
+    with pytest.raises(ValueError, match="is not one of the"):
         s.set_channel("charge", AtomChannel("value", {99: 1.0}))
 
 
 def test_validation_rejects_out_of_range_and_collision_at_construction():
-    with pytest.raises(ValueError, match="out of range"):
+    with pytest.raises(ValueError, match="is not one of the"):
         Structure(elements=["C"], positions=[[0, 0, 0]],
                   annotations={"x": AtomChannel("tag", [5])})
     with pytest.raises(ValueError, match="already a label"):

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from .builders import yes_or_no
 from .builders.backends import (check_ask, dispatch, duplex_backend,
                                 resolved_backend)
 from .chemistry import BuildRefused
@@ -152,10 +153,10 @@ def build_dna(
     # backend runs, as are the hydrogen mode and the true-or-false asks.
     check_ask("dna", form, terminal, backend)
     add_hydrogens = normalise_h_mode(add_hydrogens)
-    protonate_phosphates = _yes_or_no("protonate_phosphates",
+    protonate_phosphates = yes_or_no("protonate_phosphates",
                                       protonate_phosphates)
-    relax_clashes = _yes_or_no("relax_clashes", relax_clashes)
-    minimize = _yes_or_no("minimize", minimize)
+    relax_clashes = yes_or_no("relax_clashes", relax_clashes)
+    minimize = yes_or_no("minimize", minimize)
     # Notation: bare -> single strand; "ds,<seq>" -> canonical WC duplex;
     # "strand1,strand2" -> explicit (possibly mismatched) duplex -- each
     # strand read by the one grammar, once (`_strip_direction`).
@@ -204,9 +205,9 @@ def build_rna(
     """
     check_ask("rna", form, terminal, backend)
     add_hydrogens = normalise_h_mode(add_hydrogens)
-    protonate_phosphates = _yes_or_no("protonate_phosphates",
+    protonate_phosphates = yes_or_no("protonate_phosphates",
                                       protonate_phosphates)
-    minimize = _yes_or_no("minimize", minimize)
+    minimize = yes_or_no("minimize", minimize)
     struct = dispatch(
         "rna", "".join(parse_rna_sequence(sequence)),
         backend=backend, form=form, terminal=terminal, title=title,
@@ -214,16 +215,6 @@ def build_rna(
     )
     struct = _maybe_add_hydrogens(struct, add_hydrogens)
     return _maybe_protonate(struct, protonate_phosphates)
-
-
-def _yes_or_no(name: str, value) -> bool:
-    """A true-or-false ask (``protonate_phosphates``, ``relax_clashes``,
-    ``minimize``) as
-    it is; refused (:class:`chemistry.BuildRefused`) on anything else -- a
-    ``"false"`` sent as text would read as true."""
-    if isinstance(value, bool):
-        return value
-    raise BuildRefused(f"{name} takes true or false; got {value!r}")
 
 
 def normalise_h_mode(value: str) -> str:

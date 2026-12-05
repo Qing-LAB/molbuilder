@@ -300,12 +300,14 @@ def _evaluate(rule: Rule, struct, n: int) -> FrozenSet[int]:
         return frozenset(struct.regions[rule.name])
 
     if isinstance(rule, ByClick):
-        for idx in rule.indices:
-            if not 0 <= idx < n:
-                raise SelectionError(
-                    f"ByClick: index {idx} out of range [0, {n})"
-                )
-        return frozenset(rule.indices)
+        # THE ONE BOUNDS CHECK (`atom_permutation.checked_indices`), said as
+        # this module's refusal.
+        from .atom_permutation import AtomIndexError, checked_indices
+        try:
+            return frozenset(checked_indices(rule.indices, n,
+                                             what="ByClick: index"))
+        except AtomIndexError as exc:
+            raise SelectionError(str(exc)) from None
 
     if isinstance(rule, Or):
         result: set = set()

@@ -1614,8 +1614,9 @@ def min_nonbonded_contact(struct: Structure, search_radius: float = 2.5):
 # relaxation -- not to reaching an ideal geometry (SIESTA does that):
 #   CLASH_CONTACT_A  -- an inter-residue contact this close is a real steric
 #     overlap (a mismatched base pair at the WC frame).  Below the tightest
-#     legitimate canonical contact (~1.5 A adjacent-residue H-H) and a WC
-#     H-bond (~1.8 A).
+#     legitimate contact between residues -- a peptide's bond, 1.33 A as
+#     built, 1.36 A after UFF; in a nucleic acid an adjacent-residue H-H,
+#     ~1.5 A -- and a WC H-bond (~1.8 A).
 #   NEAR_COINCIDENT_A -- NEAR-COINCIDENT atoms (nuclei almost on top of each
 #     other): THIS is what makes the first SCF step explode.  The opt-in relief
 #     only needs to clear this line; a merely-tight contact above it, SIESTA
@@ -1712,15 +1713,17 @@ def relieve_clashes(struct: Structure, steps: int = 1000) -> Structure:
       1. **Bond cleanup.**  Our PDB carries no CONECT, so OpenBabel perceives bonds
          from geometry -- and perceives an OVERLAPPING pair as BONDED, which would
          pin it together and defeat the minimization.  We first DELETE every
-         perceived inter-residue bond except the real O3'-P backbone link, so UFF
+         perceived inter-residue bond except the backbone (a peptide bond, a
+         linked O3'-P: :func:`_contacts_between_residues`), so UFF
          sees the clashing atoms as non-bonded and repels them.  (This is also why
          the result is safe to hand downstream: no atoms left "wrongly bonded".)
       2. **Steepest-descent warm-up** then conjugate gradients: SD clears the hard
          short-range overlaps that CG alone can get stuck on.
 
     Raises :class:`BackendUnavailable` if OpenBabel isn't installed, and
-    RuntimeError if its force field won't set up -- the caller (build_dna)
-    surfaces either rather than silently no-op'ing.
+    RuntimeError if its force field won't set up -- the caller (the
+    duplex's clash relief, a peptide's Minimize) surfaces either rather than
+    silently no-op'ing.
     """
     ob = require("openbabel", needed_for="Clash relief")
 

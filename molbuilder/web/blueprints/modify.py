@@ -19,9 +19,11 @@ Routes (no url_prefix; each carries its own full path):
                                                     of a finished run
     GET  /api/modify/meta                  dropdown enums (FCC
                                             elements + planes) for
-                                            the UI; reads from the
-                                            single-source-of-truth
-                                            tuples in molbuilder.modify.
+                                            the UI: the elements
+                                            molbuilder.modify lists,
+                                            the planes the one
+                                            stacking table's
+                                            (cell.STACKING_PERIOD).
 
 JSON body shape (shared by every op): the structure envelope
 (`web-api.md` § 1) plus the op-specific args.
@@ -57,6 +59,7 @@ from molbuilder.cell import (
     classify_seam as _classify_seam,
     measure_fcc as _measure_fcc,
 )
+from molbuilder.atom_permutation import checked_indices
 from molbuilder.modify import (
     SUPPORTED_FCC_ELEMENTS,
     SUPPORTED_FCC_PLANES,
@@ -84,8 +87,8 @@ bp = Blueprint("modify", __name__)
 def api_modify_meta():
     """Return enums the Modify-tab UI needs for its dropdowns.
 
-    The single source of truth for the supported FCC elements and
-    surface planes is ``molbuilder.modify``; the web form populates
+    The supported FCC elements are ``molbuilder.modify``'s list, the
+    surface planes the one stacking table's (``cell.STACKING_PERIOD``); the web form populates
     its <select> / radio groups by hitting this endpoint at page
     init rather than hardcoding the lists in the HTML template.
 
@@ -291,8 +294,8 @@ def api_modify_add_atom():
 
     Defaults match :func:`molbuilder.modify.add_atom`: ``atom_name``
     falls back to ``element``, ``residue_name`` to ``"MOD"``,
-    ``residue_id`` to ``max(residue_ids) + 1`` (a fresh residue so
-    the new atom is easy to delete in one shot).  Pass an explicit
+    ``residue_id`` to a fresh residue (``modify._fresh_residue_id``), so
+    the new atom is easy to delete in one shot.  Pass an explicit
     ``residue_id`` to land the new atom in an existing residue
     (e.g. building a polyatomic side-chain cap).
     """
@@ -310,18 +313,9 @@ def api_modify_add_atom():
     # the only way the first atom can be placed on an empty canvas, where no
     # index exists to send (user, 2026-09-07).  A key that IS present still has
     # to be a real index.
+    # A present anchor is judged by the one bounds check, inside the op
+    # (`modify.add_atom`, `atom_permutation.checked_indices`).
     anchor_index = body.get("anchor_index")
-    if anchor_index is not None:
-        try:
-            anchor_index = int(anchor_index)
-        except (TypeError, ValueError):
-            return _err("'anchor_index' must be an integer", 400)
-        if not (0 <= anchor_index < struct.n_atoms):
-            return _err(
-                f"anchor_index {anchor_index} out of range for "
-                f"{struct.n_atoms}-atom structure",
-                400,
-            )
     offset = body.get("offset")
     if (not isinstance(offset, (list, tuple))) or len(offset) != 3:
         return _err("'offset' must be a 3-element [dx, dy, dz] list", 400)
@@ -426,18 +420,9 @@ def api_modify_orient():
             "'anchors' must be a 2-element [a0, a1] list of atom indices",
             400,
         )
-    try:
-        a0, a1 = int(anchors[0]), int(anchors[1])
-    except (TypeError, ValueError):
-        return _err("anchor indices must be integers", 400)
-    if a0 == a1:
-        return _err("anchors must be two distinct atom indices", 400)
-    if not (0 <= a0 < struct.n_atoms and 0 <= a1 < struct.n_atoms):
-        return _err(
-            f"anchor indices ({a0}, {a1}) out of range for "
-            f"{struct.n_atoms}-atom structure",
-            400,
-        )
+    # Each anchor, and that they are two different atoms, judged inside the
+    # op (`modify.orient_along_axis`, through the one bounds check).
+    a0, a1 = anchors
     axis = (body.get("axis") or "z").strip().lower()
     if axis not in ("x", "y", "z"):
         return _err(f"axis must be 'x', 'y', or 'z'; got {axis!r}", 400)
@@ -575,8 +560,10 @@ def api_modify_translate():
         # cell and a stated origin stay either way (moving atoms only moves
         # atoms).
         try:
-            positions = (struct.positions[group] if group is not None
-                         else struct.positions)
+            # THE ONE BOUNDS CHECK before the centroid reads the atoms.
+            positions = (struct.positions[checked_indices(group,
+                                                          struct.n_atoms)]
+                         if group is not None else struct.positions)
             if len(positions) == 0:
                 raise ValueError("no atoms to centre")
             new_struct = _translate(struct, -positions.mean(axis=0),

@@ -445,7 +445,7 @@ def test_add_atom_residue_name_default_and_override(linear_dimer):
 
 
 def test_add_atom_rejects_bad_anchor(linear_dimer):
-    """An anchor index that is not an atom raises `IndexError`.
+    """An anchor index that is not an atom is refused by the one bounds check.
 
     Catches a stale selection silently landing an atom somewhere. The browser
     sends the anchor as an index; if atoms were deleted since, that index may no
@@ -455,7 +455,7 @@ def test_add_atom_rejects_bad_anchor(linear_dimer):
 
     Contract: `web/tabs.md` § 2.
     """
-    with pytest.raises(IndexError):
+    with pytest.raises(ValueError, match="anchor index 99 is not one of"):
         add_atom(linear_dimer, "S", anchor_index=99, offset=[0, 0, 0])
 
 

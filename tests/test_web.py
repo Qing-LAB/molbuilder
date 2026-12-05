@@ -436,7 +436,7 @@ def test_modify_add_atom_rejects_bad_anchor(web_client):
     assert r.status_code == 400
     body = r.get_json()
     assert body["ok"] is False
-    assert "anchor_index" in body["error"]
+    assert "anchor index 99 is not one of the" in body["error"], body
 
 
 def test_modify_add_atom_rejects_unknown_element(web_client):
@@ -562,6 +562,30 @@ def test_modify_orient_default_lays_anchor_pair_along_z(web_client):
     # midpoint at origin
     mid = tuple(0.5 * (x + y) for x, y in zip(a0, a3))
     assert all(abs(v) < 1e-6 for v in mid), mid
+
+
+@pytest.mark.parametrize("op, extra, words", [
+    ("orient", {"anchors": [0, 99]}, "anchor index 99 is not one of the"),
+    ("add_atom", {"element": "S", "anchor_index": 99, "offset": [0, 0, 1]},
+     "anchor index 99 is not one of the"),
+    ("rotate", {"axis": "z", "angle": 30, "center": "centroid",
+                "indices": [0, 99]}, "atom index 99 is not one of the"),
+    ("translate", {"recenter": True, "indices": [0, 99]},
+     "atom index 99 is not one of the"),
+], ids=["orient", "add_atom", "rotate-about-a-selection", "recenter-a-selection"])
+def test_a_stale_atom_index_is_refused_by_the_one_check(web_client, op, extra,
+                                                         words):
+    """`model/overview.md` § 2.2a: an index that is not one of the
+    structure's atoms -- a selection gone stale after an edit -- is refused
+    by the one bounds check, in its words, as a 400 on every edit route that
+    reads the atoms it names.
+    THE SILENT FAILURE: rotating about a stale selection's centroid answered
+    500, recentering said numpy's words, and two routes kept checks of
+    their own."""
+    r = web_client.post(f"/api/modify/{op}",
+                        json={"structure": _env(_LINEAR_XYZ), **extra})
+    assert r.status_code == 400, (r.status_code, r.get_json())
+    assert words in r.get_json()["error"], r.get_json()
 
 
 def test_modify_orient_rejects_bad_axis(web_client):

@@ -252,6 +252,11 @@
                  placeholder="e.g. ACDEF"
                  autocomplete="off" spellcheck="false">
         </label>
+        <label class="modify-source-row"
+               title="Relax the built peptide with OpenBabel's UFF force field, the toolkit that places its hydrogens.  Unchecked, the chain is as PeptideBuilder builds it.">
+          <span>Minimize</span>
+          <input id="peptide-minimize" type="checkbox">
+        </label>
         <div class="modify-source-actions">
           <button id="peptide-generate-btn" class="modify-ghost">Generate</button>
           <span id="peptide-status" class="status" role="status"></span>

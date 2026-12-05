@@ -57,7 +57,7 @@ def test_the_annotations_key_is_optional(tmp_path):
 
 
 @pytest.mark.parametrize("channel, words", [
-    ({"kind": "tag", "data": [5]}, "out of range"),          # idx 5 >= 2
+    ({"kind": "tag", "data": [5]}, "is not one of the"),          # idx 5 >= 2
     ({"data": [0]}, "AtomChannel.kind must be one of"),       # no kind
     ("str", "a channel is an object"),
 ], ids=["index-out-of-range", "no-kind", "not-an-object"])

@@ -46,7 +46,7 @@ from .kind_table import kinds as _kinds
 from .vibration import DEFAULT_NODES, OFFERED_NODES
 from .runfiles import (CALCDIR_FILE, GITIGNORE_FILE, ROLE_RUNTIME_INFO,
                        SIESTA_XV, TASK_FILE, WARM_FILES_FILE)
-from .structure import Structure, atom_words
+from .structure import Structure
 
 
 # --------------------------------------------------------------------- #
@@ -520,12 +520,14 @@ def _agree_to_atom_indices(struct, indices, *, auto_yes: bool,
     the file was in an engine's order and is edited in the user order, so the
     indices count in the user order, not the file's (`model/overview.md` § 2.2a)."""
     from .jobset.ask import confirm
-    n = struct.n_atoms
-    outside = sorted({int(i) for i in indices if not 0 <= int(i) < n})
-    if outside and check_range:
-        raise click.BadParameter(
-            f"{atom_words(outside)} {'is' if len(outside) == 1 else 'are'} "
-            f"outside this {n}-atom structure, whose indices are 0 … {n - 1}")
+    if check_range:
+        # THE ONE BOUNDS CHECK (`atom_permutation.checked_indices`), said as
+        # this option's refusal.
+        from .atom_permutation import AtomIndexError, checked_indices
+        try:
+            checked_indices(indices, struct.n_atoms)
+        except AtomIndexError as exc:
+            raise click.BadParameter(str(exc)) from None
     said = confirm(
         "Atom indices count from 0 here, as in code -- the UI's atom list "
         "numbers the same atoms from 1, so atom index 0 is #1 there.\n"
@@ -1102,12 +1104,14 @@ def cmd_modify(input_path, output_path,
             for spec_str, spec in zip(electrode, specs):
                 idx = spec["center_indices"]
                 if idx:
-                    for i in idx:
-                        if not (0 <= i < struct.n_atoms):
-                            raise click.BadParameter(
-                                f"--electrode {spec_str!r}: centre "
-                                f"{atom_words(i)} is out of range for a "
-                                f"{struct.n_atoms}-atom structure")
+                    from .atom_permutation import (AtomIndexError,
+                                                   checked_indices)
+                    try:
+                        checked_indices(idx, struct.n_atoms,
+                                        what=f"--electrode {spec_str!r}: "
+                                             f"centre atom index")
+                    except AtomIndexError as exc:
+                        raise click.BadParameter(str(exc)) from None
                     anchor = np.asarray(
                         struct.positions, dtype=float)[idx].mean(axis=0)
                 else:

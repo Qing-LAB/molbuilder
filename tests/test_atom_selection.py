@@ -256,7 +256,7 @@ class TestPrimitives:
         hands back a partial selection that looks deliberate. The bound check runs
         over EVERY index before any of them is returned.
         """
-        with pytest.raises(SelectionError, match="out of range"):
+        with pytest.raises(SelectionError, match="is not one of the"):
             evaluate(ByClick((42,)), junction_struct)
 
 

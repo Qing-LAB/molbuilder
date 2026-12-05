@@ -17,7 +17,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from molbuilder.cell import STACKING_PERIOD, classify_seam
+from molbuilder.cell import STACKING_PERIOD, classify_seam, detect_layers
 from molbuilder.modify import _build_ase_slab
 
 _A = 4.078
@@ -34,7 +34,7 @@ def _padded(plane, orthogonal, n_layers, mn=(2, 2)):
     """
     slab = _build_ase_slab("Au", plane, (mn[0], mn[1], n_layers), orthogonal, _A)
     pos = np.asarray(slab.positions, dtype=float)
-    zs = sorted({round(float(z), 6) for z in pos[:, 2]})
+    zs = detect_layers(pos[:, 2])          # the one layer rule
     d = zs[1] - zs[0]
     cell = np.asarray(slab.get_cell(), dtype=float)
     cell[2] = [0.0, 0.0, (zs[-1] - zs[0]) + d]
@@ -225,7 +225,7 @@ class TestTheWarningReachesTheUser:
         moment the geometry is complete."""
         slab = self._slab(client, layers=6)["structure"]
         z = [p[2] for p in slab["positions"]]
-        layers = sorted({round(v, 4) for v in z})
+        layers = detect_layers(z)              # the one layer rule
         cell = [list(row) for row in slab["metadata"]["cell"]]
         cell[2] = [0.0, 0.0, (max(z) - min(z))
                    + ((layers[1] - layers[0]) if gap is None else gap)]

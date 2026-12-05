@@ -164,7 +164,7 @@ class TestToDict:
         it would surface as a constraint on a nonexistent atom -- the same class of
         staleness the geometry hash exists for (`structure-molstruct.md` § 3).
         """
-        with pytest.raises(MolstructJsonError, match="out of range"):
+        with pytest.raises(MolstructJsonError, match="is not one of the"):
             msj.to_dict(
                 {"regions": {"L-electrode": [5]}},
                 n_atoms_total=3, geometry_hash=_HASH,
@@ -343,7 +343,7 @@ class TestLoadErrors:
         """A validation failure inside `load` carries BOTH the file path and the
         underlying reason.
 
-        The builder's own error says "region index out of range"; without the path
+        The builder's own error says the index is not one of the atoms; without the path
         wrapped around it, a person with a project full of sidecars is told a rule was
         broken and not where. The end product asserted is the raised error's message,
         which is the only place the two facts meet.
@@ -360,7 +360,7 @@ class TestLoadErrors:
             msj.load(p)
         # Path AND the underlying invariant should both appear:
         assert str(p) in str(exc.value)
-        assert "out of range" in str(exc.value)
+        assert "is not one of the" in str(exc.value)
 
 
 # --------------------------------------------------------------------- #

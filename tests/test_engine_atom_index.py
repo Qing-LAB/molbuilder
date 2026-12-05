@@ -10,11 +10,6 @@ def test_siesta_and_geometric_are_1based():
         assert eai.geometric_numbering(i) == i + 1
 
 
-def test_pyscf_mol_atom_is_0based_identity():
-    for i in (0, 4, 41):
-        assert eai.pyscf_numbering(i) == i
-
-
 def test_convert_from_engine_numbering_is_the_inverse():
     """The inverse (engine number -> internal) — the return leg of the
     round-trip — and full round-trip identity for every engine."""
@@ -31,8 +26,3 @@ def test_unknown_engine_raises():
     for fn in (eai.convert_to_engine_numbering, eai.convert_from_engine_numbering):
         with pytest.raises(ValueError):
             fn(0, "gaussian")
-
-
-
-
-

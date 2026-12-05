@@ -3,7 +3,7 @@
 A builder returns the structure; this says what it found
 (`science/validation.md` § 4.1 R5, *decided with the user, 2026-10-31,
 (b)*): the structure's own, read off what was built -- a peptide's
-C-terminus with no ``OXT``, a nucleic acid's steric clash, a SMILES's or a
+C-terminus with no ``OXT``, a steric clash, a SMILES's or a
 name's molecules overlapping -- and what
 the backend that built it does not build of what was asked, each
 backend's own answer (`builders.backends.built`).  Findings are
@@ -75,14 +75,19 @@ def _steric_clash(struct: Structure, asked: Asked) -> List[Issue]:
     repaired unasked *(decided with the user, 2026-10-31, (b))*.  The danger
     for a later relaxation is the first SCF step from overlapping atoms.
 
-    Two ways it is built, read off what was built: BETWEEN THE TWO STRANDS
+    Three ways it is built, read off what was built: BETWEEN THE TWO STRANDS
     of a duplex -- a mismatched base pair, placed at the standard frame,
     interpenetrates (a canonical pair never does), relieved where it clashes
     when the build asked (``relax_clashes``, the builder's) and an overlap
     left said; or WITHIN A STRAND as built -- tleap's extended chain sets each link's backbone torsions so
     that C3' and the next residue's C5' are 2.66 A apart, and their
     hydrogens, as placed (tleap's on RNA, the methylene repair's on DNA),
-    1.14 A apart (measured 2026-10-31)."""
+    1.14 A apart (measured 2026-10-31); or IN A PEPTIDE as built -- a
+    modified residue's group, placed as its row states, against a tyrosine
+    two residues on ([TPO]GY, the phosphate's hydrogen 0.65 A from the
+    tyrosine's hydroxyl hydrogen; the user, 2026-12-04: "Note it, offer
+    Minimize").  The peptide bond between two residues, 1.33 A, is no
+    clash."""
     from ..builders.backends import BACKENDS
     from ..chemistry import (CLASH_CONTACT_A, NEAR_COINCIDENT_A, is_atom,
                              steric_clash)
@@ -133,11 +138,12 @@ def _steric_clash(struct: Structure, asked: Asked) -> List[Issue]:
     return [Issue(
         "warn",
         f"This structure has a steric CLASH at {_lab(i)}<->{_lab(j)} "
-        f"({d:.2f} A): atoms of two residues closer than {CLASH_CONTACT_A} A, "
-        f"as built on {BACKENDS.get(asked.backend, asked.backend)}."
+        f"({d:.2f} A): atoms of two residues closer than {CLASH_CONTACT_A} A"
+        + (f", as built on {BACKENDS.get(asked.backend, asked.backend)}"
+           if asked.backend else "") + "."
         + danger
         + "Minimize it with a force field before a geometry optimization "
-        "(the Minimize choice, where the backend offers it), so the first "
+        "(the Minimize choice, where the build offers it), so the first "
         "SCF step does not start from overlapping atoms."
         + ("  Clash relief applies to an explicit duplex only."
            if asked.relax_clashes else ""),
@@ -179,11 +185,11 @@ def _molecules_overlap(struct: Structure, asked: Asked) -> List[Issue]:
 
 
 #: THE STRUCTURE'S OWN FINDINGS, by kind, read off what was built: a
-#: peptide's C-terminus; a nucleic acid's steric clash; a SMILES's or a
+#: peptide's C-terminus; a nucleic acid's or a peptide's steric clash; a SMILES's or a
 #: name's molecules overlapping (`engines/builders.md` § 6).
 _STRUCTURE_CHECKS: Dict[str, Tuple[Callable[[Structure, Asked],
                                             List[Issue]], ...]] = {
-    "peptide": (_aldehyde_end,),
+    "peptide": (_aldehyde_end, _steric_clash),
     "dna":     (_steric_clash,),
     "rna":     (_steric_clash,),
     "smiles":  (_molecules_overlap,),

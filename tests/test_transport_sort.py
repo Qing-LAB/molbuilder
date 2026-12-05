@@ -343,6 +343,9 @@ FREE_ATOMS = [
                          "(0 to 2, counted from 0)", id="an-index-past-the-last"),
     pytest.param(3, [0, -1], "held atom index -1 is not one of the 3 atoms "
                              "(0 to 2, counted from 0)", id="a-negative-index"),
+    pytest.param(3, [5, -1, 3], "held atom indices -1, 3 and 5 are not among "
+                                "the 3 atoms (0 to 2, counted from 0)",
+                 id="every-index-outside-named-at-once"),
 ]
 
 

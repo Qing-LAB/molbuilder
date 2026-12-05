@@ -347,7 +347,13 @@ def _ask_panel(panel: str, typed: str, opts: dict, app_at) -> dict:
     # The peptide panel's own copy of the letters refused AR[SEP]C, which
     # the server builds (F12's review, 2026-11-18).
     ("peptide", "AR[SEP]C", {},
-     {"kind": "peptide", "input": "AR[SEP]C"}, {"sequence": "AR[SEP]C"}),
+     {"kind": "peptide", "input": "AR[SEP]C", "minimize": False},
+     {"sequence": "AR[SEP]C", "minimize": False}),
+    # The person's choice to minimize a peptide is sent and recorded beside
+    # its sequence (the user, 2026-12-04: "Note it, offer Minimize").
+    ("peptide", "[TPO]GY", {"minimize": True},
+     {"kind": "peptide", "input": "[TPO]GY", "minimize": True},
+     {"sequence": "[TPO]GY", "minimize": True}),
     # The DNA panel's form and backend reach the builder -- its own copy of
     # the Z rule passed CGCGCG, which fiber built as GCGCGC (F12's review,
     # 2026-11-18) -- and the G-first repeat is built in Z.
@@ -355,7 +361,14 @@ def _ask_panel(panel: str, typed: str, opts: dict, app_at) -> dict:
      {"kind": "dna", "input": "GCGC", "form": "Z", "backend": "threedna",
       "minimize": False, "relax_clashes": False},
      {"sequence": "GCGC", "form": "Z", "backend": "threedna",
-      "minimize": False}),
+      "minimize": False, "relax_clashes": False}),
+    # DNA's clash relief, asked, is recorded beside its sequence as it is
+    # sent -- a kind's own asks, one rule for every panel.
+    ("dna", "AAAA,TTTG", {"relaxClashes": True},
+     {"kind": "dna", "input": "AAAA,TTTG", "backend": "auto",
+      "minimize": False, "relax_clashes": True},
+     {"sequence": "AAAA,TTTG", "backend": "auto", "minimize": False,
+      "relax_clashes": True}),
     # NOTHING TYPED: said in the panel's words, nothing sent -- each panel
     # door's (a line of text, a nucleic acid, a peptide).
     ("smiles", "   ", {}, None, None),
@@ -364,7 +377,8 @@ def _ask_panel(panel: str, typed: str, opts: dict, app_at) -> dict:
 ], ids=["RNA with its form and backend", "a strand labelled with its ends",
         "a strand missing an end", "RNA minimized on AMBER",
         "a DNA strand the grammar refuses",
-        "a bracketed modified residue", "DNA in Z on 3DNA",
+        "a bracketed modified residue", "a peptide minimized",
+        "DNA in Z on 3DNA", "DNA with its clash relief recorded",
         "nothing typed: smiles", "nothing typed: dna",
         "nothing typed: peptide"])
 def test_what_a_panel_asks_the_server(panel, typed, opts, asked, record,

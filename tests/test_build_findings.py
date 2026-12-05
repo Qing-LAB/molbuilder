@@ -4,7 +4,7 @@
 (b))*: a builder returns the structure, and one check after the build
 (`validation.builders.check_built`, run by the build door `builders.build`)
 says what it found -- the structure's own (a peptide's aldehyde end, a
-nucleic acid's steric clash on every DNA or RNA build, a SMILES's molecules
+steric clash on every DNA, RNA or peptide build, a SMILES's molecules
 overlapping), read off what was built, and what the backend that
 built it does not build of what was asked (a form, a terminal), in each
 backend's own answer (`builders.backends.built`).  `POST /api/build/molecule` answers them
@@ -30,6 +30,18 @@ import pytest
 ROWS = [
     pytest.param("peptide", "ARNDC", {}, ["build.peptide_aldehyde"], [],
                  id="a-peptide's-c-terminus-as-the-kit-writes-it"),
+    # A MODIFIED GROUP AGAINST A TYROSINE TWO RESIDUES ON: the phosphate's
+    # hydrogen 0.65 A from the tyrosine's hydroxyl hydrogen, as its row
+    # places it -- said,
+    # Minimize the way on; minimized, it is clear (`engines/builders.md`
+    # § 3, § 5; the user, 2026-12-04: "Note it, offer Minimize").
+    pytest.param("peptide", "[TPO]GY", {},
+                 ["build.peptide_aldehyde", "build.steric_clash"],
+                 ["CLASH", "the Minimize choice, where the build offers it"],
+                 id="a-modified-group-against-a-tyrosine-said"),
+    pytest.param("peptide", "[TPO]GY", {"minimize": True},
+                 ["build.peptide_aldehyde"], [],
+                 id="a-minimized-peptide-is-clear"),
     pytest.param("dna", "AAAA,TTTG", {"backend": "threedna"},
                  ["build.steric_clash"], ["mismatched", "H on N1"],
                  id="a-mismatched-duplex-clashes"),
@@ -87,6 +99,7 @@ def test_what_a_build_found_is_answered_beside_its_structure(
     said = " ".join(n["message"] for n in body.get("notices", []))
     for words in says:
         assert words in said, said
+    assert "as built on None" not in said, said     # a kind with no backend
     if backend:
         assert body["backend_used"] == backend, body["backend_used"]
     # ONE CHANNEL (R5): nothing the build found was a Python warning.
