@@ -273,8 +273,18 @@ _SCF_TIGHT_PACK = re.compile(r"(\.\d{6})(?=\S)")
 _FORTRAN_OVERFLOW = re.compile(r"^\*{2,}$")
 
 
+def fortran_number(tok: str) -> float:
+    """A number as Fortran writes it: ``float``, with Fortran's ``D`` (or
+    ``d``) exponent read as ``E`` -- THE ONE EXPONENT READER of the SIESTA
+    family's files (the ``.out``'s rows, a ``.FC``, an ``.EPSIMG``).  A
+    field overflow (asterisks) is refused here like any token that is no
+    number; :func:`fortran_float` reads it as NaN where a row must survive
+    it."""
+    return float(tok.replace("D", "E").replace("d", "e"))
+
+
 def fortran_float(tok: str) -> float:
-    """``float(tok)`` but with one Fortran-only escape hatch.
+    """:func:`fortran_number` but with one Fortran-only escape hatch.
 
     A token of all asterisks (``**********``) is what Fortran writes
     when a value can't fit its fixed-width format field.  In that
@@ -286,7 +296,7 @@ def fortran_float(tok: str) -> float:
     """
     if _FORTRAN_OVERFLOW.match(tok):
         return float("nan")
-    return float(tok)
+    return fortran_number(tok)
 
 
 # Fortran field widths in the SIESTA SCF data row format.  Three
@@ -681,6 +691,13 @@ FATAL_MARKERS: Tuple[Tuple[str, str], ...] = (
     ("siesta died",                  "stopped"),
     ("abnormal_termination",         "stopped"),
 )
+
+#: THE RUN DID NOT REACH ITS END -- the states the fatal markers name
+#: (`model/parse.md` § 2b, P-S1: ``stopped``, ``out_of_memory``), each once.
+#: Every reader that asks "did it fail?" asks this; the ending door's
+#: ``CONCLUDED`` is it with ``ended``.
+FAILED_STATES: Tuple[str, ...] = tuple(dict.fromkeys(
+    st for _, st in FATAL_MARKERS))
 
 #: The SCF met its criterion (``Src/scfconvergence_test.F``: ``SCF
 #: Convergence by <criteria>``), and the two ways it did not: ``SCF_NOT_CONV:``,

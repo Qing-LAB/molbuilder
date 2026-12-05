@@ -14,8 +14,8 @@ import time
 import pytest
 
 from molbuilder.web.blueprints import watch as app_module
-from molbuilder.frame import Trajectory
 from molbuilder.parse.base import FileParser as TrajectoryParser
+from molbuilder.parse.types import ParseResult, TrajectoryResult
 
 
 # ----------------------------------------------------------------- #
@@ -37,13 +37,14 @@ class SlowParser(TrajectoryParser):
         return True   # not used in these tests
 
     @classmethod
-    def parse(cls, path: str) -> Trajectory:
+    def parse(cls, path: str) -> TrajectoryResult:
         cls.parse_started.set()
         cls.release.wait(timeout=5.0)
-        # Empty Trajectory is fine -- these tests only care about the
-        # state machinery (lock dropping, stale-result rejection),
-        # not parser output content.
-        return Trajectory(source_format=cls.name, frames=[], lattice=None)
+        # An empty reading, the shape every registered parser returns --
+        # these tests only care about the state machinery (lock dropping,
+        # stale-result rejection), not parser output content.
+        return TrajectoryResult(**ParseResult.envelope(cls.name, path),
+                                source_format=cls.name)
 
 
 @pytest.fixture(autouse=True)

@@ -27,8 +27,8 @@ its Frames from the same pass, so SIESTA's lines are read ONE way.
 **It travels beside every job** (`runwrap.members`,
 `execution/run-reports.md` § 2.3): the monitor reports how a run ended with
 this reader, through `parse/dirs/job.py`'s `run_status`.  So everything it
-imports is stdlib-only and travels too -- the SIESTA reading pass, the
-molwatch log's grammar, the PySCF decks' end lines, `runfiles` (and the floor
+imports is stdlib-only and travels too -- the SIESTA reading pass and the
+family's grammar, the molwatch log's grammar, the PySCF decks' end lines, `runfiles` (and the floor
 it resolves a row's reader through, `runpoints`) -- and each is imported two
 ways, from the package or from beside the job.
 """
@@ -52,20 +52,25 @@ try:                                        # inside molbuilder
                                     as PYSCF_SPECTRUM_END_MARKER)
     from ... import runfiles as _rf
     from . import molwatch_grammar as _MG
+    from . import siesta_grammar as _G
     from .siesta_reader import SiestaReader, read_output
 except ImportError:                         # beside a job, as the monitor's
     from end_lines import (END_MARKER as PYSCF_END_MARKER,
                            SPECTRUM_END_MARKER as PYSCF_SPECTRUM_END_MARKER)
     import runfiles as _rf
     import molwatch_grammar as _MG
+    import siesta_grammar as _G
     from siesta_reader import SiestaReader, read_output
 
 #: The run is over and will produce nothing more -- § 2b P-S1's vocabulary
 #: split by the only question a watcher asks.  ``unknown`` is deliberately
 #: NOT here: "no evidence either way" is not evidence of ending, and a
 #: watcher that reads it as one stops watching a run that is still alive.
-#: P-S4: one door, or the copies drift silently.
-CONCLUDED: Tuple[str, ...] = ("ended", "stopped", "out_of_memory")
+#: P-S4: one door, or the copies drift silently.  ``FAILED_STATES`` is the
+#: two that did not reach their end (`siesta_grammar.FAILED_STATES`), asked
+#: by every reader of a run's state.
+FAILED_STATES: Tuple[str, ...] = _G.FAILED_STATES
+CONCLUDED: Tuple[str, ...] = ("ended", *FAILED_STATES)
 
 
 @dataclass(frozen=True)
@@ -633,4 +638,5 @@ if __name__ == "__main__":
 TRAVELS_WITH = ("molbuilder.pyscf.end_lines",
                 "molbuilder.parse.engines.molwatch_grammar",
                 "molbuilder.runfiles",
+                "molbuilder.parse.engines.siesta_grammar",
                 "molbuilder.parse.engines.siesta_reader")

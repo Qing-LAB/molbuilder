@@ -117,14 +117,14 @@ on them:
 | Type | Role | Layer |
 |---|---|---|
 | `Structure` | geometry + metadata (the one codec + key-namer) | L1 |
-| `Frame` / `Trajectory` | a per-step physics record (energy / forces / lattice / scf) + its wrapper | L1 |
+| `Frame` | a per-step physics record (energy / forces / lattice / scf) | L1 |
 | `Config` (`SiestaConfig` / `PySCFConfig` / …) | the engine-knob **dataclasses** — a field's name, type, default and validators; every other fact is the catalogue's | L1 |
 | `Issue` | a validation finding (`error` / `warn` / `info`) | L1 |
 
 Read the flow as: **construction** emits a `Structure`; **validation** reads a
 `Structure`+`Config` and returns `List[Issue]`; the engine emitters render a job
 from `Structure`+`Config`; **execution** runs it; **data management** parses the
-results back into `Frame` / `Trajectory` and owns persistence at every step.
+results back into `Frame`s and their `TrajectoryResult` and owns persistence at every step.
 
 **Where the detail lives:**
 - [`architecture.md`](?doc=architecture.md) — the **reuse map**: task → tool, and

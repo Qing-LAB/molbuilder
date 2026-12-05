@@ -1667,7 +1667,9 @@ means *never*.
 `template_fields` does not strip these names: excluding `basis_size` by name
 would stop an optimization overriding its own basis, because the row is shared.
 
-What the marker still drives is the WRITE side. At `molbuilder describe`,
+What the marker still drives is the WRITE side — and what a run's recorded
+contract carries (`parse.contract.recorded_keys`, `model/parse.md` § 5b). At
+`molbuilder describe`,
 `transport/citation_defaults.py` asks the catalogue which items
 `citation = ["transport"]` marks, takes their answers from the citation, and
 hands `template_with_values` the ones nobody answered to write valueless.

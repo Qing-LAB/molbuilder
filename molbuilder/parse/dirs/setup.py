@@ -136,6 +136,7 @@ def setup_rows(f: "RunFiles") -> Dict[str, Any]:
     from ... import script_emit as _sc
     from ...deck_record import read_parameters_fence
     from ...engine_table import engines as _engines, keywords
+    from ..errors import ParseError
     from ..registry import parse as _parse
     from .record import read_part
 
@@ -162,7 +163,10 @@ def setup_rows(f: "RunFiles") -> Dict[str, Any]:
         try:
             res = _parse(f.used_log)
             params, blocks = dict(res.params), dict(res.blocks)
-        except Exception:                                  # noqa: BLE001
+        except (OSError, ValueError, ParseError):
+            # The record's one rule (`record.run_record`): an unreadable file
+            # costs its own fields -- the log's column -- never the rows; a
+            # defect in a reader is not caught.
             pass
 
     items = _sc.declarations(engine=f.engine, calculation=f.calculation,

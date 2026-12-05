@@ -3741,8 +3741,8 @@ def cmd_watch():
 @click.option("--pretty", is_flag=True,
               help="indent the JSON output (default is one-payload-per-line)")
 def cmd_watch_parse(input_path, frames_only, pretty):
-    """Parse a SIESTA / PySCF / .molwatch.log file and emit the
-    Trajectory as JSON to stdout.  One-shot, parses to EOF then exits.
+    """Parse a SIESTA / PySCF / .molwatch.log file and emit its
+    trajectory -- frames, energies, how the run ended -- as JSON to stdout.  One-shot, parses to EOF then exits.
 
     Same parser the watch web UI uses internally; this is the
     shell-friendly surface of it (issue #81).  Pipeable:

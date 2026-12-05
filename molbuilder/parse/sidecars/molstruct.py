@@ -22,6 +22,7 @@ from molbuilder.parse.types import SidecarResult
 # builder (``to_dict``) live in the write-side module, so read and write
 # surfaces stay in lock-step; the pair's refusals are `structure_pair`'s.
 from molbuilder.sidecars.molstruct import (
+    ENVELOPE_KEYS,
     READABLE_VERSIONS,
     SCHEMA_SINCE,
     SCHEMA_VERSION,
@@ -30,7 +31,6 @@ from molbuilder.sidecars.molstruct import (
     to_dict,
     unread_keys,
 )
-from molbuilder.atom_permutation import MAP_KEY
 from molbuilder.persist import LATER_WAY, object_of
 from molbuilder.structure_pair import (MolstructJsonError, MolstructUnreadable,
                                        MolstructVersionError)
@@ -122,19 +122,22 @@ def load_record(data: bytes, *, source: str = "<sidecar>") -> Dict[str, Any]:
     # apply the data to a Structure (where the same checks would run but
     # with a less specific error message that doesn't mention which file is
     # at fault).
+    # THE ENVELOPE SPREAD from its owner's list (`ENVELOPE_KEYS`), as the
+    # fields are from theirs: every key it names reaches the builder, so one
+    # the gate above lets through cannot be dropped here.  Its version is
+    # the builder's own stamp (the file's was read above); a file naming no
+    # author says so.
+    envelope = {k: data.get(k) for k in ENVELOPE_KEYS
+                if k != "schema_version"}
+    envelope["created_by"] = data.get("created_by", "unknown")
     try:
         return to_dict(
             # SPREAD, never listed: every field the Structure names, read by
             # the same tuple the writer spreads (`model/structure.md` § 2.2).
             {k: data.get(k) for k in FILE_FIELDS},
-            identity       = {k: data[k] for k in ATOM_COLUMNS if k in data},
-            n_atoms_total  = data.get("n_atoms_total"),
-            n_frames_total = data.get("n_frames_total"),
-            geometry_hash  = data.get("geometry_hash"),
-            info           = data.get("info"),
-            created_by     = data.get("created_by", "unknown"),
-            created_at     = data.get("created_at"),
-            atom_index_map = data.get(MAP_KEY),
+            identity={k: data[k] for k in ATOM_COLUMNS if k in data},
+            info=data.get("info"),
+            **envelope,
         )
     except MolstructJsonError as exc:
         # THE FILE'S CONTENT its one builder refuses: the file does not read.

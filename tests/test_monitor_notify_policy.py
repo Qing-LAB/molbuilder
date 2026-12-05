@@ -903,8 +903,9 @@ def test_the_shipped_vibration_finish_loads_its_readers_from_the_bundle_alone(
     proc = job_python.run(
         [f"import sys; sys.path.insert(0, {VIBRATION_BUNDLE!r}); "
          "import siesta_reader, siesta_fc, siesta_grammar, fdf, results, "
-         "siesta_frames; "
+         "siesta_frames, parse_types; "
          "siesta_frames.trajectory_of(siesta_reader.SiestaReader().finish(), "
+         "envelope=parse_types.ParseResult.envelope('siesta', 'x.out'), "
          "source_format='siesta'); "
          "steps = [{'atom': None, 'axis': None, 'side': 0}] + "
          "[{'atom': 1, 'axis': a, 'side': s} "
@@ -1055,13 +1056,16 @@ def test_a_part_whose_module_travels_under_another_name_is_refused(
 
 def test_a_module_travelling_under_a_standard_library_name_is_refused():
     """The bundle is first on the job's import path, so a member travelling
-    as ``types.py`` would hide the standard library's `types` from every
-    module there -- refused when the bundle is gathered, naming a name of
-    its own (``TRAVELS_AS``) as the way out."""
+    as ``pdb.py`` would hide the standard library's `pdb` from every module
+    there -- refused when the bundle is gathered, naming a name of its own
+    (``TRAVELS_AS``) as the way out, the one `parse.types` takes
+    (``parse_types``)."""
     from molbuilder import runwrap
     from molbuilder.jobset.errors import WrapperError
-    with pytest.raises(WrapperError, match="types.py, the standard library"):
-        runwrap.bundle_members(["molbuilder.parse.types"])
+    with pytest.raises(WrapperError, match="pdb.py, the standard library"):
+        runwrap.bundle_members(["molbuilder.parse.coords.pdb"])
+    assert "parse_types.py" in runwrap.bundle_members(
+        ["molbuilder.parse.types"])
 
 
 def test_a_kind_step_runs_its_bundle_isolated_from_the_environment(

@@ -37,12 +37,11 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from molbuilder.frame import Frame, Trajectory
+from molbuilder.frame import Frame
 from molbuilder.parse.base import FileParser
-from molbuilder.parse.types import TrajectoryResult
+from molbuilder.parse.types import ParseResult, TrajectoryResult
 from molbuilder.structure import Structure
 
-from ._helpers import wrap_trajectory
 from .molwatch_reader import read_log
 from .xyz import is_xyz, read_frames
 
@@ -245,8 +244,8 @@ def _scf_by_frame(energies: List[Optional[float]],
     return out
 
 
-def _parse_pyscf_xyz(path: str) -> Trajectory:
-    """Parse geomeTRIC's ``<stem>_geom_optim.xyz`` into a Trajectory: its
+def _parse_pyscf_xyz(path: str) -> TrajectoryResult:
+    """Parse geomeTRIC's ``<stem>_geom_optim.xyz`` into the run reading: its
     frames, read as every XYZ is (`xyz.read_frames`), each comment line's
     iteration and energy, and its run's files beside it.  See module
     docstring for the format."""
@@ -285,7 +284,8 @@ def _parse_pyscf_xyz(path: str) -> Trajectory:
         # an SCF history.
         runtime_info["pyscf_log_scf_upgraded"] = sum(
             1 for f in frames if f.scf_history is not None)
-    return Trajectory(
+    return TrajectoryResult(
+        **ParseResult.envelope(PySCFOutFileParser.name, path),
         source_format = "pyscf",
         frames        = frames,
         lattice       = None,           # geomeTRIC traj has no cell
@@ -406,10 +406,9 @@ class PySCFOutFileParser(FileParser):
         # one place the promise can be kept.
         from molbuilder.runfiles import RunFileError
         try:
-            traj = _parse_pyscf_xyz(str(path))
+            return _parse_pyscf_xyz(str(path))
         except RunFileError as exc:
             raise FileUnreadable(
                 f"{Path(path).name}: this is a readable XYZ, but its name is "
                 f"not one molbuilder composes, so the companions it would be "
                 f"read with cannot be named -- {exc}") from exc
-        return wrap_trajectory(traj, cls.name, path)

@@ -30,7 +30,7 @@
        run-state badge so it's there when the user looks for "what
        did this run actually consume?" without taking layout space
        from the viewer / plots.  Populated from
-       Trajectory.runtime_info by core.js (engine-agnostic). -->
+       the reading's runtime_info by core.js (engine-agnostic). -->
   <span id="runtime-summary" class="runtime-summary"></span>
 </div>
 
@@ -40,7 +40,7 @@
      Hidden when empty.  Collapsed by default (<details>) so a
      well-parsed file shows no clutter; a problematic one shows
      "Parsing notes (N issues)" — click to expand.  Populated from
-     Trajectory.parse_warnings by core.js. -->
+     the reading's parse_warnings by core.js. -->
 <details id="parse-warnings" class="parse-warnings" hidden>
   <summary class="parse-warnings-summary">
     <span class="parse-warnings-icon" aria-hidden="true">⚠</span>
@@ -52,16 +52,13 @@
 
 <!-- Convergence-targets summary.  Renders the threshold
      values the run was configured to chase + the current step's
-     distance from them.  Populated by core.js from
-     ``Trajectory.runtime_info.convergence_targets``; hidden until
-     that subdict is present.
+     distance from them.  Populated by core.js from the watch answer's
+     ``targets`` (`trajectory_log.keys.targets_of`, `web/trajectory.md`
+     § 3) and the run's SCF criteria (``runtime_info.scf_criteria``);
+     hidden when the run states none.
 
      When targets are PRESENT, the matching plot below gets a green
-     dashed horizontal threshold line + an annotation.  When ABSENT
-     (older runs, runs from non-molbuilder scripts), this section
-     renders a short hint pointing at how to get the lines next time
-     (load the source .fdf / .py next to the run, or rerun via
-     molbuilder for self-describing output).
+     dashed horizontal threshold line + an annotation.
 
      Layout: matches the run-state-badge above — a single section
      with a header + key/value rows, no card chrome (lives between

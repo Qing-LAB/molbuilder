@@ -1,9 +1,8 @@
 """THE SETTINGS A SIESTA DECK STATES, in the catalogue's names -- SIESTA's
 reading for the recorded contract (`parse.contract.contract_of`,
 `model/parse.md` § 5b): the ``.fdf`` through the shipped parameter parser
-(``parse_fdf_params``) -- basis, energy shift, XC spelling, mesh cutoff,
-k-grid, electronic temperature, the electronic state, and how its SCF
-converged.  The deck's catalogue row names it for ``contract``
+(``parse_fdf_params``), each setting the recorded contract carries
+(`parse.contract.recorded_keys`).  The deck's catalogue row names it for ``contract``
 (`runfiles.WRITTEN`), so the contract door picks it for a deck in SIESTA's
 role.
 """
@@ -11,6 +10,30 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any, Dict, Optional
+
+#: WHERE THE DECK'S READING HOLDS each recorded setting: its catalogue name
+#: -> the ``FdfParams`` attribute, in the catalogue's unit (the parse
+#: converts each on the way in).  WHICH settings are recorded is the
+#: contract's (`parse.contract.recorded_keys`); this says only where each is.
+_FDF_ATTRIBUTE = {
+    "basis_size":             "basis_size",
+    "pao_energy_shift":       "energy_shift_ry",
+    "xc_functional":          "xc_functional",
+    "xc_authors":             "xc_authors",
+    "mesh_cutoff":            "mesh_cutoff_ry",
+    "kgrid":                  "kgrid",
+    "kgrid_displacement":     "kgrid_displacement",
+    "electronic_temperature": "electronic_temperature_k",
+    "net_charge":             "net_charge",
+    "spin_treatment":         "spin_treatment",
+    "unpaired_electrons":     "unpaired_electrons",
+    "mixing_weight":          "mixing_weight",
+    "pulay_history":          "pulay_history",
+    "dm_tolerance":           "dm_tolerance",
+    "h_tolerance":            "h_tolerance_ev",
+    "dm_energy_tolerance":    "dm_energy_tolerance_ev",
+    "scf_energy_converge":    "scf_energy_converge",
+}
 
 
 def contract_fields(deck: Path) -> Optional[Dict[str, Any]]:
@@ -33,33 +56,16 @@ def contract_fields(deck: Path) -> Optional[Dict[str, Any]]:
         # build could not convert would put a value in the record that
         # the deck does not state.
         return None
-    contract = {k: v for k, v in {
-        # The catalogue's names (`RECORDED_FIELDS`) in the catalogue's
-        # units -- the parse converts each to it on the way in.
-        "basis_size":               p.basis_size,
-        "pao_energy_shift":         p.energy_shift_ry,
-        "xc_functional":            p.xc_functional,
-        "xc_authors":               p.xc_authors,
-        "mesh_cutoff":              p.mesh_cutoff_ry,
-        # THE K-POINT MESH (`K_MESH_RECORD_KEYS`): the run's counts, all
-        # three, and its offset (`engines/siesta.md` § 6.1).
-        "kgrid":                    (list(p.kgrid) if p.kgrid else None),
-        "kgrid_displacement":       (list(p.kgrid_displacement)
-                                     if p.kgrid_displacement else None),
-        "electronic_temperature":   p.electronic_temperature_k,
-        # What the run carried -- SIESTA's defaults answer what the deck
-        # leaves out, so these are always known (ES7's hand-over reads them).
-        "net_charge":               p.net_charge,
-        "spin_treatment":           p.spin_treatment,
-        "unpaired_electrons":       p.unpaired_electrons,
-        # How its SCF converged (`SCF_RECORD_KEYS`).
-        "mixing_weight":            p.mixing_weight,
-        "pulay_history":            p.pulay_history,
-        "dm_tolerance":             p.dm_tolerance,
-        "h_tolerance":              p.h_tolerance_ev,
-        "dm_energy_tolerance":      p.dm_energy_tolerance_ev,
-        "scf_energy_converge":      p.scf_energy_converge,
-    }.items() if v is not None}
+    from ..contract import recorded_keys
+    contract: Dict[str, Any] = {}
+    for name in recorded_keys():
+        value = getattr(p, _FDF_ATTRIBUTE[name])
+        # THE K-POINT MESH'S counts, all three, and its offset are tuples in
+        # the reading and lists in the record (`engines/siesta.md` § 6.1).
+        if isinstance(value, tuple):
+            value = list(value) or None
+        if value is not None:
+            contract[name] = value
     return contract
 
 

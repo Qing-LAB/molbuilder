@@ -53,22 +53,28 @@ LEAF_ROWS = (
 LEAF_KEYS = tuple(r[0] for r in LEAF_ROWS)
 
 
-def targets_of(convergence_targets) -> "Optional[dict]":
+def targets_of(convergence_targets, stage=None) -> "Optional[dict]":
     """THE RUN'S OWN LEAVES out of a parsed ``convergence_targets`` block --
     nested one level by the stage's token, as every writer writes it
-    (:func:`_convergence_lines`; `engines/pyscf.md` § 4): one stage nested
-    is the run's; several is a header this run did not write alone, and
-    the answer is ``None`` rather than a pick.  A FLAT block -- SIESTA's
-    echo of its own limits (`siesta_reader`, ``source: siesta_input_echo``)
-    and a progress log seeded before 2026-10-18 -- is the run's own as it
-    stands.  The one rule, asked by the citation reader (`parse/contract.py`)
-    and by the page's rows (:func:`targets_said`)."""
+    (:func:`_convergence_lines`; `engines/pyscf.md` § 4): the ``stage``'s
+    block when the reader knows its stage, else one stage nested is the
+    run's; several is a header this run did not write alone, and the
+    answer is ``None`` rather than a pick.  A FLAT block -- SIESTA's echo of
+    its own limits (`siesta_reader`, ``source: siesta_input_echo``) -- is
+    the run's own as it stands.  The one rule, asked by the citation reader
+    (`parse/contract.py`), the page's rows (:func:`targets_said`) and the
+    monitor's report (`molwatch_reader.MolwatchReader.targets`,
+    `siesta_reader.SiestaReader.now`)."""
     if not isinstance(convergence_targets, dict):
         return None
-    nested = [v for k, v in convergence_targets.items()
-              if k != "source" and isinstance(v, dict)]
+    nested = {k: v for k, v in convergence_targets.items()
+              if k != "source" and isinstance(v, dict)}
     if nested:
-        return dict(nested[0]) if len(nested) == 1 else None
+        if stage is not None:
+            mine = nested.get(stage)
+            return dict(mine) if mine is not None else None
+        return (dict(next(iter(nested.values()))) if len(nested) == 1
+                else None)
     flat = {k: v for k, v in convergence_targets.items() if k in LEAF_KEYS}
     return flat or None
 

@@ -1,4 +1,4 @@
-"""Frame and Trajectory -- parser output types.
+"""Frame -- one step of a parse's run reading.
 
 `Structure` (in molbuilder/structure.py) carries one geometric
 configuration: elements, positions, and PDB metadata.  It's the
@@ -7,28 +7,19 @@ configuration: elements, positions, and PDB metadata.  It's the
 `Frame` is the *parse-side* type.  It wraps a Structure and adds the
 per-step physics that comes out of a calculation: total energy, atomic
 forces, the geom-opt / MD step index, and the per-cycle SCF history
-for that step.
-
-`Trajectory` is a thin wrapper holding `(source_format, frames,
-lattice)` -- the format-level metadata that doesn't fit on any single
-frame.  Parsers' `parse(path)` returns a Trajectory.
-
-The molwatch unified-log parser surfaces a
-`source_format` from the FILE's `# engine:` header -- it can differ
-from the parser class's `cls.name` -- so the parser interface needs
-*something* that carries that string alongside the frames.  The
-minimal Trajectory below resolves that need without committing to a
-richer trajectory type now.
+for that step.  The whole reading -- the frames, and what no single frame
+holds -- is the parser's one result, `parse.types.TrajectoryResult`
+(`model/parse.md` § 2).
 
 TRAVELS beside a SIESTA vibration, in ``mb_vibration.pyz``
-(``runwrap.members``): its record step builds its `relax` call's trajectory
+(``runwrap.members``): its record step builds its `relax` call's reading
 by the parser's own conversion (``parse.engines.siesta_frames``).  So it
 imports only the standard library, numpy and :mod:`molbuilder.structure`.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 import numpy as np
@@ -38,35 +29,6 @@ try:                                        # inside molbuilder
     from .structure import Structure
 except ImportError:                         # beside a job, in a bundle
     from structure import Structure  # type: ignore[no-redef]
-
-
-@dataclass
-class ParseWarning:
-    """One non-fatal parser issue.
-
-    Parsers accumulate these in ``Trajectory.parse_warnings`` instead
-    of raising mid-parse, so a single malformed line doesn't blank the
-    whole results view.  The Results tab surfaces them in a
-    collapsible "parsing notes" panel; the user can spot a known-
-    benign warning (a tight-packed spin-polarized SCF line) or report
-    a genuinely new one.
-
-    Fields:
-
-      line_no   1-based line number in the source file.
-      snippet   The offending line, truncated to ~120 chars.
-      error     Short, actionable description -- "could not parse
-                floats: invalid literal …" or "SCF line has 9
-                columns, expected 7 or 8".  Render verbatim.
-      category  Free-text classifier ("scf", "outcoor", "forces",
-                "runtime", ...).  The UI can group / colour-code by
-                category; default "scf" is the historically most
-                common site.
-    """
-    line_no:  int
-    snippet:  str
-    error:    str
-    category: str = "scf"
 
 
 @dataclass
@@ -103,7 +65,8 @@ class Frame:
                       it.
       lattice      -- (3, 3) Ang lattice vectors *for this frame*, or
                       None.  Today every parser sets None here and
-                      puts the (constant) cell on Trajectory.lattice
+                      puts the (constant) cell on the reading's lattice
+                      (`parse.types.TrajectoryResult.lattice`)
                       instead; per-frame lattice is reserved for
                       variable-cell MD that no current parser
                       produces.
@@ -196,79 +159,6 @@ class Frame:
             self.forces = np.asarray(self.forces, dtype=float).reshape(-1, 3)
         if self.lattice is not None and not isinstance(self.lattice, np.ndarray):
             self.lattice = np.asarray(self.lattice, dtype=float).reshape(3, 3)
-
-
-@dataclass
-class Trajectory:
-    """A list of Frames plus format-level metadata.
-
-      source_format -- which engine / format this run came from
-                       ("siesta", "pyscf", "molwatch", ...).  For
-                       engine-native parsers this is the parser
-                       class's `cls.name`; the molwatch unified-log
-                       parser overrides it with the `# engine:`
-                       header value so a SIESTA run logged via
-                       .molwatch.log retains source_format="siesta".
-      frames        -- the frames, in step order.
-      lattice       -- (3, 3) Ang shared lattice, or None for vacuum.
-                       Today this is where every parser stores the
-                       cell; per-frame lattice (Frame.lattice) is
-                       reserved for variable-cell trajectories that
-                       no current parser produces.
-      run_state     -- HOW THE RUN ENDED (`model/parse.md` § 2b, P-S1):
-                       "running" | "ended" | "stopped" | "out_of_memory"
-                       | "unknown".  A fact about the process, never a
-                       grade for the science.  Authoritative when the
-                       writer emitted explicit markers (`# concluded:` /
-                       `# error:` in .molwatch.log; `>> End of run` in
-                       SIESTA's .out).  Defaults to "running" -- not
-                       finished -- when no marker is found: nothing
-                       tells a slow run from one that died quietly, and
-                       some DFT steps take hours.
-      scf_converged -- P-S2: True | False | None (no SCF, or the format
-                       cannot say).  A REPORTED FACT.  Nothing derives
-                       `run_state` from it: not converging is normal and
-                       often deliberate -- a capped benchmark, a
-                       relaxation step mid-flight.
-      error_message -- one line saying why, when the file says why.
-                       Meaningful for "stopped" / "out_of_memory".
-      cause         -- WHAT STOPPED IT, as the ending reader names it: the
-                       first fatal line's marker, or the SCF's required
-                       non-convergence (`model/parse.md` § 2b).  None when
-                       nothing stopped the run or the format cannot say.
-    """
-    source_format: str
-    frames:        List[Frame]
-    lattice:       Optional[np.ndarray] = None
-    run_state:     str                  = "running"
-    scf_converged: Optional[bool]       = None
-    error_message: Optional[str]        = None
-    cause:         Optional[str]        = None
-    # CPU/GPU/host facts the generator captured at run start.  Parsers
-    # populate this from on-disk metadata (``# runtime.<key>:`` lines
-    # in molwatch logs; future SIESTA / other parsers may grow their
-    # own header readers).  Empty dict when the writer didn't emit
-    # the block -- such a log renders with "—" rows.  Canonical
-    # keys: see :mod:`molbuilder.runtime_info`.
-    runtime_info:  dict                 = field(default_factory=dict)
-    # Non-fatal parse issues encountered while reading the file.  The
-    # parser appends to this list whenever a line fails to match its
-    # expected shape; the whole parse continues.  Empty list = no
-    # issues.  See :class:`ParseWarning` for shape.
-    parse_warnings: List[ParseWarning]  = field(default_factory=list)
-
-    def __post_init__(self) -> None:
-        if self.lattice is not None and not isinstance(self.lattice, np.ndarray):
-            self.lattice = np.asarray(self.lattice, dtype=float).reshape(3, 3)
-
-    def __len__(self) -> int:
-        return len(self.frames)
-
-    def __iter__(self):
-        return iter(self.frames)
-
-    def __getitem__(self, idx):
-        return self.frames[idx]
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it

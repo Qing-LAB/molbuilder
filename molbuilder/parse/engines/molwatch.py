@@ -52,13 +52,11 @@ from typing import List
 
 import numpy as np
 
-from molbuilder.frame import Frame, Trajectory
+from molbuilder.frame import Frame
 from molbuilder.parse.base import FileParser
-from molbuilder.parse.types import TrajectoryResult
+from molbuilder.parse.types import ParseResult, TrajectoryResult
 from molbuilder.runfiles import ROLE_MOLWATCH
 from molbuilder.structure import Structure
-
-from ._helpers import wrap_trajectory
 
 
 # THE GRAMMAR IS `molwatch_grammar`'s -- header, step block and footer, each
@@ -71,8 +69,8 @@ from . import molwatch_grammar as _MG
 from .molwatch_reader import read_log
 
 
-def _parse_molwatch_log(path: str) -> Trajectory:
-    """Parse a .molwatch.log into a Trajectory.
+def _parse_molwatch_log(path: str) -> TrajectoryResult:
+    """Parse a .molwatch.log into its run reading (``TrajectoryResult``).
 
     See module docstring for the file format.
     """
@@ -81,7 +79,7 @@ def _parse_molwatch_log(path: str) -> Trajectory:
         return _parse_molwatch_log_impl(path, _scan_log)
 
 
-def _parse_molwatch_log_impl(path: str, _scan_log) -> Trajectory:
+def _parse_molwatch_log_impl(path: str, _scan_log) -> TrajectoryResult:
     """The log through the one reading pass (`molwatch_reader`), and a Frame
     per step block it read -- the arrays are this module's alone."""
     read = read_log(path).finish()
@@ -117,7 +115,8 @@ def _parse_molwatch_log_impl(path: str, _scan_log) -> Trajectory:
         f"parsed {len(frames)} frames, run_state={read['run_state']}")
     if read["error_message"]:
         _scan_log.error(read["error_message"])
-    return Trajectory(
+    return TrajectoryResult(
+        **ParseResult.envelope(MolwatchLogFileParser.name, path),
         source_format = read["engine"],
         frames        = frames,
         lattice       = None,
@@ -147,5 +146,4 @@ class MolwatchLogFileParser(FileParser):
 
     @classmethod
     def parse(cls, path: Path) -> TrajectoryResult:
-        traj = _parse_molwatch_log(str(path))
-        return wrap_trajectory(traj, cls.name, path)
+        return _parse_molwatch_log(str(path))

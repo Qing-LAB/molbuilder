@@ -6,7 +6,7 @@ progress log, on the stem the input's own role leaves -- in the same
 directory as its input, recording what it did and any problems it hit
 during the scan; none beside a file whose name says no role, and a line on
 stderr says so.  The file is the on-disk counterpart of
-:class:`Trajectory.parse_warnings` -- the in-memory list goes
+``TrajectoryResult.parse_warnings`` -- the in-memory list goes
 to the browser inspector; the log file persists across browser
 sessions and is greppable from CLI / SSH.
 

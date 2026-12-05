@@ -147,7 +147,8 @@ classDiagram
 
 **The four envelope fields are built in ONE place** —
 `ParseResult.envelope(parser_name, source)`. Every result's envelope comes
-from it, so the timestamp and the source are written one way.
+from it, so the timestamp and the source are written one way — the timestamp
+by `persist.utc_iso`, to the millisecond.
 
 Plus **`ParseWarning`** (`types.py`) — a fail-soft warning (`source`,
 `line_no`, `snippet`, `error`, `category`) any parser can attach to its result
@@ -345,7 +346,9 @@ dispatch; its answer is one frozen record:
 | `max_force` · `max_force_all` · `stress_voigt_kbar` · `forces_not_computed` | what the run's last step stated of its forces and stress — the reading pass's `now()` keys of those names (§ 4a), read with the ending in the one pass; `None` for an output that states none (a PySCF output, a progress log) |
 
 `_run_ending.CONCLUDED` — `ended`, `stopped`, `out_of_memory` — is *the run is
-over*.
+over*: `ended` with `FAILED_STATES`, the two states the SIESTA family's fatal
+markers name (`siesta_grammar.FATAL_MARKERS`), which every reader asks for
+*did it fail?*.
 
 ### The doors onto it
 
@@ -358,7 +361,7 @@ over*.
 
 SIESTA's lines are read one way. The registered parser builds its Frames from
 the reading pass (§ 4a); `ending_of` asks the same pass for the ending alone,
-because a whole `Trajectory` is too much to reach one string. Every row the
+because a whole run reading is too much to reach one string. Every row the
 catalogue calls run output (`runfiles.WRITTEN`'s `output` column) names its
 `ending` reader, checked when the catalogue loads, so a role with no reader
 stops the first import, not a status poll of a running job.
@@ -604,7 +607,7 @@ molbuilder/parse/
 │   ├── siesta_contract.py     # a SIESTA deck's settings, for the recorded contract (§ 5b)
 │   ├── siesta_record.py       # the `.out`'s record fields: build, launch, solver, pseudopotentials, TBtrans's loop (§ 5d.1b)
 │   ├── siesta_fc.py           # SIESTA's .FC force constants, for the vibration kind
-│   └── _helpers.py            # Trajectory → TrajectoryResult · TrajectoryResult → the viewer's dict
+│   └── _helpers.py            # TrajectoryResult → the viewer's dict
 │
 ├── coords/        # geometry files → StructureResult (FileParsers)
 │   ├── siesta_xv.py           # .XV (+ cell)
@@ -699,9 +702,10 @@ flowchart LR
   all the parser's state as plain Python records; the registered parser feeds
   it the whole file and builds Frames from `finish()`. So the Results tab and a
   report sent at 3 a.m. cannot say different things about one file. **The
-  arrays are one conversion too**: a SIESTA reading becomes Frames and a
-  `Trajectory` by `siesta_frames.trajectory_of` — numpy, travelling in
-  `mb_vibration.pyz` — which a SIESTA vibration's record step asks of its
+  arrays are one conversion too**: a SIESTA reading becomes Frames and the
+  parser's `TrajectoryResult` by `siesta_frames.trajectory_of` — numpy,
+  travelling in `mb_vibration.pyz` with the result types (`parse_types`
+  beside the job) — which a SIESTA vibration's record step asks of its
   `relax` call's output as well (§ 5b.1), so the record it writes into the
   run's index and the one a viewer makes of the same output count the same
   steps.
@@ -1062,7 +1066,7 @@ must **never implement a format inline**: add the missing reader instead.
 | question | owner | why not the other |
 |---|---|---|
 | *what typed result does this file hold?* | the **registry** — `detect`+`parse` | it is the only thing that may decide WHICH parser, so a registration change propagates |
-| *how did this run end?* | `parse/engines/_run_ending.py::ending_of` — one reader per ROLE | it is a substring scan, and the registry's answer costs a whole `Trajectory` to reach one string |
+| *how did this run end?* | `parse/engines/_run_ending.py::ending_of` — one reader per ROLE | it is a substring scan, and the registry's answer costs a whole run reading to reach one string |
 
 *The registry answers WHICH PARSER; a question that needs one string of a
 file asks that file's role reader — building every Frame to keep one field is
@@ -1259,14 +1263,14 @@ the run door too: a cited folder is the run it speaks for, its deck that run's
 
 **The record speaks the catalogue's names** *(user, 2026-10-02: "if only three
 readers for D2, i'd rather unify the names, rather than having a drift from
-contract")*. A key is the setting's catalogue item — `basis_size`,
-`mesh_cutoff`, `pao_energy_shift`, `xc_functional`, `xc_authors`, `kgrid`,
-`kgrid_displacement`, `electronic_temperature`, the electronic state's
-`net_charge`, `spin_treatment`, `unpaired_electrons`, and how the run's SCF
-converged — `mixing_weight`, `pulay_history`, `dm_tolerance`, `h_tolerance`,
-`dm_energy_tolerance`, `scf_energy_converge` (`SCF_RECORD_KEYS`, 2026-10-09:
-TD6's starting values for every transport SCF stage, `transport.md` § 3.1) —
-in the catalogue's unit, so every reader takes it as it stands: the vibration
+contract")*. A key is the setting's catalogue item, in the catalogue's unit,
+so every reader takes it as it stands. **Which settings these are is the
+catalogue's**: the items its `citation` tag names, and the electronic state,
+which a run always carries (`contract.recorded_keys`); the contract keeps only
+how they group — the electronic state (`STATE_RECORD_KEYS`), the k-point mesh
+(`K_MESH_RECORD_KEYS`), and how the run's SCF converged (`SCF_RECORD_KEYS`,
+2026-10-09: TD6's starting values for every transport SCF stage,
+`transport.md` § 3.1). The readers: the vibration
 check (`contract_fields_of(cfg)` gives the level of theory about to run in the
 same names, so a difference reads *"mesh_cutoff: relaxed with 300, this run
 400"* — the k-point grid as the run's own deck will write it, `kmesh.mesh_for`
@@ -1291,7 +1295,7 @@ geometry it left**, from the run output a viewer has open — the
 |---|---|
 | `engine` · `source` | which engine ran — the run door's answer for a view (`runs.engine_at`: a folder of a calculation, its description's; else what its files declare), `engine_of` of its folder for a file read on its own (`null` where neither is known) — and the output file the numbers were read from |
 | `n_steps` | the geometry steps the run took (the last frame's step index) |
-| `force_tolerance_ev_ang` | the run's **own** criterion, as the engine echoed it — `convergence_targets.max_force_tol_eV_per_A`, flat (SIESTA's `redata:` echo, a single-stage molwatch header) or nested one level by stage (a staged molwatch header; one stage is the run's, several is `None`) |
+| `force_tolerance_ev_ang` | the run's **own** criterion, as the engine echoed it — `convergence_targets.max_force_tol_eV_per_A`, by the log's one rule (`trajectory_log.keys.targets_of`) |
 | `max_force_ev_ang` · `max_force_free_ev_ang` | the last step that reported forces: the **largest absolute Cartesian component** over every atom, and over the atoms the run **moved** — the held set excluded, from that step's per-atom forces (the engine's own `Max` / `Max … constrained` lines, which are that same component, when the step carries no per-atom block). The component, not a per-atom norm: it is what SIESTA's `MD.MaxForceTol` tests and what both read-backs judge by (V1.30); a norm would call a run the engine converged "not converged" by up to √3 |
 | `held_atom_keys` | the atoms the run held (`runtime_info.frozen_atoms`), as their `Structure.geometry_lines()` — element and rounded position — which is how a consumer compares held sets, because a deck's copy may list the atoms in another order. The record names atoms by their lines, never by an atom index: an index in a reordered run's engine order would outlive a restore *(plan V1.42)* |
 | `converged` | the moved atoms' largest component within the run's tolerance (when a run held nothing the two figures are one figure). A run whose last step reports no force at all has no record |

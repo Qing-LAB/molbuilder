@@ -20,6 +20,7 @@ try:                                        # inside molbuilder
         SectionRule, compile_rules, matches_regex_ci, starts_with_ci,
     )
     from .transiesta import scf_words as _scf_words
+    from ...trajectory_log import keys as _k
 except ImportError:                         # beside a job, as the monitor's
     import molwatch_grammar as _MG
     from _section_rules import (
@@ -27,13 +28,15 @@ except ImportError:                         # beside a job, as the monitor's
         SectionRule, compile_rules, matches_regex_ci, starts_with_ci,
     )
     from transiesta import scf_words as _scf_words
+    import keys as _k
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle, which it travels in by
 #: the progress log's catalogue row (`runfiles.WRITTEN`'s ``reads``;
 #: `runwrap.members`).
 TRAVELS_WITH = ("molbuilder.parse.engines._section_rules",
                 "molbuilder.parse.engines.molwatch_grammar",
-                "molbuilder.parse.engines.transiesta")
+                "molbuilder.parse.engines.transiesta",
+                "molbuilder.trajectory_log.keys")
 
 
 class MolwatchReader:
@@ -304,13 +307,10 @@ class MolwatchReader:
     # ---- where the run is now, and the end of the log -------------------------------
 
     def targets(self) -> Dict[str, Any]:
-        """The convergence targets that apply to this rung: its stage's,
-        from a staged header, or the flat header's."""
-        ct = self.runtime_info.get("convergence_targets") or {}
-        mine = ct.get(self.stage) if self.stage else None
-        applies = (mine if isinstance(mine, dict) else
-                   {k: v for k, v in ct.items() if not isinstance(v, dict)})
-        return {k: v for k, v in applies.items() if k != "source"}
+        """The convergence targets that apply to this rung, by the log's one
+        rule (`trajectory_log.keys.targets_of`) asked with its stage."""
+        return _k.targets_of(self.runtime_info.get("convergence_targets"),
+                             stage=self.stage or None) or {}
 
     def now(self) -> Dict[str, Any]:
         """Where the run is NOW, as read so far -- the last step block the

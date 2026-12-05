@@ -48,7 +48,7 @@ would pair that repeat with a row it is not.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -70,6 +70,12 @@ from molbuilder.structure import Structure
 #: (`_to`'s ``default=None``).
 from molbuilder.units import ENERGY_EV, LENGTH_ANGSTROM, convert
 
+
+#: THE SERIES the file carries beside each geometry, by their names in the
+#: result (``runtime_info`` as ``mdnc_<name>``): read by :func:`_frames_from`,
+#: carried over to the ``.out``'s reading by :func:`upgrade_frames`.
+SERIES: Tuple[str, ...] = ("eks_eV", "temperature_K", "pressure_kBar",
+                           "volume_A3")
 
 #: netCDF classic files begin with "CDF" + a version byte; netCDF-4 is HDF5
 #: ("\x89HDF").
@@ -211,7 +217,7 @@ def _frames_from(ds, path: Path):
         cell = _to(np.array(cell_v[:], dtype=float), _unit_of(cell_v),
                    LENGTH_ANGSTROM, what="cell (cell vectors)", source=path)
         if cell.ndim == 3 and len(cell):
-            # Trajectory.lattice is the run's cell; per-frame cells are
+            # The reading's lattice is the run's cell; per-frame cells are
             # reserved for variable-cell MD no consumer draws yet, so the
             # LAST step's cell is the one that describes the result.
             lattice = cell[-1]
@@ -277,8 +283,7 @@ def _frames_from(ds, path: Path):
     # per-step SCALAR in this file describes the geometry that was just
     # evaluated, while `xa` on the same row is the one about to be tried.
     series: Dict[str, List[Optional[float]]] = {}
-    for label, arr in (("eks_eV", eks), ("temperature_K", temp),
-                       ("pressure_kBar", psol), ("volume_A3", volume)):
+    for label, arr in zip(SERIES, (eks, temp, psol, volume)):
         if arr is None:
             continue
         shifted = list(arr[1:n_steps + 1])
@@ -427,8 +432,7 @@ def upgrade_frames(frames: Sequence, out_path: Path, *,
         "mdnc_coords_upgraded": n_coords,
         "mdnc_energies_upgraded": n_energy,
     })
-    for key in ("mdnc_eks_eV", "mdnc_temperature_K", "mdnc_pressure_kBar",
-                "mdnc_volume_A3"):
+    for key in (f"mdnc_{name}" for name in SERIES):
         if key in nc.runtime_info:
             info[key] = nc.runtime_info[key]
     return out, info

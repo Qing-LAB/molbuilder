@@ -33,12 +33,13 @@ import numpy as np
 try:                                        # inside molbuilder
     from ...constants import EV_PER_ANG2_TO_HARTREE_PER_BOHR2
     from ..errors import FileUnreadable
-    from .siesta_grammar import FC_STEP_PATTERN
+    from .siesta_grammar import FC_STEP_PATTERN, fortran_number
 except ImportError:                         # beside a job, in mb_vibration.pyz
     from constants import (  # type: ignore[no-redef]
         EV_PER_ANG2_TO_HARTREE_PER_BOHR2)
     from errors import FileUnreadable
-    from siesta_grammar import FC_STEP_PATTERN  # type: ignore[no-redef]
+    from siesta_grammar import (  # type: ignore[no-redef]
+        FC_STEP_PATTERN, fortran_number)
 
 
 @dataclass(frozen=True)
@@ -72,13 +73,15 @@ def read_fc(path) -> ForceConstantFile:
     fields = head[1].split()
     try:
         n_atoms = int(fields[0])
-        displacement_ang = float(fields[1].replace("D", "E"))
+        displacement_ang = fortran_number(fields[1])
     except (IndexError, ValueError) as exc:
         raise FileUnreadable(
             f"{p.name}: cannot read n_atoms and the "
             f"displacement from the header: {exc}") from exc
     try:
-        rows = np.array([[float(x.replace("D", "E")) for x in ln.split()]
+        # A field overflow (asterisks) is refused: a force constant has
+        # no row to survive it in.
+        rows = np.array([[fortran_number(x) for x in ln.split()]
                          for ln in lines[1:]], dtype=float)
     except ValueError as exc:
         raise FileUnreadable(

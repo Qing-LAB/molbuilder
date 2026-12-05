@@ -71,7 +71,7 @@ builds geometry, or runs a job.
 | Module | L | Role | Public entry points |
 |---|---|---|---|
 | `structure.py` | L1 | the **one** structure codec + key-namer (coords + metadata) | `Structure`; `to_dict` / `from_dict` / `to_wire`; `from_xyz` / `to_xyz` / `from_pdb`; `resolve_cell` — full codec in [`model/structure.md`](?doc=model/structure.md) |
-| `frame.py` | L1 | `Frame` / `Trajectory` per-step physics | `Frame`, `Trajectory` |
+| `frame.py` | L1 | `Frame` per-step physics | `Frame` |
 | `selection.py` | L1 | atom-selection rule algebra (duck-typed on `struct`) | `Rule`, `evaluate`, `to_json` / `from_json` |
 | `config/` | L1 | the engine-knob **dataclasses** (the lingua franca): a field's name, type, default and validators — every other fact is the catalogue's (`engines/template.md` § 2.1a) | `SiestaConfig`, `PySCFConfig` (the two engine configs; `config/stages.py` the stage strategies both share) |
 | `trajectory_log/` | L1 | the molwatch progress-log format, its vocabulary + writer | `format`, `keys`, `emitter` |
@@ -254,7 +254,7 @@ flowchart LR
 Read it as: **construction** produces a `Structure`; **validation** gates it
 against a `Config`; the engine emitter (a construction-adjacent verb) renders the
 input text; **execution** runs it; **data management** parses the results back
-into `Frame` / `Trajectory`. **Data management owns the round-trip of every
+into `Frame`s and their one run reading, `TrajectoryResult`. **Data management owns the round-trip of every
 arrow to and from disk** — `StructureCodec` (`.xyz`+`.json`), the sidecars
 (`.molstruct` / `.spectra`), `script_emit` (the reserved blocks),
 and `persist` (the `@major` schema check). The `Issue` list is advisory while

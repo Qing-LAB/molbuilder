@@ -1066,7 +1066,7 @@ run_status(run_dir, basename, *, launch=<not asked>, launched_in=None) -> RunSta
 |---|---|
 | `state` | one of `job.RUN_STATES` (*The states*) |
 | `detail` | one line for a person |
-| `last_change_at` | the speaking file's mtime, ISO-8601 UTC — shown, never judged |
+| `last_change_at` | the speaking file's mtime, ISO-8601 UTC to the millisecond (`persist.utc_iso`) — shown, never judged |
 | `active_source` | the speaking file's name, or `None` |
 | `concluded` | the conclusion marker's text, `rc=0 at …` |
 | `by_wall` | `failed` by the wall alone (*Past its wall*) — what `runs.concluded` asks the scheduler about where it can |

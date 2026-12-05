@@ -10,8 +10,9 @@ file.
 
 **Stdlib only, and it travels beside every job** (`runwrap.members`):
 its imports -- the SIESTA family's table, the rule engine, the runtime-header
-reader, the held atoms' numbering, the file catalogue -- are imported from the
-package here and from their copies there.
+reader, the held atoms' numbering, the file catalogue, TranSIESTA's words, the
+progress log's keys (the targets rule) -- are imported from the package here
+and from their copies there.
 
 **What a step is, the output says.**  SIESTA opens every step with its own
 words for it and its own number (``Begin Broyden opt. move = 3``, ``Begin FC
@@ -39,6 +40,7 @@ try:                                        # inside molbuilder
     from .molwatch_grammar import parse_runtime_line
     from ...engine_atom_index import convert_from_engine_numbering
     from ... import runfiles as _rf
+    from ...trajectory_log import keys as _K
 except ImportError:                         # beside a job, as the monitor's
     import siesta_grammar as _G
     from _section_rules import (
@@ -49,6 +51,7 @@ except ImportError:                         # beside a job, as the monitor's
     from molwatch_grammar import parse_runtime_line
     from engine_atom_index import convert_from_engine_numbering
     import runfiles as _rf  # type: ignore[no-redef]
+    import keys as _K  # type: ignore[no-redef]
 
 
 # Validation vocabularies for the loose-capture build/diag probes.  We still
@@ -340,19 +343,9 @@ class SiestaReader:
             self._step_charges = {}
             return
         energy = self._step_energy
-        if energy is None and self._current_scf:
-            for cycle in reversed(self._current_scf):
-                candidate = cycle.get("energy")
-                if (isinstance(candidate, (int, float))
-                        and math.isfinite(candidate)):
-                    energy = float(candidate)
-                    break
-        negf = [c for c in self._current_scf
-                if c.get("phase") == _G.PHASE_NEGF]
-        if negf:
-            energy = next((float(c["energy"]) for c in reversed(negf)
-                           if isinstance(c.get("energy"), (int, float))
-                           and math.isfinite(c["energy"])), None)
+        if energy is None or any(c.get("phase") == _G.PHASE_NEGF
+                                 for c in self._current_scf):
+            energy = self._scf_energy()
         # A RUN THAT COMPUTES NO FORCES keeps none -- nor the stress, built
         # from the same energy-density matrix TranSIESTA set to zero.
         computed = self.forces_not_computed is None
@@ -391,7 +384,7 @@ class SiestaReader:
     def _on_end_of_run(self, line: str, line_no: int) -> None:
         # An abort already seen wins: SIESTA does not print both, but if it
         # somehow did, the abort is the load-bearing fact.
-        if self.run_state not in ("stopped", "out_of_memory"):
+        if self.run_state not in _G.FAILED_STATES:
             self.run_state = "ended"
         # NO PART IS UNDERWAY once the run has ended (§ 2.8).
         self.part = None
@@ -898,6 +891,27 @@ class SiestaReader:
             self.part = name
         return _begin
 
+    def _scf_energy(self) -> Optional[float]:
+        """The energy the SCF rows in flight state: the last FINITE row's (a
+        Fortran overflow reads NaN and is walked past), and A DEVICE SPEAKS
+        FOR ITS NEGF PHASE -- the NEGF rows' alone when it has any.  The one
+        rule a committed step (:meth:`_commit`) and the live SCF
+        (:meth:`finish`) take."""
+        rows = ([c for c in self._current_scf
+                 if c.get("phase") == _G.PHASE_NEGF] or self._current_scf)
+        return next((float(c["energy"]) for c in reversed(rows)
+                     if isinstance(c.get("energy"), (int, float))
+                     and math.isfinite(c["energy"])), None)
+
+    def _row_in_flight(self) -> Optional[Dict[str, Any]]:
+        """THE ROW IN FLIGHT: the current SCF's last row, else the last
+        committed step's -- so a step boundary keeps its words and numbers.
+        The one rule the monitor's report (:meth:`now`) and the words of
+        where the run is (:meth:`_where_words`) take."""
+        return (self._current_scf[-1] if self._current_scf else
+                next((s["scf_history"][-1] for s in reversed(self.steps)
+                      if s.get("scf_history")), None))
+
     def _where_words(self) -> str:
         """WHERE THE RUN IS, in words -- the one precedence (`model/parse.md`
         § 2b, ``doing``): the row in flight's phase and iteration
@@ -911,12 +925,7 @@ class SiestaReader:
         part = _G.output_part(self.part)
         if part is not None:
             return part.words + (f" -- {part.note}" if part.note else "")
-        # THE ROW IN FLIGHT, by `now()`'s own rule: the current SCF's last
-        # row, else the last committed step's -- so a step boundary keeps
-        # its words.
-        last = (self._current_scf[-1] if self._current_scf else
-                next((s["scf_history"][-1] for s in reversed(self.steps)
-                      if s.get("scf_history")), None))
+        last = self._row_in_flight()
         if last is not None:
             words = _scf_words(last.get("phase"), last.get("cycle"))
             if words:
@@ -1393,9 +1402,7 @@ class SiestaReader:
         verdict.
         """
         out: Dict[str, Any] = {}
-        cycle = (self._current_scf[-1] if self._current_scf else
-                 next((s["scf_history"][-1] for s in reversed(self.steps)
-                       if s.get("scf_history")), None))
+        cycle = self._row_in_flight()
         if cycle is not None:
             out["phase"] = cycle.get("phase")
             out["cycle"] = cycle.get("cycle")
@@ -1421,9 +1428,10 @@ class SiestaReader:
                      for r in _G.SCF_RESIDUALS if r["key"] in out}
         if residuals:
             out["residuals"] = residuals
-        targets = {k: v for k, v in
-                   self.runtime_info.get("convergence_targets", {}).items()
-                   if k != "source"}
+        # THE RUN'S TARGETS by the one rule (`trajectory_log.keys.targets_of`):
+        # SIESTA's echo of its own limits is a flat block.
+        targets = _K.targets_of(
+            self.runtime_info.get("convergence_targets")) or {}
         if targets:
             out["targets"] = targets
         if self.tbtrans:
@@ -1520,24 +1528,12 @@ class SiestaReader:
                      cut_short=unfinished and not in_progress)
         live_scf: Optional[Dict[str, Any]] = None
         if self.run_state == "running" and self._current_scf:
-            # A device mid-NEGF speaks for its NEGF phase, as `_commit` rules.
-            live = ([c for c in self._current_scf
-                     if c.get("phase") == _G.PHASE_NEGF] or self._current_scf)
-            energy: Optional[float] = None
-            for cycle in reversed(live):
-                try:
-                    fv = float(cycle.get("energy"))
-                except (TypeError, ValueError):
-                    continue
-                if math.isfinite(fv):
-                    energy = fv
-                    break
-            live_scf = {"energy": energy,
+            live_scf = {"energy": self._scf_energy(),
                         "scf_history": list(self._current_scf)}
         # NO CONVERGENCE CLAUSE HERE -- `model/parse.md` § 2b, P-S2.  The held
         # `SCF_NOT_CONV:` line is the best cause-of-death sentence when
         # something else proves death, so it fills an empty message only then.
-        if (self.run_state in ("stopped", "out_of_memory")
+        if (self.run_state in _G.FAILED_STATES
                 and self.error_message is None):
             self.error_message = self._scf_not_conv_line
         if (self._step_initial_etot is not None
@@ -1629,4 +1625,5 @@ TRAVELS_WITH = ("molbuilder.parse.engines._section_rules",
                 "molbuilder.parse.engines.molwatch_grammar",
                 "molbuilder.runfiles",
                 "molbuilder.parse.engines.siesta_grammar",
-                "molbuilder.parse.engines.transiesta")
+                "molbuilder.parse.engines.transiesta",
+                "molbuilder.trajectory_log.keys")

@@ -31,21 +31,20 @@ Tolerant to in-progress + malformed files (Level 3 contract):
     arrays stay index-aligned with frames
   * a malformed numeric line (SIESTA-side format glitch, partial flush,
     unexpected column count) becomes a :class:`ParseWarning` on
-    ``Trajectory.parse_warnings`` instead of aborting the whole parse
+    ``TrajectoryResult.parse_warnings`` instead of aborting the whole parse
 """
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 from typing import List
 
-from molbuilder.frame import ParseWarning, Trajectory
 from molbuilder.parse.base import FileParser
-from molbuilder.parse.types import TrajectoryResult
+from molbuilder.parse.types import ParseResult, ParseWarning, TrajectoryResult
 from molbuilder.runfiles import (ROLE_MOLWATCH, ROLE_SIESTA_OUT, deck_role,
                                  named_beside, role_of, stdout_roles)
 
-from ._helpers import wrap_trajectory
 from . import siesta_grammar as _G
 from .siesta_frames import trajectory_of
 from .siesta_reader import read_output
@@ -86,26 +85,28 @@ from .siesta_reader import read_output
 # judgement -- is `siesta_reader`'s, and its Frames are `siesta_frames`'s
 # (`model/parse.md` § 4a, § 5d.5).
 
-def _parse_siesta_out(path: str) -> Trajectory:
-    """A SIESTA output read into a Trajectory -- logged as it is read."""
+def _parse_siesta_out(path: str) -> TrajectoryResult:
+    """A SIESTA output read into its run reading (``TrajectoryResult``) --
+    logged as it is read."""
     from molbuilder.parse._log import ParseLogger
     with ParseLogger(path, parser_name=SiestaOutFileParser.name) as _scan_log:
         return _parse_siesta_out_impl(path, _scan_log)
 
 
-def _parse_siesta_out_impl(path: str, _scan_log) -> Trajectory:
+def _parse_siesta_out_impl(path: str, _scan_log) -> TrajectoryResult:
     """The output through the one reading pass (`siesta_reader`), and a
     Frame per step it read, by the one conversion (`siesta_frames`).
 
     Level-3 fail-soft: every line the reader could not read becomes a
     :class:`ParseWarning` here, logged, and the parse carries on."""
+    envelope = ParseResult.envelope(SiestaOutFileParser.name, path)
     parse_warnings: List[ParseWarning] = []
 
     def _warn(line_no: int, line: str, error: str,
               category: str = "scf") -> None:
         parse_warnings.append(ParseWarning(
-            line_no=line_no, snippet=line.rstrip()[:120],
-            error=error, category=category))
+            source=envelope["source"], line_no=line_no,
+            snippet=line.rstrip()[:120], error=error, category=category))
         _scan_log.warn(error, line_no=line_no,
                        snippet=line.rstrip()[:120], category=category)
 
@@ -119,7 +120,8 @@ def _parse_siesta_out_impl(path: str, _scan_log) -> Trajectory:
     _run_ending.keep_reading(path, before, read)
     # A FRAME PER STEP by the one conversion (`siesta_frames`), which a
     # SIESTA vibration's record step asks of its `relax` call too.
-    traj = trajectory_of(read, source_format=SiestaOutFileParser.name,
+    traj = trajectory_of(read, envelope=envelope,
+                         source_format=SiestaOutFileParser.name,
                          parse_warnings=parse_warnings)
 
     _scan_log.info(
@@ -243,10 +245,9 @@ class SiestaOutFileParser(FileParser):
         # in the same order when there is no sibling, when it is
         # unreadable, or when nothing matches.
         from .siesta_mdnc import upgrade_frames
-        traj.frames, _mdnc_info = upgrade_frames(
+        frames, mdnc_info = upgrade_frames(
             traj.frames, Path(path),
             label=(traj.runtime_info or {}).get("system_label"))
-        if _mdnc_info:
-            traj.runtime_info = dict(traj.runtime_info or {})
-            traj.runtime_info.update(_mdnc_info)
-        return wrap_trajectory(traj, cls.name, path)
+        return dataclasses.replace(
+            traj, frames=frames,
+            runtime_info={**(traj.runtime_info or {}), **mdnc_info})

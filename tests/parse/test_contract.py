@@ -48,11 +48,11 @@ def test_no_deck_or_one_stating_nothing_is_none(tmp_path):
 
 def test_a_deck_prep_writes_answers_everything_a_citation_takes(
         tmp_path, monkeypatch):
-    """The reader's half of `test_what_a_citation_takes_is_read_back`
-    (`tests/test_template_citation_marker.py`): the three lists name what a
-    citation reads back, and this is the reader.  A name in a list that the
-    reader does not give is the citation silently short, the same as a name in
-    no list: the setting takes its default, and every run still finishes.
+    """`model/parse.md` § 5b: the record carries every setting the
+    catalogue's `citation` tag names, and the electronic state
+    (`contract.recorded_keys`), read back from a deck prep writes.  A name
+    the reader does not give is the citation silently short: the setting
+    takes its default, and every run still finishes.
 
     And every key the recorded block carries is the calculation's own name for
     that setting (`model/parse.md` § 5b; user, 2026-10-02: "i'd rather unify
@@ -63,13 +63,29 @@ def test_a_deck_prep_writes_answers_everything_a_citation_takes(
     import dataclasses
 
     from molbuilder.config.siesta import SiestaConfig
-    from molbuilder.parse.contract import (K_MESH_RECORD_KEYS, RECORDED_FIELDS,
-                                           SCF_RECORD_KEYS)
+    from molbuilder import template as T
     answered = set(contract_of(_prepared_deck(tmp_path,
                                               monkeypatch))["contract"])
-    assert {*RECORDED_FIELDS, *SCF_RECORD_KEYS, *K_MESH_RECORD_KEYS} \
-        - answered == set()
+    cited = {it.name for it in T.select(T.catalogue(), citation="transport")}
+    state = {"net_charge", "spin_treatment", "unpaired_electrons"}
+    assert (cited | state) - answered == set()
     stray = answered - {f.name for f in dataclasses.fields(SiestaConfig)}
     assert not stray, (
         f"contract_of records {sorted(stray)}, which are not the settings' "
         f"own names")
+
+
+def test_the_scf_settings_are_no_level_of_theory():
+    """`model/parse.md` § 5b: the recorded contract carries how the run's
+    SCF converged, but "the SCF settings are not a level of theory and are
+    not compared" -- the level a vibration is about to run (what the record
+    is compared against) holds none of them.  THE SILENT FAILURE: a
+    vibration at another mixing weight than its relaxation's warned of a
+    different level of theory."""
+    from molbuilder.config.siesta import SiestaConfig
+    from molbuilder.parse.contract import SCF_RECORD_KEYS, contract_fields_of
+    level = contract_fields_of(SiestaConfig(mixing_weight=0.1),
+                               kind="vibration")
+    assert level, "the level of theory names no setting -- nothing checked"
+    assert not set(level) & set(SCF_RECORD_KEYS), sorted(level)
+

@@ -2,13 +2,13 @@
 out (`model/parse.md` § 4a).
 
 MODULE  parse.engines.siesta_frames (numpy, the parser's types --
-        `frame`, `structure` -- and nothing else; it travels beside the job
-        in ``mb_vibration.pyz``, `runwrap.members`)
+        `frame`, `structure`, `parse.types` -- and nothing else; it travels
+        beside the job in ``mb_vibration.pyz``, `runwrap.members`)
 ROLE    the one conversion of the reading pass's records
         (`siesta_reader.SiestaReader.finish`) into the parser's types: a
         step's ``[label, x, y, z]`` rows a :class:`Structure`
-        (:func:`structure_of`), and the whole reading a :class:`Trajectory`
-        (:func:`trajectory_of`)
+        (:func:`structure_of`), and the whole reading the parser's
+        :class:`TrajectoryResult` (:func:`trajectory_of`)
 USED-BY the registered parser (`parse.engines.siesta`); a SIESTA vibration's
         steps beside the job (`spectra.siesta_vibration`): the `relax`
         call's relaxation record (§ 5b.1), of this trajectory, and the
@@ -28,11 +28,14 @@ import numpy as np
 
 # TWO WAYS, because this module travels beside the job in ``mb_vibration.pyz``.
 try:                                        # inside molbuilder
-    from ...frame import Frame, ParseWarning, Trajectory
+    from ...frame import Frame
     from ...structure import Structure
+    from ..types import ParseWarning, TrajectoryResult
 except ImportError:                         # beside a job, in a bundle
-    from frame import Frame, ParseWarning, Trajectory  # type: ignore[no-redef]
+    from frame import Frame  # type: ignore[no-redef]
     from structure import Structure  # type: ignore[no-redef]
+    from parse_types import (  # type: ignore[no-redef]
+        ParseWarning, TrajectoryResult)
 
 
 def structure_of(coords: Sequence[Sequence[Any]]) -> Structure:
@@ -44,10 +47,12 @@ def structure_of(coords: Sequence[Sequence[Any]]) -> Structure:
                                         dtype=float))
 
 
-def trajectory_of(read: Mapping[str, Any], *, source_format: str,
+def trajectory_of(read: Mapping[str, Any], *, envelope: Mapping[str, Any],
+                  source_format: str,
                   parse_warnings: Optional[List[ParseWarning]] = None
-                  ) -> Trajectory:
-    """THE READING, MADE A TRAJECTORY: a Frame per step the pass committed,
+                  ) -> TrajectoryResult:
+    """THE READING, MADE THE PARSER'S RESULT under ``envelope``
+    (`ParseResult.envelope`): a Frame per step the pass committed,
     numbered in the order it read them, and -- for a run still going with
     SCF cycles and no coordinates to attach them to yet -- a Frame FLAGGED
     ``in_progress``, so the Results tab draws the SCF chart at once.  That
@@ -81,10 +86,13 @@ def trajectory_of(read: Mapping[str, Any], *, source_format: str,
             scf_history = live["scf_history"],
             in_progress = True,
         ))
-    return Trajectory(
+    lattice = read["lattice"]
+    return TrajectoryResult(
+        **envelope,
         source_format  = source_format,
         frames         = frames,
-        lattice        = read["lattice"],
+        lattice        = (None if lattice is None else
+                          np.asarray(lattice, dtype=float).reshape(3, 3)),
         run_state      = read["run_state"],
         # P-S2: reported, never a verdict.  `None` when no SCF block was
         # seen at all -- a correct final answer, not a hole.
@@ -102,4 +110,5 @@ __all__ = ["structure_of", "trajectory_of"]
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
 #: imports there by their bare names (`runwrap.bundle_members`).
 TRAVELS_WITH = ("molbuilder.frame",
+                "molbuilder.parse.types",
                 "molbuilder.structure")

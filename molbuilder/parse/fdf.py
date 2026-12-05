@@ -209,12 +209,8 @@ class FdfParams:
     kgrid_displacement: Optional[Tuple[float, float, float]] = None
     mesh_cutoff_ry: Optional[float] = None
     energy_shift_ry: Optional[float] = None
-    xc: Optional[str] = None
     basis_size: Optional[str] = None
     cell_ang: Optional[List[List[float]]] = None      # 3 lattice vectors
-    z_len_ang: Optional[float] = None
-    solution_method: Optional[str] = None
-    n_atoms: Optional[int] = None
     #: The deck's own START positions in Ang, deck order — the frozen
     #: gate's baseline under the § 4.1b citation condition (form A:
     #: start = the deck's coordinates, end = the .XV).  None when the
@@ -222,10 +218,9 @@ class FdfParams:
     coords_ang: Optional[List[List[float]]] = None
     #: Fermi smearing in K (None when the deck leaves SIESTA's default).
     electronic_temperature_k: Optional[float] = None
-    #: XC as the deck SPELLS it (``xc`` above is the normalised
-    #: comparison key; these carry the verbatim words for a consumer
-    #: that re-emits them -- the transport citation's defaults,
-    #: `transport/citation_defaults.py`).
+    #: XC as the deck SPELLS it -- the verbatim words, for a consumer that
+    #: re-emits them: the transport citation's defaults
+    #: (`transport/citation_defaults.py`).
     xc_functional: Optional[str] = None
     xc_authors: Optional[str] = None
     #: THE ELECTRONIC STATE THE DECK RAN WITH, in the four items' own words
@@ -413,16 +408,10 @@ def parse_fdf_params(text: str, *, source: str = "the deck") -> FdfParams:
                     v, toks[1], what="ElectronicTemperature",
                     source=source)
 
-    func = (sc.get("xcfunctional") or ["LDA"])[0]
-    auth = (sc.get("xcauthors") or ["CA"])[0]
-    p.xc = f"{func.upper()}/{auth.upper()}"
     if sc.get("xcfunctional"):
         p.xc_functional = sc["xcfunctional"][0]
     if sc.get("xcauthors"):
         p.xc_authors = sc["xcauthors"][0]
-
-    if "solutionmethod" in sc and sc["solutionmethod"]:
-        p.solution_method = sc["solutionmethod"][0].lower()
 
     _read_state(sc, p)
     _read_scf(sc, p, source)
@@ -445,13 +434,11 @@ def parse_fdf_params(text: str, *, source: str = "the deck") -> FdfParams:
             vecs = [[lat_const * float(x) for x in row[:3]]
                     for row in bl["latticevectors"][:3]]
             p.cell_ang = vecs
-            p.z_len_ang = abs(vecs[2][2])
         except (ValueError, IndexError):
             pass
 
     coords = bl.get("atomiccoordinatesandatomicspecies")
     if coords:
-        p.n_atoms = len(coords)
         # SIESTA's own default, measured: omit the keyword and it reports
         # "Cartesian coordinates / (in Bohr units)".
         fmt = (sc.get("atomiccoordinatesformat")

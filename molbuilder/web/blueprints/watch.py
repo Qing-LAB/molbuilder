@@ -339,9 +339,10 @@ def _stop_reason(traj, path) -> Optional[str]:
     not read a second time for it -- worded by the file's family's table,
     asked by its role (`_run_ending.cause_words`).  ``None`` for a run that
     did not stop, or a format that names no cause."""
-    if getattr(traj, "run_state", None) not in ("stopped", "out_of_memory"):
+    from molbuilder.parse.engines._run_ending import (FAILED_STATES,
+                                                      cause_words)
+    if getattr(traj, "run_state", None) not in FAILED_STATES:
         return None
-    from molbuilder.parse.engines._run_ending import cause_words
     from molbuilder.runfiles import role_of
     cause = getattr(traj, "cause", None)
     return (cause_words(role_of(os.path.basename(path)) or "").get(cause)

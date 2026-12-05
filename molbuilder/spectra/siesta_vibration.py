@@ -76,6 +76,7 @@ try:                                        # inside molbuilder
                                            hessian_from_fc, read_fc,
                                            reference_frame_of)
     from ..parse.engines.siesta_frames import structure_of, trajectory_of
+    from ..parse.types import ParseResult
     from ..parse.engines.siesta_reader import engine_version, read_output
     from ..parse.fdf import (GEOMETRY_KEYS, SPIN_COMPONENTS, deck_atoms,
                              fdf_key, parse_fdf_params, read_deck, read_fdf,
@@ -135,6 +136,7 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
     from siesta_fc import (ForceConstantFile, fc_block_asymmetry,
                            hessian_from_fc, read_fc, reference_frame_of)
     from siesta_frames import structure_of, trajectory_of  # type: ignore[no-redef]
+    from parse_types import ParseResult  # type: ignore[no-redef]
     from siesta_reader import engine_version, read_output
     from fdf import (GEOMETRY_KEYS,  # type: ignore[no-redef]
                      SPIN_COMPONENTS, deck_atoms, fdf_key, parse_fdf_params,
@@ -795,7 +797,9 @@ def _relaxation_record(output: Path) -> Optional[dict]:
     ``None`` for a run that relaxed nothing."""
     return relaxation_of_output(
         output,
-        trajectory_of(read_output(output).finish(), source_format="siesta"),
+        trajectory_of(read_output(output).finish(),
+                      envelope=ParseResult.envelope("siesta", output),
+                      source_format="siesta"),
         engine="siesta")
 
 
@@ -1469,6 +1473,7 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.parse.engines.siesta_grammar",
                 "molbuilder.parse.engines.siesta_reader",
                 "molbuilder.parse.fdf",
+                "molbuilder.parse.types",
                 "molbuilder.paths",
                 "molbuilder.persist",
                 "molbuilder.runfiles",

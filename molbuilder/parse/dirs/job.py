@@ -38,7 +38,6 @@ from __future__ import annotations
 
 import os
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -53,6 +52,7 @@ try:                                        # inside molbuilder
     # the package while the monitor reads with the shipped copies -- two
     # versions of one reader in one process.
     from ...monitor_log import MONITOR_ENDED_LINE
+    from ...persist import utc_iso
     from ...report_fields import span_words
     from ... import runfiles as _rf
     from ... import runrecord as _rr
@@ -60,6 +60,7 @@ try:                                        # inside molbuilder
     from ..engines import _run_ending as _re
 except ImportError:                         # beside a job, as the monitor's
     from monitor_log import MONITOR_ENDED_LINE
+    from persist import utc_iso
     from report_fields import span_words
     import runfiles as _rf
     import runrecord as _rr
@@ -72,15 +73,6 @@ except ImportError:                         # beside a job, as the monitor's
 # builds its Frames from, a PySCF stdout through its decks' end lines.
 # Nothing in this module greps an output: it owns only the two questions no
 # single file can answer (which file speaks, and whether it was launched).
-
-
-# ---- helpers --------------------------------------------------------- #
-
-
-def _iso_z(ts: float) -> str:
-    """Format a POSIX timestamp as an ISO-8601 UTC string."""
-    return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(
-        timespec="milliseconds").replace("+00:00", "Z")
 
 
 # ---- file enumeration ------------------------------------------------ #
@@ -302,7 +294,7 @@ def _past_wall(run_dir: Path, basename: str, launch: Any) -> Optional[str]:
         return None
     return (f"{STOPPED}: nothing was written for longer than "
             f"its time limit ({(launch.get('placed_on') or {}).get('time')}; last "
-            f"write {_iso_z(newest)}), so the job is over; how it ended was "
+            f"write {utc_iso(newest)}), so the job is over; how it ended was "
             f"not recorded")
 
 
@@ -670,7 +662,7 @@ def _build_status(out_paths: List[Path],
     # NOT consulted: whether the SCF converged.  That is P-S2's reported
     # fact, carried beside this state for the reader to show, never folded
     # into it.
-    if active_state in ("out_of_memory", "stopped"):
+    if active_state in _re.FAILED_STATES:
         # WHAT STOPPED IT, in the run's own words: the line its ending
         # reader kept -- from the output, or from the stderr a rank other
         # than 0 died on (`_stderr_of`).
@@ -755,7 +747,7 @@ def _build_status(out_paths: List[Path],
                                                else "") + quiet_for())
 
     return RunStatus(state=state, detail=detail,
-                     last_change_at=_iso_z(active.stat().st_mtime),
+                     last_change_at=utc_iso(active.stat().st_mtime),
                      active_source=active.name,
                      concluded=said,
                      by_wall=bool(state == "failed" and over))
@@ -765,6 +757,7 @@ def _build_status(out_paths: List[Path],
 #: imports there by their bare names (`runwrap.bundle_members`).
 TRAVELS_WITH = ("molbuilder.parse.engines._run_ending",
                 "molbuilder.monitor_log",
+                "molbuilder.persist",
                 "molbuilder.report_fields",
                 "molbuilder.runfiles",
                 "molbuilder.runrecord",

@@ -24,9 +24,9 @@ Two keys:
 
 * ``calculation`` — the electronic contract the run's own deck records
   (``parse.contract.contract_of``), in the catalogue's own names
-  (``parse.contract.RECORDED_FIELDS``, the k-point mesh and the SCF
-  settings), so a cited run or pair defaults a transport calculation's
-  template.
+  (``parse.contract.recorded_keys``: what the catalogue's citation tag
+  names, and the electronic state), so a cited run or pair defaults a
+  transport calculation's template.
 * ``relaxation`` — what the run did to the geometry it left, read from
   the output the viewer has open, which the caller hands down
   (``parse.contract.relaxation_of``, `model/parse.md` § 5b.1): its force

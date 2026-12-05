@@ -2,7 +2,7 @@
 
 The ONE interface behind the Results tab's contract recording: given a run's own deck --
 its caller's, from the run door -- answer the electronic contract it states, in the
-catalogue's own names (:data:`RECORDED_FIELDS`) — the structure's provenance,
+catalogue's own names (:func:`recorded_keys`) — the structure's provenance,
 read by the Metadata pane, the vibration's `already_relaxed` check and the
 electronic-state resolution (`web/molview.md` § 8.4a, plan F28).
 
@@ -17,8 +17,9 @@ The deck is the run's own, handed by its caller (`runs.declared(run).deck`,
 """
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 
 def contract_of(deck) -> Optional[Dict[str, Any]]:
@@ -57,24 +58,29 @@ def contract_of(deck) -> Optional[Dict[str, Any]]:
     }
 
 
-#: The settings the recorded contract carries, by their CATALOGUE names --
-#: the record speaks the calculation's own vocabulary (`model/parse.md` § 5b;
-#: user, 2026-10-02: "i'd rather unify the names, rather than having a drift
-#: from contract"), so a reader takes a key as it stands.  Read by
-#: :func:`contract_fields_of` here and by the transport citation fill
-#: (`transport/citation_defaults.py`).  The k-point mesh is apart
-#: (:data:`K_MESH_RECORD_KEYS`), and so are the SCF settings
-#: (:data:`SCF_RECORD_KEYS`); the electronic state's three ride at the end.
-RECORDED_FIELDS = ("basis_size", "mesh_cutoff", "pao_energy_shift",
-                   "electronic_temperature", "xc_functional", "xc_authors",
-                   "net_charge", "spin_treatment", "unpaired_electrons")
+@lru_cache(maxsize=None)
+def recorded_keys() -> Tuple[str, ...]:
+    """EVERY SETTING THE RECORDED CONTRACT CARRIES, by its CATALOGUE name --
+    the record speaks the calculation's own vocabulary (`model/parse.md`
+    § 5b; user, 2026-10-02: "i'd rather unify the names, rather than having
+    a drift from contract"), so a reader takes a key as it stands.  What
+    the catalogue's ``citation`` tag names (`engines/template.md` § 5, the
+    one source of what a citation takes), in its order, and the electronic
+    state's keys (:data:`STATE_RECORD_KEYS`), which a run always carries.
+    Read when first asked: the catalogue is read inside molbuilder, never
+    beside a job."""
+    from .. import template as _T
+    cited = tuple(item.name for item in
+                  _T.select(_T.catalogue(), citation=True))
+    return cited + tuple(k for k in STATE_RECORD_KEYS if k not in cited)
+
 
 #: The electronic state's recorded keys -- compared RESOLVED, never raw
 #: (:func:`contract_fields_of`).
 STATE_RECORD_KEYS = ("net_charge", "spin_treatment", "unpaired_electrons")
 
 #: The k-point mesh's recorded keys -- the run's counts and offset, carried
-#: APART from the list above: a citation takes them through the mesh's own
+#: APART from the rest of the level of theory: a citation takes them through the mesh's own
 #: rule (`transport/citation_defaults._apply_kgrid`, the transport axis laid
 #: on), never verbatim; a comparison takes them as the grid the run about to
 #: run writes (:func:`contract_fields_of`, ``axis_kind``).
@@ -95,7 +101,7 @@ SCF_RECORD_KEYS = ("mixing_weight", "pulay_history", "dm_tolerance",
 def contract_fields_of(cfg, *, kind: str, state=None,
                        axis_kind=None) -> Dict[str, Any]:
     """The level of theory a config is ABOUT TO RUN, in the names the
-    recorded contract uses -- the catalogue's (:data:`RECORDED_FIELDS`), the
+    recorded contract uses -- the catalogue's (:func:`recorded_keys`), the
     other half of a deck's ``contract`` reader.  A consumer comparing a
     structure's ``info.calculation`` against the calculation it is being
     handed to compares this dict field by field.  Only fields the config
@@ -114,8 +120,12 @@ def contract_fields_of(cfg, *, kind: str, state=None,
     Without the axes it is left out.
     """
     out: Dict[str, Any] = {}
-    for key in RECORDED_FIELDS:
-        if key in STATE_RECORD_KEYS:
+    # THE LEVEL OF THEORY: every recorded setting but the three groups taken
+    # apart -- the state (below, resolved), the k-point mesh (below, by its
+    # rule) and the SCF settings, which are no level of theory.
+    for key in recorded_keys():
+        if key in (*STATE_RECORD_KEYS, *K_MESH_RECORD_KEYS,
+                   *SCF_RECORD_KEYS):
             continue
         if getattr(cfg, key, None) is not None:
             out[key] = getattr(cfg, key)
@@ -134,11 +144,8 @@ def contract_fields_of(cfg, *, kind: str, state=None,
 
 def _force_tolerance_of(targets: Optional[Dict[str, Any]]) -> Optional[float]:
     """The run's own ``max_force_tol_eV_per_A`` out of a parsed
-    ``convergence_targets`` block -- flat (SIESTA's echo, a single-stage
-    molwatch header) or nested one level by stage (a staged molwatch
-    header, `parse.engines.molwatch_grammar.parse_convergence_line`).  One stage
-    nested is the run's; several is a header this run did not write alone,
-    and the answer is ``None`` rather than a pick."""
+    ``convergence_targets`` block, by the log's one rule
+    (`trajectory_log.keys.targets_of`)."""
     try:
         from ..trajectory_log import keys as _K
     except ImportError:                     # beside the job

@@ -34,7 +34,7 @@ except ImportError:                         # beside a job, as the monitor's
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle, which it travels in by
 #: the SIESTA-family output's catalogue row (`runfiles.WRITTEN`'s ``reads``,
 #: ``loop_words``; `runwrap.members`).
-TRAVELS_WITH = ("molbuilder.parse.dirs.job",
+TRAVELS_WITH = ("molbuilder.persist",
                 "molbuilder.report_fields",
                 "molbuilder.runfiles",
                 "molbuilder.parse.engines.siesta_grammar",
@@ -247,10 +247,10 @@ def loop_record(out: Optional[Path], *, over: bool,
     end.  A caller that has read the output already hands its reading over
     as ``now`` (`SiestaReader.now`), and it is not read again."""
     try:                                    # inside molbuilder
-        from ..dirs.job import _iso_z
+        from ...persist import utc_iso
         from .siesta_reader import read_output
     except ImportError:                     # beside a job, as the monitor's
-        from job import _iso_z
+        from persist import utc_iso
         from siesta_reader import read_output
     if out is None:
         return {}
@@ -274,7 +274,7 @@ def loop_record(out: Optional[Path], *, over: bool,
     got: Dict[str, Any] = {"progress": said}
     if not over and "done_pct" in now:
         try:
-            got["estimated_at"] = _iso_z(Path(out).stat().st_mtime)
+            got["estimated_at"] = utc_iso(Path(out).stat().st_mtime)
         except OSError:
             pass
     return got

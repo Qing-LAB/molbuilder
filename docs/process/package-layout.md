@@ -33,7 +33,7 @@ which doc explains a thing, you know which folder holds it, and vice-versa.
 The shared "nouns" and the cross-engine chemistry:
 
 - **`structure.py`** — the `Structure` dataclass + XYZ/PDB/PySCF/ASE readers/writers; the common currency between builders and consumers ([`structure.md`](?doc=model/structure.md)).
-- **`frame.py`** — `Frame` + `Trajectory` (parser-output types). **`chemistry.py`** — the shared element/adjacency helpers ([`chemistry.md`](?doc=model/chemistry.md)). **`selection.py`** — the atom-selection rule grammar. **`engine_atom_index.py`** — the 0-based ⇄ engine-index translation. **`residues.py`**, **`issues.py`** (`Issue`/`ValidationError`).
+- **`frame.py`** — `Frame`, one step of a parse's run reading (the whole reading is `parse/types.py`'s `TrajectoryResult`). **`chemistry.py`** — the shared element/adjacency helpers ([`chemistry.md`](?doc=model/chemistry.md)). **`selection.py`** — the atom-selection rule grammar. **`engine_atom_index.py`** — the 0-based ⇄ engine-index translation. **`residues.py`**, **`issues.py`** (`Issue`/`ValidationError`).
 - **`config/`** — the engine-parameter dataclasses (`SiestaConfig`/`PySCFConfig`).
 - **`parse/`** — the unified file/text/dir → `ParseResult` layer ([`parse.md`](?doc=model/parse.md)), split into `coords/` (geometry parsers), `engines/` (`.out`/`.log` parsers), `instruments/` (what the run script measured, `parse.md` § 5c), `dirs/` (directory composers), `sidecars/` (sidecar **read** side); the reserved blocks of a generated file are read by `deck_record.py`.
 - **`sidecars/`** — the sidecar JSON **write** side (a deliberate read/write split from `parse/sidecars/`).

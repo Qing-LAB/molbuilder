@@ -6,9 +6,6 @@ frontend consumes. "Legacy" names the WIRE SHAPE, not this code.
 
 Public surface:
 
-* :func:`wrap_trajectory` — legacy ``Trajectory`` → typed
-  :class:`TrajectoryResult`.  Used by the registered parsers' ``parse``
-  in this directory.
 * :func:`trajectory_result_to_legacy_dict` — typed
   :class:`TrajectoryResult` → 3Dmol.js JSON dict.  Used by the web
   layer (the trajectory route) and the command line's ``watch`` verbs,
@@ -17,56 +14,10 @@ Public surface:
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any, Dict, List
 
-from molbuilder.frame import Trajectory
-from molbuilder.parse.types import (ParseResult, ParseWarning,
-                                    TrajectoryResult)
+from molbuilder.parse.types import TrajectoryResult
 from molbuilder.persist import json_safe
-
-
-def wrap_trajectory(traj: Trajectory, parser_name: str,
-                    source: Path) -> TrajectoryResult:
-    """Convert a legacy ``Trajectory`` into a typed
-    :class:`TrajectoryResult`.
-
-    The frames/lattice/run_state/etc. fields pass through unchanged.
-    parse_warnings get normalised from a frame's ``ParseWarning``
-    (`frame.ParseWarning`) into :class:`ParseWarning`.
-
-    Source path is resolved to an absolute path.
-    """
-    envelope = ParseResult.envelope(parser_name, source)
-    source_str = envelope["source"]      # the same string the result carries
-    warnings = [
-        ParseWarning(
-            source=source_str,
-            line_no=getattr(w, "line_no", None),
-            snippet=getattr(w, "snippet", None),
-            error=getattr(w, "error", ""),
-            category=getattr(w, "category", ""),
-        )
-        for w in (getattr(traj, "parse_warnings", None) or [])
-    ]
-    # A legacy Trajectory is NOT frozen; the
-    # caller can mutate its frames/lattice after parse.  Copy both
-    # so the returned TrajectoryResult's frozen contract holds end-
-    # to-end, not just on top-level attribute reassignment.
-    frames_copy = list(traj.frames)
-    lattice_copy = traj.lattice.copy() if traj.lattice is not None else None
-    return TrajectoryResult(
-        **envelope,
-        frames=frames_copy,
-        lattice=lattice_copy,
-        source_format=traj.source_format,
-        run_state=traj.run_state or "unknown",
-        scf_converged=getattr(traj, "scf_converged", None),
-        error_message=traj.error_message,
-        cause=getattr(traj, "cause", None),
-        runtime_info=dict(getattr(traj, "runtime_info", None) or {}),
-        parse_warnings=warnings,
-    )
 
 
 # --------------------------------------------------------------------- #
@@ -109,7 +60,7 @@ def trajectory_result_to_legacy_dict(
     None / empty-list mapping:
       Frame.forces      = None  → forces      = []
       Frame.scf_history = None  → scf_history = []   (when ALL frames)
-      Trajectory.lattice = None → lattice     = null
+      TrajectoryResult.lattice = None → lattice = null
       Frame.energy / max_force unset stays None → JSON null.
 
     Top-level collapses (size + signal optimisation):
@@ -268,6 +219,5 @@ def trajectory_result_to_legacy_dict(
 
 
 __all__ = [
-    "wrap_trajectory",
     "trajectory_result_to_legacy_dict",
 ]

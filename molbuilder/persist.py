@@ -28,6 +28,17 @@ from typing import Any, Mapping, NoReturn, Optional, Sequence
 TRAVELS_WITH = ("molbuilder.runfiles",)
 
 
+def utc_iso(epoch: float) -> str:
+    """An instant to the millisecond: ISO-8601 in UTC, ``Z`` for the zone
+    -- how a parse result's ``parsed_at``, a run status's
+    ``last_change_at``, the job door's past-wall words and TBtrans's
+    ``estimated_at`` spell it (`model/parse.md` § 2).  A run's records are
+    stamped by their own clock, to the second (`runrecord.stamp`)."""
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(epoch, tz=timezone.utc).isoformat(
+        timespec="milliseconds").replace("+00:00", "Z")
+
+
 def schema_major(schema: str) -> str:
     """The major token of a ``molbuilder/<name>@<major>`` string, or ``""``
     when there is no ``@`` (so a bare/garbage value never matches a real

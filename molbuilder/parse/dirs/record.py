@@ -276,16 +276,24 @@ def _forces_of(end) -> Dict[str, Any]:
     return out
 
 
+#: THE KEYS THE RECORD TAKES from the session log (``wrapper-log``), the
+#: host's and the launch's, and from the launch record (``run-json``) -- one
+#: list each, read by its row's reader and declared by its row (§ 5d.1b).
+_HOST_KEYS = ("hostname", "user", "cwd", "conda_env", "python",
+              "node_phys_cores", "node_sockets", "node_cores_per_socket")
+_SESSION_LAUNCH_KEYS = ("ranks_asked", "threads")
+_LAUNCH_KEYS = ("mode", "command", "job_id", "launched_at", "placed_on",
+                "sequence")
+
+
 def _wrapper(f: RunFiles) -> Dict[str, Any]:
     """The run's start, as its session log states it, through the log's
     one reader (`wrapper_log.read_wrapper_log`)."""
     sec = f.wrapper_start
     if not sec:
         return {}
-    host = {k: sec[k] for k in ("hostname", "user", "cwd", "conda_env",
-                                "python", "node_phys_cores", "node_sockets",
-                                "node_cores_per_socket") if k in sec}
-    launch = {k: sec[k] for k in ("ranks_asked", "threads") if k in sec}
+    host = {k: sec[k] for k in _HOST_KEYS if k in sec}
+    launch = {k: sec[k] for k in _SESSION_LAUNCH_KEYS if k in sec}
     comp: Dict[str, Any] = {}
     if host:
         comp["host"] = host
@@ -362,14 +370,12 @@ def _launch_record(f: RunFiles) -> Dict[str, Any]:
     # ``sequence``: the sequence of groups whose job sent it (`job-system.md`
     # § 6.0), null for a run its launch sent itself -- a record written
     # before sequences states none, and its launch sent it.
-    keys = ["mode", "command", "job_id", "launched_at", "placed_on",
-            "sequence"]
     # `run.json` is the run's (`project-layout.md` § 1.6.3): where the run
     # continued from is said of it.  Not of a point, which starts from
     # the point before it: `started_from`, its own `.continued-from`
     # (`runs-of-points.md` § 1.2 *start*) -- stated only where the marker
     # is, since a planned point's start is copied with no marker.
-    launch = {k: rec.get(k) for k in keys}
+    launch = {k: rec.get(k) for k in _LAUNCH_KEYS}
     if f.launched_in.resolve() == f.directory.resolve():
         launch["continued_from"] = rec.get("continued_from")
     else:
@@ -450,24 +456,18 @@ _EVERY_RUN: Tuple[Contributor, ...] = (
                            "verdict.forces_not_computed"),
                 None, _ending),
     Contributor("wrapper-log",
-                ("computation.host.hostname", "computation.host.user",
-                 "computation.host.cwd", "computation.host.conda_env",
-                 "computation.host.python", "computation.host.node_phys_cores",
-                 "computation.host.node_sockets",
-                 "computation.host.node_cores_per_socket",
-                 "computation.launch.ranks_asked", "computation.launch.threads",
-                 "computation.engine.binary", ENGINE_WALL),
+                tuple(f"computation.host.{k}" for k in _HOST_KEYS)
+                + tuple(f"computation.launch.{k}"
+                        for k in _SESSION_LAUNCH_KEYS)
+                + ("computation.engine.binary", ENGINE_WALL),
                 None, _wrapper),
     Contributor("instruments",
                 _TIMING + ("computation.memory", "computation.host.machine"),
                 None, _instruments),
     Contributor("run-json",
-                ("computation.launch.mode", "computation.launch.command",
-                 "computation.launch.job_id", "computation.launch.launched_at",
-                 "computation.launch.placed_on",
-                 "computation.launch.sequence",
-                 "computation.launch.continued_from",
-                 "computation.launch.started_from"),
+                tuple(f"computation.launch.{k}" for k in _LAUNCH_KEYS)
+                + ("computation.launch.continued_from",
+                   "computation.launch.started_from"),
                 None, _launch_record),
     Contributor("concluded", ("computation.exit",), None, _concluded),
     Contributor("deck", ("deck",), None, _deck),

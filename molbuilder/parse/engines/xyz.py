@@ -32,16 +32,14 @@ from typing import List, Tuple
 
 import numpy as np
 
-from molbuilder.frame import Frame, Trajectory
+from molbuilder.frame import Frame
 from molbuilder.parse.base import FileParser
 from molbuilder.parse.errors import FileUnreadable
-from molbuilder.parse.types import TrajectoryResult
+from molbuilder.parse.types import ParseResult, TrajectoryResult
 from molbuilder.runfiles import (PYSCF_OPTIMIZED, ROLE_GEOM_TRAJ, ROLE_INITIAL,
                                  stem_before)
 from molbuilder.sidecars.molstruct import paired_sidecar
 from molbuilder.structure import Structure
-
-from ._helpers import wrap_trajectory
 
 
 #: THE XYZ FILES ANOTHER READER IS FOR, by the role their name ends in
@@ -175,7 +173,8 @@ class XyzFileParser(FileParser):
             frames = read_frames(str(path))
         except OSError as exc:
             raise FileUnreadable(f"{Path(path).name}: {exc}") from exc
-        traj = Trajectory(
+        return TrajectoryResult(
+            **ParseResult.envelope(cls.name, path),
             source_format=cls.name,
             frames=[Frame(structure=Structure(elements=symbols,
                                               positions=positions),
@@ -185,7 +184,6 @@ class XyzFileParser(FileParser):
             lattice=None,
             # A FILE NO RUN NAMES says nothing of how a run ended.
             run_state="unknown")
-        return wrap_trajectory(traj, cls.name, path)
 
 
 __all__ = ["XyzFileParser", "is_xyz", "read_frames", "NAMED_FOR_ANOTHER",

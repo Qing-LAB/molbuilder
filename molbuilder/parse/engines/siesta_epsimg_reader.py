@@ -93,7 +93,7 @@ class EpsImg:
 
 def _number(token: str, *, what: str, name: str) -> float:
     try:
-        return float(token.replace("D", "E").replace("d", "e"))
+        return _G.fortran_number(token)
     except ValueError:
         raise FileUnreadable(
             f"{name}: {what} is {token!r}, not a number") from None

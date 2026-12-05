@@ -20,8 +20,16 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 # Frame and Structure live elsewhere; the result types reference them.
-from molbuilder.frame import Frame
-from molbuilder.structure import Structure
+# TWO WAYS, because this module travels beside the job in ``mb_vibration.pyz``
+# (as ``parse_types``, :data:`TRAVELS_AS`): a SIESTA vibration's record step
+# makes its `relax` call's reading by the parser's own conversion
+# (`siesta_frames.trajectory_of`).
+try:                                        # inside molbuilder
+    from ..frame import Frame
+    from ..structure import Structure
+except ImportError:                         # beside a job, in a bundle
+    from frame import Frame  # type: ignore[no-redef]
+    from structure import Structure  # type: ignore[no-redef]
 
 
 # --------------------------------------------------------------------- #
@@ -81,12 +89,14 @@ class ParseResult:
         ``source`` is resolved to an absolute path; ``None`` means no
         file, and says ``"<text>"``.
         """
-        from datetime import datetime, timezone
+        import time
+        try:                                # inside molbuilder
+            from ..persist import utc_iso
+        except ImportError:                 # beside a job, in a bundle
+            from persist import utc_iso  # type: ignore[no-redef]
         return {
             "schema_version": SCHEMA_VERSION,
-            "parsed_at": datetime.now(timezone.utc)
-                         .isoformat(timespec="milliseconds")
-                         .replace("+00:00", "Z"),
+            "parsed_at": utc_iso(time.time()),
             "parser_name": parser_name,
             "source": "<text>" if source is None else _source_str(source),
         }
@@ -99,10 +109,11 @@ class ParseResult:
 
 @dataclass(frozen=True)
 class TrajectoryResult(ParseResult):
-    """Per-step physics from an engine .out / .log.
-
-    Mirrors the ``Trajectory`` dataclass in ``frame.py``.
-    """
+    """Per-step physics from a run's file -- THE ONE RUN READING
+    every trajectory parser builds (`model/parse.md` § 2), and a SIESTA
+    vibration's record step beside its job too.  ``source_format`` is the
+    parser's name, or the engine a progress log's ``# engine:`` header
+    names; ``lattice`` the (3, 3) cell in Å the run states, or ``None``."""
     frames:        List[Frame] = field(default_factory=list)
     lattice:       Optional[np.ndarray] = None
     source_format: str = "unknown"
@@ -244,3 +255,14 @@ def answers_a_trajectory(parser_cls) -> bool:
     """
     out = getattr(parser_cls, "output", None)
     return out is not None and issubclass(out, TrajectoryResult)
+
+
+#: ITS NAME BESIDE A JOB (`runwrap.bundle_members`): ``types`` is the
+#: standard library's.
+TRAVELS_AS = "parse_types"
+
+#: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
+#: imports there by their bare names (`runwrap.bundle_members`).
+TRAVELS_WITH = ("molbuilder.frame",
+                "molbuilder.persist",
+                "molbuilder.structure")

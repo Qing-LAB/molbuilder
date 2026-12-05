@@ -1564,7 +1564,7 @@ import { outcome } from "../validation-findings.js";
     }
 
     function _renderRuntimeInfo(rt) {
-        // rt is Trajectory.runtime_info (a {key: value} bag the
+        // rt is the reading's runtime_info (a {key: value} bag the
         // parser populated from the file's header).  Renders into
         // the compact ``#runtime-summary`` span inside the run-state
         // badge -- one organised line, small font, low-key.  Empty
