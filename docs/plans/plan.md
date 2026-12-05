@@ -13,7 +13,7 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ## ▶ Where we are *(2026-12-04)*
 
-**2.96.0.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.97.0.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -67,6 +67,7 @@ shipped:
 | 2.95.2 | R3e1 | the charge rules on the one bond rule (the user: "One rule: radii × 1.2"), a large molecule's bonds by a neighbour search; a phosphate oxygen a metal touches counting none, said where it lowers the count; a metal's bonds sharing one bond's worth in the dipole estimate (the user: "Share one bond's worth"), each element by its own Pauling value; the axis kinds named, the vacuum floors in `cell`, the builders' rows by `runpoints.part`, the composition record in the versions' words | `fix44-review.md` |
 | 2.95.3 | R3e2a | the charge's advisories one simple note (the user: "a simple note … a reported number reminder is fine") — the atoms a blank charge does not count named, an alkali or alkaline-earth metal among them ("Warn, don't count"), the charge the run takes reported; the P–O3′ link's two questions ("Two questions, two words"); the phosphorylated residues at −2 at pH 7.4; a phosphate group's charges said as one group | `fix45-review.md` |
 | 2.96.0 | R3e2b | Minimize, an AMBER build relaxed by its own force field when asked (the user: "why not offer the option?"), each backend declaring it; tryptophan's and histidine's rings their canonical hydrogens; two residues bonded only by their backbone, a contact's displaced hydrogens given back | `fix46-review.md` |
+| 2.97.0 | R3e2c | every check advisory (the user: "make sure that the current validation, check-in, etc., they're all advisory"): a mirrored cell, a cell shorter than the molecule, atoms outside the box, a charge on a transport calculation, a PySCF vibration's symmetry with its relaxation on — said, never refused; a title on one line and safe in a PySCF script; elements from ASE's table; the Cell page's fields read once; a notice the finding's own wire object | `fix47-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -120,29 +121,13 @@ closed.** Left, each read again in the code before it is worked (`fix40-review.m
   raising `TypeError`; `finite_number` reading a masked value as its data and a timedelta taken as a count;
   `classical_spread_amu12_ang` and `thermal_spread_amu12_ang` refusing in another door's words.
 
-### 2. R3e — parse, structure and builders
+### 2. R3e — the checks, structure and builders, parse: three releases, in this order
 
-R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review.md`), R3e2b as 2.96.0 (`fix46-review.md`). What is left:
+R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review.md`), R3e2b as 2.96.0 (`fix46-review.md`), R3e2c as 2.97.0 (`fix47-review.md`). What is left, ordered so no file is opened twice for one concern:
 
-- **The user's R2**: a structure title pasted with a line separator (U+2028)
-  cannot be saved — the title is one line, at its door (a plain field today;
-  `to_xyz` writes it raw, `from_xyz` splits on it); reading does not judge, so
-  the door is where the title is written or typed — the choice of refusing it
-  there, folding it into a space and saying so, or the page's field.
-- **MolView's single-field cell operations** (`r2-8` C-6) — the page sends
-  `block`s already; the server's single-field operations made `block`s, or
-  kept, decided at the release.
-- **Parse** (`r2-7`): #1 the parsers build `TrajectoryResult` directly (SIESTA's
-  `Trajectory` now made in `parse/engines/siesta_frames.py`; + T3); #18 one
-  `iso_z`; #2 the recorded contract set from the catalogue's citation tag,
-  lazily (+ T4 retired); #3 four unread `FdfParams` fields deleted (shown
-  first); #4 `targets_of(stage=)`; #5 `fortran_float` with D/d, one exponent
-  reader — `siesta_fc` reads capital D alone, `siesta_epsimg_reader` its own
-  (the `.FC` overflow still refused); #10 the FAILED tuple; #7 one series
-  tuple; #8 key tuples; #19 a narrow except; #9 `ENVELOPE_KEYS` (its reader now
-  `load_record`); #14 `siesta_reader`'s two methods.
-- **Structure and builders** (`r2-8`): C-3 symbols from ASE; C-6 one reader per field
-  and C-7 `Issue.to_json` (`periodicity_gate`); C-10, C-24 (`structure`); C-19
+**2b. R3e2d — structure and builders, one home each** (`r2-8`), what a build
+says said by R3e2c's rule (every check advisory):
+- C-10, C-24 (`structure`); C-19
   concat (`modify.py` builds a `Structure` by hand); C-12 the bounds loops
   (`structure.py`, `modify.py`, `selection.py`, beside `atom_permutation`) and
   C-23 (`atom_permutation`); C-13 one plane table, C-20 `detect_layers`, C-22
@@ -155,8 +140,21 @@ R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review.md`),
   every atom its formula's, but the hydrogens given back point into the
   contact — [TPO]xY's phosphate and Tyr hydrogens 0.65 Å apart, an O3P
   hydrogen 0.93–0.97 Å from CE1, G[TPO]xYG's 1.22–1.31 Å — said by no
-  peptide check; a turn of the group lands it on its own methyl — a
-  peptide's Minimize choice, as AMBER's, or another placement: the user's.
+  peptide check; a turn of the group lands it on its own methyl. The user:
+  "Note it, offer Minimize" — the steric-clash note covers peptides as it
+  does nucleic acids, and the peptide builder offers Minimize with a force
+  field.
+
+**2c. R3e3 — parse** (`r2-7`), last of R3e: it touches no check and no
+structure door. #1 the parsers build `TrajectoryResult` directly (SIESTA's
+`Trajectory` now made in `parse/engines/siesta_frames.py`; + T3); #18 one
+`iso_z`; #2 the recorded contract set from the catalogue's citation tag,
+lazily (+ T4 retired); #3 four unread `FdfParams` fields deleted (shown
+first); #4 `targets_of(stage=)`; #5 `fortran_float` with D/d, one exponent
+reader — `siesta_fc` reads capital D alone, `siesta_epsimg_reader` its own
+(the `.FC` overflow still refused); #10 the FAILED tuple; #7 one series
+tuple; #8 key tuples; #19 a narrow except; #9 `ENVELOPE_KEYS` (its reader now
+`load_record`); #14 `siesta_reader`'s two methods.
 
 ### 3. R3f — the web server
 
@@ -240,6 +238,7 @@ R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review.md`),
   page's five lifecycle aliases.
 - **The trajectory page's `_wireBackcompatAliases`**: the name says *back-compat* where the aliases are on purpose, as the
   spectra page's was renamed `_wireFlatNamesToBuckets` in 2.94.2 (`fix40-review.md`).
+- **A refusal's message stays in the message bar through a later successful Apply** on the Cell page (`modify/periodicity.js` `commitOp`; errors persist until dismissed, `app-notifications.js`) — 2.96.0's own, seen by R3e2c's round-2 pages reader.
 - **F9's last items**: four page stand-ins without a named need — the save
   door's page, the checkpoint Cancel's signal, the Task setup save bar's
   refusal, the export door's answers (the first three in
@@ -268,9 +267,8 @@ R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review.md`),
 
 ## Waiting on the user
 
-- **Next**: R3e2c — structure (the `r2-8` C-items; MolView's single-field cell operations), the title's one line
-  (where its door is, the user's); then the parsers (`r2-7`). At R3e2's close, the user's: a modified group beside a
-  ring two residues on (a peptide's Minimize, or another placement).
+- **Next**: R3e2d, structure and builders (§ 2b), its decision answered 2026-12-04 (a peptide's clash noted, Minimize
+  offered); then R3e3, the parsers (§ 2c).
 - At their releases: R3f's
   Prep-as-a-process design, the side rail's change after measuring, and
   deletions #6, #26; R4's selection-route question; every deletion, listed
@@ -288,6 +286,14 @@ R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review.md`),
   scientific finding is said and the run goes as set; an engine's own stop is
   said as information and the deck written as asked *(2026-11-02)*. What may
   still be an error is [`science/overview.md`](?doc=science/overview.md) § 4's.
+  **Every check advisory, scientific and reasonable** *(the user, 2026-12-04:
+  "You're not replacing the user or decide for the user. You are just a …
+  tool to reduce the amount of work user needs to set up the engine to run
+  it")*: a refusal only where molbuilder cannot write what the engine reads,
+  or the person's statements conflict, or a value is stated nowhere; a note
+  exists to show, before the run, what may be worth checking — whether to act
+  is the person's *("that's entirely user's judgement")* — and a note that
+  refuses nothing is left alone (`fix47-review.md`).
 - **Every warning in plain words** *(2026-11-18)*: what happens to the
   calculation, then what to do, in the pages' words.
 - **A fix is framework-level** *(2026-10-31, again 2026-11-19)*: one door, one
