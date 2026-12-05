@@ -18,15 +18,41 @@ from __future__ import annotations
 
 import re
 from functools import lru_cache
-from typing import Dict, Optional
+from pathlib import Path
+from typing import Dict, List, Optional
 
-from molbuilder import repo_root
 
-#: The bib's one location -- beside the science docs it serves.
-#: A11: the root comes from its one owner (`molbuilder.repo_root`), never
-#: from a parent-chain climb.  Module level is safe here -- `references` is
-#: not in the package import chain, so this cannot cycle.
-BIB_PATH = repo_root() / "docs" / "science" / "references.bib"
+def bib_path() -> Path:
+    """The bib's one location -- beside the science docs it serves.  A11:
+    the root comes from its one owner (`molbuilder.repo_root`), never from
+    a parent-chain climb; asked when the bib is read, so this module
+    imports nothing of molbuilder's and travels beside a job, where
+    :func:`cited_keys` is asked of a methods text."""
+    from . import repo_root            # inside molbuilder: never asked beside a job
+    return repo_root() / "docs" / "science" / "references.bib"
+
+
+#: HOW A TEXT CITES A KEY: in brackets, one key or a comma list, each
+#: backticked or not, a `` §section`` after the last -- never a link's
+#: ``[text](url)`` -- or after ``references.bib:``.  A key is a word
+#: starting with a letter (``Head1997``, ``vanSetten2018``, ``DLMF``).
+_KEY = r"`?[A-Za-z][A-Za-z0-9_]*`?"
+_CITED = re.compile(
+    r"\[(" + _KEY + r"(?:\s*,\s*" + _KEY + r")*)(?:\s+§[^\]]*)?\](?!\()"
+    r"|references\.bib:\s*([A-Za-z][A-Za-z0-9_]*)")
+
+
+def cited_keys(text: Optional[str]) -> List[str]:
+    """THE KEYS ``text`` CITES, in order of first appearance, each once --
+    the one reading of the citation syntax (:data:`_CITED`), asked by the
+    methods text's bibliography and the References index."""
+    seen: Dict[str, None] = {}
+    for m in _CITED.finditer(text or ""):
+        group = m.group(1) if m.group(1) is not None else m.group(2)
+        for key in (k.strip().strip("`") for k in group.split(",")):
+            if key:
+                seen.setdefault(key, None)
+    return list(seen)
 
 _ENTRY_RE = re.compile(r"@(\w+)\s*\{\s*([^,\s]+)\s*,", re.M)
 _FIELD_RE = re.compile(
@@ -42,7 +68,7 @@ def _clean(v: str) -> str:
 
 @lru_cache(maxsize=1)
 def _entries() -> Dict[str, Dict[str, str]]:
-    text = BIB_PATH.read_text(encoding="utf-8")
+    text = bib_path().read_text(encoding="utf-8")
     out: Dict[str, Dict[str, str]] = {}
     marks = list(_ENTRY_RE.finditer(text))
     for i, m in enumerate(marks):
@@ -83,3 +109,9 @@ def citation_for(key: str) -> Optional[Dict[str, str]]:
         "text":  ", ".join(parts),
         "doi":   e.get("doi", ""),
     }
+
+
+#: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle: nothing -- it
+#: imports the standard library alone (`runwrap.bundle_members`).
+TRAVELS_WITH: tuple = ()
+

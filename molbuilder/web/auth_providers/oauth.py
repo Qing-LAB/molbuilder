@@ -22,7 +22,7 @@ from typing import Mapping, Optional, Tuple
 
 from flask import url_for
 
-from ...runtime_config import provider_client_secret
+from ...runtime_config import OAUTH_KINDS, email_key, provider_client_secret
 from ..auth import authenticate
 
 
@@ -127,7 +127,7 @@ def _ensure_client(app, entry: Mapping):
         return client
 
     kind = entry["kind"]
-    register_kwargs = _client_kwargs_for_kind(kind, entry)
+    register_kwargs = _KINDS[kind][0](entry)
     oauth.register(
         name=authlib_name,
         client_id=entry["client_id"],
@@ -138,50 +138,37 @@ def _ensure_client(app, entry: Mapping):
     return getattr(oauth, authlib_name)
 
 
-def _client_kwargs_for_kind(kind: str, entry: Mapping) -> dict:
-    """Per-kind Authlib registration kwargs.
+def _register_google(entry: Mapping) -> dict:
+    return {"server_metadata_url":
+            "https://accounts.google.com/.well-known/openid-configuration",
+            "client_kwargs": {"scope": "openid email profile"}}
 
-    Discovery URL (``server_metadata_url``) is preferred over hand-
-    coded endpoint URLs whenever the provider publishes OIDC discovery
-    -- Authlib then fetches the canonical token/authorize/userinfo
-    endpoints from the well-known document and cached after first hit.
-    """
-    if kind == "google":
-        return {
-            "server_metadata_url":
-                "https://accounts.google.com/.well-known/openid-configuration",
-            "client_kwargs": {"scope": "openid email profile"},
-        }
-    if kind == "microsoft":
-        # Tenant-aware metadata URL.  "common" = any Microsoft account
-        # (work, school, personal); a GUID or verified domain restricts
-        # to one tenant.
-        tenant = entry["tenant_id"]    # its default is the validator's
-        return {
-            "server_metadata_url":
-                f"https://login.microsoftonline.com/{tenant}/v2.0/"
-                f".well-known/openid-configuration",
-            "client_kwargs": {"scope": "openid email profile"},
-        }
-    if kind == "orcid":
-        return {
-            "server_metadata_url":
-                "https://orcid.org/.well-known/openid-configuration",
-            "client_kwargs": {"scope": "openid"},
-        }
-    if kind == "github":
-        # GitHub does NOT implement OIDC discovery; endpoints are
-        # hardcoded.  ``user:email`` scope is required to read the
-        # primary email when the user hides it from their public
-        # profile; ``read:org`` is required for the org-membership
-        # check (allowed_organizations).
-        return {
-            "api_base_url":     "https://api.github.com/",
+
+def _register_microsoft(entry: Mapping) -> dict:
+    # Tenant-aware metadata URL.  "common" = any Microsoft account (work,
+    # school, personal); a GUID or verified domain restricts to one tenant.
+    tenant = entry["tenant_id"]    # its default is the validator's
+    return {"server_metadata_url":
+            f"https://login.microsoftonline.com/{tenant}/v2.0/"
+            f".well-known/openid-configuration",
+            "client_kwargs": {"scope": "openid email profile"}}
+
+
+def _register_orcid(entry: Mapping) -> dict:
+    return {"server_metadata_url":
+            "https://orcid.org/.well-known/openid-configuration",
+            "client_kwargs": {"scope": "openid"}}
+
+
+def _register_github(entry: Mapping) -> dict:
+    # GitHub does NOT implement OIDC discovery; endpoints are hardcoded.
+    # ``user:email`` scope is required to read the primary email when the
+    # user hides it from their public profile; ``read:org`` is required for
+    # the org-membership check (allowed_organizations).
+    return {"api_base_url":     "https://api.github.com/",
             "access_token_url": "https://github.com/login/oauth/access_token",
             "authorize_url":    "https://github.com/login/oauth/authorize",
-            "client_kwargs":    {"scope": "user:email read:org"},
-        }
-    raise ValueError(f"_client_kwargs_for_kind: unsupported kind {kind!r}")
+            "client_kwargs":    {"scope": "user:email read:org"}}
 
 
 # --------------------------------------------------------------------- #
@@ -254,13 +241,12 @@ def _extract_identity(client, token, entry: Mapping
     handled by the caller as a 401).
     """
     kind = entry["kind"]
-    handler = _IDENTITY_HANDLERS[kind]
-    return handler(client, token, entry)
+    return _KINDS[kind][1](client, token, entry)
 
 
 def _identity_google(client, token, entry: Mapping):
     userinfo = token.get("userinfo") or {}
-    email = (userinfo.get("email") or "").lower() or None
+    email = email_key(userinfo.get("email")) or None
     if not userinfo.get("email_verified"):
         return None, {}, (
             "Google did not return a verified email address."
@@ -295,9 +281,8 @@ def _identity_microsoft(client, token, entry: Mapping):
     userinfo = token.get("userinfo") or {}
     # Microsoft sometimes puts the email in ``email`` and sometimes
     # only in ``preferred_username`` (depending on tenant config).
-    email = (userinfo.get("email")
-              or userinfo.get("preferred_username")
-              or "").lower() or None
+    email = email_key(userinfo.get("email")
+                      or userinfo.get("preferred_username")) or None
     return email, _profile_from_oidc(userinfo), None
 
 
@@ -308,11 +293,11 @@ def _identity_orcid(client, token, entry: Mapping):
     # the user marked it public in their ORCID profile.  When absent,
     # we use the ORCID iD itself as the identity -- allowed_users
     # should contain ORCID iDs in that case, not email addresses.
-    email = (userinfo.get("email") or "").lower() or None
+    email = email_key(userinfo.get("email")) or None
     if not email:
         sub = userinfo.get("sub")
         if sub:
-            email = sub.lower()  # ORCID iDs are case-insensitive anyway
+            email = email_key(sub)  # ORCID iDs are case-insensitive anyway
     profile = _profile_from_oidc(userinfo)
     if userinfo.get("sub"):
         profile["orcid_id"] = userinfo["sub"]
@@ -324,7 +309,7 @@ def _identity_github(client, token, entry: Mapping):
     user_resp = client.get("user", token=token)
     user = user_resp.json() if user_resp.ok else {}
 
-    email = (user.get("email") or "").lower() or None
+    email = email_key(user.get("email")) or None
     if not email:
         # User has email private on their profile -- fetch from the
         # authenticated /user/emails endpoint (requires user:email scope,
@@ -333,7 +318,7 @@ def _identity_github(client, token, entry: Mapping):
         if emails_resp.ok:
             for e in emails_resp.json():
                 if e.get("primary") and e.get("verified"):
-                    email = e.get("email", "").lower() or None
+                    email = email_key(e.get("email")) or None
                     break
         else:
             # /user/emails refused -- most likely the OAuth app was
@@ -384,9 +369,18 @@ def _profile_from_oidc(userinfo: dict) -> dict:
     }
 
 
-_IDENTITY_HANDLERS = {
-    "google":    _identity_google,
-    "microsoft": _identity_microsoft,
-    "orcid":     _identity_orcid,
-    "github":    _identity_github,
+#: ONE RECORD PER OAUTH KIND: its Authlib registration (discovery preferred
+#: over hand-coded endpoints wherever the provider publishes OIDC discovery)
+#: and its identity handler -- keyed as the schema's rows are, and checked
+#: against them when this module loads, so a kind the schema accepts always
+#: has both.
+_KINDS = {
+    "google":    (_register_google,    _identity_google),
+    "microsoft": (_register_microsoft, _identity_microsoft),
+    "orcid":     (_register_orcid,     _identity_orcid),
+    "github":    (_register_github,    _identity_github),
 }
+if set(_KINDS) != set(OAUTH_KINDS):
+    raise RuntimeError(
+        f"oauth._KINDS holds {sorted(_KINDS)}; the schema's OAuth kinds are "
+        f"{sorted(OAUTH_KINDS)} (`runtime_config._PROVIDER_KINDS`)")

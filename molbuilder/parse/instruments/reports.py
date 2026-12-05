@@ -22,11 +22,11 @@ from ._helpers import build_instrument_result
 
 
 def read_reports(path, *, since: Optional[float] = None,
-                 limit: int = 200) -> Dict[str, Any]:
+                 limit: Optional[int] = 200) -> Dict[str, Any]:
     """``{reports, total, skipped}`` -- the reports in the file newest first
     (by ``sent_at``, the line's order where it states none), at most
-    ``limit`` of them, only those sent after ``since`` (an epoch second)
-    when given; ``total`` every line that read, ``skipped`` the lines that
+    ``limit`` of them (every one for ``None``), only those sent after
+    ``since`` (an epoch second) when given; ``total`` every line that read, ``skipped`` the lines that
     did not.  A file that is not there is ``{reports: [], total: 0}``."""
     p = Path(path)
     if not p.is_file():
@@ -56,7 +56,8 @@ def read_reports(path, *, since: Optional[float] = None,
     rows.sort(key=lambda d: -float(d.get("sent_at") or 0))
     if since is not None:
         rows = [d for d in rows if float(d.get("sent_at") or 0) > since]
-    return {"reports": rows[:max(0, int(limit))], "total": len(rows),
+    kept = rows if limit is None else rows[:max(0, int(limit))]
+    return {"reports": kept, "total": len(rows),
             "skipped": skipped}
 
 

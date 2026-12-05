@@ -633,11 +633,11 @@ def vibration_spec(struct: Structure, cfg, *, names) -> "_sc.DeckSpec":
         # ONE step of the pipeline (render_deck STEP 3.3), and it reads
         # `calculation` off this spec to compose the kind's science
         # (the kind table's ``validator``).
-        from ..spectra.methods import (extract_citation_keys,
-                                       render_methods_md)
+        from ..references import cited_keys
+        from ..spectra.methods import render_methods_md
         methods_md = render_methods_md(
             view, fragment_md=pyscf_methods_fragment(view), struct=struct)
-        bibliography_keys = extract_citation_keys(methods_md)
+        bibliography_keys = cited_keys(methods_md)
         out: List[str] = []
         out += _emit_header_docstring(struct, view, methods_md=methods_md,
                                       names=names)

@@ -208,13 +208,11 @@ def serve_port() -> int:
             return from_env
     except ValueError:
         pass
-    try:
-        return int((request.host or "").rsplit(":", 1)[1])
-    except (IndexError, ValueError):
-        # No port in the Host header and nobody told us: 0 is the honest
-        # answer, and every caller treats it as "I do not know" rather than
-        # guessing at 80.
-        return 0
+    from .blueprints._shared import host_and_port
+    # No port in the Host header and nobody told us: 0 is the honest
+    # answer, and every caller treats it as "I do not know" rather than
+    # guessing at 80.
+    return host_and_port()[1] or 0
 
 
 #: THE Content-Security-Policy (`web-api.md` § 2), as its directives -- one
@@ -302,7 +300,9 @@ def create_app(*, config=None) -> Flask:
     # (e.g. ``/api/backends``) then read from a consistent view of the
     # machine's envs and config.  AT START, because a server pays the
     # conda env listing (0.76 s measured, 2026-09-29) once, and then no
-    # request pays it; a command takes it on first use instead
+    # request pays it -- but Task setup's Preview and Prep, whose prep runs
+    # in a process of its own and lists them again (`jobset.prep_process`);
+    # a command takes it on first use instead
     # (`diagnostics.get_capabilities`), since most commands never ask.
     # The recipe registry is built here for the same reason: the notebook's
     # status route reads a recipe, and the registry's first ask runs

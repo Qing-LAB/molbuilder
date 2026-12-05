@@ -67,6 +67,10 @@ from ._shared import (
 from molbuilder.builders import build
 from molbuilder.engine_table import (EngineTableError, config_class,
                                      engine as _engine, relabelled)
+# THE MACHINE A REQUEST NAMES, by its name: the tab labels the local machine
+# `(this machine)`, a label and not a name, and the server speaks one
+# vocabulary (`scheduler.record.machine_name`, `machine_label`).
+from molbuilder.scheduler.record import machine_name
 from molbuilder.structure import Structure
 from molbuilder.template import stated_config
 from molbuilder.validation import validate
@@ -630,8 +634,11 @@ def api_build_schema(engine: str):
     response.
     """
     engine = (engine or "").strip().lower()
-    # Each form's id prefix -- the ids of one page's parts never collide.
-    prefixes = {"siesta": "p", "pyscf": "py", "common": "common"}
+    # Each form's id prefix -- the ids of one page's parts never collide:
+    # an engine's, its table's (`engine_table`), and the common form's.
+    from molbuilder.engine_table import engines
+    prefixes = {**{name: _engine(name).form_prefix for name in engines()},
+                "common": "common"}
     if engine not in prefixes:
         return err(
             f"unknown form {engine!r}; expected one of "
@@ -665,14 +672,6 @@ def api_build_schema(engine: str):
                                             calculation=calculation,
                                             surface=surface),
     })
-
-
-def _machine_named(target):
-    """The machine a request names, by its name: the tab labels the local
-    machine `(this machine)`, which is a label and not a name; the page sends
-    what it shows and the server speaks one vocabulary."""
-    from molbuilder.scheduler.record import LOCAL_LABEL, LOCAL_TARGET
-    return LOCAL_TARGET if target in (LOCAL_LABEL, LOCAL_TARGET) else target
 
 
 def _unstated(**said):
@@ -1291,7 +1290,7 @@ def api_task_setup_prep():
         return err("no calculation folder given", 400)
     dest = _existing(_resolve_within_roots(dest_raw), "dir")
 
-    target = _machine_named(target)
+    target = machine_name(target)
 
     # ---- THE ONE ENTRY (`job-system.md` § 5.0), whole ------------------- #
     # The command line's own prep: the preflight, the save, the steps, the
@@ -1299,51 +1298,36 @@ def api_task_setup_prep():
     # lines -- or, previewed, the same plan stopped before the save -- and
     # its answer returned whole, for the tab to show (`task-setup.md`
     # § 11.1).  The save is the entry's own and asks nothing
-    # (`checkpointing.md` § 9).
-    from molbuilder.calculation import NotACalculation, open as open_calc
-    from molbuilder.jobset.model import Resources
-    from molbuilder.jobset.errors import PrepError, PrepStopped
-    from molbuilder.jobset.prep import prep_said, prep_task
-    from molbuilder.persist import FileRefused
+    # (`checkpointing.md` § 9).  IN A PROCESS OF ITS OWN
+    # (`jobset.prep_process`): the code on disk, whatever this server loaded
+    # when it started, and the same code for the preview and the Prep.
+    from molbuilder.jobset.prep_process import (PrepProcessFailed,
+                                                PrepRefusedApart,
+                                                prepare_apart)
     try:
-        calc = open_calc(dest)
-    except (NotACalculation, OSError, ValueError) as exc:
-        return err(str(exc), 400)
-    try:
-        answers = prep_task(calc, kind, groups=(groups or ()),
-                            stage=(stages[0].strip() if kind == "bench"
-                                   else None),
-                            target=target, allocation=Resources(),
-                            preview=preview, plan_id=plan_id)
-    except PrepStopped as exc:
-        # A WRITE THAT FAILED -- the disk, the folder -- is a fault, not the
-        # request's (`web-api.md` § 1): said in prep's words, how far it got
-        # in the ledger.
+        wire = prepare_apart({"dest": str(dest), "kind": kind,
+                   "groups": list(groups or ()),
+                   "stage": (stages[0].strip() if kind == "bench" else None),
+                   "target": target, "preview": preview,
+                   "plan_id": plan_id})
+    except PrepProcessFailed as exc:
         return err(str(exc), 500)
-    except PrepError as exc:
+    except PrepRefusedApart as no:
         # Refused, not repaired -- the reader's own words, as the terminal
         # gives them -- WITH what the entry had found by then: the preflight's
-        # notes and what the inputs said (a bench's cells left out, which
-        # a refusal may point at).  A refused prep wrote nothing.
-        return err(
-            str(exc),
-            400,
-            findings=[i.to_json() for i in exc.findings],
-            notes=list(exc.notes))
-    except FileRefused:
-        # A FILE THE PREP CANNOT READ is the edge's refusal, a 400 in its
-        # reader's words (`web/app.py`, `job-contracts.md` § 6.1).
-        raise
-    except Exception as exc:                      # pragma: no cover
-        return err(str(exc), 500)
+        # notes and what the inputs said (a bench's cells left out, which a
+        # refusal may point at); a refused prep wrote nothing.  A WRITE THAT
+        # FAILED -- the disk, the folder -- is a fault, a 500, how far it got
+        # in the ledger.  A FILE THE PREP CANNOT READ is raised past here, to
+        # the edge's one answer (`web/app.py`, `job-contracts.md` § 6.1).
+        return err(str(no), no.status, **no.extra)
     # THE MACHINE IT IS FOR, in the tab's word: the entry's answer -- the
     # one named, else the one the calculation's copy of its record names.
-    from molbuilder.scheduler.record import LOCAL_LABEL, LOCAL_TARGET
-    wire = prep_said(answers, dest).to_wire()
+    from molbuilder.scheduler.record import machine_label
     said = wire["answers"]
     for d in said:
-        if d.get("machine") == LOCAL_TARGET:
-            d["machine"] = LOCAL_LABEL
+        if "machine" in d:
+            d["machine"] = machine_label(d["machine"])
     # THE PLAN, the prep's own -- named on the answers it wrote; a pick
     # with nothing to write names none.
     return jsonify({"ok": True, "above": wire["above"], "answers": said,
@@ -1923,7 +1907,7 @@ def api_task_setup_bench_grid():
         return err("no folder given", 400)
     dest = _existing(_resolve_within_roots(dest_raw), "dir")
     bench = body.get("bench")
-    target = _machine_named(body.get("target") or None)
+    target = machine_name(body.get("target") or None)
 
     from molbuilder.jobset.prep_inputs import bench_inputs
     domain = body.get("domain")
@@ -2688,10 +2672,9 @@ def _folder_set_to(folder):
     """The machine the calculation is set to, or ``None`` before its first
     prep -- the name its copy of the record carries, in the tab's words:
     this machine is `(this machine)` there, as every answer here says it."""
-    from molbuilder.scheduler.record import (LOCAL_LABEL, LOCAL_TARGET,
-                                             calculation_machine)
-    name = calculation_machine(folder)
-    return LOCAL_LABEL if name == LOCAL_TARGET else name
+    from molbuilder.scheduler.record import (calculation_machine,
+                                             machine_label)
+    return machine_label(calculation_machine(folder))
 
 
 def _folder_prepared(calc) -> dict:
@@ -2748,7 +2731,7 @@ def api_task_setup_commands():
             "required",
             400)
     dest = _existing(_resolve_within_roots(dest_raw), "dir")
-    target = _machine_named(body.get("target") or None)
+    target = machine_name(body.get("target") or None)
     prepared = False
     if picked and kind == "task":
         from molbuilder.calculation import open as open_calc

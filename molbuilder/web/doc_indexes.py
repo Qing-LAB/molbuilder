@@ -50,18 +50,11 @@ _PATH = re.compile(r"(?<![\w./-])/(?:[\w./:%$…-]|<[^<>\s/]*>|\{[^}\s]*\})+")
 #: A ``{a,b}`` list in a written path -- each of its names.
 _LIST = re.compile(r"(?<!\$)\{([^}]*,[^}]*)\}")
 
-#: An author-and-year key in brackets -- the shape a cited key the
-#: bibliography lacks is recognized by.
-_CITED_SHAPE = re.compile(r"\[`?([A-Z][A-Za-z]*\d{3,4}[a-z]?)`?\](?!\()")
-
-
-def _cites(key: str) -> "re.Pattern[str]":
-    """How a chapter cites a bibliography entry: its key in brackets,
-    backticked or not -- a link's ``[text](url)`` is not one -- or after
-    ``references.bib:``."""
-    k = re.escape(key)
-    return re.compile(r"\[`?" + k + r"`?\](?!\()|references\.bib:\s*" + k
-                      + r"\b")
+#: WHAT LOOKS LIKE A KEY the bibliography lacks -- an author and a year
+#: (``Smith2003``) -- so a chapter's ordinary bracketed words (``[x]``,
+#: ``[optional]``) are not reported as missing citations.  Which keys a text
+#: cites is `references.cited_keys`'s.
+_KEY_SHAPE = re.compile(r"[A-Z][A-Za-z]*\d{3,4}[a-z]?")
 
 
 @dataclass(frozen=True)
@@ -438,7 +431,7 @@ def _references(app, docs: Dict[str, str]) -> str:
     the chapters citing it -- or the package's own files (its code, its data
     and their notes), where only they do; and the keys cited that it
     lacks."""
-    from ..references import citation_for, known_keys
+    from ..references import citation_for, cited_keys, known_keys
     pkg = repo_root() / "molbuilder"
     code = {**_texts(pkg, "*.py"), **_texts(pkg, "*.toml"),
             **_texts(pkg, "*.md"), **_texts(pkg, "*.json")}
@@ -449,12 +442,12 @@ def _references(app, docs: Dict[str, str]) -> str:
                        _named_in(c for c, t in docs.items()
                                  if n in t and word.search(t)) or "—"])
     keys = sorted(known_keys())
+    cited_by = {c: set(cited_keys(t)) for c, t in docs.items()}
     rows_b = []
     for key in keys:
         got = citation_for(key)
-        cites = _cites(key)
         word = re.compile(r"\b" + re.escape(key) + r"\b")
-        mine = {c for c, t in docs.items() if key in t and cites.search(t)}
+        mine = {c for c, said in cited_by.items() if key in said}
         by_code = any(key in t and word.search(t) for t in code.values())
         rows_b.append([f"`{key}`", _cell(got["title"]), _cell(got["text"]),
                        f"[{got['doi']}](https://doi.org/{got['doi']})"
@@ -463,10 +456,11 @@ def _references(app, docs: Dict[str, str]) -> str:
                            "the package's own files alone" if by_code else
                            "**neither a chapter nor the package cites it**")])
     cited: Dict[str, Set[str]] = {}
-    for c, text in docs.items():
-        for key in _CITED_SHAPE.findall(text):
-            cited.setdefault(key, set()).add(c)
-    missing = sorted(set(cited) - set(keys))
+    for c, said in cited_by.items():
+        for key in said:
+            if key not in keys and _KEY_SHAPE.fullmatch(key):
+                cited.setdefault(key, set()).add(c)
+    missing = sorted(cited)
     out = ["## Constants\n\n",
            _table(["constant", "value", "why this value", "chapters"],
                   rows_c),

@@ -1119,13 +1119,9 @@ class TestProjectsCreate:
 
 
 class TestFilesWrite:
-    """POST /api/files/write covers two distinct workflows:
-
-      1. Generate-and-save (Spectra/Build): no expected_mtime; strict
-         no-overwrite by default (409 on conflict); the caller may
-         opt in with overwrite=true.
-      2. Edit-and-save (file-preview modal's Save -- still stubbed on
-         the UI side): expected_mtime check (409 on mismatch).
+    """POST /api/files/write is the editor's Save: ``expected_mtime``, the
+    file's mtime as read, its one conflict rule (409 on a mismatch, the one
+    "already here" 409 for an existing file written with none).
 
     All cases gated by the same path-validation as the other
     endpoints + a depth >= 1 rule (no writing directly into the
@@ -1153,11 +1149,11 @@ class TestFilesWrite:
         assert j["mtime"] > 0
         assert (sub / "out.txt").read_text() == "hello world\n"
 
-    def test_write_409_on_existing_file_no_overwrite(
+    def test_write_409_on_an_existing_file_written_with_no_mtime(
         self, web, picker_root,
     ):
-        """A generate-and-save that clobbers by default: a second run of the
-        same tab silently replaces a file the user had already edited.
+        """A write that clobbers a file it never read: a Save with no mtime
+        silently replaces a file the user had already edited.
 
         `web-api.md` § 1 status table (409) and `projects.md` § 4.1. The final
         assertion is the one that matters -- the refusal must not touch the
@@ -1176,22 +1172,6 @@ class TestFilesWrite:
             False, True, ["out.txt"]), body
         # File is untouched -- conflict is detection-only.
         assert (sub / "out.txt").read_text() == "original"
-
-    def test_write_with_overwrite_true_clobbers(self, web, picker_root):
-        """The opt-in becoming a no-op: the caller asks for a deliberate
-        replacement, gets a 200, and the old bytes stay on disk.
-
-        `web-api.md` § 4 (`POST /api/files/write`, `overwrite`).
-        """
-        sub = picker_root / "myproj" / "topic_a"
-        sub.mkdir(parents=True)
-        (sub / "out.txt").write_text("original")
-        target = str(sub / "out.txt")
-        r = web.post("/api/files/write",
-                     json={"path": target, "text": "new",
-                           "overwrite": True})
-        assert r.status_code == 200
-        assert (sub / "out.txt").read_text() == "new"
 
     def test_write_mtime_mismatch_returns_409(self, web, picker_root):
         """The lost update: two tabs open the same file, both save, and the
@@ -2447,8 +2427,7 @@ class TestFilesUpload:
                            overwrite="true")
         else:
             r = web.post("/api/files/write", json={
-                "path": str(target / "water.xyz"), "text": "1\n\nH 0 0 0\n",
-                "overwrite": True})
+                "path": str(target / "water.xyz"), "text": "1\n\nH 0 0 0\n"})
         assert r.status_code == 400, r.get_json()
         assert {p.name: p.read_bytes() for p in target.iterdir()} == before
         read = web.get("/api/files/read", query_string={
@@ -2585,9 +2564,8 @@ class TestFilesUpload:
     def test_upload_overwrite_replaces_existing(self, web, picker_root):
         """Phase 6e: ``overwrite=true`` lets the upload endpoint
         replace an existing file.  Used by the embed's
-        save-to-project for animation / image (Blob) exports — the
-        text-write path supports overwrite; binary writes route
-        through upload, which now does too."""
+        save-to-project for animation / image (Blob) exports, whose
+        binary writes route through upload."""
         import io
         target = picker_root / "proj" / "spectrum"
         target.mkdir(parents=True)
@@ -2674,6 +2652,30 @@ class TestFilesUpload:
         body = r.get_json()
         assert body["path"] == str(target / "movie-4.gif")
         assert (target / "movie-4.gif").read_bytes() == b"new"
+
+    def test_auto_rename_passes_a_name_a_link_holds(
+            self, web, picker_root, tmp_path):
+        """`projects.md` § 4.1: an upload's auto-renamed name is one nothing
+        holds -- a link, a dangling one included, holds its name
+        (`files._next_free_name`).  THE SILENT FAILURE: the upload refused
+        at a name the server picked itself, or written through the link out
+        of the tree."""
+        import io
+        import os
+        target = picker_root / "proj"
+        target.mkdir(parents=True)
+        (target / "notes.txt").write_text("first\n")
+        outside = tmp_path / "outside.txt"
+        os.symlink(str(outside), str(target / "notes-2.txt"))
+        r = web.post("/api/files/upload", data={
+            "target_dir": str(target),
+            "file": (io.BytesIO(b"second\n"), "notes.txt"),
+            "auto_rename": "true"}, content_type="multipart/form-data")
+        assert r.status_code == 200, r.get_json()
+        assert r.get_json()["path"] == str(target / "notes-3.txt")
+        assert (target / "notes-3.txt").read_text() == "second\n"
+        assert not outside.exists()
+        assert (target / "notes-2.txt").is_symlink()
 
     def test_upload_auto_rename_no_collision_uses_original_name(
             self, web, picker_root):
@@ -2802,13 +2804,10 @@ class TestFilesUpload:
         assert (target / "notes.txt").read_bytes() == b"data\n"
 
 
-class TestFilesWriteAutoRename:
-    """Phase 6e second-review BOMB #11: the export dialog promises
-    auto-rename for ALL kinds; previously only /upload (binary)
-    honored auto_rename, so text exports 409'd on collision after the
-    dialog said they wouldn't.  These tests pin the /write parity -- on
-    plain text files: a structure file is the structure door's
-    (`model/structure.md` § 2.4)."""
+class TestFilesWriteRefusals:
+    """The text write refuses a path the upload refuses -- a link out of the
+    tree, a name the upload does not take -- on plain text files: a
+    structure file is the structure door's (`model/structure.md` § 2.4)."""
 
     def _post(self, web, path, text, **extra):
         body = {"path": str(path), "text": text}
@@ -2817,75 +2816,6 @@ class TestFilesWriteAutoRename:
             "/api/files/write",
             json=body,
         )
-
-    def test_auto_rename_picks_dash_2_on_first_collision(
-            self, web, picker_root):
-        """A dialog that promises auto-rename over a `write` that 409s instead:
-        the export appears to fail for a reason the user was told would not
-        happen. The original must also survive -- an auto-rename that clobbers
-        is worse than the 409 it replaced.
-
-        `projects.md` § 5 (the write confirms the `<stem>-2<ext>` the server
-        picked); Phase 6e second review, BOMB #11.
-        """
-        target = picker_root / "proj"
-        target.mkdir(parents=True)
-        (target / "notes.txt").write_text("first\n")
-        r = self._post(web, target / "notes.txt", "second\n",
-                       auto_rename=True)
-        assert r.status_code == 200, r.get_data(as_text=True)
-        body = r.get_json()
-        assert body["ok"] is True
-        assert body["path"] == str(target / "notes-2.txt")
-        # Original untouched.
-        assert (target / "notes.txt").read_text() == "first\n"
-        assert (target / "notes-2.txt").read_text() == "second\n"
-
-    def test_auto_rename_walks_multiple_collisions(
-            self, web, picker_root):
-        """A suffix picker that tries `-2` once and gives up: the third export
-        of the same default filename fails.
-
-        `projects.md` § 5.
-        """
-        target = picker_root / "proj"
-        target.mkdir(parents=True)
-        for n in ["notes.txt", "notes-2.txt",
-                  "notes-3.txt"]:
-            (target / n).write_text("prior\n")
-        r = self._post(web, target / "notes.txt", "n4\n",
-                       auto_rename=True)
-        assert r.status_code == 200
-        assert r.get_json()["path"] == str(target / "notes-4.txt")
-
-    def test_auto_rename_no_collision_uses_original_path(
-            self, web, picker_root):
-        """`auto_rename` renaming unconditionally -- every export lands as
-        `<stem>-2` even in an empty folder, so the name the dialog showed is
-        never the name on disk.
-
-        `projects.md` § 5.
-        """
-        target = picker_root / "proj"
-        target.mkdir(parents=True)
-        r = self._post(web, target / "fresh.txt", "data\n",
-                       auto_rename=True)
-        assert r.status_code == 200
-        assert r.get_json()["path"] == str(target / "fresh.txt")
-
-    def test_overwrite_wins_when_both_flags_set(
-            self, web, picker_root):
-        """overwrite=true wins over auto_rename=true; the request
-        is treated as an explicit clobber.  Matches /upload's
-        precedence."""
-        target = picker_root / "proj"
-        target.mkdir(parents=True)
-        (target / "x.txt").write_text("first\n")
-        r = self._post(web, target / "x.txt", "second\n",
-                       overwrite=True, auto_rename=True)
-        assert r.status_code == 200
-        assert r.get_json()["path"] == str(target / "x.txt")
-        assert (target / "x.txt").read_text() == "second\n"
 
     def test_a_write_at_a_link_out_of_the_tree_is_refused(
             self, web, picker_root, tmp_path):
@@ -2898,57 +2828,22 @@ class TestFilesWriteAutoRename:
         target.mkdir(parents=True)
         outside = tmp_path / "outside.txt"
         os.symlink(str(outside), str(target / "linky.txt"))
-        r = self._post(web, target / "linky.txt", "data\n",
-                       overwrite=True)
+        r = self._post(web, target / "linky.txt", "data\n")
         assert r.status_code == 400
         assert "is outside every configured root" in r.get_json()["error"]
         assert not outside.exists()
-
-    def test_auto_rename_passes_a_name_a_link_holds(
-            self, web, picker_root, tmp_path):
-        """`projects.md` § 4.1: an auto-renamed name is one nothing holds --
-        a link, a dangling one included, holds its name (`files._next_free_name`).
-        THE SILENT FAILURE: the write refused at a name the server picked
-        itself, or written through the link out of the tree."""
-        import os
-        target = picker_root / "proj"
-        target.mkdir(parents=True)
-        (target / "notes.txt").write_text("first\n")
-        outside = tmp_path / "outside.txt"
-        os.symlink(str(outside), str(target / "notes-2.txt"))
-        r = self._post(web, target / "notes.txt", "second\n",
-                       auto_rename=True)
-        assert r.status_code == 200, r.get_json()
-        assert r.get_json()["path"] == str(target / "notes-3.txt")
-        assert (target / "notes-3.txt").read_text() == "second\n"
-        assert not outside.exists()
-        assert (target / "notes-2.txt").is_symlink()
 
     def test_write_refuses_directory_target(
             self, web, picker_root):
         """Phase 6e third-review POLISH-3: writing to a directory
         path should 400 with a clean message rather than 500'ing
-        on IsADirectoryError (or 200'ing into ``<dirname>-2``
-        via auto_rename)."""
+        on IsADirectoryError."""
         target = picker_root / "proj" / "spectrum"
         target.mkdir(parents=True)
         # Try to write to the directory itself.
-        r = self._post(web, target, "data\n", overwrite=True)
+        r = self._post(web, target, "data\n")
         assert r.status_code == 400, r.get_data(as_text=True)
         assert "path is a directory, not a file" in r.get_json()["error"]
-
-    def test_write_directory_target_with_auto_rename_still_400(
-            self, web, picker_root):
-        """auto_rename must NOT turn a directory target into
-        ``<dirname>-2`` — that was the worse failure mode the
-        is_dir guard prevents."""
-        target = picker_root / "proj" / "spectrum"
-        target.mkdir(parents=True)
-        r = self._post(web, target, "data\n", auto_rename=True)
-        assert r.status_code == 400
-        # Sibling file did NOT appear.
-        sibling = target.parent / "spectrum-2"
-        assert not sibling.exists()
 
     def test_write_rejects_leading_space_filename(
             self, web, picker_root):
@@ -2957,8 +2852,7 @@ class TestFilesWriteAutoRename:
         space is the canonical case the sixth audit flagged."""
         target = picker_root / "proj"
         target.mkdir(parents=True)
-        r = self._post(web, target / " foo.txt", "data\n",
-                       overwrite=True)
+        r = self._post(web, target / " foo.txt", "data\n")
         assert r.status_code == 400
         assert "unsupported" in r.get_json()["error"].lower()
         # Confirm the file was NOT written.
@@ -2970,8 +2864,7 @@ class TestFilesWriteAutoRename:
         /upload; same shape on /write."""
         target = picker_root / "proj"
         target.mkdir(parents=True)
-        r = self._post(web, target / ".bashrc", "data\n",
-                       overwrite=True)
+        r = self._post(web, target / ".bashrc", "data\n")
         assert r.status_code == 400
         assert "unsupported" in r.get_json()["error"].lower()
 
@@ -2991,8 +2884,7 @@ class TestFilesWriteAutoRename:
             "1-numeric.xyz",  # accepted
         ]
         for name in cases:
-            r_w = self._post(
-                web, target / name, "x\n", overwrite=True)
+            r_w = self._post(web, target / name, "x\n")
             r_u = web.post(
                 "/api/files/upload",
                 data={
@@ -3006,46 +2898,6 @@ class TestFilesWriteAutoRename:
                 f"parity drift on {name!r}: write={r_w.status_code} "
                 f"upload={r_u.status_code}"
             )
-
-    def test_write_upload_auto_rename_collision_parity(
-            self, web, picker_root):
-        """Phase 6e seventh-review LANDMINE-8: the auto_rename
-        suffix-picker is duplicated across /upload + /write.
-        Pin the invariant that both pick the SAME ``<stem>-N<ext>``
-        for the same collision state — otherwise a future change
-        that tightens one loop's validator won't be mirrored by
-        the other.
-        """
-        import io
-        target = picker_root / "proj"
-        target.mkdir(parents=True)
-        (target / "movie.gif").write_bytes(b"first")
-
-        # Upload with auto_rename: picks movie-2.gif.
-        r_u = web.post(
-            "/api/files/upload",
-            data={
-                "target_dir":  str(target),
-                "file":        (io.BytesIO(b"u"), "movie.gif"),
-                "auto_rename": "true",
-            },
-            content_type="multipart/form-data",
-        )
-        assert r_u.status_code == 200
-        upload_path = r_u.get_json()["path"]
-        # Clean up so write sees the same collision state.
-        (target / "movie-2.gif").unlink()
-
-        # Write with auto_rename: should also pick movie-2.gif.
-        r_w = self._post(web, target / "movie.gif", "w\n",
-                         auto_rename=True)
-        assert r_w.status_code == 200
-        write_path = r_w.get_json()["path"]
-        assert upload_path == write_path, (
-            f"auto_rename parity drift: upload picked "
-            f"{upload_path!r}; write picked {write_path!r}"
-        )
-
 
 class TestDownloadZip:
     """The *carry a calculation without ssh* door (user, 2026-08-28), in

@@ -422,6 +422,23 @@ def test_an_index_row_says_what_its_owner_says(client, name, thing, column,
     assert _rows(text)[thing][column] == said(), _rows(text)[thing]
 
 
+def test_the_references_index_names_a_chapter_citing_a_key_in_a_list(
+        tmp_path):
+    """`web/tabs.md` § 5.6: a bibliography entry's row names the chapters
+    that cite it -- a key cited in a list, ``[Head1997, LiJensen2002]``,
+    among them (`references.cited_keys`).  THE SILENT FAILURE: the index
+    calling a key cited only in a list cited by nothing."""
+    from molbuilder.web import doc_indexes as D
+    docs = tmp_path / "docs"
+    (docs / "science").mkdir(parents=True)
+    (docs / "science" / "only.md").write_text(
+        "The block Hessian [Head1997, LiJensen2002] of the free atoms.\n")
+    text = D.compose(D.index_of("index/references.md"), None, docs)
+    row = next(line for line in text.splitlines()
+               if line.startswith("| `LiJensen2002`"))
+    assert "science/only.md" in row.split("|")[-2], row
+
+
 def test_the_indexes_folder_holds_the_four_before_the_archive(
         client, tmp_path, monkeypatch):
     """`web/tabs.md` § 5.6: the sidebar's Indexes folder, the server's own,

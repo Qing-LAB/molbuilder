@@ -201,7 +201,21 @@ def add_atom(
 # --------------------------------------------------------------------- #
 
 
-_AXES = ("x", "y", "z")
+#: THE WORDS each orientation op takes -- the axes it turns about or lays a
+#: pair along, and where each puts the structure after -- one home, read by
+#: the ops' checks and the command line's choices; the Modify routes pass
+#: the words through to the ops.
+AXES = ("x", "y", "z")
+ORIENT_CENTERS = ("first", "midpoint", "none")
+ROTATE_CENTERS = ("origin", "centroid")
+
+
+def _one_of(name: str, value, allowed) -> None:
+    """Refuse ``value`` unless it is one of ``allowed``, naming them."""
+    if value not in allowed:
+        raise ValueError(f"{name} must be one of "
+                         f"{', '.join(repr(a) for a in allowed)}; "
+                         f"got {value!r}")
 
 
 def _rotation_matrix_from_a_to_b(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -323,12 +337,8 @@ def orient_along_axis(
         * ``"none"``: leave translation unchanged after rotation; only
           rotate.  Use when the caller will translate explicitly.
     """
-    if axis not in _AXES:
-        raise ValueError(f"axis must be 'x', 'y', or 'z'; got {axis!r}")
-    if center not in ("first", "midpoint", "none"):
-        raise ValueError(
-            f"center must be 'first', 'midpoint', or 'none'; got {center!r}"
-        )
+    _one_of("axis", axis, AXES)
+    _one_of("center", center, ORIENT_CENTERS)
     a0, a1 = checked_indices(list(anchor_indices)[:2], struct.n_atoms,
                              what="anchor index")
     if a0 == a1:
@@ -409,12 +419,8 @@ def rotate_around_axis(
           regardless of its current global position.  Use for the
           typical "spin this molecule by N degrees" intent.
     """
-    if axis not in _AXES:
-        raise ValueError(f"axis must be 'x', 'y', or 'z'; got {axis!r}")
-    if center not in ("origin", "centroid"):
-        raise ValueError(
-            f"center must be 'origin' or 'centroid'; got {center!r}"
-        )
+    _one_of("axis", axis, AXES)
+    _one_of("center", center, ROTATE_CENTERS)
     theta_rad = np.radians(float(angle))
     c, s = np.cos(theta_rad), np.sin(theta_rad)
     if axis == "z":
@@ -478,6 +484,13 @@ def rotate_around_axis(
 # overloading this one.  Same closed-list rule applies.
 
 
+#: THE TABLE'S REFERENCE COLUMNS, one home: the word a request names one by,
+#: the column of `fcc_lattice.json` it reads, and the word a note shows --
+#: read by the spacings route and the lattice notes alike.
+LATTICE_REFERENCES = (("experimental", "a_experimental", "experimental"),
+                      ("pbe", "a_pbe", "PBE"))
+
+
 def load_fcc_lattice_full() -> dict:
     """Load the full FCC lattice-constant table from ``fcc_lattice.json``.
 
@@ -510,19 +523,20 @@ def load_fcc_lattice_full() -> dict:
     if "v3" not in fmt:
         raise RuntimeError(
             f"FCC lattice table at {path!s} is not v3 (got {fmt!r}).  Each "
-            f"metal carries a_experimental and a_pbe.")
+            f"metal carries "
+            f"{' and '.join(c for _, c, _ in LATTICE_REFERENCES)}.")
     metals: dict = {}
     for sym, entry in data["metals"].items():
         try:
-            a_exp = float(entry["a_experimental"])
-            a_pbe = float(entry["a_pbe"])
+            # EACH REFERENCE COLUMN the one list names (`LATTICE_REFERENCES`).
+            refs = {column: float(entry[column])
+                    for _, column, _ in LATTICE_REFERENCES}
         except (KeyError, TypeError, ValueError) as exc:
             raise RuntimeError(
                 f"FCC lattice entry {sym!r} in {path!s} is malformed: {exc}"
             ) from exc
         metals[sym] = {
-            "a_experimental": a_exp,
-            "a_pbe":          a_pbe,
+            **refs,
             "name":           entry.get("name", sym),
             "system":         entry.get("system", "fcc"),
         }
@@ -538,8 +552,9 @@ def _load_fcc_lattice() -> dict:
     the experimental and PBE values hit ``load_fcc_lattice_full`` directly
     (the web meta endpoint does).
     """
+    column = {w: c for w, c, _ in LATTICE_REFERENCES}["experimental"]
     full = load_fcc_lattice_full()
-    return {sym: entry["a_experimental"] for sym, entry in full.items()}
+    return {sym: entry[column] for sym, entry in full.items()}
 
 
 # Closed list of supported FCC electrode metals.  Hardcoded (rather

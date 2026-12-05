@@ -1632,6 +1632,15 @@ job request (§ 11); and a benchmark's tab carries the prep entry's own sentence
 (§ 7a): a Save, a stage tab or another folder cannot be taken under them. A
 calculation already set to its machine is prepared with no machine named — its
 own copy of the record answers, as the terminal's prep with no `--target`.
+**Preview and Prep take a few seconds a click** — each runs prep afresh, with
+the code on disk (§ 11.2) — and the cover over the page counts them:
+*Previewing group 1… 3 s* *(the user, 2026-12-05: "display correct
+waiting/counting sec so user knows to wait")*. **One prep of a calculation at
+a time**, the page's and the terminal's alike: while a Prep writes, a second
+Prep — a second click, a second tab — or a Preview is refused, saying a prep
+is running; try again once it ends. **A lost connection is not a lost prep**:
+a Prep that reached the server goes on there, and the page says so — reload it
+in a moment to see what it wrote.
 The task's **Prep** and **Prep bench here** reach the same entry
 ([`job-system.md`](?doc=execution/job-system.md) § 5.3) **naming the preview's
 plan**: when the plan it makes now differs — the folder, the machine's record or
@@ -1701,3 +1710,64 @@ Measure step: the folder answer carries the entry's own reason
 (`bench_refusal`, [`job-system.md`](?doc=execution/job-system.md) § 5.3) — a
 hand-over's too, from the engine and kind it carries — and the page asks it
 rather than keeping a list of its own.
+
+### 11.2 For developers — Preview and Prep in a process of their own
+
+**Why a process.** A server keeps the modules it loaded when it started; after
+a code change it prepared with those beside the new files on disk (the user,
+2026-12-05: a vibration prep answered *"No module named
+'siesta_epsimg_reader'"*). So the route runs the entry — `prep.prep_task`, the
+terminal's own — in a fresh Python, and the preview and the Prep run the same
+code as each other and as the files on disk.
+
+**Server side** — `jobset/prep_process.py`, a surface beside `jobset/_cli`
+([`architecture.md`](?doc=execution/architecture.md) § 2.1, floor 7):
+
+| step | where | what |
+|---|---|---|
+| the request | `prepare_apart(request)`, in the server | `{dest, kind, groups, stage, target, preview, plan_id}`, JSON on the child's stdin. The child is `sys.executable -m molbuilder.jobset.prep_process`: the server's Python and environment, with the server's own code folder first on its `PYTHONPATH` (`molbuilder.source_first`, the notebook's rule too) — the tree the server runs, never another copy an environment's path names |
+| the entry | `answer(request)`, in the child | opens the calculation and asks `prep_task`; whatever the entry prints goes to stderr, so stdout carries the answer alone |
+| the answer | the child's stdout | one JSON object: `wire` (`PrepSaid.to_wire`), or `refused` with `findings` and `notes`, or `stopped` (a write that failed), or `file_refused` (a file it cannot read) |
+| read back | `prepare_apart` | the wire returned; `refused` raised as `PrepRefusedApart` with status 400 and the findings and notes, `stopped` as `PrepRefusedApart` with 500, `file_refused` as `persist.FileRefused` for the edge's one 400; a child that ends without an answer raises `PrepProcessFailed`, a 500 with the last line it wrote |
+
+The answer's words are written and read in that one module; the route
+(`web/blueprints/build.py`, `api_task_setup_prep`) sees the wire and the
+raised refusals only. **The cost** is the child's imports and the conda
+environment listing (`diagnostics.get_capabilities`) the server paid once at
+its start — measured 3–5 s a click on 2026-12-05 — kept inside the request by
+the user's choice ([`web-api.md`](?doc=web/web-api.md) § 1a).
+
+**The lock** — `prep._one_prep_at_a_time`, taken by `prep_task`, so the page's
+child and the terminal's `jobset prep` alike:
+
+- **one file per calculation**, `config_dir.prep_lock(calculation)`:
+  `<state dir>/locks/prep-<hash>.lock`, the hash of the calculation's resolved
+  path, so both doors name one file
+  ([`configuration.md`](?doc=configuration.md) § 2.1d);
+- **in the state folder, never the session's runtime folder**:
+  `$XDG_RUNTIME_DIR` is removed at the account's last logout while a detached
+  server keeps serving, and a lock there refused every prep from then on
+  (measured 2026-12-05, lingering off);
+- **`fcntl.flock` on the open file**: a Prep takes it alone (`LOCK_EX`),
+  Previews share it (`LOCK_SH`), and neither waits (`LOCK_NB`). The operating
+  system releases it when the process ends, however it ends, so a prep killed
+  mid-way never leaves it held; the file left behind holds nothing;
+- **refused** with `PrepError` — *"H2: a prep or a preview of this
+  calculation is running -- wait for it to finish, then try again."* (*"a
+  prep"*, for a Preview) — and a Prep's refusal writes its line in the ledger,
+  as every refusal does ([`job-system.md`](?doc=execution/job-system.md)
+  § 5.0, R-P24); a Preview's records nothing.
+
+**Page side** — `task-setup/viewer.js`:
+
+- **The count is on the busy cover**, the one thing a person can read while
+  it is up ([`ui-contract.md`](?doc=web/ui-contract.md) § 10): `_counting`
+  rewrites the cover's words each second through `pageBusy.say` — *Previewing
+  group 1… 3 s* — and stops when the answer comes. It is worked out from the
+  clock, so a tab left in the background shows the true time when it comes
+  back.
+- **A lost connection** — a Prep whose answer never arrived (`ask`'s status 0,
+  not cancelled) — is said in words true whether or not the server got it:
+  *"The connection to the server was lost — a Prep that reached it goes on
+  there. Reload the page in a moment to see what it wrote."* A reload reads
+  the folder again (§ 11); a Preview does not.

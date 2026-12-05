@@ -328,6 +328,44 @@ def sent_export(got):
     return out
 
 
+def host_and_port():
+    """The request's ``Host:`` header read once: ``(name, port)`` -- the name
+    without an IPv6 address's brackets, the port ``None`` where the header
+    states none."""
+    from urllib.parse import urlsplit
+
+    from flask import request
+    split = urlsplit(f"//{request.host or ''}")
+    try:
+        port = split.port
+    except ValueError:
+        port = None
+    return split.hostname or "", port
+
+
+#: THE WORDS A REQUEST SAYS YES WITH, in a query argument or a form field.
+_YES = ("1", "true", "yes", "on")
+
+
+def said_yes(value: Any) -> bool:
+    """Whether a query argument or a form field says yes (:data:`_YES`),
+    every route's one reading of it."""
+    return str(value or "").strip().lower() in _YES
+
+
+def bounded_int(name: str, value: Any, default: int, ceiling: int) -> int:
+    """A whole number in ``(0, ceiling]`` from a query argument -- the
+    ``default`` when it is absent -- or ``ValueError`` in the request's
+    words, the route's 400."""
+    try:
+        got = int(default if value is None else value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be an integer") from None
+    if not 0 < got <= ceiling:
+        raise ValueError(f"{name} must be in (0, {ceiling}]; got {got}")
+    return got
+
+
 def finite_float(name: str, value: Any, default: float = 0.0) -> float:
     """Coerce ``value`` to a finite float or raise ``ValueError`` with
     a request-facing message.  Used by the /api/modify/* float fields

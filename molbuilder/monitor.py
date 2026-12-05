@@ -1966,6 +1966,14 @@ def sign_report(key: str, timestamp: str, body: bytes) -> str:
     return hmac.new(key.encode("utf-8"), msg, hashlib.sha256).hexdigest()
 
 
+#: A RUN REPORT'S ENVELOPE -- who sent it, from where, when, and what
+#: happened -- beside the declared fields (`report_fields.NAMES`): the keys
+#: the webhook notifier sends and every listener keeps
+#: (`web/blueprints/notify.py`), one list.
+REPORT_ENVELOPE = ("run", "job", "host", "sent_at", "event", "text", "state",
+                   "part", "call_unit")
+
+
 def make_webhook_notifier(url: str, *,
                           key: Optional[str] = None,
                           headers: Optional[Dict[str, str]] = None,
@@ -1997,7 +2005,7 @@ def make_webhook_notifier(url: str, *,
     goes -- binding silently, and failing only later inside the signing.
     """
     def _hook(status: JobStatus, event: str) -> None:
-        record = {
+        said = {
             # WHO AND WHERE, first, so a line is self-contained: run label,
             # scheduler job id, host.  `sent_at` is the SENDER's clock --
             # the listener stamps its own arrival separately, and when they
@@ -2017,6 +2025,11 @@ def make_webhook_notifier(url: str, *,
             # WHAT A MEMBER'S POINT IS CALLED, which its clock's label says
             # (`report_cards`, `run-reports.md` § 2.8).
             "call_unit":  status.call_unit,
+        }
+        record = {
+            # THE ENVELOPE, by its one list (:data:`REPORT_ENVELOPE`), which
+            # every listener keeps -- a key not on it is not sent.
+            **{k: said[k] for k in REPORT_ENVELOPE if k in said},
             # EVERY FIELD THE DECLARATION NAMES, by its own name -- which is
             # the status's attribute (`report_fields`, `stages.md` § 6.9).
             **{f.name: getattr(status, f.name) for f in _fields.FIELDS},

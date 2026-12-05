@@ -169,6 +169,87 @@ def test_an_unknown_machine_is_refused_by_name(web_client, described):
     assert st == 400 and "no-such-box" in j["error"], j
 
 
+def test_the_page_prepares_with_the_code_on_disk_not_the_servers(
+        web_client, described, monkeypatch):
+    """`web/task-setup.md` § 11.1: the page's Preview and Prep run the entry
+    in a process of their own, so they prepare with the code on disk,
+    whatever the server loaded when it started.  The server's own copy of
+    the entry is broken here, as a server's old modules beside newer files
+    are; the Prep still answers, and its ledger records the prep.
+    THE SILENT FAILURE (the user, 2026-12-05): a server started before a
+    code change prepared with its old modules beside the new files -- a
+    vibration prep answered "No module named 'siesta_epsimg_reader'"."""
+    from molbuilder.jobset import prep as P
+
+    def stale(*a, **kw):
+        raise ImportError("No module named 'siesta_epsimg_reader'")
+
+    from molbuilder.jobset import ledger
+    monkeypatch.setattr(P, "prep_task", stale)
+    st, done = _prep(web_client, dest=described, kind="task", group=1,
+                     target=LOCAL_TARGET)
+    assert st == 200, done
+    assert ("prep", "prepared") in [(e["verb"], e["decision"])
+                                    for e in ledger.read(described)], done
+
+
+def test_two_preps_at_once_one_prepares_the_other_is_refused(
+        web_client, described):
+    """`web/task-setup.md` § 11.1: one prep of a calculation at a time --
+    two Preps of one plan sent at once (a second click, a second tab, a
+    click after a lost connection): one prepares, the other is refused,
+    saying a prep is running, and the ledger records one prep and the
+    refusal.  THE FAILURE (the user, 2026-12-05: "make sure lost connection
+    or repeated clicking will not lead to breaking prep"): on 2.98.3 the
+    second collided with the first's save, refused in git's words -- for
+    instance "Unable to create '.../index.lock': File exists"."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from molbuilder.jobset import ledger
+    st, pv = _post(web_client, dest=described, kind="task", group=1,
+                   target=LOCAL_TARGET, plan=True)
+    assert st == 200, pv
+    together = threading.Barrier(2)
+
+    def prep_once(_):
+        client = web_client.application.test_client()
+        together.wait()
+        return _post(client, dest=described, kind="task", group=1,
+                     target=LOCAL_TARGET, plan_id=pv["plan_id"])
+
+    with ThreadPoolExecutor(2) as pool:
+        answers = sorted(pool.map(prep_once, range(2)),
+                         key=lambda a: a[0])
+    (ok_status, ok), (no_status, no) = answers
+    assert ok_status == 200, answers
+    assert no_status == 400 and "a prep or a preview of this calculation " \
+        "is running" in no["error"], answers
+    decided = [(e["verb"], e["decision"]) for e in ledger.read(described)]
+    assert decided.count(("prep", "prepared")) == 1, decided
+    assert decided.count(("prep", "refused")) == 1, decided
+
+
+def test_a_file_the_prep_cannot_read_is_its_readers_400(web_client,
+                                                        described):
+    """`job-contracts.md` § 6.1; `web/task-setup.md` § 11.2: a file the prep
+    cannot read -- the calculation's own warm-file list, a later
+    molbuilder's -- is the edge's 400 in its reader's words, crossing the
+    prep's process as it did inside the server.  A guard: 2.98.3 answers
+    the same."""
+    import re
+    from molbuilder.warmfiles import warm_list
+    own = Path(described) / "warm-files.toml"
+    text, n = re.subn(r'(?m)^schema\s*=\s*"[^"]*"',
+                      'schema = "molbuilder/warm-files@2"',
+                      Path(warm_list("siesta").path).read_text())
+    assert n == 1
+    own.write_text(text)
+    st, j = _post(web_client, dest=described, kind="task", group=1,
+                  target=LOCAL_TARGET, plan=True)
+    assert st == 400, j
+    assert "written by a later molbuilder than this one" in j["error"], j
+
+
 def test_kind_must_be_task_or_bench(web_client, described):
     st, j = _post(web_client, dest=described, kind="launch",
                   stage="coarse", target=LOCAL_TARGET, plan=True)
@@ -197,60 +278,6 @@ def _twin(calc, name):
     twin = Path(calc).parent / name
     shutil.copytree(calc, twin)
     return twin
-
-
-def test_two_preps_at_once_leave_the_servers_stderr_as_they_found_it(
-        described):
-    """The server preps on several threads at once, and a prep shows a
-    sweep's repeated deck warnings once (O5).  It did that by swapping the
-    process's `sys.stderr` for a filter, so two preps whose rendering
-    overlapped -- the first finishing first -- left the first's filter as
-    the server's stderr, swallowing every repeated line after (W55 D8).
-    The filter is scoped to its own prep now (`validation.REPORT_STREAM`).
-
-    API-LEVEL ON PURPOSE: two threads inside one step at once is the
-    server's doing, which no road verb makes; the step is held so the
-    overlap is certain.
-
-    MUTATION THIS MUST FAIL AGAINST: the filter installed as `sys.stderr`."""
-    import sys
-    import threading
-    from molbuilder.jobset import prep as P
-    first = Path(described)
-    second = _twin(first, "calc-second")
-    inside = {n: threading.Event() for n in ("first", "second")}
-    go = {n: threading.Event() for n in ("first", "second")}
-    job_for, failed = P._job_for, []
-
-    def held(*a, **kw):
-        me = threading.current_thread().name
-        inside[me].set()
-        go[me].wait(60)
-        return job_for(*a, **kw)
-
-    def prep(calc):
-        try:
-            from molbuilder.calculation import open as open_calculation
-            P.prep_task(open_calculation(calc), "task", groups=[1],
-                        target=LOCAL_TARGET)
-        except Exception as exc:          # said below, with the rest
-            failed.append(exc)
-
-    before = sys.stderr
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(P, "_job_for", held)
-        threads = {n: threading.Thread(target=prep, args=(c,), name=n)
-                   for n, c in (("first", first), ("second", second))}
-        threads["first"].start()
-        assert inside["first"].wait(60)
-        threads["second"].start()
-        assert inside["second"].wait(60)
-        for n in ("first", "second"):
-            go[n].set()
-            threads[n].join(120)
-    assert not failed, failed
-    assert sys.stderr is before, (
-        "a prep left its once-per-line filter as the process's stderr")
 
 
 def _ledger_decisions(calc):

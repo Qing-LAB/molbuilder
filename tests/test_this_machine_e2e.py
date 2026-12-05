@@ -409,18 +409,46 @@ def test_a_name_the_page_forbids_is_refused(page, flask_server):
         f"it on the compute node.")
 
 
-def test_the_reports_line_says_what_the_server_said(page, flask_server):
-    """`this-machine.md` § 4.1, `ui-contract.md` § 12.1: with no reports to
-    list, the reports line is the server's own sentence -- here, with no one
-    signed in, that there is no user to read reports for and how to name
-    one.  The silent failure (F12's review, TM-D2): the line wrote the
-    server's note and at once wrote *Nothing received yet.* over it."""
-    from molbuilder.web.app import create_app
-    note = create_app(config={}).test_client().get(
-        "/api/notify/reports").get_json()["note"]
-    assert note, "the server answered no note to say"
+def test_the_reports_line_says_nothing_received(page, flask_server):
+    """`this-machine.md` § 4.1, `ui-contract.md` § 12.1: with no report
+    received, the reports line says so -- the server narrows nothing, so
+    there is no other reason for an empty list."""
     errors = _open(page, flask_server)
     page.wait_for_function(
-        "(want) => (document.getElementById('tm-reports-state') || {})"
-        "  .textContent === want", arg=note, timeout=5000)
+        "() => (document.getElementById('tm-reports-state') || {})"
+        "  .textContent === 'Nothing received yet.'", timeout=5000)
+    assert not errors, errors
+
+
+def test_each_card_names_its_sender_and_the_filter_finds_a_name(
+        page, flask_server):
+    """`this-machine.md` § 4.1: every report the server keeps is listed,
+    each card's line starting with the name its key was issued to, and the
+    filter matches a name (the user, 2026-12-05: "Show the name").  The
+    silent failure: reports kept under a key's name and a tab that never
+    shows them, or shows them with no way to tell whose they are."""
+    import json
+    import time
+
+    from molbuilder.web.blueprints import notify as N
+    N._loggers.clear()            # rotating handlers are cached per user
+    now = time.time()
+    for n, user in enumerate(("alice", "bob@asu.edu")):
+        N._logger_for(user).info(json.dumps({
+            "run": f"run_{n}", "job": "62238108", "host": "scc010",
+            "sent_at": now - 10 + n, "event": "start", "text": "running",
+            "state": "running", "v": N.SCHEMA, "user": user,
+            "received_at": now}))
+    errors = _open(page, flask_server)
+    page.wait_for_function(
+        "() => document.querySelectorAll('#tm-reports .tm-report').length"
+        " === 2", timeout=10000)
+    metas = page.eval_on_selector_all(
+        "#tm-reports .tm-report-meta", "ns => ns.map(n => n.textContent)")
+    assert [m.split(" \u00b7 ")[0] for m in metas] == [
+        "bob@asu.edu", "alice"], metas
+    page.fill("#tm-reports-filter", "bob")
+    page.wait_for_function(
+        "() => document.getElementById('tm-reports-state').textContent"
+        " === '1 of 2 shown.'", timeout=5000)
     assert not errors, errors

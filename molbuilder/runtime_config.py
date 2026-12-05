@@ -192,8 +192,8 @@ def _load_raw(path: Path) -> Dict[str, Any]:
 # raise :class:`RuntimeConfigError` for any malformed entry; that
 # error bubbles up through ``_normalise`` to the CLI / web layer.
 #
-# Adding a new backend = a row in ``_PROVIDER_KINDS`` (its validator and
-# the keys its entry holds) + a registration handler in
+# Adding a new backend = a row in ``_PROVIDER_KINDS`` (its validator, the
+# keys its entry holds and its module) + that module in
 # ``molbuilder/web/auth_providers/``.  The schema layer here knows
 # nothing about HTTP, authlib, or python-cas -- only the contract of
 # the JSON payload.
@@ -422,27 +422,37 @@ _PROVIDER_COMMON_KEYS = ("id", "label", "kind", "allowed_users")
 #: `config_dir.client_secret(kind)`.
 _OAUTH_KEYS = ("client_id",)
 
-#: Every kind molbuilder signs in with: its validator, and the keys its entry
-#: holds beyond the common four (`ops/deployment.md` § 3).  ONE row per kind,
+#: Every kind molbuilder signs in with: its validator, the keys its entry
+#: holds beyond the common four (`ops/deployment.md` § 3), and the module of
+#: `web/auth_providers` that signs a person in with it.  ONE row per kind,
 #: so a kind cannot be validated without its keys being listed -- a key not
 #: listed is refused (`configuration.md` § 4), which is what stops a typo in
-#: `hosted_domain` from dropping that restriction in silence.
-_PROVIDER_KINDS: Dict[str, Tuple[Any, Tuple[str, ...]]] = {
-    "google":    (_validate_google,    _OAUTH_KEYS + ("hosted_domain",)),
-    "github":    (_validate_github,    _OAUTH_KEYS + ("allowed_organizations",)),
-    "microsoft": (_validate_microsoft, _OAUTH_KEYS + ("tenant_id",)),
-    "orcid":     (_validate_orcid,     _OAUTH_KEYS),
+#: `hosted_domain` from dropping that restriction in silence -- nor reach a
+#: sign-in no backend serves.
+_PROVIDER_KINDS: Dict[str, Tuple[Any, Tuple[str, ...], str]] = {
+    "google":    (_validate_google,    _OAUTH_KEYS + ("hosted_domain",),
+                  "oauth"),
+    "github":    (_validate_github,    _OAUTH_KEYS + ("allowed_organizations",),
+                  "oauth"),
+    "microsoft": (_validate_microsoft, _OAUTH_KEYS + ("tenant_id",), "oauth"),
+    "orcid":     (_validate_orcid,     _OAUTH_KEYS, "oauth"),
     "cas":       (_validate_cas,       ("login_url", "version", "service_url",
                                         "ca_certs", "email_attribute",
-                                        "email_domain")),
+                                        "email_domain"), "cas"),
 }
+
+
+def provider_backend(kind: str) -> str:
+    """The `web/auth_providers` module that signs a person in with
+    ``kind`` -- its row's."""
+    return _PROVIDER_KINDS[kind][2]
 
 
 #: The kinds that sign in with an OAuth client, and so keep a client secret
 #: at `config_dir.client_secret(kind)` -- read off the table above, never
 #: listed again.
-OAUTH_KINDS = tuple(kind for kind, (_validate, keys) in _PROVIDER_KINDS.items()
-                    if "client_id" in keys)
+OAUTH_KINDS = tuple(kind for kind, row in _PROVIDER_KINDS.items()
+                    if row[2] == "oauth")
 
 
 def _validate_provider(entry: Any, idx: int) -> Dict[str, Any]:
@@ -480,7 +490,7 @@ def _validate_provider(entry: Any, idx: int) -> Dict[str, Any]:
     # --- kind-specific dispatch, then every other key refused -------- #
     # The kind's validator runs first, so a retired key it names gets its
     # own sentence rather than the generic list.
-    validate, keys = _PROVIDER_KINDS[kind]
+    validate, keys, _backend = _PROVIDER_KINDS[kind]
     out = validate(out, idx)
     _refuse_unknown(out, _PROVIDER_COMMON_KEYS + keys,
                     f"auth.providers[{idx}]",
@@ -864,18 +874,34 @@ def _read_paths(raw: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
     return section
 
 
-#: Every key ``rate_limit`` holds, and its type (`configuration.md` § 4;
-#: the defaults are `web/rate_limit.DEFAULTS`).  ``bool`` keys are JSON
-#: booleans; ``secs`` and ``count`` whole numbers, ``secs`` above 0 and a
-#: ``count`` of 0 switching its signal off (`ops/deployment.md` § 4);
-#: ``allowlist`` addresses or networks.
-_RATE_LIMIT_KEYS = {
-    "enabled": "bool", "trust_proxy": "bool",
-    "window_404_s": "secs", "window_total_s": "secs", "cooldown_s": "secs",
-    "threshold_404": "count", "threshold_total": "count",
-    "max_tracked_ips": "positive",
-    "allowlist": "nets",
+#: EVERY KEY ``rate_limit`` HOLDS -- one row each: its type and its default
+#: (`configuration.md` § 4).  ``bool`` keys are JSON booleans; ``secs`` and
+#: ``count`` whole numbers, ``secs`` above 0 and a ``count`` of 0 switching
+#: its signal off (`ops/deployment.md` § 4); ``allowlist`` addresses or
+#: networks.  ``threshold_total`` is off by default: a 1 Hz poll of the
+#: system-load monitor would trip a 60-a-minute ceiling, and the 404 storm
+#: already catches the scanner (an operator who wants it sets 600 or more);
+#: ``127.0.0.1`` and ``::1`` are allowed by default -- the bind guard refuses
+#: non-loopback HTTP without TLS, so a local request is local.
+_RATE_LIMIT_ROWS = {
+    "enabled":         ("bool", True),
+    "trust_proxy":     ("bool", False),
+    "window_404_s":    ("secs", 30),
+    "window_total_s":  ("secs", 60),
+    "cooldown_s":      ("secs", 3600),
+    "threshold_404":   ("count", 20),
+    "threshold_total": ("count", 0),
+    "max_tracked_ips": ("positive", 10_000),
+    "allowlist":       ("nets", ("127.0.0.1", "::1")),
 }
+_RATE_LIMIT_KEYS = {k: kind for k, (kind, _) in _RATE_LIMIT_ROWS.items()}
+
+
+def rate_limit_defaults() -> Dict[str, Any]:
+    """``rate_limit``'s defaults, from its rows -- what the limiter takes
+    for a key ``molbuilder.json`` leaves out."""
+    return {k: (list(d) if isinstance(d, tuple) else d)
+            for k, (_, d) in _RATE_LIMIT_ROWS.items()}
 
 
 def _read_rate_limit(raw: Mapping[str, Any]):
@@ -1107,14 +1133,23 @@ def get_admin_emails(cfg: Mapping[str, Any]) -> frozenset:
     two lists to keep in step for one question, and on a single-operator
     server it is the same address written twice.
 
-    Emails are lowercased and blanks dropped, matching how the auth layer
-    stores ``session["user"]["email"]``, so membership is case-stable -- the
-    one place that is done.  ``cfg`` has met :func:`_normalise`, whose
+    Each address is held by its key (:func:`email_key`), as the session
+    holds the signed-in address, and blanks dropped, so membership is
+    case-stable.  ``cfg`` has met :func:`_normalise`, whose
     :func:`_read_admin` holds the section's shape, so it is not checked again
     (W54 C21).
     """
     emails = (cfg.get("admin") or {}).get("emails") or ()
-    return frozenset(e.strip().lower() for e in emails if e.strip())
+    return frozenset(email_key(e) for e in emails if email_key(e))
+
+
+def email_key(email) -> str:
+    """AN ADDRESS AS EVERY COMPARISON HOLDS IT: stripped and casefolded
+    (`str.casefold`, the full Unicode folding -- ``Straße`` and ``STRASSE``
+    meet), so a provider's answer, the allow-list, the session's record and
+    the admin list compare one key (`access-control.md`, *Words used in
+    this document*)."""
+    return (email or "").strip().casefold()
 
 
 def get_rate_limit(cfg: Mapping[str, Any]) -> Dict[str, Any]:

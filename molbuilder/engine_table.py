@@ -53,7 +53,8 @@ COMPUTES_IN = ("cell", "free space")
 #: The keys an engine's table states, each required ...
 _KEYS = ("words", "identity_field", "config", "validator",
          "same_calculation", "seam", "computes_in", "one_process",
-         "benchmark", "presets", "environment", "scf_columns")
+         "benchmark", "presets", "environment", "scf_columns",
+         "form_prefix")
 #: ... and those it states where it has one.
 _OPTIONAL = ("method", "gpu_environment", "programs", "longest_label",
              "keyword_reader")
@@ -124,6 +125,10 @@ class Engine:
     #: holding a run's SCF cycles is written with (`model/datafiles.md`
     #: § 9.0.6).
     scf_columns: str = ""
+    #: THE ID PREFIX OF ITS FORM -- SIESTA's ``p`` -- so the ids of one
+    #: page's forms never collide (`web/form-schema.md` § 1.1, `id`); every engine
+    #: the table holds has a form.
+    form_prefix: str = ""
 
     @property
     def program(self) -> Optional[str]:
@@ -222,7 +227,8 @@ def _engine(name: str, body: object) -> Engine:
                   method=body.get("method"),
                   longest_label=longest,
                   keyword_reader=body.get("keyword_reader"),
-                  scf_columns=str(body["scf_columns"]))
+                  scf_columns=str(body["scf_columns"]),
+                  form_prefix=str(body["form_prefix"]))
 
 
 @lru_cache(maxsize=1)

@@ -899,13 +899,15 @@ def test_api_build_schema_rejects_unknown_engine(web_client):
     assert "cp2k" in body["error"].lower()
 
 
-@pytest.mark.parametrize("engine,prefix", [("siesta", "p"), ("pyscf", "py")])
-def test_the_form_reads_in_the_categories_shared_by_both_engines(engine, prefix):
+@pytest.mark.parametrize("engine_name", ["siesta", "pyscf"])
+def test_the_form_reads_in_the_categories_shared_by_both_engines(engine_name):
     """The sections of a form are the shared categories, in their reading
     order, so both engines show the same headings (`engines/template.md`
     § 6.2) -- whatever they hold."""
+    from molbuilder.engine_table import engine
     from molbuilder.web.blueprints._shared import catalogue_to_form_schema
-    sch = catalogue_to_form_schema(engine, prefix, "optimization")
+    sch = catalogue_to_form_schema(
+        engine_name, engine(engine_name).form_prefix, "optimization")
     assert [s["name"] for s in sch["sections"]] == [
         "system", "method", "accuracy", "convergence", "procedure"]
 
@@ -952,8 +954,10 @@ def test_engine_key_marks_molbuilder_only_fields_with_paren_prefix():
     # statement "this never becomes an engine keyword" (template.md § 6),
     # so ask the catalogue and the list cannot go stale.
     items = {i.name: i for i in T.read_template(T.load_catalogue()).items}
-    for engine, prefix in (("siesta", "p"), ("pyscf", "py")):
-        sch = catalogue_to_form_schema(engine, prefix, "optimization")
+    from molbuilder.engine_table import engine, engines
+    for name in engines():
+        sch = catalogue_to_form_schema(name, engine(name).form_prefix,
+                                       "optimization")
         checked = 0
         for f in _flatten_schema_fields(sch):
             item = items.get(f["name"])
@@ -961,13 +965,13 @@ def test_engine_key_marks_molbuilder_only_fields_with_paren_prefix():
                 continue
             checked += 1
             assert f["engine_key"].startswith("(molbuilder"), (
-                f"{engine}:{f['name']}: kind={item.kind!r} never reaches the "
+                f"{name}:{f['name']}: kind={item.kind!r} never reaches the "
                 f"deck, but engine_key={f['engine_key']!r} does not start "
                 f"with ``(molbuilder`` -- the UI cannot dim a badge that "
                 f"looks like a real keyword, and a user will search the "
                 f"manual for a word molbuilder invented")
         assert checked >= 3, (
-            f"{engine}: only {checked} molbuilder-only field(s) on the form -- "
+            f"{name}: only {checked} molbuilder-only field(s) on the form -- "
             f"too few for this to be proving anything")
 
 

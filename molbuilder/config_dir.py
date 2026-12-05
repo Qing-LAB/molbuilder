@@ -104,6 +104,13 @@ def config_dir() -> Path:
     return (Path(xdg) if xdg else Path.home() / ".config") / DIRNAME
 
 
+#: THE RULE ABOVE AS A SHELL SAYS IT -- what a recipe printed for another
+#: machine runs there (``molbuilder notify-token``), written beside the rule
+#: so the two cannot part.
+CONFIG_DIR_SHELL = (f"${{{CONFIG_DIR_ENV}:-${{XDG_CONFIG_HOME:-$HOME/.config}}"
+                    f"/{DIRNAME}}}")
+
+
 def state_dir() -> Path:
     """Where operational state lives -- logs and reports.
 
@@ -305,6 +312,25 @@ def jobs_dir() -> Path:
     the background outlives a logout, and so must the address that finds it.
     """
     return state_dir() / "jobs"
+
+
+def locks_dir() -> Path:
+    """The locks that keep one prep of a calculation at a time
+    (`web/task-setup.md` § 11.2).  In the STATE root, not the runtime one:
+    the runtime directory is removed at the account's last logout while a
+    detached server keeps serving, and a lock there would refuse every
+    prep from then on."""
+    return state_dir() / "locks"
+
+
+def prep_lock(calculation) -> Path:
+    """The lock file of one calculation's prep -- ``prep-<hash>.lock`` in
+    :func:`locks_dir`, the hash of the calculation's resolved path, so the
+    page's prep and the terminal's name one file."""
+    import hashlib
+    key = hashlib.sha256(
+        str(Path(calculation).resolve()).encode("utf-8")).hexdigest()[:16]
+    return locks_dir() / f"prep-{key}.lock"
 
 
 #: THE PROCESSES MOLBUILDER KEEPS FILES FOR BY PORT, each the family its

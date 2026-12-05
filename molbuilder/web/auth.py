@@ -134,6 +134,15 @@ def init_auth(app, auth_cfg: Mapping) -> None:
 
 _PROVIDERS_EXT_KEY = "molbuilder_auth_providers"
 
+#: WHERE AN OAUTH PROVIDER SENDS A PERSON BACK -- the route below, and the
+#: redirect URI the command line tells an operator to register, one path.
+OAUTH_CALLBACK = "/oauth-callback/{provider_id}"
+
+
+def oauth_callback_path(provider_id: str) -> str:
+    """The callback path for one provider (:data:`OAUTH_CALLBACK`)."""
+    return OAUTH_CALLBACK.format(provider_id=provider_id)
+
 
 def _store_providers(app, providers: List[dict]) -> None:
     """Stash the validated providers list on the app.
@@ -257,7 +266,7 @@ def _register_login_routes(app) -> None:
 def _register_callback_routes(app) -> None:
     from flask import current_app
 
-    @app.route("/oauth-callback/<provider_id>",
+    @app.route(OAUTH_CALLBACK.replace("{provider_id}", "<provider_id>"),
                 endpoint="auth_oauth_callback")
     def auth_oauth_callback(provider_id):
         from . import auth_providers
@@ -421,8 +430,9 @@ def authenticate(provider_id: str, email: str, profile: Mapping):
     from flask import current_app, redirect, session
 
     entry = _provider_or_404(current_app, provider_id)
-    allowed = {u.casefold() for u in entry.get("allowed_users") or []}
-    email_cf = (email or "").casefold()
+    from molbuilder.runtime_config import email_key
+    allowed = {email_key(u) for u in entry.get("allowed_users") or []}
+    email_cf = email_key(email)
     if email_cf not in allowed:
         return (
             f"Sign-in declined: identity {email!r} is not in the "

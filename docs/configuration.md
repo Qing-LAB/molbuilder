@@ -195,11 +195,13 @@ root:
 
 | ours | variable | default |
 |---|---|---|
-| `logs/`, `reports/`, `jobs/`, `jupyter-lab/` | `XDG_STATE_HOME` | `~/.local/state/molbuilder/` |
+| `logs/`, `reports/`, `jobs/`, `locks/`, `jupyter-lab/` | `XDG_STATE_HOME` | `~/.local/state/molbuilder/` |
 | `run/` — pidfiles, the notebook's runtime file | `XDG_RUNTIME_DIR` | `<state>/run` when unset |
 
 The XDG spec names logs first for `XDG_STATE_HOME`; `XDG_RUNTIME_DIR` is cleared
-when the session ends, which suits a pidfile. When it is unset (cron, a detached
+when the session ends, which suits a pidfile and nothing a detached server
+still needs after a logout — so a prep's lock lives in the state directory
+(`locks/`, [`web/task-setup.md`](?doc=web/task-setup.md) § 11.2). When it is unset (cron, a detached
 ssh, some containers) the fallback is the state directory, not a temp dir: a
 supervisor whose pidfile vanished would leave a running server nothing can find.
 
@@ -477,8 +479,10 @@ $XDG_STATE_HOME/molbuilder, else ~/.local/state/molbuilder
 │   ├── workspaces/<port>/      which documents were open — per server, emptied at each start
 │   └── jupyter_server_config.py  copied from data/
 ├── reports/               per-run measurements — kept              config_dir.reports_dir()
-└── jobs/                  the jobs launched from here, an address each  0700  config_dir.jobs_dir()
-    └── <address>.json          written at the launch, dropped once its end is said   joblist.write()
+├── jobs/                  the jobs launched from here, an address each  0700  config_dir.jobs_dir()
+│   └── <address>.json          written at the launch, dropped once its end is said   joblist.write()
+└── locks/                 one prep of a calculation at a time  0700   config_dir.locks_dir()
+    └── prep-<hash>.lock        a prep's lock, held while it writes; empty   config_dir.prep_lock()
 
 $XDG_RUNTIME_DIR/molbuilder, else <state dir>/run
 │                                      0700   config_dir.runtime_dir()

@@ -487,10 +487,9 @@ def _each_warning_once():
     repeat it (user, 2026-08-28, O5).  The gate still FIRES per deck -- every
     deck is validated and its own report carries its findings -- but sixteen
     identical thin-vacuum warnings on one terminal is noise wearing a safety
-    vest.  Scoped to THIS prep (not a module global) so a long-lived server
-    process cannot quietly swallow a later prep's warnings -- and to this
-    THREAD: the gate's report reads its stream from
-    `validation.REPORT_STREAM`, a context variable."""
+    vest.  Scoped to THIS prep, not a module global: the gate's report
+    reads its stream from `validation.REPORT_STREAM`, a context variable set
+    for the prep's length."""
     from ..validation import REPORT_STREAM
     once = _OncePerLine(sys.stderr)
     scope = REPORT_STREAM.set(once)
@@ -2555,19 +2554,59 @@ def prep_task(calc, kind: str, *, groups: Sequence[int] = (),
     with its answer, written down after the save (§ 5.0, checkpoint 7).
     ``one_job`` -- `--one-job` -- writes too the one header of the groups as
     one job, each launched in turn (§ 6.0, *A sequence of groups*)."""
-    if kind == "bench":
-        return [prep_bench(calc, stage, target=target,
-                           allocation=allocation,
-                           env=env, emit_sbatch=emit_sbatch,
-                           on_found=on_found, preview=preview,
-                           plan_id=plan_id)]
-    with _each_warning_once():
-        return _prep_groups(calc, list(groups), target=target,
-                            allocation=allocation,
-                            env=env, emit_sbatch=emit_sbatch,
-                            on_found=on_found,
-                            preview=preview, plan_id=plan_id, asked=asked,
-                            one_job=one_job)
+    with _one_prep_at_a_time(calc, preview=preview, kind=kind,
+                             groups=groups, stage=stage):
+        if kind == "bench":
+            return [prep_bench(calc, stage, target=target,
+                               allocation=allocation,
+                               env=env, emit_sbatch=emit_sbatch,
+                               on_found=on_found, preview=preview,
+                               plan_id=plan_id)]
+        with _each_warning_once():
+            return _prep_groups(calc, list(groups), target=target,
+                                allocation=allocation,
+                                env=env, emit_sbatch=emit_sbatch,
+                                on_found=on_found,
+                                preview=preview, plan_id=plan_id,
+                                asked=asked, one_job=one_job)
+
+
+@contextlib.contextmanager
+def _one_prep_at_a_time(calc, *, preview: bool, kind: str, groups, stage):
+    """ONE PREP OF A CALCULATION AT A TIME, the page's and the terminal's
+    alike (`web/task-setup.md` § 11.2; `job-system.md` § 5.0, R-P24): two
+    preps of one folder collide (the user, 2026-12-05: "make sure lost
+    connection or repeated clicking will not lead to breaking prep").  An
+    operating-system lock on the calculation's lock file
+    (`config_dir.prep_lock`), released when the process ends however it
+    ends -- a prep killed mid-way never leaves it held.  A prep holds it
+    alone; previews share it, so a preview while a prep writes is refused
+    too rather than reading a folder half written.  A prep's refusal is
+    written down, as every refusal; a preview's records nothing."""
+    import fcntl
+    from ..config_dir import ensure_private_dir, locks_dir, prep_lock
+    from .ledger import record as ledger
+    base = calc.base
+    ensure_private_dir(locks_dir())
+    with open(prep_lock(base), "a") as held:
+        try:
+            fcntl.flock(held, (fcntl.LOCK_SH if preview else fcntl.LOCK_EX)
+                        | fcntl.LOCK_NB)
+        except BlockingIOError:
+            running = ("a prep" if preview else "a prep or a preview")
+            words = (f"{Path(base).resolve().name}: {running} of this "
+                     f"calculation is running -- wait for it to finish, "
+                     f"then try again.")
+            if not preview and calcdirs.described(base):
+                ledger(base, "prep", "refused", kind=kind,
+                       **({"stage": stage} if kind == "bench"
+                          else {"groups": list(groups)}),
+                       reason=words)
+            raise PrepError(words) from None
+        try:
+            yield
+        finally:
+            fcntl.flock(held, fcntl.LOCK_UN)
 
 
 class Walk(NamedTuple):

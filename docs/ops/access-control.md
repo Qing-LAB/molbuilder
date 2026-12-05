@@ -23,7 +23,8 @@ setup guide: how to *turn on* SSO or *tune* the limiter is
 > **Words used in this document.**
 >
 > - **A session** — the signed cookie a browser gets after signing in. It holds
->   one thing that matters here: `user.email`, lowercased.
+>   one thing that matters here: `user.email`, as its email key — trimmed and
+>   casefolded (`runtime_config.email_key`).
 > - **The auth gate** — the check that runs before every request and answers
 >   *do I know who this is*.
 > - **The limiter** — the per-IP check that answers *does this traffic look like

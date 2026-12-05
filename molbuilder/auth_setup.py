@@ -215,7 +215,8 @@ def build_google_entry(client_id: str,
                         label: str = "Google",
                         hosted_domain: Optional[List[str]] = None,
                         ) -> Dict[str, Any]:
-    """Return a validated Google OAuth provider entry.
+    """Return a Google OAuth provider entry, judged by the schema when it
+    is written.
 
     It names no secret: the wizard writes the client secret to its fixed
     home, ``config_dir.client_secret("google")``, where the server reads it.
@@ -229,21 +230,12 @@ def build_google_entry(client_id: str,
     accounts in the given domains (e.g. ``["asu.edu"]``).  Empty list
     (the default) means "any Google account in allowed_users".
     """
+    # NO CHECKS OF ITS OWN: the entry is written through the schema's
+    # validator (`runtime_config._validate_provider`, by `write_config_scope`),
+    # whose sentence is the refusal -- a blank client id refused there, an
+    # empty allowed list degenerate but valid.
     client_id = (client_id or "").strip()
-    if not client_id:
-        raise ValueError(
-            "build_google_entry: 'client_id' is required + non-empty."
-        )
-    if not allowed_users:
-        raise ValueError(
-            "build_google_entry: 'allowed_users' must contain at least "
-            "one email.  An empty list = nobody can sign in."
-        )
-    cleaned_users = [u.strip() for u in allowed_users if u.strip()]
-    if not cleaned_users:
-        raise ValueError(
-            "build_google_entry: 'allowed_users' had only whitespace."
-        )
+    cleaned_users = [u.strip() for u in (allowed_users or []) if u.strip()]
     return {
         "id":                  provider_id,
         "kind":                "google",

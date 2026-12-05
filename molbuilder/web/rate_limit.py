@@ -99,44 +99,6 @@ from .blueprints._shared import err
 logger = logging.getLogger(__name__)
 
 
-# Default tunables — overridable per-deployment via cfg["rate_limit"].
-#
-# DESIGN NOTE:
-#
-#   ``threshold_total`` is DISABLED by default (set to 0).  A
-#   60/60s ceiling trips on a legitimate 1 Hz poll from the
-#   system-load monitor within a minute.  Successful 200s should not count toward an
-#   abuse signal; the 404-storm signal already catches the
-#   canonical scanner pattern (rapid path enumeration generates
-#   4xx, not 2xx).
-#
-#   Operators who want total-burst back on for a paranoid
-#   deployment set ``threshold_total`` to a non-zero value in
-#   ``molbuilder.json``.  Recommended floor: 600 (= 10/s
-#   sustained for a minute), well above any legitimate poll
-#   cadence.
-#
-#   ``127.0.0.1`` / ``::1`` are baked into the default
-#   allowlist.  When the bind guard refuses non-loopback HTTP
-#   without TLS (cli.py::_enforce_tls_for_remote_bind),
-#   localhost requests really are local — never the scanner.
-#
-DEFAULTS: Dict[str, Any] = {
-    "enabled":         True,
-    "window_404_s":    30,
-    "threshold_404":   20,
-    "window_total_s":  60,
-    "threshold_total": 0,          # 0 = disabled; see DESIGN NOTE
-    "cooldown_s":      3600,
-    "trust_proxy":     False,
-    "allowlist":       ["127.0.0.1", "::1"],
-    "max_tracked_ips": 10_000,
-    # NO `admin_emails` HERE.  Who may read and clear the block list is not a
-    # rate-limiting setting -- it is the same question "who may restart the
-    # server" asks, and one list answers both: the top-level `admin` section
-    # (web/admin.py).
-}
-
 
 # Scanner-signature patterns.  Match → immediate block.  Each
 # pattern has been verified against the attacker log to fire on the
@@ -186,7 +148,8 @@ class RateLimiter:
         # read (`runtime_config._read_rate_limit`) -- nothing is coerced
         # here, because `bool("false")` is True: an unset key takes its
         # default.
-        c = {**DEFAULTS, **cfg}
+        from molbuilder.runtime_config import rate_limit_defaults
+        c = {**rate_limit_defaults(), **cfg}
         self.enabled         = c["enabled"]
         self.window_404_s    = c["window_404_s"]
         self.threshold_404   = c["threshold_404"]
@@ -271,7 +234,7 @@ class RateLimiter:
             # Record the request.  When ``threshold_total`` is 0
             # the total-burst signal is disabled — skip the buffer
             # bookkeeping entirely.  This is the documented default
-            # (see DEFAULTS docstring): successful 200s from a
+            # (`runtime_config._RATE_LIMIT_ROWS`): successful 200s from a
             # legitimate poller should not accumulate toward an
             # abuse counter.
             if self.threshold_total > 0:

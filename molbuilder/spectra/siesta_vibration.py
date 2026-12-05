@@ -93,8 +93,8 @@ try:                                        # inside molbuilder
     from ..identity import command_stage
     from ..sidecars.spectra import dump_spectra_json
     from ..wrapper_log import log_of_run, read_wrapper_log, say
-    from .methods import (extract_citation_keys, siesta_methods_text,
-                          with_siesta_raman_route)
+    from .methods import siesta_methods_text, with_siesta_raman_route
+    from ..references import cited_keys
     from .results import (PHASE_COMPLETE, PHASE_NOT_REQUESTED,
                           PHASE_RUNNING, ROUTE_CHARGES, ROUTE_NONE,
                           ROUTE_OPTICAL, OPTICAL_FINISHED, OPTICAL_PENDING,
@@ -154,8 +154,9 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
     from spectra_sidecar import dump_spectra_json
     from wrapper_log import (log_of_run,  # type: ignore[no-redef]
                              read_wrapper_log, say)
-    from methods import (extract_citation_keys,  # type: ignore[no-redef]
-                         siesta_methods_text, with_siesta_raman_route)
+    from methods import (  # type: ignore[no-redef]
+        siesta_methods_text, with_siesta_raman_route)
+    from references import cited_keys  # type: ignore[no-redef]
     from results import (PHASE_COMPLETE,  # type: ignore[no-redef]
                          PHASE_NOT_REQUESTED, PHASE_RUNNING, ROUTE_CHARGES,
                          ROUTE_NONE, ROUTE_OPTICAL, OPTICAL_FINISHED,
@@ -574,7 +575,7 @@ def result_of(run: ForceConstantRun,
     # THE INFRARED IS THE CHARGES', derived on request from them -- done
     # once they are stored (`engines/vibration.md` § 5.11, part 8).
     return replace(res, methods_text=methods,
-                   bibliography_keys=extract_citation_keys(methods),
+                   bibliography_keys=cited_keys(methods),
                    partial_charges=charges,
                    phase_ir=(PHASE_COMPLETE if charges
                              else PHASE_NOT_REQUESTED),
@@ -614,7 +615,7 @@ def _with_raman_phase(res, run, optical, phase: str):
                            and optical["step"]["rule"]
                            == RAMAN_STEP_FORCE_CONSTANT else None),
         methods_text=methods,
-        bibliography_keys=extract_citation_keys(methods))
+        bibliography_keys=cited_keys(methods))
 
 
 def _finished(deck, output):
@@ -1474,6 +1475,7 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.parse.engines.siesta_reader",
                 "molbuilder.parse.fdf",
                 "molbuilder.parse.types",
+                "molbuilder.references",
                 "molbuilder.paths",
                 "molbuilder.persist",
                 "molbuilder.runfiles",

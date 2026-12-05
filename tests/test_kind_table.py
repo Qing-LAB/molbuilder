@@ -519,7 +519,7 @@ def test_an_engine_record_that_does_not_hold_together_is_refused(
            else lines + '\nvalidator = "m:v"')
         + ("" if "benchmark" in lines else "\nbenchmark = false")
         + '\npresets = "m:P"\nenvironment = "pyscf"\n'
-        'scf_columns = "m:S"\n')
+        'scf_columns = "m:S"\nform_prefix = "o"\n')
     table = tmp_path / "engine_table.toml"
     table.write_text(text)
     monkeypatch.setattr(engine_table, "TABLE_FILE", table)

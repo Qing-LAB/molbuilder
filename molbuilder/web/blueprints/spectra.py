@@ -484,12 +484,14 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
             payload["raman_said"] = str(exc)
         else:
             if payload.get("methods_text"):
-                # THE KEYS ARE THE PARAGRAPH'S, its new citation with them.
-                from molbuilder.spectra.methods import extract_citation_keys
                 payload["methods_text"] = with_raman_view(
                     payload["methods_text"], payload["raman"])
-                payload["bibliography_keys"] = extract_citation_keys(
-                    payload["methods_text"])
+    # THE KEYS ARE THE PARAGRAPH'S, read ONCE after its last rewrite (the
+    # route, the infrared view, the Raman view): a citation any of them adds
+    # is in its bibliography (`references.cited_keys`).
+    if payload.get("methods_text"):
+        from molbuilder.references import cited_keys
+        payload["bibliography_keys"] = cited_keys(payload["methods_text"])
     # EACH MODE'S MARKS AND CLASS AS SHOWN (`web/spectra.md` § 2.1, § 3): a
     # view's mark where a view is shown -- the infrared view's for every
     # mode, the Raman view's for the modes it was computed on, ``None`` for

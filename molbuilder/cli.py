@@ -39,10 +39,12 @@ from .cli_edge import GroupSayingFileRefusals
 from .envs._cli import envs_group
 from .identity import MODULE, PROG, as_typed
 from .runtime_config import RuntimeConfigError, get_tls, read_config
-from .serve_daemon import SHEPHERD_VERB
+from .serve_daemon import (SHEPHERD_VERB, is_loopback as _is_loopback,
+                           url_host as _url_host)
 from .atom_permutation import MAP_KEY
 from .engine_table import engines as _engines
 from .kind_table import kinds as _kinds
+from .modify import AXES as _AXES, ORIENT_CENTERS as _ORIENT_CENTERS
 from .vibration import DEFAULT_NODES, OFFERED_NODES
 from .runfiles import (CALCDIR_FILE, GITIGNORE_FILE, ROLE_RUNTIME_INFO,
                        SIESTA_XV, TASK_FILE, WARM_FILES_FILE)
@@ -103,24 +105,33 @@ def _trajectory_parser_for(resolved):
     swallowed by that `except`, and every verb prints the same
     "Error: ... / exit 2".
     """
-    from pathlib import Path as _P
     from .parse import detect as _detect
-    from .parse.types import answers_a_trajectory
+    _refuse_a_directory(resolved)
+    parser_cls = _detect(resolved)
+    _refuse_what_is_not_a_trajectory(resolved, parser_cls)
+    return parser_cls
+
+
+def _refuse_a_directory(resolved) -> None:
+    """A directory is refused, exiting: these verbs read one run artifact."""
+    from pathlib import Path as _P
     if _P(resolved).is_dir():
         click.echo(f"Error: {resolved} is a directory.  These verbs read one "
                    f"run artifact; name the file inside it (the Results tab "
                    f"resolves a directory for you, through the run door, "
                    f"`runs.openable`).", err=True)
         sys.exit(2)
-    parser_cls = _detect(resolved)
-    if not answers_a_trajectory(parser_cls):
-        kind = getattr(getattr(parser_cls, "output", None), "__name__",
-                       "an unknown result")
-        click.echo(f"Error: {resolved} is read by the {parser_cls.name!r} "
-                   f"parser, which answers a {kind} -- not a trajectory.  "
-                   f"These verbs read a run's frames.", err=True)
+
+
+def _refuse_what_is_not_a_trajectory(resolved, parser_cls) -> None:
+    """A file whose parser answers no trajectory is refused, exiting, in the
+    one sentence (`parse.types.trajectory_refusal`)."""
+    from .parse.types import trajectory_refusal
+    said = trajectory_refusal(parser_cls, str(resolved))
+    if said is not None:
+        click.echo(f"Error: {said}  These verbs read a run's frames.",
+                   err=True)
         sys.exit(2)
-    return parser_cls
 
 
 # --------------------------------------------------------------------- #
@@ -889,7 +900,7 @@ def _struct_to_text(struct):
                    "continue the crystal (default A on both, as before).")
 # Sub-options for --orient-axis
 @click.option("--axis", default="z", show_default=True,
-              type=click.Choice(["x", "y", "z"]),
+              type=click.Choice(list(_AXES)),
               help="target axis for --orient-axis")
 @click.option("--angle", type=float, default=0.0, show_default=True,
               help="tilt angle (degrees) between anchor pair vector and "
@@ -897,7 +908,7 @@ def _struct_to_text(struct):
                    "Tilt happens in xz-plane for --axis z, xy-plane for "
                    "--axis x, yz-plane for --axis y.")
 @click.option("--center", default="midpoint", show_default=True,
-              type=click.Choice(["first", "midpoint", "none"]),
+              type=click.Choice(list(_ORIENT_CENTERS)),
               help="how to translate the structure after rotation")
 # Sub-options for --electrode (apply uniformly to every --electrode in
 # the call; for asymmetric cases, use multiple `molbuilder modify`
@@ -1070,10 +1081,10 @@ def cmd_modify(input_path, output_path,
             ax, _sep, ang_str = rotate_value.partition(":")
             ax = ax.strip()
             ang_str = ang_str.strip()
-            if not _sep or ax not in ("x", "y", "z"):
+            if not _sep or ax not in _AXES:
                 raise click.BadParameter(
-                    f"--rotate must be 'AXIS:ANGLE' with AXIS in x/y/z; "
-                    f"got {rotate_value!r}"
+                    f"--rotate must be 'AXIS:ANGLE' with AXIS in "
+                    f"{'/'.join(_AXES)}; got {rotate_value!r}"
                 )
             try:
                 ang = float(ang_str)
@@ -1373,21 +1384,6 @@ def cmd_monitor(args) -> None:
 # --------------------------------------------------------------------- #
 
 
-#: Binds no remote client can reach.  `0.0.0.0` is deliberately ABSENT -- it
-#: accepts from every NIC.  `127.` is matched by prefix below, not here.
-_LOOPBACK_HOSTS = frozenset({
-    "127.0.0.1", "localhost", "::1",
-})
-
-
-def _is_loopback_host(host: str) -> bool:
-    """True iff ``host`` is a loopback bind that no remote client
-    can reach.  We treat ``0.0.0.0`` as NON-loopback even though
-    Python can bind it -- it accepts connections from every NIC,
-    including LAN + the public internet."""
-    return host in _LOOPBACK_HOSTS or host.startswith("127.")
-
-
 def _enforce_tls_for_remote_bind(host: str, ssl_ctx,
                                   allow_insecure: bool) -> None:
     """Refuse to bind a non-loopback host without TLS.  This is
@@ -1410,7 +1406,7 @@ def _enforce_tls_for_remote_bind(host: str, ssl_ctx,
     See ``docs/ops/deployment.md`` for the recommended deployment
     shapes (reverse proxy + auth gateway).
     """
-    if _is_loopback_host(host):
+    if _is_loopback(host):
         return
     if ssl_ctx is not None:
         return
@@ -1483,14 +1479,16 @@ def _print_oauth_redirect_hint_if_auth_on(scheme, host, port):
         "'Redirect URI' (ORCID):",
         err=True,
     )
+    from .web.auth import oauth_callback_path
     for p in oauth_providers:
-        guess = f"{scheme}://{_url_host(host)}:{port}/oauth-callback/{p['id']}"
+        guess = (f"{scheme}://{_url_host(host)}:{port}"
+                 f"{oauth_callback_path(p['id'])}")
         click.echo(f"  {p['id']:>14s}  ({p['kind']:>9s})  ->  {guess}",
                     err=True)
     click.echo(
         "(If --host is 0.0.0.0 or you sit behind a reverse proxy, "
         "swap the host part for your public hostname -- the "
-        "/oauth-callback/<id> path is the only fixed bit.)\n",
+        f"{oauth_callback_path('<id>')} path is the only fixed bit.)\n",
         err=True,
     )
 
@@ -1608,7 +1606,7 @@ def _refuse_an_unsafe_bind(host, cert, key, allow_insecure, no_auth):
         # Auth-free is a LOCAL-ONLY convenience: refuse anything but a
         # loopback bind so an unauthenticated server is never reachable off
         # the machine.
-        if not _is_loopback_host(host):
+        if not _is_loopback(host):
             raise click.ClickException(
                 f"--no-auth requires a loopback --host (got {host!r}); "
                 "refusing to start an unauthenticated server on a "
@@ -1850,8 +1848,10 @@ def cmd_auth_setup(provider, asurite, google_email, hosted_domain, force):
             "Add this callback URL to your Google OAuth client's "
             "'Authorized redirect URIs':", err=True,
         )
+        from .web.auth import oauth_callback_path
         click.echo(
-            "  http://localhost:8888/oauth-callback/google", err=True,
+            f"  http://localhost:8888{oauth_callback_path('google')}",
+            err=True,
         )
         click.echo(
             "  (adjust host/port to match your tunnel + --port).",
@@ -2273,6 +2273,7 @@ def cmd_notify_token(user, host, route, channel, replace):
     from . import auth_setup as _as
     from .config_dir import CHANNEL_NAME_RULE, is_channel_name
     from .monitor import default_notify_path, notify_keys_path
+    from .web.blueprints.notify import listener_path
 
     if not is_channel_name(channel):
         raise click.UsageError(
@@ -2293,7 +2294,8 @@ def cmd_notify_token(user, host, route, channel, replace):
         raise click.UsageError(str(exc))
     base = (host or "https://YOUR-SERVER:8888").rstrip("/")
     client = _json.dumps(
-        {"channels": {channel: {"url": f"{base}/api/{seg}", "key": token}}},
+        {"channels": {channel: {"url": f"{base}{listener_path(seg)}",
+                                "key": token}}},
         indent=2)
 
     click.echo(f"\nIssued a run-report signing key for {user}.\n")
@@ -2347,13 +2349,12 @@ def cmd_notify_token(user, host, route, channel, replace):
     # (this_machine.html).
     # DERIVED, never spelled: `relative_home` answers from the monitor's own
     # resolver.
-    from .config_dir import relative_home
+    from .config_dir import CONFIG_DIR_SHELL, relative_home
     _notify_rel = relative_home(default_notify_path)
     click.echo(f"\nOn the CLUSTER this is the channel `{channel}`, in the "
                f"config directory's `{_notify_rel}`, mode 0600:\n")
     click.echo(client)
-    click.echo("\n  cfg=\"${MOLBUILDER_CONFIG_DIR:-"
-               "${XDG_CONFIG_HOME:-$HOME/.config}/molbuilder}\"")
+    click.echo(f"\n  cfg=\"{CONFIG_DIR_SHELL}\"")
     click.echo(f"  mkdir -p -m 700 \"$cfg/{Path(_notify_rel).parent.as_posix()}\"")
     click.echo(f"  # paste the JSON above into \"$cfg/{_notify_rel}\"")
     click.echo(f"  chmod 600 \"$cfg/{_notify_rel}\"")
@@ -2883,7 +2884,7 @@ def _runtime_dir_dies_at_logout() -> str:
             f"XDG_RUNTIME_DIR to somewhere that outlives the session.")
 
 
-def _jupyter_signal(port: int, sig: int, verb: str) -> None:
+def _jupyter_signal(port: int, verb: str) -> None:
     """Ask the supervisor.  Verified before signalled, like `serve` does.
 
     **A DELIVERED SIGNAL IS NOT A DONE DEED.**  `signal_supervisor` answers
@@ -2894,35 +2895,26 @@ def _jupyter_signal(port: int, sig: int, verb: str) -> None:
     § 5n.8).
 
     A START reads molbuilder.json first, as the notebook's shepherd will
-    (`jupyter._shepherd` asks the machine snapshot): a broken file is refused
-    here, `Error: ...` (`cli.main`), not in a log after the signal.
+    (`jupyter.ask_start`): a broken file is refused here, `Error: ...`
+    (`cli.main`), not in a log after the signal.
     """
-    from .serve_daemon import signal_supervisor
-    if sig_starts_a_notebook(sig):
-        read_config()
-    ok, msg = signal_supervisor(port, sig)
+    from .jupyter import ask_start, ask_stop
+    ok, msg = (ask_start if verb == "start" else ask_stop)(port)
     if not ok:
         raise click.ClickException(
             f"cannot {verb} the notebook: {msg}.\n"
             f"  The notebook server is held by the server's supervisor; "
             f"start one with `{as_typed('serve', 'start', '--port', port)}`.")
     click.echo(f"asked the supervisor to {verb} the notebook: {msg}")
-    if sig_starts_a_notebook(sig):
+    if verb == "start":
         click.echo(_PREDATES_NOTE, err=True)
-
-
-def sig_starts_a_notebook(sig) -> bool:
-    """Is this the START signal?  Only a start can fail the way above."""
-    import signal as _signal
-    return sig == _signal.SIGUSR1
 
 
 @jupyter_group.command("start", short_help="start the notebook server")
 @_serve_port_flag
 def cmd_jupyter_start(port):
     """Ask the supervisor to start the notebook server (idempotent)."""
-    import signal as _signal
-    _jupyter_signal(port, _signal.SIGUSR1, "start")
+    _jupyter_signal(port, "start")
     click.echo("  then:  " + as_typed("jupyter", "status", "--port", port))
 
 
@@ -2935,8 +2927,7 @@ def cmd_jupyter_stop(port):
     manager's `run` and jupyter-server.  The kernels go because the SERVER
     goes -- Jupyter collects its own.
     """
-    import signal as _signal
-    _jupyter_signal(port, _signal.SIGUSR2, "stop")
+    _jupyter_signal(port, "stop")
 
 
 @jupyter_group.command("restart", short_help="stop it, then start it again")
@@ -2949,7 +2940,6 @@ def cmd_jupyter_restart(port):
     arrives while the old shepherd is still alive is answered "already
     running", and the stop then leaves nothing running.
     """
-    import signal as _signal
     import time as _time
     from .jupyter import read_pid, pid_state
     # WAIT ON THE PROCESS, NOT ON ITS PIDFILE.
@@ -2967,7 +2957,7 @@ def cmd_jupyter_restart(port):
     # notebook for a start that cannot happen.
     read_config()
     doomed = read_pid(port)
-    _jupyter_signal(port, _signal.SIGUSR2, "stop")
+    _jupyter_signal(port, "stop")
     if doomed is not None:
         # `while/else` would have fired its else-branch when nothing was
         # running at all (empty loop, no break) and announced a stop that
@@ -2983,7 +2973,7 @@ def cmd_jupyter_restart(port):
                        "a second one.  `"
                        + as_typed("jupyter", "status", "--port", port) + "`")
             return
-    _jupyter_signal(port, _signal.SIGUSR1, "start")
+    _jupyter_signal(port, "start")
 
 
 @jupyter_group.command("status",
@@ -3104,16 +3094,6 @@ def cmd_jupyter_shepherd(serve_port):
     """
     from .jupyter import run_shepherd
     raise SystemExit(run_shepherd(serve_port))
-
-
-def _url_host(host: str) -> str:
-    """``host`` as a URL's host part: an IPv6 address bracketed, by the
-    rule the server binds by (werkzeug's `select_address_family`) -- every
-    URL `serve` prints or asks."""
-    import socket
-    from werkzeug.serving import select_address_family
-    return (f"[{host}]" if select_address_family(host, 0) == socket.AF_INET6
-            else host)
 
 
 def _probe_host(bound: "str | None") -> str:
@@ -3428,7 +3408,7 @@ _PATH_OPT = click.option("-p", "--path", default=None, type=click.Path(),
               help="Engine hint, so families that are always large skip the "
                    "size check (siesta, pyscf).  Omit and every file is "
                    "measured, which is always correct and merely slower.")
-@click.option("-m", "--note", default="set up",
+@click.option("-m", "--note", default=None,
               help="The note for the first state.")
 @click.option("--calculation", default=None,
               help="Which calculation this folder's history belongs to.  "
@@ -3455,8 +3435,10 @@ def cmd_checkpoint_init(engine, note, calculation, path):
     # remedy that no-ops reads as "I tried that, it is still broken", and the
     # verbs stop covering the work (§ 2.0).
     try:
-        state = repo.init(engine=engine, note=note,
-                          calculation=calculation)
+        # The note when one is given -- else the owner's default
+        # (`Repo.init`).
+        state = repo.init(engine=engine, calculation=calculation,
+                          **({"note": note} if note else {}))
     # Exit 2 for what the person running the command fixes -- the folder
     # holds several calculations or lies inside one, the name needs repair,
     # the note is blank.  Exit 1 is kept for a fault, so a script can tell
@@ -3831,12 +3813,7 @@ def cmd_watch_tail(input_path, poll_ms, max_frames):
     # has not flushed enough bytes to be detectable yet) and sleeps.  The
     # directory refusal is an `UnknownFormatError`, which IS a `ParseError`,
     # so raising it inside the loop would retry for ever -- a silent hang.
-    from pathlib import Path as _P
-    if _P(input_path).is_dir():
-        click.echo(f"Error: {input_path} is a directory.  `watch tail` "
-                   f"follows one run artifact; name the file inside it.",
-                   err=True)
-        sys.exit(2)
+    _refuse_a_directory(input_path)
     _say_a_file_is_not_its_run(input_path)
 
     last_n = 0

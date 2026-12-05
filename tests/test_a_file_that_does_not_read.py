@@ -1072,15 +1072,10 @@ def test_a_report_card_layout_that_does_not_read_says_its_way_on(
     molbuilder's layout told to be put right by this one (2.87.0's first
     part)."""
     from molbuilder.report_cards import layout_path
-    from molbuilder.web.blueprints.notify import reports_path
     text, words, not_words = _REPORT_CARD_COPIES[copy]
     layout_path().parent.mkdir(parents=True, exist_ok=True)
     layout_path().write_text(text)
-    # THE LISTENER HOLDS A REPORT OF HERS, so the page's cards are laid out.
-    reports_path("alice").parent.mkdir(parents=True, exist_ok=True)
-    reports_path("alice").write_text("")
-    got = _served().get("/api/notify/reports",
-                         query_string={"user": "alice"})
+    got = _served().get("/api/notify/reports")
     body = got.get_json()
     assert got.status_code == 400, body
     said = body["error"]

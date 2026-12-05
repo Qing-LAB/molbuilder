@@ -246,6 +246,60 @@ def test_the_buttons_produce_a_folder_that_carries_what_the_card_asked_for(
     stage_file(calc_dir, "coarse", ".run.sh")
 
 
+def test_the_wait_is_counted_and_a_lost_connection_is_not_a_lost_prep(
+        page, flask_server, isolated_projects_root_module):
+    """`task-setup.md` § 11.1, § 11.2: Preview and Prep take a few seconds
+    a click, and the busy cover -- what a person can read while it is up --
+    counts them; a connection lost while the server prepares is said in
+    words true either way, and the prep is written.  THE SILENT FAILURE
+    (the user, 2026-12-05: "display correct waiting/counting sec so user
+    knows to wait. And you also need to make sure lost connection or
+    repeated clicking will not lead to breaking prep"): a page that sat
+    still for seconds, and a dropped answer read as a failed prep."""
+    from molbuilder.jobset import ledger
+    calc = _a_described_probe(isolated_projects_root_module / "prep_e2e_lost",
+                              execution={"omp_threads": 1, "mpi_np": 2})
+    task_setup_on(page, flask_server, calc)
+    picked_by_the_page(page)
+    box = ".ts-task-prep"
+    route = "**/api/task-setup/prep"
+
+    # THE PREVIEW HELD at the network until the cover has counted.
+    held = []
+    page.route(route, lambda r: held.append(r))
+    page.locator(f"{box} .ts-prep button:has-text('Preview task')") \
+        .first.click()
+    page.wait_for_function(
+        "() => { const m = document.querySelector('.page-busy-msg');"
+        " return m && /^Previewing .*\u2026 [1-9]\\d* s$/"
+        ".test(m.textContent); }", timeout=30000)
+    held.pop().continue_()
+    page.unroute(route)
+    page.wait_for_function(
+        "(sel) => Array.from(document.querySelectorAll(sel)).some("
+        "b => /Prep task here/.test(b.textContent) && !b.disabled)",
+        arg=f"{box} .ts-prep button", timeout=30000)
+
+    # THE CONNECTION LOST while the server prepares: it gets the Prep and
+    # answers; the page never hears the answer.
+    def lost(r):
+        r.fetch()
+        r.abort()
+    page.route(route, lost)
+    page.locator(f"{box} .ts-prep button:has-text('Prep task here')") \
+        .first.click()
+    page.wait_for_function(
+        "(sel) => Array.from(document.querySelectorAll(sel)).some("
+        "n => /connection to the server was lost/.test(n.textContent)"
+        " && /a Prep that reached it goes on there/.test(n.textContent)"
+        " && /Reload the page/.test(n.textContent))",
+        arg=f"{box} .ts-prep-say", timeout=60000)
+    page.unroute(route)
+    assert ("prep", "prepared") in [(e["verb"], e["decision"])
+                                    for e in ledger.read(calc)], (
+        "the server never prepared what the page asked")
+
+
 def test_the_tab_saves_the_folder_first_and_says_so(
         page, flask_server, unprepped_dir):
     """`task-setup.md` § 11.1, `checkpointing.md` § 9: Prep task here saves

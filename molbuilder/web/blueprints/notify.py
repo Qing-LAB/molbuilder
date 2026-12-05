@@ -73,6 +73,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Dict, NoReturn, Optional
 
+from ...monitor import REPORT_ENVELOPE
 from ...report_fields import NAMES
 
 from flask import Blueprint, abort, jsonify, request
@@ -99,8 +100,7 @@ SCHEMA = 1
 #: not diagnostics -- somebody parses them later with no session to ask.
 #: The report's own fields are the one declaration's (`report_fields`,
 #: `stages.md` § 6.9), so a field the monitor sends is a field kept here.
-_FIELDS = ("run", "job", "host", "sent_at",
-           "event", "text", "state", "part", "call_unit") + NAMES
+_FIELDS = REPORT_ENVELOPE + NAMES
 
 #: One rotating file per user, 1 MB × 5.  A cap is not optional on a file
 #: fed from the internet: without one a leaked key fills the disk the
@@ -211,6 +211,28 @@ def reports_path(user: str) -> Path:
     return reports_dir() / f"{user}.jsonl"
 
 
+def reports_files() -> "list[Path]":
+    """Every reports file this listener keeps: each person's
+    (:func:`reports_path`, named by a run-report user id) and the older ones
+    rotated beside it, ``<user>.jsonl.1`` to ``.LOG_KEEP`` -- what the This
+    machine tab lists, its filter the only narrowing (`this-machine.md`
+    § 4.1; the user, 2026-12-05: "Send all")."""
+    from ...config_dir import reports_dir
+    from ...monitor import is_notify_user
+    here = reports_dir()
+    if not here.is_dir():
+        return []
+    out = []
+    for p in sorted(here.glob(reports_path("*").name)):
+        if not (p.is_file() and is_notify_user(p.stem)):
+            continue
+        out.append(p)
+        out.extend(b for b in (p.with_name(f"{p.name}.{n}")
+                               for n in range(1, LOG_KEEP + 1))
+                   if b.is_file())
+    return out
+
+
 def _logger_for(user: str) -> logging.Logger:
     """A rotating logger per user, made once and reused."""
     lg = _loggers.get(user)
@@ -278,7 +300,17 @@ def _deny() -> "NoReturn":
     raise AssertionError("unreachable: abort() raises")   # pragma: no cover
 
 
-@bp.route("/api/<route>", methods=["POST"])
+#: WHERE THE LISTENER LISTENS -- its route below, and the address every
+#: surface hands a notifier (:func:`listener_path`), one spelling.
+LISTENER_PREFIX = "/api/"
+
+
+def listener_path(seg: str) -> str:
+    """The listener's path for one person's route segment."""
+    return f"{LISTENER_PREFIX}{seg}"
+
+
+@bp.route(LISTENER_PREFIX + "<route>", methods=["POST"])
 def api_notify(route: str):
     """Accept one run report.  Append it.  Say ``ok``.
 

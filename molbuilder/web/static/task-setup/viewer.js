@@ -3630,14 +3630,14 @@ function prepButton(kind, picks) {
         delete _fs.answers[key];
         btnWrite.disabled = true;
         planned = null;
-        say.textContent = "Previewing\u2026";
         tone(say, null);
         btnPreview.disabled = true;
         /* UNDER THE PAGE'S FENCE, as every write is (`task-setup.md` § 7a):
          * a Save, a stage tab or another folder taken mid-call would plan,
          * or show, something other than what the person is looking at. */
-        return pageBusy.run("Previewing " + what + "\u2026", [],
-                            async () => {
+        const reason = "Previewing " + what + "\u2026";
+        return pageBusy.run(reason, [], async () => {
+            const counted = _counting(say, reason);
             try {
                 /* THE ENTRY'S PREVIEW (`job-system.md` § 5.0): the plan,
                  * stopped before the save -- or the refusal prep would give,
@@ -3648,6 +3648,7 @@ function prepButton(kind, picks) {
                  * pointed at.
                  * Prep is not offered for a plan prep refuses. */
                 const r = await _prepCall(kind, picks, true);
+                counted();
                 _showPrepAnswers(wrap, say, r);
                 if (!r.ok) return;
                 planned = r.body.plan_id || null;
@@ -3716,6 +3717,7 @@ function prepButton(kind, picks) {
                 // NOTHING TO WRITE names no plan, and Prep has none to do.
                 btnWrite.disabled = !planned;
             } finally {
+                counted();
                 btnPreview.disabled = false;
             }
         });
@@ -3729,12 +3731,21 @@ function prepButton(kind, picks) {
     function write() {
         btnWrite.disabled = true;
         btnPreview.disabled = true;
-        return pageBusy.run("Prepping " + what + "\u2026", [],
-                            async () => {
+        const reason = "Prepping " + what + "\u2026";
+        return pageBusy.run(reason, [], async () => {
+            const counted = _counting(say, reason);
             try {
-                say.textContent = "Preparing\u2026";
                 tone(say, null);
                 const r = await _prepCall(kind, picks, false, planned);
+                counted();
+                if (!r.ok && r.status === 0 && !r.aborted) {
+                    /* THE CONNECTION LOST, NOT THE PREP -- said true whether
+                     * or not the server got it; a reload reads the folder
+                     * again, a preview does not (`task-setup.md` § 11.2). */
+                    r.error = "The connection to the server was lost \u2014 "
+                        + "a Prep that reached it goes on there. Reload the "
+                        + "page in a moment to see what it wrote.";
+                }
                 if (!r.ok) retire();
                 _showPrepAnswers(wrap, say, r);
                 if (r.ok) {
@@ -3753,6 +3764,7 @@ function prepButton(kind, picks) {
                     if (p) await loadFolder(p, _dir, { retire: false });
                 }
             } finally {
+                counted();
                 btnPreview.disabled = false;
                 // STAYS DISABLED after a write: what was previewed has been
                 // written, so the next write needs a fresh preview to
@@ -3840,6 +3852,23 @@ function _syncPrepButtons() {
             w.say.removeAttribute("data-state");
         }
     }
+}
+
+/* THE WAIT, COUNTED ON THE COVER: Preview and Prep run prep in a process of
+ * its own, a few seconds a click, and the busy cover is the one thing a
+ * person can read while it is up (`task-setup.md` § 11.2), so its words
+ * say how long it has waited, second by second -- from the clock, true
+ * after a tab in the background.  The status line under it says the
+ * reason.  Answers the function that stops the count; calling it twice is
+ * harmless. */
+function _counting(say, reason) {
+    const t0 = Date.now();
+    say.textContent = reason;
+    const id = setInterval(() => {
+        pageBusy.say(reason + " "
+                     + Math.round((Date.now() - t0) / 1000) + " s");
+    }, 1000);
+    return () => clearInterval(id);
 }
 
 async function _prepCall(kind, picks, plan, planId) {

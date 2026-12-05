@@ -1049,17 +1049,17 @@ nothing is checked or reported about the lines you write there.
 | it carries no version | its content is not molbuilder's to version (§ 3.6) |
 
 **Which roads keep your text.** Every writer of a generated file merges the
-zone from what it replaces: prep through `script_emit.write_script` (the file
-on disk, or the plan's copy of it), the web file write, on a fresh write,
-through `script_emit.merge_user_custom_from_target`:
+zone from what it replaces: prep through `script_emit.write_script`, from the
+file on disk (`script_emit.merge_user_custom_from_target`) or the plan's copy
+of it. The web file write is the editor's Save and writes your text as you
+saved it:
 
 | road | your text |
 |---|---|
 | `jobset prep` of a stage prepared before — every kind, TranSIESTA included | **kept** — merged from the deck it replaces |
 | `jobset prep`, the first time | **empty** — there is no earlier deck to read |
 | the run script, written again by prep | **kept**, the same way |
-| the web file write, a fresh write | **kept** — merged (`web/blueprints/files.py`) |
-| the web file write, saving your edit | **as you saved it** — the merge is skipped, because you are committing your own text |
+| the web file write, saving your edit | **as you saved it** — you are committing your own text |
 
 A launched stage is prepared again only when each deck is the same
 calculation its runs ran

@@ -55,36 +55,37 @@ def _struct_from_atoms(atoms: list) -> Structure:
     module (ws.*) is the single source of truth."""
     if not isinstance(atoms, list):
         raise ValueError("'atoms' must be a list")
-    elements: list = []
-    regions: Dict[str, list] = {}
-    residue_names: list = []
-    atom_names: list = []
-    chain_ids: list = []
     for i, a in enumerate(atoms):
         if not isinstance(a, dict):
             raise ValueError(f"atoms[{i}] must be an object")
-        element = str(a.get("element") or "X")
-        elements.append(element)
-        for label in (a.get("labels") or a.get("regions") or []):
+        if not a.get("element"):
+            raise ValueError(f"atoms[{i}] names no element")
+    elements = [str(a["element"]) for a in atoms]
+    n = len(elements)
+    positions = [[0.0, 0.0, 0.0] for _ in range(n)]
+    regions: Dict[str, list] = {}
+    for i, a in enumerate(atoms):
+        for label in (a.get("labels") or []):
             if isinstance(label, str) and label:
                 regions.setdefault(label, []).append(i)
-        residue_names.append(
-            str(a.get("residueName") or a.get("residue_name") or "MOL"))
-        # WHAT THE CALLER ACTUALLY HOLDS, when it holds it.  `by_atom_name`
-        # and `by_chain_id` are rule kinds (`selection.py` ByAtomName /
-        # ByChainId); a caller without the columns gets `Structure`'s
-        # defaults -- atom name = element symbol, chain = "A".
-        atom_names.append(str(a.get("atomName") or a.get("atom_name")
-                              or element))
-        chain_ids.append(str(a.get("chainId") or a.get("chain_id") or "A"))
-    n = len(elements)
+    # WHAT THE CALLER HOLDS, in the one spelling it sends (`model-jobs.js`):
+    # `by_residue_name`, `by_atom_name` and `by_chain_id` are rule kinds
+    # (`selection.py`).  An atom that states none takes `Structure`'s own
+    # default for it, read off a structure built without the column -- never
+    # a default typed here.
+    bare = Structure(elements=elements, positions=positions)
+
+    def column(key: str, own: list) -> list:
+        return [str(a[key]) if a.get(key) else own[i]
+                for i, a in enumerate(atoms)]
+
     return Structure(
         elements=elements,
-        positions=[[0.0, 0.0, 0.0] for _ in range(n)],
+        positions=positions,
         regions={k: sorted(set(v)) for k, v in regions.items()},
-        residue_names=residue_names,
-        atom_names=atom_names,
-        chain_ids=chain_ids,
+        residue_names=column("residueName", bare.residue_names),
+        atom_names=column("atomName", bare.atom_names),
+        chain_ids=column("chainId", bare.chain_ids),
     )
 
 

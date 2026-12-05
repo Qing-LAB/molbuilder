@@ -50,7 +50,7 @@ from .structure import Structure
 #: to what a file says among it -- each version with its line in
 #: `docs/process/changelog.md`; the first with a release the user declares
 #: (`process/conventions.md` § 2, *Versioning*).
-__version__ = "2.98.3"
+__version__ = "2.98.4"
 
 #: THE BUILDERS ARE NOT RE-EXPORTED HERE.  Python loads this module before
 #: any module inside the package, so whatever it imports loads under every
@@ -102,6 +102,19 @@ def repo_root() -> Path:
     that chain (``references.py``) may import it at module level.
     """
     return Path(__file__).resolve().parent.parent
+
+
+def source_first(pythonpath: "str | None") -> str:
+    """A child Python's ``PYTHONPATH`` with :func:`repo_root` first, once:
+    the code a child of this process runs is this tree's, never another copy
+    an environment's path names -- the notebook's
+    (`jupyter.notebook_environment`) and Task setup's prep
+    (`jobset.prep_process`, `web/task-setup.md` § 11.2)."""
+    import os
+    source = str(repo_root())
+    return os.pathsep.join(
+        [source] + [p for p in (pythonpath or "").split(os.pathsep)
+                    if p and p != source])
 
 
 def data_dir() -> Path:

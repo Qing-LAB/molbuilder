@@ -359,9 +359,8 @@ def test_merge_user_custom_from_target_target_lacks_block(tmp_path):
 
 
 def test_merge_user_custom_from_target_rendered_lacks_placeholder(tmp_path):
-    """Rendered text has no USER-CUSTOM block (e.g., a non-contract
-    file type someone is writing through /api/files/write): merge
-    leaves it alone."""
+    """Rendered text has no USER-CUSTOM block (a file type that carries
+    none): merge leaves it alone."""
     target = tmp_path / "siesta-stage3.fdf"
     target.write_text(_SAMPLE_WITH_USER_CUSTOM, encoding="utf-8")
     fresh = "no placeholder in this content\n"

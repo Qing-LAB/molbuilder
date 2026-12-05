@@ -981,16 +981,17 @@ def test_a_report_field_naming_no_kind_of_the_tables_is_refused_by_name(
 
 def test_the_reports_the_listener_received_are_read_back_as_the_card(client):
     """`this-machine.md` § 4.1, `web-api.md`: the reports route reads the
-    listener's own file, newest first, each with the chat card's picture;
-    `since` narrows; a name the listener does not know is a state, not an
-    error; a line whose sent time is no number does not read, skipped and
-    counted.  Silent failure otherwise: a tab drawing a card the chats never
-    got, or a report the listener kept and nobody can see -- or, from one
-    report whose sender put text as its time (the listener keeps it), every
-    report hidden behind an answer of 500 (F12's review, P-D3)."""
+    listener's files, newest first, each with the chat card's picture;
+    `since` narrows; a line whose sent time is no number does not read,
+    skipped and counted.  Silent failure otherwise: a tab drawing a card the
+    chats never got, or -- from one report whose sender put text as its
+    time (the listener keeps it) -- every report hidden behind an answer of
+    500 (F12's review, P-D3)."""
     import time
 
+    from molbuilder.web.blueprints import notify as N
     from molbuilder.web.blueprints.notify import SCHEMA, _logger_for
+    N._loggers.clear()            # rotating handlers are cached per user
     c, _path = client
     now = time.time()
     for i, (event, energy) in enumerate((("start", None),
@@ -1003,42 +1004,97 @@ def test_the_reports_the_listener_received_are_read_back_as_the_card(client):
             record["energy"] = energy
         _logger_for("alice").info(json.dumps(record))
     _logger_for("alice").info(json.dumps({**record, "sent_at": "x"}))
-    d = c.get("/api/notify/reports?user=alice").get_json()
+    d = c.get("/api/notify/reports").get_json()
     assert d["ok"] and d["total"] == 2 and d["skipped"] == 1, d
     first = d["reports"][0]
     assert first["event"] == "scf_converged"                # newest first
     assert first["card"]["title"] == "fine_optimization_01_fine · 62238108 — running"
     assert ("energy", "-1211221.06 eV") in [tuple(f) for f in first["card"]["fields"]]
-    d = c.get(f"/api/notify/reports?user=alice&since={now - 100 + 0.5}").get_json()
+    d = c.get(f"/api/notify/reports?since={now - 100 + 0.5}").get_json()
     assert [r["event"] for r in d["reports"]] == ["scf_converged"]
-    d = c.get("/api/notify/reports?user=nobody").get_json()
-    assert d["ok"] and d["total"] == 0 and "no key" in d["note"], d
 
 
-def test_the_tab_reads_the_signed_in_persons_reports(tmp_path, monkeypatch):
-    """`this-machine.md` § 4.1: the tab asks with no ``?user=`` -- the
-    signed-in person's reports, the session's user as the sign-in stores it
-    (a record, its ``email`` the id a report names).  The silent failure:
-    every signed-in visit answered a server error, the tab saying it could
-    not ask, while every test named a user."""
+def test_the_tab_lists_every_report_whoever_s_key_sent_it(tmp_path,
+                                                          monkeypatch):
+    """`this-machine.md` § 4.1: the tab lists every report the listener
+    received -- a key issued to a short name, a key issued to the signed-in
+    email -- newest first, its filter the one narrowing.  THE SILENT FAILURE
+    (the user, 2026-12-05: "since you already have the filter, why ... filter
+    before the filter"): 255 reports kept under the key's short name, and
+    the tab, asking for the signed-in email, listing none."""
     import time
 
     from molbuilder import auth_setup
+    from molbuilder.web.blueprints import notify as N
     from molbuilder.web.blueprints.notify import SCHEMA, _logger_for
+    N._loggers.clear()            # rotating handlers are cached per user
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
     app = create_app(config={
         "rate_limit": {"enabled": False},
         "auth": auth_setup.build_auth_block(
             [auth_setup.build_asu_cas_entry("alice")])})
     c = app.test_client()
-    _logger_for("alice@asu.edu").info(json.dumps({
-        "run": "fine_optimization_01_fine", "job": "62238108",
-        "host": "scc010", "sent_at": time.time(), "event": "start",
-        "text": "running | step 0", "state": "running", "v": SCHEMA,
-        "user": "alice@asu.edu", "received_at": time.time()}))
+    now = time.time()
+    for n, user in enumerate(("alice", "alice@asu.edu")):
+        _logger_for(user).info(json.dumps({
+            "run": f"run_{n}", "job": "62238108", "host": "scc010",
+            "sent_at": now - 10 + n, "event": "start",
+            "text": "running | step 0", "state": "running", "v": SCHEMA,
+            "user": user, "received_at": now}))
     with c.session_transaction() as s:
         s["user"] = {"email": "alice@asu.edu", "name": "alice@asu.edu"}
     r = c.get("/api/notify/reports")
     assert r.status_code == 200, r.get_data(as_text=True)[:300]
     d = r.get_json()
-    assert d["ok"] and d["user"] == "alice@asu.edu" and d["total"] == 1, d
+    assert d["ok"] and d["total"] == 2, d
+    assert [(x["run"], x["user"]) for x in d["reports"]] == [
+        ("run_1", "alice@asu.edu"), ("run_0", "alice")], d
+
+
+def test_every_report_is_sent_none_held_back_by_count(client):
+    """`this-machine.md` § 4.1: the tab is sent every report the listener
+    received, so its filter reaches the oldest -- 256 on the user's server,
+    where the newest 200 left 56 no filter could find (the user,
+    2026-12-05: "Send all")."""
+    import time
+
+    from molbuilder.web.blueprints import notify as N
+    from molbuilder.web.blueprints.notify import SCHEMA, _logger_for
+    N._loggers.clear()            # rotating handlers are cached per user
+    c, _path = client
+    now = time.time()
+    for i in range(256):
+        _logger_for("alice").info(json.dumps({
+            "run": f"run_{i:03d}", "job": "62238108", "host": "scc010",
+            "sent_at": now - 1000 + i, "event": "periodic",
+            "text": "running", "state": "running", "v": SCHEMA,
+            "user": "alice", "received_at": now}))
+    d = c.get("/api/notify/reports").get_json()
+    assert d["total"] == 256 and len(d["reports"]) == 256, (
+        d["total"], len(d["reports"]))
+    assert d["reports"][-1]["run"] == "run_000", d["reports"][-1]["run"]
+
+
+def test_the_older_reports_rotated_aside_are_listed_too(client):
+    """`this-machine.md` § 4.1, `run-reports.md` § 4.1a: a person's file
+    rotates at 1 MB, the older reports moved beside it as
+    ``<user>.jsonl.1``; the tab lists them too, newest first across the
+    files (the user, 2026-12-05: "Read them too")."""
+    import time
+
+    from molbuilder.web.blueprints.notify import SCHEMA, reports_path
+    c, _path = client
+    now = time.time()
+    current = reports_path("alice")
+    current.parent.mkdir(parents=True, exist_ok=True)
+
+    def line(run, sent_at):
+        return json.dumps({"run": run, "job": "62238108", "host": "scc010",
+                           "sent_at": sent_at, "event": "periodic",
+                           "text": "running", "state": "running",
+                           "v": SCHEMA, "user": "alice",
+                           "received_at": now}) + "\n"
+    current.write_text(line("newer", now))
+    current.with_name(current.name + ".1").write_text(line("older", now - 60))
+    d = c.get("/api/notify/reports").get_json()
+    assert [r["run"] for r in d["reports"]] == ["newer", "older"], d

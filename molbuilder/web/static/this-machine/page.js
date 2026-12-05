@@ -410,7 +410,7 @@
 
     var REPORTS = "/api/notify/reports";
     var reports = [];          // what the server last answered, newest first
-    var told = {};             // ...and what it said of them: total, file, note
+    var told = {};             // ...and what it said of them: total, error
     // A PER-BROWSER CONVENIENCE, kept after the browser closes
     // (`lib/page-prefs.js`).
     var SEEN = "reports.seen";
@@ -445,7 +445,7 @@
         head.appendChild(title);
         var meta = document.createElement("span");
         meta.className = "tm-report-meta";
-        meta.textContent = [r.event, r.host, _when(r.sent_at)].filter(Boolean).join(" \u00b7 ");
+        meta.textContent = [r.user, r.event, r.host, _when(r.sent_at)].filter(Boolean).join(" \u00b7 ");
         head.appendChild(meta);
         box.appendChild(head);
         // The summary and the grid are the card's as laid out for the web
@@ -478,20 +478,20 @@
         host.textContent = "";
         var shown = 0;
         reports.forEach(function (r) {
-            var hay = [r.run, r.job, r.host, r.event].join(" ").toLowerCase();
+            var hay = [r.run, r.job, r.host, r.event, r.user].join(" ").toLowerCase();
             if (q && hay.indexOf(q) === -1) return;
             host.appendChild(cardFor(r));
             shown += 1;
         });
-        // THE STATE LINE, ITS ONE PAINTER: the server's note where there is
-        // none to list, the filter's count while one is typed, else what the
-        // server holds (this-machine.md § 4.1; ui-contract.md § 12.1).
+        // THE STATE LINE, ITS ONE PAINTER: nothing received, the filter's
+        // count while one is typed, else how many the server holds
+        // (this-machine.md § 4.1; ui-contract.md § 12.1).
         say("tm-reports-state",
             told.error ? told.error
-            : !reports.length ? (told.note || "Nothing received yet.")
+            : !reports.length ? "Nothing received yet."
             : q ? shown + " of " + reports.length + " shown."
             : told.total + " report" + (told.total === 1 ? "" : "s")
-              + " in " + told.file, told.error ? "warn" : "muted");
+              + " received", told.error ? "warn" : "muted");
     }
 
     async function loadReports() {
@@ -505,8 +505,7 @@
         }
         var d = answer.body;
         reports = d.reports || [];
-        told = { total: d.total, file: d.file, note: d.note || "",
-                 error: "" };
+        told = { total: d.total, error: "" };
         var seen = _seen();
         var fresh = reports.filter(function (x) { return Number(x.sent_at || 0) > seen; }).length;
         var count = $("tm-reports-count");

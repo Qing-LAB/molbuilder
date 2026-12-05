@@ -909,7 +909,7 @@ it.
 `logs/` is molbuilder's own operational output, read when something is wrong and deleted when it is fixed; these
 are measurements from calculations — kept, grepped a year later, plotted. One file per user, **JSON Lines**, so
 `jq` and pandas read it with no parser of ours; it takes the umask like any other file of yours, and rotates at
-1 MB × 5.
+1 MB × 5 — the This machine tab reads the rotated files too ([`web/this-machine.md`](?doc=web/this-machine.md) § 4.1).
 
 **Every line stands on its own** — which calculation, on which machine, sent when — because somebody parses it
 later with no session to ask:

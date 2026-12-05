@@ -23,7 +23,7 @@ to the run's by construction (R6).
 
 Citation keys appear inline as ``[KeyName]`` markers (e.g.
 ``[Sun2020]``).  Every key cited here must resolve against
-``docs/science/references.bib``; :func:`extract_citation_keys`
+``docs/science/references.bib``; `references.cited_keys`
 gives the caller the list of keys actually used so it can render a
 trailing bibliography and the ``bibliography_keys`` field of
 :class:`SpectraResults` stays in sync.
@@ -31,7 +31,6 @@ trailing bibliography and the ``bibliography_keys`` field of
 
 from __future__ import annotations
 
-import re
 from typing import Any, List, Mapping, Optional, Sequence
 
 from typing import TYPE_CHECKING
@@ -43,6 +42,7 @@ try:                                        # inside molbuilder
                           ROUTE_OPTICAL)
     from .selection import frequency_range_words, listed_modes
     from ..vibration import modes_words, raman_step_words
+    from ..references import cited_keys
 except ImportError:                         # beside a job, in a bundle
     from siesta_grammar import (  # type: ignore[no-redef]
         CHARGE_PARTITIONS, charge_partition)
@@ -52,6 +52,7 @@ except ImportError:                         # beside a job, in a bundle
         frequency_range_words, listed_modes)
     from vibration import (  # type: ignore[no-redef]
         modes_words, raman_step_words)
+    from references import cited_keys  # type: ignore[no-redef]
 if TYPE_CHECKING:            # annotations only -- importing
     # vibration_deck at run time would cycle (it imports this), and the
     # other is named in annotations and never called: this module travels
@@ -59,23 +60,6 @@ if TYPE_CHECKING:            # annotations only -- importing
     # it is not importable.
     from ..pyscf.vibration_deck import VibrationConfigView
     from ..structure import Structure
-
-
-# Citation marker regex.  Matches:
-#   [Foo]             -- single key
-#   [Foo, Bar]        -- comma-separated keys (common phys/chem style)
-#   [Foo §section]    -- section suffix on a single key (Mills1972 §2.4)
-# A key is a letter followed by letters/digits/underscore.  Each
-# bracket-group's matched span is split on commas by
-# :func:`extract_citation_keys`.
-_CITE_RE = re.compile(
-    r"\[("
-    r"[A-Za-z][A-Za-z0-9_]*"                       # first key
-    r"(?:\s*,\s*[A-Za-z][A-Za-z0-9_]*)*"           # optional , Key, Key ...
-    r")"
-    r"(?:\s+§[^\]]*)?"                             # optional ' §section' suffix
-    r"\]"
-)
 
 
 def render_methods_md(
@@ -117,7 +101,7 @@ def render_methods_md(
         Composed before the run, so which dmu/dR route a run took cannot
         be known here -- it is settled inside the job -- and
         :func:`with_ir_route` adds that sentence at load, where the
-        results are in hand.  :func:`extract_citation_keys` on the text
+        results are in hand.  `references.cited_keys` on the text
         gives the bibliography-key list.
     """
     parts: List[str] = []
@@ -149,7 +133,7 @@ def render_methods_md(
     # the emitted script has the full list inline.
     # ------------------------------------------------------------------ #
     body = "\n\n".join(parts)
-    bib_keys = extract_citation_keys(body)
+    bib_keys = cited_keys(body)
     if bib_keys:
         bib_lines = ["**Bibliography** (verified in `docs/science/"
                      "references.bib`):"]
@@ -391,28 +375,6 @@ def siesta_methods_text(*, displacement_bohr: float, n_free: int,
     )
 
 
-def extract_citation_keys(text: str) -> List[str]:
-    """Return the BibTeX keys cited in ``text``, in order of first
-    appearance, deduplicated.
-
-    Matches ``[Key]`` and ``[Key §section]`` patterns.  Used by
-    :func:`render_methods_md` to build the trailing bibliography,
-    and by the engine to populate :attr:`SpectraResults.
-    bibliography_keys`.
-    """
-    seen: set = set()
-    out: List[str] = []
-    for m in _CITE_RE.finditer(text or ""):
-        # group(1) is either a single key or a comma-separated list
-        # of keys (e.g. "Sun2020, Sun2018").  Split on commas and
-        # add each key, preserving order of first appearance.
-        for key in (k.strip() for k in m.group(1).split(",")):
-            if key and key not in seen:
-                seen.add(key)
-                out.append(key)
-    return out
-
-
 # --------------------------------------------------------------------- #
 #  Internals                                                            #
 # --------------------------------------------------------------------- #
@@ -587,8 +549,9 @@ def _frequency_window_clause(cfg: "VibrationConfigView") -> str:
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
 #: imports there by their bare names (`runwrap.bundle_members`).
 TRAVELS_WITH = ("molbuilder.parse.engines.siesta_grammar",
+                "molbuilder.references",
                 "molbuilder.spectra.results", "molbuilder.spectra.selection",
                 "molbuilder.vibration")
 
 
-__all__ = ["render_methods_md", "extract_citation_keys"]
+__all__ = ["render_methods_md"]

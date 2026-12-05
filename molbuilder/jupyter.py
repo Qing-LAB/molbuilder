@@ -764,6 +764,47 @@ def notebook_argv(conda: str, env_name: str, *, port: int,
     return list(conda_run_argv(conda, env_name, *inner))
 
 
+def notebook_env(caps):
+    """THE NOTEBOOK'S ENVIRONMENT, one probe: its recipe (the category's,
+    `envs.recipes.recipe_of_category`), its name on this machine
+    (`effective_name`), and whether it is installed -- the machine snapshot's
+    answer, and on a no the manager asked again (`conda_env_prefixes`): the
+    snapshot is bound once per process, and a long-lived server does not see
+    an env made after it started.  Only the no is checked again, so the
+    answer that would send somebody to a terminal for nothing is the one
+    re-read."""
+    from .diagnostics import conda_env_prefixes
+    from .envs.recipes import effective_name, recipe_of_category
+    recipe = recipe_of_category("jupyter")
+    env_name = effective_name(recipe, caps)
+    installed = bool(caps.env_available(env_name))
+    if not installed and caps.conda_binary:
+        try:
+            installed = env_name in conda_env_prefixes(caps.conda_binary)
+        except Exception:  # noqa: BLE001 - a manager that will not answer
+            pass           # leaves the snapshot's answer standing
+    return recipe, env_name, installed
+
+
+def ask_start(port: int):
+    """Ask the server's supervisor to start the notebook, reading
+    molbuilder.json FIRST, as the shepherd will (`jupyter.md` § 5): a broken
+    file is refused here, in its words (`RuntimeConfigError`), not in the
+    notebook's log after the signal.  Answers the supervisor's ``(ok,
+    words)``."""
+    from .runtime_config import read_config
+    from .serve_daemon import START_NOTEBOOK, signal_supervisor
+    read_config()
+    return signal_supervisor(port, START_NOTEBOOK)
+
+
+def ask_stop(port: int):
+    """Ask the server's supervisor to stop the notebook, and its kernels
+    with it.  Answers the supervisor's ``(ok, words)``."""
+    from .serve_daemon import STOP_NOTEBOOK, signal_supervisor
+    return signal_supervisor(port, STOP_NOTEBOOK)
+
+
 def notebook_environment(token: str,
                          base: Optional[Dict[str, str]] = None
                          ) -> Dict[str, str]:
@@ -790,14 +831,11 @@ def notebook_environment(token: str,
     ``jupyterlab-plotly`` labextension built against a ``plotly`` this env
     does not have.
     """
-    from . import repo_root
+    from . import source_first
     env = dict(base if base is not None else os.environ)
     env["JUPYTER_TOKEN"] = token
     env["JUPYTER_PREFER_ENV_PATH"] = "1"
-    source = str(repo_root())
-    env["PYTHONPATH"] = os.pathsep.join(
-        [source] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep)
-                    if p and p != source])
+    env["PYTHONPATH"] = source_first(env.get("PYTHONPATH"))
     return env
 
 
@@ -810,7 +848,6 @@ def run_shepherd(serve_port: int) -> int:
     """
     from .diagnostics import get_capabilities
     from .envs.builds import dispatch_into_env
-    from .envs.recipes import effective_name, recipe_of_category
     from .persist import write_json
     from .config_dir import (PRIVATE_FILE_MODE, ensure_runtime_dir,
                              jupyter_pidfile, jupyter_runtime)
@@ -829,9 +866,8 @@ def run_shepherd(serve_port: int) -> int:
         sys.stderr.write("molbuilder jupyter: " + no_manager(
             "the notebook", caps.conda_binary_source) + "\n")
         return 2
-    recipe = recipe_of_category("jupyter")
-    env_name = effective_name(recipe, caps)
-    if not caps.env_available(env_name):
+    recipe, env_name, installed = notebook_env(caps)
+    if not installed:
         # THE REMEDY HAS ONE HOME (`envs.hints`): a hand-copied remedy drifts
         # to a recipe name `recipe_by_name` does not accept, and the remedy
         # printed is itself a usage error.

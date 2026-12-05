@@ -35,7 +35,7 @@ from typing import Any, Dict, Optional
 
 from ...issues import Issue
 from flask import Blueprint, jsonify, request
-from ._shared import err
+from ._shared import err, said_yes
 
 from molbuilder import calcdirs
 from molbuilder.persist import FileRefused
@@ -45,7 +45,7 @@ from molbuilder.checkpoint import (
     CalculationNameError,
     CheckpointError,
     DirtyWorkingTreeError,
-    GitNotInstalledError,
+    InputError,
     NestedRepoRefusedError,
     NoSuchRefError,
 )
@@ -98,6 +98,21 @@ def _advisory(message: str, where: str = "") -> tuple:
     return err(message, 200, issues=[issue], errors_only=[issue])
 
 
+def _refused(exc: CheckpointError, where: str = "") -> tuple:
+    """A checkpoint refusal answered as the command line answers it, by the
+    owner's class (`checkpointing.md` § 5, *Exit codes*): the person's own
+    input (`checkpoint.InputError`) an advisory pointing where it lies -- a
+    state that does not exist a 404 -- and anything else the machine's, a
+    500."""
+    if isinstance(exc, NoSuchRefError):
+        return err(str(exc), code=404)
+    if isinstance(exc, InputError):
+        return _advisory(str(exc), where={
+            NestedRepoRefusedError: "path",
+            CalculationNameError: "calculation"}.get(type(exc), where))
+    return err(str(exc), 500)
+
+
 def _get_body() -> Dict[str, Any]:
     """Extract JSON body or empty dict.  Tolerates missing
     Content-Type so curl-without-headers users get a useful error
@@ -143,7 +158,7 @@ def api_checkpoint_state():
     # is a cost the badge does not earn.  Nothing can be lost by being briefly
     # wrong here; the operations that CAN lose something check content
     # themselves (A5).
-    deep = request.args.get("deep") in ("1", "true", "yes")
+    deep = said_yes(request.args.get("deep"))
     repo = Repo(str(path))
     try:
         status = repo.status(deep=deep)
@@ -179,7 +194,7 @@ def api_checkpoint_state():
         # answer of this route's own.
         raise
     except CheckpointError as exc:
-        return err(str(exc), 500)
+        return _refused(exc)
     except Exception as exc:                       # noqa: BLE001
         _log.exception("checkpoint state failed")
         return err(f"{type(exc).__name__}: {exc}", 500)
@@ -231,7 +246,7 @@ def api_checkpoint_list():
         # answer of this route's own.
         raise
     except CheckpointError as exc:
-        return err(str(exc), 500)
+        return _refused(exc)
     except Exception as exc:                       # noqa: BLE001
         _log.exception("checkpoint list failed")
         return err(f"{type(exc).__name__}: {exc}", 500)
@@ -252,26 +267,20 @@ def api_checkpoint_init():
     # name.
     already = repo.initialized
     try:
+        # The first state's note, when the page states one -- else the
+        # owner's own default (`Repo.init`).
         state = repo.init(engine=body.get("engine"),
-                          note=body.get("note") or "set up",
-                          calculation=body.get("calculation"))
-    # TWO advisories, named by class rather than caught as a group.  These are
-    # the only two failures here a person resolves -- the folder holds several
-    # calculations or lies inside one, or the name needs repair.  An archive
-    # that does not verify is the edge's refusal; git missing from PATH is a
-    # server fault.
+                          calculation=body.get("calculation"),
+                          **({"note": body["note"]} if body.get("note")
+                             else {}))
     except FileRefused:
         # A FILE ITS READER CANNOT READ, met on the way -- an archive that
         # does not verify among them (`checkpoint.ArchiveUnreadable`) -- is
         # the edge's refusal, a 400 in its words (`web/app.py`), before any
         # answer of this route's own.
         raise
-    except NestedRepoRefusedError as exc:
-        return _advisory(str(exc), where="path")
-    except CalculationNameError as exc:
-        return _advisory(str(exc), where="calculation")
     except CheckpointError as exc:
-        return err(str(exc), 500)
+        return _refused(exc)
     except Exception as exc:                       # noqa: BLE001
         _log.exception("checkpoint init failed")
         return err(f"{type(exc).__name__}: {exc}", 500)
@@ -287,44 +296,33 @@ def api_checkpoint_init():
 
 @bp.post("/api/checkpoint/save")
 def api_checkpoint_save():
-    """Save the folder as a new state.  The note is required (L3).
-
-    A missing note is a protocol error, not a default: the note is the only
-    thing that answers the question you bring to a history a month later, and
-    a generated stand-in answers none of it.
-    """
+    """Save the folder as a new state.  The note is required (L3): a
+    missing one is the owner's refusal (`Repo.save`), an advisory, never a
+    default -- the note is the only thing that answers the question you bring
+    to a history a month later."""
     body = _get_body()
     try:
         path = _resolve_path(body.get("path"))
     except ValueError as exc:
         return err(str(exc))
-    note = (body.get("note") or "").strip()
-    if not note:
-        return err(
-            "a state needs a note saying what happened and what you were "
-            "about to do")
     repo = Repo(str(path))
     if not repo.initialized:
         return err(
             "not a checkpoint folder; run init first", code=409)
     try:
-        state = repo.save(note)
+        # A blank note is the owner's refusal (`Repo.save`), the person's.
+        state = repo.save(body.get("note") or "")
     except FileRefused:
         # A FILE ITS READER CANNOT READ, met on the way -- an archive that
         # does not verify among them (`checkpoint.ArchiveUnreadable`) -- is
         # the edge's refusal, a 400 in its words (`web/app.py`), before any
         # answer of this route's own.
         raise
-    except CalculationNameError as exc:
-        # A save validates the calculation's name too (L3), because a folder
-        # somebody `git init`-ed by hand never passed through `init`'s gate.
-        # A name needing repair is the person's to fix, not a server fault.
-        return _advisory(str(exc), where="calculation")
     except CheckpointError as exc:
-        # Everything else here is the machine: git gone, a copy corrupt as it
-        # is made.  Reporting those as HTTP 200 "ok:false" would put
-        # integrity failures in the bucket meant for questions.
-        return err(str(exc), 500)
+        # The note and the calculation's name are the person's to fix (a
+        # folder somebody `git init`-ed by hand never passed `init`'s gate);
+        # git gone, a copy corrupt as it is made, are the machine's.
+        return _refused(exc, where="note")
     except Exception as exc:                       # noqa: BLE001
         _log.exception("checkpoint save failed")
         return err(f"{type(exc).__name__}: {exc}", 500)
@@ -341,33 +339,22 @@ def api_checkpoint_tag():
         path = _resolve_path(body.get("path"))
     except ValueError as exc:
         return err(str(exc))
-    name = (body.get("name") or "").strip()
-    note = (body.get("note") or "").strip()
-    if not name:
-        return err("missing required parameter: name")
-    if not note:
-        return err(
-            "a tag needs a note saying why this state is worth returning to")
     repo = Repo(str(path))
     if not repo.initialized:
         return err(
             "not a checkpoint folder; run init first", code=409)
     try:
-        tag = repo.tag(name, note, at=body.get("at"))
+        # A blank name or note is the owner's refusal (`Repo.tag`).
+        tag = repo.tag((body.get("name") or "").strip(),
+                       (body.get("note") or "").strip(), at=body.get("at"))
     except FileRefused:
         # A FILE ITS READER CANNOT READ, met on the way -- an archive that
         # does not verify among them (`checkpoint.ArchiveUnreadable`) -- is
         # the edge's refusal, a 400 in its words (`web/app.py`), before any
         # answer of this route's own.
         raise
-    except NoSuchRefError as exc:
-        return err(str(exc), code=404)
-    except GitNotInstalledError as exc:
-        # A machine with no git is a server fault.  The advisory below is for
-        # the failure a person fixes -- a tag name already in use.
-        return err(str(exc), 500)
     except CheckpointError as exc:
-        return _advisory(str(exc), where="tag")
+        return _refused(exc, where="tag")
     except Exception as exc:                       # noqa: BLE001
         _log.exception("checkpoint tag failed")
         return err(f"{type(exc).__name__}: {exc}", 500)
@@ -413,11 +400,11 @@ def api_checkpoint_restore():
         # answer of this route's own.
         raise
     except DirtyWorkingTreeError as exc:
+        # NOT A REFUSAL: a question -- what is unsaved, named -- the person
+        # answers with `force` (`checkpointing.md` § 7, A5).
         return _advisory(str(exc), where="unsaved")
-    except NoSuchRefError as exc:
-        return err(str(exc), code=404)
     except CheckpointError as exc:
-        return err(str(exc), 500)
+        return _refused(exc)
     except Exception as exc:                       # noqa: BLE001
         _log.exception("checkpoint restore failed")
         return err(f"{type(exc).__name__}: {exc}", 500)

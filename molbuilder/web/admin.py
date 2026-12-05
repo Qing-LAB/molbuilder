@@ -48,8 +48,8 @@ _EXT_KEY = "molbuilder_admin_emails"
 
 def install_admins(app, emails: Iterable[str]) -> frozenset:
     """Hang the admin set on the app, once, at setup -- as
-    `runtime_config.get_admin_emails` resolved it (lowercased, blanks
-    dropped: the rule's one home)."""
+    `runtime_config.get_admin_emails` resolved it (each by its email key,
+    `runtime_config.email_key`, blanks dropped: the rule's one home)."""
     resolved = frozenset(emails or ())
     app.extensions[_EXT_KEY] = resolved
     return resolved
@@ -97,8 +97,8 @@ def is_admin_request() -> bool:
     NAMED SOMEBODY NARROWS IT to those addresses.  On a deployment where signing
     in and operating the process are different privileges, that is the setting.
 
-    The auth layer stores ``session["user"] = {"email": …}`` lowercased
-    (auth.py::authenticate), so membership is case-stable.
+    The auth layer stores ``session["user"] = {"email": …}`` by its email
+    key (`runtime_config.email_key`), so membership is case-stable.
     """
     try:
         user = session.get("user") or {}
@@ -108,7 +108,8 @@ def is_admin_request() -> bool:
         return False
     if not isinstance(user, dict):
         return False
-    email = (user.get("email") or "").strip().lower()
+    from molbuilder.runtime_config import email_key
+    email = email_key(user.get("email"))
     if not email:
         return False
     admins = named_admins()

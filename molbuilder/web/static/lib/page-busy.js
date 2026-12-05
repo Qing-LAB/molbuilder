@@ -236,6 +236,15 @@ export const pageBusy = {
         return _claim;
     },
 
+    /** Say ``words`` on the cover while it is up -- how the operation is
+     *  going, a wait counted (ui-contract.md § 10; task-setup.md § 11.2):
+     *  nothing under the cover can be read.  The claim's reason, which a
+     *  refusal names, is unchanged; nothing when the fence is not held. */
+    say(words) {
+        if (_claim === null || !_els) return;
+        _els.msg.textContent = String(words);
+    },
+
     /** Uncover.  Idempotent — always call from a ``finally`` so a thrown
      *  operation cannot leave the window covered. */
     release() {

@@ -144,10 +144,19 @@ def test_state_of_a_folder_not_there_is_404(client, isolated_projects_root):
 
 @pytest.mark.parametrize("body", [{}, {"note": ""}, {"note": "   "}])
 def test_save_without_a_note_is_refused(client, started, calc, body):
+    """`checkpointing.md` § 5, *Exit codes*; `web-api.md` § Status codes: a
+    blank note is the person's to fix -- the owner's refusal
+    (`checkpoint.InputError`), an advisory pointing at the note, the CLI's
+    exit 2 -- and nothing is saved."""
     (calc / "job.XV").write_text("x\n")
+    before = len(_get(client, "list", started).get_json()["states"])
     r = _post(client, "save", started, **body)
-    assert r.status_code == 400
-    assert "note" in r.get_json()["error"]
+    j = r.get_json()
+    assert r.status_code == 200 and j["ok"] is False, j
+    assert "note" in j["error"]
+    assert [i["where"] for i in j["issues"]] == ["note"], j
+    assert len(_get(client, "list", started).get_json()["states"]) == before, \
+        "a state was saved without a note"
 
 
 def test_save_returns_the_state_it_made(client, started, calc):
@@ -258,8 +267,14 @@ def test_restore_without_a_state_is_a_protocol_error(client, started):
 
 
 def test_a_tag_needs_a_name_and_a_note(client, started):
-    assert _post(client, "tag", started, note="why").status_code == 400
-    assert _post(client, "tag", started, name="x").status_code == 400
+    """A blank tag name or note is the person's to fix: the owner's refusal
+    in its words, an advisory (`checkpointing.md` § 5)."""
+    for body, words in (({"note": "why"}, "name"), ({"name": "x"}, "note")):
+        r = _post(client, "tag", started, **body)
+        j = r.get_json()
+        assert r.status_code == 200 and j["ok"] is False, j
+        assert words in j["error"], j
+    assert _get(client, "list", started).get_json()["tags"] == []
 
 
 def test_nothing_tags_a_state_on_your_behalf(client, started, calc):

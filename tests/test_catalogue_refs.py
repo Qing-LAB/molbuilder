@@ -9,7 +9,7 @@ manuscript's bibliography.
 from __future__ import annotations
 
 from molbuilder import template as T
-from molbuilder.references import known_keys, citation_for, BIB_PATH
+from molbuilder.references import bib_path, citation_for, known_keys
 
 
 def _all_items():
@@ -22,7 +22,7 @@ def test_every_catalogue_ref_resolves_in_the_bib():
            for r in it.refs if r not in keys]
     assert not bad, (
         f"catalogue items cite keys the bibliography does not define: "
-        f"{bad}.  Add the verified BibTeX entry to {BIB_PATH} "
+        f"{bad}.  Add the verified BibTeX entry to {bib_path()} "
         f"(see its header for the @verified protocol) or fix the key.")
 
 

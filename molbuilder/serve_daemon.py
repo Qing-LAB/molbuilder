@@ -4,7 +4,10 @@ Contract: `docs/ops/deployment.md` § 1.0a–1.0c.
 
 **Imports nothing of the application**, for the same reason
 `reload_protocol.py` doesn't: this code supervises the server, and a
-supervisor that imports the code it restarts dies with it.  Stdlib only.
+supervisor that imports the code it restarts dies with it.  Stdlib only --
+but :func:`url_host`, the server's address rule, which asks werkzeug inside
+itself and is never called by the supervisor: the command line's URLs and
+the zip dialog's rsync line ask it.
 
 Three design facts, each user-stated (2026-08-28):
 
@@ -41,6 +44,12 @@ from .config_dir import (PRIVATE_FILE_MODE, ensure_private_dir,
 # `persist` likewise: stdlib-only, and the one atomic writer of a whole file
 # -- the pidfile's (:func:`write_pidfile`).
 from .persist import write_bytes
+
+#: THE NOTEBOOK'S TWO SIGNALS to a supervisor: start it, stop it -- one
+#: pairing, read by the handlers below and by every surface that asks
+#: (`jupyter.ask_start`, `ask_stop`).
+START_NOTEBOOK = signal.SIGUSR1
+STOP_NOTEBOOK = signal.SIGUSR2
 from .reload_protocol import RELOAD_EXIT_CODE, server_environment
 
 
@@ -614,10 +623,10 @@ def supervise(port: int, child_argv: List[str], *,
         finally:
             state["nb_busy"] = False
 
-    def _on_usr1(signum, frame):
+    def _on_start_notebook(signum, frame):
         _notebook_action("start")
 
-    def _on_usr2(signum, frame):
+    def _on_stop_notebook(signum, frame):
         _notebook_action("stop")
 
     def _on_hup(signum, frame):
@@ -632,8 +641,8 @@ def supervise(port: int, child_argv: List[str], *,
 
     signal.signal(signal.SIGHUP, _on_hup)
     signal.signal(signal.SIGTERM, _on_term)
-    signal.signal(signal.SIGUSR1, _on_usr1)
-    signal.signal(signal.SIGUSR2, _on_usr2)
+    signal.signal(START_NOTEBOOK, _on_start_notebook)
+    signal.signal(STOP_NOTEBOOK, _on_stop_notebook)
 
     # The server's environment, the one both supervisors give it; the
     # notebook this supervisor starts keeps its own (`ops/deployment.md`
@@ -710,6 +719,33 @@ def supervise(port: int, child_argv: List[str], *,
 # --------------------------------------------------------------------- #
 #  the acting verbs' shared halves                                       #
 # --------------------------------------------------------------------- #
+
+def is_loopback(name: str) -> bool:
+    """Whether a host name or address is this machine's own loopback --
+    ``localhost``, or an address Python's own rules call loopback
+    (``127.0.0.0/8``, ``::1`` however written) -- the one rule the serve
+    bind guard and the notebook gate ask.  ``0.0.0.0`` is not: it accepts
+    from every interface."""
+    import ipaddress
+    name = (name or "").strip().strip("[]")
+    if name.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(name).is_loopback
+    except ValueError:
+        return False
+
+
+def url_host(host: str) -> str:
+    """``host`` as a URL's or an address's host part: an IPv6 address
+    bracketed, by the rule the server binds by (werkzeug's
+    `select_address_family`) -- every URL `serve` prints or asks, and the
+    rsync line the zip dialog offers."""
+    import socket
+    from werkzeug.serving import select_address_family
+    return (f"[{host}]" if select_address_family(host, 0) == socket.AF_INET6
+            else host)
+
 
 def signal_supervisor(port: int, sig: int) -> Tuple[bool, str]:
     """Verify, then signal.  The verification IS the per-user honesty:

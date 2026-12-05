@@ -12,7 +12,7 @@ Routes:
     POST /api/projects/create           bootstrap a new project with every
                                         canonical subdir (atomic, strict conflict)
     POST /api/files/upload              multipart upload into current dir
-    POST /api/files/write               save edited text (overwrite + mtime-conflict gated)
+    POST /api/files/write               save edited text (mtime-conflict gated)
     POST /api/files/rename              in-place rename (atomic-no-overwrite +
                                         canonical-topic protection)
     DELETE /api/files/delete            remove file or directory (recursive optional)
@@ -56,7 +56,8 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from flask import Blueprint, jsonify, request
-from ._shared import err
+from ._shared import bounded_int, err, host_and_port, said_yes
+from molbuilder.serve_daemon import url_host as _url_host
 
 from molbuilder.sidecars.molstruct import paired_sidecar, sidecar_path_for
 from molbuilder.projects import (
@@ -594,14 +595,10 @@ def api_files_read():
     _existing(resolved, "file")
 
     try:
-        max_bytes = int(request.args.get("max_bytes", _DEFAULT_READ_BYTES))
-    except ValueError:
-        return err("max_bytes must be an integer", 400)
-    if max_bytes <= 0 or max_bytes > _MAX_READ_BYTES:
-        return err(
-            f"max_bytes must be in (0, {_MAX_READ_BYTES}]; "
-            f"got {max_bytes}",
-            400)
+        max_bytes = bounded_int("max_bytes", request.args.get("max_bytes"),
+                                _DEFAULT_READ_BYTES, _MAX_READ_BYTES)
+    except ValueError as exc:
+        return err(str(exc), 400)
 
     try:
         st = resolved.stat()
@@ -887,9 +884,7 @@ def api_files_zip_prepare():
         "left_out": plan["left_out"],
         # THE ADDRESS THE PAGE REACHED THIS SERVER BY: the name a machine
         # outside can reach, never this host's own idea of its name.
-        "rsync": _rsync_line(resolved, request.host.rsplit(":", 1)[0]
-                             if not request.host.endswith("]")
-                             else request.host),
+        "rsync": _rsync_line(resolved, _url_host(host_and_port()[0])),
     })
 
 
@@ -992,15 +987,10 @@ def api_files_read_range():
     _existing(resolved, "file")
 
     try:
-        max_bytes = int(request.args.get(
-            "max_bytes", _DEFAULT_RANGE_BYTES))
-    except ValueError:
-        return err("max_bytes must be an integer", 400)
-    if max_bytes <= 0 or max_bytes > _MAX_READ_BYTES:
-        return err(
-            f"max_bytes must be in (0, {_MAX_READ_BYTES}]; "
-            f"got {max_bytes}",
-            400)
+        max_bytes = bounded_int("max_bytes", request.args.get("max_bytes"),
+                                _DEFAULT_RANGE_BYTES, _MAX_READ_BYTES)
+    except ValueError as exc:
+        return err(str(exc), 400)
 
     try:
         offset = int(request.args.get("offset", 0))
@@ -1297,10 +1287,8 @@ def api_files_upload():
     dest = target_dir / filename
     dest = _writable(StructureCodec.named(dest) if is_geometry(dest)
                      else dest)
-    overwrite_raw = (request.form.get("overwrite") or "").strip().lower()
-    overwrite = overwrite_raw in ("1", "true", "yes", "on")
-    auto_rename_raw = (request.form.get("auto_rename") or "").strip().lower()
-    auto_rename = auto_rename_raw in ("1", "true", "yes", "on")
+    overwrite = said_yes(request.form.get("overwrite"))
+    auto_rename = said_yes(request.form.get("auto_rename"))
     # A SIDECAR IS WRITTEN WITH ITS STRUCTURE OR NOT AT ALL
     # (`model/structure.md` § 2.4).
     if is_sidecar(dest):
@@ -1364,46 +1352,29 @@ def api_files_upload():
 
 @bp.route("/api/files/write", methods=["POST"])
 def api_files_write():
-    """Write text content to a file inside the projects tree.
+    """Write text content to a file inside the projects tree -- the editor's
+    Save (the file preview's, a Markdown inspector's).
 
-    JSON body: ``{path, text, overwrite?, auto_rename?, expected_mtime?}``
-
-    Conflict-handling precedence (most-specific wins):
-      1. ``expected_mtime`` (edit-save path) — mtime mismatch is
-         409 regardless of overwrite / auto_rename.  Matching
-         mtime is treated as an authorised overwrite.
-      2. ``overwrite=true`` — explicit clobber.  Wins over
-         auto_rename.
-      3. ``auto_rename=true`` — pick ``<stem>-2``, ``<stem>-3``
-         … on collision.
-      4. Default — the one 409 (:func:`exists_answer`).
+    JSON body: ``{path, text, expected_mtime?}``.  ``expected_mtime`` is the
+    file's mtime as the editor read it (`/api/files/read`), THE WRITE'S ONE
+    CONFLICT RULE: a file changed since answers 409 with its
+    ``actual_mtime``; an existing file written with none answers the one
+    "already here" 409 (:func:`exists_answer`).  A new file needs none.  The
+    text is written as sent, byte for byte -- this layer is content-blind
+    (`web/projects.md` § 1).
 
     A structure file or a sidecar is refused, 400: it reaches disk only
     through the codec (`structure_door_refusal`, `model/structure.md` § 2.4).
 
-    Two distinct call patterns share this endpoint:
-
-      1. **Generate-and-save** (Spectra / Build Generate buttons):
-         no ``expected_mtime``; the caller may set ``overwrite: true``
-         to clobber an existing file.  Without ``overwrite``, an
-         existing file at ``path`` returns 409.
-
-      2. **Edit-and-save** (file-preview modal's Save):
-         ``expected_mtime`` is the mtime
-         captured at /api/files/read time.  If the file's current
-         mtime differs, 409 (someone else modified it).
-
     Validation: ``path`` inside the projects tree (the fence), and where a
-    file may be written (:func:`_writable`) -- an auto-renamed name too;
-    ``text`` a string (UTF-8 encoded by Flask's JSON parser).
+    file may be written (:func:`_writable`); ``text`` a string (UTF-8
+    encoded by Flask's JSON parser).
 
     Returns ``{ok, path, size, mtime}`` on success.
     """
     body = request.get_json(silent=True) or {}
     raw_path = body.get("path", "")
     text     = body.get("text", "")
-    overwrite      = bool(body.get("overwrite", False))
-    auto_rename    = bool(body.get("auto_rename", False))
     expected_mtime = body.get("expected_mtime", None)
 
     if not isinstance(text, str):
@@ -1418,55 +1389,24 @@ def api_files_write():
     # upload's name, not a folder, not a symlink.
     _writable(resolved)
 
-    # Conflict checks (both apply when relevant).
     if resolved.exists():
-        if expected_mtime is not None:
-            try:
-                actual_mtime = resolved.stat().st_mtime
-            except OSError as exc:
-                return err(f"stat failed: {exc}", 500)
-            # Float comparison with a tolerance; mtime resolutions vary
-            # across filesystems but ~ms is a safe threshold for
-            # "no concurrent edit".
-            if abs(actual_mtime - float(expected_mtime)) > 0.001:
-                return err(
-                    f"file was modified since you opened it "
-                    f"(expected mtime {expected_mtime}, "
-                    f"found {actual_mtime}).  Re-open the "
-                    f"file to see the latest content.",
-                    409,
-                    actual_mtime=actual_mtime)
-            # mtime matches: this is a valid edit-save; overwrite OK.
-        elif overwrite:
-            pass  # explicit overwrite
-        elif auto_rename:
-            # The dialog promises auto-rename for all kinds: mirror
-            # the /upload picker here.
-            chosen = _next_free_name(resolved)
-            if chosen is None:
-                return err(
-                    f"could not find an unused "
-                    f"auto-rename candidate for "
-                    f"{resolved.name!r} after 998 tries",
-                    500)
-            resolved = _writable(chosen)
-        else:
+        if expected_mtime is None:
             return exists_answer(resolved, False)
-
-    # Step 2b the person's own zones carried -- when this write is a fresh
-    # regenerate (expected_mtime is None), splice each zone's lines from
-    # the existing target into the incoming text.  Edit-save (expected_mtime set) bypasses the
-    # merge: the user is explicitly committing their text byte-for-
-    # byte and a merge would silently undo edits inside the user-
-    # custom block.  The merge helper is safe in every degenerate
-    # case (no target file, no markers on either side, unreadable
-    # target) -- it returns the incoming text unchanged.  See
-    # docs/execution/job-contracts.md.
-    if expected_mtime is None:
-        from molbuilder.script_emit import (
-            merge_user_custom_from_target as _mb_merge_user_custom
-        )
-        text = _mb_merge_user_custom(text, resolved)
+        try:
+            actual_mtime = resolved.stat().st_mtime
+        except OSError as exc:
+            return err(f"stat failed: {exc}", 500)
+        # Float comparison with a tolerance; mtime resolutions vary
+        # across filesystems but ~ms is a safe threshold for
+        # "no concurrent edit".
+        if abs(actual_mtime - float(expected_mtime)) > 0.001:
+            return err(
+                f"file was modified since you opened it "
+                f"(expected mtime {expected_mtime}, "
+                f"found {actual_mtime}).  Re-open the "
+                f"file to see the latest content.",
+                409,
+                actual_mtime=actual_mtime)
 
     # THE PACKAGE'S ONE WRITER (`persist.write_bytes`): a unique temp,
     # renamed into place, the target's own mode kept -- 0644 for a new file.

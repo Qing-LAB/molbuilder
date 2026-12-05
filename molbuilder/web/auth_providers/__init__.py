@@ -22,29 +22,26 @@ The runtime contract between ``auth.py`` and a backend module:
   profile dict, then calls ``auth.authenticate(...)`` which sets the
   session cookie and returns the post-login redirect.
 
-Adding a new kind = drop a sibling module here with the same two
-entry points, and add the kind's row to ``runtime_config._PROVIDER_KINDS``
--- its validator and the keys its entry holds -- so the JSON schema accepts
-it.
+Adding a new kind = its row in ``runtime_config._PROVIDER_KINDS`` -- its
+validator, the keys its entry holds, and the module here that signs a person
+in with it -- and, for a new OAuth kind, its record in ``oauth._KINDS``; a
+new module here has the same two entry points.
 """
 from __future__ import annotations
 
 from typing import Mapping
 
-from ...runtime_config import OAUTH_KINDS
+from ...runtime_config import OAUTH_KINDS, provider_backend
 
 
 def start_flow(app, entry: Mapping):
     """Dispatch /login/<provider_id> to the right backend."""
-    kind = entry["kind"]
-    if kind in OAUTH_KINDS:
-        from . import oauth
-        return oauth.start_flow(app, entry)
-    if kind == "cas":
-        from . import cas
-        return cas.start_flow(app, entry)
-    # runtime_config schema validation should make this unreachable.
-    raise ValueError(f"auth_providers: unknown kind {kind!r}")
+    # THE KIND'S MODULE, its row's (`runtime_config._PROVIDER_KINDS`); a kind
+    # the schema refused never reaches here.
+    from importlib import import_module
+    backend = import_module(f".{provider_backend(entry['kind'])}",
+                            __package__)
+    return backend.start_flow(app, entry)
 
 
 def finish_oauth(app, entry: Mapping):
@@ -59,7 +56,7 @@ def finish_oauth(app, entry: Mapping):
 
 def finish_cas(app, entry: Mapping):
     """Dispatch /cas-callback/<provider_id> to the CAS backend."""
-    if entry["kind"] != "cas":
+    if provider_backend(entry["kind"]) != "cas":
         from flask import abort
         abort(404)
     from . import cas

@@ -81,7 +81,7 @@ deck it renders — each engine's `spec_for` hands it the deck's form
 | **ENGINE-OFFSET** | where the deck's atoms were placed | every deck (`emit_engine_offset`) |
 | **VIBRATION** | what a SIESTA force-constant deck's finish reads | SIESTA only (`emit_vibration_record`) |
 | **RUN-SETTINGS** | a PySCF script's run settings, live lines at its head | PySCF only (`pyscf.input.emit_run_settings_block`) |
-| **user-custom** placeholder | a marked region that is yours: every writer merges it from the file it replaces — `jobset prep` of a stage prepared before, the run script, the web file write — so your text survives a re-generate; a first prep has no earlier deck to read it from ([`job-contracts.md`](?doc=execution/job-contracts.md) § 3.5's table) | both (`emit_user_custom_placeholder`) |
+| **user-custom** placeholder | a marked region that is yours: every writer merges it from the file it replaces — `jobset prep` of a stage prepared before, the run script — so your text survives a re-generate; a first prep has no earlier deck to read it from, and the editor's Save writes your text as you saved it ([`job-contracts.md`](?doc=execution/job-contracts.md) § 3.5's table) | both (`emit_user_custom_placeholder`) |
 | post-processing hook | a commented-template section (in the engine body, emitted inline by each emitter — not a `_sc` block) where downstream steps attach | both (inline) |
 
 Because it is one module, a change to the wrapper contract lands in every engine at

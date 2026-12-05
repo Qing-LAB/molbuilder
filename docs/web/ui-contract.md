@@ -604,7 +604,11 @@ the operation holding the fence owns what Cancel stops.
 reaches the same object as `window.molbuilder.pageBusy`.
 
 While claimed, a full-window cover shows the reason, a spinner, and — when
-the operation can be cancelled — a **Cancel** button.  The whole window is
+the operation can be cancelled — a **Cancel** button. **An operation says
+how it is going on the cover** — `pageBusy.say(words)` rewrites the cover's
+words while it is up, as Task setup's Preview and Prep count their seconds
+([`task-setup.md`](?doc=web/task-setup.md) § 11.2) — since nothing under the
+cover can be read.  The whole window is
 covered, so *everything* — tabs, sidebar, forms — is blocked by
 construction; nothing is wired per-control.  **The keyboard is fenced
 too**: a key pressed anywhere but on the cover, or in a dialog the operation

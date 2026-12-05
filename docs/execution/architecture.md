@@ -210,7 +210,7 @@ assumed is that reach.
 - **Floor 4 — layout.** `jobset/materialize` (`open_run`, `prepare_attempt`, `hand_over`, `gather_into`, `latest_attempt`, `newest_launched`, `runs_launched`, `ever_launched`, `job_folder`, `scratch_in`) · `jobset/continuation` (`continuation_answer`, `usable`, `relaunch`, `point_rows`, `points_state`) · the transport calculation's gather (`transport/gather`: `gather_sources`, `composed_for_prep`) and rung builder (`transport/rung`), on this floor by what they hold — the composed junction and a launched rung's records · `jobset/ready` (`task_state`, `readiness`, `first_launch_takes`, `launched_without`, `regrouped`, `held_by_sequence`) · the transport calculation's reuse of a finished one (`transport/reuse`: the doors `kind_table.REUSE_DOORS` lists, and the writer of an extension, `write_reusing`) and the one way it is described (`transport/describe`: the doors `kind_table.DESCRIBE_DOORS` lists) · `jobset/points` (`points_of`, `point_of`) and each kind's declaration (`transport/points`, `spectra/vibration_points`) · `jobset/prepared_with` (what a stage was prepared with, and what changed since: `values_of`, `changes`).
 - **Floor 5 — launch.** `jobset/submit` (the one sender, `_go`; launch's entry, `plan_launch` and `send_launch`, lives in this module and is a conductor, § 2.2) · `jobset/agreement` (`check_trial_starts_cold`) · `jobset/ask`.
 - **Floor 6 — observe.** `jobset/runstatus` (`jobset_status`, `every_run`, `points_view`, `views_of`, `run_answer`, `render_status`, `render_stage_status`, `job_members`, `run_folders`, `scratch_answer`) · `jobset/summarize` (`run_summarize_jobset`) · `jobset/memory` (`need`, `largest`) · each kind's sum (`transport/sum`, `spectra/vibration_sum`) · a calculation's export, the kind's export asked and nothing a run or a prep reads written (`calculation_export`: `asked_export`, the one composition `jobset export`, `postprocess.export` and `GET /api/export` take, A12; `export_into`, written into a folder outside the calculation, for the command and a script).
-- **Floor 7 — surfaces.** `cli` · `jobset/_cli` · `jobs_cli` · `web` · `cli_edge` (the one `click.Group` the command line is made of, `cli`, inside whose edge every group added to it runs, which says a file a command cannot read as a refusal, `GroupSayingFileRefusals`; [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1). The verbs: `molbuilder describe`, `molbuilder jobset {prep, launch, status, summarize, scratch, export, probe, machines, migrate}`, `molbuilder jobs {status, stop}`, and the web blueprints. Each appends its verb's decisions to the ledger, but prep's, launch's and migrate's, whose entries append them.
+- **Floor 7 — surfaces.** `cli` · `jobset/_cli` · `jobset/prep_process` (the page's prep in a process of its own, [`web/task-setup.md`](?doc=web/task-setup.md) § 11.2) · `jobs_cli` · `web` · `cli_edge` (the one `click.Group` the command line is made of, `cli`, inside whose edge every group added to it runs, which says a file a command cannot read as a refusal, `GroupSayingFileRefusals`; [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1). The verbs: `molbuilder describe`, `molbuilder jobset {prep, launch, status, summarize, scratch, export, probe, machines, migrate}`, `molbuilder jobs {status, stop}`, and the web blueprints. Each appends its verb's decisions to the ledger, but prep's, launch's and migrate's, whose entries append them.
 
 **What floor 2's run door must never do.** It answers the one folder it is
 handed, reading only that folder, the folder its run's launch record lies in,
@@ -262,7 +262,9 @@ stated here.
 - **The entries.** `jobset/prep.py`'s `prep_task` is what both prep doors call,
   with the kind: for a task's groups it preps them; for one stage's benchmark it
   hands the work to `prep_bench`. Each appends the verb's decisions to the
-  ledger.
+  ledger. One prep of a calculation runs at a time. The page asks it in a
+  process of its own (`jobset/prep_process.py`), so it runs the code on disk
+  ([`web/task-setup.md`](?doc=web/task-setup.md) § 11.2).
 - **The member planner.** `prep.plan_stage` plans one member — its inputs,
   step 2, its launch values stated and placed, the steps
   (`prep_calculation`) — into the prep's one plan. Both prep entries ask it;
@@ -790,7 +792,10 @@ the one door, naming the engines it runs on.
   `jobset.ladder.engine_ladder`), and whether it has a benchmark lane
   (`benchmark`) — only an engine whose deck states keywords has one, since a
   trial's cold start is read from its deck's restart keywords (a record with a
-  benchmark lane and no `keyword_reader` is refused as the table loads).
+  benchmark lane and no `keyword_reader` is refused as the table loads);
+- the id prefix of its form on a page — SIESTA's `p`, PySCF's `py` — so the
+  ids of one page's forms never collide
+  ([`web/form-schema.md`](?doc=web/form-schema.md) § 1.1) (`form_prefix`).
 
 **A part that is code is named, and lives on the floor that resolves it.** A
 record names each as `module:NAME`, or as a module named whole (a kind's

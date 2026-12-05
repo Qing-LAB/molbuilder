@@ -50,6 +50,7 @@ from typing import Any, Dict
 
 from flask import Blueprint, jsonify, request
 from ._shared import (
+    said_yes,
     err,
     catalogue_to_form_schema,
     cited_pair_said,
@@ -160,8 +161,7 @@ def api_transport_describe_attempt() -> Any:
     # it, so the viewer and the meta line show the junction as this
     # calculation will compose it; the cited run's geometry and labels are
     # never written.
-    swap = str(request.args.get("swap_electrodes") or "").lower() in (
-        "1", "true", "yes")
+    swap = said_yes(request.args.get("swap_electrodes"))
     citation, cited_path, root, refusal = _fence(raw)
     if refusal is not None:
         return refusal

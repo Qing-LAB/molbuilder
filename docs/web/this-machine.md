@@ -105,7 +105,7 @@ differently and a person cannot be expected to infer it from a URL:
 sends the kind ticked, so an edit of a listener's address under the form's
 first kind would have saved it as a webhook — every report then unsigned, and
 refused. Another kind can still be ticked after the name. The key is issued to
-**the email you sign in with**, the name the report log reads by default (§ 4.1).
+the name typed in *Issue to* (§ 4).
 
 **Saving merges, twice over** (`run-reports.md` § 3.1). Saving one channel
 leaves the others exactly as they were, and within a channel the fields this
@@ -195,18 +195,22 @@ does not try to — `access-control.md` § 8 rule 3 applied to the filesystem.
 
 The listener appends and never reads (`run-reports.md` § 4); reading is a
 signed-in browser's job, and this is where. Under the listener's state the tab
-lists **the reports this server received for you**, newest first — the time
-it was sent, the calculation and its job, the machine it ran on, the event,
-and the summary line — each opening to the **same card Slack and Discord
-got** (the one picture, `monitor.card`, in the page's own spelling: title,
+lists **every report this server keeps**, whoever's key sent it — each
+person's file and the older ones rotated beside it (`<user>.jsonl.1` to `.5`,
+`run-reports.md` § 4.1a) — newest first: the name its key was issued to, the
+time it was sent, the calculation and its job, the machine it ran on and the
+event, each opening to the **same card Slack and Discord got**, its summary
+line among it (the one picture, `monitor.card`, in the page's own spelling: title,
 headline, the field grid, the state's colour). The card is laid out for the
 `web` receiver — the field order, whether the grid is three abreast — by the
-layout file (`run-reports.md` § 4.1c). A filter narrows by
-calculation, machine or event; while the tab is open the list follows the
-file (a poll every 30 s);
+layout file (`run-reports.md` § 4.1c). **The filter is the one narrowing** —
+by calculation, machine, event or the name the key was issued to; the server
+narrows nothing before it *(the user, 2026-12-05: "since you already have the
+filter, why ... filter before the filter")*; while the tab is open the list follows
+what arrives (a poll every 30 s);
 and the header shows how many arrived since you last looked (a per-browser
 convenience). Read through one door, `GET /api/notify/reports`, which reads
-the file through the reports reader (`parse/instruments/reports.py`) — the
+each file through the reports reader (`parse/instruments/reports.py`) — the
 page parses nothing. A report is a measurement sent from elsewhere, not a
 folder here: the tab links it to nothing.
 

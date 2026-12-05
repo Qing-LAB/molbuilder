@@ -28,6 +28,8 @@ from typing import Mapping, Optional, Tuple
 
 from flask import url_for, request, redirect
 
+from ...runtime_config import email_key
+
 from ..auth import authenticate
 
 
@@ -177,12 +179,12 @@ def _extract_email(principal: str,
         if isinstance(raw, list) and raw:
             raw = raw[0]
         if isinstance(raw, str) and raw:
-            return raw.lower(), None
+            return email_key(raw), None
 
     # Fall back to synthesising from email_domain.
     domain = entry.get("email_domain")
     if domain:
-        return f"{principal}@{domain}".lower(), None
+        return email_key(f"{principal}@{domain}"), None
 
     # Neither path produced one -- but the schema layer should have
     # made this unreachable.

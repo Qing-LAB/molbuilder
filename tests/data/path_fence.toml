@@ -429,7 +429,7 @@ takes_no_path = "A user id in the URL (monitor.is_notify_user regex) and a repla
 [[route]]
 rule = "/api/notify/reports"
 method = "GET"
-takes_no_path = "A user id (?user=, the listener's key holder; the signed-in user by default), a count and an epoch second; the reports file's path is the server's own (config_dir.reports_dir)."
+takes_no_path = "A count and an epoch second; the reports files' paths are the server's own (notify.reports_files)."
 
 [[route]]
 rule = "/api/notify/report-fields"

@@ -33,7 +33,7 @@ from .config_dir import (JUPYTER_PIDFILES, PRIVATE_FILE_MODE,
                          PRIVATE_DIR_MODE, SECRETS_DIRNAME, SERVE_PIDFILES,
                          client_secret, config_dir, jupyter_runtime_pattern,
                          log_pattern, pidfile_pattern,
-                         jobs_dir, jupyter_lab_home, logs_dir,
+                         jobs_dir, jupyter_lab_home, locks_dir, logs_dir,
                          reports_dir, runtime_dir, secrets_dir, session_key,
                          state_dir)
 
@@ -143,6 +143,12 @@ def places() -> Tuple[Place, ...]:
         Place("a job's address", jobs_dir, False, None,
               "an address, not a secret -- the folder around it is what is "
               "private", "*.json"),
+        Place("locks/", locks_dir, True, PRIVATE_DIR_MODE,
+              "each file is named by a calculation's folder; one prep of a "
+              "calculation at a time"),
+        Place("a prep's lock", locks_dir, False, None,
+              "empty -- the operating system's lock on it is the whole "
+              "point", "prep-*.lock"),
         Place("the runtime directory", runtime_dir, True, PRIVATE_DIR_MODE,
               "ours, and when $XDG_RUNTIME_DIR is absent it falls back inside "
               "the state root, where the default umask is not good enough"),

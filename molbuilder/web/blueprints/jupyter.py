@@ -139,17 +139,9 @@ def _asked_by_a_loopback_name() -> bool:
     rule 2 would hand it the notebook.  What tells it apart is the name it
     was asked by, which is that page's own (`jupyter.md` § 6).
     """
-    import ipaddress
-    from urllib.parse import urlsplit
-
-    from flask import request
-    name = urlsplit(f"//{request.host}").hostname or ""
-    if name == "localhost":
-        return True
-    try:
-        return ipaddress.ip_address(name).is_loopback
-    except ValueError:
-        return False
+    from ...serve_daemon import is_loopback
+    from ._shared import host_and_port
+    return is_loopback(host_and_port()[0])
 
 
 @bp.get("/api/jupyter/status")
@@ -177,8 +169,7 @@ def api_jupyter_status():
     """
     from ...diagnostics import get_capabilities
     from ...envs.hints import install_cmd
-    from ...envs.recipes import effective_name, recipe_of_category
-    from ...jupyter import status
+    from ...jupyter import notebook_env, status
 
     port = serve_port()
     # ONE CALL EACH.  `_supervised()` reads a pidfile and stats /proc, on a
@@ -189,29 +180,9 @@ def api_jupyter_status():
     # not control the notebook -- see `status`.
     st = status(port, include_private=may_control)
 
-    # THE ENV, PROBED -- the browser cannot ask conda anything.
-    recipe = recipe_of_category("jupyter")
-    caps = get_capabilities()
-    env_name = effective_name(recipe, caps)
-    installed = bool(caps.env_available(env_name))
-    if not installed:
-        # ASK THE MANAGER AGAIN before saying "not installed".
-        #
-        # The snapshot is bound ONCE per process (`diagnostics`), and the web
-        # server is long-lived: an env created after it started is invisible
-        # to it.
-        #
-        # Only on the NEGATIVE, and that is the whole economy of it: when the
-        # snapshot says yes there is nothing to correct, so the polling path
-        # costs nothing, and the answer that would send somebody to a terminal
-        # for no reason is the one that gets checked.  `conda_env_prefixes` is
-        # the one registry reader (M2).
-        from ...diagnostics import conda_env_prefixes
-        if caps.conda_binary:
-            try:
-                installed = env_name in conda_env_prefixes(caps.conda_binary)
-            except Exception:  # noqa: BLE001 - a manager that will not answer
-                pass           # leaves the snapshot's answer standing
+    # THE ENV, PROBED -- the browser cannot ask conda anything
+    # (`jupyter.notebook_env`, which asks the manager again on a no).
+    recipe, env_name, installed = notebook_env(get_capabilities())
     from ...jupyter import port_clash
 
     # THE WHOLE PAYLOAD, IN ONE EXPRESSION (`plan.md` § 5n, J5).
@@ -298,22 +269,19 @@ def _signalled(ok: bool, said: str):
 @bp.post("/api/jupyter/start")
 def api_jupyter_start():
     """Ask the supervisor to start it.  Admin only; idempotent."""
-    import signal
-
-    from ...serve_daemon import signal_supervisor
+    from ...jupyter import ask_start
+    from ...runtime_config import RuntimeConfigError
 
     refused = _refuse()
     if refused is not None:
         return refused
-    # THE FILE THE SHEPHERD WILL READ, read first -- as `jupyter start` does
-    # on the command line (`jupyter.md` § 5): a broken molbuilder.json is
-    # refused here in its words, not in the notebook's log after the signal.
-    from ...runtime_config import RuntimeConfigError, read_config
+    # THE FILE THE SHEPHERD WILL READ, read first (`jupyter.ask_start`): a
+    # broken molbuilder.json is refused here in its words, not in the
+    # notebook's log after the signal.
     try:
-        read_config()
+        return _signalled(*ask_start(serve_port()))
     except RuntimeConfigError as exc:
         return err(str(exc), 409)
-    return _signalled(*signal_supervisor(serve_port(), signal.SIGUSR1))
 
 
 @bp.post("/api/jupyter/stop")
@@ -323,14 +291,12 @@ def api_jupyter_stop():
     The kernels go because the SERVER goes -- Jupyter collects them
     itself -- not because any signal of ours reaches them.
     """
-    import signal
-
-    from ...serve_daemon import signal_supervisor
+    from ...jupyter import ask_stop
 
     refused = _refuse()
     if refused is not None:
         return refused
-    return _signalled(*signal_supervisor(serve_port(), signal.SIGUSR2))
+    return _signalled(*ask_stop(serve_port()))
 
 
 # --------------------------------------------------------------------- #

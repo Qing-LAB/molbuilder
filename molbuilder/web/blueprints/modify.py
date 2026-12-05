@@ -60,7 +60,9 @@ from molbuilder.cell import (
     measure_fcc as _measure_fcc,
 )
 from molbuilder.atom_permutation import checked_indices
+from molbuilder.issues import Issue
 from molbuilder.modify import (
+    LATTICE_REFERENCES,
     SUPPORTED_FCC_ELEMENTS,
     SUPPORTED_FCC_PLANES,
     FCC_ORTHOGONAL_CHOICES,
@@ -76,6 +78,15 @@ from molbuilder.modify import (
 
 
 bp = Blueprint("modify", __name__)
+
+
+def _words(body: Dict[str, Any], *keys: str) -> Dict[str, str]:
+    """The op's words the request states (an axis, a centre), as the page
+    sends them, trimmed and lower-cased -- each judged by the op itself
+    (`modify.AXES`, `ORIENT_CENTERS`, `ROTATE_CENTERS`); one the request
+    leaves out takes the op's own default -- but rotate's axis, which the
+    route requires."""
+    return {k: str(body[k]).strip().lower() for k in keys if body.get(k)}
 
 
 # --------------------------------------------------------------------- #
@@ -162,9 +173,9 @@ def api_modify_spacings():
     reference = (request.args.get("reference") or "").strip()
     if not element or not plane or not reference:
         return _err(
-            "element, plane and reference are all required; "
-            "reference is 'experimental', 'pbe', or a number in "
-            "Angstrom",
+            f"element, plane and reference are all required; reference is "
+            f"{', '.join(repr(w) for w, _, _ in LATTICE_REFERENCES)} or a "
+            f"number in Angstrom",
             400)
 
     try:
@@ -204,8 +215,8 @@ def api_modify_spacings():
             f"{', '.join(sorted(table))}",
             400)
 
-    _NAMED = {"experimental": "a_experimental", "pbe": "a_pbe"}
-    key = _NAMED.get(reference.lower())
+    key = next((column for word, column, _ in LATTICE_REFERENCES
+                if word == reference.lower()), None)
     if key is not None:
         a = entry.get(key)
         if not isinstance(a, (int, float)):
@@ -218,8 +229,9 @@ def api_modify_spacings():
             a = float(reference)
         except ValueError:
             return _err(
-                f"reference {reference!r} is neither "
-                f"'experimental', 'pbe', nor a number",
+                f"reference {reference!r} is none of "
+                f"{', '.join(repr(w) for w, _, _ in LATTICE_REFERENCES)} "
+                f"and not a number",
                 400)
 
     system = entry.get("system", "fcc")
@@ -423,23 +435,15 @@ def api_modify_orient():
     # Each anchor, and that they are two different atoms, judged inside the
     # op (`modify.orient_along_axis`, through the one bounds check).
     a0, a1 = anchors
-    axis = (body.get("axis") or "z").strip().lower()
-    if axis not in ("x", "y", "z"):
-        return _err(f"axis must be 'x', 'y', or 'z'; got {axis!r}", 400)
-    center = (body.get("center") or "midpoint").strip().lower()
-    if center not in ("midpoint", "first", "none"):
-        return _err(
-            f"center must be 'midpoint', 'first', or 'none'; got {center!r}",
-            400,
-        )
     try:
         angle_f = _finite_float("angle", body.get("angle", 0.0))
     except ValueError as exc:
         return _err(str(exc), 400)
     try:
+        # The axis and the centre as stated, judged by the op
+        # (`modify.AXES`, `ORIENT_CENTERS`); unstated, the op's own.
         new_struct = _orient_along_axis(
-            struct, (a0, a1), axis=axis, angle=angle_f, center=center,
-        )
+            struct, (a0, a1), angle=angle_f, **_words(body, "axis", "center"))
     except ValueError as exc:
         return _err(f"orient_along_axis failed: {exc}", 400)
     return _ok_response(new_struct)
@@ -471,28 +475,23 @@ def api_modify_rotate():
         struct = _struct_from_body(body)
     except ValueError as exc:
         return _err(str(exc), 400)
-    axis = (body.get("axis") or "").strip().lower()
-    if axis not in ("x", "y", "z"):
-        return _err(f"axis must be 'x', 'y', or 'z'; got {axis!r}", 400)
+    if not body.get("axis"):
+        return _err("rotate names its axis", 400)
     try:
         angle_f = _finite_float("angle", body.get("angle"))
     except ValueError as exc:
         return _err(str(exc), 400)
-    center = (body.get("center") or "origin").strip().lower()
-    if center not in ("origin", "centroid"):
-        return _err(
-            f"center must be 'origin' or 'centroid'; got {center!r}",
-            400,
-        )
     # `indices` -> turn ONLY those atoms about their own centroid.  Absent ->
     # the whole structure turns.  The box is untouched either way.
     indices = body.get("indices")
     if indices is not None and not isinstance(indices, list):
         return _err("'indices' must be a list of atom indices", 400)
     try:
+        # The axis and the centre as stated, judged by the op
+        # (`modify.AXES`, `ROTATE_CENTERS`); no centre, the op's own.
         new_struct = _rotate_around_axis(
-            struct, axis=axis, angle=angle_f, center=center, indices=indices,
-        )
+            struct, angle=angle_f, indices=indices,
+            **_words(body, "axis", "center"))
     except ValueError as exc:
         return _err(f"rotate_around_axis failed: {exc}", 400)
     return _ok_response(new_struct)
@@ -926,7 +925,7 @@ def api_modify_lattice_from_run():
         "second_shell_ratio": ratio,
         "n_atoms":            measured.n_atoms,
         "source":             path.name,
-        "notes":              notes,
+        "notes":              [n.to_json() for n in notes],
     })
 
 
@@ -976,32 +975,23 @@ def _lattice_notes(measured, element: str):
     notes = []
 
     if measured.coordination != _FCC_COORDINATION:
-        notes.append({
-            "severity": "warn",
-            "message": (
-                f"Each {element} has {measured.coordination} neighbours at this "
-                f"distance; bulk fcc has {_FCC_COORDINATION}. That usually means "
-                f"the file is not the bulk crystal you meant — a slab with "
-                f"vacuum, a surface, or a defect."),
-        })
+        notes.append(Issue("warn", (
+            f"Each {element} has {measured.coordination} neighbours at this "
+            f"distance; bulk fcc has {_FCC_COORDINATION}. That usually means "
+            f"the file is not the bulk crystal you meant — a slab with "
+            f"vacuum, a surface, or a defect."), "lattice.coordination"))
 
     if measured.second_shell is None:
-        notes.append({
-            "severity": "warn",
-            "message": (
-                "There is no second neighbour shell to check, so the fcc "
-                "signature could not be confirmed."),
-        })
+        notes.append(Issue("warn", (
+            "There is no second neighbour shell to check, so the fcc "
+            "signature could not be confirmed."), "lattice.second_shell"))
     else:
         ratio = measured.second_shell / measured.d_nn
         if abs(ratio - np.sqrt(2.0)) > _SECOND_SHELL_TOL:
-            notes.append({
-                "severity": "warn",
-                "message": (
-                    f"The second shell sits at {ratio:.3f}×the first; fcc puts "
-                    f"it at √2 = 1.414. A different ratio means this is not a "
-                    f"cubic close-packed crystal."),
-            })
+            notes.append(Issue("warn", (
+                f"The second shell sits at {ratio:.3f}×the first; fcc puts "
+                f"it at √2 = 1.414. A different ratio means this is not a "
+                f"cubic close-packed crystal."), "lattice.second_shell"))
 
     # AND HOW IT COMPARES, which is the cross-check that catches the one
     # mistake anyone makes: a second-shell pair reads a factor √2 high and
@@ -1012,13 +1002,12 @@ def _lattice_notes(measured, element: str):
         table = _load_fcc_lattice_full().get(element, {})
     except Exception:                      # noqa: BLE001 -- a missing table is not this route's failure
         table = {}
-    for key, label in (("a_experimental", "experimental"), ("a_pbe", "PBE")):
+    for _, key, label in LATTICE_REFERENCES:
         ref = table.get(key)
         if not ref:
             continue
         off = (measured.a - ref) / ref * 100.0
-        notes.append({
-            "severity": "info" if abs(off) < 5.0 else "warn",
-            "message": f"{off:+.1f}% from {label} ({ref:.4f} Å)",
-        })
+        notes.append(Issue("info" if abs(off) < 5.0 else "warn",
+                           f"{off:+.1f}% from {label} ({ref:.4f} Å)",
+                           f"lattice.{key}"))
     return notes

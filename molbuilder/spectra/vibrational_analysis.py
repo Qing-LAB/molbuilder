@@ -55,7 +55,7 @@ try:                                        # inside molbuilder
     from ..identity import (LAUNCHED_WAY_BACK, LAUNCH_MODE_NOTE,
                             launched_way_back,
                             checkpoint_words, launch_as_typed)
-    from .methods import extract_citation_keys
+    from ..references import cited_keys
     from .normal_modes import vibrational_only_thermo
     from .results import (PHASE_COMPLETE, PHASE_NOT_REQUESTED, ROUTE_NONE,
                           SCHEMA_VERSION, SpectraResults,
@@ -73,7 +73,7 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
     from identity import (LAUNCHED_WAY_BACK, LAUNCH_MODE_NOTE,
                           launched_way_back,
                           checkpoint_words, launch_as_typed)
-    from methods import extract_citation_keys
+    from references import cited_keys  # type: ignore[no-redef]
     from normal_modes import vibrational_only_thermo  # type: ignore[no-redef]
     from results import (PHASE_COMPLETE, PHASE_NOT_REQUESTED, ROUTE_NONE,
                          SCHEMA_VERSION, SpectraResults,
@@ -215,7 +215,7 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
         selected_mode_idxs_1based=[],
         config=dict(config or {}),
         methods_text=methods_text,
-        bibliography_keys=extract_citation_keys(methods_text),
+        bibliography_keys=cited_keys(methods_text),
         # The frequencies are this analysis's whole answer; the strengths
         # and the probe were never asked of it, and the flags say so
         # (`engines/vibration.md` § 4.9) rather than reporting them done.
@@ -368,7 +368,7 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.constants",
                 "molbuilder.identity",
                 "molbuilder.runfiles",
-                "molbuilder.spectra.methods",
+                "molbuilder.references",
                 "molbuilder.runrecord",
                 "molbuilder.spectra.normal_modes",
                 "molbuilder.spectra.results",

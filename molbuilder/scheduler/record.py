@@ -1567,6 +1567,18 @@ LOCAL_TARGET = "this"
 LOCAL_LABEL = "(this machine)"
 
 
+def machine_label(name: Optional[str]) -> Optional[str]:
+    """A machine's name as a page shows it: this machine is
+    :data:`LOCAL_LABEL`, any other its own name."""
+    return LOCAL_LABEL if name == LOCAL_TARGET else name
+
+
+def machine_name(label: Optional[str]) -> Optional[str]:
+    """A machine as a page sends it, by its name: :data:`LOCAL_LABEL` -- or
+    the name itself -- is :data:`LOCAL_TARGET`, any other its own name."""
+    return LOCAL_TARGET if label in (LOCAL_LABEL, LOCAL_TARGET) else label
+
+
 def probe_command(name: Optional[str] = None) -> str:
     """The command that writes the record for machine ``name`` -- THIS
     machine's with no name (:data:`LOCAL_TARGET` is reserved, and the probe

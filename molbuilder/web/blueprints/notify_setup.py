@@ -63,6 +63,7 @@ from flask import Blueprint, current_app, jsonify, request
 from ._shared import err
 
 from ...monitor import default_notify_path
+from .notify import listener_path
 
 bp = Blueprint("notify_setup", __name__)
 
@@ -543,56 +544,47 @@ def listener():
 
 @bp.route("/api/notify/reports", methods=["GET"])
 def reports():
-    """WHAT THIS SERVER'S LISTENER RECEIVED (`this-machine.md` § 4.1): the
-    reports in ``<state dir>/reports/<user>.jsonl`` for ``?user=`` -- the
-    signed-in user by default, a name the listener holds a key for --
-    newest first, through the reports reader
+    """EVERY REPORT THIS SERVER'S LISTENER KEEPS (`this-machine.md`
+    § 4.1): each person's file in ``<state dir>/reports/`` and the older
+    ones rotated beside it (`notify.reports_files`), newest first across
+    them all, each line
+    carrying the user whose key sent it, through the reports reader
     (`parse/instruments/reports.py`), each with the chat card's picture
-    (`monitor.card`) so the tab draws what Slack and Discord got.
-    ``?limit=`` (200) and ``?since=<epoch>`` narrow it; a file not there is
+    (`monitor.card`) so the tab draws what Slack and Discord got.  Nothing
+    narrowed here: the tab's filter is the one narrowing (the user,
+    2026-12-05: "since you already have the filter, why ... filter before
+    the filter") -- every report, none held back by count.  ``?since=<epoch>``
+    and ``?limit=`` bound it for a caller that asks; no file yet is
     ``{ok: true, total: 0}``."""
-    from flask import g
-
-    from ...monitor import card, is_notify_user, read_notify_keys
+    from ...monitor import card
     from ...parse.instruments.reports import read_reports
     from ...report_cards import load as load_layout
-    from .notify import reports_path
-    _route, keys = read_notify_keys()
-    # THE SIGNED-IN PERSON is the session's user as the sign-in stores it
-    # (`auth.authenticate`: a record, its ``email`` the id a report names).
-    signed_in = getattr(g, "user", None) or {}
-    user = (request.args.get("user") or signed_in.get("email") or "").strip()
-    # NO USER TO READ FOR, OR NONE THE LISTENER KNOWS, is a state the tab
-    # shows, never an error: the answer says so and lists nothing.
-    if not user:
-        return jsonify({"ok": True, "user": None, "total": 0, "skipped": 0,
-                        "reports": [], "note": "no user to read reports "
-                        "for: sign in, or name one with ?user=<name>"})
-    # A NAME NO USER ID CAN BE (`monitor.is_notify_user`, the rule's one
-    # home) names no file of the listener's -- never a path formed from it.
-    if not is_notify_user(user) or (user not in keys
-                                    and not reports_path(user).is_file()):
-        return jsonify({"ok": True, "user": user, "total": 0, "skipped": 0,
-                        "reports": [], "note": f"this server holds no key "
-                        f"for {user!r} and no reports of theirs; the users "
-                        f"with a key: {', '.join(sorted(keys)) or 'none'}"})
+    from .notify import reports_files
     try:
-        limit = int(request.args.get("limit") or 200)
+        limit = request.args.get("limit")
+        limit = int(limit) if limit not in (None, "") else None
         since = request.args.get("since")
         since_f = float(since) if since not in (None, "") else None
     except ValueError:
         return err("limit is a count and since an epoch second", 400)
-    path = reports_path(user)
-    got = read_reports(path, since=since_f, limit=limit)
+    total = skipped = 0
+    rows = []
+    for path in reports_files():
+        got = read_reports(path, since=since_f, limit=limit)
+        total += got["total"]
+        skipped += got["skipped"]
+        rows.extend(got["reports"])
+    rows.sort(key=lambda d: -float(d.get("sent_at") or 0))
+    if limit is not None:
+        rows = rows[:max(0, limit)]
     # THE LAYOUT ONCE for the page, the server's own (`run-reports.md`
     # § 4.1c); one that does not read is the edge's refusal, a 400 in its
     # words, its way on among them (`web/app.py`).
     layout = load_layout()
-    for r in got["reports"]:
+    for r in rows:
         r["card"] = card(r, receiver="web", layout=layout)
-    return jsonify({"ok": True, "user": user, "file": str(path),
-                    "total": got["total"], "skipped": got["skipped"],
-                    "reports": got["reports"]})
+    return jsonify({"ok": True, "total": total, "skipped": skipped,
+                    "reports": rows})
 
 
 @bp.route("/api/notify/listener/keys/<user>", methods=["POST"])
@@ -620,6 +612,6 @@ def issue_key(user: str):
         return err(str(exc), 500)
     host = request.host_url.rstrip("/")
     return jsonify({"ok": True, "user": user, "key": key, "route": seg,
-                    "url": f"{host}/api/{seg}",
+                    "url": f"{host}{listener_path(seg)}",
                     "joined": bool(previous),
                     "live": bool(current_app.config.get("MB_NOTIFY_ROUTE"))})

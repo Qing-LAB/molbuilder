@@ -129,11 +129,6 @@ def test_google_entry_shape_round_trips_validator():
     assert entry["allowed_users"] == ["alice@gmail.com", "bob@asu.edu"]
 
 
-def test_google_entry_rejects_empty_allowlist():
-    with pytest.raises(ValueError, match="at least one email"):
-        _as.build_google_entry(client_id="c", allowed_users=[])
-
-
 # --------------------------------------------------------------------- #
 #  CLI: end-to-end shape for the ASU-only path                          #
 # --------------------------------------------------------------------- #

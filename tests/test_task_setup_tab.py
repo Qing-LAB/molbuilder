@@ -1500,7 +1500,7 @@ def test_a_hand_over_its_readers_refuse_is_refused_as_it_opens(
     over["proposed_stages"][0]["name"] = "renamed"
     r = web_client.post("/api/files/write", json={
         "path": str(f), "text": _json.dumps(over, indent=2),
-        "overwrite": True})
+        "expected_mtime": f.stat().st_mtime})     # as the editor read it
     assert r.status_code == 200, r.get_json()
     said = _folder(web_client, d)
     refused = said["handover"]["error"]

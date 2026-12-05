@@ -31,70 +31,80 @@ from tests.spectra._helpers import _spectra_cfg
 # --------------------------------------------------------------------- #
 
 
-class TestExtractCitationKeys:
-    """The bibliography-extractor underlies both the trailing
-    bibliography in render_methods_md and the
-    SpectraResults.bibliography_keys field.  Test it
-    standalone so its semantics are pinned independently of the
-    composer's prose choices."""
+class TestCitedKeys:
+    """`references.cited_keys`, the one reading of how a text cites a key,
+    asked by the methods text's trailing bibliography, the
+    SpectraResults.bibliography_keys field and the References index: each
+    form it reads, one by one."""
+
+    def test_a_backticked_key_and_references_bib_are_citations(self):
+        """The chapters' two other forms -- a backticked key, and a key
+        after ``references.bib:`` -- and a key of any shape the
+        bibliography holds (``DLMF``, ``vanSetten2018``); never a link's
+        text."""
+        from molbuilder.references import cited_keys
+        text = ("see [`DLMF`], references.bib: vanSetten2018, "
+                "[Head1997, LiJensen2002] and [Becke1993](http://x)")
+        assert cited_keys(text) == ["DLMF", "vanSetten2018", "Head1997",
+                                    "LiJensen2002"]
 
     def test_basic_extraction(self):
-        from molbuilder.spectra.methods import extract_citation_keys
+        from molbuilder.references import cited_keys
         text = "We cite [Sun2020] and also [Becke1993]."
-        assert extract_citation_keys(text) == ["Sun2020", "Becke1993"]
+        assert cited_keys(text) == ["Sun2020", "Becke1993"]
 
     def test_section_suffix_stripped(self):
         """`[Key §section]` patterns -- the §-clause is prose, the
         key alone is what resolves against references.bib."""
-        from molbuilder.spectra.methods import extract_citation_keys
+        from molbuilder.references import cited_keys
         text = "anharmonic-cubic mixing < 1% [Mills1972 §2.4]"
-        assert extract_citation_keys(text) == ["Mills1972"]
+        assert cited_keys(text) == ["Mills1972"]
 
     def test_deduplication_preserves_first_occurrence(self):
-        from molbuilder.spectra.methods import extract_citation_keys
+        from molbuilder.references import cited_keys
         text = "[Sun2020] then [Becke1993] then [Sun2020] again."
-        assert extract_citation_keys(text) == ["Sun2020", "Becke1993"]
+        assert cited_keys(text) == ["Sun2020", "Becke1993"]
 
     def test_empty_or_no_citations(self):
-        from molbuilder.spectra.methods import extract_citation_keys
-        assert extract_citation_keys("") == []
-        assert extract_citation_keys("no citations here") == []
+        from molbuilder.references import cited_keys
+        assert cited_keys("") == []
+        assert cited_keys("no citations here") == []
         # The regex requires the first char to be a letter -- digit-
         # leading "keys" don't match (BibTeX style: AuthorYYYY).
-        assert extract_citation_keys("[123numeric] [9Sun2020]") == []
+        assert cited_keys("[123numeric] [9Sun2020]") == []
         # A purely alphabetic bracket-word like [array] DOES look like
         # a citation key structurally and will be extracted; that's
         # accepted as the cost of a permissive author key pattern.
-        assert extract_citation_keys("an [array] of words") == ["array"]
+        assert cited_keys("an [array] of words") == ["array"]
 
     def test_underscores_allowed_in_keys(self):
         """BibTeX keys can contain underscores -- e.g. `Sun_2020`."""
-        from molbuilder.spectra.methods import extract_citation_keys
-        assert extract_citation_keys("[Foo_Bar2020]") == ["Foo_Bar2020"]
+        from molbuilder.references import cited_keys
+        assert cited_keys("[Foo_Bar2020]") == ["Foo_Bar2020"]
 
     def test_separate_brackets(self):
         """Each `[Key]` bracket pair contributes its key."""
-        from molbuilder.spectra.methods import extract_citation_keys
-        assert extract_citation_keys("[Galperin2007] [Frederiksen2007]") \
+        from molbuilder.references import cited_keys
+        assert cited_keys("[Galperin2007] [Frederiksen2007]") \
             == ["Galperin2007", "Frederiksen2007"]
 
     def test_comma_separated_keys_in_one_bracket_split(self):
         """`[Foo, Bar]` is common physics/chem prose style.  Each
         comma-separated key contributes its key, preserving
         first-appearance order."""
-        from molbuilder.spectra.methods import extract_citation_keys
-        assert extract_citation_keys("PySCF [Sun2020, Sun2018] is widely used.") \
+        from molbuilder.references import cited_keys
+        assert cited_keys("PySCF [Sun2020, Sun2018] is widely used.") \
             == ["Sun2020", "Sun2018"]
 
     def test_comma_separated_keys_dedupe_against_earlier(self):
-        from molbuilder.spectra.methods import extract_citation_keys
-        assert extract_citation_keys(
+        from molbuilder.references import cited_keys
+        assert cited_keys(
             "[Sun2020] then [Sun2020, Sun2018]"
         ) == ["Sun2020", "Sun2018"]
 
     def test_three_comma_separated_keys(self):
-        from molbuilder.spectra.methods import extract_citation_keys
-        assert extract_citation_keys("[A2020, B2021, C2022]") == ["A2020", "B2021", "C2022"]
+        from molbuilder.references import cited_keys
+        assert cited_keys("[A2020, B2021, C2022]") == ["A2020", "B2021", "C2022"]
 
 
 class TestRenderMethodsMdPreRun:
@@ -128,11 +138,11 @@ class TestRenderMethodsMdPreRun:
         the paragraph cites resolves in the one bibliography, so a
         manuscript's reference list gets entries, not dangling keys."""
         from molbuilder.references import known_keys
-        from molbuilder.spectra.methods import (extract_citation_keys,
-                                               render_methods_md)
+        from molbuilder.references import cited_keys
+        from molbuilder.spectra.methods import render_methods_md
         md = render_methods_md(_spectra_cfg(dispersion=disp))
         assert f"with the {name} dispersion correction [{keys}]" in md, md
-        missing = set(extract_citation_keys(md)) - set(known_keys())
+        missing = set(cited_keys(md)) - set(known_keys())
         assert not missing, missing
 
     def test_dispersion_none_omits_dispersion_clause(self):

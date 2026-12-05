@@ -257,6 +257,19 @@ def answers_a_trajectory(parser_cls) -> bool:
     return out is not None and issubclass(out, TrajectoryResult)
 
 
+def trajectory_refusal(parser_cls, subject: str) -> Optional[str]:
+    """``None`` when this parser answers a trajectory (:func:`answers_a_trajectory`);
+    else the sentence saying what it answers instead -- the one fact every
+    trajectory surface states (the watch route, the command line's watch
+    verbs), each adding its own way on.  ``subject`` names the file."""
+    if answers_a_trajectory(parser_cls):
+        return None
+    kind = getattr(getattr(parser_cls, "output", None), "__name__",
+                   "an unknown result")
+    return (f"{subject} is read by the {parser_cls.name!r} parser, which "
+            f"answers a {kind} -- not a trajectory.")
+
+
 #: ITS NAME BESIDE A JOB (`runwrap.bundle_members`): ``types`` is the
 #: standard library's.
 TRAVELS_AS = "parse_types"

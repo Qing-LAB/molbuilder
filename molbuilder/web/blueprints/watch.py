@@ -139,18 +139,35 @@ def _refuse_if_not_a_trajectory(parser_cls):
     than guesses, and names the file's real kind in the refusal instead
     of failing at the first attribute that is missing.
     """
-    from molbuilder.parse.types import answers_a_trajectory
+    from molbuilder.parse.types import trajectory_refusal
     from molbuilder.runfiles import ROLE_GEOM_TRAJ, ROLE_MOLWATCH
 
-    if answers_a_trajectory(parser_cls):
+    said = trajectory_refusal(parser_cls, parser_cls.label)
+    if said is None:
         return None
-    kind = getattr(getattr(parser_cls, "output", None), "__name__",
-                   "an unknown result")
-    return (f"{parser_cls.label} is read by the {parser_cls.name!r} parser, "
-            f"which answers a {kind} -- not a trajectory. This viewer shows "
-            f"a run's frames over time, from the run's {ROLE_MOLWATCH} (or "
-            f"a *{ROLE_GEOM_TRAJ}); a structure opens in the Results tab's "
-            f"structure preview or on the Molbuilder tab.")
+    return (f"{said} This viewer shows a run's frames over time, from the "
+            f"run's {ROLE_MOLWATCH} (or a *{ROLE_GEOM_TRAJ}); a structure "
+            f"opens in the Results tab's structure preview or on the "
+            f"Molbuilder tab.")
+
+
+def _answer(state, search_dir) -> Dict[str, Any]:
+    """THE WATCH ANSWER'S COMMON PART, one builder: what every load and poll
+    of the active file says of it -- its path and mtime, its engine
+    (:func:`_engine_of`, ``search_dir`` the run directory, ``None`` for an
+    upload), the parser's label, the frames, the run's targets as the page
+    draws them (`trajectory_log.keys`, the page spells no key), and whether
+    it was uploaded.  Each door adds its own fields (`web/results.md`
+    § 4.1)."""
+    parser_cls = state["parser"]
+    return {"ok":       True,
+            "path":     state["path"],
+            "mtime":    state["mtime"],
+            "format":   _engine_of(search_dir, state["data"], parser_cls),
+            "label":    parser_cls.label,
+            "data":     state["data"],
+            "targets":  _targets_of(state["data"]),
+            "uploaded": bool(state.get("uploaded"))}
 
 
 def _engine_of(search_dir, payload, parser_cls) -> str:
@@ -472,20 +489,8 @@ def api_load():
             f"read from what its deck states -- {exc}",
             400)
     return jsonify({
-        "ok":               True,
-        "path":             state["path"],
+        **_answer(state, resolved_from_dir or os.path.dirname(path)),
         "resolved_from":    resolved_from_dir,
-        "mtime":            state["mtime"],
-        "format":           _engine_of(
-            resolved_from_dir or os.path.dirname(path),
-            state["data"], parser_cls),
-        "label":            parser_cls.label,
-        "data":             state["data"],
-        # THE RUN'S TARGETS AS THE PAGE DRAWS THEM (`trajectory_log.keys`,
-        # the keys' one home): the rows said, the force threshold the plot
-        # draws, and where they came from -- the page spells no key.
-        "targets":          _targets_of(state["data"]),
-        "uploaded":         False,
         # HOW THE RUN THIS FILE BELONGS TO IS DOING -- the one door's answer,
         # which the viewer follows (`web/results.md` § 4.1).
         "run":              run,
@@ -566,16 +571,9 @@ def _api_load_multipart(uploaded_file):
         return err(fault, 500)
     view = _load_view(state["data"])
     return jsonify({
-        "ok":               True,
-        "path":             tmp_path,
-        "mtime":            state["mtime"],
         # An upload has no run directory to declare an engine: the
         # `source_format` fallback answers (`_engine_of`).
-        "format":           _engine_of(None, state["data"], parser_cls),
-        "label":            parser_cls.label,
-        "data":             state["data"],
-        "targets":          _targets_of(state["data"]),
-        "uploaded":         True,
+        **_answer(state, None),
         "uploaded_filename": uploaded_file.filename,
         # An upload belongs to no run, so there is no run to follow --
         # said, in the field the path load answers (`web/results.md` § 4.1).
@@ -644,23 +642,12 @@ def _with_the_run(state: Dict[str, Any]
 
 def _changed(state: Dict[str, Any]) -> Dict[str, Any]:
     """A poll's answer carrying the file's new content."""
-    parser_cls = state["parser"]
+    # An UPLOAD has no run directory, and `os.path.dirname` of its temp
+    # path is the system temp dir -- shared, and full of other people's
+    # files, which must not decide the engine.  The load passes None for the
+    # same reason; the poll must agree with it or one file gets two answers.
     return {
-        "ok":       True,
+        **_answer(state, None if state.get("uploaded")
+                  else os.path.dirname(state["path"])),
         "changed":  True,
-        "path":     state["path"],
-        "mtime":    state["mtime"],
-        # An UPLOAD has no run directory, and `os.path.dirname` of its
-        # temp path is the system temp dir -- shared, and full of other
-        # people's files, which must not decide the engine.  The load path passes None here for the
-        # same reason; the poll must agree with it or one file gets two
-        # answers.
-        "format":   _engine_of(
-            None if state.get("uploaded")
-            else os.path.dirname(state["path"]),
-            state["data"], parser_cls),
-        "label":    parser_cls.label,
-        "data":     state["data"],
-        "targets":  _targets_of(state["data"]),
-        "uploaded": state.get("uploaded", False),
     }

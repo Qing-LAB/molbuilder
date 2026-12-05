@@ -58,11 +58,15 @@ def _js(path) -> str:
 
 class TestWrites:
 
-    def test_apiWrite_post_with_overwrite_flag(self, app_at, tree):
+    def test_apiWrite_posts_the_editors_save_with_its_mtime(self, app_at,
+                                                           tree):
+        """apiWrite POSTs {path, text, expected_mtime} -- the editor's Save,
+        the file's mtime as it read it (`web-api.md` § 4)."""
         note = tree / "P" / "notes.txt"
+        mtime = note.stat().st_mtime
         out = _run(f"""
             const r = await api.apiWrite({_js(note)}, "text",
-                                         {{overwrite: true}});
+                                         {{expected_mtime: {mtime!r}}});
             console.log(JSON.stringify({{
                 envelope: r,
                 answer:   __answered[0],
@@ -76,7 +80,7 @@ class TestWrites:
         assert out["url"] == "/api/files/write"
         assert out["method"] == "POST"
         assert out["body"] == {"path": str(note), "text": "text",
-                               "overwrite": True}
+                               "expected_mtime": mtime}
         assert note.read_text() == "text"
 
     def test_apiRename_posts_with_correct_body(self, app_at, tree):
@@ -190,7 +194,7 @@ class TestAbortSignal:
         assert (tree / "P" / "notes.txt").read_text() == "hello\n"
 
     @pytest.mark.parametrize("call", [
-        "api.apiWrite({P} + '/notes.txt', 'text', {{overwrite: true, signal}})",
+        "api.apiWrite({P} + '/new.txt', 'text', {{signal}})",
         "api.apiDelete({P} + '/notes.txt', false, {{signal}})",
         "api.apiUpload({P}, new File(['x'], 'f.txt'), {{signal}})",
         "api.apiRead({P} + '/notes.txt', {{signal}})",
