@@ -11,9 +11,9 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ---
 
-## ▶ Where we are *(2026-12-04)*
+## ▶ Where we are *(2026-12-05)*
 
-**2.97.0.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.98.4.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -21,8 +21,8 @@ sorted every finding into the releases below. **The finish plan** *(the
 user, 2026-11-19: "a consolidated plan to get things finished, not to drag
 things along")*: five releases, R1–R5, each with its review rounds. R1 and R2
 are done; R3, one home per fact on the server side, grew from one release
-into parts as reviews and the user's decisions added work, thirty-eight of them
-shipped:
+into parts as reviews and the user's decisions added work, forty-three of them
+shipped — R3 is done; R4 is next:
 
 | version | part | what it did | record |
 |---|---|---|---|
@@ -68,6 +68,11 @@ shipped:
 | 2.95.3 | R3e2a | the charge's advisories one simple note (the user: "a simple note … a reported number reminder is fine") — the atoms a blank charge does not count named, an alkali or alkaline-earth metal among them ("Warn, don't count"), the charge the run takes reported; the P–O3′ link's two questions ("Two questions, two words"); the phosphorylated residues at −2 at pH 7.4; a phosphate group's charges said as one group | `fix45-review.md` |
 | 2.96.0 | R3e2b | Minimize, an AMBER build relaxed by its own force field when asked (the user: "why not offer the option?"), each backend declaring it; tryptophan's and histidine's rings their canonical hydrogens; two residues bonded only by their backbone, a contact's displaced hydrogens given back | `fix46-review.md` |
 | 2.97.0 | R3e2c | every check advisory (the user: "make sure that the current validation, check-in, etc., they're all advisory"): a mirrored cell, a cell shorter than the molecule, atoms outside the box, a charge on a transport calculation, a PySCF vibration's symmetry with its relaxation on — said, never refused; a title on one line and safe in a PySCF script; elements from ASE's table; the Cell page's fields read once; a notice the finding's own wire object | `fix47-review.md` |
+| 2.98.0 | R3e2d | a peptide's clash said, and Minimize offered; one check for an atom index | `fix48-review.md` |
+| 2.98.1 | fix 49, the user's ask | the Molbuilder tab's checkboxes line up | `fix49-review.md` |
+| 2.98.2 | R3e3 | the parsers, one home each | `fix50-review.md` |
+| 2.98.3 | fix 51, the user's ask | the Cell page's Add; the whole structure's reach along an axis said for reference | `fix51-review.md` |
+| 2.98.4 | R3f | the web server one door each; Task setup's Preview and Prep with the code on disk, one prep of a calculation at a time, the wait counted on the cover; the This machine tab lists every report the server keeps, each naming its sender | `fix52-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -127,42 +132,25 @@ Done. R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review
 
 ### 3. R3f — the web server
 
-- **The page's Prep runs `jobset prep` as its own process**, so it is never a
-  server's stale code — designed and shown to the user first.
-- **The side rail's height**: a held rail's cap is the window less a margin
-  (`form-components.css` `.page-aside`, Task setup and Transport) while the
-  pane under the header is shorter, so a rail taller than the pane holds its
-  top and its end is reached with the page's end (measured 2026-11-19). A cap
-  true to the pane needs the shell's content pane as a size container — a
-  change to every page's shell: measured on the real pages, then the concrete
-  change brought to the user before it is made *(the user, 2026-11-20)*.
-- **Deletions, shown first** (`r2-9`): #6 `/api/files/write`'s
-  overwrite/auto_rename/merge branch (its page side in R4); #26 the blueprints'
-  `watch` re-export, and the package docstring's stale line
-  (`/api/selection/atoms`, which no route serves) and incomplete blueprint list.
-- **One door each** (`r2-9`): #1 checkpoint routes classify by
-  `checkpoint.InputError` / NoSuchRef 404 / other 500, their blank checks
-  and "set up" dropped (`Repo.init`'s default); #2 `modify` exports `_AXES`
-  and the centre tuples; #3 the lattice's reference columns named once,
-  `_lattice_notes` returning Issues; #4 the selection route reads only the
-  labels and names it uses (moving it onto the structure envelope is R4's,
-  with MolView); #7 one `notebook_env(caps)` (the env probed twice), one
-  `ask_start(port)` (the config read twice), `serve_daemon` naming its
-  START/STOP signals — the recipe name done in 2.77.18; #9 + #30
-  `parse.types.trajectory_refusal`, one directory sentence; #10
-  `engine_table` carries the form prefix; #11 `scheduler.record`
-  `label_of`/`name_of`; #12 `runtime_config.email_key` everywhere; #13 the
-  rate-limit row's type and default in one place; #14 the monitor exports
-  its envelope keys, `notify._FIELDS` from them and `report_fields.NAMES`;
-  #15 `notify.listener_path(seg)`; #16 `references.cited_keys(text)`; #17
-  `watch`'s `_answer`; #18 OAuth, one record per kind; #19
-  `build_google_entry`'s dead checks dropped; #21 `bibliography_keys` once;
-  #23–#25, #27 the low ones (`is_loopback`, `request_hostname`, the auth
-  callback path, the config folder's shell spelling, `bounded_int`,
-  `said_yes`).
+Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4, with the pages.
 
 ### 4. R4 — one home per fact, the pages and the tests
 
+- **The side rail's height** (from R3f): a held rail's cap is the window less a
+  margin (`form-components.css` `.page-aside`, Task setup and Transport) while
+  the pane under the header is shorter, so a rail taller than the pane holds
+  its top and its end is reached with the page's end (measured 2026-11-19). A
+  cap true to the pane needs the shell's content pane as a size container — a
+  change to every page's shell: measured on the real pages, then the concrete
+  change brought to the user before it is made *(the user, 2026-11-20)*.
+- **R3f's leftovers for the pages** (`fix52-review.md` O-4, O-11, N-3): the
+  page side of #6 — `lib/projects/api.js` and `state.js` still send
+  `overwrite` / `auto_rename` to `/api/files/write`, their notes untrue; the
+  slab panel's own reference list beside `modify.LATTICE_REFERENCES`; the
+  command line's orient defaults and the pages' centre words beside the ops'
+  own; the parser's directory sentence beside the command line's.
+- **The DNA clash-relief test near its limit**: `test_structure_smiles_js.py::test_what_a_panel_asks_the_server[DNA with its clash relief recorded]`
+  timed out at 20 s under the full suite's load at 2.98.4 and passed alone.
 - **Carried from R3c** (`fix16-review.md`): the path tool's
   (`tools/classify_path_finders.py`) stale `launch` row — `runfiles.LAUNCH_DIR`
   exists — and its `--check` failure on `jobset/submit.py`'s `rglob`.
@@ -201,10 +189,9 @@ Done. R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review
 - **The user's question**: the selection route onto the structure envelope,
   with MolView's atom filter — one question (`r2-9` #4, `r2-12` A8).
 - **The readers' proposed deletions**, each shown to the user before it goes:
-  `/api/files/write`'s branch and the `watch` re-export (R3f #6, #26),
-  `test_blueprint_label_adoption.py`, `capture_on_fail`, `FdfParams`' four
-  fields (R3e #3), MolView's `KIND`/`atomChannels`/`channelKinds`, the spectra
-  page's five lifecycle aliases.
+  `test_blueprint_label_adoption.py`, `capture_on_fail`, MolView's
+  `KIND`/`atomChannels`/`channelKinds`, the spectra page's five lifecycle
+  aliases.
 - **The trajectory page's `_wireBackcompatAliases`**: the name says *back-compat* where the aliases are on purpose, as the
   spectra page's was renamed `_wireFlatNamesToBuckets` in 2.94.2 (`fix40-review.md`).
 - **A refusal's message stays in the message bar through a later successful Apply** on the Cell page (`modify/periodicity.js` `commitOp`; errors persist until dismissed, `app-notifications.js`) — 2.96.0's own, seen by R3e2c's round-2 pages reader.
@@ -236,11 +223,14 @@ Done. R3e1 shipped as 2.95.2 (`fix44-review.md`), R3e2a as 2.95.3 (`fix45-review
 
 ## Waiting on the user
 
-- **Next**: R3f, the web server (§ 3).
-- At their releases: R3f's
-  Prep-as-a-process design, the side rail's change after measuring, and
-  deletions #6, #26; R4's selection-route question; every deletion, listed
-  before its commit.
+- **Next**: R4, one home per fact, the pages and the tests (§ 4).
+- At their releases: the side rail's change after measuring; R4's
+  selection-route question; every deletion, listed before its commit.
+- **Run reports from the cluster** (2026-12-05): the listener here holds 256
+  reports, the cluster's newest from October 29, while the runs reach Slack
+  and Discord — the machine that runs the jobs needs this server's listener
+  among its channels, with a current key (its This machine tab, or its
+  `secrets/notify`); the user to check there.
 - Tooling, not molbuilder: the contract-discipline plugin
   (`Qing-LAB/claude-plugins`) made public once proven (the user's yes); its
   reviewer conduct (`reviewer-conduct.md`, and the plugin's own `PLAN.md`)
