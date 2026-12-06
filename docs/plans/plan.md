@@ -13,7 +13,7 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ## ▶ Where we are *(2026-12-06)*
 
-**2.99.4.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.100.0.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -78,6 +78,7 @@ shipped — R3 is done; R4 is under way:
 | 2.99.2 | R4, R3f's leftovers | the text save's dead options gone, the Slab panel's lattice references from the server, the command line's orient defaults from the operation, one plain folder message, long commands wrap in a rail; the Slab panel's empty box says so | `fix55-review.md` |
 | 2.99.3 | R4, the describe pages part 1 | the describe pages say the server's words — switches on / off, file sizes, a node's memory, the Cell and Slab choices, *Selected*, the notebook's packages; a Cell refusal goes once an Apply lands | `fix56-review.md` |
 | 2.99.4 | the user's request | the optical spectrum cutoff explained — `science/vibrational-optical-response.md` § 3.1a, two figures, the setting's help; a web page cited by its address | `2026-12-06-optical-cutoff-review.md` |
+| 2.100.0 | the user's request | a SIESTA vibration's Raman points run in the order a person's `raman-order` weights set, read after every point — `engines/vibration.md` § 5.12, item 4 | `2026-12-06-raman-order-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -202,6 +203,9 @@ Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4,
 
 ### 4b. Raman in steps — the user's request (2026-12-06), before R4's part 2
 
+Designed in `engines/vibration.md` § 5.12; its item 4, the order of the points by the person's weights, shipped as
+2.100.0. Still to build, each with the person's yes on the design already given (2026-12-06):
+
 - **Raman in steps, coarse to fine** *(the person, 2026-12-06: "qualitative -> coars quantitative -> accurate
   quantitative steps to fully update the result"; "the cutoff as the only parameter (or maybe some others if make
   sense and correct)")* — design first, in `engines/vibration.md`, the person's yes before code:
@@ -227,6 +231,13 @@ Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4,
   row "CO₂, ∂α/∂Q, 1250 cm⁻¹" is likely the inactive antisymmetric stretch; measure the symmetric stretch's Raman change
   at 10 Ry against 3 Ry through a jobset run of the carried CO₂, the person's yes first, and state it in
   `science/vibrational-optical-response.md` § 3.1a's table.
+- **`status` names the next point and its weight** (§ 5.12, the developer table) — with the *Raman only* stage.
+- **The Raman push on a junction** (`science/vibrational-optical-response.md` § 3.2b): the default is the force-constant
+  displacement, carried over, not chosen on evidence; the zero-point rule at ½ pushes a junction's stiff heavy-atom modes
+  half as far, raising the SCF's leftover in the Raman change. Measure on the junction, at the coarse cutoff (about 18
+  min a point on 16 ranks): a few modes at two pushes, when the machine is free; the default then the person's choice. A
+  push about one zero-point amplitude or more matches the measured transition's cubic term (√3 Q_zp, harmonic states) —
+  a derivation to write into § 3.2b with the measurement.
 
 ### 5. R5 — the documents and the proof
 
