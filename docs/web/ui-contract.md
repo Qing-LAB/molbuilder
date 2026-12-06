@@ -194,6 +194,36 @@ full-height flex column that scrolls internally, so the rail itself never does.
 An instance sets only its own width and palette. The projects aside is the one
 dock panel; the geometry stays shared for the next panel that docks.
 
+**A page's rail fits the pane, measured** — the one measured length in
+the shell. Task setup and the Transport tab put a rail beside their main column
+(`form-components.css` `.page-cols` / `.page-aside`) that stays on screen while
+the column scrolls (`position: sticky`) and scrolls its own cards when they are
+taller. The pane it sits in is shorter than the window by the header, the tabs
+and the notices — 196 px at 1280×800 — so a cap of the window's height left a
+tall rail's last 192–208 px below the window's edge, and its top cut off once
+the page was scrolled to its end (measured 2026-12-05). So the room the rail
+has is measured and given to it:
+
+- **`lib/page-aside.js`**, loaded by the two pages with a rail: a
+  `ResizeObserver` on the pane (`.app-body > .app-content`) sets `--rail-room`
+  on it, again whenever the pane's size changes (a resize, the notices bar
+  opening or closing): the pane's height less what lies below the rail's
+  column — each enclosing box's bottom padding and margin, read from the
+  layout: 28 px on Task setup, 40 px on the Transport tab — since at the page's
+  end a sticky rail stops at its column's end. Read from the layout, not from
+  how far the pane scrolls, so it is the same before the page's cards have
+  loaded as after;
+- **`.page-aside`'s cap** is `calc(var(--rail-room, 100vh) - var(--space-md))`,
+  less its `top` of `--space-md` — the whole rail inside the pane at the page's
+  top and at its end. Before the script has run, for an instant at load, it is
+  the window's height less that `top`, as before within 4 px.
+
+Not a size container on the pane, deliberately *(the user, 2026-12-05: "Small
+script, two pages")*: `container-type: size` would make the pane the reference
+of everything inside it placed against the window — MolView's menus on the
+Transport tab are `position: fixed` and placed by a script against their
+trigger — on every page.
+
 Two rules elsewhere in this document are about this shell, and are not repeated
 here: the width at which a panel docks in-flow rather than sliding in as a
 drawer (§ 3, and it is derived, not chosen), and why a `.dock-panel` needs its

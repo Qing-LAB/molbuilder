@@ -25,8 +25,9 @@ a real description, open in a real browser against a real server, and every clai
 below needs exactly that.  A second copy of them elsewhere would be the
 duplication worth more than a tidier filename: the machine choice reaching
 the copied command and the resolved-facts block, the notify card offering
-this machine's channels, and the bench grid dropping a reply that arrives
-after the axes have moved on.
+this machine's channels, the bench grid dropping a reply that arrives
+after the axes have moved on, and the rail beside the page fitting its pane
+-- here and on the Transport tab.
 """
 from __future__ import annotations
 
@@ -298,6 +299,66 @@ def test_the_wait_is_counted_and_a_lost_connection_is_not_a_lost_prep(
     assert ("prep", "prepared") in [(e["verb"], e["decision"])
                                     for e in ledger.read(calc)], (
         "the server never prepared what the page asked")
+
+
+#: WHERE THE RAIL, ITS COLUMN AND THE PANE ARE, in the window.
+_RAIL_AND_PANE = """() => {
+    const pane = document.querySelector('.app-body > .app-content');
+    const rail = document.querySelector('.page-aside');
+    const p = pane.getBoundingClientRect(), r = rail.getBoundingClientRect();
+    return {pane_top: p.top, pane_bottom: p.bottom, rail_top: r.top,
+            rail_bottom: r.bottom, rail_content: rail.scrollHeight,
+            rail_h: r.height,
+            column_bottom: rail.parentElement.getBoundingClientRect().bottom};
+}"""
+
+#: THE PANE AT ITS TOP, OR AT ITS END.
+_PANE_AT = ("(end) => { const p = document.querySelector("
+            "'.app-body > .app-content'); "
+            "p.scrollTop = end ? p.scrollHeight : 0; }")
+
+
+def test_the_whole_rail_stays_in_the_pane(page, flask_server,
+                                          isolated_projects_root_module):
+    """`ui-contract.md` § 3.1: a page's rail fits the pane it sits in -- its
+    room the pane's height less what lies below its column, less its `top`
+    -- so all of it is on screen at the page's top and at its end, it fills
+    that room when its cards are taller, and it follows a resize.  THE
+    SILENT FAILURES (measured 2026-12-05 at 1280x800): a rail capped at the
+    window's height, its last 192 px below the window's edge on Task setup,
+    208 px on the Transport tab, its top cut off at the page's end; and a
+    room measured before the page's cards loaded, kept too small."""
+    calc = _a_described_probe(isolated_projects_root_module / "prep_e2e_rail",
+                              execution={"omp_threads": 1, "mpi_np": 2})
+    page.set_viewport_size({"width": 1280, "height": 800})
+    task_setup_on(page, flask_server, calc)
+    picked_by_the_page(page)
+    for where in ("task setup", "transport"):
+        if where == "transport":
+            page.set_viewport_size({"width": 1280, "height": 800})
+            page.goto(f"{flask_server}/transport-calculation")
+            page.wait_for_selector(".page-aside", timeout=20000)
+        for height in (800, 650):
+            page.set_viewport_size({"width": 1280, "height": height})
+            page.wait_for_timeout(500)
+            said = f"{where} at {height} px"
+            page.evaluate(_PANE_AT, False)
+            page.wait_for_timeout(300)
+            top = page.evaluate(_RAIL_AND_PANE)
+            assert top["rail_content"] > top["rail_h"], (
+                f"{said}: the rail is not taller than its room here, so "
+                f"this proves nothing: {top}")
+            assert top["rail_top"] >= top["pane_top"] - 0.5, (said, top)
+            assert top["rail_bottom"] <= top["pane_bottom"] + 0.5, (said, top)
+            page.evaluate(_PANE_AT, True)
+            page.wait_for_timeout(300)
+            end = page.evaluate(_RAIL_AND_PANE)
+            # AT THE PAGE'S END the rail stands on its column's end, its top
+            # its `top` (16 px) below the pane's: the whole room, used.
+            assert abs(end["rail_bottom"] - end["column_bottom"]) <= 1, (
+                said, end)
+            assert abs(end["rail_top"] - (end["pane_top"] + 16)) <= 1, (
+                said, end)
 
 
 def test_the_tab_saves_the_folder_first_and_says_so(

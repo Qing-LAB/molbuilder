@@ -30,8 +30,8 @@
  * Transport tab; `web/ui-contract.md` § 1).  One column below 960px: the rail
  * is then just more page.
  *
- * THE RAIL TRAVELS, AND IS CAPPED: a sticky element taller than the viewport
- * pins its own top out of reach, so it scrolls inside itself. */
+ * THE RAIL TRAVELS, AND IS CAPPED: a sticky element taller than the pane it
+ * sits in pins its own top out of reach, so it scrolls inside itself. */
 .page-cols {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--page-aside-w);
@@ -51,7 +51,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-lg);
-    max-height: calc(100vh - var(--space-lg));
+    /* THE ROOM THE PANE GIVES IT, measured (`lib/page-aside.js`,
+     * ui-contract.md § 3.1), less its `top`: the pane is shorter than the
+     * window by the header, so the window's height left a tall rail's end
+     * below it. */
+    max-height: calc(var(--rail-room, 100vh) - var(--space-md));
     overflow-y: auto;
 }
 /* A rail card's sections -- one step or topic each, under a small heading,

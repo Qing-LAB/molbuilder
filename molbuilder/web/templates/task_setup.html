@@ -506,6 +506,7 @@
    `runtime.whenReady("projects")` never resolves because nobody registers it.
    Every tab that includes the partial loads this too. #}
 <script type="module" src="{{ url_for('static', filename='lib/projects/projects-sidebar.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='lib/page-aside.js') }}"></script>
 <script type="module" src="{{ url_for('static', filename='task-setup/viewer.js') }}"></script>
 </body>
 </html>

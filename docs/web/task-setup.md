@@ -1354,7 +1354,8 @@ written' card can travel as we scroll the window down".)* The editor card:
   rail for a few characters of line length.
 - **the aside travels.** With one grid the whole way down, the rail is sticky
   — and **capped, with its own scroll**: a five-rung ladder's per-stage list is
-  tall, and an aside that outgrows the viewport pins its own top out of reach.
+  tall, and an aside that outgrows the pane pins its own top out of reach
+  ([`ui-contract.md`](?doc=web/ui-contract.md) § 3.1).
 
 **The rail holds the three cards that are about the whole calculation**, in
 this order: *What gets written* (§ 7, § 7.1), *What this calculation writes*
