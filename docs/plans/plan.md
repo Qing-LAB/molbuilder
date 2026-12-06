@@ -13,7 +13,7 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ## ▶ Where we are *(2026-12-05)*
 
-**2.99.2.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.99.3.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -21,7 +21,7 @@ sorted every finding into the releases below. **The finish plan** *(the
 user, 2026-11-19: "a consolidated plan to get things finished, not to drag
 things along")*: five releases, R1–R5, each with its review rounds. R1 and R2
 are done; R3, one home per fact on the server side, grew from one release
-into parts as reviews and the user's decisions added work, forty-four of them
+into parts as reviews and the user's decisions added work, forty-four of them (R4 adding four more so far)
 shipped — R3 is done; R4 is under way:
 
 | version | part | what it did | record |
@@ -76,6 +76,7 @@ shipped — R3 is done; R4 is under way:
 | 2.99.0 | fix 53, the user's ask | an admin cleans up the run reports older than a number of days on the This machine tab — a first click that only counts, any other click or typing cancelling it | `fix53-review.md` |
 | 2.99.1 | R4, the side rail | the panel beside the page on Task setup and the Transport tab fits the window — its room measured by a small script on those two pages | `fix54-review.md` |
 | 2.99.2 | R4, R3f's leftovers | the text save's dead options gone, the Slab panel's lattice references from the server, the command line's orient defaults from the operation, one plain folder message, long commands wrap in a rail; the Slab panel's empty box says so | `fix55-review.md` |
+| 2.99.3 | R4, the describe pages part 1 | the describe pages say the server's words — switches on / off, file sizes, a node's memory, the Cell and Slab choices, *Selected*, the notebook's packages; a Cell refusal goes once an Apply lands | `fix56-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -139,6 +140,13 @@ Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4,
 
 ### 4. R4 — one home per fact, the pages and the tests
 
+- **The describe pages, part 2** (`fix56-review.md`, `r2-10`, no visible change): F7's stale citations, F8, F10's
+  rest, F12, F13, F16–F18, F20–F22, F25 (the two dead page members and the form's fallback axes, proven redundant), F26,
+  T1, T3, T5; and `add_slab`'s growth and stacking words still written in the slab route's defaults, the panel's
+  request fallbacks and the command line.
+- **For the Results pages' release** (`fix56-review.md` P-4, P-5): the Run panel's switches say *yes* / *no*
+  (`lib/results/run-panel.js`), not the server's *on* / *off*; the source viewer words sizes its own way
+  (`lib/inspectors/source.js`, *256 KB of 18620 KB*), not `units.size_words`.
 - **The DNA clash-relief test near its limit**: `test_structure_smiles_js.py::test_what_a_panel_asks_the_server[DNA with its clash relief recorded]`
   timed out at 20 s under the full suite's load at 2.98.4 and passed alone.
 - **Carried from R3c** (`fix16-review.md`): the path tool's
@@ -184,7 +192,6 @@ Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4,
   aliases.
 - **The trajectory page's `_wireBackcompatAliases`**: the name says *back-compat* where the aliases are on purpose, as the
   spectra page's was renamed `_wireFlatNamesToBuckets` in 2.94.2 (`fix40-review.md`).
-- **A refusal's message stays in the message bar through a later successful Apply** on the Cell page (`modify/periodicity.js` `commitOp`; errors persist until dismissed, `app-notifications.js`) — 2.96.0's own, seen by R3e2c's round-2 pages reader.
 - **F9's last items**: four page stand-ins without a named need — the save
   door's page, the checkpoint Cancel's signal, the Task setup save bar's
   refusal, the export door's answers (the first three in
@@ -213,11 +220,10 @@ Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4,
 
 ## Waiting on the user
 
-- **Next**: R4, one home per fact, the pages and the tests (§ 4) — the side
-  rail done in 2.99.1, R3f's leftovers in 2.99.2; the rest proposed in five
-  releases by area (the describe pages, the Results and Transport result pages,
-  MolView, the vibration and spectrum viewers, the test harness), the user's
-  word on the split first.
+- **Next**: R4 (§ 4), in five releases by area, the user's order (2026-12-05): the
+  describe pages (part 1 shipped as 2.99.3; part 2 next), the Results and
+  Transport result pages, MolView, the vibration and spectrum viewers, the test
+  harness.
 - At their releases: R4's selection-route question; every deletion, listed
   before its commit.
 - **Run reports from the cluster** (2026-12-05): the listener here holds 256
