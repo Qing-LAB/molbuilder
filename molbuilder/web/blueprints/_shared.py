@@ -792,7 +792,7 @@ def _item_to_field(item, id_prefix: str, calculation: str, *,
     if item.refs:
         # RESOLVED here, server-side, from the one bibliography
         # (molbuilder/references.py) -- the form shows a real title and
-        # DOI, never a bare key.  An unknown key is silently omitted
+        # its DOI or web address, never a bare key.  An unknown key is silently omitted
         # HERE because the test suite is where it must fail
         # (tests/test_catalogue_refs.py); the form is not the CI.
         from molbuilder.references import citation_for

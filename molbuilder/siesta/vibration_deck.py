@@ -83,8 +83,10 @@ def optical_block(struct: Structure, cfg, derived: dict) -> str:
             "# --- The optical single point ---",
             "# One SCF at this call's coordinates, no atom moved (MD.Steps 0),",
             "# then SIESTA's optical calculation: eps2(w) for a field along",
-            "# Optical.Vector, every occupied state coupled with every empty one",
-            "# (OpticalCalculation; engines/vibration.md 5.11), written to",
+            "# Optical.Vector, summed over each pair of an occupied and an empty",
+            "# state whose gap is at most Optical.Energy.Maximum (and two",
+            "# broadenings) (OpticalCalculation; engines/vibration.md 5.11),",
+            "# written to",
             f"# {compose(cfg.system_label, SIESTA_EPSIMG)}.  The run's Raman "
             "phase runs one such",
             "# call at the equilibrium and at +/-dQ along each selected mode;",

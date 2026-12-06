@@ -410,7 +410,13 @@ def _title_of(key):
     ("modules", "transport.record", 1, lambda: "L2"),
     # A CITATION, by its title, as the bibliography's reader gives it.
     ("references", "Brandbyge2002", 1, lambda: _title_of("Brandbyge2002")),
-], ids=["an-L1-module", "an-L3-module", "an-L2-module", "a-citation"])
+    # A WEB PAGE, by its address, as a paper by its DOI (`web/tabs.md`'s
+    # References row; the address the bibliography's own).
+    ("references", "SiestaOptical2021", 3, lambda: (
+        "[docs.siesta-project.org](https://docs.siesta-project.org/projects/"
+        "siesta/en/school-2021/tutorials/optical-properties)")),
+], ids=["an-L1-module", "an-L3-module", "an-L2-module", "a-citation",
+        "a-web-page-citation"])
 def test_an_index_row_says_what_its_owner_says(client, name, thing, column,
                                                 said):
     """`web/tabs.md` § 5.6: a row's cells are its owner's -- a module's

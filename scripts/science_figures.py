@@ -2,7 +2,7 @@
 `docs/science/vibrational-averaging.md`, `docs/science/normal-modes.md` and
 `docs/science/vibrational-optical-response.md`.
 
-Each figure is drawn one of two ways, and its function says which:
+Each figure is drawn one of three ways, and its function says which:
 
 - from the science's closed forms, with numpy and scipy (the Hermite
   functions, Mehler's sum, the one-quantum distribution function, the lists
@@ -22,7 +22,13 @@ Each figure is drawn one of two ways, and its function says which:
   ``CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU``).  One number is typed: the
   500 Ry CO2's band strength at half its zero-point amplitude, from a run
   made under the other step rule and not carried
-  (:data:`_CO2_STRETCH_AT_HALF_QZP_A4_AMU`).
+  (:data:`_CO2_STRETCH_AT_HALF_QZP_A4_AMU`);
+- from a person's run that is not carried, its numbers typed
+  (:data:`_JUNCTION_CUTS`): a gold-BDT-gold junction's equilibrium optical
+  call, its pairs counted from its ``.EIG`` by SIESTA's own rule and its
+  polarizability at each cutoff read from its ``.EPSIMG`` through
+  molbuilder's own integral (`spectra.raman.eps1_minus_one`,
+  `polarizability_a3`).
 
 Run from the repository root with the molbuilder env's Python:
 
@@ -796,6 +802,133 @@ def fig_vor_co2_strengths():
     save(fig, "co2-raman-strengths.svg", chapter=VOR)
 
 
+def fig_vor_pair_weight(laser_nm: float = 633.0):
+    """What one pair of states weighs in the polarizability, per unit of its
+    oscillator strength, ``1/(gap^2 - w^2)`` (§ 3.1a), against its gap: static
+    and at a laser, in units of a 1 eV pair's static weight, on log axes --
+    a pair below the laser's energy weighs against (dotted), one near it
+    very much, one far above it as in the static limit."""
+    w_laser = 1239.84193 / laser_nm
+    gap = np.geomspace(0.3, 45.0, 2000)
+    static = 1.0 / gap**2
+    at = 1.0 / (gap**2 - w_laser**2)
+    fig, ax = plt.subplots(figsize=(7.2, 3.8))
+    ax.axvspan(10.0, 20.0, color="#e5e7eb", lw=0)
+    ax.text(14.1, 8, "where a basis\nstops describing:\nDZP ~10 eV,\n"
+            "a fuller one\n~20 eV", ha="center", va="top", fontsize=7.6,
+            color=INK)
+    ax.plot(gap, static, color=C[0], lw=2)
+    below, above = gap < w_laser, gap > w_laser
+    ax.plot(gap[above], np.abs(at[above]), color=C[1], lw=2)
+    ax.plot(gap[below], np.abs(at[below]), color=C[1], lw=2, ls=":")
+    ax.axvline(w_laser, color=C[1], lw=1, ls="--")
+    ax.text(w_laser * 1.06, 40, f"the laser,\n{laser_nm:g} nm\n"
+            f"= {w_laser:.2f} eV", color=INK, fontsize=7.8, va="top")
+    ax.axvline(3 * 13.605693, color=INK, lw=1)
+    ax.text(3 * 13.605693 * 0.97, 40, "3 Ry\n= 40.8 eV", color=INK,
+            fontsize=7.8, ha="right", va="top")
+    ax.text(0.33, 1.0 / 0.33**2 * 0.55, "static, 1/gap²", color=C[0],
+            fontsize=8.5, va="top")
+    ax.text(0.33, 1.0 / abs(0.33**2 - w_laser**2) * 0.6,
+            f"at {laser_nm:g} nm: below the laser it\nweighs against (dotted)",
+            color=C[1], fontsize=8.5, va="top")
+    ax.annotate("far above the laser the two\nweigh alike; statically a\n"
+                "40 eV pair counts 1/400 of\na 2 eV pair", xy=(25, 1 / 25**2),
+                xytext=(2.3, 2.2e-4), fontsize=7.8, color=INK,
+                arrowprops=dict(arrowstyle="->", color=INK, lw=0.8))
+    ax.set_xscale("log"); ax.set_yscale("log")
+    ax.set_xlim(0.3, 45); ax.set_ylim(1e-4, 60)
+    ax.set_xlabel("the pair's gap (eV)")
+    ax.set_ylabel("weight per unit strength\n(a 1 eV pair's static = 1)")
+    ax.set_title("What one pair of states weighs in the polarizability",
+                 loc="left")
+    save(fig, "pair-weight.svg", chapter=VOR)
+
+
+#: The junction's equilibrium optical call at 3 Ry, 16 ranks, 8.1 h (a
+#: person's run, 2026-12-05; § 3.1a): (cutoff in eV, the pairs SIESTA
+#: computes up to it by its own rule -- `Src/transition_rate.F`: the lower
+#: state filled and the upper one empty by their 300 K occupations, the pair
+#: more than 1e-3 Ry wide, kept to two broadenings above the cutoff; the last
+#: row's at 3 Ry -- and the polarizability volume in Å³,
+#: static, at 633 nm and at 785 nm; None at or under the laser, where the
+#: integral refuses, and at 633 nm's 2.0 eV, just above it, left out).
+_JUNCTION_CUTS = (
+    (1.0, 1600, 226408.1, None, None),
+    (1.5, 4343, 227356.2, None, None),
+    (2.0, 10423, 227685.1, None, -16798.7),
+    (2.5, 17672, 227952.1, -9207.2, -16253.5),
+    (3.0, 28130, 228118.8, -8837.2, -15994.9),
+    (4.0, 63703, 228529.9, -8256.7, -15488.2),
+    (5.0, 113783, 228927.8, -7764.0, -15033.6),
+    (6.0, 179868, 229176.4, -7477.7, -14761.7),
+    (7.0, 253212, 229305.8, -7335.4, -14624.2),
+    (8.0, 330998, 229443.1, -7187.9, -14480.5),
+    (10.0, 482065, 229617.0, -7004.6, -14300.6),
+    (12.0, 652442, 229722.4, -6895.7, -14192.9),
+    (15.0, 937680, 229811.1, -6805.0, -14102.9),
+    (20.0, 1393492, 229868.8, -6746.6, -14044.7),
+    (25.0, 1708175, 229883.6, -6731.7, -14029.9),
+    (30.0, 2166362, 229891.3, -6723.9, -14022.2),
+    (35.0, 2748511, 229896.7, -6718.5, -14016.7),
+    (40.82, 3311801, 229900.1, -6715.1, -14013.3),
+)
+_JUNCTION_HOURS_AT_3RY = 8.07
+
+
+def fig_vor_junction_cutoff():
+    """The junction's cutoff, from its own run (:data:`_JUNCTION_CUTS`):
+    left, the pairs the optical calculation computes up to each cutoff --
+    its time; right, how much of the polarizability the cutoff leaves out,
+    static and at two lasers, on a log axis."""
+    rows = _JUNCTION_CUTS
+    full = rows[-1]
+    cut = np.array([r[0] for r in rows])
+    pairs = np.array([r[1] for r in rows]) / 1e6
+    fig, (left, right) = plt.subplots(1, 2, figsize=(7.4, 3.6))
+    left.plot(cut, pairs, "o-", color=INK, lw=2, ms=4)
+    for at, there in ((10.0, (0.8, 1.45)), (20.0, (6.5, 2.3))):
+        i = list(cut).index(at)
+        left.annotate(f"{at:g} eV: {pairs[i] / pairs[-1]:.0%} of the pairs,\n"
+                      f"about {_JUNCTION_HOURS_AT_3RY * pairs[i] / pairs[-1]:.1f} h",
+                      xy=(at, pairs[i]), xytext=there,
+                      fontsize=7.6, color=INK,
+                      arrowprops=dict(arrowstyle="->", color=INK, lw=0.8))
+    left.annotate(f"3 Ry: {pairs[-1]:.2f} million,\n"
+                  f"{_JUNCTION_HOURS_AT_3RY:.1f} h measured",
+                  xy=(cut[-1], pairs[-1]), xytext=(17, 3.0), fontsize=7.6,
+                  color=INK, arrowprops=dict(arrowstyle="->", color=INK, lw=0.8))
+    left.set_xlabel("the cutoff (eV)")
+    left.set_ylabel("pairs computed (millions)")
+    left.set_title("What it costs: pairs, so time", loc="left")
+    left.set_xlim(0, 43); left.set_ylim(0, 3.6)
+    names = ((2, "static", C[0]), (3, "at 633 nm", C[1]),
+             (4, "at 785 nm", C[2]))
+    for k, name, colour in names:
+        xs = [r[0] for r in rows[:-1] if r[k] is not None]
+        ys = [abs(r[k] - full[k]) for r in rows[:-1] if r[k] is not None]
+        right.plot(xs, ys, "o-", color=colour, lw=2, ms=4, label=name)
+    right.legend(loc="lower left", frameon=False, fontsize=8)
+    i10 = list(cut).index(10.0)
+    right.annotate("above ~6 eV the three lie on one\nanother: 10 eV leaves out about\n"
+                   "285 Å³ at every laser -- 0.12 %\nof the static α, 4.3 % of the\n"
+                   "net at 633 nm",
+                   xy=(10, abs(rows[i10][2] - full[2])), xytext=(14, 330),
+                   va="bottom",
+                   fontsize=7.6, color=INK,
+                   arrowprops=dict(arrowstyle="->", color=INK, lw=0.8))
+    right.set_yscale("log")
+    right.set_xlabel("the cutoff (eV)")
+    right.set_ylabel("α the cutoff leaves out (Å³)")
+    right.set_title("What it leaves out", loc="left")
+    right.set_xlim(0, 43)
+    fig.suptitle("A 312-atom gold–BDT–gold junction's equilibrium point, "
+                 "the spectrum cut at each energy", x=0.01, ha="left",
+                 fontsize=10.5)
+    fig.tight_layout()
+    save(fig, "junction-cutoff.svg", chapter=VOR)
+
+
 # ---------------------------------------------------------------------- #
 #  normal-modes.md § 3.2a: another isotope, the same force constants     #
 # ---------------------------------------------------------------------- #
@@ -919,5 +1052,7 @@ if __name__ == "__main__":
     fig_nm_frequency_against_reduced_mass()
     fig_vor_step_errors()
     fig_vor_co2_strengths()
+    fig_vor_pair_weight()
+    fig_vor_junction_cutoff()
     print("wrote", sorted(str(p.relative_to(OUT)) for p in OUT.glob("*/*.svg")
                           if p.parent.name in (VA, NM, VOR)))

@@ -402,8 +402,8 @@
         body.appendChild(window.molbuilder.dom.codeWords(help));
         det.appendChild(body);
         // References -- resolved server-side from the one bibliography
-        // (docs/science/references.bib); each renders as title + a DOI
-        // link the user can follow to the paper.
+        // (docs/science/references.bib); each renders as title + a link
+        // the user can follow: its DOI, or a web page's address.
         if (Array.isArray(refs) && refs.length) {
             const list = document.createElement("ul");
             list.className = "schema-help-refs";
@@ -416,6 +416,16 @@
                     a.target = "_blank";
                     a.rel = "noopener";
                     a.textContent = "doi:" + c.doi;
+                    li.appendChild(document.createTextNode("  "));
+                    li.appendChild(a);
+                } else if (c.url) {
+                    const a = document.createElement("a");
+                    a.href = c.url;
+                    a.target = "_blank";
+                    a.rel = "noopener";
+                    let host = c.url;
+                    try { host = new URL(c.url).hostname; } catch (_) { /* the address as written */ }
+                    a.textContent = host;
                     li.appendChild(document.createTextNode("  "));
                     li.appendChild(a);
                 }

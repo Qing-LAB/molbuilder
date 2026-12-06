@@ -704,7 +704,7 @@ Optical.PolarizationType  polarized
 
 with `Optical.Mesh` (its k-points), `Optical.NumberOfBands` (all bands by
 default) and `Optical.Energy.Maximum` (SIESTA's default 10 Ry; molbuilder
-writes 3 Ry — *The cutoff*, below). In SIESTA's words:
+writes 3 Ry, § 3.1a). In SIESTA's words:
 
 - `OpticalCalculation true`, with `Optical.PolarizationType polarized` and
   `Optical.Vector` $\hat e$: the imaginary part of the dielectric function for
@@ -765,47 +765,10 @@ constant. (The measured Raman intensity carries, besides the polarizability,
 a laser-dependent factor and a temperature factor; molbuilder reports the
 strength, on both engines, and applies neither.)
 
-**The cutoff — which pairs are computed, and what it changes.**
-`Optical.Energy.Maximum` is
-the top of the photon-energy axis the calculation runs on — not a field, and
-not an energy given to the molecule: no field is applied (above). A pair of
-states whose gap lies above it is skipped — SIESTA computes no dipole element
-for it (`Src/transition_rate.F`, `Src/optical.F`) — and the spectrum
-is written up to it. Each pair adds to $\alpha(\omega)$ its oscillator
-strength over $\Delta\varepsilon^2-\omega^2$ (atomic units), so a pair far
-above the laser weighs about one over its gap squared. In the static limit a
-pair at 40 eV counts a four-hundredth of one at 2 eV for the same strength;
-at a 633 nm laser (1.96 eV), near the 2 eV pair, less still — about a
-ten-thousandth. And the
-pairs far up are not a molecule's: a localized basis has no continuum, a DZP
-basis describes optical properties reasonably below about 10 eV and a more
-complete one to about 20 eV [SiestaOptical2021], and its empty states above
-are artefacts of the confined orbitals — on CO₂'s DZP basis the highest
-empty state lies 116 eV above $E_F$.
-
-Measured on our runs, read through molbuilder's own reader and its
-Kramers–Kronig integral (`spectra.raman.eps1_minus_one`), the spectrum cut at
-each energy against the full 10 Ry:
-
-| | where the spectrum ends | cut at 2 Ry | 3 Ry (41 eV) | 5 Ry (68 eV) |
-|---|---|---|---|---|
-| CO₂, $\alpha$ at 633 nm | 126 eV | −6.4 % | −1.1 % | −0.12 % |
-| CO₂, $\partial\alpha/\partial Q$, 1250 cm⁻¹, at 633 nm | — | +0.05 % | −0.34 % | −0.06 % |
-| a toy junction (H, periodic), $\partial\alpha/\partial Q$, 2548 cm⁻¹ | 34 eV | +0.17 % | 0.00 % | 0.00 % |
-| H₂, $\alpha$ at 633 nm | 65 eV | −0.05 % | −0.05 % | 0.00 % |
-
-The static values move the same way. **molbuilder writes 3 Ry**: the Raman
-derivative within 0.4 % of 10 Ry on every run measured — far inside what the
-method's own approximations (independent states, no local field, a DZP
-basis) leave — while the cost falls: in CO₂, half the pairs SIESTA computes
-at 10 Ry lie between 41 and 136 eV (from its eigenvalues, `<label>.EIG`), the
-optical step was 58 % of the call (9.7 of 16.7 s), and each spectrum file is
-30 % of the size. A person raises it for a basis with many more empty states,
-or to check a result against it. **The f-sum in the `.EPSIMG` header reads
-lower under a cutoff, by design**: it weighs each pair by its energy, so the
-pairs the cutoff drops are the ones it counts most — CO₂'s, 0.92 at 10 Ry, is
-76 % of that within 3 Ry — and it is not a check of $\alpha$; the check of
-the range is how far the Raman derivative moves when the cutoff is raised.
+**The cutoff** — `Optical.Energy.Maximum`, the largest gap a pair of states
+may have to be computed: where the integral comes from, what the cutoff
+leaves out, how it compares with the laser and the basis, and what it costs,
+§ 3.1a.
 
 The cell's polarizability along $\hat e$ at the frequency $\omega$, as a
 polarizability volume:
@@ -898,6 +861,262 @@ the cell's volume $V_{\mathrm{cell}}$. On the carried CO₂ in its 10 Å box:
 The laser lies far below CO₂'s first transition, so its polarizability along
 the molecule's axis moves only 5 % from the static value, and the imaginary
 part — the absorption at the laser itself — is zero.
+
+### 3.1a Where the integral comes from, and what the cutoff leaves out
+
+**One pair, one line.** In the independent-state picture (§ 3.3) light of
+photon energy $\hbar\omega$ lifts an electron from a filled state $i$ to an
+empty state $j$ only when $\hbar\omega$ equals their gap,
+$\Delta\varepsilon_{ij} = \varepsilon_j - \varepsilon_i$. How strongly is
+the pair's **oscillator strength**, $f_{ij} \ge 0$: its coupling to light
+along $\hat e$ (§ 3.1) times its gap,
+$f_{ij} = 2\,\Delta\varepsilon_{ij}\,\lvert\langle j\rvert\hat e\cdot\mathbf r\lvert i\rangle\rvert^2$
+per electron in atomic units — one electron's strengths sum to one (the
+f-sum rule). The absorption spectrum is these lines, each at its gap, spread
+by SIESTA's Gaussian (`Optical.Broaden`):
+
+$$
+\varepsilon_2(\omega) = \frac{2\pi^2}{V}\sum_{i\ \mathrm{filled}}\
+\sum_{j\ \mathrm{empty}} \frac{f_{ij}}{\Delta\varepsilon_{ij}}\,
+\delta(\omega-\Delta\varepsilon_{ij})
+$$
+
+(atomic units, $V$ the cell's volume; each pair weighted by its states'
+occupations, § 3.1, *Beside a metal*).
+
+**Two routes to the polarizability, one sum.**
+
+- *From the states.* A weak field mixes each filled state with the empty
+  ones (second-order perturbation theory); the dipole it induces is the sum
+  over states — each pair an oscillator at its gap:
+
+  $$
+  \alpha_{\hat e\hat e}(\omega) = \sum_{i\ \mathrm{filled}}\
+  \sum_{j\ \mathrm{empty}} \frac{f_{ij}}{\Delta\varepsilon_{ij}^2-\omega^2} .
+  $$
+
+- *From the spectrum.* The electrons cannot answer a field before it
+  arrives; that alone ties the real part of the response at every frequency
+  to the whole absorption spectrum — the Kramers–Kronig relation of § 3.1.
+  One line of the spectrum put into it,
+
+  $$
+  \frac{2}{\pi}\int_0^{\infty}\frac{\omega'}{\omega'^2-\omega^2}\,
+  \frac{2\pi^2}{V}\,\frac{f}{\Delta\varepsilon}\,
+  \delta(\omega'-\Delta\varepsilon)\,d\omega'
+  = \frac{4\pi}{V}\,\frac{f}{\Delta\varepsilon^2-\omega^2} ,
+  $$
+
+  is that pair's term, once $\alpha = \frac{V}{4\pi}(\varepsilon_1-1)$
+  (§ 3.1).
+
+So **molbuilder's integral over the saved spectrum is the pair sum**, line
+by line — taken after the run, at any laser.
+
+```mermaid
+flowchart LR
+    P["every filled × empty pair<br/>with its gap up to the cutoff"] -->|"SIESTA, in the run:<br/>one pass over all orbitals per pair — the cost"| E2["ε₂(ω): each pair a line at its gap<br/>(&lt;label&gt;.EPSIMG)"]
+    E2 -->|"molbuilder, after the run:<br/>Kramers–Kronig, at any laser"| A["α(ω) = Σ f / (Δε² − ω²)"]
+    A -->|"at +δQ and −δQ"| R["∂α/∂Q, the Raman strength (§ 3.2)"]
+```
+
+**What one pair weighs.** Per unit of strength a pair weighs
+$1/(\Delta\varepsilon^2-\omega^2)$ — per unit of its coupling, as § 3.1's
+table counts it, $2\Delta\varepsilon/(\Delta\varepsilon^2-\omega^2)$:
+
+- static ($\omega = 0$): $1/\Delta\varepsilon^2$ — a pair at 40 eV counts a
+  four-hundredth of one at 2 eV of the same strength;
+- at a laser $\omega_L$: against (negative) for a pair below the laser's
+  energy, very large near it — resonance — and far above it about
+  $1/\Delta\varepsilon^2$ again: **a pair far above the laser weighs alike at
+  every laser**.
+
+![What one pair of states weighs in the polarizability, static and at 633 nm, against its gap](img/vibrational-optical-response/pair-weight.svg)
+
+**What the cutoff does.** `Optical.Energy.Maximum` is the top of the
+photon-energy axis the calculation runs on — not a field, and not an energy
+given to the molecule: no field is applied (§ 3.1). A pair whose gap lies
+more than two broadenings above it is skipped — SIESTA computes no coupling
+for it (`Src/transition_rate.F`) — and the spectrum is written up to it. So
+the integral ends there, and **a run with a lower cutoff gives what the full
+run's spectrum gives cut at that energy**: the same pairs below it, with the
+same couplings. What any lower cutoff would give is read from a finished
+run's `.EPSIMG` files, with no new calculation — by hand today: molbuilder's
+view does not cut the spectrum. The one difference is the tails, below the
+cutoff, of the pairs just above it: SIESTA spreads each pair over ±20
+broadenings (`Src/optical.F`), at most about 0.2 % of such a pair.
+
+**What it touches, and what it does not.** The frequencies, the modes and
+the infrared come from the force-constant run — its forces and its charges
+(§ 2.2) — before any optical point. The cutoff enters only the optical
+points: it moves the polarizability and the Raman strengths, and nothing
+else.
+
+**Against the laser, the gap and the basis.** 1 Ry = 13.606 eV: 3 Ry is
+40.8 eV, 1.5 Ry 20.4 eV, 0.75 Ry 10.2 eV.
+
+- **The laser.** Raman lasers lie at about 1.2–3 eV (1064 nm is 1.17 eV,
+  785 nm 1.58 eV, 633 nm 1.96 eV, 532 nm 2.33 eV, 405 nm 3.06 eV). At the
+  laser a pair weighs $\Delta\varepsilon^2/(\Delta\varepsilon^2-\omega_L^2)$
+  times its static weight: 4/3 at twice the laser's energy, 9/8 at three
+  times, 1.04 at five. So a cutoff near the laser leaves out pairs whose
+  weight still depends on the laser, and its error differs from laser to
+  laser: twice the laser's energy is too near — cut at 4 eV, the junction's
+  α at 633 nm is 23 % off; cut at 3 eV, its α at 785 nm 14 % (the figure
+  below).
+- **The gap.** A molecule's pairs start at its gap — below it there is
+  nothing to absorb — so for a molecule the cutoff is set against the gap,
+  read free from the run's own states (`<label>.EIG`). The carried CO₂
+  first absorbs light along $z$ at 8.4 eV: against its 3 Ry spectrum, its
+  symmetric stretch's Raman change at 633 nm is 18 % off cut at 10.2 eV and
+  0.35 % off at 20.4 eV. A junction has no gap — the gold's states run through the
+  Fermi level — so there the laser and the basis set the scale.
+- **The basis.** A localized basis has no continuum: a DZP basis describes
+  optical properties reasonably below about 10 eV, a more complete one to
+  about 20 eV [SiestaOptical2021], and its empty states far above are
+  artefacts of the confined orbitals — on CO₂'s DZP basis the highest empty
+  state lies 116 eV above $E_F$, on the junction's 138 eV. Pairs
+  reaching them add no accuracy.
+
+**What it costs.** Each pair is one pass over every pair of orbitals of the
+cell — for each pair of states SIESTA sums the orbitals on its rank against
+all the cell's orbitals (`Src/transition_rate.F`) — so the optical step's
+time is the number of pairs it computes, times a fixed cost per pair. And
+the pairs crowd at large gaps: a deep filled state and a high empty one can
+be picked in far more ways than two states near the Fermi level.
+
+**On a gold–BDT–gold junction** — a person's run of 2026-12-05: 312 atoms,
+5,824 orbitals, at Γ (2,870 filled and 2,954 empty states, 300 K). Its
+equilibrium point's optical call at 3 Ry took **8.1 h on 16 ranks**, its SCF
+under a minute of it. Its pairs counted from its `.EIG` by SIESTA's own rule
+(`Src/transition_rate.F`: the lower state filled and the upper one empty by
+their 300 K occupations — so states within about 0.6 eV of the Fermi level
+count on both sides), its polarizability volume read from its `.EPSIMG`
+through molbuilder's own integral, the spectrum cut at each energy:
+
+| cutoff | pairs computed | time, 16 ranks | α static (Å³) | α at 633 nm (Å³) | α at 785 nm (Å³) |
+|---|---|---|---|---|---|
+| 3 eV | 28,130 (0.8 %) | about 5 min | 228,119 | −8,837 | −15,995 |
+| 5 eV | 113,783 (3.4 %) | about 18 min | 228,928 | −7,764 | −15,034 |
+| 10 eV | 482,065 (14.6 %) | about 1.2 h | 229,617 | −7,005 | −14,301 |
+| 15 eV | 937,680 (28.3 %) | about 2.3 h | 229,811 | −6,805 | −14,103 |
+| 20 eV | 1,393,492 (42.1 %) | about 3.4 h | 229,869 | −6,747 | −14,045 |
+| 40.8 eV (3 Ry, the run's) | 3,311,801 | 8.1 h, measured | 229,900 | −6,715 | −14,013 |
+
+The times under 3 Ry are estimated: the run's time spent on pairs times
+their share, plus about a minute the call spends outside them (its setup and
+its SCF).
+
+![A 312-atom gold–BDT–gold junction: the pairs computed up to each cutoff, and the polarizability each cutoff leaves out](img/vibrational-optical-response/junction-cutoff.svg)
+
+**What the table says.**
+
+- **Most pairs are where the polarizability is not**: 85 % of the pairs lie
+  above 10 eV, and together they add 283 Å³ to the static α — 0.12 %.
+- **The part left out is the same at every laser**: from 40.8 to 10 eV,
+  283 Å³ static, 290 at 633 nm, 288 at 785 nm — the pairs it drops lie far
+  above any laser (the weight above).
+- **Its share depends on what it is measured against**: at a laser this
+  cell's α is a small net — the pairs below the laser's energy weigh
+  against, those above for — so about the same amount is 4.3 % of the value
+  at 633 nm, 2.1 % at 785 nm and 0.12 % of the static.
+- **Under about 6 eV** the cutoff nears the lasers, and the part left out grows
+  fast and differently at each.
+
+**How fast the part left out falls — a power of the cutoff, not an
+exponential.** Above a cutoff $W$ the part left out is
+$\sum_{\Delta\varepsilon>W} f/(\Delta\varepsilon^2-\omega^2)$. Each pair
+weighs one over its gap squared, but the pairs grow with the gap — on the
+junction about 48 thousand per eV below 10 eV, 106 thousand per eV between
+30 and 41 eV. Were the strength per eV constant above $W$, the part left out
+would fall as $1/W$; it falls faster as the strength thins out: on the
+junction each doubling of the cutoff cuts it about 3.5 times from 5 to 10 eV
+and 9 times from 10 to 20 eV, alike at every laser. Nothing falls
+exponentially, so a cutoff at twice the laser's energy leaves a large part
+out (above).
+
+**A ladder of cutoffs — coarse, middle, fine — on the junction:**
+
+| step | cutoff | a point, 16 ranks | the run's 25 modes (51 points) | α off at 633 nm | at 785 nm |
+|---|---|---|---|---|---|
+| coarse | 5 eV | about 18 min | about 15 h | 15.6 % | 7.3 % |
+| middle | 10 eV | about 1.2 h | about 2.5 days | 4.3 % | 2.1 % |
+| fine | 20 eV | about 3.4 h | about 7 days | 0.5 % | 0.2 % |
+| the run's | 40.8 eV (3 Ry) | 8.1 h, measured | about 17 days | — | — |
+
+The times are estimated as above, the run's measured point times the share
+of its pairs, and the days 51 such points. The fine step's 20 eV is where a
+fuller basis stops describing; the
+junction's DZP stops near 10 eV, and 20 eV is within 0.5 % of the run's
+3 Ry. Each step's error here is α's; how far it moves the Raman strengths —
+and whether a coarse step ranks the modes as a fine one does — is read from
+the run itself (below).
+
+**The Raman strength is a difference — and its error is read from the run
+itself.** A mode's strength is the square of α's change between
+$+\delta Q$ and $-\delta Q$, per step (§ 3.2). The cutoff leaves out the far pairs' part at both
+pushes; what reaches the strength is only how much that part *changes*
+between them, which the tables above cannot show — and it is often much
+smaller than the part itself: cut at about 20 eV, CO₂'s α at 633 nm is
+5.6 % off, its symmetric stretch's Raman change at 633 nm 0.35 %.
+
+Since a lower cutoff gives the run's spectrum cut there, each mode's
+strength can be recomputed from the run's own spectra cut at half its
+cutoff, with no new calculation — the data file, `<label>.optical.nc`,
+keeps every frame's spectrum. How much it moves estimates what the cutoff
+still leaves out:
+
+- **for α it is a bound** where the part left out shrinks at least twofold
+  per doubling of the cutoff, as on the junction (above): the move from half
+  the cutoff to the cutoff is then at least what lies above;
+- **for a strength it is an estimate of the size, not a bound**: a strength
+  need not settle smoothly — CO₂'s symmetric stretch's Raman change at
+  633 nm is 18 % off at 10.2 eV and 0.35 % off at 20.4 eV, its error
+  changing sign between (its strength, the square, about twice as far off);
+- **a line moves between the two pushes, and a cutoff that falls between its
+  two places counts it at one push alone**: among CO₂'s lines, one sits at
+  26.32 eV at $+\delta Q$ and 26.24 eV at $-\delta Q$, one at 27.65 and
+  28.23 eV, one at 29.10 and 30.49 eV, one at 30.16 and 30.87 eV. So its
+  stretch's Raman change at 633 nm, 0.34–0.35 % off at every cutoff from 19.5 to 27.5 eV
+  clear of the first, swings to −0.8 % cut at 26.28 eV, and is 8.4 % off cut
+  at 28.0 eV and 13.7 % at 30.3 eV. A run at such a cutoff does the
+  same — SIESTA keeps the pair at one push and skips it at the other — so a
+  cutoff, and the estimate's half of it, are read where neither falls on a
+  moving line: one mode's strength over a few nearby cutoffs shows it;
+- **on a mode whose strength is a leftover** (§ 3.2b) the move means
+  nothing.
+
+molbuilder's view does not compute it today: it is read by hand, from the
+data file or the `.EPSIMG` files.
+
+On the small cells, read through molbuilder's own reader and its
+Kramers–Kronig integral (`spectra.raman.eps1_minus_one`), the spectrum cut at
+each energy against the full 10 Ry:
+
+| | where the spectrum ends | cut at 2 Ry | 3 Ry (41 eV) | 5 Ry (68 eV) |
+|---|---|---|---|---|
+| CO₂, $\alpha$ at 633 nm | 126 eV | −6.4 % | −1.1 % | −0.12 % |
+| CO₂, $\partial\alpha/\partial Q$, 1250 cm⁻¹, at 633 nm | — | +0.05 % | −0.34 % | −0.06 % |
+| a toy junction (H, periodic), $\partial\alpha/\partial Q$, 2548 cm⁻¹ | 34 eV | +0.17 % | 0.00 % | 0.00 % |
+| H₂, $\alpha$ at 633 nm | 65 eV | −0.05 % | −0.05 % | 0.00 % |
+
+The static values move the same way. **molbuilder writes 3 Ry**: the Raman
+derivatives measured within 0.4 % of 10 Ry on every small cell — far inside what the
+method's own approximations (independent states, no local field, a DZP
+basis) leave — while the cost falls: in CO₂, half the pairs SIESTA computes
+at 10 Ry lie between 41 and 136 eV (from its eigenvalues, `<label>.EIG`), the
+optical step was 58 % of the call (9.7 of 16.7 s), and each spectrum file is
+30 % of the size. (CO₂'s row is its 1250 cm⁻¹ mode, a run at 10 Ry not
+carried: in every CO₂ this chapter names, 1250 cm⁻¹ is the antisymmetric
+stretch, Raman-inactive, its derivative a leftover (§ 3.2b) — so for CO₂'s
+active stretch the measure is the carried run's: 0.35 % from 20.4 to
+40.8 eV, above.) A person lowers it for a large cell after checking a few
+modes' strengths at two cutoffs, and raises it for a basis with many more
+empty states, or to check a result against it. **The f-sum in the `.EPSIMG` header reads
+lower under a cutoff, by design**: it weighs each pair by its energy, so the
+pairs the cutoff drops are the ones it counts most — CO₂'s, 0.92 at 10 Ry, is
+76 % of that within 3 Ry — and it is not a check of $\alpha$; the check of
+the range is how far the Raman derivative moves when the cutoff is raised.
 
 ### 3.2 Its change along a mode, and the Raman strength
 
@@ -1381,7 +1600,7 @@ both engines' classes take. On the carried CO₂:
 - **The integral needs the spectrum that weighs at the laser**: every pair
   of states up to the cutoff, `Optical.Energy.Maximum`, over enough bands
   (`Optical.NumberOfBands`) — a pair weighs about one over its energy
-  squared, so 3 Ry keeps all the basis describes (§ 3.1, *The cutoff*).
+  squared, so 3 Ry keeps all the basis describes (§ 3.1a).
 
 ### 3.4 What is reported — the whole cell's response, the held gold's kept
 
@@ -1612,9 +1831,11 @@ at the vibration's settings; a denser k-point grid for the SCF multiplies it.
 **The optical calculation itself**, measured on the same junction's Raman
 run: about two hours a call, nearly all in SIESTA's loop over pairs of
 states — it diagonalizes the 5,824-orbital Hamiltonian at every k-point of
-its own mesh (`Optical.Mesh`) and couples every occupied state with every
-empty one; a metal wants more k-points there than the vibration's single
-one.
+its own mesh (`Optical.Mesh`) and couples each occupied state with each
+empty one up to the cutoff (§ 3.1a); a metal wants more k-points there than
+the vibration's single one. A later run of the junction (2026-12-05), on 16
+ranks: its equilibrium's call took 8.1 h at 3 Ry, and the time is the number
+of pairs computed — 10 eV would compute 15 % of them (§ 3.1a).
 
 
 ---
@@ -1631,7 +1852,7 @@ nothing beyond reading what the runs wrote.
 | `MeshCutoff` | the vibration's own: its force constants and its charges are both taken on the mesh | a coarse mesh tells two equivalent atoms apart, so their modes mix and a symmetry-forbidden mode borrows strength: in CO₂'s infrared, 0.5 % of the band on the test suite's CO₂ (150 Ry), and far less on two 500 Ry runs (§ 7) |
 | $\delta Q$ for Raman | the person's rule (§ 3.2): the force-constant displacement, the default, or a fraction of each mode's zero-point amplitude; stated with the strengths, each mode's push beside it | the verdict's stated gap (§ 3.2b): a forbidden mode's leftover grows as $1/\delta Q^2$, so a step that brought it near the bands shows as a narrow gap or none two decades wide; an allowed mode's strength is the same at two steps but for the curve's $\delta Q^2$ term — the person's check, the run made again under the other rule |
 | which modes are infrared- and Raman-active | the one rule both channels and both engines take ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6), at the share the person asks — a ten-thousandth of the strongest real mode's strength by default, the stored classes always at it — on the infrared strengths along $\hat e$ and the Raman strengths at the laser of the modes the run computed; no real mode's strength, no verdict | the cut, and the widest gap beside it, stated with every view (§ 2.3, § 3.2b); the same strengths judged at another share, asked after the run |
-| `Optical.Mesh`, `Optical.Broaden`, `Optical.NumberOfBands`, `Optical.Energy.Maximum` | the person's, stated with every value; a broadening above zero | the mesh: the mode ratios hold when it is refined [Gillet2013]; the broadening: 0.1–0.2 eV in published work, at least the spacing between transitions [Gillet2013]; the bands: the f-sum near 1 for a molecule; the cutoff: the Raman derivative moves 0.34 % or less from 3 to 10 Ry (§ 3.1, *The cutoff*) |
+| `Optical.Mesh`, `Optical.Broaden`, `Optical.NumberOfBands`, `Optical.Energy.Maximum` | the person's, stated with every value; a broadening above zero | the mesh: the mode ratios hold when it is refined [Gillet2013]; the broadening: 0.1–0.2 eV in published work, at least the spacing between transitions [Gillet2013]; the bands: the f-sum near 1 for a molecule; the cutoff: the derivatives measured on small cells move 0.34 % or less from 3 to 10 Ry (CO₂'s row likely its inactive stretch; its active one's Raman change at 633 nm 0.35 % from 20.4 eV to 3 Ry), and its check is read from a finished run's spectra (§ 3.1a) |
 | the laser's wavelength | the person's, entered after the run | none needed: a parameter of the integral, not of the runs |
 | the charge sum | — | at every step the charge column over all atoms sums to zero (measured, § 7) |
 | symmetry | — | a mode the structure's symmetry forbids reads zero, the dipole taken about a centre on the symmetry element (as § 2.4's mode 6 does) |
@@ -1779,6 +2000,8 @@ same number.
 | **dielectric function** $\varepsilon$ | the material's response to light; its imaginary part $\varepsilon_2$ is the absorption, its real part $\varepsilon_1$ at zero frequency gives the static polarizability |
 | **the optical calculation** | SIESTA's `OpticalCalculation`: $\varepsilon_2$ from the couplings between its occupied and empty states (§ 3.1) |
 | **static** | at zero frequency — away from the molecule's electronic resonances |
+| **oscillator strength** | how strongly light couples one filled state to one empty one, times their gap — what that pair adds to the absorption (§ 3.1a) |
+| **the optical spectrum cutoff** | `Optical.Energy.Maximum`: the largest gap a pair of states may have to be computed — not *the cut* below (§ 3.1a) |
 | **frame set** | a few geometries of the molecule, each its own frame with its weight — one mode's own frames, or snapshots of every mode — written by the motion toolkit (`engines/vibration-frames.md`) |
 | **single point** | one SIESTA solution at one fixed geometry, nothing moved |
 | **zero-point amplitude** | how far a mode's coordinate spreads in its lowest state, $Q_{\mathrm{zp}} = \sqrt{\hbar/2\omega}$; times $\max_k\lvert\mathbf L_k\rvert$, how far the atom that moves most moves (§ 4) |

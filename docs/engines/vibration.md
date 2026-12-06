@@ -3894,12 +3894,16 @@ written (§ 7, I21):
   photon energies up to the cutoff, about 0.8 MB of `.EPSIMG` text a call,
   and 0.12 MB in the data file per spin channel.
 - **Optical spectrum cutoff**, `optical_energy_max` —
-  `Optical.Energy.Maximum`, 3 Ry: the top of the photon-energy axis the
-  calculation runs on; a pair of states whose energy gap lies above it is
-  skipped. SIESTA's own default, 10 Ry, adds
-  only transitions into the basis's unphysical high states
+  `Optical.Energy.Maximum`, 3 Ry (40.8 eV): the top of the photon-energy
+  axis the calculation runs on; a pair of states whose energy gap lies above
+  it is skipped, and the spectrum ends there. It lies well above the laser
+  and above what the basis describes (about 10 eV for DZP); SIESTA's own
+  default, 10 Ry, adds only transitions into the basis's unphysical high
+  states. The optical step's time is the number of pairs it computes: on a
+  312-atom gold junction, 3 Ry took 8.1 h at its equilibrium point on 16
+  ranks, and 10 eV would compute 15 % of those pairs
   ([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
-  § 3.1, *The cutoff*). SIESTA's source spells it `Optical.EnergyMaximum`;
+  § 3.1a). SIESTA's source spells it `Optical.EnergyMaximum`;
   fdf ignores `.`, `_`, `-` and case in a label, so both spellings are one
   keyword.
 - **Optical bands**, `optical_bands` — `Optical.NumberOfBands`: how many

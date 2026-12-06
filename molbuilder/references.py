@@ -4,14 +4,16 @@ THE ONE HOME for citations (user ruling): every scientific argument
 in the validation design starts from a confirmed reference, and this
 module is how code reaches it.  Catalogue items name keys
 (``Item.refs``); the form resolves them here so the help expander shows
-the real title and DOI; ``tests/test_catalogue_refs.py`` pins every
+the real title and its DOI -- or, for a web page, its address; ``tests/test_catalogue_refs.py`` pins every
 named key to an entry, so an invented citation fails CI instead of
 reaching a user.  Engine-manual citations are NOT here -- they ride the
 catalogue's ``manual`` key, which names the manual and section directly.
 
 Deliberately a minimal parser: it reads the fields a person needs to
-FIND the paper (author, title, journal, volume, pages, year, doi) and
-nothing else.  The .bib file stays the source of truth for BibTeX
+FIND the paper (author, title, journal, volume, pages, year, doi) -- and,
+for a source that is a web page, its address: the ``\\url{}`` in its
+``howpublished`` (or ``howpublished`` itself, when it is an address alone),
+or its ``url`` -- and nothing else.  The .bib file stays the source of truth for BibTeX
 consumers; this module never writes it.
 """
 from __future__ import annotations
@@ -56,9 +58,23 @@ def cited_keys(text: Optional[str]) -> List[str]:
 
 _ENTRY_RE = re.compile(r"@(\w+)\s*\{\s*([^,\s]+)\s*,", re.M)
 _FIELD_RE = re.compile(
-    r"^\s*(author|title|journal|booktitle|publisher|volume|pages|year|doi)"
+    r"^\s*(author|title|journal|booktitle|publisher|volume|pages|year|doi"
+    r"|howpublished|url)"
     r"\s*=\s*\{(.*?)\}\s*,?\s*$",
     re.M | re.S)
+_URL_MARK = re.compile(r"\\url\{([^}]*)\}")
+_ADDRESS = re.compile(r"https?://\S+")
+
+
+def _address(raw: str) -> str:
+    """A web page's address in a ``howpublished`` or ``url`` field: its
+    ``\\url{}``, or the field itself when it is an address alone; ``""``
+    when the field names no address (a conference abstract)."""
+    mark = _URL_MARK.search(raw)
+    if mark:
+        return mark.group(1).strip()
+    raw = raw.strip()
+    return raw if _ADDRESS.fullmatch(raw) else ""
 
 
 def _clean(v: str) -> str:
@@ -74,7 +90,13 @@ def _entries() -> Dict[str, Dict[str, str]]:
     for i, m in enumerate(marks):
         body = text[m.end(): marks[i + 1].start() if i + 1 < len(marks)
                     else len(text)]
-        fields = {k: _clean(v) for k, v in _FIELD_RE.findall(body)}
+        fields: Dict[str, str] = {}
+        for k, v in _FIELD_RE.findall(body):
+            if k in ("howpublished", "url"):
+                if _address(v):
+                    fields.setdefault("url", _address(v))
+            else:
+                fields[k] = _clean(v)
         out[m.group(2)] = fields
     return out
 
@@ -85,7 +107,8 @@ def known_keys() -> frozenset:
 
 
 def citation_for(key: str) -> Optional[Dict[str, str]]:
-    """The fields a person needs to find the paper, or ``None`` for an
+    """The fields a person needs to find the paper -- its DOI, or a web
+    page's address (``url``, ``""`` for neither) -- or ``None`` for an
     unknown key (the caller decides whether that is an error; the form
     simply omits, because the TEST is where an unknown key must fail)."""
     e = _entries().get(key)
@@ -108,6 +131,7 @@ def citation_for(key: str) -> Optional[Dict[str, str]]:
         "title": e.get("title", ""),
         "text":  ", ".join(parts),
         "doi":   e.get("doi", ""),
+        "url":   e.get("url", ""),
     }
 
 

@@ -20,6 +20,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
+from urllib.parse import urlparse
 
 from .. import repo_root
 from ..catalogue_tables import markdown_table as _table
@@ -451,7 +452,9 @@ def _references(app, docs: Dict[str, str]) -> str:
         by_code = any(key in t and word.search(t) for t in code.values())
         rows_b.append([f"`{key}`", _cell(got["title"]), _cell(got["text"]),
                        f"[{got['doi']}](https://doi.org/{got['doi']})"
-                       if got.get("doi") else "—",
+                       if got.get("doi") else
+                       f"[{urlparse(got['url']).netloc or got['url']}]"
+                       f"({got['url']})" if got.get("url") else "—",
                        _named_in(mine) or (
                            "the package's own files alone" if by_code else
                            "**neither a chapter nor the package cites it**")])
@@ -465,7 +468,8 @@ def _references(app, docs: Dict[str, str]) -> str:
            _table(["constant", "value", "why this value", "chapters"],
                   rows_c),
            "\n## Citations\n\n",
-           _table(["key", "title", "where to find it", "DOI", "cited by"],
+           _table(["key", "title", "where to find it", "DOI or web address",
+                   "cited by"],
                   rows_b)]
     if missing:
         out += ["\n## Cited, not in the bibliography\n\n",
