@@ -13,7 +13,7 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ## ▶ Where we are *(2026-12-05)*
 
-**2.99.1.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.99.2.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -75,6 +75,7 @@ shipped — R3 is done; R4 is under way:
 | 2.98.4 | R3f | the web server one door each; Task setup's Preview and Prep with the code on disk, one prep of a calculation at a time, the wait counted on the cover; the This machine tab lists every report the server keeps, each naming its sender | `fix52-review.md` |
 | 2.99.0 | fix 53, the user's ask | an admin cleans up the run reports older than a number of days on the This machine tab — a first click that only counts, any other click or typing cancelling it | `fix53-review.md` |
 | 2.99.1 | R4, the side rail | the panel beside the page on Task setup and the Transport tab fits the window — its room measured by a small script on those two pages | `fix54-review.md` |
+| 2.99.2 | R4, R3f's leftovers | the text save's dead options gone, the Slab panel's lattice references from the server, the command line's orient defaults from the operation, one plain folder message, long commands wrap in a rail; the Slab panel's empty box says so | `fix55-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -138,13 +139,6 @@ Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4,
 
 ### 4. R4 — one home per fact, the pages and the tests
 
-- **R3f's leftovers for the pages** (`fix52-review.md` O-4, O-11, N-3): the
-  page side of #6 — `lib/projects/api.js` and `state.js` still send
-  `overwrite` / `auto_rename` to `/api/files/write`, their notes untrue; the
-  slab panel's own reference list beside `modify.LATTICE_REFERENCES`; the
-  command line's orient defaults and the pages' centre words beside the ops'
-  own; the parser's directory sentence beside the command line's.
-- **The transport calculation page's hint overflows at 1024 px**: `test_layout_fits_e2e.py::test_every_page_fits_its_width[chromium-1024]` — a `div.hint` ("Prepare the task, then launch what it prepares…") 15 px past its container; failing at 2.98.4 and 2.99.0 alike.
 - **The DNA clash-relief test near its limit**: `test_structure_smiles_js.py::test_what_a_panel_asks_the_server[DNA with its clash relief recorded]`
   timed out at 20 s under the full suite's load at 2.98.4 and passed alone.
 - **Carried from R3c** (`fix16-review.md`): the path tool's
@@ -220,7 +214,10 @@ Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4,
 ## Waiting on the user
 
 - **Next**: R4, one home per fact, the pages and the tests (§ 4) — the side
-  rail done in 2.99.1.
+  rail done in 2.99.1, R3f's leftovers in 2.99.2; the rest proposed in five
+  releases by area (the describe pages, the Results and Transport result pages,
+  MolView, the vibration and spectrum viewers, the test harness), the user's
+  word on the split first.
 - At their releases: R4's selection-route question; every deletion, listed
   before its commit.
 - **Run reports from the cluster** (2026-12-05): the listener here holds 256
