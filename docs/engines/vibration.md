@@ -3138,7 +3138,8 @@ CO2/                                    THE CALCULATION
         CO2_01_freq.concluded           how the call ended
         CO2.XV  CO2.DM  …               SIESTA's own files
       fc/                               the same, with .continued-from and CO2.FC
-      optical/                          a container: the run's own copy of the stage's optical/ files
+      optical/                          a container: the run's own copy of the stage's optical/ files,
+                                        and next-point, the call to run next (§ 5.12)
         f000/  f001/  …  f008/          one folder per optical call, 1 + 2 × 4 modes: the same, with CO2.EPSIMG
 ```
 
@@ -3215,10 +3216,12 @@ optical calls.
 | who | where | makes |
 |---|---|---|
 | **prep** | this machine | the stage folder, `01_freq/`: one folder per phase the settings turn on — `relax/` unless the structure is stated relaxed, `fc/`, and `optical/` when *Compute Raman* is on — each with its deck, run script, `coordinates.fdf`, deck checks and bundles; `launch/`, with the queue's header where the job is queued; and the first run, `run-0/`, opened: its `relax/` (when on) and `fc/` calls and its `optical/` container, each filled from the stage |
-| **launch** | this machine | each later run, `run-<n>/`, opened the same way; the run's launch record, `run.json`; the walk and its log in `launch/`; the run's index, listing every call it can know; each prepared call's `.continued-from` where it starts from another call; on a launch again, the calls it takes over, copied whole (part 6) |
+| **launch** | this machine | each later run, `run-<n>/`, opened the same way; the run's launch record, `run.json`; the walk and its log in `launch/`; the run's index, listing every call it can know; each prepared call's `.continued-from` where it starts from another call; on a launch again, the calls it takes over, copied whole (part 6); on a launch again, the first call to run, `optical/next-point` (§ 5.12) |
 | **the walk** | the node | each call's run script, in order; each call's seed, copied into its folder just before it runs (part 3) |
 | **each call's run script** | the node | SIESTA's run in the call's folder — its output, its logs, its conclusion, SIESTA's own files — with the two report steps around it (part 3) |
-| **the record step after the `fc` call** | the node | the modes and the result; each optical call planned — its folder filled from the run's `optical/` copy, its coordinates, its `.continued-from` and its index entry (part 3's per-phase table) |
+| **the record step after the `fc` call** | the node | the modes and the result; each optical call planned — its folder filled from the run's `optical/` copy, its coordinates, its `.continued-from` and its index entry (part 3's per-phase table); the first call to run, `optical/next-point` (§ 5.12) |
+| **the record step after each optical call** | the node | its ε₂ into the optical data file; the call to run next, `optical/next-point` (§ 5.12) |
+| **you** | the machine the job runs on | the stage's `raman-order`, any time — the weights the next pick reads (§ 5.12) |
 | **the finish step** | the node | the result and the optical data file, final |
 
 **Where each datum is stored.** The run stores what it computed; what is
@@ -3287,7 +3290,12 @@ if [ "${_ok_0}" -eq 1 ]; then
     …
 fi
 if [ "${_ok_1}" -eq 1 ]; then
-    for _d in run-0/optical/*/; do
+    _ran=" "
+    while :; do
+        _d=""; _want=""
+        if [ -f "run-0/optical/next-point" ]; then IFS= read -r _want < "run-0/optical/next-point" || true; fi
+        …   # the point it names if still to run here, else the first still to run in name order
+        [ -n "$_d" ] || break
         …
         if ! cp -f run-0/fc/CO2.DM "$_d"/; then …; continue; fi
         run_member "freq@optical@$_n" "$_d" bash "CO2_01_freq.run.sh" -np 8 -omp 1 || true
@@ -3302,9 +3310,13 @@ fi
   the relaxation's `.DM`, every optical call the force constants' `.DM`. No
   Python step copies a file.
 - **The loop** walks the optical calls the force constants planned —
-  folders that did not exist when launch wrote the walk. On a launch again
-  it passes over the calls taken over. It runs only after `fc`; one optical
-  call failing stops no other (`|| true`).
+  folders that did not exist when launch wrote the walk — **in the order
+  their `next-point` names**: the record step writes it after each call by
+  the stage's weights (§ 5.12), and the loop runs the call it names when that
+  one is still to run, else the first still to run in name order
+  ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2).
+  On a launch again it passes over the calls taken over. It runs only after
+  `fc`; one optical call failing stops no other (`|| true`).
 - What builds on a failed call does not run (part 5).
 
 Its log counts the walk's three steps — `relax`, `fc` and the loop — and
@@ -3357,7 +3369,7 @@ and writes:
 |---|---|---|---|
 | `relax` | the structure, its held atoms listed first (§ 5.2) — prep's `coordinates.fdf`, copied with the folder | none — or, when a launch again runs a `relax` call that was not done, that call's own last files (part 6) | into its index entry, the relaxation record — its moves, its largest force, the fingerprint of the geometry reached — read from its output. The `fc` call's plan step reads the geometry itself from that output |
 | `fc` | the relaxed geometry, read from the `relax` call's output; the structure itself when it is stated relaxed | `relax`'s `.DM`; its `.continued-from` written by launch | the modes, the result and the optical calls (below) |
-| `optical` | frame 0: $R_0$; each other frame: $R_0 \pm \delta Q\,L$, written by the `fc` call's record step as it planned the call (`vibration.displaced`, the rule a frame set is written by too) | `fc`'s `.DM` — $R_0$'s density, from which every displacement of the force-constant run started (§ 5.3; frame 0 then converges in one SCF iteration, part 12); its `.continued-from` written by the `fc` call's record step, or by launch when it opens the call again | its ε₂(ω) and its SCF facts, into `<label>.optical.nc` |
+| `optical` | frame 0: $R_0$; each other frame: $R_0 \pm \delta Q\,L$, written by the `fc` call's record step as it planned the call (`vibration.displaced`, the rule a frame set is written by too) | `fc`'s `.DM` — $R_0$'s density, from which every displacement of the force-constant run started (§ 5.3; frame 0 then converges in one SCF iteration, part 12); its `.continued-from` written by the `fc` call's record step, or by launch when it opens the call again | its ε₂(ω) and its SCF facts, into `<label>.optical.nc`; then the call to run next, into `optical/next-point` (§ 5.12) |
 
 **The `fc` call's record step**, in order:
 
@@ -3376,6 +3388,8 @@ and writes:
 4. **Where no call is planned**, `phase_raman` reads *not requested*
    (*Compute Raman* off) or *complete* (Raman asked, and its range kept no
    mode — the Methods paragraph names the range).
+5. **The first call to run**, by the stage's `raman-order` (§ 5.12), into
+   `optical/next-point`.
 
 **What the steps rest on.** The phases table,
 `siesta/vibration_phases.PHASES`, is data: each row holds the phase's name,
@@ -4719,6 +4733,132 @@ allowed strength and the verdict do not move with it was measured on the
 carried CO₂'s calculation under both rules (that chapter's § 3.2b).
 
 ---
+
+### 5.12 Raman in steps — a later stage refines picked modes, and the order the points run in
+
+> **The order of the points (item 4) built in 2.100.0; the rest designed
+> 2026-12-06, not built** — the person's yes before its code
+> ([`plans/plan.md`](?doc=plans/plan.md) § 4b). *(The person, 2026-12-06:
+> "qualitative -> coars quantitative -> accurate quantitative steps to fully
+> update the result"; "the cutoff as the only parameter (or maybe some others
+> if make sense and correct)"; "can we have the stage to allow user to adjust
+> which mode gets calculated first … a few numbers is fine, first largest
+> weight of unfinished mode gets picked"; and, choosing the weights over a
+> pick by number: "it's an arbitrary number user can change in real time and
+> only the unfinished ones will be compared so no back tracing effect".)*
+
+**Why.** A SIESTA Raman point costs its optical calculation, and that cost is
+the number of pairs of states it sums, set by the *Optical spectrum cutoff*
+([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+§ 3.1a). On a 312-atom gold–BDT–gold junction a point at 3 Ry took 8.1 h on
+16 ranks — 25 modes, 51 points, about 17 days — where 5 eV would take about
+18 min a point and 20 eV about 3.4 h. **The cutoff touches only the
+polarizability and the Raman strengths**, never the frequencies, the modes or
+the infrared (§ 3.1a there). So a run can screen every mode cheaply and spend
+the hours on the few that matter, as an optimization goes coarse to tight.
+
+#### 1. What a person does
+
+1. **The first stage, coarse**: the vibration as today — relaxation, force
+   constants, modes, infrared — with Raman for every mode *Raman for* picks at
+   a low cutoff (on the junction, 5 eV).
+2. **A later stage, finer**: on Task setup, add a stage after it and turn on
+   its *Raman only* (`raman_refine`). It **takes over the first stage's
+   relaxation, force constants and modes** — computed once — and runs only the
+   optical points: the equilibrium and $\pm\delta Q$ for the modes its *Raman
+   for* picks (all, or a frequency range, as any stage), at its own optical
+   settings, **in the order the person's weights set** (item 4). The person
+   stops the job once the modes they care about are done: every finished
+   point is kept, the table shows it (item 5), and a launch again takes the
+   finished points over (§ 5.11, part 6). A third stage can refine further
+   (on the junction: 10 eV, then 20 eV).
+3. **What a *Raman only* stage may change**: what its optical points alone
+   read — the cutoff (`optical_energy_max`), the optical k-mesh
+   (`optical_mesh`), the broadening (`optical_broaden`), the bands
+   (`optical_bands`), the push (`raman_step`, `raman_step_zero_point_fraction`)
+   — and the modes. **Not** the basis, the functional, the mesh, the SCF's
+   k-points, the pseudopotentials, the relaxation or the force-constant
+   displacement: those change the modes themselves, so the first stage's
+   modes would not belong to it — one stage, one model (§ 5.11, part 1). Prep
+   says, as a note, any such setting that differs from the first stage's; it
+   stops nothing.
+4. **The order its points run in — a priority weight per mode, set while the
+   run goes** — any stage with optical points. A file the person writes in the
+   stage's folder, on the machine the job runs on, `raman-order`: one mode and
+   one weight a line, the equilibrium as mode 0, each weight any number:
+
+   ```text
+   # mode  weight — the unfinished mode with the largest weight runs next
+   12  5
+   7   3
+   0   1
+   ```
+
+   **The next point is the unfinished one whose mode has the largest weight**;
+   a mode not listed weighs 0, so with every weight 0 the points go by mode
+   number — frequency order, the equilibrium first, today's order; equal
+   weights go by mode number; a negative weight puts a mode after the
+   unweighted ones; a mode's two points run one after the other. The file is
+   read again after every point, so an edit counts from the next pick, and
+   **only the unfinished points are compared**: a point running is never
+   interrupted, and a finished mode never runs again for a weight changed.
+   So, every mode at 0, the run goes from low to high frequency; seeing the
+   first results, the person puts 1 beside a mode, which runs next; later a 2
+   beside another, which runs before the first if that one has not started.
+   With no file the order is today's. `#` begins a comment, and a blank
+   line or a comment alone is passed over; a line is a mode — a whole
+   number from 0 — and a weight — any finite number; a mode listed twice takes its last line; any other line
+   is skipped, and the session log of the call after which the file was
+   read says which.
+5. **The table.** The Spectrum page, opened on the calculation, shows each
+   mode's Raman strength from the latest stage that computed it, that stage
+   and its cutoff named, the earlier stages' values kept beside it. The
+   infrared and Raman cells are shaded by strength against the strongest of
+   their column — one hue each, light to dark — the verdict's words kept.
+   Beside the Raman column: the cutoff and the laser, a molecule's gap (the
+   run's `.EIG`), and for each mode **how far its strength moves when its
+   spectra are cut lower** — at 0.45, 0.50 and 0.55 of the cutoff, the largest
+   move shown: an estimate of what the cutoff still leaves out, read from the
+   run's own spectra; three cuts, because one cut landing on a line that moves
+   between the two pushes misleads (§ 3.1a there). Information, never a
+   refusal.
+
+**What it does not do**: merge files. Each stage's run keeps its own result,
+its own `<label>.optical.nc`; the table is a view of them.
+
+#### 2. For developers — how it is built, owner by owner
+
+| piece | owner | what changes |
+|---|---|---|
+| *Raman only* | `data/catalogue.template.toml` | `raman_refine` (stage item, bool, off) |
+| a *Raman only* stage's calls | `siesta/vibration_phases.PHASES`; prep | its `relax` and `fc` rows off; its optical rows on; its deck the optical part alone (`input.spec_for(…, part="optical")`) |
+| what it takes over | launch (`jobset/planned`, the take-over of § 5.11 part 6) | the first stage's newest finished run's `relax` and `fc` calls, copied whole, `taken_from` in the index, as a sweep's later stage takes `relax` (§ 5.9); refused when that run's `fc` is not done, naming it |
+| planning its optical calls | launch, on this machine | the `fc` record step's planning (§ 5.11 part 3, step 2) asked by launch for the taken-over `fc`: `select_modes`, `raman_step_q`, `vibration.displaced`, `calcdirs.record` — one planning function, two callers |
+| the model check | the SIESTA vibration's rung builder, `spectra/siesta_rung.siesta_vibration_rung_of` (its `said`, prep's notes) | a note naming each setting a *Raman only* stage differs in beyond the optical ones (item 3) |
+| the order file *(built)* | `runfiles` | two names: the stage's `raman-order` (`RAMAN_ORDER_FILE`, read by `spectra.selection.read_order`) and the run's `optical/next-point` (`NEXT_POINT_FILE`) |
+| choosing the next point *(built)* | `siesta/vibration_phases.next_point` — the optical calls still to run, from the run's index (neither ended nor taken over), and the rule, `spectra/selection.next_optical`; written whole by `write_next_point` | asked by the `fc` record step after it plans, by each optical call's record step (`spectra/siesta_vibration._write_next`) and by launch for the first of a launch again (the declaration's `next_point`, `spectra/vibration_points.POINTS`); a line of `raman-order` read wrong said in the session log; a pick that fails is said there too, never the call's failure — the walk then takes the first still to run in name order |
+| the walk's loop *(built)* | `jobset/submit._walk_script`, `WalkLoop.next` — the container's `next` (`jobset/points.Container`) | reads the one line in `optical/next-point`; a missing, unknown or already-run name falls back to the first remaining folder in name order; stops when none remains — no other rule in the shell ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2) |
+| what `status` says | `siesta/vibration_phases` count's words | the next point and its weight — with the *Raman only* stage |
+| the table across stages | `spectra/raman.raman_view_of` | the calculation's *Raman only* stages read beside the first; per mode the latest stage's strength, its stage and cutoff, the earlier kept; the moves at 0.45, 0.50, 0.55 of each stage's cutoff from its `optical.nc` |
+| the shading, the columns | `web/static` Spectrum page | draws the server's words and a per-cell level; computes nothing ([`web/spectra.md`](?doc=web/spectra.md) § 3.3) |
+
+**Tests.** Built with item 4, each failing on 2.99.4 at its check — the
+rule's three and the writer's at their import, the names new — unless said
+a guard: the real CO₂ run in the weights' order, its strengths the
+same as the run in name order, a line read wrong said
+(`tests/test_siesta_vibration_e2e.py::test_the_optical_calls_run_in_the_weights_order_and_read_back_the_same`);
+the walk following its next-point and falling back — a name that ran, one
+not a folder's, one unknown, none (`tests/test_walk_script.py`, the last
+two, the second a guard); the pick from the index, an edit counting from
+the next pick, launch's first pick on a launch again
+(`tests/test_raman_order.py`); the rule and the file's lines
+(`tests/spectra/test_selection.py`, the last three); points finished in any
+order read back by mode and side, a guard
+(`tests/spectra/test_raman.py`, the last). To build with the rest: a *Raman
+only* stage plans its modes' points from a taken-over `fc` and runs no relax
+or fc call; a job stopped part-way keeps its finished points and the table
+shows them; the table shows a refined mode's later strength with its stage,
+the earlier beside it; prep's note on a model setting that differs.
 
 ## 6. The result file — `<label>.spectra.json`
 
@@ -7253,20 +7393,20 @@ each in § 1.2.
 | `molbuilder/spectra/activity.py` | the active/inactive decision per channel (§ 6.6): `channel_cut`, the verdict's one door and what it did at the share asked — `ChannelCut`, its `share`, `holds_a_band`, `band` and the cut as a view states it (`stated`) — `channel_cuts`, each channel at its own floor, the classes' (`classify_modes`); a mode's two marks and the class they make, the one combining rule (`marks_and_class`, over `classify_mode`) — the stored classes' and the load door's for the marks a page shows; the share's default and its one reader (`DEFAULT_ACTIVITY_SHARE`, `read_share`); the widest gap's names (`FOUND_WORDS`); the cut in words (`cut_words`), a strength's (`value_words`) and a share's (`share_words`); travels in both bundles |
 | `molbuilder/spectra/derived.py` | the derived values a result states, stated once for both writers and the reader's check, each composed by `vibration` (§ 6.6, § 6.11, part 3): <br/>• each mode's imaginary flag (its frequency's sign, `vibration.is_imaginary`, which every derivation here reads), activity classes, zero-point amplitude and displacement, its share of the motion per free atom, largest zero-point move, reduced mass and force constant, and the `modes_thermal` block at the modes' temperatures; <br/>• a probed mode's nodes and weights, the levels' average and shift and the marks (`vibration.PROBE_DERIVED_KEYS`); <br/>• the modes against the force constants the result stores (`modes_disagreements`: the one harmonic path at the result's masses, § 6.6); <br/>• a block's stated list read one way (`stated_temperatures`), and a block that is not one, or states a key outside a mode's thermal row, refused (§ 6.7); <br/>• the masses the file states (`free_masses_of`); <br/>• the check's tolerance and its floor (`DERIVED_RTOL`, `DERIVED_FLOOR`, § 6.7); <br/>• the one rule of two frequencies (`eigenvalues_agree`, § 6.6), which a frame set read back at other masses asks too ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5); <br/>• the classes from a mode row's strengths at a share (`activity_classes`: the writers' and the reader's at the default, the load door's at the share asked); the degenerate sets checked against the structure and the modes (`sets_disagreements`, § 6.6), and each stored channel's band (`channel_bands`, the load door's). <br/>Travels in both bundles |
 | `molbuilder/vibration_frames.py` · `molbuilder/chemistry.py` | the motion toolkit's host module — a run's folder read as a `Vibration` (`vibration_of_run`, `vibration_of`), which form a path is (`result_file_of`), the frame-set writer and reader, a mode's outermost move by its number (`outermost_move_of`), the page's readout ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1); the bond rule — `bonds_of`, covalent radii × `BOND_RADII_FACTOR` (1.2), `covalent_radius` — and the masses every deck states, `atomic_mass` ([`model/chemistry.md`](?doc=model/chemistry.md) § 4) |
-| `molbuilder/spectra/selection.py` | the mode selectors and the window (§ 4.8) — and a motion's mode selection's window (`vibration.ModeSelection`); the modes an explicit list names of a run's count, and those it names that are none (`listed_modes`) — the one answer the run's selector, the PySCF script's word on the numbers it drops, prep's count and the Methods paragraph ask; a window in words, `frequency_range_words`, the one wording a selection's window step, the Methods paragraph, the PySCF deck and `jobset migrate` say a window in; travels as `mode_selection` |
+| `molbuilder/spectra/selection.py` | the mode selectors and the window (§ 4.8); the order of a SIESTA vibration's optical calls — `read_order`, `next_optical` (§ 5.12) — and a motion's mode selection's window (`vibration.ModeSelection`); the modes an explicit list names of a run's count, and those it names that are none (`listed_modes`) — the one answer the run's selector, the PySCF script's word on the numbers it drops, prep's count and the Methods paragraph ask; a window in words, `frequency_range_words`, the one wording a selection's window step, the Methods paragraph, the PySCF deck and `jobset migrate` say a window in; travels as `mode_selection` |
 | `molbuilder/spectra/methods.py` | `render_methods_md`, `with_ir_route` and its sentence `ir_route_sentence` (§ 4.10), its keys read by `references.cited_keys`; `siesta_methods_text`, the force-constant route's paragraph (§ 5.5), and its Raman sentence, `siesta_raman_sentence`, `with_siesta_raman_route`; the views' sentences at load, `with_infrared_view` and `with_raman_view` (§ 5.10 ②, § 5.11, part 10); travels in `mb_vibration.pyz` |
 | `molbuilder/spectra/infrared.py` | the free atoms' infrared from the run's charges, or a PySCF result's from its dipole change, each mode marked at the share asked and the cut stated — `infrared_view_of`, the one door, over `infrared_view` and `dipole_view`; `read_ask` (§ 5.10 ②); a light's direction in words, the one way every view names it (`direction_words`), and the view's `partition_words` on the wire, the partition as every page names it, SIESTA's table's words (`siesta_grammar.CHARGE_PARTITIONS`) |
 | `molbuilder/spectra/datafile.py` · `molbuilder/ncdata.py` · `molbuilder/stepsdata.py` | the result's data file, `<label>.spectra.nc` — its variable table, the one version it reads (`READABLE_DATA_SCHEMAS`, § 6.10, part 5); the data-file framework every file is written and read through (`ncdata.Var`, `write_group`, `exported`, `as_tables`, [`model/datafiles.md`](?doc=model/datafiles.md)); the runs' steps an export composes, `<label>.steps.nc` (`stepsdata`, [`model/datafiles.md`](?doc=model/datafiles.md) § 9.5) |
 | `molbuilder/spectra/optical_data.py` | the optical calls' data file, `<label>.optical.nc` — its variable table, writer and reader, `read_optical_data` (§ 5.11, part 8); the Raman step's variable and attribute, the Raman view's file's too (`RAMAN_STEP_VARS`, `step_attrs`, `step_of`) |
 | `molbuilder/spectra/raman.py` | the Raman at a laser — `raman_view`, `raman_view_of`, `read_ask`; `<label>.raman.nc`'s variable table and `read_raman_data` (§ 5.11, part 10) |
 | `molbuilder/spectra/export.py` · `molbuilder/calculation_export.py` | a vibration calculation's export — `export`, `result_path`, `name_of` (§ 5.11, part 10); the one composition of an export — `asked_export` → `AskedExport` — which the command, `postprocess.export` and the Results tab's route all take; the one road to an export on disk, which the command and `postprocess.export` share — `export_into` → `WrittenExport`; the Results tab sends the composition as one attachment, writing nothing on disk |
-| `molbuilder/siesta/vibration_phases.py` · `molbuilder/spectra/vibration_points.py` · `molbuilder/runpoints.py` | the phases of a SIESTA vibration run — `PHASES`, `Call`, a call's index entry (`point_entry`), an optical call's side in words (`SIDE_WORDS`, the one spelling `Call.words` and the Raman view's side not done say it by), the count's words (`count_words`) and the run's size in words (`run_size_words`) (§ 5.11, parts 3, 7 and 9); the run of points' declaration (`POINTS`, a `jobset.points.PointsOf`, the kind table's `[vibration.on.siesta.points]`); the run's index, its stamps and its rules (`runpoints`, [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)) — what prep, launch's walk, `status`, the Results ladder and the run door read |
+| `molbuilder/siesta/vibration_phases.py` · `molbuilder/spectra/vibration_points.py` · `molbuilder/runpoints.py` | the phases of a SIESTA vibration run — `PHASES`, `Call`, the next optical call (`next_point`, `write_next_point`, § 5.12), a call's index entry (`point_entry`), an optical call's side in words (`SIDE_WORDS`, the one spelling `Call.words` and the Raman view's side not done say it by), the count's words (`count_words`) and the run's size in words (`run_size_words`) (§ 5.11, parts 3, 7 and 9); the run of points' declaration (`POINTS`, a `jobset.points.PointsOf`, the kind table's `[vibration.on.siesta.points]`); the run's index, its stamps and its rules (`runpoints`, [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)) — what prep, launch's walk, `status`, the Results ladder and the run door read |
 | `molbuilder/postprocess.py` | a script's one import ([`model/parse.md`](?doc=model/parse.md) § 3): the vibration — `vibration`; its views — `infrared_view`, `raman_view`, `activity_classes`, `degenerate_set_totals`; the Raman step — `RAMAN_STEPS`, `raman_step_q`, `raman_step_words`; its files — `read_spectra_data`, `read_optical_data`, `read_raman_data`, `read_steps_data`, `atom_index_map`, and `export`; the motion toolkit's — `write_frame_set`, `read_frame_set`, `outermost_move`, `frame_rows`, `weights_for_set`, `reaveraged`; and the generic tools `Oscillator`, `states`, `dist`, `oscillator`, `sampling` ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1) — each handing its question to the module that owns it |
 | `molbuilder/spectra/vibrational_analysis.py` | the analysis, engine-neutral: `vibrational_analysis` — a free-atom block, masses, geometry, held set, frame and the structure whole → `SpectraResults`, its modes from `results.result_modes`, its forces judged by `results.judged_force` (§ 4.5, § 5.5); the one remedy for a geometry off its stationary point, `nonstationary_remedy`, which prep and the PySCF deck write too (§ 5.5) |
 | `molbuilder/spectra/siesta_vibration.py` | the SIESTA run's Python: `plan`, `record` and `finish-run`, the vibration's own steps, which each call's report steps run around its engine and once no call is left; `read_force_constant_run`; `main`, which the entry of `mb_vibration.pyz` runs, and `VERBS`, the steps it runs, which a kind's record may name (`finish`, the analysis by hand, is none) (§ 5.5, § 5.11, part 3) |
 | `molbuilder/parse/engines/siesta_epsimg_reader.py` · `parse/engines/siesta_epsimg.py` | an optical call's `.EPSIMG`: its one reader, travelling, and its registered parser (§ 5.11, part 7) |
 | `molbuilder/parse/engines/siesta_frames.py` | a SIESTA reading made the parser's Frames — `trajectory_of`, `structure_of`, travelling: the `relax` call's record is of its trajectory, and the record step's geometry rows its structures (§ 5.11, part 3) |
-| `molbuilder/jobset/submit.py` · `jobset/materialize.py` · `monitor.py` | the one walk of a run of points (`_points_walk`, `_walk_script`); the run and its calls opened, a warm launch's take-over (`open_sweep_run`, `HandOver`); each call's member monitor, its report steps (`_point_main`) and the run's `notify` (§ 5.11, parts 3, 6 and 7a) |
+| `molbuilder/jobset/submit.py` · `jobset/materialize.py` · `monitor.py` | the one walk of a run of points (`_points_walk`, `_walk_script`, its loop step following a container's next-point, § 5.12); the run and its calls opened, a warm launch's take-over (`open_sweep_run`, `HandOver`); each call's member monitor, its report steps (`_point_main`) and the run's `notify` (§ 5.11, parts 3, 6 and 7a) |
 | `molbuilder/spectra/displacement_sweep.py` | a SIESTA displacement sweep's summary: `match_modes` (by shape), each mode's row `mode_rows` (a set's members rank for rank), `collect_sweep`, `sweep_path`, `write_sweep`, `sweep_table_text` — `<label>.fc-sweep.json` (§ 5.9); which stages take part is `sweep_stages` |
 | `molbuilder/parse/sidecars/fc_sweep.py` | the sweep record's one reader, the registry's parser of `<label>.fc-sweep.json`, claiming the file by its role (`runfiles.ROLE_FC_SWEEP`) and refusing a record of another schema in its words, its way on `jobset summarize task` writing it again (`FcSweepRecordFileParser`, `FcSweepRecordError`); the record's schema, which the summary writes (`SWEEP_SCHEMA`); `/api/spectra/sweep` reads the record through it for the Results tab's sweep page (§ 5.9) |
 | `molbuilder/spectra/vibration_sum.py` | the summary `jobset summarize task` adds up for a vibration, the kind table's `sum` part (`SUM`): a SIESTA displacement sweep, from `displacement_sweep`'s reader and writer (§ 5.9) |
@@ -7420,8 +7560,8 @@ what is still to be validated is the plan's
 
 ## 10. The tests, by what each proves
 
-The Raman run's own tests are § 5.11, part 13, and the record's § 6.11, part 7; this
-list maps the rest.
+The Raman run's own tests are § 5.11, part 13, the order its calls run in
+§ 5.12, and the record's § 6.11, part 7; this list maps the rest.
 
 - **`tests/spectra/test_normal_modes.py`** — every row of the science
   chapter's acceptance table: the rank rule alone, no engine; and the modes'
@@ -7684,7 +7824,8 @@ list maps the rest.
   `test_selection.py` · `test_methods.py` · `test_config.py` ·
   `test_blueprint.py`**:
   - the derived classes; the element shares; the selector's four rules —
-    the one the script imports; the prose, its citations and the
+    the one the script imports — and the order of the optical calls
+    (`read_order`, `next_optical`, § 5.12); the prose, its citations and the
     provenance rows of § 6.4; the run's Raman sentence for each step; the
     defaults; the page and the load's refusals;
   - the Methods paragraph (§ 4.10): the whole-body projection said once,

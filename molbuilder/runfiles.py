@@ -1191,6 +1191,11 @@ LAUNCH_RECORD_FILE = "run.json"
 #: record (`runrecord.notified_path`).
 NOTIFIED_RECORD_FILE = "notified.json"
 CONTINUED_FROM_FILE = ".continued-from"
+#: THE NEXT PLANNED POINT the walk's loop step runs, in its container's folder
+#: (`runs-of-points.md` § 1.2), and the weights a SIESTA vibration's stage
+#: orders its Raman points by (`engines/vibration.md` § 5.12).
+NEXT_POINT_FILE = "next-point"
+RAMAN_ORDER_FILE = "raman-order"
 GATHERED_FROM_FILE = ".gathered-from"
 COPIED_FROM_FILE = ".copied-from"
 MONITOR_BUNDLE = "mb_monitor.pyz"
@@ -1720,6 +1725,25 @@ WRITTEN: "tuple[Artifact, ...]" = (
              when="run", level="run", kind="record",
              writer="the run's monitor, for every event it sends -- a member's into its run's folder; `mb_monitor.pyz notify` (a run of points' start, milestones, failed parts and finish, sent by its points' report steps)",
              door="runrecord.read_notified"),
+    Artifact(name=NEXT_POINT_FILE,
+             what="the planned point the walk runs next -- one folder's "
+                  "name; the walk falls back to name order where it names "
+                  "none still to run",
+             when="run", level="run", kind="derived",
+             writer="the kind's own step after each point it plans or "
+                    "records, and launch, the first of a launch again (a "
+                    "SIESTA vibration's optical calls, in the run's "
+                    "`optical/`)",
+             only="the kind orders its planned points"),
+    Artifact(name=RAMAN_ORDER_FILE,
+             what="the order a SIESTA vibration's Raman points run in -- "
+                  "a mode and a weight a line, the unfinished mode weighing "
+                  "most next; read again after every optical call",
+             when="run", level="stage", kind="source", engine="siesta",
+             calculation="vibration",
+             writer="the person, any time -- molbuilder only reads it",
+             door="siesta.vibration_phases.next_point",
+             only="a person writes it"),
     Artifact(name=CONTINUED_FROM_FILE,
              what="the run this one continues from -- a stage's run, a run "
                   "of points, a point's start (a walked point's, a planned "

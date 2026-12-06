@@ -2194,12 +2194,14 @@ class WalkLoop:
     ``run_sh``, run with ``args`` as a member named ``<member>@<folder>``;
     ``skip``, the folders this launch took over, passed over by name;
     ``before``, the files copied into each folder just before it runs (the
-    call's seed), from the folder the walk runs in.  One call failing stops
-    no other."""
+    call's seed), from the folder the walk runs in; ``next``, the file
+    naming the folder to run next (`runs-of-points.md` § 1.2, *the next
+    point*), ``""`` for name order.  One call failing stops no other."""
     run_sh: str
     args: str
     skip: Tuple[str, ...] = ()
     before: Tuple[str, ...] = ()
+    next: str = ""
 
 
 def _walk_script(name: str, steps, *, where: str, log: str,
@@ -2366,25 +2368,78 @@ def _walk_script(name: str, steps, *, where: str, log: str,
             # before it runs; one failing stops no other.
             copies = " && ".join(f'cp -f {_shlex.quote(src)} "$_d"/'
                                  for src in run_sh.before)
-            run = [f"for _d in {folder}; do",
-                   '    [ -d "$_d" ] || continue',
-                   '    _n="$(basename "$_d")"']
-            if run_sh.skip:
-                run.append(
-                    f'    case " {" ".join(run_sh.skip)} " in *" $_n "*) '
-                    f'echo "{head} {when} {member}@$_n taken over -- not '
-                    f'run" >> "$LOG"; continue ;; esac')
-            if copies:
-                run.append(
-                    f'    if ! {copies}; then echo "{head} {when} '
-                    f'{member}@$_n not run -- its start could not be '
-                    f'copied" >> "$LOG"; fails=$((fails+1)); continue; fi')
-            run += [f'    {told}run_member "{member}@$_n" "$_d" '
-                    f'bash "{run_sh.run_sh}"'
-                    + (f" {run_sh.args}" if run_sh.args else "") + " || true",
-                    "done"]
-            if needs is not None:
-                run.append(f"_ok_{k}=1")
+            if run_sh.next:
+                # THE NEXT POINT, named in a file the kind's own step
+                # rewrites after each point: run it when it is one still to
+                # run here, else the first still to run in name order.  The
+                # shell reads one name and decides nothing.
+                nq = _shlex.quote(run_sh.next)
+                pq = _shlex.quote(os.path.dirname(run_sh.next) or ".")
+                skip = " ".join(run_sh.skip)
+                run = ([f'for _n in {skip}; do echo "{head} {when} '
+                        f'{member}@$_n taken over -- not run" >> "$LOG"; '
+                        f'done'] if run_sh.skip else [])
+                run += [
+                    '_ran=" "',
+                    "while :; do",
+                    '    _d=""',
+                    '    _want=""',
+                    f'    if [ -f {nq} ]; then IFS= read -r _want < {nq} '
+                    f'|| true; fi',
+                    '    case "${_want}" in */*|.*) _want="" ;; esac',
+                    f'    if [ -n "${{_want}}" ] && [ -d {pq}/"${{_want}}" ]; '
+                    f'then',
+                    f'        case "${{_ran}}" in *" ${{_want}} "*) ;; *) '
+                    f'case " {skip} " in *" ${{_want}} "*) ;; *) '
+                    f'_d={pq}/"${{_want}}"/ ;; esac ;; esac',
+                    "    fi",
+                    '    if [ -z "${_d}" ]; then',
+                    f"        for _c in {folder}; do",
+                    '            [ -d "${_c}" ] || continue',
+                    '            _cn="$(basename "${_c}")"',
+                    '            case "${_ran}" in *" ${_cn} "*) continue ;; '
+                    'esac',
+                    f'            case " {skip} " in *" ${{_cn}} "*) continue '
+                    f';; esac',
+                    '            _d="${_c}"; break',
+                    "        done",
+                    "    fi",
+                    '    [ -n "${_d}" ] || break',
+                    '    _n="$(basename "${_d}")"',
+                    '    _ran="${_ran}${_n} "']
+                if copies:
+                    run.append(
+                        f'    if ! {copies}; then echo "{head} {when} '
+                        f'{member}@$_n not run -- its start could not be '
+                        f'copied" >> "$LOG"; fails=$((fails+1)); continue; '
+                        f'fi')
+                run += [f'    {told}run_member "{member}@$_n" "$_d" '
+                        f'bash "{run_sh.run_sh}"'
+                        + (f" {run_sh.args}" if run_sh.args else "")
+                        + " || true",
+                        "done"]
+                if needs is not None:
+                    run.append(f"_ok_{k}=1")
+            else:
+                run = [f"for _d in {folder}; do",
+                       '    [ -d "$_d" ] || continue',
+                       '    _n="$(basename "$_d")"']
+                if run_sh.skip:
+                    run.append(
+                        f'    case " {" ".join(run_sh.skip)} " in *" $_n "*) '
+                        f'echo "{head} {when} {member}@$_n taken over -- not '
+                        f'run" >> "$LOG"; continue ;; esac')
+                if copies:
+                    run.append(
+                        f'    if ! {copies}; then echo "{head} {when} '
+                        f'{member}@$_n not run -- its start could not be '
+                        f'copied" >> "$LOG"; fails=$((fails+1)); continue; fi')
+                run += [f'    {told}run_member "{member}@$_n" "$_d" '
+                        f'bash "{run_sh.run_sh}"'
+                        + (f" {run_sh.args}" if run_sh.args else "") + " || true",
+                        "done"]
+                if needs is not None:
+                    run.append(f"_ok_{k}=1")
         else:
             what = (str(run_sh) if isinstance(run_sh, WalkCommand)
                     else f'bash "{run_sh}"')
@@ -2917,7 +2972,9 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
                                           == c.planner.rel),
                                before=(tuple(place.walked(start.source.rel, f)
                                              for f in start.files)
-                                       if start.source is not None else ())),
+                                       if start.source is not None else ()),
+                               next=(place.walked(c.point.rel, c.next)
+                                     if c.next else "")),
                       "", ()))
         said.append(f"the {record.unit}s planned by "
                     f"{c.planner.words()}, in {place.walked(c.point.rel)}/"
@@ -2943,6 +3000,13 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
                   taken_from=taken_from.get(pt.rel), facts=e["facts"],
                   outcome=e.get("outcome"))
     write_index(index_path(run, names), index, plan=plan.writes)
+    # THE FIRST PLANNED POINT TO RUN, by the kind's own rule, where a
+    # container names its next-point file (§ 1.2, *the next point*): the
+    # kind's after-step writes each one after it.
+    for c in containers:
+        first = declared.next_point(run, index) if c.next else None
+        if first:
+            plan.writes.text(place.point(c.point.rel) / c.next, f"{first}\n")
     walk = ((f"gathers {_gathered_from(m.took)}; " if m.took else "")
             + (f"takes over "
                f"{', '.join(pt.words() for _p, pt in taken if pt.rel not in carried_in)} "

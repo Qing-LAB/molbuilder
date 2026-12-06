@@ -3189,3 +3189,58 @@ def test_a_script_reads_a_steps_charges_on_the_persons_atoms(real_co2_vibration)
     steps = read_steps(run / "fc")
     for name, rows in result["partial_charges"]["charges_e"].items():
         np.testing.assert_allclose(steps.charges_e[name][:len(rows)], rows)
+
+
+@makes_a_real_run("module", "molbuilder-siesta")
+def real_ordered_co2_vibration(tmp_path_factory):
+    """The shared run's twin with the stage's ``raman-order`` weighing the
+    symmetric stretch (mode 4) above the antisymmetric one (mode 3), the
+    equilibrium unweighted, and one line a person mistyped
+    (`engines/vibration.md` § 5.12, item 4) -- this module's alone
+    (`process/testing.md`: a run one module reads is that module's)."""
+    from support import real_runs
+    return real_runs.vibration(tmp_path_factory, name="ordered-vibration",
+                               order="# mode weight\n4 2\n3 1\ntwelve 5\n")
+
+
+def test_the_optical_calls_run_in_the_weights_order_and_read_back_the_same(
+        real_ordered_co2_vibration, real_co2_vibration):
+    """`engines/vibration.md` § 5.12, item 4: with the stage's ``raman-order``
+    weighing mode 4 above mode 3, the walk runs mode 4's two calls, then mode
+    3's, then the equilibrium (weight 0) -- the record step choosing each
+    next, the walk following it; a line of the file mistyped is said in the
+    session log of the call after which it was read, the force constants'
+    first; and the result reads back by mode and side as the run in name
+    order does: the same strengths, every call done.
+    THE FAILURE IT CATCHES: weights the walk does not follow, or a result
+    that reads the calls by the order they ran in."""
+    from molbuilder.postprocess import raman_view
+    from molbuilder.runfiles import ROLE_POINTS
+    from molbuilder.runpoints import read_index
+    run = real_ordered_co2_vibration.attempt("freq")
+    index = read_index(next(run.glob(f"*{ROLE_POINTS}")))
+    mode_of = {}
+    for e in index.get("points") or []:
+        f = e.get("facts") or {}
+        if e.get("phase") == "optical":
+            mode_of[f.get("name")] = f.get("mode")
+    started = []
+    # THE WALK'S LOG, in the stage's `launch/` (§ 5.11, part 3).
+    for log in sorted((run.parent / "launch").glob("*.log")):
+        for line in log.read_text(errors="replace").splitlines():
+            if "-> freq@optical@" in line and " starts" in line:
+                started.append(line.split("freq@optical@")[1].split()[0])
+    assert [mode_of.get(n, "?") for n in started] == [4, 4, 3, 3, None], (
+        started, mode_of)
+    said = " ".join(p.read_text(errors="replace")
+                    for p in (run / "fc").iterdir() if p.is_file()
+                    and p.suffix in (".log", ".txt"))
+    assert "raman-order: 'twelve 5' is not a mode and a weight" in said
+    ordered = raman_view(run, laser_nm=633.0)
+    plain = raman_view(real_co2_vibration.attempt("freq"), laser_nm=633.0)
+    got = {m.index_1based: m for m in ordered.modes}
+    for m in plain.modes:
+        assert got[m.index_1based].state == "finished"
+        assert got[m.index_1based].strength_laser_a4_amu == pytest.approx(
+            m.strength_laser_a4_amu, rel=1e-6)
+

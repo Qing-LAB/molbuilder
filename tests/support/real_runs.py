@@ -807,17 +807,26 @@ def _result_kept_as_it_grows(run: RealRun, tmp_path_factory, stage: str):
         keeper.join()
 
 
-def vibration(tmp_path_factory) -> RealRun:
+def vibration(tmp_path_factory, *, order: Optional[str] = None,
+              name: str = "vibration") -> RealRun:
     """The vibration kind's one run in phases of the road's CO2
     (`engines/vibration.md` § 5.11): the one stage `freq`, one rank, one
     thread, its optical phase asked for the two stretches
     (:data:`CO2_OPTICAL`), prepared and launched here, waited on -- its
     `relax` call, its `fc` call and the five optical calls, the equilibrium
-    and each stretch's two sides, each a point of the run."""
-    with on_the_road(tmp_path_factory, "vibration") as tree:
+    and each stretch's two sides, each a point of the run.  ``order``, the
+    stage's ``raman-order`` as a person writes it before the launch
+    (§ 5.12, item 4); ``name``, the road's."""
+    with on_the_road(tmp_path_factory, name) as tree:
         run = RealRun(tree=tree, bundle=co2_vibration(tree, optical=True))
         taken(run, "prep freq", "prep", "task", "--group", "1",
               "--target", "this")
+        if order is not None:
+            from molbuilder.jobset.naming import stage_home
+            from molbuilder.task import of as task_of
+            # THE FILE BY THE NAME THE CHAPTER GIVES IT (§ 5.12, item 4).
+            (stage_home(run.bundle, task_of(run.bundle), "freq").dir
+             / "raman-order").write_text(order)
         with _result_kept_as_it_grows(run, tmp_path_factory, "freq"):
             taken(run, "launch freq", "launch", "task", "--stage", "freq",
                   "--mode", "direct", "--foreground", "--yes")

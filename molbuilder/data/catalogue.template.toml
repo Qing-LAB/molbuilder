@@ -1924,6 +1924,7 @@ Which modes get Raman, decided before the run:
   Modes in a frequency range  -- only the modes whose frequency lies between Min and Max below (cm-1); either may be left blank.
 A range is the one choice that can be made before any calculation, from chemistry: C-H stretches sit at about 2800-3200 cm-1, and a lower limit of about 300 cm-1 leaves out a gold junction's many slow modes.
 SIESTA runs two optical calculations per mode picked, so a range is how to spend less.  PySCF computes every mode at once from its sweep, so there a range narrows nothing -- the checks say so.
+THE ORDER THEY RUN IN (SIESTA): a file named raman-order in the stage's folder, on the machine the job runs on -- one mode and one weight a line, the equilibrium as mode 0 -- runs the unfinished mode with the largest weight next; a mode not listed weighs 0, so with no file the modes run from low to high frequency.  It is read again after every optical calculation, so a weight changed while the run goes counts from the next pick, and a mode already computed never runs again.
 """
 
 [item.raman_freq_min_cm1]

@@ -16,10 +16,11 @@ from pathlib import Path
 from typing import List, Tuple
 
 from ..calcdirs import RunPlace
-from ..runfiles import COORDINATES_FILE, ROLE_SPECTRA, compose
+from ..runfiles import (COORDINATES_FILE, NEXT_POINT_FILE, ROLE_SPECTRA,
+                        compose)
 from ..runpoints import index_at
-from ..siesta.vibration_phases import (Call, calls_of, must_hold, phase,
-                                       point_entry)
+from ..siesta.vibration_phases import (Call, calls_of, must_hold,
+                                       next_point, phase, point_entry)
 from ..jobset.points import Container, PointsOf, Start
 
 
@@ -91,12 +92,13 @@ def _start_of(calc, stage: str, point: Call, points) -> Start:
 def _containers(calc, stage: str) -> Tuple[Container, ...]:
     """The folders a run holds for its planned calls, opened with the run
     (§ 5.11, part 2): each planned phase the stage's job runs -- its folder,
-    the call whose step plans its calls, and the coordinates its planning
+    the call whose step plans its calls, the coordinates its planning
     writes into each, which a launch again copies into one it runs
-    again."""
+    again, and the file naming the call the walk runs next (§ 5.12)."""
     return tuple(Container(point=Call(p), planner=Call(rule.planned_by,
                                                        rule.planned_by),
-                           inputs=(COORDINATES_FILE,))
+                           inputs=(COORDINATES_FILE,),
+                           next=NEXT_POINT_FILE)
                  for p in _job_phases(calc, stage)
                  if (rule := phase(p)).planned)
 
@@ -142,4 +144,8 @@ POINTS = PointsOf(rung_points=_declared_rung_points,
                   runs_points=lambda calc, stage: True,
                   run_facts=_run_facts,
                   also_needs=_also_needs,
-                  carried=lambda point: phase(point.phase).carried)
+                  carried=lambda point: phase(point.phase).carried,
+                  # THE OPTICAL CALL TO RUN NEXT, by the stage's weights
+                  # (§ 5.12) -- the record step's own rule, asked by launch.
+                  next_point=lambda run_dir, index: next_point(
+                      run_dir, index)[0])

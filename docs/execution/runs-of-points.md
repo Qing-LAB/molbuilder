@@ -84,7 +84,7 @@ Where each of these lies on disk, and the one door that names each, is § 2.4.
 | **taken over** | a point **done** in the stage's newest launched run, copied whole into the new run by a warm launch and not run again, its record naming the run that computed it (one hop); or one carried from another stage (below) | `f000/v0`, done in `run-0`, copied whole into `run-1` | the first stage's `relax` call, taken over by a displacement sweep's later stage |
 | **relaunch** | what a launch again does with a point short of done: **again** — from its start, as the first walk ran it; or **continue** — from its own last state, its job's warm files handed over from its last run's folder | again | `relax` continue; `fc` and the optical frames again |
 | **wall** | **one** — the run's points share the stage's one wall, counted from the run's start; **each** — every point is told the card's wall, the job's wall their sum ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6) | each | one |
-| **the walk** | the job's script that runs the run's points round by round, `launch/<stem>-sweep.run.sh`: a **walk step** for each prepared point it runs, a **loop step** for each container — the planned points there when the step comes | | |
+| **the walk** | the job's script that runs the run's points round by round, `launch/<stem>-sweep.run.sh`: a **walk step** for each prepared point it runs, a **loop step** for each container — the planned points there when the step comes, in name order, or, where the container names a next-point file, the point it names, each time (below) | | the optical calls in the order the stage's `raman-order` weights set ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12) |
 | **the kind's steps** | the kind's own work in the job around a point's engine, verbs of the job's bundle: **before**, **after** and the run's **finish step** (below) | none | `plan` (before), `record` (after), `finish-run` (finish) — § 8 |
 | **report steps** | the two steps around every point's engine — `point started`, `point ended` — which stamp the index, run the kind's steps in their place, and say the run's events | | |
 
@@ -93,6 +93,12 @@ Where each of these lies on disk, and the one door that names each, is § 2.4.
   before the point runs. A point with no start begins from what its run gathered, or from what prep wrote.
 - **The kind's steps**: *before* writes what the engine reads; *after* records what the point came to — and, for a
   planner, plans its points; the *finish step* runs once no point is left to run.
+- **The next point.** A container may name a file in its folder, `next-point`, holding one planned point's folder
+  name: the loop step runs that point next when it is one still to run in this walk — neither run nor taken over —
+  and else the first still to run in name order. Launch writes the first of a launch again, with the run's index (§ 3, op.
+  7); the kind's after-step writes the first of a first run, after the points it plans, and each next, after a point
+  it records — both by the kind's rule (`next_point`, § 2.2). **The
+  shell decides nothing**: it reads one name, and a name missing, unknown or already run falls back to name order.
 - **A point carried**: for a stage that **continues from** another, a point its kind carries, done in that
   stage's run, is taken over with each file named for the stage it now lies in.
 
@@ -220,7 +226,8 @@ shared code asks it and nothing else.
 | `verdict_counts(point)` | whether its verdict counts toward done | yes | its phase's |
 | `start_of(calc, stage, point, points)` | its start — source and files — and its needs, among the run's points | the closest earlier voltage in its frame, the rung's `along` files; the transmission none | its phase's seed and needs (`PHASES`) |
 | `relaunch_of(point)` | `again` or `continue` | again | its phase's (`PhaseRule.relaunch`) |
-| `containers(calc, stage)` | each container: its point (its folder and prepared folder), its planner, and the inputs its planning writes into each planned point | none | `optical/`, planned by `fc`, each frame's `coordinates.fdf` |
+| `containers(calc, stage)` | each container: its point (its folder and prepared folder), its planner, the inputs its planning writes into each planned point, and — where the kind orders its planned points — its next-point file (§ 1.2) | none | `optical/`, planned by `fc`, each frame's `coordinates.fdf`; its `next-point` |
+| `next_point(run_dir, index)` | the planned point to run next by the kind's own rule — its folder's name, or `None` for name order; asked by launch for the first and by the kind's after-step for each next, the same function | none | the unfinished optical call whose mode weighs most in the stage's `raman-order` (`spectra.selection.next_optical`; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12) |
 | `run_facts(calc, stage, *, carried, deck)` | the kind's facts about the run, for its index — `carried`, those of the run whose planner this launch took over; `deck`, a prepared point's deck's path | what its points compute, the leads' pair, the spin, the frames' weights | the phases it walks; the selection, carried |
 | `also_needs(calc, stage, run, index)` | what the run needs beyond its points done to be finished — `None` when nothing; a finish step that exited non-zero is the run's state's own rule (§ 4.4) | nothing | its finish step ended, and its result at the run's root |
 | `one_point()` | the one point a run of a stage is when the rung runs once — what `point_of` answers for the run of a rung whose folder opens its calculation's report at a point ([`architecture.md`](?doc=execution/architecture.md) § 3.2) | at 0 V and no frame (`Point()`) | none |
@@ -330,6 +337,7 @@ CO2/                                  the calculation (task.json)
         ├── fc/                       POINT                     run
         └── optical/                  CONTAINER                 container
             │ CO2_01_freq.fdf  CO2_01_freq.run.sh  coordinates.fdf  mb_*.pyz  *.psml   the run's copy
+            │ next-point                                                   the call to run next (§ 1.2)
             ├── f000/                 PLANNED POINT             run
             ├── f001/                 PLANNED POINT             run
             └── …
@@ -442,7 +450,7 @@ flowchart TD
 | 4 | **continue a point** | launch · the send | its last run's folder | its job's warm files, and its record | `materialize.hand_over` |
 | 5 | **hand a start** | launch records it; the walk copies it | the source's files | the record now; the files just before the point runs — a planned point's by its loop step | `materialize.hand_over` (`walk=True`), the walk |
 | 6 | **open a planned point again** | launch · the send | its container's copy of its prepared files, in this run; the inputs its planning wrote in the last run | its folder, its deck and those inputs — never the last run's outputs — and its start's record (op. 5) | `materialize.open_run`, `bring_files`, `materialize.hand_over` |
-| 7 | **write the index** | launch · the send | the declaration's entries, the kind table's record | the index | `runpoints.empty_index`, `add_point` |
+| 7 | **write the index** | launch · the send | the declaration's entries, the kind table's record | the index; each container's next-point file, from the kind's `next_point` (§ 1.2) | `runpoints.empty_index`, `add_point`; `submit._points_walk` |
 | 8 | **walk** | the job | the walk script | the walk's log | `submit._walk_script` |
 | 9 | **a point started** | the job · before the engine | the index | `started`; the before-step's work; the run's `start`, once | `mb_monitor.pyz point started` |
 | 10 | **a point ended** | the job · after the engine | the index; the point's output | `ended`, `exit`, `verdict`; the after-step's work and `step_error`; the run's end — `not_run`, the finish step, `finish` — and its events | `mb_monitor.pyz point ended` |

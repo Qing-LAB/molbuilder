@@ -103,3 +103,71 @@ def test_a_warm_launch_with_nothing_to_take_is_refused_naming_cold(
     assert "--cold" in again.output, again.output
     assert not (run.parent / "run-1").exists()
 
+
+
+def test_the_loop_runs_the_point_its_next_file_names_and_else_name_order(
+        tmp_path):
+    """`runs-of-points.md` § 1.2, *the next point*: the loop step runs the
+    planned point its container's ``next-point`` names when that one is still
+    to run here -- neither run nor taken over -- and else the first still to
+    run in name order; the kind's own step rewrites the file after each point
+    (here each stub writes the name it was given), so an edit counts from
+    the next pick; the shell decides nothing.  Run as bash.
+
+    API-LEVEL: the generated walk on stub points that record the order they
+    ran in and name the next."""
+    import dataclasses
+    from molbuilder.jobset.submit import WalkLoop, _walk_script
+    opt = tmp_path / "run-0" / "optical"
+    then = {"f002": "f004",     # named: still to run
+            "f004": "f002",     # names one that ran: name order, f000
+            "f000": "../x",     # not a folder's name: name order, f001
+            "f001": "f009",     # no such point: name order, f003
+            "f003": ""}         # names none: name order -- none left
+    for name in ("f000", "f001", "f002", "f003", "f004", "f005"):
+        (opt / name).mkdir(parents=True)
+        (opt / name / "run.sh").write_text(
+            f'echo {name} >> ../../../order.log\n'
+            f'printf "%s\\n" "{then.get(name, "")}" > ../next-point\n')
+    (opt / "next-point").write_text("f002\n")
+    told = {"next": "run-0/optical/next-point"}
+    has = {f.name for f in dataclasses.fields(WalkLoop)}
+    loop = WalkLoop(run_sh="run.sh", args="", skip=("f005",),
+                    **{k: v for k, v in told.items() if k in has})
+    script = _walk_script("walk", [("freq@optical", "run-0/optical/*/", loop,
+                                    "", ())],
+                          where="a run of points", log="walk.log",
+                          member_word="point")
+    # A TIMEOUT: a loop that ran a point again would never end.
+    r = subprocess.run(["bash", "-c", script], cwd=tmp_path,
+                       capture_output=True, text=True, timeout=60)
+    log = (tmp_path / "walk.log").read_text()
+    ran = (tmp_path / "order.log").read_text().split()
+    assert ran == ["f002", "f004", "f000", "f001", "f003"], (ran, log)
+    assert "freq@optical@f005 taken over -- not run" in log, log
+    assert r.returncode == 0 and r.stderr == "", (log, r.stderr)
+
+
+def test_with_no_next_file_the_loop_runs_its_points_in_name_order(tmp_path):
+    """The same loop with no ``next-point`` yet -- a kind that orders its
+    points before its planner wrote the first, or a file lost: name order,
+    each point once.  A guard: name order is the loop's own since it began."""
+    import dataclasses
+    from molbuilder.jobset.submit import WalkLoop, _walk_script
+    opt = tmp_path / "run-0" / "optical"
+    for name in ("f002", "f000", "f001"):
+        (opt / name).mkdir(parents=True)
+        (opt / name / "run.sh").write_text(
+            f"echo {name} >> ../../../order.log\n")
+    has = {f.name for f in dataclasses.fields(WalkLoop)}
+    loop = WalkLoop(run_sh="run.sh", args="",
+                    **({"next": "run-0/optical/next-point"}
+                       if "next" in has else {}))
+    script = _walk_script("walk", [("freq@optical", "run-0/optical/*/", loop,
+                                    "", ())],
+                          where="a run of points", log="walk.log",
+                          member_word="point")
+    subprocess.run(["bash", "-c", script], cwd=tmp_path, capture_output=True,
+                   text=True, timeout=60)
+    assert (tmp_path / "order.log").read_text().split() == [
+        "f000", "f001", "f002"]

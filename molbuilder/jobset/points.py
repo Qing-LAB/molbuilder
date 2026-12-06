@@ -58,6 +58,10 @@ class Container:
     point: object
     planner: object
     inputs: Tuple[str, ...] = ()
+    #: THE FILE IN ITS FOLDER naming the planned point the walk runs next
+    #: (`runs-of-points.md` § 1.2, *the next point*) -- ``""`` where the
+    #: kind leaves its planned points in name order.
+    next: str = ""
 
 
 @dataclass(frozen=True)
@@ -138,6 +142,11 @@ class PointsOf:
     #: for the run of a rung whose folder opens its calculation's report at
     #: a point; ``None`` for a kind with none.
     one_point: Callable = lambda: None
+    #: ``(run_dir, index) -> folder name or None``: the planned point to run
+    #: next by the kind's own rule (`runs-of-points.md` § 1.2, *the next
+    #: point*) -- asked by launch for the first, written into each
+    #: container's :attr:`Container.next`; ``None``, name order.
+    next_point: Callable = lambda run_dir, index: None
 
 
 def record_of(task):

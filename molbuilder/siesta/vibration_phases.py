@@ -19,7 +19,9 @@ ROLE    the one table of the phases (:data:`PHASES`): what each phase's
         count in the vibration's words (:func:`count_words`, the kind
         table's ``count`` part); the stage a displacement sweep's later
         stage continues from (:func:`continues_from`, the kind table's
-        ``continues``).  The index itself, its stamps and its rules are
+        ``continues``); the optical call to run next by the stage's
+        ``raman-order`` and its file (:func:`next_point`,
+        :func:`write_next_point`).  The index itself, its stamps and its rules are
         every run of points' (`runpoints`).
 USED-BY prep, through the rung (`spectra.siesta_rung`) and the engine's seam
         (`siesta.seam`: the phase a deck plays); `siesta.vibration_deck`;
@@ -40,17 +42,24 @@ from typing import Any, Dict, List, Optional, Tuple
 try:                                       # inside molbuilder
     from ..calcdirs import RunPlace
     from ..paths import frame_index
-    from ..runfiles import SIESTA_DM, SIESTA_EPSIMG, SIESTA_FC, compose
+    from ..persist import write_bytes
+    from ..runfiles import (NEXT_POINT_FILE, RAMAN_ORDER_FILE, SIESTA_DM,
+                            SIESTA_EPSIMG, SIESTA_FC, compose)
     from ..runpoints import AGAIN, CONTINUE
+    from ..spectra.selection import next_optical, read_order
     from ..units import UNIT_ON_A_PAGE, size_words
     from ..parse.engines.siesta_grammar import (FC_STEP_PATTERN,
                                                 fc_step_count)
 except ImportError:                        # beside a job
     from calcdirs import RunPlace  # type: ignore[no-redef]
     from paths import frame_index  # type: ignore[no-redef]
+    from persist import write_bytes  # type: ignore[no-redef]
     from runfiles import (  # type: ignore[no-redef]
-        SIESTA_DM, SIESTA_EPSIMG, SIESTA_FC, compose)
+        NEXT_POINT_FILE, RAMAN_ORDER_FILE, SIESTA_DM, SIESTA_EPSIMG,
+        SIESTA_FC, compose)
     from runpoints import AGAIN, CONTINUE  # type: ignore[no-redef]
+    from mode_selection import (  # type: ignore[no-redef]
+        next_optical, read_order)
     from units import UNIT_ON_A_PAGE, size_words  # type: ignore[no-redef]
     from siesta_grammar import (  # type: ignore[no-redef]
         FC_STEP_PATTERN, fc_step_count)
@@ -292,6 +301,38 @@ def calls_of(index: Dict[str, Any]) -> List[Call]:
     return [Call.from_entry(r, of=counts[r["phase"]]) for r in rows]
 
 
+def next_point(run_dir: Path, index: Dict[str, Any]
+               ) -> Tuple[Optional[str], List[str]]:
+    """THE OPTICAL CALL TO RUN NEXT (`engines/vibration.md` § 5.12, item 4;
+    `runs-of-points.md` § 1.2, *the next point*): among the run's optical
+    calls still to run -- its index's, neither ended nor taken over -- the
+    one the stage's ``raman-order`` weighs most
+    (`spectra.selection.next_optical`), with the lines of that file read
+    wrong, for the caller to say.  ``None`` when none is left; every weight
+    0, no file, the listing order.  Asked by launch for the first and by
+    the record step after each call."""
+    still = [(c.name, c.mode) for c, e in
+             ((c, next((r for r in index.get("points") or []
+                        if r.get("rel") == c.rel), {}))
+              for c in calls_of(index) if c.phase == OPTICAL)
+             if e.get("ended") is None and not e.get("taken_from")]
+    order = RunPlace.of(run_dir).stage_dir / RAMAN_ORDER_FILE
+    weights, skipped = (read_order(order.read_text(encoding="utf-8",
+                                                   errors="replace"))
+                        if order.is_file() else ({}, []))
+    return next_optical(still, weights), skipped
+
+
+def write_next_point(run_dir: Path, name: Optional[str]) -> Path:
+    """``name`` into the optical calls' ``next-point`` (§ 5.12), replaced
+    whole by the one writer (`persist.write_bytes`) -- the walk never reads
+    half a name; with ``name`` ``None`` the file holds nothing, the walk
+    then going by name order."""
+    there = (RunPlace.of(run_dir).point(Call(OPTICAL).rel)
+             / NEXT_POINT_FILE)
+    return write_bytes(there, (f"{name}\n" if name else "").encode("utf-8"))
+
+
 def must_hold(call: Call, label: str) -> List[Tuple[str, str]]:
     """What a call must hold to be done, each with the words its absence is
     said in: its phase's products, named on the label
@@ -439,7 +480,7 @@ __all__ = ["RELAX", "FC", "OPTICAL", "SIDE_WORDS", "PhaseRule", "PHASES",
            "phases_on", "continues_from", "Call", "calls_of",
            "must_hold",
            "point_entry", "count_words", "run_size_words",
-           "force_constants_call"]
+           "force_constants_call", "next_point", "write_next_point"]
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
@@ -447,6 +488,8 @@ __all__ = ["RELAX", "FC", "OPTICAL", "SIDE_WORDS", "PhaseRule", "PHASES",
 TRAVELS_WITH = ("molbuilder.calcdirs",
                 "molbuilder.parse.engines.siesta_grammar",
                 "molbuilder.paths",
+                "molbuilder.persist",
                 "molbuilder.runfiles",
                 "molbuilder.runpoints",
+                "molbuilder.spectra.selection",
                 "molbuilder.units")

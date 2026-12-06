@@ -204,3 +204,44 @@ def test_a_result_with_no_spectrum_to_take_a_laser_to_says_what_it_offers(
             "computed at no laser, are stored with its modes (each mode's "
             "raman_activity_a4_amu, engines/vibration-postprocessing.md "
             "§ 2)") in said, said
+
+
+def test_points_finished_in_any_order_read_back_by_mode_and_side(
+        isolated_projects_root):
+    """`engines/vibration.md` § 5.12, item 4: the weights run a stage's
+    optical calls in any order, and a job may stop part-way -- so what its
+    optical data file holds is read by each frame's own mode, side and state
+    (§ 5.11, part 8), never by the order the calls ran in.  The one view the
+    Results tab and a person's script both reach (`raman_view`), on the
+    carried CO2's data as a run ordered so would leave it: the equilibrium
+    not yet run, the antisymmetric stretch's minus side not yet run, every
+    other call done.  The finished modes keep the strengths a run in name
+    order gives; the half-done mode gives no number and says which side is
+    missing, *not ended*; the equilibrium's polarizability is absent, not guessed.  A
+    guard: the view reads by mode and side since it began."""
+    import copy
+    from molbuilder.sidecars.spectra import read_vibration_result
+    from molbuilder.spectra.optical_data import read_optical_data
+    from molbuilder.spectra.raman import raman_view
+    from support.real_runs import carried
+    run = carried(isolated_projects_root, "CO2") / "01_freq" / "run-0"
+    result = read_vibration_result(run / "CO2.spectra.json")
+    whole = read_optical_data(run / "CO2.optical.nc")
+    part = copy.deepcopy(whole)
+    for f in part["frames"]:
+        if f["mode"] is None or (f["mode"] == 3 and f["side"] == -1):
+            f["state"], f["eps2"] = "pending", None
+    full = {m.index_1based: m for m in
+            raman_view(result, whole, laser_nm=633.0).modes}
+    got = raman_view(result, part, laser_nm=633.0)
+    rows = {m.index_1based: m for m in got.modes}
+    for k in (1, 2, 4):
+        assert rows[k].state == "finished", rows[k]
+        assert rows[k].strength_laser_a4_amu == full[k].strength_laser_a4_amu
+    assert rows[3].strength_laser_a4_amu is None, rows[3]
+    # A side with no result is *not ended* (`runs-of-points.md` § 1.3), the
+    # data file's *pending* said so, the side named.
+    assert rows[3].state == "not ended", rows[3]
+    assert rows[3].why == "the −δQ side not ended", rows[3]
+    assert got.alpha_static_a3 is None and got.alpha_laser_real_a3 is None
+    assert rows[4].raman_active is True

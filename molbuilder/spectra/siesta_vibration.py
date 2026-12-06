@@ -117,8 +117,9 @@ try:                                        # inside molbuilder
     from ..siesta.deck_lines import coordinates_text
     from ..siesta.vibration_phases import (FC, OPTICAL, RELAX,
                                            Call, calls_of,
-                                           force_constants_call, phase,
-                                           point_entry)
+                                           force_constants_call, next_point,
+                                           phase, point_entry,
+                                           write_next_point)
     from ..vibration import (RAMAN_STEP_FORCE_CONSTANT, displaced,
                              mode_over_atoms,
                              modes_the_step_could_not_take, raman_step_q,
@@ -178,8 +179,8 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
     from deck_lines import coordinates_text
     from vibration_phases import (FC, OPTICAL,  # type: ignore[no-redef]
                                   RELAX, Call, calls_of,
-                                  force_constants_call, phase,
-                                  point_entry)
+                                  force_constants_call, next_point,
+                                  phase, point_entry, write_next_point)
     from vibration import (  # type: ignore[no-redef]
         RAMAN_STEP_FORCE_CONSTANT, displaced, mode_over_atoms,
         modes_the_step_could_not_take, raman_step_q, raman_step_words)
@@ -1295,6 +1296,24 @@ def finish_run(deck) -> None:
     say("INFO", f"vibration: the finish wrote {out.name}")
 
 
+def _write_next(here: _CallHere, index: dict) -> None:
+    """THE OPTICAL CALL TO RUN NEXT, into ``optical/next-point`` by the
+    stage's weights (§ 5.12, item 4) -- a line of ``raman-order`` read wrong
+    said in the session log; a failure logged, never the call's: the walk
+    then goes by name order."""
+    try:
+        name, skipped = next_point(here.run_dir, index)
+        for line in skipped:
+            say("WARN", f"vibration: raman-order: {line!r} is not a mode and "
+                f"a weight -- skipped")
+        write_next_point(here.run_dir, name)
+        if name:
+            say("INFO", f"vibration: the next optical call: {name}")
+    except Exception as exc:                            # noqa: BLE001
+        say("WARN", f"vibration: the next optical call was not chosen -- "
+            f"{type(exc).__name__}: {exc}; the walk goes by name order")
+
+
 def record_call(deck, output, exit_code: int) -> None:
     """THE RECORD STEP of one call -- the vibration's own step ``after``,
     run by its report step once its end, exit and verdict are stamped,
@@ -1367,6 +1386,8 @@ def record_call(deck, output, exit_code: int) -> None:
                 _rp.note(index, call.rel, modes=len(res.modes),
                          outcome=_force_constants_outcome(res, planned))
                 _rp.write_index(here.index, index)
+                if planned:
+                    _write_next(here, index)
                 say("INFO", f"vibration: {len(res.modes)} mode(s) from "
                     f"{Path(run.fc.path).name}; {planned} optical "
                     f"call(s) planned; wrote {out.name}")
@@ -1388,6 +1409,7 @@ def record_call(deck, output, exit_code: int) -> None:
             _write_optical(here, index, got[1], here.run_dir)
         except Exception as exc:                        # noqa: BLE001
             _record_failed("the optical calls' record was not written", exc)
+        _write_next(here, index)
     if failed is not None:
         raise failed
 
