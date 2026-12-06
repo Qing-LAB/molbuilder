@@ -956,8 +956,10 @@ the origin under a typed one. Editing STAGES; nothing reaches the structure
 until **one Apply** sends the whole cell as the gate's `block` op (§ 4.1)
 through `molview.data.commitPeriodicityOp` — one POST to the unified door
 (§ 6.2), whose returned truth the client adopts verbatim (Python owns the
-change; the JS calls and renders). A refusal comes back as the gate's own
-sentence in the message bar. The origin group sets the offset the structure
+change; the JS calls and renders). A refusal — the gate's own sentence, or the
+page's own for a half-typed origin (below) — is said in the message bar, and an
+Apply that lands takes it down, as a save that lands lowers the save warning
+([`web/notifications.md`](?doc=web/notifications.md) § 3). The origin group sets the offset the structure
 states (§ 6.0): three numbers or one atom, and blank is *Automatic*, the atoms
 centred; a half-typed origin is refused before it is sent. Every value shown
 or re-sent is rounded once, at the 6th decimal — half the hand-off's 1e-6 Å

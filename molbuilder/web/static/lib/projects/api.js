@@ -62,8 +62,9 @@ export async function apiRead(path, opts) {
   opts = opts || {};
   let url = "/api/files/read?path=" + encodeURIComponent(path);
   // ``opts.maxBytes`` lifts the read budget above the server default so a
-  // bulk read can pull up to the caller's ceiling (the preview inspector's
-  // 16 MB BULK cap) in one shot; omitted -> server default applies.
+  // bulk read can pull up to the caller's ceiling (the preview's: the stat's
+  // `read_max_bytes`, the server's largest single read) in one shot;
+  // omitted -> server default applies.
   if (opts.maxBytes != null) {
     url += "&max_bytes=" + encodeURIComponent(opts.maxBytes);
   }

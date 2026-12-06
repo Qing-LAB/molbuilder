@@ -186,6 +186,16 @@ function pollSoon(ms) {
   pollTimer = setTimeout(refresh, ms);
 }
 
+/** WHAT THE KERNEL HAS TO WORK WITH, in words: the recipe's own list, which
+ *  the status answers (`kernel_packages`, `envs.recipes`). */
+function kernelWords(st) {
+  const pkgs = (st && st.kernel_packages) || [];
+  const listed = pkgs.length > 1
+    ? pkgs.slice(0, -1).join(", ") + " and " + pkgs[pkgs.length - 1]
+    : pkgs.join("");
+  return "the notebook env's own python" + (listed ? " — " + listed : "");
+}
+
 /* ---- The states ----------------------------------------------------------
  *
  * FIRST MATCH WINS, so the order is the contract; `jupyter.md` § 4 lists them
@@ -273,8 +283,7 @@ const STATES = [
       // not a guess: the row states the full path of every notebook Lab has
       // open and names the control that decides where the next one lands.
       const open = Array.isArray(st.open) ? st.open : [];
-      const said = ["The kernel is the notebook env's own python — numpy, "
-                    + "scipy, pandas and matplotlib. "];
+      const said = ["The kernel is " + kernelWords(st) + ". "];
       if (open.length) {
         said.push(open.length === 1 ? "Open: " : `Open (${open.length}): `);
         open.forEach((nb, i) => {
@@ -384,11 +393,10 @@ const STATES = [
     // button without a page reload (`plan.md` § 5n.8).  Cheap here -- with
     // nothing running, `status` makes no HTTP call at all.
     pollMs: 15000,
-    enter: () => {
+    enter: (st) => {
       say("Start JupyterLab to write notebooks under your projects tree. Its "
-          + "kernel is the notebook env's own python — numpy, scipy, pandas "
-          + "and matplotlib. It runs as the account serving this page and "
-          + "stops when molbuilder stops.");
+          + "kernel is " + kernelWords(st) + ". It runs as the account "
+          + "serving this page and stops when molbuilder stops.");
       actions.appendChild(button("Start JupyterLab", async () => {
         say("Starting…");
         actions.replaceChildren();

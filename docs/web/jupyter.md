@@ -401,10 +401,10 @@ keeps for the server ([`ops/deployment.md`](?doc=ops/deployment.md) § 1.0b).
 
 ### 5.1 `GET /api/jupyter/status` — the payload, stated once
 
-**Sixteen keys, authored in two modules and read by a third**
+**Seventeen keys, authored in two modules and read by a third**
 ([`archive/2026-10-08-plan-consolidation.md`](?doc=archive/2026-10-08-plan-consolidation.md) § 5n, J5). `jupyter.status()` produces eight, the blueprint adds
-seven in one expression, `ok` is the envelope. `jupyternb/index.js` reads
-**fourteen** of them — `pid_state` and `url` are produced for the CLI's
+eight in one expression, `ok` is the envelope. `jupyternb/index.js` reads
+**fifteen** of them — `pid_state` and `url` are produced for the CLI's
 `jupyter status`, and the tab deliberately ignores `url` (see its row). This table is the
 contract; the assembly at the end of `api_jupyter_status` is the one place
 the shape is built.
@@ -424,6 +424,7 @@ the shape is built.
 | `may_control` | blueprint | may **this request** start and stop it |
 | `env_name` · `env_installed` | blueprint | the opt-in env, probed — the browser cannot ask conda |
 | `install_command` | blueprint | what to run when it is not installed |
+| `kernel_packages` | blueprint, from the recipe (`envs.recipes.NOTEBOOK_KERNEL_PACKAGES`) | what the kernel has to work with, which the tab names — the analysis stack and the file-level science libraries |
 | `port_clash` | blueprint | why a start will fail, before it is tried (§ 2.1). **Withheld unless `may_control`** |
 
 **Two are withheld, and by never being produced.** `include_private=False`

@@ -1521,6 +1521,50 @@ def test_the_notify_card_offers_this_machines_channels(
         f"ask for")
 
 
+def test_the_reports_card_says_when_in_one_set_of_words(
+        page, flask_server, isolated_projects_root_module):
+    """`task-setup.md` § 9b, `run-reports.md` § 2: the card's head and its
+    note say when a run reports in the same words -- each SCF convergence,
+    every N h.  THE FAILURE IT CATCHES: the head saying *each SCF
+    converged* beside the note's *each SCF convergence*."""
+    calc = _a_described_probe(isolated_projects_root_module / "prep_e2e_notify",
+                              execution={"omp_threads": 1, "mpi_np": 2})
+    req = read_request(calc)
+    req["notify"] = {"on_scf_converged": True, "every_hours": 6,
+                     "channels": ["*"], "report": ["*"]}
+    write_request(calc, req)
+    task_setup_on(page, flask_server, calc)
+    head = page.locator("#ts-notify-card-sum")
+    page.wait_for_function(
+        "() => (document.getElementById('ts-notify-card-sum') || {})"
+        ".textContent", timeout=20000)
+    assert head.text_content().startswith(
+        "each SCF convergence \u00b7 every 6 h"), head.text_content()
+    note = page.locator("#ts-notify-note").text_content()
+    assert "each SCF convergence, every 6 h" in note, note
+
+
+def test_a_queueless_machines_memory_is_said_in_the_servers_words(
+        page, flask_server, isolated_projects_root_module):
+    """`quantities.mem_range`, the one memory speller: on a machine that
+    states no queues, the queue note says its probed node's memory as the
+    machine's summary does -- *125.6 GB*.  THE FAILURE IT CATCHES: the page
+    rounding it its own way (*125 GB*, *1 TB*) beside the summary."""
+    from conftest import write_machine_record
+    from molbuilder.scheduler import Topology
+    d = _a_described_probe(isolated_projects_root_module / "prep_nodemem")
+    write_machine_record(topology=Topology(sockets=2, cores_per_socket=8,
+                                           mem_total_gb=125.6))
+    task_setup_on(page, flask_server, d)
+    picked_by_the_page(page)
+    page.wait_for_function(
+        "() => /probed node has/.test("
+        "(document.getElementById('ts-ask-mem-note') || {}).textContent || '')",
+        timeout=20000)
+    note = page.text_content("#ts-ask-mem-note")
+    assert "its probed node has 125.6 GB" in note, note
+
+
 def test_a_bench_grid_answer_that_arrives_late_is_dropped(
         page, flask_server, two_stage_dir):
     """`task-setup.md` § 6.2a, *a stale answer is dropped*: two edits, their

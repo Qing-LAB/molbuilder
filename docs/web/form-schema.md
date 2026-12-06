@@ -63,7 +63,7 @@ list is an edit of the one file both engines share.
 | `card` | the card it is drawn in: its `result`'s for the kind, else its `group` (`template.card_of`, § 1.3) |
 | `active_when` | the item's `active_when`, as declared (§ 1.3) |
 | `active_words` | what it waits on, in words — *It takes effect only while Compute Raman intensities is on.* (`template.active_words`, the settings gate's own words) — shown beside the field while it is greyed out (§ 1.3) |
-| `choice_labels` | the item's `choice_labels`: each choice's words, which the list shows — the value sent stays the choice — and a switch's *on* / *off* (`template.value_labels`), which Task setup's cells show |
+| `choice_labels` | the item's `choice_labels`: each choice's words, which the list shows — the value sent stays the choice — and a switch's *on* / *off* (`template.value_labels`), which Task setup's cells and a three-way select show |
 | `stages` | the rungs that read it ([`engines/template.md`](?doc=engines/template.md) § 6.4's `stages`; empty, every one) — what a rung's tab folds its cards by, and Task setup's stage table disables a cell by |
 | `id` | derived: the container's prefix + the name — the server's alone: a page reads it from the schema through the renderer's one map (`formSchema.fieldIds`), never derives it, nor works an engine back from it |
 | `kind` (which control) | `_shared.control_for` (§ 4) — a fixed set of choices→select whatever its type, an optional `bool`→a three-way select, `bool`→checkbox, `int3`/`float3`→a triple, … |
@@ -85,9 +85,9 @@ three states — and Task setup's run cards, stage columns and values shared
 by every stage are that record with theirs
 ([`task-setup.md`](?doc=web/task-setup.md) § 3, § 5.2, § 6.2b), so none of
 them states a fact of the setting its own way. Every key is on every
-record, empty where the item has none. How a page then says a
-value is still each page's: a three-way select says *yes* / *no* (§ 4)
-where Task setup's cells say *on* / *off*.
+record, empty where the item has none. A switch reads *on* / *off* in the
+record's words (`choice_labels`) — a three-way select (§ 4) as Task setup's
+cells do.
 
 **One field state, drawn the same way on every surface**
 *([`archive/2026-10-09-plan-consolidation.md`](?doc=archive/2026-10-09-plan-consolidation.md) § 5w, K7; 2026-09-30)*. A field **holds** a value only where its surface is drawn from
@@ -398,7 +398,7 @@ register with the runtime):
 | `heldValues(host, schema, kept)` | What the form holds, **for saving**: `collectForm` field by field, a field that will not read keeping its value in `kept` (the previous save) — one half-typed field never costs the rest of the form its save. The Send reads through `collectForm`, which refuses. |
 | `setValues(host, schema, values)` | Push a set of values into an already-drawn form (e.g. to restore a saved config). |
 | `keepInTab(key, forms)` | **A page's forms kept in this browser tab** (`pagePrefs`, [`runtime.md`](?doc=web/runtime.md) § 3): `forms()` names each form as `{name, host, schema}`; each is saved as it stands (`heldValues`) as the page is left, and put back (`setValues`) when the page calls the answer's `restore()` — after its forms are drawn; a form not drawn, or none on a page whose forms never came, keeps what was saved for it. The one keeper of the Structure-optimization and Spectrum tabs. |
-| `diffFromDefaults(host, schema)` | Which fields hold a value that is **not** the kind's default (its `default`, § 1.1), as `[{name, label, current, recommended, unit, help}]`. A blank field is not listed: the default already applies, and resetting a listed one blanks it (§ 1.1). |
+| `diffFromDefaults(host, schema)` | Which fields hold a value that is **not** the kind's default (its `default`, § 1.1), as `[{name, label, current, recommended, current_words, recommended_words, unit, help}]` — each `_words` the value as the form says it: a switch *on* / *off*, a choice its words, its unit; *(empty)* for an empty one — which the Recommended panel draws. A blank field is not listed: the default already applies, and resetting a listed one blanks it (§ 1.1). |
 | `fields(schemas)` | Every field of one schema or several, in the order drawn — the one walk of a schema's sections, which a page asks for a field's label or the value it is locked at, never walking the sections itself. |
 | `fieldIds(schemas)` | `{field name: id}` over one schema or several — the map a page places a finding by and knows a field by; the id is the server's (§ 1), read from the schema, never derived from a prefix. |
 
@@ -467,7 +467,7 @@ stage cells, run card rows and Measure adder draw it each in their way
 | `float` | a number input |
 | `str`, and a list | a text box — a list typed comma-separated, which the server reads back |
 | a fixed set of choices | a dropdown — and a choice is read back as **the member itself, with its own type**: `unpaired_electrons`' `2` comes back the number 2 and `free` the word, never the text `"2"` ([`engines/template.md`](?doc=engines/template.md) § 5); its blank reads back `null`, not chosen (§ 1.1) |
-| `Optional[bool]` | a three-way select — yes / no / its blank, in the item's own words (`null_label`) |
+| `Optional[bool]` | a three-way select — *on* / *off* (`choice_labels`) / its blank, in the item's own words (`null_label`) |
 | three integers (e.g. a k-grid) | three linked integer inputs |
 | three numbers (e.g. the k-grid's offset) | three linked number inputs — `0.5` survives |
 

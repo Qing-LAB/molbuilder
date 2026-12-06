@@ -40,6 +40,13 @@ import { molviewDoors } from "/static/lib/projects/molview-doors.js";
 import { isStructureFile } from "/static/lib/projects/state.js";
 import { basename, dirname, join } from "/static/lib/path-utils.js";
 
+/** THE PICK READOUT'S WORDS, the one wording of every page that loads a
+ *  structure picked in the sidebar: *Loaded: name* when it is the one on
+ *  screen, else *Selected: name* (the user, 2026-12-05: "Selected"). */
+export function pickWords(path, loaded) {
+    return (loaded ? "Loaded: " : "Selected: ") + basename(path);
+}
+
 export function attachStructureCard(opts) {
     const $ = (id) => document.getElementById(id);
     const tag = opts.tag;
@@ -129,14 +136,12 @@ export function attachStructureCard(opts) {
         const loadable = isStructureFile(candidate);
         if (btn) btn.disabled = !loadable;
         if (!readout) return;
-        readout.textContent = loadable && shown === candidate
-            ? `Loaded: ${basename(candidate)}`
-            : loadable
-                ? `Selected: ${basename(candidate)}`
+        readout.textContent = loadable
+            ? pickWords(candidate, shown === candidate)
                 // SAY WHY, not just that: a single click names what would
                 // be loadable.
                 : candidate
-                    ? `Selected: ${basename(candidate)} `
+                    ? pickWords(candidate, false) + " "
                       + "(not loadable — .xyz / .pdb only)"
                     : "Pick a .xyz / .pdb in the Projects sidebar.";
     }

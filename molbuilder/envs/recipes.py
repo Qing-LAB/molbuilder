@@ -2687,6 +2687,22 @@ def _siesta_gpu(cuda_version: str) -> Recipe:
 # `install molbuilder-jupyternb` delivers the conda packages an existing env
 # lacks (`env-framework.md` § 4.4).
 #
+#: WHAT A NOTEBOOK'S KERNEL HAS TO WORK WITH, beside the server -- the one
+#: list the recipe installs and the notebook tab names (`web/jupyter.md`):
+#: THE ANALYSIS STACK (numpy, scipy, pandas, matplotlib) -- a notebook
+#: tabulates results and plots them on THIS env's python (the block above
+#: says why the stack is here and not reached for in another env); THE
+#: FILE-LEVEL SCIENCE LIBRARIES (the user, 2026-09-24): ase reads the MD and
+#: trajectory formats a notebook meets and writes the extended-XYZ a frame
+#: set is made of, sisl reads the files SIESTA and TBtrans write -- not
+#: engines; netcdf4, for the data files molbuilder writes (`.transport.nc`,
+#: `.spectra.nc`; `web/jupyter.md` § 7), which sisl brings but is listed for
+#: its own reason; xarray, which the post-processing document reads those
+#: files with (`engines/transport-postprocessing.md`), listed for its own
+#: reason since 2.32.0 (the user, 2026-10-23).
+NOTEBOOK_KERNEL_PACKAGES = ("numpy", "scipy", "pandas", "matplotlib",
+                            "ase", "sisl", "netcdf4", "xarray")
+
 _JUPYTER = Recipe(
     name=DEFAULT_ENV_NAMES["jupyter"],
     category="jupyter",
@@ -2708,24 +2724,9 @@ _JUPYTER = Recipe(
         # exists to keep honest -- a package nothing declares disappears the
         # day that dependency changes.
         "ipykernel",
-        # THE ANALYSIS STACK.  A notebook tabulates results and plots them,
-        # and it does that on THIS env's python.  See the block above this
-        # recipe for why the stack is here and not reached for in another
-        # env.
-        "numpy", "scipy", "pandas", "matplotlib",
-        # THE FILE-LEVEL SCIENCE LIBRARIES (user, 2026-09-24; the block
-        # above): ase reads the MD and trajectory formats a notebook meets
-        # and writes the extended-XYZ a frame set is made of; sisl reads
-        # the files SIESTA and TBtrans write.  Not engines.
-        "ase", "sisl",
-        # netcdf4: a notebook opens the data files molbuilder writes
-        # (`.transport.nc`, `.spectra.nc`; `web/jupyter.md` § 7) -- sisl
-        # brings it, listed for its own reason.
-        "netcdf4",
-        # xarray: the post-processing document reads those files with it
-        # (`engines/transport-postprocessing.md`) -- another package brought
-        # it until 2.32.0; listed for its own reason (the user, 2026-10-23).
-        "xarray",
+        # THE KERNEL'S ANALYSIS AND SCIENCE PACKAGES, one list
+        # (`NOTEBOOK_KERNEL_PACKAGES`, which the notebook tab names).
+        *NOTEBOOK_KERNEL_PACKAGES,
         # nbclient and nbformat: A NOTEBOOK RUN START TO END WITH NO BROWSER
         # -- molbuilder's example notebook's test, and the tool that saves it
         # with its outputs (`engines/vibration-frames.md` § 6.1).  Both arrive

@@ -3152,3 +3152,17 @@ class TestDownloadZip:
             "the snapshot history rode along after all")
 
 
+def test_a_files_stat_says_its_size_and_the_largest_read_in_words(
+        web, picker_root):
+    """`web-api.md`, `/api/files/stat`: a file's size and the largest single
+    read the server gives, each as a number and in the one spelling of a
+    file's size (`units.size_words`) -- what the sidebar and the preview
+    draw.  THE FAILURE IT CATCHES: a page wording bytes its own way, or
+    holding its own copy of the read limit."""
+    (picker_root / "P").mkdir(parents=True, exist_ok=True)
+    f = picker_root / "P" / "notes.txt"
+    f.write_bytes(b"x" * 17_800)
+    said = web.get("/api/files/stat", query_string={"path": str(f)}).get_json()
+    assert said.get("size_words") == "17.4 KiB", said
+    assert said.get("read_max_bytes") == 16 * 1024 * 1024, said
+    assert said.get("read_max_words") == "16.0 MiB", said

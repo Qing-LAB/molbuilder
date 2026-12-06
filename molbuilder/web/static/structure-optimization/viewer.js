@@ -217,15 +217,6 @@ import { ask } from "../lib/server.js";
         const fs = (window.molbuilder || {}).formSchema;
         if (!listEl || !fs || typeof fs.diffFromDefaults !== "function") return;
 
-        function show(v) {
-            // An EMPTY list is empty, as an empty string is.
-            if (Array.isArray(v)) return v.length ? v.join(", ") : "(empty)";
-            if (v === true) return "on";
-            if (v === false) return "off";
-            if (v === null || v === undefined || v === "") return "(empty)";
-            return String(v);
-        }
-
         function ticked() {
             return Array.from(listEl.querySelectorAll("input:checked"))
                         .map((c) => c.value);
@@ -255,10 +246,12 @@ import { ask } from "../lib/server.js";
                 name.textContent = d.label;
                 const now = document.createElement("span");
                 now.className = "rec-diff-now";
-                now.textContent = show(d.current) + (d.unit ? " " + d.unit : "");
+                // THE FORM'S WORDS for each value, its unit among them
+                // (`diffFromDefaults`).
+                now.textContent = d.current_words;
                 const rec = document.createElement("span");
                 rec.className = "rec-diff-rec";
-                rec.textContent = show(d.recommended) + (d.unit ? " " + d.unit : "");
+                rec.textContent = d.recommended_words;
                 lab.title = [d.name, d.help].filter(Boolean).join("\n\n");
                 lab.append(cb, name, now, rec);
                 li.append(lab);
@@ -408,9 +401,8 @@ import { ask } from "../lib/server.js";
                 cap.textContent = "→ " + v;
                 return;
             }
-            // Relative -> show projects/-anchored form.  The Save
-            // step also tries dest-relative first, but at type-time
-            // we don't know dest yet; show the projects/ anchor.
+            // Relative -> measured from the projects tree's root, the one
+            // place the server looks (`pseudos.resolve_psml_lib`).
             cap.textContent = "→ " + v + ", in the projects folder";
         }
         input.addEventListener("input", render);

@@ -169,6 +169,7 @@ def api_jupyter_status():
     """
     from ...diagnostics import get_capabilities
     from ...envs.hints import install_cmd
+    from ...envs.recipes import NOTEBOOK_KERNEL_PACKAGES
     from ...jupyter import notebook_env, status
 
     port = serve_port()
@@ -187,7 +188,7 @@ def api_jupyter_status():
 
     # THE WHOLE PAYLOAD, IN ONE EXPRESSION (`plan.md` § 5n, J5).
     #
-    # Eight keys come from `jupyter.status()`, seven are added here and `ok`
+    # Eight keys come from `jupyter.status()`, eight are added here and `ok`
     # is the envelope.  `jupyter.md` § 5 is the contract;
     # this is the one assembly, and the two are meant to be read together.
     #
@@ -206,6 +207,9 @@ def api_jupyter_status():
         "env_name":        env_name,
         "env_installed":   installed,
         "install_command": install_cmd(recipe.name),
+        # WHAT THE KERNEL HAS TO WORK WITH, the recipe's own list
+        # (`envs.recipes.NOTEBOOK_KERNEL_PACKAGES`), which the tab names.
+        "kernel_packages": list(NOTEBOOK_KERNEL_PACKAGES),
         "port_clash":      port_clash(port) if may_control else None,
     })
 

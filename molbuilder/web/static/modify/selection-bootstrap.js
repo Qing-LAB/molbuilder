@@ -23,6 +23,7 @@ import { init as startSlabPanel }  from "./slab-panel.js";
 import { molviewDoors, molviewFiles } from "/static/lib/projects/molview-doors.js";
 import { isStructureFile } from "/static/lib/projects/state.js";
 import { basename } from "/static/lib/path-utils.js";
+import { pickWords } from "/static/lib/structure-card.js";
 import { chooseFrame } from "/static/lib/projects/dialogs.js";
 import { ask } from "../lib/server.js";
 import { outcome } from "/static/lib/validation-findings.js";
@@ -226,9 +227,10 @@ import { outcome } from "/static/lib/validation-findings.js";
         const _readout  = document.getElementById("load-candidate-readout");
         /* WHICH FILE IS ON THE CANVAS — THE PAGE'S OWN NOTE.
          *
-         * The readout tells "Picked" (chosen in the sidebar, not committed)
-         * apart from "Loaded" (already on the canvas), and the Load button goes
-         * dead for the second, so a user can tell a no-op click from a real one.
+         * The readout tells "Selected" (chosen in the sidebar, not committed)
+         * apart from "Loaded" (already on the canvas) -- the structure
+         * card's words (`pickWords`) -- so a person sees whether the picked
+         * file is the one on the canvas.
          *
          * The viewer tracks contents, not files (molview.md § 6.7); the page
          * performed the load, so the page is
@@ -244,15 +246,8 @@ import { outcome } from "/static/lib/validation-findings.js";
                 _loadBtn.disabled = !_candidate;
             }
             if (_readout) {
-                if (!_candidate) {
-                    _readout.textContent = "";
-                } else if (isLoaded) {
-                    _readout.textContent = "Loaded: "
-                        + basename(_candidate);
-                } else {
-                    _readout.textContent = "Picked: "
-                        + basename(_candidate);
-                }
+                _readout.textContent = _candidate
+                    ? pickWords(_candidate, isLoaded) : "";
             }
         }
         _onCandidateChange(_refreshLoadUI);

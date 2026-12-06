@@ -148,6 +148,29 @@ class TestTheTerminalAndTheBrowserCannotDisagree:
                        if m["name"] == "sol")
         assert "48-128 cores" in summary and "256-512 GB" in summary, summary
 
+    def test_a_machine_with_no_queues_says_its_memory_in_the_spellers_words(
+            self, home):
+        """`quantities.mem_range`, the one memory speller: a machine that
+        states no queues answers its node's memory in its words -- the
+        figure as probed, never rounded -- in its summary and as
+        `mem_words`, which Task setup draws.  THE FAILURE IT CATCHES: the
+        page wording the memory its own way (*125 GB*, *1 TB*) beside the
+        summary's *125.6 GB*."""
+        from molbuilder.scheduler import (Environment, Site, Topology,
+                                          known_machines, named_environment_path,
+                                          write_environment)
+        env = Environment(
+            scheduler=SLURM,
+            topology=Topology(sockets=2, cores_per_socket=8,
+                              mem_total_gb=125.6),
+            site=Site(partition="general", qos="public"),
+            source={"scheduler": "flag"},
+            detected_at="2026-08-22T00:00:00+00:00")
+        write_environment(env, named_environment_path("box"))
+        box = next(m for m in known_machines() if m["name"] == "box")
+        assert box["mem_words"] == "125.6 GB", box
+        assert "125.6 GB" in box["summary"], box["summary"]
+
     def test_a_queue_row_that_is_not_one_is_said_and_kept(self, home):
         """`scheduler.md` R2: *"Nothing is refused and nothing is dropped; a
         typo stops being invisible."*  A hand-edited queue row that spells

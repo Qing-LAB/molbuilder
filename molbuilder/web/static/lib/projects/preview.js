@@ -9,10 +9,10 @@
  * no JS cost.
  *
  * Large-file handling:
- *   * Read requests with ``max_bytes`` = server cap (16 MB) so
+ *   * Read requests with ``max_bytes`` = the server's largest single read so
  *     mid-sized result files load without a "file is N bytes;
  *     exceeds max_bytes" 413.
- *   * Files past BULK_READ_MAX_BYTES (16 MB -- the server's single-shot
+ *   * Files past the server's largest single read (the stat's `read_max_bytes`, its single-shot
  *     read ceiling) load in paginated chunks via /api/files/read_range
  *     and Edit is disabled with a clear "use external editor" hint.
  *   * Non-UTF-8 files (400 from /api/files/read) similarly
@@ -54,9 +54,6 @@ let _state = _emptyState();
 // Files within 1 MB keep the full edit + select + Ctrl-A path.
 const VIEW_ONLY_BYTES = 1 * 1024 * 1024;
 
-// Bulk-read uses the server's hard ceiling so single-shot
-// requests carry as much as the API permits.
-const BULK_READ_MAX_BYTES = 16 * 1024 * 1024;
 
 // Per-chunk window when streaming in paginated mode.  256 KB is
 // the source viewer's default; mirror it so the source viewer
@@ -72,7 +69,7 @@ function _emptyState() {
         editable:      false,
         editing:       false,
         // Paginated-view bookkeeping for files larger than
-        // ``BULK_READ_MAX_BYTES``.  ``mode`` distinguishes bulk vs.
+        // the server's largest single read.  ``mode`` distinguishes bulk vs.
         // range; ``loadedBytes`` tracks how much of the file is
         // currently in the editor; ``loadingMore`` blocks
         // overlapping fetches when the user scrolls fast.
@@ -389,8 +386,8 @@ async function saveEdit() {
  * selected file (the tab's kept pick, `projects.getCurrentFile()`).
  *
  * Two read paths (branch on the server's BULK ceiling, not the edit cap):
- *   * Size ≤ BULK_READ_MAX_BYTES (16 MB) → bulk /api/files/read in one shot.
- *   * Size  > BULK_READ_MAX_BYTES → paginated /api/files/read_range chunks.
+ *   * Size ≤ the server's largest single read (`read_max_bytes`) → bulk /api/files/read in one shot.
+ *   * Size  > it → paginated /api/files/read_range chunks.
  *     Scroll-driven append fetches the next chunk; CodeMirror's virtual scroll
  *     keeps DOM memory bounded regardless of how much of the file is loaded.
  * Editing is a SEPARATE gate: files past VIEW_ONLY_BYTES (1 MB) load view-only,
@@ -484,13 +481,16 @@ export async function showPreview(wanted) {
     }
     _state.size  = statBody.size;
     _state.mtime = statBody.mtime;
+    // THE SERVER'S LARGEST SINGLE READ, and the words for it and the size.
+    _state.readMax      = statBody.read_max_bytes;
+    _state.readMaxWords = statBody.read_max_words;
+    _state.sizeWords    = statBody.size_words;
 
     try {
-        // Single-shot bulk read is bounded by the SERVER's bulk ceiling
-        // (BULK_READ_MAX_BYTES = 16 MB), which is what _loadBulk requests; the
-        // server hard-refuses a larger single-shot read (files.py).
-        // Chunk above the bulk ceiling.
-        if (_state.size <= BULK_READ_MAX_BYTES) {
+        // Single-shot bulk read is bounded by the SERVER's largest single
+        // read (the stat's `read_max_bytes`), which is what _loadBulk
+        // requests; the server refuses a larger one (files.py).  Chunk above.
+        if (_state.size <= _state.readMax) {
             await _loadBulk(path);
         } else {
             await _loadPaginated(path, _state.size);
@@ -529,7 +529,7 @@ async function _loadBulk(path) {
     _state.mode = "bulk";
     // Envelope read: ``maxBytes`` lifts the budget to the BULK ceiling; the
     // returned ``{ok:false, error}`` folds HTTP + network failure alike.
-    const body = await apiRead(path, { maxBytes: BULK_READ_MAX_BYTES });
+    const body = await apiRead(path, { maxBytes: _state.readMax });
     if (!body.ok) {
         const reason = body.error || "read failed";
         console.error("[preview] /api/files/read failed:", reason);
@@ -583,7 +583,7 @@ async function _loadBulk(path) {
 }
 
 /**
- * Paginated path for files past ``BULK_READ_MAX_BYTES`` (16 MB): fetch
+ * Paginated path for files past the server's largest single read: fetch
  * the first ``PAGE_BYTES`` window via /api/files/read_range, append
  * more chunks as the user scrolls near the bottom of the editor.
  * Edit is disabled (paginated files are view-only).  Tips for
@@ -600,12 +600,11 @@ async function _loadPaginated(path, totalSize) {
     if (elCmView) elCmView.classList.add("is-view-only");
     await _highlightFor(path);
     _cm.setValue("");
-    const sizeMB    = (totalSize / (1024 * 1024)).toFixed(1);
-    // View-only kicks in above the BULK read ceiling (the server refuses a single-shot
-    // read past it), NOT at the edit cap -- so quote the real threshold the file crossed.
-    const capMB     = (BULK_READ_MAX_BYTES / (1024 * 1024)) | 0;
+    // View-only kicks in above the server's largest single read (it refuses
+    // a single-shot read past it), NOT at the edit cap -- so quote the real
+    // threshold the file crossed, in the server's words.
     _setStatus(
-        `Large file (${sizeMB} MB > ${capMB} MB) — viewing only.  `
+        `Large file (${_state.sizeWords} > ${_state.readMaxWords}) — viewing only.  `
         + "Use an external editor to modify.  "
         + "Tip: Ctrl-F to find, Alt-G to jump to a line.",
         null

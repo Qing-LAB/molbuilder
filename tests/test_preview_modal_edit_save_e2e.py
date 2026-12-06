@@ -213,7 +213,8 @@ def test_preview_modal_disables_edit_for_large_files(
     view-only, and very large ones are paged in as you scroll.  In
     `preview.js`: past `VIEW_ONLY_BYTES` (1 MB) Edit is disabled and the
     editor read-only, with a "use an external editor" hint; past the
-    one-read ceiling `BULK_READ_MAX_BYTES` (16 MB) the file is paged in,
+    server's largest single read (the stat's `read_max_bytes`, 16 MiB) the
+    file is paged in,
     `PAGE_BYTES` (256 KB) at a time through /api/files/read_range.  Pin
     both halves so a refactor that reads a very large file whole, or
     re-enables Edit on one, surfaces.
@@ -239,7 +240,11 @@ def test_preview_modal_disables_edit_for_large_files(
 
     # Status line explains why + advertises the keybindings.
     status = page.locator("#ps-preview-status").inner_text()
-    assert "Large file" in status or "edit cap" in status, status
+    # ...IN THE SERVER'S WORDS for both sizes (`units.size_words`,
+    # `web-api.md`'s stat row): the file's and the largest single read.
+    from molbuilder.units import size_words
+    assert (f"Large file ({size_words(33 * 1024 * 1024)} > "
+            f"{size_words(16 * 1024 * 1024)})") in status, status
     assert "external editor" in status, status
     assert "Ctrl-F" in status, (
         "status line should advertise the search keybinding so the "

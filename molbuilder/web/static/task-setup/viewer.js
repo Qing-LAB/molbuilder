@@ -4244,13 +4244,6 @@ function renderQueues() {
     paintAskNotes();
 }
 
-function _fmtGB(gb) {
-    /* Never rounds UP: a node's memory shown larger than it is says it
-     * holds what it does not. */
-    if (gb >= 1024) return (Math.floor(gb / 102.4) / 10) + " TB";
-    return Math.floor(gb) + " GB";
-}
-
 /** Choosing a queue names it -- and FILLS NOTHING: its limits are shown
  *  beside the wall and memory fields (`paintAskNotes`), and an empty field
  *  stays empty until it is stated (`submission.md` S5). */
@@ -4277,8 +4270,10 @@ function paintAskNotes() {
     const d = _queuesOf(_machine).find((x) => x.name === _fs.queue);
     // A machine that states no queues: its own RAM is what it has.
     const _me = _machines.find((x) => x.name === _machine);
+    // ...IN THE SERVER'S WORDS (`quantities.mem_range`), as the machine's
+    // summary says it.
     const _nodeMem = (!d && _me && !(_me.domains || []).length)
-        ? _me.mem_total_gb : null;
+        ? _me.mem_words : null;
     const none = _fs.queue
         ? _fs.queue + " is not one of " + _machine + "'s queues"
         : "no queue chosen";
@@ -4290,7 +4285,7 @@ function paintAskNotes() {
         "ts-ask-mem": d ? (d.memory && d.memory !== "-"
                              ? d.name + "'s machines: " + d.memory
                              : "this queue states no memory")
-                        : (_nodeMem ? "its probed node has " + _fmtGB(_nodeMem)
+                        : (_nodeMem ? "its probed node has " + _nodeMem
                                     : none),
     };
     const pairs = [["ts-ask-time", "ts-ask-time-note"],
@@ -4607,6 +4602,16 @@ function readNotifyFromRequest(request, task) {
     });
 }
 
+/** WHEN A RUN REPORTS, in the page's words -- the card's note says them in
+ *  a sentence and its head in short, the same parts (`run-reports.md` § 2):
+ *  each SCF convergence, every N hours. */
+function _notifyWhen(n) {
+    const parts = [];
+    if (n.on_scf_converged) parts.push("each SCF convergence");
+    if (n.every_hours) parts.push(`every ${n.every_hours} h`);
+    return parts;
+}
+
 /** One line saying what this calculation will actually send. */
 function paintNotifyNote() {
     const note = $("ts-notify-note");
@@ -4618,9 +4623,7 @@ function paintNotifyNote() {
         note.textContent = "Sends no reports \u2014 nothing is set up";
         return;
     }
-    const parts = [];
-    if (v.on_scf_converged) parts.push("each SCF convergence");
-    if (v.every_hours !== null) parts.push(`every ${v.every_hours} h`);
+    const parts = _notifyWhen(v);
     parts.push("and when it starts and ends");
     let line = parts.length > 1
         ? "Reports " + parts.slice(0, -1).join(", ") + " " + parts[parts.length - 1]
@@ -4924,8 +4927,7 @@ function paintHeads() {
         : here + " of the " + rows.length + " listed in the folder");
     const n = req.notify && typeof req.notify === "object" ? req.notify : null;
     _sum("ts-notify-card", !n ? "no reports"
-        : [n.on_scf_converged ? "each SCF converged" : "",
-           n.every_hours ? "every " + n.every_hours + " h" : "",
+        : [..._notifyWhen(n),
            !Array.isArray(n.channels) || _everyOrThese(n.channels) === null
                ? "every channel"
                : n.channels.length ? _count(n.channels.length, "channel")

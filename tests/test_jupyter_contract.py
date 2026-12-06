@@ -512,3 +512,22 @@ def test_the_suite_cannot_see_the_developers_own_servers():
         f"conftest must pin XDG_RUNTIME_DIR")
     assert ports_with_pidfile() == [] and ports_with_pidfile("jupyter") == [], (
         "the suite can see pidfiles it did not write")
+
+
+def test_the_tab_names_what_the_kernel_has_from_the_recipe():
+    """`web/jupyter.md` § 5.1, `kernel_packages`: the notebook tab names the
+    kernel's packages from the recipe's one list, the list the recipe
+    installs.  THE FAILURE IT CATCHES: the tab's own short list (numpy,
+    scipy, pandas, matplotlib) beside an env that also carries ase, sisl,
+    netcdf4 and xarray."""
+    from molbuilder.envs.recipes import _JUPYTER
+    from molbuilder.web.app import create_app
+    said = create_app(config={}).test_client().get(
+        "/api/jupyter/status").get_json()
+    # THE CHAPTER'S LIST (`web/jupyter.md` § 7): the analysis stack and the
+    # file-level science libraries.
+    assert said.get("kernel_packages") == [
+        "numpy", "scipy", "pandas", "matplotlib",
+        "ase", "sisl", "netcdf4", "xarray"], said.get("kernel_packages")
+    installed = [p.spec for p in _JUPYTER.conda_packages]
+    assert all(p in installed for p in said["kernel_packages"]), installed

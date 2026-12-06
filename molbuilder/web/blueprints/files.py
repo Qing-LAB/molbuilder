@@ -439,7 +439,7 @@ def _entry_dict(p: Path) -> dict:
     """One entry in a /api/files/list response.
 
     Calls ``stat`` once and tolerates symlinks-to-nowhere by reporting
-    them as ``kind=symlink, size=null``.  Dotfiles are filtered out
+    them as ``kind=other``, with size, size_words and mtime null.  Dotfiles are filtered out
     upstream in :func:`_list_entries`.
     """
     try:
@@ -449,7 +449,7 @@ def _entry_dict(p: Path) -> dict:
         # entry so the user can see it exists but in a broken state.
         return {
             "name": p.name, "kind": "other",
-            "size": None, "mtime": None,
+            "size": None, "size_words": None, "mtime": None,
         }
 
     if p.is_dir():
@@ -465,10 +465,15 @@ def _entry_dict(p: Path) -> dict:
         kind = "other"
         size = None
 
+    # THE SIZE IN ITS WORDS, the one spelling every line about a file's
+    # size uses (`units.size_words`), so a page draws it rather than wording
+    # bytes of its own.
+    from molbuilder.units import size_words
     return {
         "name":  p.name,
         "kind":  kind,
         "size":  size,
+        "size_words": size_words(size) if size is not None else None,
         "mtime": st.st_mtime,
     }
 
@@ -573,10 +578,15 @@ def api_files_stat():
     _existing(resolved)
 
     entry = _entry_dict(resolved)
+    # THE LARGEST SINGLE READ this server gives, and its words: the preview
+    # reads a file whole up to it and in pages past it, and says so.
+    from molbuilder.units import size_words
     return jsonify({
         "ok":    True,
         "path":  str(resolved),
         **{k: v for k, v in entry.items() if k != "name"},
+        "read_max_bytes": _MAX_READ_BYTES,
+        "read_max_words": size_words(_MAX_READ_BYTES),
     })
 
 

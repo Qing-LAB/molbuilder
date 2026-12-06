@@ -22,7 +22,6 @@
 
 export function init(viewer) {
     var root = window;
-    var AXIS = ["isolated", "periodic", "transport"];
 
     /* WHICH REGIME THE BOX IS IN -- the fact that decides what every other
      * control on this panel does, made into a control of its own (user,
@@ -375,17 +374,6 @@ export function init(viewer) {
         }
     }
 
-    function fillAxisOptions() {
-        ["pv-axis-a", "pv-axis-b", "pv-axis-c"].forEach(function (id) {
-            var sel = $(id);
-            if (!sel || sel.options.length) return;
-            AXIS.forEach(function (k) {
-                var o = document.createElement("option");
-                o.value = k; o.textContent = k; sel.appendChild(o);
-            });
-        });
-    }
-
     // Mirror the in-memory periodicity into the inputs (don't clobber a field the user is
     // editing) + tag each group "(default)" when it was never set.
     function refresh() {
@@ -404,7 +392,16 @@ export function init(viewer) {
             var b = $(id);
             if (b) b.disabled = !has;
         });
-        if (!has || !w) return;
+        if (!has || !w) {
+            /* NO STRUCTURE, NO CELL: each axis reads the kind a structure
+             * with no cell has (`structure-periodicity.md` § 1: all isolated),
+             * not the list's first word. */
+            ["pv-axis-a", "pv-axis-b", "pv-axis-c"].forEach(function (id) {
+                var sel = $(id);
+                if (sel) sel.value = "isolated";
+            });
+            return;
+        }
 
         /* TWO READS: what will be USED, and what the structure itself SAYS.
          *
@@ -532,7 +529,15 @@ export function init(viewer) {
         if (!w) return Promise.resolve();
         return Promise.resolve()
             .then(function () { return w.commitPeriodicityOp(op, payload); })
-            .then(function () { refresh(); })
+            .then(function () {
+                /* AN EDIT THAT HAPPENED TAKES THE LAST REFUSAL DOWN: it
+                 * described an edit the cell no longer is (notices stay until
+                 * dismissed otherwise), as saving that recovers takes the
+                 * save warning down. */
+                var notify = (window.molbuilder || {}).notify;
+                if (notify && notify.clear) notify.clear("periodicity-error");
+                refresh();
+            })
             .catch(function (err) {
                 var notify = (window.molbuilder || {}).notify;
                 var said = (err && err.message) || "the cell edit did not happen";
@@ -723,7 +728,6 @@ export function init(viewer) {
         if (!$("optab-panel-cell")) return;
         buildCellGrid();
         buildRegimeRadios();
-        fillAxisOptions();
         fillCellAxisOptions();
         wire();
         refresh();

@@ -799,9 +799,17 @@
         <fieldset class="modify-op-block">
           <legend>Periodicity per axis <span id="pv-axis-tag" class="modify-cell-tag"></span></legend>
           <div class="modify-op-row modify-cell-triple">
-            <select id="pv-axis-a" class="modify-cell-select" aria-label="axis a"></select>
-            <select id="pv-axis-b" class="modify-cell-select" aria-label="axis b"></select>
-            <select id="pv-axis-c" class="modify-cell-select" aria-label="axis c"></select>
+            {#- THE AXIS KINDS are the structure's own (`structure.AXIS_KINDS`),
+                rendered here, never a list in the page. -#}
+            <select id="pv-axis-a" class="modify-cell-select" aria-label="axis a">
+              {%- for kind in axis_kinds %}<option value="{{ kind }}">{{ kind }}</option>{% endfor -%}
+            </select>
+            <select id="pv-axis-b" class="modify-cell-select" aria-label="axis b">
+              {%- for kind in axis_kinds %}<option value="{{ kind }}">{{ kind }}</option>{% endfor -%}
+            </select>
+            <select id="pv-axis-c" class="modify-cell-select" aria-label="axis c">
+              {%- for kind in axis_kinds %}<option value="{{ kind }}">{{ kind }}</option>{% endfor -%}
+            </select>
           </div>
         </fieldset>
 

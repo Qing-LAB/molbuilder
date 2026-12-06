@@ -63,6 +63,8 @@ from molbuilder.atom_permutation import checked_indices
 from molbuilder.issues import Issue
 from molbuilder.modify import (
     LATTICE_REFERENCES,
+    SLAB_GROWS,
+    SLAB_SEQUENCES,
     SUPPORTED_FCC_ELEMENTS,
     SUPPORTED_FCC_PLANES,
     FCC_ORTHOGONAL_CHOICES,
@@ -136,6 +138,10 @@ def api_modify_meta():
         # choices, never its own copy.
         "lattice_references": [[column, label]
                                for _, column, label in LATTICE_REFERENCES],
+        # WHICH WAY A SLAB GROWS AND WALKS its registry -- `add_slab`'s
+        # words (`modify.SLAB_GROWS`, `SLAB_SEQUENCES`), the panel's choices.
+        "slab_grows":      list(SLAB_GROWS),
+        "slab_sequences":  list(SLAB_SEQUENCES),
         "lattice_error":   lattice_error,
         "stacking_period": dict(STACKING_PERIOD),
         # Which cell shapes each surface can be built with -- so the Slab

@@ -78,9 +78,11 @@ function _updateButtonEnablement() {
     ? zipBusyLabel + " — one archive at a time."
     : (root
        ? "Pick a folder in the sidebar first."
+       // WHAT IT LEAVES OUT is the server's list, shown with its size
+       // before anything downloads (`zip_prepare`'s `left_out`) -- never
+       // a copy here.
        : "Download " + _dirName(dir) + " as a .zip — the folder as it "
-         + "stands now: no checkpoint history (.git, .binsnapshots), no "
-         + "workspace store and no engine scratch.  Its size is shown "
+         + "stands now.  What it leaves out, and its size, are shown "
          + "first."
          + (zipReport ? "  Last archive: " + zipReport : ""));
 }

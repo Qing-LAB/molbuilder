@@ -1148,7 +1148,7 @@ def known_machines() -> List[Dict[str, object]]:
                 bits.append(f"{cores * sockets} cores")
             _mem = getattr(env.topology, "mem_total_gb", None)
             if _mem:
-                bits.append(f"{float(_mem):g} GB")
+                bits.append(_mem_range([_mem]))
             if getattr(env.topology, "gpus_per_node", None):
                 bits.append(f"{env.topology.gpus_per_node}\u00d7 "
                             f"{env.topology.gpu_type or 'GPU'}")
@@ -1192,6 +1192,10 @@ def known_machines() -> List[Dict[str, object]]:
                 # ask from, though its RAM is a real limit and asking for
                 # more than the box has is meaningless.
                 "mem_total_gb": getattr(env.topology, "mem_total_gb", None),
+                # ...AND IN ITS WORDS, the one memory speller's
+                # (`quantities.mem_range`): what a page says of it.
+                "mem_words": _mem_range([getattr(env.topology,
+                                                 "mem_total_gb", None)]),
                 "gpus_per_node": getattr(env.topology, "gpus_per_node", None),
                 "gpu_type": getattr(env.topology, "gpu_type", None),
                 # THE PER-CORE DEFAULT AS THE RECORD HOLDS IT (R13): a

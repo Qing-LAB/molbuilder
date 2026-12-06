@@ -484,6 +484,12 @@ def rotate_around_axis(
 # overloading this one.  Same closed-list rule applies.
 
 
+#: WHICH WAY A SLAB GROWS from its start, and which way its registry cycle
+#: is walked along that direction -- `add_slab`'s words, the Slab panel's
+#: choices (`/api/modify/meta`).
+SLAB_GROWS = ("+z", "-z")
+SLAB_SEQUENCES = ("ABC", "ACB")
+
 #: THE TABLE'S REFERENCE COLUMNS, one home: the word a request names one by,
 #: the column of `fcc_lattice.json` it reads, and the word a note shows --
 #: read by the spacings route, the lattice notes and the Slab panel's choices
@@ -777,8 +783,8 @@ def add_slab(
     *,
     start_registry: int = 0,
     start_z: float = 0.0,
-    grow: str = "+z",
-    sequence: str = "ABC",
+    grow: str = SLAB_GROWS[0],
+    sequence: str = SLAB_SEQUENCES[0],
     orthogonal: bool = False,
     offset: Tuple[float, float] = (0.0, 0.0),
     lattice_constant: Optional[float] = None,
@@ -850,11 +856,13 @@ def add_slab(
             f"instead of through the junction.  Raise m and n to 2 or more "
             f"(and further until the thing you are placing stops feeling "
             f"its neighbours).")
-    if grow not in ("+z", "-z"):
-        raise ValueError(f"grow must be '+z' or '-z'; got {grow!r}")
-    if sequence not in ("ABC", "ACB"):
+    if grow not in SLAB_GROWS:
+        raise ValueError(f"grow must be {' or '.join(map(repr, SLAB_GROWS))}; "
+                         f"got {grow!r}")
+    if sequence not in SLAB_SEQUENCES:
         raise ValueError(
-            f"sequence must be 'ABC' or 'ACB'; got {sequence!r}")
+            f"sequence must be {' or '.join(map(repr, SLAB_SEQUENCES))}; "
+            f"got {sequence!r}")
     _check_fcc_element(element)
     # THE PLANE IS CHECKED BEFORE THE REGISTRY: the lookup below is by the
     # table's own keys, so an unknown plane is refused here first, by name,

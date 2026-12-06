@@ -202,3 +202,46 @@ def test_booleans_compare_without_a_number_detour(page, flask_server):
     _set(page, {"flag": True})
     assert [d["name"] for d in _diff(page)] == ["flag"]
     assert _diff(page)[0]["current"] is True
+
+
+def test_each_value_is_said_in_the_servers_words(page, flask_server):
+    """`form-schema.md` § 1.1; `template.value_labels`: a switch is *on* /
+    *off*, a choice its words, a value its unit -- in the diff the
+    Recommended panel draws and in a three-way switch's options alike.
+    THE SILENT FAILURE: the three-way switch saying *yes* / *no* and the
+    panel its own copy of the words, where the server says *on* / *off*."""
+    schema = {"sections": [{"id": "main", "title": "Main", "fields": [
+        {"name": "flag", "id": "f-flag", "kind": "checkbox",
+         "label": "Flag", "default": False,
+         "choice_labels": {"true": "on", "false": "off"}},
+        {"name": "mesh_cutoff", "id": "f-mesh", "kind": "number",
+         "label": "Mesh cutoff", "default": 300.0, "unit": "Ry"},
+        {"name": "relax_type", "id": "f-relax", "kind": "select",
+         "label": "Relax type", "default": "CG",
+         "choices": ["CG", "Broyden"],
+         "choice_labels": {"CG": "conjugate gradients",
+                           "Broyden": "Broyden mixing"}},
+        {"name": "must", "id": "f-must", "kind": "tri-select",
+         "label": "Must converge", "default": None, "null_label": "auto",
+         "choices": ["auto", "true", "false"],
+         "choice_labels": {"true": "on", "false": "off"}},
+    ]}]}
+    page.goto(flask_server, wait_until="domcontentloaded")
+    page.wait_for_function(
+        "() => window.molbuilder && window.molbuilder.formSchema", timeout=5000)
+    page.evaluate(
+        "(schema) => { window.__schema = schema; window.molbuilder.formSchema"
+        ".renderForm(document.getElementById('container'), schema); }",
+        schema)
+    options = page.eval_on_selector_all(
+        "#f-must option", "os => os.map(o => o.textContent)")
+    assert options == ["auto", "on", "off"], options
+    page.evaluate(
+        "(v) => window.molbuilder.formSchema.setValues("
+        "document.getElementById('container'), window.__schema, v)",
+        {"flag": True, "mesh_cutoff": 400.0, "relax_type": "Broyden"})
+    said = {d["name"]: (d["current_words"], d["recommended_words"])
+            for d in _diff(page)}
+    assert said == {"flag": ("on", "off"),
+                    "mesh_cutoff": ("400 Ry", "300 Ry"),
+                    "relax_type": ("Broyden mixing", "conjugate gradients")}, said

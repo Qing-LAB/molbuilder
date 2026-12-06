@@ -485,13 +485,13 @@ def test_the_status_line_says_what_landed(page, flask_server, labelled_xyz):
 
 def test_the_loader_readout_tells_picked_from_loaded(
         page, flask_server, labelled_xyz):
-    """Picked (chosen in the sidebar) and Loaded (on the canvas) look
+    """Selected (chosen in the sidebar) and Loaded (on the canvas) look
     different.
 
     The page keeps this note itself: the viewer tracks contents, not files
     (§ 6.7).  It used to ask the selection snapshot for ``sourceFile`` — a key
-    no snapshot has ever carried — so the readout said "Picked" with that very
-    file on screen.
+    no snapshot has ever carried — so the readout said the file was only
+    picked (*Picked*, then; *Selected* now) with that very file on screen.
 
     Loading the same file again is a real action — it is how you throw your
     edits away and go back to what is on disk (user: *"why do we have this
@@ -500,7 +500,7 @@ def test_the_loader_readout_tells_picked_from_loaded(
     _open(page, flask_server)
     walk_to(page, labelled_xyz)
     page.wait_for_function(
-        "() => /^Picked:/.test("
+        "() => /^Selected:/.test("
         "  document.getElementById('load-candidate-readout').textContent)",
         timeout=WAIT_MS)
     page.locator("#load-candidate-btn").click()
@@ -888,6 +888,30 @@ def test_an_origin_is_assigned_on_a_typed_cell_and_automatic_returns(
     assert [b.input_value() for b in org] == ["", "", ""]
     assert "default" in page.locator("#pv-org-tag").inner_text().lower()
     assert "(default)" in _cell_row(page, "Origin")
+
+
+def test_an_edit_that_happens_takes_the_cell_refusal_down(
+        page, flask_server, labelled_xyz):
+    """`model/structure-periodicity.md` § 7, the Cell op-tab; `web/
+    notifications.md` § 3 (a warning never outlives what it warned about):
+    a Cell refusal -- an origin half typed -- stays only until an Apply
+    lands; then the cell is no longer the one it refused.  THE SILENT
+    FAILURE: the refusal still in the message bar beside the cell the next
+    Apply made."""
+    _open(page, flask_server)
+    _load(page, labelled_xyz)
+    page.locator("#optab-btn-cell").click()
+    _cell_explicit(page)
+    _apply_and_wait(page)
+    page.locator("#pv-org-a").fill("-1.0")
+    page.locator("#pv-apply").click()
+    refusal = page.locator("#app-notifications .app-notification",
+                           has_text="Type all three origin numbers")
+    refusal.wait_for(state="visible", timeout=WAIT_MS)
+    for ax in "bc":
+        page.locator(f"#pv-org-{ax}").fill("-1.0")
+    _apply_and_wait(page)
+    refusal.wait_for(state="detached", timeout=WAIT_MS)
 
 
 # --------------------------------------------------------------------- #
@@ -1359,8 +1383,8 @@ def test_the_page_remembers_which_file_it_is_showing_across_a_reload(
     THE BUG THIS CLOSES.  `loadedFrom` used to live in a closure variable, set
     only by the path that READS A FILE.  When a reload was served by the
     viewer's restore instead — now the normal case — it was empty while a
-    structure was plainly on the canvas, so the readout fell back to
-    "Picked:" after a reload that had lost nothing.
+    structure was plainly on the canvas, so the readout fell back to "only
+    picked" after a reload that had lost nothing.
 
     The reload waits for the note naming the file to be saved: a save is sent
     without waiting (`workspace.md` § 3), one after another, so a reload
@@ -1523,6 +1547,46 @@ def test_a_nucleic_panels_fields_start_at_one_x(page, flask_server, kind):
     assert max(xs.values()) - min(xs.values()) <= 1, xs
 
 
+def test_the_download_tooltip_names_the_folder_and_copies_no_list(
+        page, flask_server, isolated_projects_root):
+    """`web/projects.md` § 4: what an archive leaves out is the server's
+    list, shown with its size before anything downloads -- the Download
+    button's tooltip names the folder and points there.  THE FAILURE IT
+    CATCHES: the tooltip's own copy of the left-out list, free to drift from
+    the server's."""
+    folder = isolated_projects_root / "P"
+    folder.mkdir(parents=True, exist_ok=True)
+    _open(page, flask_server)
+    walk_to(page, folder)
+    page.wait_for_function(
+        "() => (document.getElementById('ps-download-zip-btn') || {}).title"
+        "      && document.getElementById('ps-download-zip-btn').title"
+        "         .includes('as a .zip')", timeout=WAIT_MS)
+    title = page.locator("#ps-download-zip-btn").get_attribute("title")
+    assert "Download P as a .zip" in title, title
+    assert ".git" not in title and ".binsnapshots" not in title, title
+    assert "shown first" in title, title
+
+
+def test_a_files_size_in_the_sidebar_is_the_servers_words(
+        page, flask_server, isolated_projects_root):
+    """`web-api.md`, `/api/files/list`; `units.size_words`: the sidebar
+    draws a file's size in the words every line about a file's size uses
+    -- *17.4 KiB* -- the server's.  THE FAILURE IT CATCHES: the sidebar
+    wording bytes its own way (*17 K*) beside the server's spelling."""
+    from molbuilder.units import size_words
+    folder = isolated_projects_root / "P" / "sizes"
+    folder.mkdir(parents=True)
+    (folder / "notes.txt").write_bytes(b"x" * 17_800)
+    _open(page, flask_server)
+    walk_to(page, folder)
+    row = page.locator("li", has=page.locator(".ps-entry-name",
+                                              has_text="notes.txt"))
+    meta = row.locator(".ps-entry-meta").first
+    meta.wait_for(timeout=WAIT_MS)
+    assert meta.inner_text() == size_words(17_800) == "17.4 KiB"
+
+
 # --------------------------------------------------------------------- #
 #  The Slab panel's lattice constant                                      #
 #                                                                       #
@@ -1563,6 +1627,39 @@ def test_the_slab_panel_offers_the_servers_lattice_references(
     page.wait_for_function(
         "(want) => document.getElementById('slab-a').value === want",
         arg=f"{gold[second]:.4f}", timeout=WAIT_MS)
+
+
+def test_the_cell_and_slab_choices_are_the_servers_words(page, flask_server):
+    """`model/structure-periodicity.md` (an axis's kinds,
+    `structure.AXIS_KINDS`, in its order); `add_slab`'s growth (`+z`, the
+    default, or `-z`) and stacking walk (`ABC`, the default, or `ACB`): the
+    Cell panel's axis kinds and the Slab panel's choices are the server's.
+    THE FAILURE IT CATCHES: a menu in the page that offers a word the
+    operation refuses, or leaves out one it takes."""
+    from molbuilder.structure import AXIS_KINDS
+    SLAB_GROWS, SLAB_SEQUENCES = ("+z", "-z"), ("ABC", "ACB")
+    _open(page, flask_server)
+    page.locator("#optab-btn-cell").click()
+    for ax in "abc":
+        offered = page.eval_on_selector_all(
+            f"#pv-axis-{ax} option", "os => os.map(o => o.value)")
+        assert offered == list(AXIS_KINDS), (ax, offered)
+        # ...AND WITH NO STRUCTURE, the kind a structure with no cell has
+        # (`structure-periodicity.md` § 1: all isolated), not the list's first.
+        assert page.locator(f"#pv-axis-{ax}").input_value() == "isolated"
+    page.locator("#optab-btn-slab").click()
+    page.wait_for_selector("#optab-panel-slab", state="visible",
+                           timeout=WAIT_MS)
+    page.wait_for_function(
+        "() => document.getElementById('slab-element').value === 'Au'",
+        timeout=WAIT_MS)
+    grows = page.eval_on_selector_all(
+        'input[name="slab-grow"]', "ns => ns.map(n => [n.value, n.checked])")
+    assert [g for g, _ in grows] == list(SLAB_GROWS), grows
+    assert [g for g, on in grows if on] == [SLAB_GROWS[0]], grows
+    sequences = page.eval_on_selector_all(
+        "#slab-sequence option", "os => os.map(o => o.value)")
+    assert sequences == list(SLAB_SEQUENCES), sequences
 
 
 def test_add_slab_with_the_box_empty_says_so_and_sends_nothing(

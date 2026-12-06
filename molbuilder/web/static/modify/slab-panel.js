@@ -21,11 +21,11 @@ import { ask } from "../lib/server.js";
 import { clear as clearFindings, render as renderFindings }
     from "../lib/validation-findings.js";
 
-const GROWS = [["+z", "+z (up)"], ["-z", "-z (down)"]];
+//: HOW EACH GROWTH DIRECTION READS on the panel; the directions are the
+//  server's (`modify.SLAB_GROWS`, answered by /api/modify/meta).
+const GROW_WORDS = { "+z": "+z (up)", "-z": "-z (down)" };
 const REGISTRY_NAMES = ["A", "B", "C"];
 
-//: WHICH WAY THE REGISTRY CYCLE IS WALKED, read along the growth direction.
-const SEQUENCES = ["ABC", "ACB"];
 
 //: The walk written out from where it actually starts.  Starting on B the
 //  forward walk is B -> C -> A -> B, and a label that said "A -> B -> C" there
@@ -153,7 +153,10 @@ export function init(viewer) {
         }
         radios("slab-plane-radios", "slab-plane",
                (meta.fcc_planes || []).map((p) => [p, p]), "111");
-        radios("slab-grow-radios", "slab-grow", GROWS, "+z");
+        // THE SERVER'S DIRECTIONS, the first the default (`add_slab`'s).
+        const grows = meta.slab_grows || [];
+        radios("slab-grow-radios", "slab-grow",
+               grows.map((g) => [g, GROW_WORDS[g] || g]), grows[0]);
         radios("slab-lattice-ref-radios", "slab-lattice-ref",
                [...latticeRefs(), CUSTOM_REF], defaultRef());
         for (const inp of document.querySelectorAll(
@@ -214,8 +217,12 @@ export function init(viewer) {
         const start = Number(($("slab-registry") || {}).value || 0);
         if (row) row.hidden = period < 3;
         options("slab-sequence",
-                SEQUENCES.map((v) => [v, walkLabel(v, start, period)]),
-                ($("slab-sequence") || {}).value || SEQUENCES[0]);
+                // WHICH WAY THE REGISTRY CYCLE IS WALKED along the growth
+                // direction -- the server's words (`modify.SLAB_SEQUENCES`).
+                (meta.slab_sequences || []).map(
+                    (v) => [v, walkLabel(v, start, period)]),
+                ($("slab-sequence") || {}).value
+                    || (meta.slab_sequences || [])[0]);
     }
 
     /* THE CELL SHAPE IS NOT A FREE SWITCH (junction-cell.md § 2b): ASE builds

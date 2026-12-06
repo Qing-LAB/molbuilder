@@ -32,8 +32,8 @@
 {# THE ONE TAB THAT RUNS YOUR CODE.  Everything else here describes a
    calculation and hands it to an engine; this frames a JupyterLab served
    from `molbuilder-jupyternb`, whose own python is the kernel -- an
-   ANALYSIS env (numpy / scipy / pandas / matplotlib), not a second place to
-   run a calculation.  Contract: docs/web/jupyter.md. #}
+   ANALYSIS env (the recipe's `NOTEBOOK_KERNEL_PACKAGES`), not a second place
+   to run a calculation.  Contract: docs/web/jupyter.md. #}
 <main class="nb-tab">
 
   {# THE WHOLE CHROME IS ONE ROW: what is going on, and the button that acts

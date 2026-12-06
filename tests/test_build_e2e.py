@@ -1002,6 +1002,14 @@ def test_a_field_off_its_recommended_value_raises_the_panel(
         f"{moved['name']!r}, and a panel that names the wrong parameter -- "
         f"or names extras nobody touched -- sends the reset to the wrong box")
 
+    # ...EACH VALUE IN THE FORM'S WORDS (`form-schema.md`, `diffFromDefaults`'
+    # `current_words` / `recommended_words`): the number typed and the
+    # default, each with its unit where it has one.
+    now = page.locator(f"#{engine}-recommend .rec-diff-now").first.text_content()
+    rec = page.locator(f"#{engine}-recommend .rec-diff-rec").first.text_content()
+    assert now.split()[0] == f"{float(moved['was']) + 137:g}", now
+    assert float(rec.split()[0]) == float(moved["was"]), rec
+
     count = page.locator(f"#{engine}-recommend .rec-diff-count").inner_text()
     # ...in the word every caption uses for it (`form-schema.md` § 3.1,
     # 2.68.1): a default, not molbuilder's recommendation.
@@ -1025,7 +1033,7 @@ def test_the_form_holds_only_what_the_person_gave_and_keeps_it_over_a_reload(
     Structure-optimization page: a new calculation's form holds nothing
     until the person gives it something -- a field is blank, not chosen,
     the kind's recommendation its hint, and a box nobody answered is
-    indeterminate, and a yes / no / unset select nobody answered says its
+    indeterminate, and an on / off / unset select nobody answered says its
     blank in the item's own words (`null_label`, `engines/template.md` § 5),
     never a word the page coins.  What the person gave survives a reload,
     and so does what they did not: the restore writes through the form's

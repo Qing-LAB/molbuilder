@@ -26,9 +26,11 @@
  *     optional third argument names the fields to read, and only those.
  *
  *   * diffFromDefaults(container, schema) -- which fields hold a value
- *     that is not the kind's default, as
- *     ``[{name, label, current, recommended, unit, help}]`` (the key
- *     ``recommended`` holds that default).  A blank field is skipped (the
+ *     that is not the kind's default, as ``[{name, label, current,
+ *     recommended, current_words, recommended_words, unit, help}]`` (the
+ *     key ``recommended`` holds that default; each ``_words`` is the value
+ *     as the form says it -- a switch on / off, a choice its words, its
+ *     unit -- "(empty)" for an empty one).  A blank field is skipped (the
  *     default already applies), and so is a field with no default; there
  *     is nothing to reset either to.
  *
@@ -275,7 +277,12 @@
         const sel = el("select", { id: f.id });
         const now = st.drawn === true ? "true"
                   : st.drawn === false ? "false" : "auto";
-        const said = { auto: f.null_label, true: "yes", false: "no" };
+        // ...and on / off in the server's words for a switch
+        // (`template.value_labels`, `choice_labels`), as the forms and
+        // Task setup's cells say it.
+        const words = f.choice_labels || {};
+        const said = { auto: f.null_label, true: words.true,
+                       false: words.false };
         for (const c of f.choices) {       // ["auto", "true", "false"]
             const opt = el("option", { value: c }, said[c]);
             if (c === now) opt.selected = true;
@@ -1104,11 +1111,23 @@
                 label: f.label || f.name,
                 current: now,
                 recommended: f.default,
+                // EACH VALUE IN ITS WORDS, the form's one reading of a value
+                // (`show`: a switch on / off, a choice its words, its unit).
+                current_words: _diffWords(now, f),
+                recommended_words: _diffWords(f.default, f),
                 unit: f.unit || "",
                 help: f.help || "",
             });
         }
         return out;
+    }
+
+    /* A value of the diff, said: an empty list or text is "(empty)"; any
+     * other as the form says it (`show`). */
+    function _diffWords(v, f) {
+        if (v === null || v === undefined || v === ""
+                || (Array.isArray(v) && !v.length)) return "(empty)";
+        return show(v, f);
     }
 
     /* Values arrive typed (numbers, arrays, booleans), so comparing the

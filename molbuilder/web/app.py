@@ -604,11 +604,15 @@ def create_app(*, config=None) -> Flask:
         # (`builders.backends`).
         from ..builders.backends import (BACKENDS, DEFAULT_FORM, FORMS,
                                          KIND_FORMS, minimizing_backends)
+        # ...and the Cell panel's axis kinds the structure's own
+        # (`structure.AXIS_KINDS`).
+        from ..structure import AXIS_KINDS
         return render_template("modify.html", default_form=DEFAULT_FORM,
                                kind_forms=KIND_FORMS, forms=FORMS,
                                backends=BACKENDS,
                                minimizers=[BACKENDS[name] for name
-                                           in minimizing_backends()])
+                                           in minimizing_backends()],
+                               axis_kinds=AXIS_KINDS)
 
     @app.route("/molview-demo")
     def molview_demo_page():

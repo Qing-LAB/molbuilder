@@ -102,13 +102,6 @@ function _kebabHasActions(entry, currentPath) {
   return false;
 }
 
-function _humanSize(n) {
-  if (n < 1024) return n + " B";
-  if (n < 1024 * 1024) return (n / 1024).toFixed(0) + " K";
-  if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + " M";
-  return (n / 1024 / 1024 / 1024).toFixed(1) + " G";
-}
-
 function _markSelected(li) {
   elList.querySelectorAll(".ps-entry.is-selected").forEach((n) => {
     n.classList.remove("is-selected");
@@ -627,7 +620,8 @@ function _renderList(entries, currentPath) {
     if (e.kind === "file" && e.size !== null) {
       const meta = document.createElement("span");
       meta.className = "ps-entry-meta";
-      meta.textContent = _humanSize(e.size);
+      // THE SERVER'S WORDS for the size (`units.size_words`).
+      meta.textContent = e.size_words;
       li.appendChild(meta);
     }
 
