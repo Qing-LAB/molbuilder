@@ -45,6 +45,20 @@ from .atom_permutation import MAP_KEY
 from .engine_table import engines as _engines
 from .kind_table import kinds as _kinds
 from .modify import AXES as _AXES, ORIENT_CENTERS as _ORIENT_CENTERS
+from .modify import orient_along_axis as _orient_along_axis
+
+
+def _defaults_of(op) -> dict:
+    """An operation's own defaults, by parameter name -- what an option that
+    passes the value straight to it defaults to, never a copy."""
+    import inspect
+    return {name: p.default
+            for name, p in inspect.signature(op).parameters.items()
+            if p.default is not inspect.Parameter.empty}
+
+
+#: `--orient-axis`'s sub-options' defaults: the operation's own.
+_ORIENT_DEFAULTS = _defaults_of(_orient_along_axis)
 from .vibration import DEFAULT_NODES, OFFERED_NODES
 from .runfiles import (CALCDIR_FILE, GITIGNORE_FILE, ROLE_RUNTIME_INFO,
                        SIESTA_XV, TASK_FILE, WARM_FILES_FILE)
@@ -113,13 +127,13 @@ def _trajectory_parser_for(resolved):
 
 
 def _refuse_a_directory(resolved) -> None:
-    """A directory is refused, exiting: these verbs read one run artifact."""
+    """A directory is refused, exiting, in the registry's one sentence
+    (`parse.registry.directory_refusal`): these verbs read one run
+    artifact."""
     from pathlib import Path as _P
+    from .parse.registry import directory_refusal
     if _P(resolved).is_dir():
-        click.echo(f"Error: {resolved} is a directory.  These verbs read one "
-                   f"run artifact; name the file inside it (the Results tab "
-                   f"resolves a directory for you, through the run door, "
-                   f"`runs.openable`).", err=True)
+        click.echo(f"Error: {directory_refusal(resolved)}", err=True)
         sys.exit(2)
 
 
@@ -899,15 +913,17 @@ def _struct_to_text(struct):
                    "junction need DIFFERENT registries for the seam to "
                    "continue the crystal (default A on both, as before).")
 # Sub-options for --orient-axis
-@click.option("--axis", default="z", show_default=True,
+@click.option("--axis", default=_ORIENT_DEFAULTS["axis"], show_default=True,
               type=click.Choice(list(_AXES)),
               help="target axis for --orient-axis")
-@click.option("--angle", type=float, default=0.0, show_default=True,
+@click.option("--angle", type=float, default=_ORIENT_DEFAULTS["angle"],
+              show_default=True,
               help="tilt angle (degrees) between anchor pair vector and "
                    "--axis after orient.  Default 0 = exactly aligned. "
                    "Tilt happens in xz-plane for --axis z, xy-plane for "
                    "--axis x, yz-plane for --axis y.")
-@click.option("--center", default="midpoint", show_default=True,
+@click.option("--center", default=_ORIENT_DEFAULTS["center"],
+              show_default=True,
               type=click.Choice(list(_ORIENT_CENTERS)),
               help="how to translate the structure after rotation")
 # Sub-options for --electrode (apply uniformly to every --electrode in
@@ -1018,11 +1034,10 @@ def cmd_modify(input_path, output_path,
     # THE VALUE, NOT ITS NAME: a warning keyed on the SPELLING of the
     # signature (`locals()[name]`) would take the whole command down on a
     # parameter rename.
-    _ORIENT_NONDEFAULTS = (
-        ("axis",   axis,   "z"),
-        ("angle",  angle,  0.0),
-        ("center", center, "midpoint"),
-    )
+    _ORIENT_NONDEFAULTS = tuple(
+        (name, value, _ORIENT_DEFAULTS[name])
+        for name, value in (("axis", axis), ("angle", angle),
+                            ("center", center)))
     if not op_types["--orient-axis"]:
         for name, value, default in _ORIENT_NONDEFAULTS:
             if value != default:
@@ -2087,6 +2102,9 @@ def cmd_runtime_info(input_path, out_path):
     from .parse import ParseError
     detect_parser = _trajectory_parser_for
 
+    # A FOLDER FIRST, in the registry's one sentence, as `watch parse` and
+    # `watch tail` say it -- before the run's file names are asked of it.
+    _refuse_a_directory(input_path)
     found = _say_a_file_is_not_its_run(input_path)
     if out_path is None:
         # Default: THE RUN'S `<base>.runtime_info.json`, the catalogue's row

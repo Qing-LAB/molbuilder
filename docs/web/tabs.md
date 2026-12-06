@@ -130,8 +130,10 @@ below. The controller code is deliberately thin glue:
   absolute coordinates rather than relative to a picked group, which is the
   whole point of the redesign. It is the one
   controller that fetches a route directly: `GET /api/modify/meta`, for the
-  element and plane menus, so the closed list of supported metals has one home
-  rather than a copy in the page. **The lattice constant is the number in its
+  element and plane menus and the lattice references
+  ([`science/junction-cell.md`](?doc=science/junction-cell.md) § 2.2), so the
+  closed list of supported metals and the references have one home rather than
+  a copy in the page. **The lattice constant is the number in its
   box** *(the user, 2026-09-07: "the box is never blank: the panel shows the
   number it will build with")*: picking a reference fills it, typing makes it
   *Custom*, and **Add slab with the box empty sends nothing** and says what

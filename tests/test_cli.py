@@ -461,6 +461,29 @@ def test_watch_tail_rejects_stdin(capsys):
     assert exc.value.code == 2
 
 
+@pytest.mark.parametrize("verb", [["watch", "parse"], ["watch", "tail"],
+                                  ["runtime-info"]],
+                         ids=["watch parse", "watch tail", "runtime-info"])
+def test_watch_refuses_a_folder_in_the_one_sentence(verb, tmp_path,
+                                                    monkeypatch, capsys):
+    """`model/parse.md` § 3, `directory_refusal`: the command line's file
+    readers refuse a folder by its name -- ``.`` by the folder it is -- in
+    `detect`'s one sentence, exit 2, `watch tail` before its poll.  THE
+    FAILURES: two sentences for one fact, and ``''`` named for a folder
+    typed as ``.``."""
+    from molbuilder.parse import detect
+    from molbuilder.parse.errors import UnknownFormatError
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(UnknownFormatError) as said:
+        detect(".")
+    with pytest.raises(SystemExit) as exc:
+        cli.main([*verb, "."])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err.strip().splitlines()
+    assert f"Error: {said.value}" in err, err
+    assert repr(tmp_path.name) in str(said.value)
+
+
 # --------------------------------------------------------------------- #
 #  modify subcommand                                                     #
 # --------------------------------------------------------------------- #

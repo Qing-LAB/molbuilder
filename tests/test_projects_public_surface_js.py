@@ -719,7 +719,7 @@ class TestWriteFileEdgeFields:
         out = _run(f"""
             const r = await state.projects.writeFile(
                 {json.dumps(str(note))}, "text",
-                {{ overwrite: true, expected_mtime: 1 }});
+                {{ expected_mtime: 1 }});
             console.log(JSON.stringify({{ r, answer: __answered[0] }}));
         """, app_at)
         answer = out["answer"]
@@ -736,7 +736,7 @@ class TestWriteFileEdgeFields:
             ac.abort();
             const r = await state.projects.writeFile(
                 {json.dumps(str(tree / "P" / "notes.txt"))}, "text",
-                {{ overwrite: true, signal: ac.signal }});
+                {{ signal: ac.signal }});
             console.log(JSON.stringify(r));
         """, app_at)
         assert out["ok"] is False

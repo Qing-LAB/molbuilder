@@ -1237,10 +1237,9 @@ def api_files_upload():
         is validated against the upload-filename regex below.
       * ``overwrite``  -- optional "true"/"1" string.  When set, an
         existing file at the destination is replaced instead of
-        returning 409.  Phase 6e: required by the embed's
-        save-to-project for animation / image (Blob) exports, which
-        re-use a deterministic filename and expect overwrite
-        semantics matching the text-write path.
+        returning 409: the upload door's second post after the person's
+        yes to its question (`projects.md` § 3) and a Blob save without
+        ``autoRename`` (`state.writeFile`).
       * ``auto_rename`` -- optional "true"/"1" string.  When set
         AND ``overwrite`` is absent, name collisions are resolved
         by appending ``-2``, ``-3``, ... to the stem until a free

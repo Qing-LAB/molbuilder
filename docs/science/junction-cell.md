@@ -97,7 +97,15 @@ show a table short of a row.
 ### 2.2 `a` is stated, never defaulted *(user, 2026-09-22)*
 
 $a$ comes from `molbuilder/data/fcc_lattice.json` — `a_experimental` and
-`a_pbe` per metal, plus whatever the person types. A constant measured in
+`a_pbe` per metal, plus whatever the person types. Which columns are the
+references, and the word each is shown by, is one list
+(`modify.LATTICE_REFERENCES`): the spacings route reads it, the lattice notes
+name it, and the Slab panel's choices are it, answered by `GET
+/api/modify/meta` as `lattice_references`. **The first is the build's
+default** — what `add_slab` builds with when no constant is stated (the command
+line's `--electrode` without `--lattice-constant`), and the reference the panel
+starts on — so the list's order is a choice, not a listing; a spacing has no
+default (below). A constant measured in
 someone's own setup belongs to **one run**, and is read from there — `POST
 /api/modify/lattice-from-run` — never kept in the table.
 

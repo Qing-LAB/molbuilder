@@ -425,6 +425,7 @@ flowchart TD
 | Function (`registry.py`) | Does |
 |---|---|
 | `detect(path)` | return the FileParser whose `can_parse(path)` is `True`; a directory is refused by name — a run folder is the run door's (`runs.folder_answer`, § 5); `UnknownFormatError` if none match — listing every registered parser with its hint, and each parser's foot-gun nudge — / `AmbiguousFormatError` if more than one does, naming the parsers that claim it |
+| `directory_refusal(path)` | the one sentence a folder is refused with where one file of a run is read — `detect`'s refusal, and what the command line's file readers (`watch parse`, `watch tail`, `runtime-info`) print before reading, exit 2, `watch tail` before its poll; the folder named by its resolved name, so `.` gives its own |
 | `parse(path)` | `detect` + `parse` in one call |
 | `register(parser)` | add a parser at module-init time (idempotent; not for runtime registration) |
 

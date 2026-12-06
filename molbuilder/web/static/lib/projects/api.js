@@ -203,14 +203,13 @@ export async function apiCopy(path, destDir, opts) {
   });
 }
 
+/** Write ``text`` to ``path`` (`web-api.md`, `POST /api/files/write`): the
+ *  write's one conflict rule is ``opts.expected_mtime`` -- the file's time
+ *  as the editor read it; an existing file written with none answers the
+ *  one "already here" 409.  The text is written as sent. */
 export async function apiWrite(path, text, opts) {
   opts = opts || {};
   const body = {path: path, text: text};
-  if (opts.overwrite) body.overwrite = true;
-  // auto_rename parity with
-  // /api/files/upload so the export dialog's promise of
-  // "auto-renamed to <name>-2 …" is honored for text writes too.
-  if (opts.auto_rename) body.auto_rename = true;
   if (opts.expected_mtime != null) body.expected_mtime = opts.expected_mtime;
   return await _fetchEnvelope("/api/files/write", {
     method:  "POST",

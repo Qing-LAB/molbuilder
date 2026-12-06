@@ -41,17 +41,14 @@ function walkLabel(sequence, start, period) {
     return seen.join(" \u2192 ");
 }
 
-//: WHICH PUBLISHED LATTICE CONSTANT `a` STARTS FROM.  The keys are the
-//  `lattice_table` columns /api/modify/meta answers with; "custom" is not a
-//  column but the state the box enters once a person types in it or measures
-//  a run into it.  Experimental is the default because it is what the server
-//  already used for an empty box -- so filling the box changes what is SHOWN,
-//  never what is built.
-const LATTICE_REFS = [
-    ["a_experimental", "Experimental"],
-    ["a_pbe", "PBE"],
-    ["custom", "Custom"],
-];
+//: WHICH PUBLISHED LATTICE CONSTANT `a` STARTS FROM: the server's references
+//  (`modify.LATTICE_REFERENCES`, answered by /api/modify/meta as
+//  `lattice_references`, each a `lattice_table` column and its word), never a
+//  copy here; "custom" is not a column but the state the box enters once a
+//  person types in it or measures a run into it.  THE FIRST IS THE DEFAULT,
+//  the constant the server's `add_slab` builds with when none is stated --
+//  so filling the box changes what is SHOWN, never what is built.
+const CUSTOM_REF = ["custom", "Custom"];
 
 export function init(viewer) {
     const $ = (id) => document.getElementById(id);
@@ -60,6 +57,13 @@ export function init(viewer) {
     const data = () => (viewer && viewer.ok) ? viewer.data : null;
     let meta = { fcc_elements: [], fcc_planes: [], lattice_table: {},
                  stacking_period: {}, orthogonal_choices: {} };
+
+    /* THE SERVER'S REFERENCES, each its column and its word, shown with a
+     * capital; the first the default. */
+    const latticeRefs = () => (meta.lattice_references || []).map(
+        ([column, word]) => [column, word.charAt(0).toUpperCase()
+                                     + word.slice(1)]);
+    const defaultRef = () => (latticeRefs()[0] || CUSTOM_REF)[0];
 
     /* ── Small builders, so the five radio groups are one piece of code ── */
 
@@ -104,6 +108,12 @@ export function init(viewer) {
         const v = el ? Number(el.value) : NaN;
         return Number.isFinite(v) ? v : dflt;
     };
+    /* THE LATTICE CONSTANT'S BOX, as stated: a blank box is EMPTY, never
+     * `Number("")`'s 0 -- the one state the panel says itself (below). */
+    const latticeBox = () => {
+        const raw = (($("slab-a") || {}).value || "").trim();
+        return raw === "" ? NaN : Number(raw);
+    };
 
     /* ── What the surface offers, from the server ────────────────────────
      *
@@ -145,7 +155,7 @@ export function init(viewer) {
                (meta.fcc_planes || []).map((p) => [p, p]), "111");
         radios("slab-grow-radios", "slab-grow", GROWS, "+z");
         radios("slab-lattice-ref-radios", "slab-lattice-ref",
-               LATTICE_REFS, "a_experimental");
+               [...latticeRefs(), CUSTOM_REF], defaultRef());
         for (const inp of document.querySelectorAll(
                 'input[name="slab-plane"]')) {
             inp.addEventListener("change", onPlaneChanged);
@@ -270,7 +280,7 @@ export function init(viewer) {
     function onLatticeInputsChanged() {
         const note = $("slab-a-derived");
         if (!note) return;
-        const a = num("slab-a", NaN);
+        const a = latticeBox();
         const element = ($("slab-element") || {}).value;
         const plane = picked("slab-plane", "111");
         if (!Number.isFinite(a) || a <= 0 || !element || !plane) {
@@ -308,7 +318,7 @@ export function init(viewer) {
      * disagree about what will be sent.
      */
     function fillFromLatticeRef() {
-        const ref = picked("slab-lattice-ref", "a_experimental");
+        const ref = picked("slab-lattice-ref", defaultRef());
         if (ref === "custom") { onLatticeInputsChanged(); return; }
         const element = ($("slab-element") || {}).value;
         const value = ((meta.lattice_table || {})[element] || {})[ref];
@@ -431,7 +441,7 @@ export function init(viewer) {
         // will build with"; tabs.md, the Slab op-tab): an empty box sends
         // nothing and says so, under the box, through the one findings
         // renderer -- never a slab built with a number the panel does not show.
-        const a = num("slab-a", NaN);
+        const a = latticeBox();
         // EMPTY is the one state said here; any number is sent, and the
         // server says what it refuses ('lattice_constant' must be > 0 Å).
         if (!Number.isFinite(a)) {

@@ -43,6 +43,16 @@ def register(parser: Type[FileParser]) -> None:
     )
 
 
+def directory_refusal(path) -> str:
+    """THE ONE SENTENCE for a directory given where one file of a run is
+    read -- :func:`detect`'s refusal and the command line's
+    (`cli._refuse_a_directory`) -- in a person's words: a run's folder is
+    the run door's (`molbuilder.runs.folder_answer`), which the Results tab
+    asks.  Named by its resolved name, so ``.`` says the folder it is."""
+    return (f"{Path(path).resolve().name!r} is a folder: name the run's file "
+            f"inside it; the Results tab opens a run's folder.")
+
+
 def detect(path: Path) -> Type[FileParser]:
     """Return the ONE parser whose ``can_parse(path)`` is True.
 
@@ -61,9 +71,7 @@ def detect(path: Path) -> Type[FileParser]:
     """
     path = Path(path)
     if path.is_dir():
-        raise UnknownFormatError(
-            f"{path.name!r} is a directory: a run folder is read through the "
-            f"run door (`molbuilder.runs.folder_answer`), not a file parser.")
+        raise UnknownFormatError(directory_refusal(path))
     return _detect_one(path, _FILE_PARSERS, "file")
 
 

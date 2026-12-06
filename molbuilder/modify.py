@@ -486,7 +486,9 @@ def rotate_around_axis(
 
 #: THE TABLE'S REFERENCE COLUMNS, one home: the word a request names one by,
 #: the column of `fcc_lattice.json` it reads, and the word a note shows --
-#: read by the spacings route and the lattice notes alike.
+#: read by the spacings route, the lattice notes and the Slab panel's choices
+#: (`/api/modify/meta`).  THE FIRST IS THE DEFAULT: the constant `add_slab`
+#: builds with when none is stated, and the reference the panel starts on.
 LATTICE_REFERENCES = (("experimental", "a_experimental", "experimental"),
                       ("pbe", "a_pbe", "PBE"))
 
@@ -547,12 +549,12 @@ def load_fcc_lattice_full() -> dict:
 
 
 def _load_fcc_lattice() -> dict:
-    """``{symbol: a_experimental_float}`` -- for callers that only need
-    "the default experimental lattice constant".  Callers that pick between
-    the experimental and PBE values hit ``load_fcc_lattice_full`` directly
+    """``{symbol: a}`` at the default reference, the first of
+    `LATTICE_REFERENCES` -- what `add_slab` builds with when no constant is
+    stated.  Callers that pick a reference read ``load_fcc_lattice_full``
     (the web meta endpoint does).
     """
-    column = {w: c for w, c, _ in LATTICE_REFERENCES}["experimental"]
+    column = LATTICE_REFERENCES[0][1]        # the default reference
     full = load_fcc_lattice_full()
     return {sym: entry[column] for sym, entry in full.items()}
 

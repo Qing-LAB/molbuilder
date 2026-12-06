@@ -68,6 +68,11 @@
 }
 /* ...but a fold's head is its own row: the component spaces it. */
 .page-aside .fold > summary > h3 { margin: 0; }
+/* A RAIL IS NARROW, and a typed command names molbuilder by its full path --
+ * a word with no space to break at, which ran out of the Transport tab's
+ * "After you describe" card at 1024 px: it breaks anywhere, as a status's
+ * path does (page-shell.css). */
+.page-aside .card code { overflow-wrap: anywhere; }
 @media (max-width: 960px) {
     .page-cols { grid-template-columns: minmax(0, 1fr); }
     .page-aside { position: static; max-height: none; overflow-y: visible; }

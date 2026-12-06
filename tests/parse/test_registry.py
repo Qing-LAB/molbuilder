@@ -37,11 +37,15 @@ def test_a_file_nothing_claims_is_told_every_format(tmp_path):
         assert getattr(parser, "hint", "") in msg
 
 
-def test_detect_refuses_a_directory_by_name(tmp_path):
+def test_detect_refuses_a_directory_by_name(tmp_path, monkeypatch):
     """A run folder is the run door's (`model/parse.md` § 3): the registry
-    says so rather than trying a file parser on a directory."""
-    with pytest.raises(UnknownFormatError, match="run door"):
+    refuses a directory by its name -- ``.`` by the folder it is -- rather
+    than trying a file parser on it."""
+    with pytest.raises(UnknownFormatError, match="is a folder"):
         detect(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(UnknownFormatError, match=repr(tmp_path.name)):
+        detect(".")
 
 
 # ---- a parser must not claim what it cannot read ---------------------- #

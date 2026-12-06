@@ -1524,6 +1524,75 @@ def test_a_nucleic_panels_fields_start_at_one_x(page, flask_server, kind):
 
 
 # --------------------------------------------------------------------- #
+#  The Slab panel's lattice constant                                      #
+#                                                                       #
+#  Contract: docs/science/junction-cell.md § 2.2 (the references, one   #
+#  list); docs/web/tabs.md, the Slab op-tab (the box never blank).      #
+# --------------------------------------------------------------------- #
+
+def test_the_slab_panel_offers_the_servers_lattice_references(
+        page, flask_server):
+    """`science/junction-cell.md` § 2.2; `modify.LATTICE_REFERENCES`: the
+    Slab panel offers the server's lattice references, each by its word,
+    then Custom; the first, the default, is checked and its value fills the
+    box; another picked fills the box with its own.  THE FAILURE IT
+    CATCHES: the meta route's `lattice_references` missing or renamed -- the
+    panel offering Custom alone, its box empty.  (A copy of the list on the
+    page that agrees with the server passes; that is review's to find.)"""
+    from molbuilder.modify import LATTICE_REFERENCES, load_fcc_lattice_full
+    gold = load_fcc_lattice_full()["Au"]
+    _open(page, flask_server)
+    page.locator("#optab-btn-slab").click()
+    page.wait_for_selector("#optab-panel-slab", state="visible",
+                           timeout=WAIT_MS)
+    page.wait_for_function(
+        "() => document.getElementById('slab-element').value === 'Au'",
+        timeout=WAIT_MS)
+    offered = page.eval_on_selector_all(
+        'input[name="slab-lattice-ref"]',
+        "ns => ns.map(n => [n.value, n.checked, "
+        "n.closest('label').textContent.trim()])")
+    assert [(v, w) for v, _, w in offered] == [
+        *((column, word[0].upper() + word[1:])
+          for _, column, word in LATTICE_REFERENCES),
+        ("custom", "Custom")], offered
+    first, second = (column for _, column, _ in LATTICE_REFERENCES[:2])
+    assert [v for v, on, _ in offered if on] == [first], offered
+    assert page.locator("#slab-a").input_value() == f"{gold[first]:.4f}"
+    page.locator(f'input[name="slab-lattice-ref"][value="{second}"]').check()
+    page.wait_for_function(
+        "(want) => document.getElementById('slab-a').value === want",
+        arg=f"{gold[second]:.4f}", timeout=WAIT_MS)
+
+
+def test_add_slab_with_the_box_empty_says_so_and_sends_nothing(
+        page, flask_server):
+    """`web/tabs.md`, the Slab op-tab: "Add slab with the box empty sends
+    nothing and says what to do".  THE SILENT FAILURE: a blank box read as
+    `Number("")`, 0, and sent -- the server's refusal in place of the
+    panel's sentence."""
+    _open(page, flask_server)
+    page.locator("#optab-btn-slab").click()
+    page.wait_for_selector("#optab-panel-slab", state="visible",
+                           timeout=WAIT_MS)
+    page.wait_for_function(
+        "() => document.getElementById('slab-element').value === 'Au'",
+        timeout=WAIT_MS)
+    sent = []
+    page.on("request", lambda r: sent.append(r.url)
+            if "/api/modify/" in r.url and r.method == "POST" else None)
+    page.locator("#slab-a").fill("")
+    page.locator("#slab-apply").click()
+    said = page.locator("#slab-lattice-findings li.issue-item")
+    said.first.wait_for(state="visible", timeout=WAIT_MS)
+    words = said.first.inner_text()
+    # WHAT TO DO, in the chapter's words: type the constant or pick a
+    # reference.
+    assert "type the constant" in words and "pick a reference" in words, words
+    assert not sent, sent
+
+
+# --------------------------------------------------------------------- #
 #  "From a bulk run…" -- the measurement's notes are findings           #
 #                                                                       #
 #  Contract: docs/science/validation.md § 4.1 R2a (a notice is a        #

@@ -52,7 +52,7 @@ calculation.
 
 | File | Schema | Read by | Status |
 |---|---|---|---|
-| `fcc_lattice.json` | v3 | `molbuilder.modify.load_fcc_lattice_full` (and `_load_fcc_lattice`, the experimental-only shim) | live |
+| `fcc_lattice.json` | v3 | `molbuilder.modify.load_fcc_lattice_full` (and `_load_fcc_lattice`, the default reference — `LATTICE_REFERENCES`'s first — `add_slab`'s constant when none is stated) | live |
 | `contact_distance.json` | — | `molbuilder.modify` | live |
 | `catalogue.template.toml` | `molbuilder/template@2` | `molbuilder.template.read_template` | **new 2026-08-14 — the parameter catalogue** |
 | `jupyter.toml` | `molbuilder/jupyter@1` | `molbuilder.jupyter.load_rules` | **new 2026-09-15 — the framed notebook's settings** |

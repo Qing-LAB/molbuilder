@@ -1347,3 +1347,16 @@ def test_add_slab_leaves_existing_labels_on_their_atoms():
     assert s2.n_atoms > 1
     # The original S at index 0 keeps its label; no appended atom joined one.
     assert s2.regions == {"anchor": [0]}
+
+
+def test_the_builds_default_constant_is_the_references_first():
+    """`science/junction-cell.md` § 2.2: the first of the lattice
+    references is the build's default -- what `add_slab` builds with when
+    no constant is stated.  THE FAILURE IT CATCHES: the build's default and
+    the list's first parting, the panel starting on one reference and the
+    command line building with another."""
+    from molbuilder.modify import (LATTICE_REFERENCES, _get_fcc_lattice,
+                                   load_fcc_lattice_full)
+    first = LATTICE_REFERENCES[0][1]
+    full = load_fcc_lattice_full()
+    assert _get_fcc_lattice() == {s: e[first] for s, e in full.items()}

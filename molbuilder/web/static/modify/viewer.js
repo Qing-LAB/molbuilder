@@ -609,9 +609,9 @@ export function init(viewer) {
         // exactly two atoms are picked.  Anchor order is the CLICK order, so
         // first -> second sets the tilt direction in orient_along_axis.
         // We pass the op-params only -- NOT the anchors.
-        const axis  = getCheckedRadio("orient-axis") || "z";
+        const axis  = getCheckedRadio("orient-axis");
         const angle = Number($("orient-angle").value);
-        const center = $("orient-center").value || "midpoint";
+        const center = $("orient-center").value;
         await postOp(
             "/api/modify/orient",
             { axis, angle, center },
@@ -623,9 +623,9 @@ export function init(viewer) {
     }
 
     async function applyRotate() {
-        const axis   = getCheckedRadio("rotate-axis") || "z";
+        const axis   = getCheckedRadio("rotate-axis");
         const angle  = Number($("rotate-angle").value);
-        const center = ($("rotate-center") || {}).value || "centroid";
+        const center = $("rotate-center").value;
         if (angle === 0) {
             setEditStatus("Angle = 0; nothing to rotate.", "error");
             return;

@@ -624,9 +624,10 @@
             <span id="slab-plane-radios" class="modify-axis-radios"></span>
           </div>
           {#- WHICH PUBLISHED VALUE `a` STARTS FROM.  Built from
-              /api/modify/meta's `lattice_table`, and picking one FILLS the box
-              below, so the number that will be used is on screen from the
-              first paint. -#}
+              /api/modify/meta's `lattice_references` (each a `lattice_table`
+              column, the first the default) plus Custom; picking one FILLS
+              the box below from `lattice_table`, so the number that will be
+              used is on screen from the first paint. -#}
           <div class="modify-op-row">
             <label>Lattice ref</label>
             <span id="slab-lattice-ref-radios" class="modify-axis-radios"></span>

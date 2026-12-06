@@ -131,6 +131,11 @@ def api_modify_meta():
         "fcc_elements":    list(SUPPORTED_FCC_ELEMENTS),
         "fcc_planes":      list(SUPPORTED_FCC_PLANES),
         "lattice_table":   lattice_table,
+        # THE TABLE'S REFERENCE COLUMNS, each with the word it is shown by,
+        # the first the default (`modify.LATTICE_REFERENCES`) -- the panel's
+        # choices, never its own copy.
+        "lattice_references": [[column, label]
+                               for _, column, label in LATTICE_REFERENCES],
         "lattice_error":   lattice_error,
         "stacking_period": dict(STACKING_PERIOD),
         # Which cell shapes each surface can be built with -- so the Slab

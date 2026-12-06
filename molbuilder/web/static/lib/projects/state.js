@@ -433,13 +433,15 @@ async function refresh(opts) {
  * Low-level primitive: write text (or a Blob) to a specific path.
  *
  * For a string ``text`` argument the path is sent to
- * /api/files/write as JSON; the backend validates (inside an
- * allowed root, depth >= 1, parent exists, etc.).
+ * /api/files/write as JSON with ``opts.expected_mtime``, the write's one
+ * conflict rule (an existing file written with none answers the one
+ * "already here" 409); the backend validates (inside an allowed root,
+ * depth >= 1, parent exists, etc.).
  *
  * For a Blob argument (viewer animation / image export
  * save-to-project) the call is routed to /api/files/upload as a
- * multipart POST with ``overwrite=true`` (the write-text path
- * supports clobber; uploads now do too).  Same envelope shape on
+ * multipart POST: ``opts.autoRename`` picks ``<stem>-2<ext>`` for a name
+ * already there, else ``overwrite=true``.  Same envelope shape on
  * return.
  *
  * Returns:
@@ -493,15 +495,7 @@ export async function writeFile(path, text, opts) {
       mtime:   w.mtime,
     };
   }
-  // Forward camelCase
-  // ``autoRename`` from the embed caller as snake_case
-  // ``auto_rename`` to the server.  ``opts.signal`` already
-  // works because apiWrite forwards it unchanged.
-  const writeOpts = opts ? {
-    ...opts,
-    auto_rename: !!(opts.auto_rename || opts.autoRename),
-  } : undefined;
-  const w = await apiWrite(path, text, writeOpts);
+  const w = await apiWrite(path, text, opts);
   if (!w.ok) {
     // Preserve `actual_mtime` on a 409 edit-conflict so tabs can
     // distinguish edit-conflict from other failures per design § 6.2.
