@@ -201,7 +201,7 @@ Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4,
   `test_task_setup_save_bar_js.py`; the fourth found at the release) — and
   the installer's repair audit.
 
-### 4b. Raman in steps — the user's request (2026-12-06), before R4's part 2
+### 4b. Raman in steps — the user's request (2026-12-06), after the roadmap (the user, 2026-12-06: "The original roadmap: R4 part 2 next")
 
 Designed in `engines/vibration.md` § 5.12; its item 4, the order of the points by the person's weights, shipped as
 2.100.0. Still to build, each with the person's yes on the design already given (2026-12-06):
@@ -260,9 +260,9 @@ Designed in `engines/vibration.md` § 5.12; its item 4, the order of the points 
 
 ## Waiting on the user
 
-- **Next**: Raman in steps (§ 4b) — its design written into `engines/vibration.md` and
-  brought to the user before any code (the user, 2026-12-06: "yes, go ahead");
-  then R4 (§ 4), in five releases by area, the user's order (2026-12-05): the
+- **Next**: R4 (§ 4) — the user, 2026-12-06: "The original roadmap: R4 part 2
+  next"; Raman in steps (§ 4b, its item 4 shipped as 2.100.0) waits after it —
+  in five releases by area, the user's order (2026-12-05): the
   describe pages (part 1 shipped as 2.99.3; part 2 next), the Results and
   Transport result pages, MolView, the vibration and spectrum viewers, the test
   harness.
