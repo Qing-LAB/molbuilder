@@ -11,9 +11,9 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ---
 
-## ▶ Where we are *(2026-12-05)*
+## ▶ Where we are *(2026-12-06)*
 
-**2.99.3.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.99.4.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -77,6 +77,7 @@ shipped — R3 is done; R4 is under way:
 | 2.99.1 | R4, the side rail | the panel beside the page on Task setup and the Transport tab fits the window — its room measured by a small script on those two pages | `fix54-review.md` |
 | 2.99.2 | R4, R3f's leftovers | the text save's dead options gone, the Slab panel's lattice references from the server, the command line's orient defaults from the operation, one plain folder message, long commands wrap in a rail; the Slab panel's empty box says so | `fix55-review.md` |
 | 2.99.3 | R4, the describe pages part 1 | the describe pages say the server's words — switches on / off, file sizes, a node's memory, the Cell and Slab choices, *Selected*, the notebook's packages; a Cell refusal goes once an Apply lands | `fix56-review.md` |
+| 2.99.4 | the user's request | the optical spectrum cutoff explained — `science/vibrational-optical-response.md` § 3.1a, two figures, the setting's help; a web page cited by its address | `2026-12-06-optical-cutoff-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -199,6 +200,34 @@ Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4,
   `test_task_setup_save_bar_js.py`; the fourth found at the release) — and
   the installer's repair audit.
 
+### 4b. Raman in steps — the user's request (2026-12-06), before R4's part 2
+
+- **Raman in steps, coarse to fine** *(the person, 2026-12-06: "qualitative -> coars quantitative -> accurate
+  quantitative steps to fully update the result"; "the cutoff as the only parameter (or maybe some others if make
+  sense and correct)")* — design first, in `engines/vibration.md`, the person's yes before code:
+  - a vibration's **later stage that takes over the relaxation and the force constants and modes** (the displacement
+    sweep takes over the relaxation alone, § 5.9) and runs only the optical points — the modes the person picks by
+    number (today *Raman for* is all or a frequency range), and the equilibrium — at its own optical settings: the
+    cutoff, and only what the optical points alone read (the optical k-mesh, the broadening, the push size); never the
+    basis, functional, mesh, SCF k-points, pseudopotentials, relaxation or force-constant displacement ("one stage, one
+    model", § 5.11 part 1);
+  - each stage's result in its own run, never merged; the modes table shows each mode's Raman strength from the finest
+    stage that computed it, its stage and cutoff named, the earlier value kept beside it; the infrared and Raman cells
+    shaded by strength (one hue each, light to dark), the verdict's words kept;
+  - beside the Raman column: the cutoff and the laser, a molecule's gap (its `.EIG`), and each mode's move at half the
+    cutoff, computed from the data file's spectra (`science/vibrational-optical-response.md` § 3.1a) — information,
+    never a refusal;
+  - the steps' cutoffs for a junction from its ladder (5, 10, 20 eV, § 3.1a), a molecule's against its gap; set after
+    the junction's check below. Offered with it: the cutoff's eV beside its Ry on the form.
+- **The junction's check of the ladder** (no new run): when the person's AuBDTAu vibration
+  (`spectrum/siesta-vib-updated`, 3 Ry, 16 ranks, 8.1 h a point) has finished its first modes, cut each finished
+  ±δQ spectrum at 5, 10 and 20 eV and compare each mode's Raman strength and the modes' order with 3 Ry — it sets the
+  steps' cutoffs; read-only, one CPU, the person's leave asked for the run's files.
+- **CO₂'s active stretch at 10 Ry against 3 Ry** (`2026-12-06-optical-cutoff-review.md` R-2): the chapter's small-cell
+  row "CO₂, ∂α/∂Q, 1250 cm⁻¹" is likely the inactive antisymmetric stretch; measure the symmetric stretch's Raman change
+  at 10 Ry against 3 Ry through a jobset run of the carried CO₂, the person's yes first, and state it in
+  `science/vibrational-optical-response.md` § 3.1a's table.
+
 ### 5. R5 — the documents and the proof
 
 - **One docs pass, no version**: `TRIAGE-round1.md` § I's chapter sentences —
@@ -220,7 +249,9 @@ Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4,
 
 ## Waiting on the user
 
-- **Next**: R4 (§ 4), in five releases by area, the user's order (2026-12-05): the
+- **Next**: Raman in steps (§ 4b) — its design written into `engines/vibration.md` and
+  brought to the user before any code (the user, 2026-12-06: "yes, go ahead");
+  then R4 (§ 4), in five releases by area, the user's order (2026-12-05): the
   describe pages (part 1 shipped as 2.99.3; part 2 next), the Results and
   Transport result pages, MolView, the vibration and spectrum viewers, the test
   harness.
