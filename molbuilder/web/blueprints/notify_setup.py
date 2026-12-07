@@ -17,7 +17,7 @@ configuration.  Putting them together would blur a boundary that took real
 work to make crisp.
 
 **Nor does it touch § 1's split.**  That rule is about what *travels*: policy
-and channel NAMES into ``task.json``, addresses and secrets into files that
+and channel NAMES into ``job-request.json``, addresses and secrets into files that
 never leave the machine.  Writing the **non-travelling half, on the machine it
 belongs to**, is putting a secret where the contract says it lives rather than
 carrying it anywhere.
@@ -214,13 +214,13 @@ def _state() -> Dict[str, Any]:
 
     A response is the state, or it is a trap for the next painter.
     """
+    from ...placement import notify_channels_finding
     path = default_notify_path()
-    try:
-        file_mode = oct(path.stat().st_mode & 0o777)
-    except OSError:
-        file_mode = ""
+    # THE FILE'S MODE, judged by the doctor's row for it (`placement`,
+    # `configuration.md` § 2.1b): its sentence, or none.
     return {"path": str(path), "channels": _rows(),
-            "problem": _file_note(), "mode": file_mode}
+            "problem": _file_note(),
+            "mode_finding": notify_channels_finding() or ""}
 
 
 def _file_note() -> str:
@@ -278,7 +278,7 @@ def channels():
 @bp.route("/api/notify/report-fields", methods=["GET"])
 def report_fields():
     """The fields a report of THIS calculation can carry, in order, with the
-    words the card offers each by -- `task-setup.md` § 9b, `stages.md` § 6.9.
+    words the card offers each by -- `task-setup.md` § 9b, `job-request.md` § 3.5.
 
     Answered from the one declaration (`report_fields`), which a
     description is checked against at save and the monitor reads beside the
@@ -318,7 +318,7 @@ def save_channel(name: str):
     if not is_channel_name(name):
         return err(
             f"a channel name is {CHANNEL_NAME_RULE} — "
-            "it gets written into a description and read "
+            "it gets written into a job request and read "
             "back out",
             400)
     body = request.get_json(silent=True) or {}
@@ -624,7 +624,7 @@ def issue_key(user: str):
     with no purpose.  Issuing and displaying are different acts, and only
     the second one can never happen (`this-machine.md` § 2).
     """
-    from ...auth_setup import NotifyKeyError, issue_notify_key
+    from ...auth_setup import NotifyKeyError, issue_notify_key, notify_recipe
     body = request.get_json(silent=True) or {}
     replace = bool(body.get("replace"))
     try:
@@ -634,7 +634,11 @@ def issue_key(user: str):
     except OSError as exc:
         return err(str(exc), 500)
     host = request.host_url.rstrip("/")
+    url = f"{host}{listener_path(seg)}"
     return jsonify({"ok": True, "user": user, "key": key, "route": seg,
-                    "url": f"{host}{listener_path(seg)}",
+                    "url": url,
+                    # THE CHANNELS FILE'S TEXT, composed once
+                    # (`auth_setup.notify_recipe`), as `notify-token` prints.
+                    "recipe": notify_recipe(url, key),
                     "joined": bool(previous),
                     "live": bool(current_app.config.get("MB_NOTIFY_ROUTE"))})

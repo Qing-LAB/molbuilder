@@ -193,6 +193,11 @@ def test_list_shows_a_fork_as_two_states_from_one_parent(client, started, calc):
     parents = [s["parent"] for s in body["states"] if s["note"].startswith("attempt")]
     assert parents == [stage1["id"], stage1["id"]], (
         "the panel cannot draw alternatives unless both name the same parent")
+    # ...AND SAYS THE PARENT IN THE PARENT ROW'S OWN SHORT WORDS (web-api.md,
+    # *A state crosses as*): the panel never cuts an id itself.
+    shorts = [s.get("parent_short") for s in body["states"]
+              if s["note"].startswith("attempt")]
+    assert shorts == [stage1["short"], stage1["short"]], shorts
 
 
 def test_list_carries_tags_and_where_you_stand(client, started, calc):

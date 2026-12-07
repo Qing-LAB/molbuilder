@@ -27,7 +27,7 @@ import {
 } from "./dialogs.js";
 import {
   projects, getProjectsRoot, SS_DIR, atProjectsRoot, readSelectionSlot, tell,
-  folderKey,
+  folderKey, nameWords,
 } from "./state.js";
 import { openDir } from "./list.js";
 
@@ -163,7 +163,7 @@ async function _doNewProject() {
     hint:         "Creates projects/<name>/ with its topic folders: "
                   + "the structures, the pseudopotentials, one for each "
                   + "kind of calculation, and user.",
-    placeholder:  "letters / digits / _ / -",
+    placeholder:  nameWords(),
     confirmLabel: "Create",
   });
   if (!name) return;
@@ -187,7 +187,7 @@ async function _doNewFolder() {
     title:        "New folder",
     label:        "Folder name",
     hint:         `Created inside ${ctx}.`,
-    placeholder:  "letters / digits / _ / -",
+    placeholder:  nameWords(),
     confirmLabel: "Create",
   });
   if (!name) return;

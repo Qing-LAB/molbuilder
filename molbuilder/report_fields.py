@@ -1,5 +1,5 @@
-"""What a run report may carry -- the ONE declaration (`engines/stages.md`
-§ 6.9, `execution/run-reports.md` § 4.1a).
+"""What a run report may carry -- the ONE declaration (`execution/job-request.md`
+§ 3.5, `execution/run-reports.md` § 4.1a).
 
 Each field in the report's own wire name, with the words the Task-setup card
 offers it by, the chat card's label and unit, and WHICH RUNS CAN STATE IT: a
@@ -34,7 +34,7 @@ _EV, _EV_PER_ANG, _S, _PERCENT = (" " + UNIT_ON_A_PAGE[u] for u in (
 @dataclass(frozen=True)
 class ReportField:
     """One field a report may carry."""
-    #: The report's own name for it -- on the wire, in `task.json`'s
+    #: The report's own name for it -- on the wire, in `job-request.json`'s
     #: ``notify.report``, in the listener's record: one word everywhere.
     name: str
     #: What the Task-setup card offers it as.

@@ -37,7 +37,8 @@ from pathlib import Path
 from typing import Callable, List, Mapping, NamedTuple, Optional, Tuple
 
 from . import kind_table
-from .runfiles import NAME_CHARS, NAME_TOKEN, PSEUDO_FILE, TASK_FILE, fixed_name
+from .runfiles import (NAME_CHARS, NAME_TOKEN, NAME_WORDS, PSEUDO_FILE,
+                       TASK_FILE, fixed_name)
 
 _log = logging.getLogger(__name__)
 
@@ -471,7 +472,7 @@ _TOPIC_READMES: Mapping[str, Callable[[str], str]] = {
         "experiments that don't fit the other canonical topics, or\n"
         "any non-canonical directory structure you need.  The sidebar's\n"
         "*New folder* button makes folders here at any depth, each named\n"
-        "with letters, digits, `-` and `_`, as every folder in the tree.\n"
+        f"with {NAME_WORDS}, as every folder in the tree.\n"
     ),
 }
 

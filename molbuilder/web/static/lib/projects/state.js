@@ -328,9 +328,11 @@ export function whenProjectsRoot()    { return _rootAnswer; }
 export function getProjectsRoot()     { return projectsRoot; }
 
 /* THE SERVER'S PAIRING RULE, as the page header states it: the suffixes of
- * a structure file molbuilder reads (`molstruct.GEOMETRY_SUFFIXES`) and the
- * one it writes, which a sidecar pairs with (`runfiles.PAIRED_SUFFIX`) --
- * the app's template context puts them there for every page
+ * a structure file molbuilder reads (`molstruct.GEOMETRY_SUFFIXES`), the
+ * one it writes, which a sidecar pairs with (`runfiles.PAIRED_SUFFIX`), the
+ * sidecar's own (`runfiles.SIDECAR_SUFFIX`) -- and the name rule in words
+ * (`runfiles.NAME_WORDS`): the app's template context puts them there for
+ * every page
  * (`app._inject_tabs`), so a page has them from its first moment.  Read at
  * the first question, kept. */
 let pairingRule = null;
@@ -342,6 +344,8 @@ function _pairing() {
       read: (said.structureSuffixes || "").toLowerCase().split(" ")
         .filter(Boolean),
       paired: (said.pairedSuffix || "").toLowerCase(),
+      sidecar: (said.sidecarSuffix || "").toLowerCase(),
+      nameWords: said.nameWords || "",
     };
   }
   return pairingRule;
@@ -363,6 +367,15 @@ export function isPairedFile(path) {
 
 /** The suffix a structure is written under, ``.xyz``. */
 export function pairedSuffix() { return _pairing().paired; }
+
+/** The suffixes of the structures molbuilder reads, ``[".xyz", ".pdb"]``. */
+export function structureSuffixes() { return _pairing().read.slice(); }
+
+/** The suffix of a structure's sidecar, ``.molstruct.json``. */
+export function sidecarSuffix() { return _pairing().sidecar; }
+
+/** The name rule in words, as every hint says it (`runfiles.NAME_WORDS`). */
+export function nameWords() { return _pairing().nameWords; }
 
 export function setRefreshHandler(handler) { refreshHandler = handler; }
 
@@ -794,5 +807,5 @@ export const projects = {
   // with, by the server's pairing rule -- and that one's suffix.
   isStructureFile,
   isPairedFile,
-  pairedSuffix,
+  pairedSuffix, structureSuffixes, sidecarSuffix, nameWords,
 };

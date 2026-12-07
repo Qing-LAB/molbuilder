@@ -37,7 +37,8 @@
 import { mount as mvMount, formula as mvFormula }
     from "/static/lib/molview/index.js";
 import { molviewDoors } from "/static/lib/projects/molview-doors.js";
-import { isStructureFile } from "/static/lib/projects/state.js";
+import { isStructureFile, structureSuffixes }
+    from "/static/lib/projects/state.js";
 import { basename, dirname, join } from "/static/lib/path-utils.js";
 
 /** THE PICK READOUT'S WORDS, the one wording of every page that loads a
@@ -142,8 +143,9 @@ export function attachStructureCard(opts) {
                 // be loadable.
                 : candidate
                     ? pickWords(candidate, false) + " "
-                      + "(not loadable — .xyz / .pdb only)"
-                    : "Pick a .xyz / .pdb in the Projects sidebar.";
+                      + `(not loadable — ${structureSuffixes().join(" / ")} only)`
+                    : `Pick a ${structureSuffixes().join(" / ")} in the `
+                      + "Projects sidebar.";
     }
 
     /* A STRUCTURE IS ON SCREEN, loaded or put back: the one way the card
@@ -206,7 +208,8 @@ export function attachStructureCard(opts) {
         if (f && !dirname(f) && sel && sel.dir) f = join(sel.dir, f);
         if (!isStructureFile(f)) {
             if (f) say(`${basename(f)} is not a structure file `
-                       + "(this tab loads .xyz and .pdb files).", "warn");
+                       + `(this tab loads ${structureSuffixes().join(" and ")} `
+                       + "files).", "warn");
             return null;
         }
         if (f === shown && !again) return null;

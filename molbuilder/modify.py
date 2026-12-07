@@ -486,7 +486,10 @@ def rotate_around_axis(
 
 #: WHICH WAY A SLAB GROWS from its start, and which way its registry cycle
 #: is walked along that direction -- `add_slab`'s words, the Slab panel's
-#: choices (`/api/modify/meta`).
+#: choices (`/api/modify/meta`), the first of each its default.  Listed in
+#: step: the forward walk `ABC` with a slab growing up (`+z`), the backward
+#: `ACB` with one growing down -- as the command line's electrodes pair them
+#: (`cli._WALK_ALONG_GROWTH`, `science/junction-cell.md` § 3.2).
 SLAB_GROWS = ("+z", "-z")
 SLAB_SEQUENCES = ("ABC", "ACB")
 

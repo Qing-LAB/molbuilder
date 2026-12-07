@@ -1181,6 +1181,9 @@ def api_task_setup_handover():
         "written":       [p.name for p in written],
         "handover_here": handover_here,
         "notices":       struct_notices,
+        # THE DESCRIPTION'S FILE NAME, said here so the page spells none:
+        # the road after the send names it (`task-handover.js`).
+        "task_name":     TASK_FILENAME,
     })
 
 

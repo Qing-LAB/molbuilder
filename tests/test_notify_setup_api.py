@@ -165,6 +165,25 @@ def test_the_file_is_written_0600_in_a_0700_directory(client):
     assert json.loads(path.read_text())["channels"]["lab"]["key"] == SECRET
 
 
+def test_a_loose_file_is_said_in_the_doctors_sentence_a_tight_one_not(
+        client):
+    """`web/this-machine.md` § 3, `configuration.md` § 2.1b: the channels
+    file's mode is judged by the doctor's row for it -- looser than 0600,
+    its one sentence with the chmod to fix it; tighter, no finding.  THE
+    FAILURE IT CATCHES: the channels state without the doctor's sentence --
+    the page then left judging a raw mode itself (its page test:
+    `test_this_machine_e2e.py`)."""
+    import os
+    c, path = client
+    c.put(CH + "/lab", json={"url": "https://a/api/seg"})
+    os.chmod(path, 0o644)
+    said = c.get(CH).get_json().get("mode_finding")
+    assert said and "chmod 0600" in said and str(path) in said, said
+    os.chmod(path, 0o400)
+    assert c.get(CH).get_json().get("mode_finding") == "", (
+        "a file tighter than 0600 is no finding")
+
+
 def test_it_writes_where_the_MONITOR_reads(client):
     """The one property that makes this worth having. The card once said
     `~/.molbuilder/notify` while the monitor read `config_dir()/notify`, and
@@ -286,7 +305,7 @@ def test_a_failed_test_says_what_failed_never_the_address(client):
 
 @pytest.mark.parametrize("name", ["has space", "a/b", "", "x" * 65, "a.b"])
 def test_a_name_that_could_not_travel_is_refused(client, name):
-    """A name is written into a description and read back out of one, and it
+    """A name is written into a job request and read back out of one, and it
     is rendered into the monitor's command line. Anything outside the rule
     would mean one thing in the file and another in the shell."""
     c, path = client
@@ -687,7 +706,7 @@ def test_every_answer_carries_the_WHOLE_state(client, verb, path, body,
     c.put(CH + "/lab", json={"url": "https://a/api/seg"})
     c.put(CH + "/other", json={"url": WEBHOOK})
     got = getattr(c, verb)(path, json=body).get_json()
-    for field in ("path", "channels", "problem", "mode"):
+    for field in ("path", "channels", "problem", "mode_finding"):
         assert field in got, f"{verb} {path} omitted {field!r}"
 
 
@@ -730,6 +749,25 @@ def test_issuing_a_key_returns_it_once_and_never_again(client, tmp_path):
     assert key not in later.get_data(as_text=True)
     assert later.get_json()["users"] == ["alice"]
     assert later.get_json()["route"] == got["route"]
+
+
+def test_the_issued_recipe_is_the_file_the_monitor_reads(client):
+    """`this-machine.md` § 2, `run-reports.md` § 4.3: the key issued comes
+    with the channels file's text to save on the machine that runs the jobs
+    -- one recipe, composed where `notify-token` composes its own
+    (`auth_setup.notify_recipe`) -- and saved as given, the monitor reads
+    the listener's address and key from it.  THE FAILURE IT CATCHES: a key
+    answer whose recipe the monitor cannot read."""
+    from molbuilder.monitor import read_channels_file
+    c, path = client
+    got = c.post("/api/notify/listener/keys/alice").get_json()
+    recipe = got.get("recipe")
+    assert recipe, got
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(recipe)
+    channels = read_channels_file().get("channels") or {}
+    assert list(channels.values()) == [{"url": got["url"],
+                                        "key": got["key"]}], channels
 
 
 def test_a_second_key_joins_the_route_already_in_the_file(client):
@@ -853,14 +891,14 @@ def test_configured_but_not_live_is_a_state_the_page_can_report(client):
 
 def test_the_card_is_offered_exactly_what_a_save_of_that_calculation_accepts(
         client, tmp_path, monkeypatch):
-    """`stages.md` § 6.9: a report field is offered for a calculation only
-    when its runs can state it, and a description naming one they cannot is
+    """`job-request.md` § 3.5: a report field is offered for a calculation only
+    when its runs can state it, and a job request naming one they cannot is
     refused at save.  The Task-setup card's offer (this route) and the save
-    (the description's codec) are two doors onto the one declaration, so
+    (the job request's codec) are two doors onto the one declaration, so
     they are asked the same question here -- every field, every calculation
     either engine renders -- and must answer it the same way.  API-level:
     the codec's refusal is the rule under test, and it is reached through
-    `Task.from_dict` exactly as a save reaches it.
+    `job_request.from_dict` exactly as a save reaches it.
 
     Not vacuous: seconds per iteration is not offered for a PySCF run (the
     timing instrument is the SIESTA wrapper's), nor a step for a transport

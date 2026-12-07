@@ -295,13 +295,13 @@ def _monitor_block(names, notify_on_scf: bool,
            if notify_every_hours > 0 else "")
         # ABSENT is "nothing set up, nothing sent", `*` is every channel this
         # machine has and `""` is none -- so the flag is emitted whenever the
-        # description has a `notify` block, including when what it names is
+        # job request has a `notify` block, including when what it names is
         # nothing at all (`run-reports.md` § 3.0).
         + ("" if notify_channels is None
            else f'--notify-channels "{",".join(notify_channels)}" ')
         # ABSENT is "every field the monitor can determine" and "" is "the
-        # summary line alone" (`stages.md` 6.9).  BAKED HERE, so a running
-        # job's report format cannot change because `task.json` was edited
+        # summary line alone" (`job-request.md` § 3.5).  BAKED HERE, so a
+        # running job's report format cannot change because `job-request.json` was edited
         # while it sat in the queue.
         + ("" if notify_report is None
            else f'--notify-report "{",".join(notify_report)}" ')
@@ -2297,16 +2297,16 @@ def render_run_wrapper(script_path: Path, *,
     from .config_dir import ALL_CHANNELS
     if notify_channels is not None and tuple(notify_channels) != (ALL_CHANNELS,):
         # VALIDATED HERE because this is where a name becomes SHELL.  Every
-        # name that arrives through `task.json` was checked at parse, but
+        # name that arrives through `job-request.json` was checked at parse, but
         # `Resources` can be built directly, and a value that reaches a
         # generated script unchecked is a quoting bug waiting for the one
-        # caller that does not go through the description.
+        # caller that does not go through the job request.
         bad = [n for n in notify_channels if not is_channel_name(n)]
         if bad:
             raise WrapperError(
                 f"notify channel name(s) {', '.join(map(repr, bad))}: only "
                 f"{CHANNEL_NAME_RULE}.  A name is written into a "
-                f"description and rendered into the monitor's command line, "
+                f"job request and rendered into the monitor's command line, "
                 f"and anything else would mean one thing in the file and "
                 f"another in the shell.")
     notify_report = r.notify_report
@@ -2314,7 +2314,7 @@ def render_run_wrapper(script_path: Path, *,
         # SAME REASON as the channel names above: this becomes SHELL.
         # And the vocabulary is closed, so a name outside it is a typo
         # the person can still fix rather than a field that silently
-        # never arrives -- the one declaration's sentence (`stages.md` 6.9).
+        # never arrives -- the one declaration's sentence (`job-request.md` § 3.5).
         from .report_fields import refusal
         why = [w for w in (refusal(n) for n in notify_report) if w]
         if why:

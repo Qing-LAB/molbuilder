@@ -354,7 +354,9 @@ sequence can outrun what is on disk** — its position and highest-point live in
 memory. `load` already answers this honestly: it returns `null` when the point
 asked for is not there, which the caller must report as nothing having
 moved, never as a move: `retractState` says *Nothing changed — that earlier
-state could not be brought back. A tab keeps its last 30 saves.* "Retracted to
+state could not be brought back. A tab keeps its last 30 saves.* — the
+number is the store's own window (`workspace_storage._STATE_WINDOW`), which the
+page's render hands the status line. "Retracted to
 state #45" when nothing moved is worse than silence.
 
 **An id belongs to a browser tab and a tag, worked out from them.** The id the

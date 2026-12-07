@@ -132,6 +132,7 @@ def _state_json(state) -> Dict[str, Any]:
         "short":       state.short,
         "note":        state.note,
         "parent":      state.parent,
+        "parent_short": state.parent_short,
         "at":          state.at,
         "archive":     state.archive,
         "calculation": state.calculation,

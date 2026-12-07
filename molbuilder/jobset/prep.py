@@ -1600,7 +1600,7 @@ def _with_notify(flags, declared) -> "Resources":
     Not an allocation and not a scheduler flag -- it rides ``Resources``
     because that is the road from a job to its wrapper, the one
     ``wall_slack`` already rides (`jobset/model.Resources`).  There is
-    no ``--notify-*`` flag today, so in practice the description is the only
+    no ``--notify-*`` flag today, so in practice the job request is the only
     voice.
 
     **FIELD BY FIELD ANYWAY**, for the reason the function above it states:
@@ -1640,7 +1640,7 @@ def _with_notify(flags, declared) -> "Resources":
                                     if declared.channels is not None
                                     else (ALL_CHANNELS,))
     # SAME RULE, SAME REASON: `()` here means "the summary line and no field
-    # grid", which is a real answer and not an absent one (`stages.md` § 6.9).
+    # grid", which is a real answer and not an absent one (`job-request.md` § 3.5).
     if declared.report is not None and out.notify_report is None:
         patch["notify_report"] = declared.report
     return _dc.replace(out, **patch) if patch else out

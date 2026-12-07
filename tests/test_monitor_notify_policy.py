@@ -11,7 +11,7 @@ seconds for the length of the run**.
 Sampling stays dense: `util.csv` is the diagnostic record and its whole
 point is showing whether the CPU/GPU/memory allocation is being used.
 Notifying becomes policy (`archive/2026-09-01-bench-and-junction-plan.md` § 2.9), and the
-policy is the calculation's own — carried from `task.json`'s `notify` block.
+policy is the calculation's own — carried from `job-request.json`'s `notify` block.
 
 **The destination is not policy and does not live here.**  It is the user's
 own file on the machine that runs the job, because `task.json` travels and a
@@ -91,7 +91,7 @@ def test_a_configured_channel_is_read(tmp_path, monkeypatch):
 
 
 def test_the_report_selection_decides_which_fields_a_card_shows():
-    """`notify.report` is a CEILING, never a floor (`stages.md` § 6.9).
+    """`notify.report` is a CEILING, never a floor (`job-request.md` § 3.5).
 
     Three states, and they are three answers:
       * absent -> every field the monitor could determine

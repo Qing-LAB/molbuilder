@@ -580,12 +580,17 @@ def create_app(*, config=None) -> Flask:
         # page's scripts (`molbuilder.typed`): a page never spells it.
         from .. import __version__
         from ..identity import PROG
-        from ..runfiles import PAIRED_SUFFIX
+        # ...and the pairing rule's suffixes and the name rule in words,
+        # every page's sentence about either composed from them
+        # (`web/projects.md` § 4.1, § 5).
+        from ..runfiles import NAME_WORDS, PAIRED_SUFFIX, SIDECAR_SUFFIX
         from ..sidecars.molstruct import GEOMETRY_SUFFIXES
         return {"tabs": TABS, "molbuilder_version": __version__,
                 "molbuilder_typed": PROG,
                 "structure_suffixes": GEOMETRY_SUFFIXES,
-                "paired_suffix": PAIRED_SUFFIX}
+                "paired_suffix": PAIRED_SUFFIX,
+                "sidecar_suffix": SIDECAR_SUFFIX,
+                "name_words": NAME_WORDS}
 
     @app.route("/")
     def index():
@@ -607,7 +612,11 @@ def create_app(*, config=None) -> Flask:
         # ...and the Cell panel's axis kinds the structure's own
         # (`structure.AXIS_KINDS`).
         from ..structure import AXIS_KINDS
+        # ...and how many saves a tab keeps, the store's own window
+        # (`workspace.md` § 9.1).
+        from .blueprints.workspace_storage import _STATE_WINDOW
         return render_template("modify.html", default_form=DEFAULT_FORM,
+                               state_window=_STATE_WINDOW,
                                kind_forms=KIND_FORMS, forms=FORMS,
                                backends=BACKENDS,
                                minimizers=[BACKENDS[name] for name

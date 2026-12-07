@@ -158,7 +158,7 @@
           infrared / Raman spectrum where the run computed strengths
         </li>
         <li>
-          <code>*.xyz</code> <code>*.pdb</code>
+          {% for s in structure_suffixes %}<code>*{{ s }}</code> {% endfor %}
           &mdash; structure preview (3D viewer + atom info)
         </li>
         <li>

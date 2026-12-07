@@ -38,7 +38,8 @@ from .config_dir import (JUPYTER_PIDFILES, PRIVATE_FILE_MODE,
                          state_dir)
 
 __all__ = ["Place", "places", "findings", "misplaced",
-           "machine_config_finding", "machine_config_warnings"]
+           "machine_config_finding", "machine_config_warnings",
+           "notify_channels_finding"]
 
 
 @dataclass(frozen=True)
@@ -315,6 +316,16 @@ def _mode_findings(place: Place) -> List[str]:
             f"what it should be -- {place.why}.\n"
             f"  Fix it with: chmod {place.mode:04o} {target}")
     return out
+
+
+def notify_channels_finding() -> Optional[str]:
+    """The notify channels file's mode finding, or ``None`` -- its row's
+    sentence, for the This machine tab's line about the file: the one
+    sentence and rule the doctor prints (`configuration.md` § 2.1b), a file
+    tighter than its row no finding."""
+    from .monitor import default_notify_path
+    row = next(p for p in places() if p.resolve is default_notify_path)
+    return next(iter(_mode_findings(row)), None)
 
 
 def machine_config_finding() -> Optional[str]:

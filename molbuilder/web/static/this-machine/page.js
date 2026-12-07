@@ -132,7 +132,9 @@
         } else {
             var skipped = d.channels.filter(function (c) { return c.skipped; });
             var none = skipped.length === d.channels.length;
-            var loose = d.mode && d.mode !== "0o600";
+            // THE FILE'S MODE, the doctor's sentence for it, or none
+            // (`configuration.md` § 2.1b).
+            var loose = d.mode_finding || "";
             say("tm-file", (d.channels.length === 1 ? "One channel"
                 : d.channels.length + " channels") + " in " + d.path
                 + (none ? "  — the monitor skips "
@@ -141,8 +143,7 @@
                    : skipped.length ? "  — the monitor skips "
                      + (skipped.length === 1 ? "one, marked below"
                         : skipped.length + " of them, marked below") : "")
-                + (loose ? "  — warning: that file is " + d.mode
-                           + ", not 0600" : ""),
+                + (loose ? "  — " + loose : ""),
                 none ? "error" : (skipped.length || loose) ? "warn" : "ok");
         }
     }
@@ -334,9 +335,9 @@
         body.textContent =
             "# On the machine that runs the jobs, as the channel of your\n"
             + "# choice inside \"$cfg/" + rel + "\":\n"
-            + JSON.stringify(
-                { channels: { molbuilder: { url: d.url, key: d.key } } },
-                null, 2);
+            // THE SERVER'S RECIPE, composed once (`auth_setup.notify_recipe`),
+            // as `notify-token` prints it.
+            + d.recipe;
         box.hidden = false;
     }
 

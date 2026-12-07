@@ -88,6 +88,22 @@ class NotifyKeyError(ValueError):
     """A key could not be issued, with a reason a person can act on."""
 
 
+#: THE CHANNEL A LISTENER IS SAVED UNDER when nobody names one -- the This
+#: machine tab's recipe and `notify-token`'s default (`run-reports.md` § 4.3).
+LISTENER_CHANNEL = "molbuilder"
+
+
+def notify_recipe(url: str, key: str, *, channel: str = LISTENER_CHANNEL
+                  ) -> str:
+    """THE CHANNELS FILE'S TEXT for one listener -- the recipe the This
+    machine tab shows and `notify-token` prints, composed once in the shape
+    the monitor reads (`monitor.read_channels_file`, `run-reports.md` § 3):
+    ``{"channels": {<channel>: {"url": …, "key": …}}}``."""
+    import json
+    return json.dumps({"channels": {channel: {"url": url, "key": key}}},
+                      indent=2)
+
+
 def issue_notify_key(user: str, *,
                      route: Optional[str] = None,
                      replace: bool = False):

@@ -35,8 +35,10 @@ import { pageBusy } from "../lib/page-busy.js";
 import { ask } from "../lib/server.js";
 import { basename, join } from "../lib/path-utils.js";
 
-/* The description's and the hand-over's names are the folder answer's
- * (`task_name`, `handover_name`): the page spells neither.  The hand-over a
+/* The description's, the job request's and the hand-over's names are the
+ * folder answer's (`task_name`, `request_name`, `handover_name`): this
+ * script spells none -- the hand-over's read from the answer where it is
+ * said, the other two kept in `_fs.names` for the sentences said later.  The hand-over a
  * parameter tab leaves (`stages.md` § 6.5a) is read ONLY when there is no
  * description -- a folder holding both is a save that did not finish, and
  * the description wins because it is the one that passed the preflight. */
@@ -643,6 +645,7 @@ function freshFolderState() {
         continueChoice: {},       // stage -> the person's choice: "", a run, "--cold"
         answers:      {},         // "task" / "bench:<stage>" -> the last prep answer shown
         setTo:        null,       // the machine its first prep set, or null (M-3)
+        names:        {},         // the records' file names, the folder answer's
         prepared:      { bench: {} },  // stage -> prep's own sentence, a benchmark's
         ladder:       { stages: [], offer: [] },  // the ready door's answer per stage
         steps:        [],         // each group's next step, `jobset status`'s
@@ -1715,7 +1718,9 @@ async function readFolder(projects, dir, opts) {
     const templateName = (said.template && said.template.name) || null;
     const names = new Set(said.files || []);
 
-    // THE DESCRIPTION'S FILE NAME is the folder answer's (`task_name`).
+    // THE DESCRIPTION'S FILE NAME is the folder answer's (`task_name`) --
+    // kept, with the others, for every sentence that says one.
+    _fs.names = {task: said.task_name, request: said.request_name};
     nameFile("ts-f-task", said.task_name);
     const here = (rec) => readerRefused(rec)
         ? "already here — its reader refuses it, so Save is held"
@@ -1850,7 +1855,7 @@ async function readFolder(projects, dir, opts) {
         // EVERY DOOR THAT WRITES ONE: the Transport tab writes a `task.json`
         // through its own door (`engines/transport.md` 3.4).
         setState("empty", "No description here yet",
-                 "This folder carries no task.json and no hand-over.  Send "
+                 `This folder carries no ${said.task_name} and no hand-over.  Send `
                  + "parameters here from Structure optimization or Spectrum "
                  + "calculation, or press Describe on Transport calculation "
                  + "(which writes straight into the folder selected there), "
@@ -1868,7 +1873,7 @@ async function readFolder(projects, dir, opts) {
      * answer's `{error}`, said in the reader's own words; the page edits
      * nothing it cannot read (`task.read_task`). */
     if (readerRefused(task)) {
-        await refuseFolder("task.json is here and its reader refuses it",
+        await refuseFolder(`${said.task_name} is here and its reader refuses it`,
                            task.error);
         return;
     }
@@ -1877,7 +1882,7 @@ async function readFolder(projects, dir, opts) {
     // the page assembles no record (`handover-procedure.md` § 5).
     const request = said.request || JSON.parse(said.proposed.request);
     if (readerRefused(request)) {
-        await refuseFolder("job-request.json is here and its reader "
+        await refuseFolder(`${said.request_name} is here and its reader `
                            + "refuses it", request.error);
         return;
     }
@@ -2246,7 +2251,7 @@ const PRESETS = keyedList("list of tier presets",
 // invented the list would be a second copy of it.
 //: ...``null`` until the server has answered -- NOT KNOWN, which is not
 //: the same as "none": a card that took an unanswered question for an
-//: empty list would rewrite a description's `notify.report` to `[]`.
+//: empty list would rewrite a job request's `notify.report` to `[]`.
 const REPORT_FIELDS = keyedList(
     "list of the fields a report can carry",
     (engine, kind) => _byKind("/api/notify/report-fields")(
@@ -2634,7 +2639,7 @@ function helpText(name) {
     // ...and the catalogue's name, here only, beside what it writes: what a
     // reader of task.json meets (`task-setup.md` § 5).
     if (m.engine_key) bits.push("Writes: " + m.engine_key
-                                + " \u00b7 in task.json: " + name);
+                                + " \u00b7 in " + _fs.names.task + ": " + name);
     return bits.filter(Boolean).join("\n\n");
 }
 
@@ -2729,7 +2734,7 @@ function removeColumn(name) {
                  (!held.length
                     ? "No stage overrides it, so nothing is lost. "
                     : "Every stage's value for it is dropped (" + held.join(", ")
-                      + ") — this page edits task.json, not the template, so "
+                      + ") — this page edits " + _fs.names.task + ", not the template, so "
                       + "set it there if you want one kept. ")
                  + "Click × again to remove it.");
         renderStages(_task);
@@ -4165,7 +4170,7 @@ function setMachine(name) {
 
 
 /* NO CODEC HERE: what is typed is written as typed, and the save door
- * canonicalises it (`task.py`, `scheduler.quantities.canonical_time` /
+ * canonicalises it (`job_request.py`, `scheduler.quantities.canonical_time` /
  * `canonical_mem`) or refuses it by name -- the page marks nothing invalid
  * on a verdict of its own (`task-setup.md` § 6.1).  A JS mirror of the
  * Python parsers, held equal by a parity test, stood here until 2026-10-18. */
@@ -4318,7 +4323,7 @@ function askValues() {
     const out = {};
     if (_fs.queue) out.domain = _fs.queue;
     // AS TYPED: the save door writes the record's one spelling
-    // (`task.py`, `canonical_time` / `canonical_mem`) or refuses by name.
+    // (`job_request.py`, `canonical_time` / `canonical_mem`) or refuses by name.
     if (t.trim()) out.time = t.trim();
     if (m.trim()) out.mem = m.trim();
     // Ticked is the rule and writes nothing; unticked is the one value that
@@ -4516,11 +4521,11 @@ function notifyValues() {
     const per = $("ts-notify-periodic");
     const hrs = $("ts-notify-hours");
     const scfOn = !!(scf && scf.checked);
-    // `null` is NEVER, as the description writes it (`stages.md` § 6.9).
+    // `null` is NEVER, as the job request writes it (`job-request.md` § 3.5).
     let hours = null;
     if (per && per.checked) {
         const n = parseFloat((hrs || {}).value);
-        // A number, in HOURS, on both sides -- `task.py` refuses "6h" and a
+        // A number, in HOURS, on both sides -- `job_request.py` refuses "6h" and a
         // string.
         if (isFinite(n) && n > 0) hours = n;
     }
@@ -4541,9 +4546,9 @@ function notifyValues() {
     };
 }
 
-/** A notify list as the description states it -- `["*"]` every (`null`
+/** A notify list as the job request states it -- `["*"]` every (`null`
  *  here, the pickers' word), else the names: the one reading of both
- *  lists (`task.py`'s `_every_or_these`). */
+ *  lists (`job_request.py`'s `_every_or_these`). */
 function _everyOrThese(list) {
     if (!Array.isArray(list)) return null;
     return (list.length === 1 && list[0] === "*") ? null : list;
@@ -4593,7 +4598,8 @@ function readNotifyFromRequest(request, task) {
     if (repAll) repAll.checked = rep === null;
     paintNotifyNote();
     // THIS CALCULATION'S FIELDS, asked before they are painted: the ticks
-    // offered are the ones its engine and kind can state (§ 6.9) -- and
+    // offered are the ones its engine and kind can state (`job-request.md`
+    // § 3.5) -- and
     // with no description open, or one mid-edit stating neither, there are
     // none to ask for.
     REPORT_FIELDS.load(..._openKey(task)).then(() => {
@@ -4865,9 +4871,9 @@ function refreshSave() {
         why.textContent = blocked
             || (changed || confirmed ? ""
                 : _mode === "handover"
-                ? "Not a description yet \u2014 Save writes task.json and "
-                  + "job-request.json from what was handed over."
-                : "Nothing unsaved \u2014 task.json and job-request.json in "
+                ? `Not a description yet \u2014 Save writes ${_fs.names.task} and `
+                  + `${_fs.names.request} from what was handed over.`
+                : `Nothing unsaved \u2014 ${_fs.names.task} and ${_fs.names.request} in `
                   + "this folder are what this page shows.");
     }
     paintHeads();
@@ -4975,8 +4981,8 @@ function saidSave(text, state) {
  */
 async function save() {
     if (!_cm || !_dir) return;
-    return pageBusy.run("Saving task.json and job-request.json\u2026", [],
-                        _save);
+    return pageBusy.run(`Saving ${_fs.names.task} and ${_fs.names.request}\u2026`,
+                        [], _save);
 }
 
 async function _save() {
@@ -5039,7 +5045,7 @@ async function _save() {
         if (!gone || gone.ok === false) {
             // The description is written and correct; a surviving hand-over is
             // untidy, not wrong, and § 6.5a says the description wins.
-            console.warn("[task-setup] task.json written, but the hand-over "
+            console.warn(`[task-setup] ${_fs.names.task} written, but the hand-over `
                          + "could not be removed:", gone && gone.error);
         }
     }
@@ -5243,7 +5249,7 @@ function boot() {
  * The three states of `notify.channels` are three states of this control,
  * and they are not collapsible (`run-reports.md` 3.0):
  *
- *   the "every channel" box ticked  -> ["*"], and the description uses
+ *   the "every channel" box ticked  -> ["*"], and the job request uses
  *                                      whatever is set up wherever it lands
  *   some names ticked               -> ["those"]
  *   the box clear and none ticked   -> [], which means send nowhere
@@ -5263,7 +5269,7 @@ let _channelsKnown = false;
 let _channelsWhy = "";
 
 /* WHAT A REPORT OF THIS CALCULATION MAY CARRY -- asked of the server, which
- * answers from the one declaration (`report_fields`, `stages.md` § 6.9): the
+ * answers from the one declaration (`report_fields`, `job-request.md` § 3.5): the
  * fields a run of this engine and kind can state, in the wire's own names
  * (`run-reports.md` § 4.1a), with the words to offer each by.  The page keeps
  * no list: the same table checks the description at save and travels beside
@@ -5310,7 +5316,7 @@ function paintReportTicks(chosen) {
         box.id = id;
         box.value = key;
         box.disabled = !picking;
-        // When the description names no list, every box reads ticked -- which
+        // When the job request names no list, every box reads ticked -- which
         // is the truth: absent means every field.
         box.checked = named === null ? true : named.indexOf(key) !== -1;
         box.addEventListener("change", () => {
@@ -5365,7 +5371,7 @@ function channelSelection() {
         .map(b => b.value);
 }
 
-/** Paint one tick per channel: this machine's, plus any the description
+/** Paint one tick per channel: this machine's, plus any the job request
  *  names that this machine does not have.
  *
  *  THE MISSING ONES ARE SHOWN, NOT HIDDEN.  That is the travelling case --

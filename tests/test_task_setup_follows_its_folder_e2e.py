@@ -49,6 +49,14 @@ def test_nothing_unsaved_the_page_reads_its_folder_again(page, flask_server,
     task_setup_on(page, flask_server, calc_dir)
     page.wait_for_selector('#ts-f-req[data-exists="yes"]', state="attached",
                            timeout=WAIT_MS)
+    # NOTHING UNSAVED, SAID IN THE CHAPTER'S WORDS (`task-setup.md` § 8),
+    # the files named by the folder answer.  A guard: the page's own
+    # spelling agreed.
+    page.wait_for_function(
+        "(w) => (document.getElementById('ts-save-why') || {}).textContent"
+        "       === w",
+        arg="Nothing unsaved \u2014 task.json and job-request.json in this "
+            "folder are what this page shows.", timeout=WAIT_MS)
     _renamed_in_the_sidebar(page, "job-request.json", "job-request.old")
     page.wait_for_selector('#ts-f-req[data-exists="no"]', state="attached",
                            timeout=WAIT_MS)

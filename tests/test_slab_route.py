@@ -57,6 +57,19 @@ class TestItBuildsWhatItWasTold:
         assert up.max() > 0 and abs(up.min()) < 1e-6
         assert down.min() < 0 and abs(down.max()) < 1e-6
 
+    def test_growth_and_stacking_unsaid_build_as_add_slab_does_unsaid(
+            self, client):
+        """`web-api.md`, the slab route's row: growth and stacking unsaid are
+        `add_slab`'s defaults (`modify.SLAB_GROWS`, `SLAB_SEQUENCES`, the
+        first of each) -- a request naming neither builds what
+        `add_slab` builds unasked, the route adding no default of its own.
+        A guard: the route's own defaults agreed with `add_slab`'s."""
+        from molbuilder.modify import SLAB_GROWS, SLAB_SEQUENCES
+        unsaid = _coords(_post(client).get_json())
+        said = _coords(_post(client, grow=SLAB_GROWS[0],
+                             sequence=SLAB_SEQUENCES[0]).get_json())
+        np.testing.assert_allclose(unsaid, said, atol=1e-9)
+
     def test_dx_dy_are_absolute(self, client):
         """Moving `dx, dy` moves the slab by exactly that, and nothing else.
 

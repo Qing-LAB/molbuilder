@@ -632,10 +632,12 @@ def api_files_read():
         # file at parse time.
         text = resolved.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError:
+        # BINARY, said as a flag the preview reads -- never by matching
+        # these words (`web/web-api.md`, the files row).
         return err(
             f"file is not valid UTF-8: {str(resolved)!r}.  "
             f"The picker only previews text files in v1.",
-            400)
+            400, binary=True)
     except PermissionError as exc:
         return err(f"permission denied: {exc}", 403)
 

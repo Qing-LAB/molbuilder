@@ -215,7 +215,8 @@ def test_preview_modal_disables_edit_for_large_files(
     editor read-only, with a "use an external editor" hint; past the
     server's largest single read (the stat's `read_max_bytes`, 16 MiB) the
     file is paged in,
-    `PAGE_BYTES` (256 KB) at a time through /api/files/read_range.  Pin
+    the server's own window (`files._DEFAULT_RANGE_BYTES`, 256 KiB) at a
+    time through /api/files/read_range.  Pin
     both halves so a refactor that reads a very large file whole, or
     re-enables Edit on one, surfaces.
 
@@ -279,6 +280,22 @@ def test_preview_modal_disables_edit_for_large_files(
         "above-cap files must keep readOnly=true; CM has no save "
         "path for chunk-replace-at-offset"
     )
+
+
+def test_a_file_that_is_not_text_says_so_in_the_status(
+        page, flask_server, isolated_projects_root):
+    """`web-api.md`, the files row: a `read` refused because the file is
+    not text carries `binary: true`, and the preview says *Binary content*
+    from that flag, never from the refusal's words.  A guard: the notice
+    read the words before, and said the same."""
+    proj = isolated_projects_root.resolve() / "myproj"
+    proj.mkdir()
+    bad = proj / "binary.dat"
+    bad.write_bytes(b"\xff\xfe\xfd\xfc not valid utf-8")
+    _setup(page, flask_server, str(bad))
+    page.wait_for_function(
+        "() => document.getElementById('ps-preview-status').innerText"
+        "      .includes('Binary content')", timeout=WAIT_MS)
 
 
 def test_preview_modal_close_prompts_when_dirty(

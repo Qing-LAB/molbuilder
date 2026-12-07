@@ -1329,8 +1329,9 @@ const WORKSPACE_TAG = "transport";
         import("../tree-picker.js").then(function (mod) {
             return mod.pickPath({
                 title: "Cite a frame set of " + name + "'s junction",
-                hint: "Pick a frame set's .xyz whose first frame is the "
-                    + "junction " + name
+                hint: "Pick a frame set's "
+                    + root.molbuilder.projects.pairedSuffix()
+                    + " whose first frame is the junction " + name
                     + " ran.  \u25b8 expands.",
                 mode: "any",
                 describe: function (path) {
@@ -1384,7 +1385,8 @@ const WORKSPACE_TAG = "transport";
                     hint: "Pick the finished relaxation RUN of the "
                         + "junction (<calculation>/<NN>_<stage>/run-<n>, "
                         + "launched through jobset), or a structure pair's "
-                        + ".xyz -- a frame set's included -- or a transport "
+                        + root.molbuilder.projects.pairedSuffix()
+                        + " -- a frame set's included -- or a transport "
                         + "calculation's folder, to reuse it.  \u25b8 expands.",
                     mode: "any",
                     describe: function (path) {
@@ -1517,7 +1519,7 @@ const WORKSPACE_TAG = "transport";
                     url: "/api/transport/describe",
                     doing: "Describing\u2026",
                     checked: "The description was checked:",
-                    next: "Next: the steps under \u201cAfter you "
+                    next: () => "Next: the steps under \u201cAfter you "
                         + "describe\u201d, on this page.",
                 },
                 // WHAT ITS DESCRIPTION CARRIES, the body Describe's plan asks

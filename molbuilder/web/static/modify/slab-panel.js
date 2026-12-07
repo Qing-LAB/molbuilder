@@ -388,7 +388,8 @@ export function init(viewer) {
             title: "Measure the lattice from which run?",
             hint: "Pick the finished relaxation RUN's folder of the bulk "
                 + "metal (run-<n>, launched through jobset), or a structure "
-                + "pair's .xyz.  \u25b8 expands a folder.",
+                + "pair's " + window.molbuilder.projects.pairedSuffix()
+                + ".  \u25b8 expands a folder.",
             mode: "any",
             confirmLabel: "Measure",
             pickable: (entry) => entry.kind === "directory"
@@ -436,8 +437,10 @@ export function init(viewer) {
             n: num("slab-n", 1),
             layers: num("slab-layers", 1),
             start_registry: Number(($("slab-registry") || {}).value || 0),
-            sequence: ($("slab-sequence") || {}).value || "ABC",
-            grow: picked("slab-grow", "+z"),
+            // NONE PICKED, NONE SENT: the server's `add_slab` defaults stand
+            // (`/api/modify/meta` lists them first).
+            sequence: ($("slab-sequence") || {}).value || undefined,
+            grow: picked("slab-grow", undefined),
             start_z: num("slab-start-z", 0),
             orthogonal: !!($("slab-orthogonal") || {}).checked,
             dx: num("slab-dx", 0),

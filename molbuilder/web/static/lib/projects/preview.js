@@ -55,11 +55,6 @@ let _state = _emptyState();
 const VIEW_ONLY_BYTES = 1 * 1024 * 1024;
 
 
-// Per-chunk window when streaming in paginated mode.  256 KB is
-// the source viewer's default; mirror it so the source viewer
-// and the modal feel identical when reading the same file.
-const PAGE_BYTES = 256 * 1024;
-
 function _emptyState() {
     return {
         path:          null,
@@ -534,7 +529,7 @@ async function _loadBulk(path) {
         const reason = body.error || "read failed";
         console.error("[preview] /api/files/read failed:", reason);
         elError.textContent = reason;
-        if (/not valid UTF-8/.test(reason)) {
+        if (body.binary) {
             _setStatus("Binary content; this modal edits text only.",
                        null);
         }
@@ -584,7 +579,8 @@ async function _loadBulk(path) {
 
 /**
  * Paginated path for files past the server's largest single read: fetch
- * the first ``PAGE_BYTES`` window via /api/files/read_range, append
+ * the first window via /api/files/read_range -- the server's own size,
+ * the page naming none (`web-api.md`, the files row) -- append
  * more chunks as the user scrolls near the bottom of the editor.
  * Edit is disabled (paginated files are view-only).  Tips for
  * find / jump-to-line surface in the status line because the
@@ -623,7 +619,7 @@ async function _fetchNextRangeChunk(path) {
     _state.rangeAbort = ctrl;
     let body = null;
     try {
-        body = await apiReadRange(path, _state.loadedBytes, PAGE_BYTES,
+        body = await apiReadRange(path, _state.loadedBytes, null,
                                   { signal: ctrl.signal });
         // AbortError (modal closed mid-fetch) surfaces as ``aborted:true`` via
         // the envelope; the editor is already torn down -> silent return, no

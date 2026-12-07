@@ -578,7 +578,7 @@ def session_runtime_dir() -> Optional[Path]:
 
 #: A channel NAME: letters, digits, ``-`` or ``_``, up to 64.  It names an
 #: entry of the channel file this module locates (`run-reports.md` § 3), and
-#: it is written into a description and read back out without quoting -- so
+#: it is written into a job request and read back out without quoting -- so
 #: the rule lives here, where every layer and the monitor beside a job (this
 #: module travels in `mb_monitor.pyz`) can ask it.  Nothing generates a
 #: name; the person picks it.
@@ -590,7 +590,7 @@ CHANNEL_NAME_RULE = "letters, digits, '-' and '_', up to 64"
 
 
 def is_channel_name(name) -> bool:
-    """Is ``name`` a channel name a description may carry and the channel
+    """Is ``name`` a channel name a job request may carry and the channel
     file may hold?"""
     return bool(isinstance(name, str) and _CHANNEL_NAME.fullmatch(name))
 

@@ -1021,7 +1021,7 @@ state = repo.save(note="stage 1 converged, 41 steps -- before retightening")
 print(state.id if state else "nothing changed")
 
 for s in repo.states(limit=5):
-    print(s.id[:7], s.note, "from", s.parent[:7] if s.parent else "-")
+    print(s.short, s.note, "from", s.parent_short or "-")
 
 repo.restore("stage1-good")             # a tag or a state id; text + binaries
 ```

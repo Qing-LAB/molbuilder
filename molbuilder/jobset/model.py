@@ -119,7 +119,7 @@ class Resources:
     #: WHEN this calculation should say something -- also not a SLURM flag,
     #: and here for the reason the paragraph above gives: this is the road a
     #: field takes from a job to its wrapper, and the alternative is a second
-    #: hand-maintained one.  Set from `task.json`'s `notify` block at prep
+    #: hand-maintained one.  Set from `job-request.json`'s `notify` block at prep
     #: (`archive/2026-09-01-bench-and-junction-plan.md` § 2.9).
     #:
     #: WHERE to send it is deliberately absent: the destination and its
@@ -137,11 +137,11 @@ class Resources:
     #: tuple is none at all (`run-reports.md` 3.0).
     notify_channels: Optional[Tuple[str, ...]] = field(default=None, metadata={"axis": "rider"})
 
-    #: WHAT each report carries beyond the name (`stages.md` § 6.9).  `None`
+    #: WHAT each report carries beyond the name (`job-request.md` § 3.5).  `None`
     #: is every field the monitor could determine; `()` is the summary line
     #: alone.  Baked into the monitor's command line at `prep`, like the
     #: cadence and the channel names -- so a running job's format cannot
-    #: change under it because `task.json` was edited while it queued.
+    #: change under it because `job-request.json` was edited while it queued.
     notify_report: Optional[Tuple[str, ...]] = None
     max_memory_mb:    Optional[int] = None   # NOT a SLURM flag either -- `ulimit -v`
     #  ^ a MACHINE fact (how much memory one rank may take on this node), so

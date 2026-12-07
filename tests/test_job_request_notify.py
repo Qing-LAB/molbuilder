@@ -210,7 +210,7 @@ def test_finish_is_not_settable(h2):
 
 
 # --------------------------------------------------------------------- #
-#  WHAT each report carries (`stages.md` § 6.9)                          #
+#  WHAT each report carries (`job-request.md` § 3.5)                          #
 #                                                                        #
 #  `notify` says WHEN and TO WHOM; `report` says WHAT IS IN IT.          #
 # --------------------------------------------------------------------- #

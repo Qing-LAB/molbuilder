@@ -74,7 +74,7 @@ class ResolveError(Exception):
 #: copies them onto the allocation afterwards -- which is how one value
 #: legitimately reaches both the deck and the wrapper without being two facts.
 #: ``notify_*`` ride ``Resources`` to reach the wrapper and name no machine;
-#: they come from the DESCRIPTION's own `notify` block, so nothing resolves
+#: they come from the JOB REQUEST's own `notify` block, so nothing resolves
 #: them and nobody sweeps them.
 _RIDERS: Tuple[str, ...] = tuple(
     f.name for f in dataclasses.fields(Resources)

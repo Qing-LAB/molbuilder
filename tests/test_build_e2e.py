@@ -267,6 +267,20 @@ class TestSidebarStructureFlow:
         assert count.split(" of ")[1].split()[0] == "3"   # water
 
 
+    def test_with_nothing_picked_the_card_says_what_it_loads(
+            self, page, flask_server, isolated_projects_root):
+        """`web/projects.md` § 5: the structure card's line names the
+        suffixes a structure is read under in the server's pairing rule
+        (`structureSuffixes`), here with nothing picked.  A guard: the
+        card's own *.xyz / .pdb* agreed."""
+        from molbuilder.sidecars.molstruct import GEOMETRY_SUFFIXES
+        _open_build(page, flask_server)
+        page.wait_for_function(
+            "(w) => (document.getElementById('load-source-readout') || {})"
+            "       .textContent === w",
+            arg=f"Pick a {' / '.join(GEOMETRY_SUFFIXES)} in the Projects "
+                "sidebar.", timeout=WAIT_MS)
+
     def test_a_single_click_alone_does_NOT_load_structure(
             self, page, flask_server, water_xyz_file):
         """Pins the candidate-only contract for this tab: a single
@@ -638,6 +652,11 @@ class TestSendToTaskSetup:
         assert "Task setup" in status, (
             "nothing opens Task setup for you, so the status has to say to; "
             "got: " + status)
+        # ...NAMING WHAT A SAVE WRITES IN THE SERVER'S WORDS (`web-api.md`,
+        # the hand-over row's `task_name`).  A guard: the page's own copy
+        # agreed.
+        from molbuilder.runfiles import TASK_FILE
+        assert f"writes {TASK_FILE} when you save" in status, status
         templates = list(calc.glob("*.template.toml"))
         assert templates, "the parameter template never landed"
         sources = list(calc.glob("*.source.xyz"))

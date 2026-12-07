@@ -83,7 +83,10 @@ cannot reach the machine it is for, which is why `notify-token` prints it too
 
 A **channel** is a name the person chose and what it resolves to. The file is
 `<config dir>/secrets/notify`, mode `0600`, and `run-reports.md` § 3 owns its
-format.
+format. A file looser than `0600` is said on the file's line in the doctor's
+own sentence, with its `chmod` (`placement.notify_channels_finding`,
+[`configuration.md`](?doc=configuration.md) § 2.1b); a tighter one
+is no finding.
 
 Each row shows the name, the kind, the address under § 2's rule, and how the
 last test went. The actions are **Add**, **Test**, **Remove**.

@@ -249,7 +249,7 @@ def test_nothing_ticked_writes_no_key(app_at, records):
 
 def test_each_trigger_alone_is_a_valid_policy(app_at, records):
     """They combine with OR -- checkboxes, not a picker.  A block is written
-    whole (`stages.md` § 6.9): the trigger not ticked as `false` or `null`
+    whole (`job-request.md` § 3.5): the trigger not ticked as `false` or `null`
     (never), every channel and every field as `["*"]`; the hours a JSON
     number -- `job_request.py` refuses `"6"` and `"6h"`, and a value that
     changes meaning crossing a boundary is how "4h" reached sbatch as
@@ -444,11 +444,11 @@ def test_a_card_write_moves_the_MODEL_too_not_only_the_buffer(request_doc):
 
 def test_a_card_that_could_not_ask_keeps_the_descriptions_report_list(
         request_doc):
-    """`stages.md` § 6.9: which report fields a calculation can carry is the
+    """`job-request.md` § 3.5: which report fields a calculation can carry is the
     SERVER's answer (`GET /api/notify/report-fields`).  Until it has answered
     -- or when it could not -- the card does not know, and not knowing is not
     "none": it took the unanswered question for an empty list, so the next
-    tick anywhere on the card rewrote a description's `notify.report` to
+    tick anywhere on the card rewrote a job request's `notify.report` to
     `[]`, the summary line alone.  Driven through the real functions, on a
     description whose report list a person chose, edited into its job
     request.

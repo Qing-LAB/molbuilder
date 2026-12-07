@@ -153,6 +153,11 @@ def test_the_create_bar_makes_a_project_a_folder_and_an_upload(
     def named(button, name):
         bar.locator(button).click()
         asked.wait_for(state="visible", timeout=WAIT_MS)
+        # THE NAME RULE IN THE SERVER'S WORDS, as the chapter states them
+        # (`web/projects.md` § 5, the helpers' `nameWords`) -- the page's
+        # own three phrasings of it gone (2.100.1).
+        expect(asked.locator("input[data-role='name']")).to_have_attribute(
+            "placeholder", "letters, digits, _ and -")
         asked.locator("input[data-role='name']").fill(name)
         asked.locator("[data-action='confirm']").click()
         asked.wait_for(state="detached", timeout=WAIT_MS)

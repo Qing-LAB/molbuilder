@@ -1265,6 +1265,10 @@ def test_retract_says_so_when_the_point_it_wanted_is_gone(
     text = status.inner_text()
     assert "Retracted to state" not in text, \
         f"retract claimed a move that did not happen: {text!r}"
+    # ...SAYING HOW MANY SAVES A TAB KEEPS, the store's own window
+    # (`workspace.md` § 9.1).  A guard: the page's own 30 agreed.
+    from molbuilder.web.blueprints.workspace_storage import _STATE_WINDOW
+    assert f"A tab keeps its last {_STATE_WINDOW} saves." in text, text
     # The shared status vocabulary (ui-contract.md § 5): `.status.warn`.
     assert {"status", "warn"} <= set((status.get_attribute("class") or "").split()), \
         "a refusal styled as success reads as success"

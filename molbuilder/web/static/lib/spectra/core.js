@@ -4054,7 +4054,9 @@
                 nameTitle: "Save the frame set as",
                 initial: "mode" + mode.index_1based,
                 hint: "The set is written as two files: the name with "
-                    + ext + ", and with .molstruct.json beside it.",
+                    + ext + ", and with "
+                    + window.molbuilder.projects.sidecarSuffix()
+                    + " beside it.",
                 ext: ext,
             });
         } catch (exc) {

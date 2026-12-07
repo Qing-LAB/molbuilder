@@ -45,6 +45,9 @@ from .atom_permutation import MAP_KEY
 from .engine_table import engines as _engines
 from .kind_table import kinds as _kinds
 from .modify import AXES as _AXES, ORIENT_CENTERS as _ORIENT_CENTERS
+from .auth_setup import LISTENER_CHANNEL as _LISTENER_CHANNEL
+from .modify import SLAB_GROWS as _SLAB_GROWS
+from .modify import SLAB_SEQUENCES as _SLAB_SEQUENCES
 from .modify import orient_along_axis as _orient_along_axis
 
 
@@ -719,7 +722,9 @@ def _parse_size3(size_str, flag):
 #: boundary, so with both slabs left on registry 0 every layer count the
 #: table calls *continues* comes out eclipsed on (100)/(110) and twinned on
 #: (111).  What decides the seam is `start_registry`, a spec field.
-_WALK_ALONG_GROWTH = {"+z": "ABC", "-z": "ACB"}
+#: `add_slab`'s own words, in the order it lists them: the forward walk on
+#: the slab growing up, the backward walk on the one growing down.
+_WALK_ALONG_GROWTH = dict(zip(_SLAB_GROWS, _SLAB_SEQUENCES))
 
 
 #: Registry spellings the spec accepts.  Letters are what the surface's own
@@ -832,7 +837,7 @@ def _parse_electrode_spec(spec):
         side, has_eq2, idx_str = rest.partition("=")
         side = side.strip()
         idx_str = idx_str.strip()
-        if not has_eq2 or side not in ("+z", "-z"):
+        if not has_eq2 or side not in _SLAB_GROWS:
             raise click.BadParameter(
                 f"--electrode {spec!r}: '@contact=' (single mode) requires "
                 f"the trailing field to be '+z=I,J,...' or '-z=I,J,...'; "
@@ -1142,7 +1147,7 @@ def cmd_modify(input_path, output_path,
                         struct.positions, dtype=float)[idx].mean(axis=0)
                 else:
                     anchor = np.zeros(3, dtype=float)
-                sign = 1.0 if spec["side"] == "+z" else -1.0
+                sign = 1.0 if spec["side"] == _SLAB_GROWS[0] else -1.0
                 struct = add_slab(
                     struct,
                     element=spec["element"],
@@ -2239,10 +2244,10 @@ def _supervise_forever() -> int:
                    "of the key file and joins it automatically.  Letters, "
                    "digits, '-' and '_' only -- it is one path component of "
                    "the URL the job posts to.")
-@click.option("--channel", default="molbuilder",
+@click.option("--channel", default=_LISTENER_CHANNEL,
               help="the name this listener is called on the cluster.  It is "
-                   "what a description ticks, so re-issuing under the same "
-                   "name replaces the credential and no description changes.")
+                   "what a job request ticks, so re-issuing under the same "
+                   "name replaces the credential and no job request changes.")
 @click.option("--replace", is_flag=True,
               help="reissue for a user who already has one.  The old key "
                    "stops working immediately.")
@@ -2287,7 +2292,6 @@ def cmd_notify_token(user, host, route, channel, replace):
     run's monitor log.  Rotating is this command with --replace, and then copying the
     new file across.
     """
-    import json as _json
     from . import auth_setup as _as
     from .config_dir import CHANNEL_NAME_RULE, is_channel_name
     from .monitor import default_notify_path, notify_keys_path
@@ -2296,7 +2300,7 @@ def cmd_notify_token(user, host, route, channel, replace):
     if not is_channel_name(channel):
         raise click.UsageError(
             f"{channel!r} is not a channel name: {CHANNEL_NAME_RULE} -- it is "
-            f"written into a description and rendered into the monitor's "
+            f"written into a job request and rendered into the monitor's "
             f"command line.")
     # NO --keys-file.  The key file has ONE home and the server reads only
     # that one (`web/app.py` asks `read_notify_keys()` with no path), so a flag
@@ -2311,10 +2315,8 @@ def cmd_notify_token(user, host, route, channel, replace):
     except _as.NotifyKeyError as exc:
         raise click.UsageError(str(exc))
     base = (host or "https://YOUR-SERVER:8888").rstrip("/")
-    client = _json.dumps(
-        {"channels": {channel: {"url": f"{base}{listener_path(seg)}",
-                                "key": token}}},
-        indent=2)
+    client = _as.notify_recipe(f"{base}{listener_path(seg)}", token,
+                               channel=channel)
 
     click.echo(f"\nIssued a run-report signing key for {user}.\n")
     click.echo(f"  server side, written now : {notify_keys_path()}  (0600)")
@@ -3557,7 +3559,7 @@ def cmd_checkpoint_list(limit, check, path):
         damage, here = str(e), repo.standing_at()
     for state in states:
         mark = "->" if here and state.id == here.id else "  "
-        parent = state.parent[:7] if state.parent else "-"
+        parent = state.parent_short or "-"
         tags = f"  [{', '.join(state.tags)}]" if state.tags else ""
         click.echo(f"{mark} {state.short}  {state.note}{tags}")
         click.echo(f"      {state.at}   from {parent}")
@@ -3613,7 +3615,8 @@ def cmd_checkpoint_tag(name, note, at, path):
     except CheckpointError as e:
         click.echo(f"Error: {e}", err=True)
         sys.exit(1)
-    click.echo(f"tagged {tag.state[:7]} as {tag.name}")
+    from .checkpoint import short_id
+    click.echo(f"tagged {short_id(tag.state)} as {tag.name}")
 
 
 @cmd_checkpoint.command("restore",

@@ -385,6 +385,9 @@ class TestFilesRead:
         r = web.get(f"/api/files/read?path={bad}")
         assert r.status_code == 400
         assert "UTF-8" in r.get_json()["error"]
+        # ...AND SAYS SO AS A FLAG the preview's notice reads (`web-api.md`,
+        # the files row), never by matching the words above.
+        assert r.get_json().get("binary") is True, r.get_json()
 
 
 # --------------------------------------------------------------------- #
@@ -3166,3 +3169,23 @@ def test_a_files_stat_says_its_size_and_the_largest_read_in_words(
     assert said.get("size_words") == "17.4 KiB", said
     assert said.get("read_max_bytes") == 16 * 1024 * 1024, said
     assert said.get("read_max_words") == "16.0 MiB", said
+
+
+def test_every_page_header_states_the_rules_its_sentences_compose_from(web):
+    """`web/projects.md` § 5, the helpers' table; `web/workspace.md` § 9.1:
+    the page header carries the server's rules every sentence about them
+    composes from -- the sidecar's suffix and the name rule in words -- and
+    the Molbuilder page's status line the store's window of saves.  THE
+    FAILURE IT CATCHES: a header without the values a page's sentences
+    read."""
+    import re
+    from molbuilder.runfiles import SIDECAR_SUFFIX
+    from molbuilder.web.blueprints.workspace_storage import _STATE_WINDOW
+    html = web.get("/molbuilder").get_data(as_text=True)
+    header = re.search(r'<header class="app-header"[^>]*>', html).group(0)
+    assert f'data-sidecar-suffix="{SIDECAR_SUFFIX}"' in header, header
+    # the name rule in the chapter's words (`web/projects.md` § 5)
+    assert 'data-name-words="letters, digits, _ and -"' in header, header
+    status = re.search(r'<p id="edit-status"[^>]*>', html).group(0)
+    assert f'data-state-window="{_STATE_WINDOW}"' in status, status
+

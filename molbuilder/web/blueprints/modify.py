@@ -661,8 +661,9 @@ def api_modify_slab():
             struct, element, plane, (m, n, layers),
             start_registry=start_registry,
             start_z=start_z,
-            grow=body.get("grow", "+z"),
-            sequence=body.get("sequence", "ABC"),
+            # GROWTH AND STACKING AS ASKED, else `add_slab`'s own defaults
+            # (`modify.SLAB_GROWS[0]`, `SLAB_SEQUENCES[0]`) -- none here.
+            **{k: body[k] for k in ("grow", "sequence") if k in body},
             orthogonal=bool(body.get("orthogonal", False)),
             offset=(dx, dy),
             lattice_constant=lat_a,

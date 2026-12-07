@@ -38,8 +38,8 @@
  *     engine,       // the engine the tab describes on
  *     calculation,  // REQUIRED: the kind, stated by the tab
  *     door,         // REQUIRED: {url, next, doing, checked, needs?} -- the
- *                   //   route it sends to; `next`, the words for the road
- *                   //   after it; `doing`, what the page says while it
+ *                   //   route it sends to; `next`, (answer) -> the words
+ *                   //   for the road after it; `doing`, what the page says while it
  *                   //   runs; `checked`, who spoke about the findings that
  *                   //   came back; `needs`, [[field, words], ...], a field
  *                   //   it must be given, said in its words when it is not
@@ -71,8 +71,11 @@
         url: "/api/task-setup/handover",
         doing: "Sending to Task setup\u2026",
         checked: "About the structure,",
-        next: "Next: open Task setup and pick this folder — it shows the "
-            + "stages proposed and writes task.json when you save.",
+        // THE ROAD AFTER IT, in the answer's words: the description's file
+        // name is the server's (`task_name`), the page spelling none.
+        next: (out) => "Next: open Task setup and pick this folder — it "
+            + "shows the stages proposed and writes " + out.task_name
+            + " when you save.",
         needs: [["structure",
                  "Load a structure first — a description is of something."]],
     };
@@ -162,7 +165,8 @@
             return;
         }
         const door = o.door;
-        if (!door || !door.url || !door.next || !door.doing
+        if (!door || !door.url || typeof door.next !== "function"
+                || !door.doing
                 || !door.checked) {
             throw new Error("task-handover.send: the tab names the door it "
                             + "writes through and the door's words -- what "
@@ -262,10 +266,10 @@
                                                         : " — read them")
                                 : ", and this page has no findings panel "
                                   + "to show them in")
-                + ".  " + door.next);
+                + ".  " + door.next(out));
             return;
         }
-        say("ok", wrote + "  " + door.next);
+        say("ok", wrote + "  " + door.next(out));
     }
 
     window.molbuilder = window.molbuilder || {};

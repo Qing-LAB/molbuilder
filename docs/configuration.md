@@ -151,8 +151,10 @@ loose one draws **a warning, never a refusal**: the fix is one command, named in
 the message. One sentence, the `placement` table's `molbuilder.json` row: the
 terminal prints it among the tree's findings
 (`placement.machine_config_warnings()`), and the Task setup card shows that row
-(`placement.machine_config_finding()`). Nothing is said when no bit beyond
-`0600` is set.
+(`placement.machine_config_finding()`); the notify channels file's row is
+shown the same way on the This machine tab (`placement.notify_channels_finding()`,
+[`web/this-machine.md`](?doc=web/this-machine.md) § 3). Nothing is said when no
+bit beyond `0600` is set.
 
 ### 2.1c The config directory — `MOLBUILDER_CONFIG_DIR`
 

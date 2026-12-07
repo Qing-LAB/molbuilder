@@ -327,6 +327,10 @@ def test_the_handover_names_its_calculation_as_its_save_reads_it(
         assert r.status_code == 200, r.get_json()
         assert r.get_json()["label"] == label_of(
             name, calculation="optimization", stage_names=stages)
+        # ...AND NAMES THE FILE A SAVE WRITES, so the page's next words spell
+        # none (`web-api.md`, the hand-over row's `task_name`).
+        from molbuilder.runfiles import TASK_FILE
+        assert r.get_json().get("task_name") == TASK_FILE, r.get_json()
     else:
         assert r.status_code == 400, r.get_json()
         assert r.get_json()["error"].startswith("name:"), r.get_json()

@@ -88,8 +88,10 @@ def _send(app_at, dest, door, calculation, fields):
             refresh: async () => ({{ ok: true }}),
         }};
         const handover = window.molbuilder.taskHandover;
+        // THE TAB'S DOOR as `transport/core.js` names it: its road after
+        // the send a function of the answer, as every door's is.
         const door = choice.door === "handover" ? handover.HANDOVER
-                                                : choice.door;
+            : {{...choice.door, next: () => choice.door.next}};
         const said = [];
         await handover.send({{
             projects, say: (tone, words) => said.push([tone, words]),

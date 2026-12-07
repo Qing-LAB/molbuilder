@@ -461,15 +461,14 @@
         <label class="ts-notify-opt" for="ts-notify-all">
           <input type="checkbox" id="ts-notify-all" checked>
           <span>Every channel on the machine that runs it
-            <span class="ts-notify-sub">the description names none, so it
-              uses whatever is set up wherever it lands &mdash; which is what
-              every description said before channels existed</span></span>
+            <span class="ts-notify-sub">the job request names none, so it
+              uses whatever is set up wherever it lands</span></span>
         </label>
 
         <div class="ts-notify-channels" id="ts-notify-channels"></div>
         <span class="ts-ask-note" id="ts-reports-note"></span>
 
-        {#- WHAT IS IN THE MESSAGE.  `stages.md` § 6.9.  The calculation's
+        {#- WHAT IS IN THE MESSAGE.  `job-request.md` § 3.5.  The calculation's
             name is deliberately NOT a checkbox: it is always sent, because a
             report you cannot attribute to a job is a notification you have
             to go and look up. -#}
@@ -483,9 +482,8 @@
         <label class="ts-notify-opt" for="ts-report-all">
           <input type="checkbox" id="ts-report-all" checked>
           <span>Everything it can work out
-            <span class="ts-notify-sub">the description names no list, so a
-              message carries every field &mdash; which is what every
-              description said before this existed</span></span>
+            <span class="ts-notify-sub">the job request names no list, so a
+              message carries every field</span></span>
         </label>
 
         <div class="ts-notify-channels" id="ts-report-items"></div>

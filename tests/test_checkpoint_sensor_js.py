@@ -132,6 +132,7 @@ def test_state_returns_the_shape_the_sensor_reads(web_client, run_dir):
 # ================================================================== #
 
 import json                                                 # noqa: E402
+from molbuilder.runfiles import NAME_WORDS                  # noqa: E402
 from _node_esm import run_node, served                      # noqa: E402
 
 #: A DOM small enough to read and real enough to drive the panel.  Only the
@@ -170,7 +171,13 @@ globalThis.document = {
   }),
   documentElement: _mk("html"),
   head: _mk("head"),
+  // THE PAGE HEADER every page has, carrying the server's rules
+  // (`app._inject_tabs`): here the name rule in words, which the panel's
+  // name field reads (`web/projects.md`, the helpers' `nameWords`).
+  querySelector: (sel) => (sel === ".app-header" ? globalThis.__header : null),
 };
+globalThis.__header = Object.assign(_mk("header"),
+                                    { dataset: { nameWords: __NAME_WORDS__ } });
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "" });
 globalThis.__els = _els;
 // A RELOAD: the page's DOM built afresh and the panel's module run again --
@@ -188,6 +195,7 @@ globalThis.__asked   = [];      // the questions it asked
   const { registerHooks } = await import("node:module");
   const stub = "data:text/javascript," + encodeURIComponent(
     "export async function askFields(o) { globalThis.__asked.push(o.title);"
+    + " (globalThis.__labels ||= []).push(...(o.fields || []).map(f => f.label));"
     + " return globalThis.__answers.shift() ?? null; }\n");
   registerHooks({ resolve(spec, ctx, next) {
     return spec === "../dialog.js"
@@ -234,7 +242,7 @@ def _drive(app_at, script):
     # The tab's session storage is Node's own (`run_node(..., storage=True)`),
     # kept across a reload as a browser keeps it.
     return run_node([_WORDS, _PREFS, _PANEL], script, globals_js=(
-        _DOM + served(app_at)
+        _DOM.replace("__NAME_WORDS__", json.dumps(NAME_WORDS)) + served(app_at)
         + f"\nprocess.env.PANEL_URL = {_PANEL.resolve().as_uri()!r};"),
         storage=True)
 
@@ -500,6 +508,7 @@ def _set_up_by_the_panel(app_at, folder, answers):
       console.log(JSON.stringify({
         inits: __calls.filter(c => c.url.includes("/init")).map(c => c.body),
         asked: __asked.length,
+        labels: globalThis.__labels || [],
         advisory: __els["ps-checkpoint-advisory"].textContent,
       }));
     """ % (json.dumps(answers), json.dumps(str(folder))))
@@ -531,6 +540,10 @@ def test_setup_asks_for_a_name_only_when_a_name_is_what_is_missing(
     assert inits[1]["calculation"] == "H2_v2", (
         "the retry did not carry the name the person typed")
     assert out["asked"] == 1, "exactly one question, and only because of `where`"
+    # ...ITS FIELD LABELLED WITH THE NAME RULE IN THE CHAPTER'S WORDS
+    # (`web/projects.md` § 5, the helpers' `nameWords`).
+    assert any("letters, digits, _ and -" in (l or "") for l in out["labels"]), \
+        out["labels"]
     assert Repo(str(folder)).calculation() == "H2_v2"
 
 

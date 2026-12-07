@@ -22,7 +22,7 @@ import { apiList } from "./api.js";
 import {
   setShared, publishCommit, getProjectsRoot, setRefreshHandler,
   SS_FILE, SS_DIR, readSelectionSlot, tell, relativeToProjects,
-  atProjectsRoot, isPairedFile, projects as _projectsApi,
+  atProjectsRoot, isPairedFile, sidecarSuffix, projects as _projectsApi,
 } from "./state.js";
 import { showPreview } from "./preview.js";
 import {
@@ -475,7 +475,7 @@ function _openKebab(trigger, entry, fullPath, currentPath) {
         label:        "New name",
         initial:      entry.name,
         hint:         entry.kind === "file" && isPairedFile(entry.name)
-                       ? "If a paired .molstruct.json sidecar exists, "
+                       ? `If a paired ${sidecarSuffix()} sidecar exists, `
                          + "it will rename together."
                        : "",
         confirmLabel: "Rename",

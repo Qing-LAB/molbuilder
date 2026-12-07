@@ -282,6 +282,12 @@ class CalculationNameError(InputError):
 # --------------------------------------------------------------------- #
 
 
+def short_id(state_id: str) -> str:
+    """A STATE'S ID AS A PERSON READS IT -- its first seven characters, the
+    one rule every state's ``short`` and its parent's are cut by."""
+    return state_id[:7]
+
+
 @dataclass(frozen=True)
 class State:
     """One saved snapshot of the whole folder (§ 5).
@@ -301,7 +307,12 @@ class State:
 
     @property
     def short(self) -> str:
-        return self.id[:7]
+        return short_id(self.id)
+
+    @property
+    def parent_short(self) -> Optional[str]:
+        """The parent's id by the same rule -- ``None`` for the first."""
+        return short_id(self.parent) if self.parent else None
 
 
 @dataclass(frozen=True)

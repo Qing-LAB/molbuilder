@@ -190,6 +190,9 @@ GEOMETRIC_SCRATCH  = GEOMETRIC_PREFIX + ".tmp"  # geomeTRIC's scratch folder
 #: workspace's id.  Here, at the lowest floor, because a label carrying a dot
 #: would make `parse` ambiguous, and every reader above takes it from below.
 NAME_CHARS = "A-Za-z0-9_-"
+#: THE SAME RULE IN WORDS, as a page's hint says it -- the header hands it to
+#: every page (`app._inject_tabs`, `web/projects.md` § 5).
+NAME_WORDS = "letters, digits, _ and -"
 #: One whole token of :data:`NAME_CHARS` -- asked with ``fullmatch``.
 NAME_TOKEN = re.compile(f"[{NAME_CHARS}]+")
 

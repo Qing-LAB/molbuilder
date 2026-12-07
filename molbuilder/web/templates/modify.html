@@ -108,13 +108,13 @@
          role="tabpanel">
       <div class="modify-source-body">
         <p class="modify-source-hint">
-          Pick a structure (<code>.xyz</code> / <code>.pdb</code>) in
+          Pick a structure ({% for s in structure_suffixes %}<code>{{ s }}</code>{% if not loop.last %} / {% endif %}{% endfor %}) in
           the <strong>Projects</strong> sidebar, then click
           <strong>Load</strong> to bring it into the workspace.
         </p>
         <div class="modify-source-actions">
           <button id="load-candidate-btn" class="modify-ghost" disabled
-            title="Load the file currently picked in the Projects sidebar into the workspace. Disabled when no loadable file (.xyz / .pdb) is picked.">
+            title="Load the file currently picked in the Projects sidebar into the workspace. Disabled when no loadable file ({{ structure_suffixes | join(' / ') }}) is picked.">
             Load picked file
           </button>
           <span id="load-candidate-readout" class="muted"></span>
@@ -367,7 +367,8 @@
         § 6.8): a cell notice under the Cell rows it is about, everything else on
         one line above the tabs.  Wired in modify/viewer.js. -#}
     <div class="modify-messages" role="status" aria-live="polite">
-      <p id="edit-status" class="modify-status status" role="status"></p>
+      <p id="edit-status" class="modify-status status" role="status"
+         data-state-window="{{ state_window }}"></p>
     </div>
 
     <div class="modify-body">

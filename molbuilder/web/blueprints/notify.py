@@ -103,7 +103,7 @@ SCHEMA = 1
 #: on which machine, or when it was sent.  These are results,
 #: not diagnostics -- somebody parses them later with no session to ask.
 #: The report's own fields are the one declaration's (`report_fields`,
-#: `stages.md` § 6.9), so a field the monitor sends is a field kept here.
+#: `job-request.md` § 3.5), so a field the monitor sends is a field kept here.
 _FIELDS = REPORT_ENVELOPE + NAMES
 
 #: One rotating file per user, 1 MB × 5.  A cap is not optional on a file

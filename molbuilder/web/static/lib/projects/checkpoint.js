@@ -41,6 +41,7 @@
 import { askFields } from "../dialog.js";
 import { pageBusy } from "../page-busy.js";
 import { ask } from "../server.js";
+import { nameWords } from "./state.js";
 
 const _state = {
     /** Currently selected directory path (relative to projects root,
@@ -346,7 +347,7 @@ function _buildRow(state) {
     if (state.parent) {
         const from = document.createElement("span");
         from.className   = "ps-checkpoint-row-parent";
-        from.textContent = "from " + state.parent.slice(0, 7);
+        from.textContent = "from " + state.parent_short;
         opener.appendChild(from);
     }
 
@@ -539,7 +540,7 @@ async function _renderGraph(states) {
 function _showStateDetail(state) {
     // Click on a node = an inline line with what the list cannot fit.
     const tags = (state.tags || []).join(", ");
-    const from = state.parent ? `from ${state.parent.slice(0, 7)}` : "the first state";
+    const from = state.parent ? `from ${state.parent_short}` : "the first state";
     // THE PERSON'S OWN NOTE AND TAGS, as typed: text, never the server's
     // words drawn (a backtick in a note stays a backtick).
     _showAdvisory(document.createTextNode(
@@ -685,8 +686,9 @@ async function _onInitClick() {
                 hint: "This folder's name cannot be used as a calculation "
                     + "name -- it is written into every saved state as you "
                     + "type it, and is never changed for you.",
+                // THE NAME RULE IN THE SERVER'S WORDS (`runfiles.NAME_WORDS`).
                 fields: [{ name: "name",
-                           label: "Letters, digits, - and _ only" }],
+                           label: "A name of " + nameWords() }],
                 validate: (v) => (v.name.trim() ? null : ""),
                 confirmLabel: "Set up",
             });
@@ -825,7 +827,7 @@ async function _onRestoreClick(sha) {
     const target = _state.states.find(s => s.id === sha);
     const label = target
         ? (target.tags && target.tags.length ? target.tags[0] : target.short)
-        : sha.slice(0, 7);
+        : sha;
     const sure = await window.molbuilder.warningModal.confirm({
         title: `Put this folder back to ${label}?`,
         body: "The whole folder returns to that state -- text and big files "

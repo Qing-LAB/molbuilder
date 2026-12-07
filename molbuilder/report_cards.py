@@ -123,7 +123,7 @@ class Layout:
                ) -> List[Tuple[str, str]]:
         """The card's fields for ``report`` at ``kind``: the receiver's order
         for the report's event, narrowed by ``items`` (the calculation's
-        ``notify.report`` -- a ceiling, never a floor, `stages.md` § 6.9),
+        ``notify.report`` -- a ceiling, never a floor, `job-request.md` § 3.5),
         then by what the run stated (an absent field stays absent) and by
         the part underway (a field whose part has ended is the summary
         line's, said there as ended -- `run-reports.md` § 2.8), then cut at

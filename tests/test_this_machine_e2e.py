@@ -279,6 +279,57 @@ def test_saving_writes_the_file_the_page_tells_you_to_write(
         "why.")
 
 
+def test_a_loose_channels_file_is_said_in_the_doctors_sentence(
+        page, flask_server, config_home):
+    """`web/this-machine.md` § 3, `configuration.md` § 2.1b: a channels
+    file looser than 0600 -- copied in by hand, say -- is said on the file's
+    line in the doctor's own sentence, with the chmod that fixes it, in the
+    warning's tone; a tighter one is no finding.  THE FAILURE IT CATCHES:
+    the page judging the mode against its own literal -- a 0400 file
+    warned, the warning in words of its own."""
+    import os
+    from molbuilder.monitor import default_notify_path
+    _open(page, flask_server)
+    _add_channel(page, "prod-alerts", _SECRET_URL)
+    dest = default_notify_path()
+    line = page.locator("#tm-file")
+    os.chmod(dest, 0o644)
+    _open(page, flask_server)
+    page.wait_for_function(
+        "() => document.getElementById('tm-file').textContent"
+        "      .includes('chmod 0600')", timeout=5000)
+    assert str(dest) in line.inner_text()
+    assert "warn" in (line.get_attribute("class") or "").split()
+    os.chmod(dest, 0o400)
+    _open(page, flask_server)
+    page.wait_for_function(
+        "() => document.getElementById('tm-file').textContent"
+        "      .includes('One channel')", timeout=5000)
+    assert "chmod" not in line.inner_text(), line.inner_text()
+
+
+def test_the_issued_box_holds_the_servers_recipe(page, flask_server,
+                                                 config_home):
+    """`web/this-machine.md` § 2: a key issued is shown once, with the
+    channels file's text to save on the machine that runs the jobs -- the
+    server's recipe (`auth_setup.notify_recipe`), its one channel the
+    listener's address and the key just issued.  THE FAILURE IT CATCHES: the
+    box drawing a field the answer does not carry -- an *undefined* where
+    the file should be."""
+    _open(page, flask_server)
+    with page.expect_response(
+            lambda r: "/api/notify/listener/keys/" in r.url) as got:
+        page.fill("#tm-user", "alice")
+        page.click("#tm-issue")
+    answer = got.value.json()
+    page.wait_for_selector("#tm-issued:not([hidden])", timeout=5000)
+    text = page.locator("#tm-issued-body").inner_text()
+    body = "\n".join(l for l in text.splitlines() if not l.startswith("#"))
+    channels = json.loads(body)["channels"]
+    assert list(channels.values()) == [{"url": answer["url"],
+                                        "key": answer["key"]}], channels
+
+
 def test_a_listeners_key_never_reaches_the_page(page, flask_server,
                                                 config_home):
     """The OTHER credential shape, and the one `_mask` warns about.

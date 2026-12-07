@@ -340,14 +340,22 @@ export function init(viewer) {
             if (at === null || at === undefined) {
                 /* ONE sentence, because the module cannot honestly say more.
                  * `load` returns null for a target out of range, for a point
-                 * whose file is gone (a sequence is bounded at its last 30
-                 * saves, workspace.md § 9.1), and for a server that did not
+                 * whose file is gone (a sequence is bounded by the store's
+                 * window of saves, workspace.md § 9.1), and for a server that did not
                  * answer -- `readState` conflates the last two on purpose
                  * (workspace.md § 5).  A distinction the code cannot make is
                  * not one to print. */
+                // HOW MANY SAVES A TAB KEEPS, the store's own window, which
+                // the page's render hands the status line (workspace.md
+                // § 9.1) -- never a number of the page's.
+                const kept = (document.getElementById("edit-status") || {})
+                    .dataset || {};
                 setEditStatus(
                     "Nothing changed — that earlier state could not be "
-                    + "brought back. A tab keeps its last 30 saves.",
+                    + "brought back."
+                    + (kept.stateWindow
+                       ? ` A tab keeps its last ${kept.stateWindow} saves.`
+                       : ""),
                     "warn");
             } else {
                 setEditStatus(`Retracted to state #${at}.`, "ok");

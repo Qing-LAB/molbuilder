@@ -33,7 +33,7 @@ far below any benchmark's measurement noise.
 ``util.csv`` is the diagnostic record.  It tells rarely, because a message
 per wake is a message every ten seconds for the length of a run -- which
 is what a notifier registered on every wake would receive.  When to
-tell is the calculation's, carried from `task.json`'s ``notify`` block:
+tell is the calculation's, carried from `job-request.json`'s ``notify`` block:
 ``--notify-on-scf``, ``--notify-every-hours``, and a run ending, always.
 So is WHICH CHANNELS, by name -- ``--notify-channels``, ``*`` for every
 channel this machine has, absent or ``""`` for none (`run-reports.md` 3.0).
@@ -44,10 +44,10 @@ CLI (also available as ``molbuilder monitor``)::
         --label job --stage 01_coarse --util --cores 8 \\
         --notify-every-hours 6 --watch-pid $$ &
 
-**Where** a name POINTS is never here and never in the description: the
+**Where** a name POINTS is never here and never in the job request: the
 addresses and their credentials are the user's own file,
 :func:`default_notify_path`, mode 0600 on the machine that runs the job.
-A description carries names; this reads what they mean.  ``MB_NOTIFY_URL`` (with ``MB_NOTIFY_KEY`` for our
+A job request carries names; this reads what they mean.  ``MB_NOTIFY_URL`` (with ``MB_NOTIFY_KEY`` for our
 own listener) overrides it for a one-off.  A notifier can
 also be registered programmatically::
 
@@ -1468,7 +1468,7 @@ class NotifyPolicy:
     a standalone file with no molbuilder importable (see the module
     docstring).  The wire between them is the CLI flag pair.
     """
-    #: WHAT each report carries beyond the name (`stages.md` § 6.9).
+    #: WHAT each report carries beyond the name (`job-request.md` § 3.5).
     #: `None` is every field this monitor could determine; `()` is the
     #: summary line alone.
     report: Optional[Tuple[str, ...]] = None
@@ -1574,7 +1574,7 @@ def card(report: Dict[str, Any],
     state = str(report.get("state") or "")
     # THE NAME IS ALWAYS IN THE TITLE.  A report you cannot attribute to a
     # job is a notification you have to go and look up, which is the thing
-    # a notification exists to save you (`stages.md` § 6.9).
+    # a notification exists to save you (`job-request.md` § 3.5).
     run = str(report.get("run") or "molbuilder")
     job = str(report.get("job") or "")
     # A RUN OF POINTS' OWN EVENT says itself after the state, so a point
@@ -1583,7 +1583,7 @@ def card(report: Dict[str, Any],
     title = (run + (f" · {job}" if job else "")
              + (f" — {state}" if state else "")
              + (f" — {event}" if event else ""))
-    # `items` IS A CEILING, NEVER A FLOOR (`stages.md` § 6.9): the layout's
+    # `items` IS A CEILING, NEVER A FLOOR (`job-request.md` § 3.5): the layout's
     # order, narrowed by it, then by what the run stated, then cut at the
     # receiver's limit (`report_cards.Layout.fields`).
     text = str(report.get("text") or "") or "(no summary)"
@@ -1883,7 +1883,7 @@ def _report_from_flag(value: Optional[str]) -> Optional[Tuple[str, ...]]:
     Absent is ``None`` -- every field this monitor can determine.  ``""`` is
     ``()`` -- the summary line with no grid.  The two are different answers
     and the default of ``None`` is what keeps them apart
-    (`stages.md` § 6.9).
+    (`job-request.md` § 3.5).
 
     **An unknown name is dropped, not fatal.**  The wrapper already refused
     one at `prep`; a monitor that died here would cost a running job its
@@ -1921,7 +1921,7 @@ def channels_for(wanted: Optional[Sequence[str]],
                  ) -> Tuple[Dict[str, Dict[str, Any]], List[str]]:
     """``(chosen, missing)`` -- **the one door** for `run-reports.md` 3.0.
 
-    ``wanted`` is the description's ``notify.channels``: ``None`` for every
+    ``wanted`` is the job request's ``notify.channels``: ``None`` for every
     channel this machine has, a list for those and only those, an empty list
     for none at all.  Written once here rather than at each caller, because
     a rule with three cases and two of them spelled almost the same is the
@@ -2031,7 +2031,7 @@ def make_webhook_notifier(url: str, *,
             # every listener keeps -- a key not on it is not sent.
             **{k: said[k] for k in REPORT_ENVELOPE if k in said},
             # EVERY FIELD THE DECLARATION NAMES, by its own name -- which is
-            # the status's attribute (`report_fields`, `stages.md` § 6.9).
+            # the status's attribute (`report_fields`, `job-request.md` § 3.5).
             **{f.name: getattr(status, f.name) for f in _fields.FIELDS},
             "elapsed_s":  round(status.elapsed_s, 1),
         }
@@ -2130,7 +2130,7 @@ def _install_env_notifiers(log: Optional[Path] = None,
     :func:`default_notify_path` is used.  Neither present means no notifier
     at all.
 
-    ``channels`` is the description's own selection, straight from
+    ``channels`` is the job request's own selection, straight from
     :class:`NotifyPolicy`; :func:`channels_for` owns what its three states
     mean.  **One notifier per chosen channel**, so a run can reach a Slack
     and a listener at once.
@@ -2767,7 +2767,7 @@ def main(argv=None, *, prog=None) -> int:
     p.add_argument("--nice", type=int, default=19, dest="nice_level",
                    help="self-lower OS priority by this much (default 19)")
     # WHEN to tell someone -- the calculation's own policy, carried here from
-    # `task.json`'s `notify` block by the wrapper.  Neither flag says WHERE:
+    # `job-request.json`'s `notify` block by the wrapper.  Neither flag says WHERE:
     # the destination is the user's file on this machine (NOTIFY_FILENAME,
     # `run-reports.md` § 3).
     p.add_argument("--notify-on-scf", action="store_true",
@@ -2778,7 +2778,7 @@ def main(argv=None, *, prog=None) -> int:
                    dest="notify_every_hours",
                    help="notify every N hours; 0 = never (default)")
     # WHICH channels -- names only, never an address and never a key.  `*`
-    # is every channel this machine has; a description that names none
+    # is every channel this machine has; a job request that names none
     # renders no flag, or `--notify-channels ""`, and both mean none at
     # all (`run-reports.md` 3.0, `_channels_from_flag`).
     p.add_argument("--notify-channels", type=str, default=None,
@@ -2788,7 +2788,7 @@ def main(argv=None, *, prog=None) -> int:
                         "for none")
     # WHAT each report carries.  Same two-state shape as the channels above:
     # absent is every field this monitor can determine, `""` is the summary
-    # line alone (`stages.md` 6.9).  The calculation's own name is always
+    # line alone (`job-request.md` § 3.5).  The calculation's own name is always
     # sent and is not one of these.
     p.add_argument("--notify-report", type=str, default=None,
                    dest="notify_report",
@@ -2835,7 +2835,7 @@ def main(argv=None, *, prog=None) -> int:
 #: points' calls (`runwrap._monitor_block` exports them from the monitor's
 #: own flags), so the run's own python can send the run's events -- its
 #: start, milestones, failed parts and finish -- through
-#: :func:`_notify_main` with the policy the description stated.
+#: :func:`_notify_main` with the policy the job request stated.
 NOTIFY_CHANNELS_VAR = "MB_NOTIFY_CHANNELS"
 NOTIFY_REPORT_VAR = "MB_NOTIFY_REPORT"
 
