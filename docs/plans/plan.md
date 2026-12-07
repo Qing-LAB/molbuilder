@@ -13,7 +13,7 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ## ▶ Where we are *(2026-12-06)*
 
-**2.100.0.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.100.1.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -79,6 +79,7 @@ shipped — R3 is done; R4 is under way:
 | 2.99.3 | R4, the describe pages part 1 | the describe pages say the server's words — switches on / off, file sizes, a node's memory, the Cell and Slab choices, *Selected*, the notebook's packages; a Cell refusal goes once an Apply lands | `fix56-review.md` |
 | 2.99.4 | the user's request | the optical spectrum cutoff explained — `science/vibrational-optical-response.md` § 3.1a, two figures, the setting's help; a web page cited by its address | `2026-12-06-optical-cutoff-review.md` |
 | 2.100.0 | the user's request | a SIESTA vibration's Raman points run in the order a person's `raman-order` weights set, read after every point — `engines/vibration.md` § 5.12, item 4 | `2026-12-06-raman-order-review.md` |
+| 2.100.1 | R4, the describe pages part 2, release 1 | what the server owns, asked of it: short ids, Slab defaults, the preview's window and binary flag, the store's window, the channels file's mode (the doctor's sentence) and recipe, Task setup's file names, citations, suffixes, the name rule in words | `fix57-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -142,10 +143,12 @@ Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4,
 
 ### 4. R4 — one home per fact, the pages and the tests
 
-- **The describe pages, part 2** (`fix56-review.md`, `r2-10`, no visible change): F7's stale citations, F8, F10's
-  rest, F12, F13, F16–F18, F20–F22, F25 (the two dead page members and the form's fallback axes, proven redundant), F26,
-  T1, T3, T5; and `add_slab`'s growth and stacking words still written in the slab route's defaults, the panel's
-  request fallbacks and the command line.
+- **The describe pages, part 2, release 2** (`r2-10`; release 1 shipped as 2.100.1, `fix57-review.md`; the survey's
+  split): the browser's own helpers and the test harness, no route changed — F20 (one vendored-file loader for the
+  three in reach; MolView's and the viewers' sealed copies left), F21 (the tree picker on `dom.el`; dialog.js keeps its
+  own, MolView importing it on a page without `dom.js`; one attribute builder), F22 (`CSS.escape`, the sidebar's node
+  harness given a real one), F25 (the two dead page members and the form's fallback axes, proven redundant; `page._bind`
+  with T1), F26 (the history panel's and the load monitor's colour fallbacks), T1, T3, T5.
 - **For the Results pages' release** (`fix56-review.md` P-4, P-5): the Run panel's switches say *yes* / *no*
   (`lib/results/run-panel.js`), not the server's *on* / *off*; the source viewer words sizes its own way
   (`lib/inspectors/source.js`, *256 KB of 18620 KB*), not `units.size_words`.
@@ -223,10 +226,12 @@ Designed in `engines/vibration.md` § 5.12; its item 4, the order of the points 
     never a refusal;
   - the steps' cutoffs for a junction from its ladder (5, 10, 20 eV, § 3.1a), a molecule's against its gap; set after
     the junction's check below. Offered with it: the cutoff's eV beside its Ry on the form.
-- **The junction's check of the ladder** (no new run): when the person's AuBDTAu vibration
-  (`spectrum/siesta-vib-updated`, 3 Ry, 16 ranks, 8.1 h a point) has finished its first modes, cut each finished
-  ±δQ spectrum at 5, 10 and 20 eV and compare each mode's Raman strength and the modes' order with 3 Ry — it sets the
-  steps' cutoffs; read-only, one CPU, the person's leave asked for the run's files.
+- **The junction's check of the ladder** (no new run; the person's leave given 2026-12-06): the AuBDTAu vibration's
+  (`spectrum/siesta-vib-updated`, 3 Ry, 16 ranks, 8.1 h a point) finished modes' ±δQ spectra cut at 5–30 eV against
+  3 Ry. Mode 26 (243 cm⁻¹), the first: its Raman strength 0.45 % off at 5 eV, 0.10 % at 10 eV, 0.02 % at 20 eV at
+  633 nm (0.30, 0.07, 0.01 % at 785 nm); a cutoff swept ±0.5 eV spreads the change up to 1 % at 5 eV. To read again as
+  more modes finish (the script: the session's scratch `order/cutcheck.py`, to be put where it is kept) — it sets the
+  steps' cutoffs.
 - **CO₂'s active stretch at 10 Ry against 3 Ry** (`2026-12-06-optical-cutoff-review.md` R-2): the chapter's small-cell
   row "CO₂, ∂α/∂Q, 1250 cm⁻¹" is likely the inactive antisymmetric stretch; measure the symmetric stretch's Raman change
   at 10 Ry against 3 Ry through a jobset run of the carried CO₂, the person's yes first, and state it in
