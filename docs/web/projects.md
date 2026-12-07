@@ -621,6 +621,12 @@ into the Documents tab). These are tracked as known gaps.
   still on its way opens once it lands (§ 5; the slab panel's *From a bulk
   run…*).
 - `test_projects_render_sidebar_js.py` — the sidebar render + wiring.
+- `test_run_history_graph_e2e.py` — in the browser: a calculation with two saved
+  states, the history panel opened from the sidebar and switched to Graph, draws
+  one dot per state, named by its short id, with no page error (§ 4) — the
+  vendored graph library loaded by the one loader
+  ([`runtime.md`](?doc=web/runtime.md) § 3), its colours the palette's
+  ([`ui-contract.md`](?doc=web/ui-contract.md) § 2). A guard.
 - `test_projects_api_envelope_js.py` — the uniform `{ ok, … }` result shape.
 - `test_web_files.py` — the `/api/files/*` server routes.
 - The parser doors are covered by the structure load/save tests

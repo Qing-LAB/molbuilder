@@ -29,6 +29,8 @@
  *   5. search + jumpToLine (both depend on the above; parallel with each other)
  */
 
+import { loadScript, loadStylesheet } from "./vendor-load.js";
+
 export const CM_VENDOR_BASE = "/static/vendor/codemirror/";
 
 /* ---------- modes: chosen by suffix, fetched on demand ---------- */
@@ -122,7 +124,7 @@ export async function ensureMode(spec) {
     const load = (async () => {
         await loadCodeMirror();               // the core must exist first
         for (const dep of entry.needs || []) await ensureMode(dep);
-        await injectScript(CM_VENDOR_BASE + entry.file);
+        await loadScript(CM_VENDOR_BASE + entry.file);
     })();
     _modePromises.set(name, load);
     await load;
@@ -144,30 +146,6 @@ export async function modeFor(path) {
 
 let _cmLoaderPromise = null;
 
-export function injectStylesheet(href) {
-    return new Promise((resolve, reject) => {
-        const link = document.createElement("link");
-        link.rel  = "stylesheet";
-        link.href = href;
-        link.onload  = () => resolve();
-        link.onerror = () => reject(
-            new Error("Could not load stylesheet: " + href));
-        document.head.appendChild(link);
-    });
-}
-
-export function injectScript(src) {
-    return new Promise((resolve, reject) => {
-        const s = document.createElement("script");
-        s.src = src;
-        s.async = false;  // preserve evaluation order vs. previous calls
-        s.onload  = () => resolve();
-        s.onerror = () => reject(
-            new Error("Could not load script: " + src));
-        document.head.appendChild(s);
-    });
-}
-
 /**
  * Lazy-load the bundle.  The promise is cached, so several callers on one page
  * — the projects-sidebar preview modal and the Task Setup editor, say — share a
@@ -180,15 +158,15 @@ export async function loadCodeMirror() {
     if (_cmLoaderPromise)  return _cmLoaderPromise;
     _cmLoaderPromise = (async () => {
         await Promise.all([
-            injectStylesheet(CM_VENDOR_BASE + "codemirror.min.css"),
-            injectStylesheet(CM_VENDOR_BASE + "dialog.min.css"),
-            injectScript(CM_VENDOR_BASE + "codemirror.min.js"),
+            loadStylesheet(CM_VENDOR_BASE + "codemirror.min.css"),
+            loadStylesheet(CM_VENDOR_BASE + "dialog.min.css"),
+            loadScript(CM_VENDOR_BASE + "codemirror.min.js"),
         ]);
-        await injectScript(CM_VENDOR_BASE + "dialog.min.js");
-        await injectScript(CM_VENDOR_BASE + "searchcursor.min.js");
+        await loadScript(CM_VENDOR_BASE + "dialog.min.js");
+        await loadScript(CM_VENDOR_BASE + "searchcursor.min.js");
         await Promise.all([
-            injectScript(CM_VENDOR_BASE + "search.min.js"),
-            injectScript(CM_VENDOR_BASE + "jump-to-line.min.js"),
+            loadScript(CM_VENDOR_BASE + "search.min.js"),
+            loadScript(CM_VENDOR_BASE + "jump-to-line.min.js"),
         ]);
         if (!window.CodeMirror) {
             throw new Error(

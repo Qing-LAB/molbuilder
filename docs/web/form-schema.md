@@ -416,7 +416,8 @@ The events are how the rest of the page finds out.
 **A triple is written through its sub-ids, not its own.** The field's `id`
 is on the `<span>` wrapping the three inputs — where a finding about the
 field lands (§ 1.1) — and that span has no `.value`. It is handled by its own
-loop over `<id>-<label>` (the field's `labels`, else `x`/`y`/`z`), and a
+loop over `<id>-<label>` (the field's `labels`, which the server serves for
+every triple), and a
 value that is neither a 3-element array nor `null` is skipped rather than
 half-applied.
 

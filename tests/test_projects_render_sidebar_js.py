@@ -121,7 +121,8 @@ def _run_node(snippet: str) -> object:
             if (mData) {{
                 if (!n._classes.has(mData[1])) return false;
                 const dp = n._attrs && n._attrs.get && n._attrs.get("data-path");
-                return dp === mData[2];
+                // THE VALUE AS `CSS.escape` WROTE IT, read back.
+                return dp === mData[2].replace(/\\\\(.)/g, "$1");
             }}
             // ``#id`` form (used by molviewer-selection-status query)
             const mId = sel.match(/^#([a-zA-Z0-9_-]+)$/);
@@ -178,10 +179,11 @@ def _run_node(snippet: str) -> object:
             removeItem: k => _store.delete(k),
             clear:      () => _store.clear(),
         }};
-        // No CSS available -- list.js's _cssEscape falls back to its
-        // manual escape; we provide a no-op CSS object so the typeof
-        // check returns "object" but CSS.escape is missing.
-        global.CSS = undefined;
+        // THE BROWSER'S `CSS.escape`, as every browser this app runs in
+        // has it: a character outside [A-Za-z0-9_-] (and the non-ASCII it
+        // keeps) escaped with a backslash.
+        global.CSS = {{ escape: s => String(s).replace(
+            /[^a-zA-Z0-9_\\u00A0-\\uFFFF-]/g, c => "\\\\" + c) }};
         // Import + run.
         // What a page keeps in this browser, loaded first as the page
         // header loads it (`runtime.md` § 3).

@@ -32,7 +32,7 @@
  * view), (b) opening the view, and (c) the manual Refresh control.
  * There is no setInterval and no visibility-driven timer.
  *
- * Graph viewer: lazy-loaded @gitgraph/js (see _ensureGitgraph() below).
+ * Graph viewer: lazy-loaded @gitgraph/js (see _loadGitGraph() below).
  *
  * HTTP contract: web/blueprints/checkpoint.py + docs/web/web-api.md.
  * Invariants: docs/execution/checkpointing.md.
@@ -42,6 +42,7 @@ import { askFields } from "../dialog.js";
 import { pageBusy } from "../page-busy.js";
 import { ask } from "../server.js";
 import { nameWords } from "./state.js";
+import { loadScript } from "../vendor-load.js";
 
 const _state = {
     /** Currently selected directory path (relative to projects root,
@@ -79,11 +80,6 @@ const VIEW_PREF = "checkpoint_view";
 const OPEN_PREF = "checkpoint_open";
 function _prefs() { return window.molbuilder.pagePrefs; }
 let _viewStrip = null;       // the List / Graph strip's handle
-
-// Lazy-loaded @gitgraph/js global.  Loaded on first switch to graph
-// view -- avoids a 96 KB blocking download for users who never use
-// the graph.
-let _gitgraphPromise = null;
 
 /* ---------- DOM bootstrap ---------- */
 
@@ -412,27 +408,11 @@ function _renderActiveView(states) {
 /* ---------- Lazy @gitgraph/js loader ---------- */
 
 function _loadGitGraph() {
-    // Cached promise — one network fetch + one global mount per page.
-    if (_gitgraphPromise) return _gitgraphPromise;
-    _gitgraphPromise = new Promise((resolve, reject) => {
-        if (window.GitgraphJS) { resolve(window.GitgraphJS); return; }
-        const tag = document.createElement("script");
-        tag.src   = "/static/vendor/gitgraph/gitgraph.umd.js";
-        tag.async = true;
-        tag.onload  = () => {
-            if (window.GitgraphJS) {
-                resolve(window.GitgraphJS);
-            } else {
-                reject(new Error(
-                    "gitgraph.umd.js loaded but window.GitgraphJS is "
-                    + "missing -- vendor file may be stale or wrong."));
-            }
-        };
-        tag.onerror = () =>
-            reject(new Error("failed to load gitgraph.umd.js"));
-        document.head.appendChild(tag);
-    });
-    return _gitgraphPromise;
+    // Loaded on the first switch to the graph -- a 96 KB download nobody
+    // who never opens the graph pays -- by THE ONE VENDOR LOADER
+    // (`lib/vendor-load.js`): once per page, its global checked.
+    return loadScript("/static/vendor/gitgraph/gitgraph.umd.js",
+                      { global: "GitgraphJS" }).then(() => window.GitgraphJS);
 }
 
 /* ---------- Graph view rendering ---------- */
@@ -462,35 +442,35 @@ async function _renderGraph(states) {
     svg.setAttribute("width", "100%");
     elGraph.appendChild(svg);
 
-    // Tie the graph palette to the sidebar's CSS variables so a
-    // future palette change in projects-sidebar.css propagates
-    // without touching this file.
-    const cssVar = (name, fallback) => {
+    // THE GRAPH'S PALETTE, the sidebar's tokens (`ui-contract.md` § 2): a
+    // token that is not there is said, never covered by a second copy of
+    // its value -- as `plot-theme` says it.
+    const cssVar = (name) => {
         const v = getComputedStyle(document.documentElement)
                       .getPropertyValue(name).trim();
-        return v || fallback;
+        if (!v) throw new Error("checkpoint graph: the token " + name
+                                + " is not defined -- the page loads no "
+                                + "lib/tokens.css");
+        return v;
     };
     const template = GitgraphJS.templateExtend(
         GitgraphJS.TemplateName.Metro, {
-        // THE LANES, from the sidebar's own palette -- each fallback the
-        // token's value (`ui-contract.md` § 2).
+        // THE LANES, from the sidebar's own palette.
         colors:  [
-            cssVar("--ps-accent",        "#4f7ab8"),
-            cssVar("--ps-ref-tag-bg",    "#7a5b2d"),
-            cssVar("--ps-ref-branch-bg", "#2d4a5a"),
-            cssVar("--ps-ck-clean-bg",   "#2d4a2d"),
-            cssVar("--ps-graph-lane-5",  "#4a2d4a"),
+            cssVar("--ps-accent"),
+            cssVar("--ps-ref-tag-bg"),
+            cssVar("--ps-ref-branch-bg"),
+            cssVar("--ps-ck-clean-bg"),
+            cssVar("--ps-graph-lane-5"),
         ],
         branch:  { spacing: 24, lineWidth: 2 },
         commit:  {
             spacing: 36,
             dot: { size: 6 },
             message: {
-                color:    cssVar("--ps-fg", "#dddddd"),
+                color:    cssVar("--ps-fg"),
                 // The app's font and its densest type step, from the tokens.
-                font:     cssVar("--text-2xs", "0.6875rem") + " "
-                          + cssVar("--font-sans", 'system-ui, -apple-system, '
-                                   + '"Segoe UI", sans-serif'),
+                font:     cssVar("--text-2xs") + " " + cssVar("--font-sans"),
                 displayAuthor: false,
                 displayHash:   true,
             },

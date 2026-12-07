@@ -55,6 +55,7 @@ def flask_server():
         return textwrap.dedent("""
             <!doctype html><html><body>
               <div id="container"></div>
+              <script src="/lib/dom.js"></script>
               <script src="/lib/form-schema.js"></script>
             </body></html>
         """)

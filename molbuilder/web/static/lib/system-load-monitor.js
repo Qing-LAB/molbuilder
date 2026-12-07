@@ -80,7 +80,14 @@
         var stroke = (lastV >= 80) ? cs.getPropertyValue("--load-bad").trim()
                    : (lastV >= 50) ? cs.getPropertyValue("--load-warn").trim()
                                    : cs.getPropertyValue("--load-ok").trim();
-        if (!stroke) stroke = "#3a9";   // safe fallback if tokens absent
+        // A TOKEN, OR THE PAGE IS WRONG (`ui-contract.md` § 2): never
+        // covered by a second copy of its value.  The poll's catch keeps the
+        // last good reading and records nothing, so the strip stays empty;
+        // the sparkline's page test is what sees it.
+        if (!stroke) throw new Error("system-load-monitor: the --load-* "
+                                     + "colours are not defined -- the page "
+                                     + "loads no lib/tokens.css or no "
+                                     + "lib/system-load-monitor.css");
         // X-axis: each sample takes (w / (BUFFER_N - 1)) px so the
         // sparkline fills the canvas at full history; partial history
         // draws at the right edge growing leftward as samples arrive.

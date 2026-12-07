@@ -28,13 +28,8 @@
     function _loadLibs() {
         if (_libsPromise) return _libsPromise;
         _libsPromise = (async () => {
-            const loadScript = (src) => new Promise((ok, ko) => {
-                const t = document.createElement("script");
-                t.src = src;
-                t.onload  = () => ok();
-                t.onerror = () => ko(new Error("failed to load " + src));
-                document.head.appendChild(t);
-            });
+            // THE ONE VENDOR LOADER (`lib/vendor-load.js`).
+            const { loadScript } = await import("../vendor-load.js");
             // THE ONE LOADER (`lib/codemirror-load.js`), which every editor
             // asks: a page's first editor loads the search addons for the
             // rest, and Find works in each.

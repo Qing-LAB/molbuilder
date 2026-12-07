@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from support import molview_page
 from tests._node_esm import run_node, served
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -140,24 +141,6 @@ def test_the_gates_verdicts_ride_the_doors_result(app_at):
     assert out["r"]["notices"] == said
 
 
-#: The save-where question's own dialogs, answered: the folder picker picks
-#: ``P``, the name dialog answers ``globalThis.__typed``.
-_QUESTION_ANSWERED = r"""
-const { registerHooks } = await import("node:module");
-const __stub = (src) => "data:text/javascript," + encodeURIComponent(src);
-const __answers = {
-    "../dialog.js": __stub("export async function askFields() "
-                           + "{ return { name: globalThis.__typed }; }"),
-    "../tree-picker.js": __stub("export async function pickPath() "
-                                + "{ return 'P'; }"),
-};
-registerHooks({ resolve(spec, ctx, next) {
-    return (spec in __answers
-            && String(ctx.parentURL).endsWith("/lib/projects/dialogs.js"))
-        ? { url: __answers[spec], shortCircuit: true } : next(spec, ctx);
-} });
-"""
-
 DIALOGS = ROOT / "molbuilder/web/static/lib/projects/dialogs.js"
 
 
@@ -173,10 +156,11 @@ def test_a_name_typed_with_its_extension_is_saved_as_typed():
         + json.dumps(DIALOGS.resolve().as_uri()) + ");\n"
         + r"""
         const saved = [];
+        globalThis.FOLDER = "P";
         for (const typed of ["x", "x.xyz", "x.XYZ"]) {
-            globalThis.__typed = typed;
+            globalThis.__typing = () => typed;
             saved.push(await chooseSavePath({ ext: ".xyz" }));
         }
         console.log(JSON.stringify(saved));
-    """), globals_js=_QUESTION_ANSWERED)
+    """), globals_js=molview_page.SAVE_WHERE_ANSWERED)
     assert out == ["P/x.xyz", "P/x.xyz", "P/x.XYZ"], out

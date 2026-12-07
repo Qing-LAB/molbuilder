@@ -73,48 +73,9 @@
 
     /* ---------- internal helpers ---------- */
 
-    function el(tag, attrs, ...children) {
-        const e = document.createElement(tag);
-        if (attrs) {
-            for (const k in attrs) {
-                // Defense in depth: refuse keys that would set an
-                // event-handler attribute (onclick / onerror / ...)
-                // or open a code-injection sink (innerHTML /
-                // outerHTML / srcdoc).  All current callers pass
-                // hardcoded keys like "id", "type", "value" -- the
-                // refusal here is a tripwire for future misuse.
-                if (/^on/i.test(k)
-                        || k === "innerHTML"
-                        || k === "outerHTML"
-                        || k === "srcdoc") {
-                    console.error(
-                        "[form-schema.el] refusing dangerous attr key: "
-                        + k
-                    );
-                    continue;
-                }
-                if (k === "class") {
-                    e.className = attrs[k];
-                } else if (k === "for") {
-                    e.setAttribute("for", attrs[k]);
-                } else if (k in e) {
-                    // direct DOM property where supported (avoids
-                    // attribute / property mismatch for booleans like
-                    // .disabled and .checked).
-                    e[k] = attrs[k];
-                } else {
-                    e.setAttribute(k, attrs[k]);
-                }
-            }
-        }
-        for (const c of children) {
-            if (c == null) continue;
-            e.appendChild(
-                typeof c === "string" ? document.createTextNode(c) : c
-            );
-        }
-        return e;
-    }
+    /* THE ONE ATTRIBUTE BUILDER, every page's (`lib/dom.js` `node`), which
+     * the page header loads before any page's script. */
+    const el = (...a) => root.molbuilder.dom.node(...a);
 
     function labelText(f) {
         return f.unit ? `${f.label} (${f.unit})` : f.label;
@@ -786,7 +747,7 @@
                         ? v !== null && v !== undefined && v !== ""
                         : wants.some((w) => same(v, w));
                 });
-                const box = container.querySelector("#" + cssEsc(f.id));
+                const box = container.querySelector("#" + CSS.escape(f.id));
                 const wrap = box && box.closest(".schema-field");
                 if (!wrap) continue;
                 for (const c of wrap.querySelectorAll("input, select, textarea")) {
@@ -847,7 +808,7 @@
             return e;
         };
         if (isTriple(f.kind)) return readTriple(f, container, refuse);
-        const elx = container.querySelector("#" + cssEsc(f.id));
+        const elx = container.querySelector("#" + CSS.escape(f.id));
         // Schema/DOM mismatch: the schema lists a field whose id has no
         // element.  Warn once; the field holds nothing.
         if (!elx) {
@@ -910,7 +871,9 @@
      * none.  A component the kind fixes reads as the kind's value. */
     function readTriple(f, container, refuse) {
         const isInt = f.kind === "int-triple";
-        const labs = f.labels || ["x", "y", "z"];
+        // THE SERVER'S AXES, every triple's (`kmesh.AXES`, form-schema.md
+        // § 1): the field was drawn by them (`makeTriple`).
+        const labs = f.labels;
         const out = [];
         let open = 0, blank = 0;
         for (const lab of labs) {
@@ -920,7 +883,7 @@
                 continue;
             }
             open++;
-            const sub = container.querySelector("#" + cssEsc(f.id + "-" + lab));
+            const sub = container.querySelector("#" + CSS.escape(f.id + "-" + lab));
             if (!sub) {
                 _warnStale(f.name, "has missing triple sub-input(s)");
                 return null;
@@ -1006,15 +969,6 @@
         return a.body.schema;
     }
 
-    /* CSS.escape() polyfill for older browsers; modern Chrome /
-     * Firefox / Safari already ship it natively. */
-    function cssEsc(s) {
-        if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
-            return CSS.escape(s);
-        }
-        return String(s).replace(/[^a-zA-Z0-9_-]/g, (c) => "\\" + c);
-    }
-
     /**
      * Apply a values object to the rendered form.  Keys in
      * ``values`` match schema field ``name``s; missing keys leave
@@ -1045,13 +999,10 @@
                 if (!blank && (!Array.isArray(v) || v.length !== 3)) {
                     continue;
                 }
-                const labs = (Array.isArray(f.labels)
-                    && f.labels.length === 3)
-                    ? f.labels
-                    : ["x", "y", "z"];
+                const labs = f.labels;
                 for (let i = 0; i < 3; i++) {
                     const sub = container.querySelector(
-                        "#" + cssEsc(f.id + "-" + labs[i]));
+                        "#" + CSS.escape(f.id + "-" + labs[i]));
                     if (!sub) continue;
                     // A fixed component keeps the kind's value: the
                     // form collects what will be written, and another
@@ -1067,7 +1018,7 @@
                 }
                 continue;
             }
-            const elx = container.querySelector("#" + cssEsc(f.id));
+            const elx = container.querySelector("#" + CSS.escape(f.id));
             if (!elx) continue;
             if (f.kind === "checkbox") {
                 // `null` is the box's blank: indeterminate.

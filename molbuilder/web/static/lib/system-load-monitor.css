@@ -154,14 +154,12 @@
 }
 
 .system-load-cell {
-    /* Each cell sets its own --load-* tokens so the sparkline canvas
-     * can pick stroke colors via getComputedStyle.  Tokens fall back
-     * to safe defaults if the CSS variables aren't defined on this
-     * page (defensive — the load monitor mounts on tabs whose own
-     * token set is independent). */
-    --load-ok:   var(--ok,   #4ade80);
-    --load-warn: var(--warn, #fbbf24);
-    --load-bad:  var(--bad,  #f87171);
+    /* The sparkline's three stroke colours, read by the canvas through
+     * getComputedStyle: names pointed at the palette's tokens
+     * (`lib/tokens.css`, ui-contract.md § 2), never a colour written here. */
+    --load-ok:   var(--ok);
+    --load-warn: var(--warn);
+    --load-bad:  var(--bad);
 
     display: flex;
     flex-direction: column;

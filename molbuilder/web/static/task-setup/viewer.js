@@ -142,17 +142,8 @@ const $ = (id) => document.getElementById(id);
 
 /* ---------- small DOM helpers ---------- */
 
-function el(tag, attrs, ...kids) {
-    const n = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs || {})) {
-        if (v !== null && v !== undefined) n.setAttribute(k, v);
-    }
-    for (const kid of kids) {
-        if (kid === null || kid === undefined) continue;
-        n.appendChild(typeof kid === "string" ? document.createTextNode(kid) : kid);
-    }
-    return n;
-}
+/* THE ONE ATTRIBUTE BUILDER, every page's (`lib/dom.js` `node`). */
+const el = (...a) => window.molbuilder.dom.node(...a);
 
 const { codeWords, wordsText } = window.molbuilder.dom;
 
@@ -298,7 +289,7 @@ function renderStages(task) {
         const presets = PRESETS.current() || [];
         if (PRESETS.failed) {
             // A MENU THAT DID NOT LOAD says so, never drawn as none.
-            preset = el("select", { class: "ts-preset", disabled: "",
+            preset = el("select", { class: "ts-preset", disabled: true,
                                     "aria-label": "presets for " + name },
                         el("option", { value: "" }, wordsText(PRESETS.failed)));
         } else if (presets.length) {
@@ -3578,7 +3569,7 @@ function prepButton(kind, picks) {
     const btnPreview = el("button", { type: "button", class: "btn",
                                       "aria-label": benchName("Preview " + kind) },
                           "Preview " + kind);
-    const btnWrite = el("button", { type: "button", class: "btn", disabled: "",
+    const btnWrite = el("button", { type: "button", class: "btn", disabled: true,
                                     "aria-label": benchName("Prep " + kind + " here") },
                         "Prep " + kind + " here");
     /* THE PLAN THE LAST PREVIEW SHOWED, by its identity -- what Prep names,

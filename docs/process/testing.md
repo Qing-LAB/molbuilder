@@ -836,13 +836,14 @@ request the page aborted fails when released, not at once as in a browser.
 The page's own arithmetic on analytic numbers (a unit conversion, a layout
 rule) needs no server and is tested as it is.
 
-> **It is the harness to use, not the harness in use.** Measured 2026-11-14
-> (2.70.9): of the **36** `*_js.py` files, **27** run on `_node_esm` (53
-> files across the whole suite import it); **7** still start node with their
-> own `subprocess.run` (`one_stop_list`, `page_busy`,
-> `projects_render_sidebar`, `structure_page`, `structure_save`, `tab_strip`,
-> `task_setup_save_bar`) -- all but `structure_page` with a DOM of their
-> own -- and **2** drive a browser under a fast-tier name (`form_schema_diff`,
+> **It is the harness to use, not the harness in use.** Measured 2026-12-06
+> (2.100.2): of the **34** `*_js.py` files, **27** run on `_node_esm`,
+> directly or through MolView's page (`support.molview_page`) and the
+> workspace's (`support.workspace_page`) (52 test files across the whole
+> suite run node through it); **4** still start node with their own
+> `subprocess.run` (`one_stop_list`, `page_busy`, `projects_render_sidebar`,
+> `tab_strip`), each with a DOM of its own -- and **3** drive a browser
+> under a fast-tier name (`form_schema_diff`, `form_schema_help_refs`,
 > `form_schema_setvalues`). Converting them is the tests stretch's
 > ([`plans/plan.md`](?doc=plans/plan.md)). Reach for `run_node` in anything new.
 
@@ -928,7 +929,8 @@ These are the durable patterns — follow them and the e2e tests stay stable:
   `test_every_document_draws_e2e.py` opens every document the Documents tab
   serves, as a person opens it, and fails on a Mermaid diagram the bundled
   Mermaid could not draw (*Diagram could not be rendered*,
-  `lib/markdown-render.js`'s `renderMermaidIn`) or a figure that did not
+  `lib/markdown-render.js`'s `renderMermaidIn`), a formula KaTeX could not
+  draw or drew without its stylesheet, or a figure that did not
   load (`docs/img/`, through `/api/docs/img/`) *(the user, 2026-11-30:
   "Add the diagram test")* — some four minutes for the four hundred
   documents. They catch a class of bug no unit test would. The artifact is what SHIPS or what the code

@@ -13,7 +13,9 @@ under node (`web/molview.md` § 13.1, `process/testing.md` § 4):
   after it;
 - with ``workspace=True``, the page's workspace in one browser tab
   (`support.workspace_page`: ``ws``, ``writes()``), and the view lane's
-  gathered write awaited by the lane's own delay (``settled()``, § 11.2b).
+  gathered write awaited by the lane's own delay (``settled()``, § 11.2b);
+- the page header the server renders (:func:`header`), and the save-where
+  question answered as a person answers it (:data:`SAVE_WHERE_ANSWERED`).
 
 A test's own page script -- its helpers, a viewer mounted, the view lane
 attached by hand -- is the test file's, put before its snippet.
@@ -41,6 +43,51 @@ UICTX = _LIB / "molview" / "ui-context.js"
 #: written once; a test waits that long, then for the write on the wire,
 #: never a number of its own.
 LANE_DELAY = lifted(UICTX, "const WRITE_DELAY_MS = ", ";")
+
+
+def header(app_at: str) -> dict:
+    """THE PAGE HEADER'S DATA as the server renders the Molbuilder page
+    (`_app_header.html`), its names as a browser's ``dataset`` gives them:
+    the server's rules the projects door reads (`projects/state.js`)."""
+    import html
+    import re
+    import urllib.request
+    with urllib.request.urlopen(app_at + "/molbuilder") as answer:
+        page = answer.read().decode()
+    tag = re.search(r'<header class="app-header"([^>]*)>', page).group(1)
+    return {re.sub(r"-(\w)", lambda m: m.group(1).upper(), name):
+            html.unescape(value)
+            for name, value in re.findall(r'data-([\w-]+)="([^"]*)"', tag)}
+
+
+#: THE SAVE-WHERE QUESTION ANSWERED as a person answers it
+#: (`projects/dialogs.js` `chooseSavePath`), put on the page through
+#: ``globals_js``: the folder ``globalThis.FOLDER`` picked; the name typed
+#: ``__typing(offered)`` -- by default the name offered, taken; ``null`` is
+#: Cancel -- what the name dialog offered kept in ``__offered``.
+SAVE_WHERE_ANSWERED = r"""
+globalThis.__offered = [];
+globalThis.__typing = (offered) => offered;
+{
+    const { registerHooks } = await import("node:module");
+    const answer = (src) => "data:text/javascript," + encodeURIComponent(src);
+    const answers = {
+        "../dialog.js": answer(
+            "export async function askFields(o) {"
+            + " const offered = o.fields[0].value;"
+            + " globalThis.__offered.push(offered);"
+            + " const typed = globalThis.__typing(offered);"
+            + " return typed == null ? null : { name: typed }; }"),
+        "../tree-picker.js": answer("export async function pickPath() "
+                                    + "{ return globalThis.FOLDER; }"),
+    };
+    registerHooks({ resolve(spec, ctx, next) {
+        return (spec in answers
+                && String(ctx.parentURL).endsWith("/lib/projects/dialogs.js"))
+            ? { url: answers[spec], shortCircuit: true } : next(spec, ctx);
+    } });
+}
+"""
 
 
 def prelude(pairs: dict, *, workspace: bool = False) -> str:

@@ -13,375 +13,378 @@ be a second statement of them free to drift.
 
 What this file pins is what nothing else can say: that the PANEL delegates, and
 that it tells the page where the bytes went.
+
+RUN ON MOLVIEW'S PAGE AS A NODE TEST PLAYS IT (`support.molview_page`): the
+real model; the Molbuilder page's own module (`page.js`), handed the viewer as
+the page's bootstrap hands it, the structure loaded through its gate from its
+file as the Load button loads one -- each saved as the road saves one
+(`support.road.saved_by_name`), or a PDB a person brought in; the real MolView
+files door (`projects/molview-doors.js`) under the projects door
+(`projects/state.js`), the app's own routes answering.  The save-where
+question and the one confirm are answered as a person answers them.  What node
+cannot run is put on the page: the page header the server rendered, and the
+panel's three elements.
 """
 from __future__ import annotations
 
-import json
-import subprocess
+import shutil
 from pathlib import Path
 
 import pytest
 
-from tests._node_esm import node as the_envs_node
+from support import molview_page
+from support.road import (H2, WATER, saved_by_name,
+                          water_with_an_assigned_origin)
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE = ROOT / "molbuilder/web/static/modify/structure/save.js"
-#: What the page header loads before any click: the one path door.
-PATH_DOOR = ROOT / "molbuilder/web/static/lib/path-utils.js"
-from molbuilder.runfiles import PAIRED_SUFFIX  # noqa: E402
+STATIC = ROOT / "molbuilder/web/static"
+SAVE_JS = STATIC / "modify/structure/save.js"
+PAGE_JS = STATIC / "modify/structure/page.js"
+STATE = STATIC / "lib/projects/state.js"
+DOORS = STATIC / "lib/projects/molview-doors.js"
+FINDINGS = STATIC / "lib/validation-findings.js"
+
+#: A PDB a person brings in from another program (`tests/data`, conftest's
+#: ``data_dir``): molbuilder reads a `.pdb` and never writes one
+#: (`model/structure.md` § 2.4).
+_A_PDB = "multi_chain_well_formed.pdb"
 
 
-def _run_node(snippet: str) -> object:
-    """Load save.js as a classic script and run `snippet` against its API.
+@pytest.fixture(scope="module")
+def pairs(isolated_projects_root_module, data_dir):
+    """The structures the tests load, by name: the road's water and H2, and
+    water whose box corner the Cell page's own op set at the origin, its
+    atoms around it (`support.road.water_with_an_assigned_origin`) -- each
+    saved as the road saves one (`support.road.saved_by_name`); and
+    :data:`_A_PDB`, which states no box, as a person puts it in the
+    project."""
+    root = isolated_projects_root_module
+    pairs = saved_by_name(root, {
+        "water": WATER, "H2": H2,
+        "water, its origin assigned":
+            water_with_an_assigned_origin([0.0, 0.0, 0.0])[1]})
+    pdb = Path(pairs["water"]).with_name(_A_PDB)
+    shutil.copy(data_dir / _A_PDB, pdb)
+    pairs[_A_PDB] = str(pdb)
+    return pairs
 
-    It is an IIFE, not a module — the tab's scripts predate ESM and are
-    handed their collaborators rather than importing them — so it is loaded
-    through `module.exports`, which is the seam it already provides.
-    """
-    node = the_envs_node()
-    bootstrap = f"""
-        globalThis.window = globalThis;
-        globalThis.molbuilder = {{}};
-        // WHAT THE PAGE HEADER LOADS before any click: the one path door
-        // (`lib/path-utils.js`), which save.js reads when called...
-        require({json.dumps(str(PATH_DOOR.resolve()))});
-        // ...and the projects door's suffix, the server's pairing rule as
-        // the page header states it (`runfiles.PAIRED_SUFFIX`).
-        molbuilder.projects = {{ pairedSuffix: () => {json.dumps(PAIRED_SUFFIX)} }};
 
-        /** A stand-in viewer DATA model: the two reads the panel makes, plus
-         *  the export it hands to the door. */
-        function fakeModel(opts) {{
-            opts = opts || {{}};
-            return {{
-                getStructure: () => (opts.empty ? null : {{ elements: ["C"] }}),
-                get uncommitted() {{ return !!opts.dirty; }},
-                exportFile: () => (opts.exportNull ? null : {{
-                    name: "x.xyz",
-                    structure: {{ elements: ["C"], positions: [[0, 0, 0]] }},
-                }}),
-                subscribe: (fn) => {{ fn(); return () => {{}}; }},
-            }};
-        }}
+#: What node cannot run, put on the page before its modules: the page
+#: header the server rendered (``HEADER``, its data); and the save-where
+#: question answered as a person answers it
+#: (`molview_page.SAVE_WHERE_ANSWERED`), the folder ``FOLDER`` picked.
+BEFORE = r"""
+globalThis.document = {
+    querySelector: (sel) => (sel === ".app-header" ? { dataset: HEADER } : null),
+};
+""" + molview_page.SAVE_WHERE_ANSWERED
 
-        /** The door, recording what it was asked for and answering a queue. */
-        function fakeDoor(replies) {{
-            const calls = [];
-            return {{
-                calls,
-                save: (destination, stem, payload) => {{
-                    calls.push({{ destination, stem,
-                                  hasStructure: !!(payload && payload.structure) }});
-                    const q = replies || [];
-                    return Promise.resolve(
-                        q.length ? q.shift() : {{ ok: true, path: "/p/x.xyz" }});
-                }},
-            }};
-        }}
+#: This file's own page script, after MolView's page (`support.
+#: molview_page`).
+PAGE = """
+globalThis.FOLDER = FOLDER;
 
-        function fakePage(lastSaveTo, loadedFrom) {{
-            let saved = lastSaveTo || null;
-            let edited = false;
-            const marks = [];
-            const noteReaders = [];
-            const said = () => noteReaders.slice().forEach((f) => f());
-            return {{
-                marks,
-                markSavedTo: (p) => {{ saved = p; edited = false; marks.push(p);
-                                      said(); }},
-                // THE PAGE'S SNAPSHOT, its fields as `page.js` answers
-                // them: where it last saved, the file it loaded.
-                getCanvasSnapshot: () => ({{ lastSaveTo: saved,
-                                            loadedFrom: loadedFrom || null,
-                                            isDirty: edited }}),
-                getLoadedFrom: () => (loadedFrom || null),
-                // THE PAGE'S NOTE and its own channel (`page.js`,
-                // tabs.md § 6): edited since written.
-                onPanelChange: (fn) => {{ noteReaders.push(fn); return () => {{}}; }},
-                _edit: () => {{ edited = true; said(); }},
-                // marked without a word on its own channel: only the
-                // model's announcement repaints the readout then
-                _mark: () => {{ edited = true; }},
-            }};
-        }}
+/* THE PAGE'S CLASSIC SCRIPTS, as each hands its api to `module.exports`:
+ * each one loaded is the page opened afresh. */
+const { createRequire } = await import("node:module");
+const _require = createRequire(SAVE_JS);
+function fresh(file) {
+    delete _require.cache[_require.resolve(file)];
+    return _require(file);
+}
 
-        const MODULE_PATH = {json.dumps(str(MODULE.resolve()))};
-        const mod = require(MODULE_PATH);
-    """
-    proc = subprocess.run(
-        [node, "-e", bootstrap + "\n" + snippet],
-        capture_output=True, text=True, timeout=30,
-    )
-    if proc.returncode != 0:
-        pytest.fail(f"node exited {proc.returncode}\n"
-                    f"stderr:\n{proc.stderr}\nstdout:\n{proc.stdout}")
-    return json.loads(proc.stdout.strip().splitlines()[-1])
+/* THE PROJECTS DOOR AND THE MOLVIEW FILES DOOR, published as the sidebar
+ * publishes them (`projects-sidebar.js`). */
+const { projects } = await import(STATE);
+const { molviewFiles } = await import(DOORS);
+projects.molviewFiles = molviewFiles;
+molbuilder.projects = projects;
+
+/* THE ONE CONFIRM (`warningModal`), a person's click its answer. */
+molbuilder.warningModal = {
+    confirm: async () => VERDICT,
+    confirmDiscardUnsaved: async () => VERDICT,
+};
+
+/* A project file as the Load button reads it: the load route's answer. */
+async function read(name) {
+    const a = await ask("/api/build/load", { method: "POST",
+        body: { path: PAIRS[name], restore: true } });
+    if (!a.ok) throw new Error("load " + name + ": " + a.error);
+    return { structure: a.body.structure };
+}
+
+/* A viewer as the page mounts it -- with the page's workspace, under the
+ * Molbuilder tab's tag, where the page has one. */
+function mounted() {
+    const m = createModel(typeof ws === "undefined" ? {}
+                          : { workspace: ws, owner: "modify" });
+    return { ok: true, data: m };
+}
+
+/* THE PAGE (`page.js`), handed the viewer as its bootstrap hands it, its
+ * note read back, and `name` loaded through its gate from its file as the
+ * Load button loads one. */
+async function pageHolding(name) {
+    const page = fresh(PAGE_JS);
+    const viewer = mounted();
+    page.useViewer(viewer);
+    await page.restorePanelNote();
+    await page.loadIntoCanvas(await read(name), { file: PAIRS[name] });
+    return { page, viewer, m: viewer.data };
+}
+
+/* The panel, handed the page and the projects door, and the viewer. */
+function panelOn(page, viewer) {
+    const mod = fresh(SAVE_JS);
+    mod.configure({ projects: projects, structurePage: page });
+    if (viewer) mod.useViewer(viewer);
+    return mod;
+}
+
+/* A PERSON'S EDIT: a label written on the first atom. */
+function edited(m) {
+    m.pickAtom(0);
+    m.selection.writeLabel("L-electrode");
+}
+"""
+
+
+def _run(app_at, pairs, snippet: str, *, workspace: bool = False, **given):
+    """The test's script on MolView's page (`support.molview_page`), the
+    save-where question's folder the project's own (``FOLDER``) and the one
+    confirm's verdict Cancel unless given; ``workspace`` -- the page's
+    workspace in one browser tab; ``given`` -- values worked out here, as
+    constants of the same names."""
+    project = Path(pairs["water"]).parent.parent
+    given = {"SAVE_JS": str(SAVE_JS), "PAGE_JS": str(PAGE_JS),
+             "STATE": STATE.as_uri(), "DOORS": DOORS.as_uri(),
+             "FOLDER": str(project), "VERDICT": False,
+             "HEADER": molview_page.header(app_at), **given}
+    return molview_page.run(app_at, pairs, PAGE + snippet,
+                            workspace=workspace, globals_js=BEFORE,
+                            given=given)
 
 
 # --------------------------------------------------------------------- #
 #  Saving = delegating                                                  #
 # --------------------------------------------------------------------- #
 
-@pytest.mark.parametrize("loaded_from", ["/p/bdt.xyz", "/p/bdt.pdb"],
+@pytest.mark.parametrize("loaded", ["water", _A_PDB],
                          ids=["an xyz", "a pdb"])
-def test_save_hands_the_viewers_export_to_the_project_door(loaded_from):
+def test_save_hands_the_viewers_export_to_the_project_door(
+        app_at, pairs, loaded):
     """One door out (`tabs.md` § 6).  The panel supplies WHAT and a suggested
     stem -- the loaded file's name without its extension, for a save writes
     `<name>.xyz` with its sidecar whatever was loaded (a `.pdb` is read,
     never written: `model/structure.md` § 2.4); the door owns WHERE, the
     overwrite flow and the refresh.  THE SILENT FAILURE (to 2.69.16): a
     `.pdb` loaded was offered as `bdt.pdb`, and saved as `bdt.pdb.xyz`."""
-    out = _run_node("""
-        const door = fakeDoor();
-        molbuilder.projects = { molviewFiles: door };
-        mod.configure({ projects: molbuilder.projects,
-                        structurePage: fakePage(null, %s),
-                        workspace: fakeModel() });
-        mod.save().then((r) => {
-            console.log(JSON.stringify({ r, calls: door.calls }));
-        });
-    """ % json.dumps(loaded_from))
+    out = _run(app_at, pairs, """
+        const { page, viewer } = await pageHolding(LOADED);
+        const mod = panelOn(page, viewer);
+        __calls.length = 0;
+        const r = await mod.save();
+        console.log(JSON.stringify({
+            r: r, offered: __offered,
+            routes: __calls.map((c) => c.url)
+                .filter((u) => u.startsWith("/api/structure/")),
+            sent: __calls.filter((c) => c.url === "/api/structure/save")
+                .map((c) => !!c.body.structure) }));
+    """, LOADED=loaded)
     assert out["r"]["ok"] is True
-    assert len(out["calls"]) == 1
-    call = out["calls"][0]
-    assert call["destination"] == "project", call
-    assert call["hasStructure"] is True, (
+    assert out["routes"] == ["/api/structure/save"], (
+        f"the door did not write to the project, once: {out['routes']}")
+    assert out["sent"] == [True], (
         "the door was handed no structure -- the model serialises itself and "
         "the panel passes that through")
-    assert call["stem"] == "bdt", (
-        f"the loaded file's stem should be SUGGESTED as the name: {call}")
+    assert out["offered"] == [Path(pairs[loaded]).stem], (
+        f"the loaded file's stem should be SUGGESTED as the name: {out}")
 
 
-def test_the_page_records_the_path_the_door_answered():
+def test_the_page_records_the_path_the_door_answered(app_at, pairs):
     """The page records where the door says the bytes went, never the name
     the panel suggested.  The door answers the path the person chose in its
     save-where dialog (`molview-doors.js`, `projects.md` § 3), which may be
     any name, not the suggested stem: recording the suggestion would name a
     file nobody saved.
 
-    The door here is a stand-in answering with a path other than the
-    suggestion -- the person typed another name.  The panel is handed its
-    collaborators (`configure`), and the real door's dialog is a person's
-    answer, run in the browser by `test_results_export_e2e.py`; what this
-    pins is only that the panel takes the door's answer."""
-    out = _run_node("""
-        molbuilder.projects = { molviewFiles:
-            fakeDoor([{ ok: true, path: "/p/bdt-relaxed.xyz" }]) };
-        const page = fakePage(null, "/p/bdt.xyz");
-        mod.configure({ projects: molbuilder.projects, structurePage: page,
-                        workspace: fakeModel() });
-        mod.save().then(() => {
-            console.log(JSON.stringify({ marks: page.marks,
-                                         target: mod.targetPath() }));
-        });
+    The person types another name than the one offered, and the real door
+    writes there; what this pins is that the panel takes the door's
+    answer."""
+    out = _run(app_at, pairs, """
+        const { page, viewer } = await pageHolding("water");
+        const mod = panelOn(page, viewer);
+        globalThis.__typing = () => "water-relaxed";
+        const r = await mod.save();
+        console.log(JSON.stringify({ answered: r.path,
+                                     noted: page.getCanvasSnapshot().lastSaveTo,
+                                     target: mod.targetPath() }));
     """)
-    assert out["marks"] == ["/p/bdt-relaxed.xyz"]
-    assert out["target"] == "/p/bdt-relaxed.xyz"
+    chosen = str(Path(pairs["water"]).parent.parent / "water-relaxed.xyz")
+    assert out["answered"] == chosen, out
+    assert Path(chosen).is_file(), "the door did not write where it answered"
+    assert out["noted"] == chosen
+    assert out["target"] == chosen
 
 
-def test_a_cancelled_save_records_nothing():
+def test_a_cancelled_save_records_nothing(app_at, pairs):
     """Cancelling either half of the door's dialog writes no file, so the
     page must not claim a target it does not have."""
-    out = _run_node("""
-        molbuilder.projects = { molviewFiles:
-            fakeDoor([{ ok: false, cancelled: true }]) };
-        const page = fakePage(null, "/p/bdt.xyz");
-        mod.configure({ projects: molbuilder.projects, structurePage: page,
-                        workspace: fakeModel() });
-        mod.save().then((r) => {
-            console.log(JSON.stringify({ cancelled: !!r.cancelled,
-                                         marks: page.marks }));
-        });
+    out = _run(app_at, pairs, """
+        const { page, viewer } = await pageHolding("water");
+        const mod = panelOn(page, viewer);
+        globalThis.__typing = () => null;
+        __calls.length = 0;
+        const r = await mod.save();
+        console.log(JSON.stringify({
+            cancelled: !!r.cancelled,
+            noted: page.getCanvasSnapshot().lastSaveTo,
+            sent: __calls.filter((c) => c.url === "/api/structure/save").length }));
     """)
     assert out["cancelled"] is True
-    assert out["marks"] == []
+    assert (out["noted"], out["sent"]) == (None, 0)
 
 
-# --------------------------------------------------------------------- #
-#  Refusals — said, never thrown                                        #
-# --------------------------------------------------------------------- #
+#: The panel's three elements (node has no DOM), its readout read back.
+_PANEL = """
+function panelDoc() {
+    const el = () => ({ textContent: "", disabled: false,
+                        addEventListener() {} });
+    const nodes = { "save-to-source-btn": el(),
+                    "save-readout": el(), "save-status": el() };
+    return { getElementById: (id) => nodes[id] || null, _nodes: nodes };
+}
+molbuilder.status = { set() {} };
+const doc = panelDoc();
+"""
 
-def test_nothing_loaded_is_refused_by_name():
-    """Nothing loaded reads as nothing (`molview.md` § 9.3)."""
-    out = _run_node("""
-        molbuilder.projects = { molviewFiles: fakeDoor() };
-        mod.configure({ projects: molbuilder.projects,
-                        structurePage: fakePage(null),
-                        workspace: fakeModel({ empty: true }) });
-        mod.save().then((r) => console.log(JSON.stringify(r)));
-    """)
-    assert out["ok"] is False
-    assert "No structure to save" in out["error"]
+#: THE THREE ARRIVALS the readout must follow, each a page script ending
+#: with the readout's words:
+#:
+#: * ``viewerFirst`` -- the viewer first: handed to the page
+#:   and the panel as the bootstrap hands it, the panel wired at
+#:   DOMContentLoaded, H2 loaded from its file, then a person's edit;
+#: * ``panelFirst`` -- the panel wired at DOMContentLoaded before the
+#:   bootstrap's `await mount` hands the viewer over -- its first paint asks
+#:   the page, which answers nothing yet (`getCanvasSnapshot`, null before
+#:   its viewer) -- then H2 loaded from its file, then a person's edit;
+#: * ``byTheNote`` -- the page opened afresh after an edit: the viewer's
+#:   own restore, then the note read back, the viewer announcing nothing --
+#:   the page's own channel alone repaints.
+_ARRIVALS = {
+    "viewerFirst": """
+        const page = fresh(PAGE_JS);
+        const mod = panelOn(page, null);
+        const viewer = mounted();
+        page.useViewer(viewer);
+        mod.useViewer(viewer);
+        mod.wirePanel({ doc });
+        await page.restorePanelNote();
+        await page.loadIntoCanvas(await read("H2"), { file: PAIRS.H2 });
+        edited(viewer.data);
+    """,
+    "panelFirst": """
+        // the panel wired at DOMContentLoaded BEFORE the bootstrap's
+        // `await mount` hands the viewer over; then H2 loaded, then an edit
+        const page = fresh(PAGE_JS);
+        const mod = panelOn(page, null);
+        mod.wirePanel({ doc });
+        const viewer = mounted();
+        page.useViewer(viewer);
+        mod.useViewer(viewer);
+        await page.restorePanelNote();
+        await page.loadIntoCanvas(await read("H2"), { file: PAIRS.H2 });
+        edited(viewer.data);
+    """,
+    "byTheNote": """
+        // the page's first opening: H2 loaded from its file, then edited
+        const first = await pageHolding("H2");
+        edited(first.m);
+        await __quiet();
+        // the page opened afresh in the same tab: the viewer mounted and
+        // handed over, its own restore started; the panel wired at
+        // DOMContentLoaded; the restore, then the note read back
+        const page = fresh(PAGE_JS);
+        const mod = panelOn(page, null);
+        const viewer = mounted();
+        const restoring = viewer.data.load(0);
+        page.useViewer(viewer);
+        mod.useViewer(viewer);
+        mod.wirePanel({ doc });
+        await restoring;
+        await page.restorePanelNote();
+    """,
+}
 
 
-def test_a_missing_collaborator_is_an_ENVELOPE_not_a_throw():
-    """The click handler shows `error` beside the button; a rejection would
-    leave a hung "Saving…" and tell the user nothing.  Both halves the panel
-    depends on are checked: the viewer the page hands over, and the door."""
-    out = _run_node("""
-        // no viewer
-        mod.configure({ projects: { molviewFiles: fakeDoor() },
-                        structurePage: fakePage(null) });
-        mod.save().then((noViewer) => {
-            // a viewer, but no door on this page
-            molbuilder.projects = {};
-            mod.configure({ projects: {}, structurePage: fakePage(null),
-                            workspace: fakeModel() });
-            return mod.save().then((noDoor) => {
-                console.log(JSON.stringify({ noViewer, noDoor }));
-            });
-        });
-    """)
-    assert out["noViewer"]["ok"] is False and "viewer" in out["noViewer"]["error"]
-    assert out["noDoor"]["ok"] is False and "door" in out["noDoor"]["error"]
-
-
-def test_an_export_that_cannot_be_written_out_is_refused_not_sent():
-    """`exportFile()` answers null when the geometry and the per-atom facts
-    disagree (`molview.md` § 9.3).  Sending that would ask the server to
-    write a structure the viewer itself could not state."""
-    out = _run_node("""
-        const door = fakeDoor();
-        mod.configure({ projects: { molviewFiles: door },
-                        structurePage: fakePage(null),
-                        workspace: fakeModel({ exportNull: true }) });
-        mod.save().then((r) => console.log(JSON.stringify(
-            { ok: r.ok, error: r.error, calls: door.calls.length })));
-    """)
-    assert out["ok"] is False
-    assert out["calls"] == 0, "a refused export still reached the door"
-
-
-def test_the_readout_follows_the_model_whichever_arrives_first():
+@pytest.mark.parametrize("order", list(_ARRIVALS))
+def test_the_readout_follows_the_model_whichever_arrives_first(
+        app_at, pairs, order):
     """**A race the page does not control, and neither order may lose.**
 
-    `wirePanel` runs from `DOMContentLoaded`; the viewer arrives later, after
-    an `await MV.mount(...)` in `selection-bootstrap.js`.  Either can be
-    second.  When the panel wired first there was no model to subscribe to,
-    the `_wired` guard stopped a second attempt, and **the readout never moved
-    again** — you could edit the structure and it went on saying
-    "Target: x.xyz" with no "Unsaved", for the rest of the session.
+    `wirePanel` runs from `DOMContentLoaded`; the viewer arrives through
+    `useViewer`, after an `await mount(...)` in `selection-bootstrap.js`.
+    Either can be second.  When the panel wired first there was no model to
+    subscribe to, the `_wired` guard stopped a second attempt, and **the
+    readout never moved again** — you could edit the structure and it went
+    on saying "Target: x.xyz" with no "Unsaved", for the rest of the session.
 
     Nothing about that is visible in a reading of either file: each half is
     correct on its own and the defect is in their order.  Pinned in both
     directions because fixing one order and not the other is the shape the
-    bug already had.
-    """
-    out = _run_node("""
-        function panelDoc() {
-            const el = () => ({ textContent: "", disabled: false,
-                                addEventListener() {} });
-            const nodes = { "save-to-source-btn": el(),
-                            "save-readout": el(), "save-status": el() };
-            return { getElementById: (id) => nodes[id] || null, _nodes: nodes };
-        }
-        molbuilder.status = { set() {} };
-
-        /** A model that holds a structure and tells its subscribers of each
-         *  change.  Whether it was edited since it was written is the PAGE's
-         *  note (tabs.md § 6), not the model's. */
-        function liveModel() {
-            const subs = [];
-            return {
-                getStructure: () => ({ elements: ["C"] }),
-                exportFile: () => ({ structure: {} }),
-                subscribe: (fn) => { subs.push(fn); return () => {}; },
-                announce() { subs.forEach((f) => f()); },
-            };
-        }
-
-        function readoutAfterEdit(viewerFirst, byModel) {
-            // a fresh module instance per order -- `_wired` is module state
-            delete require.cache[require.resolve(MODULE_PATH)];
-            const m = require(MODULE_PATH);
-            const model = liveModel();
-            const doc = panelDoc();
-            const pg = fakePage("/p/x.xyz");
-            m.configure({ structurePage: pg });
-            if (viewerFirst) {
-                m.useViewer({ ok: true, data: model });
-                m.wirePanel({ doc });
-            } else {
-                m.wirePanel({ doc });
-                m.useViewer({ ok: true, data: model });
-            }
-            if (byModel) { pg._mark(); model.announce(); }
-            else pg._edit();             // the page tells its own channel
-            return doc._nodes["save-readout"].textContent;
-        }
-
-        console.log(JSON.stringify({
-            viewerFirst: readoutAfterEdit(true, true),
-            panelFirst:  readoutAfterEdit(false, true),
-            byTheNote:   readoutAfterEdit(false, false),
-        }));
-    """)
-    for order, said in out.items():
-        assert "Unsaved" in said, (
-            f"with the {order} order the readout did not follow the model "
-            f"after an edit: {said!r} -- the panel is wired to nothing")
+    bug already had -- and on the page's own channel (:data:`_ARRIVALS`)."""
+    out = _run(app_at, pairs, _PANEL + _ARRIVALS[order] + """
+        await __quiet();
+        console.log(JSON.stringify(doc._nodes["save-readout"].textContent));
+    """, workspace=True)
+    assert "Unsaved" in out, (
+        f"with the {order} order the readout did not follow the model after "
+        f"an edit: {out!r} -- the panel is wired to nothing")
 
 
-FINDINGS = ROOT / "molbuilder/web/static/lib/validation-findings.js"
-
-
-def _gate_notices(stated_origin):
-    """What the periodicity gate the save route asks says of water --
-    with no box (the default vacuum's notes), or in a typed box whose
-    stated origin leaves the atoms outside (a warning)."""
-    import numpy as np
-    from molbuilder.periodicity_gate import validate_periodicity
-    from molbuilder.structure import Structure
-    s = Structure(elements=["O", "H", "H"],
-                  positions=np.array([[0.0, 0.0, 0.0], [0.757, 0.586, 0.0],
-                                      [-0.757, 0.586, 0.0]]))
-    if stated_origin:
-        s.cell = np.eye(3) * 7.0
-        s.axis_kind = ("isolated",) * 3
-        s.engine_offset = np.array([-50.0, -50.0, -50.0])
-        s.__post_init__()
-    return validate_periodicity(s)[1]
-
-
-@pytest.mark.parametrize("stated_origin, tone", [
-    (False, None),        # the default vacuum's notes: information alone
-    (True, "warn"),       # atoms outside the stated origin's box
+@pytest.mark.parametrize("which, tone", [
+    (_A_PDB, None),                          # no box: the default vacuum's notes
+    ("water, its origin assigned", "warn"),  # atoms outside the stated box
 ], ids=["notes-only", "a-warning"])
-def test_a_save_says_what_the_server_said_of_it(stated_origin, tone):
+def test_a_save_says_what_the_server_said_of_it(app_at, pairs, which, tone):
     """`tabs.md` § 6 step 4: on success the periodicity gate's `notices` come
     back verbatim -- and the panel's line says them after the outcome, in the
     tone of the most severe (`science/validation.md` R4: severity means the
     same everywhere -- a note never raised to a warning, a warning never
-    lowered).  The notices are the gate's own (`periodicity_gate.
-    validate_periodicity`, which the save route asks).
+    lowered).  The notices are the save route's answer, its periodicity gate
+    (`periodicity_gate.validate_periodicity`) asked of what the viewer sent.
 
     THE SILENT FAILURES: through 2.69.8 the line said only *Saved water.xyz.*
     and dropped what the server said of the box; through 2.69.68 it said any
     notice in the warning's tone, a note as loud as a box the atoms leave."""
-    notices = _gate_notices(stated_origin)
-    assert notices, "this row must reach the branch where the gate speaks"
-    out = _run_node(f"""
+    out = _run(app_at, pairs, """
         const said = [];
-        molbuilder.status = {{ set: (el, msg, kind) => said.push({{ msg, kind }}) }};
+        molbuilder.status = { set: (el, msg, kind) => said.push({ msg, kind }) };
         let click = null;
-        const el = () => ({{ textContent: "", disabled: false,
-            addEventListener: (t, f) => {{ if (t === "click") click = f; }} }});
-        const nodes = {{ "save-to-source-btn": el(), "save-readout": el(),
-                         "save-status": el() }};
-        mod.configure({{ projects: {{ molviewFiles: fakeDoor([
-                             {{ ok: true, path: "/p/water.xyz",
-                                notices: {json.dumps(notices)} }}]) }},
-                         structurePage: fakePage() }});
-        mod.useViewer({{ ok: true, data: fakeModel() }});
-        mod.wirePanel({{ doc: {{ getElementById: (id) => nodes[id] || null }} }});
+        const el = () => ({ textContent: "", disabled: false,
+            addEventListener: (t, f) => { if (t === "click") click = f; } });
+        const nodes = { "save-to-source-btn": el(), "save-readout": el(),
+                        "save-status": el() };
+        const { page, viewer } = await pageHolding(WHICH);
+        const mod = panelOn(page, viewer);
+        mod.wirePanel({ doc: { getElementById: (id) => nodes[id] || null } });
         // THE PAGE'S ONE COMPOSER, the real module (what the page's
         // `validation-findings-global.js` publishes).
-        import({json.dumps(FINDINGS.as_uri())}).then((vf) => {{
-            molbuilder.validationFindings = vf;
-            click();
-            setTimeout(() => console.log(JSON.stringify(said[said.length - 1])), 20);
-        }});
-    """)
-    assert out["msg"].startswith("Saved water.xyz."), out
-    assert all(n["message"] in out["msg"] for n in notices), out
-    assert out["kind"] == tone, (out, [n["severity"] for n in notices])
+        molbuilder.validationFindings = await import(FINDINGS);
+        __answered.length = 0;
+        click();
+        await __quiet();
+        console.log(JSON.stringify({ last: said[said.length - 1],
+                                     answered: __answered }));
+    """, WHICH=which, FINDINGS=FINDINGS.as_uri(),
+        # the project's own topic for a person's files, where nothing of
+        # this file's other saves lands
+        FOLDER=str(Path(pairs["water"]).parent.parent / "user"))
+    answer, = out["answered"]           # the one request: the save
+    notices = answer["notices"]
+    assert notices, "this row must reach the branch where the gate speaks"
+    said = out["last"]
+    assert said["msg"].startswith(f"Saved {Path(pairs[which]).stem}.xyz."), out
+    assert all(n["message"] in said["msg"] for n in notices), out
+    assert said["kind"] == tone, (out, [n["severity"] for n in notices])

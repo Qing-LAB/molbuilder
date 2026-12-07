@@ -24,7 +24,7 @@
  *   save()        -> Promise<{ok, path?, error?, cancelled?}>
  *   targetPath()  -> string | null   (where the LAST save went)
  *   useViewer(v)  -- the page hands over the viewer it mounted
- *   configure(o)  -- test seam: {projects, structurePage, workspace}
+ *   configure(o)  -- test seam: {projects, structurePage}
  *   wirePanel(o?) -- idempotent DOM wiring
  */
 
@@ -43,10 +43,10 @@
      * where `getStructure` is not a function and every refresh throws.
      *
      * AND IT (RE)ATTACHES THE SUBSCRIPTION.  `wirePanel` runs from
-     * DOMContentLoaded; the viewer arrives later, after an `await
-     * MV.mount(...)` in `selection-bootstrap.js`.  Whichever lands first is a
-     * race the page does not control, so the arrival of a viewer is
-     * treated as the moment to (re)subscribe, not the wiring. */
+     * DOMContentLoaded (this file's foot); the viewer is handed over after
+     * an `await mount(...)` in `selection-bootstrap.js`'s own
+     * DOMContentLoaded.  The page does not order the two, so the arrival of
+     * a viewer is treated as the moment to (re)subscribe, not the wiring. */
     function useViewer(viewer) {
         _handle = (viewer && viewer.ok) ? viewer : null;
         _model  = _handle ? _handle.data : null;
@@ -57,10 +57,6 @@
         opts = opts || {};
         if (opts.projects)      _projects      = opts.projects;
         if (opts.structurePage) _structurePage = opts.structurePage;
-        // `workspace` / `canvas` both name a stand-in DATA model; the panel
-        // reads a viewer, so wrap either into one.
-        if (opts.workspace)     useViewer({ ok: true, data: opts.workspace });
-        else if (opts.canvas)   useViewer({ ok: true, data: opts.canvas });
     }
 
     /* The projects sidebar mounts as a deferred ESM module, so it is not on

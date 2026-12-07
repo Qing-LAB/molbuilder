@@ -119,6 +119,22 @@ def test_the_displacement_gets_a_control_that_can_carry_its_value():
     assert f["kgrid_displacement"]["default"] == [0.0, 0.0, 0.0]
 
 
+@pytest.mark.parametrize("calculation",
+                         ["optimization", "vibration", "transport"])
+def test_every_triple_served_carries_its_axes(calculation):
+    """`web/form-schema.md` § 1, the `labels` row: a triple's three axes are
+    the k-point mesh's (`kmesh.AXES`), on every triple the forms are served
+    -- the page reads them and keeps no copy of its own.  The forms that
+    serve triples are SIESTA's (PySCF's serve none).  A guard."""
+    from molbuilder import kmesh
+    triples = [x for s in catalogue_to_form_schema("siesta", "p", calculation)[
+                   "sections"] for x in s["fields"]
+               if x.get("kind") in ("int-triple", "float-triple")]
+    assert triples, f"the {calculation} form serves no triple"
+    for f in triples:
+        assert f.get("labels") == list(kmesh.AXES), (f["name"], f.get("labels"))
+
+
 @pytest.mark.parametrize("engine", ["siesta", "pyscf"])
 def test_an_optional_item_offers_its_unset_state_in_its_own_words(engine):
     """§ 1.2, `engines/template.md` § 5: an optional item's unset state is

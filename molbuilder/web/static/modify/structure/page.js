@@ -28,9 +28,6 @@
  *     canvas was updated, ``{ok: false, cancelled: true}`` when an add was
  *     not started, ``{ok: false, error}`` otherwise.
  *
- *   markDirtyAfterModification()
- *     -> void.  A NO-OP: the page follows the viewer's changes itself.
- *
  *   markSavedTo(path, structure)
  *     -> void.  Records where the structure was saved TO, and WHAT was
  *     written (``structure``, the payload the door sent) -- the page's
@@ -46,10 +43,8 @@
  *
  *   getCanvasSnapshot()
  *     -> {isEmpty, isDirty, structure, lastSaveTo, loadedFrom}, read
- *     from the viewer's model and the page's own note.
- *
- *   onCanvasChange(cb) -> unsubscribe()
- *     Subscribe to canvas state changes: the model's ``subscribe``.
+ *     from the viewer's model and the page's own note; null before the
+ *     page has its viewer.
  *
  * Used by:
  *   - The Sources panels (Load, Generate, ...).
@@ -68,30 +63,13 @@
      * before that file and cannot import — so being TOLD is the only way it can
      * have a viewer at all. */
     var _viewer    = null;
-    var _modal     = null;   // TEST override (set by _bind); production looks up (below)
 
     // molview.data + warningModal are LOOKED UP at call time (web/molview.md § 5.2 + § 9.2 -- a
     // cached reference is a second surface over the same fact): read the
     // LIVE model through the door, never import/auto-bind it (the molview module is deferred, so it
-    // is not published when this classic script loads).  A test injects stubs via _bind.
+    // is not published when this classic script loads).
     function _model()  { return (_viewer && _viewer.ok) ? _viewer.data : null; }
-    function _mod() { return _modal || (root.molbuilder && root.molbuilder.warningModal) || null; }
-
-    function _bind(workspaceApi, modalApi) {
-        if (!workspaceApi
-                || typeof workspaceApi.installMolecule !== "function") {
-            throw new Error(
-                "structure-page: molview.data API missing (installMolecule)");
-        }
-        if (!modalApi
-                || typeof modalApi.confirmDiscardUnsaved !== "function") {
-            throw new Error(
-                "structure-page: warning-modal API missing");
-        }
-        _viewer = { ok: true, data: workspaceApi };
-        _modal  = modalApi;
-        _followCanvas();
-    }
+    function _mod() { return (root.molbuilder && root.molbuilder.warningModal) || null; }
 
     /**
      * ADD `structure` INTO THE CANVAS, or install it when the canvas is empty
@@ -345,10 +323,6 @@
         }
     }
 
-    function markDirtyAfterModification() {
-        // Nothing to do: the page's own listener marks the note (_onCanvasChanged).
-    }
-
     function markSavedTo(path, structure) {
         _lastSavedTo = path || null;
         /* WHAT WAS WRITTEN is the payload the door sent, not what the view
@@ -403,9 +377,10 @@
     function getLoadedFrom() { return _loadedFrom; }
 
     function getCanvasSnapshot() {
-        if (!_model()) {
-            throw new Error("structure-page: not bound");
-        }
+        // NOTHING YET, before the page has its viewer: the save panel may be
+        // wired first (its DOMContentLoaded against the bootstrap's
+        // `await mount`), and reads its readout from this (`save.js`).
+        if (!_model()) return null;
         var structure = _model().getStructure();
         return {
             isEmpty:      structure === null,
@@ -419,22 +394,13 @@
         };
     }
 
-    function onCanvasChange(cb) {
-        if (!_model()) {
-            throw new Error("structure-page: not bound");
-        }
-        return _model().subscribe(cb);
-    }
-
     var api = {
-        _bind:                      _bind,
-        // The production door: the page hands over the viewer it mounted.
+        // The page hands over the viewer it mounted (`selection-bootstrap.js`).
         useViewer:                  function (viewer) {
             _viewer = viewer || null;
             _followCanvas();
         },
         loadIntoCanvas:             loadIntoCanvas,
-        markDirtyAfterModification: markDirtyAfterModification,
         savingThrough:              savingThrough,
         markSavedTo:                markSavedTo,
         markLoadedFrom:             markLoadedFrom,
@@ -442,7 +408,6 @@
         restorePanelNote:           restorePanelNote,
         onPanelChange:              onPanelChange,
         getCanvasSnapshot:          getCanvasSnapshot,
-        onCanvasChange:             onCanvasChange,
     };
 
     if (typeof module !== "undefined" && module.exports) {

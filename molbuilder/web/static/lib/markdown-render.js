@@ -20,15 +20,9 @@
 
     let _libsPromise = null;
 
-    function _loadScript(src) {
-        return new Promise((ok, ko) => {
-            const t = document.createElement("script");
-            t.src = src;
-            t.onload = () => ok();
-            t.onerror = () => ko(new Error("failed to load " + src));
-            document.head.appendChild(t);
-        });
-    }
+    /* THE ONE VENDOR LOADER (`lib/vendor-load.js`), each file once per
+     * page, a library's global checked. */
+    const _vendor = () => import("/static/lib/vendor-load.js");
 
     /** Lazy-load marked + DOMPurify once.  Cached promise -- the first call
      *  kicks off the fetch, later calls await the same promise.  Guarded so a
@@ -36,12 +30,11 @@
     function loadRenderLibs() {
         if (_libsPromise) return _libsPromise;
         _libsPromise = (async () => {
-            if (!root.marked) {
-                await _loadScript("/static/vendor/marked/marked.min.js");
-            }
-            if (!root.DOMPurify) {
-                await _loadScript("/static/vendor/dompurify/purify.min.js");
-            }
+            const { loadScript } = await _vendor();
+            await loadScript("/static/vendor/marked/marked.min.js",
+                             { global: "marked" });
+            await loadScript("/static/vendor/dompurify/purify.min.js",
+                             { global: "DOMPurify" });
         })();
         return _libsPromise;
     }
@@ -126,16 +119,15 @@
     function _loadKatex() {
         if (_katexPromise) return _katexPromise;
         _katexPromise = (async () => {
-            if (!document.querySelector('link[data-vendor="katex"]')) {
-                const css = document.createElement("link");
-                css.rel = "stylesheet";
-                css.href = "/static/vendor/katex/katex.min.css";
-                css.setAttribute("data-vendor", "katex");
-                document.head.appendChild(css);
-            }
-            if (!root.katex) {
-                await _loadScript("/static/vendor/katex/katex.min.js");
-            }
+            const { loadScript, loadStylesheet } = await _vendor();
+            // THE STYLESHEET WAITED ON with the script, so a formula is drawn
+            // in KaTeX's face from its first paint; one that does not load
+            // is said, and the formulas are still drawn, unstyled.
+            const sheet = loadStylesheet("/static/vendor/katex/katex.min.css")
+                .catch((e) => console.error("[markdown-render] " + e.message));
+            await Promise.all([sheet,
+                               loadScript("/static/vendor/katex/katex.min.js",
+                                          { global: "katex" })]);
         })();
         return _katexPromise;
     }
@@ -167,9 +159,9 @@
     function _loadMermaid() {
         if (_mermaidPromise) return _mermaidPromise;
         _mermaidPromise = (async () => {
-            if (!root.mermaid) {
-                await _loadScript("/static/vendor/mermaid/mermaid.min.js");
-            }
+            const { loadScript } = await _vendor();
+            await loadScript("/static/vendor/mermaid/mermaid.min.js",
+                             { global: "mermaid" });
             // startOnLoad:false -> WE drive render() explicitly (the doc HTML is
             // injected after mermaid loads, so auto-scan would miss it).
             // securityLevel 'strict' sandboxes label HTML (mermaid's own XSS

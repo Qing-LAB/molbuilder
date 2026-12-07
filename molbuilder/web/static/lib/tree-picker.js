@@ -32,12 +32,9 @@ import { join, relative } from "./path-utils.js";
 import { apiList } from "./projects/api.js";
 import { whenProjectsRoot } from "./projects/state.js";
 
-function _el(tag, cls, text) {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
+// THE ONE ELEMENT BUILDER, every page's (`lib/dom.js`), which the page
+// header loads before any page's script.
+const _el = (...a) => window.molbuilder.dom.el(...a);
 
 /**
  * Open the picker and resolve with the chosen path (or null).

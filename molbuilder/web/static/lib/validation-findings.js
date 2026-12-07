@@ -185,7 +185,7 @@ const _module = (function (root) {
             ? where.slice("config.".length).split(".")[0] : where;
         var id = ids[name];
         if (typeof id !== "string" || !id) return null;
-        var sel = "#" + (root.CSS && root.CSS.escape ? root.CSS.escape(id) : id);
+        var sel = "#" + root.CSS.escape(id);
         var input = null;
         _scopes(formScope).some(function (e) {
             input = e.querySelector(sel);

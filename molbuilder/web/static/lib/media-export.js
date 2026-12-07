@@ -25,8 +25,7 @@ const WEBM_BITRATE = 8_000_000;
 
 let _gifPromise = null;
 function _gifEncoder() {
-    // One network fetch + one global mount per page (the same lazy shape as
-    // the checkpoint graph's vendor load).
+    // One network fetch + one global mount per page.
     if (_gifPromise) return _gifPromise;
     _gifPromise = new Promise((resolve, reject) => {
         if (window.GIF) { resolve(window.GIF); return; }

@@ -216,7 +216,7 @@ function renderSidebar(payload) {
   // any prior selection in that case.
   if (file) {
     const li = elList.querySelector(
-      `.ps-entry[data-path="${_cssEscape(file)}"]`
+      `.ps-entry[data-path="${CSS.escape(file)}"]`
     );
     _markSelected(li);   // null li -> just clear prior selection
   } else {
@@ -792,10 +792,6 @@ export function restoreSelection() {
   renderSidebar({ dir: dir, file: file });
 }
 
-function _cssEscape(s) {
-  if (typeof CSS !== "undefined" && CSS.escape) return CSS.escape(s);
-  return s.replace(/["\\]/g, "\\$&");
-}
 
 // Filter state (B.5.5).  Free-text filter that hides non-matching
 // FILES from the rendered entry list — folders always stay visible

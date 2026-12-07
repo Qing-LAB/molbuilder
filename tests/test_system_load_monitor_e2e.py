@@ -163,3 +163,77 @@ class TestAHealthyHostSaysNothing:
 
         assert page.locator(".system-load-toggle.has-gpu-fault").count() == 0
         assert page.locator(".system-load-notice").is_visible() is False
+
+
+#: THE CPU SPARKLINE'S LINE: the colour most of its line's pixels carry --
+#: a 1.5 px line is never fully opaque at every height, so a pixel counts at
+#: alpha 100 and above, the fill beneath it (18 %, about 46) left out -- and the palette's three band colours (`--ok`, `--warn`, `--bad`,
+#: `lib/tokens.css`) as the page computes them.
+_SPARK = """() => {
+    const c = document.querySelector("[data-metric='cpu'] canvas.spark");
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const seen = new Map();
+    for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 100) continue;
+        const k = `rgb(${d[i]}, ${d[i + 1]}, ${d[i + 2]})`;
+        seen.set(k, (seen.get(k) || 0) + 1);
+    }
+    const line = [...seen].sort((a, b) => b[1] - a[1])[0];
+    const probe = document.createElement('span');
+    document.body.appendChild(probe);
+    const band = {};
+    for (const t of ['--ok', '--warn', '--bad']) {
+        probe.style.color = `var(${t})`;
+        band[t] = getComputedStyle(probe).color;
+    }
+    probe.remove();
+    return { line: line ? line[0] : null, band };
+}"""
+
+
+def test_the_sparkline_draws_in_the_palettes_band_colours(
+        page, flask_server, monkeypatch):
+    """`web/results.md` § 6: open, the card keeps its readings as a
+    sparkline behind each number, its line coloured by the current value --
+    green, amber, red -- the palette's band colours (`ui-contract.md` § 2,
+    one palette file).  A GUARD.
+
+    THE SILENT FAILURE: a band colour the page does not define -- a token
+    renamed in `lib/tokens.css`, the monitor's sheet not loaded -- draws no
+    line at all, every number still shown beside an empty strip."""
+    from support.machines import no_gpu_tool
+    no_gpu_tool(monkeypatch)
+    errors: list = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    _open_results(page, flask_server)
+    page.locator(".system-load-toggle").click()
+    # Two readings at least: a line needs two points.  A line never drawn is
+    # the failure itself: the wait ends, and the checks below say it.
+    from playwright.sync_api import TimeoutError as NoLineYet
+    try:
+        page.wait_for_function(
+            """() => {
+                const c = document.querySelector(
+                    "[data-metric='cpu'] canvas.spark");
+                if (!c) return false;
+                const d = c.getContext('2d').getImageData(
+                    0, 0, c.width, c.height).data;
+                for (let i = 3; i < d.length; i += 4) {
+                    if (d[i] >= 100) return true;
+                }
+                return false;
+            }""",
+            timeout=15000,
+        )
+    except NoLineYet:
+        pass
+    drawn = page.evaluate(_SPARK)
+    assert errors == [], errors
+    assert drawn["line"] is not None, f"no sparkline drawn: {drawn}"
+
+    def rgb(text):
+        return [int(x) for x in text[text.index("(") + 1:-1].split(",")[:3]]
+    # THE CANVAS ROUNDS a colour as it paints it: a few units off its token.
+    off = min(max(abs(a - b) for a, b in zip(rgb(drawn["line"]), rgb(band)))
+              for band in drawn["band"].values())
+    assert off <= 6, drawn
