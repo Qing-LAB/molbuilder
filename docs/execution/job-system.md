@@ -1811,7 +1811,8 @@ rungs are named by role is linked, one without roles independent
 reads when it starts: an optimization ladder's restart files (SIESTA's `.XV`,
 `.DM`, the optimiser's history; PySCF's `_optimized.xyz` and `.chk`), a
 transport rung's inputs (the seed's `.DM`, the leads' `.TSHS`, the device's
-`.TS.HSX`), a displacement sweep's later stage's relaxation. **No stage's deck
+`.TS.HSX`); a stage of points that continues from another stage takes calls over
+whole instead — a displacement sweep's later stage the first stage's `relax` call ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2). **No stage's deck
 depends on another stage's run**, so every stage is prepared any time and what
 it takes is copied when the run it comes from exists.
 
@@ -2018,6 +2019,62 @@ shows the default — or why launch would refuse it — before anything is sent
 The two-stage walk — both groups prepared, the first launched, looked at,
 the second launched — is [`worked-example.md`](?doc=execution/worked-example.md)
 § 6–§ 8.
+
+#### How a continuation is said — four words, one composer each, one place on each surface
+
+> **Designed, not built** — the person's decisions (2026-12-09), on a survey of every surface; its build,
+> [`plans/plan.md`](?doc=plans/plan.md) § 4b part 1. *(The person: "the consistency between the continuation etc
+> should be visible and clarified otherwise".)*
+
+**Four words, one meaning each**, used by the command line, the pages and the exports alike:
+
+| word | what it says | defined in |
+|---|---|---|
+| **continues from** — *continued from* once the run is open | a stage's run and the one run it builds on: the stage before it's, the first stage's (a later stage of a displacement sweep or a *Refine Raman* stage), a run named by `--from`, or its own latest run (a launch again) | *One hand-over* above: a run's `.continued-from`, `run.json`'s `continued_from` |
+| **takes over** · **taken over** | a call or a point copied whole from another run — of this calculation, or of a finished one a transport calculation reuses — and not run again | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2; the run's index, `taken_from` (§ 2.3 there); a reused point's `.copied-from` ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) |
+| **started from** | inside a run, the point a point took its files from — its start; said of a point alone | `runs-of-points.md` § 1.2, *start*: the point's own `.continued-from` |
+| **`--cold`** | a launch that takes nothing it would continue from — no run's files, no run's calls; a transport rung launched again keeps what it gathered | *A stage launched again* and *An explicit choice* above |
+
+No surface prints *copied* of a call or a point: *copied* is said of files (`H2.XV`, `H2.DM`) and of a whole run prep
+copies in from a finished calculation it reuses (*copied in from*, `engines/transport.md` § 2a.16). A transport
+calculation *cites* a frame set ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 0): a citation,
+nothing taken over. No other word says any of these.
+
+**One composer for each sentence**; every surface says it in that composer's words:
+
+| what is said | its words | composed by |
+|---|---|---|
+| what a stage will continue from, before that run exists — `prep`, `status` of a stage not launched, `STAGE-PLAN.md` | ``at launch: continues from `coarse`'s newest run, which must have finished: would copy H2.XV, H2.DM`` — or `: would take over relax`; a stage that takes nothing, `at launch: continues from no run` and why | `jobset/ready.at_launch`, to extend |
+| what a stage's run continues from | `continues from 01_coarse/run-0 (the first stage; concluded …)` — the relation the ladder's (*the stage before it*, *the first stage*, the stage by name, *named*, *its own latest run*) | `jobset/continuation.Continuation.line` |
+| the files it takes | `: would copy H2.XV, H2.DM` before the launch, `: copied …` once sent | `Continuation.line` |
+| the calls or points it takes over | `: would take over relax, fc` before the launch, `: took over …` once sent, each with its run | one composer in `jobset/continuation`, to build — in place of the lines `ready`, `prep`, the walk and a reuse (`transport/reuse.Takes`) each compose today |
+| a run that continues from no run | `continues from no run — the calculation's structure` (a first stage, a stage set `restart: clean`, `--cold`); `— what it gathered` (a transport rung) | one composer in `jobset/continuation`, to build — read by `status <stage>`, the Run panel and the steps data file's note |
+| a point taken over | `taken over from 01_freq/run-0` — from its index entry's `taken_from`, a reused point's from its `.copied-from`; never *started from* | the same composer, to build (today `runstatus` says the run's whole, a point's row `; from …`, a reused point `copied from the finished calculation`) |
+| the count | a call or point taken over counted so: `relax taken over · fc taken over · optical 7 of 11 done (4 taken over)`; `7 of 12 points done, 3 taken over (3 frames × 4 voltages)` | each kind's count, to extend (`siesta/vibration_phases.count_words`, today `relax done` for a call taken over; `transport/run_words.count_words`, today none) |
+| a structure stated relaxed | *Structure is already relaxed*, the catalogue's label — the one spelling wherever it is said; the relaxation phase's state stays *not requested* ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9) | the catalogue |
+
+**One place on each surface**:
+
+- **Task setup** — the stage table's *Continues from* column: each stage's relation and source; the stage's
+  *Continue from* choice, its default named by the same relation
+  ([`web/task-setup.md`](?doc=web/task-setup.md) § 5, § 11).
+- **The command line** — `prep` and `status` say a stage's continuation before its launch (*at launch*, *would*);
+  `launch` before the question and once sent; `status <stage>` a run's *continued from* row and, for each point,
+  *taken over from* or *started from*.
+- **The Results tab** — the ladder's run row says the run it continued from, and each point taken over is marked
+  so; the Run panel's *Continued from* row, its none sentence the composer's
+  ([`web/results.md`](?doc=web/results.md) § 2.4, § 3a); the spectra viewer's *Relaxation* row names the run a
+  relaxation was taken over from (the result's `relaxation` block,
+  [`engines/vibration.md`](?doc=engines/vibration.md) § 6.2; the row's text in `web/spectra.md` to be written).
+- **MolView's Metadata page** — a structure's relaxation and calculation records in words, each naming the run it
+  came from (the records' `source`, [`model/parse.md`](?doc=model/parse.md) § 5b, naming the run; the page,
+  [`web/molview.md`](?doc=web/molview.md) § 8.4a; plan § 4b part 1).
+- **The exports and `postprocess`** — each kind's data file states each run's `continued_from` (the steps file's key,
+  the one spelling) and each point taken over with the run it was taken from: a vibration's optical file by
+  `computed_in`, the run that computed each call or the one a launch took it over from
+  ([`model/datafiles.md`](?doc=model/datafiles.md) § 9.3); a transport file's provenance chain naming a point taken
+  over as taken over, not as started from (§ 9.1); a vibration's result, the run its relaxation was taken over
+  from; `postprocess` answers them from the file.
 
 ---
 

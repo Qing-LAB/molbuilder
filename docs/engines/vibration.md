@@ -589,7 +589,7 @@ tier's 5 eV, so a CO₂ stage takes the medium tier or the tight
 § 3.1a). A PySCF vibration's polarizability sweep has no
 cutoff to grade, and it has no tiers. A later stage that takes the first
 stage's modes over and runs only the Raman points at a finer tier is § 5.12's
-*Raman only* stage, not built.
+design, *Refine Raman*.
 
 **Where each item sits on the form — by the result it is for**
 ([`engines/template.md`](?doc=engines/template.md) § 6.2a). The vibration
@@ -4757,16 +4757,18 @@ carried CO₂'s calculation under both rules (that chapter's § 3.2b).
 
 ### 5.12 Raman in steps — a later stage refines picked modes, and the order the points run in
 
-> **The order of the points (item 4) built in 2.100.0; the rest designed
-> 2026-12-06, not built** — the person's yes given (2026-12-09: "yes
-> confirmed"; [`plans/plan.md`](?doc=plans/plan.md) § 4b). *(The person, 2026-12-06:
-> "qualitative -> coars quantitative -> accurate quantitative steps to fully
-> update the result"; "the cutoff as the only parameter (or maybe some others
-> if make sense and correct)"; "can we have the stage to allow user to adjust
-> which mode gets calculated first … a few numbers is fine, first largest
-> weight of unfinished mode gets picked"; and, choosing the weights over a
-> pick by number: "it's an arbitrary number user can change in real time and
-> only the unfinished ones will be compared so no back tracing effect".)*
+> **Built: the order of the points (item 4), 2.100.0. The rest designed,
+> not built** — the person's yes given (2026-12-06; 2026-12-09: "yes
+> confirmed"), and the eight decisions below theirs (2026-12-09: "accept all
+> eight"); what is still open, [`plans/plan.md`](?doc=plans/plan.md) § 4b.
+> *(The person, 2026-12-06: "qualitative -> coars quantitative -> accurate
+> quantitative steps to fully update the result"; "the cutoff as the only
+> parameter (or maybe some others if make sense and correct)"; "can we have
+> the stage to allow user to adjust which mode gets calculated first … a few
+> numbers is fine, first largest weight of unfinished mode gets picked"; and,
+> choosing the weights over a pick by number: "it's an arbitrary number user
+> can change in real time and only the unfinished ones will be compared so no
+> back tracing effect".)*
 
 **Why.** A SIESTA Raman point costs its optical calculation, and that cost is
 the number of pairs of states it sums, set by the *Optical spectrum cutoff*
@@ -4781,49 +4783,74 @@ the hours on the few that matter, as an optimization goes coarse to tight.
 #### 1. What a person does
 
 1. **The first stage, coarse**: the vibration as today — relaxation, force
-   constants, modes, infrared — with Raman for every mode *Raman for* picks at
-   the coarsest tier that counts its pairs (§ 3.1): the coarse tier's 5 eV on a
-   junction, whose states run through the Fermi level; on a molecule a tier
-   above its gap — CO₂'s, 8.4 eV, takes the medium tier's 10 eV.
-2. **A later stage, finer**: on Task setup, add a stage after it and turn on
-   its *Raman only* (`raman_refine`). It **takes over the first stage's
-   relaxation, force constants and modes** — computed once — and runs only the
+   constants, modes, infrared — with Raman for every mode *Raman for* picks,
+   at a coarse tier that still counts the structure's pairs (the tiers, § 3.1;
+   why a junction's pairs are counted there, the science chapter's § 3.1a).
+2. **A later stage, finer — *Refine Raman***: on Task setup, add a stage after
+   it and turn on its *Refine Raman* (`raman_refine`). It **takes over the
+   first stage's force constants, and its relaxation where it ran one** — its
+   `fc` call, and its `relax` call unless the structure was stated relaxed
+   (§ 2.2), copied whole, each recording where it was taken from — and so its
+   modes, computed once; it never takes the first stage's optical calls. The
+   run it takes them from is the first stage's newest run, which must have
+   finished: the one rule of every continuing stage
+   ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4), shown
+   and chosen on the stage's tab as *Continue from*
+   ([`web/task-setup.md`](?doc=web/task-setup.md)), as a displacement sweep's
+   later stage takes the relaxation (§ 5.9): `--from` names another of the
+   first stage's runs to take them from, and `--cold` takes nothing, the
+   stage then computing its own. Its own force-constant deck
+   carries its own *Raman for* and *Raman step*, so its `fc` call's record
+   step — in its own job, on the taken-over force constants — plans its
    optical points: the equilibrium and $\pm\delta Q$ for the modes its *Raman
-   for* picks (all, or a frequency range, as any stage), at its own optical
-   settings, **in the order the person's weights set** (item 4). The person
-   stops the job once the modes they care about are done: every finished
-   point is kept, the table shows it (item 5), and a launch again takes the
-   finished points over (§ 5.11, part 6). A third stage can refine further:
-   the medium and tight tiers, 10 eV, then 20 eV.
-3. **What a *Raman only* stage may change**: what its optical points alone
-   read — the cutoff (`optical_energy_max`), the optical k-mesh
-   (`optical_mesh`), the broadening (`optical_broaden`), the bands
-   (`optical_bands`), the push (`raman_step`, `raman_step_zero_point_fraction`)
-   — and the modes. **Not** the basis, the functional, the mesh, the SCF's
-   k-points, the pseudopotentials, the relaxation or the force-constant
-   displacement: those change the modes themselves, so the first stage's
-   modes would not belong to it — one stage, one model (§ 5.11, part 1). Prep
-   says, as a note, any such setting that differs from the first stage's; it
-   stops nothing.
+   for* picks, at its own optical settings, **in the order the person's
+   weights set** (item 4). **Each *Refine Raman* stage is a job of its own**
+   (the build adds its rule and its row to `job-request.md` § 3.3: a *Refine
+   Raman* stage joins no group above it, so a first stage and two refinements
+   are grouped 1, 2, 3), so each is launched, read and stopped alone. The person stops
+   the job once the modes they care about are done: every finished point is
+   kept, the table shows it (item 5), and a launch again takes the finished
+   points over (§ 5.11, part 6). A further stage refines at the next tier.
+3. **What a *Refine Raman* stage may change**: what its optical points alone
+   read — the *Optical spectrum cutoff* (`optical_energy_max`), the *Optical
+   k-point grid* (`optical_mesh`), the *Optical resolution*
+   (`optical_broaden`), the *Optical bands* (`optical_bands`) — and its
+   force-constant deck's *Raman for* (`raman_modes` and its range) and *Raman
+   step* (`raman_step`, `raman_step_zero_point_fraction`). **Not the model**:
+   every setting the level of theory is compared by
+   (`parse.contract.contract_fields_of` — the basis and its energy shift, the
+   functional, the mesh cutoff, the electronic temperature, the SCF's
+   k-points): a different one would leave the first stage's modes not its
+   own — one stage, one model (§ 5.11, part 1). The relaxation and the force
+   constants come with their calls, the first stage's; the pseudopotentials,
+   the charge and the spin are the calculation's, one for every stage. **Nor
+   the light's direction** (*Light along*, `optical_direction`): a refinement
+   refines the same quantity. Prep says, as a note, a level-of-theory setting
+   or a light direction that differs from the first stage's; it stops
+   nothing. On the first stage itself the switch has nothing to take over,
+   and prep says so.
 4. **The order its points run in — a priority weight per mode, set while the
    run goes** — any stage with optical points. A file the person writes in the
    stage's folder, on the machine the job runs on, `raman-order`: one mode and
    one weight a line, the equilibrium as mode 0, each weight any number:
 
    ```text
-   # mode  weight — the unfinished mode with the largest weight runs next
+   # mode  weight — of the modes still to run, the one with the largest weight runs next
    12  5
    7   3
    0   1
    ```
 
-   **The next point is the unfinished one whose mode has the largest weight**;
-   a mode not listed weighs 0, so with every weight 0 the points go by mode
+   **The next point is the one still to run whose mode has the largest
+   weight** — still to run as
+   [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.3
+   says it; a mode
+   not listed weighs 0, so with every weight 0 the points go by mode
    number — frequency order, the equilibrium first, today's order; equal
    weights go by mode number; a negative weight puts a mode after the
    unweighted ones; a mode's two points run one after the other. The file is
    read again after every point, so an edit counts from the next pick, and
-   **only the unfinished points are compared**: a point running is never
+   **only the points still to run are compared**: a point running is never
    interrupted, and a finished mode never runs again for a weight changed.
    So, every mode at 0, the run goes from low to high frequency; seeing the
    first results, the person puts 1 beside a mode, which runs next; later a 2
@@ -4833,18 +4860,23 @@ the hours on the few that matter, as an optimization goes coarse to tight.
    number from 0 — and a weight — any finite number; a mode listed twice takes its last line; any other line
    is skipped, and the session log of the call after which the file was
    read says which.
-5. **The table.** The Spectrum page, opened on the calculation, shows each
-   mode's Raman strength from the latest stage that computed it, that stage
-   and its cutoff named, the earlier stages' values kept beside it. The
-   infrared and Raman cells are shaded by strength against the strongest of
-   their column — one hue each, light to dark — the verdict's words kept.
-   Beside the Raman column: the cutoff and the laser, a molecule's gap (the
-   run's `.EIG`), and for each mode **how far its strength moves when its
-   spectra are cut lower** — at 0.45, 0.50 and 0.55 of the cutoff, the largest
-   move shown: an estimate of what the cutoff still leaves out, read from the
-   run's own spectra; three cuts, because one cut landing on a line that moves
-   between the two pushes misleads (§ 3.1a there). Information, never a
-   refusal.
+5. **The table — the calculation read as one vibration.** A *Refine Raman*
+   stage is no displacement sweep's stage (§ 5.9): the calculation's modes,
+   frequencies and infrared are its first stage's, and the Results tab's
+   spectra viewer ([`web/spectra.md`](?doc=web/spectra.md)), opened on the
+   calculation, shows each mode's Raman strength **from the stage with the
+   finest cutoff that computed it** — the later stage where two share a
+   cutoff — that stage and its cutoff named, every other stage's value kept
+   beside it, and each stage's run named with the run it took its force
+   constants from. The infrared and Raman cells are shaded by strength
+   against the strongest of their column — one hue each, light to dark — the
+   verdict's words kept. Beside the Raman column: the cutoff and the laser, a
+   molecule's gap (from the run's `.EIG`; a molecule is a structure whose
+   three axes are isolated, `cell.engine_axis_kinds`), and for each mode **how far its strength moves
+   when its spectra are cut lower** — an estimate of what the cutoff still
+   leaves out, read from the run's own spectra at three cuts, shown where
+   they say something and else said why, by the science chapter's rule
+   (§ 3.1a there). Information, never a refusal.
 
 **What it does not do**: merge files. Each stage's run keeps its own result,
 its own `<label>.optical.nc`; the table is a view of them.
@@ -4853,17 +4885,31 @@ its own `<label>.optical.nc`; the table is a view of them.
 
 | piece | owner | what changes |
 |---|---|---|
-| *Raman only* | `data/catalogue.template.toml` | `raman_refine` (stage item, bool, off) |
-| a *Raman only* stage's calls | `siesta/vibration_phases.PHASES`; prep | its `relax` and `fc` rows off; its optical rows on; its deck the optical part alone (`input.spec_for(…, part="optical")`) |
-| what it takes over | launch (`jobset/planned`, the take-over of § 5.11 part 6) | the first stage's newest finished run's `relax` and `fc` calls, copied whole, `taken_from` in the index, as a sweep's later stage takes `relax` (§ 5.9); refused when that run's `fc` is not done, naming it |
-| planning its optical calls | launch, on this machine | the `fc` record step's planning (§ 5.11 part 3, step 2) asked by launch for the taken-over `fc`: `select_modes`, `raman_step_q`, `vibration.displaced`, `calcdirs.record` — one planning function, two callers |
-| the model check | the SIESTA vibration's rung builder, `spectra/siesta_rung.siesta_vibration_rung_of` (its `said`, prep's notes) | a note naming each setting a *Raman only* stage differs in beyond the optical ones (item 3) |
+| *Refine Raman* | `data/catalogue.template.toml` | `raman_refine`: a stage item, bool, off; `group = "staging"` (Task setup's stage table, as `restart`), `engines = ["siesta"]`, `calculations = ["vibration"]`, `active_when = {compute_raman = [true]}`; `engines/stages.md`'s counts of the staging items made true |
+| a *Refine Raman* stage's calls | `siesta/vibration_phases`: `PhaseRule.carried`, `continues_from`; prep | `fc` carried by a *Refine Raman* stage, and `relax` where the first stage runs one (a sweep's later stage carries `relax` alone): `continues_from` names the first stage for it whether or not that stage relaxed — today it names none where the first stage runs no carried phase; prep prepares its `relax` and `fc` decks as any stage's, its `fc` deck's `vibration` block its own *Raman for*, *Raman step*, stage and temperature |
+| what it takes over | launch: `jobset/ready.first_launch_takes`, `jobset/continuation.carried_points`, `jobset/submit._points_walk` and `_take_over` | the first stage's `fc` call, and its `relax` call where it ran one, from the run the one rule names (`job-system.md` § 5.4), copied whole, `taken_from` in the index — never its optical calls |
+| planning its optical calls | its own `fc` call's record step, in its job (§ 5.11, part 3, step 2), run by the walk (`jobset/submit._points_walk`) on the taken-over call | reads the stage's own prepared `fc` deck's `vibration` block — its prepared folder's, never the deck in the taken-over folder, which keeps the first stage's, the one its force constants were measured with (`vibration_phases.force_constants_call`) — on the taken-over force constants, and the finish reads the same; no planning at launch; the walk, which today passes over a call taken over (§ 5.11, part 6), runs a *Refine Raman* stage's taken-over `fc` call's record step, never its SCFs |
+| prep's count of the run's size | `siesta/vibration_phases.run_size_words` | the calls a *Refine Raman* stage takes over said as taken over, its optical calls counted — the cost it pays, never the force constants' it does not |
+| the model's and the light's notes | prep's checks, `validation/spectra.py`, through `parse.contract.contract_fields_of` | a note naming each level-of-theory setting, and the light's direction, that differs from the first stage's (item 3); on the first stage, that the switch takes nothing over |
+| its job | the default grouping, `jobset/group.may_join` (asked by `default_groups` and `migrate`; `job-request.md` § 3.3) | a *Refine Raman* stage joins no group above it — today a stage that builds on the first stage alone may join the group above it (1 2 2) |
+| no sweep stage | `spectra/displacement_sweep.sweep_stages`, the one place | leaves a *Refine Raman* stage out; `why_no_sweep` and `vibration(calc)` — the first stage's result — read it |
 | the order file *(built)* | `runfiles` | two names: the stage's `raman-order` (`RAMAN_ORDER_FILE`, read by `spectra.selection.read_order`) and the run's `optical/next-point` (`NEXT_POINT_FILE`) |
-| choosing the next point *(built)* | `siesta/vibration_phases.next_point` — the optical calls still to run, from the run's index (neither ended nor taken over), and the rule, `spectra/selection.next_optical`; written whole by `write_next_point` | asked by the `fc` record step after it plans, by each optical call's record step (`spectra/siesta_vibration._write_next`) and by launch for the first of a launch again (the declaration's `next_point`, `spectra/vibration_points.POINTS`); a line of `raman-order` read wrong said in the session log; a pick that fails is said there too, never the call's failure — the walk then takes the first still to run in name order |
+| choosing the next point *(built)* | `siesta/vibration_phases.next_point` — the optical calls still to run, from the run's index, and the rule, `spectra.selection.next_optical`; written whole by `write_next_point` | asked by the `fc` record step after it plans, by each optical call's record step (`spectra/siesta_vibration._write_next`) and by launch for the first of a launch again (the declaration's `next_point`, `spectra/vibration_points.POINTS`); a line of `raman-order` read wrong said in the session log; a pick that fails is said there too, never the call's failure — the walk then takes the first still to run in name order |
 | the walk's loop *(built)* | `jobset/submit._walk_script`, `WalkLoop.next` — the container's `next` (`jobset/points.Container`) | reads the one line in `optical/next-point`; a missing, unknown or already-run name falls back to the first remaining folder in name order; stops when none remains — no other rule in the shell ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2) |
-| what `status` says | `siesta/vibration_phases` count's words | the next point and its weight — with the *Raman only* stage |
-| the table across stages | `spectra/raman.raman_view_of` | the calculation's *Raman only* stages read beside the first; per mode the latest stage's strength, its stage and cutoff, the earlier kept; the moves at 0.45, 0.50, 0.55 of each stage's cutoff from its `optical.nc` |
-| the shading, the columns | `web/static` Spectrum page | draws the server's words and a per-cell level; computes nothing ([`web/spectra.md`](?doc=web/spectra.md) § 3.3) |
+| what `status` says | `siesta/vibration_phases`'s count words (`count_words`) | the next point and its weight; `count_words` is given the run's folder to read them from |
+| the table across stages | a reader of its own on floor 6, beside `spectra/displacement_sweep` | each *Refine Raman* stage's run paired with the run its `fc` was taken from (`taken_from`); per mode the finest cutoff's strength, its stage and cutoff, the others kept; a mode with one side done said so in the per-result view's words (`spectra/raman`); the three cuts from each stage's `optical.nc`, shown or said why by § 3.1a's rule; `spectra/raman.raman_view_of` stays one result's (`postprocess.raman_view`, the Raman view file); asked by the Results tab's viewer, the export and `postprocess` |
+| a molecule's gap | a reader of the run's `.EIG`, to build | none reads it today, and the carried CO₂ keeps none |
+| the shading, the columns | `web/static`, the Results tab's spectra viewer | draws the server's words and a per-cell level; computes nothing ([`web/spectra.md`](?doc=web/spectra.md) § 3.3) |
+
+**Texts the build makes true with it**: § 3.1a of the science chapter (a
+lower cut read "by hand today"), the cutoff's help ("the Spectrum view does
+not cut them"), *Raman for*'s help ("runs the unfinished mode") and `runfiles`' `raman-order` row ("the unfinished mode weighing most next", the manifest in `execution/project-layout.md` made again from it), § 3.1 (the
+pointer here), § 5.9 ("a sweep is a description with more than one stage")
+and `sweep_stages`' docstring, § 5.11 part 1 ("the one case") and part 6 (a
+call taken over "did not run in this run"; the walk passes over the calls
+taken over), `web/spectra.md` § 3.3, `job-system.md` § 5.4, Task setup § 5's
+stage table and § 11's *Continue from* (a displacement sweep's later stage
+the one offered the first stage's runs), `job-request.md` § 3.3.
 
 **Tests.** Built with item 4, each failing on 2.99.4 at its check — the
 rule's three and the writer's at their import, the names new — unless said
@@ -4877,11 +4923,18 @@ the next pick, launch's first pick on a launch again
 (`tests/test_raman_order.py`); the rule and the file's lines
 (`tests/spectra/test_selection.py`, the last three); points finished in any
 order read back by mode and side, a guard
-(`tests/spectra/test_raman.py`, the last). To build with the rest: a *Raman
-only* stage plans its modes' points from a taken-over `fc` and runs no relax
-or fc call; a job stopped part-way keeps its finished points and the table
-shows them; the table shows a refined mode's later strength with its stage,
-the earlier beside it; prep's note on a model setting that differs.
+(`tests/spectra/test_raman.py`, the last). To build with the rest: a
+*Refine Raman* stage takes the first stage's `fc` call over, and its `relax`
+call where it ran one — over a first stage stated relaxed too — and plans its
+own points from its own prepared deck — its own *Raman for* and *Raman step*,
+not the first stage's — running no relax or fc call; `--from` taking them from
+the run it names, `--cold` from none; prep's count of it names no
+force-constant SCF; two refinements grouped 1, 2, 3; `status` naming the next
+point and its weight; no sweep stage; a job stopped part-way keeps its finished points and the
+table shows them; the table leading with the finest cutoff, the others
+beside, each run named with the run it took over; the three cuts shown above
+the gap and twice the laser, else said why; prep's notes on a model setting
+or a light direction that differs, and on the switch on a first stage.
 
 ## 6. The result file — `<label>.spectra.json`
 

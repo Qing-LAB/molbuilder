@@ -1050,10 +1050,8 @@ fuller basis stops describing; the
 junction's DZP stops near 10 eV, and 20 eV is within 0.5 % of the run's
 3 Ry. Each tier's error here is α's; how far it moves the Raman strengths —
 and whether the coarse tier ranks the modes as the tight one does — is read from
-the run itself (below). **On a molecule, a stage takes a tier above its
-gap** — the person's choice; no tier moves with the molecule: its pairs start
-at the gap, and a cutoff below it counts none — CO₂'s, at 8.4 eV, lies above
-the coarse tier's 5 eV, so a CO₂ stage takes the medium tier or the tight.
+the run itself (below). Which tier a stage on a molecule takes, set against
+its gap, is [`engines/vibration.md`](?doc=engines/vibration.md) § 3.1's.
 
 **The Raman strength is a difference — and its error is read from the run
 itself.** A mode's strength is the square of α's change between
@@ -1089,6 +1087,16 @@ still leaves out:
   moving line: one mode's strength over a few nearby cutoffs shows it;
 - **on a mode whose strength is a leftover** (§ 3.2b) the move means
   nothing.
+
+**Where the estimate says something** *(the person's decision, 2026-12-09)*:
+read at three cuts, 0.45, 0.50 and 0.55 of the cutoff, the largest move
+taken — one cut landing on a line that moves between the two pushes misleads
+(above) — and **only where all three cuts lie above the molecule's gap and
+above twice the laser's photon energy**: below either, the pairs a cut drops
+weigh most (*the gap* and *the laser*, above), and the move says nothing of
+what the cutoff leaves out; there the table of
+[`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, item 5 (designed,
+not built) says why.
 
 molbuilder's view does not compute it today: it is read by hand, from the
 data file or the `.EPSIMG` files.
