@@ -13,7 +13,7 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ## ▶ Where we are *(2026-12-09)*
 
-**2.101.0.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.101.1.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -82,6 +82,7 @@ shipped — R3 is done; R4 is under way:
 | 2.100.1 | R4, the describe pages part 2, release 1 | what the server owns, asked of it: short ids, Slab defaults, the preview's window and binary flag, the store's window, the channels file's mode (the doctor's sentence) and recipe, Task setup's file names, citations, suffixes, the name rule in words | `fix57-review.md` |
 | 2.100.2 | R4, the describe pages part 2, release 2 | the pages' small shared parts one copy each — the loader of a vendored file, the element builder that takes attributes, `CSS.escape`, the colour fallbacks; the Molbuilder page's, Save panel's and save bar's tests on the real page | `fix58-review.md` |
 | 2.101.0 | a kind's own setup, the user's request | a SIESTA vibration set up by its optical cutoff in eV, its own tiers and starting columns; Task setup judging the records as edited (*Before Prep*); `launch` and `status` reading a prepared stage from prep's records alone; older templates and plans refused by their version; Save writing what is described after a stage has run and saying what it means, prep never preparing a stage that has run as another calculation | `fix59-review.md`, `fix59-template3-review.md`, `fix59-prepared-review.md` |
+| 2.101.1 | the holistic reading's R-10 | the shipped CO₂ and methanol examples made again on `template@3`, the CO₂'s optical spectrum to 20 eV; the documents' numbers read from them made again | changelog |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -216,22 +217,24 @@ Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4,
 ### 4b. Raman in steps — the user's request (2026-12-06), after the roadmap (the user, 2026-12-06: "The original roadmap: R4 part 2 next")
 
 Designed in `engines/vibration.md` § 5.12; its item 4, the order of the points by the person's weights, shipped as
-2.100.0. Still to build, each with the person's yes on the design already given (2026-12-06):
+2.100.0. Still to build, the person's yes on § 5.12 given (2026-12-06, and 2026-12-09: "yes confirmed"):
 
 - **Raman in steps, coarse to fine** *(the person, 2026-12-06: "qualitative -> coars quantitative -> accurate
   quantitative steps to fully update the result"; "the cutoff as the only parameter (or maybe some others if make
-  sense and correct)")* — design first, in `engines/vibration.md`, the person's yes before code:
+  sense and correct)")*:
   - a vibration's **later stage that takes over the relaxation and the force constants and modes** (the displacement
-    sweep takes over the relaxation alone, § 5.9) and runs only the optical points — the modes the person picks by
-    number (today *Raman for* is all or a frequency range), and the equilibrium — at its own optical settings: the
+    sweep takes over the relaxation alone, § 5.9) and runs only the optical points — the modes its *Raman for* picks,
+    all or a frequency range, and the equilibrium, in the order the person's weights set, each mode named by its
+    number in the stage's `raman-order` (§ 5.12 item 4; the person chose the weights over a pick by number,
+    2026-12-06) — at its own optical settings: the
     cutoff, and only what the optical points alone read (the optical k-mesh, the broadening, the push size); never the
     basis, functional, mesh, SCF k-points, pseudopotentials, relaxation or force-constant displacement ("one stage, one
     model", § 5.11 part 1);
   - each stage's result in its own run, never merged; the modes table shows each mode's Raman strength from the finest
     stage that computed it, its stage and cutoff named, the earlier value kept beside it; the infrared and Raman cells
     shaded by strength (one hue each, light to dark), the verdict's words kept;
-  - beside the Raman column: the cutoff and the laser, a molecule's gap (its `.EIG`), and each mode's move at half the
-    cutoff, computed from the data file's spectra (`science/vibrational-optical-response.md` § 3.1a) — information,
+  - beside the Raman column: the cutoff and the laser, a molecule's gap (its `.EIG`), and each mode's move with its spectra
+    cut at 0.45, 0.50 and 0.55 of the cutoff, the largest shown, computed from the data file's spectra (`science/vibrational-optical-response.md` § 3.1a) — information,
     never a refusal;
   - the steps' cutoffs: the kind's own steps (2.101.0, 5 / 10 / 20 eV); a molecule's coarse step set above its gap, the
     setting's help saying so.
@@ -243,19 +246,100 @@ Designed in `engines/vibration.md` § 5.12; its item 4, the order of the points 
   steps' cutoffs.
 - **CO₂'s active stretch at 10 Ry against 3 Ry** (`2026-12-06-optical-cutoff-review.md` R-2): the chapter's small-cell
   row "CO₂, ∂α/∂Q, 1250 cm⁻¹" is likely the inactive antisymmetric stretch; measure the symmetric stretch's Raman change
-  at 10 Ry against 3 Ry through a jobset run of the carried CO₂, the person's yes first, and state it in
+  at 10 Ry against 3 Ry through one jobset run of the carried calculation at 10 Ry, its spectra cut at 3 Ry (§ 3.1a;
+  the carried run itself is at 20 eV since 2.101.1), the person's yes first, and state it in
   `science/vibrational-optical-response.md` § 3.1a's table.
 - **`status` names the next point and its weight** (§ 5.12, the developer table) — with the *Raman only* stage.
 - **The Raman step's default: half of each mode's zero-point amplitude** *(the person, 2026-12-07: "Change it"; the
   share ½ theirs since 2026-11-29; "i believe we have fully measured this a long time ago" — § 3.2b's 500 Ry CO₂ under
-  both rules, the symmetric stretch 45.07 and 45.00 Å⁴/amu)* — its own release after 2.101.0: the catalogue's `raman_step`
+  both rules, the symmetric stretch 45.385 and 45.323 Å⁴/amu, measured again at 20 eV, 2026-12-09)* — its own release after 2.101.0: the catalogue's `raman_step`
   default `zero_point_fraction`, f ½ as now, an imaginary mode keeping the force-constant displacement; the contract
   (`engines/vibration.md` § 5.11 part 9), § 3.2b's *The default is* paragraph and its reason (every mode pushed the
   same share of its own zero-point motion, where the force-constant displacement pushes methanol's torsion a ninth of
   its and CO₂'s stretches a whole one; the gold junction's ring mode 0.0253 Å at ½ against 0.0212 today, 2026-11-29),
-  the tests that pin the default, the shipped CO₂ and methanol runs made on it.
+  the tests that pin the default, the shipped CO₂ and methanol runs made on it; Figure 3-1's one typed number
+  (`scripts/science_figures.py`'s `_CO2_STRETCH_AT_HALF_QZP_A4_AMU`, the half-zero-point strength): once the carried
+  CO₂ is made at that step its band is the half step's own, 45.3231 typed against 45.323102… run, and
+  `fig_vor_step_errors` draws ℓ ≈ 45 Å with no error — the typed number becomes the force-constant step's, measured
+  beside it, and the function takes the carried band as the half step's, rel = (typed − band)/band; and the leftover's
+  line and its crossing placed at that mode's own half-step push (`co2[RAMAN_STEPS[1]][k]`), not δ, Figure 3-1's
+  caption (0.0212 and 0.0040 Å) with them (the 2.101.1 readers).
 
-### 4c. The jobs verbs named where a person looks — the user's request (2026-12-06), its own small release, next
+### 4c. A relaxed structure's settings said where the vibration is described — the user's request (2026-12-09), next after 2.101.1
+
+*(the person, 2026-12-09: "when a structure is brought to the vibrational calculation and the "already optimized" is
+checked, we should detect the condition of the optimization from the meta data, and if no such meta data is detected,
+there should be a warning, and if the meta data is present, then we should compare the k-grid and energyshift settings
+and put a note there to remind the user, the impact as you explained here should be explained in more details (or
+refer to a document right on this topic with all the details and numbers")* — what is there today
+(`engines/vibration.md` § 2.2, its record table; `validation/sidecar.check_relaxation_record`): with the box ticked, a
+structure whose `info.relaxation` describes these coordinates is compared field by field with this calculation's level
+of theory (`info.calculation`'s contract against `parse.contract.contract_fields_of`), each difference a warning. What
+is missing:
+
+- **No record, box ticked: a warning, not today's info line** — § 2.2's *ticked / absent* row.
+- **The record lost on the way.** The person's AuBDTAu: the relaxed pair `AuBDTAu_fine_optimized` carries the record
+  (3×3×1 k-points, `PAO.EnergyShift` 0.005 Ry), and so does its labelled copy of 2026-10-04 (`…_vibonly`, more atoms
+  held: the label edit kept it, as `model/structure.md` § 2.2a requires). The pair sent,
+  `…_vibonly_updated` (2026-12-05, schema 17, the same coordinates), carries none, so the check fell to the no-record
+  line and named no setting: the October pairs are schema 10, which 2.87.0 refuses, and a pair made again from the
+  `.xyz` has no record to carry. To read (the person, 2026-12-09: "we should investigate the contract/rule when meta
+  data, especially when it is a carried over meta data that indicates history of the structure, should be
+  reserved/cleared. and the user should be notified"): what the older-pair refusal's way on says of the record and how
+  to get it back; what the Molbuilder's edit mode tells a person when a record is marked outdated, or when a structure
+  is saved without one.
+- **A reserved label for the vibration's extra held atoms — the person's decision** (2026-12-09: "this allows me to
+  create the structure from the start before relaxation without having to edit again after optimization … and then in
+  the transport i would need to remember to cite the correct structure where this edit was not done because the
+  frozen atoms would be different. if we have vibration to honor both frozen_atoms and a special label for any
+  additional constrain of fixed atoms, all the information is reserved throughout the process, we only need to make
+  sure during sorting/recovery of atom index during calculation is always correct in handling the labels associated
+  with each atoms such that no errors/mixing of label happens through that process"). One structure from the start
+  serves the relaxation, the vibration and the transport:
+  - the label `frozen_for_spectrum` (the person's name) reserved in the one label store
+    (`model/structure-annotations.md`), read by the vibration alone, on both engines: it holds `frozen_atoms` and
+    `frozen_for_spectrum` together; the relaxation and the transport read `frozen_atoms` alone, as now;
+  - the held set taken as that union wherever the vibration holds atoms — SIESTA's held-first deck order and its
+    `FC.First … FC.Last` range, `Geometry.Constraints`, PySCF's Hessian over the free atoms, the free-atom rule
+    (`atom_permutation.free_atoms`), the run's record of what it held, the record check of § 2.3a (holding more
+    than the relaxation held stays an info line);
+  - the labels carried atom by atom through every sort and its restore (`model/structure.md` § 2.2a,
+    `Structure.restored()`): a test on a junction whose extra held atoms are not the first ones, every label read back
+    on the same atoms after the run;
+  - § 2.3 and § 2.3a rewritten: the common road is one structure, labelled once.
+- **A historical record of metadata an edit wipes or updates — the person's request, fundamental design** (2026-12-09:
+  "we consider reserve a "historical record" when meta data is wiped or updated. we can save some snapshot/record of
+  old group of meta data when they are deleted/updated and only remove that when user confirms or only let user handle
+  it by hand? they will not enter the fingerprint calculation of the meta data/structure so reserving them should not
+  impact the logic of how the files would be used? make sure this is all handled through the unified module/api. this
+  part is touch the fundamental design again so i want absolute discipline in how this is designed/implemented and
+  should have vigorous review/validation"):
+  - **what it is**: when an edit removes or replaces a group of a structure's metadata (a relaxation or calculation
+    record, a label, a channel, a box field), the old group is kept as a dated snapshot in the structure's history,
+    beside what replaced it; it leaves only when the person confirms, or by their own hand;
+  - **what it never does**: enter a fingerprint (`Structure.geometry_fingerprint()`, the sidecar's `structure_hash` —
+    read first which fields each covers), a deck, a calculation's reading of the structure, or a check's verdict —
+    history informs the person, it decides nothing;
+  - **one door**: every edit's metadata change goes through one owner of the structure's metadata (`structure.py`'s
+    metadata fields, the codec, MolView's Metadata page and the command line on the same call) — no road that writes
+    a structure keeps or drops history on its own;
+  - **the contract first, for the person's yes before any code**: `model/structure.md` (§ 2.2a's "an edit is meant to
+    OUTDATE the record … a record that is gone cannot carry a mark", which this extends), the sidecar's schema
+    (`structure-molstruct.md`), `web/molview.md` § 8.4a — settling there: which changes make a snapshot; how each road
+    that copies a structure (`replace`, `copy`, `frame_at`, `concat`, a run's read-back, an export) carries the
+    history; how the person sees it, restores from it and clears it; how the person is told when an edit outdates or
+    removes a record;
+  - **the review**: the full program of *How a release closes* — round 1, round 2 by new readers, the full-text pair,
+    a discipline reader, a reader of the last fixes; tests of the outcome on the person's own roads (the AuBDTAu
+    labels added, a cell edited, a pair made again), each seen failing on the release before.
+- **The level-of-theory warning says what the difference does and points to the numbers**: the force constants
+  untouched, the curvature taken off rest; ring modes under 1 %, C–H stretches 1–2 %, a contact mode about 10 %, the
+  softest modes unreliable; mode shapes kept above 150 cm⁻¹ — `science/normal-modes.md` § 4.2, the measured junction.
+  § 2.2's finding list names the k-point grid but not the basis's reach: `pao_energy_shift` named if the code compares
+  it (read `contract_fields_of` first).
+- The contract first (§ 2.2, § 2.3a), then the code, a test seen failing on 2.101.1.
+
+### 4d. The jobs verbs named where a person looks — the user's request (2026-12-06), its own small release
 
 *(the person, 2026-12-06: "i think we should provide message in the returned jobset status or launch so that the user
 knows the jobs verbe for the other operation. i don't think we need another add to jobset which would be duplicated
@@ -291,8 +375,7 @@ is missing is the pointer from the calculation's own verbs:
 
 ## Waiting on the user
 
-- **Next**: 2.101.1, the shipped CO₂ and methanol examples made again on `template@3` after the SIESTA job
-  (*Open beside the finish line*); then § 4c; then R4 (§ 4) — the user, 2026-12-06: "The original
+- **Next**: § 4c (the user, 2026-12-09: "put this as the next step after you finish the current task"); § 4d; then R4 (§ 4) — the user, 2026-12-06: "The original
   roadmap: R4 part 2 next"; Raman in steps (§ 4b, its item 4 shipped as 2.100.0) waits after it —
   in five releases by area, the user's order (2026-12-05): the
   describe pages (part 1 shipped as 2.99.3, part 2 as 2.100.1–2.100.2), the Results and
@@ -350,6 +433,13 @@ is missing is the pointer from the calculation's own verbs:
 
 ## Open beside the finish line — low harm, waiting
 
+- **`test_every_document_draws_e2e.py` loses its browser past about 390 documents** (found 2026-12-09, at 2.101.1;
+  2.101.0 fails alike): one page walking every document, the archive's included, ends at `Target crashed` or
+  `net::ERR_INSUFFICIENT_RESOURCES` among `archive/old_docs/protocols/`, so every document after it goes unread.
+  Later the same day it ended within two minutes: `Page crashed` at document 106 of 425
+  (`archive/2026-08-16-siesta-catalogue.md`) on 2.101.1, twice, and a 60 s wait at `execution/project-layout.md` on
+  2.101.0. The test gathers each document's faults and says them at the end, so a crash hides the faults of the
+  documents it did draw: 2.101.1's nine changed documents were checked by a copy of the test walking them alone.
 - **2.101.0's open items** (piece 3, a prepared calculation read from what prep wrote; the review record
   `archive/audits/2026-11-18-f12-review/fix59-prepared-review.md`):
   - the engine tests after the person's SIESTA job ends: `test_transport_on_a_real_junction_e2e.py`
@@ -371,12 +461,6 @@ is missing is the pointer from the calculation's own verbs:
     after a renumber and another group's prep, the state restored can number the group otherwise, and the line
     prepares another group; the launch note `_state_before` finds holds the number the launch sent (the readers of
     the contract's fixes, D-8; there before 2.101.0, not made worse);
-  - 2.101.1: the shipped CO₂ and methanol examples made again on `template@3` after the SIESTA job
-    (`test_the_carried_co2_is_the_run_the_raman_step_test_makes_again` fails until then, and the two tests that Save
-    the carried CO₂ — `spectra/test_blueprint.py::test_the_sweep_page_is_served_each_rows_words_as_the_record_prints_them`,
-    `test_a_scripts_export.py::test_a_sweeps_run_is_exported_by_naming_it` — Save refusing its `template@2`); the
-    documents' numbers read from it made again with them — the carried CO₂'s sizes, 15,001 photon energies at the old
-    3 Ry (`engines/vibration.md`'s run line and its worked output, `model/datafiles.md`) — the holistic reading's R-10;
   - `jobset migrate` reaches nothing it translates: every file it rewrites belongs to a calculation described
     before 2.101.0, whose template it refuses first. 2.101.0 retired its template translations and the
     older-template rules; the whole verb goes in a release of its own — every way on that names it rewritten
