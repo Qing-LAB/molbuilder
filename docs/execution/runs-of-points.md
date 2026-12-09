@@ -81,7 +81,7 @@ Where each of these lies on disk, and the one door that names each, is § 2.4.
 |---|---|---|---|
 | **start** | what a point starts from: another point of the run — its **source** — and the files it takes from it; one hand-over (§ 3, op. 5), recorded in `.continued-from` (below) | the closest earlier voltage in its frame, its `.TSDE`; a frame's first voltage none (its gathered seed) | `fc` from `relax`'s `.DM`; an optical frame from `fc`'s `.DM`; `relax` none |
 | **need** | a point that must have **ran** (§ 1.3) before this one runs: its start's source, and any whose result it reads. Up the chain, a need that ended without running ends what builds on it | its start's source | `fc` needs `relax`; an optical frame needs `fc` |
-| **taken over** | a point **done** in the stage's newest launched run, copied whole into the new run by a warm launch and not run again, its record naming the run that computed it (one hop); or one carried from another stage (below) | `f000/v0`, done in `run-0`, copied whole into `run-1` | the first stage's `relax` call, taken over by a displacement sweep's later stage |
+| **taken over** | a point **done** in the stage's newest launched run, copied whole into the new run by a warm launch and not run again — its one record its index entry's `taken_from`, the point that computed it (one hop, § 2.3); or one carried from another stage, or taken from a finished calculation a reuse names (below) | `f000/v0`, done in `run-0`, copied whole into `run-1` | the first stage's `relax` call, taken over by a displacement sweep's later stage |
 | **relaunch** | what a launch again does with a point short of done: **again** — from its start, as the first walk ran it; or **continue** — from its own last state, its job's warm files handed over from its last run's folder | again | `relax` continue; `fc` and the optical frames again |
 | **wall** | **one** — the run's points share the stage's one wall, counted from the run's start; **each** — every point is told the card's wall, the job's wall their sum ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6) | each | one |
 | **the walk** | the job's script that runs the run's points round by round, `launch/<stem>-sweep.run.sh`: a **walk step** for each prepared point it runs, a **loop step** for each container — the planned points there when the step comes, in name order, or, where the container names a next-point file, the point it names, each time (below) | | the optical calls in the order the stage's `raman-order` weights set ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12) |
@@ -90,7 +90,9 @@ Where each of these lies on disk, and the one door that names each, is § 2.4.
 
 - **A start's record**, `.continued-from`: a prepared point's is written by launch, a planned point's by its
   planner's step as it opens the point (by launch, when it opens it again). The files are copied by the walk just
-  before the point runs. A point with no start begins from what its run gathered, or from what prep wrote.
+  before the point runs. A point with no start begins from what its run gathered, or from what prep wrote. A point
+  **continued** from its own last run (§ 3, op. 4) has one too, naming that run's point — said *continued from*.
+  **A point taken over has none**: where it came from is its index entry's `taken_from`, the one record (§ 2.3).
 - **The kind's steps**: *before* writes what the engine reads; *after* records what the point came to — and, for a
   planner, plans its points; the *finish step* runs once no point is left to run.
 - **The next point.** A container may name a file in its folder, `next-point`, holding one planned point's folder
@@ -283,7 +285,7 @@ molbuilder installed, judges each point by what its entry says of it.
 | `needs` | its needs, as folders, of the points this walk runs (`start_of`) | launch; the planner | still to run (§ 4.3), close |
 | `must_hold`, `verdict_counts` | what it must hold and whether its verdict counts (`must_hold`, `verdict_counts`) | launch; the planner | done (§ 4.2) |
 | `planned_by` | its planner's folder, for a planned point | the planner | launch again (§ 3, op. 2) |
-| `taken_from` | the point that computed it, for a point taken over — its folder in the run that computed it (`<NN>_<stage>/run-<n>/<rel>`), one hop; taken from the finished calculation a reuse names, its folder from the projects tree (`reuse.origin`) | launch | ran, the clock, the count, `status` |
+| `taken_from` | the point that computed it, for a point taken over — its folder in the run that computed it (`<NN>_<stage>/run-<n>/<rel>`), one hop; taken from the finished calculation a reuse names, its folder from the projects tree (`reuse.origin`) | launch | ran, the clock, the count, `status`, the Run panel, the finish (the optical file's `computed_in`, the relaxation's run), `reuse.origin` |
 | `started` | its start | `point started` | the clocks, the pace |
 | `ended`, `exit`, `verdict` | its end, its engine's exit — or a before-step's that failed and started no engine — and what its output says it converged (`{of, converged}`, or `null` where it says nothing) | `point ended` | ran, done |
 | `step_error` | what its own step could not do, `{what, error}` | the kind's step; `point started` from a before-step's exit, `point ended` from an after-step's | ran; a failure's reason |
@@ -292,7 +294,8 @@ molbuilder installed, judges each point by what its entry says of it.
 | `finish` | the finish step's `{started, ended, exit}`; `null` where none ran | `point ended`, the run's last | `also_needs`, launch again |
 
 A point **taken over** carries its earlier entry's `facts` and `outcome` and none of its stamps: it did not run in
-this run. Every write rewrites the file whole, atomically.
+this run. Its folder is the computation's copy and holds no record of where it came from — `taken_from` says it.
+Every write rewrites the file whole, atomically.
 
 ### 2.4 The folders — the structure, level by level
 
@@ -312,7 +315,7 @@ T/                                    the calculation (task.json)
     │     T_04_device-sweep.run.sh  .sbatch  .log    the walk, its header, its log
     └── run-1/                        RUN                       container
         │ run.json  notified.json  T_04_device.points.json  T_04_device.monitor.log
-        │ .gathered-from  .continued-from  the gathered inputs (once, as taken)
+        │ .gathered-from                          what its points gathered, each file with its run
         ├── tsgf/                     SCRATCH                   scratch
         ├── f000/                     FRAME FOLDER              container
         │   ├── v0/                   POINT                     run
@@ -351,7 +354,7 @@ CO2/                                  the calculation (task.json)
 | **stage folder** | one stage of the calculation | `<NN>_<stage>` — `Calculation.home(stage).dir`: a prepared stage's as its plan names it, else `naming.stage_home` | container | its prepared folders, its runs, `launch/` | prep |
 | **prepared folder** | where prep writes a point's deck and run script — what every run copies | the point's `prepared`: a transport point's own folder (`f001/v0.2`), a vibration call's phase (`fc`, `optical`) | container | the deck, the run script, the files beside them (`runfiles.beside_the_deck`) | `RunPlace.prepared(rel)`; at prep, `calcdirs.prepared_folder` |
 | **launch folder** | the job that walks the run | `launch` — `runfiles.LAUNCH_DIR`; its files `<stem>-sweep.*`, the same module's `GroupNames.of_points` | container | the walk script, its header, its log | launch |
-| **run** | one launch of the stage: the run of points | `run-<n>` — `paths.attempt_name(n)`, `paths.attempt_dir` | container | its launch record, its notification record, its index, its monitor log, its gathered inputs, the kind's result — each named by the catalogue (`runfiles`) | the opener (`materialize.open_sweep_run`), at prep for `run-0`, at a launch after |
+| **run** | one launch of the stage: the run of points | `run-<n>` — `paths.attempt_name(n)`, `paths.attempt_dir` | container | its launch record, its notification record, its index, its monitor log, its gathered inputs' record, the kind's result — each named by the catalogue (`runfiles`) | the opener (`materialize.open_sweep_run`), at prep for `run-0`, at a launch after |
 | **point** | one engine run of the run | the point's `rel` (below) | run | its own copies of the deck and run script, its output, session log, monitor log, conclusion; its `.continued-from` / `.gathered-from` | `RunPlace.point(rel)` |
 | **frame folder** | a transport run's level above its voltages, where both vary — where only the frame varies, the frame's folder is its point | `f<NNN>` — `paths.frame_token` | container | the frame's points | the opener |
 | **container** | a folder below the run for points the job plans | the planned phase's name (`optical`) — `Call(phase).rel` | container | the run's copy of its points' prepared files — the deck, the run script, the files beside them, the shared package — and its planned points | the opener, with the run (`PointsOf.containers`, `materialize.open_sweep_run`) |
@@ -447,7 +450,7 @@ flowchart TD
 |---|---|---|---|---|---|
 | 1 | **prepare the points** | this machine · `prep` | the declaration's prepared points; the record's `steps` | each prepared point's deck and run script — its report steps, and the kind's steps where it has them — in its prepared folder; the run's first folder, its points and containers opened — each container with the run's copy of its points' prepared files | the conductor (`prep`), `materialize.open_sweep_run` |
 | 2 | **plan the walk** | this machine · `launch`, before the question | the stage's newest launched run: each point by the done rule, its index (the points it took over, the points each planner planned); a run continuing from another stage's run, that run and its index instead | nothing: the plan — which points are taken over, which are walked, each walked point's start and needs, the rounds' order, the loop steps | `submit._points_walk` |
-| 3 | **take a point over** | launch · the send | the done point's folder | its copy but the engine's scratch, and its record naming the run that computed it | `submit._take_over` → `materialize.hand_over` |
+| 3 | **take a point over** | launch · the send | the done point's folder | its copy but the engine's scratch — no record in it: its index entry's `taken_from` (op. 7) is the one | `materialize.take_over` — the one copier, for a warm, a carried and a reused take-over |
 | 4 | **continue a point** | launch · the send | its last run's folder | its job's warm files, and its record | `materialize.hand_over` |
 | 5 | **hand a start** | launch records it; the walk copies it | the source's files | the record now; the files just before the point runs — a planned point's by its loop step | `materialize.hand_over` (`walk=True`), the walk |
 | 6 | **open a planned point again** | launch · the send | its container's copy of its prepared files, in this run; the inputs its planning wrote in the last run | its folder, its deck and those inputs — never the last run's outputs — and its start's record (op. 5) | `materialize.open_run`, `bring_files`, `materialize.hand_over` |
@@ -472,9 +475,9 @@ flowchart TD
   opened again (6), a point whose relaunch is *continue* given its warm files (4), every walked point its start (5).
   **Cold**, nothing is taken over.
 - **What the run continues from.** Warm, its own newest launched run; or the run it carries points from — but only
-  where it takes something from it: a point taken over, or a walked point's warm files. That is the run's
-  `.continued-from`, its launch record's `continued_from`. Points that start over take nothing: the run is
-  launched, and not said to continue from the last.
+  where it takes something from it: a point taken over, or a walked point's warm files. That is its launch
+  record's `continued_from` (`run.json`), the run's one record of it. Points that start over take nothing: the run
+  is launched, and not said to continue from the last.
 - **Nothing to continue from.** Warm, a run whose points would continue from their warm files (relaunch
   *continue*) and none of which is done or left them is refused naming `--cold`, as a run of one is
   ([`job-system.md`](?doc=execution/job-system.md) R-L17).
@@ -508,8 +511,9 @@ point), and send `finish` with the run's state; otherwise a `milestone` or a `pa
 
 **Refuse a warm launch with nothing to run (17), in full.** Every point done in the newest launched run: refused,
 naming `--cold` — unless the run is not finished by its state's one rule (§ 4.4: its finish step failed, or it needs
-more than its points, `also_needs`, a vibration's result): then its last point runs again, and its report step
-finishes the run.
+more than its points, `also_needs`, a vibration's result): then every point is taken over and **no point runs** —
+the walk's one step is the run's end: its finish step and its `finish` *(the person, 2026-12-09: a finish of seconds
+never costs a point again)*.
 
 **The report steps never fail a point** for their own sake: an index that does not read or a message that is not
 sent is logged in the point's session log. Only the kind's own steps fail it.
@@ -636,9 +640,10 @@ Every file has one reader; every side asks it.
 | how a point's run ended | its conclusion marker | `parse.dirs.run_status` (with the run's launch record) | `status` (`continuation.point_rows`) |
 | what its output says it converged | its output | `_run_ending.verdict_of` | `point ended` (stamped); `status` (through `run_status`) |
 | what it holds | its folder | `_run_ending.holds` | both sides |
-| what it started from | `.continued-from` — every point with a start, a planned point's written by its planner's step | `runrecord.read_continued_from` | `status`; the run record (`parse.dirs.record`, the Run panel's *Started from*); launch (taking over, one hop) |
+| what it started from | `.continued-from` — every point with a start, a planned point's written by its planner's step; a point continued from its own last run | `runrecord.read_continued_from` | `status`; the run record (`parse.dirs.record`, the Run panel's *Started from*, or *Continued from* for a point continued) |
+| where a point taken over came from | the index's `taken_from` | `runpoints.taken_from` | launch (one hop), `status`, the Run panel, the finish, `reuse.origin` |
 | what the run gathered | `.gathered-from` | `runrecord.read_gathered_from` | `status`, the record |
-| the run's launch | `run.json` | `runrecord.launch_record` | `status`; each point's monitor (the wall) |
+| the run's launch, and the run it continued from | `run.json` | `runrecord.launch_record` | `status`; the Run panel; the steps data file; each point's monitor (the wall) |
 | what the run has said | `notified.json` | `runrecord.read_notified` | the `notify` verb; each point's monitor |
 | a round's outcome | the round's points' files, or their stamped outcomes | the record's `outcome` part | `point ended` |
 

@@ -265,6 +265,33 @@ continuation the one way the contract says.
   already relaxed* (`validation/spectra.py`, `validation/sidecar.py`, the spectra viewer's "asserted relaxed",
   `vibration_frames`' "described as already relaxed", PySCF's printed "the structure was stated relaxed",
   `pyscf/vibration_emitters.py`).
+- **The holistic review** (2026-12-09, the person: "a holistic review of the whole jobset, continue, take over etc
+  … consistent, correct, and not over-complicate things"; "checkpoint is our friend") — five readers, 39 findings,
+  every one accepted, the record `archive/audits/2026-12-09-continuation-holistic-review.md`. **Built with this part,
+  contract first** (the documents for the person's yes, then the code):
+  - **G1 one record per fact** *(the person's yes)*: a run's source `run.json`'s `continued_from` alone (the run-root
+    `.continued-from` and `submit._continues_run` gone; a reuse's copy-in writes it moved or null); a point taken over
+    the index's `taken_from` alone, one copier for warm, carried and reused take-overs (`submit._take_over` and
+    `reuse.take_into` one); `.continued-from` a point's start, or a call continued from its own last run, said
+    *continued from*; the run root's copy of its gathered inputs gone; the ledger's take-over one shape, no *copied*
+    of a call.
+  - **G2 one door**: Task setup's *Continue from* answered by `ready.first_launch_takes` (the launch's), a stage that
+    has run defaulting to its own latest run, only launched runs listed; `--from` at a launch again through the same
+    door; prep's preview naming the restart files when the stage above is not prepared; `status <stage>` of a
+    prepared stage that waits giving the way on; the dead code (`bench`, the unreachable branches).
+  - **G3 no machinery for hand-made cases** *(the person's yes)*: the *missing* state gone; a stage removed and
+    described again after a prep dropped its row refused, naming the state to restore (R-L5) — which ends the road
+    *Open beside the finish line* lists for such a job (its regrouped note, its two-step launch); that part of the
+    item goes when this is built.
+  - **G4 the words**: § 5.4's table corrected (a prepared stage says the run it would take, `Continuation.line`;
+    a stage not prepared and the preview, `ready.at_launch`; a kind that does not resume among the no-run cases);
+    `status <stage>` reading `run.json`; `relaunch_words` in the kind's unit; a gathered input one spelling; prep's
+    size line without a relaxation taken over; `--from`'s help; Task setup's *copied in* of runs only; MolView's
+    words the server's; the *Continues from* column's records.
+  - **G5 a finish alone** *(the person's yes)*: every point done and the finish failed — a launch again runs the
+    finish, no point.
+  - **G6**: the Results ladder's *read at*; an unreadable index's refusal naming `--cold`; the transport chapter's
+    "closest converged voltage"; a stale docstring.
 - **Done in this part already** (2026-12-09): § 5.12 rewritten with the eight decisions (D1–D8: a *Refine Raman*
   stage carries `fc`, and `relax` where the first stage ran one, its own deck its own Raman settings; the one
   rule's run; its own job; the finest

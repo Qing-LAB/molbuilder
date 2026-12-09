@@ -1682,21 +1682,23 @@ main column, among the cards that set up the benchmark, it would read as part
 of the bench setup.
 
 **What the rung continues from is chosen in its tab too.** A group of one stage that
-continues from the stage before it — a continuing stage of an independent
+continues from another stage's run — a continuing stage of an independent
 ladder ([`job-system.md`](?doc=execution/job-system.md) § 5.4), whose choice
-goes on its **launch** line, the first launch taking it — shows a
-**Continue from** choice: *the stage before it, its newest run* (the
-default), each run of that stage with what it was, or the calculation's
-structure (`--cold`). Under it, what the choice
-means: the default's own line — *continues from 01_coarse/run-1 (the stage
-before it; concluded rc=0 …)* — or, while the launch would refuse it, why,
-whole, with the commands it names. It is the folder's answer
-(`continue_from`), the one the launch acts on, given each time the folder
-is opened and so without the run's relaxation verdict, which that verb
-reads; the command line follows the choice (`--from <run>`, `--cold`) —
-a displacement sweep's later stage offered the first stage's runs, whose
-relaxation it takes over ([`engines/vibration.md`](?doc=engines/vibration.md)
-§ 5.9). A transport rung, a vibration's first stage and a rung that starts
+goes on its **launch** line — shows a **Continue from** choice. **Before its
+first launch**: the run it continues from by default, the stage named by its
+relation (*the stage before it*; *the first stage*, for a displacement sweep's
+later stage, whose relaxation it takes over,
+[`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) — its newest run;
+each launched run of that stage with what it was; or the calculation's
+structure (`--cold`). **Once it has run**: its own latest run, the default of a
+launch again (§ 5.4, *A stage launched again*); each launched run of the stage
+it continues from; or `--cold`. Under it, what the choice means: the default's
+own line — *continues from 01_coarse/run-1 (the stage before it; concluded
+rc=0 …)* — or, while the launch would refuse it, why, whole, with the commands
+it names. It is the launch's own answer — `ready.first_launch_takes` before the
+first launch, `continuation.relaunch` after — served as the folder's
+`continue_from` each time the folder is opened; the command line follows the
+choice (`--from <run>`, `--cold`). A transport rung, a vibration's first stage and a rung that starts
 clean show no choice: their first launch takes their input itself, or none — and a choice
 the folder no longer offers (a stage set clean since) is dropped, never
 sent.

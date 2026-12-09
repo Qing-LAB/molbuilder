@@ -1021,7 +1021,7 @@ stateDiagram-v2
 | the monitor's closing line ([`run-reports.md`](?doc=execution/run-reports.md) § 2.3) | `finished` · `failed` | `run_status`, asked after it writes its closing record |
 
 A ladder row adds the stage's own words ([`job-system.md`](?doc=execution/job-system.md), *Changed since
-prepared*): `missing` (its folder is not on disk) and `unreadable` (its launch record does not read); for a stage
+prepared*): `unreadable` (its launch record does not read); for a stage
 prepared, not launched, the ready door's *ready to launch* — *(prepared by molbuilder X.Y.Z)* when another
 molbuilder prepared it — or *waits for*, and *changed since prepared* with each value that differs; for one not
 prepared, `described` or *waits before it can be prepared*.

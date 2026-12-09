@@ -1572,10 +1572,11 @@ never by a run ([`project-layout.md`](?doc=execution/project-layout.md) § 1.1).
   `.DM`.
 
 **S3 — a run records what it started from.** `run.json`'s `continued_from` names
-the run its files came from, or is `null` when it started from the structure —
-the key is always written. A `.continued-from` that does not read, or names no
-run, stops what would build on it rather than reading as a start from the
-structure; so does a `.gathered-from` whose line does not read as
+the run its files came from, or is `null` when it continued from no run — it
+started from the structure, or from what it gathered — the key always written.
+A point's `.continued-from` that does not read, or names no run, stops what
+would build on it rather than reading as a start from the structure; so does a
+`.gathered-from` whose line does not read as
 `<file> <- <run>` (`runrecord`). The record is explicit because the files are
 copies, and a copy says nothing about where it came from
 ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3, § 1.6.5).

@@ -155,7 +155,7 @@ projects/                                   the tree's root (job-contracts.md §
             └── 02_tight/                   ④
                 ├── h2_siesta_02_tight.fdf  …
                 └── run-0/                  ⑤
-                    ├── .continued-from             01_coarse/run-1
+                    ├── run.json                    continued_from: 01_coarse/run-1
                     └── h2_siesta.XV  h2_siesta.DM  real copies, taken at its first launch
 ```
 
@@ -378,7 +378,8 @@ you*).
 **Two things follow on disk:**
 
 - **Warm restart is explicit.** *Continue* means *copy from a named run* —
-  visible on disk (`.continued-from`), never implied by what is lying around.
+  visible on disk (`run.json`'s `continued_from`), never implied by what is
+  lying around.
 - **The saved history can be append-only.** No result of a run changes, so a
   save stores only what appeared since the last one
   ([`checkpointing.md`](?doc=execution/checkpointing.md) § 3). The engine's
@@ -433,8 +434,8 @@ run is read by nothing.
 
 You can read a calculation folder and know what happened without opening a
 file: a new stage name means somebody changed the science; a new `run-` number
-means somebody launched the same calculation again, and its `.continued-from`
-says from what (none: it started cold).
+means somebody launched the same calculation again, and its `run.json`'s
+`continued_from` says from what (none: it started cold).
 
 **Every run of a stage runs the same calculation.** Different science is a
 stage. What may differ between two runs' decks is their run settings' lines,
@@ -458,7 +459,7 @@ description — three new things to keep true, to save one folder.
 
 **Continuing is one act at two levels.** Across stages it lands in
 `02_tight/run-0/`; within a stage it lands in `01_coarse/run-1/`. Same
-decision, same `.continued-from`, different depth.
+decision, same `continued_from`, different depth.
 
 ### 1.6 Stages do not chain
 
@@ -507,10 +508,10 @@ the next run (§ 4.3) beside it — what lands there is § 1.6.5, *Launching aga
 disk*. Nothing on the compute node starts the engine a second time.
 
 **The chain between runs is in each run's own records, never in a name**
-(§ 1.6.3): `.continued-from` names the one run it continues from, `run.json`'s
-`continued_from` says the same, and `.gathered-from` names the run each gathered
-input came from. A cold launch writes none of them. A run of points' points say
-theirs in their own folders.
+(§ 1.6.3): `run.json`'s `continued_from` names the one run it continues from,
+and `.gathered-from` names the run each gathered input came from. A cold launch
+names none. A run of points' points say their starts in their own folders
+(`.continued-from`), and its index the points it took over (`taken_from`).
 
 **A second start in a run folder is refused.** The run script takes no run
 number and sweeps nothing: it holds what prep and launch put in its folder.
@@ -594,9 +595,9 @@ stopped by force. A run's own small records answer each question:
 | `run.json` (`molbuilder/run-launch@1`) | `launch` (`runrecord.write_launch`) | once the send succeeds | it was launched, and how (the list below) | not launched — a refused or failed send records nothing |
 | `<base>.runwrap.log`, the session log | the run script | as its start goes ahead, once its gates let it through | its start, and everything the script says | not started; a folder holding one refuses a second start (§ 1.6.1) |
 | `<base>.concluded` | the run script, its last act; or its exit trap, when the script fails on its own before it | as the run ends on its own | the exit code and the time, and the words of a step of ours that stopped it | still running, or stopped by force — the files cannot tell which |
-| `.continued-from` | `launch`, by its one hand-over (`runrecord.write_continued_from`); a planner's step, for each point it plans | with the files it takes | the one run it continues from, as a path from the calculation's folder (`runrecord.RunRef`) | the run starts from the structure, or from what it gathered |
+| `.continued-from` *(a point of a run of points)* | `launch`, by its one hand-over (`runrecord.write_continued_from`); a planner's step, for each point it plans | with the files it takes | the point it starts from, or the point of its own last run it is continued from, as a path from the calculation's folder (`runrecord.RunRef`) | it starts from what its run gathered, or from what prep wrote |
 | `.gathered-from` *(transport)* | `launch`, by its one hand-over | a rung's first launch, a `--gather`, or a launch again keeping what its last run was given | each gathered input, and the run it came from | it gathered nothing |
-| `.copied-from` *(transport)* | prep, copying a group in from a finished calculation it reuses; a rung of points' first launch, in each point it takes over | as the copy is made | the finished calculation's run or point this is a copy of | not a copy |
+| `.copied-from` *(transport)* | prep, copying a group in from a finished calculation it reuses; the reuse, in a transmission point's `shared/` | as the copy is made | the finished calculation's run, or point's energies, this is a copy of | not a copy |
 
 - **`run.json` is written once the send succeeds** — the scheduler took the
   job, or the process here started — and never at completion: written when the
@@ -629,16 +630,20 @@ stopped by force. A run's own small records answer each question:
 - **These are the run's own records, one table** (`runrecord.RUN_RECORDS`):
   each one's name and the one function that forms its path, and what a copy
   of the run ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16)
-  does with it — `run.json` copied as it lies, the copy's last act, so a copy
-  cut short reads as never launched; `.copied-from` written for the copy;
-  `.continued-from` and `.gathered-from`, which name runs by their folders,
-  carried as they lie where the copy keeps the run's folders and written anew
-  where it lies elsewhere; `notified.json` carried. The session log and the
-  marker are the run's files, copied with them.
-- **`.continued-from` carries the provenance** because `run.json` cannot exist
-  before the launch — its presence marks the run launched — and a point of a run
-  of points has none of its own. `run.json`'s `continued_from` is the launch's
-  own hand-over, written with it.
+  does with it — `run.json` written as it lies but for its `continued_from`,
+  moved with the copy's folders or `null` where the copy holds no such run, the
+  copy's last act, so a copy cut short reads as never launched; `.copied-from`
+  written for the copy; a point's `.continued-from` and the `.gathered-from`,
+  which name runs by their folders, carried as they lie where the copy keeps the
+  run's folders and written anew where it lies elsewhere; `notified.json`
+  carried. The session log and the marker are the run's files, copied with them.
+- **One record per fact** *(the holistic review, 2026-12-09)*: the run a run
+  continues from is `run.json`'s `continued_from`, written with the launch — a
+  run not launched continues from nothing. A point of a run of points has no
+  `run.json` of its own, so its start, or the point of its own last run it is
+  continued from, is its `.continued-from`; a point taken over is its run's
+  index's `taken_from`
+  ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.3).
 
 > **The marker answers a process question, never a chemistry one.** *Did the run
 > script get to its end* is what the marker knows; *did the SCF converge* stays
@@ -661,8 +666,8 @@ these files, and in what order of evidence, is
 | moment | the run folder holds | its state |
 |---|---|---|
 | prepared | `calcdir.json`; copies of the deck, the run script (and its `.sbatch` on a machine with a queue), `mb_monitor.pyz` and the job's other bundles, the pseudopotentials; the progress-log seed | `pending` |
-| the send | + what it takes: restart files and `.continued-from`, or a rung's inputs and `.gathered-from` | `pending` |
-| launched | + `run.json` | `queued` |
+| the send | + what it takes: restart files, or a rung's inputs and `.gathered-from` | `pending` |
+| launched | + `run.json`, with the run it continued from | `queued` |
 | started | + the session log | `running` |
 | running | + the output, the engine's own files, the monitor's pair | `running` |
 | concluded | + `<base>.concluded` | `finished` (exit code 0) or `failed` |
@@ -708,11 +713,11 @@ only when a chain is submitted at once.
 `01_coarse/run-0` and from `01_coarse/run-2` are different scientific choices.
 Which one a first launch takes by default, and how you name another (`--from`),
 is [`job-system.md`](?doc=execution/job-system.md) § 5.4; the launch says which
-run it copies from, and `.continued-from` keeps it.
+run it copies from, and `run.json`'s `continued_from` keeps it.
 
 **Launching again, on disk.** The next `run-<n>` is opened beside the stage's
-newest run. Warm, the restart files that run left are copied in, with its
-`.continued-from`; `--cold`, or a stage that takes nothing from its own runs,
+newest run. Warm, the restart files that run left are copied in, and the new
+run's `run.json` names it; `--cold`, or a stage that takes nothing from its own runs,
 copies nothing — the run script takes no `--cold`, since a fresh run is empty
 unless something is copied in. A transport rung's gathered inputs are copied
 with their `.gathered-from` either way, unless the launch gathers them anew
@@ -1112,7 +1117,9 @@ continues from a stage the description no longer holds, and `status` lists it
 only in its job's row, beside a member still described (*its job holds a stage
 removed*); to have it back,
 restore the state saved before it was removed
-([`checkpointing.md`](?doc=execution/checkpointing.md) § 7). Renaming a stage
+([`checkpointing.md`](?doc=execution/checkpointing.md) § 7) — the one way back: written into
+the description again after a later prep dropped its row, the launch of the job that held it
+refuses, naming that restore ([`job-system.md`](?doc=execution/job-system.md) R-L5). Renaming a stage
 that has run makes a different stage, which takes the next number
 ([`engines/stages.md`](?doc=engines/stages.md) § 7.3).
 

@@ -137,7 +137,6 @@ writer and the one door that reads the file:
 | | **prepared** | its job's row is in `job-set.json` — the row's `group` and `members` name the job prep formed it in, which launch sends and `status` shows (§ 3) | `Calculation.job` |
 | | **ready to launch** / **waits for** | the newest run of each stage it builds on has finished / has not | `ready.first_launch_takes` |
 | | *grouped otherwise now* — a note beside its state, never a state of its own | the job request groups it otherwise than its row's `group` and `members` say, or numbers that group otherwise: it launches in the job prep formed, by prep's number | `ready.regrouped` |
-| | **missing** — against the design | its row is there, and no `run-<n>` is under the folder the plan names | `ready.readiness` (`materialize.job_folder`, `latest_attempt`) |
 | | **launched** | a run of it has a launch record, `run.json` | `materialize.ever_launched` (`runrecord.launch_record`) |
 | a group | **prepared** / **launched** | the job prep formed: its rows' `group` and `members` / a member is launched | `ready.GroupAnswer` — the one answer every verb and surface reads (below) |
 | | **its job holds a stage removed** | a member's row is a stage the description no longer holds, beside one it holds; a job of removed stages alone is not listed | `ready.left_the_description` |
@@ -147,10 +146,10 @@ writer and the one door that reads the file:
 | | **queued** · **running** · **finished** · **failed** · **unreadable** | the run door's reading of its launch record, session log, output and conclusion marker, in the order of evidence ([`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2); *converged* is its own column, never the state | `rundir.run_state_of` (`parse.dirs.run_status`) |
 | a point, a run of points | *done*, *not run*, and the run's own state | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4 | `continuation.points_state` |
 
-**What a run started from is a record, not a state**: `.continued-from` (the
-one run it continues from) and `.gathered-from` (a transport rung's inputs,
-each from its run), written by the one hand-over (§ 5.4); a run's own
-`continued_from` is its `run.json`'s, written with it.
+**What a run started from is a record, not a state**: the run it continues
+from, its `run.json`'s `continued_from`; a transport rung's inputs, each from
+its run, `.gathered-from`; a point's start, its `.continued-from`; a point taken
+over, the index's `taken_from` — each written once (§ 5.4).
 
 *A stage* — the ready door's answer (`ready.readiness`):
 
@@ -175,7 +174,6 @@ stateDiagram-v2
     }
     state "launched" as launched
     state "its launch record does not read" as unreadable
-    state "its run not on disk" as missing
     state "removed" as removed
     [*] --> described : molbuilder describe, or Task setup's Save · describe
     described --> prepared : prep task --group N · prep_task
@@ -189,14 +187,12 @@ stateDiagram-v2
     prepared --> described : restore the state saved before its prep · checkpoint
     prepared --> unreadable : its run.json edited, and not readable · by hand
     launched --> unreadable : its run.json edited, and not readable · by hand
-    prepared --> missing : its run's folder removed · by hand
-    missing --> prepared : prep task --group N, its run opened anew · prep_task
     described --> removed : the description drops it · Save
     prepared --> removed : the description drops it · Save
     launched --> removed : the description drops it · Save
-    removed --> launched : described again, a launched one · Save
-    removed --> prepared : described again before any prep dropped its row · Save
-    removed --> described : described again after a prep dropped its row · Save
+    removed --> described : restore the state saved before it was removed · checkpoint
+    removed --> prepared : restore the state saved before it was removed · checkpoint
+    removed --> launched : restore the state saved before it was removed · checkpoint
 ```
 
 | state | what `status` shows | what may come next |
@@ -209,8 +205,7 @@ stateDiagram-v2
 | **prepared, grouped otherwise now** — the job request regroups it, or numbers its group otherwise, after its prep | its own state, and the job request's grouping or number beside it — *it launches as prepared*, by prep's number | launched in the job prep formed; or prepared again, every group the old job's members are in now named in one prep (R-P6) |
 | **launched** — a run of it has a `run.json` | the newest run's state, *converged* in its own column; *changed since prepared* when its records changed | launched again; prepared again for its job request; a change to what it computes (below) |
 | **its launch record does not read** | *unreadable* — the record's own words | what the words say; nothing launches or prepares it until it reads (R-L21) |
-| **prepared, its run not on disk** — against the design: its folder removed by hand | *missing* | prepared again — its group's prep opens its run anew, the launched members' runs as they are; launch refuses it meanwhile (R-L28) |
-| **removed** — no longer in `task.json`; its folder, runs and number kept | not listed — but beside a member its job holds still described, *its job holds a stage removed*; `jobset scratch` still lists the scratch folders its runs keep | described again, it is what its files say |
+| **removed** — no longer in `task.json`; its folder, runs and number kept | not listed — but beside a member its job holds still described, *its job holds a stage removed*; `jobset scratch` still lists the scratch folders its runs keep | the state saved before it was removed, restored: it is back as it was ([`project-layout.md`](?doc=execution/project-layout.md) § 4.2) |
 
 **What may come next for a launched stage:** launched again — alone, or its
 group whole: warm, `--cold`, `--from`, `--gather` (§ 5.4); prepared again for
@@ -503,7 +498,6 @@ A group's row is the first of these that applies, read top to bottom:
 | a member not prepared, the group preparable | **not prepared** | `prep task --group N`, with any group it must be prepared with |
 | a member not prepared, the group not preparable | **waits before it can be prepared**, and what for | — |
 | held by a sequence still going that has not launched it yet | **goes in job N** — after group K | `molbuilder jobs status` |
-| a member's run not on disk (`missing`), no run queued, running, failed or unreadable | **missing**, naming the stage | `prep task --group N` — that member's run opened again, the launched members' runs kept |
 | never launched, what each member takes there | **ready to launch** — and which molbuilder prepared it, when another did | `launch task --group N`, one line per mode the machine takes |
 | never launched, a member waiting | **waits for** the run it takes — its stage, its group, where it stands | —; a member prepared to continue from a stage removed, its group's prep, which takes what it continues from now |
 | launched, a run queued or running | **queued** or **running**, *let it finish* | `status` |
@@ -614,7 +608,7 @@ name no refusal.
 | **R-L2** | no prepared group can go, and no stage was launched | each group says what it waits for | `_cli._launch_unit` |
 | **R-L3** | nobody to ask which — several groups could go, or none can and stages launched before are offered | one line for each | `_cli._launch_unit` |
 | **R-L4** | no `--mode` and no `launch.mode`, or a `launch` block that does not read; a flag the mode or the launch does not take (below) | the launch with each mode | `_cli._launch` (`_refuse_flags_without_effect`, `commands.LAUNCH_FLAGS`) |
-| **R-L5** | the stage named is described and not prepared; or the group named is a job prep formed a member of which is — described again after a later prep dropped its row (*The states*) | its group's prep, then its launch; the group's, the prep of its members' groups now, which forms the job again | `_cli._refuse_unprepared`; the group, `submit._the_group` |
+| **R-L5** | the stage named is described and not prepared; or the group named is a job prep formed a member of which has no row — removed, its row dropped by a later prep, and written into the description again | its group's prep, then its launch; the group's, the state saved before that member was removed, restored (*The states*) | `_cli._refuse_unprepared`; the group, `submit._the_group` |
 | **R-L6** | a stage never launched named alone while the job prep formed it in holds others | the group's launch | `submit._the_group` |
 | **R-L7** | a job prep formed holding a stage the description no longer holds, launched whole | launched: each other member launched again alone; never launched: its group's prep, which forms the job without it | `submit._the_group` (`ready.left_the_description`) |
 | **R-L9** | `--from`, `--cold` or `--gather` on a group of several | `--stage`, for a member launched again | `submit._the_group` |
@@ -679,7 +673,8 @@ What the longer rows hold:
   `--from` or `--cold` at the first launch of a vibration stage that
   continues from none.
 - **R-L21, a record that does not read**: a run's launch record,
-  `.continued-from` or `.gathered-from`; a job of the plan no file can be
+  `.continued-from` or `.gathered-from`; a run of points' index, read by a warm
+  launch again — its way on the `--cold` line too, which reads none; a job of the plan no file can be
   named for — a deck named on no stage, or not on its label; the calculation's
   own `warm-files.toml` — not TOML, not stamped `molbuilder/warm-files@1`,
   another engine's, or a section or row the vocabulary does not take.
@@ -1910,10 +1905,16 @@ what each stage's first launch will take — the line both prep doors print.
 
 **What a run takes from other runs is one hand-over**, whoever decided it
 (`materialize.HandOver`): the run that takes; each file, with the run it comes
-from; and its record — `.continued-from` (the one run it continues from) or
+from; and its record — **one record per fact**: the run it continues from, its
+launch record's `continued_from` (`run.json`); a point's start, or the point a
+point is continued from, the point's `.continued-from`; what a run gathered,
 `.gathered-from` (each input with its run). One function carries every
 hand-over out, `materialize.hand_over`: it copies the files and writes the
-record.
+record. **A point taken over is no hand-over of files into a record of its
+own**: `materialize.take_over` copies it whole — for a warm, a carried and a
+reused take-over alike — and the run's index says where it came from
+(`taken_from`, [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.3),
+the one record.
 
 ```mermaid
 flowchart LR
@@ -1921,13 +1922,13 @@ flowchart LR
         C["continuation — the run a stage continues from:<br/>a first launch, a launch again, --from"]
         G["gather — a transport rung's inputs:<br/>a first launch, --gather"]
         K["a launch again — the inputs its last run<br/>was given, carried on"]
-        P["the points' walk — a point taken over,<br/>a point's start, the run continuing"]
+        P["the points' walk — a point's start,<br/>a point continued, the run continuing"]
     end
     H["HandOver<br/>the run that takes · each file and its run · its record"]
     X["materialize.hand_over"]
     C & G & K & P --> H --> X
     X --> CP["the files, copied —<br/>with the launch's plan, or by the walk<br/>just before the point runs"]
-    X --> R[".continued-from · .gathered-from<br/>runrecord.write_continued_from · write_gathered_from"]
+    X --> R["run.json's continued_from · a point's .continued-from · .gathered-from<br/>runrecord.write_launch · write_continued_from · write_gathered_from"]
     PL["a planner's step, in the job —<br/>a planned point's start, as it opens the point"] --> R
 ```
 
@@ -1939,18 +1940,19 @@ flowchart LR
 - **When the record is written**: with the files. A planned point's start —
   one no launch can know — is recorded by its planner's step in the job as it
   opens the point, through the same writer (`runrecord.write_continued_from`).
-  A point a transport calculation takes over from a finished one it reuses is
-  copied by the reuse's own two (`reuse.take_into`, `reuse.shared_into`), each
-  recorded in `.copied-from`; the runs its prep copies in are no hand-over
-  ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16).
+  A point taken over — from this calculation's run, or from a finished one a
+  transport calculation reuses — is no hand-over: the one copier
+  (`materialize.take_over`) copies it whole, and the run's index records where
+  from (`taken_from`); the runs a prep copies in are none either, each recorded in
+  `.copied-from` ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16).
 - **How a run is named in a record** — one spelling, written and read one way
   (`runrecord.RunRef`): its folder from the calculation's, `01_coarse/run-0`,
   a point's `04_device/run-0/v0.2`.
 - **Who reads the record**: `runrecord.read_continued_from` (`status`'s rows
-  for a run's points, and a launch taking a point over) and
-  `runrecord.read_gathered_from` (`status`, the transport record, the Run
-  panel). A run's own `continued_from` is its `run.json`'s, which the Run panel
-  and `status <stage>` read.
+  for a run's points, the Run panel's point) and `runrecord.read_gathered_from`
+  (`status`, the transport record, the Run panel). A run's own `continued_from`
+  is its `run.json`'s, which the Run panel, `status <stage>` and the steps data
+  file read. A point taken over is read from the index (`runpoints.taken_from`).
 
 #### A stage launched again
 
@@ -1979,8 +1981,10 @@ they are.
   point short of done again from its start or, where its kind says so, continued
   from its own last run's warm files; cold, it walks every point
   ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3). Its ledger
-  says so on the launch's `launched` line — which points it takes over, from
-  which run, and which it walks (`walks`).
+  says so on the launch's `launched` line, the one shape for every take-over —
+  which points it takes over, from which run (its own, a carried, a reused
+  calculation's), and which it walks (`walks`); its `continues` line names the
+  files it takes, never a call or a point.
 - **`--from` and `--gather`** are decided at that launch and recorded as a
   first launch's are.
 - **Warm needs something to be warm from, and something left to run**: a run
@@ -2030,8 +2034,8 @@ the second launched — is [`worked-example.md`](?doc=execution/worked-example.m
 
 | word | what it says | defined in |
 |---|---|---|
-| **continues from** — *continued from* once the run is open | a stage's run and the one run it builds on: the stage before it's, the first stage's (a later stage of a displacement sweep or a *Refine Raman* stage), a run named by `--from`, or its own latest run (a launch again) | *One hand-over* above: a run's `.continued-from`, `run.json`'s `continued_from` |
-| **takes over** · **taken over** | a call or a point copied whole from another run — of this calculation, or of a finished one a transport calculation reuses — and not run again | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2; the run's index, `taken_from` (§ 2.3 there); a reused point's `.copied-from` ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) |
+| **continues from** — *continued from* once the run is open | a stage's run and the one run it builds on: the stage before it's, the first stage's (a later stage of a displacement sweep or a *Refine Raman* stage), a run named by `--from`, or its own latest run (a launch again); and a point continued from its own last run's point (relaunch *continue*) | *One hand-over* above: `run.json`'s `continued_from`; a point continued, its `.continued-from` |
+| **takes over** · **taken over** | a call or a point copied whole from another run — of this calculation, or of a finished one a transport calculation reuses — and not run again | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2; the run's index, `taken_from` (§ 2.3 there), a reused point's too ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) |
 | **started from** | inside a run, the point a point took its files from — its start; said of a point alone | `runs-of-points.md` § 1.2, *start*: the point's own `.continued-from` |
 | **`--cold`** | a launch that takes nothing it would continue from — no run's files, no run's calls; a transport rung launched again keeps what it gathered | *A stage launched again* and *An explicit choice* above |
 
@@ -2044,31 +2048,37 @@ nothing taken over. No other word says any of these.
 
 | what is said | its words | composed by |
 |---|---|---|
-| what a stage will continue from, before that run exists — `prep`, `status` of a stage not launched, `STAGE-PLAN.md` | ``at launch: continues from `coarse`'s newest run, which must have finished: would copy H2.XV, H2.DM`` — or `: would take over relax`; a stage that takes nothing, `at launch: continues from no run` and why | `jobset/ready.at_launch`, to extend |
-| what a stage's run continues from | `continues from 01_coarse/run-0 (the first stage; concluded …)` — the relation the ladder's (*the stage before it*, *the first stage*, the stage by name, *named*, *its own latest run*) | `jobset/continuation.Continuation.line` |
+| what a stage will continue from while it reads no run — prep's preview and its answer, `status` of a stage not prepared, `STAGE-PLAN.md` | ``at launch: continues from `coarse`'s newest run, which must have finished: would copy H2.XV, H2.DM`` — or `: would take over relax`; a stage that takes nothing, `at launch: continues from no run` and why | `jobset/ready.at_launch`, to extend |
+| what a prepared stage would continue from (`status`, Task setup's *Continue from*), and what a launched run continued from | `continues from 01_coarse/run-0 (the first stage; concluded …; geometry NO)` — the run named, how it ended and what it converged, a run that finished without converging said so (*An explicit choice* above); the relation the ladder's (*the stage before it*, *the first stage*, the stage by name, *named*, *its own latest run*) | `jobset/continuation.Continuation.line` (*would* before the launch) |
 | the files it takes | `: would copy H2.XV, H2.DM` before the launch, `: copied …` once sent | `Continuation.line` |
 | the calls or points it takes over | `: would take over relax, fc` before the launch, `: took over …` once sent, each with its run | one composer in `jobset/continuation`, to build — in place of the lines `ready`, `prep`, the walk and a reuse (`transport/reuse.Takes`) each compose today |
-| a run that continues from no run | `continues from no run — the calculation's structure` (a first stage, a stage set `restart: clean`, `--cold`); `— what it gathered` (a transport rung) | one composer in `jobset/continuation`, to build — read by `status <stage>`, the Run panel and the steps data file's note |
-| a point taken over | `taken over from 01_freq/run-0` — from its index entry's `taken_from`, a reused point's from its `.copied-from`; never *started from* | the same composer, to build (today `runstatus` says the run's whole, a point's row `; from …`, a reused point `copied from the finished calculation`) |
+| a run that continues from no run | `continues from no run — the calculation's structure` (a first stage, a stage set `restart: clean`, `--cold`, a launch again whose kind does not resume); `— what it gathered` (a transport rung) | one composer in `jobset/continuation`, to build — read by `status <stage>`, the Run panel and the steps data file's note |
+| a point taken over | `taken over from 01_freq/run-0` — from its index entry's `taken_from`, a reused point's too; never *started from* | the same composer, to build (today `runstatus` says the run's whole, a point's row `; from …`, a reused point `copied from the finished calculation`) |
+| a point's start, or a point continued from its own last run | `started from 01_freq/run-1/fc` — a point of the same run; `continued from 01_freq/run-0/relax` — its own last run's point (relaunch *continue*); both from its `.continued-from` | the same composer, to build |
+| what a launched stage's next launch will take | `launch it again -- it takes over every call done in its own latest run, or --cold runs them all again` — in the kind's unit (*call*, *point*); a kind that does not resume, `it starts over` | `jobset/commands.relaunch_words`, to extend (today *point* for every kind) |
+| a gathered input | `T.DM from 01_seed/run-0` — one spelling | one composer in `jobset/continuation`, to build (today `<-`, `←` and `from`) |
 | the count | a call or point taken over counted so: `relax taken over · fc taken over · optical 7 of 11 done (4 taken over)`; `7 of 12 points done, 3 taken over (3 frames × 4 voltages)` | each kind's count, to extend (`siesta/vibration_phases.count_words`, today `relax done` for a call taken over; `transport/run_words.count_words`, today none) |
 | a structure stated relaxed | *Structure is already relaxed*, the catalogue's label — the one spelling wherever it is said; the relaxation phase's state stays *not requested* ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9) | the catalogue |
 
 **One place on each surface**:
 
-- **Task setup** — the stage table's *Continues from* column: each stage's relation and source; the stage's
-  *Continue from* choice, its default named by the same relation
+- **Task setup** — the stage table's *Continues from* column: each stage's relation as the edited records say it,
+  prep's recorded source beside it marked *changed since prepared* where the two differ, and, once the stage has run,
+  its own latest run; the stage's *Continue from* choice, the launch's own answer
   ([`web/task-setup.md`](?doc=web/task-setup.md) § 5, § 11).
 - **The command line** — `prep` and `status` say a stage's continuation before its launch (*at launch*, *would*);
-  `launch` before the question and once sent; `status <stage>` a run's *continued from* row and, for each point,
-  *taken over from* or *started from*.
+  `launch` before the question and once sent; `status <stage>` a run's *continued from* row, read from its
+  `run.json` for every kind, and, for each point, *taken over from*, *continued from* or *started from*.
 - **The Results tab** — the ladder's run row says the run it continued from, and each point taken over is marked
-  so; the Run panel's *Continued from* row, its none sentence the composer's
+  so; the Run panel's *Continued from* row, its none sentence the composer's, and a point's *Taken over from*,
+  *Continued from* or *Started from* row
   ([`web/results.md`](?doc=web/results.md) § 2.4, § 3a); the spectra viewer's *Relaxation* row names the run a
   relaxation was taken over from (the result's `relaxation` block,
   [`engines/vibration.md`](?doc=engines/vibration.md) § 6.2; the row's text in `web/spectra.md` to be written).
 - **MolView's Metadata page** — a structure's relaxation and calculation records in words, each naming the run it
-  came from (the records' `source`, [`model/parse.md`](?doc=model/parse.md) § 5b, naming the run; the page,
-  [`web/molview.md`](?doc=web/molview.md) § 8.4a; plan § 4b part 1).
+  came from: the words and the run written into the record by its writer (the records' `source`,
+  [`model/parse.md`](?doc=model/parse.md) § 5b), so the Metadata tree, which draws every key as it lies
+  ([`web/molview.md`](?doc=web/molview.md) § 8.4a), shows them unchanged — the viewer composes nothing.
 - **The exports and `postprocess`** — each kind's data file states each run's `continued_from` (the steps file's key,
   the one spelling) and each point taken over with the run it was taken from: a vibration's optical file by
   `computed_in`, the run that computed each call or the one a launch took it over from
@@ -2092,7 +2102,7 @@ anything is sent, and the send decides nothing** — `submit.plan_launch`, then
 | 2 | **show** | the exact command of every submission and every value of the header it sends, a wall `--time` restates marked as this launch's (`Submission.request`); what each member takes, and from which run — [`submission.md`](?doc=execution/submission.md) S4 |
 | 3 | **ask** | one question for the whole plan, a run here asked as a submission is *(user, 2026-10-05)*. `--yes` answers it in advance; with nobody to ask nothing goes and the launch is refused (R-L23). `--dry-run` stops here and writes nothing, the ledger included. `--mode ask` puts the plan's lines to the scheduler instead and writes down what it asked — what it asks and how its answer reads are [`submission.md`](?doc=execution/submission.md) S4's |
 | 4 | **send** — nothing is decided | the folder checked against the plan (below); **a group's first launch saves the folder's state** ([`checkpointing.md`](?doc=execution/checkpointing.md) § 9); the plan's writes carried out — a write that fails stops the launch with nothing sent, said as prep says it (§ 5.0, checkpoint 6), the state saved here named where there is one; each submission sent through one function |
-| 5 | **the record** | the ledger: every refusal; the questions and their answers; the save before a group's first launch (`saved`); what each member took (`continues`, `gathers`, `starts-cold`; a run of points', `walks`; a point taken over from a reused calculation, `taken over`); each submission sent and its job id, a run here with its pid, and the job's address (`job`, § 6.0a) |
+| 5 | **the record** | the ledger: every refusal; the questions and their answers; the save before a group's first launch (`saved`); what each member took (`continues`, `gathers`, `starts-cold`; a run of points', `walks`, every point it takes over and from which run); each submission sent and its job id, a run here with its pid, and the job's address (`job`, § 6.0a) |
 
 **1 — the plan.**
 
@@ -2130,7 +2140,7 @@ the new plan (R-L22). Then a group's first launch saves; the launch's questions
 and answers are written after the save, so the state holds no line of this
 launch. Then each run is opened or filled through the one opener, a pending run
 emptied whole first ([`project-layout.md`](?doc=execution/project-layout.md)
-§ 1.6.2–§ 1.6.3), with its `.continued-from` / `.gathered-from` (§ 5.4); a
+§ 1.6.2–§ 1.6.3), with its points' `.continued-from` and its `.gathered-from` (§ 5.4); a
 submission with several members gets its walk script; every script is on disk
 before anything goes. Each submission goes out — `sbatch`, or the process here
 — through one function (`submit._go`), each member's `run.json` written by the
@@ -2210,7 +2220,7 @@ flowchart TD
     SF -- no --> R22["R-L22"]
     SF -- yes --> SV["a group's first launch: the folder's state saved, and said —<br/>… · before launch task group 2 (device)"]
     SV -- "a refusal" --> R24["R-L24"]
-    SV --> WR["the questions recorded; the plan written:<br/>each run filled, its .continued-from / .gathered-from"]
+    SV --> WR["the questions recorded; the plan written:<br/>each run filled, its points' .continued-from, its .gathered-from"]
     WR --> SEND["sbatch, or the process here — one job"]
     SEND -- refused --> R25["R-L25 · R-L35 — each run stays pending"]
     SEND -- went --> REC["each member's run.json — launched;<br/>the job's address (§ 6.0a)"]
@@ -2643,8 +2653,8 @@ flowchart LR
 - **`jobset status` on the sweep** lists its trials and its own next step: the
   sweep's launch while a trial is not launched; *let them finish* while one is
   queued or running; `summarize bench` once every trial's run has ended — and
-  only then: a trial whose run is not on disk, or whose launch record does not
-  read, is said by name first, with its way on (R-L28).
+  only then: a trial whose launch record does not read is said by name first,
+  with its way on (R-L21).
 - **The winner** is the fastest, by steady-state seconds per SCF iteration,
   of the trials whose state is `finished` and that ran what they were asked
   to run (`bench.result.choose_winner`; the rule is

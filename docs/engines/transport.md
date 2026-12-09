@@ -1998,7 +1998,7 @@ refuse to let them be reported as the same thing:
 - **Energy sweep** — one converged device, tbtrans evaluates T(E) across the
   window. Cheap, and it is what each frame gives under the low-bias
   approximation.
-- **Bias sweep** — the device NEGF SCF is **run at each voltage**, each point starting from the closest converged voltage before it (§ 2a.10, § 2a.11),
+- **Bias sweep** — the device NEGF SCF is **run at each voltage**, each point starting from the closest voltage before it that ran (§ 2a.10, § 2a.11),
   because the potential drop reshapes the molecular levels. T is then a function
   of both, T(E, V).
 
@@ -2428,8 +2428,8 @@ which failed*, or *the walk ended before it reached this point*
 voltage** (*What a run's points share*, below: the leads' files are the
 round's). Each point starts as it would on the first walk — **every point not
 done is redone from the same start**: the 0 V point from the seed's density
-(its own copy, taken from the seed's run); a later point from the converged density (`.TSDE`) of
-the voltage closest to it among the points before it in its frame's list —
+(its own copy, taken from the seed's run); a later point from the density (`.TSDE`) of the voltage
+closest to it among the points before it in its frame's list that ran —
 taken over, or walked earlier in this walk; the later of two equally close —
 the manual's *"copy the TSDE from the closest, previously, calculated bias"*. The
 start of every point is decided when the launch is planned and written beside it,
@@ -2519,9 +2519,9 @@ output, conclusion, logs) copied into the new run's point folder, **but not
 an engine's scratch** (the one answer, `warmfiles.is_scratch`: TranSIESTA's
 `.TSGFL` / `.TSGFR`, the leads' surface Green's functions — the round's pair
 in the run's `tsgf/`, computed once per voltage by every run and emptied by
-the walk, *What a run's points share* below), its `.continued-from` naming the run that
-**computed** it (one hop: a point taken over from a point itself taken over
-names the run that ran it) — so a point taken over keeps the inputs it was
+the walk, *What a run's points share* below), the run's index naming the point that
+**computed** it (`taken_from`, one hop: a point taken over from a point itself taken over
+names the run that ran it) — the one record — so a point taken over keeps the inputs it was
 computed from, and their `.gathered-from`, whatever the new run gathered —
 and the walk runs the points not done. **Cold** (`--cold`), nothing is taken over and every point
 runs. Launch shows which points it takes over and which it runs, and asks once.
@@ -2667,7 +2667,7 @@ gather, the walk, the done-door, `status` and the record ask it, and none
 asks which axis it is.
 
 **Where a frame differs from a voltage, and why.** A voltage starts from the
-closest converged voltage before it, because the potential drop reshapes the levels a
+closest voltage before it that ran, because the potential drop reshapes the levels a
 little at a time; frames are **independent** — each a geometry in its own
 right — so **each frame's first point starts from the seed's density** (its
 own copy, taken from the seed's run, its `.gathered-from`), never from
@@ -2677,8 +2677,8 @@ walk goes on with every other point. The seed is frame 0's geometry (the approxi
 § 2a.9: a nearby geometry's density is a start, not a result). `status` counts
 *k of N points done (F frames × V voltages)* — *, m failed* and *, j not
 run* beside it where points failed or are not run; warm takes the done points over
-and runs the rest — a point not done starting from the closest done voltage
-before it in its frame, else the seed — and cold runs them all: rule 3 at the
+and runs the rest — a point not done starting from the closest voltage
+before it in its frame that ran, else the seed — and cold runs them all: rule 3 at the
 point, unchanged. Run here, any of these is left running in the background
 unless waited on (`execution/job-system.md` § 6.0).
 
@@ -3699,7 +3699,8 @@ The Results tab opens it at the calculation's root through its description,
 `<label>.transport.json` is what `summarize task` writes for the command line.
 **The provenance is what was gathered**, read from each rung's `.gathered-from`
 — never the newest run by file time — and, for a sweep's points, what each
-started from, read from each point's `.continued-from` (§ 2a.11). The device
+started from, read from each point's `.continued-from`, and each point taken over,
+read from its run's index (`taken_from`) — said taken over, never started from (§ 2a.11). The device
 facts shown beside each transmission point are **the device run that point
 gathered**, as its own `.gathered-from` names it (`record.gathered_device_runs`):
 a point taken over by a warm launch keeps the device run it was computed on,
@@ -3950,12 +3951,12 @@ means nothing at all.
 |---|---|---|---|
 | `seed` | an ordinary SCF | its own last `<label>.DM` | barely — its whole output *is* a `.DM`; one not converged continues from its own (§ 2a.11) |
 | `electrode_L` / `electrode_R` | an ordinary SCF on a bulk lead | none — a lead declares no restart file | **no** — launched again, a lead runs from its deck alone; a bulk lead is cheap to run again |
-| `device` | **the NEGF SCF — the expensive one** | its own previous `<label>.TSDE`, **and** the seed's `.DM` as a starting density | **answered by the sweep** (§ 2a.11): a point starts from the seed's `.DM` (0 V) or the closest converged point's `.TSDE`, and one not done runs again from that start in the next run |
+| `device` | **the NEGF SCF — the expensive one** | its own previous `<label>.TSDE`, **and** the seed's `.DM` as a starting density | **answered by the sweep** (§ 2a.11): a point starts from the seed's `.DM` (0 V) or the `.TSDE` of the closest point before it that ran, and one not done runs again from that start in the next run |
 | `transmission` | **no SCF at all** — `tbtrans` reads a converged Hamiltonian and integrates | nothing | **no. There is no state to continue** |
 
 **So the question is answered per point** *(user, 2026-10-05; the run rule
 2026-10-08, § 2a.11)*: a point starts from a hand-over — the seed's density at
-0 V, the closest converged point's after it. A point not done when its run
+0 V, the closest point's before it that ran after it. A point not done when its run
 ends is run again in the NEXT run's fresh point folder, from its hand-over
 start — never continued from its own density, since a run is one start and to
 continue is to launch again
@@ -3972,7 +3973,7 @@ and the transmission has no iteration to resume.
 * The seed's `.DM` reaches the device's first point through `DM.UseSaveDM`,
   which the device deck writes. That is a *hand-over between rungs*, not a
   restart — the arrow runs seed → device and never back.
-* A later point starts from the `.TSDE` of the closest converged point, copied
+* A later point starts from the `.TSDE` of the closest point before it that ran, copied
   in as its own `<label>.TSDE`, and **TranSIESTA reads it under
   `DM.UseSaveDM`**, the same keyword as the `.DM` and true by default (5.4.2's
   `m_new_dm.F90` tries the `.TSDE` only when it is set): finding a `.TSDE` in the
@@ -4469,7 +4470,8 @@ points brings its own files too — what its gather gave it — and its record
 of them; its scratch folder (`tsgf/`) is made, empty, the engine's files
 left behind; the results this calculation does not describe are left
 behind, and the manifest names them. The newest run's launch record is
-copied last. *(The
+copied last, its `continued_from` the one record of what the run continued
+from — moved as the others, or `null` where this calculation does not hold it. *(The
 user, 2026-10-25: "when citing a multi frame calculation, first frame result
 is used ... same checking for validate if this reuse is correct should still
 be in place"; "One rule: reuse completes".)* The first frame of a frame set is its
@@ -4498,16 +4500,17 @@ transmission point's device point, taken over by this calculation's device
 run from the point that point gathered — is copied into the point's folder.
 A point's inputs are what its run carries: its own record and, for an input
 a warm launch kept from the run before it, what that run gathered, one hop at
-a time through `.continued-from` — the one answer a launch again takes its
+a time through `run.json`'s `continued_from` — the one answer a launch again takes its
 inputs by (`runrecord.carried_gather`, `job-system.md` § 5.4) — so a device
 launched twice, the second warm, carries the seed's density its first launch
 gathered. What is copied:
 the engine's files and the run's own account (its output, its ending, its
 monitor's records), but never its records of runs (`.continued-from`,
 `.gathered-from`), its folder's stamp or a launch record. Its records are this
-run's — what the gather gave the point, as for a point walked — and
-`.copied-from` names the point it is a copy of. The rest are walked, a new
-voltage starting from the closest converged voltage before it in its frame, a
+run's — what the gather gave the point, as for a point walked — and the run's
+index names the point it is a copy of (`taken_from`), the one record, as for a
+point a warm launch takes over: one copier (`materialize.take_over`). The rest are walked, a new
+voltage starting from the closest voltage before it in its frame that ran, a
 point taken over among them (§ 1.1, step 4). A point is a frame and a voltage,
 matched as such; a rung the finished calculation ran once is its 0 V point on
 its first frame — so a calculation that leaves the low-bias approximation takes over
@@ -4781,7 +4784,7 @@ in the totals:
   did finish are taken over one by one (*At prep*) — to reuse the rest, let
   them finish in the finished calculation and prepare again. A stage copied
   in the same folders carries all its runs, the older ones too, because the
-  newest continues from them (`.continued-from`); re-laid, the newest run's
+  newest continues from them (`run.json`'s `continued_from`); re-laid, the newest run's
   asked results alone.
 - **The launch folder** that sent the finished runs: their walk scripts and
   logs stay where they ran.
@@ -4911,8 +4914,8 @@ transmission point's shared energies copied into its `shared/`, the rest
 computed and the two joined by one door — and **widens one**: a rung of
 points' first launch takes points over from the finished calculation's newest
 run, as a warm launch takes them over from its own. Each copies, and every
-record they leave names a run of this calculation; `.copied-from` alone names
-the finished one.
+record they leave names a run of this calculation but two that name the finished
+one: a run's `.copied-from`, and a point's `taken_from` in its run's index.
 
 ## 3. How to run it (the CLI)
 

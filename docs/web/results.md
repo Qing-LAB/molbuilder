@@ -495,7 +495,8 @@ going holds, *goes in job N — after group K* (one job launching several
 groups in turn, [`execution/job-system.md`](?doc=execution/job-system.md)
 § 6.0, *A sequence of groups*), its runs read as any once it is launched. It is a hint, read
 only — the page launches nothing — and it **says when it was read**, *What
-is next — read at 14:05; Reload reads it again*: the panel reads the ladder again when the tab is shown again or the
+is next — read at 14:05; Reload reads it again* — the read's own time, which a redraw of the same reading (a run
+picked off the ladder, *back to the calculation*) keeps: the panel reads the ladder again when the tab is shown again or the
 folder reloaded, never on a timer, so a run that ends while you watch is not
 shown ended until then *(the user, 2026-10-15)*.
 A person who opens a five-rung transport calculation therefore sees which of

@@ -3528,8 +3528,8 @@ call reads the decision:
 - **warm**, the default, **takes over** each call that is **done** in the
   stage's latest run: the call's folder is copied whole into the new run,
   except the engine's scratch and passing files no copy carries (an optical
-  call's `.contrib.EPSIMG`, part 8), and its `.continued-from` names the run
-  that computed it (one hop);
+  call's `.contrib.EPSIMG`, part 8), and the run's index names the call that
+  computed it (`taken_from`, one hop) — the one record;
 - **cold** (`--cold`) takes nothing over.
 
 **When a call is done** is its phase's rule:
@@ -3570,7 +3570,7 @@ where the run relaxes nothing or the stage starts clean:
 
 | phase | a call not done, launched again | its warm-files section |
 |---|---|---|
-| `relax` | continues from its own last geometry, density and optimiser history, copied into the new run's `relax/` by launch — one hand-over, with its `.continued-from` — as any relaxation launched again does (`restart`, `continue` by default) | `[optimization]` |
+| `relax` | continues from its own last geometry, density and optimiser history, copied into the new run's `relax/` by launch — one hand-over, its `.continued-from` naming the last run's call: *continued from* — as any relaxation launched again does (`restart`, `continue` by default) | `[optimization]` |
 | `fc` | again from its first displacement: SIESTA cannot resume one | `[vibration]`, `resumes = false` |
 | `optical` | again, from this run's `fc/` density, as the loop seeds it | `[optical]`: `.EPSIMG` its product; `.contrib.EPSIMG` the engine's scratch, kept beside the call ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a); `resumes = true` |
 
@@ -3606,9 +3606,10 @@ many.
   the result lies at the run's root — a warm launch is refused, naming
   `--cold`;
 - **and the finish is not done** — its entry missing or not ended, its exit
-  code not 0, or no result at the root — the last call runs again, and its
-  report step runs the finish. Launch asks what the run needs beyond its
-  calls (runs-of-points § 3), not the calls alone.
+  code not 0, or no result at the root — every call is taken over and no call
+  runs: the walk's one step is the finish *(the person, 2026-12-09)*. Launch
+  asks what the run needs beyond its calls (runs-of-points § 3), not the calls
+  alone.
 
 **A displacement sweep's later stage continues from the first stage**
 (§ 5.9) — the stage the kind table's `continues` names: the first, where
@@ -3627,9 +3628,9 @@ What is taken over is one hand-over:
 - **each file renamed for the stage it now lies in**: its output, its
   conclusion and its logs carry this stage's name, so this stage's readers
   find them;
-- its `.continued-from` and its index entry's `taken_from` naming the call
-  that computed it, the entry carrying what that run knew of it — the
-  relaxation record the finish puts in the result.
+- its index entry's `taken_from` naming the call that computed it, the entry
+  carrying what that run knew of it — the relaxation record the finish puts in
+  the result.
 
 The remedy for a geometry off its stationary point names the stage whose
 run relaxed, and this stage's own launch again (§ 5.5). A run that
@@ -4527,9 +4528,10 @@ carried CO₂'s 500 Ry calculation, made again by
    optical call had started (`jobs stop`) — and a copy of it launched again
    cold, stopped, then launched warm (e2e). Catches:
    - a launch again running a done call again: `relax` and `fc` must be
-     taken over, each `.continued-from` and index entry naming the run that
-     computed it, the entry keeping that run's facts and no stamp of its
-     own, and the launch running only the optical calls;
+     taken over, each index entry naming the run that computed it
+     (`taken_from`), the entry keeping that run's facts and no stamp of its
+     own, no `.continued-from` in the call's folder, and the launch running
+     only the optical calls;
    - an optical call's record standing on what only a run computing its own
      force constants writes.
 3. **`raman_view`'s Kramers–Kronig transform** on a Lorentz oscillator's
