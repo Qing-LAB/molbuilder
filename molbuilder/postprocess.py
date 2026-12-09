@@ -1,17 +1,23 @@
 """THE POST-PROCESSING LAYER -- one import for a person's script or notebook
-(`model/parse.md` § 3, *One layer*; `model/overview.md` § 2.2b).
+(`model/parse.md` § 3, *One layer*; `model/overview.md` § 2.2b). Every call,
+kind by kind -- what a calculation leaves, the call that reads it, where it is
+shown at length: `engines/reading-results.md` (the Docs tab's *Reading your
+results*).
 
 MODULE  postprocess (above the parse package and the run door; gathers what
         is already there, a second reader of nothing)
 ROLE    ``parse`` -- an engine's file, a run's file → its result (the
         registry's), in the file's own order, the map on the answer
         (`atom_index.parsed`);
-        ``read_steps`` -- a run's steps, in the user order; ``list_runs`` -- a
+        ``read_steps`` -- a run's steps, in the user order, refused by name
+        (``RunStepsError``); ``list_runs`` -- a
         calculation's runs; ``openable`` -- the file a viewer opens in a
         run's folder, its result (`runs.openable`);
         ``read_structure`` -- a structure pair, in the user
         order; ``atom_index_map`` -- which index a file's
-        atoms are listed by, and both indices of each (`atom_index`);
+        atoms are listed by, and both indices of each, an ``AtomIndexMap``,
+        or refused by name where nothing states them (``AtomIndexUnknown``)
+        (`atom_index`);
         ``read_transport_data`` / ``read_spectra_data`` /
         ``read_optical_data`` -- the data files a calculation writes, each
         with its atom index map, and ``read_steps_data`` -- an exported
@@ -509,7 +515,7 @@ def vibration(path):
     force constant, the spread and mean quanta at the modes' temperatures
     (``thermal``) -- and an atom's move for a coordinate and the coordinate
     back, the mode bound to a chain or a distribution (``m.bind(...)``,
-    its distribution in amu^1/2.Å, draws, frames and weights), the mode at
+    its distribution in amu½·Å, draws, frames and weights), the mode at
     another frequency (`vibration.Mode`), every atom in the user's order;
     a PySCF mode the probe ran on, its probe (``m.probe``,
     `vibration.Probe`, `engines/vibration.md` § 6.11, part 4): the levels at

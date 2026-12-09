@@ -60,7 +60,7 @@ from .runfiles import (JOB_REQUEST_FILE, PSEUDO_FILE, ROLE_PYSCF_LOG,
                        SIESTA_XV, TASK_FILE, deck_role, fixed_name)
 
 
-SCHEMA = "molbuilder/template@2"
+SCHEMA = "molbuilder/template@3"
 
 #: § 6 — closed. An unknown ``kind`` is refused, never skipped, because a reader
 #: that quietly dropped an item it did not understand would emit a deck missing
@@ -351,9 +351,9 @@ class Item:
     default: Any = None
     #: WHERE THE VALUE CAME FROM -- one of :data:`SOURCES` (§ 6.6 obligation
     #: 2, plan § 5w K7): a cited run, the structure's saved record, the
-    #: person, or nobody (``default``, *not chosen*).  ``None`` is a template
-    #: written before K7, which never recorded it: *not recorded*, never
-    #: guessed.
+    #: person, or nobody (``default``, *not chosen*).  ``None`` is an item
+    #: no writer recorded it for -- one written into the file by hand: *not
+    #: recorded*, never guessed.
     source:  Optional[str] = None
 
     # --- reaching the deck (§ 6) ---
@@ -454,7 +454,7 @@ class Item:
     #: answer -- checked by :func:`catalogue`.
     not_set: str = ""
 
-    # --- § 6.2 / § 6.3 / § 6.4 (schema @2) ---------------------------- #
+    # --- § 6.2 / § 6.3 / § 6.4 ---------------------------------------- #
     #: Which questions this item answers.  FIRST is the panel; the rest make
     #: it findable (§ 6.2).
     category: Tuple[str, ...] = ()
@@ -824,14 +824,11 @@ class Template:
 
     ``schema`` and ``engines``, and ``written_by``.
     """
-    #: Every engine this calculation can run on (§ 6.3).  A @1 file yields a
-    #: one-element list.
+    #: Every engine this calculation can run on (§ 6.3).
     engines: Tuple[str, ...] = ()
     items: Tuple[Item, ...] = ()
-    #: THE MOLBUILDER VERSION THAT WROTE THE FILE (§ 3, since 2.1.0) --
-    #: ``None`` for a file written before, which said nothing.  What a
-    #: reader asks when an item's meaning changed at a version
-    #: (:data:`ZERO_WAS_NOT_SET`).
+    #: THE MOLBUILDER VERSION THAT WROTE THE FILE (§ 3) -- ``None`` where
+    #: the file says none.
     written_by: Optional[str] = None
 
     # Read the items through ``select(t, ...)``; ask for one through
@@ -1195,8 +1192,7 @@ def template_with_values(config, *, engine: str = "", catalogue: str = "",
     plan § 5w K7): ``sources`` is what the CALLER knows -- a cited run's
     answers, the structure's record, what the person's form sent -- and every
     other item is ``default``, *not chosen*.  A source of ``None`` writes
-    none -- *not recorded*: what a migration says of the values it carries
-    from a file that never recorded one, rather than a guess.  An item the
+    none -- *not recorded*, never a guess.  An item the
     template holds no value of by rule (the rung's) carries no source.
 
     Raises ``ValueError`` if the emitted text does not parse back to what it
@@ -1377,7 +1373,7 @@ SOURCES = ("cited", "person", "default")
 
 #: ...in the words every surface says them -- the one vocabulary, served
 #: with the form schema and the Task setup hover (`form-schema.md` § 1.1).
-#: ``unrecorded`` is a template written before the key existed.
+#: ``unrecorded`` is an item without one, written into the file by hand.
 SOURCE_WORDS = {
     "cited":      "from the junction you cited",
     "person":     "you set this",
@@ -1412,20 +1408,14 @@ def read_template(text: str) -> Template:
         _refuse(f"not valid TOML -- {exc}")
 
     # ANOTHER VERSION, refused with the family's way on (`job-contracts.md`
-    # § 6.1).
-    from .calcdirs import DESCRIBE_AGAIN
+    # § 6.1): a template's own cut (`calcdirs.TEMPLATE_SINCE`).
+    from .calcdirs import TEMPLATE_SINCE, described_before
     check_schema(str(raw.get("schema") or ""), SCHEMA, label="template",
-                 way=DESCRIBE_AGAIN)
+                 way=described_before(TEMPLATE_SINCE))
 
-    # § 3 at @2: `engines` is a LIST -- a template describes a CALCULATION and
-    # a calculation may run on more than one engine (§ 6.3).  A @1 file names
-    # one engine as a string; read it as a single-element list rather than
-    # refusing, since that is exactly what it meant.
+    # § 3: `engines` is a LIST -- a template describes a CALCULATION and a
+    # calculation may run on more than one engine (§ 6.3).
     engines = raw.get("engines")
-    if isinstance(engines, str):            # tolerated @1 spelling
-        engines = [engines]
-    if engines is None and isinstance(raw.get("engine"), str):
-        engines = [raw["engine"]]
     if not engines or not isinstance(engines, list) or \
             not all(isinstance(e, str) and e for e in engines):
         _refuse("missing required key 'engines' -- without it a reader cannot "
@@ -2099,8 +2089,8 @@ def shared_by_every_stage(engine: Optional[str], kind: str) -> frozenset:
 def template_settings(config_cls) -> set:
     """The settings a TEMPLATE holds -- :func:`template_fields` without the
     run settings, which the template file's door refuses (§ 2): what a
-    misspelt name in a template, a migration or a stage's override at prep
-    is matched against (:func:`why_not_items`)."""
+    misspelt name in a template or a stage's override at prep is matched
+    against (:func:`why_not_items`)."""
     return template_fields(config_cls) - run_settings(
         engine_of_config(config_cls))
 
@@ -2323,8 +2313,8 @@ def fixed_answers(engine: str, kind: str) -> Dict[str, Any]:
     catalogue's ``value`` is the answer of every rung that reads it (§ 6.4).
 
     `resolve` reads a template value for one of these as that answer when
-    it equals it -- what a template written before 2026-09-29 states for
-    SIESTA's per-step forces and coordinates -- and refuses any other."""
+    it equals it -- that answer written into the file by hand, SIESTA's
+    per-step forces and coordinates, say -- and refuses any other."""
     return {it.name: it.value
             for it in select(catalogue(), engine=engine, role=kind)
             if not it.role_values and not it.per_point_from}
@@ -3036,66 +3026,6 @@ def version_key(version: Optional[str]) -> Tuple[int, ...]:
     return tuple(int(x) for x in version.split(".")) if version else (0,)
 
 
-#: TWO ITEMS WHOSE 0 CHANGED MEANING AT 2.1.0 (`engines/transport.md`
-#: § 2a.13).  Before, molbuilder wrote nothing for a 0 and the engine's own
-#: rule applied -- a tenth of the leads' broadening; since, a 0 is written
-#: as 0 -- no broadening on the device, which TranSIESTA and tbtrans take as
-#: a value of its own -- and the engine's rule is the item left blank.  A
-#: template written before that holds 0 for one is refused, naming
-#: ``jobset migrate``, which rewrites it blank: what it meant.
-ZERO_WAS_NOT_SET = ("negf_neq_eta_ev", "tbt_contours_eta_ev")
-ZERO_MEANING_CHANGED_AT = "2.1.0"
-
-
-def written_before_zero_changed(tmpl: "Template") -> bool:
-    """Was the calculation written before a 0 on :data:`ZERO_WAS_NOT_SET`
-    changed meaning -- its template's ``written_by`` older, or absent?"""
-    return version_key(tmpl.written_by) < version_key(ZERO_MEANING_CHANGED_AT)
-
-
-def stage_zeros_written_before(tmpl: "Template", stages=()
-                               ) -> List[Tuple[str, str]]:
-    """``(stage, item)`` for each stage in ``stages`` whose override holds
-    0 for an item of :data:`ZERO_WAS_NOT_SET` in a calculation written
-    before :data:`ZERO_MEANING_CHANGED_AT` -- what it meant was *not set*.
-    The template's ``written_by`` dates the whole calculation, its stages'
-    overrides in `task.json` with it (a rung's tab writes a 0 typed there
-    into its bag)."""
-    if not written_before_zero_changed(tmpl):
-        return []
-    return [(st.name, k) for st in stages
-            for k, v in (st.overrides or {}).items()
-            if k in ZERO_WAS_NOT_SET and v == 0]
-
-
-def zeros_written_before(tmpl: "Template", stages=()) -> List[str]:
-    """Where a calculation written before :data:`ZERO_MEANING_CHANGED_AT`
-    holds 0 for an item of :data:`ZERO_WAS_NOT_SET` -- what it meant was
-    *not set*: the template's own items by name, and each stage's override
-    in ``stages`` as ``stage '<name>' <item>``
-    (:func:`stage_zeros_written_before`)."""
-    if not written_before_zero_changed(tmpl):
-        return []
-    return ([it.name for it in tmpl.items
-             if it.name in ZERO_WAS_NOT_SET and it.is_set and it.value == 0]
-            + [f"stage {name!r} {k}"
-               for name, k in stage_zeros_written_before(tmpl, stages)])
-
-
-def why_zeros_written_before(tmpl: "Template", where: List[str]) -> str:
-    """The refusal of :func:`zeros_written_before`'s answer -- one sentence
-    for the template reader and the stage door alike."""
-    return ("template written by "
-            + (f"molbuilder {tmpl.written_by}" if tmpl.written_by
-               else f"a molbuilder from before {ZERO_MEANING_CHANGED_AT}")
-            + f": {', '.join(where)} holds 0, which before "
-            f"{ZERO_MEANING_CHANGED_AT} meant 'not set' (the program's own "
-            f"rule, a tenth of the leads' broadening) and since means no "
-            f"broadening on the device.  `{migrate_as_typed()}` in the "
-            f"calculation's folder rewrites it as not set, which is what it "
-            f"meant.")
-
-
 def config_from_template(source: "Union[str, Template]", config_cls):
     """An ordinary instance of *config_cls*, rebuilt from a template --
     its text, or the file as :func:`read_template` read it, for a caller
@@ -3128,53 +3058,28 @@ def config_from_template(source: "Union[str, Template]", config_cls):
     eng = engine_of_config(config_cls)
     mine = select(parsed, engine=eng) if parsed.engines else parsed.items
     vals = {it.name: it.value for it in mine if it.is_set}
-    # A 0 WRITTEN BEFORE ITS MEANING CHANGED meant *not set*; read now, it
-    # would be written as a real 0 -- another calculation, in silence.
-    zeros = zeros_written_before(parsed)
-    if zeros:
-        raise ValueError(why_zeros_written_before(parsed, zeros))
     # NO CITATION REFUSAL HERE, and its absence is the ruling
     # (`engines/transport.md` § 2a.7): electrode and device cannot disagree,
     # because ONE value shared by every stage cannot disagree with itself,
     # and the value need not come from the cited run -- a template answering
     # `basis_size` for a transport calculation is the ordinary state.
-    unknown = [k for k in vals if k not in known]
-    if unknown:
-        # Refused, never dropped (U16): this is a file people edit by
-        # hand, and an item the schema does not know is a typo, a renamed
-        # field or a retired one -- either way, silently ignoring it
-        # renders a deck missing what the person believes they set.  A
-        # retired item is named as retired, so a template written before
-        # the retirement is not sent looking for a misspelling.
-        migrated = [k for k in unknown if k in MIGRATED_ITEMS]
-        why = []
-        if migrated:
-            why.append(
-                "template carries item(s) the electronic state replaced on "
-                "2026-09-28: "
-                + ", ".join(f"{k!r} ({MIGRATED_ITEMS[k]})" for k in migrated)
-                + ".  " + MIGRATE_HINT)
-        # A RETIRED, RENAMED OR MISSPELT ITEM, in the one sentence every
-        # door says (:func:`why_not_items`): migrate takes out what runs as
-        # before without it and renames what was renamed; any other value
-        # is the person's to drop, since the run would change.
-        said = why_not_items(
-            {k: vals[k] for k in unknown if k not in MIGRATED_ITEMS}, known,
-            among=template_settings(config_cls), is_set=True,
-            note=(f".  A template item is a field of the "
-                  f"{config_cls.__name__} schema; check the spelling "
-                  f"against its own names"))
-        if said:
-            why.append(f"{_REFUSALS.source.get()}: {said}.")
-        raise ValueError("  ".join(why))
+    # AN ITEM THE SCHEMA DOES NOT KNOW is refused, never dropped (U16):
+    # this is a file people edit by hand, and silently ignoring a misspelt
+    # name renders a deck missing what the person believes they set -- in
+    # the one sentence every door says (:func:`why_not_items`).
+    said = why_not_items(
+        vals, known, among=template_settings(config_cls),
+        note=(f".  A template item is a field of the "
+              f"{config_cls.__name__} schema; check the spelling against its "
+              f"own names"))
+    if said:
+        raise ValueError(f"{_REFUSALS.source.get()}: {said}.")
     # A VALUE IS OF THE CATALOGUE'S TYPE -- today's, not the one the file
     # declares beside it (§ 5.4: the item's type is the catalogue's).  The
-    # file's own declaration is what it was written against, or what a hand
-    # edited, so a value it holds parses cleanly against itself and would
-    # reach the config as one no reader expects: `method = "RKS"` under the
-    # DFT/HF vocabulary is read as Hartree-Fock (M6, 2026-09-28), and a
-    # count declared text in the file reaches the range comparison as no
-    # number at all.  Asked of the ONE type check
+    # file's own declaration is what a hand edited, so a value it holds
+    # parses cleanly against itself and would reach the config as one no
+    # reader expects: a count declared text in the file reaches the range
+    # comparison as no number at all.  Asked of the ONE type check
     # (:func:`_type_refusal`), and the value spelled as the catalogue
     # declares it (:func:`as_declared`).
     decls = items_of(engine=eng)
@@ -3184,266 +3089,66 @@ def config_from_template(source: "Union[str, Template]", config_cls):
         spelled = as_declared(decls[k].type, v)
         why = _type_refusal(decls[k].type, decls[k].choices, spelled)
         if why:
-            raise ValueError(
-                f"template's {k} = {shown(v)}{why}."
-                + (f"  It was written before the electronic state's items"
-                   f".  {MIGRATE_HINT}"
-                   if k in STATE_ITEMS else ""))
+            raise ValueError(f"template's {k} = {shown(v)}{why}.")
         vals[k] = spelled
     return config_cls(**vals)
 
 
-#: Items the electronic state replaced (M6, 2026-09-28) -- a template still
-#: carrying one is refused naming the migration, never told to delete a value
-#: that decided what the run was (`plan.md` § 5s.2, decision 7).
-MIGRATED_ITEMS = {
-    "spin": "PySCF's 2S, now `unpaired_electrons`",
-    "spin_total": "SIESTA's Spin.Total, now `unpaired_electrons`",
-}
-
-#: The one sentence every refusal of a pre-M6 template ends with.
-MIGRATE_HINT = (f"Run `{migrate_as_typed()}` in this calculation's "
-                "folder (or name it with `--bundle`): it rewrites the old "
-                "items and values into the electronic state's, keeping what "
-                "the run was.")
-
-
 class Retired(NamedTuple):
-    """An item a schema once declared and no longer does."""
+    """A run setting a release retired (:data:`RETIRED_ITEMS`)."""
     #: Why it went, and where the retirement is recorded.
     why: str
-    #: The release -- or, before releases were numbered, the day -- that
-    #: retired it: a file `jobset migrate` rewrites without it is kept as
-    #: ``<name>.pre-<at>``.
+    #: The release that retired it: a file `jobset migrate` rewrites
+    #: without it is kept as ``<name>.pre-<at>``.
     at: str
-    #: The values that run as before without it: `jobset migrate` removes
-    #: the item holding one of these (or none), and refuses any other by
-    #: name -- what the calculation was is kept, never rounded.  ``None``:
-    #: every value -- nothing a calculation ran ever read it, or migrate
-    #: states what it said in today's items (:attr:`migrate_does`).
-    runs: Optional[Tuple[Any, ...]] = ()
-    #: The engines whose schema retired it -- an item one engine keeps and
-    #: another retired (`es_mode_selection`: PySCF's probe, no longer
-    #: SIESTA's).  Empty: every engine.
-    engines: Tuple[str, ...] = ()
-    #: What `jobset migrate` does with it in a TEMPLATE, as the refusal says
-    #: it: takes it out, or -- an item whose value today's items say --
-    #: states them from it (SIESTA's Raman selector: Compute Raman and Raman
-    #: for).
-    migrate_does: str = "takes it out"
-    #: Where `jobset migrate` REFUSES a stage that overrides it, the way out
-    #: it names (SIESTA's Raman selector: a stage's own Raman is the
-    #: person's to restate); empty, it takes the override out.
-    on_a_stage: str = ""
-
-    def retired_on(self, engine: str) -> bool:
-        """Whether ``engine``'s schema retired the item (:attr:`engines`)."""
-        return not self.engines or engine in self.engines
-
-    def runs_without(self, value: Any) -> bool:
-        """Whether a calculation holding ``value`` runs as before without
-        the item (:attr:`runs`)."""
-        return self.runs is None or value in self.runs
-
-    def way_at(self, at: str) -> str:
-        """What `jobset migrate` does with it where it is written, by
-        :data:`MIGRATE_AT`: the row's own field that speaks there, when it
-        says something, else the place's words."""
-        place = MIGRATE_AT[at]
-        said = getattr(self, place.speaks) if place.speaks else ""
-        return place.lead + said if said else place.words
 
 
-def retired(name: str, engine: Optional[str] = None) -> Optional[Retired]:
-    """THE ONE DOOR to *did a release retire this item*: its row in
-    :data:`RETIRED_ITEMS`, or ``None`` -- for ``engine`` alone where it is
-    given (an item one engine keeps is another's to retire,
-    :attr:`Retired.engines`), for any engine where it is not."""
-    r = RETIRED_ITEMS.get(name)
-    return r if r is not None and (engine is None or r.retired_on(engine)) \
-        else None
+def retired(name: str) -> Optional[Retired]:
+    """THE ONE DOOR to *did a release retire this run setting*: its row in
+    :data:`RETIRED_ITEMS`, or ``None``."""
+    return RETIRED_ITEMS.get(name)
 
 
-#: THE PySCF PROBE'S FIXED PUSH before 2.89.0 -- retired; `jobset migrate`
-#: states the probe's temperature from the thermochemistry's.
-PROBE_PUSH = "displacement_amplitude_ang"
-
-
-#: SIESTA's Raman selector before 2.45.0 -- retired on SIESTA alone, PySCF's
-#: orbital probe keeping it; `jobset migrate` states Compute Raman and Raman
-#: for from it (`engines/vibration.md` § 5.11, part 9).
-SIESTA_RAMAN_SELECTOR = ("es_mode_selection", "es_explicit_indices",
-                         "freq_min_cm1", "freq_max_cm1")
-
-
-#: Items a schema once declared and no longer does -- read by the refusal
-#: above, so a template written before the retirement is told why, and by
-#: `jobset migrate`, which removes one whose value runs as before
-#: (`engines/template.md` § 3).
+#: RUN SETTINGS A RELEASE RETIRED -- read where a run setting is written:
+#: a run card, which `jobset migrate` takes it off, saying why
+#: (:func:`why_not_items`).  A template
+#: item a release retired or renamed is no item of a template this
+#: molbuilder reads (`engines/template.md` § 3).
 RETIRED_ITEMS: Dict[str, Retired] = {
-    "es_top_n": Retired(
-        "the top_n selector, retired 2026-09-28", "2026-09-28"),
-    "es_threshold": Retired(
-        "the threshold selector, retired 2026-09-28", "2026-09-28"),
-    "optimizer": Retired(
-        "geomeTRIC is the one PySCF optimizer; berny and with it the choice "
-        "were retired 2026-09-29", "2026-09-29",
-        runs=("geometric",)),
     "continue_retries": Retired(
         "the run script's warm retry, retired at 2.60.0: a run is one "
         "start, and to continue it is to launch the stage again",
-        "2.60.0", runs=None),
-    "copy_psml": Retired(
-        "the pseudopotential staging switch, retired at 2.10.0: nothing read "
-        "it, and prep always copies the calculation's pseudopotentials "
-        "beside its decks", "2.10.0",
-        runs=(True, False)),
-    **{name: Retired(
-        f"SIESTA's molecular dynamics ({what}) left the optimization kind "
-        f"at 2.40.2 with the Verlet and Nose run types: no calculation of "
-        f"molbuilder runs dynamics, and no relaxation's deck ever wrote it",
-        "2.40.2", runs=None)
-       for name, what in (("md_initial_temperature", "its initial "
-                           "temperature"),
-                          ("md_target_temperature", "its thermostat's "
-                           "target"),
-                          ("md_length_timestep", "its time step"))},
-    **{name: Retired(
-        f"a SIESTA vibration's {what}, fixed by the kind until 2.45.0, "
-        f"when Compute IR became a setting of both engines and the "
-        f"force-constant block writes the charges when it is on",
-        "2.45.0", runs=None)
-       for name, what in (("charge_hirshfeld", "Hirshfeld charges"),
-                          ("charge_voronoi", "Voronoi charges"))},
-    **{name: Retired(
-        f"SIESTA's Raman modes are Compute Raman and Raman for since "
-        f"2.45.0; {name} is PySCF's orbital probe's alone",
-        "2.45.0", runs=None,
-        engines=("siesta",),
-        migrate_does=("states Compute Raman and Raman for from it -- an "
-                      "explicit list of modes, or a stage's own value, is "
-                      "yours to restate as Raman for"),
-        on_a_stage=("it picked that stage's Raman modes, which Compute "
-                    "Raman and Raman for say since 2.45.0: state them on "
-                    "the stage instead, or take the override out"))
-       for name in SIESTA_RAMAN_SELECTOR},
-    # THE PROBE'S FIXED PUSH (`engines/vibration.md` § 6.11, part 4 and part 9,
-    # item 1): no push runs as before once the probe computes at the nodes of
-    # each mode's thermal state, so the person's decision (2026-11-22) takes it
-    # out at any value, `jobset migrate` stating the probe's temperature
-    # from the thermochemistry's (`migrate._probe_from_push`).
-    PROBE_PUSH: Retired(
-        "the orbital probe's fixed push, retired at 2.89.0: the probe "
-        "computes at the nodes of each mode's thermal state at "
-        "probe_temperature_K, probe_nodes of them",
-        "2.89.0", runs=None,
-        migrate_does=("takes it out and states probe_temperature_K from "
-                      "the thermochemistry's temperature_K")),
+        "2.60.0"),
 }
 
 
-#: Items renamed, each with its new name, where the rename is recorded and
-#: the day it was (a file `jobset migrate` renames in is kept as
-#: ``<name>.pre-<day>``) --
-#: read by the refusal above, so a template written before the rename is told
-#: the new spelling rather than to check it.  The old name is REFUSED, never
-#: read as the new one: a template is a file people edit, and a quiet alias
-#: would leave two spellings of one parameter alive.
-RENAMED_ITEMS = {
-    "elecs_bulk": ("electrodes_bulk",
-                   "renamed 2026-09-29, and shared by the device and the "
-                   "transmission",
-                   "2026-09-29"),
-}
-
-
-class MigrateAt(NamedTuple):
-    """What `jobset migrate` does with a name a release retired or renamed,
-    at one place it may be written (:data:`MIGRATE_AT`)."""
-    #: The retired row's field that speaks here, when it says something
-    #: (`Retired.migrate_does`, `Retired.on_a_stage`); ``None``: none does.
-    speaks: Optional[str]
-    #: The words before that field's.
-    lead: str
-    #: The place's words for a retired name, where no field speaks.
-    words: str
-    #: Whether it renames a renamed name here.
-    renames: bool
-
-
-#: WHAT `jobset migrate` DOES WITH A NAME A RELEASE RETIRED OR RENAMED, by
-#: where it is written (§ 3, `jobset.migrate`), read by `Retired.way_at` and
-#: :func:`why_not_an_item`: in a template, the row's own words; a stage's
-#: override it takes out, or refuses where the row names the way out of one
-#: (SIESTA's Raman selector, the migration's refusal reading the same
-#: field); a `varies` entry it takes out; a run card's name it takes off,
-#: and renames nothing there (`migrate._retired_off`).
-MIGRATE_AT = {
-    "template": MigrateAt("migrate_does", "", "takes it out", True),
-    "override": MigrateAt("on_a_stage", "refuses a stage that overrides "
-                          "it -- ", "takes it out of the stage's overrides",
-                          True),
-    "varies": MigrateAt(None, "", "takes it out of varies", True),
-    "card": MigrateAt(None, "", "takes it off the run card", False),
-}
-
-
-def why_not_an_item(name: str, *, value: Any = None, is_set: bool = False,
-                    at: str = "template") -> Optional[str]:
-    """Why ``name`` names no item when a release made it so -- retired, and
-    the way on: `jobset migrate` when its value runs as before without it,
-    else deleting it; renamed, and its new name -- or ``None`` for a name no
-    release ever held (`engines/template.md` § 3).  Every door says it
-    through :func:`why_not_items`, ``value`` the one the name was given
-    (``is_set``), ``at`` where it is written -- a key of :data:`MIGRATE_AT`,
-    whose way out is the one the migration takes there."""
-    r = retired(name)
-    if r is not None:
-        if is_set and not r.runs_without(value):
-            return (f"{name} = {value!r} was retired from the schema "
-                    f"({r.why}) at a value that no longer runs -- delete it "
-                    f"to accept what runs now; the calculation it described "
-                    f"cannot be run again")
-        return (f"{name} was retired from the schema ({r.why}) -- "
-                f"`{migrate_as_typed()}` in this calculation's folder "
-                f"{r.way_at(at)}")
-    if name in RENAMED_ITEMS and MIGRATE_AT[at].renames:
-        new, why, _at = RENAMED_ITEMS[name]
-        return (f"{name} is now {new} ({why}) -- `{migrate_as_typed()}` "
-                f"in this calculation's folder renames it, keeping its value")
-    return None
-
-
-def why_not_items(given, fields, *, among=None, is_set: bool = False,
-                  note: str = "", list_known: bool = False,
-                  at: str = "template") -> Optional[str]:
+def why_not_items(given, fields, *, among=None, note: str = "",
+                  list_known: bool = False,
+                  card: bool = False) -> Optional[str]:
     """THE ONE SENTENCE FOR NAMES THAT ARE NOT SETTINGS (§ 3), which every
-    door that reads a setting's name where `jobset migrate` reaches says --
-    the template reader, the description's `varies` and a stage's
-    overrides, a run card (`job_request.why_not_on_card`), a migration:
-    each name of ``given`` not in ``fields``,
-    a retired or renamed one told so with the way on
-    (:func:`why_not_an_item`), every other one -- a name no release held, a
-    misspelling -- in the one sentence for unknown keys
-    (`persist.unknown_keys`), with the setting it is close to when one is
-    -- among ``among``, the settings its place may hold, never one it may
-    not (``fields`` when not given) -- and ``note`` where none is.  The
-    settings are not listed, too many to read in a refusal, unless
-    ``list_known`` -- a place that holds few, a run card.  ``at``: where
-    the names are written (:data:`MIGRATE_AT`).  ``given`` maps each name
-    to the value it was given (``is_set``), or lists the names; ``None``
-    when every one is in ``fields``."""
-    values = given if isinstance(given, Mapping) else dict.fromkeys(given)
-    names = [k for k in values if k not in fields]
+    door that reads a setting's name says -- the template reader, the
+    description's `varies` and a stage's overrides, a run card
+    (`job_request.why_not_on_card`): each name of ``given`` not in
+    ``fields`` in the one sentence for unknown keys (`persist.unknown_keys`),
+    with the setting it is close to when one is -- among ``among``, the
+    settings its place may hold, never one it may not (``fields`` when not
+    given) -- and ``note`` where none is.  On a run card (``card``) a run
+    setting a release retired is told so, with the way on: `jobset
+    migrate` takes it off (:data:`RETIRED_ITEMS`).  The settings are not
+    listed, too many to read in a refusal, unless ``list_known`` -- a place
+    that holds few, a run card.  ``given``: the names, or a mapping of
+    them; ``None`` when every one is in ``fields``."""
+    names = [k for k in given if k not in fields]
     if not names:
         return None
-    gone = {k: why_not_an_item(k, value=values[k], is_set=is_set, at=at)
-            for k in names}
+    gone = {k: (f"{k} was retired from the schema ({RETIRED_ITEMS[k].why}) -- "
+                f"`{migrate_as_typed()}` in this calculation's folder takes "
+                f"it off the run card")
+            for k in names if card and k in RETIRED_ITEMS}
     near = fields if among is None else [a for a in among if a in fields]
-    misspelt = unknown_keys([k for k in names if gone[k] is None], near,
+    misspelt = unknown_keys([k for k in names if k not in gone], near,
                             note=note, list_known=list_known)
-    return "; ".join([w for w in gone.values() if w]
-                     + ([misspelt] if misspelt else []))
+    return "; ".join([*gone.values(), *([misspelt] if misspelt else [])])
 
 
 #: The module's public surface.
@@ -3459,7 +3164,7 @@ __all__ = ["SCHEMA", "KINDS", "TYPES", "CATEGORIES",
            "run_settings", "why_run_setting",
            "fixed_by_role", "role_answers",
            "fixed_answers", "fixed_on_every_rung", "why_role", "offered", "why_not_offered",
-           "as_declared", "why_not", "why_not_an_item", "why_not_items", "MIGRATE_AT",
+           "as_declared", "why_not", "why_not_items",
            "template_settings", "retired",
            "HOMES", "SAID", "TRIAL_PINS", "GRID_AXES", "is_run_setting",
            "home_of", "items_in", "settings_in", "why_not_in",

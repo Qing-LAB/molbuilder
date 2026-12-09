@@ -507,7 +507,7 @@ def classify_modes(
 def ir_strength_km_mol(dmu_dq_debye: Sequence[float],
                        direction: Optional[Sequence[float]] = None) -> float:
     """A MODE'S INFRARED STRENGTH, in km/mol, from its dipole change
-    dmu/dQ in D/(Angstrom amu^1/2) -- the one formula, asked by the PySCF
+    dmu/dQ in D/(Å·amu½) -- the one formula, asked by the PySCF
     script for each mode and by a result's infrared view
     (`spectra.infrared`): with no ``direction``, the orientation average
     ``K |dmu/dQ|^2``, a tumbling molecule's; along a unit ``direction``,

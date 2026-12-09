@@ -280,12 +280,14 @@ Designed in `engines/vibration.md` § 5.12; its item 4, the order of the points 
   at 10 Ry against 3 Ry through a jobset run of the carried CO₂, the person's yes first, and state it in
   `science/vibrational-optical-response.md` § 3.1a's table.
 - **`status` names the next point and its weight** (§ 5.12, the developer table) — with the *Raman only* stage.
-- **The Raman push on a junction** (`science/vibrational-optical-response.md` § 3.2b): the default is the force-constant
-  displacement, carried over, not chosen on evidence; the zero-point rule at ½ pushes a junction's stiff heavy-atom modes
-  half as far, raising the SCF's leftover in the Raman change. Measure on the junction, at the coarse cutoff (about 18
-  min a point on 16 ranks): a few modes at two pushes, when the machine is free; the default then the person's choice. A
-  push about one zero-point amplitude or more matches the measured transition's cubic term (√3 Q_zp, harmonic states) —
-  a derivation to write into § 3.2b with the measurement.
+- **The Raman step's default: half of each mode's zero-point amplitude** *(the person, 2026-12-07: "Change it"; the
+  share ½ theirs since 2026-11-29; "i believe we have fully measured this a long time ago" — § 3.2b's 500 Ry CO₂ under
+  both rules, the symmetric stretch 45.07 and 45.00 Å⁴/amu)* — its own release after § 4a: the catalogue's `raman_step`
+  default `zero_point_fraction`, f ½ as now, an imaginary mode keeping the force-constant displacement; the contract
+  (`engines/vibration.md` § 5.11 part 9), § 3.2b's *The default is* paragraph and its reason (every mode pushed the
+  same share of its own zero-point motion, where the force-constant displacement pushes methanol's torsion a ninth of
+  its and CO₂'s stretches a whole one; the gold junction's ring mode 0.0253 Å at ½ against 0.0212 today, 2026-11-29),
+  the tests that pin the default, the shipped CO₂ and methanol runs made on it.
 
 ### 4c. The jobs verbs named where a person looks — the user's request (2026-12-06), its own small release after § 4a
 
@@ -381,6 +383,97 @@ is missing is the pointer from the calculation's own verbs:
 
 ## Open beside the finish line — low harm, waiting
 
+- **2.101.0's open items** (piece 3, a prepared calculation read from what prep wrote; the review record
+  `archive/audits/2026-11-18-f12-review/fix59-prepared-review.md`):
+  - the engine tests after the person's SIESTA job ends: `test_transport_on_a_real_junction_e2e.py`
+    (`test_an_upstream_changed_since_its_prep_is_taken_and_said`;
+    `test_with_every_group_finished_a_change_to_the_last_is_still_said`, round 2's Ca2-FB, written and never run —
+    seen failing on the tree before round 2's fixes first) and `test_transport_decks_e2e.py`; the data file's I–V
+    axis and the selection's PDOS after a voltage removed since prep have no test without runs;
+  - the removed stage's scratch tested on a file the project makes there (round 2, N2 low 3): a SIESTA vibration
+    whose optical calls ran keeps `.contrib.EPSIMG` — the test puts a transport file in an optimization's run;
+    needs the engine;
+  - untested: prep giving an older job the next free number when a job it forms now takes its number (round 1, N's
+    untested 7 — needs a three-stage ladder regrouped; no cheap road row);
+  - the Results tab, Task setup and `molbuilder jobs` (`runstatus.py`, its calculation's open) still open a prepared
+    folder strictly: one whose job request does not read shows the reader's refusal there (only `launch task` and
+    `status` open as prepared);
+  - a stage renamed in case after prep: `status`'s group step and the continuation's words spell it as the plan does
+    (`coarse`), its row as the description does (`COARSE`) — one spelling for both;
+  - the way back's `prep task --group N` (`commands.redo_launched`) names the job's number as prep last stamped it:
+    after a renumber and another group's prep, the state restored can number the group otherwise, and the line
+    prepares another group; the launch note `_state_before` finds holds the number the launch sent (the readers of
+    the contract's fixes, D-8; there before 2.101.0, not made worse);
+  - 2.101.1: the shipped CO₂ and methanol examples made again on `template@3` after the SIESTA job
+    (`test_the_carried_co2_is_the_run_the_raman_step_test_makes_again` fails until then, and the two tests that Save
+    the carried CO₂ — `spectra/test_blueprint.py::test_the_sweep_page_is_served_each_rows_words_as_the_record_prints_them`,
+    `test_a_scripts_export.py::test_a_sweeps_run_is_exported_by_naming_it` — Save refusing its `template@2`); the
+    documents' numbers read from it made again with them — the carried CO₂'s sizes, 15,001 photon energies at the old
+    3 Ry (`engines/vibration.md`'s run line and its worked output, `model/datafiles.md`) — the holistic reading's R-10;
+  - `jobset migrate` reaches nothing it translates: every file it rewrites belongs to a calculation described
+    before 2.101.0, whose template it refuses first. 2.101.0 retired its template translations and the
+    older-template rules; the whole verb goes in a release of its own — every way on that names it rewritten
+    (`job-contracts.md` § 6.1's family table, `job-request.md` § 8, the readers' words), its tests and the CLI
+    with it *(the user, 2026-12-08: "Template part now")*.
+  - `jobset status` on a calculation whose template its reader refuses — one written before 2.101.0 or a later
+    one's — says the version under each stage, as *what `coarse` continues from cannot be read: template schema
+    mismatch …*, the file unnamed: a version said as a version, once, the file named, as prep now says it
+    (`prep.template_read_first`; the notes-and-tests reader of the last fixes, there before 2.101.0; the user's rule,
+    2026-12-08: a version mismatch reported as the version);
+  - the regrouped note beside a member of a job whose launch R-L5 or R-L7 refuses says *it launches as prepared*
+    (`ready.regrouped` does not ask whether the job's launch is refused; the third reading of the last fixes, A-1 —
+    there before the round): a job holding a removed stage, its row kept or dropped; and a job prep formed, never
+    launched, a member of which was removed, its row dropped by a later prep, then described again (the readers of
+    the last fixes, again, A's weak spots); on that road also `launch task --stage`
+    of that member points to `launch task --group N`, which R-L5 then refuses with the prep — two steps where one
+    would do; *The states*' group diagram has no edge for a prepared job a member of which is described again;
+  - the spectrum chart at 720–800 px tall windows: its two y-axis titles touch; a long refusal (*not given: a
+    broadening of 0.001 eV …*) runs past a 640 px chart's plot and is clipped by the frame (the pages reader, there
+    before the round);
+  - the transport example's cells that read a calculation you name: which points and frames they read is held by
+    `test_transport_notebook_reads_every_point.py`, on empty layouts; their reads of the files are run by nothing
+    with `B` set — a run of them on the real-junction engine test's hydrogen chain (the points found, 21.987
+    electrons) is a test to write after the SIESTA job; they read `run-0` alone and, on a polarized junction, the
+    spin-up density and no `.TBT_UP/DN.nc` (the notes-and-tests reader, there before the round). With that test:
+    every start read through `postprocess.list_runs` (each run's points, molbuilder's own answer — a relaunched
+    device's `run-1` is read by nothing now), the provenance notes of cell 28 from each start's run folder, and the
+    cell's `points_of` renamed off `jobset.points.points_of`'s name (the holistic reading's R-1, 2026-12-08; its
+    empty-layout test cannot hold a calculation `list_runs` opens).
+  - the holistic reading's later items (2026-12-08), each there before the release unless said:
+    - Task setup's presets menu that failed to load shows its reason as an option of a disabled select cut at
+      6.5rem, with no title (P2);
+    - after a Preview, a hand edit that does not parse leaves the Prep box as drawn: its write button stays enabled
+      and a click is refused with the save-first sentence — enabled and refusing, against `_syncPrepButtons`' own
+      rule; no wrong run (P3);
+    - the transport notebook's comment names `molbuilder atom-index` as typed by nobody (`as_typed`'s spelling, as
+      the release spells the others; L-3);
+    - `vibration_frames` reads a stage's folder by the description (`naming.stage_home`): a stage removed from it is
+      refused, naming a run works (R-7);
+    - the vibration-frames notebook's first cell imports `is_imaginary`, `largest_move` and `projected_on_mode` from
+      `molbuilder.vibration`, none of them in `postprocess.__all__`, while `reading-results.md` says one import does
+      (R-14);
+    - `parse.md` § 3 lists the results layer's calls too (47 of the 48, `AtomIndexMap` missing), where
+      `reading-results.md` is the one page listing them (R-15);
+    - the transport notebook's change test
+      (`test_the_transport_examples_checks_hold_for_a_number_a_person_changes`) lives in
+      `test_vibration_frames_notebook_e2e.py`, whose name and contract are the vibration example's (N-6 i).
+- **The trajectory viewer after a server restart** — the person's yes (2026-12-07, "option 1", after 2.101.0's
+  review round): every open viewer says *No file loaded yet.* in red after `serve restart` or the page's Reload,
+  until the page is reloaded — `/api/watch/data` takes no path and answers for the file the server process holds
+  (`watch.py::_refresh_if_changed`), which a new process does not (seen 2026-12-07: a load at 17:20:17, the restart
+  at 17:22:58, on a SIESTA vibration in its force constants). The fix: the poll names the file it shows, and a server
+  holding no file opens it and answers as usual. Owners: `web/web-api.md` § 1, `web/trajectory.md` (the poll),
+  `web/blueprints/watch.py`, `static/lib/trajectory/core.js`.
+- **Old results stay presentable** — the user's request (2026-12-08: "it is ok to have old job to get re-prepped, but
+  to leave old result not able to be presented is troublesome or inconvenient … this is not highest priority, but
+  should be in the plan"). A calculation an earlier molbuilder wrote may be refused for prep and launch (describe it
+  again, prep it again); its results are never left unreadable. For each kind — a structure, a calculation's run
+  record, a vibration, a transport calculation, and the rest — a backup road that presents an old result honestly:
+  what is known from the files it holds, what is unknown and why (a field an older release did not write, a unit it
+  did not say), or a migration that brings its records forward where they can be — in the scripts and parsers (the
+  readers, `jobset migrate`) and in the UI (the Results tab, Task setup). Where it stands at 2.101.0: a template
+  before `template@3` is refused by Task setup and the transport reuse door; the Results readers still read the
+  shipped `template@2` CO₂ run; `jobset migrate` refuses every calculation described before 2.101.0.
 - `r2-4` P24(d), the SIESTA layout's two-line pair, and P24(e), its raw
   `systemlabel`/`numberofatoms` keys — the R3 triage left them (low harm).
 - The page doors' rest — O-STATE's one save door, O-WORDS, O-KEYS with X-UI
@@ -417,7 +510,9 @@ and what only the user's Sol runs can show, come after it.
    bound the change); the package pyflakes-clean.
 3. **Review**: round 1 and round 2 by new readers each (correctness, one home
    and the tests, a sweep of the whole repository where the rule is
-   repository-wide, the pages where a page changed); then two new
+   repository-wide, the pages where a page changed, the layer a person imports
+   to read results — `molbuilder.postprocess` — where a result file, its
+   writer or its reader changed); then two new
    independent readers of every touched module and chapter section in full
    text, and a discipline reader; then a reader of the fixes. Every finding
    judged against the chapters — *does it break molbuilder's own workflow?* —

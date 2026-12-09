@@ -390,26 +390,24 @@ def _output_of(where: Path) -> Optional[Path]:
 def result_folders(calc, stage: str, run: Optional[Path] = None
                    ) -> List[Tuple["Point", Optional[Path], Optional[Path]]]:
     """``(point, folder, run)`` of each result ``stage`` of ``calc`` -- the
-    calculation whole -- holds now: a rung that runs per point
-    (`stages.rung_points`: a frame, a voltage, or both), its latest run's
+    calculation whole -- holds now: a rung that runs per point (its
+    prepared points, `jobset.points.rung_points_of`: a frame, a voltage, or
+    both), its latest run's
     point folders; any other rung's latest run, as the one
     point ``Point()`` at 0 V -- ``folder`` ``None`` while no run is open
     (`engines/transport.md` § 2a.11).  ``run`` is where the launch record
     lies; given, that run is read instead of the latest (the device run
     the transmission gathered, § 2a.12)."""
     from ..jobset.materialize import latest_attempt
-    from ..jobset.naming import stage_home
-    from .rung import frames_had
-    from .stages import Point, points_in, rung_points
-    base, task = Path(calc.base), calc.task
+    from ..jobset.points import rung_points_of
+    from .stages import Point, points_in
     if run is None:
-        run = latest_attempt(stage_home(base, task, stage).dir)
-    pts = rung_points(task, stage, frames=frames_had(calc))
+        run = latest_attempt(calc.home(stage).dir)
+    pts = rung_points_of(calc, stage)
     if pts:
         if run is None:
             return [(pt, None, None) for pt in pts]
-        return [(pt, p, run) for p, pt in points_in(
-            calc.task, stage, run, frames=frames_had(calc))]
+        return [(pt, p, run) for p, pt in points_in(pts, run)]
     return [(Point(), run, run)]
 
 
@@ -440,13 +438,12 @@ def _stage_facts(calc, *, status) -> List[Dict]:
     ``status`` is that door's answer, read once by the caller
     (:func:`collect_record`) for every part of the record.
     """
-    from ..jobset.naming import ladder_homes
-    from .rung import frames_had
-    from .stages import STAGE_FACT, TRANSPORT_STAGES, rung_points
+    from ..jobset.points import rung_points_of
+    from .stages import STAGE_FACT, TRANSPORT_STAGES
 
-    base, task = Path(calc.base), calc.task
+    base = Path(calc.base)
     by_name = {s.name: s for s in status.stages}
-    tokens = {h.name: h.token for h in ladder_homes(base, task)}
+    tokens = {h.name: h.token for h in calc.homes()}
     # THE DEVICE RUNS THE TRANSMISSION READ, when it has read any -- the
     # device facts shown beside T(E) are each point's own, never the newest
     # by itself (`engines/transport.md` § 2a.12); the rung's run its first
@@ -485,7 +482,7 @@ def _stage_facts(calc, *, status) -> List[Dict]:
         # run's): its state in its own words, and a detail naming both.
         newest = base / s.dir / s.attempt if s.dir and s.attempt else None
         another = run is not None and newest is not None and run != newest
-        per_point = bool(rung_points(task, name, frames=frames_had(calc))
+        per_point = bool(rung_points_of(calc, name)
                          and answers != COMPUTES_PRODUCT)
         several = len(set(device_runs.values())) > 1
 
@@ -586,9 +583,8 @@ def _stage_facts(calc, *, status) -> List[Dict]:
         if another and answers != COMPUTES_PRODUCT:
             # A RUN-ONCE RUNG'S GATHERED RUN, by the one door for a run's
             # state (`runs.concluded`) -- its facts below are that run's.
-            from ..jobset.naming import stage_home
             from ..runs import concluded
-            st = concluded(run, stage_home(base, task, name).names,
+            st = concluded(run, calc.home(name).names,
                            base=base, launched_in=run)
             fact["state"], fact["detail"] = st.state, gathered_said(st.detail)
         output = (_output_of(run)
@@ -899,10 +895,9 @@ def _rung_points(calc, name: str, run: Optional[Path] = None, *, rung: Dict,
     there, its state and :data:`_PROVENANCE` from that run's rows
     (`continuation.read_points`).  Each entry carries its row's
     :data:`_PROVENANCE`."""
-    from ..jobset.naming import stage_home
     from ..runs import concluded
     base = Path(calc.base)
-    names = stage_home(base, calc.task, name).names
+    names = calc.home(name).names
     said = {r["folder"]: r for r in rows or ()}
     read_runs: set = set()
     out: List[Dict] = []
@@ -1024,7 +1019,6 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
     ladder in progress has a report (`engines/transport.md` § 2a.12).
     """
     from ..parse.sidecars.transport import TRANSPORT_RESULT_SCHEMA
-    from ..jobset.naming import stage_home
     from ..parse.dirs.job import FINAL_STATES, NOT_ENDED_STATES
     from ..parse.engines.tbtrans import loop_record
     from ..runpoints import NOT_RUN
@@ -1037,8 +1031,9 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
     from ..deck_record import DeckRecordUnreadable
     from .compose import read_provenance, recorded_junction
     from .rung import compose_refusals
+    from ..jobset.points import rung_points_of
     from .rung import frames_had
-    from .stages import rung_points, same_volts
+    from .stages import same_volts
     from .energies import joined, sharing_of, spacing
     from .tbtnc import (DOS_CURVES, NO_CURVE, ORBITAL_NOTE,
                         ORBITAL_TYPES, TbtError, point_dos,
@@ -1060,7 +1055,7 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
     pending: List[Dict] = []
     not_run: List[Dict] = []
     failed: List[Dict] = []
-    home = stage_home(base, task, window_rung())
+    home = calc.home(window_rung())
     names = home.names
     regions = device_regions(junction)
     # THE JUNCTION'S ATOM INDEX MAP, as the transmission's deck writes it
@@ -1344,10 +1339,9 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
         from ..parse.engines._run_ending import verdict_read
         verdict = verdict_read(relaxed.get("converged"))
         relaxed["converged_ok"] = verdict[1] if verdict else None
-    # THE DESCRIPTION'S, as stated (`Task.treatment`): a list of several
-    # voltages states the switch; one is a single bias.  Never inferred
-    # from how many points ran.
-    treatment = task.treatment
+    # THE RUNS' TREATMENT AND VOLTAGES, as prep wrote them
+    # (:func:`treatment_run`) -- never inferred from how many points ran.
+    treatment, voltages = treatment_run(calc)
     # A SPIN-POLARIZED CALCULATION, the one answer the I-V, the data file
     # and the report read: a point whose deck is polarized.
     polarized = any(p.get("spin") == SPIN_POLARIZED for p in points_out)
@@ -1389,9 +1383,8 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
         # THE I-V: each point's own TBtrans current -- or, under the low-bias
         # approximation, computed by the record from the one 0 V slice for
         # every listed voltage (`low_bias_iv`, § 2a.10).
-        "iv": _iv(base, task, treatment, points_out,
-                  [pt.frame for pt in rung_points(
-                      task, window_rung(), frames=frames_had(calc))]
+        "iv": _iv(base, voltages, treatment, points_out,
+                  [pt.frame for pt in rung_points_of(calc, window_rung())]
                   or [None], polarized),
         # THE FRAMES' AVERAGE at each voltage -- their post-process's
         # (`frame_average`, § 2a.12) -- and the frame set it is taken over,
@@ -1513,7 +1506,7 @@ def selection_pdos(calc, bias_v: float, atoms, orbitals: str,
     said = want.words()
 
     def _transmission_at():
-        # THE POINT BY EACH AXIS THE RUNG VARIES (`stages.rung_points`): an
+        # THE POINT BY EACH AXIS THE RUNG VARIES (its prepared points): an
         # axis a rung does not vary is ``None`` on its points, and its one
         # result serves every value of it -- a rung that runs once serves
         # every point, one that runs per frame every voltage (a single
@@ -1526,7 +1519,7 @@ def selection_pdos(calc, bias_v: float, atoms, orbitals: str,
                     (None, None))
 
     if not any(same_volts(v, bias_v)
-               for v in task.bias):
+               for v in treatment_run(calc)[1]):
         raise RecordError(f"no transmission point at {volts_words(bias_v)}")
     # THE SELECTION CROSSES INTO THE JUNCTION'S ORDER through its own order
     # record, and the answer's atoms back (`model/overview.md` § 2.2a, I3):
@@ -1591,8 +1584,32 @@ def selection_pdos(calc, bias_v: float, atoms, orbitals: str,
             f"{', '.join(p.name for p in ncs.values())}: {exc}") from exc
 
 
-def _iv(base: Path, task, treatment: str, points_out: List[Dict],
-        frames: List[Optional[int]], polarized: bool) -> Dict:
+def treatment_run(calc) -> Tuple[Optional[str], List[float]]:
+    """HOW THE RUNS TREAT THE BIAS, AND AT WHICH VOLTAGES -- as prep wrote
+    them, whatever the description holds since (`job-system.md` § 3; the
+    change is said by `status`, *Changed since prepared*): a window rung
+    prepared as a sweep is self-consistent at its points' voltages; one
+    prepared to run once takes the description's list -- the low-bias
+    approximation over it, or its single bias.  A window rung not prepared
+    yet answers the description's (`jobset.points.rung_points_of`):
+    :attr:`Task.treatment` and its voltages.  What the record names beside
+    the curve, the voltages its I-V is taken at, a selection's PDOS is
+    asked at, and the data file's I-V axis (`engines/transport.md`
+    § 2a.10)."""
+    from ..jobset.points import rung_points_of
+    from .stages import voltages_once
+    swept = voltages_once(pt.bias_v for pt in rung_points_of(
+        calc, window_rung()) if pt.volts is not None)
+    if swept:
+        return SELF_CONSISTENT, swept
+    said = calc.task.treatment
+    return (LOW_BIAS_APPROXIMATION if said == SELF_CONSISTENT else said,
+            voltages_once(calc.task.bias))
+
+
+def _iv(base: Path, voltages: List[float], treatment: str,
+        points_out: List[Dict], frames: List[Optional[int]],
+        polarized: bool) -> Dict:
     """The record's I-V block -- PER FRAME (`engines/transport.md` § 2a.12):
     columns ``frame`` (each row's frame, ``None`` on a calculation with no
     frame axis), ``voltages_v``, ``current_a``.
@@ -1625,7 +1642,7 @@ def _iv(base: Path, task, treatment: str, points_out: List[Dict],
             zero = next((p for p in points_out if p["frame"] == f
                          and same_volts(p["bias_v"], 0.0)), None)
             if zero is None:
-                for v in task.bias:
+                for v in voltages:
                     out["frame"].append(f)
                     out["voltages_v"].append(float(v))
                     out["current_a"].append(None)
@@ -1648,13 +1665,13 @@ def _iv(base: Path, task, treatment: str, points_out: List[Dict],
                     f"{zero['attempt']}: its deck states no transmission "
                     f"window (TBT.Contour.window)")
             iv = low_bias_iv(zero["energy_ev"], zero["transmission"],
-                             list(task.bias), kt, spacing(window))
+                             list(voltages), kt, spacing(window))
             if polarized:
                 chans = zero.get("channels") or {}
                 for spin in TBT_SPIN_CHANNELS[SPIN_POLARIZED]:
                     out[f"current_{spin}_a"].extend(
                         low_bias_iv(zero["energy_ev"], chans[spin],
-                                    list(task.bias), kt, spacing(window),
+                                    list(voltages), kt, spacing(window),
                                     current=channel_current)["current_a"]
                         if spin in chans else [None] * len(iv["current_a"]))
             for v, i in zip(iv["voltages_v"], iv["current_a"]):

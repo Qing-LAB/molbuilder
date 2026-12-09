@@ -96,7 +96,7 @@ def test_a_misspelled_kind_is_refused_by_name(table):
     API-level because the road cannot reach it: the catalogue is authored,
     not described."""
     from molbuilder import template as T
-    text = ('schema = "molbuilder/template@2"\nengines = ["siesta"]\n'
+    text = (f'schema = "{T.SCHEMA}"\nengines = ["siesta"]\n'
             '[item.relax_type]\nkind = "engine"\ncategory = ["procedure"]\n'
             'engines = ["siesta"]\nanchor = "MD.TypeOfRun"\ntype = "enum"\n'
             'choices = ["CG", "FIRE"]\nhelp = "x"\n' + table + "\n")
@@ -182,6 +182,33 @@ def test_a_recommended_value_on_a_tier_field_is_the_engines_tight_tier():
         "geom_max_steps"}
 
 
+def test_a_kinds_own_tiers_end_at_its_default():
+    """`template.md` § 6.3a: the default of every item a kind's own tiers
+    change is the kind's tight tier -- one number with two homes, the tier
+    table and the catalogue, compared here so they cannot drift.  A SIESTA
+    vibration's optical cutoff (`vibration.md` § 3.1) is the one the rule
+    was written for.  A guard."""
+    from molbuilder.config.stages import STAGE_NAMES
+    from molbuilder.jobset.ladder import tiers_of
+    from molbuilder.kind_table import kind, kinds, pair
+    from molbuilder.template import catalogue, default_of, one
+
+    tight = max(STAGE_NAMES)
+    compared = []
+    for name in kinds():
+        for engine in kind(name).engines:
+            if pair(name, engine).presets is None:
+                continue
+            values = dict((tier, v) for tier, _n, v in tiers_of(name, engine))
+            for item, value in values[tight].items():
+                it = one(catalogue(), item, engine=engine)
+                assert default_of(it, name) == value, (
+                    f"{name} on {engine}: {item}'s default "
+                    f"{default_of(it, name)!r}, its tight tier {value!r}")
+                compared.append((name, engine, item))
+    assert ("vibration", "siesta", "optical_energy_max") in compared
+
+
 @pytest.mark.parametrize("start, what", [
     ("default = 0.0", "its default 0.0"),
     ("default = 0.04\nrecommended = { vibration = 0.0 }",
@@ -198,7 +225,7 @@ def test_the_catalogue_starts_no_calculation_past_a_limit(start, what):
     MUTATION THIS MUST FAIL AGAINST: the recommended values left unchecked
     (the second case loads)."""
     from molbuilder import template as T
-    text = ('schema = "molbuilder/template@2"\nengines = ["siesta"]\n'
+    text = (f'schema = "{T.SCHEMA}"\nengines = ["siesta"]\n'
             '[item.fc_displacement]\nkind = "engine"\ncategory = ["accuracy"]\n'
             'engines = ["siesta"]\nanchor = "FC.Displacement"\n'
             'type = "float"\nhelp = "x"\n'

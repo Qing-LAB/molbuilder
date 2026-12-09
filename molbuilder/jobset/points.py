@@ -16,7 +16,10 @@ ROLE    one door, the pair's declaration (:class:`PointsOf`), so that no
 USED-BY `jobset.submit`, `jobset.continuation`, `jobset.runstatus`,
         `jobset.ready`, `jobset.prepared_with`, `jobset.materialize`
         (`open_sweep_run`), `jobset.prep` (`walk_words`, `walls_of`),
-        `runs`
+        `runs`; a rung's prepared points (:func:`rung_points_of`), the
+        transport readers of its runs too -- `transport.record`,
+        `transport.datafile`, `transport.gather`, `transport.gf_files`,
+        `transport.reuse`
 
 A transport rung's points are a frame of the cited set and a voltage,
 decided at prep (`transport.points`); a SIESTA vibration's are the
@@ -80,7 +83,7 @@ class PointsOf:
     #: its plan as the caller holds it; ``read`` reads a record's text
     #: where the file is a prep's plan's, not yet on disk.
     rung_points: Callable
-    #: ``(run_dir, calc, stage) -> [(folder, point)]``: the points a run
+    #: ``(calc, stage, run_dir) -> [(folder, point)]``: the points a run
     #: holds, each with its folder below the run.  ``calc`` is the
     #: calculation whole, as :attr:`rung_points` takes it: what a kind
     #: reads of the calculation -- its plan, before a launch listed the
@@ -105,6 +108,13 @@ class PointsOf:
     #: ``(calc, stage, point, points) -> Start``: its start and its needs,
     #: among ``points``, the run's in the listing order.
     start_of: Callable
+    #: ``(calc, stage, *, read=None) -> (point, ...)``: the points the
+    #: DESCRIPTION gives the rung now, where they can differ from those it
+    #: was prepared at (:attr:`rung_points`) -- a transport rung's frames
+    #: and voltages: what *Changed since prepared* compares
+    #: (`prepared_with.values_of`).  ``None``: the prepared ones -- a SIESTA
+    #: vibration's calls, from its row's phases.
+    described: Optional[Callable] = None
     #: ``(point) -> bool``: whether its VERDICT counts toward done
     #: -- a vibration's relaxation is done finished, converged or not.
     verdict_counts: Callable = lambda point: True

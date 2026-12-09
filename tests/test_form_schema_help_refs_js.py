@@ -61,7 +61,8 @@ def test_a_paper_links_its_doi_and_a_web_page_its_address(page, lib_server):
                   if i.name == "optical_energy_max")
     schema = {"sections": [{"id": "main", "title": "Main", "fields": [{
         "name": "optical_energy_max", "id": "f-cut", "kind": "number",
-        "label": "Optical spectrum cutoff", "unit": "Ry", "default": 3.0,
+        "label": "Optical spectrum cutoff", "unit": cutoff.unit,
+        "default": cutoff.default,
         "help": cutoff.help,
         "refs": [paper, web_page]}]}]}
     page.goto(lib_server, wait_until="domcontentloaded")

@@ -9,20 +9,24 @@ the stage's overrides, `resolve.resolved_ladder`), its points (a rung of
 points') and its run card (the job request's values that reach it).
 :func:`values_of` is the one function that reads them from a calculation's
 records: prep records what it gives (:func:`record`), and `status`, Task
-setup and the Results ladder ask it again of the records as they read now
-(:func:`changes`) -- a read that renders and writes nothing, naming each
-value that differs.  Launch compares nothing (`job-system.md` § 6.0).
+setup, the Results ladder and the launch's own note ask it again of the
+records as they read now (:func:`changes`) -- a read that renders and writes
+nothing, naming each value that differs, and never a refusal: what cannot be
+compared now is said so.  What a stage continues from and a rung's points
+are compared too, read off its row in `job-set.json`, where prep wrote them
+(:data:`CONTINUES_FROM`, :data:`POINTS`).
+Launch decides nothing by it (`job-system.md` § 6.0).
 """
 from __future__ import annotations
 
 import dataclasses
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional
 
 from ..runfiles import PREPARED_WITH_FILE as FILENAME
 
-SCHEMA = "molbuilder/prepared-with@1"
+SCHEMA = "molbuilder/prepared-with@2"
 
 
 def _plain(value: Any) -> Any:
@@ -35,9 +39,9 @@ def values_of(calc, stage: str, *, read=None) -> Dict[str, Any]:
     """THE VALUES ``stage`` IS PREPARED WITH, from ``calc``'s records --
     ``settings``: every field of its configuration as resolved for it, but
     the run settings, which are its run card's (`template.run_settings`);
-    ``points``: a rung of points' points, in words, else ``None``, and
-    ``point_folders``, the same points by their folders: what they are compared
-    by, since a release may reword a point and a folder stays;
+    ``points``: a rung of points' points, in words, else ``None`` -- what a
+    difference in them is said with; they are compared by their folders,
+    the row's (:func:`_points_moved`);
     ``run_card``: the job request's values that reach it (its run card,
     the calculation's allocation and notification), else ``None``.
     ``calc`` holds the plan as this prep leaves it (its rows merged in);
@@ -55,12 +59,14 @@ def values_of(calc, stage: str, *, read=None) -> Dict[str, Any]:
     settings = {f.name: _plain(getattr(cfg, f.name))
                 for f in dataclasses.fields(cfg)
                 if f.name not in on_the_card}
-    points = folders = None
+    points = None
     declared = points_of(task)
     if declared is not None:
-        pts = declared.rung_points(calc, stage, read=read)
+        # THE DESCRIPTION'S POINTS, where they differ from the prepared ones
+        # (`PointsOf.described`): what is compared is the description.
+        pts = (declared.described or declared.rung_points)(calc, stage,
+                                                           read=read)
         points = [pt.words() for pt in pts] or None
-        folders = [pt.rel for pt in pts] or None
     request = calc.request
     run_card = None
     if request is not None:
@@ -69,44 +75,41 @@ def values_of(calc, stage: str, *, read=None) -> Dict[str, Any]:
             "execution": request.run_condition(stage),
             "allocation": dataclasses.asdict(request.allocation),
             "notify": whole.get("notify")})
-    return {SETTINGS: settings, POINTS: points, POINT_FOLDERS: folders,
-            RUN_CARD: run_card}
+    return {SETTINGS: settings, POINTS: points, RUN_CARD: run_card}
 
 
 def _stages_in(load, path: Path) -> Dict[str, Dict[str, Any]]:
     """The record's stages, by stage name, from what ``load`` reads of it
     (`persist.read_object`, or a prep plan's) -- or a
     :class:`persist.RecordUnreadable` naming ``path`` when it does not read
-    as this record: not text, not JSON, not
-    one object, or another file's schema, or a stage's entry not an object
-    -- with the way back; one a later molbuilder wrote in its words alone,
-    whose way on is that molbuilder (`job-contracts.md` § 6.1).  A stage's
-    entry that does not hold every one of :data:`RECORDED_KEYS` is left
-    out: what it was prepared with is not recorded as this molbuilder reads
-    it."""
-    from ..persist import RecordUnreadable, check_schema, written_later
-    later = False
+    as this record: not text, not JSON, not one object, a stage's entry not
+    an object or missing one of :data:`RECORDED_KEYS` -- with the way back;
+    one of another version in its words alone, with its own way on
+    (`job-contracts.md` § 6.1)."""
+    from ..calcdirs import PLAN_SINCE, described_before
+    from ..persist import (RecordUnreadable, SchemaMismatch, check_keys,
+                           check_schema)
     try:
         d = load(path)
-        got = str(d.get("schema") or "")
-        later = written_later(got, SCHEMA)
-        check_schema(got, SCHEMA)
+        check_schema(str(d.get("schema") or ""), SCHEMA,
+                     way=described_before(PLAN_SINCE))
         stages = dict(d.get("stages") or {})
         bad = [name for name, entry in stages.items()
                if not isinstance(entry, dict)]
         if bad:
             raise ValueError(f"stage {bad[0]!r}'s entry is not an object")
+        for name, entry in stages.items():
+            check_keys(f"stage {name!r}", entry, RECORDED_KEYS)
+    except SchemaMismatch as exc:
+        raise RecordUnreadable(f"{path} does not read ({exc})") from None
     except ValueError as exc:
-        if later:
-            raise RecordUnreadable(f"{path} does not read ({exc})") from None
         from ..identity import checkpoint_words
         raise RecordUnreadable(
             f"{path} does not read ({exc}) -- prep's record of what each "
             f"stage was prepared with: give it back from the state saved "
             f"before the last prep ({checkpoint_words(path.parent)}), or "
             f"remove it and prepare every group again") from None
-    return {name: entry for name, entry in stages.items()
-            if all(k in entry for k in RECORDED_KEYS)}
+    return stages
 
 
 def path_of(base) -> Path:
@@ -127,19 +130,26 @@ def read(base) -> Dict[str, Dict[str, Any]]:
     return _stages_in(read_object, path)
 
 
-def record(calc, stages, *, plan) -> Path:
+def record(calc, stages, *, plan, flags=None) -> Path:
     """PREP'S RECORD of ``stages``: each one's values from ``calc``'s records
-    as this prep read them, merged over what the file holds, written
-    through ``plan`` (nothing is written until the plan is carried out);
-    ``ValueError`` naming the file when what it holds does not read."""
+    as this prep read them, and the values its command line gave
+    (``flags``, a `Resources`: :data:`FLAGS`), merged over what the file
+    holds, written through ``plan`` (nothing is written until the plan is
+    carried out); ``ValueError`` naming the file when what it holds does
+    not read."""
     from ..persist import write_json
     from ..identity import stage_key
     path = path_of(calc.base)
     held = (_stages_in(plan.read_object, path)
             if plan.is_file(path) else {})
+    given = ({f.name: _plain(getattr(flags, f.name))
+              for f in dataclasses.fields(flags)
+              if getattr(flags, f.name) not in (None, "")}
+             if flags is not None else {})
     for st in stages:
         held = {k: v for k, v in held.items() if stage_key(k) != stage_key(st)}
-        held[st] = values_of(calc, st, read=plan.read_text)
+        held[st] = {**values_of(calc, st, read=plan.read_text),
+                    FLAGS: given}
     return write_json(path, {"schema": SCHEMA, "stages": held}, plan=plan)
 
 
@@ -165,11 +175,6 @@ _STATED = frozenset({"execution"})
 #: How a value the person did not state is said in a difference.
 _NOT_STATED = "not stated"
 
-#: The one spelling of a stage whose prep recorded nothing this molbuilder
-#: reads -- `status`, Task setup and the contract say it with this.
-UNRECORDED_SAID = ("what it was prepared with is not recorded (prepared by "
-                   "an older molbuilder)")
-
 #: What a difference is OF (`job-system.md`, *The task*, *Changed since
 #: prepared*): the description's values -- ``settings``, ``points`` -- or
 #: the job request's, ``run_card``.  A launched group changed in its run
@@ -177,19 +182,29 @@ UNRECORDED_SAID = ("what it was prepared with is not recorded (prepared by "
 #: in what it computes starts from the beginning.
 SETTINGS, POINTS, RUN_CARD = "settings", "points", "run_card"
 
-#: The points' folders, what points are compared by (:func:`differences`).
-POINT_FOLDERS = "point_folders"
+#: WHAT A STAGE CONTINUES FROM -- a kind of difference read off its row in
+#: `job-set.json`, where prep wrote it and launch reads it, never recorded
+#: twice (:func:`_continuation_moved`).  A rung's points are read off its
+#: row too (`Job.point_folders`, :func:`_points_moved`).
+CONTINUES_FROM = "continues_from"
 
-#: What the record holds of each stage (:func:`values_of`): a stage's entry
-#: missing one was written by a molbuilder whose record this one does not
-#: read, and is read as none recorded (:func:`_stages_in`).
-RECORDED_KEYS = (SETTINGS, POINTS, POINT_FOLDERS, RUN_CARD)
+#: THE VALUES PREP'S COMMAND LINE GAVE (``--np``, ``--time``, ...;
+#: `placement.LAUNCH_FIELDS`), by their `Resources` field -- recorded beside
+#: a stage's values (:func:`record`), never compared: a run card value
+#: changed since is said with the one the flag gave its job
+#: (:func:`differences`).
+FLAGS = "flags"
+
+#: What the record holds of each stage (:func:`values_of`, :data:`FLAGS`):
+#: an entry missing one does not read (:func:`_stages_in`).
+RECORDED_KEYS = (SETTINGS, POINTS, RUN_CARD, FLAGS)
 
 
 @dataclasses.dataclass(frozen=True)
 class Difference:
     """One value that differs: ``kind`` (:data:`SETTINGS`, :data:`POINTS`,
-    :data:`RUN_CARD`) and ``said``, ``name: was → now``."""
+    :data:`RUN_CARD`, :data:`CONTINUES_FROM`) and ``said``, ``name: was →
+    now``."""
     kind: str
     said: str
 
@@ -204,17 +219,16 @@ def differences(was: Dict[str, Any], now: Dict[str, Any]
     an item added or retired since -- never the person's, and is not
     compared; in a block that holds only what is stated (:data:`_STATED`)
     a key one side lacks is the person's, *run card mpi_np: not stated →
-    4*.  Points are compared by their folders, never their words."""
+    4*; a run card value prep's command line gave instead is said with it,
+    *run card mpi_np: 4 → 6 (prepared with --np 8)* (:data:`FLAGS`).
+    A rung's points are compared off its row (:func:`_points_moved`)."""
     out: List[Difference] = []
+    flagged = was.get(FLAGS) or {}
     s_was, s_now = was.get(SETTINGS) or {}, now.get(SETTINGS) or {}
     for name in sorted(set(s_was) & set(s_now)):
         if s_was[name] != s_now[name]:
             out.append(Difference(SETTINGS, f"{name}: {_words(s_was[name])}"
                                             f" → {_words(s_now[name])}"))
-    if was[POINT_FOLDERS] != now[POINT_FOLDERS]:
-        out.append(Difference(
-            POINTS, f"points: {', '.join(map(str, was[POINTS] or ['none']))}"
-                    f" → {', '.join(map(str, now[POINTS] or ['none']))}"))
     rc_was, rc_now = was.get(RUN_CARD) or {}, now.get(RUN_CARD) or {}
     for block in sorted(set(rc_was) & set(rc_now)):
         a, b = rc_was.get(block) or {}, rc_now.get(block) or {}
@@ -230,8 +244,23 @@ def differences(was: Dict[str, Any], now: Dict[str, Any]
                 out.append(Difference(
                     RUN_CARD, f"{said} {key}: "
                               f"{_words(a.get(key, _NOT_STATED))} → "
-                              f"{_words(b.get(key, _NOT_STATED))}"))
+                              f"{_words(b.get(key, _NOT_STATED))}"
+                              + _given_at_prep(flagged, key)))
     return out
+
+
+def _given_at_prep(flagged: Dict[str, Any], key: str) -> str:
+    """`` (prepared with --np 8)`` when the job request's ``key`` was given
+    on prep's command line instead (:data:`FLAGS`; the field by
+    `model.AS_RESOURCE`, its flag by `placement.LAUNCH_FIELDS`), else
+    ``""``."""
+    from .model import AS_RESOURCE
+    from .placement import LAUNCH_FIELDS
+    field = AS_RESOURCE.get(key, key)
+    stated = LAUNCH_FIELDS.get(field)
+    if field not in flagged or stated is None or stated.flag is None:
+        return ""
+    return f" (prepared with {stated.flag} {_words(flagged[field])})"
 
 
 def changed_words(differences) -> str:
@@ -239,6 +268,16 @@ def changed_words(differences) -> str:
     is said (`job-system.md`, *The task*)."""
     return ("changed since prepared: "
             + "; ".join(d.said for d in differences))
+
+
+def changed_note(differences, *, launched: bool) -> str:
+    """A stage changed since it was prepared, as `status` and Task setup say
+    it beside its state: each difference, then what it means for the runs
+    (`job-system.md`, *The next step*) -- one not launched yet launches as
+    prepared; one launched, its runs computed it as prepared."""
+    return changed_words(differences) + (
+        " -- its runs computed it as prepared" if launched
+        else " -- it launches as prepared")
 
 
 def run_card_only(differences) -> bool:
@@ -249,31 +288,116 @@ def run_card_only(differences) -> bool:
     return bool(ds) and all(d.kind == RUN_CARD for d in ds)
 
 
-def changes(calc, stage: str) -> Tuple[bool, List[Difference]]:
-    """WHETHER ``stage`` IS STILL WHAT ITS RECORDS GIVE -- ``(recorded,
-    differences)``: ``recorded`` false when its prep recorded no values
-    this molbuilder reads (:func:`_stages_in`), and nothing is compared;
-    else each value that
-    differs (:class:`Difference`, ``mesh_cutoff: 300 → 400``), ``[]`` when
-    none does.  A template that does not resolve now is said as the one
-    difference, in its reader's words; a record that does not read raises
-    ``ValueError`` naming it (:func:`read`) -- the stage's answer is then
-    *unreadable*, never a change with its way on -- and so does a file the
-    values are read from that does not read (`persist.FileRefused`: a
-    template of another version, a composition record), in its reader's
-    words and with its way on: never a change, nor the template blamed."""
+@dataclasses.dataclass(frozen=True)
+class Comparison:
+    """``stage``'s records as they read now against what its prep recorded
+    (:func:`changes`) -- a note, said and never a refusal (`job-system.md`,
+    *Changed since prepared*).  ``differences`` each value that differs
+    (:class:`Difference`, ``[]`` when none does); ``uncompared`` why the
+    two cannot be compared now, in the words of the reader that refused --
+    its record of what it was prepared with does not read or holds no entry
+    for it (naming the file), or its description does not give its values
+    now (a template of another version, naming its way on; one that does
+    not resolve) -- else ``None``."""
+    differences: List[Difference]
+    uncompared: Optional[str] = None
+
+
+#: How a stage whose records cannot be compared now is said, before its
+#: reader's words (:attr:`Comparison.uncompared`).
+UNCOMPARED_SAID = "not compared with what it was prepared with"
+
+
+def changes(calc, stage: str) -> Comparison:
+    """WHETHER ``stage`` IS STILL WHAT ITS RECORDS GIVE (:class:`Comparison`)
+    -- the one comparison `status`, Task setup, the Results ladder, a
+    launch's note and a prep's *nothing to write* ask.  Nothing it meets is
+    raised: a record that does not read (:func:`read`), and a description
+    that does not give the values now (`values_of`: a template of another
+    version, `persist.FileRefused`, or one that does not resolve), are each
+    said in their reader's words as why nothing was compared -- never a
+    change, never a refusal."""
     from ..identity import stage_key
-    from ..persist import FileRefused
-    held = read(calc.base)
+    try:
+        held = read(calc.base)
+    except ValueError as exc:
+        return Comparison([], f"{UNCOMPARED_SAID}: {exc}")
     was = next((v for k, v in held.items()
                 if stage_key(k) == stage_key(stage)), None)
     if was is None:
-        return False, []
+        # EVERY PREP RECORDS EACH STAGE IT PREPARES: a record holding none
+        # for it is said as one that does not give it, naming the file.
+        return Comparison([], f"{UNCOMPARED_SAID}: {path_of(calc.base)} "
+                              f"holds no entry for {stage!r}")
+    if calc.unread:
+        # A TEMPLATE OR JOB REQUEST THAT DOES NOT READ, in a calculation
+        # opened as prepared (`calculation.open`): nothing to compare with.
+        return Comparison([], f"{UNCOMPARED_SAID}: "
+                              + "; ".join(calc.unread))
     try:
         now = values_of(calc, stage)
-    except FileRefused:
-        raise
+        moved = _points_moved(calc, stage, was, now)
     except ValueError as exc:
-        return True, [Difference(SETTINGS,
-                                 f"its template does not resolve now: {exc}")]
-    return True, differences(was, now)
+        return Comparison([], f"{UNCOMPARED_SAID}: {exc}")
+    return Comparison(differences(was, now) + moved
+                      + _continuation_moved(calc, stage))
+
+
+def _points_moved(calc, stage: str, was: Dict[str, Any],
+                  now: Dict[str, Any]) -> List[Difference]:
+    """A RUNG'S POINTS, as its prep wrote them -- the kind's prepared
+    points, read off its row (`PointsOf.rung_points`: a transport rung's
+    `Job.point_folders`) -- against the ones the description gives now
+    (`PointsOf.described`), compared by their folders, never their words: a
+    release may reword a point and a folder stays.  Said in the words its
+    prep recorded and the description gives now (:data:`POINTS`).  A kind
+    whose description gives no other points than prepared (no
+    ``described``: a SIESTA vibration's calls, its row's phases) has none to
+    compare."""
+    from .points import points_of
+    declared = points_of(calc.task)
+    if declared is None or declared.described is None:
+        return []
+    if ([pt.rel for pt in declared.rung_points(calc, stage)]
+            == [pt.rel for pt in declared.described(calc, stage)]):
+        return []
+    return [Difference(
+        POINTS, f"points: {', '.join(map(str, was[POINTS] or ['none']))}"
+                f" → {', '.join(map(str, now[POINTS] or ['none']))}")]
+
+
+def _continuation_moved(calc, stage: str) -> List[Difference]:
+    """WHAT ``stage`` CONTINUES FROM, as its prep wrote it -- its row's,
+    the stage its first launch takes a run of (`continuation.source_stage`)
+    -- against what the description gives now (`ladder.stage_before`): a
+    stage added above it, *continues from: nothing → `warmup`*.  Asked of
+    a stage never launched: once launched, its first launch has taken what
+    it continues from, and a stage put above it later is not an insertion
+    (`project-layout.md` § 4.2).  A stage it was prepared to continue from
+    that the description no longer holds is no such difference: nothing
+    continues from a stage removed, so the stage waits for its prep, and
+    that wait says so (`job-system.md`, *The states*)."""
+    from ..identity import stage_key
+    from .continuation import source_stage
+    from .ladder import stage_before
+    from ..runrecord import LaunchRecordError
+    from .materialize import ever_launched
+    job = calc.job(stage)
+    try:
+        if job is not None and ever_launched(calc, job):
+            return []
+    except LaunchRecordError:
+        # A LAUNCH RECORD THAT DOES NOT READ: it was launched, and its own
+        # row says so in its reader's words (`runstatus`).
+        return []
+    was = source_stage(calc, stage)
+    if was is not None and not calc.task.holds(was):
+        return []
+    now = stage_before(calc.task, stage, calc.template_text)
+    if (was and stage_key(was)) == (now and stage_key(now)):
+        return []
+
+    def named(name: Optional[str]) -> str:
+        return f"`{name}`" if name else "nothing"
+    return [Difference(CONTINUES_FROM,
+                       f"continues from: {named(was)} → {named(now)}")]

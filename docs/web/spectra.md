@@ -469,7 +469,7 @@ the mode's spread at that temperature
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4) —
 with **every orbital joined across them**, so the eye
 follows one level rather than comparing separate stacks of dashes. **The
-horizontal axis is the coordinate**, $Q$ in amu^½·Å, each stack at its node's
+horizontal axis is the coordinate**, $Q$ in amu½·Å, each stack at its node's
 own value, so five or seven nodes stand where they are along the mode.
 
 What it draws, on the carried methanol's C–O stretch (mode 3, 1107.89 cm⁻¹),
@@ -491,7 +491,7 @@ it (§ 1.1), the energies in eV as the page converts them:
 ['the outer nodes move an atom by at most 0.0575 Å', "the straight-line move of mode 3 stretches C–H (atom indices 0 (C), 2 (H)) by 0.0015 Å beyond its first-order change at node 2 of 3, 0.02 times that bond's zero-point width (0.0765 Å)"]
 ```
 
-| node | $Q$ (amu^½·Å) | weight | HOMO (eV) | LUMO (eV) |
+| node | $Q$ (amu½·Å) | weight | HOMO (eV) | LUMO (eV) |
 |---|---|---|---|---|
 | the equilibrium | 0 | 2/3 | −7.2795 | 1.4193 |
 | $+\sqrt3\,\sigma$ | +0.2147 | 1/6 | −7.3330 | 1.4458 |
@@ -713,7 +713,7 @@ partition, in that order (*the free atoms (2), along z, Hirshfeld*):
 
 | where | a held result's charges view | a free molecule's |
 |---|---|---|
-| the column and its note under the table (§ 3) | *IR\* (km/mol)* and *Charge moved† (e/(√amu·Å))*, each note as below | *IR\**, its note *infrared light, averaged over all directions, as for a freely tumbling molecule*, no held atoms to name |
+| the column and its note under the table (§ 3) | *IR\* (km/mol)* and *Charge moved† (e/(amu½·Å))*, each note as below | *IR\**, its note *infrared light, averaged over all directions, as for a freely tumbling molecule*, no held atoms to name |
 | the run summary | *from the run's charges — the free atoms (2), along z, Hirshfeld* | *from the run's charges — the free atoms (n), averaged over orientations, Hirshfeld* |
 | the CSV's columns | `ir_km_mol_along_z_hirshfeld`, its mark's `ir_active_along_z_hirshfeld_share_0.0001` (§ 3), `charge_moved_e_per_amu12_ang_hirshfeld` | `ir_km_mol_averaged_hirshfeld` |
 | the Methods paragraph's sentence | names the free atoms; the molecule held, in one orientation: three times the orientation average a free molecule's infrared reports | names the free atoms; that average itself |
@@ -784,7 +784,16 @@ changes only the infrared. The two boxes:
 - **Laser wavelength (nm)** — empty until the person types one, with 532,
   633 and 785 nm offered: the strength depends on the laser, so no number is
   shown before one is applied, and the Raman lane says *type the laser's
-  wavelength — the strength depends on it*;
+  wavelength — the strength depends on it* in the chart's attention colour —
+  as it says every reason the server gave no strength, *not given: …*, the
+  bar's line saying the same in its warning tone — so a
+  chart drawn at no laser says so at a glance; once one is applied, the lane
+  names it in its top-right corner, *laser 633 nm*, in the chart's ink, on
+  screen and in the chart's exported image
+  ([`spectrumchart.md`](?doc=web/spectrumchart.md) § 6.2) *(the user,
+  2026-12-07: "when none was set, it is clear (with some colored message), and
+  when one is selected it is also displayed with some normal color on the
+  corner")*;
 - **Electronic broadening (eV)** — the width the absorption spectrum is
   smoothed to before the polarizability is taken: empty for the run's own
   (`Optical.Broaden`), which the bar's line says once a view is
@@ -1044,7 +1053,7 @@ $\omega$ the mode's angular frequency — why, and $Q_{\mathrm{zp}}$ from any
 wavenumber, are [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
 § 2b.1. The size is $a = Q_{\mathrm{zp}}$ and the eigenvector the canonical
 one, $\mathbf L$ normalised so $\sum_i m_i\lvert \mathbf L_i\rvert^2 = 1$
-(`eigenvector_canonical`, in amu$^{-1/2}$), so atom $i$ swings
+(`eigenvector_canonical`, in amu⁻½), so atom $i$ swings
 $Q_{\mathrm{zp}}\,\mathbf L_i$ ångström. The mass in that normalisation makes the
 swing **atom-specific**: a heavier nucleus in the same mode moves as
 $1/\sqrt{m}$.
@@ -1110,7 +1119,7 @@ pairs with each differs accordingly:
 | | eigenvector | its amplitude is in |
 |---|---|---|
 | exaggerated | dimensionless (max = 1) | **Å** |
-| physical | 1/√mass ($\sum m_i\lvert L_i\rvert^2 = 1$) | **√amu·Å** |
+| physical | amu⁻½ ($\sum m_i\lvert L_i\rvert^2 = 1$) | **amu½·Å** |
 
 Each pairing multiplies out to ångström of motion — but only within itself.
 Feeding a display eigenvector into a physical amplitude, or the reverse, produces

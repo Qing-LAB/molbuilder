@@ -1000,7 +1000,7 @@ def _emit_ir_projection() -> List[str]:
     out: List[str] = []
     out.append("")
     out.append("# ----- IR intensities -----")
-    out.append("# Each mode's dipole change dμ/dQ_n (a 3-vector, D/(Å·√amu)), and its")
+    out.append("# Each mode's dipole change dμ/dQ_n (a 3-vector, D/(Å·amu½)), and its")
     out.append("# orientation average, the stored intensity: "
                f"{IR_KM_MOL_PER_D2_A2_AMU:g} km/mol")
     out.append("# per (D/Å)²/amu times |dμ/dQ_n|² -- the constant and its derivation")

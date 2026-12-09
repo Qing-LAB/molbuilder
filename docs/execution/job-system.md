@@ -134,12 +134,14 @@ writer and the one door that reads the file:
 | what | it is | when the files say | the door that reads the state |
 |---|---|---|---|
 | a stage | **described** | the description names it (`task.json`'s `stages`; its group, `job-request.json`'s) | `task.of`, `job_request.of` |
-| | **prepared** | its job's row is in `job-set.json` — the row's `members` name the job it is prepared in | `Calculation.job` |
+| | **prepared** | its job's row is in `job-set.json` — the row's `group` and `members` name the job prep formed it in, which launch sends and `status` shows (§ 3) | `Calculation.job` |
 | | **ready to launch** / **waits for** | the newest run of each stage it builds on has finished / has not | `ready.first_launch_takes` |
-| | **its job's members changed** | its row's `members` are not its group's now | `ready.regrouped` |
+| | *grouped otherwise now* — a note beside its state, never a state of its own | the job request groups it otherwise than its row's `group` and `members` say, or numbers that group otherwise: it launches in the job prep formed, by prep's number | `ready.regrouped` |
 | | **missing** — against the design | its row is there, and no `run-<n>` is under the folder the plan names | `ready.readiness` (`materialize.job_folder`, `latest_attempt`) |
 | | **launched** | a run of it has a launch record, `run.json` | `materialize.ever_launched` (`runrecord.launch_record`) |
-| a group | **prepared** / **launched** / **its members changed** | every member's row names these members / a member is launched / a row names other members than the group holds | `ready.GroupAnswer` — the one answer every verb and surface reads (below) |
+| a group | **prepared** / **launched** | the job prep formed: its rows' `group` and `members` / a member is launched | `ready.GroupAnswer` — the one answer every verb and surface reads (below) |
+| | **its job holds a stage removed** | a member's row is a stage the description no longer holds, beside one it holds; a job of removed stages alone is not listed | `ready.left_the_description` |
+| | **its members changed** — the job request's group, as prep forms it | a launched member's row names other members than the job request's group holds | `ready.launched_without` |
 | | **goes in job N** | a sequence still going holds it and has not launched it yet (§ 6.0, *A sequence of groups*) | `ready.held_by_sequence` (`joblist.is_going`) |
 | a run | **pending** — opened, not launched | its `run-<n>` folder is there, stamped by its `calcdir.json` (`role: run`; a run of points' run, `container` — its points are the runs), with no `run.json` | `paths.attempts_in`, `runrecord.launch_record` |
 | | **queued** · **running** · **finished** · **failed** · **unreadable** | the run door's reading of its launch record, session log, output and conclusion marker, in the order of evidence ([`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2); *converged* is its own column, never the state | `rundir.run_state_of` (`parse.dirs.run_status`) |
@@ -166,13 +168,10 @@ stateDiagram-v2
     state "prepared, never launched" as prepared {
         state "ready to launch" as ready
         state "waits for a run it builds on" as waits
-        state "its job's members changed" as regrouped
         [*] --> ready
         [*] --> waits
         waits --> ready : that run finished · the run
-        ready --> waits : that stage launched again — or, for a transport rung, its upstream described anew · send_launch, Save
-        ready --> regrouped : the job request regroups it · Save
-        waits --> regrouped : the job request regroups it · Save
+        ready --> waits : that stage launched again, or prepared again · send_launch, prep_task
     }
     state "launched" as launched
     state "its launch record does not read" as unreadable
@@ -205,20 +204,21 @@ stateDiagram-v2
 | **described**, preparable — no row in `job-set.json` | *described* — what its first launch will take | `prep task --group N` |
 | **described**, waits before it can be prepared — a template that does not resolve, or a stage put into a group launched without it | *described* — *waits before it can be prepared:* and why | the template fixed; a group of its own (R-P5) |
 | **prepared, ready to launch** — its row, its deck and scripts rendered from the records **as they stood when you prepared it**, its first run opened with its own files, nothing taken | *pending* — *ready to launch*, what it takes, and which molbuilder prepared it when another did | its group's first launch; or prepared again |
-| **prepared, changed since prepared** — its records resolve now to other values than its prep recorded | *pending* — *changed since prepared:* each value, `was → now` | prepared again: nothing ran (*Changed since prepared*) |
-| **prepared, waits for** a run it builds on — not finished, not there, or (a transport rung) not the deck its description gives now | *pending* — *waits for:* and what | that stage launched or let finish; or prepared again |
-| **prepared, its job's members changed** | *pending* — *its job's members changed:* | prepared again, every group the old job's members are in now named in one prep (R-P6); its launch is refused meanwhile |
+| **prepared, changed since prepared** — its records resolve now to other values than its prep recorded | *pending* — *changed since prepared:* each value, `was → now` | prepared again: nothing ran; or launched as it was prepared, the change said (*Changed since prepared*) |
+| **prepared, waits for** a run it builds on — not finished, or not there; or the stage it was prepared to continue from is removed from the description | *pending* — *waits for:* and what; a stage removed, its group's prep line | that stage launched or let finish; or prepared again — a stage removed, its prep takes what it continues from now |
+| **prepared, grouped otherwise now** — the job request regroups it, or numbers its group otherwise, after its prep | its own state, and the job request's grouping or number beside it — *it launches as prepared*, by prep's number | launched in the job prep formed; or prepared again, every group the old job's members are in now named in one prep (R-P6) |
 | **launched** — a run of it has a `run.json` | the newest run's state, *converged* in its own column; *changed since prepared* when its records changed | launched again; prepared again for its job request; a change to what it computes (below) |
 | **its launch record does not read** | *unreadable* — the record's own words | what the words say; nothing launches or prepares it until it reads (R-L21) |
 | **prepared, its run not on disk** — against the design: its folder removed by hand | *missing* | prepared again — its group's prep opens its run anew, the launched members' runs as they are; launch refuses it meanwhile (R-L28) |
-| **removed** — no longer in `task.json`; its folder, runs and number kept | not listed | described again, it is what its files say |
+| **removed** — no longer in `task.json`; its folder, runs and number kept | not listed — but beside a member its job holds still described, *its job holds a stage removed*; `jobset scratch` still lists the scratch folders its runs keep | described again, it is what its files say |
 
 **What may come next for a launched stage:** launched again — alone, or its
 group whole: warm, `--cold`, `--from`, `--gather` (§ 5.4); prepared again for
 its job request, what it computes kept
 ([`job-request.md`](?doc=execution/job-request.md) § 5); a change to what it
-computes goes back to the state saved before its group's first launch
-(*Changed since prepared*).
+computes is written and said, and computed by another stage, an extension, or
+its group started from the beginning (*Changed since prepared*, *Changed after
+it ran*).
 
 ##### Changed since prepared
 
@@ -233,27 +233,72 @@ voltages) and its run card (the job request's values that reach it) — in
 same values from the records as they read now — a read that renders and
 writes nothing — and name each that differs: `mesh_cutoff: 300 → 400`.
 
+- **What a stage continues from is compared too** *(the user, 2026-12-07:
+  "say it")*: the stage its row in `job-set.json` says its first launch
+  takes a run of — prep wrote it there, and launch reads it there
+  (`continuation.source_stage`) — against the stage the description has
+  it continue from now (`ladder.stage_before`). A stage added above a
+  prepared one is said so: *continues from: nothing → `warmup`*. It is
+  read from the row, never recorded a second time. It is asked of a stage
+  never launched: once launched, its first launch has taken what it
+  continues from, and a stage put above it is not an insertion
+  ([`project-layout.md`](?doc=execution/project-layout.md) § 4.2). A stage it was
+  prepared to continue from that the description no longer holds is no
+  such difference: nothing continues from a stage removed, so the stage
+  waits for its prep (*The states*).
+- **A rung's points are compared off its row too**: the ones prep wrote
+  (its row's `point_folders`, the kind's prepared points) against the ones
+  the description gives now, by their folders, said in words —
+  *points: 0 V → 0 V, 0.2 V* (`prepared_with`, `PointsOf.described`).
+  They are read from the row, never recorded a second time.
 - **Only what the person changed is a difference.** A deck a newer molbuilder
   words otherwise is none, nor an item a newer molbuilder added or retired, nor
   a point it words otherwise: points are compared by their folders. A run-card
   value stated or taken away is one: *run card mpi_np: not stated → 4*.
-- **A record that does not read** — not JSON, or another file's schema — is
-  said in its reader's words, naming the file and the way back: the state
-  saved before the last prep, or the file removed and every group prepared
-  again. It is the stage's answer and its group's next step, *unreadable*,
-  and a prep refuses over it in the same words.
-- **A stage whose prep recorded nothing** this molbuilder reads — no entry,
-  or one an older molbuilder wrote, missing a value this one records — says
-  so in one spelling on every surface (`prepared_with.UNRECORDED_SAID`) and is
-  compared with nothing; prepared again, it is recorded.
+- **A value prep's command line gave is said with it.** Prep records beside a
+  stage's values the ones its flags gave (`--np`, `--time`, …; the record's
+  `flags`), never compared: a flag is no change. A run-card value changed
+  since that a flag gave its job instead is said with the flag: *run card
+  mpi_np: 4 → 6 (prepared with --np 8)*.
+- **What cannot be compared now is said, never a change and never a
+  wait** (`prepared_with.Comparison.uncompared`): a record that does not
+  read — not JSON, another file's schema, or an entry missing a value — in
+  its reader's words, naming the file and the way back (the state saved
+  before the last prep, or the file removed and every group prepared again),
+  and a prep refuses over it in the same words; one of another version, its
+  version and its way on; one holding no entry for a prepared stage, naming
+  the file; a description that does not give the stage's values now —
+  a template of another version, naming its way on, or one that does not
+  resolve — in its reader's words; and in a calculation `launch task` and
+  `status` open as prepared (§ 3), a template or job request missing or not
+  reading (`Calculation.unread`). Each is said beside the stage as *not
+  compared with what it was prepared with: …*; the stage stands as its own
+  records say.
 - **A launch decides nothing by comparing**: it sends what prep wrote
-  (§ 6.0). **But a launch that names no group offers none changed since its
-  prep**, never launched: it is passed by — said *prepare it again*, as
-  `status` says it, wherever the launch lists the groups — and named,
-  `--group N` or `--stage`, it goes as asked *(the user, 2026-11-12)*, **the
-  change said before it runs**, each stage's line in `status`'s words beside
-  what the launch shows: *stage: changed since prepared: … -- this launch
-  runs it as it was prepared* (`_cli._changed_since_prepared`).
+  (§ 6.0), a group named or not — `launch task`, `--group N` and `--stage`
+  alike *(the user, 2026-12-07: "why would launch task behave differently
+  whether it is supplied with --group or not? this does not make sense")*.
+  **The change is said before it runs**, each stage's line in `status`'s
+  words beside what the launch shows: *stage: changed since prepared: … --
+  this launch runs it as it was prepared*, and so for one not compared
+  (`_cli._changed_since_prepared`); and so is a stage whose runs one it sends
+  gathers, changed since its own prep — taken as it ran, never refused
+  (a transport rung's upstream, [`engines/transport.md`](?doc=engines/transport.md)
+  § 6.1): *device, whose run transmission takes: changed since prepared:
+  mesh_cutoff: 140 → 160*. To compute the change instead, prepare it again
+  first — `status` and Task setup lead with that prep.
+- **The job request grouping a job's stages otherwise since its prep** is
+  said the same way (`ready.regrouped`): *`coarse` was prepared in one job
+  with `medium`, and the job request's group 1 is `coarse` now -- it launches
+  as prepared; preparing it again takes the new grouping*, with that prep —
+  every group the old job's members are in now (R-P6). So is the job request
+  numbering the job's group otherwise, its members the same: *`coarse` was
+  prepared as group 1, and the job request numbers it 2 now -- it launches as
+  group 1; preparing it again takes that number*. Each command is printed
+  with the number it reads: `prep task --group` the job request's,
+  `launch task --group` the one prep gave the job (`commands.prep_of`,
+  `JobSet.group_of`). The launch sends the job prep formed, a group named or
+  not (§ 3).
 
 The way on:
 
@@ -264,14 +309,20 @@ The way on:
   out of memory goes on with a bigger request
   ([`job-request.md`](?doc=execution/job-request.md) § 5);
 - **launched, changed in what it computes** — its runs computed the
-  description as it was. To compute it as described now, **start the group
-  from the beginning**: save the folder as it stands, so its runs are kept in
-  a saved state; go back to the state saved before the group's first launch;
-  prepare the group again. Task setup's Save refuses such a change over a
-  stage that has run, with these lines
-  ([`web/task-setup.md`](?doc=web/task-setup.md) § 8); the change is made
-  after the restore, before the prep. The three lines are printed whole, the
-  state named by its id (`commands.redo_launched`) — here for a transport
+  description as it was, and stay so: **a stage's runs are of one
+  calculation**, so prep does not prepare a launched stage again as another
+  — a stage that builds on it takes its runs as they ran, and the results
+  read them so. Task setup's Save writes such a change and says this
+  (*Changed after it ran*, below). To compute it as described now: another
+  stage with these values, where the kind's stages are not fixed; more
+  voltages of a transport calculation, an extension
+  ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16); or **start
+  the group from the beginning**: save the folder as it stands, so its runs
+  are kept in a saved state; go back to the state saved before the group's
+  first launch — its description and job request go back with it, so a
+  change made since is made again there; prepare the group again, by the
+  number prep gave its job. The three lines are printed whole, the state
+  named by its id (`commands.redo_launched`) — here for a transport
   calculation whose device, its group 2, has run:
 
 ```
@@ -280,17 +331,50 @@ molbuilder checkpoint restore -p /…/projects/P/transport/S 4f9ca71
 molbuilder jobset prep task --group 2 --bundle P/transport/S
 ```
 
-*A group* — the stages one number holds, matched to what is prepared by its
-members, never its number (`ready.GroupAnswer`):
+##### Changed after it ran
+
+*(the user, 2026-12-08: "what can/cannot be allowed should be logically
+defined, and don't assume users to be reckless or stupid"; "just be explicit
+to user that what could broken")* **A calculation's three records each mean
+one thing, and each has one writer.** The description — `task.json`, the
+template, `job-request.json` — is what you want computed next: you write it,
+on Task setup or by hand, whatever has run. Prep's records — `job-set.json`'s
+rows, `prepared-with.json`, the decks — are what each stage is prepared to
+compute: only prep writes them, and launch sends them (§ 3). The runs are
+what was computed: nothing rewrites them. **Whatever names what was
+computed reads prep's records or the runs, never the description** — the
+results, the data files, a stage's continuation or gather, what an extension
+says its finished calculation computed (its voltages and their treatment,
+`Extension.computed`); whatever plans what comes next reads the
+description — prep.
+
+So nothing about what has run refuses an edit. Of each stage that has run —
+launched, or copied in from a finished calculation — a description that
+differs is said, from the comparison above (`ready.changed_after_run`):
+before and after Task setup's Save
+([`web/task-setup.md`](?doc=web/task-setup.md) § 8), and by `status` beside
+the stage while it stands. **The one thing not done is structural**: prep
+does not prepare a stage that has run as another calculation in its folder
+(R-P5, *Every refusal*), since its runs, its continuations and the
+results that read them would then hold two calculations under one name; its
+ways on are the ones above.
+
+*A group* — the stages one number of the job request holds, as prep forms
+it, matched to what is prepared by its members, never its number
+(`ready.GroupAnswer`). **Once formed, a group is the job prep formed**: its
+rows' `group` and `members` (§ 3) are what `launch task` sends and `status`
+shows, whatever the job request says now — the job request grouping its
+stages otherwise is a note beside it, *it launches as prepared*, and the prep
+that takes the new grouping (*Changed since prepared*):
 
 ```mermaid
 stateDiagram-v2
     direction LR
     state "not prepared" as np
     state "prepared, never launched" as pr
-    state "prepared, its members changed" as ch
+    state "prepared, grouped otherwise now — launched as prepared" as ch
     state "launched, its members fixed" as la
-    state "launched, its members changed" as lc
+    state "launched, its members changed — a member removed, or grouped otherwise now" as lc
     state "goes in job N — a sequence still going holds it" as sq
     [*] --> np
     np --> pr : prep task --group N · prep_task
@@ -299,11 +383,12 @@ stateDiagram-v2
     pr --> pr : prep task --group N again, whole · prep_task
     pr --> ch : the job request regroups a member · Save
     ch --> pr : prep task, every group the old job's members are in · prep_task
+    ch --> la : launch task --group N, the job prep formed, the note said · send_launch
     pr --> la : launch task --group N, whole — the folder saved first · send_launch
     la --> la : a member launched again alone, or the group again whole · send_launch
     la --> la : prep task --group N, its job request changed — what it computes the same · prep_task
     la --> pr : restore the state saved before its first launch · checkpoint
-    la --> lc : a member removed from the description, or job-request.json edited by hand · Save, by hand
+    la --> lc : a stage put in or taken out, or a member removed from the description · Save, or by hand
     lc --> la : the members put back as launched · Save
     lc --> pr : restore the state saved before its first launch · checkpoint
     pr --> sq : launch task --group A --group … naming it · send_launch
@@ -315,13 +400,21 @@ stateDiagram-v2
     ch --> np : restore the state saved before its prep · checkpoint
 ```
 
-**One answer for a group, which every verb and surface reads.** Each group's
-`ready.GroupAnswer` (`ready.task_state(calc).groups`) gives:
+**One answer for a group, which every verb and surface reads.** The ready
+door reads the groups twice, once each way (`ready.task_state(calc)`): the
+job request's (`groups`), which `prep task` and Task setup form and offer; and
+the groups as **launch sends them and `status` shows them** (`listed`,
+`ready.listed_groups`) — each job prep formed, by the number and members its
+rows record (`ready.formed_groups`), then, for the stages no prep has formed a
+job of, the job request's group they are in. Each group's `ready.GroupAnswer`
+gives:
 
 - the group's state — one of the diagram's, by its name there (`said`);
 - whether it **may be prepared now** (`preparable`) and, when not, why
   (`why`; a launched group whose members changed says so in the one rule's
-  words, `members_changed` — `ready.launched_without`, `ready.joined_launched`);
+  words, `members_changed` — `ready.launched_without`, `ready.joined_launched`;
+  a job prep formed holding a stage the description no longer holds,
+  `ready.left_the_description`);
 - whether a launch that names no group **may send it now** (`launchable`).
 
 Beside it, a stage's **way on** is composed once (`commands.way_back`): a
@@ -330,23 +423,28 @@ how it runs, the state saved before its group's first launch for what it
 computes.
 
 `prep task`'s offer and its refusals (R-P5, R-P22, R-P23), `launch task`'s
-offer and its refusals (R-L6–R-L10), the command line's question, `status`'s
+offer and its refusals (R-L6, R-L7, R-L9, R-L10), the command line's question, `status`'s
 next step and Task setup's boxes all read it — **none decides a group's state,
 or words its way on, itself**. `prep task` offers every group that may be
 prepared now and needs a prep — not prepared as described, a member's run not
 on disk, or never launched and changed since its prep (`GroupAnswer.needs_prep`);
 `launch task` offers every group prepared as described, never launched,
-needing no prep — nothing changed since its prep — each member's upstream
-finished.
+each member's run on disk and its upstream finished — changed since its prep
+or not, the change said (*Changed since prepared*).
 
-**A launched group's members are fixed.** Task setup's Save refuses a stage put
-into it, or a member moved to another group, in the answer's words. A group
-whose members changed anyway — a member removed from the description, or
-`job-request.json` edited by hand — is **launched, its members changed**:
-offered by no verb, its prep refused (R-P5, *Every refusal, and its way on*)
-and its launch whole refused (R-L7). The way
-on: each member launched again alone, the members put back, or the state saved
-before the group's first launch restored.
+**A launched group's members are fixed**: the job ran with them. Task setup
+says what a stage put into it, or a member moved to another group, means —
+beside the row, and Save writes it and says it in the answer's words
+(*Changed after it ran*). A group whose members changed — a stage put in or
+taken out, a member removed from the description — is **launched, its
+members changed**: its prep refused (R-P5, *Every refusal, and its way on*). Grouped otherwise —
+at Save, or by hand — it launches as prep formed it, the note said; **a job holding a stage
+the description no longer holds** is offered by no verb and its launch whole
+refused (R-L7) — launched whole it would run the stage removed, which nothing
+launches (*The states*). The way on: each member launched again alone, the
+members put back, or the state saved before the group's first launch
+restored; never launched, its group prepared again, which forms the job
+without it.
 
 *A run* — one launch of a stage, each a folder, `run-0`, `run-1`, …; what
 happens to it once launched is the run door's
@@ -390,8 +488,9 @@ points are [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.
 unclear about the follow up".)*
 
 **One answer for the whole task, from the ladder door** (`runstatus
-.jobset_status`, its `steps`): every group of the job request, in the
-description's order, with its stages, a few words for where it stands, and the
+.jobset_status`, its `steps`): every group as launch sends it, by number
+(`ready.listed_groups`: each job prep formed, then the job request's groups
+of the stages not prepared), with its stages, a few words for where it stands, and the
 line that moves it — or what it waits for, when no line can. The words are
 read off its members' rows, the same rows `status` prints, so the two cannot
 disagree; every line is composed by `commands`. Its wire form, which the
@@ -400,22 +499,29 @@ A group's row is the first of these that applies, read top to bottom:
 
 | the group's members | the group says | the line |
 |---|---|---|
-| launched in a job whose members changed — a member taken out, or a stage put in | **launched, its members changed** — which stage | its way on (`ready.joined_launched`): each member launched again alone, the members put back, or the restore |
-| prepared in a job whose members changed | **prepared, its members changed** | `prep task` naming every group the old job's members are in now (R-P6) |
+| a job prep formed holding a stage the description no longer holds, beside one it holds (a job of removed stages alone is not listed) | **its job holds a stage removed** — which stage | its way on (`ready.left_the_description`): never launched, its group's prep, which forms the job without it; launched, each other member launched again alone |
 | a member not prepared, the group preparable | **not prepared** | `prep task --group N`, with any group it must be prepared with |
 | a member not prepared, the group not preparable | **waits before it can be prepared**, and what for | — |
 | held by a sequence still going that has not launched it yet | **goes in job N** — after group K | `molbuilder jobs status` |
-| a member's record of what it was prepared with does not read | **unreadable** — in its reader's words, naming the file and the way back | — |
-| a member changed since prepared, no run queued or running | **changed since prepared** — the member and each value, `was → now` | never launched, or changed in its run card alone: `prep task --group N`; changed in what it computes: the three lines (*Changed since prepared*) |
 | a member's run not on disk (`missing`), no run queued, running, failed or unreadable | **missing**, naming the stage | `prep task --group N` — that member's run opened again, the launched members' runs kept |
 | never launched, what each member takes there | **ready to launch** — and which molbuilder prepared it, when another did | `launch task --group N`, one line per mode the machine takes |
-| never launched, a member waiting | **waits for** the run it takes — its stage, its group, where it stands | — |
+| never launched, a member waiting | **waits for** the run it takes — its stage, its group, where it stands | —; a member prepared to continue from a stage removed, its group's prep, which takes what it continues from now |
 | launched, a run queued or running | **queued** or **running**, *let it finish* | `status` |
 | launched, a launch record that does not read | **unreadable**, naming the stage, in its reader's words | — |
 | launched, a run failed — ended with an error, or stopped before its end | **failed**, naming the stage | `launch task --stage S`, warm or `--cold`; or its way on first (below) |
 | launched, a pending run — a refused send's `run-N`, or a first run prepared again in a launched group | the stage, *opened by a launch whose send was refused* — or prep's words | the launch that fills it (`commands.launch_pending`) |
 | every member's newest run finished | **finished** | — |
 | any other state | that state, naming the stage | — |
+
+**After its step, a job prep formed says what is not as prepared** — never
+in its step's place (`runstatus._noted`): a member changed since its prep,
+each value `was → now`, or not compared and why, *it launches as prepared*
+(launched: *its runs computed it as prepared*), with its way on — never
+launched, or changed in its run card alone, its group's prep; changed in what
+it computes, the three lines (*Changed since prepared*); and the job request
+grouping its stages otherwise, *it launches as prepared*, with the prep that
+takes the new grouping (`ready.regrouped`). While a member runs, the words
+alone.
 
 **A failed group's line**: `launch task --stage S` launches the failed stage
 again — warm from its own latest run, or `--cold` starting it over (§ 5.4).
@@ -484,10 +590,10 @@ name no refusal.
 | | when | the way on | decided in |
 |---|---|---|---|
 | **R-P1** | the folder is not a described calculation, or is one of its stage or run folders; or it has no job request | `molbuilder describe`; the calculation's own folder; no job request: Task setup's Save; an older description (`task@1`): `jobset migrate` | `calculation.open` (`calculation.refusal`) |
-| **R-P2** | `task.json`, its template or `job-request.json` does not read, or a stage states no group | its reader's words; an older file: `jobset migrate` | `task.of`, `job_request.of` |
+| **R-P2** | `task.json`, its template or `job-request.json` does not read, or a stage states no group | its reader's words and its family's way on ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1): an older description or job request, `jobset migrate`; a template written before molbuilder 2.101.0, the calculation described again | `task.of`, `job_request.of` |
 | **R-P3** | no group named and nobody to ask; or none to offer | the line that picks the groups offered (`ready.prep_offer`); none offered: `status` | `_cli._ask_which_groups`, `prep._prep_groups` |
 | **R-P4** | a group the job request does not hold | the groups it holds | `prep._prep_groups` |
-| **R-P5** | a launched member's deck, rendered now, is not the same calculation as its runs ran, or its points are not ([`job-request.md`](?doc=execution/job-request.md) § 6), each difference named; or a stage put beside a launched group, or taken out of one | the state saved before the group's first launch; a stage put in: a group of its own; one taken out: put back | `prep._prep_groups` (`ready.launched_without`, `deck_record.same_calculation`) |
+| **R-P5** | a launched member's deck, rendered now, is not the same calculation as its runs ran, or its points are not — a launched rung of points now run once among them, every point taken away ([`job-request.md`](?doc=execution/job-request.md) § 6), each difference named; or a stage put beside a launched group, or taken out of one | another stage with these values, or an extension for more voltages (*Changed since prepared*); the state saved before the group's first launch, its description going back with it; a stage put in: a group of its own; one taken out: put back | `prep._prep_groups` (`ready.launched_without`, `deck_record.same_calculation`) |
 | **R-P6** | a job whose members changed has members in groups not picked | every group to pick, in one line | `group.formed_again` |
 | **R-P8** | the description fails its own checks — a stage sharing a group with one it builds on among them | the check's words: a new group; or, for an independent stage, its `restart` set to `clean` | `prep.checked` (`validation.task.preflight`) |
 | **R-P9** | no machine record answers, or it states no activation | the record named, or probed again | `prep.checked` (`machine.require_activation`) |
@@ -505,15 +611,14 @@ name no refusal.
 | **R-P23** | a group a sequence still going holds (§ 6.0): its job is about to launch the files it was prepared with | the prep once that job has ended, or `molbuilder jobs stop` of the job first | `prep._prep_groups` (`ready.held_by_sequence`) |
 | **R-P24** | another prep of the calculation is writing, or a preview is reading it — a second click, a second tab, the terminal and the page at once: one prep of a calculation at a time ([`web/task-setup.md`](?doc=web/task-setup.md) § 11.2) | the prep again once it has ended | `prep._one_prep_at_a_time` (`config_dir.prep_lock`) |
 | **R-L1** | nothing is prepared | `prep task` for the first group | `_cli._nothing_prepared`, asked by `_cli._launch` and `_cli._launch_unit` |
-| **R-L2** | no prepared group can go, and no stage was launched | each group says what it waits for, or *prepare it again* (*Changed since prepared*) | `_cli._launch_unit` |
+| **R-L2** | no prepared group can go, and no stage was launched | each group says what it waits for | `_cli._launch_unit` |
 | **R-L3** | nobody to ask which — several groups could go, or none can and stages launched before are offered | one line for each | `_cli._launch_unit` |
 | **R-L4** | no `--mode` and no `launch.mode`, or a `launch` block that does not read; a flag the mode or the launch does not take (below) | the launch with each mode | `_cli._launch` (`_refuse_flags_without_effect`, `commands.LAUNCH_FLAGS`) |
-| **R-L5** | the stage named is described and not prepared | its group's prep, then its launch | `_cli._refuse_unprepared` |
-| **R-L6** | a stage never launched named alone while its group holds others | the group's launch | `submit._the_group` |
-| **R-L7** | a launched group whose members the job request changed | a member launched again alone; the members put back; or the restore | `submit._the_group` (`ready.launched_without`) |
-| **R-L8** | a group whose prepared jobs hold other members than it does now | its prep, every group named | `ready.regrouped` |
+| **R-L5** | the stage named is described and not prepared; or the group named is a job prep formed a member of which is — described again after a later prep dropped its row (*The states*) | its group's prep, then its launch; the group's, the prep of its members' groups now, which forms the job again | `_cli._refuse_unprepared`; the group, `submit._the_group` |
+| **R-L6** | a stage never launched named alone while the job prep formed it in holds others | the group's launch | `submit._the_group` |
+| **R-L7** | a job prep formed holding a stage the description no longer holds, launched whole | launched: each other member launched again alone; never launched: its group's prep, which forms the job without it | `submit._the_group` (`ready.left_the_description`) |
 | **R-L9** | `--from`, `--cold` or `--gather` on a group of several | `--stage`, for a member launched again | `submit._the_group` |
-| **R-L10** | a member of the group named is not prepared | the group's prep | `submit._the_group` |
+| **R-L10** | a group no prep formed — by the plan's numbers (§ 3), whatever the job request numbers now | the job request's group of that number: its members' launch where each was prepared, by the number prep gave it, or its prep; else the groups prepared | `submit._the_group` |
 | **R-L11** | at a first launch, or a launch again with `--gather`: what it builds on is not usable (below) | that stage launched, or let finish; or the restore; for the junction, a prep of the calculation's groups | `ready.first_launch_takes` (`continuation`, `gather`); with `--gather`, `submit._gathered_now` |
 | **R-L12** | `--from` or `--cold` at the first launch of a vibration stage that continues from none — it builds on the calculation's structure ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) | launch it; `--cold` is a launch again's ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 6) | `continuation.cannot_be_named` |
 | **R-L13** | `--from` on a transport rung, or `--cold` at its first launch — but a rung of points of a calculation that reuses a finished one, where `--cold` takes none of its points over ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) | `--gather` or `--cold`, launched again | `continuation.cannot_be_named`, `ready.first_launch_takes` |
@@ -525,7 +630,6 @@ name no refusal.
 | **R-L23** | at the send, nobody to ask and no `--yes` | `--yes` | `submit.send_launch` |
 | **R-L24** | the folder's state cannot be saved | the save's words | `checkpoint.save_before`, said by `jobset/ledger.save_then_carry_out` |
 | **R-L25** | the scheduler refuses the request | the scheduler's words; each run stays pending, and the next launch fills it anew | `submit._go` |
-| **R-L26** | a group the job request does not hold | the groups it holds | `submit._the_group` |
 | **R-L27** | the description does not read | its reader's words | `calculation.open` |
 | **R-L28** | a stage, or a benchmark trial, with no run open | a stage: its group prepared again, or the restore; a trial: the state saved before the benchmark's prep | `submit._plan_member`, `submit._plan_trial` |
 | **R-L29** | a benchmark trial's deck that would not start cold | the state saved before the benchmark's prep | `agreement.check_trial_starts_cold` |
@@ -558,11 +662,15 @@ What the longer rows hold:
 - **R-L11, what it builds on is not usable**: the newest run of what it
   builds on has not finished, is not there, or holds none of the files the
   stage takes; a transport rung's upstream is not prepared, a run of points
-  has points short of done, or the run did not run the same engine input as the
-  deck its description gives now
+  has points short of done, holds no point the stage's point takes its files
+  from — a device run once, at 0 V, asked at a voltage added since, every way
+  to compute it named (*Changed since prepared*) — or the run did not run the
+  same engine input as the
+  deck prep wrote for that stage
   ([`engines/transport.md`](?doc=engines/transport.md) § 6.1), every
-  difference named; the junction a transport rung is composed from has no
-  usable record (in R-P21's words).
+  difference named — a change to the description since is said beside the
+  launch (*Changed since prepared*), never refused; the junction a transport
+  rung is composed from has no usable record (in R-P21's words).
 - **R-L37, what `--from` cannot take**: no run of this calculation's stages;
   a run never launched, the pending run this launch fills among them; a run
   holding none of the files the stage takes (a stage whose override says
@@ -582,8 +690,8 @@ What the longer rows hold:
 - **R-L46, the walk's own flags**: `--in-sequence` and `--in-job` are taken
   only together, with one `--group`, with `--mode direct --foreground --yes`
   and no `--stage`, naming a sequence whose launch record is in `launch/`;
-  inside the job, a group the job request no longer gives as the sequence was
-  sent with (renumbered since: groups are matched by their members) is refused
+  inside the job, a group prep no longer forms as the sequence was sent with
+  (prepared again since: groups are matched by their members) is refused
   too.
 
 A benchmark's prep refuses as a task's, and besides: a calculation that takes
@@ -602,7 +710,7 @@ on a workstation:
 | 2 | `launch task` (it offers group 1 alone) | launched — one job, three runs one after another; the state saved first, `… · before launch task group 1 (seed, electrode_L, electrode_R)` | waits for seed | waits |
 | 3 | — group 1 finishes | finished | **ready to launch** — takes `lowbias.DM` from `01_seed/run-0`, each lead's `.TSHS` from its run | waits for device |
 | 4 | `launch task` (it offers group 2) | finished | launched — the state saved; the three files copied into `04_device/run-0`, with `.gathered-from` | waits for device's run, running |
-| 5 | — the device finishes; you change its `mixing_weight` on Task setup | finished | finished — Save refuses: the device has run; it names `mixing_weight` and the way back, the state saved before the first launch of group 2 (device) | ready to launch — takes the device's newest run |
+| 5 | — the device finishes; you change its `mixing_weight` on Task setup | finished | finished, *changed since prepared: mixing_weight: …* — Save writes it and says: the device has run, its runs stay as they ran, prep does not prepare it again as described now, the transmission takes its runs as they ran; to compute it, the state saved before the first launch of group 2 (device), its description going back with it | ready to launch — takes the device's newest run as it ran |
 
 *An optimization ladder*, `coarse → medium → tight`, `tight`'s override
 `restart: clean` — so `tight` builds on nothing, and its groups are 1 2 2:
@@ -688,12 +796,16 @@ run's record stays true to what ran.
   and the next launch sends the new request
   ([`job-request.md`](?doc=execution/job-request.md) § 5).
 - **What a launched stage computes** — a setting of the description, the
-  machine, the run it builds on — is changed by **starting its group from the
-  beginning**, the three lines *Changed since prepared* prints. The state
-  saved before the group's first launch holds every run the group builds on;
-  the restore names the runs made since that save — the group's own, what
-  built on them, any other stage's launched since — before it goes back, and
-  the save the lines start with keeps them.
+  machine, the run it builds on — is not changed in its folder: its runs stay
+  as they ran. To compute it as described now, the ways *Changed since
+  prepared* names — another stage with these values; more voltages of a
+  transport calculation, an extension; or **starting its group from the
+  beginning**, the three lines it prints. The state saved before the group's
+  first launch holds every run the group builds on, and its description and
+  job request as they were: a change made since is made again there. The
+  restore names the runs made since that save — the group's own, what built
+  on them, any other stage's launched since — before it goes back, and the
+  save the lines start with keeps them.
 
 A group a transport calculation copied in from a finished one was launched by
 no launch of this calculation: its way back is the state saved before the prep
@@ -706,10 +818,13 @@ that copied it in ([`engines/transport.md`](?doc=engines/transport.md)
 
 **A stage you remove from the description** leaves its files where they are,
 untouched, and its number stays taken (`tight` stays `03_tight`); nothing
-lists, preps or launches it. A launched one keeps its row in `job-set.json`, so
-described again it is what it was, launched; and the group it was launched in
-is no longer launched whole — its other members are launched again alone
-(R-L7). To have the calculation as it was, restore a state saved before you
+preps or launches it — beside a member its job holds still described,
+`status` says *its job holds a stage removed*, and `jobset scratch` lists the
+scratch its runs keep. A launched one keeps its row in `job-set.json`, so
+described again it is what it was, launched; and the job prep formed it in
+is no longer launched whole (R-L7) — launched, its other members are launched
+again alone; never launched, its group prepared again forms the job without
+it. To have the calculation as it was, restore a state saved before you
 removed it ([`project-layout.md`](?doc=execution/project-layout.md) § 4.2).
 
 ### Use the jobset commands
@@ -824,8 +939,10 @@ refusal of a job missing one — is
 [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1's. A benchmark's
 sweep keeps its own `job-set.json` in its stage's `bench/` folder.
 
-**There is no edge in it.** No job names another job as its source or its
-dependency (decision 6).
+**There is no edge in it.** No job waits for another, and none names
+another as its dependency (decision 6): a job's `continues_from` records the
+stage whose newest run its first launch takes, as its prep resolved it — what
+that launch reads, never an order the plan keeps.
 
 | field | what it means |
 |---|---|
@@ -839,15 +956,42 @@ dependency (decision 6).
 | `resumes` | whether a launch again continues from what the last run left — the kind's warm-files fact; the run script reads it to say what a launch again will do ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.5) |
 | `scratch_dir` | the folder of the run's own its engine's scratch lies in — a transport device's `tsgf` — emptied by its walk; `null` otherwise |
 | `placement` | where prep placed a job prepared for a queue: the queue, bound on the record (`domain`, `partition`, `qos`), and where each value came from (`from`: a prep flag, the run card, the job request's allocation) — what its header renders and launch sends to; `null` with no queue |
+| `group` | **the number of the group it was prepared in** (`job-request.md` § 3.3) — with `members`, the job prep formed: what `launch task --group N` sends and `status` shows, never the job request again; the job request grouping it otherwise since is a note (*Changed since prepared*). Every job one number: at each prep, a job prepared before that is still one of the job request's groups whole takes that group's number now; one the job request has grouped otherwise since keeps its own, unless a job prep forms now takes it — then the next number no job holds. `null` for a benchmark's trial |
 | `members` | the stages of the group it was prepared in, in ladder order; `null` for a group of one |
-| `phases` | a SIESTA vibration stage's calls, in the order its run walks them; `null` otherwise |
+| `phases` | a SIESTA vibration stage's phases, by name, in the order its run walks them; `null` otherwise |
+| `point_folders` | **a transport rung's points**, by their folders (`f001/v0.2`), in the listing order — frames outer, each frame's voltages as its prep listed them: what launch opens and walks, and every reader of its runs' points reads — never the description's frames and voltages again ([`engines/transport.md`](?doc=engines/transport.md) § 2a.11); `null` for a rung that runs once and every other kind's stage |
 | `program` | which program the job runs when not the engine's own — a transport ladder's transmission is `tbtrans`; `null` otherwise |
+| `beside_deck` | **the files that travel beside its deck**, by name, as its prep listed them (`runfiles.beside_the_deck`: the catalogue's travelling rows by the stage's names — the bundles, a charged SIESTA deck's post-run script, the run script, the header, a call's coordinates file — then its `finish`): what every launch copies into a run with the deck (`materialize.bring_files`), never worked out again |
+| `continues_from` | **the stage whose run its first launch continues from by default**, as its prep resolved the description: an independent stage's stage before it, unless it starts clean; a displacement sweep's later stage, its first (§ 5.4). What that launch, and every page that says what it will take, reads — never the description again (`continuation.source_stage`). `null` when it builds on no stage's run: the first stage, one set `restart: clean`, a linked stage that continues from none, a rung whose inputs its kind gathers, a benchmark's trial |
 
-**It says WHAT, never FROM WHOM**, and that is the whole design of `warm`.
-Which run a job continues from is decided at its first launch — the newest
-run of the stage it builds on by default, or a run named with `--from`
-(§ 5.4) — by a person who has looked; prep, which runs long before, is not
-asked to know. `requires_same` exists for the optimiser's history (§ 4.1).
+**It says WHAT, and from which stage by default — never FROM WHICH RUN**,
+and that is the whole design of `warm` and `continues_from`. Which run a job
+continues from is decided at its first launch — the newest run of the stage
+its row names, which must have finished, or a run named with `--from`, or
+none with `--cold` (§ 5.4) — by a person who has looked; prep, which runs
+long before, is not asked to know. The stage is prep's: resolved once from
+the description it prepared, so a launch acts on what prep wrote and reads
+no template *(the user, 2026-12-07: "we want task to be
+template-independent after prep")*. `requires_same` exists for the
+optimiser's history (§ 4.1).
+
+**After prep, a prepared stage is read from prep's records alone** — its row
+here, its folder (deck, scripts, coordinates, pseudopotentials,
+`calcdir.json`; found by its row, `Calculation.home`, whatever the
+description holds since), `prepared-with.json` and its group's header in
+`launch/` —
+*(the user, 2026-12-07: "launch should not need config file, it should only
+require prep info. in addition, group should be already explicitly claimed so
+launch should not get lost. we should also allow jobset status to correctly
+present what prep shows if the prep is done")*. The template, the job request
+and the description's settings are **compared with it, never needed**: a
+difference is said beside the stage (*Changed since prepared*), and so is one
+of them missing or not reading — `launch task` and `status` open a prepared
+calculation as prepared (`calculation.open(as_prepared=True)`,
+`Calculation.unread`): what did not read is said as why nothing was compared,
+never a refusal. What prep and Task setup do — form the next job from the
+description — still needs the description, and they refuse what does not read
+as before.
 
 **`null` is a value, and it does not mean "zero" or "off".** It means
 **unstated**, and prep never leaves a launch value the job needs unstated: it
@@ -869,7 +1013,7 @@ calculation; formatting compacted):
 
 ```json
 {
-  "schema": "molbuilder/job-set@1",
+  "schema": "molbuilder/job-set@2",
   "name": "h2_siesta", "engine": "siesta", "kind": "ladder",
   "shared": ["pseudos/H.psml"],
   "jobs": [{
@@ -887,7 +1031,12 @@ calculation; formatting compacted):
     "placement": {"domain": "cpu", "partition": "cpu", "qos": "public",
                   "from": {"domain": "flag", "time": "flag", "mem": "flag",
                            "mpi_np": "flag", "cpus_per_task": "flag"}},
-    "members": null, "phases": null, "program": null
+    "group": 1, "members": null, "phases": null, "program": null,
+    "continues_from": null,
+    "beside_deck": ["h2_siesta_01_coarse.run.sh",
+                    "h2_siesta_01_coarse.sbatch", "mb_monitor.pyz",
+                    "makov_payne_correction.py"],
+    "point_folders": null
   }]
 }
 ```
@@ -896,8 +1045,12 @@ Read back in plain words: *a SIESTA ladder named `h2_siesta`, one
 pseudopotential shared; its stage `coarse` asks one rank of one core for up to
 an hour and 4 GB on the `cpu` queue, every value from a prep flag; and if it is
 ever continued from a run, it takes that run's `.XV` coordinates and `.DM`
-density matrix — and its `.CG` history only if that run also used CG.*
-**Notice what it does not say: when a stage runs, or after what.**
+density matrix — and its `.CG` history only if that run also used CG; being
+the first stage, it continues from no stage's run by default
+(`continues_from: null`) — a `medium` after it would name `coarse`; beside
+its deck travel its run script, its scheduler header and the two helpers the
+run calls; it runs once, with no points.*
+**Notice what it does not say: when a stage runs, or which run it takes.**
 
 What the file becomes on disk is
 [`project-layout.md`](?doc=execution/project-layout.md) § 1.1's tree; a
@@ -1110,8 +1263,9 @@ described calculation saves the folder's state first. What the calculation
   member's deck, rendered now, is the same calculation as the deck its runs
   ran, its points the ones they ran
   ([`job-request.md`](?doc=execution/job-request.md) § 5, § 6). Otherwise it
-  is refused, naming each difference and the way back (R-P5). A stage put
-  into a launched group, or taken out of one, is refused the same way.
+  is refused, naming each difference and every way to compute it as
+  described (R-P5, *Changed since prepared*). A stage put into a launched
+  group, or taken out of one, is refused the same way.
 - **Held by a sequence still going** (§ 6.0, *A sequence of groups*): refused,
   naming the job's stop (R-P23) — its job is about to launch the files it was
   prepared with.
@@ -1178,7 +1332,7 @@ benchmark's shelves' headers in its own, among them — then its pipeline log,
 then its row in `job-set.json`, the moment that stage is prepared
 (`prep.prep_jobset`); then each group's header and a sequence's, in the
 calculation's `launch/` folder; then the runs a reused calculation copies in;
-then `job-set.json` merged with each group's members, `prepared-with.json`, and
+then `job-set.json` merged with the plan's numbers (§ 3), `prepared-with.json`, and
 `STAGE-PLAN.md` last (`prep._prep_groups`; `planned.Plan.carry_out` writes in
 that order). **Every file prep lays beside a deck is
 prep's** (`runfiles.beside_the_deck`, the catalogue's rows that travel, for
@@ -1573,8 +1727,10 @@ Directory: 01_coarse/run-1
   structure*, or, for a run that gathered its inputs, *nothing -- it started
   from what it gathered*; a run of points says which points it took over from
   which runs.
-- **A stage removed from the description** after its prep is not listed; its
-  folder is kept, untouched.
+- **A stage removed from the description** after its prep is not listed but
+  in its job's row, beside a member still described (*its job holds a stage
+  removed*); its folder is kept, untouched, and `jobset scratch` still lists
+  the scratch folders its runs keep.
 - **The Results tab's ladder is the same answer**
   ([`web/results.md`](?doc=web/results.md) § 2.4) — its wire form,
   `JobSetStatus.to_dict`, carries the groups `prep task` would offer
@@ -1606,8 +1762,9 @@ walk empties its run's scratch folder (`Job.scratch_dir`) as each round
 begins and as it ends; a run that stopped first leaves it, and scratch a kind
 keeps beside a run's own files stays until `jobset scratch --empty`.
 
-- **`jobset scratch` lists** every such file below each stage the description
-  holds, by name and size, never reading a file (`materialize.scratch_in`): a
+- **`jobset scratch` lists** every such file below each stage's folder —
+  each the description holds, and each prepared since removed
+  (`Calculation.homes`) — by name and size, never reading a file (`materialize.scratch_in`): a
   line per file — its stage, its size, its path — then the count and the
   total; then each file a run still going keeps, `  kept: <path> -- <why>`;
   then, when any file is free, the line that empties them. With none, it says
@@ -1671,7 +1828,7 @@ it takes is copied when the run it comes from exists.
 - **transport** — files at the first launch: the device takes the seed's
   density and the leads' Hamiltonians, the transmission the device's, each
   from the newest run that ended so and ran the same engine input as the deck
-  that stage renders now ([`engines/transport.md`](?doc=engines/transport.md)
+  prep wrote for that stage ([`engines/transport.md`](?doc=engines/transport.md)
   § 2a.11). `--from` is refused, and `--cold` at a first launch (R-L13);
   launched again, `--gather` takes the inputs anew, and `--cold` starts it with
   none of its own files, keeping what it gathered.
@@ -1713,10 +1870,11 @@ its output says the engine stopped
   door's words, naming what to do (R-L11). One that finished without
   converging is taken, with a warning.
 - **A transport rung's gather keeps a second check**: the upstream run ran the
-  same engine input as the deck that rung's description renders now, comments
-  and molbuilder's records aside
+  same engine input as the deck prep wrote for that rung, comments and
+  molbuilder's records aside
   ([`engines/transport.md`](?doc=engines/transport.md) § 6.1); it waits,
-  naming the way, when it did not.
+  naming the way, when it did not. The description changed since is said
+  beside the launch (*Changed since prepared*), never a second deck rendered.
 - **A transport calculation that reuses a finished one** takes more, and
   earlier: its prep copies in each group the finished calculation computed as
   this one would now, as launched runs of this calculation, and a rung of
@@ -1897,11 +2055,13 @@ anything is sent, and the send decides nothing** — `submit.plan_launch`, then
   run, or the next one — and what it takes (§ 5.4), with the gates: every
   upstream it takes from has finished; a trial starts cold (R-L29).
 - **What prep wrote is sent as it is** — nothing planned again, nothing
-  compared *(the user, 2026-10-17, 2026-10-25)*. A stage whose records changed
-  since its prep is said so by `status` and Task setup; a launch that names no
-  group sends no such group never launched, and says so wherever it lists
-  the groups (*Changed since prepared*). The placement is the job's own, recorded at prep (*The
-  placement*, below).
+  compared, no template or job request read: what each member continues from
+  by default is its row's (`Job.continues_from`, § 3), the job a group sends
+  its rows' (`Job.group`, `Job.members`) *(the user, 2026-10-17, 2026-10-25,
+  2026-12-07)*. A stage whose records changed since its prep is said so by
+  `status` and Task setup, and by the launch beside what it sends, a group
+  named or not (*Changed since prepared*). The placement is the job's own,
+  recorded at prep (*The placement*, below).
 
 **4 — the send.** The folder is checked against the one the plan was made from:
 the plan is made again from the folder as it is (`plan_launch`'s `again`) and
@@ -1931,10 +2091,10 @@ a dry run writes none.
 
 **What `launch task` sends**:
 
-- **the next group** — one prepared as described and never launched,
-  needing no prep (nothing changed since its prep — named, `--group N`, it
-  goes as asked, the user 2026-11-12), whose every member's upstream has
-  finished. When several can go it asks which
+- **the next group** — one prepared as described and never launched, each
+  member's run on disk, whose every member's upstream has finished — a
+  member changed since its prep goes as it was prepared, the change said, as
+  it does named. When several can go it asks which
   (`--group N` answers): one job per invocation. A group goes whole the first
   time; a member is launched alone only again.
 - **When no prepared group can go, it offers the stages launched before**, to
@@ -1952,7 +2112,7 @@ flowchart TD
     L0 -- yes --> M{"its mode, and every flag<br/>the mode and the launch take?<br/>commands.LAUNCH_FLAGS"}
     M -- no --> R4["R-L4 · R-L46 — --in-sequence / --in-job, the walk's alone"]
     M -- yes --> B{"named?"}
-    B -- nothing --> O{"ready.task_state: groups prepared as described,<br/>never launched, needing no prep, upstream finished"}
+    B -- nothing --> O{"ready.task_state: groups prepared as described,<br/>never launched, upstream finished"}
     O -- one --> MR
     O -- several --> Q["asked which — one job a launch"] --> MR
     O -- none --> RL{"stages launched before?"}
@@ -1969,8 +2129,8 @@ flowchart TD
     SQ -- no --> R45["R-L45"]
     SQ -- yes --> SQP["the first group planned as its own launch plans it now;<br/>the walk — each group's own launch, in order —<br/>and the sequence's launch record"]
     SQP --> SH
-    MR -- yes --> GC{"the work, submit._the_group: a group the job request holds,<br/>every member prepared, as launched or as prepared;<br/>a stage never launched, alone in its group;<br/>--from, --cold, --gather for one stage;<br/>held by no sequence still going — but its own;<br/>inside one, the group the sequence was sent with"}
-    GC -- no --> R7["R-L6 – R-L10 · R-L26 · R-L45 · R-L46"]
+    MR -- yes --> GC{"the work, submit._the_group: a job prep formed, by its number,<br/>every member prepared, as launched or as prepared;<br/>a stage never launched, alone in its group;<br/>--from, --cold, --gather for one stage;<br/>held by no sequence still going — but its own;<br/>inside one, the group the sequence was sent with"}
+    GC -- no --> R7["R-L5 · R-L6 · R-L7 · R-L9 · R-L10 · R-L45 · R-L46"]
     GC -- yes --> MB["each member planned, nothing written<br/>submit._plan_member (a trial: submit._plan_trial)"]
     MB -- "a refusal" --> R14["R-L14 · R-L21 · R-L28"]
     MB --> F{"its first launch?"}
@@ -2597,7 +2757,7 @@ flowchart TB
 |---|---|---|---|
 | surface | collect what was said — the flags, a question's answer — and print the answer; decides nothing | `_cli.prep_cmd`, `POST /api/task-setup/prep` | `_cli.submit_cmd` (`_launch_unit` puts the question) |
 | entry | the verb's one function, whichever surface called; owns the save and the record | `prep.prep_task`, `prep.prep_bench` | `submit.plan_launch` → `submit.send_launch` |
-| the work | which members: by the job request's groups, matched by their members | `prep._prep_groups` (`group.formed_again`; R-P5, R-P6) | `submit._the_group`: the group named or offered, or one stage again |
+| the work | which members: prep, the job request's groups, matched by their members; launch, the jobs prep formed, by the plan's numbers | `prep._prep_groups` (`group.formed_again`; R-P5, R-P6) | `submit._the_group`: the job named or offered, or one stage again |
 | member planner | one member — what it is, what it takes, its checks, its run — planned with nothing written | `prep.plan_stage`: inputs, resolved, launch values stated and placed, the steps planned (`prep_calculation`) | `submit._plan_member`: `_first_launch` (from the ready door) or `_launch_again` (from `materialize.newest_launched`); a trial, `_plan_trial` |
 | run filler | fill the member's run | `prep_calculation` opens the stage's first run with the stage's own files (`materialize.prepare_attempt`, `open_sweep_run`) | the same openers, then prep's own files back (`_prep_files_back`) and what it takes, each one hand-over (`materialize.hand_over`): a continuation, a gather (`materialize.gather_into`), or the inputs its last run was given (`_carry_the_gather`); a run of points' take-overs and starts (`_points_walk`) |
 | submission builder | how the members are sent | — prep sends nothing; every job's header is planned with its members (`prep.walk_header_of`) | `_plan_stage` (a run of points to `_points_walk`), `_plan_group`, `_plan_shelves`, `_plan_bench_here`, `_plan_sequence` |

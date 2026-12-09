@@ -121,8 +121,8 @@ class InfraredMode:
     index_1based: int
     frequency_cm1: float
     has_imag: bool
-    #: the atoms' dipole change along the mode, a vector, in e/amu^½
-    #: (e·Å per amu^½·Å)
+    #: the atoms' dipole change along the mode, a vector, in e/amu½
+    #: (e·Å per amu½·Å)
     dmu_dq_e_per_amu12: Tuple[float, float, float]
     #: ``A(ê)`` -- the integrated absorption for a field along ê, km/mol
     intensity_km_mol: float
@@ -136,7 +136,7 @@ class InfraredMode:
     #: to judge by
     ir_active: Optional[bool]
     #: the charge the mode moves into or out of the free atoms, e per
-    #: amu^½·Å --
+    #: amu½·Å --
     #: ``None`` for a stored dipole change, the whole system's, which
     #: exchanges charge with nothing
     charge_moved_e_per_amu12_ang: Optional[float]
@@ -421,7 +421,7 @@ def infrared_view(result: SpectraResults, *,
     * projected on each mode's canonical pattern: ``∂μ/∂Q`` and ``∂q/∂Q``;
     * where the result holds atoms, the molecule meets the light in one
       orientation: ``A(ê) = 3 · IR_KM_MOL_PER_D2_A2_AMU · (ê·∂μ/∂Q in
-      D/Å/amu^½)²``; where it holds none, it tumbles, and the strength is
+      D/(Å·amu½))²``; where it holds none, it tumbles, and the strength is
       the orientation average ``IR_KM_MOL_PER_D2_A2_AMU · |∂μ/∂Q|²``, no
       direction (:func:`orientation_of`) -- the direction asked is read and
       not used;
@@ -510,7 +510,7 @@ def infrared_view(result: SpectraResults, *,
 
 
 def _strength(orientation: str, e: np.ndarray, dmu_debye: np.ndarray) -> float:
-    """A mode's strength from its dipole change in D/(Å amu^½): along the
+    """A mode's strength from its dipole change in D/(Å·amu½): along the
     light's direction for a held molecule, the orientation average for a
     free one (:func:`orientation_of`) -- by the one formula
     (`activity.ir_strength_km_mol`)."""
@@ -525,7 +525,7 @@ UNIT_WORDS = UNIT_ON_A_PAGE["km/mol"]
 
 def _modes_of(rows, share: float):
     """``(modes, band, cut)`` -- each mode's infrared from ``(mode, dmu in
-    e/amu^½, strength, charge moved)``, ranked against the strongest real
+    e/amu½, strength, charge moved)``, ranked against the strongest real
     mode and marked at ``share`` of it, whether the intensities hold a band
     with the rule's word for it, and the cut stated -- one cut on the
     infrared band floor (`activity.channel_cut`, `engines/vibration.md`

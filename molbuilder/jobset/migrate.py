@@ -3,22 +3,15 @@ a reader refuses naming this command.  Every record is read once
 (:class:`_Records`), every step decided before any file is written, and a
 refusal of any step writes nothing.  **Each old file rewritten is kept
 beside its new one, once, as** ``<name>.pre-<rule>`` -- the earliest rule it
-was written before (:func:`_kept_as`): a plan's code (``m6``, ``w57``), a
-day, or a release.  Each change is said, with its rule.
+was written before (:func:`_kept_as`): a plan's code (``w57``), a day,
+or a release.  Each change is said, with its rule.
 
 **The job request** (2.27.0, :func:`_split`): a description written before
 holds how it runs inside `task.json` (`molbuilder/task@1`) -- its
-`allocation`, run cards, groups, `bench` and `notify` -- and its run
-settings' values in its template.  They move into `job-request.json`, a file
-of its own (`execution/job-request.md` § 8): the template's run-setting
-values onto the calculation's run card, where it states none, but a value
-the template records *not chosen* that is the catalogue's default now; and
-`restart` and `density_fit`, which say what is computed, off the cards -- the
-calculation's into the template, a stage's into its overrides.  **And run
-settings leave the template** (2.28.0, `engines/template.md` § 2): every
-run-setting item a template holds, valueless or not, is taken out, by what the
-file holds and never by its version -- a value onto the calculation's run card
-of the job request beside it (:func:`_onto_the_card`).
+`allocation`, run cards, groups, `bench` and `notify`.  They move into
+`job-request.json`, a file of its own (`execution/job-request.md` § 8); a
+stage card's `restart` and `density_fit`, which say what is computed, into
+its overrides.
 
 **The records** (:func:`_migrate_records`).  `task.json`: its `calculation`
 (W57), a notify block's four values and *never* as ``null`` (W57); a stage's
@@ -56,41 +49,24 @@ run it cannot name so is left as it is, said with its reason, and not read
 -- the five reasons of `job-request.md` § 8, decided in
 :func:`_migrate_runs`.
 
-**A retired run setting.**  A run setting a
-release retired leaves `job-set.json`'s jobs and the job request's run cards
-as it leaves the template (`template.RETIRED_ITEMS`), by the template's own
-rule -- its engine's, at a value that runs as before; and a job set that
-carried one was prepared by a molbuilder whose run scripts took what this
-one's launch no longer hands them, so each group is named to prepare again
-before its next launch, a benchmark its prep anew (:func:`_prepare_again`).
+**A retired run setting.**  A run setting a release retired
+(`template.RETIRED_ITEMS`) leaves `job-set.json`'s jobs and the job request's
+run cards; and a job set that carried one was prepared by a molbuilder whose
+run scripts took what this one's launch no longer hands them, so each group
+is named to prepare again before its next launch, a benchmark its prep anew
+(:func:`_prepare_again`).
 
-**The template** (:func:`_decide_template`): the electronic state's items
-(M6, ``science/chemistry-correctness.md`` § 2a) -- PySCF's ``spin`` and the
-R/U inside its ``method``, SIESTA's ``spin_treatment`` spellings and
-``spin_total`` -- each old value a STATED value, never a blank the structure
-would now decide, a fractional ``Spin.Total`` and a stage override of the
-state refused by name; a 0 that meant *not set* before 2.1.0 on the two
-NEGF broadenings, written blank -- a rung's override taken out too
-(`engines/transport.md` § 2a.13); an item renamed kept under its new name
-(`template.RENAMED_ITEMS`), and an item a release retired taken out where
-its value runs as before without it (`template.RETIRED_ITEMS`,
-`Retired.runs`), any other value refused by name -- in the template, a
-stage's own values and `varies` alike; a SIESTA vibration's Raman selector
-before 2.45.0 stated as *Compute IR*, *Compute Raman* and *Raman for*
-(:func:`_map_raman`), an explicit list of modes and a stage's own value of
-it refused by name.  **What the rewrite carries is the
-old file's, whole**: every value, every blank and each item's source as the
-file records it (`engines/template.md` § 5); what it cannot carry is said --
-a value of an item no longer of this kind, the comments a person wrote
-inside the file.
+**The template is read, never rewritten** (:meth:`_Records.template_for`):
+one its door or its reader refuses -- one described before molbuilder
+2.101.0 among them -- is refused by name, nothing written
+(`job-request.md` § 8).
 """
 from __future__ import annotations
 
 from pathlib import Path
 from dataclasses import dataclass, field
 from functools import partial
-from typing import (TYPE_CHECKING, Any, Dict, List, NamedTuple, Optional,
-                    Tuple)
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 if TYPE_CHECKING:                      # annotations only
     from ..template_file import TemplateFile
@@ -102,8 +78,7 @@ if TYPE_CHECKING:                      # annotations only
 CURRENT = ("nothing to migrate: it holds nothing an older molbuilder wrote "
            "-- its records are whole, its record of its machine is this "
            "molbuilder's, its runs' files are named as this molbuilder names "
-           "them, and its template carries no item an older molbuilder "
-           "meant otherwise, renamed or a release retired")
+           "them, and its template is one this molbuilder reads")
 
 
 class MigrateError(ValueError):
@@ -118,26 +93,8 @@ class MigrationStopped(MigrateError):
     writes nothing more."""
 
 
-#: PySCF's old ``method`` was the SCF class: (method, spin treatment).
-_PYSCF_CLASS = {
-    "RKS": ("DFT", "restricted"), "UKS": ("DFT", "unrestricted"),
-    "RHF": ("HF", "restricted"), "UHF": ("HF", "unrestricted"),
-}
-
-#: SIESTA's old ``spin_treatment`` spellings -> the engine-neutral words.
-#: FROZEN, the pre-M6 template vocabulary: it happens to be SIESTA's own
-#: keyword spelling (`siesta/layout.SPIN_SPELLING`'s values), but it is
-#: what old FILES say, and it must not follow that table if SIESTA's
-#: spelling ever changes.
-_SIESTA_TREATMENT = {
-    "non-polarized": "restricted", "polarized": "unrestricted",
-    "non-colinear": "non-collinear", "spin-orbit": "spin-orbit",
-}
-
 def _renamed_conflict(old: str, old_value: Any, new: str, new_value: Any,
-                      where: str = "the template",
-                      renamed: str = "`template.RENAMED_ITEMS`"
-                      ) -> MigrateError:
+                      where: str, renamed: str) -> MigrateError:
     """One item under its old name and its new, at two values -- ``where``
     the file, ``renamed`` when or by what rule it was renamed."""
     return MigrateError(
@@ -145,143 +102,6 @@ def _renamed_conflict(old: str, old_value: Any, new: str, new_value: Any,
         f"item, renamed ({renamed}), at two values.  Decide which the "
         f"calculation carries, delete the other, and run the migration "
         f"again; nothing was written.")
-
-
-def _conflict(old: str, old_value: Any, new: str, new_value: Any) -> MigrateError:
-    return MigrateError(
-        f"the template says {old} = {old_value!r} (written before the "
-        f"electronic state's items) and {new} = {new_value!r}, and they do "
-        f"not describe the same run.  Decide which the calculation carries, "
-        f"delete the other from the template, and run the migration again.")
-
-
-def _map_state(engine: str, vals: Dict[str, Any]
-               ) -> Tuple[Dict[str, Any], List[str]]:
-    """The old values -> the four items, and a line per change.  A current
-    value the file already states is kept; an old one that disagrees with it
-    is refused by name, never silently overwritten."""
-    out: Dict[str, Any] = {}
-    said: List[str] = []
-    if engine == "pyscf":
-        treatment = vals.get("spin_treatment")
-        # An old file with no method item ran PySCF's default, RKS -- unless
-        # it already states a treatment, which is then the file's word and
-        # is kept (a conflict names only a value the file contains).
-        old = vals.get("method", "RKS" if treatment is None else None)
-        if old in _PYSCF_CLASS:
-            method, implied = _PYSCF_CLASS[old]
-            if treatment is not None and treatment != implied:
-                raise _conflict("method", old, "spin_treatment", treatment)
-            out["method"], out["spin_treatment"] = method, implied
-            said.append(f"method = {old!r} -> method = {method!r}, "
-                        f"spin_treatment = {implied!r}")
-        if "spin" in vals:
-            count = int(vals["spin"])
-            new = vals.get("unpaired_electrons")
-            if new is not None and new != count:
-                raise _conflict("spin", vals["spin"], "unpaired_electrons", new)
-            out["unpaired_electrons"] = count
-            said.append(f"spin = {vals['spin']!r} -> unpaired_electrons = "
-                        f"{count}")
-        elif "unpaired_electrons" not in vals:
-            # No spin item: the run took PySCF's default, 2S = 0.
-            out["unpaired_electrons"] = 0
-            said.append("spin unset -> unpaired_electrons = 0 (PySCF's "
-                        "default, what ran)")
-    else:
-        old = vals.get("spin_treatment", "non-polarized")
-        if old in _SIESTA_TREATMENT:
-            treatment = _SIESTA_TREATMENT[old]
-            out["spin_treatment"] = treatment
-            said.append(f"spin_treatment = {old!r} -> {treatment!r}")
-        else:
-            treatment = old
-        total = vals.get("spin_total")
-        new = vals.get("unpaired_electrons")
-        if total is None:
-            if new is None and treatment == "unrestricted":
-                # A polarized run with no total spin let the moment float.
-                out["unpaired_electrons"] = "free"
-                said.append("spin_total unset under polarized -> "
-                            "unpaired_electrons = 'free' (the moment floated)")
-        elif treatment == "restricted":
-            # SIESTA read the number and ignored it: nothing to carry.
-            said.append(f"spin_total = {total!r} under non-polarized was "
-                        f"ignored by SIESTA -> dropped")
-        elif float(total) != int(float(total)):
-            raise MigrateError(
-                f"spin_total = {total!r} is a fixed moment, not a whole "
-                f"number of unpaired electrons, and unpaired_electrons is a "
-                f"count.  State the "
-                f"count this calculation should hold, or 'free', by editing "
-                f"the template, then run the migration again.")
-        else:
-            count = int(float(total))
-            if new is not None and new != count:
-                raise _conflict("spin_total", total, "unpaired_electrons", new)
-            out["unpaired_electrons"] = count
-            said.append(f"spin_total = {total!r} -> "
-                        f"unpaired_electrons = {count}")
-    return out, said
-
-
-def _map_raman(vals: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
-    """A SIESTA vibration described before 2.45.0, its Raman and infrared
-    as the settings both engines share say them (`engines/vibration.md`
-    § 5.11, part 9): its ``es_mode_selection`` decided the Raman -- ``skip``,
-    or ``explicit`` with an empty list, none; ``all`` every mode within the
-    window -- and its charges were always written.  An ``explicit`` list of
-    modes is refused by name: mode numbers have no range to become."""
-    from ..spectra.selection import frequency_range_words
-    from ..selection import parse_index_list
-    sel = vals.get("es_mode_selection", "skip")
-    listed = str(vals.get("es_explicit_indices") or "")
-    out: Dict[str, Any] = {"compute_ir": True}
-    said = ["compute_ir = True (the charges were always written)"]
-    if sel == "explicit" and parse_index_list(listed, first=1):
-        raise MigrateError(
-            f"es_mode_selection = 'explicit' ({listed!r}) picked this SIESTA "
-            f"vibration's Raman modes by number, and Raman for takes every "
-            f"mode or a frequency range -- mode numbers have no range to "
-            f"become, so nothing was written.  Edit the template: "
-            f"es_mode_selection = 'all', with freq_min_cm1 / freq_max_cm1 "
-            f"for a range, or 'skip' for no Raman; then run the migration "
-            f"again.")
-    if sel != "all":
-        out["compute_raman"] = False
-        said.append(f"es_mode_selection = {sel!r}"
-                    + (" with no mode listed" if sel == "explicit" else "")
-                    + " -> compute_raman = False (no optical call ran)")
-        return out, said
-    lo, hi = vals.get("freq_min_cm1"), vals.get("freq_max_cm1")
-    out.update(compute_raman=True,
-               raman_modes=("range" if lo is not None or hi is not None
-                            else "all"),
-               raman_freq_min_cm1=lo, raman_freq_max_cm1=hi)
-    where = frequency_range_words(lo, hi)
-    said.append("es_mode_selection = 'all' -> compute_raman = True, Raman "
-                "for " + (f"the modes {where}" if where else "every mode"))
-    return out, said
-
-
-def _probe_from_push(vals: Dict[str, Any], config_cls
-                     ) -> Tuple[Dict[str, Any], List[str]]:
-    """A PySCF vibration described before 2.89.0, its probe stated in
-    today's items (`engines/vibration.md` § 6.11, part 9, item 1): the probe's
-    temperature the thermochemistry's -- the description's ``temperature_K``,
-    or that item's default where the file left it blank -- and its nodes
-    the rule's default, three; each said.  Its fixed push is taken out at
-    any value (`template.RETIRED_ITEMS`)."""
-    from ..vibration import DEFAULT_NODES
-    stated = vals.get("temperature_K")
-    temperature = (float(stated) if stated is not None
-                   else float(config_cls().temperature_K))
-    return ({"probe_temperature_K": temperature,
-             "probe_nodes": DEFAULT_NODES},
-            [f"probe_temperature_K = {temperature:g} (the thermochemistry's "
-             f"temperature, temperature_K"
-             + ("" if stated is not None else ", its default") + ")",
-             f"probe_nodes = {DEFAULT_NODES} (the rule's default)"])
 
 
 #: WHAT A KEY AN OLDER FILE LEFT OUT MEANT, with the rule it was written
@@ -302,10 +122,12 @@ _JOB_ABSENT = {"point": ({}, "w57"), "finish": (None, "w57"),
                # again of it empties nothing (`engines/transport.md`
                # § 2a.11); a prep again gives the stage the folder.
                "scratch_dir": (None, "2.22.0")}
-#: THE RELEASE WHOSE READER REFUSES A JOB'S KEY NOTHING READS
-#: (`jobset.model.JOB_RETIRED_KEYS`): a job set holding one was written
-#: before it, by the release that wrote the key or by a migration that left
-#: the key in place.
+#: A job's keys an older molbuilder wrote that nothing reads, each with the
+#: release that retired it.
+_JOB_RETIRED_KEYS = {"asked": "2.41.0", "written_at": "2.42.0"}
+#: THE RELEASE WHOSE READER REFUSED A JOB'S KEY NOTHING READS: a job set
+#: holding one was written before it, by the release that wrote the key or by
+#: a migration that left the key in place.
 _READ_PAST_UNTIL = "2.65.7"
 #: A job's key an older file wrote under another name -- renamed, its value
 #: kept: the members of the job it was prepared in (2.7.0).
@@ -315,28 +137,23 @@ _JOB_RENAMED = {"group": ("members", "2.7.0")}
 #: (`execution/job-request.md` § 8): the rule a description holding it and
 #: a plan whose resources name the program were written before.
 _SPLIT = "2.27.0"
-#: THE RELEASE RUN SETTINGS LEFT THE TEMPLATE (`engines/template.md` § 2):
-#: the rule a template holding one, valueless or not, was written before.
-_RUN_OUT = "2.28.0"
 #: The keys of the job request a description held before it.
 _JOB_KEYS = ("allocation", "execution", "bench", "notify")
-#: What a run card held before that says what is computed: moved off the
-#: cards, the calculation's into the template, a stage's into its overrides
-#: (`execution/job-request.md` § 2).
+#: What a run card held before that says what is computed: moved off a
+#: stage's card into its overrides (`execution/job-request.md` § 2).
 _COMPUTED_ON_CARDS = ("restart", "density_fit")
 
 #: The rules named by their plan's code, at the day each took effect; a
 #: rule named by its day says it itself, and every numbered release came
 #: after them all (2.0.0, 2026-10-11).
-_RULE_DAYS = {"m6": "2026-09-28", "w57": "2026-10-06"}
+_RULE_DAYS = {"w57": "2026-10-06"}
 
 
 def _kept_as(path: Path, rules) -> Path:
     """Where an old file is kept beside its rewrite, once -- the catalogue's
     name for it (`runfiles.KEPT_FILE`, ``<name>.pre-<rule>``): the EARLIEST
     of the ``rules`` it was written before, each a plan's code
-    (:data:`_RULE_DAYS`), a day or a release (the template's retired and
-    renamed items carry either); two rules of one day are told apart by
+    (:data:`_RULE_DAYS`), a day or a release; two rules of one day are told apart by
     name, so one file is kept under one name on every run."""
     import re
     from ..template import version_key
@@ -354,12 +171,10 @@ def _kept_as(path: Path, rules) -> Path:
 class _Writes(dict):
     """EVERY FILE THIS MIGRATION REWRITES, once: ``{path: (its write, the
     rules it was written before)}`` -- its write its owner's writer, taking
-    the plan it writes into (`jobset.planned.Plan`; the template, which has
-    no writer of its own, its text into the plan: A16 leaves raw writes to
-    migrate).  Two steps rewriting one file -- the records step and the
-    template a description -- give one write: the later step's is built on
-    the body the earlier decided, and the rules gather, so the old file is
-    kept once, under the earliest (:func:`_kept_as`)."""
+    the plan it writes into (`jobset.planned.Plan`).  Two steps rewriting
+    one file give one write: the later step's is built on the body the
+    earlier decided, and the rules gather, so the old file is kept once,
+    under the earliest (:func:`_kept_as`)."""
 
     def add(self, path: Path, write, rules) -> None:
         _old, had = self.get(path, (None, frozenset()))
@@ -372,40 +187,40 @@ def _refused_rewrite(path: Path, exc: Exception) -> "MigrateError":
                         f"nothing was written: {exc}")
 
 
-#: Not yet asked (:attr:`_Records._template_decision`).
-_UNDECIDED = object()
-
-
-def _read_raw(path: Path, translates=()) -> dict:
+def _read_raw(path: Path, translates=(), way: Optional[str] = None) -> dict:
     """A record's JSON as it lies, for a rewrite -- one that does not read
     as one JSON object is no older molbuilder's, and is the migration's
     refusal, never a traceback.  No schema is asked of the read: an older
     major is what a migration reads -- the ones it ``translates``, each
-    record's, asked after it (:func:`_translated`)."""
+    record's, asked after it (:func:`_translated`, with its family's
+    ``way``)."""
     from ..persist import read_object
     try:
         got = read_object(path)
     except (OSError, ValueError) as exc:
         raise _unreadable(path, exc) from None
     if translates:
-        _translated(path, got.get("schema"), translates)
+        _translated(path, got.get("schema"), translates, way)
     return got
 
 
-def _translated(path: Path, got, translates) -> None:
+def _translated(path: Path, got, translates,
+                way: Optional[str] = None) -> None:
     """A record of a version this migration translates (``translates``, its
     owner's schemas) -- any other refused by name before anything is
     decided, nothing written: `jobset migrate` does not translate it, and
     its way on is its family's (`execution/job-contracts.md` § 6.1) -- an
     older one belongs to a calculation described before the setup this
-    molbuilder reads, and is described again; a later one is opened with
-    the molbuilder that wrote it.  Never *current*, and never a rewrite its
-    reader *would still refuse*: no rewrite of it is this migration's."""
+    molbuilder reads, or before its family's own cut (``way``: a plan's,
+    `calcdirs.PLAN_SINCE`), and is described again; a later one is opened
+    with the molbuilder that wrote it.  Never *current*, and never a
+    rewrite its reader *would still refuse*: no rewrite of it is this
+    migration's."""
     from ..calcdirs import DESCRIBE_AGAIN
     from ..persist import check_schema
     try:
         check_schema(str(got or ""), translates, label=path.name,
-                     way=DESCRIBE_AGAIN)
+                     way=way or DESCRIBE_AGAIN)
     except ValueError as exc:
         raise _not_translated(path, exc) from None
 
@@ -430,8 +245,8 @@ class _Records:
     """EVERY RECORD OF THE CALCULATION, READ ONCE, RAW -- migrate's own
     exception to A16 (`architecture.md`): the readers refuse a file an
     older molbuilder wrote, so migrate reads the bytes through the owners'
-    paths (`task.path_of`, `JobSet.path_of`) and the template's door, and
-    decides every rewrite on these bodies; every step reads them here.  The
+    paths (`task.path_of`, `JobSet.path_of`), and decides every rewrite on
+    these bodies; every step reads them here.  The
     machine's record is read once by its own step, which rewrites it
     (:func:`_migrate_machine_record`); no step reads or rewrites a run's
     records -- a run's files an older grammar named are renamed by their own
@@ -448,13 +263,6 @@ class _Records:
     #: held for every later one; ``None`` when there is none.
     template: Optional["TemplateFile"] = None
     _template_read: bool = False
-    #: The template's migration, decided once (:func:`_migrate_template`):
-    #: ``_UNDECIDED`` until asked, then the decision or ``None``.
-    _template_decision: Any = _UNDECIDED
-    #: What the calculation's run card held that says what is computed
-    #: (:data:`_COMPUTED_ON_CARDS`), taken off it for the template -- set by
-    #: the records step before the template's decision is asked.
-    from_card: Dict[str, Any] = None
 
     #: The job request as the records step decided it -- ``None`` until
     #: then (:func:`_migrate_records`); the job-set step names each group's
@@ -486,17 +294,22 @@ class _Records:
         for folder in [base, *sweep_set_dirs(base)]:
             path = JobSet.path_of(folder)
             if path.is_file():
-                jobsets[folder] = _read_raw(path, (JOBSET_SCHEMA,))
+                jobsets[folder] = _read_raw(
+                    path, (JOBSET_SCHEMA,),
+                    way=calcdirs.described_before(calcdirs.PLAN_SINCE))
         _own_warm_files_translated(base)
-        return cls(base=base, task=obj, jobsets=jobsets, from_card={})
+        _own_template_translated(base)
+        return cls(base=base, task=obj, jobsets=jobsets)
 
     def template_for(self, label: str) -> Optional["TemplateFile"]:
-        """The calculation's template, read once (`template_file.of`); a folder
-        with two, or one under another name, is refused by name."""
+        """The calculation's template, read once through its door
+        (`template_file.of`) -- never rewritten: one the door refuses is
+        refused by name, nothing written.  Its version and whether it reads
+        were asked first (:func:`_own_template_translated`)."""
         if not self._template_read:
             from ..template_file import of as template_of
             try:
-                self.template = template_of(self.base, label, raw=True)
+                self.template = template_of(self.base, label)
             except ValueError as exc:
                 raise MigrateError(str(exc)) from exc
             self._template_read = True
@@ -504,12 +317,11 @@ class _Records:
 
 
 def _template_read(template: "TemplateFile"):
-    """The template's items, read against its own declarations -- or refused by
-    name, nothing written (`job-request.md` § 8): every step that reads it asks
-    here, so a template that does not read never ends in a Python traceback.
-    One of a version this migration does not translate -- every version but
-    the one its reader reads -- says so, with its family's way on
-    (:func:`_translated`)."""
+    """The template, read by its reader -- or refused by name, nothing
+    written (`job-request.md` § 8), so a template that does not read never
+    ends in a Python traceback.  One of a version this migration does not
+    translate -- every version but the one its reader reads -- says so,
+    with its family's way on (:func:`_translated`)."""
     from .. import template as _T
     from ..persist import SchemaMismatch
     try:
@@ -519,6 +331,21 @@ def _template_read(template: "TemplateFile"):
     except ValueError as exc:
         raise MigrateError(f"{template.path.name} does not read, so nothing "
                            f"was written: {exc}") from exc
+
+
+def _own_template_translated(base: Path) -> None:
+    """The calculation's template, of a version this migration does not
+    translate -- every version but the one its reader reads -- or one that
+    does not read, refused by name before any step decides
+    (`job-request.md` § 8: *first*), so no step's refusal asks for an edit
+    the template's would make wasted.  The label that names the template is
+    the description's, which the steps rewrite, so the folder's template is
+    found here by its role (`runfiles.find_by_role`); its door asks the rest
+    (:meth:`_Records.template_for`)."""
+    from ..runfiles import ROLE_TEMPLATE, find_by_role
+    from ..template_file import TemplateFile
+    for path in find_by_role(base, ROLE_TEMPLATE):
+        _template_read(TemplateFile(path, path.read_text(encoding="utf-8")))
 
 
 def _own_warm_files_translated(base: Path) -> None:
@@ -568,15 +395,9 @@ def _migrate_groups(rec: "_Records", obj: dict) -> List[str]:
     # job request's, every stage a group of its own...
     task = Task.from_dict(_description_view(obj))
     cards = _cards_view(obj, task)
-    # ...AS THIS MIGRATION LEAVES IT (:func:`_migrate_template`, every
-    # decision before any write): the template it writes, and the stages'
-    # own values with an older zero or a retired item taken out -- the links
-    # are read on the ladder that resolves, and an older item is refused.
-    decision = _migrate_template(rec, task)
+    # ...AND THE TEMPLATE, as it lies: migrate never rewrites it.
     template = rec.template_for(task.label)
-    text = (decision.text if decision is not None
-            else template.text if template is not None else None)
-    task = _edited(task, decision)
+    text = template.text if template is not None else None
     # THE JOB SET AS AN OLDER PREP WROTE IT -- a description with no group
     # is one 2.7.0 never prepared, and before it a job's members were
     # written under `group` (`_JOB_RENAMED`).
@@ -624,8 +445,7 @@ def _description_view(obj: dict) -> dict:
     (`execution/job-request.md` § 1), at the schema the reader reads -- and
     what a stage's run card said of what is computed (`restart`,
     `density_fit`) among its overrides, as the split leaves it, so every
-    step reads the ladder the migration writes: the groups' links and the
-    template's decision alike (§ 8)."""
+    step reads the ladder the migration writes (§ 8)."""
     from ..task import SCHEMA
     out = {k: v for k, v in obj.items() if k not in _JOB_KEYS}
     out["schema"] = SCHEMA
@@ -665,46 +485,26 @@ def _cards_view(obj: dict, task):
         engine=str(task.engine), calculation=str(task.calculation))
 
 
-def _retired_stuck(said_of: str, name: str) -> "MigrateError":
-    """The refusal of an item a release retired, held at a value that no
-    longer runs: taking it out would change the calculation, and what it
-    was is kept, never rounded (`template.Retired.runs`)."""
+def _retired_off(values: dict) -> List[str]:
+    """EACH RUN SETTING A RELEASE RETIRED (`template.RETIRED_ITEMS`), out of
+    ``values`` (changed in place) -- a run card, or a job's resources.  The
+    names taken out, in order."""
     from .. import template as _T
-    return MigrateError(
-        f"{said_of}, and {name} was retired at a value that no longer "
-        f"runs ({_T.RETIRED_ITEMS[name].why}).  Taking it out would "
-        f"change the calculation, so nothing was written: delete it to "
-        f"accept what runs now, then run the migration again.")
-
-
-def _retired_off(values: dict, engine: str, said_of: str) -> List[str]:
-    """EACH RUN SETTING A RELEASE RETIRED, out of ``values`` (changed in
-    place) -- a run card, or a job's resources -- as the template's retired
-    items leave the template: one ``engine``'s schema retired, its value
-    running as before without it; any other value refused by name
-    (:func:`_retired_stuck`).  The names taken out, in order."""
-    from .. import template as _T
-    gone = [k for k in values if _T.retired(k, engine) is not None]
-    for k in gone:
-        if not _T.RETIRED_ITEMS[k].runs_without(values[k]):
-            raise _retired_stuck(f"{said_of} says {k} = {values[k]!r}", k)
+    gone = [k for k in values if _T.retired(k) is not None]
     for k in gone:
         values.pop(k)
     return gone
 
 
-def _cards_off(body: dict, engine: str) -> List[Tuple[Optional[str], str]]:
+def _cards_off(body: dict) -> List[Tuple[Optional[str], str]]:
     """Each retired run setting off a job request's run cards -- the
     calculation's and each stage's, ``body`` changed in place
     (:func:`_retired_off`): ``(stage or None, name)`` each."""
-    off = [(None, k) for k in _retired_off(body.get("execution") or {},
-                                           engine,
-                                           "the calculation's run card")]
+    off = [(None, k) for k in _retired_off(body.get("execution") or {})]
     for n, row in (body.get("stages") or {}).items():
         own = row.get("execution") if isinstance(row, dict) else None
         if isinstance(own, dict):
-            off += [(n, k) for k in _retired_off(own, engine,
-                                                 f"stage {n!r}'s run card")]
+            off += [(n, k) for k in _retired_off(own)]
     return off
 
 
@@ -723,11 +523,8 @@ def _split(rec: "_Records", obj: dict, task) -> Tuple[dict, dict, List[str]]:
     ``obj``, a description written before.  Each stage's group and run card
     and the calculation's `allocation`, card, `bench` and `notify` move into
     the job request; a stage card's `restart` and `density_fit` into its
-    overrides, `varies` gaining them (the calculation's went to the
-    template, :func:`_decide_template`); the template's run-setting values
-    onto the calculation's card, where it states none -- but one the
-    template records *not chosen* that is the catalogue's default now.  A
-    `bench` row naming what is computed is refused by name."""
+    overrides, `varies` gaining them.  A `bench` row naming what is
+    computed is refused by name."""
     from ..job_request import SCHEMA
     from ..runfiles import JOB_REQUEST_FILE, TASK_FILE
     said: List[str] = []
@@ -743,8 +540,7 @@ def _split(rec: "_Records", obj: dict, task) -> Tuple[dict, dict, List[str]]:
             f"{'it' if len(measured) == 1 else 'them'} from the bench, then "
             f"run the migration again; nothing was written.")
     # WHAT A STAGE'S CARD SAID OF WHAT IS COMPUTED is already among its overrides
-    # in ``desc`` (`_description_view`); the calculation's came off its card
-    # before the split (`_migrate_description`).
+    # in ``desc`` (`_description_view`).
     card = dict(obj.get("execution") or {})
     stages: Dict[str, dict] = {}
     for st, raw in zip(desc["stages"], obj.get("stages") or []):
@@ -755,10 +551,6 @@ def _split(rec: "_Records", obj: dict, task) -> Tuple[dict, dict, List[str]]:
                  for k, v in moved.items()]
         stages[st["name"]] = {"group": raw.get("group"),
                               **({"execution": own} if own else {})}
-    said += [f"{k} = {v!r}: off the calculation's run card, into the "
-             f"template -- it says what is computed"
-             for k, v in sorted(rec.from_card.items())]
-    said += _onto_the_card(rec, task, card)
     request = {"schema": SCHEMA,
                **({"allocation": obj["allocation"]}
                   if obj.get("allocation") else {}),
@@ -770,40 +562,6 @@ def _split(rec: "_Records", obj: dict, task) -> Tuple[dict, dict, List[str]]:
                    f"and reports -- moved into {JOB_REQUEST_FILE}, a record of "
                    f"its own")
     return desc, request, said
-
-
-def _onto_the_card(rec: "_Records", task, card: dict) -> List[str]:
-    """THE TEMPLATE'S RUN-SETTING VALUES, onto the calculation's run card
-    ``card`` (changed in place), where it states none -- but a value the
-    template records *not chosen* that is the catalogue's default now
-    (`template.default_of`) -- a line each (`execution/job-request.md`
-    § 8).  A run setting by the catalogue's word now
-    (`template.run_settings`), never by the older template's own category:
-    `restart` and `density_fit` were run settings there, and stay in the
-    template, what is computed.  What the file holds decides, never its
-    version."""
-    from .. import template as _T
-    from ..runfiles import JOB_REQUEST_FILE
-    template = rec.template_for(task.label)
-    if template is None:
-        return []
-    engine, kind = str(task.engine), str(task.calculation)
-    run_settings = _T.run_settings(engine)
-    said: List[str] = []
-    for it in _template_read(template).items:
-        if it.name not in run_settings or it.value is None or it.name in card:
-            continue
-        if (it.source == "default"
-                and it.value == _T.default_of(
-                    _T.one(_T.catalogue(), it.name, engine=engine), kind)):
-            said.append(f"{it.name} = {_T.shown(it.value)}: the catalogue's "
-                        f"default, not chosen -- taken out of the template; "
-                        f"a run takes it there still")
-            continue
-        card[it.name] = it.value
-        said.append(f"{it.name} = {_T.shown(it.value)}: out of the template, "
-                    f"onto the calculation's run card in {JOB_REQUEST_FILE}")
-    return said
 
 
 def _migrate_records(rec: "_Records"):
@@ -836,15 +594,7 @@ def _migrate_description(rec: "_Records", said: List[str], writes: "_Writes"):
     task_path = path_of(base)
     obj = rec.task
     lines: List[Tuple[str, str]] = []          # (what changed, its rule)
-    # WRITTEN BEFORE THE SPLIT (`task@1`): the calculation's card's
-    # `restart` and `density_fit` are taken off it FIRST, for the
-    # template's decision every later step asks.
     before_split = str(obj.get("schema") or "") == SCHEMA_BEFORE_SPLIT
-    if before_split:
-        card = obj.get("execution")
-        if isinstance(card, dict):
-            rec.from_card = {k: card.pop(k) for k in _COMPUTED_ON_CARDS
-                             if k in card}
     for key, (meant, rule) in _TASK_ABSENT.items():
         if key not in obj:
             obj[key] = meant
@@ -1028,7 +778,7 @@ def _migrate_request(rec: "_Records", task, request_body, said: List[str],
                 f"written before it -- which of the two says how the "
                 f"calculation runs is yours to decide: remove one, then run "
                 f"the migration again; nothing was written.")
-        off_cards = _cards_off(request_body, str(task.engine))
+        off_cards = _cards_off(request_body)
         try:
             rec.request = _jr.from_dict(request_body, task)
         except ValueError as exc:
@@ -1040,22 +790,14 @@ def _migrate_request(rec: "_Records", task, request_body, said: List[str],
         said += _cards_said(jr_path.name, off_cards)
     else:
         # THE JOB REQUEST BESIDE IT, read raw (A16, migrate's exception) --
-        # what every later step composes the calculation with -- and the
-        # template's run-setting values onto its card, by what the template
-        # holds (`execution/job-request.md` § 8).
+        # what every later step composes the calculation with.
         body = _read_raw(jr_path, (_jr.SCHEMA,))
-        card = dict(body.get("execution") or {})
-        moved = _onto_the_card(rec, task, card)
-        # EACH CHANGE UNDER ITS OWN RULE: the run settings' move is 2.28.0's,
-        # a retired stage's row its release's, a retired run setting its.
-        rules = ({_RUN_OUT} if card != (body.get("execution") or {})
-                 else set())
-        body["execution"] = card
-        # A RUN SETTING A RELEASE RETIRED, off every card -- the
-        # calculation's and each stage's -- as the template's retired items
-        # come out of the template (`template.RETIRED_ITEMS`).
-        off_cards = _cards_off(body, str(task.engine))
-        rules |= {_T.RETIRED_ITEMS[k].at for _n, k in off_cards}
+        # EACH CHANGE UNDER ITS OWN RULE: a retired stage's row its
+        # release's, a retired run setting its.  A run setting a release
+        # retired comes off every card -- the calculation's and each
+        # stage's (`template.RETIRED_ITEMS`).
+        off_cards = _cards_off(body)
+        rules = {_T.RETIRED_ITEMS[k].at for _n, k in off_cards}
         changed = bool(rules)
         # A STAGE FOLDED INTO ANOTHER (the kind table's `retired`) takes its
         # row with it; the stage it was folded into keeps its own.
@@ -1085,7 +827,6 @@ def _migrate_request(rec: "_Records", task, request_body, said: List[str],
             raise _refused_rewrite(jr_path, exc) from None
         if changed:
             writes.add(jr_path, partial(_jr.write, base, rec.request), rules)
-        said += [f"{ln} ({_RUN_OUT})" for ln in moved]
         said += [f"stage {n!r}'s row dropped with the stage ({since})"
                  for n, since in folded.items()]
         said += _cards_said(jr_path.name, off_cards)
@@ -1097,7 +838,7 @@ def _migrate_job_sets(rec: "_Records", said: List[str],
     benchmark's."""
     from .. import template as _T
     from ..persist import json_text
-    from .model import JOB_RETIRED_KEYS, JobSet
+    from .model import JobSet
     base = rec.base
     again: List[Tuple[bool, str]] = []
     for folder, d in rec.jobsets.items():
@@ -1112,11 +853,9 @@ def _migrate_job_sets(rec: "_Records", said: List[str],
             # placement's source that was the description, the allocation's.
             res = job.get("resources")
             # A RUN SETTING A RELEASE RETIRED, out of the job's allocation
-            # (`template.RETIRED_ITEMS`; `Resources.from_dict` refuses it).
+            # (`template.RETIRED_ITEMS`).
             if isinstance(res, dict):
-                retired_res |= set(_retired_off(
-                    res, str(d.get("engine")),
-                    f"job {job.get('name')!r}'s resources"))
+                retired_res |= set(_retired_off(res))
             if isinstance(res, dict) and "program" in res:
                 job["program"] = res.pop("program")
                 split += 1
@@ -1137,7 +876,7 @@ def _migrate_job_sets(rec: "_Records", said: List[str],
             # it): `asked` and `written_at`.  Written before the release
             # whose reader refuses them (:data:`_READ_PAST_UNTIL`) -- an
             # earlier migration left them in place.
-            for k in [k for k in JOB_RETIRED_KEYS if k in job]:
+            for k in [k for k in _JOB_RETIRED_KEYS if k in job]:
                 job.pop(k)
                 dropped.add(k)
             gaps = {k: v for k, (v, _rule) in _JOB_ABSENT.items()
@@ -1168,7 +907,7 @@ def _migrate_job_sets(rec: "_Records", said: List[str],
                         + [f"`{o}` renamed `{_JOB_RENAMED[o][0]}`"
                            for o in sorted(renamed)]
                         + [f"`{k}` removed, which nothing reads since "
-                           f"{JOB_RETIRED_KEYS[k]} ({_READ_PAST_UNTIL})"
+                           f"{_JOB_RETIRED_KEYS[k]} ({_READ_PAST_UNTIL})"
                            for k in sorted(dropped)]
                         + ([f"the program onto the job, a placement's source "
                             f"`description` said `allocation` ({_SPLIT})"]
@@ -1514,31 +1253,12 @@ def migrate_state(base) -> List[str]:
     # rewritten (`architecture.md` A16, migrate's rule).
     rec = _Records.read(base)
     said, writes, task = _migrate_records(rec)
+    # THE TEMPLATE, never rewritten: one its door refuses is refused here,
+    # nothing written -- its version was asked first (`_Records.read`).
+    rec.template_for(task.label)
     _migrate_machine_record(rec, said, writes)
     j_said = _what_it_does_not_translate(base, task)
-    try:
-        decision = _migrate_template(rec, task)
-    except MigrateError:
-        raise
-    except ValueError as exc:
-        # A READER'S REFUSAL met while deciding the template's rewrite is
-        # the migration's, in the reader's words.
-        raise MigrateError(f"the template's rewrite cannot be decided, so "
-                           f"nothing was written: {exc}") from None
     r_said, moves = _migrate_runs(base)
-    t_said: List[str] = []
-    if decision is not None:
-        t_said = list(decision.said)
-        writes.add(decision.path,
-                   lambda *, plan, d=decision: plan.text(d.path, d.text),
-                   decision.rules)
-        if decision.task_rules:
-            # THE DESCRIPTION AS EVERY STEP LEFT IT: the stages' old zeros,
-            # renamed and retired items taken out of the records step's.
-            from ..task import path_of, write_task
-            writes.add(path_of(base),
-                       partial(write_task, base, _edited(task, decision)),
-                       decision.task_rules)
     if not writes and not moves:
         # NOTHING TO MIGRATE is an answer, not a refusal -- a run left as it
         # is said all the same, and written down; so is a composed junction
@@ -1592,383 +1312,8 @@ def migrate_state(base) -> List[str]:
                  "says where it stopped")
     said += [f"{path.relative_to(base)} kept as {kept[path].name}"
              for path in writes if path in kept]
-    said += t_said + j_said + r_said
+    said += j_said + r_said
     ledger.record(base, "migrate", "a calculation an older molbuilder "
                   "wrote, rewritten -- each change with its reason",
                   changes=said)
     return said
-
-
-class _TemplateDecision(NamedTuple):
-    """The template's migration, decided (:func:`_decide_template`)."""
-    #: What changed, a line each.
-    said: Tuple[str, ...]
-    #: The template's file, and its new text.
-    path: Path
-    text: str
-    #: The rules the old template was written before (:func:`_kept_as`).
-    rules: frozenset
-    #: The description's `varies` and each stage's own values as this
-    #: step leaves them (:func:`_edited`), and the rules they were written
-    #: before -- empty when it changed neither.
-    varies: Tuple[str, ...]
-    overrides: Dict[str, Dict[str, Any]]
-    task_rules: frozenset
-
-
-def _edited(task, decision: Optional["_TemplateDecision"]):
-    """``task`` with the template step's edits to the description -- its
-    `varies` and its stages' own values as that step decided them, a key
-    a release renamed or retired and a zero that meant *not set* taken out
-    -- or as it is when the step changed neither.  The edits are the
-    stages' own, whatever their groups, so the groups step and the write
-    apply one decision."""
-    import dataclasses
-    if decision is None or not decision.task_rules:
-        return task
-    return dataclasses.replace(task, varies=decision.varies, stages=tuple(
-        dataclasses.replace(st, overrides=decision.overrides.get(
-            st.name, st.overrides)) for st in task.stages))
-
-
-def _migrate_template(rec: "_Records", task) -> Optional["_TemplateDecision"]:
-    """The template's migration, decided ONCE per run (:class:`_Records`)
-    -- ``None`` when the template, or the stages' values, carry nothing to
-    rewrite -- the groups step and the write ask the same decision, each
-    applying its edits to the description it holds (:func:`_edited`)."""
-    if rec._template_decision is _UNDECIDED:
-        try:
-            rec._template_decision = _decide_template(rec, task)
-        except _NothingInTheTemplate:
-            rec._template_decision = None
-    return rec._template_decision
-
-
-class _NothingInTheTemplate(MigrateError):
-    """The template carries no item written before the electronic state's
-    and no item a release retired, and the calculation no 0 written before
-    2.1.0 that meant *not set*."""
-
-
-def _decide_template(rec: "_Records", task):
-    """The template's charge and spin items, rewritten into the electronic
-    state's -- this module's first migration (2026-09-28) -- its zeros, and
-    its stages', that meant *not set* (2.1.0), an item renamed, kept under
-    its new name, and the items a release retired, taken out of the template
-    and of the description (`template.RETIRED_ITEMS`).  ``task`` is the
-    description the asking step holds; what this step does to it is its
-    stages' own values and `varies`, whatever their groups
-    (:func:`_edited`).  Nothing is written here: returns the decision
-    (:class:`_TemplateDecision`).  The items the electronic state replaced
-    are the template's table (`template.MIGRATED_ITEMS`): ``method``,
-    ``spin_treatment`` and ``net_charge`` are current items -- an OLD VALUE
-    in one is rewritten, a current value is the file's own statement and is
-    kept."""
-    import dataclasses
-
-    from .. import template as _T
-    from ..engine_table import config_class
-    from ..runfiles import TASK_FILE
-
-    engine = task.engine
-    kind = task.calculation
-    base = rec.base
-    template = rec.template_for(task.label)
-    if template is None:
-        raise _NothingInTheTemplate(f"{base} holds no template.")
-    tmpl, text = template.path, template.text
-    parsed = _template_read(template)     # read against its OWN declarations
-    try:
-        mine = (_T.select(parsed, engine=engine) if parsed.engines
-                else parsed.items)
-    except ValueError as exc:
-        raise MigrateError(f"{tmpl.name} does not read, so nothing was "
-                           f"written: {exc}") from exc
-    vals = {it.name: it.value for it in mine if it.is_set}
-    # A RENAMED ITEM KEEPS WHAT IT HELD, under its new name and said as such
-    # -- its value, or its blank (`template.RENAMED_ITEMS`, the table the
-    # reader refuses the old name by).  Filtering on today's schema alone
-    # would drop it and write the default in its place.
-    renamed_to = {old: new for old, (new, _why, _at)
-                  in _T.RENAMED_ITEMS.items()}
-    renamed: List[str] = []
-    renamed_blank: List[str] = []
-    renamed_at: List[str] = []
-    for it in mine:
-        new_name = renamed_to.get(it.name)
-        if new_name is None:
-            continue
-        renamed_at.append(_T.RENAMED_ITEMS[it.name][2])
-        if not it.is_set:
-            renamed_blank.append(new_name)
-            renamed.append(f"{it.name} (blank) -> {new_name} (renamed)")
-            continue
-        if new_name in vals and vals[new_name] != vals[it.name]:
-            raise _renamed_conflict(it.name, vals[it.name], new_name,
-                                    vals[new_name])
-        vals[new_name] = vals.pop(it.name)
-        renamed.append(f"{it.name} = {vals[new_name]!r} -> {new_name} "
-                       f"(renamed)")
-    # AND IN task.json: a stage's own value, and `varies`, under the new name
-    # -- a stage holding both names at two values is refused, as the
-    # template is.
-    stage_renamed = [(st.name, k, v) for st in (task.stages or ())
-                     for k, v in (st.overrides or {}).items()
-                     if k in renamed_to]
-    varies_renamed = [k for k in (task.varies or ()) if k in renamed_to]
-    for st in (task.stages or ()):
-        for k, v in (st.overrides or {}).items():
-            new_name = renamed_to.get(k)
-            if new_name is not None and new_name in st.overrides \
-                    and st.overrides[new_name] != v:
-                raise _renamed_conflict(k, v, new_name, st.overrides[new_name],
-                                        f"stage {st.name!r} in {TASK_FILE}")
-    if stage_renamed or varies_renamed:
-        task = dataclasses.replace(
-            task, varies=tuple(dict.fromkeys(
-                renamed_to.get(k, k) for k in (task.varies or ()))),
-            stages=tuple(dataclasses.replace(st, overrides={
-                renamed_to.get(k, k): v
-                for k, v in (st.overrides or {}).items()})
-                for st in task.stages))
-        renamed_at += [_T.RENAMED_ITEMS[k][2] for _s, k, _v in stage_renamed]
-        renamed_at += [_T.RENAMED_ITEMS[k][2] for k in varies_renamed]
-        renamed += ([f"stage {st!r} {k} = {v!r} -> {renamed_to[k]} in "
-                     f"{TASK_FILE} (renamed)" for st, k, v in stage_renamed]
-                    + [f"{k} -> {renamed_to[k]} in {TASK_FILE}'s varies "
-                       f"(renamed)" for k in varies_renamed])
-    # AN ITEM A RELEASE RETIRED is taken out -- of the template, and of a
-    # stage's own values and `varies` -- when its value runs as before
-    # without it, and refused by name otherwise: what the calculation was is
-    # kept, never rounded (`template.Retired.runs`).
-    # ...ON THIS ENGINE: an item one engine keeps is another's to retire
-    # (`template.Retired.engines`).
-    def _gone(name: str) -> bool:
-        return _T.retired(name, engine) is not None
-
-    retired = [it for it in mine if _gone(it.name)]
-    stage_retired = [(st.name, k, v) for st in (task.stages or ())
-                     for k, v in (st.overrides or {}).items() if _gone(k)]
-    varies_retired = [k for k in (task.varies or ()) if _gone(k)]
-    # A STAGE'S OVERRIDE A RETIRED ROW SAYS IS THE PERSON'S is not taken
-    # out, but refused naming the row's way out (`Retired.on_a_stage`) --
-    # SIESTA's Raman selector: it decided the stage's optical phase, and the
-    # template's mapping (:func:`_map_raman`) speaks for the template alone.
-    # A `varies` entry alone decides nothing, and is taken out as any
-    # retired item's.
-    refused = [(st, k) for st, k, _v in stage_retired
-               if _T.RETIRED_ITEMS[k].on_a_stage]
-    if refused:
-        raise MigrateError(
-            "; ".join(f"stage {st!r} overrides {k}: "
-                      f"{_T.RETIRED_ITEMS[k].on_a_stage}"
-                      for st, k in refused)
-            + ".  Nothing was written: do that, then run the migration "
-            "again.")
-    stuck = ([(f"the template says {it.name} = {it.value!r}", it.name)
-              for it in retired
-              if it.is_set
-              and not _T.RETIRED_ITEMS[it.name].runs_without(it.value)]
-             + [(f"stage {st!r} overrides {k} = {v!r}", k)
-                for st, k, v in stage_retired
-                if not _T.RETIRED_ITEMS[k].runs_without(v)])
-    if stuck:
-        raise _retired_stuck(*stuck[0])
-    if stage_retired or varies_retired:
-        task = dataclasses.replace(
-            task, varies=tuple(k for k in (task.varies or ())
-                               if not _gone(k)),
-            stages=tuple(dataclasses.replace(st, overrides={
-                k: v for k, v in (st.overrides or {}).items()
-                if not _gone(k)}) for st in task.stages))
-    retired_said = (
-        [(f"{it.name} = {it.value!r}" if it.is_set else f"{it.name} (blank)")
-         + f" removed ({_T.RETIRED_ITEMS[it.name].why})" for it in retired]
-        + [f"stage {st!r} {k} = {v!r} removed from {TASK_FILE} "
-           f"({_T.RETIRED_ITEMS[k].why})" for st, k, v in stage_retired]
-        + [f"{k} removed from {TASK_FILE}'s varies "
-           f"({_T.RETIRED_ITEMS[k].why})" for k in varies_retired])
-    retired_at = [_T.RETIRED_ITEMS[n].at for n in _T.RETIRED_ITEMS
-                  if any(it.name == n for it in retired)
-                  or n in varies_retired
-                  or any(k == n for _s, k, _v in stage_retired)]
-    old_names = set(_T.MIGRATED_ITEMS)
-    old_items = old_names & set(vals)
-    # AN OLD VALUE is one whose spelling the electronic state changed -- a
-    # value it keeps (`spin-orbit`) is today's, and the file's own word.
-    old_values = {k for k in ("method", "spin_treatment")
-                  if k in vals and (vals[k] in _PYSCF_CLASS if k == "method"
-                                    else _SIESTA_TREATMENT.get(vals[k],
-                                                               vals[k])
-                                    != vals[k])}
-    # A 0 WRITTEN BEFORE 2.1.0 on the two NEGF broadenings meant *not set*
-    # (`template.ZERO_WAS_NOT_SET`): written blank, what it meant.  On a
-    # stage it is the override taken out and the item written blank: each
-    # of the two is read by one rung alone (its `stages`), so *not set on
-    # that rung* is *not set*.
-    zeros = _T.zeros_written_before(parsed)
-    # A STAGE'S, where that stage reads the item: the override is taken out
-    # and the item written blank.
-    stage_zeros = [(name, k) for name, k
-                   in _T.stage_zeros_written_before(parsed, task.stages or ())
-                   if _T.reads(_T.one(_T.catalogue(), k, engine=engine),
-                               engine, kind, name)]
-    if stage_zeros:
-        task = dataclasses.replace(task, stages=tuple(
-            dataclasses.replace(st, overrides={
-                k: v for k, v in (st.overrides or {}).items()
-                if (st.name, k) not in stage_zeros})
-            for st in task.stages))
-    zero_said = ([f"{name} = 0 -> not set" for name in zeros]
-                 + [f"stage {st!r} {name} = 0 -> not set (the override "
-                    f"taken out of {TASK_FILE}; the template's {name} is "
-                    f"written blank, since only that stage reads it)"
-                    for st, name in stage_zeros])
-    zeros = list(dict.fromkeys(zeros + [name for _st, name in stage_zeros]))
-    # AN ITEM NO RELEASE HELD is refused by name, as the reader refuses it
-    # (`template.config_from_template`): a misspelling -- carried by no
-    # item, it would be dropped unsaid.
-    config_cls = config_class(engine)
-    known = _T.template_fields(config_cls)
-    # A RUN SETTING, valueless or not, is taken out: the template holds
-    # none (`engines/template.md` § 2) -- what it holds decides, never its
-    # version -- its value moved onto the calculation's run card by the
-    # records step (:func:`_onto_the_card`); and the calculation's card's
-    # `restart` and `density_fit`, which say what is computed, come in.
-    ours = _T.run_settings(engine)
-    run_items = sorted(it.name for it in mine if it.name in ours)
-    vals = {k: v for k, v in vals.items() if k not in run_items}
-    said = _T.why_not_items([k for k in vals if k not in old_names
-                             and not _gone(k)], known,
-                            among=_T.template_settings(config_cls))
-    if said:
-        raise MigrateError(
-            f"{tmpl.name}: {said}.  Prep refuses it too: correct it, then "
-            f"run the migration again -- nothing was written.")
-    from_card = dict(rec.from_card or {})
-    if not (old_items or old_values or zeros or renamed or retired
-            or stage_retired or varies_retired or run_items or from_card):
-        raise _NothingInTheTemplate(
-            f"{tmpl.name} carries no item written before the electronic "
-            f"state's, no 0 written before {_T.ZERO_MEANING_CHANGED_AT} "
-            f"that meant 'not set', no item renamed and no item a release "
-            f"retired.")
-    state_said = bool(old_items or old_values)
-
-    staged = [(st.name, k) for st in (task.stages or ())
-              for k in (st.overrides or {}) if state_said
-              and (k in old_names or k in _T.STATE_ITEMS)]
-    if staged:
-        name, item = staged[0]
-        raise MigrateError(
-            f"stage {name!r} overrides {item!r}, and the electronic state "
-            f"belongs to the calculation, never to a stage -- every stage's "
-            f"warm files are a density for one state"
-            f".  Decide which "
-            f"value the whole calculation carries, put it in the template, "
-            f"remove the override from {TASK_FILE}, and run the migration "
-            f"again.")
-
-    state, said = (_map_state(engine, vals) if state_said else ({}, []))
-    said = renamed + said + [
-        f"{line} (before {_T.ZERO_MEANING_CHANGED_AT} a 0 meant the "
-        f"program's own rule; since, it means no broadening)"
-        for line in zero_said] + retired_said
-    kept = {k: v for k, v in vals.items()
-            if k in known and k not in old_names and k not in zeros}
-    kept.update(state)
-    kept.update(from_card)
-    # A SIESTA VIBRATION'S RAMAN, AS ITS RETIRED SELECTOR SAID IT (2.45.0,
-    # `engines/vibration.md` § 5.11, part 9): stated in the settings both
-    # engines share, so the deck computes what it computed.
-    if any(it.name == "es_mode_selection" for it in retired):
-        switches, switches_said = _map_raman(vals)
-        kept.update(switches)
-        said += switches_said
-    # A PySCF VIBRATION'S PROBE, AT THE NODES SINCE 2.89.0: its temperature
-    # stated from the thermochemistry's, never left to a default nobody saw
-    # (`engines/vibration.md` § 6.11, part 9, item 1).
-    if any(it.name == _T.PROBE_PUSH for it in retired):
-        probe, probe_said = _probe_from_push(vals, config_cls)
-        kept.update(probe)
-        said += probe_said
-    said += ([f"{', '.join(run_items)} taken out -- a run setting is the job "
-              f"request's, never the template's ({_RUN_OUT})"]
-             if run_items else [])
-    try:
-        cfg = config_cls(**kept)
-    except (TypeError, ValueError) as exc:
-        raise MigrateError(f"{tmpl.name} cannot be rewritten: {exc}") from exc
-    # Unset stays unset: an item the old file left valueless is written
-    # valueless again -- under its new name when it was renamed -- so a row
-    # nobody answered is not given a default.
-    valueless = [it.name for it in mine
-                 if (not it.is_set or it.name in zeros) and it.name in known
-                 and it.name not in _T.STATE_ITEMS] + renamed_blank
-    # WHERE EACH ITEM'S VALUE CAME FROM, as the old file says it (§ 6.6
-    # obligation 2; `engines/template.md` § 5, the `source` row): its source,
-    # a blank item's too -- a cited run's `psml_lib` is blank because the run
-    # brings its pseudopotentials, and *cited* says so -- and none where the
-    # file records none, *not recorded*, never *not chosen*: what a file
-    # written before sources were recorded says of every item, and of a value
-    # mapped into the electronic state.  An item the old file never had is
-    # nobody's choice.
-    sources = {renamed_to.get(it.name, it.name): it.source for it in mine
-               if renamed_to.get(it.name, it.name) in known}
-    sources.update({k: sources.get(k) for k in kept})
-    # THE CARD'S SCIENCE was the person's statement on the calculation's
-    # run card.
-    sources.update({k: "person" for k in from_card})
-    new_text = _T.template_with_values(cfg, engine=engine, calculation=kind,
-                                       title=_T.title_of(text),
-                                       valueless=valueless,
-                                       sources=sources)
-    # The new file must be one prep accepts -- checked before anything is
-    # written, so a failure leaves the calculation as it was, and is said
-    # as the migration's refusal rather than a traceback.
-    try:
-        _T.config_from_template(new_text, config_cls)
-        written = {it.name for it in _T.read_template(new_text).items}
-    except ValueError as exc:
-        raise MigrateError(
-            f"{tmpl.name} rewritten would still be refused, so nothing was "
-            f"written: {exc}") from exc
-    # WHAT THE NEW FILE DOES NOT CARRY IS SAID: a value of an item no
-    # longer one of this kind's, and the comments a person wrote inside the
-    # file -- molbuilder's writer puts none there -- which the old file
-    # keeps.
-    said += [f"{k} = {v!r} not carried: no longer an item of a {kind} "
-             f"calculation" for k, v in kept.items() if k not in written]
-    inner = _inner_comments(text)
-    if inner:
-        said.append(f"{inner} comment line(s) written inside "
-                    f"{tmpl.name} are not carried -- the old file keeps "
-                    f"them")
-    # THE RULES EACH FILE WAS WRITTEN BEFORE -- the old one kept as the
-    # earliest (:func:`_kept_as`).
-    rules = frozenset((["m6"] if state_said else [])
-                      + ([_T.ZERO_MEANING_CHANGED_AT] if zeros else [])
-                      + ([_SPLIT] if from_card else [])
-                      + ([_RUN_OUT] if run_items else [])
-                      + renamed_at + retired_at)
-    task_rules = frozenset(
-        ([_T.ZERO_MEANING_CHANGED_AT] if stage_zeros else [])
-        + [_T.RETIRED_ITEMS[k].at for _s, k, _v in stage_retired]
-        + [_T.RETIRED_ITEMS[k].at for k in varies_retired]
-        + [_T.RENAMED_ITEMS[k][2] for _s, k, _v in stage_renamed]
-        + [_T.RENAMED_ITEMS[k][2] for k in varies_renamed])
-    return _TemplateDecision(
-        said=tuple(said), path=tmpl, text=new_text, rules=rules,
-        varies=tuple(task.varies or ()),
-        overrides={st.name: dict(st.overrides or {})
-                   for st in (task.stages or ())},
-        task_rules=task_rules)
-
-
-def _inner_comments(text: str) -> int:
-    """How many comment lines a template holds below its header -- a
-    person's own: molbuilder's writer puts none there."""
-    lines = text.splitlines()
-    head = next((i for i, ln in enumerate(lines) if not ln.startswith("#")),
-                len(lines))
-    return sum(1 for ln in lines[head:] if ln.lstrip().startswith("#"))

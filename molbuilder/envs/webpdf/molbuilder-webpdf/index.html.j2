@@ -1,0 +1,61 @@
+{#- The page the WebPDF export prints -- nbconvert's own (`lab`'s, as its
+    `webpdf` prints it) -- with mermaid set up before the page loads, and
+    every cell's content fit to the paper (`web/jupyter.md` § 7).
+
+    MERMAID draws every diagram itself on the page's load unless it was told
+    not to first, and nbconvert tells it only after a second import, which
+    the load outruns: each diagram then prints as an empty warning box.  A
+    static module import runs before the page loads, and imports the one
+    mermaid module nbconvert imports after it -- its own URL.
+
+    THE PAPER: the export loads the page in a window 1280 px wide, where
+    MathJax typesets it, then prints it on Letter less the page's 0.5 in
+    margins (`lab`'s `@page`, the exporter's paper): a column 7.5 in wide.
+    A formula wider than its column was clipped at the cell's edge -- its
+    box scrolls on screen, and paper does not -- and so was a long code
+    line.  So the printed page is laid out at the paper's width from its
+    load, a formula still wider than its column is shrunk whole to fit it
+    (never broken across lines: MathJax's breaks split a product and set a
+    matrix's name apart from it), code wraps, and a figure is at most its
+    column. -#}
+{%- extends 'lab/index.html.j2' -%}
+{%- block html_head_js_mermaidjs -%}
+<script type="module">
+  import mermaid from "{{ resources.mermaid_js_url }}";
+  mermaid.initialize({ startOnLoad: false });
+</script>
+{{ super() }}
+{%- endblock html_head_js_mermaidjs -%}
+{%- block html_head_js_mathjax -%}
+{{ super() }}
+<script type="text/x-mathjax-config">
+  MathJax.Hub.Config({ CommonHTML: { linebreaks: { automatic: false } } });
+  MathJax.Hub.Register.MessageHook("End Process", function () {
+    document.querySelectorAll(".MJXc-display").forEach(function (line) {
+      var math = line.querySelector(".MathJax_CHTML");
+      var drawn = math && math.querySelector(".mjx-math");
+      if (!drawn) return;
+      var room = line.clientWidth, wide = drawn.getBoundingClientRect().width;
+      if (wide <= room) return;
+      var size = parseFloat(math.style.fontSize) || 100;
+      math.style.fontSize = (size * room / wide * 0.98).toFixed(1) + "%";
+    });
+  });
+</script>
+{%- endblock html_head_js_mathjax -%}
+{%- block html_head_css -%}
+{{ super() }}
+<style type="text/css">
+@media print {
+  body { width: 7.5in; margin: 0; box-sizing: border-box; }
+  .jp-InputArea-editor pre, .highlight pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .jp-OutputArea-output img, .jp-OutputArea-output svg {
+    max-width: 100%;
+    height: auto;
+  }
+}
+</style>
+{%- endblock html_head_css -%}

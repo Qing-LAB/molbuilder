@@ -313,7 +313,8 @@ def _documents(bundle, **request):
 
 def _plan(client, task, request):
     return client.post("/api/task-setup/prep-plan",
-                       json={"task": task, "request": request}).get_json()
+                       json={"text": json.dumps(task),
+                             "request_text": json.dumps(request)}).get_json()
 
 
 def _runnable(bundle):

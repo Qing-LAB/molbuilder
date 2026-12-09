@@ -551,6 +551,43 @@ transport's by hand on a model chain and on a transport calculation of the
 person's ([`engines/transport.md`](?doc=engines/transport.md), *The script,
 and the notebook*).
 
+**And the notebook saved as a PDF, as Lab shows it** *(the user, 2026-12-08:
+"add webpdf to the recipe")*: nbconvert's WebPDF export — Lab's *File ▸ Save
+and Export Notebook As ▸ WebPDF*, or `jupyter nbconvert --to webpdf` — prints
+the notebook's page in a headless Chromium: the math as MathJax typesets it,
+Markdown's tables, the plots, a mermaid diagram. The env carries `nbconvert`
+and Playwright's Python bindings (`playwright-python`, conda-forge's), and
+its install puts Chromium **inside the prefix**, never in `~/.cache`
+(`envs.recipes.CHROMIUM_INTO_THE_PREFIX`, the host env's own step for its
+page tests), so removing the env removes the browser. **The page it prints
+is molbuilder's, with mermaid set up before it loads** (`molbuilder/envs/webpdf/`,
+the template `molbuilder-webpdf` on nbconvert's own): on nbconvert's page
+(7.17.1) mermaid draws every diagram itself as the page loads, before
+nbconvert has set it up, and each diagram printed as an empty warning box.
+**And every cell's content fits the paper** *(the user, 2026-12-08: "we need
+markup and the code cells to constrain the size of their output … such that
+all becomes more readable")*: the export typesets the page in a window
+1280 px wide and prints it on Letter less 0.5 in margins, a 7.5 in column,
+and a display formula or a code line wider than its cell was cut at the
+cell's edge. molbuilder's page is laid out at the paper's width from its
+load; a formula still wider than its column is shrunk whole to fit it —
+never broken across lines, where MathJax's own breaks split a product and
+set a matrix's name apart from it — code wraps, and a figure is at most its
+column. On the shipped transport example three formulas of 87 were cut and
+none is; on the vibration example two of 255 and none (2026-12-08, the
+pages printed and looked at). The install copies the template under the prefix's `share/jupyter` and
+names it in `etc/jupyter/jupyter_config.json`, the one file both
+`jupyter nbconvert` and the notebook's server read (the server is handed a
+config file of its own, § 4.2). Its check finds the export set up with that
+page and starts and closes the browser, offline; that a diagram is drawn
+was seen on a printed page (2026-12-08) and is not a suite test, whose
+runs connect to this machine only ([`process/testing.md`](?doc=process/testing.md)
+§ 2b). What it does not install: the system libraries Chromium
+needs, which need root (`playwright install-deps` is never run); and the page
+loads MathJax and mermaid from cdnjs.cloudflare.com as it prints, so a
+machine offline prints the math as its TeX. The LaTeX road (*PDF*: pandoc and
+a TeX) is not carried.
+
 **It still holds no calculation engine** — no `pyscf`, `siesta` or `rdkit`.
 Running one from a notebook would be a second place to run a calculation,
 off the record. That half of the 2026-09-14 ruling stands. The cost that

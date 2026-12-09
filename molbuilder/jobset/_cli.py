@@ -152,13 +152,16 @@ def _flags_may_stand(calc, allocation) -> None:
                 f"{LAUNCH_FIELDS[field].flag} {said}{clause}.")
 
 
-def _calc_of(folder):
+def _calc_of(folder, *, as_prepared: bool = False):
     """The calculation a verb works on, opened ONCE through its door
     (`calculation.open`, A16) -- a folder that is not one, or a record that
-    does not read, is the verb's refusal in the door's words."""
+    does not read, is the verb's refusal in the door's words.
+    ``as_prepared``: `launch task` and `status`, which read what prep wrote
+    -- a prepared calculation's template or job request that does not read
+    is said beside its stages, never the verb's refusal."""
     from ..calculation import NotACalculation, open as _open
     try:
-        return _open(folder)
+        return _open(folder, as_prepared=as_prepared)
     except (NotACalculation, OSError, ValueError) as exc:
         raise click.ClickException(str(exc)) from None
 
@@ -783,8 +786,8 @@ def status_cmd(stage, bundle: str) -> None:
     if _described(base):
         # THE DESCRIPTION'S LADDER (job-system.md § 5.3, 2026-10-01): every
         # stage it names, before the first prep and as prep reaches each --
-        # the calculation through its one door (A16).
-        calc = _calc_of(base)
+        # the calculation through its one door (A16), as prepared.
+        calc = _calc_of(base, as_prepared=True)
         js, sweep = calc.jobset, None
         name = _described_stage(stage, calc)
     else:
@@ -809,7 +812,7 @@ def status_cmd(stage, bundle: str) -> None:
     if name is None:
         click.echo(render_status(status))
         return
-    click.echo(render_stage_status(status, name))
+    click.echo(render_stage_status(status, name, calc=calc))
 
 
 # --------------------------------------------------------------------- #
@@ -1103,7 +1106,7 @@ def prep_cmd(kind: str, words, groups, bundle: str, env,
     from ..scheduler.quantities import (canonical_mem, canonical_time,
                                         parse_gres_flag)
     from .model import Resources as _Alloc
-    from .prep import prep_task
+    from .prep import prep_task, template_read_first
     base = Path(bundle).resolve()
     try:
         bench_stage, _trial, _stages = _stage_words(kind, words, (), "prep",
@@ -1132,8 +1135,10 @@ def prep_cmd(kind: str, words, groups, bundle: str, env,
             _ledger(base, "prep", "refused", kind=kind,
                     groups=list(groups) or None, reason=e.format_message())
         raise
-    # THE CALCULATION, OPENED ONCE for the whole prep (A16).
+    # THE CALCULATION, OPENED ONCE for the whole prep (A16) -- its template
+    # read first, before the groups are asked about (`prep.template_read_first`).
     calc = _calc_of(base)
+    template_read_first(calc)
     allocation = _Alloc(mpi_np=mpi_np, cpus_per_task=cpus_per_task,
                         gres=gres, time=time_, mem=mem,
                         max_memory_mb=max_memory_mb, domain=domain)
@@ -1187,9 +1192,8 @@ def prep_cmd(kind: str, words, groups, bundle: str, env,
 
 def _launch_unit(calc, *, told: dict, dry_run: bool = False):
     """``(what, asked)`` -- what `launch task` sends with nothing named
-    (`job-system.md`, *The task*): the groups prepared and never launched,
-    needing no prep, whose upstream has finished, by the ready door
-    (`ready.launch_offer`)
+    (`job-system.md`, *The task*): the groups prepared and never launched
+    whose upstream has finished, by the ready door (`ready.launch_offer`)
     -- one is sent (its number); several, the question which; none, the
     stages launched before, offered to launch again (a stage's name),
     beside what each waiting group waits for -- and the question put, with
@@ -1203,7 +1207,9 @@ def _launch_unit(calc, *, told: dict, dry_run: bool = False):
         state = task_state(calc)
     except ValueError as exc:
         raise click.ClickException(str(exc)) from None
-    gs = state.groups
+    # THE GROUPS PREP FORMED, then the stages not prepared
+    # (`ready.listed_groups`): what launch sends is what prep wrote.
+    gs = state.listed
     # A GROUP A SEQUENCE STILL GOING HOLDS is that job's (R-L45): not
     # offered, nor any stage of it -- the group answer's (`held`), its
     # line saying where it goes.
@@ -1211,7 +1217,7 @@ def _launch_unit(calc, *, told: dict, dry_run: bool = False):
     ready = state.launch_offer
     if len(ready) == 1:
         return ready[0], None
-    text = "the task's groups:\n" + state.text()
+    text = "the task's groups:\n" + state.listed_text()
     if ready:
         offered = [str(n) for n in ready]
         question = "which group to launch?"
@@ -1521,24 +1527,48 @@ def _refuse_flags_without_effect(*, kind: str, mode: str, trial, typed,
 
 
 def _changed_since_prepared(calc, plan) -> List[str]:
-    """Each stage a launch sends whose records changed since its prep, a
-    line each in `status`'s words (`ready.readiness`,
-    `prepared_with.changed_words`) -- said, never refused: the launch runs
-    it as it was prepared (`job-system.md`, *Changed since prepared*)."""
-    from .prepared_with import changed_words
+    """Each stage a launch sends whose records changed since its prep -- or
+    cannot be compared with them now, or whose job the job request groups
+    otherwise now -- a line each in `status`'s words (`ready.readiness`,
+    `prepared_with.changed_words`, `prepared_with.Comparison.uncompared`,
+    `ready.regrouped`): said, never refused, on every launch, a group named
+    or not -- the launch runs it as it was prepared, in the job prep formed
+    (`job-system.md`, *Changed since prepared*); and each stage whose runs
+    one gathers, changed since its prep (`engines/transport.md` § 6.1)."""
+    from .commands import reason_of
+    from .ladder import inputs_of
+    from .prepared_with import changed_words, changes
     from .ready import readiness
     out: List[str] = []
     seen = set()
+    launched = {m.job.name for s in plan.submissions for m in s.members}
+    gathers = inputs_of(calc.task)
     for s in plan.submissions:
         for m in s.members:
             stage = m.job.name
             if stage in seen:
                 continue
             seen.add(stage)
-            changed = readiness(calc, stage).changed
-            if changed:
-                out.append(f"  {stage}: {changed_words(changed)} -- this "
-                           f"launch runs it as it was prepared")
+            r = readiness(calc, stage)
+            words = (changed_words(r.changed) if r.changed else
+                     reason_of(r.uncompared) if r.uncompared else None)
+            if words:
+                out.append(f"  {stage}: {words.rstrip('.')} -- this launch "
+                           f"runs it as it was prepared")
+            if r.regrouped:
+                out.append(f"  {stage}: {reason_of(r.regrouped)}")
+            # THE RUNS IT GATHERS, of a stage changed since its prep (a
+            # transport rung's upstream, `ladder.inputs_of`): taken as they
+            # ran, the change said (`engines/transport.md` § 6.1).
+            for src in dict.fromkeys(
+                    u for u, _f in (gathers(calc.task, stage)
+                                    if gathers is not None else ())):
+                if src in launched:
+                    continue
+                c = changes(calc, src)
+                if c.differences:
+                    out.append(f"  {src}, whose run {stage} takes: "
+                               f"{changed_words(c.differences)}")
     return out
 
 
@@ -1867,8 +1897,9 @@ def _launch(told: dict, kind: str, stage, trial, bundle: str, mode: str,
     # write, after its save (`submit.LaunchPlan.held`).
     held_q = None
     # THE CALCULATION, OPENED ONCE for the whole launch (A16): the plan
-    # sent, every gate, the send and what it says after read this one.
-    calc = _calc_of(bundle)
+    # sent, every gate, the send and what it says after read this one --
+    # as prepared: what prep wrote is what it sends.
+    calc = _calc_of(bundle, as_prepared=kind != "bench")
     bench = None
     if kind == "bench":
         # the stage's own sweep record, from its bench container (§ 6.3) --
@@ -2365,12 +2396,12 @@ def _probe_consent_merge(before, probed, *, yes: bool):
 def migrate_cmd(bundle: str) -> None:
     """Rewrite what an older molbuilder wrote in a calculation -- the road
     every reader names when it refuses such a file: the description, the job
-    request and the plans, the copy of the machine's record, and the
-    template's older, renamed and retired items and the run settings it
-    held, a value moved onto the run card -- a retired run setting taken off
-    the run cards and out of each job's resources too, and a plan that held
-    one named with its groups' prep, since an older molbuilder wrote its run
-    scripts.  A run's files an older molbuilder named with its try's number
+    request and the plans, the copy of the machine's record -- a retired run
+    setting taken off the run cards and out of each job's resources too, and
+    a plan that held one named with its groups' prep, since an older
+    molbuilder wrote its run scripts.  The template it reads and never
+    rewrites: one its door or its reader refuses -- one written before
+    molbuilder 2.101.0 among them -- is refused by name, nothing written.  A run's files an older molbuilder named with its try's number
     are named once, every byte kept; a run it cannot name so -- one that
     started more than once among them -- is left as it is, said with its
     reason.

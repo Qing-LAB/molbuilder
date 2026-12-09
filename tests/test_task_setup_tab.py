@@ -341,18 +341,33 @@ def test_the_handover_names_its_calculation_as_its_save_reads_it(
 # a phase of its run, not a stage (`engines/vibration.md` § 5.11, part 1) --
 # the ordinary one-stage start otherwise (`engines/stages.md` § 6.5).  Until
 # 2.15.3 the page derived it in JavaScript, a second copy of the rule.
-@pytest.mark.parametrize("engine,calculation,params,ladder", [
-    ("siesta", "vibration", {"system_label": "probe"}, [("freq", 1)]),
+# ...AND THE COLUMNS IT STARTS WITH, by the rule `molbuilder describe`
+# writes with (`ladder.fresh_varies`, `engines/stages.md` § 1.3): the keys of
+# the tiers the calculation is offered -- a SIESTA vibration's optical
+# cutoff, an optimization's relaxation settings, a PySCF vibration's none.
+_SIESTA_RELAXATION = ["relax_type", "relax_steps", "relax_force_tol",
+                      "relax_max_displ"]
+
+
+@pytest.mark.parametrize("engine,calculation,params,ladder,columns", [
+    ("siesta", "vibration", {"system_label": "probe"}, [("freq", 1)],
+     ["optical_energy_max"]),
     ("siesta", "vibration", {"system_label": "probe", "already_relaxed": True},
-     [("freq", 1)]),
-    ("pyscf", "vibration", {"job_name": "probe"}, [("freq", 1)]),
-    ("siesta", "optimization", {"system_label": "probe"}, [("coarse", 1)]),
+     [("freq", 1)], ["optical_energy_max"]),
+    ("pyscf", "vibration", {"job_name": "probe"}, [("freq", 1)], []),
+    ("siesta", "optimization", {"system_label": "probe"}, [("coarse", 1)],
+     _SIESTA_RELAXATION),
 ], ids=["siesta vibration, the box unticked", "siesta vibration, ticked",
         "pyscf vibration", "an optimization"])
 def test_the_handover_carries_the_proposed_ladder(web_client,
                                                   isolated_projects_root,
                                                   engine, calculation,
-                                                  params, ladder):
+                                                  params, ladder, columns):
+    """The Spectrum and Structure-optimization tabs' Send proposes the
+    ladder, its groups and the columns the stage table starts with, and
+    Task setup opens the folder on those columns (`handover-procedure.md`
+    § 6: the proposal states them as its `varies`).  On 2.100.2 every
+    hand-over proposed no column."""
     d = fresh_calc_dir(isolated_projects_root, species=["H"])
     _out, over, _t = handed_over(web_client, d, dict(
         _envelope(), engine=engine, name="probe", calculation=calculation,
@@ -360,6 +375,12 @@ def test_the_handover_carries_the_proposed_ladder(web_client,
     assert [(s["name"], over["proposed_groups"][s["name"]])
             for s in over["proposed_stages"]] == ladder
     assert all(s["overrides"] == {} for s in over["proposed_stages"])
+    assert sorted(over["proposed_varies"]) == sorted(columns), over[
+        "proposed_varies"]
+    # ...AS TASK SETUP READS IT: the folder's proposal, the description a
+    # Save would write.
+    proposed = _json.loads(_folder(web_client, d)["proposed"]["task"])
+    assert sorted(proposed["varies"]) == sorted(columns), proposed["varies"]
 
 
 # --------------------------------------------------------------------- #
@@ -469,15 +490,16 @@ def test_a_stage_stating_a_default_may_share_the_group_above(
     task, request = as_the_page_saves(web_client, d)
     # A STAGE THE PERSON ADDS below the proposed one, in a group of its own,
     # starting clean and its card stating the default (`use_gpu: false`) --
-    # as the page's ladder and run card write them, in one Save.
+    # as the page's ladder and run card hold them, not saved.
     task["stages"] = [*task["stages"],
                       {"name": "medium", "overrides": {"restart": "clean"}}]
     task["varies"] = sorted(set(task["varies"]) | {"restart"})
     request["stages"]["medium"] = {"group": 2,
                                    "execution": {"use_gpu": False}}
-    assert save_both(d, task, request, web_client).status_code == 200
-    rows = web_client.get("/api/task-setup/folder?dir=" + str(d)
-                          ).get_json()["groups"]["stages"]
+    # ...ASKED OF THE RECORDS AS EDITED, as the page asks (§ 2.3).
+    rows = web_client.post("/api/task-setup/prep-plan", json={
+        "text": _json.dumps(task), "request_text": _json.dumps(request),
+        "dest": str(d)}).get_json()["groups"]
     assert [r["why_same"] for r in rows] == [None, None], rows
 
 
@@ -613,19 +635,35 @@ def test_the_presets_come_from_the_shipped_table(web_client, engine, table):
             "the endpoint restates the tier values instead of serving them")
 
 
-def test_the_presets_are_offered_per_kind(web_client):
-    """A tier is offered only where every field it carries may be a column
-    of the kind's table (`task-setup.md` § 9)."""
-    # A transport rung owns none of the relaxation fields, so its rows get
-    # no menu; a vibration's one stage owns them all.
+#: (engine, kind, the tiers its rows are offered) -- `engines/tuning.md`
+#: § 4, `engines/vibration.md` § 3.1: a SIESTA vibration's own, its optical
+#: cutoff 5 / 10 / 20 eV and no relaxation setting; none for a pair with a
+#: ladder of its own and no tiers of its own.
+_TIERS_BY_KIND = [
+    ("siesta", "vibration", [(1, "coarse", {"optical_energy_max": 5.0}),
+                             (2, "medium", {"optical_energy_max": 10.0}),
+                             (3, "tight", {"optical_energy_max": 20.0})]),
+    ("pyscf", "vibration", []),
     # Until 2026-09-24 every transport rung offered coarse/medium/tight
-    # (plan W31, archived 2026-09-29), a menu whose every entry `prep` would refuse.
-    t = web_client.get("/api/task-setup/presets?engine=siesta"
-                       "&calculation=transport").get_json()
-    assert t["ok"] and t["presets"] == [], t
-    v = web_client.get("/api/task-setup/presets?engine=siesta"
-                       "&calculation=vibration").get_json()
-    assert v["ok"] and len(v["presets"]) == 3
+    # (plan W31, archived 2026-09-29), a menu whose every entry `prep`
+    # would refuse.
+    ("siesta", "transport", []),
+]
+
+
+@pytest.mark.parametrize("engine,kind,tiers", _TIERS_BY_KIND,
+                         ids=[f"{e}-{k}" for e, k, _ in _TIERS_BY_KIND])
+def test_the_presets_are_offered_per_kind(web_client, engine, kind, tiers):
+    """The menu holds the tiers the calculation is offered (`task-setup.md`
+    § 9): a kind's own where it grades other settings than its engine's
+    ladder, never a relaxation's coarse tier on a vibration.  On 2.100.2 a
+    vibration on either engine was offered its engine's relaxation tiers
+    (SIESTA's coarse: CG, 0.05 eV/Å)."""
+    j = web_client.get(f"/api/task-setup/presets?engine={engine}"
+                       f"&calculation={kind}").get_json()
+    assert j["ok"], j
+    assert [(ps["tier"], ps["name"], ps["values"])
+            for ps in j["presets"]] == tiers
 
 
 def test_the_folder_template_is_what_an_empty_cell_names(web_client, isolated_projects_root):

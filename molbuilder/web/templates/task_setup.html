@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='task-setup/style.css') }}">
 <script src="{{ url_for('static', filename='lib/constants.js') }}"></script>
 <script src="{{ url_for('static', filename='lib/state-chip.js') }}"></script>
+<script src="{{ url_for('static', filename='lib/form-schema.js') }}"></script>
 </head>
 <body data-sidebars="projects">
 
@@ -41,21 +42,26 @@
     <div class="page-main" id="ts-main" aria-busy="true">
 
       {#- THE PAGE'S MESSAGES, above every card and inside no fold
-          (task-setup.md § 9a.1): what the folder is, a refusal, what the
-          last save's check said -- a fold never hides one. -#}
+          (task-setup.md § 9a.1): what the folder is, a refusal, and Before
+          Prep -- a fold never hides one. -#}
       <div class="ts-state" id="ts-state" data-state="empty">
         <div>
           <span class="ts-state-title" id="ts-state-title">Nothing selected</span>
           <p class="ts-state-body ts-keeps-lines" id="ts-state-body">Pick a calculation folder in the sidebar to read its description.</p>
-          {#- WHAT A SAVE'S CHECK SAID (gate ③, workflow.md § 9): the
-              description's warnings, row by row -- drawn by
-              lib/validation-findings.js, the one renderer
-              (science/validation.md § 4.1 R2); cleared on every state
-              change, so it never speaks for another folder. -#}
-          <ul class="issues-panel" id="ts-state-findings" hidden
-              aria-live="polite"></ul>
         </div>
       </div>
+
+      {#- BEFORE PREP (task-setup.md § 2.3): what stands between the records
+          as they are now and a Prep, a line each, drawn from the page's
+          state each time it is drawn; the preflight's findings row by row
+          by lib/validation-findings.js, the one renderer
+          (science/validation.md § 4.1 R2).  Hidden with nothing to say. -#}
+      <section class="ts-todo" id="ts-todo" hidden aria-live="polite"
+               aria-labelledby="ts-todo-title">
+        <span class="ts-todo-title" id="ts-todo-title">Before Prep</span>
+        <ul class="ts-todo-list" id="ts-todo-list"></ul>
+        <ul class="issues-panel" id="ts-todo-findings" hidden></ul>
+      </section>
 
       <details class="card fold" id="ts-dest-card">
         <summary><h2>Where this saves</h2><span class="fold-sum" id="ts-dest-card-sum"></span></summary>
@@ -300,15 +306,14 @@
          window: whether the page's text is on disk, and the one button that
          puts it there -- the folder's state saved first, by the server,
          always (§ 8; checkpointing.md § 9).  Three owners, three elements:
-         `ts-dirty` is the buffer's (`_setDirty`), `ts-save-why` says why
-         Save is or is not offered (`refreshSave`, rewritten on every
-         repaint), and `ts-save-said` what the last save did (`saidSave`) --
+         `ts-dirty` is the buffer's (`_setDirty`, its words `SAVE_FIRST`),
+         `ts-save-why` says why Save is or is not offered (`refreshSave`,
+         rewritten on every repaint), and `ts-save-said` what the last save
+         did (`saidSave`) --
          a save ends by reopening the folder, which repaints the others. -#}
       <div class="card ts-savebar" id="ts-savebar" data-dirty="false">
         <p class="ts-savebar-say">
-          <span class="ts-dirty tone warn" id="ts-dirty" hidden>Edited &mdash; not
-            saved. Prep reads the files on disk: save before
-            Preview.</span>
+          <span class="ts-dirty tone warn" id="ts-dirty" hidden></span>
           <span class="ts-ask-note ts-keeps-lines" id="ts-save-said"
                 hidden></span>
           <span class="hint" id="ts-save-why">Pick a folder first.</span>

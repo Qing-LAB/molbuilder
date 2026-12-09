@@ -202,8 +202,8 @@ stretch** — what each moves, and why the two stretches lie close:
 | $F$ | the free set: every atom the vibration moves | — |
 | $m_k$ | atom $k$'s mass, as the vibration result states it | amu |
 | $\omega_\nu$ | mode $\nu$'s frequency, as the result states it | cm$^{-1}$ |
-| $\mathbf L^{(\nu)}$ | mode $\nu$'s displacement pattern over $F$, normalised with the masses, $\sum_{k\in F} m_k\,\lvert\mathbf L_k^{(\nu)}\rvert^2 = 1$ (`engines/vibration.md` § 6.3); zero on every held atom | amu$^{-1/2}$ |
-| $Q_\nu$ | how far the structure is moved along mode $\nu$: atom $k$ moves by $Q_\nu\,\mathbf L_k^{(\nu)}$ | amu$^{1/2}$ Å |
+| $\mathbf L^{(\nu)}$ | mode $\nu$'s displacement pattern over $F$, normalised with the masses, $\sum_{k\in F} m_k\,\lvert\mathbf L_k^{(\nu)}\rvert^2 = 1$ (`engines/vibration.md` § 6.3); zero on every held atom | amu⁻½ |
+| $Q_\nu$ | how far the structure is moved along mode $\nu$: atom $k$ moves by $Q_\nu\,\mathbf L_k^{(\nu)}$ | amu½·Å |
 | $q_a$ | atom $a$'s partial charge: its valence charge less the electrons a partition gives it — positive where electrons left it; by Hirshfeld [Hirshfeld1977] or Voronoi [FonsecaGuerra2004], both computed (§ 1a) | $e$ |
 | $\bar{\mathbf r}_F^{\,0}$ | the free atoms' centre of mass at equilibrium, $\sum_{a\in F} m_a\mathbf r_a^0 \big/ \sum_{a\in F} m_a$, the masses the result states — a fixed point | Å |
 | $\hat e$ | the direction of the light's field, the person's choice | — |
@@ -367,7 +367,7 @@ charge moved:
 **Computed by** — `molbuilder.postprocess.infrared_view(path)`, `path` the
 vibration run's folder or either of its result files: per mode
 `dmu_dq_e_per_amu12`, the vector $\partial\boldsymbol\mu_F/\partial Q_\nu$ in
-$e$ amu$^{-1/2}$ (a charge of $e$ moved 1 Å per amu$^{1/2}$ Å), and
+$e$/amu½ (a charge of $e$ moved 1 Å per amu½·Å), and
 `charge_moved_e_per_amu12_ang`, $\partial q_F/\partial Q_\nu$; the atoms it
 is of, `atoms`, and whether they are held in place, `orientation` (§ 2.3).
 On the carried CO₂:
@@ -387,7 +387,7 @@ On the carried CO₂:
 
 The bends' dipole changes lie across the molecule's axis, the stretches'
 along it. The symmetric stretch (mode 4) moves charge between the free
-oxygens and the held carbon ($+0.022\,e$ amu$^{-1/2}$ Å$^{-1}$, § 3.4); the
+oxygens and the held carbon ($+0.022\,e$/(amu½·Å), § 3.4); the
 antisymmetric one (mode 3), whose charge flow the mirror through the carbon
 forbids, reads $4\times10^{-5}$ — the mesh's grain (§ 6).
 
@@ -484,8 +484,8 @@ A_\nu(\hat e) = \frac{N_A}{4\varepsilon_0 c^2}\,
 \times \Bigl(\hat e\cdot\frac{\partial\boldsymbol\mu_F}{\partial Q_\nu}\Bigr)^{2} ,
 $$
 
-with the derivative in D Å$^{-1}$ amu$^{-1/2}$ (a charge of $e$ moved 1 Å is
-4.8032 D, so a derivative in $e$ amu$^{-1/2}$ is multiplied by 4.8032). A free
+with the derivative in D/(Å·amu½) (a charge of $e$ moved 1 Å is
+4.8032 D, so a derivative in $e$/amu½ is multiplied by 4.8032). A free
 molecule tumbles in the light, and its average over orientations is the
 familiar $\frac{N_A}{12\varepsilon_0 c^2}\lvert\partial\boldsymbol\mu/\partial Q\rvert^2 = 42.256\ \mathrm{km/mol}$
 per $(\mathrm D/\text{Å})^2/\mathrm{amu}$
@@ -588,7 +588,7 @@ four that move them off the chain's axis (along x or y) are imaginary (−666.35
 −481.53 cm⁻¹, each twice) — a straight hydrogen chain is not a minimum
 sideways; their dipole change along z is zero. The two along the chain:
 
-| mode | frequency | the two free atoms | $\partial\mu_{F,z}/\partial Q$ ($e$ amu$^{-1/2}$), Hirshfeld / Voronoi | $A_\nu(\hat z)$ (km/mol), Hirshfeld / Voronoi | $\partial q_F/\partial Q$ ($e$ amu$^{-1/2}$ Å$^{-1}$), Hirshfeld / Voronoi |
+| mode | frequency | the two free atoms | $\partial\mu_{F,z}/\partial Q$ ($e$/amu½), Hirshfeld / Voronoi | $A_\nu(\hat z)$ (km/mol), Hirshfeld / Voronoi | $\partial q_F/\partial Q$ ($e$/(amu½·Å)), Hirshfeld / Voronoi |
 |---|---|---|---|---|---|
 | 5 | 2023.77 cm⁻¹ | move together, both along −z | −0.0067 / −0.1270 | **0.1 / 47.2** | 0 / 0 |
 | 6 | 2548.37 cm⁻¹ | move apart, mirror images | 0 / 0 | **0 / 0** | −0.0128 / −0.0206 |
@@ -704,7 +704,7 @@ Optical.PolarizationType  polarized
 
 with `Optical.Mesh` (its k-points), `Optical.NumberOfBands` (all bands by
 default) and `Optical.Energy.Maximum` (SIESTA's default 10 Ry; molbuilder
-writes 3 Ry, § 3.1a). In SIESTA's words:
+writes 20 eV, § 3.1a). In SIESTA's words:
 
 - `OpticalCalculation true`, with `Optical.PolarizationType polarized` and
   `Optical.Vector` $\hat e$: the imaginary part of the dielectric function for
@@ -1035,22 +1035,25 @@ and 9 times from 10 to 20 eV, alike at every laser. Nothing falls
 exponentially, so a cutoff at twice the laser's energy leaves a large part
 out (above).
 
-**A ladder of cutoffs — coarse, middle, fine — on the junction:**
+**A ladder of cutoffs — the SIESTA vibration's tiers, coarse, medium, tight — on the junction:**
 
-| step | cutoff | a point, 16 ranks | the run's 25 modes (51 points) | α off at 633 nm | at 785 nm |
+| tier | cutoff | a point, 16 ranks | the run's 25 modes (51 points) | α off at 633 nm | at 785 nm |
 |---|---|---|---|---|---|
 | coarse | 5 eV | about 18 min | about 15 h | 15.6 % | 7.3 % |
-| middle | 10 eV | about 1.2 h | about 2.5 days | 4.3 % | 2.1 % |
-| fine | 20 eV | about 3.4 h | about 7 days | 0.5 % | 0.2 % |
+| medium | 10 eV | about 1.2 h | about 2.5 days | 4.3 % | 2.1 % |
+| tight | 20 eV | about 3.4 h | about 7 days | 0.5 % | 0.2 % |
 | the run's | 40.8 eV (3 Ry) | 8.1 h, measured | about 17 days | — | — |
 
 The times are estimated as above, the run's measured point times the share
-of its pairs, and the days 51 such points. The fine step's 20 eV is where a
+of its pairs, and the days 51 such points. The tight tier's 20 eV is where a
 fuller basis stops describing; the
 junction's DZP stops near 10 eV, and 20 eV is within 0.5 % of the run's
-3 Ry. Each step's error here is α's; how far it moves the Raman strengths —
-and whether a coarse step ranks the modes as a fine one does — is read from
-the run itself (below).
+3 Ry. Each tier's error here is α's; how far it moves the Raman strengths —
+and whether the coarse tier ranks the modes as the tight one does — is read from
+the run itself (below). **On a molecule, a stage takes a tier above its
+gap** — the person's choice; no tier moves with the molecule: its pairs start
+at the gap, and a cutoff below it counts none — CO₂'s, at 8.4 eV, lies above
+the coarse tier's 5 eV, so a CO₂ stage takes the medium tier or the tight.
 
 **The Raman strength is a difference — and its error is read from the run
 itself.** A mode's strength is the square of α's change between
@@ -1100,19 +1103,25 @@ each energy against the full 10 Ry:
 | a toy junction (H, periodic), $\partial\alpha/\partial Q$, 2548 cm⁻¹ | 34 eV | +0.17 % | 0.00 % | 0.00 % |
 | H₂, $\alpha$ at 633 nm | 65 eV | −0.05 % | −0.05 % | 0.00 % |
 
-The static values move the same way. **molbuilder writes 3 Ry**: the Raman
-derivatives measured within 0.4 % of 10 Ry on every small cell — far inside what the
-method's own approximations (independent states, no local field, a DZP
-basis) leave — while the cost falls: in CO₂, half the pairs SIESTA computes
-at 10 Ry lie between 41 and 136 eV (from its eigenvalues, `<label>.EIG`), the
-optical step was 58 % of the call (9.7 of 16.7 s), and each spectrum file is
-30 % of the size. (CO₂'s row is its 1250 cm⁻¹ mode, a run at 10 Ry not
-carried: in every CO₂ this chapter names, 1250 cm⁻¹ is the antisymmetric
-stretch, Raman-inactive, its derivative a leftover (§ 3.2b) — so for CO₂'s
-active stretch the measure is the carried run's: 0.35 % from 20.4 to
-40.8 eV, above.) A person lowers it for a large cell after checking a few
-modes' strengths at two cutoffs, and raises it for a basis with many more
-empty states, or to check a result against it. **The f-sum in the `.EPSIMG` header reads
+The static values move the same way. **molbuilder writes 20 eV, the tight
+tier** *(the person, 2026-12-06: the default "20 eV, the tight step")*: the
+Raman change CO₂'s active stretch is taken from moves 0.35 % between 20.4 and
+40.8 eV, and the junction's α at 633 nm 0.5 % between 20 and 40.8 eV, far
+inside what the method's own approximations (independent states, no local
+field, a DZP basis) leave — a DZP basis describes optical properties below
+about 10 eV and a fuller one to about 20 eV, and the pairs above add the
+basis's artefacts — while the junction's point takes about 3.4 h where 40.8 eV
+took 8.1 h. **α itself moves more than the Raman change**: cut at about
+20 eV, CO₂'s α at 633 nm is 5.6 % off, its Raman change 0.35 % (above). The small cells' Raman derivatives measured within
+0.4 % of 10 Ry at 3 Ry (the table), and in CO₂ half the pairs SIESTA computes
+at 10 Ry lie between 41 and 136 eV (from its eigenvalues, `<label>.EIG`).
+(CO₂'s row is its 1250 cm⁻¹ mode, a run at 10 Ry not carried: in every CO₂
+this chapter names, 1250 cm⁻¹ is the antisymmetric stretch, Raman-inactive,
+its derivative a leftover (§ 3.2b) — so for CO₂'s active stretch the measure
+is the carried run's, above.) A person lowers it for a large cell after
+checking a few modes' strengths at two cutoffs — the medium and coarse tiers —
+and raises it for a basis with many more empty states, or to check a result
+against it. **The f-sum in the `.EPSIMG` header reads
 lower under a cutoff, by design**: it weighs each pair by its energy, so the
 pairs the cutoff drops are the ones it counts most — CO₂'s, 0.92 at 10 Ry, is
 76 % of that within 3 Ry — and it is not a check of $\alpha$; the check of
@@ -1235,9 +1244,9 @@ for the step's words as if mode 1 were imaginary — on the carried CO₂ it is
 not — to show what they say of one.
 
 **On the toy junction of § 2.4**, the step would be
-$\delta Q$ = 0.0301 amu$^{1/2}$ Å for both real modes under the
+$\delta Q$ = 0.0301 amu½·Å for both real modes under the
 force-constant displacement (each free atom carries $\lvert\mathbf L\rvert$ =
-0.7043 amu$^{-1/2}$), and 0.0456 and 0.0407 amu$^{1/2}$ Å for modes 5 and 6 at
+0.7043 amu⁻½), and 0.0456 and 0.0407 amu½·Å for modes 5 and 6 at
 half their zero-point amplitudes; no Raman number is given here: the hydrogen
 chain's free atoms are links of its metal, which the derivative cannot
 follow (§ 3.1, § 7).
@@ -1326,6 +1335,57 @@ and 25.8 Å⁴/amu — its gap is far from the laser, so the laser moves it
 little. In a junction the gold's near-Fermi transitions fall to almost
 nothing at 633 nm while the molecule's near 2 eV grow (the table of § 3.1).
 
+**The two strengths side by side — one formula, two weights.** Each mode
+has two Raman strengths, the static one and the one at the laser. They
+share everything except which pairs of states weigh most:
+
+| | static | at the laser |
+|---|---|---|
+| the electrons counted | the whole cell's, the held gold's included (§ 3.4) | the same |
+| what moves | the free atoms alone, $\pm\delta Q$ along the mode (§ 3.2) | the same two optical calls |
+| the formula | $R = \lvert\partial\alpha/\partial Q\rvert^2$ | the same |
+| a pair of states' weight (§ 3.1's table) | one over its gap: the smallest gaps weigh most | largest for a gap near the laser's energy; a gap far below it, almost nothing |
+| $\alpha$, Å³ | real | complex: its imaginary part is the absorption at the laser |
+| $\partial\alpha/\partial Q$, Å²/amu½ | real | complex |
+| $R$, Å⁴/amu | its square | its real part's square plus its imaginary part's |
+
+On a molecule with a gap the two are close: the carried CO₂'s symmetric
+stretch, 36.4 and 45.1 Å⁴/amu (above). Beside a metal, the smallest gaps
+are the gold's pairs at the Fermi level, a hundredth of an eV and more
+apart: SIESTA keeps none closer than 10⁻³ Ry, 0.0136 eV (§ 3.1), and the
+junction below has its lowest at 0.014 eV, its strongest at 0.027 eV.
+They decide the static number and barely touch the laser's. The infrared
+is neither: it reads the free atoms' charges alone (§ 3.4).
+
+**Measured on a junction.** A gold–BDT–gold junction (312 atoms, 18 free:
+the molecule's 12 and 6 gold) was run twice with the same modes, the same
+push and a 1×1×1 optical k-mesh. The first was § 5.1's later run, at a
+cutoff of 40.8 eV and its own width of 0.027 eV. The second, 2026-12-07,
+was at 5 eV and 0.002 eV. Mode 26 at 243 cm⁻¹, pushed $\delta Q$ = 0.1317
+amu½·Å, light along z, both runs read at a width of 0.1 eV (first
+run / second run):
+
+| | static | at 633 nm |
+|---|---|---|
+| $\alpha$ (Å³) | 150,045 / 202,172 | −6,451 + 1,396i / −7,514 + 1,396i |
+| $\partial\alpha/\partial Q$ (Å²/amu½) | 39,300 / 75,939 | −40.0 − 10.8i / −41.4 − 10.8i |
+| $R$ (Å⁴/amu) | 1.54 × 10⁹ / 5.77 × 10⁹ | 1,717 / 1,829 |
+
+- **The static strength is about a million times the laser's, and it moves
+  3.7-fold between the runs.** It is the remainder of the near-Fermi pairs
+  (§ 3.1), and the two runs keep different amounts of them.
+- **At 633 nm the runs agree within 6.5 %.** The cutoff is not the
+  difference: the first run's spectra, cut at 5 eV, give 1,703 Å⁴/amu,
+  under 1 % from its own 1,717. The difference is the lines near zero
+  (step 2). Each run's own width decided
+  how much of such a line SIESTA kept, and widened to 0.1 eV after the run
+  the two keep different amounts. Read at the first run's own width,
+  0.027 eV, the runs are 0.6 % apart: 3,942 and 3,967 Å⁴/amu.
+- **So the strength at the laser is the one to read.** It is taken at a
+  width of 0.1–0.2 eV, as published work takes it (§ 3.1). In a cell holding
+  a metal, the static column is a number the settings make, not a property
+  of the cell.
+
 **What the laser does not change**: the polarizability is taken at the
 laser's frequency for the light going in and coming out — the usual
 approximation while the vibration's energy is small beside the laser's
@@ -1351,7 +1411,7 @@ $$
 = \alpha' + \tfrac16\alpha'''\,\delta Q^2 + \frac{\varepsilon_+-\varepsilon_-}{2\,\delta Q} + \dots
 $$
 
-($\alpha'$ the derivative sought, in Å² amu$^{-1/2}$; every even power cancels).
+($\alpha'$ the derivative sought, in Å²/amu½; every even power cancels).
 Two errors, pulling opposite ways:
 
 - **the curve** — $\tfrac16\alpha'''\delta Q^2$, relative to $\alpha'$
@@ -1406,7 +1466,7 @@ would push them (PySCF's own Raman moves each atom along x, y and z instead,
 `raman_fd_step_ang`, [`engines/vibration.md`](?doc=engines/vibration.md)
 § 4.6):
 
-| mode | $\tilde\nu$ (cm⁻¹) | $\max_k\lvert\mathbf L_k\rvert$ (amu$^{-1/2}$) | $Q_{\mathrm{zp}}$ (amu$^{1/2}$ Å) | one zero-point amplitude | push, force-constant displacement | push, $f = ½$ | push, $f = 1$ | leftover at $f = ½$ |
+| mode | $\tilde\nu$ (cm⁻¹) | $\max_k\lvert\mathbf L_k\rvert$ (amu⁻½) | $Q_{\mathrm{zp}}$ (amu½·Å) | one zero-point amplitude | push, force-constant displacement | push, $f = ½$ | push, $f = 1$ | leftover at $f = ½$ |
 |---|---|---|---|---|---|---|---|---|
 | the carried CO₂'s bend (mode 1) | 324.7 | 0.1768 | 0.2279 | 0.0403 | 0.0212 | 0.0201 | 0.0403 | ×1.1 |
 | its antisymmetric stretch (mode 3) | 1244.6 | 0.1771 | 0.1164 | 0.0206 | 0.0212 | 0.0103 | 0.0206 | ×4.2 |
@@ -1600,7 +1660,7 @@ both engines' classes take. On the carried CO₂:
 - **The integral needs the spectrum that weighs at the laser**: every pair
   of states up to the cutoff, `Optical.Energy.Maximum`, over enough bands
   (`Optical.NumberOfBands`) — a pair weighs about one over its energy
-  squared, so 3 Ry keeps all the basis describes (§ 3.1a).
+  squared, so 20 eV, the default, keeps all a DZP basis describes (§ 3.1a).
 
 ### 3.4 What is reported — the whole cell's response, the held gold's kept
 
@@ -1621,7 +1681,7 @@ CO₂ (§ 0.3, § 7) the carbon is held and never moves, yet its charge changes 
 the oxygens do: over the run's 13 steps its Hirshfeld charge ranges from
 0.2215 to 0.2241 $e$. Along each mode:
 
-| mode | what the oxygens do at $+Q$, the atoms listed as the carried run lists them | the held carbon's charge change ($e$ amu$^{-1/2}$ Å$^{-1}$), Hirshfeld / Voronoi |
+| mode | what the oxygens do at $+Q$, the atoms listed as the carried run lists them | the held carbon's charge change ($e$/(amu½·Å)), Hirshfeld / Voronoi |
 |---|---|---|
 | 1, 2 — the bends | move off the axis | 0 / 0 |
 | 3 — the antisymmetric stretch | both shift the same way along z: one bond shorter, the other longer | 0 / 0.003 |
@@ -1719,7 +1779,7 @@ $Q_{\mathrm{zp}}$, a fraction of it, never weighted.
 From the result of § 2.4's run, computed with the vibration code's own
 functions (`vibration`):
 
-| mode | frequency | $Q_{\mathrm{zp}}$ (amu$^{1/2}$ Å) | largest atom's zero-point move | $d_{\mathrm{out}}$, three frames, 4 K / 300 K | $d_{\mathrm{out}}$, five frames, 300 K |
+| mode | frequency | $Q_{\mathrm{zp}}$ (amu½·Å) | largest atom's zero-point move | $d_{\mathrm{out}}$, three frames, 4 K / 300 K | $d_{\mathrm{out}}$, five frames, 300 K |
 |---|---|---|---|---|---|
 | 5 | 2023.77 cm⁻¹ | 0.0913 | 0.0643 Å | 0.111 / 0.111 Å | 0.184 Å |
 | 6 | 2548.37 cm⁻¹ | 0.0813 | 0.0573 Å | 0.099 / 0.099 Å | 0.164 Å |
@@ -1882,9 +1942,9 @@ relaxed molecule and on the unrelaxed one alike, under both partitions:
 - each stretch's dipole change along z opposes the oxygens' net motion —
   their charge is negative under both partitions;
 - no bend moves charge into or out of the free oxygens (below
-  $10^{-4}\,e$ amu$^{-1/2}$), while the symmetric stretch moves it between
+  $10^{-4}\,e$/amu½), while the symmetric stretch moves it between
   them and the held carbon: −0.0218 (Hirshfeld) and +0.0334 (Voronoi)
-  $e$ amu$^{-1/2}$ at 1312 cm⁻¹ on the relaxed molecule — the two
+  $e$/amu½ at 1312 cm⁻¹ on the relaxed molecule — the two
   partitions disagreeing even in sign.
 
 **The symmetric stretch, forbidden in the
@@ -1925,7 +1985,7 @@ at the force-constant run's own reference density, converged in one SCF
 iteration, a displaced frame in four. $\alpha_{zz}(0)$ = 1.32 Å³ and
 1.36 Å³ at 633 nm (the molecule's measured 1.0 Å³ along the bond: the
 independent-state picture of § 3.3, no local field);
-$\partial\alpha_{zz}/\partial Q$ = 4.84 Å² amu$^{-1/2}$ static and 5.08 at
+$\partial\alpha_{zz}/\partial Q$ = 4.84 Å²/amu½ static and 5.08 at
 633 nm, so $R(\hat z)$ = 23.4 and 25.8 Å⁴/amu — non-zero for the one mode
 of H₂, Raman-active and infrared-silent. The broadening composes exactly
 after the run (§ 3.2a, step 2; H₂'s gap is far above zero): the 0.001 Ry

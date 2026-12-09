@@ -69,6 +69,7 @@ globalThis.__host = function () {
         "--spectrumchart-grid": "#222222", "--spectrumchart-stick": "#3333ff",
         "--spectrumchart-chosen": "#00ff00", "--spectrumchart-edge": "#444444",
         "--spectrumchart-pending": "#666666", "--spectrumchart-imaginary": "#ff0000",
+        "--spectrumchart-attention": "#ffbb00",
         "--spectrumchart-hovered": "#cccc00",
         "--spectrumchart-lane-up": "#0066bb", "--spectrumchart-lane-down": "#bb6600",
         "--spectrumchart-rug-both": "#550055", "--spectrumchart-rug-ir": "#bb6601",
@@ -177,8 +178,8 @@ def test_the_handle_is_the_doors_and_nothing_else():
     and one door reads back what is drawn."""
     got = drive("console.log(JSON.stringify(Object.keys(chart).sort()));")
     assert got == ["dispose", "drawn", "ok", "refit", "setAbsentWords",
-                   "setBroadening", "setDisplayFloor", "setModes",
-                   "setSelected"]
+                   "setBroadening", "setDisplayFloor", "setLaneNote",
+                   "setModes", "setSelected"]
 
 
 def test_what_is_drawn_is_read_back_through_its_one_door():
@@ -231,6 +232,115 @@ def test_an_empty_lane_says_the_callers_words_until_restored():
                            "panel": ["type the laser"]}, got
     assert got["restored"] == {"titles": ["Raman (A4/amu)", "IR (km/mol)"],
                                "panel": ["not computed"]}, got
+
+
+#: A Raman lane waiting beside a drawn infrared lane, and what each lane's
+#: panel holds as drawn: every annotation in a lane's own domain, the panel
+#: it is in (the first lane's, ``y``; the second's, ``y2``), its words,
+#: colour, corner and ground.
+_TWO_LANES = (
+    "const twoHost = globalThis.__host();\n"
+    "const two = await mount(twoHost, { channels: [\n"
+    "  { key: 'raman', label: 'Raman', unit: 'A4/amu', direction: 'up' },\n"
+    "  { key: 'ir', label: 'IR', unit: 'km/mol', direction: 'down' }] });\n"
+    "const panel = () => { const r = __calls.filter(c => c.call === 'react');\n"
+    "  return (r[r.length - 1].layout.annotations || [])\n"
+    "    .filter(a => a.yref && a.yref.endsWith('domain'))\n"
+    "    .map(a => ({ panel: a.yref, text: a.text, colour: a.font.color,\n"
+    "                 x: a.x, y: a.y, ground: a.bgcolor || null })); };\n")
+
+
+def test_words_that_ask_are_drawn_in_the_attention_colour():
+    """§ 6.2, § 8.3 setAbsentWords -- words given the tone ``attention``,
+    what the person must name first, are drawn in the chart's attention
+    colour; the same words with no tone in the colour of what is not
+    computed; a tone the door does not know leaves the words and tone set
+    standing.  The spectrum page's Raman lane at no laser (`web/spectra.md`
+    § 3.3).  THE SILENT FAILURE: what the person must do before the lane can
+    draw, drawn as grey as a footnote (the user, 2026-12-07: "when none was
+    set, it is clear (with some colored message)")."""
+    got = drive(
+        _TWO_LANES +
+        "two.setModes([{ index: 1, freq: 100, values: { ir: 4 } }]);\n"
+        "two.setAbsentWords('raman', 'type the laser', 'attention');\n"
+        "const asks = panel();\n"
+        "two.setAbsentWords('raman', 'type the laser', 'loud');\n"
+        "const stands = panel();\n"
+        "two.setAbsentWords('raman', 'type the laser');\n"
+        "console.log(JSON.stringify({ asks, stands, plain: panel() }));")
+    assert [(a["panel"], a["text"], a["colour"]) for a in got["asks"]] == [
+        ("y domain", "type the laser", "#ffbb00")], got
+    assert got["stands"] == got["asks"], got
+    assert [(a["text"], a["colour"]) for a in got["plain"]] == [
+        ("type the laser", "#666666")], got
+
+
+def test_a_lane_names_what_it_is_drawn_at_in_its_corner():
+    """§ 6.2, § 8.3 setLaneNote -- a lane's note stands in its own panel's
+    top-right corner, in the ink, on the chart's ground, whether the lane
+    waits or draws; ``null`` removes it.  The spectrum page's Raman lane at
+    633 nm (`web/spectra.md` § 3.3).  THE SILENT FAILURE: a Raman spectrum
+    on screen, or exported from the chart, that does not say which laser it
+    was drawn at (the user, 2026-12-07: "when one is selected it is also
+    displayed with some normal color on the corner")."""
+    got = drive(
+        _TWO_LANES +
+        "two.setModes([{ index: 1, freq: 100, values: { ir: 4 } }]);\n"
+        "two.setLaneNote?.('raman', 'laser 633 nm');\n"
+        "const waiting = panel();\n"
+        "two.setModes([{ index: 1, freq: 100, values: { ir: 4, raman: 2 } }]);\n"
+        "const drawing = panel();\n"
+        "two.setLaneNote?.('raman', null);\n"
+        "console.log(JSON.stringify({ waiting, drawing, gone: panel() }));")
+    corner = {"panel": "y domain", "text": "laser 633 nm", "colour": "#eeeeee",
+              "x": 1, "y": 1, "ground": "#111111"}
+    assert corner in got["waiting"], got
+    assert got["drawing"] == [corner], got
+    assert got["gone"] == [], got
+
+
+def test_a_lanes_note_covers_no_band_at_any_height():
+    """§ 6.2, § 8.4 resize -- while a lane names what it is drawn at, its
+    tallest band ends below the note's row: the 15 px a line of the chart's
+    words stands, at the top of the lane's panel -- at the surface's height,
+    and again after the box changes size; with no note, the lane keeps its
+    plain range, and a resize ranges no lane without a note, nor one whose
+    height did not move.  The spectrum page's Raman lane at 633 nm, its
+    strongest band at the right edge, where C-H stretches stand.  THE SILENT
+    FAILURES: the corner's *laser 633 nm* drawn over the top of the strongest
+    band; the infrared lane's zoom taken away each time the box changes."""
+    got = drive(
+        _TWO_LANES +
+        "const surface = twoHost.children[0].children[0];\n"
+        "surface.clientHeight = 300;\n"
+        "two.setModes([{ index: 1, freq: 100, values: { ir: 4, raman: 3 } },\n"
+        "              { index: 2, freq: 3070, values: { ir: 1, raman: 120 } }]);\n"
+        "const at = () => { const r = __calls.filter(c => c.call === 'react');\n"
+        "  return r[r.length - 1].layout; };\n"
+        "const plain = at().yaxis.range;\n"
+        "two.setLaneNote('raman', 'laser 633 nm');\n"
+        "const noted = at();\n"
+        "surface.clientHeight = 200;\n"
+        "twoHost.__resize();\n"
+        "const again = __calls.filter(c => c.call === 'relayout').pop();\n"
+        "const relayouts = __calls.filter(c => c.call === 'relayout').length;\n"
+        "twoHost.__resize();\n"
+        "const still = __calls.filter(c => c.call === 'relayout').length - relayouts;\n"
+        "console.log(JSON.stringify({ plain, noted, again: again && again.patch, still }));")
+    layout = got["noted"]
+    m, (lo, hi) = layout["margin"], layout["yaxis"]["domain"]
+
+    def clear_px(height, top):
+        # The pixels between the strongest band's top (120) and the panel's.
+        panel_px = (height - m["t"] - m["b"]) * (hi - lo)
+        return (top - 120) / top * panel_px
+
+    assert clear_px(300, layout["yaxis"]["range"][1]) >= 15, got
+    assert got["again"] is not None, got
+    assert clear_px(200, got["again"]["yaxis.range"][1]) >= 15, got
+    assert "yaxis2.range" not in got["again"], got
+    assert got["still"] == 0, got
+    assert got["plain"][1] < layout["yaxis"]["range"][1], got
 
 
 def test_a_lane_whose_values_hold_no_band_draws_none_and_says_why():

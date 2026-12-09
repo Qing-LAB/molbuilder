@@ -325,6 +325,7 @@
     --ts-ptadd-w:       5rem;    /* the add-a-point input */
     --ts-cmd-rule:      3px;     /* the command block's accent rule */
     --ts-pick-max:      22rem;   /* an add-a-parameter picker */
+    --ts-preset-max:    6.5rem;  /* a row's preset menu, closed */
     --ts-tick-w:        1em;     /* the chosen option's tick gutter */
 
     /* The destination path + folder-state rows. */

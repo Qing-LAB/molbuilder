@@ -121,6 +121,7 @@ order, and each tier is answered on its own terms:
 | the **folder** | one door — `/api/task-setup/folder?dir=` | the selection moves; **replaced whole** |
 | the **engine** | `columns` · `presets` · `sweepable`, keyed on the engine | the engine does — shared across folders |
 | the **pair** | `bench-grid{dest, target}`, each group's command lines (`commands{dest, kind, groups, target, …}`, `stages` for a benchmark, § 11) and the preview of the groups picked (`prep{…, plan: true}`, § 11.1) | *either* the folder or the machine moves |
+| the **records as edited** | `prep-plan{text, request_text, dest}` — Save's checks said, each stage's group, what prep would write (§ 2.3) | every edit, and the folder |
 
 Naming the tiers is what keeps the rule precise: "no state of its own" forbids
 remembering a *folder's* facts, not caching the engine's vocabulary, and the
@@ -184,6 +185,84 @@ parameters were *meant* to vary — a cutoff equal in every stage is
 indistinguishable from one nobody promoted — so reconstructing intent would be
 guessing at the one thing the description exists to state.
 
+### 2.3 The records as edited, and the files saved — which card shows which
+
+**Between an edit and its Save the page holds two descriptions**: the records
+as edited — the cards' model and the editor's text, what Save sends — and the
+files on disk, which Preview and Prep read (§ 7a). **Every card is drawn from
+one of the two, and a card drawn from the files says so while they differ.**
+
+| drawn from | the cards |
+|---|---|
+| **the records as edited** | the stage table — its cells, each row's group and why it may not join the group above, each name the rule refuses (§ 5); each group's tab and its run card (§ 11); *What gets written*'s plan (§ 7.1); *Before Prep* (below) |
+| **the files saved** | *Prep the task* — its groups, where each stands, each group's next step (§ 11); every command line; Preview and Prep |
+
+**The records as edited are judged by one answer, the server's** — a
+description's, and a hand-over's once its proposal has landed, what Save
+writes (§ 9a) — (`POST /api/task-setup/prep-plan`, the editor's texts as
+Save sends them, and the folder): the
+readers Save reads them with — a text that does not parse is refused there, in
+the reader's words — and every check Save makes of them in this
+folder — the preflight, and what they mean for what has run (§ 8) — **said,
+never refused**: what Save would refuse, in its words; the preflight's
+findings; what the records mean for each stage that has run; each stage's
+group as it would stand, why it may not join the group above, and what a group
+that has run means beside it; each stage whose name the rule refuses; and what prep
+would write (§ 7.1), with each stage whose run card states no launch value its
+run needs, in prep's words (`placement.launch_refusal`, the run's processes).
+So **Save refuses nothing the page has not already said**, and a row added or
+renamed says why it may not join the group above before it is saved.
+
+**While the page holds edits, a card drawn from the files says it shows the
+saved files** — *Prep the task* opens with *These are the saved files' groups;
+this page holds edits that are not saved — Save, then Prep* — **and holds every
+line composed from them**: *(held — composed from the saved files, which do not
+hold this page's edits: Save first)*, wrapped to be read. Preview and Prep are
+disabled, saying why. A hand-over has no saved files: its *Prep the task* says
+*Nothing is saved yet — Save, then Prep*. A command for a stage the files do not hold, or by a name they do not
+hold, is never shown.
+
+**Before Prep — what stands between the page and a Prep.** At the top of the
+page, under its message and outside every fold (§ 9a.1), a list of what stands
+between the records as they are now and a Prep, a line each. **It is drawn
+from the page's state each time the page is drawn, never from the last thing
+that happened**, so a line goes the moment its cause does:
+
+- each stage whose name the rule refuses (§ 5) — its cell marked too;
+- what the records' readers refuse, or Save would refuse of them, in its words
+  — a reader's refusal that is a name's above said once, under the name; a
+  check the page could not make said as that, *Could not check the records*,
+  never as Save's refusal;
+- the preflight's findings, each with its severity: an error Save refuses, a
+  note to read before the run, whether to act on it yours;
+- what the records mean for what has run (§ 8), a sentence for each stage that
+  has run whose description differs from what its prep recorded, and for each
+  group that has run that the job request now gives other members (§ 5) —
+  said while it stands, before Save and after it;
+- each stage whose run card states no launch value its run needs, in prep's
+  words;
+- the machine, while none is chosen (§ 6.4);
+- *Edited — not saved: Prep reads the files on disk. Save first.* — the one
+  sentence the save bar and the waiting Preview and Prep say too.
+
+With nothing to say, it is hidden.
+
+**For developers.** Save's checks are one function,
+`build._save_judgement(dest, task, request)`: the save route refuses on what it
+answers, in order (`api_task_setup_save`), and the edited answer says what it
+answers — Save's first refusal, the preflight's findings and what the records
+mean for what has run, `ran` (`ready.changed_after_run`;
+`api_task_setup_prep_plan`). Each stage's group row is `build._group_rows`,
+asked on the records as edited — a row that has run, and the row below it,
+saying what a group there means (`ran`). On the page the edited answer lands in `_fs.edited`, kept
+while the same folder is read again, a row that has run kept through an answer
+that refuses the records; `paintEdited` draws from it on every repaint — the
+name and group cells in place, so the control in use keeps its focus, and the
+*Before Prep* list (`#ts-todo`), drawn again whenever the folder changes. Every
+line composed from the saved files goes through `filesLines`, held while
+`_edited` (the save bar's flag, `_setDirty`), and `taskPrepCard` says which
+files it shows. `judgedAsEdited` says whether the records are judged.
+
 ---
 
 ## 3. What came over, and is not editable here
@@ -201,10 +280,11 @@ names no kind (2.65.0).
 The identity facts, read-only, from the parameter tab that wrote them: the
 calculation's name, the engine, and what it is OF — a structure's file, formula
 and atom count; for a transport calculation the junction it cites, the bias
-list it walks, how it treats that list — said in the record's one wording of
-it (the folder answer's `treatment_note` beside its `treatment`, `single-bias`,
-`low-bias-approximation` or `self-consistent`, the one rule the record names it
-by) — and whether it trades the two electrode labels in its own copy of the
+list it walks, how it treats that list — the description's (`Task.treatment`),
+said in the record's one wording of it (the folder answer's `treatment_note`
+beside its `treatment`, `single-bias`, `low-bias-approximation` or
+`self-consistent`; the record names the treatment the runs were prepared
+with, `record.treatment_run`) — and whether it trades the two electrode labels in its own copy of the
 junction (`swap_electrodes`, said in words, never as the key;
 [`engines/transport.md`](?doc=engines/transport.md) § 4), and the finished
 calculation it reuses (`reuses`), whose groups its prep copies in — what is
@@ -227,10 +307,16 @@ its prep the Preview's manifest says which groups will be copied in. The
 rows it keeps, the sentence they say, and what a change on the device's or
 the transmission's row re-runs, said on that row, are the folder answer's
 `extension` (`transport.reuse.Extension`), each sentence drawn as it is
-served; a Save that changes a kept row's values, its rename or its label
-is refused by name, as the Transport tab's Describe refuses it — measured against the
-folder's own description, so an extension the command line wrote saves; a
-Save of another junction is another calculation, refused by its id (§ 2). *(The user, 2026-10-22, 2026-10-23; built
+served. A kept row's values or its rename changed in the editor (§ 9a) are
+written at Save, as any calculation's description is (§ 8): before
+its first prep the Preview's manifest says which groups that change prepares
+here instead of copying them in
+([`engines/transport.md`](?doc=engines/transport.md) § 2a.16, *Extending
+it*); once its groups are copied in, they are stages that have run, said as
+§ 8 says, and the junction they ran on is never replaced
+([`engines/transport.md`](?doc=engines/transport.md) § 4). A Save of another
+label or another junction is another calculation, refused by its id (§ 2;
+the id, below). *(The user, 2026-10-22, 2026-10-23; built
 2.33.0.)* **A cited frame set shows its rows as it stores them**,
 under them: its count, each row's stored name, value and unit, and a row per
 frame — the frames the calculation composed and ran once its first prep
@@ -309,6 +395,13 @@ every stage.**
 stage uses the template's value* — a real state, and why `overrides` is a subset
 of `varies` rather than equal to it.
 
+**What the table starts with is the server's** — the proposed stages'
+overrides and the keys of the tiers the calculation is offered, their cells
+empty ([`stages.md`](?doc=engines/stages.md) § 1.3, `jobset.ladder.fresh_varies`): a
+fresh SIESTA vibration shows its *Optical spectrum cutoff*, an optimization
+the settings its engine's tiers grade, a transport calculation none. The page seeds no
+column of its own.
+
 **Which parameters may be a column of THIS folder** is answered by the
 catalogue's markers for the folder's kind, and by nothing the page keeps
 ([`template.md § 6.4`](?doc=engines/template.md); `/api/task-setup/columns?engine=&calculation=`):
@@ -322,7 +415,20 @@ refuses by name. **A column
 a rung does not read (`stages`, by the rung's ROLE) shows on that rung's row as
 a disabled cell naming the rungs that read it**, never as an editor — a
 transmission window on the seed's row — and the picker names those rungs beside the item (*read by
-transmission*, 2026-10-11). **Each item is named by its label, as every form names it** —
+transmission*, 2026-10-11). **A cell whose setting takes no effect under its row's values is
+greyed the same way**, by the setting's `active_when` — the form's rule
+([`form-schema.md`](?doc=web/form-schema.md) § 1.3), read against the row's
+values, its own cell else the template's — with the words the form shows
+beside it (`active_words`): a SIESTA vibration's cutoff on a row that runs
+with *Compute Raman* off, *It takes effect only while Compute Raman
+intensities is on.* A lock on
+editing only, as on the form: the cell keeps its value, a preset still fills
+it, and prep's settings gate says once that it enters nothing. **The picker
+groups the settings by the card a parameter form draws them in**, in the
+form's order (`template.cards`, each column's `card` by `template.card_of`,
+both carried by the columns route) — a vibration's under *Frequencies and
+mode shapes*, *Raman*, *Convergence targets* and the rest, the setting a
+person looks for beside the result it is for. **Each item is named by its label, as every form names it** —
 the picker's entry *Correct the device's charge — now: No correction · read by
 device*, the value now in force in the words its cells use, and the column's
 header *Correct the device's charge* — its catalogue name only in the hover,
@@ -348,28 +454,28 @@ group number or add one")*. Beside each stage's name, its **group** — the job
 it runs in ([`job-request.md`](?doc=execution/job-request.md) § 3.3) — with two choices on
 every row but the first: *same as above* (repeat the number) or *new group*
 (add one). A row that may not repeat — it builds on a stage in the group
-above, or states other values than that group on what a job shares, or that
-group was launched — says why beside it and offers only *new group*: the
-sentence is the server's (`groups.stages[i].why_same`, from
-`group.why_not_join`, the one home of the rule `group.may_join` asks; the
-page composes none, 2026-10-18), beside the facts the folder answer gives
-(each stage's number, `launched`), and Save's check
-(`group.check_groups`) refuses what the rule forbids after edits. Both name
+above, or states other values than that group on what a job shares — says why
+beside it and offers only *new group*: the
+sentence is the server's, of the records as edited (§ 2.3; `group.why_not_join`,
+the one home of the rule `group.may_join` asks; the page composes none,
+2026-10-18) — so a row added or renamed says it before it is saved — and Save's
+check (`group.check_groups`) refuses what the rule forbids. Both name
 the ways out: a new group — or, for an independent ladder's stage, its
 `restart` set to `clean` in the stage table, so it builds on nothing.
 A new description arrives with the defaults (repeat wherever allowed); Save
 writes the numbers into `job-request.json`. **Changing a group of stages that are
-prepared and never launched** marks those groups for preparing again (§ 11);
-a launched stage's group is fixed and its row's choices are disabled, naming
-the restore that changes it — and no row joins it: the row below a launched
-group offers only *new group*, saying why, a row added or renamed there
-included. **Save refuses a stage put into a launched group, or a launched
-member given another group**, in the group answer's words — a group of its own
-for the stage, the member put back, the launched one launched again alone, or
-the restore
-([`job-system.md`](?doc=execution/job-system.md), *The task*, `ready.GroupAnswer`);
-the cells say it before the click, and the door holds it whatever the page
-sent.
+prepared and never launched** marks those groups for preparing again (§ 11).
+**A group that has run is said, never closed** *(the user, 2026-12-08:
+"don't assume users to be reckless or stupid")*: beside its row, that launch
+sends the job it ran in as it ran, whatever group it is given here, and that
+prep forms that job with no other member (`ready.ran_in_group`; the restore
+that forms it anew is the group answer's, below); beside the row below it, that a stage put in its
+group is not prepared there — a group of its own prepares it
+(`ready.joins_ran_group`). Save writes such a grouping and says it in the
+group answer's words — a group of its own for the stage, the member put back,
+the launched one launched again alone, or the restore
+([`job-system.md`](?doc=execution/job-system.md), *The task*,
+`ready.joined_launched`; § 8).
 
 ### 5.1 An empty cell shows the number, and it comes from the folder
 
@@ -470,7 +576,11 @@ assigned once and never reassigned
 **A name matches `[A-Za-z0-9_]+` — no hyphen** — because a hyphen announces *a
 counter follows* everywhere else in the system, and stage names are compared
 case-insensitively, because they key filenames
-([`stages.md § 2`](?doc=engines/stages.md)).
+([`stages.md § 2`](?doc=engines/stages.md)). **It is judged as it is typed**,
+by the rule the description holds (`task.Stage`): the edited answer (§ 2.3)
+names each stage whose name the rule refuses, said under its name and in
+*Before Prep*, and the name stays as typed until it is changed — Save refuses
+it too.
 
 ### 5.3 A transport folder's stages are its five rungs *(user, 2026-10-11)*
 
@@ -537,7 +647,7 @@ filters it). Inside it, the catalogue draws a line:
 
 **Neither is in the template**: a run setting lives on the run card alone,
 in the job request; no template carries one, and a template holding one is
-**refused**, naming `jobset migrate` ([`template.md § 2`](?doc=engines/template.md)).
+**refused**, saying it belongs on a run card ([`template.md § 2`](?doc=engines/template.md)).
 
 **Neither row is a list, and neither should be written as one.** Each setting in
 the catalogue already says whether the machine answers it, so asking that
@@ -984,6 +1094,12 @@ the card states no ranks
                  memory need: at most 49.3G at 64 ranks -- held 12.31G at 16 ranks × 1 thread, 05_transmission/run-0 on sg013 (the kernel's counter, the job's; finished)
 ```
 
+**A stage whose run card states no launch value its run needs says so under
+its line, in prep's words** — which value, and where to state it
+(`placement.launch_refusal`, the run's processes, § 2.3); a line that states
+nothing says *nothing stated*. The queue, the wall and the memory a scheduler
+needs are the queue card's to say (§ 6.2b), for the machine chosen.
+
 **When it cannot be worked out — a description mid-edit often does not read — the list says why, in the reader's words, in its place** *(2.69.7; `ui-contract.md` § 12: never a list left out)*.
 
 **It is a confirmation, not a second answer.** The names and the numbers come
@@ -1142,14 +1258,15 @@ it. The bar says one of three things: *edited — not saved* (the page's text
 differs from the files on disk), *nothing unsaved* (they agree), or why
 there is nothing to save yet; what the last save did stands in it until the
 next edit or the next read of the folder, and a save refused says so there,
-in the server's words. Every edit — a card, the stage table, a group's run card,
+in the server's words — what Save would refuse of the records is said before
+the click, in *Before Prep* (§ 2.3). Every edit — a card, the stage table, a group's run card,
 the notify card, the editor — waits for Save; nothing saves itself, because
 each save also saves the folder's state (§ 8), and a state per keystroke
 would bury the ones worth going back to.
 
 **When to press it: whenever you like, and as often** — each save keeps a
 state you can go back to. Prep reads only what is saved: Preview and Prep
-refuse while the bar says *edited*, so the last edit before a Preview —
+are disabled while the bar says *edited* (§ 2.3), so the last edit before a Preview —
 the run settings in a group's tab included — is followed by a Save, and an
 edit made after a Prep needs a Save and a new Preview before it is
 prepared.
@@ -1215,28 +1332,51 @@ the door takes no write that cannot say what it is writing over. The page's
 own edits are what it sends; another writer's stay in the file until the page
 has read them.
 
-**A calculation its readers refuse is not written over** — a template holding
-a run setting, a plan written before a rule, each naming `jobset migrate`. The
+**A calculation its readers refuse is not written over** — a template its
+reader refuses, one written before molbuilder 2.101.0 among them
+([`engines/template.md`](?doc=engines/template.md) § 3; its words name the
+file), a template holding a run setting, a plan written before a rule. The
 folder answer carries their words (`refused`); the page shows the folder
 refused in them, every card hidden and Save held, and a Save sent anyway is
 refused, `409`, in the same words, **no state saved and nothing written**.
 
-**What a stage that has run computes is not changed by Save** *(the user,
-2026-10-27: "if something is run, then save will simply refuse to save … you
-have to return to a checkpoint to reprep if that's what is needed")*. Save
-refuses a description in which a stage that has run — launched, or copied in
-from a finished calculation this one reuses — computes something else: a
-setting, its points (a transport calculation's voltages), or the stage taken
-out, each read from the folder's records before and after the edit
-(`prepared_with.values_of`, `ready.changed_once_run`). It answers `409`,
-**no state saved and nothing written**, naming the stage and each value,
-`was → now`, and the way: go back to the state saved before its group's first
-launch, make the change there, and prepare it again (`commands.redo_launched`).
-Its run card alone may change — a stage that has run is prepared again for its
-job request, its runs kept ([`job-request.md`](?doc=execution/job-request.md)
-§ 5). More voltages for a finished transport calculation are a new
-calculation that reuses it ([`engines/transport.md`](?doc=engines/transport.md)
-§ 2a.16).
+**Save writes what you describe, and says what it means for what has run**
+*(the user, 2026-12-08: "what can/cannot be allowed should be logically
+defined, and don't assume users to be reckless or stupid"; "just be explicit
+to user that what could broken")*. A calculation's three records each mean
+one thing: the description — `task.json`, the template, `job-request.json` —
+is what you want computed next, and you write it; prep's records —
+`job-set.json`'s rows, `prepared-with.json`, the decks — are what each stage
+is prepared to compute, and only prep writes them; the runs are what was
+computed, and nothing rewrites them
+([`job-system.md`](?doc=execution/job-system.md), *Changed since prepared*).
+So Save writes any description its readers read, whatever has run, and for
+each stage that has run — launched, or copied in from a finished calculation
+this one reuses — says what the description now means for it, by the
+comparison `status` makes against what its prep recorded
+(`ready.changed_after_run`, `prepared_with.changes`): in *Before Prep*
+(§ 2.3), before the click and after it, the confirmation pointing there.
+
+- **Changed in what it computes** — a setting, its points (a transport
+  calculation's voltages, or its treatment): each value `was → now`. Its runs
+  stay as they ran: launch sends it as prepared, and `status` and the results
+  read its runs as they ran. Prep does not prepare it again as described now —
+  a stage's runs are of one calculation. Each stage not launched that builds
+  on it takes its runs as they ran, and where they hold no point it asks for
+  (a voltage added), its launch refuses. Then the ways to compute it as
+  described: more voltages, an extension
+  ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16); another stage
+  with these values, where the kind's stages are not fixed; or its group
+  started from the beginning — the state saved before its first launch, whose
+  description and job request go back with it, so the change is made again
+  there (`commands.redo_launched`).
+- **Its run card alone** — prepared again, its next launch runs the new card,
+  its runs kept ([`job-request.md`](?doc=execution/job-request.md) § 5).
+- **Taken out of the description** — its folder and runs stay as they are,
+  nothing continues from it, and the results read the stages the description
+  holds; described again, it is what its files say
+  ([`project-layout.md`](?doc=execution/project-layout.md) § 4.2).
+- **Its group's members changed** — in the group answer's words (§ 5).
 
 ---
 
@@ -1253,10 +1393,10 @@ do on every kind.
 | **add a parameter column** | adds it to `varies` | **seeds every stage with the template's current value**, so adding a column changes nothing on screen. It is a statement about *structure*, never about values |
 | **remove a column** | drops it from `varies` | **every stage's value for it goes** — the page edits `task.json`, not the template — and the page says so *before* the click, a second click removing it: it names each stage's value that goes, to set in the template if one is to stay, and says *nothing is lost* only where no stage states one |
 | **add a stage** | appends a row | **copies the previous stage's overrides.** A refinement starts from what came before; a stage that inherits nothing is a different calculation, not a next step |
-| **remove a stage** | drops a row | **refused when it is the last one** — a job has at least one stage (§ 5). **A stage that left files and has not run** — prepared, as a run or a benchmark — is removed by the Save that writes the description: its files stay untouched and its number stays taken; one that has run is not removed (§ 8) ([`project-layout.md`](?doc=execution/project-layout.md) § 4.2) |
+| **remove a stage** | drops a row | **refused when it is the last one** — a job has at least one stage (§ 5). **A stage that left files and has not run** — prepared, as a run or a benchmark — is removed by the Save that writes the description: its files stay untouched and its number stays taken; one that has run too, its runs kept, Save saying what that means (§ 8) ([`project-layout.md`](?doc=execution/project-layout.md) § 4.2) |
 | **no reorder** | — | a stage's number is assigned once and stages append ([`project-layout.md`](?doc=execution/project-layout.md) § 4.2): its folder, its files and its runs carry it, so moving a stage would rename what it already wrote |
 | **edit a cell** | sets one stage's value | nothing else moves |
-| **apply a stage preset** | fills a row from a tier | a preset knows several fields. If some are not columns yet it **adds them first** — a preset that half-applied would be worse than one that refused. **And it is offered only where it CAN apply**: the menu holds a tier only when every field it carries may be a column of this folder's kind (`/api/task-setup/presets?calculation=`, the columns route's own membership rule), so an optimization's rows and a vibration ladder's rows carry `coarse / medium / tight` and a transport ladder's rows carry no menu at all — its rungs own none of those fields ([`engines/transport.md § 2a.7`](?doc=engines/transport.md): a rung carries its role's profile). **And a preset fills only what the row's rung reads** (`template.stage_role_rule`): a transport rung its role's values; a SIESTA vibration's one `freq` row every phase's, the relaxation tier's among them. |
+| **apply a stage preset** | fills a row from a tier | the menu holds the tiers the calculation is offered — the one door, `jobset.ladder.tiers_of` ([`tuning.md`](?doc=engines/tuning.md) § 4; `/api/task-setup/presets?calculation=`): an optimization's rows the engine's relaxation tiers, a SIESTA vibration's rows its optical cutoff's `coarse / medium / tight` (5 / 10 / 20 eV, [`vibration.md`](?doc=engines/vibration.md) § 3.1) and never a relaxation tier, a PySCF vibration's and a transport ladder's rows no menu at all. Each entry names its tier and what it sets, in the cells' words (*coarse — Optical spectrum cutoff 5 eV*). A preset knows several fields: if some are not columns yet it **adds them first** — a preset that half-applied would be worse than one that refused — and the door refuses, as it resolves the tiers, one holding a field the kind may not hold as a column. **And a preset fills only what the row's rung reads** (`template.stage_role_rule`). |
 | **add a measurement point** | turns a value into an axis | the value becomes the first point, so measuring never discards what you chose |
 | **open a folder** | replaces the whole page from that folder's description | a **load, not a merge**: values, columns, stages and order all come from the file, because a half-loaded description is one nobody can reason about. The id is read, never recomputed |
 
@@ -1331,8 +1471,8 @@ cannot be read, a `molbuilder.json` that is never read) — which opens.
 Reading the same folder again — after a Save, a Prep, a restore — leaves
 every card as you left it. **The page's messages stand above the cards**,
 outside every fold — what the folder is, a refusal, the task's groups that
-cannot be read, the preflight's notes on the last save — so a fold never
-hides one.
+cannot be read, and *Before Prep* (§ 2.3), the preflight's findings among it —
+so a fold never hides one.
 
 **The main column is the order you work in**: where it saves, what came over,
 the machine, the queue, the stages, what to measure, what each
@@ -1457,14 +1597,17 @@ per stage.
 **Two cards, in the order the work goes** *(user, 2026-10-13)*: *What each
 group runs* — one tab per group, where each job's run is decided — then
 *Prep the task*, which prepares what the tabs decided once the description
-is saved (§ 7a). The Prep comes after the values it reads.
+is saved (§ 7a). The Prep comes after the values it reads. **The tabs are the
+records as edited; *Prep the task* and every command line are the files
+saved** — and while the two differ, the card says it shows the saved files'
+groups and the lines are held (§ 2.3).
 
 **The task's one Prep, its own card after the tabs**
 ([`job-system.md`](?doc=execution/job-system.md), *The task*). It lists every
 **group** with its stages, as the folder's answer gives them (`ladder`, the
 answer `prep task` shows before it asks), each in the group answer's words
 (`GroupAnswer.said`, the state diagram's names) — *not prepared*; *prepared,
-never launched*; *prepared, its members changed*; *launched, its members
+never launched*; *prepared, grouped otherwise now*; *launched, its members
 fixed*; *launched, its members changed*; or, while a sequence of groups
 still going holds it, *goes in job &lt;id&gt; — after group &lt;n&gt;* (or
 *its first group*) — and for a group not preparable yet, what it waits for. **Every group has
@@ -1478,8 +1621,10 @@ checkpoint 2a) — is **ticked when the folder opens**. A group **prepared and n
 has a box you can tick: Prep prepares it again, whole — the way a change made
 after looking reaches a group not yet launched. A **launched** group has a
 box too, for a change of its job request: Prep renders it again, each deck the
-same calculation as its runs ran, and refuses otherwise, naming the way back
-([`job-request.md`](?doc=execution/job-request.md) § 5). Under them the
+same calculation as its runs ran, and refuses otherwise, naming every way to
+compute it as described
+([`job-request.md`](?doc=execution/job-request.md) § 5;
+[`job-system.md`](?doc=execution/job-system.md), *Changed since prepared*). Under them the
 command for the pick (`prep task --group … --group …`) and the Preview / Prep
 pair that does what it does. Each ticked group is one
 job (`project-layout.md` § 1.6.6). After a Prep the folder is read again, and
@@ -1660,8 +1805,8 @@ preview's, the header line for line and the files it would write:
   have passed and before it writes, always
   ([`checkpointing.md`](?doc=execution/checkpointing.md) § 9): the state and
   its note, led by the time it was taken. Unsaved edits are not in the files
-  prep reads, so the page refuses a Preview or a Prep while the save bar says
-  *edited* — "Save first" (§ 7a). A launched stage is prepared again for its
+  prep reads, so Preview and Prep are disabled while the save bar says
+  *edited*, saying *Save first* (§ 2.3, § 7a). A launched stage is prepared again for its
   job request, or refused, naming the way back, when its decks would compute
   something else ([`job-request.md`](?doc=execution/job-request.md) § 5;
   [`job-system.md`](?doc=execution/job-system.md) § 5.0);

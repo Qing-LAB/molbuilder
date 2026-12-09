@@ -220,7 +220,7 @@ def _swing_of(m, row) -> Dict[str, Any]:
     (`web/spectra.md` § 4.2), the page multiplying by the amplitude it
     draws and setting the move against the neighbour's distance: how far
     the atom that moves most moves per unit of each pairing's
-    amplitude -- ``largest_move_per_q``, Å per amu^1/2.Å, on the canonical
+    amplitude -- ``largest_move_per_q``, Å per amu½·Å, on the canonical
     rows, and ``largest_move_per_display``, Å per Å of the size slider, on
     the display rows the page animates (``row``'s ``eigenvector_display``),
     each by the one meaning of the largest move (`vibration.largest_move`)

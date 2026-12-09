@@ -180,6 +180,23 @@ def why_no_sweep(task) -> Optional[str]:
     return None
 
 
+def _varies(stage, prepared) -> Dict[str, Any]:
+    """WHAT ``stage`` VARIES: the names its description overrides of the
+    calculation's template (`engines/vibration.md` § 5.9), each at the
+    value its prep recorded (`prepared_with`, ``prepared`` read once) --
+    the value its runs computed, never the description's value since
+    (`job-system.md`, *Changed after it ran*); a stage not prepared, the
+    description's values."""
+    from ..identity import stage_key
+    own = dict(getattr(stage, "overrides", None) or {})
+    was = next((v for k, v in prepared.items()
+                if stage_key(k) == stage_key(stage.name)), None)
+    if was is None:
+        return own
+    settings = was.get("settings") or {}
+    return {k: settings.get(k, v) for k, v in own.items()}
+
+
 def collect_sweep(calc, *,
                   tolerance_cm1: Optional[float] = None) -> Dict[str, Any]:
     """The sweep record of the calculation ``calc`` (as the verb opened it,
@@ -193,7 +210,6 @@ def collect_sweep(calc, *,
     from ..engine_atom_index import convert_from_engine_numbering
     from ..jobset.commands import block, launch_lines, rollback
     from ..jobset.materialize import newest_on_label
-    from ..jobset.naming import stage_home
     from ..jobset.continuation import stage_run_state
     from ..constants import (EV_PER_ANG2_TO_HARTREE_PER_BOHR2,
                              HARTREE_BOHR_EV_ANGSTROM_ASE)
@@ -211,6 +227,13 @@ def collect_sweep(calc, *,
         raise SweepError(why)
     names = sweep_stages(task)
     by_name = {s.name: s for s in task.stages}
+    # WHAT EACH STAGE WAS PREPARED WITH (`job-system.md`, *Changed after it
+    # ran*): a value its runs computed, never the description's since.
+    from ..jobset import prepared_with
+    try:
+        prepared = prepared_with.read(base)
+    except ValueError as exc:
+        raise SweepError(str(exc)) from exc
 
     def rel(p: Path) -> str:
         return str(Path(p).resolve().relative_to(base.resolve()))
@@ -232,7 +255,7 @@ def collect_sweep(calc, *,
     failed: List[Dict[str, Any]] = []
     loaded = []
     for name in names:
-        home = stage_home(base, task, name)
+        home = calc.home(name)
         # THE RUN'S OWN RESULT, at its root, through the one door for a
         # stage's result (`materialize.newest_on_label`): a run of points'
         # root (`engines/vibration.md` § 5.11, part 2).
@@ -276,15 +299,16 @@ def collect_sweep(calc, *,
                               phase(FC).products[0])
         rx = dict(res.relaxation or {})
         f_eh = rx.get("max_force_eh_bohr")
-        overrides = dict(getattr(by_name[name], "overrides", None) or {})
+        overrides = _varies(by_name[name], prepared)
         stages.append({
             "name": name,
             "attempt": rel(attempt),
             "spectrum": rel(spectrum),
             "fc_file": rel(fc_file) if fc_file is not None else None,
-            # WHAT THIS STAGE VARIES, as the description states it -- the
-            # stage's own overrides of the calculation's template -- and the
-            # unit each value is in, the catalogue's.
+            # WHAT THIS STAGE VARIES -- the stage's own overrides of the
+            # calculation's template, each at the value it was prepared with
+            # (:func:`_varies`) -- and the unit each value is in, the
+            # catalogue's.
             "varies": overrides,
             "varies_units": {k: _unit(k) for k in overrides},
             "fc_displacement_ang": meta.get("fc_displacement_ang"),

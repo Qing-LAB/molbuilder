@@ -56,8 +56,10 @@ def check_ladder_does_not_loosen(
     caller that sorts or filters differently is asking a different question.
 
     **Which parameters, and which way, is the catalogue's** — each item's
-    ``tightens`` (`engines/template.md` § 5), set where `engines/tuning.md`
-    § 2 gives a tier table and nowhere else: a direction invented without
+    ``tightens`` (`engines/template.md` § 5), set where a tier table gives
+    the item's tiers -- `engines/tuning.md` § 2, or a kind's own
+    (`engines/vibration.md` § 3.1, the optical cutoff) -- and nowhere
+    else: a direction invented without
     one would be a scientific claim with no source, and a false "your ladder
     loosens" is worse than a missing one — it teaches people to ignore the
     check.

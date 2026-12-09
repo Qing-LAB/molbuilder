@@ -6,7 +6,7 @@
  * `mount` is the importable surface of this module, with the one rule of which
  * picture a list makes (`strengthsKnown`, § 6.2), which a page names its
  * picture by. Everything else here is reached through the object `mount` hands
- * back: seven doors in, one door that reads back what is drawn (`drawn`,
+ * back: eight doors in, one door that reads back what is drawn (`drawn`,
  * § 8.3), one callback out.
  * The modes, the selection and the broadening each live here once; the drawing
  * library is not visible from this file at all.
@@ -159,10 +159,13 @@ export async function mount(host, options = {}) {
      * still carries every one of them. */
     let floorPct = 0;
     /* What a lane with nothing to draw says, by channel key -- the
-     * caller's words (§ 8.3 setAbsentWords): in place of "not computed"
-     * where no mode has a value, and where the values hold no band, which
-     * only the caller's rule knows (§ 6.2). */
+     * caller's words and their tone (§ 8.3 setAbsentWords): in place of
+     * "not computed" where no mode has a value, and where the values hold no
+     * band, which only the caller's rule knows (§ 6.2). */
     const absentWords = {};
+    /* What a lane names in its top-right corner, by channel key -- the
+     * caller's words (§ 8.3 setLaneNote): what its values are drawn at. */
+    const laneNotes = {};
     let band = bandHalfWidth(0);     // how close counts, in cm⁻¹, from the maths
     let painted = [];                // the states last handed down, to skip repeats
     let readout = "";                // the line naming the mode nearest the pointer
@@ -302,8 +305,14 @@ export async function mount(host, options = {}) {
                 /* WHY THE LANE HAS NOTHING TO DRAW, across its own panel
                  * (§ 6.2): a reason is as long as its writer made it, and
                  * an axis title only as long as its panel is tall. */
-                words: !known ? (absentWords[c.key] || "not computed")
-                    : !hasBand ? absentWords[c.key] : "",
+                words: !known ? (absentWords[c.key] || {}).words || "not computed"
+                    : !hasBand ? absentWords[c.key].words : "",
+                /* THE CALLER'S WORDS ASK THE PERSON FOR SOMETHING (§ 6.2):
+                 * drawn to be seen; the chart's own "not computed" asks
+                 * nothing. */
+                wordsTone: (!known || !hasBand)
+                    ? (absentWords[c.key] || {}).tone || null : null,
+                note: laneNotes[c.key] || "",
                 sticks: {
                     x: modes.map((m) => m.freq),
                     // A band not drawn stands at zero (above); `value`
@@ -499,16 +508,34 @@ export async function mount(host, options = {}) {
         },
 
         /* § 8.3 -- what a lane with no value says in place of "not
-         * computed": the caller's reason, drawn as given; null restores.
-         * The same words again draw nothing. */
-        setAbsentWords(key, words) {
+         * computed": the caller's reason, drawn as given, in the attention
+         * colour where its tone says it asks the person for something;
+         * null restores.  The same words and tone again draw nothing. */
+        setAbsentWords(key, words, tone = null) {
             if (disposed) return;
+            if (tone !== null && tone !== "attention") return;
             if (words === null) {
                 if (!(key in absentWords)) return;
                 delete absentWords[key];
             } else if (typeof words === "string" && words) {
-                if (absentWords[key] === words) return;
-                absentWords[key] = words;
+                const was = absentWords[key];
+                if (was && was.words === words && was.tone === tone) return;
+                absentWords[key] = { words, tone };
+            } else return;
+            redraw();
+        },
+
+        /* § 8.3 -- what a lane names in its top-right corner: the caller's
+         * words, drawn as given, with values or without; null removes.  The
+         * same words again draw nothing. */
+        setLaneNote(key, words) {
+            if (disposed) return;
+            if (words === null) {
+                if (!(key in laneNotes)) return;
+                delete laneNotes[key];
+            } else if (typeof words === "string" && words) {
+                if (laneNotes[key] === words) return;
+                laneNotes[key] = words;
             } else return;
             redraw();
         },

@@ -1,11 +1,19 @@
 """THE NAMES OF A CALCULATION'S STAGES, RUNS AND FOLDERS -- floor 3
 (`execution/architecture.md` § 2.1, § 3.2).
 
-A stage's number and folder (:func:`stage_home`, the one door), a plan's job
-folders (:func:`job_dir_names`), which stage a job is (:func:`stage_refs`),
-the names of its files (:func:`run_names`), and a folder that holds files
-and never a run, opened and said to be one (:func:`open_container`): what
-the plan asks to name what it writes, and every floor above it to find it.
+What the plan asks to name what it writes, and every floor above it to find
+it:
+
+- a stage's number and folder: a prepared stage's as its plan names it
+  (:func:`prepared_home`), one not prepared as the description and the disk
+  number it (:func:`stage_home`).  A reader holding the calculation asks
+  `Calculation.home`, which picks between the two;
+- a plan's job folders (:func:`job_dir_names`), and which stage a job is
+  (:func:`stage_refs`);
+- the names of a job's files (:func:`run_names`);
+- a folder that holds files and never a run, opened and said to be one
+  (:func:`open_container`).
+
 Read off the description, the plan and the disk -- never stored.
 """
 from __future__ import annotations
@@ -30,7 +38,8 @@ if TYPE_CHECKING:
 @dataclass(frozen=True)
 class StageHome:
     """Where a stage lives, and its number -- `execution/architecture.md`
-    § 3's ``StageHome``, answered by :func:`stage_home` alone (§ 3.2)."""
+    § 3's ``StageHome``, answered by :func:`prepared_home` or
+    :func:`stage_home`, which `Calculation.home` picks between (§ 3.2)."""
     name: str
     seq: int
     #: ``<NN>_<name>`` -- the stage's directory, and its files' token.
@@ -105,9 +114,10 @@ def bench_dir(base, token: str) -> Path:
 
 
 def stage_home(base, task, stage: Optional[str]) -> StageHome:
-    """This stage's number, token and folder -- THE ONE DOOR every reader
-    asks (`execution/architecture.md` § 3.2; W55 B8): :func:`ladder_homes`'
-    answer for it.
+    """This stage's number, token and folder as the description and the disk
+    number it (`execution/architecture.md` § 3.2; W55 B8): :func:`ladder_homes`'
+    answer for it.  A reader holding the calculation asks its door instead
+    (`Calculation.home`), which answers a prepared stage from its plan.
 
     An unknown stage is refused by name: an empty token would silently drop
     the stage from every artifact name (`job-contracts.md` § 6.3)."""
@@ -122,6 +132,20 @@ def stage_home(base, task, stage: Optional[str]) -> StageHome:
             return home
     raise PrepError(f"stage {stage!r} is not in this description's "
                     f"ladder: {', '.join(s.name for s in task.stages)}.")
+
+
+def prepared_home(base, jobset: JobSet, job) -> StageHome:
+    """A PREPARED stage's home, as its plan names it (`job-system.md` § 3:
+    after prep a stage is read from what prep wrote): its number and token
+    the ones its deck carries (:func:`run_names`), its folder the plan's
+    (:func:`job_dir_names`), its label the one its files are named on --
+    whatever the description holds since.  The calculation's own door asks
+    it for a stage its plan holds (`Calculation.home`)."""
+    names = run_names(jobset, job)
+    return StageHome(name=job.name, seq=parse_token(names.stage)[0],
+                     token=names.stage,
+                     dir=Path(base) / job_dir_names(jobset)[job.name],
+                     label=names.label)
 
 
 def trial_dir(stage_token: str, job_name: str) -> str:
@@ -293,5 +317,6 @@ def stamp_containers(base: Path, dirs, plan) -> None:
 
 __all__ = ["NamingError", "StageHome", "bench_dir", "described_refs",
            "job_dir_names",
-           "ladder_homes", "open_container", "run_names", "stage_home",
+           "ladder_homes", "open_container", "prepared_home", "run_names",
+           "stage_home",
            "stage_refs", "stamp_containers", "trial_dir"]

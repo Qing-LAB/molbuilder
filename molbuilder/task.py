@@ -503,6 +503,14 @@ class Task:
                       "files")
         self._check_id()
 
+    def holds(self, stage: str) -> bool:
+        """Whether the description holds ``stage`` -- matched as every reader
+        matches a stage's name (`identity.stage_key`).  A stage prepared and
+        since removed is not held: nothing launches it or continues from it
+        (`job-system.md`, *The states*)."""
+        key = stage_key(stage)
+        return any(stage_key(s.name) == key for s in self.stages)
+
     # ----- identity (run-identity.md 2, 2.0a, 3) ---------------------- #
 
     def _stage_names(self) -> Tuple[str, ...]:
@@ -841,15 +849,6 @@ def _stage_from_obj(obj: Mapping[str, Any], varies: Tuple[str, ...],
         return Stage(name=name, overrides=overrides)
     except ValueError as exc:
         _refuse(str(exc))
-
-
-def fresh_varies(stages) -> Tuple[str, ...]:
-    """What a fresh ladder VARIES -- :func:`varies_for` over its stages'
-    overrides: nothing for the one-stage start, each tier's keys for a
-    `--stage-strategy` ladder.  The one rule both writers of a description
-    ask: `molbuilder describe` and the hand-over (`proposed_varies`, which
-    its proposal states; 2026-10-19)."""
-    return varies_for(st.overrides for st in stages)
 
 
 def varies_for(overrides_seq) -> Tuple[str, ...]:

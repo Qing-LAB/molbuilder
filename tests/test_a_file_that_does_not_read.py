@@ -29,7 +29,7 @@ import pytest
 
 from support.road import (declare_bench, described, job_lines, jobset,
                           left_in_the_background, molbuilder, prep_groups,
-                          prepared_here, road_tree)
+                          prepared_here, read_as, road_tree)
 
 
 def _set_schema(path: Path, schema: str) -> None:
@@ -82,9 +82,11 @@ def _transport(tmp_path, monkeypatch) -> Path:
 
 
 #: THE WORDS OF A VERSION, by which way it differs (§ 6.1, *The versions'
-#: words*): an older one belongs to a calculation described before
-#: 2026-11-04, a later one to a later molbuilder.
-_OLDER = ("described before 2026-11-04", "describe the calculation again")
+#: words*): an older template belongs to a calculation described before
+#: molbuilder 2.101.0 (its own cut, `calcdirs.TEMPLATE_SINCE`), a later file
+#: to a later molbuilder.
+_OLDER = ("described before molbuilder 2.101.0",
+          "describe the calculation again")
 _LATER = ("written by a later molbuilder than this one",
           "open it with the molbuilder that wrote it")
 
@@ -124,91 +126,280 @@ def test_a_verb_says_a_file_it_cannot_read_at_the_command_lines_edge(
                "this")
     assert r.exit_code == 0, r.output
     _set_schema(calc / "01_coarse" / "bench" / "job-set.json",
-                "molbuilder/job-set@2")
+                "molbuilder/job-set@3")
     r = jobset(*_BENCH_VERBS[verb], "--bundle", calc)
     assert r.exit_code == 1, r.output
     assert isinstance(r.exception, SystemExit), repr(r.exception)
     said = _said(r)
-    for words in ("Error:", "it says 'molbuilder/job-set@2'",
-                  "this molbuilder reads molbuilder/job-set@1", *_LATER):
+    for words in ("Error:", "it says 'molbuilder/job-set@3'",
+                  "this molbuilder reads molbuilder/job-set@2", *_LATER):
         assert words in said, (words, said)
     for way in _OLDER_WAYS:
         assert way not in said, (way, said)
 
 
 # --------------------------------------------------------------------- #
-#  Calculation setup: each version its reader does not read              #
+#  A calculation's file of another version, at each door that reads it   #
 # --------------------------------------------------------------------- #
 
-#: A CALCULATION'S SETUP, a row each: the file, the version it is given,
-#: and the version's words -- the calculation described; its plan prepared
-#: first; its own warm-file list the engine's copied beside it first.  The
-#: older row is the template of 2026-08-11 to 08-13 (`template@1`); every
-#: other file of the setup has had one major, so its row is a later
-#: molbuilder's.
-_SETUP_VERSIONS = {
+#: A CALCULATION'S FILE OF ANOTHER VERSION, a row each (§ 6.1's family
+#: table): the calculation it lies in -- the road's H2 optimization, or its
+#: transport calculation (:func:`_transport`) -- the file, the version it is
+#: given, the version this molbuilder reads, and the way on.  The older rows
+#: are a template written and a plan prepared before 2.101.0 and a
+#: composition record composed before 2.10.0, each told its family's way on;
+#: every other file has had one major, so its row is a later molbuilder's.
+_VERSIONS = {
     "a description a later molbuilder wrote": (
-        "task.json", "molbuilder/task@3", _LATER),
+        "optimization", "task.json", "molbuilder/task@3",
+        "molbuilder/task@2", _LATER),
     "a job request a later molbuilder wrote": (
-        "job-request.json", "molbuilder/job-request@2", _LATER),
-    "a template of an older major": (
-        "H2.template.toml", "molbuilder/template@1", _OLDER),
+        "optimization", "job-request.json", "molbuilder/job-request@2",
+        "molbuilder/job-request@1", _LATER),
+    "a template described before 2.101.0": (
+        "optimization", "*.template.toml", "molbuilder/template@2",
+        "molbuilder/template@3", _OLDER),
     "a template a later molbuilder wrote": (
-        "H2.template.toml", "molbuilder/template@3", _LATER),
+        "optimization", "*.template.toml", "molbuilder/template@4",
+        "molbuilder/template@3", _LATER),
+    "a plan prepared before 2.101.0": (
+        "optimization", "job-set.json", "molbuilder/job-set@1",
+        "molbuilder/job-set@2", _OLDER),
     "a plan a later molbuilder wrote": (
-        "job-set.json", "molbuilder/job-set@2", _LATER),
+        "optimization", "job-set.json", "molbuilder/job-set@3",
+        "molbuilder/job-set@2", _LATER),
     "its own warm-file list a later molbuilder wrote": (
-        "warm-files.toml", "molbuilder/warm-files@2", _LATER),
+        "optimization", "warm-files.toml", "molbuilder/warm-files@2",
+        "molbuilder/warm-files@1", _LATER),
+    "a composition record composed before 2.10.0": (
+        "transport", "slot-provenance.json", "molbuilder/slot-provenance@1",
+        "molbuilder/slot-provenance@2",
+        ("a transport calculation composed before 2.10.0",
+         "describe a new transport calculation of the same junction and "
+         "run it")),
 }
 
-#: WHERE A PERSON MEETS IT: the verb that reads the file next -- prep, or
-#: for a prepared plan its launch, a dry run -- and `jobset migrate`.
-_SETUP_DOORS = ("its reader", "jobset migrate")
+
+def _typed(*words):
+    """A `jobset` verb typed on the calculation: refused at the command
+    line's edge, exit 1 -- never a Python error it dies of."""
+    def door(calc: Path) -> str:
+        r = jobset(*words, "--bundle", calc)
+        assert r.exit_code == 1, r.output
+        assert isinstance(r.exception, SystemExit), repr(r.exception)
+        return r.output
+    return door
 
 
-@pytest.mark.parametrize("door", _SETUP_DOORS)
-@pytest.mark.parametrize("row", list(_SETUP_VERSIONS))
-def test_a_calculations_setup_of_another_version_is_refused_with_its_way_on(
-        row, door, tmp_path, monkeypatch):
-    """§ 6.1, the family table's *calculation setup*: a file of a version
-    `jobset migrate` does not translate is refused by name -- an older
-    major belongs to a calculation described before 2026-11-04, its way on
-    the calculation described again; a later one says a later molbuilder
-    wrote it, to be opened with that molbuilder -- at the verb that reads
-    it and at `jobset migrate`, which says it does not translate it and
-    the same way on.  THE SILENT FAILURES: a later file told the older
-    one's way; migrate calling the calculation *current* (a plan, a
-    warm-file list) or saying a rewrite *would still be refused* (a
-    description, a job request) for a file it never translates; the
-    warm-file list's path said twice."""
-    from molbuilder.warmfiles import warm_list
-    name, schema, words = _SETUP_VERSIONS[row]
-    calc = described(road_tree(tmp_path, monkeypatch))
-    if name == "job-set.json":
-        prep_groups(calc, 1)
-    if name == "warm-files.toml":
-        (calc / name).write_text(
-            Path(warm_list("siesta").path).read_text())
-    _set_schema(calc / name, schema)
-    if door == "jobset migrate":
-        r = jobset("migrate", "--bundle", calc)
-    elif name == "job-set.json":
-        r = jobset("launch", "task", "--mode", "direct", "--dry-run",
-                   "--bundle", calc)
-    else:
-        r = jobset("prep", "task", "--group", "1", "--bundle", calc,
-                   "--target", "this")
+def _extended(calc: Path) -> str:
+    """`molbuilder describe --reuses` of the calculation (`engines/
+    transport.md` § 2a.16): refused before anything is written."""
+    from molbuilder.projects import address
+    r = molbuilder("describe", "--engine", "siesta", "--calculation",
+                   "transport", "--bundle", "P/transport/T2", "--reuses",
+                   address(calc))
     assert r.exit_code == 1, r.output
     assert isinstance(r.exception, SystemExit), repr(r.exception)
-    said = _said(r)
-    for w in (f"it says '{schema}'", *words):
+    assert not (calc.parent / "T2").exists()
+    return r.output
+
+
+def _asked(route: str, status: int, said_of):
+    """A route a page asks of the calculation -- by its folder or its
+    address -- answering ``status``: what ``said_of`` its answer says."""
+    def door(calc: Path) -> str:
+        from molbuilder.projects import address
+        got = _served().get(route.format(folder=calc, address=address(calc)))
+        body = got.get_json()
+        assert got.status_code == status, body
+        return said_of(body)
+    return door
+
+
+def _not_citable(body: dict) -> str:
+    """The Transport tab's pick: the calculation not citable, its summary
+    saying why."""
+    assert body["citation"] is None, body
+    return body["summary"]
+
+
+def _folder_says(body: dict) -> str:
+    """Task setup's folder answer: what it refuses the calculation for,
+    and what its frames say (`web/task-setup.md` § 8 and § 11)."""
+    return " ".join(filter(None, (body.get("refused"),
+                                  (body.get("frame_set") or {}).get("why"))))
+
+
+def _held(calc: Path):
+    """The description and the job request as the folder holds them --
+    what Task setup holds before an edit."""
+    return (json.loads((calc / "task.json").read_text()),
+            json.loads((calc / "job-request.json").read_text()))
+
+
+def _saved(calc: Path) -> str:
+    """Task setup's Save of the records it holds (§ 8): refused, 409,
+    nothing written."""
+    client = _served()
+    task, request = _held(calc)
+    before = {p.name: p.read_bytes() for p in calc.iterdir() if p.is_file()}
+    got = client.post("/api/task-setup/save", json={
+        "dest": str(calc), "text": json.dumps(task),
+        "request_text": json.dumps(request),
+        "read_as": read_as(calc, client)})
+    body = got.get_json()
+    assert got.status_code == 409, body
+    assert {p.name: p.read_bytes() for p in calc.iterdir()
+            if p.is_file()} == before
+    return body["error"]
+
+
+#: WHERE A PERSON MEETS IT, a door each: the calculation it opens
+#: (``None``: the row's), the files it reads, the groups prepared besides
+#: the first -- a transport calculation's device rung reads the composition
+#: record through its points (`engines/transport.md` § 1.1) -- and how it is
+#: asked.  A door is crossed with each row whose file it reads.
+_DOORS = {
+    "prep": (None, ("task.json", "job-request.json", "*.template.toml",
+                    "warm-files.toml"), (),
+             _typed("prep", "task", "--group", "1", "--target", "this")),
+    "the launch of what prep wrote": (
+        None, ("job-set.json",), (),
+        _typed("launch", "task", "--mode", "direct", "--dry-run")),
+    "jobset migrate": (
+        None, ("task.json", "job-request.json", "*.template.toml",
+               "job-set.json", "warm-files.toml", "slot-provenance.json"),
+        (), _typed("migrate")),
+    "jobset status": ("transport", ("slot-provenance.json",), ("2",),
+                      _typed("status")),
+    "the device's launch": (
+        "transport", ("slot-provenance.json",), ("2", "3"),
+        _typed("launch", "task", "--stage", "device", "--mode", "direct",
+               "--dry-run")),
+    "jobset summarize": ("transport", ("slot-provenance.json",), (),
+                         _typed("summarize", "task")),
+    "extending it": ("transport", ("*.template.toml", "slot-provenance.json"),
+                     (), _extended),
+    "the Results tab's report": (
+        "transport", ("slot-provenance.json",), (),
+        _asked("/api/transport/record?path={folder}", 400,
+               lambda body: body["error"])),
+    "the Results tab's readings": (
+        "transport", ("slot-provenance.json",), (),
+        _asked("/api/transport/digest?path={folder}", 400,
+               lambda body: body["error"])),
+    "the Transport tab's extension pick": (
+        "transport", ("*.template.toml", "slot-provenance.json"), (),
+        _asked("/api/transport/describe_attempt?path={address}", 200,
+               _not_citable)),
+    "Task setup's folder": (
+        None, ("*.template.toml", "slot-provenance.json"), (),
+        _asked("/api/task-setup/folder?dir={folder}", 200, _folder_says)),
+    "Task setup's Save": (None, ("*.template.toml",), (), _saved),
+}
+
+#: EVERY OLDER ROW'S WAY ON -- none of which a later molbuilder's file is
+#: told.
+_OLDER_ROWS_WAYS = tuple(dict.fromkeys(
+    w for *_, way in _VERSIONS.values() if way != _LATER for w in way))
+
+
+@pytest.mark.parametrize("row, door", [
+    pytest.param(row, door, id=f"{row} -- {door}")
+    for door, (_, reads, _, _) in _DOORS.items()
+    for row, (_, file, *_) in _VERSIONS.items() if file in reads])
+def test_a_calculations_file_of_another_version_is_said_by_its_version_at_each_door(
+        row, door, tmp_path, monkeypatch):
+    """§ 6.1, *The versions' words* and the family table: a calculation's
+    file of a version its reader does not read is refused by its version,
+    at each door that reads it -- what it says, what this molbuilder reads,
+    and the way on: an older one its family's (a calculation described
+    before molbuilder 2.101.0 described again; one composed before 2.10.0, a
+    new transport calculation of the same junction), a later one the
+    molbuilder that wrote it.  A version is said as a version, never as an
+    element missing (*<what>: no '<key>'*, `persist.check_keys`), whose
+    words name the element and what needs it -- another fix.  A command
+    line refuses it at its edge, exit 1; a page in its answer -- the
+    Results tab's routes 400; the Transport tab's pick and Task setup's
+    folder answer 200, saying it; Save refuses it, 409; `jobset migrate`
+    says it does not translate it.  The file is named, once at most.
+    Nothing is written over it.
+    THE SILENT FAILURES: a Python traceback or a server error where the
+    person was owed the refusal's words (the device rung's launch, 2.87.0's
+    first part); a later file told the older one's way; migrate calling the
+    calculation *current* (a plan, a warm-file list) or saying a rewrite
+    *would still be refused* (a description, a job request); a calculation
+    described before 2.101.0 opened on Task setup as an ordinary
+    description, Save writing into it, and extended -- the new
+    calculation's template written from the old one; the warm-file list's
+    path said twice; prep saying a template's version without naming the
+    file, after a table of stages whose continuation *cannot be read*."""
+    from molbuilder.warmfiles import warm_list
+    kind, pattern, schema, reads, way = _VERSIONS[row]
+    opens, _, groups, ask = _DOORS[door]
+    if (opens or kind) == "transport":
+        calc = _transport(tmp_path, monkeypatch)
+    else:
+        calc = described(road_tree(tmp_path, monkeypatch))
+        if pattern == "job-set.json":
+            prep_groups(calc, 1)
+    prep_groups(calc, *groups)
+    if pattern == "warm-files.toml":
+        (calc / pattern).write_text(
+            Path(warm_list("siesta").path).read_text())
+    path = next(calc.glob(pattern))
+    _set_schema(path, schema)
+    before = path.read_bytes()
+    said = " ".join(ask(calc).split())
+    for w in (f"it says '{schema}'", *way):
         assert w in said, (w, said)
-    for w in ({_OLDER: _LATER, _LATER: _OLDER}[words]
+    # WHAT THIS MOLBUILDER READS, among the versions the door's reader
+    # names (`jobset migrate` reads the description it translates too).
+    assert re.search(rf"this molbuilder reads [^-]*{re.escape(reads)}",
+                     said), (reads, said)
+    assert ": no '" not in said, said
+    assert "cannot be read" not in said, said
+    for w in ((_LATER if way != _LATER else _OLDER_ROWS_WAYS)
               + ("nothing to migrate", "would still be refused")):
         assert w not in said, (w, said)
     if door == "jobset migrate":
-        assert "`jobset migrate` does not translate" in said, said
-    assert said.count(str(calc / name)) <= 1, said
+        assert f"`jobset migrate` does not translate {path.name}" in said, \
+            said
+    assert path.name in said, said
+    assert said.count(str(path)) <= 1, said
+    assert path.read_bytes() == before
+
+
+def test_a_template_is_met_at_prep_never_at_the_launch_of_what_prep_wrote(
+        tmp_path, monkeypatch):
+    """`job-system.md` § 3 and § 6.0 (the user, 2026-12-07: *"we want task
+    to be template-independent after prep. that's the whole point of
+    prep"*): a launch sends what prep wrote and reads no template -- what a
+    stage continues from by default is its job's (`Job.continues_from`),
+    and what changed since its prep a note.  Both groups prepared, the
+    template then one of an older major: group 1 goes as it was prepared,
+    *not compared with what it was prepared with* said in the template
+    reader's words; group 2's `medium` waits for the newest run of
+    `coarse`, as its plan names it.  THE SILENT FAILURE: a prepared group
+    refused at its launch for a template it no longer reads -- *what
+    `coarse` continues from cannot be read*."""
+    calc = described(road_tree(tmp_path, monkeypatch))
+    prep_groups(calc, 1, 2)
+    _set_schema(calc / "H2.template.toml", "molbuilder/template@1")
+    r = jobset("launch", "task", "--group", "1", "--mode", "direct",
+               "--dry-run", "--bundle", calc)
+    said = _said(r)
+    assert r.exit_code == 0, said
+    for w in ("WOULD start", "coarse: not compared with what it was "
+              "prepared with", *_OLDER, "this launch runs it as it was "
+              "prepared"):
+        assert w in said, (w, said)
+    r = jobset("launch", "task", "--group", "2", "--mode", "direct",
+               "--dry-run", "--bundle", calc)
+    said = _said(r)
+    assert "`medium` continues from the newest attempt of `coarse`" in said, \
+        said
+    assert "cannot be read" not in said, said
 
 
 # --------------------------------------------------------------------- #
@@ -218,8 +409,7 @@ def test_a_calculations_setup_of_another_version_is_refused_with_its_way_on(
 def _another_version(calc: Path, which: str) -> Path:
     """``calc``'s file ``which`` made of a version this molbuilder does not
     read, the rest as its writer wrote it; returns the file."""
-    from molbuilder.runfiles import (JUNCTION_FILE, ROLE_SOURCE,
-                                     SLOT_PROVENANCE_FILE, compose)
+    from molbuilder.runfiles import JUNCTION_FILE, ROLE_SOURCE, compose
     from molbuilder.scheduler.record import calculation_record
     if which == "source":
         return _set_sidecar_version(calc / compose("H2", ROLE_SOURCE), 16)
@@ -228,10 +418,6 @@ def _another_version(calc: Path, which: str) -> Path:
     if which == "later junction":
         from molbuilder.sidecars.molstruct import SCHEMA_VERSION
         return _set_sidecar_version(calc / JUNCTION_FILE, SCHEMA_VERSION + 1)
-    if which == "provenance":
-        _set_schema(calc / SLOT_PROVENANCE_FILE,
-                    "molbuilder/slot-provenance@1")
-        return calc / SLOT_PROVENANCE_FILE
     _set_schema(calculation_record(calc), "molbuilder/environment@4")
     return calculation_record(calc)
 
@@ -244,10 +430,6 @@ _NOT_TRANSLATED = {
         "optimization", "source",
         ("version 16", "described before 2026-11-04",
          "Describe it again from the structure it was made from")),
-    "its composition record, composed before 2.10.0": (
-        "transport", "provenance",
-        ("'molbuilder/slot-provenance@1'",
-         "a transport calculation composed before 2.10.0")),
     "its composed junction, a later molbuilder's": (
         "transport", "later junction",
         ("is version", "written by a later molbuilder than this one",
@@ -262,10 +444,11 @@ _NOT_TRANSLATED = {
 def test_migrate_refuses_a_file_it_reads_and_does_not_translate(
         row, tmp_path, monkeypatch):
     """§ 6.1 and `job-request.md` § 8: a file of the calculation `jobset
-    migrate` reads and does not translate -- the copy of its structure, the
-    composition record, the calculation's copy of its machine's record, of
-    a version this molbuilder does not read, and the composed junction a
-    later molbuilder wrote -- is refused by name, nothing written, in its
+    migrate` reads and does not translate -- the copy of its structure and
+    the calculation's copy of its machine's record, of a version this
+    molbuilder does not read, and the composed junction a later molbuilder
+    wrote (its setup and its composition record: the table of versions
+    above) -- is refused by name, nothing written, in its
     reader's words and its family's way on.  THE SILENT FAILURE: *nothing
     to migrate* -- the calculation called current -- of a calculation its
     next prep refuses (2.87.0's first part; a later machine copy and a
@@ -286,6 +469,55 @@ def test_migrate_refuses_a_file_it_reads_and_does_not_translate(
         assert w in said, (w, said)
     assert "nothing to migrate" not in said, said
     assert path.read_bytes() == before
+
+
+def _written_before_2026_10_03(calc: Path) -> None:
+    """``calc``'s description as a molbuilder before 2026-10-03 wrote it
+    (`molbuilder/task@1`): its job request inside it, each stage's group and
+    run card on the stage, no `job-request.json` beside it."""
+    task = json.loads((calc / "task.json").read_text())
+    request = json.loads((calc / "job-request.json").read_text())
+    task["schema"] = "molbuilder/task@1"
+    for key in ("allocation", "execution", "bench", "notify"):
+        if request.get(key):
+            task[key] = request[key]
+    for st in task["stages"]:
+        row = request["stages"][st["name"]]
+        st["group"] = row["group"]
+        if row.get("execution"):
+            st["execution"] = row["execution"]
+    (calc / "task.json").write_text(json.dumps(task, indent=2))
+    (calc / "job-request.json").unlink()
+
+
+def test_migrate_says_a_template_it_does_not_translate_before_any_step(
+        tmp_path, monkeypatch):
+    """`job-request.md` § 8: *a file of a version it does not translate is
+    refused by name, first*.  A description written before 2026-10-03, one
+    of its stages switched off -- which the records step refuses, asking
+    for the stage to be removed -- beside its template, written before
+    molbuilder 2.101.0: migrate says the template's version, and asks no
+    edit.  THE SILENT FAILURE: the stage's refusal first, the person's edit
+    made, migrate run again only to be told the template's version -- the
+    edit wasted.  Nothing is rewritten."""
+    calc = described(road_tree(tmp_path, monkeypatch))
+    _written_before_2026_10_03(calc)
+    task = json.loads((calc / "task.json").read_text())
+    task["stages"][-1]["enabled"] = False
+    (calc / "task.json").write_text(json.dumps(task, indent=2))
+    template = next(calc.glob("*.template.toml"))
+    _set_schema(template, "molbuilder/template@2")
+    records = (calc / "task.json", template)
+    before = [p.read_bytes() for p in records]
+    r = jobset("migrate", "--bundle", calc)
+    assert r.exit_code == 1, r.output
+    said = _said(r)
+    for w in (f"`jobset migrate` does not translate {template.name}",
+              "it says 'molbuilder/template@2'", *_OLDER):
+        assert w in said, (w, said)
+    assert "switched off" not in said, said
+    assert [p.read_bytes() for p in records] == before
+    assert not (calc / "job-request.json").exists()
 
 
 def _transport_launched(tmp_path, monkeypatch) -> Path:
@@ -488,10 +720,10 @@ _RESULTS_OF_ANOTHER_VERSION = {
         ("it says 'molbuilder/run-notified@2'",
          "this molbuilder reads molbuilder/run-notified@1", *_LATER)),
     "a benchmark's plan a later molbuilder wrote": (
-        _benchmark_plan("molbuilder/job-set@2"),
+        _benchmark_plan("molbuilder/job-set@3"),
         "job-set-sweep",
-        ("it says 'molbuilder/job-set@2'",
-         "this molbuilder reads molbuilder/job-set@1", *_LATER)),
+        ("it says 'molbuilder/job-set@3'",
+         "this molbuilder reads molbuilder/job-set@2", *_LATER)),
     "a transport calculation's description a later molbuilder wrote": (
         _transport_description("molbuilder/task@3"),
         "transport-task",
@@ -777,8 +1009,8 @@ _RECORDS = {
         ("ready to launch",)),
     "prep's record of each stage, a later molbuilder's": (
         _the_calculations("prepared-with.json",
-                          "molbuilder/prepared-with@2"),
-        ("prepared-with.json", "it says 'molbuilder/prepared-with@2'",
+                          "molbuilder/prepared-with@3"),
+        ("prepared-with.json", "it says 'molbuilder/prepared-with@3'",
          *_LATER),
         ("give it back", "prepare every group again")),
 }
@@ -1141,7 +1373,7 @@ def test_the_bench_summary_says_a_plan_of_another_version_in_its_readers_words(
                "this")
     assert r.exit_code == 0, r.output
     plan = calc / "01_coarse" / "bench" / "job-set.json"
-    _set_schema(plan, "molbuilder/job-set@2")
+    _set_schema(plan, "molbuilder/job-set@3")
     got = _served().get("/api/bench/summary", query_string={"path": plan})
     body = got.get_json()
     assert got.status_code == 400, body
@@ -1149,7 +1381,7 @@ def test_the_bench_summary_says_a_plan_of_another_version_in_its_readers_words(
     for name in ("Error:", "ValueError", "SchemaMismatch",
                  "RecordUnreadable"):
         assert name not in said, (name, said)
-    for w in ("schema mismatch: it says 'molbuilder/job-set@2'", *_LATER):
+    for w in ("schema mismatch: it says 'molbuilder/job-set@3'", *_LATER):
         assert w in said, (w, said)
 
 

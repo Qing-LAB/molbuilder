@@ -940,9 +940,10 @@ def _plan_optical(here: _CallHere, run: ForceConstantRun, res: SpectraResults,
             zero_point_fraction=step["zero_point_fraction"],
             imaginary_modes=forced))
     plan = Plan()
-    # WHAT A CALL'S FOLDER HOLDS -- the deck and the one list of what
-    # travels beside it (`runfiles.beside_the_deck`, as a launch brings a
-    # run: `materialize.bring_files`), and the calculation's shared package
+    # WHAT A CALL'S FOLDER HOLDS -- the deck and what travels beside it,
+    # by the one list prep records on a run's row too
+    # (`runfiles.beside_the_deck`; a launch brings the row's,
+    # `Job.beside_deck`), and the calculation's shared package
     # -- each species' pseudopotential, chosen and named by the rule the
     # engine seam asks too (`runfiles.pseudo_package`): SIESTA opens `<label>.psml` in the folder it runs
     # from and no other -- ALL FROM THE RUN'S OWN COPY in its `optical/`

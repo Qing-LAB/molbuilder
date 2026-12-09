@@ -889,6 +889,21 @@ def test_api_build_schema_returns_siesta_schema(web_client):
     assert sysl["id"] == "p-system-label"
 
 
+def test_a_vibrations_form_offers_the_optical_cutoff_up_front_in_ev(
+        web_client):
+    """`engines/vibration.md`, the optical calculation's settings: SIESTA's
+    optical cutoff on a vibration's form is a basic setting, which the form
+    never dims (`web/form-schema.md` § 1.2) -- the tiers' own setting -- in
+    eV, its default the tight tier's 20 eV.  THE SILENT FAILURE: the cutoff
+    dimmed as an advanced setting, or a number read in Ry."""
+    r = web_client.get("/api/build/schema/siesta?calculation=vibration")
+    assert r.status_code == 200, r.get_data(as_text=True)[:300]
+    (cutoff,) = [f for s in r.get_json()["schema"]["sections"]
+                 for f in s["fields"] if f["name"] == "optical_energy_max"]
+    assert (cutoff["tier"], cutoff["unit"], cutoff["default"]) \
+        == ("basic", "eV", 20.0), cutoff
+
+
 def test_api_build_schema_rejects_unknown_engine(web_client):
     """An unknown engine name surfaces as 404 with a structured
     error so the UI doesn't silently render an empty form."""

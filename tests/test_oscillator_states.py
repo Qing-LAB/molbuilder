@@ -879,7 +879,7 @@ def test_a_number_is_one_finite_real_never_a_truth_value_or_a_text(door):
     else is none is the one door's own test
     (:func:`test_the_one_door_of_a_number`).  THE SILENT FAILURES: ``True``
     read as 1 (a zero-point amplitude of a frequency of 1 cm-1,
-    4.1 amu^1/2.Å); a numpy number a script holds refused at one door."""
+    4.1 amu½·Å); a numpy number a script holds refused at one door."""
     call = _NUMBER_DOORS[door]
     call(np.float32(300.0))
     with pytest.raises(ValueError) as refused:
@@ -991,7 +991,7 @@ def test_a_states_words_are_its_steps(chain, words):
 # --------------------------------------------------------------------- #
 
 #: THE SCALE A MODE PUTS ITS STATE IN: about a 200 cm-1 mode's zero-point
-#: amplitude, amu^1/2.Å -- ``Q = Q_zp x`` (`engines/vibration-frames.md`
+#: amplitude, amu½·Å -- ``Q = Q_zp x`` (`engines/vibration-frames.md`
 #: § 2).
 _SCALE = 0.29
 

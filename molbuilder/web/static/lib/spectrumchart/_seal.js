@@ -80,6 +80,7 @@ function paletteOf(win, frame) {
         stick: read("--spectrumchart-stick"),
         chosen: read("--spectrumchart-chosen"),
         pending: read("--spectrumchart-pending"),
+        attention: read("--spectrumchart-attention"),
         imaginary: read("--spectrumchart-imaginary"),
         hovered: read("--spectrumchart-hovered"),
         /* One colour per lane and one per activity class.  A mirror plot
@@ -159,12 +160,15 @@ export async function openSurface(host) {
 
     /* Everything the user reads is drawn ON THE SURFACE (§ 6.2): the
      * pointer's readout at the right on the plot's top edge, the pending
-     * note at the left on its own line above it, and a lane's reason across
-     * the middle of its own panel. None is a text node beside the chart,
-     * which is what keeps a chart one drawing surface.
+     * note at the left on its own line above it, a lane's reason across
+     * the middle of its own panel -- in the attention colour when it asks
+     * the person for something -- and a lane's note in its panel's top-right
+     * corner. None is a text node beside the chart, which is what keeps a
+     * chart one drawing surface.
      *
      * The ORDER is fixed -- the note when there is one, then the readout, then
-     * the lanes' words -- because `recolour` reaches the readout by index. */
+     * the lanes' words and notes -- because `recolour` reaches the readout by
+     * index. */
     const annotationsFor = (picture) => {
         // `line` rows up from the plot's top edge -- see `t` in layoutFor.
         const at = (text, x, anchor, colour, line) => ({
@@ -177,31 +181,49 @@ export async function openSurface(host) {
         if (picture.note) out.push(at(picture.note, 0, "left", palette.pending, 1));
         out.push(at(picture.readout || "", 1, "right", palette.ink, 0));   // always present, may be empty
         (picture.lanes || []).forEach((lane, i) => {
-            if (!lane.words) return;
-            out.push({
-                text: lane.words, showarrow: false,
-                xref: "paper", x: 0.5, xanchor: "center",
-                yref: `${axisRefFor(i)} domain`, y: 0.5, yanchor: "middle",
-                font: { color: palette.pending, size: WORDS_PX },
-            });
+            if (lane.words) {
+                out.push({
+                    text: lane.words, showarrow: false,
+                    xref: "paper", x: 0.5, xanchor: "center",
+                    yref: `${axisRefFor(i)} domain`, y: 0.5, yanchor: "middle",
+                    font: { color: lane.wordsTone === "attention"
+                        ? palette.attention : palette.pending, size: WORDS_PX },
+                });
+            }
+            // ON THE GROUND, so a curve beneath it never hides it -- its box
+            // the line of words alone, no pad and no border around it, so it
+            // stands within the row its lane keeps clear (LINE_PX).
+            if (lane.note) {
+                out.push({
+                    text: lane.note, showarrow: false,
+                    xref: "paper", x: 1, xanchor: "right",
+                    yref: `${axisRefFor(i)} domain`, y: 1, yanchor: "top",
+                    bgcolor: palette.bg, borderpad: 0, borderwidth: 0,
+                    font: { color: palette.ink, size: WORDS_PX },
+                });
+            }
         });
         return out;
     };
+
+    /* `t` IS THE STRIP ABOVE THE PLOT (§ 6.2, § 6.3.1): the library's
+     * toolbar, which shows in the top-right corner on the same hover as the
+     * readout (§ 5.3); then the readout's row on the plot's top edge; then,
+     * while a strength is not computed, the note's row above it.  A row
+     * each, so no two cover one another at any width; rows in pixels, so
+     * they hold at any chart height.
+     *
+     * `r` is bare, because both axes are on the LEFT. */
+    const marginFor = (picture) => ({
+        l: 58, r: 14, b: 40,
+        t: TOOLBAR_PX + GAP_PX + LINE_PX * (picture.note ? 2 : 1),
+    });
 
     const layoutFor = (picture) => ({
         paper_bgcolor: palette.bg,
         plot_bgcolor: palette.bg,
         font: { color: palette.ink, size: WORDS_PX },
-        /* `t` IS THE STRIP ABOVE THE PLOT (§ 6.2, § 6.3.1): the library's
-         * toolbar, which shows in the top-right corner on the same hover as
-         * the readout (§ 5.3); then the readout's row on the plot's top
-         * edge; then, while a strength is not computed, the note's row above
-         * it.  A row each, so no two cover one another at any width; rows in
-         * pixels, so they hold at any chart height.
-         *
-         * `r` is bare, because both axes are on the LEFT. */
-        margin: { l: 58, r: 14, b: 40,
-                  t: TOOLBAR_PX + GAP_PX + LINE_PX * (picture.note ? 2 : 1) },
+        margin: marginFor(picture),
         showlegend: false,
         /* No hover labels from the library. The chart carries its own readout,
          * which names the nearest mode wherever the pointer is (§ 6.3.1) -- a
@@ -283,12 +305,31 @@ export async function openSurface(host) {
     const axisKeyFor = (i) => (i === 0 ? "yaxis" : `yaxis${i + 1}`);
     const axisRefFor = (i) => (i === 0 ? "y" : `y${i + 1}`);
 
-    const axisRange = (lane) => {
+    /* A LANE'S RANGE: its tallest value, and 8 % above it -- or, while the
+     * lane has a note in its corner, enough more that its tallest band ends
+     * below the note's row, a row of the strip's (LINE_PX) in a panel
+     * `panelPx` tall (§ 6.2).  A surface not laid out yet, in a hidden tab,
+     * has no height to keep a row in: its resize ranges it again. */
+    const axisRange = (lane, panelPx) => {
         const vals = (lane.sticks.y || []).map(Math.abs).filter(Number.isFinite);
         const curve = (lane.curve && lane.curve.y) || [];
         const peak = Math.max(0, ...vals, ...curve.map(Math.abs));
-        return peak > 0 ? peak * 1.08 : 1;
+        if (!(peak > 0)) return 1;
+        const clear = lane.note && panelPx > LINE_PX
+            ? panelPx / (panelPx - LINE_PX) : 1;
+        return peak * Math.max(1.08, clear);
     };
+
+    /* How tall lane `i`'s panel stands, in pixels, at the surface's height
+     * now: the plot area less the margins, times its share of the domain. */
+    const panelPxFor = (picture, i) => {
+        const [lo, hi] = domainsFor(Math.max(1, (picture.lanes || []).length))[i];
+        const m = marginFor(picture);
+        return ((surface.clientHeight || 0) - m.t - m.b) * (hi - lo);
+    };
+
+    const rangeFor = (picture, i) =>
+        [0, axisRange(picture.lanes[i], panelPxFor(picture, i))];
 
     const axesFor = (picture) => {
         const lanes = picture.lanes || [];
@@ -302,7 +343,7 @@ export async function openSurface(host) {
                 gridcolor: palette.grid,
                 zeroline: false,
                 rangemode: "tozero",
-                range: [0, axisRange(lane)],
+                range: rangeFor(picture, i),
                 tickfont: { color: laneColourFor(lane.direction, palette) },
                 // Mode positions have no height to read (§ 6.2): no numbers
                 // on an axis whose lines are all one height.
@@ -485,7 +526,24 @@ export async function openSurface(host) {
 
     let lastReadout = null;
     let readoutIndex = 0;   // where the readout sits: after the note, when there is one
+    let lastPicture = null; // what `draw` put on the surface, which `resize` ranges again
+    let ownRanges = [];     // each lane's range as the chart set it last
     let disposed = false;
+
+    /* THE RANGE A RESET RETURNS TO is the chart's own (§ 5.3).  The
+     * library's reset -- its toolbar's, a double-click's -- returns an axis
+     * to the range it first drew it at, or to its own fit for an axis added
+     * since, and a lane first drawn empty keeps [0, 1]; so each range the
+     * chart sets is written where that reset reads it, on the library's
+     * axis -- this file's to know (§ 8.4). */
+    const resetTo = (i, range) => {
+        ownRanges[i] = range;
+        const axis = surface._fullLayout && surface._fullLayout[axisKeyFor(i)];
+        if (!axis) return;
+        axis._rangeInitial0 = range[0];
+        axis._rangeInitial1 = range[1];
+        axis._autorangeInitial = false;
+    };
     let clicked = null;   // the handle's callback
 
     const plotArea = () => surface.querySelector && surface.querySelector(".nsewdrag");
@@ -574,6 +632,7 @@ export async function openSurface(host) {
             const traces = tracesFor(picture);
             readoutIndex = picture.note ? 1 : 0;
             lastReadout = picture.readout || "";
+            lastPicture = picture;
             Plotly.react(surface, traces, layoutFor(picture), {
                 // THE LIBRARY'S TOOLBAR, LESS WHAT IS NOT THIS CHART'S
                 // (§ 5.3), shown on hover: its picture is the page's Export,
@@ -583,8 +642,14 @@ export async function openSurface(host) {
                 displaylogo: false,
                 showSendToCloud: false,
                 modeBarButtonsToRemove: ["toImage", "select2d", "lasso2d"],
+                // A double-click is the toolbar's reset, of the lane it
+                // lands in (§ 5.3), never the library's own fit, which
+                // knows no note's row (§ 6.2).
+                doubleClick: "reset",
                 responsive: false,
             });
+            ownRanges = [];
+            (picture.lanes || []).forEach((_, i) => resetTo(i, rangeFor(picture, i)));
         },
 
         /** The cheap door: what the pointer changed, and nothing else (§ 5.1).
@@ -620,6 +685,26 @@ export async function openSurface(host) {
         resize() {
             if (disposed) return;
             Plotly.Plots.resize(surface);
+            /* A LANE'S NOTE KEEPS ITS ROW CLEAR at the new height (§ 6.2):
+             * that lane's range again -- unless the person zoomed it, the
+             * zoom theirs (§ 5.3); a reset returns to the new range either
+             * way.  A lane with no note, a box whose height left the range
+             * as it was, and a box with no height to keep a row in (a hidden
+             * tab, ranged again when shown) change nothing. */
+            const lanes = (lastPicture && lastPicture.lanes) || [];
+            const patch = {};
+            lanes.forEach((lane, i) => {
+                if (!lane.note || !(panelPxFor(lastPicture, i) > LINE_PX)) return;
+                const range = rangeFor(lastPicture, i);
+                const was = ownRanges[i];
+                if (was && range[0] === was[0] && range[1] === was[1]) return;
+                const axis = surface._fullLayout && surface._fullLayout[axisKeyFor(i)];
+                const zoomed = Boolean(was && axis && Array.isArray(axis.range)
+                    && (axis.range[0] !== was[0] || axis.range[1] !== was[1]));
+                if (!zoomed) patch[`${axisKeyFor(i)}.range`] = range;
+                resetTo(i, range);
+            });
+            if (Object.keys(patch).length) Plotly.relayout(surface, patch);
         },
 
         /** The drawing as an image, at the size it stands at -- the data

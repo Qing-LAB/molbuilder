@@ -281,8 +281,8 @@ def bench_points_fit_their_items(request) -> List[Issue]:
     engine, kind = str(request.engine), _kind_of(request)
     # A NAME THAT IS NO SETTING is a key of the row the record does not
     # hold, in the one sentence for unknown keys, the settings a row may
-    # sweep listed -- not a setting's retired story: no migration takes a
-    # benchmark row's names (`engines/template.md` § 3).
+    # sweep listed -- not a setting's retired story (`engines/template.md`
+    # § 3).
     sweepable = settings_in("bench", engine=engine, kind=kind)
     out: List[Issue] = []
     for name in sorted(plan):
@@ -365,12 +365,12 @@ def _names_exist(task, cls, fields) -> List[Issue]:
     items = items_of(cls)
     engine, kind = str(task.engine), _kind_of(task)
     # A NAME THAT IS NO FIELD, in the one sentence every door says
-    # (`template.why_not_items`, `engines/template.md` § 3): retired or
-    # renamed, told so; misspelt, with the field it is close to.
+    # (`template.why_not_items`, `engines/template.md` § 3), with the field
+    # it is close to.
     no_field = f" -- not a field of {cls.__name__}"
 
     out: List[Issue] = []
-    said = why_not_items(list(task.varies or ()), fields, at="varies",
+    said = why_not_items(list(task.varies or ()), fields,
                          among=settings_in("override", engine=engine,
                                            kind=kind), note=no_field)
     if said:
@@ -383,8 +383,7 @@ def _names_exist(task, cls, fields) -> List[Issue]:
             out.append(Issue("error", f"'varies' names {name!r}{home}.",
                              where="task.varies"))
     for st in (task.stages or ()):
-        said = why_not_items(st.overrides, fields, is_set=True,
-                             at="override",
+        said = why_not_items(st.overrides, fields,
                              among=settings_in("override", engine=engine,
                                                kind=kind, stage=st.name),
                              note=no_field)

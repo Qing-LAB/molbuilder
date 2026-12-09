@@ -17,9 +17,11 @@ ROLE    the one table of the phases (:data:`PHASES`): what each phase's
         run; a call's entry in the run's index (:func:`point_entry`), the
         one shape launch and the force constants' step write; and the
         count in the vibration's words (:func:`count_words`, the kind
-        table's ``count`` part); the stage a displacement sweep's later
-        stage continues from (:func:`continues_from`, the kind table's
-        ``continues``); the optical call to run next by the stage's
+        table's ``count`` part); the phases a stage runs, by name
+        (:func:`phase_names`, the kind table's ``phases`` part); the
+        stage a displacement sweep's later stage continues from
+        (:func:`continues_from`, the kind table's ``continues``); the
+        optical call to run next by the stage's
         ``raman-order`` and its file (:func:`next_point`,
         :func:`write_next_point`).  The index itself, its stamps and its rules are
         every run of points' (`runpoints`).
@@ -28,7 +30,8 @@ USED-BY prep, through the rung (`spectra.siesta_rung`) and the engine's seam
         `spectra.vibration_points`; `spectra.siesta_vibration`;
         `spectra.raman` (a side's words); `spectra.displacement_sweep` and
         `vibration_frames` (a run's force-constant call); the kind table's
-        ``continues`` (the ladder) and ``count`` (the monitor and `status`,
+        ``phases`` and ``continues`` (the ladder, of a description's stages
+        and of a plan's rows) and ``count`` (the monitor and `status`,
         through the index's part)
 """
 from __future__ import annotations
@@ -183,20 +186,29 @@ def phases_on(cfg) -> Tuple[PhaseRule, ...]:
                  or getattr(cfg, p.switch[0], None) != p.switch[1])
 
 
+def phase_names(cfg) -> Tuple[str, ...]:
+    """The phases a stage runs, by name, read off its resolved config
+    (:func:`phases_on`) -- what its job records (`model.Job.phases`) and
+    what :func:`continues_from` reads: the kind table's ``phases`` part."""
+    return tuple(p.name for p in phases_on(cfg))
+
+
 def continues_from(stages, stage: str) -> Optional[str]:
     """THE STAGE A DISPLACEMENT SWEEP'S LATER STAGE CONTINUES FROM (§ 5.9;
-    § 5.11, part 6) -- the kind table's ``continues`` part, asked by the ladder
-    (`jobset.ladder.stage_before`) with ``stages``, ``[(name, resolved
-    config)]`` in ladder order: the first, where both run every carried
-    phase -- the relaxation -- so the later stage takes its call over and
-    measures at the first stage's geometry; ``None`` for the first stage,
-    and for a stage that, or whose first stage, runs no carried phase
-    (stated relaxed)."""
-    names = [n for n, _c in stages]
+    § 5.11, part 6) -- the kind table's ``continues`` part -- with
+    ``stages``, ``[(name, the phases it runs, by name)]`` in ladder order:
+    as a config switches them on (:func:`phase_names`, asked by the ladder,
+    `jobset.ladder.stage_before`) or as the plan's rows record them
+    (`model.Job.phases`, `continuation.source_stage`).  The first stage,
+    where both run every carried phase -- the relaxation -- so the later
+    stage takes its call over and measures at the first stage's geometry;
+    ``None`` for the first stage, and for a stage that, or whose first
+    stage, runs no carried phase (stated relaxed)."""
+    names = [n for n, _p in stages]
     carried = {p.name for p in PHASES if p.carried}
     if stage not in names or names.index(stage) == 0 or not carried:
         return None
-    runs = [{p.name for p in phases_on(cfg)} for _n, cfg in stages]
+    runs = [set(phases) for _n, phases in stages]
     return (names[0] if carried <= runs[names.index(stage)]
             and carried <= runs[0] else None)
 
@@ -207,7 +219,7 @@ class Call:
     phase, and for an optical call which frame it is -- ``name`` its
     folder's (``f000``, ``f001``, …), the mode (1-based; ``None`` for frame
     0, the equilibrium), the side (+1 / −1 / 0), the mode's frequency and
-    the displacement ``δQ`` (amu^½ Å).  A relaxation's and the force
+    the displacement ``δQ`` (amu½·Å).  A relaxation's and the force
     constants' ``name`` is the phase's own.  ``name`` ``None`` is the
     phase's folder as prep writes it -- its deck and run script, what every
     call of the phase copies (§ 5.11, part 2)."""
@@ -477,7 +489,7 @@ def force_constants_call(run_dir) -> Path:
 
 __all__ = ["RELAX", "FC", "OPTICAL", "SIDE_WORDS", "PhaseRule", "PHASES",
            "phase",
-           "phases_on", "continues_from", "Call", "calls_of",
+           "phases_on", "phase_names", "continues_from", "Call", "calls_of",
            "must_hold",
            "point_entry", "count_words", "run_size_words",
            "force_constants_call", "next_point", "write_next_point"]

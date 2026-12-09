@@ -22,7 +22,7 @@ from support.road import (described, group_words, jobset, read_request,
 
 
 # --------------------------------------------------------------------- #
-#  The model (job-set@1)                                                 #
+#  The model (job-set@2)                                                 #
 # --------------------------------------------------------------------- #
 
 

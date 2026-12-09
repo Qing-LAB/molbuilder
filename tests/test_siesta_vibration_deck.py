@@ -165,6 +165,43 @@ def test_compute_ir_and_compute_raman_reach_the_decks(
     assert (bundle / "01_freq" / "optical").is_dir() is optical
 
 
+#: (the person's values, the cutoff and the resolution the optical deck
+#: states, eV) -- `engines/vibration.md` § 3.1, § 5.11 part 9: the cutoff's
+#: default its tight tier, 20 eV; the resolution 0.027 eV.
+_OPTICAL_ROWS = [
+    ({"compute_raman": True}, 20.0, 0.027),
+    # the coarse tier's value, set in the template
+    ({"compute_raman": True, "optical_energy_max": 5.0}, 5.0, 0.027),
+]
+
+
+@pytest.mark.parametrize("values,cutoff_ev,broaden_ev", _OPTICAL_ROWS)
+def test_the_optical_cutoff_and_resolution_reach_the_deck_in_ev(
+        tmp_path, monkeypatch, values, cutoff_ev, broaden_ev):
+    """*Optical spectrum cutoff* and *Optical resolution* are held in eV --
+    the unit a person reads them in (`engines/vibration.md` § 5.11, part 9)
+    -- and the optical deck states them so, read as SIESTA reads it, its
+    unit word converted.  THE SILENT FAILURE: a value typed in eV written
+    beside another unit's word, its energy 13.6 times off.  On 2.100.2 the
+    cutoff's default was 3 Ry (40.8 eV)."""
+    from molbuilder.units import energy_ev
+    from support.road import (CO2, described, group_words, jobset,
+                              road_tree, set_by_the_person)
+    bundle = described(road_tree(tmp_path, monkeypatch, CO2), name="CO2",
+                       calculation="vibration")
+    set_by_the_person(bundle, values)
+    r = jobset("prep", "task", *group_words(bundle, "freq"),
+               "--bundle", bundle, "--target", "this")
+    assert r.exit_code == 0, r.output
+    names = RunNames("CO2", "01_freq")
+    text = read_deck(bundle / "01_freq" / "optical" / names.name(".fdf"))
+    scalars, _ = read_fdf(text)
+    got = {key: energy_ev(*scalars[fdf_key(key)])
+           for key in ("Optical.Energy.Maximum", "Optical.Broaden")}
+    assert got == pytest.approx({"Optical.Energy.Maximum": cutoff_ev,
+                                 "Optical.Broaden": broaden_ev}), got
+
+
 #: (the person's values, the Raman step the fc deck's `vibration` block
 #: states -- its rule and fraction -- and the words prep's count line says
 #: it in) -- `engines/vibration.md` § 5.3, § 5.11, part 9 (the user, 2026-11-22

@@ -228,6 +228,10 @@ molbuilder = [
     # The JS test packages' pins (`envs/js/package.json`, its lockfile), what
     # the host recipe's opt-in step installs (`ops/env-framework.md` § 3.2a).
     "envs/js/*.json",
+    # The WebPDF export's page and the Jupyter config naming it
+    # (`envs/webpdf/`), what the notebook recipe's step copies into its env
+    # (`web/jupyter.md` § 7).
+    "envs/webpdf/*.json", "envs/webpdf/*/*",
     # `data/jupyter_server_config.py` -- Python that is COPIED, never
     # imported: the framed notebook server's config file, which subclasses
     # jupyter_server's checkpoints class and so cannot be imported by the

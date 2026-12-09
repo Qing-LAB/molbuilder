@@ -630,14 +630,14 @@ class ModeData:
     electronic_structure:  Optional[ModeElectronicStructure] = None
 
     # THE DIPOLE CHANGE ALONG THE MODE, whole: dmu/dQ, x, y, z in
-    # D/(A amu^1/2), as the engine projected it -- the vector
+    # D/(Å·amu½), as the engine projected it -- the vector
     # ``ir_intensity_km_mol`` is the orientation average of, and every light
     # direction's strength is computed from (engines/vibration.md § 4.6).
     # ``None`` where the engine kept none (SIESTA, whose infrared is its
     # charges'; PySCF where no infrared was asked).
     dipole_derivative_d_per_ang_amu12: Optional[Tuple[float, float, float]] = None
     # THE POLARIZABILITY CHANGE ALONG THE MODE, whole: dalpha/dQ, the 3x3
-    # tensor in A^2/amu^1/2 (A^3 per amu^1/2 A), as the engine projected it
+    # tensor in Å²/amu½ (Å³ per amu½·Å), as the engine projected it
     # -- the tensor ``raman_activity_a4_amu`` is Placzek's invariant of, and
     # every polarized Raman number, a degenerate set's combinations among
     # them, is computed from (engines/vibration.md § 4.6, § 6.3).  ``None``

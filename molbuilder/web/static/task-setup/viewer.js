@@ -153,10 +153,6 @@ function setState(kind, title, body) {
     const words = $("ts-state-body");
     words.textContent = "";
     words.appendChild(codeWords(body));
-    // A new state is about another moment -- or another folder -- so what
-    // the last save's check said goes with it.
-    const said = $("ts-state-findings");
-    if (said) clearFindings({ panel: said });
 }
 
 function showPath(dir) {
@@ -260,8 +256,9 @@ function renderStages(task) {
         nameInput.addEventListener("change", () => {
             const v = nameInput.value.trim();
             // The name keys filenames, so the rule is the description's
-            // (`stages.md` § 2, `task.py` STAGE_NAME_RE): the save door
-            // refuses one it cannot use, by name; the page tests nothing.
+            // (`stages.md` § 2, `task.py` STAGE_NAME_RE): the edited answer
+            // judges it as entered, said under it (`paintEdited`), and Save
+            // refuses one it cannot use; the page tests nothing.
             if (!v) {
                 nameInput.value = name;
                 return;
@@ -280,11 +277,11 @@ function renderStages(task) {
         }, "\u00d7");
         drop.addEventListener("click", () => removeStage(i));
 
-        // Fill this row from a shipped tier (`tuning.md` § 4).  The menu is
-        // the server's answer for THIS folder's kind (`task-setup.md` § 9):
-        // a kind whose rungs own none of a tier's fields -- transport --
-        // gets an empty list, and a row draws no menu rather than one that
-        // would add columns `prep` refuses.
+        // Fill this row from a tier (`tuning.md` § 4).  The menu is the
+        // server's answer for THIS folder's kind (`task-setup.md` § 9,
+        // `jobset.ladder.tiers_of`): a pair with a ladder of its own and no
+        // tiers of its own -- a PySCF vibration, a transport calculation --
+        // gets an empty list, and its rows draw no menu.
         let preset = null;
         const presets = PRESETS.current() || [];
         if (PRESETS.failed) {
@@ -297,7 +294,12 @@ function renderStages(task) {
                                     "aria-label": "apply a preset to " + name });
             preset.appendChild(el("option", { value: "" }, "preset\u2026"));
             for (const ps of presets) {
-                preset.appendChild(el("option", { value: String(ps.tier) }, ps.name));
+                // ...NAMING WHAT EACH SETS, in the cells' words
+                // (task-setup.md § 9): *coarse — Optical spectrum cutoff 5 eV*.
+                preset.appendChild(el("option", { value: String(ps.tier) },
+                    ps.name + "  \u2014  " + Object.keys(ps.values)
+                        .map((k) => labelOf(k) + " " + valueWords(k, ps.values[k]))
+                        .join(", ")));
             }
             preset.addEventListener("change", () => {
                 const ps = presets.find((x) => String(x.tier) === preset.value);
@@ -306,12 +308,20 @@ function renderStages(task) {
             });
         }
 
+        // ITS NAME AS THE RULE JUDGES IT, the edited answer's (§ 5, § 2.3),
+        // drawn in place by `paintEdited`.
+        const nameNote = el("small", { class: "ts-row-note",
+                                       id: _rowId(i, "name-note"),
+                                       hidden: true });
         const tr = el("tr", null,
-            el("td", null, nameInput, drop, preset, ranMark(name)),
+            el("td", null, nameInput, drop, preset, ranMark(name), nameNote),
             groupCell(stages, i));
         appendCells(tr, st, i, name);
         tbody.appendChild(tr);
     });
+    // THE EDITED ANSWER, drawn on the rows as built: it judges by name, so
+    // the last one stands until the next lands (§ 2.3).
+    paintEdited();
 
     const actions = $("ts-stage-actions");
     if (actions) actions.hidden = false;
@@ -433,9 +443,37 @@ function renderStages(task) {
                 });
             }
             cell.addEventListener("change", () => setCell(i, col, cell.value));
-            tr.appendChild(el("td", { "data-template": has ? null : "yes" }, cell));
+            const td = el("td", { "data-template": has ? null : "yes" }, cell);
+            // A SETTING THAT TAKES NO EFFECT UNDER THIS ROW'S VALUES (its
+            // `active_when`, the form's rule, task-setup.md § 5): greyed,
+            // saying what it waits on -- a lock on editing only; the cell
+            // keeps its value and a preset still fills it.
+            if (!activeHere(col, ov)) {
+                cell.disabled = true;
+                td.dataset.inactive = "yes";
+                cell.title = _meta[col].active_words
+                             + (cell.title ? "\n\n" + cell.title : "");
+                // and to a screen reader, as the foreign cell says its own.
+                cell.setAttribute("aria-label", cell.getAttribute("aria-label")
+                                  + " — " + _meta[col].active_words);
+            }
+            tr.appendChild(td);
         }
     }
+}
+
+/** Whether column ``col`` takes effect on a row whose overrides are
+ *  ``ov`` -- the setting's `active_when` (`task-setup.md` § 5), by the
+ *  form's one rule (`formSchema.takesEffect`), each setting it waits on
+ *  read as the row runs it: the row's own cell, else the template's
+ *  value, else the kind's default (`defaultText`'s order). */
+function activeHere(col, ov) {
+    const m = _meta[col];
+    if (!m || !m.active_when) return true;
+    return window.molbuilder.formSchema.takesEffect(m.active_when, (name) =>
+        Object.prototype.hasOwnProperty.call(ov, name) ? ov[name]
+        : (name in _fs.tmpl.values) ? _fs.tmpl.values[name]
+        : (_meta[name] ? _meta[name].default : null));
 }
 
 /** How many runs of a stage were launched, beside its name -- every row's
@@ -461,48 +499,56 @@ function _rowId(i, part) {
 /** A row's GROUP (`task-setup.md` § 5): the first row's is 1; every
  *  other row repeats the number above (*same as above*) or adds one (*new
  *  group*).  A row the rule forbids to repeat -- it builds on a stage in
- *  the group above as edited, or that group was launched -- offers only
- *  *new group* and says why: the rule applied here to the stages each
- *  builds on, as the folder answer gives them (`groups`, asked of
- *  `group.upstream_of` by the server); a launched stage's group is
- *  fixed. */
+ *  the group above as edited -- offers only *new group* and says why, by
+ *  the edited answer (§ 2.3: `groups`' `why_same`, asked of
+ *  `group.why_not_join` by the server); a group that has run is said
+ *  beside its row and the row below (`ran`, § 5), never closed -- each
+ *  drawn by :func:`paintGroup`. */
 function groupCell(stages, i) {
     const st = stages[i] || {};
     const g = groupOf(st.name);
     if (i === 0) return el("td", { class: "ts-group" }, String(g || 1));
     const above = groupOf((stages[i - 1] || {}).name) || 1;
-    const rowOf = (name) => (_fs.groups.stages || []).find(
-        (r) => r.stage === name) || null;
-    const said = rowOf(st.name);
-    const aboveSaid = rowOf((stages[i - 1] || {}).name);
-    // WHY THIS ROW MAY NOT JOIN THE GROUP ABOVE is the door's sentence
-    // (`groups.stages[i].why_same`, from `group.why_not_join`: what it
-    // builds on, what its card shares); the page composes none.  A
-    // LAUNCHED GROUP ABOVE is joined by no row -- one added or renamed
-    // since the answer too -- said in the launched stage's own sentence
-    // (`why_fixed`, § 5).  Save's check refuses what the rule forbids.
-    const whyNot = (aboveSaid && aboveSaid.launched
-                    && !(said && said.launched))
-        ? aboveSaid.why_fixed : ((said && said.why_same) || null);
     const sel = el("select", { class: "ts-cell", id: _rowId(i, "group"),
                                "aria-label": "group of " + st.name });
-    const same = el("option", { value: "same" },
-                    above + " \u2014 same as above");
-    const fresh = el("option", { value: "new" },
-                     (above + 1) + " \u2014 new group");
-    sel.append(same, fresh);
+    sel.append(el("option", { value: "same" },
+                  above + " \u2014 same as above"),
+               el("option", { value: "new" },
+                  (above + 1) + " \u2014 new group"));
     sel.value = g === above ? "same" : "new";
-    let note = null;
-    if (whyNot) {
-        same.disabled = true;
-        note = el("small", { class: "ts-row-note" }, codeWords(whyNot));
-    }
-    if (said && said.launched) {
-        sel.disabled = true;
-        sel.title = said.why_fixed || "";
-    }
     sel.addEventListener("change", () => setGroup(i, sel.value));
-    return el("td", { class: "ts-group" }, sel, note);
+    const td = el("td", { class: "ts-group" }, sel,
+                  el("small", { class: "ts-row-note", hidden: true }));
+    paintGroup(td, stages, i);
+    return td;
+}
+
+/** Row ``i``'s group cell ``td`` as the edited answer says it (§ 2.3), IN
+ *  PLACE, so the control in use keeps its focus: WHY IT MAY NOT JOIN THE
+ *  GROUP ABOVE is the door's sentence (`why_same`, from
+ *  `group.why_not_join`: what it builds on, what its card shares), which
+ *  Save refuses; and A GROUP THAT HAS RUN -- its own row's, or the one
+ *  above -- what a group given it, or joining it, means (`ran`, § 5):
+ *  said, the choice left to the person.  The page composes none; a check
+ *  that fails keeps the last answer's rows that ran and the row below each
+ *  (`refreshPlan`). */
+function paintGroup(td, stages, i) {
+    const sel = td.querySelector("select");
+    const note = td.querySelector(".ts-row-note");
+    if (!sel || !note) return;
+    const rows = (_fs.edited && _fs.edited.groups) || [];
+    const rowOf = (name) => rows.find((r) => r.stage === name) || null;
+    const said = rowOf((stages[i] || {}).name);
+    // WHY IT MAY NOT JOIN THE GROUP ABOVE, the rule's sentence
+    // (`build._group_rows`, § 5) -- *same as above*, the first choice, not
+    // offered.
+    const whyNot = (said && said.why_same) || null;
+    sel.querySelector("option").disabled = !!whyNot;
+    // ...AND WHAT A GROUP THAT HAS RUN MEANS HERE, said.
+    const words = [whyNot, (said && said.ran) || null].filter(Boolean);
+    note.replaceChildren(...words.flatMap((w, k) => k ? [" ", codeWords(w)]
+                                                    : [codeWords(w)]));
+    note.hidden = !words.length;
 }
 
 /** Row ``i`` repeats the number above (``"same"``) or adds one (``"new"``);
@@ -642,12 +688,13 @@ function freshFolderState() {
         steps:        [],         // each group's next step, `jobset status`'s
         extension:    null,       // an extension's limits, or null (§ 3)
         kind:         null,       // the kind's entry: cites, carries, leads (§ 3)
-        groups:       { stages: [], groups: [] },  // each stage's group, each group's state
+        groups:       { groups: [] },  // the saved files' groups, each one's state
         prepPick:     null,       // the groups picked for the task's Prep; null = the offer
         fixed:        null,       // the stages the kind fixes (§ 5.3)
         writtenOpen:  new Set(),  // the file groups opened in *What this calculation writes*
         readAs:       null,       // each record as the folder answer read it -- Save's compare (§ 8)
         plan:         null,       // the last prep-plan answer painted -- repainted when the need comes
+        edited:       null,       // the records as edited, judged: the prep-plan answer, or {error, status, names, groups} (§ 2.3)
         need:         null,       // the memory door's last answer: {key, stages, largest, error} (job-request.md § 3.1a)
         needAsking:   null,       // the key a need ask is in flight for
         needSeq:      0,          // the newest need ask; an older answer is dropped
@@ -1371,6 +1418,10 @@ async function _bootEditor() {
 /** The records the editor holds, in the order of its tabs. */
 const RECORDS = ["task", "request"];
 
+//: WHAT THE SAVE BAR SAYS -- the page holds edits the files do not -- set by
+//: `_setDirty` alone; every card drawn from the saved files reads it (§ 2.3).
+let _edited = false;
+
 /** The text of record ``which``'s buffer -- "" before the editor boots. */
 function bufferText(which) {
     return _docs ? _docs[which].getValue() : "";
@@ -1402,6 +1453,13 @@ function edited() {
         recordValue(bufferText(which)) !== recordValue(_disk[which]));
 }
 
+/** WHETHER THE RECORDS AS EDITED ARE JUDGED (§ 2.3, § 5): a description's,
+ *  and a hand-over's once its proposal has landed -- what Save writes. */
+function judgedAsEdited() {
+    return _mode === "description"
+        || (_mode === "handover" && !_fs.proposing);
+}
+
 /** A change of record ``which``'s buffer -- ``change`` CodeMirror's.
  *
  * THE BUFFER IS THE SOURCE (§ 9a): a hand edit that parses is the model AT
@@ -1425,12 +1483,18 @@ function _bufferChanged(which, change) {
     // on show is announced a tick later, and an empty one never parses.
     const parsed = !!(next && typeof next === "object");
     if (byHand) _parses[which] = parsed;
-    if (!parsed) return;
-    _parsedText[which] = bufferText(which);
-    if (which === "task") _task = next; else _request = next;
-    // A HAND EDIT WAITING IN THE PAUSE stays read back when the page writes
-    // a buffer inside it (a card's change): the pause is one for both.
-    if (byHand) _handEdited = true;
+    // A HAND EDIT THAT DOES NOT PARSE is judged all the same, after the
+    // pause: the check reads the editor's texts, and says what Save would
+    // of them (§ 2.3); the cards keep the last text that parsed.
+    if (!parsed && !byHand) return;
+    if (parsed) {
+        _parsedText[which] = bufferText(which);
+        if (which === "task") _task = next; else _request = next;
+        // A HAND EDIT WAITING IN THE PAUSE stays read back when the page
+        // writes a buffer inside it (a card's change): the pause is one for
+        // both.
+        if (byHand) _handEdited = true;
+    }
     clearTimeout(_reparse);
     _reparse = setTimeout(() => {
         const hand = _handEdited;
@@ -1455,7 +1519,7 @@ function _bufferChanged(which, change) {
             }
         }
         // WHAT A PREP WILL WRITE follows the records as they stand.
-        if (_mode === "description") schedulePlan(_task);
+        if (judgedAsEdited()) schedulePlan(_task);
         refreshSave();
     }, 400);
 }
@@ -1470,11 +1534,19 @@ function _bufferChanged(which, change) {
 function _setDirty(dirty) {
     // WHAT THE LAST SAVE DID is about text an edit has since changed.
     if (dirty) saidSave("");
+    const turned = _edited !== !!dirty;
+    _edited = !!dirty;
     const flag = $("ts-dirty");
-    if (flag) flag.hidden = !dirty;
+    if (flag) {
+        flag.textContent = SAVE_FIRST;
+        flag.hidden = !dirty;
+    }
     const bar = $("ts-savebar");
     if (bar) bar.setAttribute("data-dirty", dirty ? "true" : "false");
     refreshSave();
+    // WHAT IS DRAWN FROM THE SAVED FILES says so the moment the page holds
+    // edits, and stops the moment it holds none (§ 2.3).
+    if (turned) paintSaved();
 }
 
 /** Put ``texts`` -- ``{task, request}``, either or both -- in their
@@ -1523,6 +1595,10 @@ function _resetPerFolderState(keep) {
         _fs.stepTab = was.stepTab;
         _fs.continueChoice = was.continueChoice;
         _fs.writtenOpen = was.writtenOpen;
+        // ...AND THE RECORDS AS EDITED, JUDGED, until this read's answer
+        // lands -- each row keeps the last answer's sentences meanwhile
+        // (§ 2.3, § 5).
+        _fs.edited = was.edited;
         if (keep === "all") _fs.answers = was.answers;
     }
     for (const id of ["ts-ask-time", "ts-ask-mem"]) {
@@ -1538,6 +1614,9 @@ function _resetPerFolderState(keep) {
     if (keep) {
         _fs.tmpl = was.tmpl;
     } else {
+        // ANOTHER FOLDER HOLDS NO EDIT of this page's yet: the save bar and
+        // *Before Prep* say none until its records land (§ 2.3, § 7a).
+        _setDirty(false);
         { const card = $("ts-files-card"); if (card) card.hidden = false; }
         for (const id of ["ts-f-task", "ts-f-req", "ts-f-tmpl", "ts-f-struct",
                           "ts-f-side"]) {
@@ -1561,6 +1640,9 @@ function _resetPerFolderState(keep) {
     /* WHAT CAME OVER IS THIS FOLDER'S TOO: hidden until its description
      * paints it, so a folder that answers nothing shows no other's. */
     renderCameOver(null, null, null);
+    /* ...AND *BEFORE PREP*: drawn from this folder's state, never another's
+     * (§ 2.1, § 2.3). */
+    paintTodo();
 }
 
 
@@ -1713,8 +1795,12 @@ async function readFolder(projects, dir, opts) {
     // kept, with the others, for every sentence that says one.
     _fs.names = {task: said.task_name, request: said.request_name};
     nameFile("ts-f-task", said.task_name);
+    // A CALCULATION ITS READERS REFUSE holds Save too (§ 8): its records
+    // read, and are not written over.
     const here = (rec) => readerRefused(rec)
         ? "already here — its reader refuses it, so Save is held"
+        : said.refused
+        ? "already here — this calculation's files are refused, so Save is held"
         : "already here — saving would update it";
     markFile("ts-f-task", !!taskText, here(said.description));
     // ...AND THE JOB REQUEST'S (`request_name`), beside it.
@@ -1877,9 +1963,9 @@ async function readFolder(projects, dir, opts) {
                            + "refuses it", request.error);
         return;
     }
-    /* ...AND A CALCULATION ITS READERS REFUSE -- a template holding a run
-     * setting, a plan written before a rule, each naming `jobset migrate`
-     * -- in their words: never shown as one not yet prepared, and Save
+    /* ...AND A CALCULATION ITS READERS REFUSE -- a template written before
+     * molbuilder 2.101.0 or holding a run setting, a plan written before a
+     * rule -- in their words: never shown as one not yet prepared, and Save
      * refuses it with the same words (§ 8). */
     if (said.refused) {
         await refuseFolder("This calculation's files are refused by their "
@@ -1932,7 +2018,7 @@ async function readFolder(projects, dir, opts) {
      * from the offer, since what is ready changes with every prep. */
     _fs.ladder = said.ladder || { stages: [], offer: [] };
     _fs.steps = said.steps || [];
-    _fs.groups = said.groups || { stages: [], groups: [] };
+    _fs.groups = said.groups || { groups: [] };
     _fs.prepPick = null;
     sayLoaded(task);
     applySetMachine();
@@ -2457,7 +2543,7 @@ function valueInForce(name) {
 }
 
 /** Fill a <select> with what is NOT already used. */
-function fillPicker(sel, items, taken, empty) {
+function fillPicker(sel, items, taken, empty, cards) {
     if (!sel) return;
     sel.textContent = "";
     const left = items.filter((i) => taken.indexOf(i.name) === -1);
@@ -2473,6 +2559,20 @@ function fillPicker(sel, items, taken, empty) {
      * here is matched by its role, as its cells are (`readsHere`). */
     const own = ((_task && _task.stages) || []).map((st) => st && st.name)
         .filter(Boolean);
+    /* THE COLUMNS GROUPED BY THE CARD A PARAMETER FORM DRAWS EACH IN, in
+     * the form's order (task-setup.md § 5): ``cards`` the columns answer's,
+     * each item's record its `card`; a list given no cards (the benchmark
+     * row's, the run's own asks among it) stays one list. */
+    const groups = (cards || []).map((c) => ({ card: c.card,
+        host: el("optgroup", { label: c.title }) }));
+    const hostOf = (i) => {
+        if (!cards) return sel;
+        const g = groups.find((x) => x.card === i.card);
+        if (!g) throw new Error("task-setup: " + i.name + " is drawn in "
+                                + "card " + i.card + ", which the columns "
+                                + "answer does not list");
+        return g.host;
+    };
     for (const i of left) {
         const d = defaultText(i.name);
         // ...by the one rule (`readsHere`), named only where the kind gives
@@ -2480,12 +2580,15 @@ function fillPicker(sel, items, taken, empty) {
         // nothing is worth saying.
         const readers = (_roleRule() && Array.isArray(i.stages) && i.stages.length)
             ? own.filter((n) => readsHere(i.name, n)) : [];
-        sel.appendChild(el("option", {
+        hostOf(i).appendChild(el("option", {
             value: i.name,
             title: helpText(i.name) || i.help || "",
         }, labelOf(i.name)
            + (d ? "  \u2014  now: " + d : "")
            + (readers.length ? "  \u00b7 read by " + readers.join(", ") : "")));
+    }
+    for (const g of groups) {
+        if (g.host.children.length) sel.appendChild(g.host);
     }
 }
 
@@ -2505,7 +2608,8 @@ async function refreshPickers() {
         if (seq !== _pickersSeq) return;
         fillPicker($("ts-add-col"), cols,
                    Array.isArray(_task && _task.varies) ? _task.varies : [],
-                   COLUMNS.failed || "every parameter is already a column");
+                   COLUMNS.failed || "every parameter is already a column",
+                   (COLUMNS.answer() || {}).cards || []);
         // WHAT A BENCHMARK ROW MAY HOLD, by the door's homes.
         fillPicker($("ts-add-setting"),
                    sweep.filter((it) => (it.homes || []).includes("bench")),
@@ -2645,10 +2749,11 @@ function helpText(name) {
  * promoted before any value is written, and the whole thing lands or nothing
  * does.
  *
- * A preset's values come from the SAME tiers the engine's shipped ladder is
- * built from (`jobset.ladder.engine_tiers`), so a stage filled here and stage
- * N of that ladder cannot drift (`tuning.md` § 4 is the authority for the
- * numbers).
+ * A preset's values are the tiers the calculation is offered
+ * (`jobset.ladder.tiers_of`): a kind's own where it has them, else its
+ * engine's, the same tiers the engine's shipped ladder is built from, so a
+ * stage filled here and stage N of that ladder cannot drift (`tuning.md` § 4
+ * is the authority for the numbers).
  */
 function setRowValues(i, values, what) {
     if (!_task || !_task.stages || !_task.stages[i]) return;
@@ -2804,8 +2909,8 @@ async function refreshNeed(task) {
     const seq = ++fs.needSeq;
     const answer = await ask("/api/task-setup/prep-plan", {
         method: "POST",
-        body: { task: task, request: _request, dest: _dir || null,
-                need: true },
+        body: { text: bufferText("task"), request_text: bufferText("request"),
+                dest: _dir || null, need: true },
     });
     // ANOTHER FOLDER SINCE, or a newer ask: this answer is not shown.
     if (fs !== _fs || seq !== fs.needSeq) return;
@@ -2836,22 +2941,25 @@ async function refreshPlan(task) {
     const box = $("ts-plan");
     const host = $("ts-plan-list");
     if (!box || !host) return;
-    if (_mode !== "description" || !task || !(task.stages || []).length) {
+    if (!judgedAsEdited() || !task || !(task.stages || []).length) {
         box.hidden = true;
         hideWritten();
         _fs.need = null;
+        _fs.edited = null;
         dropPlan();
         paintNeed();
+        paintEdited();
         return;
     }
     const seq = ++_planSeq;
     const answer = await ask("/api/task-setup/prep-plan", {
         method: "POST",
-        // THE FOLDER TOO: a stage that has files keeps its number, so
-        // the names the plan shows are read where prep reads them.
-        // ...AND THE JOB REQUEST AS EDITED: the allocation each stage
-        // would carry is its (`execution/job-request.md` § 7).
-        body: { task: task, request: _request, dest: _dir || null },
+        // THE EDITOR'S TEXTS, as Save sends them, each read by the reader
+        // Save reads it with (§ 2.3) -- AND THE FOLDER: a stage that has
+        // files keeps its number, so the names the plan shows are read
+        // where prep reads them.
+        body: { text: bufferText("task"), request_text: bufferText("request"),
+                dest: _dir || null },
     });
     if (seq !== _planSeq) return;
     /* A DESCRIPTION MID-EDIT IS OFTEN UNREADABLE, and that is ordinary --
@@ -2867,14 +2975,149 @@ async function refreshPlan(task) {
         host.replaceChildren(el("li", { class: "ts-planrow" },
             codeWords("What prep would write cannot be worked out: "
                       + answer.error)));
+        // ...AND IN *BEFORE PREP*, with each name the rule refuses (§ 2.3);
+        // a row that has run, and the row below it, keep what the last
+        // answer said of them (§ 5).
+        _fs.edited = { error: answer.error, status: answer.status,
+                       names: (answer.body && answer.body.names) || {},
+                       groups: (((_fs.edited || {}).groups) || [])
+                           .filter((row, j, rows) => row.launched
+                                   || (j > 0 && rows[j - 1].launched)) };
+        paintEdited();
         return;
     }
     const body = answer.body;
     _fs.plan = body;
+    _fs.edited = body;
+    paintEdited();
     paintPlan(box, host, body);
     paintWritten(body);
     paintNeed();
     refreshNeed(task);
+}
+
+
+/** THE RECORDS AS EDITED, JUDGED (§ 2.3): the edited answer (`_fs.edited`)
+ *  drawn where it belongs -- each name the rule refuses under its cell,
+ *  each group cell, both IN PLACE so the control in use keeps its focus --
+ *  and *Before Prep*.  Asked whenever the answer lands. */
+function paintEdited() {
+    const said = _fs.edited || {};
+    const names = said.names || {};
+    const stages = (_task && Array.isArray(_task.stages)) ? _task.stages : [];
+    stages.forEach((st, i) => {
+        const input = $(_rowId(i, "name"));
+        const note = $(_rowId(i, "name-note"));
+        // BY THE NAME AS ENTERED, so an answer about another row never
+        // marks this one.
+        const why = input ? names[input.value.trim()] : null;
+        if (input) input.setAttribute("aria-invalid", why ? "true" : "false");
+        if (note) {
+            note.replaceChildren(why ? codeWords(why) : "");
+            note.hidden = !why;
+            tone(note, why ? "error" : null);
+        }
+        const group = $(_rowId(i, "group"));
+        if (group) paintGroup(group.parentNode, stages, i);
+    });
+    paintTodo();
+}
+
+//: WHY PREVIEW AND PREP WAIT, while the page holds edits (§ 2.3, § 7a) --
+//: one sentence, said by the save bar, *Before Prep* and the two buttons.
+const SAVE_FIRST = "Edited \u2014 not saved: Prep reads the files on disk. "
+    + "Save first.";
+//: ...AND WHILE NO MACHINE IS CHOSEN (§ 6.4).
+const MACHINE_FIRST = "Pick a machine first \u2014 the card \u201cWhich "
+    + "machine is this for\u201d.";
+/** THE PREP CARD'S NOTE while the page holds edits (§ 2.3): the saved
+ *  files' groups -- a hand-over has none saved yet. */
+function savedNote() {
+    return _mode === "handover"
+        ? "Nothing is saved yet \u2014 Save, then Prep."
+        : "These are the saved files' groups; this page holds edits that "
+          + "are not saved \u2014 Save, then Prep.";
+}
+
+//: A LINE COMPOSED FROM THE SAVED FILES, held while they differ (§ 2.3).
+const HELD = "(held \u2014 composed from the saved files, which do not hold "
+    + "this page's edits: Save first)";
+
+/** LINES COMPOSED FROM THE SAVED FILES (§ 2.3): ``text`` put in ``pre`` --
+ *  a new block when none is given, ``null`` while it is asked for -- shown
+ *  while the page holds no edit, held while it does (`paintSaved`). */
+function filesLines(text, pre) {
+    const block = pre || el("pre", { class: "ts-cmd ts-cmd-files" });
+    block._lines = text;
+    if (text === null) block.setAttribute("data-state", "loading");
+    else block.removeAttribute("data-state");
+    block.textContent = _edited ? HELD : text === null ? "\u2026" : text;
+    // A HELD LINE IS A SENTENCE, wrapped to be read, never a command's width.
+    if (_edited) block.dataset.held = "";
+    else delete block.dataset.held;
+    return block;
+}
+
+/** WHAT IS DRAWN FROM THE SAVED FILES, said again IN PLACE when the page
+ *  turns edited or not (§ 2.3; `_setDirty`): the Prep card's note, every
+ *  line composed from them, the Prep head, Preview and Prep, and *Before
+ *  Prep* -- the controls in use keep their focus, and an answer a preview
+ *  left stays. */
+function paintSaved() {
+    const note = $("ts-prep-saved-note");
+    if (note) {
+        note.hidden = !_edited;
+        note.textContent = savedNote();
+    }
+    for (const pre of document.querySelectorAll("pre.ts-cmd-files"))
+        filesLines(pre._lines === undefined ? null : pre._lines, pre);
+    paintHeads();
+    _syncPrepButtons();
+    paintTodo();
+}
+
+/** *BEFORE PREP* (§ 2.3): what stands between the records as they are now
+ *  and a Prep, a line each -- drawn from the page's state each time, never
+ *  from the last thing that happened, so a line goes the moment its cause
+ *  does; the preflight's findings through the one renderer
+ *  (`lib/validation-findings.js`).  Hidden with nothing to say. */
+function paintTodo() {
+    const box = $("ts-todo");
+    const list = $("ts-todo-list");
+    const panel = $("ts-todo-findings");
+    if (!box || !list || !panel) return;
+    const here = judgedAsEdited();
+    const said = (here && _fs.edited) || {};
+    const lines = [];
+    const names = Object.values(said.names || {});
+    for (const why of names) lines.push(["error", why]);
+    // WHAT THE READERS REFUSE -- Save reads with the same readers -- unless
+    // a name above already says it; a check that could not be made is said
+    // as that, never as a refusal.
+    if (said.error && !names.some((why) => said.error.indexOf(why) !== -1))
+        lines.push(["error", (said.status === 400
+                              ? "Save refuses the records: "
+                              : "Could not check the records: ")
+                             + said.error]);
+    if (said.refusal)
+        lines.push(["error", "Save refuses the records: " + said.refusal]);
+    // WHAT THE RECORDS MEAN FOR WHAT HAS RUN (§ 8): said, never refused.
+    for (const words of said.ran || []) lines.push(["warn", words]);
+    for (const row of said.stages || [])
+        if (row.launch) lines.push(["warn", row.launch]);
+    if (here && !_machine) lines.push(["warn", MACHINE_FIRST]);
+    if (here && _edited)
+        lines.push([null, SAVE_FIRST]);
+    list.replaceChildren(...lines.map(([kind, words]) => {
+        const li = el("li", { class: "ts-todo-line ts-keeps-lines" },
+                      codeWords(words));
+        tone(li, kind);
+        return li;
+    }));
+    clearFindings({ panel });
+    const findings = Array.isArray(said.findings) ? said.findings : [];
+    if (findings.length) renderFindings(findings, { panel });
+    box.hidden = !lines.length && !findings.length;
 }
 
 
@@ -3000,11 +3243,10 @@ function askLine(a, chosen) {
     if (a.domain) bits.push(a.domain);
     if (a.time) bits.push(a.time);
     if (a.mem) bits.push(a.mem);
-    // NOTHING STATED IS A REAL ANSWER, and naming it is the point: prep
-    // refuses a launch value stated nowhere, and a blank line would read as
-    // "no idea" rather than "not yet decided".
-    return bits.length ? bits.join(" \u00b7 ")
-                       : "nothing stated \u2014 prep refuses until it is";
+    // NOTHING STATED IS A REAL ANSWER, and naming it is the point: a blank
+    // line would read as "no idea" rather than "not yet decided".  Which
+    // value prep refuses the run without is the row's own (`launch`, § 7.1).
+    return bits.length ? bits.join(" \u00b7 ") : "nothing stated";
 }
 
 function paintPlan(box, host, body) {
@@ -3016,6 +3258,12 @@ function paintPlan(box, host, body) {
             el("code", { class: "ts-plan-dir" }, row.dir + "/"),
             el("span", { class: "ts-plan-ask" },
                askLine(row.ask, row.chosen)),
+            // A LAUNCH VALUE ITS RUN NEEDS AND NO CARD STATES, in prep's
+            // words (`placement.launch_refusal`, § 7.1).
+            ...(row.launch
+                ? [el("span", { class: "ts-plan-need ts-keeps-lines" },
+                      codeWords(row.launch))]
+                : []),
             // WHAT A RUN OF IT NEEDED, the memory door's line -- or that
             // nothing has measured it (`job-request.md` § 3.1a).
             ...((_fs.need && _fs.need.stages[row.stage])
@@ -3265,6 +3513,12 @@ function taskPrepCard(task) {
         wrap.appendChild(p);
         return wrap;
     }
+    // THE SAVED FILES' GROUPS, said so while the page holds edits (§ 2.3;
+    // `paintSaved`).
+    const note = el("p", { class: "hint", id: "ts-prep-saved-note",
+                           hidden: !_edited }, savedNote());
+    tone(note, "warn");
+    wrap.appendChild(note);
     const groups = gs.groups || [];
     const said = {};
     for (const r of (lad.stages || [])) said[r.stage] = r;
@@ -3417,7 +3671,7 @@ function nextSteps() {
                s.stages.join(", ") + " \u2014 ", codeWords(s.words),
                s.next ? " \u2014 next" : null)));
         if (s.next && s.lines.length && s.state !== "not prepared")
-            li.appendChild(el("pre", { class: "ts-cmd" }, s.lines.join("\n")));
+            li.appendChild(filesLines(s.lines.join("\n")));
         list.appendChild(li);
     }
     return el("div", {},
@@ -3490,14 +3744,15 @@ function commandsFor(kind, pick) {
         return el("pre", { class: "ts-cmd" }, "(none yet \u2014 Save writes "
                   + "the description these lines prepare)");
     }
-    const pre = el("pre", { class: "ts-cmd", "data-state": "loading" }, "…");
+    // COMPOSED FROM THE SAVED FILES, so held while the page holds edits
+    // they do not (§ 2.3, `filesLines`).
+    const pre = filesLines(null);
     const body = Object.assign({ dest: _dir, kind,
                                  target: _machine || null },
                                pick, _continueOf(kind, pick));
     ask("/api/task-setup/commands", { method: "POST", body }).then((a) => {
-        pre.textContent = a.ok ? a.body.lines.join("\n")
-                               : "(" + a.error + ")";
-        pre.removeAttribute("data-state");
+        filesLines(a.ok ? a.body.lines.join("\n") : "(" + a.error + ")",
+                   pre);
     });
     return pre;
 }
@@ -3583,19 +3838,14 @@ function prepButton(kind, picks) {
          * assembly serves the CLI and the browser alike (A12) and the CLI has
          * only the files.  An unsaved card is not in the files prep reads,
          * so its preview would show a plan the card does not say. */
-        if (_cm && edited()) {
-            return "Save first — prep reads the description and its job "
-                 + "request from disk, and these edits are not in them yet: "
-                 + "the bar at the bottom.";
-        }
+        if (_edited) return SAVE_FIRST;
         if (!_machine) {
             const card = $("ts-target-card");
             if (card) card.open = true;
             if (card && card.scrollIntoView) {
                 card.scrollIntoView({ behavior: "smooth", block: "center" });
             }
-            return "Pick a machine first — the card “Which machine is "
-                 + "this for”.";
+            return MACHINE_FIRST;
         }
         return null;
     }
@@ -3831,19 +4081,22 @@ function _syncPrepButtons() {
     // appends it, so it is detached at its OWN first sync.  The list
     // belongs to `renderNext`, which empties it when it rebuilds -- one
     // owner, no liveness guessing.
+    // WHAT IT WAITS ON: a Save while the page holds edits -- prep reads
+    // the files (§ 2.3) -- then the machine.
+    const why = _edited ? SAVE_FIRST
+              : !_machine ? MACHINE_FIRST : null;
     for (const w of _PREP_WIDGETS) {
-        const ready = !!_machine;
-        w.btn.disabled = !ready;
-        w.btn.title = ready
-            ? "Shows what prep would write for " + _machine
-              + " \u2014 writes nothing"
-            : "Pick a machine first";
-        if (!ready && !w.say.textContent) {
-            w.say.textContent = "pick a machine above";
+        w.btn.disabled = !!why;
+        w.btn.title = why || ("Shows what prep would write for " + _machine
+                              + " \u2014 writes nothing");
+        // ITS OWN WORDS ONLY: an answer a preview left stays.
+        const own = w.say.getAttribute("data-state") === "unset";
+        if (why && (own || !w.say.textContent)) {
+            w.say.replaceChildren(codeWords(why));
             w.say.setAttribute("data-state", "unset");
             tone(w.say, null);
         }
-        if (ready && w.say.getAttribute("data-state") === "unset") {
+        if (!why && own) {
             w.say.textContent = "";
             w.say.removeAttribute("data-state");
         }
@@ -4104,6 +4357,7 @@ function setMachine(name) {
      * changes when either the folder or the machine moves). */
     if (_fs.fitBench) scheduleFitRefresh(_fs.fitBench);
     _syncPrepButtons();      // the prep buttons wait on this answer
+    paintTodo();             // ...and Before Prep says it
     /* THE CONFIG CARD IS NOT REPAINTED HERE: it shows this machine's
      * `molbuilder.json`, which no machine choice changes.  Which machine
      * RECORD answers does depend on the choice -- and on whether the
@@ -4798,6 +5052,9 @@ async function proposeHandover(proposed) {
         fs.proposing = false;
     }
     refreshSave();
+    // THE PROPOSAL, JUDGED AS EDITED (§ 2.3) -- on the folder it was opened
+    // for.
+    if (fs === _fs) schedulePlan(_task);
 }
 
 /* The two asks show the queue's ceilings beside them as they are typed;
@@ -4914,6 +5171,9 @@ function paintHeads() {
     const gs = (_fs.groups && _fs.groups.groups) || [];
     _sum("ts-prep-card", (_fs.groups && _fs.groups.error)
         ? "the groups cannot be read"
+        // THE SAVED FILES' GROUPS, said so while they differ (§ 2.3).
+        : _edited ? (_mode === "handover" ? "Save, then Prep"
+                     : "the saved files' groups \u2014 Save, then Prep")
         : gs.map((g) => "group " + g.number + " " + g.said)
             .join(" \u00b7 "));
     const rows = Array.from(document.querySelectorAll("#ts-file-list > li"))
@@ -4945,16 +5205,17 @@ function tone(node, kind) {
  * button is enabled, and is rewritten on every repaint) and the state box
  * belongs to `loadFolder` -- a save ends by reopening the folder, which
  * paints "Loaded ..." into it. */
-function saidSave(text, state) {
+function saidSave(text, state, look) {
     const n = $("ts-save-said");
     if (!n) return;
     // THE SERVER'S WORDS, DRAWN (`lib/dom.js`, ui-contract.md § 12.1).
     n.replaceChildren(codeWords(text || ""));
     n.hidden = !text;
     // ITS STATE is what the save button reads (a save confirmed); its LOOK
-    // the shell's tone.
+    // the shell's tone -- the state's own unless ``look`` is given (a save
+    // confirmed in the warning tone, § 8).
     if (text) n.setAttribute("data-state", state || "ok");
-    tone(n, text ? state || "ok" : null);
+    tone(n, text ? look || state || "ok" : null);
 }
 
 /** Write the description to disk -- **the whole window is blocked while it
@@ -4995,14 +5256,11 @@ async function _save() {
                   read_as: _fs.readAs },
     });
     if (!answer.ok) {
-        // Refused, not repaired — show the reader's own words.
+        // Refused, not repaired — the server's own words (§ 7a); what its
+        // checks said of the records stands in *Before Prep* (§ 2.3), which
+        // said it before the click.
         saidSave("Not written — " + answer.error, "error");
         setState("refuse", "Not written", answer.error);
-        // EVERY FINDING THE REFUSAL CARRIES, its warnings too: nothing
-        // is dropped (`ui-contract.md` § 5.1).
-        const findings = answer.body && answer.body.findings;
-        if (Array.isArray(findings) && findings.length)
-            renderFindings(findings, { panel: $("ts-state-findings") });
         refreshSave();
         return;
     }
@@ -5051,9 +5309,14 @@ async function _save() {
      * here. */
     const wrote = Array.isArray(body.wrote) && body.wrote.length
         ? body.wrote.join(" and ") : "the description";
+    /* WHAT IT MEANS FOR WHAT HAS RUN (§ 8), in *Before Prep*, which
+     * holds it while it stands. */
+    const ran = Array.isArray(body.ran) && body.ran.length;
     saidSave("Saved " + wrote + " into this folder"
              + (body.saved ? " · " + body.saved : "")
-             + ". Prep reads these files.", "ok");
+             + ". Prep reads these files."
+             + (ran ? " Before Prep says what this means for what has run."
+                    : ""), "ok", ran ? "warn" : "ok");
     /* THE FOLDER CHANGED, said as a prep says it, so the history panel
      * shows the state just saved; this page re-reads below on its own. */
     if (projects && typeof projects.publishFolderChanged === "function") {
@@ -5070,22 +5333,6 @@ async function _save() {
                  + ".  What you see may be the previous state; reload.",
                  "warn");
         return;
-    }
-    /* Gate ③'s NON-refusing findings (sequence warnings) ride the OK
-     * response, exactly what the CLI would have echoed. */
-    const warns = (Array.isArray(body.findings) ? body.findings : [])
-        .filter((f) => f && f.severity !== "error");
-
-    /* The preflight's non-refusing notes go in the FOLDER's box, which
-     * `loadFolder` has just repainted -- they are about the description.
-     * The save's own result is beside the button, said above the reload. */
-    if (warns.length) {
-        setState("loaded",
-                 "Saved — the preflight has "
-                 + (warns.length === 1 ? "a note" : warns.length + " notes"),
-                 "Read " + (warns.length === 1 ? "it" : "them")
-                 + " below — the description was written as it stands.");
-        renderFindings(warns, { panel: $("ts-state-findings") });
     }
 }
 

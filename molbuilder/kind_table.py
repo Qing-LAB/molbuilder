@@ -20,11 +20,12 @@ extends -- its description's parts;
 and on each engine it runs on, the
 engine's own name for it, how its stages play
 its roles (its rungs, every one in order, where a stage's role is its
-name), the ladder a new description starts from, what relaxes the
+name), the ladder a new description starts from, the tiers it is offered
+where they are its own, what relaxes the
 structure first, a stage older versions wrote that it no longer holds, and
 its run of points (its record, `execution/runs-of-points.md` § 2.1), the
-order its decks list atoms in, and the code parts the pair names -- its run
-of points' declaration, its rung's builder, the inputs its rungs take and
+order its decks list atoms in, and the code parts the pair names -- its own
+tiers, its run of points' declaration, its rung's builder, the inputs its rungs take and
 their gather, what `summarize task` adds up, and what a scratch folder's
 status line reads.  The engines a kind
 runs on are its parts -- no second list says which engine runs which kind
@@ -79,13 +80,15 @@ _KIND_KEYS = ("noun", "topic", "roles", "results", "description",
               "export_doc", "regions",
               "description_checks", "on")
 _PART_KEYS = ("words", "stage_roles", "points", "rung",
-              "inputs", "gather", "continues", "sum", "retired", "ladder",
-              "relaxation", "atom_order", "scratch_status")
+              "inputs", "gather", "continues", "phases", "sum", "retired",
+              "ladder",
+              "presets", "relaxation", "atom_order", "scratch_status")
 
 #: The parts a pair may name, each ``module:NAME`` (:func:`part_of`) --
 #: ``points`` its run of points' declaration (:attr:`RunOfPoints.declaration`).
-PART_REFS = ("points", "rung", "inputs", "gather", "continues", "sum",
-             "scratch_status")
+PART_REFS = ("points", "rung", "inputs", "gather", "continues", "phases",
+             "sum",
+             "scratch_status", "presets")
 
 #: The parts a kind's description may name for the shared doors that ask of
 #: a kind that cites or extends (:func:`description_part`): the limits of
@@ -293,6 +296,12 @@ class KindOnEngine:
     #: one stage, ``freq``, which a person may add to) -- or ``None``: its
     #: engine's ladder (the engine table's ``presets``).
     ladder: Optional[Tuple[str, ...]] = None
+    #: ``module:NAME`` of its own tiers, ``{tier: {item: value}}`` in the
+    #: engine table's ``presets`` shape -- the settings its science grades
+    #: where they are not its engine's ladder's (a SIESTA vibration's
+    #: optical cutoff) -- or ``None``.  Read through one door,
+    #: `jobset.ladder.tiers_of` (`execution/architecture.md` § 3.3).
+    presets: Optional[str] = None
     #: Its run of points (:class:`RunOfPoints`), or ``None`` for a pair
     #: whose every rung runs once.
     run_of_points: Optional[RunOfPoints] = None
@@ -307,11 +316,16 @@ class KindOnEngine:
     #: rung's first launch (the ready door's, `jobset.ready`).
     gather: Optional[str] = None
     #: ``module:NAME`` of ``(stages, stage) -> Optional[str]``, the stage a
-    #: stage of a linked kind continues from -- ``stages`` ``[(name,
-    #: resolved config)]`` in ladder order (floor 3, `jobset.ladder`) -- or
-    #: ``None`` where none continues from another (a displacement sweep's
-    #: later stage, the first, `engines/vibration.md` § 5.9).
+    #: stage of a linked kind continues from -- ``stages`` ``[(name, the
+    #: phases it runs, by name)]`` in ladder order (floor 3,
+    #: `jobset.ladder`, `jobset.continuation`) -- or ``None`` where none
+    #: continues from another (a displacement sweep's later stage, the
+    #: first, `engines/vibration.md` § 5.9).
     continues: Optional[str] = None
+    #: With ``continues``: ``module:NAME`` of ``(resolved config) -> the
+    #: phases it runs, by name`` -- what a prepared job records
+    #: (`model.Job.phases`), so the rule reads a description and a plan alike.
+    phases: Optional[str] = None
     #: ``module:NAME`` of what ``summarize task`` adds up for it -- a
     #: `jobset.summarize.TaskSum` (floor 6) -- or ``None``: its stages each
     #: write their own result.
@@ -569,6 +583,9 @@ def _part(kind: str, engine: str, body: object,
     if "continues" in body and not roles:
         _refuse(where, "continues on a kind without roles -- its stages "
                        "continue from the one before")
+    if ("continues" in body) != ("phases" in body):
+        _refuse(where, "the stage a stage continues from and the phases it "
+                       "is asked of come together")
     retired = body.get("retired")
     if retired is not None:
         if (not isinstance(retired, dict)
@@ -602,12 +619,14 @@ def _part(kind: str, engine: str, body: object,
     return KindOnEngine(kind=kind, engine=engine, words=body.get("words"),
                         stage_roles=sr,
                         stages=stages, ladder=ladder,
+                        presets=body.get("presets"),
                         run_of_points=(_run_of_points(f"[{kind}.on.{engine}"
                                                       f".points]", points)
                                        if points is not None else None),
                         rung=body.get("rung"),
                         inputs=body.get("inputs"), gather=body.get("gather"),
                         continues=body.get("continues"),
+                        phases=body.get("phases"),
                         sum=body.get("sum"), retired=retired,
                         relaxation=relaxation, atom_order=atom_order,
                         scratch_status=body.get("scratch_status"))

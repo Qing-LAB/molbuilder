@@ -31,6 +31,8 @@ VIEWER = ROOT / "molbuilder/web/static/task-setup/viewer.js"
 #: read-back, as the page runs them.
 _BUFFERS = ("/** The records the editor holds",
             "/* ---------- loading a folder ---------- */")
+#: ...and the one sentence the bar says while the page holds edits.
+_SAVE_FIRST = ("const SAVE_FIRST", "//: ...AND WHILE NO MACHINE IS CHOSEN")
 
 
 def _doc() -> str:
@@ -41,8 +43,9 @@ def _doc() -> str:
 
 
 #: The bar's two elements, and the buffers.  `refreshSave` repaints why
-#: Save is held and the cards' heads, and `saidSave` what the last save did
-#: -- neither is what this file asks about.  `ensureEditor` boots CodeMirror
+#: Save is held and the cards' heads, `saidSave` what the last save did, and
+#: `paintSaved` the cards drawn from the saved files -- none is what this
+#: file asks about.  `ensureEditor` boots CodeMirror
 #: over the network; the harness hands its own editor, the only part
 #: `setBuffers` asks of it.
 HARNESS = f"""
@@ -52,6 +55,7 @@ HARNESS = f"""
     globalThis.$ = (id) => _els[id] || null;
     globalThis.refreshSave = () => {{}};
     globalThis.saidSave = () => {{}};
+    globalThis.paintSaved = () => {{}};
     const _cm = {{ refresh() {{}} }};
     globalThis.ensureEditor = async () => _cm;
     const _docs = {{ task: {_doc()}, request: {_doc()} }};
@@ -62,7 +66,8 @@ HARNESS = f"""
 
 
 def _run(js: str) -> dict:
-    return run_node([], HARNESS + lifted(VIEWER, *_BUFFERS)
+    return run_node([], HARNESS + lifted(VIEWER, *_SAVE_FIRST) + "\n"
+                    + lifted(VIEWER, *_BUFFERS)
                     + "\n" + js)
 
 

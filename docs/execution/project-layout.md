@@ -1099,12 +1099,18 @@ after every one in use. So with nothing produced the numbers are the
 description's order; a stage removed after its prep leaves every later stage
 where it was; a stage added after production takes the next number however early
 it sits in the description. Every reader asks the door — prep, `#N`, status,
-launch, continuation, the transport rungs, the Task setup plan.
+launch, continuation, the transport rungs, the Task setup plan. A reader holding
+the calculation asks it through the calculation (`Calculation.home`), which
+answers a **prepared** stage from its plan instead (`naming.prepared_home`): the
+folder, number and file names prep wrote, whatever the description holds since
+([`job-system.md`](?doc=execution/job-system.md) § 3).
 
 **Gaps are honest.** A stage is in the description or it is not. Removing one
 that left files leaves them where they are and its number taken: `tight` stays
-`03_tight`, and a stage added later takes `04`. Nothing lists, prepares, launches
-or continues from a stage the description no longer holds; to have it back,
+`03_tight`, and a stage added later takes `04`. Nothing prepares, launches or
+continues from a stage the description no longer holds, and `status` lists it
+only in its job's row, beside a member still described (*its job holds a stage
+removed*); to have it back,
 restore the state saved before it was removed
 ([`checkpointing.md`](?doc=execution/checkpointing.md) § 7). Renaming a stage
 that has run makes a different stage, which takes the next number
@@ -1144,7 +1150,7 @@ door ([`architecture.md`](?doc=execution/architecture.md) § 3.2):
 | question | door |
 |---|---|
 | where is this folder in its calculation? | `calcdirs.where` (§ 1.4a) |
-| where does this stage live? | `naming.stage_home` — its token's folder, `<NN>_<stage>/` |
+| where does this stage live? | `Calculation.home` — a prepared stage's folder as its plan names it (`naming.prepared_home`), one not prepared its token's folder, `<NN>_<stage>/` (`naming.stage_home`) |
 | which stage folders exist? | `paths.stages_in` |
 | where does a benchmark live? | `paths.bench_container`, `bench_containers_in` |
 | where does a trial run? | `paths.trial_name`, `trial_point`; `naming.trial_dir`; its run, `materialize.latest_attempt` (§ 1.5a) |
@@ -1212,7 +1218,7 @@ pair's sidecar, never in a file of its own
 <!-- manifest:calculation -->
 | file | what it is for | written by | the door | kind |
 |---|---|---|---|---|
-| `<label>.template.toml` | every parameter, with the value it was given | `molbuilder describe` and the Transport tab's Describe; the hand-over door; `jobset migrate`, over the template it found | `template_file.of` | source |
+| `<label>.template.toml` | every parameter, with the value it was given | `molbuilder describe` and the Transport tab's Describe; the hand-over door | `template_file.of` | source |
 | `<label>.source.xyz` | the structure the calculation is of | the hand-over and `molbuilder describe` | `jobset.rung.structure_for` | input |
 | `<label>.source.molstruct.json` | its cell and its region labels | the hand-over and `molbuilder describe` | `jobset.rung.structure_for` | input |
 | `<label>.transport.json` *(transport)* | the transport results, summarised by `summarize task` from the transmission points that ran | `jobset summarize task` | `parse.sidecars.transport.TransportRecordFileParser` | result |

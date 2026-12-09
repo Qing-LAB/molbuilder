@@ -9,9 +9,11 @@ stage builds on what its kind says -- the inputs its pair names, taken from
 the rungs upstream (a transport rung's), or the stage its pair's rule says
 it continues from (the kind table's ``continues``: a SIESTA displacement
 sweep's later stage, the first, whose relaxation it takes over,
-`engines/vibration.md` § 5.9), else nothing of another stage.  Read off the description and its
-template -- which RUN of that stage is taken is the layout's
-(`continuation.continuation_answer`).
+`engines/vibration.md` § 5.9), else nothing of another stage.  Read off
+the description and its template (:func:`stage_before`) -- by prep, which
+records it on the stage's job (`Job.continues_from`); a prepared stage's
+is what its prep recorded (`continuation.source_stage`).  Which RUN of that
+stage is taken is the layout's (`continuation.continuation_answer`).
 """
 from __future__ import annotations
 
@@ -79,16 +81,25 @@ def stage_before(task, stage: str,
     ``continues``: a displacement sweep's later stage, its first,
     `engines/vibration.md` § 5.9) -- or ``None``: any other
     linked stage, the first stage, one that starts clean, one the
-    description does not hold (which prep refuses at its checkpoint 2)."""
+    description does not hold (which prep refuses at its checkpoint 2).
+    The rule from the description: prep resolves it once and records it on
+    the stage's job (`Job.continues_from`); every reader asks the one door,
+    which reads that once the stage is prepared
+    (`continuation.source_stage`)."""
     from ..identity import continues
     if not independent(task):
         # THE PAIR'S RULE (its kind-table ``continues``), resolved here as
-        # `inputs_of` resolves its part and asked of the stages as prep
-        # resolves them.
+        # `inputs_of` resolves its part and asked of the phases each stage
+        # runs as prep resolves it (its ``phases`` part).
         from ..kind_table import part_of
-        rule = part_of(str(task.calculation), str(task.engine), "continues")
-        return (rule(resolved_stages(task, template_text), stage)
-                if rule is not None else None)
+        kind_, engine = str(task.calculation), str(task.engine)
+        rule = part_of(kind_, engine, "continues")
+        if rule is None:
+            return None
+        phases = part_of(kind_, engine, "phases")
+        return rule([(n, phases(c))
+                     for n, c in resolved_stages(task, template_text)],
+                    stage)
     ladder = resolved_stages(task, template_text)
     names = [n for n, _c in ladder]
     if stage not in names:
@@ -117,15 +128,90 @@ def fresh_stages(calculation: str, engine: str) -> tuple:
     return (Stage(name=STAGE_NAMES[1], overrides={}),)
 
 
+def _named_tiers(table, where: str) -> tuple:
+    """A TIER TABLE ``{tier: {item: value}}`` as ``(tier, name, values)``
+    in order, each tier named by the shared ladder vocabulary
+    (`config.stages.STAGE_NAMES`) -- an engine's presets or a pair's own;
+    a tier the vocabulary does not name is refused naming ``where``
+    (`execution/architecture.md` § 3.3)."""
+    from ..config.stages import STAGE_NAMES
+    from ..kind_table import KindTableError
+    bad = sorted(set(table) - set(STAGE_NAMES))
+    if bad:
+        raise KindTableError(
+            f"{where}: tier {bad[0]!r} is not one of the ladder's "
+            f"({', '.join(str(k) for k in sorted(STAGE_NAMES))})")
+    return tuple((tier, STAGE_NAMES[tier], dict(table[tier]))
+                 for tier in sorted(table))
+
+
 def engine_tiers(engine: str) -> tuple:
     """EVERY TIER OF ``engine``'s LADDER, ``(tier, name, values)`` -- its
     stage presets (the engine record's ``presets``) named by the shared
     ladder vocabulary, in order: what a ladder's stage is filled from."""
-    from ..config.stages import STAGE_NAMES
     from ..engine_table import stage_presets
-    presets = stage_presets(engine)
-    return tuple((tier, STAGE_NAMES[tier], dict(presets[tier]))
-                 for tier in sorted(presets))
+    return _named_tiers(stage_presets(engine), f"engine {engine} presets")
+
+
+def tiers_of(calculation: str, engine: str) -> tuple:
+    """THE TIERS A CALCULATION IS OFFERED, ``(tier, name, values)`` in
+    order -- the one door (`execution/architecture.md` § 3.3,
+    `engines/tuning.md` § 4): its pair's own (the kind table's ``presets``
+    -- a SIESTA vibration's optical cutoff); none for a pair with a ladder
+    of its own and no tiers of its own (a PySCF vibration, a transport
+    calculation); else its engine's (:func:`engine_tiers`).  Asked by Task
+    setup's preset menu and by the stage table's starting columns
+    (:func:`fresh_varies`).
+
+    Each tier is checked as it is resolved -- its number one of the ladder
+    vocabulary's, each item one a stage of this kind may hold, at a value
+    its declaration takes (`template.accepts`, the setting door) -- and a
+    tier that is not is refused naming the pair, the tier and the item:
+    a tier that half-applied would be worse than one that refused
+    (`web/task-setup.md` § 9)."""
+    from .. import template as _T
+    from ..kind_table import KindTableError, pair, part_of
+    pair_presets = part_of(calculation, engine, "presets")
+    if pair_presets is not None:
+        where = f"[{calculation}.on.{engine}] presets"
+        tiers = _named_tiers(pair_presets, where)
+    else:
+        pair_record = pair(calculation, engine)
+        if pair_record is not None and pair_record.ladder:
+            return ()
+        tiers = engine_tiers(engine)
+        where = f"engine {engine} presets, offered to {calculation}"
+    cat = _T.catalogue()
+    for _tier, name, values in tiers:
+        for item, value in values.items():
+            try:
+                it = _T.one(cat, item, engine=engine)
+            except KeyError:
+                it = None
+            clause = (", which is no setting of this engine" if it is None
+                      else _T.accepts(it, value, "override", engine=engine,
+                                      kind=calculation))
+            if clause:
+                raise KindTableError(
+                    f"{where}: the {name} tier sets {item} = "
+                    f"{_T.shown(value)}{clause}")
+    return tiers
+
+
+def fresh_varies(stages, calculation: str, engine: str) -> tuple:
+    """What a fresh ladder VARIES -- the columns the stage table starts
+    with (`engines/stages.md` § 1.3): `task.varies_for` over its stages'
+    overrides, then each key of the tiers the calculation is offered
+    (:func:`tiers_of`), first seen first, its cells empty -- a SIESTA
+    vibration's optical cutoff, an optimization's tiered settings, a
+    transport calculation's nothing.  The one rule every writer of a fresh
+    description asks: `molbuilder describe`, a transport calculation's
+    describe and the hand-over (`proposed_varies`, which its proposal
+    states)."""
+    from ..task import varies_for
+    return varies_for([*(st.overrides for st in stages),
+                       *(values for _t, _n, values
+                         in tiers_of(calculation, engine))])
 
 
 def engine_ladder(engine: str, strategy: str = "publishable") -> list:
@@ -151,5 +237,5 @@ def engine_ladder(engine: str, strategy: str = "publishable") -> list:
             if i < len(enables) and enables[i]]
 
 
-__all__ = ["engine_ladder", "engine_tiers", "fresh_stages", "independent", "inputs_of", "resolved_stages",
-           "stage_before", "stage_config", "upstream_of"]
+__all__ = ["engine_ladder", "engine_tiers", "fresh_stages", "fresh_varies", "independent", "inputs_of",
+           "resolved_stages", "stage_before", "stage_config", "tiers_of", "upstream_of"]

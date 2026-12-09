@@ -571,7 +571,7 @@ methanol's O–H stretch, continuing the example of § 3.1:
 >>> m = methanol.mode(12)                       # the O-H stretch
 >>> round(m.frequency_cm1, 2), [round(s, 3) for s in m.motion_share.tolist()]
 (3823.96, [0.0, 0.059, 0.0, 0.0, 0.0, 0.941])
->>> L = m.eigenvector_canonical_over_atoms_per_amu12   # per amu^1/2, one row per atom
+>>> L = m.eigenvector_canonical_over_atoms_per_amu12   # in amu⁻½, one row per atom
 >>> round(1 / float((L ** 2).sum()), 4), round(m.reduced_mass_amu, 4)
 (1.0668, 1.0668)
 >>> from scipy import constants as K
@@ -1076,7 +1076,7 @@ continuing the example of § 3.1:
 ('finite-difference', 'finite-difference', 0.005)
 >>> from molbuilder.spectra.activity import ir_strength_km_mol
 >>> co = result["modes"][2]                      # mode 3, the C-O stretch
->>> dmu = np.array(co["dipole_derivative_d_per_ang_amu12"])   # Debye per amu^1/2·Å
+>>> dmu = np.array(co["dipole_derivative_d_per_ang_amu12"])   # Debye per amu½·Å
 >>> round(ir_strength_km_mol(dmu), 3), round(co["ir_intensity_km_mol"], 3)   # the formula on the stored change; the stored strength
 (38.979, 38.979)
 >>> round(ir_strength_km_mol(2 * dmu) / ir_strength_km_mol(dmu), 9)            # twice the change, four times the strength
@@ -1547,7 +1547,7 @@ several points such as $-Q,\ -Q/2,\ 0,\ +Q/2,\ +Q$, the held coordinates unchang
 probe's temperature — three by default, five or seven on request (where
 each lies, and its weight, below) — each geometry $R_0 + Q_j\,L$ with the pattern in the
 normalisation of § 3.2 ($\sum_k m_k\lvert\mathbf L_k\rvert^2 = 1$), $Q$ in
-amu$^{1/2}$·Å. So each mode is pushed by its own spread, the physical
+amu½·Å. So each mode is pushed by its own spread, the physical
 amplitude of the state, and the points are the ones an average over that
 state needs. The held atoms do not move: their rows of the pattern are zero,
 which is the workflow's $R_F(Q) = R_F(0)$. The science of each piece has

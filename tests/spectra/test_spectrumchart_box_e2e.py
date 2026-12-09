@@ -191,3 +191,124 @@ def test_the_words_above_the_plot_keep_clear_of_the_toolbar(
             f"on {what} the {name} {line} is cut off above the surface {surface}")
         assert line["bottom"] <= plot["top"], (
             f"on {what} the {name} {line} is inside the plot {plot}")
+
+
+#: A Raman lane that first draws empty -- the spectrum page's at no laser --
+#: then its strengths at 633 nm, its note in the corner over the strongest
+#: band, a C-H stretch at the right edge; the infrared lane below it.
+_TWO_LANES_AT_A_LASER = """async () => {
+    const m = await import("/static/lib/spectrumchart/index.js");
+    const host = document.createElement("div");
+    host.id = "zoom-probe";
+    host.style.width = "900px";
+    document.body.prepend(host);
+    const chart = await m.mount(host, { channels: [
+        { key: "raman", label: "Raman", unit: "Å⁴/amu", direction: "up" },
+        { key: "ir", label: "IR", unit: "km/mol", direction: "down" }] });
+    const bands = [[400, 2, 1], [1000, 30, 2], [1600, 25, 5], [3050, 40, 10],
+                   [3070, 120, 15]];
+    chart.setBroadening(20);
+    chart.setModes(bands.map(([freq, , ir], i) =>
+        ({ index: i + 1, freq, values: { ir } })));
+    chart.setModes(bands.map(([freq, raman, ir], i) =>
+        ({ index: i + 1, freq, values: { raman, ir } })));
+    chart.setLaneNote("raman", "laser 633 nm");
+}"""
+
+#: What the person sees of each lane's range, and where the note and the
+#: Raman lane's tallest band are drawn, in pixels.
+_DRAWN = """() => {
+    const gd = document.querySelector("#zoom-probe .spectrumchart-surface");
+    const fl = gd._fullLayout;
+    const tops = [...gd.querySelectorAll(
+        ".subplot.xy .barlayer .point path, .subplot.xy .scatterlayer .trace .lines path")]
+        .map((p) => p.getBoundingClientRect().top);
+    const note = [...gd.querySelectorAll("g.annotation")]
+        .find((a) => a.textContent === "laser 633 nm");
+    return { y: [...fl.yaxis.range], y2: [...fl.yaxis2.range],
+             wide: gd.clientWidth, tall: gd.clientHeight,
+             band: Math.min(...tops),
+             note: note.querySelector("rect.bg").getBoundingClientRect().bottom };
+}"""
+
+#: The box changed from (wide, tall) and the library has filled it.
+_SETTLED = ("([wide, tall]) => { const gd = document.querySelector("
+            "'#zoom-probe .spectrumchart-surface'); const fl = gd._fullLayout;"
+            " return (gd.clientWidth !== wide || gd.clientHeight !== tall)"
+            " && fl.width === gd.clientWidth && fl.height === gd.clientHeight; }")
+
+
+def _zoom(page, subplot):
+    """A person's box drag inside one lane's plot area."""
+    area = page.locator(
+        f'#zoom-probe .nsewdrag[data-subplot="{subplot}"]').bounding_box()
+    page.mouse.move(area["x"] + area["width"] * 0.3, area["y"] + area["height"] * 0.4)
+    page.mouse.down()
+    page.mouse.move(area["x"] + area["width"] * 0.6, area["y"] + area["height"] * 0.8,
+                    steps=8)
+    page.mouse.up()
+
+
+def test_a_zoom_the_person_set_stays_as_the_box_changes(page, flask_server):
+    """§ 5.3, § 8.4 resize: a zoom is the person's -- each lane's, the one
+    with a note included -- and stays while the box changes: a narrower
+    chart (a sidebar folding), then a taller one (the window).  THE SILENT
+    FAILURE: with a laser applied, every change of the box snapped both
+    lanes back to their full height, the band being studied flat at the
+    bottom of its panel."""
+    page.set_viewport_size({"width": 1200, "height": 900})
+    page.goto(f"{flask_server}/results")
+    page.evaluate(_TWO_LANES_AT_A_LASER)
+    _zoom(page, "xy")
+    _zoom(page, "xy2")
+    zoomed = page.evaluate(_DRAWN)
+    page.evaluate("() => { document.getElementById('zoom-probe').style.width = '860px'; }")
+    page.wait_for_function(_SETTLED, arg=[zoomed["wide"], zoomed["tall"]])
+    narrower = page.evaluate(_DRAWN)
+    page.set_viewport_size({"width": 1200, "height": 1150})
+    page.wait_for_function(_SETTLED, arg=[narrower["wide"], narrower["tall"]])
+    taller = page.evaluate(_DRAWN)
+    for after in (narrower, taller):
+        assert (after["y"], after["y2"]) == (zoomed["y"], zoomed["y2"]), (
+            zoomed, after)
+    assert narrower["wide"] < zoomed["wide"], (zoomed, narrower)
+    assert taller["tall"] > zoomed["tall"], (zoomed, taller)
+
+
+def test_a_reset_returns_the_charts_own_range(page, flask_server):
+    """§ 5.3, § 6.2: the toolbar's *Reset axes* returns a zoomed lane (the
+    Raman lane, the one zoomed and read here; the toolbar resets every
+    lane), and a double-click the lane it lands in, to the chart's own
+    range at its height now -- the Raman lane's tallest band below the
+    note -- after a
+    zoom and a change of the window's height; a double-click on a lane as
+    drawn leaves it as drawn.  THE SILENT FAILURES: the lane reset to the
+    range the library first drew it at, empty at no laser, 0 to 1 -- its
+    bands run off the top of the panel; a double-click on a lane nobody
+    zoomed fitting it to its bands, the tallest under the note."""
+    page.set_viewport_size({"width": 1200, "height": 900})
+    page.goto(f"{flask_server}/results")
+    page.evaluate(_TWO_LANES_AT_A_LASER)
+    own = page.evaluate(_DRAWN)
+    area = page.locator('#zoom-probe .nsewdrag[data-subplot="xy"]').bounding_box()
+    page.mouse.dblclick(area["x"] + area["width"] / 2, area["y"] + area["height"] / 2)
+    as_drawn = page.evaluate(_DRAWN)
+    assert as_drawn["y"] == own["y"], (own, as_drawn)
+    assert as_drawn["band"] >= as_drawn["note"], as_drawn
+    page.wait_for_timeout(400)
+    _zoom(page, "xy")
+    page.set_viewport_size({"width": 1200, "height": 1150})
+    page.wait_for_function(_SETTLED, arg=[own["wide"], own["tall"]])
+    area = page.locator('#zoom-probe .nsewdrag[data-subplot="xy"]').bounding_box()
+    page.mouse.move(area["x"] + area["width"] / 2, area["y"] + area["height"] / 2)
+    page.click('#zoom-probe .modebar-btn[data-title="Reset axes"]')
+    by_button = page.evaluate(_DRAWN)
+    _zoom(page, "xy")
+    # A person's pause: the library counts a press within 300 ms of the
+    # last -- the drag's -- as one more click.
+    page.wait_for_timeout(400)
+    page.mouse.dblclick(area["x"] + area["width"] / 2, area["y"] + area["height"] / 2)
+    by_double_click = page.evaluate(_DRAWN)
+    for how, after in (("Reset axes", by_button), ("a double-click", by_double_click)):
+        assert after["y"][1] > 120, (how, after)
+        assert after["band"] >= after["note"], (how, after)

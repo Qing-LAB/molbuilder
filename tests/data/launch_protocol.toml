@@ -104,27 +104,27 @@ listing = ["no scheduler on this machine"]
 
 # ---- A BENCHMARK'S WALK (job-system.md § 6.0, *A benchmark's walk*)
 
-# A LAUNCH THAT NAMES NO GROUP SENDS NONE CHANGED SINCE ITS PREP (the user,
-# 2026-11-12; `job-system.md`, *Changed since prepared*): group 1 prepared,
-# its template then changed by the person, group 2 prepared after -- nothing
-# can go, and the changed stage says beside the refusal *prepare it again*.
+# A LAUNCH SENDS WHAT PREP WROTE, A GROUP NAMED OR NOT (the user,
+# 2026-12-07: "why would launch task behave differently whether it is
+# supplied with --group or not? this does not make sense"; `job-system.md`,
+# *Changed since prepared*): group 1 prepared, its template then changed by
+# the person, group 2 prepared after -- the one group that can go is group 1,
+# sent as it was prepared, the change said before it runs, in the words
+# `status` says it (R3d2c's round 1: a PySCF vibration prepared by an older
+# molbuilder would otherwise be told only after its run).
 [[case]]
-name = "a launch naming no group sends none changed since its prep, the changed stage saying prepare it again -- nothing written (the user, 2026-11-12)"
+name = "a launch naming no group sends the changed group as a named one does -- as it was prepared, the change said before it runs; a dry run, which writes nothing (the user, 2026-12-07)"
 before = [["prep", "task", "--group", "1"]]
 changed = { template = { mesh_cutoff = 350.0 } }
 stage = "medium"
 launch = []
 launch_stage = ""
 launch_mode = "direct"
-launch_refused = ["changed since prepared", "prepare it again", "no prepared group can go yet"]
+listing = ["coarse: changed since prepared: ", "mesh_cutoff", "runs it as it was prepared", "WOULD start", "bash H2_01_coarse.run.sh"]
 launch_writes_nothing = true
 
-# ...the change said before it runs, in the words `status` says it: the
-# launch runs what was prepared, and the person reads first that it is not
-# the description as it stands (R3d2c's round 1: a PySCF vibration prepared
-# by an older molbuilder would otherwise be told only after its run).
 [[case]]
-name = "...and named, the changed group goes as asked, the change said before it runs -- a dry run, which writes nothing (the user, 2026-11-12)"
+name = "...and named, the changed group goes the same, the change said before it runs -- a dry run, which writes nothing"
 before = [["prep", "task", "--group", "1"]]
 changed = { template = { mesh_cutoff = 350.0 } }
 stage = "medium"

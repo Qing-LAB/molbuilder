@@ -54,7 +54,8 @@ def test_the_page_says_which_list_the_calculation_follows(own, tmp_path,
     task = json.loads((bundle / "task.json").read_text())
     got = create_app(config={}).test_client().post(
         "/api/task-setup/prep-plan",
-        json={"task": task, "request": read_request(bundle),
+        json={"text": json.dumps(task),
+              "request_text": json.dumps(read_request(bundle)),
               "dest": str(bundle)}).get_json()
     assert got["ok"] is True, got
     assert got["warm"]["own"] is own, got["warm"]

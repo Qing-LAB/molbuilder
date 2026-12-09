@@ -244,10 +244,10 @@ target with the catalogue's unit for it (`grms=3.0e-04 Ha/Bohr`,
 `gradientmax` / `gradientrms` / `stepmax` / `steprms`, with no energy
 criterion), nor a constraints file, nor a trajectory prefix, and `pyberny` is
 not in `molbuilder-pySCF` — so geomeTRIC is the one optimizer and no item
-chooses it. A template that names the retired `optimizer` item is refused,
-naming `jobset migrate`, which takes out `optimizer = "geometric"`
-and a blank one; any other value is the person's to delete
-(`template.RETIRED_ITEMS`, `engines/template.md` § 3).*
+chooses it. No template this molbuilder reads names the retired
+`optimizer` item: one written before molbuilder 2.101.0 is refused by its
+version, and a name that is no item is refused by name
+(`engines/template.md` § 3).*
 
 **molbuilder's own code travels beside the script, in one file — `mb_pyscf.pyz`**.
 The script runs under `molbuilder-pySCF`, where molbuilder
@@ -961,18 +961,17 @@ earlier release's runs ran. 2.89.0's changes, said precisely:
   [`engines/vibration.md`](?doc=engines/vibration.md) § 6.2) and its probe
   computes at the nodes of each mode's state (§ 4.8 there), the fixed push's
   constant gone. So a vibration stage launched under 2.88.0 or before and
-  prepared again is refused as not the calculation its runs ran. **The way
-  back** is the state saved before its group's first launch (`molbuilder
-  checkpoint restore`, which prep names) — that state holds the description
-  2.88.0 wrote, so run `jobset migrate` again after the restore, then prepare
-  — and the stage starts again from the beginning. A finished run is
+  prepared again is refused as not the calculation its runs ran. A finished run is
   unaffected; its result reads where no mode holds a probe (§ 6.1 there).
 - **A PySCF vibration that probes, prepared under 2.88.0 and not yet run**:
   a launch runs the deck it was prepared with, which writes the fixed push's
   record — a result this molbuilder refuses (§ 6.1 there). The launch says
   first that the stage is *changed since prepared* (its template states the
-  retired push) and runs it as asked; to compute the probe at its nodes, run
-  `jobset migrate` and prepare the stage again before launching it.
+  retired push) and runs it as asked.
+
+Each of these calculations was described before molbuilder 2.101.0, so every
+door now refuses it by its template's version first; the way on is to
+describe the calculation again (`engines/template.md` § 3).
 
 **Tests:** the PySCF rows of `tests/data/the_deck.toml`, run by
 `tests/test_the_deck.py` — assertions over the deck `prep` writes (*"a PySCF

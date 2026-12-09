@@ -58,7 +58,7 @@ from ..calcdirs import RunPlace
 from ..parse.fdf import read_deck
 from ..runrecord import LaunchRecordError
 from ..task import LOW_BIAS_APPROXIMATION, SELF_CONSISTENT
-from .rung import frames_had
+from ..jobset.points import rung_points_of
 from .stages import point_key, run_folder_at
 from .window import window_rung
 
@@ -78,7 +78,11 @@ def reused(raw, *, tree_root):
     Refused (:class:`ReuseError`): a calculation in no projects tree
     (``tree_root`` ``None``); a folder outside the tree; one that is not a
     described calculation, in the door's words; one whose description does
-    not read, in its reader's; another kind of calculation; one whose
+    not read, in its reader's; another kind of calculation, in its
+    description's words (`engines/transport.md` § 2a.16); one whose template
+    its reader refuses -- one written before molbuilder 2.101.0 among them --
+    in its reader's, since the new calculation is described from that
+    template; one whose
     composition record does not read -- an older one (composed before
     2.10.0), another schema's, a later one's -- in its reader's
     (`compose.read_provenance`, `engines/transport.md` § 1.1).
@@ -106,6 +110,11 @@ def reused(raw, *, tree_root):
             f"description says {calc.task.calculation!r}) -- a calculation "
             f"reuses a finished transport calculation"
             f".")
+    if calc.template is not None:
+        try:
+            calc.template.read()
+        except ValueError as exc:
+            raise ReuseError(f"{raw}: {exc}") from exc
     try:
         read_provenance(calc.base)
     except ValueError as exc:
@@ -347,24 +356,51 @@ class Extension:
     § 2a.16, *Extending it*): what it keeps -- the shared values, the rungs
     that run once (:func:`_fixed_rungs`) with the finished calculation's own
     values, its voltages -- what it offers, and what each change offered
-    re-runs.  THE ONE DOOR every surface draws the limits from and both
-    describing doors check them by (the Transport tab's Describe, Task
-    setup's Save); the command line limits nothing and says what it reuses.
+    re-runs.  THE ONE DOOR every surface draws the limits from and the
+    Transport tab's Describe checks them by; the command line limits
+    nothing and says what it reuses.
     """
 
     #: What :meth:`of` raises for a finished calculation that does not read
     #: -- the error a shared door catches, asking the kind's part for it
     #: (`kind_table.description_part`), never importing this module.
     Error = ReuseError
+    #: The way to more voltages of a calculation whose device has run,
+    #: running only what is new: an extension of it -- said beside a
+    #: description that gives a stage that has run other points
+    #: (`ready.changed_after_run`, `web/task-setup.md` § 8).
+    WAY_ON = ("extend it on the Transport tab -- a new calculation that "
+              "copies in every run that still answers and runs only what "
+              "is new (`engines/transport.md` § 2a.16)")
+    #: What a change of a rung it offers means once that rung's points are
+    #: copied in: they have run, so the change is said as for any stage
+    #: that has run, never run again in this folder (`job-system.md`,
+    #: *Changed after it ran*).
+    ONCE_COPIED_IN = ("Once they are, they have run: a change is said as "
+                      "for any stage that has run, and its runs stay as "
+                      "they ran.")
     reuses: str          # the finished calculation's folder, tree-relative
     finished: object     # its description (`task.Task`)
+    #: WHAT ITS RUNS COMPUTED -- the treatment and the voltages its record
+    #: names (`record.treatment_run`: as prep wrote them), never its
+    #: description since (`job-system.md`, *Changed after it ran*).
+    computed: Tuple[str, Tuple[float, ...]]
 
     @classmethod
     def of(cls, reuses: str, *, tree_root) -> "Extension":
         """The extension of the finished calculation ``reuses`` names
         (:func:`reused`'s refusals its own)."""
         calc, rel = reused(reuses, tree_root=tree_root)
-        return cls(reuses=rel, finished=calc.task)
+        return cls.at(calc, rel)
+
+    @classmethod
+    def at(cls, calc, rel: str) -> "Extension":
+        """The extension of the finished calculation ``calc``, as
+        :func:`reused` opened it, its folder ``rel`` tree-relative."""
+        from .record import treatment_run
+        treatment, volts = treatment_run(calc)
+        return cls(reuses=rel, finished=calc.task,
+                   computed=(treatment, tuple(volts)))
 
     @property
     def name(self) -> str:
@@ -387,13 +423,15 @@ class Extension:
     def says(self) -> Dict[str, str]:
         """WHAT EACH CONTROL SAYS, whole sentences every surface draws as
         they are (`engines/transport.md` § 2a.16, *Extending it*, its
-        table): the bias list, the treatment -- by the one the finished
-        calculation ran -- the window, the shared values, and each rung:
+        table): the bias list -- the voltages the finished calculation
+        computed -- the treatment, by the one it ran (:attr:`computed`),
+        the window, the shared values, and each rung:
         one it keeps, :attr:`said`; one it offers, what a change there
         re-runs; and ``fixed``, the short form a kept row is marked with."""
         from ..units import volts_words
         from .stages import DEVICE_RUNG
-        volts = ", ".join(volts_words(v) for v in self.finished.bias)
+        ran, computed = self.computed
+        volts = ", ".join(volts_words(v) for v in computed)
         treatment = {
             SELF_CONSISTENT: (
                 f"The low-bias approximation instead runs the device and the "
@@ -404,7 +442,7 @@ class Extension:
                 "Self-consistent instead runs the device and the "
                 "transmission at every voltage, each its own "
                 "self-consistent point, the 0 V ones taken over."),
-        }.get(str(self.finished.treatment), (
+        }.get(str(ran), (
             f"{self.name} computed one voltage, so the treatment decides "
             f"what a voltage added runs: self-consistent, its device point "
             f"and its transmission point; the low-bias approximation, "
@@ -421,10 +459,12 @@ class Extension:
                        "shared exactly."),
             "shared": f"The values {self.name} ran with -- {self.said}.",
             "fixed": f"fixed by {self.name}",
-            DEVICE_RUNG: ("A change here re-runs every device point, and "
-                          "the transmission on it."),
-            window_rung(): ("A change here re-runs the whole "
-                            "transmission, every point."),
+            DEVICE_RUNG: ("A change here, before its points are copied in, "
+                          "re-runs every device point, and the transmission "
+                          f"on it.  {self.ONCE_COPIED_IN}"),
+            window_rung(): ("A change here, before its points are copied "
+                            "in, re-runs the whole transmission, every "
+                            f"point.  {self.ONCE_COPIED_IN}"),
         }
         for rung in self.fixed:
             out[rung] = f"{self.said[0].upper()}{self.said[1:]}."
@@ -461,22 +501,21 @@ class Extension:
                 "of": self.name, "chosen": chosen,
                 "blank": name not in own and "value" not in field}
 
-    def refusal(self, task, *, against=None,
+    def refusal(self, task, *,
                 shared: Optional[Dict[str, object]] = None
                 ) -> Optional[Refused]:
         """What of the description ``task`` it does not take, or ``None``,
-        each change measured against ``against`` -- the description it is
-        made from: the finished calculation's at the Transport tab's
-        Describe, the folder's own at Task setup's Save -- so what the
-        command line wrote, which limits nothing, is never refused for
-        what it holds.  Refused: its rename or its label changed; a kept
-        rung's values changed; a shared value chosen (``shared``, the
-        panel's).  The voltages are the person's to add or remove (§ 2a.16,
-        *A narrower question*).  The junction -- the finished one, or a
-        frame set of it -- is the writer's to check (:func:`frame_set_of`,
-        § 2a.16), and Task setup's Save of another is another calculation,
-        refused by its id."""
-        ref = against if against is not None else self.finished
+        at the Transport tab's Describe, each change measured against the
+        finished calculation's description it is made from: its rename or
+        its label changed; a kept rung's values changed; a shared value
+        chosen (``shared``, the panel's).  The voltages are the person's to
+        add or remove (§ 2a.16, *A narrower question*).  The junction -- the
+        finished one, or a frame set of it -- is the writer's to check
+        (:func:`frame_set_of`, § 2a.16).  Once described, the extension is
+        a calculation like any: a stage copied in that its description then
+        gives otherwise is said, as any stage that has run
+        (`ready.changed_after_run`)."""
+        ref = self.finished
         for what, now, was in (
                 ("the electrodes' rename (swap_electrodes)",
                  task.swap_electrodes, ref.swap_electrodes),
@@ -785,8 +824,7 @@ def _words(pt) -> str:
 def _newest(calc, stage: str) -> Optional[Path]:
     """``stage``'s newest run in ``calc``."""
     from ..jobset.materialize import latest_attempt
-    from ..jobset.naming import stage_home
-    return latest_attempt(stage_home(Path(calc.base), calc.task, stage).dir)
+    return latest_attempt(calc.home(stage).dir)
 
 
 def decide(calc, numbers: Sequence[int]) -> Optional[Reuse]:
@@ -848,7 +886,7 @@ def _decided(calc, numbers: Sequence[int]) -> Reuse:
     from .gather import ReadOnce
     from ..jobset.materialize import ever_launched
     from .rung import junction_record
-    from .stages import rung_points
+    from .stages import described_points
     finished, gone = finished_of(calc)
     if finished is not None:
         composed, said, _root = junction_record(calc)
@@ -860,7 +898,7 @@ def _decided(calc, numbers: Sequence[int]) -> Reuse:
             finished, gone = None, ("this calculation's junction is "
                                     "composed anew at this prep -- "
                                     + "; ".join(said))
-    once = ReadOnce(calc)
+    once = ReadOnce(calc, as_prepared=False)
     copied: set = set()
     #: each rung of points prepared and not launched, the origin of each
     #: point it will take over, by the point's key -- what the rungs after
@@ -886,7 +924,7 @@ def _decided(calc, numbers: Sequence[int]) -> Reuse:
             # A GROUP AN EARLIER PREP PREPARED: its rungs of points no
             # launch has sent take their points over at their first launch.
             for st in (members if finished is not None else ()):
-                points = rung_points(calc.task, st, frames=once.frames())
+                points = once.points(st)
                 job = calc.job(st)
                 if points and job is not None and not ever_launched(calc,
                                                                     job):
@@ -915,7 +953,7 @@ def _decided(calc, numbers: Sequence[int]) -> Reuse:
             continue
         rungs, energies, contours, shares = [], [], [], 0
         for st in members:
-            points = rung_points(calc.task, st, frames=once.frames())
+            points = described_points(calc.task, st, frames=once.frames())
             if points:
                 t = takes(st, points)
                 rungs.append(t)
@@ -954,12 +992,11 @@ def launched_contours(calc, stage: str) -> Optional[dict]:
         return None
     from .energies import Contours
     from .stages import point_folders
-    from ..jobset.naming import stage_home
     job = calc.job(stage)
     out = {}
-    for d, pt in (point_folders(calc.base, calc.task, stage,
-                                frames=frames_had(calc))
-                  or [(stage_home(calc.base, calc.task, stage).dir, None)]):
+    for d, pt in (point_folders(calc.home(stage).dir,
+                                rung_points_of(calc, stage))
+                  or [(calc.home(stage).dir, None)]):
         deck = d / job.script
         c = (Contours.of_deck(read_deck(deck)) if deck.is_file() else None)
         if c is not None:
@@ -974,14 +1011,14 @@ def _rendered(calc, members, once, *, only=None) -> List[tuple]:
     (`gather.ReadOnce`); ``only`` those points.  A rung that runs once is
     its one point, the run itself."""
     from .energies import Contours
-    from .stages import rung_points
+    from .stages import described_points
     out = []
     if window_rung() not in members:
         return out
-    for pt in (only if only is not None else rung_points(
+    for pt in (only if only is not None else described_points(
             calc.task, window_rung(), frames=once.frames())
                or (None,)):
-        c = Contours.of_deck(once.deck_now(window_rung(), pt))
+        c = Contours.of_deck(once.deck(window_rung(), pt))
         if c is not None:
             out.append((window_rung(), point_key(pt), c))
     return out
@@ -997,10 +1034,8 @@ def finished_window(finished) -> Tuple[float, float, int]:
     none done."""
     from ..runs import run_of
     from .energies import deck_window
-    from .stages import rung_points
     said = ""
-    for pt in (rung_points(finished.task, window_rung(),
-                           frames=frames_had(finished)) or (None,)):
+    for pt in (rung_points_of(finished, window_rung()) or (None,)):
         src, _run, why = _finished_point(finished, window_rung(), pt)
         said = said or why or ""
         run = run_of(src) if src is not None else None
@@ -1123,7 +1158,7 @@ def _share(calc, finished, pt, once, mine) -> Tuple[object, str]:
     if not _given_the_same(finished, newest, src, mine):
         return None, (f"{words} shares none -- it is not given what "
                       f"{shown} was given")
-    now = once.deck_now(window_rung(), pt)
+    now = once.deck(window_rung(), pt)
     ran = read_deck(run_of(src).deck)
     differs = same_calculation(calc.task.engine, ran,
                                _with_energies(now, ran))
@@ -1171,9 +1206,8 @@ def _finished_point(finished, stage: str, pt):
     point the finished calculation does not hold."""
     from ..runrecord import launch_record
     from ..jobset.continuation import point_done
-    from ..jobset.naming import stage_home
-    fbase, ftask = Path(finished.base), finished.task
-    names = stage_home(fbase, ftask, stage).names
+    fbase = Path(finished.base)
+    names = finished.home(stage).names
     newest = _newest(finished, stage)
     if newest is None:
         return None, None, f"{fbase.name} holds no run of {stage}"
@@ -1184,8 +1218,8 @@ def _finished_point(finished, stage: str, pt):
         return None, newest, f"{shown}: {exc}"
     if launch is None:
         return None, newest, f"{shown} was never launched"
-    src = run_folder_at(finished.task, stage, newest, pt,
-                        frames=frames_had(finished), downstream=False)
+    src = run_folder_at(rung_points_of(finished, stage), newest, pt,
+                        rung=stage, downstream=False)
     if src is None:
         return None, newest, None
     ok, why = point_done(finished, stage, newest, src, pt, names)
@@ -1208,8 +1242,8 @@ def _forecast(calc, finished, stage: str, pt, copied: set,
     for upstream, filename in inputs_of(calc.task, stage):
         if upstream in copied:
             run = _newest(finished, upstream)
-            at = (run_folder_at(finished.task, upstream, run, pt,
-                                frames=frames_had(finished), downstream=True)
+            at = (run_folder_at(rung_points_of(finished, upstream), run, pt,
+                                rung=upstream, downstream=True)
                   if run is not None else None)
             out[filename] = (origin(finished.base, at) if at is not None
                              else None)
@@ -1217,8 +1251,8 @@ def _forecast(calc, finished, stage: str, pt, copied: set,
             out[filename] = forecast[upstream].get(point_key(pt))
         else:
             run = _newest(calc, upstream)
-            at = (run_folder_at(calc.task, upstream, run, pt,
-                                frames=once.frames(), downstream=True)
+            at = (run_folder_at(once.points(upstream), run, pt,
+                                rung=upstream, downstream=True)
                   if run is not None else None)
             out[filename] = (origin(calc.base, at) if at is not None
                              else None)
@@ -1232,10 +1266,9 @@ def _member(calc, finished, stage: str, once, copied: set
     the finished run's state or each difference of its own deck."""
     from ..paths import FIRST_ATTEMPT, attempt_dir, attempts_in
     from ..runrecord import read_copied_from
-    from .stages import inputs_of, rung_points
+    from .stages import inputs_of, described_points
     from ..jobset.continuation import point_done, read_points, read_run, usable
     from .gather import ran_otherwise
-    from ..jobset.naming import stage_home
     # EVERY STAGE IT TAKES INPUTS FROM COPIED IN -- by this decision, or its
     # newest run here a copy, the run the gather takes (`job-system.md`,
     # *The task*, D5) -- said beside the rung's own differences.
@@ -1249,15 +1282,15 @@ def _member(calc, finished, stage: str, once, copied: set
 
     def no(said: str) -> Tuple[List[Copy], List[str]]:
         return [], why + [said]
-    fbase, ftask = Path(finished.base), finished.task
-    home = stage_home(fbase, ftask, stage)
+    fbase = Path(finished.base)
+    home = finished.home(stage)
     newest = _newest(finished, stage)
     if newest is None:
         return no(f"{stage}: the finished calculation holds no run of it")
     shown = _shown(fbase, newest)
     names = home.names
-    points = rung_points(calc.task, stage, frames=once.frames())
-    theirs = rung_points(ftask, stage, frames=frames_had(finished))
+    points = described_points(calc.task, stage, frames=once.frames())
+    theirs = rung_points_of(finished, stage)
     if points and not theirs:
         # THIS CALCULATION RUNS POINTS WHERE THE FINISHED ONE RAN ONCE: its
         # one result is a point here (frame 0, 0 V), taken over at the
@@ -1279,8 +1312,8 @@ def _member(calc, finished, stage: str, once, copied: set
         if got.state in LIVE_STATES or got.state == "unreadable":
             return no(f"{stage}: {shown} is {got.state} -- {got.detail}")
         for pt in (points or [None]):
-            src = run_folder_at(finished.task, stage, newest, pt,
-                                frames=frames_had(finished), downstream=False)
+            src = run_folder_at(theirs, newest, pt, rung=stage,
+                                downstream=False)
             if src is None:
                 return no(f"{stage}: {shown} holds no "
                           f"{_words(pt)} point")
@@ -1313,7 +1346,7 @@ def _member(calc, finished, stage: str, once, copied: set
                       f"ran another calculation -- {'; '.join(differs)}")
     if why:
         return [], why
-    here = stage_home(Path(calc.base), calc.task, stage)
+    here = calc.home(stage)
     # WHAT THE NEWEST RUN HOLDS THAT THIS CALCULATION DOES NOT ASK, named.
     asked = {point_key(pt) for pt, _src in pairs}
     unasked = tuple(q.words() for q in theirs if point_key(q) not in asked)
@@ -1355,14 +1388,12 @@ def _unfinished(finished, stage: str) -> Optional[str]:
     It decides nothing: a stage run once is copied when its run finished
     (the user, 2026-10-25)."""
     from ..runrecord import launch_record
-    from .stages import rung_points
     from ..jobset.continuation import point_done, stage_run_state
-    from ..jobset.naming import stage_home
     newest = _newest(finished, stage)
     if newest is None:
         return None
-    fbase, ftask = Path(finished.base), finished.task
-    names = stage_home(fbase, ftask, stage).names
+    fbase = Path(finished.base)
+    names = finished.home(stage).names
     launch = launch_record(newest)
     if launch is None:
         return None
@@ -1370,7 +1401,7 @@ def _unfinished(finished, stage: str) -> Optional[str]:
     from ..parse.dirs.job import NOT_ENDED_STATES
     if state in NOT_ENDED_STATES:
         return None
-    theirs = rung_points(ftask, stage, frames=frames_had(finished))
+    theirs = rung_points_of(finished, stage)
     missed = []
     for pt in theirs or [None]:
         folder = (RunPlace.of(newest).point(pt.rel) if pt is not None
@@ -1400,17 +1431,17 @@ def _laid_here(calc, finished, stage: str, *,
     its record's, or before its first prep has written one here, the
     junction it will take)."""
     from ..paths import FIRST_ATTEMPT, attempt_dir
-    from .stages import rung_points
-    from ..jobset.naming import stage_home
+    from .stages import described_points
     newest = _newest(finished, stage)
     if newest is None:
         return {}
     fbase, base = Path(finished.base), Path(calc.base)
-    run = attempt_dir(stage_home(base, calc.task, stage).dir, FIRST_ATTEMPT)
+    run = attempt_dir(calc.home(stage).dir, FIRST_ATTEMPT)
     moved = {newest: run}
-    for pt in rung_points(calc.task, stage, frames=frames) or [None]:
-        src = run_folder_at(finished.task, stage, newest, pt,
-                            frames=frames_had(finished), downstream=False)
+    theirs = rung_points_of(finished, stage)
+    for pt in described_points(calc.task, stage, frames=frames) or [None]:
+        src = run_folder_at(theirs, newest, pt, rung=stage,
+                            downstream=False)
         if src is not None:
             moved[src] = (RunPlace.of(run).point(pt.rel)
                           if pt is not None else run)
@@ -1664,7 +1695,8 @@ def takes_over(calc, stage: str, points, took) -> Optional[Takes]:
         # `point_key` matches a point across two.
         return {t["file"]: origin(base, t["from"].path(base))
                 for t in took if t["point"] == pt}
-    return _takes_over(calc, finished, stage, points, once=ReadOnce(calc),
+    return _takes_over(calc, finished, stage, points,
+                       once=ReadOnce(calc, as_prepared=True),
                        inputs=given)
 
 

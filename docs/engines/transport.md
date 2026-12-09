@@ -556,7 +556,8 @@ frozen), then the transport calculation **cites that finished attempt** — or
 the structure pair saved from it (§ 3.1) — and derives everything else — the
 sorted copy, both electrode cells (extracted from the labeled blocks), and the
 five stage decks, all rendered from the one template the citation defaulted
-(§ 2a.7).
+(§ 2a.7). A rung prepared again after that template changed takes the runs
+upstream as they ran, and the difference is said before its launch (§ 6.1).
 
 ```mermaid
 flowchart TD
@@ -716,8 +717,8 @@ its major** (`persist.check_schema`,
 [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1): a same-major
 addition (`@2.1`) reads. **A record that does not read** — an older one,
 `slot-provenance@1`, a calculation composed before 2.10.0, another schema's,
-or a later molbuilder's — is refused by name wherever it is read — prep, `status`, `launch` (the device rung's points ask
-it), `summarize`, the Results tab's record, its readings list and PDOS, and
+or a later molbuilder's — is refused by name wherever it is read — prep, `status` and `launch` once a rung of points is
+prepared (its points ask it: the frames they are taken over), `summarize`, the Results tab's record, its readings list and PDOS, and
 extending it (`molbuilder describe --reuses`, the Transport tab's pick:
 `reuse.reused`, the one door a reuse opens a finished calculation through);
 Task setup opens its folder, its frames saying why — in
@@ -1096,7 +1097,7 @@ SIESTA file. Where the two differ:
 | the Hamiltonian | a tight-binding model: one orbital per site, its numbers chosen | Kohn–Sham DFT: kinetic energy, pseudopotentials, Hartree and exchange–correlation, on a real-space grid (`MeshCutoff`), in atomic orbitals (`PAO.BasisSize`) |
 | how H follows the density | one term, U: a molecule site's level rises 1 eV per electron it gains — standing in for Hartree and exchange–correlation | H[ρ] rebuilt from ρ on the grid, every iteration |
 | the overlap S | 1 (orthogonal orbitals) | atomic orbitals overlap: S is a matrix, and stands beside E in every inverse, $z \cdot S - H$ — nothing else changes |
-| the equilibrium density integral | on the real axis, 24,000 energies | by Ozaki's continued-fraction expansion of the Fermi function — 123 poles above the real axis at 300 K and one point far up it (§ 6.1c): the same integral, far fewer points |
+| the 0 V density | the two-lead form, on the real axis, 24,000 energies: the equilibrium density less what $\eta$ absorbs, a level below the lead's band left empty | the equilibrium density itself, by Ozaki's continued-fraction expansion of the Fermi function — 123 poles above the real axis at 300 K and one point far up it (§ 6.1c) |
 | the mixing | linear, half old and half new | Pulay (`SCF.Mixer.*`) |
 | the lead's coupling | to the next cell along z only (one site a cell) | the same rule — a principal layer (I11) — on blocks hundreds of orbitals wide |
 
@@ -1117,7 +1118,7 @@ which file hands it on** — the thing this section is for.
 | the molecule | two sites, bare level +1.0 eV each, −1.5 eV between them | two orbitals: bonding near −0.5 eV, antibonding near +2.5 eV |
 | molecule ↔ electrode block | −1.0 eV | the contact |
 | U | 1.0 eV per electron, on the molecule's sites | how its levels follow its charge |
-| temperature, broadening | 300 K ($kT = 0.0259\ \mathrm{eV}$); $\eta = 1\ \mathrm{meV}$ | `ElectronicTemperature`; `TS.Elecs.Eta` / `TBT.Elecs.Eta` |
+| temperature, broadening | 300 K ($kT = 0.0259\ \mathrm{eV}$); one $\eta = 1\ \mathrm{meV}$, the leads' and the device's | `ElectronicTemperature`; the leads' `TS.Elecs.Eta` / `TBT.Elecs.Eta`, the device's `TS.Contours.nEq.Eta` / `TBT.Contours.Eta`, a tenth of the leads' unless set (§ 2a.13) |
 
 #### Steps 2–3 · a lead's run → its `.TSHS`
 
@@ -1413,17 +1414,30 @@ channel — twice the 7.747 × 10⁻⁶ A TBtrans printed, its one spin channel'
 
 The same steps, one cell each with the words above between them, are the
 notebook **`transport-junction-by-hand.ipynb`**, one of molbuilder's
-examples, saved with its outputs — the plot of the three T(E) curves among
-them — in the projects tree's `notebooks/examples/` for the Jupyter tab
+examples, saved with its outputs — its plots among them — in the projects
+tree's `notebooks/examples/` for the Jupyter tab
 ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.6);
-change any number of the model's cell and run it again. **Its last cells read
+change any number of the model's cell and run it again. **Between the steps,
+the theory each one stands on** *(the user, 2026-12-07: "theory enriched in
+the notebook")* — the open system folded onto its device by self-energies;
+the lead's band and its surface Green's function in closed form; the spectral
+identity the two-lead density meets; Caroli's transmission, one channel, a
+perfect chain and a Breit–Wigner resonance; the Landauer current, its linear
+response and the bias window — **each checked by an `assert` against its
+closed form**, the expectation computed in the cell from the model's own
+numbers and the SI's exact constants, so *Run All* is a check as well as a
+demonstration; the low-bias approximation (§ 1.1 step 5, § 2a.10), which has
+no closed form, measured. **Its last cells read
 a transport calculation you name** *(the user, 2026-11-27: "Read your own
 run")*: `B` set to its folder, a path from the notebook
 (`../../<project>/transport/<calculation>`), they read its files with `sisl`
 (in `molbuilder-jupyternb`), step by step, as the SIESTA column above was
 read from the hydrogen chain — its label from its description, its stages
 the transport ladder's (`02_electrode_L`, `04_device`, `05_transmission`),
-the Hamiltonian's rows they print named beside `B` (`ROWS`, `COLUMNS`: the
+every point it holds — a folder each voltage, each frame or each frame's
+voltage, or the run itself where it has one (§ 2a.10, § 2a.11), never a
+point's `shared/` (§ 2a.16), and the bias in the Hamiltonian between two
+voltages of one frame — the Hamiltonian's rows they print named beside `B` (`ROWS`, `COLUMNS`: the
 hydrogen chain's bridge until changed). Until one is named they say how and
 are skipped, so *Run All* finishes anywhere. The script below is the same
 code in one piece — it runs as it is in `molbuilder-jupyternb` (numpy only),
@@ -1439,7 +1453,7 @@ np.set_printoptions(precision=4, suppress=True)
 eps_lead, t_lead = 0.0, -2.0         # the gold: on-site, hopping -> band -4 ... +4
 eps_mol, t_mol, t_c = 1.0, -1.5, -1.0 # the molecule: on-site, internal, to each lead
 U, n_ref = 1.0, 1.0                  # a site's level rises U per electron it gains
-kT, eta = 0.025852, 1e-3             # 300 K; the broadening (TS/TBT.Elecs.Eta, 1 meV)
+kT, eta = 0.025852, 1e-3             # 300 K; one broadening, the leads' and the device's, 1 meV
 f = lambda E, mu: 1.0 / (1.0 + np.exp((E - mu) / kT))
 
 # STEPS 2-3 -- the lead run: what its .TSHS holds (H00, H01, S00, S01, E_F)
@@ -1496,6 +1510,8 @@ def scf(V, n, leads, mix=0.5, tol=1e-4):
         if abs(n_out - n).max() < tol:
             return n_out, H_of(n_out, V), rho
         n = (1 - mix) * n + mix * n_out
+    raise RuntimeError(f"no self-consistent density at {V} V in 99 iterations: a large U moves the charge further "
+                       f"each step than mix = {mix} damps -- a smaller mix settles it (TranSIESTA's DM.MixingWeight)")
 
 def T(Es, H, V):             # T(E) = Tr[GL G GR G+], tbtrans's sum at each energy
     SL = np.array([sigma(e, +V / 2) for e in Es]); SR = np.array([sigma(e, -V / 2) for e in Es])
@@ -1760,9 +1776,10 @@ different k-point grid in the electrode plane — converges to the same answer
 from a slightly different place, since a density matrix is expressed over
 orbital pairs in real space, not over k-points. The gather asks one rule of
 every run it takes from, the seed's included: that run ran the same engine
-input as the deck its rung renders now (§ 6.1). So changing the shared
-k-point grid re-runs the seed too — with both leads, in group 1 — then the
-device and the transmission (§ 0.3).
+input as the deck prep wrote for its rung (§ 6.1). So changing the shared
+k-point grid changes the seed too — with both leads, in group 1 — then the
+device and the transmission (§ 0.3): each is said *changed since prepared*
+until its group is prepared again.
 
 That asymmetry is also the argument for the transmission being its own stage:
 its parameters bind nothing, so it is run again against an unchanged device
@@ -2236,7 +2253,13 @@ in its own copy of the cited junction (§ 4); false writes no key.
 | **`true`** | one run, at 0 V — `04_device/run-0/` | one run, at 0 V — `05_transmission/run-0/` | computed by the record from T(E, 0) for each listed voltage (above) | the low-bias approximation, said beside the curve |
 | **`false`** | a sweep: one run, a point per voltage — `04_device/run-0/v0.2/` (§ 2a.11) | a sweep: a point per voltage, each reading its own device point's H | each point's TBtrans current | self-consistent at every voltage |
 
-The record names the switch and computes the low-bias I–V itself: a sum over
+The record names the treatment the runs were prepared with
+(`record.treatment_run`): the switch as it stood at their prep — a switch
+changed since is said by `status`, *changed since prepared*, never read in
+its place. Its voltages are a sweep's points as prep wrote them; a
+transmission run once, at 0 V or at its single bias, takes the
+description's voltage list, the I–V being the record's own sum at each. It
+computes the low-bias I–V itself: a sum over
 the transmission TBtrans wrote, with the leads' Fermi functions — no TBtrans
 run at a voltage the device did not converge at. **Every current the record
 computes is by TBtrans's own rule**, one function (`record.landauer_current`)
@@ -2322,7 +2345,10 @@ than one voltage (§ 2a.10): then the **device** and the **transmission** each
 run at every voltage — the rungs the bias item's catalogue row names
 (`stages`). Every other rung, and every rung of a single-bias or low-bias
 calculation, is a single run with no bias level. One door answers which
-voltages a rung runs at: `transport.stages.sweep_points(task, stage)`.
+voltages the description gives a rung — what a prep writes:
+`transport.stages.sweep_points(task, stage)`; once prepared, a rung runs at
+the points prep wrote (`jobset.points.rung_points_of`, *One door for each
+place*).
 
 **A swept rung's run holds its points.** The run is the stage's ordinary
 `run-<n>/` — one launch of the stage, as every run (`job-system.md` § *Words*)
@@ -2522,8 +2548,9 @@ points and says to launch it again, the next run taking the done points over
 within its iteration limit does not converge on the next walk either: the same
 start, the same deck. To change it — the mixing, the iteration limit, a smaller
 bias step — change the description and prepare it again, if it was never
-launched; what a launched rung computes is not prepared again — its way back is
-`job-system.md`'s *How the checkpoint supports you*.
+launched; what a launched rung computes is not prepared again — the ways to
+compute it as described are `job-system.md`'s *How the checkpoint supports
+you*.
 
 A **single-bias** calculation, and a **low-bias** one, have no `v*` level at
 all — the degenerate case of the axis rule, not a special case of the layout.
@@ -2533,15 +2560,24 @@ last run's `.TSDE`, or `--cold` from the seed's `.DM` — the per-point rule
 below (taken over whole, never run again) is a run of points'.
 
 **One door for each place.** A rung's runs are `paths.attempts_in`'s, as every
-stage's; a swept run's points are the ones it holds —
-`transport.stages.points_in(task, stage, run, frames=)`'s: a point the description
-gained after the run was opened is not the run's
-([`job-system.md`](?doc=execution/job-system.md), *Changed since prepared*),
-and a launch opens the points prep wrote; the prepared point decks
-`transport.stages.point_folders(base, task, stage, frames=)`'s, each at the
-frames `rung.frames_had` answers; the folder a run holds at a point —
+stage's; **a prepared rung's points are the ones prep wrote** — its row's
+`point_folders`, in the listing order — frames outer, each frame's voltages
+as its prep listed them (`Job.point_folders`,
+[`job-system.md`](?doc=execution/job-system.md) § 3), whatever the description's
+bias list holds since — the description's points are compared with them, a
+difference said *changed since prepared: points: …*; one not prepared, the
+description's (`transport.points`, the kind's declaration,
+`PointsOf.rung_points` and `PointsOf.described`). A swept run's points are,
+of those, the ones it holds (`transport.stages.points_in`); the prepared
+point decks, each one's folder below the stage
+(`transport.stages.point_folders`); the folder a run holds at a point —
 `transport.stages.run_folder_at`'s, a point matched by its frame and its
-voltage, a rung run once the run itself. Every reader asks them: prep, the
+voltage among its rung's prepared points, a rung run once the run itself at
+its one point, frame 0 at 0 V — and, to a point of a rung downstream, at
+any point only where what it hands on holds no bias: the seed and the leads,
+never a device that ran once, whose Hamiltonian is one voltage's (a
+transmission prepared as a sweep after its device ran once has no device
+point at another voltage, and its launch says so). Every reader asks them: prep, the
 gather, the reuse decision, the walk, `status`, Task setup's count, the
 record and the Results ladder. **A swept rung has one row in `status`**: the
 run's state, by one rule the gather asks too (`continuation.points_state`) —
@@ -2583,12 +2619,14 @@ from, and what each alone took (a transmission point's device point). Every tran
 
 A point is `transport.stages.Point` — a frame and a voltage, each `None`
 when its axis does not vary — and one door answers a rung's points,
-`rung_points` (the frames the citation's, one answer, `rung.frames_had`:
+`described_points` (the frames the citation's, one answer, `rung.frames_had`:
 the composed record's count, or before the first prep has written one, the
 junction that prep will take — an extension's, or what the citation holds;
-the voltages the description's), with `point_folders` and `points_in`
-placing them; prep, the gather, the reuse decision, the walk, `status`, the
-record and the data file ask it. The record of a frame set — each frame's point and the frames' average
+the voltages the description's) — what prep writes, recorded on the rung's
+row (`Job.point_folders`), which every reader after it asks through the
+kind's declaration (`transport.points`): the gather, the walk, `status`, the
+record and the data file — with `point_folders` and `points_in` placing
+them. The record of a frame set — each frame's point and the frames' average
 at each voltage — is § 2a.12's.
 
 A device point is a frame and a voltage (§ 2a.9, *Both axes*), so a swept
@@ -2621,10 +2659,12 @@ The absence of a level *is* the statement that the result is shared. Nobody has
 to be told; the tree says it. `f000` is the base itself — frame index 0, the
 undisplaced reference curve — and the frame token is the frame's index in the
 cited pair, three digits (§ 2a.9). **One door answers a rung's points** — the
-(frame, voltage) pairs with their folders (`transport.stages`: `sweep_points`,
-`point_folders`, `points_in`, grown from voltages to pairs); the gather, the
-walk, the done-door, `status` and the record ask it, and none asks which axis
-it is.
+(frame, voltage) pairs with their folders: the description's at a prep
+(`transport.stages`: `sweep_points`, `described_points`), and once prepared the
+ones prep wrote (`jobset.points.rung_points_of`, the row's `point_folders`),
+each with its folder (`stages.point_folders`) and a run's (`points_in`); the
+gather, the walk, the done-door, `status` and the record ask it, and none
+asks which axis it is.
 
 **Where a frame differs from a voltage, and why.** A voltage starts from the
 closest converged voltage before it, because the potential drop reshapes the levels a
@@ -2767,8 +2807,9 @@ walk's end:  tsgf/ emptied
 - **The pair's writer is the round's first point this walk runs** — when
   `f000/v0.2` was taken over from an earlier run, `f001/v0.2` writes.
 - **The points are listed as before.** The one door that answers a rung's
-  points (`stages.rung_points`: frames outer, each frame's voltages one
-  chain) and everything that lists them — `status`'s rows, the record's
+  points (`points.rung_points_of`: a prepared rung's as its prep wrote them,
+  frames outer, each frame's voltages one chain) and everything that lists
+  them — `status`'s rows, the record's
   `by_point`, the Results ladder — keep that order; the walk alone runs them
   round by round.
 - **What a point starts from is unchanged**: a frame's first voltage from
@@ -2819,9 +2860,9 @@ walk's end:  tsgf/ emptied
 - **The transmission writes none**: tbtrans builds each lead's self-energy in
   core (`TBT.Elecs.Out-of-core`, false by default, `m_tbt_options.F90`), and
   its deck's electrode blocks say so in place of a `GF` line. The gather's
-  agreement check renders the upstream deck **at the point** it compares
-  (`gather.rung_deck_now`), so a device deck's `GF` path — the point's own
-  words — agrees with the one that ran.
+  agreement check reads the deck prep wrote for the upstream **at the point**
+  it compares (`gather.prepared_deck`), so a device deck's `GF` path — the
+  point's own words — agrees with the one that ran.
 
 **Checked by the status verb, and said before the launch.** The device
 stage's row — `jobset status` (after the row's detail, ` · ` between them,
@@ -2867,7 +2908,7 @@ points taken over, *Launched again* above.
 
 The consequence for the workflow: **a parameter of a rung never launched is
 changed and its group prepared again**; what a launched rung computes is not prepared again
-— its way back is
+— the ways to compute it as described are
 [`execution/job-system.md`](?doc=execution/job-system.md)'s *How the
 checkpoint supports you* — and the previous result stays in the folder's
 history, a state to restore and compare
@@ -2890,8 +2931,8 @@ everything it takes — each transmission point its own device point's
 never among them: no rung takes them, and the transmission computes its own
 in memory (*What a run's points share*). Three conditions gate every copy —
 the upstream stage must have been prepared, its **newest** run must have
-**finished** and run the same engine input as the deck that rung renders now
-(§ 6.1), and that run must actually hold the file — and each refusal
+**finished** and run the same engine input as the deck prep wrote for that
+rung (§ 6.1), and that run must actually hold the file — and each refusal
 names what to do first. A record of what was taken from where lands beside
 the copies (`.gathered-from`), so a transmission can always say which lead
 runs and which device run it rests on. A rung launched again takes the
@@ -3798,14 +3839,10 @@ is a different calculation: no broadening on the device, which TranSIESTA and
 tbtrans both take. So **blank means not set** — the item has no value, the
 deck writes no line, and its not-set comment says which rule applies
 (`script_emit.not_set_line`) — and **a number, 0 included, is written as that
-number**. A calculation whose template was written by a molbuilder older
-than 2.1.0 (its `written_by`) meant *not set* by a 0 here, so one holding a
-0 — in its template, or as a rung's override in `task.json`, which the device
-or transmission tab writes when a 0 is typed there — is refused, naming
-`molbuilder jobset migrate`, which writes it blank — what it meant: the override taken out and
-the template's item left blank, since each of the two is read by one rung
-alone
-([`template.md`](?doc=engines/template.md) § 3, `written_by`;
+number**. A calculation described before 2.1.0, which meant *not set* by
+a 0 here, holds a template written before molbuilder 2.101.0, refused by its
+version: it is described again
+([`template.md`](?doc=engines/template.md) § 3;
 [`process/changelog.md`](?doc=process/changelog.md) 2.1.0).
 
 #### Class E — Machine · per stage · changes no answer
@@ -4022,10 +4059,12 @@ change re-runs; this section says how the new calculation reuses the rest.
 > copied in too. A point of a rung
 > prepared here is **taken over** from the finished calculation on the same
 > terms, one point at a time. The question is the gather's own (§ 6.1: the
-> newest run, finished or done; the same engine input as the deck rendered
-> now, `deck_record.same_calculation`), and one door asks it of a run of
-> either calculation — for the gather, for a group copied in, and for a point
-> taken over.
+> newest run, finished or done; the same engine input as this calculation's
+> deck — the one its prep renders, deciding what is copied in, and the one
+> prep wrote, at the first launch that takes a point over —
+> `deck_record.same_calculation`), and one door asks it of a run of either
+> calculation — for the gather, for a group copied in, and for a point taken
+> over.
 
 **Every stage it takes inputs from** closes the rule over the ladder: the
 device is copied in only with the seed and leads it was computed from, the
@@ -4151,7 +4190,13 @@ pseudopotentials), `--structure`, `--vacuum` and `--stage-strategy` (the
 junction and its stages); an `--engine` other than the finished
 calculation's, as below; `--slot junction=` names a frame set of the same
 junction or is refused by name
-(*A frame set of the same junction*, below). You then change what the new
+(*A frame set of the same junction*, below). **A finished calculation whose
+template its reader refuses is refused, in the reader's words, before
+anything is written** — one described before molbuilder 2.101.0 among them
+(`template@3`, [`engines/template.md`](?doc=engines/template.md) § 3): the
+new template is written from it, and would hold what this release refuses
+to read (`reuse.reused`, the one door `--reuses`, the Transport tab's pick
+and its Describe open the finished calculation through). You then change what the new
 question asks, on the Transport tab before Describe or on Task setup after,
 as for any calculation. The describe copies no run.
 
@@ -4241,22 +4286,27 @@ never edited inside one. **The Transport tab's Describe holds the limits**:
 the fixed rungs keep the finished calculation's own values, and a changed
 fixed value, or its rename or its label changed is refused by name beside
 the control it names, nothing written
-(`transport.reuse.Extension.refusal`) — and so is Task setup's Save of one.
+(`transport.reuse.Extension.refusal`).
 The junction is the finished one or a frame set whose first frame is it:
 Describe refuses any other, nothing written (`transport.reuse.write_reusing`,
 *A frame set of the same junction*, below), and Task setup's Save refuses any
 change of junction, because a calculation's id is built from its name and
-its junction. Each change is measured against the description it is made from —
-the finished calculation's at Describe, the folder's own at Save — so an
-extension the command line wrote is never refused for what it holds.
+its junction. Each change at Describe is measured against the finished
+calculation's description it is made from. Once described, an extension is a
+calculation like any: a stage copied in that its description then gives
+otherwise is written and said, as any stage that has run
+([`web/task-setup.md`](?doc=web/task-setup.md) § 8).
 **Task setup keeps the same limits** ([`web/task-setup.md`](?doc=web/task-setup.md)
 § 3): the seed's and the leads' rows and the shared values read-only, *fixed
 by* the finished calculation, and a group copied in saying in its tab where
 each run came from, above its run card — what it is launched again with.
 **Every change of yours says what it re-runs** — the row above, in the
 sentence its control says (`transport.reuse.Extension.says`, drawn as it
-is; the one door every surface draws the limits from and both describing
-doors check them by).
+is; the one door every surface draws the limits from and Describe checks
+them by) — what the finished calculation *computed*, its voltages and its
+treatment, read from what ran (`Extension.computed`, `record.treatment_run`:
+its points as prep wrote them), never its description since
+([`job-system.md`](?doc=execution/job-system.md), *Changed after it ran*).
 
 **What the extension will reuse is one answer** (`reuse.decide`, the rule
 above): said once it is described — on the Transport tab beside Describe's
@@ -4768,9 +4818,11 @@ the size of what it copies.
   relaxation run and a structure pair, **a transport calculation's folder**.
   The describe door answers its meta line — *a transport calculation ·
   lowbias_local · its junction, cited from …/run-2 · low-bias-approximation ·
-  0 V, 0.2 V · −2…2 eV at 401 points · every group finished* — its window
-  the one its transmission computed, the rung's own values over the
-  template's — and the page draws an extension, with its limits
+  0 V, 0.2 V · −2…2 eV at 401 points · every group finished* — its
+  treatment and voltages as its runs computed them (`Extension.computed`),
+  its window the one its newest transmission run computed, as its deck
+  states it (`reuse.finished_window`; before any point of it is done, the
+  window it is described with) — and the page draws an extension, with its limits
   (*Extending it*): the bias list and the treatment from its description,
   the device's and the transmission's tabs from its rungs' overrides, each
   saying what a change re-runs; the shared panel, the charge-and-spin card
@@ -5372,10 +5424,10 @@ Each line is falsifiable, and ordered by § 3.2's floors.
 3. **Every stage deck has a `.validation.txt` and a USER-CUSTOM zone**, and a
    deck that fails its own read-back check refuses instead of running. A
    keyword typed in a rung's USER-CUSTOM zone is the same engine input in the
-   run and in the deck the gather renders now: the gather's deck is the deck
-   exactly as prep writes it, the zone of the deck prep wrote for that rung —
-   its point's, for a rung with points — merged in
-   (`gather.rung_deck_now`, `script_emit.merge_user_custom_from_target`; § 6.1).
+   run and in the deck the gather compares it with — the deck prep wrote for
+   that rung, its point's for a rung with points (`gather.prepared_deck`;
+   § 6.1) — and in the deck a prep renders, which keeps the zone
+   (`gather.rung_deck_now`, `script_emit.merge_user_custom_from_target`).
 
 **`prep` is the conductor, not a decider.**
 
@@ -5398,7 +5450,7 @@ Each line is falsifiable, and ordered by § 3.2's floors.
 7. The transport form is generated from the catalogue
    (`catalogue_to_form_schema`).
 8. `varies` on a transport description is every item the rungs' own values
-   name (`task.fresh_varies`), because Class C is per stage by design
+   name (`jobset.ladder.fresh_varies`), because Class C is per stage by design
    (§ 2a.3); the preflight ([`stages.md`](?doc=engines/stages.md) § 6.6) has
    no transport branch.
 9. Every transport parameter is a catalogue row, so
@@ -6008,6 +6060,16 @@ as-is, no Bloch expansion in the shipped 2-terminal scope.)
 > ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.5: an
 > attempt is never modified). Another calculation citing the same run makes its
 > own choice.
+>
+> **The junction is this calculation's structure, and its electrode labels are
+> part of it.** The rename relabels that structure; it is no setting beside it.
+> So a rename changed in the description is a changed structure, answered by
+> the rule every structure has. The junction's record holds the hashes of the
+> cited pair it was composed from, labels included, and the rename it applied
+> (`slot-provenance.json`). A description naming another rename is served by no
+> record, and once a stage has run, the junction it ran on is never replaced
+> (`gather.composed_for_prep`, *No usable record*, above). Nothing else is
+> needed for it: no identity of its own, no sentence of its own.
 
 > **The junction enters the calculation centred in its cell** *(user,
 > 2026-10-11: "the engine doesn't really care about what is users coordinate
@@ -6079,7 +6141,9 @@ run.
 | I15 | One species order | every rung | the order fixes each species' index in `ChemicalSpeciesLabel`, and that index the orbital ordering inside `.DM` and `.TSHS` (§ 2a.13) | **one rule** — `chemistry.species_order`, which every emitter asks; `species_order` is a `shared` item (`catalogue.template.toml`, `shared = ["optimization", "vibration", "transport"]`), so one value binds every rung; an override that omits a species the structure holds is refused (`transiesta._emit_geometry`). One rule, not one index: a lead ({Au}) and the device ({C, H, S, Au}) number their species differently, each by the same rule |
 
 **Most rows need no gate: they hold by construction.** Seven hold by construction — every rung
-resolves from ONE template, so I1/I3/I4/I5 cannot differ; the lead's atoms ARE
+resolves from ONE template, so I1/I3/I4/I5 cannot differ among rungs prepared
+from it as it stands (a rung prepared again after it changed takes the runs
+upstream as they ran, the difference said before its launch, § 6.1); the lead's atoms ARE
 the device's, extracted by `compose`, so I2/I10 hold; and the lead takes the
 device's lateral vectors verbatim (I6). I7 is one shared `kgrid` every rung's
 mesh reads. I13 is a `role` item on the electrode rung. I8 is the mesh's fixed
@@ -6280,25 +6344,34 @@ and a rung's first launch walks it, with what every stage continues from
 | gate | what it refuses |
 |---|---|
 | the upstream stage is prepared | citing a stage that was never set up |
-| its **newest** attempt FINISHED, **and it ran the same engine input as the deck that rung renders NOW** — the deck exactly as prep writes it: from the current template, junction and run card, and the person's USER-CUSTOM zone of the deck prep wrote for that rung — its point's folder's, for a rung with points — merged in as prep keeps it (`gather.rung_deck_now`, `script_emit.merge_user_custom_from_target`), so a keyword typed there is the same engine input in the run and now (*the same engine input*, below); never the stage folder's last render, which a change since leaves as it was (plan § 5w K11); for a swept transmission, the device's sweep run whose points are all done, each point its own, its state read by the one rule `status` reads it by (`continuation.points_state`, § 2a.11) | integrating a result produced by a *different* calculation — the silent-wrong-answer case. A mismatch is a mistake, refused by name |
+| its **newest** attempt FINISHED, **and it ran the same engine input as the deck prep wrote for that rung** — its stage folder's, or its point's prepared folder's for a rung with points (`gather.prepared_deck`), never one rendered again from the description: a prepared calculation is read from what prep wrote ([`job-system.md`](?doc=execution/job-system.md) § 3), and an upstream changed since its prep — a template value edited after it ran — is taken as it ran, its change said beside the launch, *`device`, whose run `transmission` takes: changed since prepared: mesh_cutoff: 140 → 160* *(the user, 2026-12-07: "inconsistency in template can be reported, but there is no reason for a fully prepped run to be broken")*; for a swept transmission, the device's sweep run whose points are all done — the points it was prepared at (`Job.point_folders`) — each point its own, its state read by the one rule `status` reads it by (`continuation.points_state`, § 2a.11) | integrating a result produced by a run of another deck than its prep wrote — the silent-wrong-answer case. A mismatch is a mistake, refused by name |
 | that attempt actually holds the named file | a run that concluded without writing what it promised |
 
 The newest attempt is the one asked: one that fails a gate is refused by
 name, never passed over for an older one (`job-system.md`, *What a stage takes, and when*) —
 and the copy records its provenance in `.gathered-from`.  One gather reads
 the junction record once (`transport.rung.junction_record`, the one read
-prep asks too) and renders each upstream rung's deck once for each point it
-is compared at — once for a rung that runs once, whichever point asks
-(`gather.rung_deck_now`, `gather.ReadOnce`); a record or a composition that
+prep asks too) and reads each upstream rung's prepared deck once for each
+point it is compared at — once for a rung that runs once, whichever point
+asks (`gather.ReadOnce`, read as prepared); a record or a composition that
 does not read is the gather's refusal, said in its reader's words
-(`transport.rung.compose_refusals`).  The engine-input
-gate is the load-bearing one: it is what makes "the device's H and the
-electrodes' H were built on the same basis, XC, mesh and electronic
-temperature" a *checked* fact rather than a hope (§ 5).
+(`transport.rung.compose_refusals`). A calculation that reuses a finished one
+compares that one's runs, at its prep, with the decks this prep renders
+(`gather.rung_deck_now`), and at its first launch, with the decks prep wrote
+(§ 2a.16).  The engine-input
+gate checks that each run taken ran the deck prep wrote for its rung. That
+the device's H and the electrodes' H were built on the same basis, XC, mesh
+and electronic temperature holds for rungs prepared from the template as it
+stands (§ 5); a rung prepared again after the template changed takes the runs
+upstream as they ran, each upstream changed since its own prep said before
+the launch — *electrode_L, whose run device takes: changed since prepared:
+mesh_cutoff: 140 → 160* (the user's choice, 2026-12-07) — and preparing those
+upstream rungs again, then launching them, is the way to compute the change ([`job-system.md`](?doc=execution/job-system.md),
+*Changed since prepared*).
 
 **The same engine input** *(decided with the user 2026-10-15, plan UPG: "if
 all that is changed is the comments …")*. The gather takes a run's file when
-the run computed what the deck this rung renders now would compute — the
+the run computed what the deck prep wrote for this rung computes — the
 question is what the engine reads, never what molbuilder wrote around it.
 Both decks are read as SIESTA reads them, by the one fdf reader
 (`parse.fdf.read_fdf`, `parse.fdf.parse_fdf_params`), and compared through the
@@ -6362,10 +6435,10 @@ one door of *the same calculation* (`deck_record.same_calculation`,
 Each of these is a fact of SIESTA's source, held with its line in the SIESTA
 engine's own door (`siesta.engine_input`). Anything else that differs is
 another calculation, refused by name, naming every difference — the keyword,
-the block row or the atom, as the run had it and as it renders now — never
+the block row or the atom, as the run had it and as prep wrote it — never
 which molbuilder wrote the deck. So a calculation carries across an upgrade of
 molbuilder that changed only how molbuilder writes its decks. **What is compared is the run's deck against the
-deck its stage renders now — nothing else**: prep alone checks that a stage's
+deck prep wrote for its stage — nothing else**: prep alone checks that a stage's
 prepared files are still what it writes, comparing every file, its stamps
 masked (`prep.prepared_differs`), because preparing a stage again costs
 nothing (`prep task --group N`); a launch sends what prep wrote and compares

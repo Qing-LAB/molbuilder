@@ -1,4 +1,4 @@
-"""``job-set@1`` data model — the declarative description of a set of
+"""``job-set@2`` data model — the declarative description of a set of
 related jobs that share a package (docs/execution/job-system.md).
 
 Dataclasses + JSON (de)serialization + structural validation, and the
@@ -32,7 +32,7 @@ from typing import Any, Dict, List, Optional, Tuple
 # Matches the molbuilder/<name>@<major> convention used by
 # scheduler/record.py and bench/result.py (the same check_schema gate --
 # name AND major).
-SCHEMA = "molbuilder/job-set@1"
+SCHEMA = "molbuilder/job-set@2"
 
 #: The file a JobSet is written to.  **A11: one spelling per name molbuilder
 #: writes** -- one home, the catalogue's (`runfiles.WRITTEN`,
@@ -40,7 +40,7 @@ SCHEMA = "molbuilder/job-set@1"
 #: a fixed name's owner takes it from the row).
 from ..runfiles import JOBSET_FILE as FILENAME  # noqa: E402
 from ..runfiles import JOB_REQUEST_FILE  # noqa: E402
-from ..persist import FileRefused, check_keys  # noqa: E402
+from ..persist import check_keys  # noqa: E402
 
 #: The two kinds, each a name with ONE home.  `KIND_SWEEP` is exported
 #: because a reader outside this module has to ask *is this a benchmark
@@ -206,16 +206,6 @@ class Resources:
         """
         d = d or {}
         known = {f.name for f in dataclasses.fields(cls)}
-        unknown = [k for k in d if k not in known]
-        # A KEY A RELEASE RETIRED is a file written before it, which `jobset
-        # migrate` takes it out of (`template.RETIRED_ITEMS`; `JobSet.of`
-        # names the command).
-        from ..template import retired as _retired
-        gone = {k: r for k in unknown if (r := _retired(k)) is not None}
-        if gone:
-            raise WrittenBefore(
-                "resources: " + ", ".join(f"{k!r} -- {gone[k].why}"
-                                          for k in sorted(gone)))
         check_keys("resources", d, sorted(known), needed=())
         return cls(**d)
 
@@ -346,20 +336,23 @@ class WarmFile:
         return cls(name=d["name"], requires_same=d.get("requires_same"))
 
 
+
 @dataclass
 class Job:
     """One unit of work.  ``name`` is unique within the set and becomes the
     job directory (``bench-<name>/``) and the SLURM ``-J`` name.  ``script``
     is the per-job input filename (e.g. the rendered ``.fdf``).
 
-    **A Job names no other Job as its source or its dependency** -- its
+    **A Job names no run as its source and no job as its dependency** -- its
     ``members`` names the stages it shares one queue wait with, never a file.
-    What a job declares instead is ``warm``: *what would this job take from a run it
-    continues, whichever run that turns out to be* -- which is what its
-    launch reads, because the launch names the source and a produce-time
-    edge cannot (see :class:`WarmFile`).  ``traits`` are the opaque per-job values a
-    ``WarmFile.requires_same`` is compared against; SIESTA puts its optimizer
-    there.
+    What a job declares is ``warm``: *what would this job take from a run it
+    continues, whichever run that turns out to be* (see :class:`WarmFile`),
+    and ``continues_from``: *the stage whose run that is by default*, as its
+    prep resolved the description.  Its launch names the run -- that
+    stage's newest, finished, or one named with ``--from`` -- because a
+    produce-time edge to a run cannot.  ``traits`` are the opaque per-job
+    values a ``WarmFile.requires_same`` is compared against; SIESTA puts its
+    optimizer there.
     """
     name:       str
     script:     str
@@ -414,6 +407,35 @@ class Job:
     #: ``.fdf``); a transport ladder's transmission is ``tbtrans``
     #: (`engines/transport.md` § 6.1b).  The wrapper is told it.
     program:    Optional[str] = None
+    #: THE STAGE ITS FIRST LAUNCH CONTINUES FROM BY DEFAULT, as its prep
+    #: resolved the description (`ladder.stage_before`: an independent
+    #: stage's stage before it, unless it starts clean; a displacement
+    #: sweep's later stage, its first) -- what that launch, and every page
+    #: that says what it will take, reads (`continuation.source_stage`),
+    #: never the description again (`job-system.md` § 3).  ``None``: it
+    #: builds on no stage's run -- the first stage, one that starts clean, a
+    #: linked stage that continues from none, a rung whose inputs its kind
+    #: gathers (`ladder.inputs_of`), a benchmark's trial.
+    continues_from: Optional[str] = None
+    #: THE GROUP IT WAS PREPARED IN, by its number (`job-request.md` § 3.3)
+    #: -- with :attr:`members`, the job prep formed: what launch sends and
+    #: `status` shows, never the job request again (`job-system.md` § 3).
+    #: ``None`` for a benchmark's trial.
+    group: Optional[int] = None
+    #: THE FILES THAT TRAVEL BESIDE ITS DECK, by name, as its prep listed
+    #: them (`runfiles.beside_the_deck`: the catalogue's travelling rows by
+    #: the stage's names, then its finish) -- what every launch brings into
+    #: a run with the deck (`materialize.bring_files`), never worked out
+    #: again (`job-system.md` § 3).
+    beside_deck: List[str] = field(default_factory=list)
+    #: A TRANSPORT RUNG'S POINTS, by their folders (`transport.stages.
+    #: Point.rel`: ``f001/v0.2``), in the listing order -- what launch
+    #: opens and walks, and every reader of its runs' points reads, never
+    #: the description's frames and voltages again (`job-system.md` § 3;
+    #: `engines/transport.md` § 2a.11).  ``None`` for a rung that runs
+    #: once and every other kind's stage (a SIESTA vibration's calls are
+    #: its :attr:`phases`').
+    point_folders: Optional[List[str]] = None
 
     @property
     def relaunch_continues(self) -> bool:
@@ -427,8 +449,8 @@ class Job:
 
     def to_dict(self) -> Dict[str, Any]:
         # EVERY KEY, EVERY JOB (`job-contracts.md` § 6.1): `point` empty for
-        # a job that is no trial, `finish`, `placement`, `members` and
-        # `phases` null where there is none, `resumes`
+        # a job that is no trial, `finish`, `placement`, `members`, `phases`
+        # and `continues_from` null where there is none, `resumes`
         # true or false.
         return {
             "name": self.name,
@@ -443,37 +465,27 @@ class Job:
             "placement": ({k: (dict(v) if isinstance(v, dict) else v)
                            for k, v in self.placement.items()}
                           if self.placement is not None else None),
+            "group": self.group,
             "members": (list(self.members) if self.members is not None
                         else None),
             "phases": (list(self.phases) if self.phases is not None
                        else None),
             "program": self.program,
+            "continues_from": self.continues_from,
+            "beside_deck": list(self.beside_deck),
+            "point_folders": (list(self.point_folders)
+                              if self.point_folders is not None else None),
         }
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Job":
         # A sweep holds six of these; a refusal that does not say WHICH one
-        # is a refusal you have to bisect a file to act on.
-        missing = [k for k in JOB_KEYS if k not in d]
-        if missing:
-            raise WrittenBefore(
-                f"job {d.get('name', '?')!r} has no "
-                f"{', '.join(repr(k) for k in missing)}")
-        # A KEY AN OLDER MOLBUILDER WROTE that nothing reads is a file
-        # written before, which `jobset migrate` takes it out of; any other
-        # key this class does not know is refused, as `Resources`' is.
-        older = [k for k in d if k in JOB_RETIRED_KEYS]
-        if older:
-            raise WrittenBefore(
-                f"job {d['name']!r} holds "
-                + ", ".join(f"{k!r} (retired in {JOB_RETIRED_KEYS[k]})"
-                            for k in older)
-                + ", which nothing reads")
-        check_keys(f"job {d['name']!r}", d, JOB_KEYS, needed=())
+        # is a refusal you have to bisect a file to act on.  EVERY KEY,
+        # EVERY JOB: one missing, or one this class does not know, is a
+        # file that does not read.
+        check_keys(f"job {d.get('name', '?')!r}", d, JOB_KEYS)
         try:
             res = Resources.from_dict(d["resources"])
-        except WrittenBefore as exc:
-            raise WrittenBefore(f"job {d['name']!r}: {exc}") from None
         except ValueError as exc:
             raise ValueError(f"job {d['name']!r}: {exc}") from None
         return cls(
@@ -495,6 +507,12 @@ class Job:
                     if d["phases"] is not None else None),
             program=(str(d["program"]) if d["program"] is not None
                      else None),
+            continues_from=(str(d["continues_from"])
+                            if d["continues_from"] is not None else None),
+            group=(int(d["group"]) if d["group"] is not None else None),
+            beside_deck=[str(n) for n in d["beside_deck"]],
+            point_folders=([str(r) for r in d["point_folders"]]
+                           if d["point_folders"] is not None else None),
         )
 
 
@@ -591,10 +609,6 @@ def warm_carry(job: "Job", source: Optional["Job"]) -> List[str]:
 #: a job against.
 JOB_KEYS = tuple(Job(name="", script="").to_dict())
 
-#: A job's keys an older molbuilder wrote that nothing reads, each with the
-#: release that retired it -- the reader refuses a job holding one, and
-#: `jobset migrate` removes it (`job-request.md` § 8).
-JOB_RETIRED_KEYS = {"asked": "2.41.0", "written_at": "2.42.0"}
 
 def _warm_of(d: Dict[str, Any]) -> "List[WarmFile]":
     """A job's warm files, read -- a refusal naming the job."""
@@ -602,14 +616,6 @@ def _warm_of(d: Dict[str, Any]) -> "List[WarmFile]":
         return [WarmFile.from_dict(w) for w in d["warm"]]
     except ValueError as exc:
         raise ValueError(f"job {d['name']!r}: {exc}") from None
-
-
-class WrittenBefore(ValueError, FileRefused):
-    """A `job-set.json` an older molbuilder wrote -- before every job key
-    was (2026-10-06), or holding a key a release retired
-    (`template.RETIRED_ITEMS`): read by no fallback -- `molbuilder jobset
-    migrate` rewrites it, every value kept but the retired one
-    (`JobSet.of` names the calculation)."""
 
 
 @dataclass
@@ -626,7 +632,7 @@ class JobSet:
     shared: List[str]   = field(default_factory=list)
     jobs:   List[Job]   = field(default_factory=list)
 
-    # ----- persistence (job-set@1) ----------------------------------- #
+    # ----- persistence (job-set@2) ----------------------------------- #
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -642,19 +648,21 @@ class JobSet:
     def from_dict(cls, d: Dict[str, Any]) -> "JobSet":
         # Major-version check via the shared helper (persist.py), same rule
         # scheduler/record.py + bench/result.py use.
-        # ANOTHER VERSION, refused with the family's way on
-        # (`job-contracts.md` § 6.1).
-        from ..calcdirs import DESCRIBE_AGAIN
+        # ANOTHER VERSION, refused with the plan's own way on
+        # (`job-contracts.md` § 6.1): a plan written before its major moved
+        # belongs to a calculation described before (`calcdirs.PLAN_SINCE`).
+        from ..calcdirs import PLAN_SINCE, described_before
         from ..persist import check_schema
         check_schema(str(d.get("schema") or ""), SCHEMA, label="job-set",
-                     way=DESCRIBE_AGAIN)
+                     way=described_before(PLAN_SINCE))
         check_keys("job-set", d, JOBSET_KEYS)
+        jobs = [Job.from_dict(j) for j in d["jobs"]]
         return cls(
             name=d["name"],
             engine=d["engine"],
             kind=d["kind"],
             shared=list(d["shared"]),
-            jobs=[Job.from_dict(j) for j in d["jobs"]],
+            jobs=jobs,
         )
 
     def write(self, folder, *, plan=None) -> Path:
@@ -684,12 +692,8 @@ class JobSet:
         `persist.check_schema` via ``from_dict``), or ``None`` when the
         folder holds none.  As it lies on disk, or as ``plan``
         (`jobset.planned.Plan`) leaves it: what a prep planned into it
-        before writing.  One written before every job key was, or holding a
-        run setting a release retired, is refused naming the command that
-        rewrites it, its calculation by its folder --
-        the root, or the one a benchmark's folder lies in
-        (`calcdirs.root_of`)."""
-        from .commands import command
+        before writing.  One that does not read -- of another version, or
+        missing a key -- is refused naming it (`persist.RecordUnreadable`)."""
         from .planned import Plan
         path = cls.path_of(folder)
         # THE FOLDER AS IT WILL BE: an empty plan is the disk (`planned`).
@@ -698,18 +702,6 @@ class JobSet:
             return None
         try:
             return cls.from_dict(held.read_object(path))
-        except WrittenBefore as exc:
-            # THE CALCULATION ROOT through its one door (`calcdirs.root_of`).
-            from ..calcdirs import root_of
-            calc = root_of(path.parent)
-            way = (f"`{command('migrate', base=calc)}` rewrites it, every "
-                   f"value kept but a retired one, the old file beside "
-                   f"the new"
-                   if calc is not None else
-                   "it lies in no described calculation")
-            raise WrittenBefore(
-                f"{path}: {exc} -- written by an older molbuilder; "
-                f"{way}.") from None
         except ValueError as exc:
             from ..persist import RecordUnreadable
             raise RecordUnreadable(f"{path}: {exc}") from None
@@ -720,6 +712,42 @@ class JobSet:
         from ..identity import stage_key
         key = stage_key(stage)
         return next((j for j in self.jobs if stage_key(j.name) == key), None)
+
+    # ----- the groups prep formed (`job-system.md` § 3) -------------- #
+
+    def groups(self) -> List[Tuple[int, List[str]]]:
+        """THE GROUPS PREP FORMED, in the plan's order -- ``(number,
+        members)``: the job request's groups as each prep left them, which
+        launch sends and `status` shows, never the job request again.  A
+        ladder's alone; a benchmark's sweep has none.  A group is ONE JOB,
+        and its members are the ones its rows record (:attr:`Job.members`,
+        or one row alone), in the order prep formed it -- a member whose row
+        a later prep dropped, its stage removed from the description, still
+        among them: that job is what a launch of its number would send
+        (`job-system.md` § 3, R-L7)."""
+        from ..identity import stage_key
+        out: List[Tuple[int, List[str]]] = []
+        seen = set()
+        for j in self.jobs:
+            if j.group is None:
+                continue
+            members = list(j.members) if j.members else [j.name]
+            key = (j.group, tuple(stage_key(m) for m in members))
+            if key not in seen:
+                seen.add(key)
+                out.append((j.group, members))
+        return out
+
+    def members(self, number: int) -> List[str]:
+        """The jobs prep formed group ``number`` of, in order -- ``[]`` for a
+        number it formed none of."""
+        return next((m for n, m in self.groups() if n == number), [])
+
+    def group_of(self, stage: str) -> Optional[int]:
+        """The group ``stage`` was prepared in, or ``None`` for a stage not
+        prepared."""
+        job = self.job(stage)
+        return job.group if job is not None else None
 
     # ----- structural validation ------------------------------------- #
 
@@ -732,8 +760,9 @@ class JobSet:
           * unique job names (the dir + ``-J`` collide otherwise);
           * every ``warm.requires_same`` names a trait this job HAS.
 
-        No acyclic/ordered check: with no job naming another, there is no
-        graph to be cyclic.
+        No acyclic/ordered check: a job's ``continues_from`` names a stage
+        before it in the ladder (`ladder.stage_before`), never a job it
+        waits on, so there is no graph to be cyclic.
         """
         errors: List[str] = []
         if self.kind not in _KINDS:

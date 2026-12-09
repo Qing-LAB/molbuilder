@@ -23,24 +23,32 @@ from ..parse.dirs.job import LIVE_STATES
 from ..deck_record import same_calculation
 from ..runrecord import RunRef
 from ..jobset.errors import PrepError, user_error_as_prep
-from ..jobset.naming import stage_home
 from ..jobset.rung import citation_of
 from .rung import (at_frame, at_point, transport_rung, transport_sources,
                    rung_spec)
 
 
 class ReadOnce:
-    """What one gather reads for all its points: the junction, and each
-    upstream rung's deck as it renders now, by the point it is rendered at
-    -- one render for a rung that runs once, whichever point asks
-    (`engines/transport.md` § 6.1); and what a calculation that reuses a
-    finished one reads for all its groups (`reuse`, § 2a.16)."""
+    """What one read reads for all its points: the junction, each rung's
+    prepared points, and each rung's deck a run of it is compared with, by
+    the point -- one deck for a rung that runs once, whichever point asks
+    (`engines/transport.md` § 6.1) -- for a gather, and for what a
+    calculation that reuses a finished one reads for all its groups
+    (`reuse`, § 2a.16).
 
-    def __init__(self, calc):
+    ``as_prepared`` -- a launch's read, and the ready door's of what a
+    launch takes: a rung's deck is the one prep wrote for it
+    (:func:`prepared_deck`), never one rendered again from the
+    description (`job-system.md` § 3); else, a prep's, the one it renders
+    now (:func:`rung_deck_now`)."""
+
+    def __init__(self, calc, *, as_prepared: bool):
         self.calc = calc
+        self.as_prepared = as_prepared
         self._junction = None
         self._frames = None
         self._decks: dict = {}
+        self._points: dict = {}
         self._runs: dict = {}
 
     def junction(self):
@@ -57,12 +65,25 @@ class ReadOnce:
             self._frames = frames_had(self.calc)
         return self._frames
 
-    def deck_now(self, stage: str, point) -> str:
+    def deck(self, stage: str, point) -> str:
+        """The deck a run of ``stage`` at ``point`` is compared with: the
+        one prep wrote, read as prepared, else the one it renders now."""
         key = (stage, point)
         if key not in self._decks:
-            self._decks[key] = rung_deck_now(self.calc, stage,
-                                             self.junction(), point=point)
+            self._decks[key] = (
+                prepared_deck(self.calc, stage, point) if self.as_prepared
+                else rung_deck_now(self.calc, stage, self.junction(),
+                                   point=point))
         return self._decks[key]
+
+    def points(self, stage: str) -> tuple:
+        """``stage``'s prepared points, by the kind's declaration
+        (`jobset.points.rung_points_of`: a prepared stage's as its row
+        records them) -- ``()`` for a rung that runs once."""
+        if stage not in self._points:
+            from ..jobset.points import rung_points_of
+            self._points[stage] = rung_points_of(self.calc, stage)
+        return self._points[stage]
 
     def points_run(self, stage: str, run: Path):
         """An upstream run of points, read once for every point of the
@@ -94,32 +115,33 @@ def transport_inputs(calc, stage: str, *, point=None,
     * its NEWEST run must have FINISHED -- the one rule every kind's default
       keeps (`job-system.md`, *The task*, D5): an older run never stands
       in, because a rung launched again is the run you mean;
-    * that run must have run **the same engine input as the deck that rung
-      renders NOW** -- from the current template, junction and run card,
-      through the rung's own door (`transport.rung.transport_rung`), never the stage
-      folder's last render, which a change since leaves as it was (plan § 5w
-      K11) -- and hold the file (`engines/transport.md` § 6.1).
+    * that run must have run **the same engine input as the deck prep
+      wrote for that rung** (:func:`prepared_deck`) -- never one rendered
+      again from the description, which a prepared calculation does not
+      need: a change since is said beside the launch, *changed since
+      prepared*, never a refusal (`job-system.md` § 3) -- and hold the file
+      (`engines/transport.md` § 6.1).
 
     A run that fails a gate is refused by name, with what to do.  What was
     taken from where lands in ``.gathered-from`` beside the copies, so a
     result can always say which electrode run fed it.  ``once`` is what the
     gather this belongs to reads for all its points (:class:`ReadOnce`).
     """
-    from .stages import Point, inputs_of, run_folder_at, rung_points
+    from .stages import Point, inputs_of, point_key, run_folder_at
     from ..jobset.continuation import usable
 
     base, task, jobset = Path(calc.base), calc.task, calc.jobset
-    once = once if once is not None else ReadOnce(calc)
+    once = once if once is not None else ReadOnce(calc, as_prepared=True)
     inputs = inputs_of(task, stage)
     gathered: List[tuple] = []
     for upstream, filename in inputs:
-        home = stage_home(base, task, upstream)
-        up_dir = home.dir
+        up_dir = calc.home(upstream).dir
         # AN UPSTREAM THAT RUNS PER POINT -- the device, for the
         # transmission -- is ONE RUN taken whole: its newest run, every point
         # done, the point this attempt is for read -- the same frame and the
-        # same voltage (`engines/transport.md` § 2a.11).
-        up_points = rung_points(task, upstream, frames=once.frames())
+        # same voltage (`engines/transport.md` § 2a.11) -- its points the
+        # ones it was prepared at.
+        up_points = once.points(upstream)
         # THE WAYS ON, by what the upstream rung's state says (§ 5.3: what
         # molbuilder prints, you can type): one not prepared is prepared and
         # launched; a prepared one is launched, or let finish, or -- to run
@@ -160,7 +182,7 @@ def transport_inputs(calc, stage: str, *, point=None,
                     f"{newest.relative_to(base)}, whole -- and it has "
                     f"not been launched.  Launch it --\n"
                     + block(launch_pending(upstream,
-                                           calc.request.group_of(upstream),
+                                           jobset.group_of(upstream),
                                            newest, base=base))
                     + q2)
             else:
@@ -197,7 +219,7 @@ def transport_inputs(calc, stage: str, *, point=None,
                 # alone.
                 why, first = state_remedy(
                     c, st, block(launch_pending(
-                        upstream, calc.request.group_of(upstream),
+                        upstream, jobset.group_of(upstream),
                         newest,
                         base=base)
                         if st == "pending"
@@ -211,29 +233,35 @@ def transport_inputs(calc, stage: str, *, point=None,
         # WHERE THE FILE IS: the run -- or, for an upstream that runs per
         # point, its point at this one (`stages.run_folder_at`, the one
         # answer the reuse decision asks too).
-        where = run_folder_at(task, upstream, newest, point,
-                              frames=once.frames(), downstream=True)
+        where = run_folder_at(up_points, newest, point, rung=upstream,
+                              downstream=True)
         if where is None:
+            # THE WAYS ON, every one (`job-system.md`, *Changed after it
+            # ran*): its runs hold no point asked for -- more voltages.
+            from ..jobset.commands import ways_to_compute
             raise PrepError(
                 f"{upstream}'s newest run, {newest.relative_to(base)}, holds "
                 f"no point at {(point or Point()).words()}, which the "
-                f"{stage} stage's "
-                f"point takes {filename} from.  To run it again, {redo}")
+                f"{stage} stage's point takes {filename} from.  To compute "
+                f"it as described now, "
+                + ways_to_compute(upstream, calc=calc, points=True))
         # THE SAME ENGINE INPUT, not the same bytes (`engines/transport.md`
         # § 6.1): what SIESTA reads of the deck that ran against the deck
-        # the upstream rung renders NOW (plan § 5w K11, T-F30) -- never the
-        # stage folder's last render, which a changed template value or a
-        # re-pointed junction leaves as it was -- comments and molbuilder's
-        # records aside, an explicit engine default the same as none; never
-        # which molbuilder wrote it (`siesta.engine_input`).
-        # THE UPSTREAM'S OWN POINTS (`rung_points`): a rung that runs once
-        # ran at 0 V, on frame 0 -- one render for every point asking.
-        differs = ran_otherwise(once, upstream, where,
-                                point=point if up_points else None)
+        # prep wrote for the upstream rung -- a template changed since is
+        # said beside the launch, never a refusal (`job-system.md` § 3) --
+        # comments and molbuilder's records aside, an explicit engine
+        # default the same as none; never which molbuilder wrote it
+        # (`siesta.engine_input`).  THE UPSTREAM'S OWN POINT, the one
+        # ``where`` holds: a rung that runs once ran at 0 V, on frame 0 --
+        # one deck for every point asking; a rung of points, its point at
+        # this frame and voltage -- a rung that runs once asking among them.
+        differs = ran_otherwise(once, upstream, where, point=next(
+            (q for q in up_points if point_key(q) == point_key(point)),
+            None))
         if differs:
             raise PrepError(
                 f"{upstream}'s newest run, {where.relative_to(base)}, did "
-                f"not run what {upstream} renders now -- "
+                f"not run what {upstream} is prepared to run -- "
                 f"{'; '.join(differs)} -- so its "
                 f"{filename} answers a different calculation.  To run it as "
                 f"it is described now, {redo}")
@@ -251,15 +279,16 @@ def ran_otherwise(once: ReadOnce, stage: str, where: Path, *,
                   point=None) -> List[str]:
     """§ 6.1'S QUESTION, OF A RUN OF EITHER CALCULATION (`engines/
     transport.md` § 6.1, § 2a.16): every difference between what the run in
-    ``where`` ran -- a run, or a point of a run of points -- and the deck
-    ``stage`` renders now in ``once``'s calculation at ``point``, through the
-    one door of the same calculation (`deck_record.same_calculation`: the
-    engine's reading, comments, molbuilder's records and the run settings
-    aside); ``[]`` when it is the same calculation.  Asked by the
+    ``where`` ran -- a run, or a point of a run of points -- and ``stage``'s
+    deck at ``point`` in ``once``'s calculation (:meth:`ReadOnce.deck`: the
+    one prep wrote, read as prepared, else the one it renders now), through
+    the one door of the same calculation (`deck_record.same_calculation`:
+    the engine's reading, comments, molbuilder's records and the run
+    settings aside); ``[]`` when it is the same calculation.  Asked by the
     gather of the runs upstream, and by a calculation that reuses a finished
     one of that calculation's runs (`reuse`)."""
     from ..runs import run_of
-    now = once.deck_now(stage, point)
+    now = once.deck(stage, point)
     # THE DECK THAT RAN, asked of its run's folder through the run door
     # (`runs.run_of`): a reader of a run takes the folder.
     run = run_of(where)
@@ -275,8 +304,8 @@ def gather_sources(calc, stage: str
                    ) -> List[Tuple[Optional[object], List[tuple]]]:
     """What this rung takes from the runs upstream -- ``[(point, [(source,
     filename), ...]), ...]``: one entry, ``point`` ``None``, for a rung that
-    runs once; one per point for a rung that runs per point
-    (`transport.stages.rung_points`), each gathered against **its own**
+    runs once; one per point for a rung that runs per point (its prepared
+    points, `jobset.points.rung_points_of`), each gathered against **its own**
     point (the transmission at a frame and a voltage reads the device's
     point at that frame and voltage, never another's)
     (`engines/transport.md` § 2a.11).
@@ -287,12 +316,10 @@ def gather_sources(calc, stage: str
     done, or ran another engine input (:func:`transport_inputs`'s gates;
     strict composition).  Prep renders the decks without it: a
     deck is the reviewable artifact, whether or not the rungs before it have
-    run."""
-    from .stages import rung_points
-    once = ReadOnce(calc)
+    run.  Its points are the ones the rung was prepared at."""
+    once = ReadOnce(calc, as_prepared=True)
     return [(pt, transport_inputs(calc, stage, point=pt, once=once))
-            for pt in (rung_points(calc.task, stage, frames=once.frames())
-                       or (None,))]
+            for pt in (once.points(stage) or (None,))]
 
 
 def composed_junction(calc):
@@ -426,16 +453,40 @@ def rung_deck_now(calc, stage: str, composed, *, point=None) -> str:
     # THE ZONE PREP KEEPS: from the deck prep wrote for this rung -- in its
     # point's folder for a rung that runs per point (`prep`'s
     # `prepare_deck`, `script_emit.merge_user_custom_from_target`).
-    job = calc.jobset.job(stage) if calc.jobset is not None else None
-    home = stage_home(base, task, stage)
-    if job is not None and home.dir is not None:
-        at = (prepared_folder(home.dir, point.prepared)
-              if point is not None else home.dir)
-        text = _sc.merge_user_custom_from_target(text, at / job.script)
+    job = calc.job(stage)
+    if job is not None:
+        text = _sc.merge_user_custom_from_target(
+            text, _prepared_at(calc, stage, point) / job.script)
     return text
+
+
+def _prepared_at(calc, stage: str, point) -> Path:
+    """The folder prep wrote ``stage``'s deck at ``point`` in: its point's
+    prepared folder for a rung that runs per point, else the stage's
+    (`calcdirs.prepared_folder`, `Calculation.home`)."""
+    home = calc.home(stage).dir
+    return (prepared_folder(home, point.prepared) if point is not None
+            else home)
+
+
+def prepared_deck(calc, stage: str, point=None) -> str:
+    """THE DECK PREP WROTE for ``stage`` at ``point``, as the engine reads
+    it (`engine_table.read_deck`) -- what a run launched from that prep
+    ran, and what a launch compares an upstream's run with
+    (`engines/transport.md` § 6.1; `job-system.md` § 3).  A prepared
+    stage's deck that is not there is refused, naming its prep."""
+    from ..engine_table import read_deck
+    from ..jobset.commands import block, prep_of
+    deck = _prepared_at(calc, stage, point) / calc.job(stage).script
+    if not deck.is_file():
+        raise PrepError(
+            f"{deck.relative_to(calc.base)} is not there -- the deck prep "
+            f"wrote for {stage}; prepare it again --\n"
+            + block(prep_of([stage], calc=calc)))
+    return read_deck(calc.task.engine, deck)
 
 
 __all__ = ["ReadOnce", "ran_otherwise", "gather_sources",
            "transport_inputs",
            "composed_junction", "composed_for_prep", "no_usable_record",
-           "rung_deck_now"]
+           "prepared_deck", "rung_deck_now"]

@@ -1410,8 +1410,11 @@ def plan_launch(calc, *, mode: str,
         from .model import JobSet
         try:
             # THE DOOR'S OWN REFUSALS: not a calculation, or a record that
-            # does not read (`calculation.open`, its readers' ValueErrors).
-            fresh = open_calculation(base)
+            # does not read (`calculation.open`, its readers' ValueErrors) --
+            # opened as the launch first opened it: a prepared stage as
+            # prepared (`job-system.md` § 3), a benchmark's from its
+            # description.
+            fresh = open_calculation(base, as_prepared=bench is None)
             again_bench = (None if bench is None
                            else (JobSet.of(bench[1]), bench[1]))
         except (NotACalculation, OSError, ValueError) as exc:
@@ -1480,25 +1483,27 @@ def _planned(calc, jobset: JobSet, *, machine, mode, only, side, time_s,
     if inside is not None and number is not None:
         # THE GROUP THE SEQUENCE WAS SENT WITH, by its members: groups are
         # matched by who they are, never by their number (`job-system.md`,
-        # *The task*), so a description renumbered since the job went is
-        # refused here, not launched as another group (R-L46).
+        # *The task*), so a group prepared again otherwise since the job
+        # went is refused here, not launched as another group (R-L46) --
+        # the jobs prep formed, never the job request.
         from .group import same_members
         sent = next((g["stages"] for g in inside.record.groups
                      if int(g["number"]) == int(number)), None)
-        now = calc.request.members(number)
+        now = calc.jobset.members(number)
         if sent is None or not same_members(sent, now):
             raise SubmitError(
-                f"group {number} of the job request is "
+                f"group {number} is prepared as "
                 f"{', '.join(now) or 'none'}, "
                 f"and the sequence {inside.name} was sent with "
-                f"{', '.join(sent) if sent else 'no such group'} -- the "
-                f"job request changed since the job went, so this group is "
+                f"{', '.join(sent) if sent else 'no such group'} -- it was "
+                f"prepared again since the job went, so this group is "
                 f"not launched in it.")
     if number is not None:
         # A GROUP A SEQUENCE STILL GOING HOLDS is that job's to launch
         # (`job-system.md` § 6.0, R-L45) -- but by its own walk.
         from .ready import held_by_sequence, held_why
-        held = held_by_sequence(calc, number)
+        held = held_by_sequence(calc, number,
+                                members=calc.jobset.members(number))
         if held is not None and (inside is None or inside.job != held[0].id):
             raise SubmitError(held_why(number, held, launching=True))
     if members is not None and len(members) == 1:
@@ -1537,81 +1542,98 @@ def _planned(calc, jobset: JobSet, *, machine, mode, only, side, time_s,
         # inside a sequence's job, that job and its sequence.
         from .commands import launch_save_note
         from .group import named
-        plan.save_before = launch_save_note(named(calc.request, number),
+        plan.save_before = launch_save_note(named(calc.jobset, number),
                                             inside)
     return plan
 
 
 def _the_group(calc, *, group, only,
                one: bool) -> Tuple[Optional[List[str]], Optional[int]]:
-    """``(members, number)`` of what a task's launch sends, by the
-    job request's groups (`execution/job-request.md` § 3.3) -- ``members`` the
-    group's stages in ladder order, as their jobs name them, when ``group``
-    names one, else ``None``; ``number`` the group launched, or the group
-    ``only`` is in.  A name in any case is one name.  Refused: a group the
-    job request does not hold, or not prepared; a launched group whose
-    members the job request changed -- they are fixed; a group whose
-    prepared jobs hold other members than it does now -- its prep forms it
-    again (R-L8); ``one`` (``--from`` / ``--cold`` / ``--gather``) for a
-    group of several (R-L9); a member's first launch alone while its group
-    holds others -- a group goes whole the first time (R-L6)."""
+    """``(members, number)`` of what a task's launch sends, by THE GROUPS
+    PREP FORMED (`model.JobSet.groups`; `job-system.md` § 3) -- never the
+    job request's again: ``members`` the job's stages in ladder order, as
+    the plan names them, when ``group`` names one, else ``None``;
+    ``number`` the group launched, or the group ``only`` was prepared in.
+    A name in any case is one name.  Refused: a group no prep formed --
+    said with the job request's group of that number where it holds one,
+    and its prep; ``one`` (``--from`` / ``--cold`` / ``--gather``) for a
+    group of several (R-L9); a member's first launch alone while its job
+    holds others -- a group goes whole the first time (R-L6); a job holding
+    a stage the description no longer holds, launched whole
+    (`ready.left_the_description`, R-L7); a job a member of which is not
+    prepared -- described again after a prep dropped its row -- with the
+    prep that forms it again (R-L5).  What the job request says now is a
+    note beside the launch (`ready.regrouped`), never a refusal."""
     from ..identity import stage_key
-    from .commands import launch_lines, prep_group_lines
-    from .ready import regrouped
-    jobset, base, request = calc.jobset, Path(calc.base), calc.request
+    from .commands import launch_lines, prep_of
+    from .group import members_of
+    jobset, base = calc.jobset, Path(calc.base)
+
+    def not_prepared(stages) -> str:
+        # A GROUP NOT PREPARED, its stages named, and the prep of their
+        # groups now (R-L5, R-L10).
+        return (f"group {group} ({', '.join(f'`{m}`' for m in stages)}) is "
+                f"not prepared -- prepare the group first:\n"
+                + block(prep_of(stages, calc=calc)))
     if group is None:
         if only is None:
             return None, None
-        number = request.group_of(only)
-        described = request.members(number)
         # ``only`` is a job of the plan: resolved against it (`_planned`).
-        if ever_launched(calc, jobset.job(only)):
-            return None, number
-        if len(described) > 1:
+        job = jobset.job(only)
+        if ever_launched(calc, job):
+            return None, job.group
+        held = members_of(job)
+        if len(held) > 1:
             raise SubmitError(
-                f"`{only}` was never launched, and its group {number} holds "
-                f"{', '.join(f'`{n}`' for n in described if stage_key(n) != stage_key(only))}"
+                f"`{only}` was never launched, and its group {job.group} "
+                f"holds "
+                f"{', '.join(f'`{n}`' for n in held if stage_key(n) != stage_key(only))}"
                 f" too -- a group goes whole the first time; a member is "
                 f"launched alone only again:\n"
-                + block(launch_lines("task", base=base, groups=[number])))
-        why = regrouped(calc, only)
-        if why:
-            raise SubmitError(why)
-        return None, number
-    members = request.members(group)
+                + block(launch_lines("task", base=base, groups=[job.group])))
+        return None, job.group
+    members = jobset.members(group)
     if not members:
+        # NO PREP FORMED IT: the job request's group of that number, where
+        # it holds one -- its stages prepared in the jobs prep formed, which
+        # launch sends, or its prep -- else the groups prepared.
+        request = calc.request
+        described = request.members(group) if request is not None else []
+        named = ', '.join(f'`{m}`' for m in described)
+        sent = sorted({jobset.group_of(m) for m in described} - {None})
+        formed = [n for n, _m in jobset.groups()]
+        if described and all(jobset.group_of(m) is not None
+                             for m in described):
+            raise SubmitError(
+                f"group {group} of the job request ({named}) is no job prep "
+                f"formed: {named} {'was' if len(described) == 1 else 'were'} "
+                f"prepared as group {', '.join(map(str, sent))}, which "
+                f"launch sends --\n"
+                + block(launch_lines("task", base=base, groups=sent))
+                + f"\nor prepare group {group} as the job request groups it "
+                f"now --\n" + block(prep_of(described, calc=calc)))
         raise SubmitError(
-            f"group {group}: the job request holds groups "
-            f"{', '.join(map(str, request.numbers))}"
-            f".")
-    # A LAUNCHED GROUP'S MEMBERS ARE FIXED (`job-system.md`, *The task*),
-    # asked of the one rule and said in its words; a record that does not
-    # read is :func:`plan_launch`'s one catch's (R-L21).
-    from .ready import joined_launched, launched_without
-    hit = launched_without(calc, group)
-    if hit:
-        raise SubmitError(joined_launched(calc, group, *hit))
-    ran = any(j is not None and ever_launched(calc, j)
-              for j in map(jobset.job, members))
-    missing = [m for m in members if jobset.job(m) is None]
-    if missing:
-        raise SubmitError(
-            f"group {group}: {', '.join(f'`{m}`' for m in missing)} "
-            f"{'is' if len(missing) == 1 else 'are'} not prepared -- "
-            f"prepare the group first:\n"
-            + block(prep_group_lines([group], base=base)))
+            not_prepared(described) if described else
+            (f"group {group}: no prep formed it -- the groups prepared are "
+             f"{', '.join(map(str, formed)) or 'none'}."))
+    # A STAGE THE DESCRIPTION NO LONGER HOLDS is launched by nothing (R-L7).
+    from .ready import left_the_description
+    gone = left_the_description(calc, group, members)
+    if gone:
+        raise SubmitError(gone)
+    # A MEMBER NOT PREPARED -- a stage removed, its row dropped by a later
+    # prep, then described again (*The states*: removed -> described): the
+    # job prep formed goes once the prep of its members' groups forms it
+    # again (R-L5).
+    if any(calc.job(m) is None for m in members):
+        raise SubmitError(not_prepared(members))
     if one and len(members) > 1:
         raise SubmitError(
             f"--from / --cold / --gather speak for one stage, and group "
             f"{group} holds {', '.join(f'`{m}`' for m in members)} -- its "
             f"members each take their default; a member launched again "
             f"alone takes them with --stage.")
-    if not ran:
-        why = next((w for w in (regrouped(calc, m) for m in members)
-                    if w), None)
-        if why:
-            raise SubmitError(why)
-    return [jobset.job(m).name for m in members], group
+    return list(members), group
 
 
 def _a_sweep(calc, stage: str) -> bool:
@@ -2701,7 +2723,6 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     from ..runrecord import launch_record
     from .continuation import point_done
     from .materialize import bring_files, open_run
-    from .naming import stage_home
     from .points import points_of, record_of
     base, task = Path(calc.base), calc.task
     job, names, stage = m.job, m.names, m.job.name
@@ -2734,7 +2755,7 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     if cont is not None:
         from .continuation import carried_points
         src_run = base / cont.source
-        src_names = stage_home(base, task, cont.stage).names
+        src_names = calc.home(cont.stage).names
         carried_in = {pt.rel: pdir
                       for pdir, pt in carried_points(calc, stage, cont)}
         try:
@@ -2777,11 +2798,10 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     if not walked and across is not None:
         # BOTH WAYS ON, each its line (`job-system.md` R-L18): its group
         # prepared again, which copies the stage in, or a cold launch.
-        from .commands import prep_group_lines
+        from .commands import prep_of
         raise SubmitError(
             f"{stage}: {across.refusal()}:\n"
-            + block(prep_group_lines([calc.request.group_of(stage)],
-                                     base=base))
+            + block(prep_of([stage], calc=calc))
             + "or, to run them all here instead, launch it cold:\n"
             + block(launch_lines("task", stage, base=base,
                                   typed=(("--cold", True),))))
@@ -2836,7 +2856,7 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         if pt.rel not in is_planned:
             continue
         open_run(base, pdir, plan.writes)
-        bring_files(calc, job, copies[pt.prepared], pdir, names, plan.writes)
+        bring_files(calc, job, copies[pt.prepared], pdir, plan.writes)
         for f in inputs.get(entry_of(prev_index, pt.rel)["planned_by"], ()):
             if (last.point(pt.rel) / f).is_file():
                 plan.writes.copy(last.point(pt.rel) / f, pdir / f)
@@ -3280,10 +3300,11 @@ def _plan_group(calc, names: List[str], *, machine, mode: str, told,
     members' shared request (`group.envelope`, refused at prep, R-P13),
     sent as prep wrote it (`job-system.md` § 6.0); the walker is written at
     the send."""
-    from .group import names_for
-    jobset, base, task = calc.jobset, Path(calc.base), calc.task
+    from .group import names_in_plan
+    jobset, base = calc.jobset, Path(calc.base)
     jobs = [jobset.job(n) for n in names]
-    gn = names_for(base, task, names)
+    # THE HEADER PREP WROTE, named by the rows it formed the job of.
+    gn = names_in_plan(jobset, names)
     plan = LaunchPlan(base, mode, [])
     members: List[_Member] = []
     steps: list = []
@@ -3394,10 +3415,10 @@ def _plan_sequence(calc, jobset: JobSet, numbers: Sequence[int], *,
     them."""
     import shlex
     from .commands import block, prep_sequence_lines
-    from .group import sequence_names
+    from .group import sequence_in_plan
     from .ready import held_by_sequence, held_why
     from .sequence import Record, record_path, write_record
-    base, task = Path(calc.base), calc.task
+    base = Path(calc.base)
     if jobset.kind != KIND_LADDER:
         raise SubmitError("several groups go as one job in a task, and this "
                           "is a benchmark.")
@@ -3408,15 +3429,16 @@ def _plan_sequence(calc, jobset: JobSet, numbers: Sequence[int], *,
             f"groups {', '.join(map(str, numbers))} go as one job of "
             "several groups -- launch that stage alone.")
     for n in numbers:
-        # EACH GROUP AS ITS OWN LAUNCH ASKS IT: described, prepared, its
-        # members not changed since -- and held by no sequence still going.
+        # EACH GROUP AS ITS OWN LAUNCH ASKS IT: a job prep formed -- and
+        # held by no sequence still going.
         _the_group(calc, group=n, only=None, one=False)
-        held = held_by_sequence(calc, n)
+        held = held_by_sequence(calc, n, members=jobset.members(n))
         if held is not None:
             raise SubmitError(held_why(n, held, launching=True))
-    groups = [{"number": n, "stages": list(calc.request.members(n))}
+    # THE GROUPS AND THE HEADER PREP WROTE, by the plan's rows.
+    groups = [{"number": n, "stages": list(jobset.members(n))}
               for n in numbers]
-    names = sequence_names(base, task, calc.request, numbers)
+    names = sequence_in_plan(jobset, numbers)
     words = ", ".join(map(str, numbers))
     # THE FIRST GROUP'S PLAN, made as its own launch makes it now, run here
     # inside the job -- its refusal is this launch's; nothing of it is

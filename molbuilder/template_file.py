@@ -39,25 +39,33 @@ class TemplateFile(NamedTuple):
     path: "_Path"
     text: str
 
+    def read(self):
+        """This template through its reader (`template.read_template`) --
+        or the reader's refusal, THE FILE NAMED (`job-contracts.md` § 6.1):
+        one of another major, written before molbuilder 2.101.0 among them
+        (`engines/template.md` § 3), or one that does not read."""
+        from .template import read_template
+        try:
+            return read_template(self.text)
+        except ValueError as exc:
+            raise type(exc)(f"{self.path.name}: {exc}") from None
 
-def of(base, label: str, *, raw: bool = False) -> Optional[TemplateFile]:
+
+def of(base, label: str) -> Optional[TemplateFile]:
     """THE TEMPLATE'S DOOR (`execution/architecture.md` § 3.2, A16): this
     calculation's template in *base*, read -- the folder's one template,
     named for the calculation's *label* -- or ``None`` when there is none.
 
     **A folder is one calculation** (`project-layout.md` § 1.4), and its
     template is ``<label>.template.toml`` -- the name :func:`template_path`
-    forms for the writers (`molbuilder describe`, the hand-over, the Transport tab,
-    `jobset migrate`).  So two templates, or one under another name, is a
+    forms for the writers (`molbuilder describe`, the hand-over, the
+    Transport tab).  So two templates, or one under another name, is a
     folder molbuilder did not leave, and it is refused by name rather than
     read (W38 M1).  *Nothing here* is ``None``, an answer.
 
     **A template holds no run setting, valueless or not**
     (`engines/template.md` § 2; `execution/job-request.md` § 2): it is the
-    job request's, so a template holding one -- written before 2.28.0, or by
-    hand -- is refused, naming `jobset migrate`, which takes it out, a value
-    it holds onto the calculation's run card.  ``raw`` reads the file as it
-    lies, for that migration alone (`architecture.md` A16).
+    job request's, so a template holding one is refused by name.
     """
     # `.template.toml` IS a role `runfiles.WRITTEN` declares -- the answers
     # file, written once at the bundle root -- so the search is the
@@ -78,17 +86,13 @@ def of(base, label: str, *, raw: bool = False) -> Optional[TemplateFile]:
             f"labelled {label!r} keeps its parameters in "
             f"{template_filename(label)}, the name it was described with.")
     text = found[0].read_text(encoding="utf-8")
-    if not raw:
-        _refuse_run_settings(found[0], text, base)
+    _refuse_run_settings(found[0], text)
     return TemplateFile(found[0], text)
 
 
-def _refuse_run_settings(path, text: str, base) -> None:
-    """A run setting in the template, refused by name, naming the command
-    that takes it out (`engines/template.md` § 2; `execution/job-request.md`
-    § 2, § 8)."""
-    from .calcdirs import described
-    from .identity import migrate_as_typed
+def _refuse_run_settings(path, text: str) -> None:
+    """A run setting in the template, refused by name, and where it belongs
+    (`engines/template.md` § 2; `execution/job-request.md` § 2)."""
     from .template import read_template, run_settings
     try:
         parsed = read_template(text)
@@ -97,22 +101,16 @@ def _refuse_run_settings(path, text: str, base) -> None:
         # words, where each reads it -- prep's resolve; status, in its table
         # (`job-system.md` § 5.3).  This door asks what one that reads holds.
         return
-    # A RUN SETTING BY THE CATALOGUE'S WORD NOW, the rule migrate takes
-    # them out by (`template.run_settings`).
+    # A RUN SETTING BY THE CATALOGUE'S WORD (`template.run_settings`).
     ours = {n for e in parsed.engines for n in run_settings(e)}
     held = [it.name for it in parsed.items if it.name in ours]
     if not held:
         return
-    # THE WAY ON: a calculation's migrate; a hand-over never saved has no
-    # description to migrate -- it is sent again.
-    way = (f"`{migrate_as_typed(base)}` takes them out, a value onto the "
-           f"calculation's run card in {JOB_REQUEST_FILE}, the old file kept "
-           f"beside the new." if described(base) else
-           "It is a hand-over written before 2.28.0, never saved: send the "
-           "hand-over again from its tab.")
     raise ValueError(
         f"{path.name} holds {', '.join(held)}: a run setting is the job "
-        f"request's, never the template's.  {way}")
+        f"request's, never the template's -- take "
+        f"{'it' if len(held) == 1 else 'them'} out of {path.name}, a value "
+        f"onto a run card in {JOB_REQUEST_FILE}.")
 
 
 __all__ = ["TemplateFile", "of", "template_filename", "template_path"]

@@ -1,9 +1,10 @@
 """``describe`` — write the portable description and its job request.
 
-**Module:** L2. Imports ``task``, ``template``, ``identity`` and
-``validation.task``; imported by ``jobset/_cli``, the hand-over
-(``web/blueprints/build``)
-and a kind's own describe (``transport/describe``, ``transport/reuse``).
+**Module:** floor 3 (`execution/architecture.md` § 3). Imports ``task``,
+``template``, ``job_request``, ``validation.task`` and ``projects``, and on
+its own floor ``jobset.group`` and ``jobset.ladder``; imported by
+``jobset/_cli``, the hand-over (``web/blueprints/build``) and a kind's own
+describe (``transport/describe``, ``transport/reuse``).
 It is **pure up to one transaction**: everything is built and checked in
 memory, and :func:`publish` -- which :func:`write_description` and the
 hand-over write through -- is the only part that touches a disk.
@@ -56,7 +57,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .job_request import JobRequest
 from .task import FILENAME as TASK_FILENAME
-from .task import Stage, StructureRef, Task, derive_run, varies_for
+from .task import Stage, StructureRef, Task, derive_run
 from .template_file import template_path
 from .template import template_with_values
 from .workingcopy_structure import StructureCodec
@@ -162,6 +163,7 @@ def build_description(
             "Stage carrying no overrides for a calculation that is just the "
             "template.")
     stage_names = tuple(s.name for s in ladder)
+    from .jobset.ladder import fresh_varies
 
     task = Task(
         engine=engine,
@@ -171,9 +173,11 @@ def build_description(
                                formula=struct.formula,
                                atoms=struct.n_atoms),
         # § 6.5: a job always has at least one stage, so these travel
-        # together and both are always present.  ``varies`` may be empty --
-        # several stages differing in nothing but their name is a real state.
-        varies=varies_for(s.overrides for s in ladder),
+        # together and both are always present.  ``varies`` is the one
+        # rule's (`jobset.ladder.fresh_varies`, `stages.md` § 1.3): the stages'
+        # overrides and the keys of the calculation's tiers -- empty where
+        # it has none and its stages override nothing.
+        varies=fresh_varies(ladder, calculation, engine),
         stages=ladder,
         calculation=calculation,
     )

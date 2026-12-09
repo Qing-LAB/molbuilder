@@ -217,7 +217,8 @@ shared code asks it and nothing else.
 
 | part | answers | transport | SIESTA vibration |
 |---|---|---|---|
-| `rung_points(calc, stage, read=None)` | the prepared points, in the listing order — `()` for a rung that runs once | a frame of the cited set × a voltage, where either varies (`transport.stages.rung_points`) | `relax` and `fc`, as the stage's job lists its phases (`Job.phases`) |
+| `rung_points(calc, stage, read=None)` | the prepared points, in the listing order — `()` for a rung that runs once | a frame of the cited set × a voltage, where either varies: a prepared rung's as its job lists them (`Job.point_folders`), one not prepared the description's (`transport.stages.rung_points`) | `relax` and `fc`, as the stage's job lists its phases (`Job.phases`) |
+| `described(calc, stage, read=None)` | the points the description gives the rung now, where they can differ from the prepared ones — what *Changed since prepared* compares (`prepared_with.values_of`); `None`: the prepared ones | the description's frames and voltages (`transport.stages.rung_points`) | `None` — its calls come from its job's phases |
 | `runs_points(calc, stage)` | whether the stage runs as a run of points, asked before any prep as after: the run card's words about its wall are read while the wall is typed (§ 1.2); `None`, for a kind whose rungs' points say so, asks `rung_points` | not stated: the points it has | yes, every stage |
 | `points_in(calc, stage, run)` — the opened calculation whole, as `rung_points` takes it | the points a run holds, each with its folder | the prepared points whose folders the run holds | the index's points; before the launch wrote one, the prepared points of the plan the calculation holds |
 | `entry(calc, stage, point, deck)` | the kind's part of the point's index entry: its words, phase, round and facts — `deck` the path of the deck prep wrote for it | its words, the rung, its voltage, `{frame, frame_words, volts, bias_v, window}` | its words, its phase twice, `{name, mode, side, frequency_cm1, dq_amu12_ang}` |
@@ -234,7 +235,7 @@ shared code asks it and nothing else.
 | `carried(point)` | whether a stage that **continues from** another (below) takes `point` over from that stage's run rather than computing it | no point | the `relax` call (`PhaseRule.carried`) — a displacement sweep's later stage ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) |
 
 The stage a stage **continues from** is the one its pair's rule names, the kind table's `continues`
-(`ladder.stage_before`; [`job-system.md`](?doc=execution/job-system.md) § 5.4). A point is the kind's own type — `transport.stages.Point`, `siesta.vibration_phases.Call` — and every one answers
+(`ladder.stage_before`, resolved at prep and recorded on its job, `Job.continues_from`, which every reader asks through `continuation.source_stage`; [`job-system.md`](?doc=execution/job-system.md) § 5.4). A point is the kind's own type — `transport.stages.Point`, `siesta.vibration_phases.Call` — and every one answers
 `rel` (its folder below the run), `prepared` (its prepared folder below the stage), `words()` and `to_wire()`.
 
 ### 2.3 The run's index — what the job sees
@@ -347,7 +348,7 @@ CO2/                                  the calculation (task.json)
 
 | level | what it is | its name — and who names it | its record (`calcdir.json` role) | what it holds | composed by |
 |---|---|---|---|---|---|
-| **stage folder** | one stage of the calculation | `<NN>_<stage>` — `naming.stage_home(base, task, stage).dir` | container | its prepared folders, its runs, `launch/` | prep |
+| **stage folder** | one stage of the calculation | `<NN>_<stage>` — `Calculation.home(stage).dir`: a prepared stage's as its plan names it, else `naming.stage_home` | container | its prepared folders, its runs, `launch/` | prep |
 | **prepared folder** | where prep writes a point's deck and run script — what every run copies | the point's `prepared`: a transport point's own folder (`f001/v0.2`), a vibration call's phase (`fc`, `optical`) | container | the deck, the run script, the files beside them (`runfiles.beside_the_deck`) | `RunPlace.prepared(rel)`; at prep, `calcdirs.prepared_folder` |
 | **launch folder** | the job that walks the run | `launch` — `runfiles.LAUNCH_DIR`; its files `<stem>-sweep.*`, the same module's `GroupNames.of_points` | container | the walk script, its header, its log | launch |
 | **run** | one launch of the stage: the run of points | `run-<n>` — `paths.attempt_name(n)`, `paths.attempt_dir` | container | its launch record, its notification record, its index, its monitor log, its gathered inputs, the kind's result — each named by the catalogue (`runfiles`) | the opener (`materialize.open_sweep_run`), at prep for `run-0`, at a launch after |

@@ -127,7 +127,7 @@ def _checked_frequency(raw: Any, what: str):
 
 def zero_point_amplitude_amu12_ang(frequency_cm1: float,
                                    has_imag: bool = False) -> Optional[float]:
-    """``Q_zp = sqrt(hbar / 2 omega) = sqrt(C / nu)`` in amu^1/2.A, ``C``
+    """``Q_zp = sqrt(hbar / 2 omega) = sqrt(C / nu)`` in amu½·Å, ``C``
     the constants' ``ZERO_POINT_Q2_AMU_ANG2_CM1`` (§ 2b.1) -- from any
     frequency; ``None`` for a frequency flagged imaginary (``has_imag``) or
     not above 0, which has no harmonic width.  A frequency that is no
@@ -178,7 +178,7 @@ def thermal_spread_amu12_ang(zero_point_amplitude: float,
                              temperature_k: float) -> float:
     """The spread of a harmonic mode's coordinate at ``temperature_k``,
     ``sigma = Q_zp sqrt(2 n(T) + 1) = Q_zp sqrt(coth(hbar omega / 2 k_B T))``
-    in amu^1/2.A -- exactly the Gaussian's width at every temperature,
+    in amu½·Å -- exactly the Gaussian's width at every temperature,
     ``Q_zp`` at 0 K (§ 2): the spread a mean number of quanta gives
     (:func:`spread_of_quanta`), at the temperature's (:func:`bose_einstein_mean_quanta`)."""
     return spread_of_quanta(zero_point_amplitude,
@@ -520,7 +520,7 @@ class Oscillator:
 
     @property
     def zero_point_amplitude_amu12_ang(self) -> float:
-        """The zero-point amplitude ``Q_zp`` in amu^1/2.Å (science § 2b.1)."""
+        """The zero-point amplitude ``Q_zp`` in amu½·Å (science § 2b.1)."""
         return zero_point_amplitude_amu12_ang(self.frequency_cm1)
 
     @property

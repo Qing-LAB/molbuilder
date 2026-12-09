@@ -5,7 +5,8 @@ prep wrote, each stage its own; `-J <calculation>/<job>`);
 ``docs/execution/architecture.md`` § 5.2 (every launch value is stated, at
 prep); ``docs/execution/submission.md`` S4 (nothing is submitted unseen --
 every door); ``docs/execution/job-system.md``, *Every refusal, and its way
-on*, R-L4 (a flag the launch would not read is refused).
+on*, R-L4 (a flag the launch would not read is refused) and R-L37 (what
+`--from` cannot take: a run of a stage the description no longer holds).
 
 PREVENTS: the queue one stage's prep baked routing every stage of the
 ladder; a direct run without the ranks and threads its prep stated; a send
@@ -291,3 +292,45 @@ def test_a_calculation_whose_machine_record_names_no_machine_is_refused(
     assert r.exit_code != 0, r.output
     assert "names no machine" in r.output, r.output
     assert calls_made(calls) == [], calls_made(calls)
+
+
+def test_from_naming_a_run_of_a_stage_taken_out_is_refused_saying_so(
+        tmp_path, monkeypatch):
+    """`job-system.md` R-L37 and `project-layout.md` § 4.2: a stage that
+    has run, taken out of the description, keeps its folder and runs, and
+    nothing continues from it -- `--from` naming one of its runs is refused
+    before anything is sent, saying the description no longer holds that
+    stage, and the ways on.  `coarse` is launched on the road and left
+    going (no engine runs), then taken out of the description and the job
+    request by hand -- the description is the person's to write, on Task
+    setup or by hand (*Changed after it ran*) -- and `medium` prepared.
+    THE SILENT FAILURE: the refusal saying the run is in no stage folder of
+    the calculation, which sends the person looking for a folder that is
+    there."""
+    from support.road import (left_in_the_background, prepared_here,
+                              write_request)
+    calc, _run, _names = prepared_here(tmp_path, monkeypatch, "sleep 60;")
+    with left_in_the_background("task", "--stage", "coarse", "--bundle",
+                                calc):
+        pass
+    task = json.loads((calc / "task.json").read_text())
+    request = read_request(calc)
+    task["stages"] = [st for st in task["stages"] if st["name"] != "coarse"]
+    request["stages"] = {k: {**v, "group": v["group"] - 1}
+                         for k, v in request["stages"].items()
+                         if k != "coarse"}
+    (calc / "task.json").write_text(json.dumps(task, indent=2))
+    write_request(calc, request)
+    first = task["stages"][0]["name"]
+    r = jobset("prep", "task", *group_words(calc, first), "--bundle", calc,
+               "--target", "this")
+    assert r.exit_code == 0, r.output
+    r = jobset("launch", "task", "--stage", first, "--from",
+               "01_coarse/run-0", "--bundle", calc, "--mode", "direct",
+               "--dry-run", "--yes")
+    words = " ".join(r.output.split())
+    assert r.exit_code != 0, r.output
+    assert ("--from '01_coarse/run-0': a run of 'coarse', which the "
+            "description no longer holds -- nothing continues from a stage "
+            "removed; describe it again, or name a run of a stage it "
+            "holds.") in words, words

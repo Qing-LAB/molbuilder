@@ -379,9 +379,11 @@ def _describe_reused(folder: str, root) -> Any:
     """The describe door's answer for a transport calculation's folder,
     picked to reuse it (`engines/transport.md` § 2a.16, *On the page*): its
     meta line -- what it computed: its junction's citation, its treatment,
-    its voltages, its window, where each group stands -- the junction its
-    record holds, for the viewer, in the user order; the citation the cards are
-    drawn for; ``reuses``, the folder; and its bias list and treatment.  A
+    its voltages and its window as its runs computed them, where each group
+    stands -- the junction its record holds, for the viewer, in the user
+    order; the citation the cards are drawn for; ``reuses``, the folder; and
+    the bias list and treatment its description holds, an extension's
+    start (§ 2a.16, *Describing it*).  A
     folder that is not a transport calculation's answers ``citation: null``
     with the refusal as its summary, as any path that is not citable."""
     from molbuilder.frame_average import answer
@@ -390,7 +392,8 @@ def _describe_reused(folder: str, root) -> Any:
     from molbuilder.transport.compose import read_provenance
     from molbuilder.jobset.runstatus import jobset_status
     from molbuilder.transport.compose import recorded_junction
-    from molbuilder.transport.reuse import Extension, ReuseError, reused
+    from molbuilder.transport.reuse import (Extension, ReuseError,
+                                            finished_window, reused)
     from molbuilder.transport.rung import compose_refusals
     from molbuilder.units import volts_words
     try:
@@ -411,11 +414,20 @@ def _describe_reused(folder: str, root) -> Any:
     # (`model/overview.md` § 2.2a).
     junction = (recorded.structure.restored() if recorded is not None
                 else None)
-    # THE WINDOW ITS TRANSMISSION COMPUTED: the template's, or the rung's
-    # own values over it (`ladder.stage_config`).
-    cfg = stage_config(task, window_rung(), calc.template_text)
-    window = (f"{cfg.transmission_emin_ev:g}…{cfg.transmission_emax_ev:g} "
-              f"eV at {cfg.transmission_n_points} points")
+    # WHAT ITS RUNS COMPUTED (`job-system.md`, *Changed after it ran*): the
+    # treatment and the voltages its record names (`Extension.computed`),
+    # and the window its newest transmission run computed, as its deck
+    # states it (`reuse.finished_window`) -- one none of whose points is
+    # done yet, the window it is described with (`ladder.stage_config`).
+    extension = Extension.at(calc, rel)
+    treatment, computed = extension.computed
+    try:
+        lo, hi, n = finished_window(calc)
+    except ValueError:
+        cfg = stage_config(task, window_rung(), calc.template_text)
+        lo, hi, n = (cfg.transmission_emin_ev, cfg.transmission_emax_ev,
+                     cfg.transmission_n_points)
+    window = f"{lo:g}…{hi:g} eV at {n} points"
     # WHERE IT STANDS, the status door's line (`JobSetStatus.stands`) --
     # or, a record it is read from not reading (the calculation's copy of
     # its machine's record among them), that record's words in its place:
@@ -425,10 +437,10 @@ def _describe_reused(folder: str, root) -> Any:
     except FileRefused as exc:
         stands = str(exc)
     summary = " · ".join([
-        "a transport calculation", Extension(rel, task).name,
+        "a transport calculation", extension.name,
         f"its junction, cited from {citation_of(task)}",
-        str(task.treatment),
-        ", ".join(volts_words(v) for v in task.bias), window,
+        str(treatment),
+        ", ".join(volts_words(v) for v in computed), window,
         stands] + ([f"its junction's record does not read: {unread}"]
                    if unread else []))
     # ITS FRAMES, as any citation's are shown (§ 3.8.1, § 2a.9): the
@@ -455,7 +467,7 @@ def _describe_reused(folder: str, root) -> Any:
         # (`engines/transport.md` § 2a.16, *Extending it*): the rungs it
         # keeps, what each control says and the rung whose window a fit is
         # written into -- drawn as they are.
-        "extend": Extension(rel, task).to_wire(),
+        "extend": extension.to_wire(),
     })
 
 
@@ -897,7 +909,7 @@ def api_transport_schema() -> Any:
         except (ReuseError, ValueError) as exc:
             return err(str(exc), 400)
         from molbuilder.transport.reuse import Extension
-        extension = Extension(rel, finished.task)
+        extension = Extension.at(finished, rel)
         source = {"kind": "reuses", "name": extension.name}
         if rung is not None:
             held = extension.own(rung)

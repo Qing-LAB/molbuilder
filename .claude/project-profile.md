@@ -124,6 +124,13 @@ tool itself).
   independent reviewers each reading every touched module and chapter section
   whole; every round reads the involved files whole, including the round after
   the last fixes. A discipline reader at every release with code.
+- **The layer a person imports to read results** — `molbuilder.postprocess`
+  (`docs/model/parse.md` § 3, *One layer a notebook imports*) — is read at
+  every review whose change touches a result file, its writer or its reader
+  *(the user, 2026-12-08)*: each result file the change touches is read
+  correctly through that layer — parsed, organized and reached through it, as
+  a person's script or Jupyter notebook uses it — on the files the project's
+  runs write.
 - The triage question for every finding: does it break molbuilder's own
   workflow? If not, it is dropped.
 - Findings grouped by owning door; a design change goes to the person before it

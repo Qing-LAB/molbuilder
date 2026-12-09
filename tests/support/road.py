@@ -828,12 +828,11 @@ def calls_made(calls: Path):
 # stages then removed, or added (`{name, at}`, `at` the place, the end when
 # absent), through the same Save; `regrouped` -- each stage's group set
 # anew, one number a stage, through the same Save, and `regroup_refused` --
-# what Save's refusal of it says, the row ending there, `regroup_status` its
-# status (409 unless the row says: a job request its preflight refuses is
-# 400); `change_refused` --
-# what Save's refusal of the row's `changed` or `removed` says, nothing
-# saved or written, the row ending there (`_saved_or_refused`), its way back
-# restoring the state whose note ends with `restores_state`;
+# what Save's refusal of it says, a job request its preflight refuses, `400`,
+# the row ending there; `saved_says` -- what Save, taken, says the row's
+# `changed`, `removed` or `regrouped` means for what has run (its answer's
+# `ran`, `web/task-setup.md` § 8), the row ending there (`_saved`), its way
+# back restoring the state whose note ends with `restores_state`;
 # `source_edited` --
 # `{atom, line}`: the calculation's structure file edited by hand after it was
 # described, its `atom`-th atom line replaced by `line`, its sidecar
@@ -870,8 +869,8 @@ def calls_made(calls: Path):
 # whether each stage runs as a run of points before any prep, and the words the
 # run card says it in (`points_before_prep`: `{stage = words}`, `""` for a stage
 # that runs once -- :func:`points_before_prep`),
-# what a stage's points are compared by since its prep (`points_compared`, the
-# stage -- `_road_points_compared`),
+# that a stage just prepared compares clean, its points as its row holds them
+# (`points_compared`, the stage -- `_road_points_compared`),
 # what a person's script reads of each log's run, which has written no step
 # (`steps_read`: `{elements, listed_by}` -- `_road_steps_read`),
 # the files each stage's job declares it carries from a run it continues,
@@ -1017,7 +1016,8 @@ def ladder_edited(case, bundle) -> bool:
     ``{name, at, overrides}``, ``at`` the place, the end when absent;
     ``overrides`` what the stage sets of its own, which the description then
     varies, `engines/stages.md` § 6.2), written through Task setup's Save as
-    the page writes them -- taken, or refused (:func:`_saved_or_refused`)."""
+    the page writes them -- taken, what it means for what has run said
+    (:func:`_saved`)."""
     import json
     task = json.loads((bundle / "task.json").read_text())
     request = read_request(bundle)
@@ -1048,36 +1048,31 @@ def ladder_edited(case, bundle) -> bool:
                         if k != "group"},
                      "group": seen.index(groups[st["name"]]) + 1}
         for st in task["stages"]}
-    return _saved_or_refused(case, bundle, task, request)
+    return _saved(case, bundle, task, request)
 
 
-def _saved_or_refused(case, bundle, task, request) -> bool:
-    """Task setup's Save of ``task`` and ``request``: taken -- ``True`` --
-    or, the row's ``change_refused``, refused (`web/task-setup.md` § 8):
-    `409`, saying each of its words, the way back restoring the state the
-    row's ``restores_state`` names, and no state saved and no record
-    written -- ``False``, the row ending there."""
-    from molbuilder.checkpoint import Repo
-    records = ("task.json", "job-request.json")
-    was = {f: _as_written(bundle / f) for f in records}
-    # A folder saves its first state at its first prep: a Save before that
-    # has none to count.
-    repo = Repo(str(bundle))
-    states = len(repo.states()) if repo.initialized else 0
+def _saved(case, bundle, task, request) -> bool:
+    """Task setup's Save of ``task`` and ``request``, taken -- nothing that
+    has run refuses it (`web/task-setup.md` § 8) -- ``True``; or, the row's
+    ``saved_says``, what it means for what has run said (:func:`_save_says`),
+    ``False``, the row ending there."""
     r = save_both(bundle, task, request)
-    said = (r.get_json() or {}).get("error") or ""
-    if "change_refused" not in case:
-        assert r.status_code == 200, said
+    assert r.status_code == 200, (r.get_json() or {}).get("error")
+    return _save_says(case, bundle, r)
+
+
+def _save_says(case, bundle, r) -> bool:
+    """The row's ``saved_says``, each said by Save's answer ``r`` of what
+    the records it wrote mean for what has run (``ran``), and the way back
+    restoring the state the row's ``restores_state`` names -- ``False``,
+    the row ending there; ``True`` for a row that says none."""
+    if "saved_says" not in case:
         return True
-    assert r.status_code == 409, said
-    for words in case["change_refused"]:
+    said = "\n".join(r.get_json()["ran"])
+    for words in case["saved_says"]:
         assert words in said, said
     if "restores_state" in case:
         _restores_by_id(case, bundle, said)
-    assert {f: _as_written(bundle / f) for f in records} == was, \
-        "a refused Save wrote a record"
-    assert (len(repo.states()) if repo.initialized else 0) == states, \
-        "a refused Save saved a state"
     return False
 
 
@@ -1153,28 +1148,27 @@ def _road_held_edited(held, bundle) -> None:
         src)
 
 
-def _road_regrouped(groups, bundle, refused=None, status=409) -> bool:
-    """Each stage's group set anew -- ``groups``, one number a stage, in
-    order -- through Task setup's Save, as the page's Group column writes
-    them: taken, or refused saying each of ``refused`` (the row's
-    ``regroup_refused``) with ``status`` (its ``regroup_status``: 409 for
-    groups at odds with the folder's runs, `web/task-setup.md` § 8; 400 for
-    a job request its own preflight refuses, `execution/job-request.md`
-    § 3.3, the Save's answer to a record it refuses) -- ``False`` then, the
-    row ending there."""
+def _road_regrouped(case, bundle) -> bool:
+    """Each stage's group set anew -- the row's ``regrouped``, one number a
+    stage, in order -- through Task setup's Save, as the page's Group
+    column writes them: taken, what it means for what has run said
+    (:func:`_save_says`); or refused saying each of the row's
+    ``regroup_refused`` with its ``regroup_status`` -- a job request its
+    own preflight refuses, `400` (`execution/job-request.md` § 3.3) --
+    ``False`` then, the row ending there."""
     import json
     task = json.loads((bundle / "task.json").read_text())
     request = read_request(bundle)
-    for st, g in zip(task["stages"], groups):
+    for st, g in zip(task["stages"], case["regrouped"]):
         request["stages"][st["name"]]["group"] = g
     r = save_both(bundle, task, request)
-    if refused:
-        assert r.status_code == status, r.get_json()
-        for words in refused:
+    if "regroup_refused" in case:
+        assert r.status_code == case["regroup_status"], r.get_json()
+        for words in case["regroup_refused"]:
             assert words in r.get_json()["error"], r.get_json()["error"]
         return False
     assert r.status_code == 200, (r.get_json() or {}).get("error")
-    return True
+    return _save_says(case, bundle, r)
 
 
 def description_with_overrides(bundle, overrides) -> dict:
@@ -1196,7 +1190,7 @@ def _road_changed(case, bundle) -> bool:
     changes it (:func:`set_by_the_person`); then, through Task setup's Save,
     its blocks of how it runs into the job request, and its ``overrides``,
     ``{stage: {name: value}}``, into the description, each name joining
-    `varies` -- taken, or refused (:func:`_saved_or_refused`)."""
+    `varies` -- taken, what it means for what has run said (:func:`_saved`)."""
     if "changed" not in case:
         return True
     saved = {k: v for k, v in case["changed"].items() if k != "template"}
@@ -1213,7 +1207,7 @@ def _road_changed(case, bundle) -> bool:
     task = description_with_overrides(bundle, saved.pop("overrides", {}))
     request = read_request(bundle)
     request.update(saved)
-    return _saved_or_refused(case, bundle, task, request)
+    return _saved(case, bundle, task, request)
 
 
 def _road_both_doors(case, kind, named, target, twin, bundle, printed) -> None:
@@ -1416,17 +1410,15 @@ def points_before_prep(want, bundle) -> None:
 
 
 def _road_points_compared(stage, bundle) -> None:
-    """What the stage's prep recorded against the records as they read now
-    (`job-system.md`, *Changed since prepared*): a point worded otherwise is no
-    difference, as a release may reword one, and a point in another folder is."""
+    """What `status` compares the stage's prep against, just prepared
+    (`job-system.md`, *Changed since prepared*): compared, and nothing
+    differs -- its points as its row holds them (`prepared_with._points_moved`;
+    a kind whose description gives no other points than prepared has none
+    to compare).  A rung's points moved since are `test_transport_task.py`'s."""
     from molbuilder.calculation import open as open_calculation
     from molbuilder.jobset import prepared_with as pw
-    was = pw.read(bundle)[stage]
-    now = pw.values_of(open_calculation(bundle), stage)
-    assert was["point_folders"] and pw.differences(was, now) == []
-    assert pw.differences({**was, "points": ["said otherwise"]}, now) == []
-    moved = pw.differences({**was, "point_folders": ["elsewhere"]}, now)
-    assert [d.kind for d in moved] == [pw.POINTS], moved
+    got = pw.changes(open_calculation(bundle, as_prepared=True), stage)
+    assert got.uncompared is None and got.differences == [], got
 
 
 def _road_progress_log_targets(want, bundle) -> None:
@@ -1953,9 +1945,7 @@ def run_road_case(table, case, tmp_path, monkeypatch, *, ran=None) -> None:
     if "shipped_before" in case:
         _road_shipped_before(case["shipped_before"], bundle,
                              case.get("stage", "coarse"))
-    if "regrouped" in case and not _road_regrouped(
-            case["regrouped"], bundle, case.get("regroup_refused"),
-            case.get("regroup_status", 409)):
+    if "regrouped" in case and not _road_regrouped(case, bundle):
         return
     kind = "bench" if "bench" in case else "task"
     kept = {where: _as_written(bundle / where)

@@ -85,7 +85,7 @@ def why_not_on_card(given, *, engine: str, kind: str) -> Optional[str]:
     return why_not_items(
         given, [*(it.name for it in select(catalogue(), engine=engine)),
                 *LANE_ASKS],
-        among=card, is_set=True, list_known=True, at="card",
+        among=card, list_known=True, card=True,
         note=(".  It is not an execution setting: a run card says what the "
               "run uses -- ranks, threads, the device, the solver"))
 

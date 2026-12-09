@@ -232,6 +232,10 @@ def prep_jobset(jobset: JobSet, base_dir, *, calculation: str, plan,
                 # WHAT THE RENDERING SAYS (`gpu.md` G6), onto the answer.
                 notes=notes,
             )
+        # WHAT TRAVELS BESIDE THE DECK, as this prep lists it: its row
+        # records it, and every launch brings it (`Job.beside_deck`).
+        job.beside_deck = list(beside_the_deck(jobset.engine, calculation,
+                                               job.finish, _names))
         with user_error_as_prep():
             for _deck, _x in _decks:
                 _wrap(_deck, _x)
@@ -245,9 +249,7 @@ def prep_jobset(jobset: JobSet, base_dir, *, calculation: str, plan,
                 # (`job-system.md` § 5.0, checkpoint 6; `scheduler.md` § 5.1,
                 # *every header is prep's*).
                 from ..runwrap import BUNDLES
-                for _name in dict.fromkeys([
-                        *beside_the_deck(jobset.engine, calculation,
-                                         job.finish, _names), *BUNDLES]):
+                for _name in dict.fromkeys([*job.beside_deck, *BUNDLES]):
                     _left = _deck.parent / _name
                     if not plan.decides(_left) and _left.is_file():
                         plan.remove(_left)
@@ -379,6 +381,11 @@ class Resolved:
     #: nowhere (`scheduler.md` R6); ``""`` for a benchmark, whose shelves
     #: say theirs
     fit: str = ""
+    #: the stage a run's first launch continues from by default, resolved
+    #: here from the description once (`ladder.stage_before`) and recorded
+    #: on its job (`Job.continues_from`); ``None`` for a benchmark, whose
+    #: trials start cold (R-L29), and a stage that builds on no stage's run
+    continues_from: Optional[str] = None
 
     def record_dir(self, base) -> Path:
         """Where this prep's record lives -- its job-set, `STAGE-PLAN.md` and
@@ -443,11 +450,22 @@ def _resolve_stage(stage, *, described, allocation=None, chosen=None,
                        environment=environment)
     except ResolveError as exc:
         raise PrepError(str(exc)) from exc
+    # WHAT ITS FIRST LAUNCH CONTINUES FROM BY DEFAULT, resolved from the
+    # description as every stage's is, here alone: its job records it, and
+    # its launch reads that, never the template (`job-system.md` § 3).
+    continues_from = None
+    if sweep is None:
+        from .ladder import stage_before
+        try:
+            continues_from = stage_before(task, stage, template_text)
+        except (ValueError, ResolveError) as exc:
+            raise PrepError(f"what `{stage}` continues from cannot be "
+                            f"read: {exc}") from exc
     return Resolved(environment=environment,
                     allocation=allocation, pset=pset, token=home.token,
                     label=home.label, target=target, sweep=sweep,
                     provenance=described.provenance,
-                    sources=sources)
+                    sources=sources, continues_from=continues_from)
 
 
 class _OncePerLine(io.TextIOBase):
@@ -614,6 +632,13 @@ def _plan_calculation(calc, stage: Optional[str], resolved: "Resolved",
     # record_dir`): the sweep's record and its trials' container are one
     # place by construction (A-1/A-2).
     record_dir = resolved.record_dir(base)
+    # THE JOB THE STAGE IS PREPARED IN: its group's number and members as
+    # the job request has them now, written into its row with the rest of
+    # it (`job-system.md` § 3) -- so the row prep compares with the one on
+    # disk, when it asks whether a group has anything to write, is the row
+    # it writes (§ 5.0, checkpoint 2a).  A benchmark's trials are in no
+    # group.
+    group, members = _job_of(calc, stage if sweep is None else None)
 
     # ---- 1. the machine: its record, read and checked at the entry's ------ #
     # checkpoint 4 -- snapshotted here, the calculation's copy of the record
@@ -855,7 +880,14 @@ def _plan_calculation(calc, stage: Optional[str], resolved: "Resolved",
             # WHERE IT WAS PLACED (`job-system.md` § 6.0): a run's
             # queue, and a benchmark's one queue on each trial, recorded
             # on its job -- what launch sends to.
-            placement=resolved.placement)))
+            placement=resolved.placement,
+            # AND WHAT ITS FIRST LAUNCH CONTINUES FROM, as step 2 resolved
+            # it (`Resolved.continues_from`) -- a trial none.
+            continues_from=(None if element.is_trial
+                            else resolved.continues_from),
+            # AND THE JOB IT IS PREPARED IN, a trial none.
+            group=(None if element.is_trial else group),
+            members=(None if element.is_trial else members))))
 
     # ---- 4 + 5, and the record floor 3 leaves behind -------------------- #
     # ``kind`` is INTENT, not length (review 2026-08-12: a one-point grid is
@@ -984,18 +1016,8 @@ def _plan_calculation(calc, stage: Optional[str], resolved: "Resolved",
             added = [str(pt.rel) for d, pt in rung.points
                      if not Path(d).is_dir()]
             if gone or added:
-                from .commands import redo_launched
-                raise PrepError(
-                    f"stage {stage!r} was launched, and its points now are "
-                    f"not the ones its runs ran -- "
-                    + "; ".join(([f"added: {', '.join(added)}"] if added
-                                 else [])
-                                + ([f"taken away: {', '.join(gone)}"]
-                                   if gone else []))
-                    + ".  A launched stage is prepared again for its job "
-                      "request alone; to "
-                      "change what it computes, "
-                    + redo_launched(stage, calc=calc))
+                raise _launched_points_moved(calc, stage, added=added,
+                                             gone=gone)
         reports = _open_attempts(planned, stage, plan=plan, copied=copied,
                                  points=rung.points)
         if opened is not None:
@@ -1027,8 +1049,18 @@ def _plan_calculation(calc, stage: Optional[str], resolved: "Resolved",
             if _left.is_file():
                 plan.remove(_left)
     elif kind == KIND_LADDER and stage:
-        reports = _open_attempts(calc.with_plan(js), stage, plan=plan,
-                                 copied=copied)
+        from .materialize import ever_launched
+        planned = calc.with_plan(js)
+        was = calc.job(stage)
+        if (not copied and was is not None and was.point_folders
+                and ever_launched(planned, planned.job(stage))):
+            # A LAUNCHED RUNG OF POINTS NOW RUN ONCE (a sweep switched to
+            # the low-bias approximation): every point its runs ran taken
+            # away -- another calculation in its folder, never prepared.
+            raise _launched_points_moved(
+                calc, stage, added=[],
+                gone=[f"{rel}/" for rel in was.point_folders])
+        reports = _open_attempts(planned, stage, plan=plan, copied=copied)
         if opened is not None:
             opened.extend(reports)
     elif kind == KIND_SWEEP:
@@ -1126,7 +1158,8 @@ def prepared_differs(calc, plan, prepared, planned) -> List[str]:
                if taken(p)]
 
     def row(j):
-        # ITS JOB'S MEMBERS are the group's to check, by membership (R-L8).
+        # ITS JOB'S MEMBERS are its group's to say, by membership
+        # (`ready.regrouped`).
         return {k: v for k, v in j.to_dict().items() if k != "members"}
     if planned is None or row(planned) != row(prepared):
         differ.append(f"its row in {JOBSET_FILENAME}")
@@ -1155,7 +1188,7 @@ def _shipped_code_changed(base, plan, answer, calc) -> Optional[str]:
     from ..runwrap import BUNDLES
     from ..runpoints import taken_from
     from .materialize import newest_launched
-    home = stage_home(base, calc.task, answer.stage).dir
+    home = calc.home(answer.stage).dir
     last = newest_launched(home)
     if last is None:
         return None
@@ -1234,6 +1267,24 @@ def _computes_else(base, engine: str, plan, answer) -> Optional[str]:
     return " -- ".join(said) or None
 
 
+def _launched_points_moved(calc, stage: str, *, added: List[str],
+                           gone: List[str]) -> PrepError:
+    """WHY A LAUNCHED RUNG OF POINTS IS NOT PREPARED AGAIN with other points
+    -- a point added, a point taken away, or every point taken away (the
+    rung now run once): its runs are of one calculation (`job-system.md`,
+    *Changed after it ran*; R-P5), and the ways to compute it as described
+    now (`commands.ways_to_compute`)."""
+    from .commands import ways_to_compute
+    return PrepError(
+        f"stage {stage!r} was launched, and its points now are not the ones "
+        f"its runs ran -- "
+        + "; ".join(([f"added: {', '.join(added)}"] if added else [])
+                    + ([f"taken away: {', '.join(gone)}"] if gone else []))
+        + ".  A launched stage is prepared again for its job request alone: "
+          "its runs are of one calculation.  To compute it as described now, "
+        + ways_to_compute(stage, calc=calc, points=True))
+
+
 def _open_attempts(calc, stage: str, *, plan, copied: bool = False,
                    points=()) -> List:
     """Open this stage's first run -- **step 6** -- with its own files, and
@@ -1258,7 +1309,7 @@ def _open_attempts(calc, stage: str, *, plan, copied: bool = False,
     job = calc.job(stage)
     if copied or (job is not None and ever_launched(calc, job)):
         for folder in ([d for d, _pt in points]
-                       or [stage_home(calc.base, calc.task, stage).dir]):
+                       or [calc.home(stage).dir]):
             _drop_progress_channel(Path(folder), plan)
         return []
     if points:
@@ -1559,7 +1610,10 @@ def _job_for(element, script: str, task, stage_name: Optional[str],
              finish: Optional[str] = None,
              placement: Optional[dict] = None,
              program: Optional[str] = None,
-             scratch_dir: Optional[str] = None) -> Job:
+             scratch_dir: Optional[str] = None,
+             continues_from: Optional[str] = None,
+             group: Optional[int] = None,
+             members: Optional[List[str]] = None) -> Job:
     """One element of the parameter set as one :class:`Job`.
 
     ``resources`` is **copied from the element**, never re-derived: the element
@@ -1590,7 +1644,22 @@ def _job_for(element, script: str, task, stage_name: Optional[str],
     return Job(name=name, script=script, resources=element.resources,
                warm=warm, traits=traits, point=dict(element.point),
                finish=finish, resumes=resumes, placement=placement,
-               program=program, scratch_dir=scratch_dir)
+               program=program, scratch_dir=scratch_dir,
+               continues_from=continues_from, group=group, members=members)
+
+
+def _job_of(calc, stage: Optional[str]
+            ) -> Tuple[Optional[int], Optional[List[str]]]:
+    """The job ``stage`` is prepared in: its group's number in the job
+    request, and the group's members in order -- ``None`` for a group of
+    one (`model.Job.members`).  ``(None, None)`` for no stage, or one the
+    job request does not group."""
+    request = calc.request
+    number = request.group_of(stage) if stage and request is not None else None
+    if number is None:
+        return None, None
+    together = list(request.members(number))
+    return number, (together if len(together) > 1 else None)
 
 
 def _with_notify(flags, declared) -> "Resources":
@@ -2538,6 +2607,17 @@ def prep_bench(calc, stage: Optional[str], *, target: Optional[str] = None,
     return _record_prepared(base, out)
 
 
+def template_read_first(calc) -> None:
+    """THE CALCULATION'S TEMPLATE, READ FIRST, the file named
+    (`job-contracts.md` § 6.1): one its reader refuses -- written before
+    molbuilder 2.101.0 among them (`engines/template.md` § 3) -- is said
+    once, as its version, before any group is asked about, never as each
+    stage's continuation that cannot be read.  Asked by `prep` alone: a
+    launch reads no template (`job-system.md` § 3)."""
+    if calc.template is not None:
+        calc.template.read()
+
+
 def prep_task(calc, kind: str, *, groups: Sequence[int] = (),
               stage: Optional[str] = None,
               target: Optional[str] = None, allocation=None,
@@ -2554,6 +2634,7 @@ def prep_task(calc, kind: str, *, groups: Sequence[int] = (),
     with its answer, written down after the save (§ 5.0, checkpoint 7).
     ``one_job`` -- `--one-job` -- writes too the one header of the groups as
     one job, each launched in turn (§ 6.0, *A sequence of groups*)."""
+    template_read_first(calc)
     with _one_prep_at_a_time(calc, preview=preview, kind=kind,
                              groups=groups, stage=stage):
         if kind == "bench":
@@ -2802,9 +2883,10 @@ def _prep_groups(calc, numbers: List[int], *, target, allocation,
             + (f"the groups it offers are {', '.join(map(str, offer))}:\n"
                + block(prep_group_lines(offer, base=base))
                if offer else
-               "it offers no group -- each is prepared as described; a "
-               "group is prepared again by naming it, as its next step "
-               "says:\n" + block([command("status", base=base)]))
+               f"it offers no group -- each is prepared"
+               f"{', or not offered as said below' if held else ''}; a "
+               f"group is prepared again by naming it, as its next step "
+               f"says:\n" + block([command("status", base=base)]))
             + held)
     unknown = [n for n in numbers if n not in described]
     if unknown:
@@ -2974,14 +3056,15 @@ def _prep_groups(calc, numbers: List[int], *, target, allocation,
                 continue
             differs = _computes_else(base, task.engine, the_plan, a)
             if differs:
-                from .commands import redo_launched
+                from .commands import ways_to_compute
                 raise _refuse(
                     f"stage {a.stage!r} was launched, and its deck rendered "
                     f"now is not the calculation its runs ran -- {differs}.  "
                     f"A launched stage is prepared again for its job request "
-                    f"alone; to change what it "
-                    f"computes, " + redo_launched(a.stage,
-                                                   calc=description.calc))
+                    f"alone: its runs are of one calculation.  To compute it "
+                    f"as described now, "
+                    + ways_to_compute(a.stage, calc=description.calc,
+                                      points=False))
             # ...AND THE CODE BESIDE ITS DECKS, which the decks do not show:
             # said, never refused.
             said = _shipped_code_changed(base, the_plan, a, description.calc)
@@ -3143,15 +3226,11 @@ def _prep_groups(calc, numbers: List[int], *, target, allocation,
                 differs[a.stage].append("its group's members")
             # ITS RECORD OF WHAT IT WAS PREPARED WITH, as the records give
             # it now (`prepared_with.changes`) -- a group status calls
-            # changed since prepared is never one with nothing to write.
-            try:
-                recorded, since = prepared_with.changes(description.calc,
-                                                        a.stage)
-            except ValueError:
-                # A RECORD THAT DOES NOT READ is never one with nothing to
-                # write -- and its writer refuses it, naming the way back.
-                recorded, since = True, [None]
-            if not recorded or since:
+            # changed since prepared is never one with nothing to write, nor
+            # one whose record cannot be compared (a record that does not
+            # read: its writer refuses it, naming the way back).
+            compared = prepared_with.changes(description.calc, a.stage)
+            if compared.differences or compared.uncompared:
                 differs[a.stage].append(
                     f"its record of what it was prepared with "
                     f"({prepared_with.FILENAME})")
@@ -3218,20 +3297,46 @@ def _prep_groups(calc, numbers: List[int], *, target, allocation,
         for d in reuse.groups:
             if d.copied:
                 _reuse.copy_in(description.calc, d, the_plan)
-    #      EACH GROUP ON ITS MEMBERS' ROWS -- the members in order, ``None``
-    #      for a group of one.
+    #      THE PLAN'S NUMBERS (`job-system.md` § 3): each row this prep wrote
+    #      holds its job already -- its group's number and members
+    #      (`_job_of`).  A JOB PREPARED BEFORE AND STILL ITS GROUP WHOLE
+    #      takes the number the job request gives that group now, so the
+    #      plan's numbers are the job request's as this prep leaves it; one
+    #      the job request has grouped otherwise since keeps its own, unless
+    #      a job above holds it -- then the next number no job holds: every
+    #      job one number, so a launch of a number sends one job.
+    from ..identity import stage_key
+    from .group import members_of
     js = JobSet.of(base, plan=the_plan)
+    stamped = set()
     for j in js.jobs:
         g = request.group_of(j.name)
-        if g in numbers:
-            j.members = list(members[g]) if len(members[g]) > 1 else None
+        if g is not None and same_members(members_of(j), request.members(g)):
+            j.group = g
+            stamped.add(stage_key(j.name))
+    held = {j.group: tuple(map(stage_key, members_of(j))) for j in js.jobs
+            if stage_key(j.name) in stamped}
+    free = max(list(held) + [e.group for e in request.stages.values()]
+               + [j.group or 0 for j in js.jobs]) + 1
+    given: Dict[tuple, int] = {}
+    for j in js.jobs:
+        if j.group is None or stage_key(j.name) in stamped:
+            continue
+        job = tuple(map(stage_key, members_of(j)))
+        if job not in given:
+            if held.setdefault(j.group, job) != job:
+                held[free] = job
+                j.group, free = free, free + 1
+            given[job] = j.group
+        j.group = given[job]
     js.write(base, plan=the_plan)
     answers = [a for n in numbers for a in previews[n]]
     #      WHAT EACH WAS PREPARED WITH, for `status` to say when its records
     #      give otherwise (`job-system.md`, *Changed since prepared*).
     try:
         prepared_with.record(description.calc.with_plan(js),
-                             [a.stage for a in answers], plan=the_plan)
+                             [a.stage for a in answers], plan=the_plan,
+                             flags=allocation)
     except ValueError as exc:
         raise _refuse(str(exc)) from None
     if sequence:
@@ -3301,4 +3406,5 @@ def _prep_groups(calc, numbers: List[int], *, target, allocation,
 
 __all__ = ["checked", "plan_stage", "Described",
            "prep_bench", "prep_task", "group_header", "PrepAnswer",
-           "PrepSaid", "prep_said", "prepared_already"]
+           "PrepSaid", "prep_said", "prepared_already",
+           "template_read_first"]

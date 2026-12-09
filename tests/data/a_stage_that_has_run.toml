@@ -45,23 +45,30 @@ said = ["prepared coarse again: launched -- its runs are kept",
         "its decks are the same calculation"]
 
 [[case]]
-name = "...and a change to what it computes is refused at Save, nothing saved or written -- naming the stage, what differs and the way back, which starts the group from the beginning: the folder saved as it stands, the state saved before its first launch restored by its id, its prep (task-setup.md 8; the user, 2026-10-25, 2026-10-27)"
+name = "...and a change to what it computes is written at Save and said -- the stage, what differs, its runs staying as they ran, prep not preparing it again as described, and the ways to compute it: another stage, or the group started from the beginning, the folder saved as it stands, the state saved before its first launch restored by its id with its description, its prep by the number prep gave the job (task-setup.md 8; the user, 2026-12-08: \"just be explicit to user that what could broken\")"
 on = "layered"
 changed = { overrides = { coarse = { mesh_cutoff = 400.0 } } }
-change_refused = ["`coarse` has run", "mesh_cutoff", "start group 1 (coarse) from the beginning", "molbuilder checkpoint save -p", "molbuilder jobset prep task --group 1"]
+saved_says = ["`coarse` has run, and the description now gives it otherwise -- mesh_cutoff:", "Its runs stay as they ran: launch sends it as prepared", "Prep does not prepare `coarse` again as described now: a stage's runs are of one calculation", "To compute it as described now: describe another stage with these values; or start group 1 (coarse) from the beginning", "its description and job request go back with it", "molbuilder checkpoint save -p", "molbuilder jobset prep task --group 1"]
 restores_state = "before launch task group 1 (coarse)"
 
 [[case]]
-name = "...and a launched member given another group is refused at Save, naming it and the way back -- the group's members are fixed (task-setup.md 5)"
-on = "one_group"
-regrouped = [1, 2]
-regroup_refused = ["`coarse` was launched in one job with `medium`, and group 1 now holds `coarse` without it", "put `medium` back beside `coarse` in one group"]
+name = "...and its group then prepared is refused -- a stage's runs are of one calculation -- naming what differs and the ways to compute it (job-system.md, Changed after it ran; R-P5)"
+on = "layered"
+changed = { overrides = { coarse = { mesh_cutoff = 400.0 } } }
+refused = ["stage 'coarse' was launched, and its deck rendered now is not the calculation its runs ran", "its runs are of one calculation", "To compute it as described now, describe another stage with these values; or start group 1 (coarse) from the beginning"]
+restores_state = "before launch task group 1 (coarse)"
 
 [[case]]
-name = "...and a stage that has run is not taken out of the description: Save refuses it, naming the stage and the way back (task-setup.md 8, 9)"
+name = "...and a launched member given another group is written at Save and said, naming it and the ways on -- the job ran with its members (task-setup.md 5, 8)"
+on = "one_group"
+regrouped = [1, 2]
+saved_says = ["`coarse` was launched in one job with `medium`, and group 1 now holds `coarse` without it", "put `medium` back beside `coarse` in one group"]
+
+[[case]]
+name = "...and a stage that has run taken out of the description is written at Save and said: its folder and runs stay, nothing continues from it (task-setup.md 8, 9; project-layout.md 4.2)"
 on = "one_group"
 removed = ["medium"]
-change_refused = ["`medium` has run", "taken out of the description", "start group 1 (coarse, medium) from the beginning"]
+saved_says = ["`medium` has run, and the description no longer holds it: its folder and runs stay as they are, nothing continues from it"]
 
 [[case]]
 name = "...and `prep task` naming no group, on a calculation whose every group has run and is unchanged, offers none and says how to see where each stands"

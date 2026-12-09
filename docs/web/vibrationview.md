@@ -919,7 +919,7 @@ separate number, and the animation is the two multiplied together:
   └──────────────────────────────────────────────────────────────────────────┘
   ┌──────────────────────────────────────────────────────────────────────────┐
   │  mass-weighted           ×   √(ħ/2ω)               =  a hydrogen swings  │
-  │  (Σ mᵢ|Lᵢ|² = 1)             ≈ 0.13 √amu·Å at          0.13 Å, a carbon  │
+  │  (Σ mᵢ|Lᵢ|² = 1)             ≈ 0.13 amu½·Å at          0.13 Å, a carbon  │
   │                               1000 cm⁻¹                0.037 Å           │
   │                              (from the frequency)                        │
   │                       true to life, and smaller than people expect       │
@@ -973,7 +973,7 @@ a unit:
 | | eigenvector | amplitude is in |
 |---|---|---|
 | display | dimensionless, largest absolute Cartesian component = 1 (`engines/vibration.md` § 6.3) | **Å** |
-| physical | 1/√mass, `Σᵢ mᵢ\|Lᵢ\|² = 1` | **√amu·Å** |
+| physical | amu⁻½, `Σᵢ mᵢ\|Lᵢ\|² = 1` | **amu½·Å** |
 
 Both give ångström of motion, because the units multiply correctly *within* each
 pairing — and only within it. So the export stamps the amplitude **and** `norm`

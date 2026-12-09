@@ -476,7 +476,26 @@ def item_record(item, *, engine: Optional[str],
         "null_label": item.null_label,
         # WHICH RUNGS READ IT (`template.md` § 6.4; empty: every one).
         "stages": list(item.stages),
+        # WHAT GREYS IT OUT (`engines/template.md` § 5): the values of other
+        # settings it takes effect under -- a form follows the named fields
+        # (`form-schema.md` § 1.3), the stage table a row's values
+        # (`task-setup.md` § 5) -- and what it waits on, in words, shown
+        # beside it while greyed.
+        "active_when":  _T.active_when_of(item) if item.active_when else None,
+        "active_words": _active_sentence(item) if item.active_when else None,
+        # THE CARD IT IS DRAWN IN for this kind (`template.card_of`,
+        # `engines/template.md` § 6.2a) -- the rule a finding about it is
+        # placed by too, and the group Task setup's picker lists it under.
+        "card": _T.card_of(item, calculation),
     }
+
+
+def _active_sentence(item) -> str:
+    """What ``item`` waits on, as a sentence shown beside it while greyed
+    (`template.active_words`)."""
+    from molbuilder.template import active_words
+    words = active_words(item)
+    return words[:1].upper() + words[1:] + "."
 
 
 def catalogue_to_form_schema(engine: Optional[str], id_prefix: str,
@@ -625,9 +644,9 @@ def catalogue_to_form_schema(engine: Optional[str], id_prefix: str,
             field["required"] = True
         # THE TEMPLATE'S VALUE, AND WHOSE IT IS (form-schema.md § 1.1): a
         # value somebody gave -- a cited run, the structure's record, the
-        # person -- or one written before sources were recorded.  A value
-        # nobody chose stays off: the field is blank, *not chosen*, its hint
-        # the value the template holds -- what runs.
+        # person -- or one written into the file by hand, not recorded.  A
+        # value nobody chose stays off: the field is blank, *not chosen*, its
+        # hint the value the template holds -- what runs.
         h = held.get(it.name)
         if h is not None and h.is_set and h.source != "default":
             field["value"] = _jsonable(h.value)
@@ -647,9 +666,6 @@ def catalogue_to_form_schema(engine: Optional[str], id_prefix: str,
         # in the template's words (`template.shared_scope_words`, TD11).
         if surface == "shared" and it.stages:
             field["scope"] = _T.shared_scope_words(it)
-        # THE CARD IT IS DRAWN IN (`template.card_of`, § 6.2a) -- the rule
-        # a finding about it is placed by too.
-        field["card"] = _T.card_of(it, calculation)
         by_category.setdefault(panel, []).append(field)
 
     sections = [{"name": cat, "title": cat.capitalize(),
@@ -738,15 +754,6 @@ def _item_to_field(item, id_prefix: str, calculation: str, *,
     })
     if item.pattern:
         out["pattern"] = item.pattern
-    # WHAT GREYS IT OUT (`engines/template.md` § 5): the renderer follows
-    # the named fields of the same form, its parts drawn together
-    # (`form-schema.md` § 1.3).
-    if item.active_when:
-        from molbuilder.template import active_when_of, active_words
-        out["active_when"] = active_when_of(item)
-        # ...and what it waits on, in words, shown beside it while greyed.
-        words = active_words(item)
-        out["active_words"] = words[:1].upper() + words[1:] + "."
     # The engine-keyword badge.  **The FULL spelling, not the anchor**: an
     # anchor is the bare leading keyword (`template.md` § 5), and an
     # engine_key that is a molbuilder note is the only way a reader learns the

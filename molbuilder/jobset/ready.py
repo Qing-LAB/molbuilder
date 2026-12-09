@@ -37,6 +37,12 @@ MISSING = ("missing", "the job set names this run's folder; it is not on "
                       "disk")
 
 
+#: The wait of a stage prepared to continue from a stage the description no
+#: longer holds (:attr:`Readiness.blocked`): its prep is its way on, said
+#: with its line wherever its group's step is (`runstatus._steps`).
+SOURCE_REMOVED = "removed"
+
+
 def ready_words(prepared_by=None) -> str:
     """A stage ready to launch, in words, and who prepared it where another
     molbuilder did (`job-system.md` § 6.0)."""
@@ -65,11 +71,11 @@ class Readiness:
     why: Optional[str] = None
     #: Which wait ``why`` is, for a stage prepared and not ready to launch
     #: (`job-system.md`, *The task*): ``"waits"`` -- a run it builds on is
-    #: not there yet; ``"regrouped"`` -- its job's members changed;
-    #: ``"unreadable"`` -- its launch record does not read; ``"record"``
-    #: -- its record of what it was prepared with does not read
-    #: (`prepared_with.read`), launched or not; ``"missing"`` -- its run
-    #: is not on disk (:data:`MISSING`).  ``None`` otherwise.
+    #: not there yet; ``"removed"`` -- it was prepared to continue from a
+    #: stage the description no longer holds, and its own prep, which takes
+    #: what it continues from now, is its way on (:data:`SOURCE_REMOVED`);
+    #: ``"unreadable"`` -- its launch record does not read; ``"missing"`` --
+    #: its run is not on disk (:data:`MISSING`).  ``None`` otherwise.
     blocked: Optional[str] = None
     #: The members of the job it is prepared in (`Job.members`, or itself
     #: alone) -- ``None`` when not prepared.
@@ -83,9 +89,14 @@ class Readiness:
     #: now`` (`prepared_with.changes`) -- ``[]`` when none does, and for a
     #: stage not prepared.
     changed: list = field(default_factory=list)      # `prepared_with.Difference`
-    #: Prepared, and its prep recorded no values this molbuilder reads:
-    #: nothing is compared, and that is said.
-    unrecorded: bool = False
+    #: Prepared, and its records cannot be compared now -- why, in the
+    #: refusing reader's words (`prepared_with.Comparison.uncompared`):
+    #: said, never a wait.
+    uncompared: Optional[str] = None
+    #: Prepared, and the job request groups it otherwise now -- in words,
+    #: with the prep that takes the new grouping (:func:`regrouped`): said,
+    #: never a wait; it launches in the job prep formed.
+    regrouped: Optional[str] = None
 
     @property
     def state(self) -> str:
@@ -95,33 +106,44 @@ class Readiness:
                 "prepared" if self.prepared else "described")
 
     @property
+    def notes(self) -> List[str]:
+        """WHAT ITS RECORDS SAY AGAINST ITS PREP, each a note beside its
+        state, never a wait (`job-system.md`, *Changed since prepared*):
+        what changed since, or what was not compared and why; and the job
+        request's other grouping.
+        A stage prepared and never launched goes as it was prepared."""
+        from .commands import reason_of
+        from .prepared_with import changed_note
+        out = []
+        if self.changed:
+            out.append(changed_note(self.changed, launched=self.launched))
+        if self.uncompared:
+            out.append(reason_of(self.uncompared))
+        if self.regrouped:
+            out.append(reason_of(self.regrouped))
+        return out
+
+    @property
     def detail(self) -> str:
         """One line beside the state: what a ready stage takes, the first
-        line of what one waiting waits for."""
-        from .commands import reason_of
-        from .prepared_with import UNRECORDED_SAID, changed_words
-        if self.blocked == "record":
-            # ITS RECORD OF WHAT IT WAS PREPARED WITH DOES NOT READ, launched
-            # or not: the reader's words, which name the file and the way.
-            return reason_of(self.why or "")
+        line of what one waiting waits for -- and its notes after."""
+        from .commands import reason_of, with_notes
         if self.launched:
-            # A LAUNCHED STAGE SAYS IT TOO (`job-system.md`, *The task*,
-            # the launched row): its runs computed the description as it
-            # was; the way on is its group's step.
-            return changed_words(self.changed) if self.changed else ""
+            # A LAUNCHED STAGE SAYS ITS NOTES (`job-system.md`, *The task*,
+            # the launched row): its runs computed what was prepared.
+            return "; ".join(self.notes)
         first = reason_of(self.why or "")
-        if self.prepared and self.changed:
-            return changed_words(self.changed) + " -- prepare it again"
         if self.prepared:
             if not self.ready:
-                return {"regrouped": "its job's members changed: ",
-                        "unreadable": "its launch record does not read: ",
-                        "missing": f"{MISSING[0]}: ",
-                        }.get(self.blocked, "waits for: ") + first
-            return (ready_words(self.prepared_by)
-                    + " -- " + ("; ".join(self.takes) if self.takes else
-                                "takes nothing from another run")
-                    + (f"; {UNRECORDED_SAID}" if self.unrecorded else ""))
+                return ({"unreadable": "its launch record does not read: ",
+                         "missing": f"{MISSING[0]}: ",
+                         }.get(self.blocked, "waits for: ")
+                        + with_notes(first, self.notes))
+            return with_notes(ready_words(self.prepared_by)
+                              + " -- " + ("; ".join(self.takes) if self.takes
+                                          else "takes nothing from another "
+                                               "run"),
+                              self.notes)
         if not self.ready:
             return "waits before it can be prepared: " + first
         return "; ".join(self.takes) if self.takes else "builds on nothing"
@@ -129,15 +151,24 @@ class Readiness:
 
 @dataclass
 class GroupAnswer:
-    """One group of the description: its number, its members in ladder
-    order, each member's answer, and where the group stands."""
+    """One group: its number, its members in ladder order, each member's
+    answer, and where the group stands -- a group of the job request
+    (:func:`groups`, what prep and Task setup form), or ``formed``, a job
+    prep formed, as the plan records it (:func:`formed_groups`, what launch
+    sends and `status` shows)."""
     number: int
     members: List[str]
     answers: List[Readiness]
-    #: A LAUNCHED GROUP WHOSE MEMBERS CHANGED -- a stage put into it, or one
-    #: launched with it taken out (:func:`launched_without`) -- in the rule's
-    #: own words and way on (:func:`joined_launched`); ``None`` otherwise.
-    #: Such a group is offered by no verb (`job-system.md`, *The task*).
+    #: A JOB PREP FORMED (`model.JobSet.groups`): its members are its job's,
+    #: whatever the job request says now -- said as a note
+    #: (:attr:`regrouped`), never a change of what launch sends.
+    formed: bool = False
+    #: ITS MEMBERS CHANGED: a launched group's -- a stage put into it, or
+    #: one launched with it taken out (:func:`launched_without`), in the
+    #: rule's own words and way on (:func:`joined_launched`) -- or a job prep
+    #: formed, launched or not, holding a stage the description no longer
+    #: holds (:func:`left_the_description`); ``None`` otherwise.  Such a
+    #: group is offered by no verb (`job-system.md`, *The task*).
     members_changed: Optional[str] = None
     #: A SEQUENCE STILL GOING HOLDS IT -- ``(its job, the group before it in
     #: the job or None, the job's state in words)``, :func:`held_by_sequence`'s
@@ -181,20 +212,37 @@ class GroupAnswer:
 
     @property
     def no_verb_takes(self) -> bool:
-        """NO VERB TAKES IT as it stands: a launched member's job no longer
-        its members' (:attr:`members_changed`), or a sequence still going
-        holds it (:attr:`held`) -- its way on is its own
+        """NO VERB TAKES IT as it stands: its members changed
+        (:attr:`members_changed` -- a launched group's, or a job prep formed
+        holding a stage the description no longer holds), or a sequence
+        still going holds it (:attr:`held`) -- its way on is its own
         (`job-system.md`, *The next step*)."""
         return self.members_changed is not None or self.held is not None
 
     @property
     def changed(self) -> bool:
         """A member was prepared in a job these members no longer make: its
-        prep forms the group again (`web/task-setup.md` § 11)."""
+        prep forms the group again (`web/task-setup.md` § 11).  Never so for
+        a job prep formed, whose members are its job's."""
         from .group import same_members
         return not self.launched and any(
             a.prepared and not same_members(a.job_members, self.members)
             for a in self.answers)
+
+    @property
+    def uncompared(self) -> Optional[str]:
+        """A member whose records cannot be compared with its prep now --
+        its first such member's words (:attr:`Readiness.uncompared`) -- or
+        ``None``: said, never a wait."""
+        return next((a.uncompared for a in self.answers if a.uncompared),
+                    None)
+
+    @property
+    def regrouped(self) -> Optional[str]:
+        """A job prep formed that the job request groups otherwise now --
+        its first member's note (:attr:`Readiness.regrouped`) -- or
+        ``None``."""
+        return next((a.regrouped for a in self.answers if a.regrouped), None)
 
     @property
     def preparable(self) -> bool:
@@ -231,18 +279,18 @@ class GroupAnswer:
     @property
     def launchable(self) -> bool:
         """A launch that names no group may send it now, its first:
-        prepared as described, never launched, needing no prep -- nothing
-        changed since its prep (the user, 2026-11-12: such a launch sends no
-        files a change has left behind; named, `--group N`, it goes as
-        asked) -- and what each member takes is there."""
+        prepared as described, never launched, no sequence holding it, and
+        each member ready -- what it takes there, its run on disk.  A launch
+        sends what prep wrote, named or not: a member changed since its
+        prep is said beside the launch, never a reason to pass it by
+        (`job-system.md`, *Changed since prepared*)."""
         return (self.prepared and not self.launched and self.held is None
-                and not self.needs_prep
                 and all(a.ready for a in self.answers))
 
     @property
     def why(self) -> Optional[str]:
-        """What it waits for: a launched group's changed members, or the
-        sequence holding it, else the first member's refusal."""
+        """What it waits for: its members changed (:attr:`members_changed`),
+        or the sequence holding it, else the first member's refusal."""
         return (self.members_changed
                 or (held_why(self.number, self.held) if self.held else None)
                 or next((a.why for a in self.answers if a.why), None))
@@ -252,8 +300,13 @@ class GroupAnswer:
         """Where it stands, by its state's name in the diagram
         (`job-system.md`, *The task*) -- the words every verb and surface
         shows it in."""
-        return ("launched, its members changed" if self.members_changed else
-                "prepared, its members changed" if self.changed else
+        # A JOB PREP FORMED whose members changed holds a stage removed
+        # (:func:`left_the_description`); a group of the job request's, a
+        # launched one regrouped (:func:`joined_launched`).
+        return ("its job holds a stage removed"
+                if self.members_changed and self.formed else
+                "launched, its members changed" if self.members_changed else
+                "prepared, grouped otherwise now" if self.changed else
                 f"goes in job {self.held[0].id} -- "
                 + (f"after group {self.held[1]}" if self.held[1] is not None
                    else "its first group") if self.held else
@@ -283,7 +336,7 @@ def held_why(number: int, held: tuple, *, launching: bool = False) -> str:
             "first:\n" + block([jobs_as_typed("stop", job.id)]))
 
 
-def held_by_sequence(calc, number: int, *, asked=None
+def held_by_sequence(calc, number: int, *, members=None, asked=None
                      ) -> Optional[Tuple[object, Optional[int], str]]:
     """THE ONE ANSWER to *does a sequence still going hold group ``number``*
     (`job-system.md` § 6.0, *A sequence of groups*): ``(its job, the group
@@ -295,11 +348,15 @@ def held_by_sequence(calc, number: int, *, asked=None
     ``sequence``: in that very queue job, or run here after it went); a job
     this machine cannot ask about holds nothing.  ``None`` otherwise.
     Asked by the next step, by every launch and prep of a group, and by the
-    bare launch's offer."""
+    bare launch's offer.  ``members`` the group's stages: a job prep formed
+    -- launch's, `status`'s -- by the plan's; else the job request's
+    group ``number``, a prep's."""
     from ..joblist import Asked, Job, every, is_going
     from .group import same_members
     base = Path(calc.base)
-    stages = calc.request.members(number)
+    stages = (list(members) if members is not None
+              else calc.request.members(number)
+              if calc.request is not None else [])
     asked = asked if asked is not None else Asked()
     for job in every():
         if (not isinstance(job, Job) or job.sequence is None
@@ -444,65 +501,147 @@ def joined_launched(calc, number: int, launched: str,
             + redo_launched(launched, calc=calc))
 
 
-def changed_once_run(before, after) -> Optional[str]:
-    """Why Task setup's Save does not write ``after``'s records over
-    ``before``'s -- a stage that has run (launched, or copied in from a
-    finished calculation, `materialize.ever_launched`) computes something
-    else in them, or is taken out -- or ``None`` (`web/task-setup.md` § 8;
-    the user, 2026-10-27: "if something is run, then save will simply
-    refuse to save").  What it computes is its settings and its points
-    (`prepared_with.values_of`), read from each side's records; its run
-    card alone may change (`execution/job-request.md` § 5).  The way is the
-    state saved before its group's first launch (`commands.redo_launched`).
-    A launch record that does not read raises, as the one door does."""
+def changed_after_run(calc) -> List[str]:
+    """WHAT THE DESCRIPTION MEANS FOR WHAT HAS RUN, a sentence each --
+    said, never a refusal (`web/task-setup.md` § 8; the user, 2026-12-08:
+    "just be explicit to user that what could broken"): Save writes the
+    description, and the page says this before the click and after it.
+    ``calc`` is the calculation as Save would leave it: the folder's plan,
+    the description and job request as sent.
+
+    Of each stage that has run (launched, or copied in,
+    `materialize.ever_launched`): **taken out of the description** -- its
+    folder and runs stay, nothing continues from it; **changed in what it
+    computes**, by the one comparison `status` makes against what its prep
+    recorded (`prepared_with.changes`) -- its runs stay as they ran, prep
+    does not prepare it again as described now (a stage's runs are of one
+    calculation, `job-system.md`, *Changed since prepared*), each stage
+    not launched that builds on it (`ladder.upstream_of`) takes its runs
+    as they ran, and the ways to compute it as described
+    (`commands.ways_to_compute`); **its run
+    card alone**, the prep that takes it, its runs kept.  And each group
+    that ran whose members the job request changes, in the group rule's
+    words (:func:`joined_launched`).  A launch record that does not read
+    raises, as the one door does."""
     from ..identity import stage_key
-    from .commands import redo_launched
+    from .commands import block, prep_of, ways_to_compute
+    from .ladder import upstream_of
     from .materialize import ever_launched
-    from .prepared_with import RUN_CARD, differences, values_of
-    if before.jobset is None:
-        return None
-    kept = {stage_key(st.name) for st in after.task.stages}
-    for st in before.task.stages:
-        job = before.job(st.name)
-        if job is None or not ever_launched(before, job):
+    from .prepared_with import POINTS, RUN_CARD, changes
+    if calc.jobset is None:
+        return []
+    task = calc.task
+
+    def named(names) -> str:
+        return " and ".join(f"`{n}`" for n in names)
+    ran = [job for job in calc.jobset.jobs if ever_launched(calc, job)]
+    ran_keys = {stage_key(job.name) for job in ran}
+    out: List[str] = []
+    for job in ran:
+        stage = job.name
+        if not task.holds(stage):
+            out.append(
+                f"`{stage}` has run, and the description no longer holds "
+                f"it: its folder and runs stay as they are, nothing "
+                f"continues from it, and the results read the stages the "
+                f"description holds -- described again, it is what its "
+                f"files say.")
             continue
-        if stage_key(st.name) not in kept:
-            what = "it is taken out of the description"
-        else:
-            what = "; ".join(
-                d.said for d in differences(values_of(before, st.name),
-                                            values_of(after, st.name))
-                if d.kind != RUN_CARD)
-            if not what:
-                continue
-        return (f"`{st.name}` has run, and what a stage that has run "
-                f"computes is not changed -- {what}.  Nothing was saved.  "
-                f"Make the change after going back to before it ran: "
-                + redo_launched(st.name, calc=before))
-    return None
+        compared = changes(calc, stage)
+        if compared.uncompared is not None:
+            out.append(f"`{stage}` has run, and is {compared.uncompared}.")
+            continue
+        computes = [d for d in compared.differences if d.kind != RUN_CARD]
+        if not computes:
+            if compared.differences:
+                again = prep_of([stage], calc=calc)
+                out.append(
+                    f"`{stage}` has run, and its run card is changed -- "
+                    + "; ".join(d.said for d in compared.differences)
+                    + ".  Prepared again, its next launch runs the new "
+                      "card, its runs kept"
+                    + (" --\n" + block(again) if again else "."))
+            continue
+        moved = any(d.kind == POINTS for d in computes)
+        below = [st.name for st in task.stages
+                 if stage_key(st.name) not in ran_keys
+                 and any(stage_key(u) == stage_key(stage) for u in
+                         upstream_of(task, st.name, calc.template_text))]
+        said = (f"`{stage}` has run, and the description now gives it "
+                f"otherwise -- " + "; ".join(d.said for d in computes)
+                + f".  Its runs stay as they ran: launch sends it as "
+                  f"prepared, and `status` and the results read its runs "
+                  f"as they ran.  Prep does not prepare `{stage}` again as "
+                  f"described now: a stage's runs are of one calculation.")
+        if below:
+            one = len(below) == 1
+            said += (f"  {named(below)}, not launched, "
+                     f"{'takes' if one else 'take'} `{stage}`'s runs as "
+                     f"they ran"
+                     + (f"; where they hold no point asked for, "
+                        f"{'its' if one else 'their'} launch refuses"
+                        if moved else "") + ".")
+        out.append(said + "  To compute it as described now: "
+                   + ways_to_compute(stage, calc=calc, points=moved))
+    if calc.request is not None:
+        for number in calc.request.numbers:
+            hit = launched_without(calc, number)
+            # A MEMBER TAKEN OUT OF THE DESCRIPTION is said above, once.
+            if hit and (hit[1] or any(calc.request.group_of(x) is not None
+                                      for x in hit[2])):
+                out.append(joined_launched(calc, number, *hit))
+    return out
 
 
-def why_group_fixed(calc, stage: str) -> str:
-    """Why a launched stage's group is not changed where the groups are
-    edited (`web/task-setup.md` § 5), and the restore that changes it."""
-    from .commands import redo_launched
-    return (f"`{stage}` was launched -- its group is fixed; to change it, "
-            + redo_launched(stage, calc=calc))
+def ran_in_group(calc, stage: str) -> str:
+    """What a group given here means for ``stage``, which has run -- said
+    beside its group where the groups are edited, never a refusal
+    (`web/task-setup.md` § 5): launch sends the job it ran in as it ran,
+    and prep forms that job with no other member (:func:`joined_launched`,
+    whose way on `status` and Save's answer say whole)."""
+    job = calc.job(stage)
+    n = job.group if job is not None else calc.request.group_of(stage)
+    return (f"`{stage}` has run in group {n}'s job: launch sends that job "
+            f"as it ran, whatever group it is given here, and prep forms "
+            f"it with no other member")
+
+
+def joins_ran_group(calc, ran: str, stage: str) -> str:
+    """What putting ``stage`` in the group of ``ran``, the row above it,
+    which has run, means -- said beside its group where the groups are
+    edited, never a refusal (`web/task-setup.md` § 5): prep forms no job
+    that ran with another member (:func:`joined_launched`), so it is not
+    prepared there; a group of its own prepares it."""
+    job = calc.job(ran)
+    n = job.group if job is not None else calc.request.group_of(ran)
+    return (f"`{ran}` above has run in group {n}'s job, without `{stage}`: "
+            f"put in its group, `{stage}` is not prepared -- prep forms no "
+            f"job that ran with another member; a group of its own "
+            f"prepares it")
 
 
 def regrouped(calc, stage: str) -> Optional[str]:
-    """Why ``stage``'s prepared job (in ``calc``'s plan) is no longer the
-    description's group -- the members it was prepared with, the group's
-    now, and the prep that forms the job again, every group it needs named
-    (`group.formed_again`) -- or ``None``.  Groups are matched by their
-    members (`engines/stages.md` § 2): the ready door says it, and launch
-    refuses it.  Where a group that prep would name holds a stage beside one
-    launched without it, that is said instead (:func:`joined_launched`)."""
+    """THE JOB REQUEST'S OTHER GROUPING of ``stage``'s prepared job, a note
+    (`job-system.md`, *Changed since prepared*) -- the job prep formed it
+    in, the group the job request gives it now, that it launches as
+    prepared, and the prep that takes the new grouping, every group it
+    needs named (`commands.prep_of`) -- or, its members the same, the
+    job request numbering it otherwise now (the user, 2026-12-07: "Say it
+    beside the job"): the number it launches as, and the prep that takes
+    the new one.  ``None`` where the job request groups and numbers it as
+    prep did, or holds it no longer.  Never a wait: the job prep formed is
+    what launch sends (`job-system.md` § 3).  A launched job's members are
+    fixed, so for one the way to the new grouping is the one rule's
+    (:func:`joined_launched`)."""
     from ..identity import stage_key
     from ..runrecord import LaunchRecordError
-    from .commands import block, prep_group_lines
+    from .commands import block, prep_of
     from .group import formed_again, members_of, same_members
-    jobset, base = calc.jobset, calc.base
+    jobset = calc.jobset
+    if calc.request is None:
+        # A JOB REQUEST THAT DOES NOT READ compares nothing -- said once,
+        # as the stage's comparison (`prepared_with.changes`).
+        return None
     g = calc.request.group_of(stage)
     job = jobset.job(stage)
     if g is None or job is None:
@@ -510,24 +649,27 @@ def regrouped(calc, stage: str) -> Optional[str]:
     members = calc.request.members(g)
     had = members_of(job)
     if same_members(had, members):
-        return None
+        if job.group == g:
+            return None
+        return (f"`{stage}` was prepared as group {job.group}, and the job "
+                f"request numbers it {g} now -- it launches as group "
+                f"{job.group}; preparing it again takes that number --\n"
+                + block(prep_of([stage], calc=calc)))
     others = [m for m in had if stage_key(m) != stage_key(stage)]
     was = (f"in one job with {', '.join(f'`{m}`' for m in others)}"
            if others else "as a job of its own")
-    said = (f"`{stage}` was prepared {was}, and its group {g} is "
-            f"{', '.join(f'`{m}`' for m in members)} now -- groups are "
-            f"matched by their members")
-    numbers = formed_again(calc.request, jobset.jobs, [g])
-    for n in numbers:
+    said = (f"`{stage}` was prepared {was}, and the job request's group "
+            f"{g} is {', '.join(f'`{m}`' for m in members)} now -- it "
+            f"launches as prepared")
+    for n in formed_again(calc.request, jobset.jobs, [g]):
         try:
             hit = launched_without(calc, n)
         except LaunchRecordError as exc:
-            return str(exc)
+            return said + f"; {exc}"
         if hit:
             return said + "; " + joined_launched(calc, n, *hit)
-    return (said + ", so its prep forms the job again"
-            " --\n"
-            + block(prep_group_lines(numbers, base=base)))
+    return (said + "; preparing it again takes the new grouping --\n"
+            + block(prep_of([stage], calc=calc)))
 
 
 def gather_of(task):
@@ -610,9 +752,8 @@ def first_launch_takes(calc, stage: str, *,
             # THE WAYS ON, each typed out: an earlier run of that stage
             # that has them done, or the calculation's structure.
             from .continuation import earlier_run
-            from .naming import stage_home
             other = earlier_run(
-                base, stage_home(base, task, cont.stage).dir,
+                base, calc.home(cont.stage).dir,
                 base / cont.source,
                 lambda a: bool(carried_points(calc, stage, dataclasses.replace(
                     cont, source=str(a.relative_to(base))))))
@@ -655,7 +796,8 @@ def at_launch(calc, stage: str) -> List[dict]:
     its kind carries (`points.PointsOf.carried`: a displacement sweep's
     later stage, the first stage's relaxation); ``[]`` for a stage that
     builds on nothing."""
-    from .ladder import inputs_of, stage_before
+    from .continuation import source_stage
+    from .ladder import inputs_of
     task = calc.task
     inputs = inputs_of(task)
     if inputs is not None:
@@ -666,7 +808,7 @@ def at_launch(calc, stage: str) -> List[dict]:
                  "line": f"at launch: takes {', '.join(fns)} from `{up}`'s "
                          f"newest run, which must have finished"}
                 for up, fns in by.items()]
-    prev = stage_before(task, stage, calc.template_text)
+    prev = source_stage(calc, stage)
     if prev is None:
         return []
     from .points import carried_of, points_of
@@ -706,14 +848,15 @@ def readiness(calc, stage: str) -> Readiness:
     ``calc`` is the calculation as the verb
     opened it (`calculation.open`, A16): its description, template and
     plan, read once."""
+    from .group import members_of
     from .materialize import ever_launched
+    from ..runrecord import LaunchRecordError
     jobset = calc.jobset
-    group = calc.request.group_of(stage)
     job = calc.job(stage)
+    group = calc.group_of(stage)
+    members, launched = None, False
     if job is not None:
-        from .group import members_of
         members = members_of(job)
-        from ..runrecord import LaunchRecordError
         try:
             launched = ever_launched(calc, job)
         except LaunchRecordError as exc:
@@ -722,20 +865,26 @@ def readiness(calc, stage: str) -> Readiness:
             # rows stand.
             return Readiness(stage, group, prepared=True, why=str(exc),
                              blocked="unreadable", job_members=members)
+    if not calc.task.holds(stage):
+        # A STAGE THE DESCRIPTION NO LONGER HOLDS -- removed (`job-system.md`,
+        # *The states*), its row kept, or dropped by a later prep: compared
+        # with nothing, and launched by nothing (`left_the_description`).
+        return Readiness(stage, group, prepared=job is not None,
+                         launched=launched,
+                         why="the description no longer holds it",
+                         job_members=members)
+    if job is not None:
         # CHANGED SINCE PREPARED -- its records now against what its prep
         # recorded, a read (`prepared_with.changes`; `job-system.md`, *The
-        # task*): said, never a refusal.
+        # task*): said, never a refusal, nor a wait -- what cannot be
+        # compared now is said as such.
         from .prepared_with import changes
-        try:
-            recorded, changed = changes(calc, stage)
-        except ValueError as exc:
-            # ITS RECORD OF WHAT IT WAS PREPARED WITH DOES NOT READ: this
-            # stage's answer, in its reader's words, which name the way back
-            # -- launched as it is.
-            return Readiness(stage, group, prepared=True, launched=launched,
-                             why=str(exc), blocked="record",
-                             job_members=members)
-        since = dict(changed=changed, unrecorded=not recorded)
+        compared = changes(calc, stage)
+        since = dict(changed=compared.differences,
+                     uncompared=compared.uncompared,
+                     # AND THE JOB REQUEST'S OTHER GROUPING, a note: it
+                     # launches in the job prep formed.
+                     regrouped=regrouped(calc, stage))
         if launched:
             return Readiness(stage, group, prepared=True, launched=True,
                              job_members=members, **since)
@@ -747,21 +896,27 @@ def readiness(calc, stage: str) -> Readiness:
             return Readiness(stage, group, prepared=True, why=MISSING[1],
                              blocked=MISSING[0], job_members=members,
                              **since)
-        why = regrouped(calc, stage)
-        if why:
-            return Readiness(stage, group, prepared=True, why=why,
-                             blocked="regrouped", job_members=members,
-                             **since)
         cont, gather, why = first_launch_takes(calc, stage)
         if why:
-            # A REFUSAL WAITS for a run the stage builds on.
+            # A REFUSAL WAITS for a run the stage builds on -- or, the stage
+            # it was prepared to continue from since removed, for its own
+            # prep (`continuation`).
+            from .continuation import source_stage
+            prev = source_stage(calc, stage)
+            gone = prev is not None and not calc.task.holds(prev)
             return Readiness(stage, group, prepared=True, why=why,
-                             blocked="waits", job_members=members, **since)
+                             blocked=SOURCE_REMOVED if gone else "waits",
+                             job_members=members, **since)
         return Readiness(stage, group, prepared=True, ready=True,
                          takes=_takes_lines(cont, gather),
                          job_members=members,
                          prepared_by=_prepared_by_another(calc, job),
                          **since)
+    if calc.unread:
+        # A DESCRIPTION THAT DOES NOT READ, in a calculation opened as
+        # prepared (`calculation.open`): a stage not prepared waits for it,
+        # in its reader's words.
+        return Readiness(stage, group, why="; ".join(calc.unread))
     if group is not None and jobset is not None:
         # PUT INTO A LAUNCHED GROUP it was not launched with: its prep, and
         # its group's launch, are refused -- said here, with the way on.
@@ -848,7 +1003,13 @@ class TaskState:
     before it asks, what `launch task` sends with nothing named, what
     `status` lists and what Task setup's folder answer carries."""
     stages: List[Readiness]
+    #: The job request's groups (:func:`groups`) -- what `prep task` and
+    #: Task setup form and offer.
     groups: List[GroupAnswer]
+    #: WHAT LAUNCH SENDS AND `status` SHOWS (:func:`listed_groups`): the
+    #: jobs prep formed, as the plan records them, then the job request's
+    #: groups of the stages not prepared.
+    listed: List[GroupAnswer] = field(default_factory=list)
 
     @property
     def prep_offer(self) -> List[int]:
@@ -858,19 +1019,26 @@ class TaskState:
     @property
     def launch_offer(self) -> List[int]:
         """The groups `launch task` sends with nothing named
-        (:func:`launch_offer`)."""
-        return launch_offer(self.groups)
+        (:func:`launch_offer`) -- jobs prep formed."""
+        return launch_offer(self.listed)
 
     def text(self) -> str:
-        """The groups as both verbs show them (:func:`groups_text`)."""
+        """The groups as `prep task` shows them (:func:`groups_text`)."""
         return groups_text(self.groups)
+
+    def listed_text(self) -> str:
+        """The groups as `launch task` shows them: the jobs prep formed,
+        then the stages not prepared (:func:`groups_text`)."""
+        return groups_text(self.listed)
 
 
 def task_state(calc) -> TaskState:
     """The calculation's :class:`TaskState` -- ``calc`` as the verb opened
     it (`calculation.open`, A16), every file read once there."""
     answers = ladder(calc)
-    gs = groups(calc.request, answers)
+    # THE JOB REQUEST'S GROUPS -- none where it does not read, in a
+    # calculation opened as prepared: what prep formed is listed alone.
+    gs = groups(calc.request, answers) if calc.request is not None else []
     from ..joblist import Asked
     from .group import formed_again
     jobs = calc.jobset.jobs if calc.jobset is not None else []
@@ -895,7 +1063,93 @@ def task_state(calc) -> TaskState:
             continue
         if hit:
             g.members_changed = joined_launched(calc, g.number, *hit)
-    return TaskState(answers, gs)
+    return TaskState(answers, gs, listed_groups(calc, answers, gs,
+                                                asked=asked))
+
+
+def formed_groups(calc, answers: List[Readiness], *, asked=None
+                  ) -> List[GroupAnswer]:
+    """THE JOBS PREP FORMED, in the plan's order (`model.JobSet.groups`):
+    each its number and members as the plan records them, each member's
+    answer -- ``answers``' where the description holds it, else read here,
+    a prepared stage the description no longer holds among them -- and the
+    sequence still going that holds it, asked of those members.  A job
+    holding no stage the description holds is not listed: its stages are
+    removed, and nothing launches them (`job-system.md`, *The states*).
+    ``[]`` with no plan, and for a benchmark's."""
+    from ..identity import stage_key
+    from .model import KIND_LADDER
+    js = calc.jobset
+    if js is None or js.kind != KIND_LADDER:
+        return []
+    by = {stage_key(a.stage): a for a in answers}
+    out: List[GroupAnswer] = []
+    for number, members in js.groups():
+        if not any(calc.task.holds(m) for m in members):
+            continue
+        g = GroupAnswer(number, list(members),
+                        [by.get(stage_key(m)) or readiness(calc, m)
+                         for m in members], formed=True)
+        g.held = held_by_sequence(calc, number, members=members, asked=asked)
+        g.members_changed = left_the_description(calc, number, members)
+        out.append(g)
+    return out
+
+
+def left_the_description(calc, number: int,
+                         members: List[str]) -> Optional[str]:
+    """A JOB PREP FORMED HOLDING A STAGE THE DESCRIPTION NO LONGER HOLDS --
+    ``members``, group ``number``'s as the plan records them: launched whole
+    it would run a stage removed (`job-system.md`, *The states*: removed,
+    nothing launches it), so it is offered by no verb and its launch whole
+    is refused (R-L7) -- the stage named, and the way on: never launched,
+    its prep, which forms the job without it (`commands.prep_of`);
+    launched, each other member launched again alone; a job of removed
+    stages alone, none: described again, it is what its files say.
+    ``None`` when the description holds every member."""
+    from .commands import block, command, launch_lines, prep_of
+    from .materialize import ever_launched
+    gone = [m for m in members if not calc.task.holds(m)]
+    if not gone:
+        return None
+    kept = [m for m in members if calc.task.holds(m)]
+    named = ', '.join(f'`{m}`' for m in gone)
+    if not kept:
+        return (f"group {number}'s job holds {named} alone, which the "
+                f"description no longer holds -- nothing launches a stage "
+                f"removed; described again, it is what its files say.")
+    said = (f"group {number}'s job holds {named}, which the description no "
+            f"longer holds -- launched whole it would run it")
+    if any(j is not None and ever_launched(calc, j)
+           for j in (calc.job(m) for m in members)):
+        return (said + "; launch each other member again alone --\n"
+                + block([ln for m in kept
+                         for ln in launch_lines("task", m, base=calc.base)]))
+    return (said + "; its prep forms the job without it --\n"
+            + block(prep_of(kept, calc=calc)
+                    or [command("prep", "task", base=calc.base)]))
+
+
+def listed_groups(calc, answers: List[Readiness],
+                  gs: List[GroupAnswer], *, asked=None) -> List[GroupAnswer]:
+    """WHAT LAUNCH SENDS AND `status` SHOWS, by number (`job-system.md`,
+    *The task*): the jobs prep formed (:func:`formed_groups`), then, for
+    the stages no prep has formed a job of, the job request's group they
+    are in (``gs``, :func:`groups`) -- its members not prepared alone."""
+    from ..identity import stage_key
+    formed = formed_groups(calc, answers, asked=asked)
+    taken = {stage_key(m) for g in formed for m in g.members}
+    rest: List[GroupAnswer] = []
+    for g in gs:
+        pairs = [(m, a) for m, a in zip(g.members, g.answers)
+                 if stage_key(m) not in taken]
+        if not pairs:
+            continue
+        r = GroupAnswer(g.number, [m for m, _a in pairs],
+                        [a for _m, a in pairs])
+        r.prep_with, r.held = g.prep_with, g.held
+        rest.append(r)
+    return sorted(formed + rest, key=lambda g: (g.number, not g.formed))
 
 
 def groups(request, answers: List[Readiness]) -> List[GroupAnswer]:
@@ -920,8 +1174,8 @@ def prep_offer(gs: List[GroupAnswer]) -> List[int]:
 
 def launch_offer(gs: List[GroupAnswer]) -> List[int]:
     """The groups `launch task` sends with nothing named (`job-system.md`,
-    *The task*): prepared as described, never launched, needing no prep,
-    and what each member takes is there (:attr:`GroupAnswer.launchable`)."""
+    *The task*): prepared as described, never launched, and what each
+    member takes is there (:attr:`GroupAnswer.launchable`)."""
     return [g.number for g in gs if g.launchable]
 
 
@@ -952,11 +1206,13 @@ def groups_text(gs: List[GroupAnswer]) -> str:
     return "\n".join(out)
 
 
-__all__ = ["MISSING", "Readiness", "GroupAnswer", "TaskState", "task_state",
+__all__ = ["MISSING", "SOURCE_REMOVED", "Readiness", "GroupAnswer", "TaskState", "task_state",
            "readiness", "launched_without", "held_by_sequence", "held_why",
            "sequence_sent",
-           "joined_launched", "why_group_fixed", "regrouped",
+           "joined_launched", "changed_after_run", "ran_in_group",
+           "joins_ran_group", "regrouped",
            "launched_stage",
            "first_launch_takes",
-           "at_launch", "takes_sentence", "ladder", "groups", "prep_offer", "launch_offer",
-           "groups_text"]
+           "at_launch", "takes_sentence", "ladder", "groups", "formed_groups",
+           "left_the_description", "listed_groups", "prep_offer",
+           "launch_offer", "groups_text"]

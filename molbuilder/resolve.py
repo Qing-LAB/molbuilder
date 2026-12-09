@@ -317,8 +317,8 @@ def _refuse_a_stated_answer(parsed, engine: str, kind: str) -> None:
     `template.fixed_answers`).
 
     The template writer leaves such an item valueless; a value that states
-    that one answer is read as it -- what a template written before
-    2026-09-29 says of SIESTA's per-step forces and coordinates.  An item
+    that one answer is read as it -- that answer written into the file by
+    hand, SIESTA's per-step forces and coordinates, say.  An item
     answered rung by rung -- the device's solver -- or point by point -- the
     bias -- has no one answer a calculation-wide file could state, so any
     value there is refused; so is any other value, which the answer would be
@@ -493,11 +493,10 @@ def resolve(template_text: str, task, *,
     config_cls = config_class(str(task.engine))
 
     # THE TEMPLATE'S OWN REFUSALS ARE RESOLVE'S -- an item the schema does
-    # not know, a value that is not one of today's choices, a pre-M6 item
-    # naming the migration.  They arrive as ValueError, translated here,
-    # once, so this function raises what its docstring says it raises.  The
-    # file is read once, for the values, the stated answers and whose each
-    # value is.
+    # not know, a value that is not one of today's choices.  They arrive as
+    # ValueError, translated here, once, so this function raises what its
+    # docstring says it raises.  The file is read once, for the values, the
+    # stated answers and whose each value is.
     try:
         _parsed = read_template(template_text)
         base = config_from_template(_parsed, config_cls)
@@ -534,7 +533,6 @@ def resolve(template_text: str, task, *,
     # WHOSE EACH TEMPLATE VALUE IS, as the file records it, and the items
     # this rung's deck is rendered from: the deck's PROVENANCE table says,
     # per value, who set it (`job-contracts.md` § 3.2).
-    from .template import why_zeros_written_before, zeros_written_before
     origins = {it.name: it.source for it in _parsed.items}
     deck_items = _deck_items(_engine, _kind, stage_obj.name)
     # WHO SET EACH VALUE is said of what this kind carries: an item of
@@ -565,12 +563,6 @@ def resolve(template_text: str, task, *,
             if clause:
                 raise ResolveError(f"stage {stage_obj.name!r} sets {key} = "
                                    f"{shown(value)}{clause}.")
-        # ...nor A 0 WRITTEN BEFORE ITS MEANING CHANGED, which meant *not
-        # set*, as the template's did (`template.ZERO_WAS_NOT_SET`, 2.1.0)
-        # -- refused by the same rule, naming `jobset migrate`.
-        _zeros = zeros_written_before(_parsed, [stage_obj])
-        if _zeros:
-            raise ResolveError(why_zeros_written_before(_parsed, _zeros))
         try:
             base = _overridden(base, stage_obj, engine=_engine, kind=_kind)
         except ValueError as exc:
@@ -608,9 +600,9 @@ def resolve(template_text: str, task, *,
             f". A pin overrides a template item "
             f"for this prep only; the machine's asks travel as the "
             f"allocation, never as items.")
-    # A PIN is a benchmark row's one point, which no migration reaches: a
-    # key nothing holds, in the one sentence for unknown keys -- never a
-    # retired setting's story (`engines/template.md` § 3).
+    # A PIN is a benchmark row's one point: a key nothing holds, in the one
+    # sentence for unknown keys -- never a retired setting's story
+    # (`engines/template.md` § 3).
     from .persist import unknown_keys
     # ...its near one among what a pin may name: a setting a benchmark row
     # sweeps, never a machine fact or what the stage fixes, which the checks
@@ -922,11 +914,11 @@ def effective_config(template, overrides: Mapping[str, Any], *,
     known = {f.name for f in dataclasses.fields(type(template))}
     overrides = dict(overrides or {})
 
-    # A NAME THAT IS NO FIELD -- retired, renamed or misspelt -- in the one
-    # sentence every door says (`template.why_not_items`), so a description
-    # and a template written before get one answer.
+    # A NAME THAT IS NO FIELD, in the one sentence every door says
+    # (`template.why_not_items`), so a description and a template get one
+    # answer.
     from .template import template_settings, why_not_items
-    said = why_not_items(overrides, known, is_set=True, at="override",
+    said = why_not_items(overrides, known,
                          among=(template_settings(type(template))
                                 if among is None else among),
                          note=(f".  A stage may override any field of "

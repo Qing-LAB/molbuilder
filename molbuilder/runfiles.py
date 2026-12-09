@@ -1267,7 +1267,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
     Artifact(ROLE_TEMPLATE, "every parameter, with the value it was given",
              staged=False,
              when="setup", level="calculation", kind="source",
-             writer="`molbuilder describe` and the Transport tab's Describe; the hand-over door; `jobset migrate`, over the template it found",
+             writer="`molbuilder describe` and the Transport tab's Describe; the hand-over door",
              door="template_file.of"),
     # THE STRUCTURE THE CALCULATION IS OF, written into the bundle by the
     # hand-over (`web/handover-procedure.md`).

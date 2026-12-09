@@ -263,14 +263,15 @@ def _stripped_of_rows(built):
 #: WHAT THE DEVICE RAN, CHANGED SINCE -- each row a copy of the single
 #: voltage's calculation, its device launched, a template value then changed
 #: as a person changes it; its transmission prepared now and its launch asked
-#: dry is refused naming the keyword (`engines/transport.md` § 6.1, *the
-#: same engine input*): a number, a block -- the k-points' offset, which
-#: changes the grid's rows and nothing derived from its size.
+#: dry takes the device's run as it ran, the change said
+#: (`engines/transport.md` § 6.1, *the same engine input*): a number, a
+#: block -- the k-points' offset, which changes the grid's rows and nothing
+#: derived from its size.
 _ANOTHER_INPUT = [
     dict(name="a number", copy="mesh-changed", item="mesh_cutoff",
-         value=160.0, names="MeshCutoff"),
+         value=160.0),
     dict(name="a block", copy="k-offset-changed", item="kgrid_displacement",
-         value=(0.5, 0.5, 0.0), names="kgrid_Monkhorst_Pack"),
+         value=(0.5, 0.5, 0.0)),
 ]
 
 
@@ -589,6 +590,24 @@ def junction(tmp_path_factory):
                 "--stage", "transmission", "--mode", "direct", "--dry-run",
                 "--yes")
 
+        # A SWEEP SAVED AFTER THE DEVICE RAN ONCE (`web/task-setup.md` § 8):
+        # a copy of the single voltage, 0 and 0.2 V self-consistent saved on
+        # Task setup, its transmission prepared as a sweep and its launch
+        # asked dry -- the device holds no run at 0.2 V.
+        def swept_after_once(c):
+            from support.road import read_request, save_both
+            t = json.loads((c.bundle / "task.json").read_text())
+            t["bias"] = {**t["bias"], "voltages_v": [0.0, 0.2],
+                         "low_bias_approximation": False}
+            c.saved = save_both(c.bundle, t, read_request(c.bundle), client)
+            taken(c, "prep transmission", "prep", "task",
+                  *group_words(c.bundle, "transmission"), "--target",
+                  "this")
+            typed(c, "launch transmission dry", "launch", "task", "--stage",
+                  "transmission", "--mode", "direct", "--dry-run", "--yes")
+        run.swept_after_once = copy_of(single, "swept-after-once",
+                                       swept_after_once)
+
         # A LAUNCHED RUNG OF POINTS AND ITS JOB REQUEST (`execution/job-
         # request.md` § 5): a copy, the device's memory cap set on its run
         # card and its group prepared again -- its runs kept, no run opened
@@ -616,14 +635,32 @@ def junction(tmp_path_factory):
 
         def point_added(c):
             # A VOLTAGE ADDED ON TASK SETUP after the device ran -- its Save,
-            # the page's door -- and the calculation's files around it.
+            # the page's door -- then the device prepared again, and what an
+            # extension of it says the calculation computed.
+            from molbuilder.calculation import open as open_calculation
+            from molbuilder.transport.reuse import Extension
             from support.road import save_both
             t = json.loads((c.bundle / "task.json").read_text())
             t["bias"]["voltages_v"] = [*t["bias"]["voltages_v"], 0.4]
-            c.files_before = all_written(c.bundle)
             c.saved = save_both(c.bundle, t, read_request(c.bundle), client)
-            c.files_after = all_written(c.bundle)
+            c.written = json.loads((c.bundle / "task.json").read_text())
+            typed(c, "prep device again", "prep", "task",
+                  *group_words(c.bundle, "device"), "--target", "this")
+            c.extension_says = Extension.at(
+                open_calculation(c.bundle), "P/transport/point-added"
+            ).says["bias"]
         run.point_added = copy_of(run, "point-added", point_added)
+
+        # EVERY GROUP FINISHED, THEN THE LAST GROUP'S RUN CARD CHANGED on its
+        # job request, as Task setup writes it: `status` after it.
+        def last_changed(c):
+            req = read_request(c.bundle)
+            transmission = req["stages"]["transmission"]
+            transmission["execution"] = {
+                **transmission.get("execution", {}), "max_memory_mb": 4000}
+            write_request(c.bundle, req)
+            typed(c, "status", "status")
+        run.last_changed = copy_of(run, "last-changed", last_changed)
 
         # A TRANSMISSION STOPPED IN ITS LOOP (`model/parse.md` § 5d.5;
         # `run-reports.md` § 2.2): a copy of the single voltage, its loop
@@ -804,23 +841,25 @@ def junction(tmp_path_factory):
         # § 2a.9): a copy of the voltage list, the device's own SCF let
         # finish unconverged (`SCF.MustConverge` false) within two
         # iterations -- its own values on Task setup's stage table, the
-        # page's Save, refused for a launched stage and saved once the way
-        # back is taken -- prepared and launched: each point's run finishes,
-        # so the walk goes on along its frame.
+        # page's Save, which writes them and says the way back for a stage
+        # that has run, the way back taken and the values saved again --
+        # prepared and launched: each point's run finishes, so the walk goes
+        # on along its frame.
         def the_devices_own_scf(own):
             # THE DEVICE'S OWN SCF VALUES on Task setup's stage table, the
-            # page's Save -- refused for a launched stage, saved once the way
-            # back is taken -- then the device prepared and launched.
+            # page's Save -- written, the way back it says for the launched
+            # device taken (`web/task-setup.md` § 8: the restore brings the
+            # description back, so the change is made again there) -- then
+            # the device prepared and launched.
             def alter(c):
                 def save():
-                    return save_both(c.bundle, description_with_overrides(
+                    saved = save_both(c.bundle, description_with_overrides(
                         c.bundle, {"device": own}), read_request(c.bundle),
                         client)
-                refused = save()
-                assert refused.status_code == 409, refused.get_json()
-                back_to_before_its_launch(refused.get_json()["error"])
-                saved = save()
-                assert saved.status_code == 200, saved.get_json()
+                    assert saved.status_code == 200, saved.get_json()
+                    return saved.get_json()
+                back_to_before_its_launch("\n".join(save()["ran"]))
+                save()
                 taken(c, "prep device", "prep", "task",
                       *group_words(c.bundle, "device"), "--target", "this")
                 typed(c, "launch device", "launch", "task", "--stage",
@@ -1489,21 +1528,18 @@ def test_a_pair_whose_relaxation_left_an_electrode_atom_free_is_said(
 
 
 def _prepared_decks(run, stage):
-    """The decks ``stage`` prepared: its one deck in the stage's folder, or
-    each point's (`transport.stages.point_folders`) -- named by the run's
-    one naming door (`runfiles.RunNames`)."""
-    from molbuilder.jobset.naming import stage_home
+    """The decks ``stage`` prepared: its one deck in the folder prep wrote
+    for it (`Calculation.home`), or each of its prepared points'
+    (`jobset.points.rung_points_of`, `transport.stages.point_folders`) --
+    named by the run's one naming door (`runfiles.RunNames`)."""
     from molbuilder.calculation import open as open_calculation
-    from molbuilder.task import of as task_of
-    from molbuilder.transport.rung import frames_had
+    from molbuilder.jobset.points import rung_points_of
     from molbuilder.transport.stages import point_folders
-    task = task_of(run.bundle)
-    home = stage_home(run.bundle, task, stage)
-    names = home.names
-    folders = [f for f, _v in point_folders(
-        run.bundle, task, stage,
-        frames=frames_had(open_calculation(run.bundle)))]
-    return [f / names.name(".fdf") for f in (folders or [home.dir])]
+    calc = open_calculation(run.bundle)
+    home = calc.home(stage)
+    folders = [f for f, _pt in point_folders(home.dir,
+                                             rung_points_of(calc, stage))]
+    return [f / home.names.name(".fdf") for f in (folders or [home.dir])]
 
 
 #: The ladder's rungs, a tab each (`engines/transport.md` § 3.8.2a).
@@ -1829,44 +1865,101 @@ def test_a_launched_rung_of_points_is_prepared_again_for_its_job_request(
         c.said["status device"].output)
 
 
-def test_a_voltage_added_after_the_device_ran_is_not_saved(junction):
-    """`web/task-setup.md` § 8 (the user, 2026-10-27: "if something is run,
-    then save will simply refuse to save ... you have to return to a
-    checkpoint to reprep"): a voltage added on Task setup after the device
-    ran is refused by Save -- `409`, naming the stage and its points, and
-    the way back, the state before its group's first launch -- and nothing
-    is saved or written.  More voltages are a new calculation that reuses
-    this one (`engines/transport.md` § 2a.16).  The silent failure: a
-    finished run's description changed under it, read by every verb as a
-    calculation the run never computed."""
+def test_with_every_group_finished_a_change_to_the_last_is_still_said(
+        junction):
+    """`execution/job-system.md`, *The next step*: with every group
+    finished the last says so and names `summarize task` -- and, after its
+    step, what is not as prepared, never in its step's place.  The
+    transmission's run card changed after every group finished: `status`
+    says both.  The silent failure: *gather the results* alone -- a summary
+    gathered with nothing said of the change."""
+    said = junction.last_changed.said["status"]
+    assert said.exit_code == 0, said.output
+    assert "finished -- every group has; gather the results" in said.output, \
+        said.output
+    assert ("changed since prepared: transmission: run card max_memory_mb: "
+            "not stated → 4000 -- its runs computed it as prepared") \
+        in said.output, said.output
+
+
+def test_a_sweep_saved_after_the_device_ran_once_is_refused_at_its_launch_naming_every_way(
+        junction):
+    """`web/task-setup.md` § 8, `engines/transport.md` § 2a.11 (a run made
+    once answers another voltage only for a rung bias does not change): the
+    device run once at 0 V; 0 and 0.2 V self-consistent then saved on Task
+    setup, which writes it, and the transmission prepared as a sweep.  Its
+    launch is refused -- the device holds no run at 0.2 V -- naming every
+    way to compute it, the extension first, as Save and prep name them.
+    THE SILENT FAILURE: the 0 V Hamiltonian handed to the 0.2 V point and
+    called self-consistent; or a refusal naming the restore alone, the
+    cheap way that keeps every run unsaid."""
+    c = junction.swept_after_once
+    assert c.saved.status_code == 200, c.saved.get_json()
+    said = c.said["launch transmission dry"]
+    words = " ".join(said.output.split())
+    assert said.exit_code != 0, said.output
+    for w in ("holds no point at 0.2 V",
+              "To compute it as described now, extend it on the Transport "
+              "tab",
+              "start group"):
+        assert w in words, (w, said.output)
+
+
+def test_a_voltage_added_after_the_device_ran_is_saved_and_said(junction):
+    """`web/task-setup.md` § 8 (the user, 2026-12-08: "just be explicit to
+    user that what could broken"): a voltage added on Task setup after the
+    device ran is written by Save, which says what it means -- the device
+    ran at its points and its runs stay so, prep does not prepare it again
+    with 0.4 V, and the ways to compute it: an extension, which reuses the
+    runs, or the group started from the beginning, the state before its
+    first launch.  Then a prep of the device is refused in the same words
+    (`job-system.md`, *Changed after it ran*), and an extension of the
+    calculation says it computed the voltages its runs did, never 0.4 V
+    (`engines/transport.md` § 2a.16).  THE SILENT FAILURES: the edit refused
+    though nothing breaks until a prep; written with nothing said; or an
+    extension told 0.4 V was computed and copying nothing for it."""
     c = junction.point_added
     said = c.saved.get_json()
-    assert c.saved.status_code == 409, said
-    error = said["error"]
-    assert "device" in error and "0.4 V" in error, error
-    for line in ("molbuilder checkpoint save -p",
-                 "molbuilder checkpoint restore -p",
-                 "molbuilder jobset prep task --group"):
-        assert line in error, error
-    # NOTHING SAVED, NOTHING WRITTEN: every file of the calculation, its
-    # history among them, as before the Save.
-    assert c.files_after == c.files_before, (
-        sorted(set(c.files_after) ^ set(c.files_before)))
+    assert c.saved.status_code == 200, said
+    assert 0.4 in c.written["bias"]["voltages_v"], c.written
+    ran = "\n".join(said["ran"])
+    for words in ("`device` has run, and the description now gives it "
+                  "otherwise -- points:",
+                  "0.4 V",
+                  "Prep does not prepare `device` again as described now",
+                  "extend it on the Transport tab",
+                  "molbuilder checkpoint save -p",
+                  "molbuilder checkpoint restore -p",
+                  "molbuilder jobset prep task --group"):
+        assert words in ran, ran
+    prep = c.said["prep device again"]
+    assert prep.exit_code != 0, prep.output
+    for words in ("its points now are not the ones its runs ran -- added:",
+                  "its runs are of one calculation",
+                  "extend it on the Transport tab"):
+        assert words in prep.output, prep.output
+    assert "computed" in c.extension_says, c.extension_says
+    assert "0.4 V" not in c.extension_says, c.extension_says
 
 
 @pytest.mark.parametrize("row", _ANOTHER_INPUT, ids=lambda r: r["name"])
-def test_a_run_of_another_engine_input_is_not_taken(junction, row):
+def test_an_upstream_changed_since_its_prep_is_taken_and_said(junction, row):
     """`engines/transport.md` § 6.1, *the same engine input*: a transport
-    rung's launch takes an upstream run only when it ran what the upstream
-    renders now.  Each row of `_ANOTHER_INPUT` -- a number, a block --
-    changed after the device ran: the transmission's dry launch is refused,
-    naming the keyword and the device's run.  The silent failure: the
-    transmission integrating a device Hamiltonian computed on another mesh
-    or k-grid."""
+    rung's launch takes an upstream run when it ran the deck prep wrote for
+    the upstream -- a prepared calculation is read from what prep wrote
+    (`job-system.md` § 3).  Each row of `_ANOTHER_INPUT` -- a number, a
+    block -- changed in the template after the device ran, the transmission
+    prepared again: its dry launch takes the device's run as it ran, and
+    says, before it runs, the device's change since its prep, naming the
+    item *(the user, 2026-12-07: "inconsistency in template can be
+    reported, but there is no reason for a fully prepped run to be
+    broken")*.  The silent failure: the change not said -- a transmission
+    integrating a device Hamiltonian computed on another mesh or k-grid
+    with nothing to show it; or a prepared run refused."""
     said = junction.another[row["name"]]
-    assert said.exit_code != 0, said.output
-    assert row["names"] in said.output, said.output
-    assert "04_device/run-2" in said.output, said.output
+    assert said.exit_code == 0, said.output
+    assert (f"device, whose run transmission takes: changed since "
+            f"prepared: {row['item']}:") in said.output, said.output
 
 
 def _same_engine_input_cases():
@@ -1918,10 +2011,10 @@ def test_every_difference_between_two_decks_is_said(junction):
     from molbuilder.transport.gather import composed_junction, rung_deck_now
     from molbuilder.siesta.engine_input import engine_input_differences
     from molbuilder.transport.rung import frames_had
-    from molbuilder.transport.stages import rung_points
+    from molbuilder.transport.stages import described_points
     base = junction.bundle
     calc = open_calculation(base)
-    point = next(p for p in rung_points(calc.task, "device",
+    point = next(p for p in described_points(calc.task, "device",
                                         frames=frames_had(calc))
                  if p.volts == 0.2)
     ran = rung_deck_now(calc, "device", composed_junction(calc), point=point)
@@ -5424,6 +5517,22 @@ def reused(junction, tmp_path_factory):
         taken(narrow, "summarize", "summarize", "task")
         out["narrow"] = narrow
 
+        # ...A COPY OF IT, ONE LEAD GIVEN A GROUP OF ITS OWN on Task setup's
+        # Save (`web/task-setup.md` § 8): a group copied in, its members
+        # changed -- what it means said, every way back naming the group as
+        # it was copied in.
+        def one_lead_alone(c):
+            import json
+            from support.road import read_request, save_both
+            req = read_request(c.bundle)
+            for name, n in (("electrode_R", 2), ("device", 3),
+                            ("transmission", 4)):
+                req["stages"][name]["group"] = n
+            c.saved = save_both(c.bundle, json.loads(
+                (c.bundle / "task.json").read_text()), req)
+        out["one lead alone"] = copy_of(narrow, "one-lead-alone",
+                                        one_lead_alone)
+
         # THE WINDOW FITTED WIDER: each point computes what the finished
         # one did not.
         fitted = reusing("fitted", "--window",
@@ -5571,21 +5680,29 @@ def reused(junction, tmp_path_factory):
                 "engine": "siesta", "reuses": finished, "plan": True,
                 "stages": own_tabs, **more})
             left_out[step] = (r.status_code, r.get_json())
-        # ...AND TASK SETUP'S SAVE OF THE EXTENSION holds the same limits.
-        r = save_both(page, description_with_overrides(
-            page, {"seed": {"mixing_weight": 0.31}}), read_request(page))
-        refusals["Task setup's Save of a seed value"] = (
-            r.status_code, r.get_json().get("error"), [])
-        # ...AND OF AN EXTENSION THE COMMAND LINE WROTE: a change of its
-        # rename is refused.
-        made = json.loads((narrow.bundle / "task.json").read_text())
-        made["swap_electrodes"] = not made.get("swap_electrodes", False)
-        saves = {"its rename": save_both(narrow.bundle, made,
-                                         read_request(narrow.bundle))}
-        out["kept"] = (locks, refusals, kept,
-                       {k: (r.status_code, r.get_json().get("error"))
-                        for k, r in saves.items()})
+        out["kept"] = (locks, refusals, kept)
         out["left out"] = left_out
+
+        # TASK SETUP'S SAVE OF AN EXTENSION, each on a copy: a value of a
+        # rung it keeps, saved before its first prep -- written, and the
+        # plan then prepares that group here ...
+        def seed_saved(c):
+            c.saved = save_both(c.bundle, description_with_overrides(
+                c.bundle, {"seed": {"mixing_weight": 0.31}}),
+                read_request(c.bundle))
+            typed(c, "prep bare", "prep", "task")
+        out["seed saved"] = copy_of(RealRun(tree=junction.tree, bundle=page),
+                                    "seed-saved", seed_saved)
+
+        # ...and its rename flipped once its groups were copied in --
+        # written; the junction its runs ran on is never replaced.
+        def renamed(c):
+            made = json.loads((c.bundle / "task.json").read_text())
+            made["swap_electrodes"] = not made.get("swap_electrodes", False)
+            c.saved = save_both(c.bundle, made, read_request(c.bundle))
+            typed(c, "prep", "prep", "task", *every_group,
+                  "--target", "this")
+        out["renamed"] = copy_of(narrow, "renamed", renamed)
     out["finished"] = junction
     return out
 
@@ -5613,6 +5730,25 @@ def _resolves(bundle, said) -> bool:
     that run's folder of this calculation."""
     fn, _, ref = said.partition(" \u2190 ")
     return (Path(bundle) / ref / fn).is_file()
+
+
+def test_a_group_copied_in_regrouped_names_the_group_it_was_copied_in_as(
+        reused):
+    """`web/task-setup.md` § 8, `job-system.md`, *The task*: a group copied
+    in from the finished calculation -- the seed and both leads, one job --
+    its second lead then given a group of its own on Task setup's Save,
+    which writes it: Save says what it means, and every way back names the
+    group as it was copied in, by the number prep gave its job and the
+    members it ran with.  THE SILENT FAILURE: one sentence naming two
+    groups -- *start group 1 (seed, electrode_L, electrode_R) from the
+    beginning -- … the prep that copied group 2 (electrode_R) in* -- the
+    second the job request's number now, which names another group."""
+    saved = reused["one lead alone"].saved
+    assert saved.status_code == 200, saved.get_json()
+    words = " ".join(" ".join(saved.get_json()["ran"]).split())
+    assert "the prep that copied group 1 (seed, electrode_L, electrode_R) " \
+        "in from" in words, words
+    assert "the prep that copied group 2" not in words, words
 
 
 def test_a_folder_that_cannot_be_reused_is_refused_before_anything_is_written(
@@ -5856,7 +5992,7 @@ def test_a_frame_set_of_the_same_junction_takes_over_frame_0(reused):
     from molbuilder.transport.compose import read_provenance, recorded_junction
     from molbuilder.calculation import open as open_calculation
     from molbuilder.transport.rung import frames_had
-    from molbuilder.transport.stages import rung_points
+    from molbuilder.transport.stages import described_points
     framed, once, junction = (reused["framed"], reused["once"],
                               reused["finished"])
     label = task_of(once.bundle).label
@@ -5884,7 +6020,7 @@ def test_a_frame_set_of_the_same_junction_takes_over_frame_0(reused):
         theirs = _runs_of(once, stage)[-1]
         run = _runs_of(framed, stage)[0]
         assert read_copied_from(run) is None, run
-        points = rung_points(task, stage, frames=frames_had(
+        points = described_points(task, stage, frames=frames_had(
             open_calculation(framed.bundle)))
         assert len(points) == _N_FRAMES, points
         for pt in points:
@@ -6163,7 +6299,7 @@ def test_an_extension_keeps_what_its_finished_calculation_computed_once(
     another treatment, because the page left them out."""
     import json
     attempt, code, answer, page = reused["page"]
-    locks, refusals, kept, saves = reused["kept"]
+    locks, refusals, kept = reused["kept"]
     assert attempt["extend"]["fixed"] == ["seed", "electrode_L",
                                           "electrode_R"], attempt["extend"]
     # EVERY CONTROL'S SENTENCE, whole, from the one door.
@@ -6197,8 +6333,6 @@ def test_an_extension_keeps_what_its_finished_calculation_computed_once(
     # EACH REFUSED BY NAME, saying whose the value is.
     for step, said in (("a seed value", "seed's values are fixed by T"),
                        ("a shared value", "the shared values are fixed by T"),
-                       ("Task setup's Save of a seed value",
-                        "seed's values are fixed by T"),
                        ("its rename", "the electrodes' rename "
                                       "(swap_electrodes) is fixed by T"),
                        ("no voltage", "bias: state the voltages"),
@@ -6222,9 +6356,6 @@ def test_an_extension_keeps_what_its_finished_calculation_computed_once(
         (line,) = [ln for ln in plan.splitlines()
                    if f"{stage}: takes over 0 V, 0.2 V from " in ln]
         assert line.endswith("; walks 0.4 V"), plan
-    # An extension the command line wrote: its rename stays.
-    assert saves["its rename"][0] == 400 and \
-        "swap_electrodes" in saves["its rename"][1], saves
     # The fixed rungs hold the finished calculation's own values.
     made = json.loads((page / "task.json").read_text())
     for st in made["stages"]:
@@ -6233,16 +6364,52 @@ def test_an_extension_keeps_what_its_finished_calculation_computed_once(
     assert answer["manifest"][0].startswith("reuses P/transport/T"), answer
 
 
+def test_task_setups_save_of_an_extension_writes_and_prep_says_what_it_means(
+        reused):
+    """§ 2a.16, *Extending it*: *"The command line limits no value: a fixed
+    value typed into the template is the person's, and the manifest names
+    what it makes run again"*; `job-system.md`, *Changed after it ran*:
+    *"nothing about what has run refuses an edit"*; § 4, the junction a
+    structure, its rename part of it: *"once a stage has run, the junction
+    it ran on is never replaced"*.  An extension's seed value saved on Task
+    setup before its first prep is written, and the plan prepares the
+    seed's group here, saying why; its rename flipped once its groups were
+    copied in is written, and prep refuses to compose the junction again.
+    THE SILENT FAILURES: a seed value saved, and the seed's group still
+    copied in from a run of another calculation; a rename saved, and the
+    junction the copied runs ran on replaced under them."""
+    import json
+    c = reused["seed saved"]
+    assert c.saved.status_code == 200, c.saved.get_json()
+    (seed,) = [st for st in json.loads((c.bundle / "task.json").read_text())
+               ["stages"] if st["name"] == "seed"]
+    assert seed["overrides"]["mixing_weight"] == 0.31, seed
+    bare = c.said["prep bare"].output
+    assert 1 not in _copied_in(bare), bare
+    (line,) = [ln for ln in bare.splitlines()
+               if ln.lstrip().startswith("group 1  ")
+               and "would be prepared here -- " in ln]
+    assert "seed: " in line and "ran another calculation" in line, line
+    c = reused["renamed"]
+    assert c.saved.status_code == 200, c.saved.get_json()
+    said = c.said["prep"]
+    words = " ".join(said.output.split())
+    assert said.exit_code != 0, said.output
+    assert "this calculation's junction is not composed again" in words \
+        and "a launched stage's junction is never replaced" in words, words
+
+
 def test_a_launched_groups_run_card_change_is_prepared_again_for_its_request(
         junction):
     """`job-system.md`, *The task*, *Changed since prepared*, the launched
-    row; `job-request.md` § 5: a launched group whose job request alone
-    changed -- the ranks of the finished junction's transmission raised --
-    is said *changed since prepared* by the status door, each difference the
-    run card's, and its next step is its prep again with its runs kept,
-    never the three lines that start the group from the beginning.  The
-    silent failure: a person following the status to the restore, throwing
-    the finished runs away for a bigger request."""
+    row, and *The next step*; `job-request.md` § 5: a launched group whose
+    job request alone changed -- the ranks of the finished junction's
+    transmission raised -- keeps its own state, *finished*, and the status
+    door says after it what changed since its prep, each difference the run
+    card's, *its runs computed it as prepared*; its way on is its prep
+    again, its runs kept, never the three lines that start the group from
+    the beginning.  The silent failure: a person following the status to
+    the restore, throwing the finished runs away for a bigger request."""
     from molbuilder.calculation import open as open_calculation
     from molbuilder.jobset.prepared_with import RUN_CARD
     from molbuilder.jobset.runstatus import jobset_status
@@ -6260,19 +6427,23 @@ def test_a_launched_groups_run_card_change_is_prepared_again_for_its_request(
     assert said and all(d.kind == RUN_CARD for d in said), said
     step = next(s for s in jobset_status(open_calculation(made.bundle)).steps
                 if "transmission" in s.stages)
-    assert step.state == "changed since prepared", step
-    assert "its runs are kept" in step.words, step.words
+    assert step.state == "finished", step
+    for w in ("changed since prepared", "run card mpi_np: ",
+              "its runs computed it as prepared"):
+        assert w in step.words, (w, step.words)
     assert any("prep task --group" in ln for ln in step.lines), step.lines
     assert not any("checkpoint restore" in ln for ln in step.lines), step.lines
 
 
 def test_a_rung_of_points_changed_after_its_prep_is_said_by_status(reused):
-    """`job-system.md`, *The task*, *Changed since prepared*: a rung of
-    points' energy points changed on Task setup after its prep -- the
-    status door says the value, was and now, and its group's next step is
-    its prep; nothing is refused, the launch sending what prep wrote.  The
-    silent failure: a transmission's prepared decks holding the old energy
-    points with nothing saying so."""
+    """`job-system.md`, *The task*, *Changed since prepared*, and *The next
+    step*: a rung of points' energy points changed on Task setup after its
+    prep, nothing launched -- its group keeps its own state, ready or
+    waiting, and the status door says after it the value, was and now, *it
+    launches as prepared*, its way on its group's prep; nothing is refused,
+    the launch sending what prep wrote.  The silent failure: a
+    transmission's prepared decks holding the old energy points with
+    nothing saying so."""
     from molbuilder.calculation import open as open_calculation
     from molbuilder.jobset.runstatus import jobset_status
     bundle = reused["edited"].bundle
@@ -6281,7 +6452,10 @@ def test_a_rung_of_points_changed_after_its_prep_is_said_by_status(reused):
                and d.said.endswith("→ 7") for d in said), said
     step = next(s for s in jobset_status(open_calculation(bundle)).steps
                 if "transmission" in s.stages)
-    assert step.state == "changed since prepared", step
+    assert step.state in ("ready", "waiting"), step
+    for w in ("changed since prepared", "transmission_n_points: ",
+              "it launches as prepared"):
+        assert w in step.words, (w, step.words)
     assert any(ln.startswith(f"{TYPED} jobset prep task --group")
                for ln in step.lines), step
 

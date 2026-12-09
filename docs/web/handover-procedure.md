@@ -242,7 +242,7 @@ Spectrum is on this procedure by three facts:
    `jobset.ladder.fresh_stages`, which `molbuilder describe` asks too, each
    stage's group beside it by the one numbering rule
    (`jobset.group.fresh_groups`) — and Task setup shows it as what will be
-   written, deriving nothing. **And what those stages vary** (`proposed_varies`, `task.varies_for` over their overrides — nothing for a fresh one-stage ladder): the proposal (§ 5) states it as its `varies`, and the page seeds no columns of its own, so the same hand-over makes the same description by either door (2026-10-18).
+   written, deriving nothing. **And what those stages vary** (`proposed_varies`, `jobset.ladder.fresh_varies` — the proposed stages' overrides and the keys of the tiers the calculation is offered, [`stages.md`](?doc=engines/stages.md) § 1.3): the proposal (§ 5) states it as its `varies`, and the page seeds no columns of its own, so the same hand-over makes the same description by either door (2026-10-18).
 
 **The Spectrum tab's Send is the same endpoint.** The body states
 `calculation` and the hand-over file records it, every kind; a request that

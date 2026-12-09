@@ -20,8 +20,7 @@ from typing import Dict, List, Optional, Tuple
 
 from .. import calcdirs, runfiles, runrecord
 from .model import JobSet, warm_carry
-from .naming import (job_dir_names, ladder_homes, open_container, run_names,
-                     stamp_containers)
+from .naming import job_dir_names, open_container, stamp_containers
 from ..paths import (FIRST_ATTEMPT, attempt_dir, attempt_index, attempts_in,
                      bench_containers_in as _bench_containers_in)
 
@@ -80,7 +79,9 @@ def scratch_in(calc) -> List[ScratchFile]:
     """AN ENGINE'S SCRATCH a calculation's runs hold (`job-system.md`
     § 5.3, *scratch*): every file the one answer names scratch
     (`warmfiles.is_scratch`, which the checkpoint asks too) below each
-    stage's folder, the stores and every dot-folder left out.  What `jobset scratch` lists and
+    stage's folder (`Calculation.homes`: a prepared stage's as its plan
+    names it, one since removed from the description among them), the
+    stores and every dot-folder left out.  What `jobset scratch` lists and
     empties; it reads names and sizes, never a file, and a file gone while
     it looks is passed over."""
     from ..paths import run_folder_of
@@ -98,7 +99,7 @@ def scratch_in(calc) -> List[ScratchFile]:
                     except FileNotFoundError:
                         continue
     found = []
-    for home in ladder_homes(base, calc.task):
+    for home in calc.homes():
         for p, size in under(home.dir):
             run = run_folder_of(p.relative_to(base))
             found.append(ScratchFile(home.name, p, size,
@@ -346,7 +347,7 @@ def open_scratch(base, folder, plan) -> Path:
     return folder
 
 
-def bring_files(calc, job, src_dir, run, names, plan) -> List[str]:
+def bring_files(calc, job, src_dir, run, plan) -> List[str]:
     """Copy into ``run`` what it runs from -- the deck and the files that
     travel beside it (its wrappers, the bundles) from ``src_dir`` alone,
     where prep rendered them (the stage's folder, or a swept point's) or
@@ -362,20 +363,13 @@ def bring_files(calc, job, src_dir, run, names, plan) -> List[str]:
     (:func:`prepare_attempt`) and a swept run's point
     (:func:`open_sweep_run`) -- and for the run's copy a container keeps of
     its planned points' files, and a planned point opened again from it."""
-    jobset = calc.jobset
     base, src_dir, run = Path(calc.base), Path(src_dir), Path(run)
-    from ..runfiles import beside_the_deck
     from .planned import bring
-    # THE ONE LIST of what travels beside a deck -- the catalogue's
-    # travelling rows for this engine and kind (`runfiles.beside_the_deck`,
-    # which the wrapper's writer renders from too, `runwrap.bundles_for`):
+    # WHAT TRAVELS BESIDE THE DECK, as its prep listed it (`Job.beside_deck`:
     # the bundles, a charged SIESTA deck's post-run script, the run script,
-    # the header, a call's coordinates file -- a folder holding none of one
-    # brings none -- then the job's finish.
-    names_ = ([job.script]
-              + list(beside_the_deck(jobset.engine,
-                                     str(calc.task.calculation), job.finish,
-                                     names)))
+    # the header, a call's coordinates file, then the job's finish) -- a
+    # folder holding none of one brings none.
+    names_ = [job.script, *job.beside_deck]
     # THE ONE COPY STEP (`planned.bring`), in two, as a vibration call's
     # folder is filled (`spectra.siesta_vibration`): the deck and what
     # travels beside it from where prep rendered them alone -- one prep did
@@ -383,7 +377,7 @@ def bring_files(calc, job, src_dir, run, names, plan) -> List[str]:
     # instead; then the shared package, prep's copy there, else the
     # calculation's root.
     return (bring(plan, names_, into=run, from_dir=src_dir)
-            + bring(plan, list(jobset.shared), into=run, from_dir=src_dir,
+            + bring(plan, list(calc.jobset.shared), into=run, from_dir=src_dir,
                     also=(base,)))
 
 
@@ -419,7 +413,6 @@ def open_sweep_run(calc, stage_name: str, *, plan) -> SweepRun:
     jobset, base, task = calc.jobset, Path(calc.base), calc.task
     job = jobset.job(stage_name)
     stage_dir = job_folder(calc, job)
-    rn = run_names(jobset, job)
     run, fresh, stale = resolve_attempt(stage_dir, base=base)
     if stale is not None:
         empty_run(stale, plan)
@@ -440,7 +433,7 @@ def open_sweep_run(calc, stage_name: str, *, plan) -> SweepRun:
         empty_run(run, plan)
     for pdir, pt in points:
         open_run(base, pdir, plan)
-        bring_files(calc, job, sources[pt], pdir, rn, plan)
+        bring_files(calc, job, sources[pt], pdir, plan)
     # THE CONTAINERS THE RUN HOLDS FOR ITS PLANNED POINTS, by its kind's
     # declaration (`points.PointsOf.containers`, `execution/runs-of-
     # points.md` § 1.1): a vibration's optical calls' (`engines/vibration.md`
@@ -455,7 +448,7 @@ def open_sweep_run(calc, stage_name: str, *, plan) -> SweepRun:
         open_container(base, container, plan)
         source = place.prepared(c.point.prepared)
         if plan.is_file(source / deck):
-            bring_files(calc, job, source, container, rn, plan)
+            bring_files(calc, job, source, container, plan)
     # THE RUN'S SCRATCH FOLDER, opened with the run (`engines/transport.md`
     # § 2a.11): the rung declares it (`Job.scratch_dir`).
     if job.scratch_dir:
@@ -732,7 +725,6 @@ def prepare_attempt(calc, stage_name: str, *,
     plan = Plan() if own else plan
     stage_dir = job_folder(calc, job)
     plan.folder(stage_dir)
-    rn = run_names(jobset, job)
     attempt, is_new, stale = resolve_attempt(stage_dir, base=Path(calc.base))
     # A RUN A SAVED STATE HOLDS LAUNCHED is not filled again under its
     # number: the fresh one takes its place, and it is taken out whole.
@@ -757,7 +749,7 @@ def prepare_attempt(calc, stage_name: str, *,
         open_scratch(base, calcdirs.RunPlace.of(attempt)
                      .scratch(job.scratch_dir), plan)
 
-    brought = bring_files(calc, job, stage_dir, attempt, rn, plan)
+    brought = bring_files(calc, job, stage_dir, attempt, plan)
 
     # WHAT IT CONTINUES FROM, ONE HAND-OVER (`job-system.md` § 5.4): the
     # files the run holds of what the stage takes, and the record of the

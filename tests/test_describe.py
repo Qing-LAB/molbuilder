@@ -133,6 +133,36 @@ def test_a_ladder_becomes_stages_and_varies(tmp_path, monkeypatch):
     assert "relax_type" in task.varies
 
 
+#: (kind, engine, the columns a fresh description starts with) --
+#: `engines/stages.md` § 1.3: the keys of the tiers the calculation is
+#: offered, its one stage overriding nothing (`engines/tuning.md` § 4).
+_FRESH_COLUMNS = [
+    ("optimization", "siesta",
+     {"relax_type", "relax_steps", "relax_force_tol", "relax_max_displ"}),
+    ("optimization", "pyscf",
+     {"scf_conv_tol", "geom_gmax", "geom_grms", "geom_dmax", "geom_drms",
+      "geom_etol", "geom_max_steps"}),
+    ("vibration", "siesta", {"optical_energy_max"}),
+    ("vibration", "pyscf", set()),
+]
+
+
+@pytest.mark.parametrize("calculation,engine,columns", _FRESH_COLUMNS,
+                         ids=[f"{k}-{e}" for k, e, _ in _FRESH_COLUMNS])
+def test_a_fresh_description_starts_with_the_columns_its_tiers_change(
+        tmp_path, monkeypatch, calculation, engine, columns):
+    """A fresh description's stage table starts with the settings its
+    calculation's tiers change, its cells empty -- the template's values --
+    so a person sees first what the tiers grade (a SIESTA vibration its
+    optical cutoff).  On 2.100.2 every fresh description started with no
+    column."""
+    task = task_of(described(road_tree(tmp_path, monkeypatch),
+                             calculation=calculation, engine=engine,
+                             stage_strategy=""))
+    assert set(task.varies) == columns, task.varies
+    assert all(not st.overrides for st in task.stages), task.stages
+
+
 def test_the_label_and_the_id_derive_from_the_name(tmp_path, monkeypatch):
     """§ 3 rule 1: it happens once.  The label is not stored and the id is,
     and ``Task.__post_init__`` proves the two against each other — so a

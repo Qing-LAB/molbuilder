@@ -78,7 +78,8 @@ list is an edit of the one file both engines share.
 (`_shared.item_record`): its `name`, `label`, `help`, `unit`, `default` and
 `default_words`, its control, its `choices` and `choice_labels` — each
 value's words, a switch *on* / *off* (`template.value_labels`) — its
-`null_label` and its `stages`, each as the table above says it. A field
+`null_label`, its `stages`, its `card`, and its `active_when` with its
+`active_words`, each as the table above says it. A field
 is that record with the form's own keys — its control under the name the
 renderer draws by, `kind`; a three-way select's `choices` the control's
 three states — and Task setup's run cards, stage columns and values shared
@@ -384,7 +385,7 @@ flowchart LR
 Because both directions start from the one catalogue, the form a user fills in
 and the config the server rebuilds can't drift apart.
 
-## 3. The ten calls
+## 3. The eleven calls
 
 Everything is on `window.molbuilder.formSchema` (a plain global — it does not
 register with the runtime):
@@ -401,6 +402,7 @@ register with the runtime):
 | `diffFromDefaults(host, schema)` | Which fields hold a value that is **not** the kind's default (its `default`, § 1.1), as `[{name, label, current, recommended, current_words, recommended_words, unit, help}]` — each `_words` the value as the form says it: a switch *on* / *off*, a choice its words, its unit; *(empty)* for an empty one — which the Recommended panel draws. A blank field is not listed: the default already applies, and resetting a listed one blanks it (§ 1.1). |
 | `fields(schemas)` | Every field of one schema or several, in the order drawn — the one walk of a schema's sections, which a page asks for a field's label or the value it is locked at, never walking the sections itself. |
 | `fieldIds(schemas)` | `{field name: id}` over one schema or several — the map a page places a finding by and knows a field by; the id is the server's (§ 1), read from the schema, never derived from a prefix. |
+| `takesEffect(activeWhen, valueOf)` | Whether a setting takes effect under the values it waits on — its `active_when` (§ 1.3): each setting it names holds one of the values listed, or any value where it waits on one being set; `valueOf(name)` answers each. The one rule behind a form's greyed fields and Task setup's greyed stage cells ([`task-setup.md`](?doc=web/task-setup.md) § 5). |
 
 ### 3.0a What `setValues` guarantees, and the two ways it can fail quietly
 
@@ -506,6 +508,9 @@ un-mapped item never disappears.
 - **Transport tab** — uses `renderForm` / `collectForm`, but fetches its shape
   from its own route (`GET /api/transport/schema`) rather than through
   `fetchSchema` (which asks the `/api/build/schema/*` routes).
+- **Task setup** — `takesEffect` alone, for its greyed stage cells: a cell
+  whose setting takes no effect under its row's values
+  ([`task-setup.md`](?doc=web/task-setup.md) § 5).
 
 ## 7. Current → target: ES modules
 

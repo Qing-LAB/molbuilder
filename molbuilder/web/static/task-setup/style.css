@@ -95,6 +95,26 @@
 /* The page's messages, above the cards: the column's own gap spaces them. */
 .page-main > .ts-state { margin-top: 0; }
 
+/* BEFORE PREP (`task-setup.md` § 2.3): the state box's frame, a line each;
+ * each line's severity is the shell's tone, never a colour of this page's. */
+.ts-todo {
+    padding: var(--space-sm) var(--space-md);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-sm);
+    background: var(--surface-deep);
+    font-size: var(--text-sm);
+}
+.ts-todo[hidden] { display: none; }
+.ts-todo-title {
+    font-weight: var(--weight-semibold);
+    color: var(--text-primary);
+}
+.ts-todo-list {
+    margin: var(--space-xs) 0 0;
+    padding-left: var(--space-md);
+}
+.ts-todo-line + .ts-todo-line { margin-top: var(--space-xs); }
+
 /* ---- What will be written ---- */
 
 .ts-files { list-style: none; margin: 0; padding: 0; }
@@ -239,6 +259,9 @@
     min-width: var(--ts-note-min);
     max-width: var(--measure-prose);
 }
+/* ...and one with nothing to say is drawn hidden (the [hidden] guard,
+ * `ui-contract.md` § 6): a name or a group the rule takes. */
+.ts-table .ts-row-note[hidden] { display: none; }
 
 /* ---- The editor ---- */
 
@@ -373,10 +396,14 @@
 /* A cell the stage does not override: the placeholder says "template", so an
  * empty box reads as a real state rather than a value nobody typed. */
 .ts-cell[data-template="yes"]::placeholder { color: var(--text-muted); }
-/* A column this rung does not own (template.md § 6.4 `stages`): shown, not
- * editable, so the row still says the column exists and whose it is. */
-.ts-cell[data-foreign="yes"] { opacity: 0.45; cursor: not-allowed; }
-.ts-cell[data-foreign="yes"]::placeholder { color: var(--text-muted); }
+/* A column this rung does not own (template.md § 6.4 `stages`), and a
+ * setting that takes no effect under its row's values (its `active_when`,
+ * task-setup.md § 5): shown, not editable, so the row still says the column
+ * exists and why it waits. */
+.ts-cell[data-foreign="yes"],
+.ts-table td[data-inactive="yes"] .ts-cell { opacity: 0.45; cursor: not-allowed; }
+.ts-cell[data-foreign="yes"]::placeholder,
+.ts-table td[data-inactive="yes"] .ts-cell::placeholder { color: var(--text-muted); }
 .ts-cell-name {
     font-family: var(--font-sans);
     font-weight: var(--weight-semibold);
@@ -511,6 +538,12 @@
     white-space: pre;
 }
 
+/* A HELD LINE is a sentence (`task-setup.md` § 2.3): wrapped to be read --
+ * its *Save first* the instruction -- never a command's own width. */
+.ts-cmd[data-held] {
+    white-space: pre-wrap;
+}
+
 /* ---- The pickers: what may be added, drawn from the catalogue ---- */
 
 .ts-pick {
@@ -527,8 +560,12 @@
 .ts-pick:focus { outline: none; border-color: var(--accent); }
 .ts-pick:disabled { color: var(--text-muted); cursor: not-allowed; }
 
-/* The per-stage preset picker: fills the row from a shipped tier. */
+/* The per-stage preset picker: fills the row from a tier.  Closed it shows
+ * "preset…" alone, so its width is capped: an entry names what it sets
+ * (task-setup.md § 9), and a closed menu as wide as its widest entry would
+ * push the row's cells out of view; the opened list shows each entry whole. */
 .ts-preset {
+    max-width: var(--ts-preset-max);
     font: inherit;
     font-size: var(--text-2xs);
     margin-left: var(--space-xs);

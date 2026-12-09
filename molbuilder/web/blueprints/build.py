@@ -46,7 +46,7 @@ import dataclasses
 
 import pathlib
 from datetime import datetime
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, NamedTuple, Optional, Tuple
 
 from ...chemistry import BackendUnavailable as _BackendUnavailable
 from ...chemistry import BuildRefused as _BuildRefused
@@ -1078,7 +1078,8 @@ def api_task_setup_handover():
     geometry_name = made[0][0].name
 
     from molbuilder.jobset.group import fresh_groups
-    from molbuilder.task import derive_run, fresh_varies
+    from molbuilder.jobset.ladder import fresh_varies
+    from molbuilder.task import derive_run
     # WHAT THE HAND-OVER WAITS ON -- the key Task setup still asks: the
     # stages.  The layout is never asked: there is one, and Save writes it
     # (`web/task-setup.md` § 4).
@@ -1139,12 +1140,12 @@ def api_task_setup_handover():
     handover["proposed_groups"] = {st.name: g
                                    for st, g in zip(proposed, groups)}
     # ...AND WHAT THOSE STAGES VARY, by the one rule `molbuilder describe` writes
-    # with (`task.varies_for` over their overrides -- nothing, for a fresh
-    # one-stage ladder): its proposal's `varies` (:func:`_proposal`), the page
-    # seeding no columns of its own (2026-10-18; the page had seeded every
-    # stage-group item, so the same hand-over made two descriptions by the
-    # door it went through).
-    handover["proposed_varies"] = list(fresh_varies(proposed))
+    # with (`jobset.ladder.fresh_varies`: their overrides and the keys of the
+    # calculation's tiers, `stages.md` § 1.3): its proposal's `varies`
+    # (:func:`_proposal`), the page seeding no columns of its own, so the same
+    # hand-over makes one description by either door.
+    handover["proposed_varies"] = list(fresh_varies(proposed, calculation,
+                                                    engine))
 
     # A hand-over already in the folder is replaced by this one -- said, so
     # the page can say it -- WHOLE: its template and the structure pair it
@@ -1406,7 +1407,6 @@ def api_task_setup_save():
     # produce different files).
     from molbuilder import job_request as _job_request
     from molbuilder.task import from_text, write_task
-    from molbuilder.task import of as task_of
 
     # Validate by READING both before anything lands in the calculation
     # folder: each record's one reader (`task.from_text`,
@@ -1418,127 +1418,23 @@ def api_task_setup_save():
     except Exception as exc:
         return err(str(exc), 400)
 
-    # GATE ③ FIRES HERE TOO (G-1b): a description naming an unknown field,
-    # a value outside its bounds, or a bench point that fits no item is
-    # refused here rather than at prep, on the cluster.  Same function the CLI runs (`validation.task.preflight`),
-    # so the two surfaces cannot disagree; the template beside the
-    # description adds the sequence findings when it is already there.
-    from molbuilder.template_file import of as template_of
-    from molbuilder.validation.task import (preflight as _task_preflight,
-                                            config_class_for as _cfg_cls_for)
-    try:
-        _tpl_file = template_of(dest, task.label)
-    except ValueError as exc:
-        return err(str(exc), 400)
-    _pf = _task_preflight(
-        task,
-        template_text=(_tpl_file.text
-                       if _tpl_file is not None else None),
-        request=job_req)
-    # THE CONFIG CLASS RIDES WITH THE FINDINGS.  Without it `_issues_to_json`
-    # omits `card` and the page has no card to put a finding on
-    # (`web/ui-contract.md` § 5.1).
-    _pf_cfg = _cfg_cls_for(task)
-    _pf_errs = [i for i in _pf if i.severity == "error"]
+    # SAVE'S CHECKS OF THE RECORDS IN THIS FOLDER, one function the edited
+    # answer asks too (`web/task-setup.md` § 2.3) -- refused on here in
+    # Save's order: the template the door or its reader refuses, the
+    # preflight's errors, then the first of the folder's own checks.
+    judged = _save_judgement(dest, task, job_req)
+    _pf_errs = [i for i in judged.issues if i.severity == "error"]
     if _pf_errs:
         return err(
             "the description or its job request fails its own "
             "preflight:\n  - "
             + "\n  - ".join(i.message for i in _pf_errs),
-            400,
-            findings=_issues_to_json(_pf, cfg=_pf_cfg,
-                                     calculation=task.calculation))
-
-    # ONE CALCULATION PER FOLDER (`job-contracts.md` § 2.1 Rule 1).  A folder already
-    # describing a DIFFERENT calculation is not a folder this save may land in:
-    # the ids say they are different calculations, and overwriting one with the
-    # other orphans every warm file and output already keyed to it.
-    #
-    # Compared by RUN ID, not by path: the id is `<label>_<formula>` and is the
-    # one thing that says which calculation a folder is
-    # (`run-identity.md` § 2.0a).  Re-saving the SAME calculation is the
-    # ordinary case and must stay free.
-    from molbuilder.calculation import NotACalculation, open as open_calc
-    prior_calc = None
-    try:
-        prior_calc = open_calc(dest)
-        prior = prior_calc.task
-    except NotACalculation:
-        # DESCRIBED, NO JOB REQUEST YET -- or nothing described, a hand-over
-        # (`None`): the door has read it already, so it reads.
-        prior = task_of(dest)
-    except (OSError, ValueError) as exc:
-        # A CALCULATION ITS READERS REFUSE is not written over: their words,
-        # as the folder answer gives them (`refused`).
-        return err(str(exc), 409)
-    if prior is not None and prior.run.id != task.run.id:
-        return err(
-            f"this folder already describes a different "
-            f"calculation ({prior.run.id!r}); saving {task.run.id!r} "
-            f"here would orphan its results. One calculation per folder — "
-            f"pick or make another.",
-            409)
-    # A LAUNCHED GROUP'S MEMBERS ARE FIXED (`web/task-setup.md` § 5): a
-    # stage put into one, or a member launched with it given another group,
-    # is refused in the one rule's words (`ready.launched_without`,
-    # `ready.joined_launched`).  A stage that has run taken out of the
-    # description is refused below, with every change to what it computes.
-    if prior_calc is not None and prior_calc.jobset is not None:
-        import dataclasses as _dc
-        from molbuilder.jobset.ready import joined_launched, launched_without
-        from molbuilder.runrecord import LaunchRecordError
-        after = _dc.replace(prior_calc, task=task, request=job_req)
-        for n in job_req.numbers:
-            try:
-                hit = launched_without(after, n)
-            except LaunchRecordError as exc:
-                return err(str(exc), 409)
-            if hit and (hit[1] or any(job_req.group_of(x) is not None
-                                      for x in hit[2])):
-                return err(joined_launched(after, n, *hit), 409)
-
-    # AN EXTENSION'S LIMITS, AT THIS DOOR TOO (`engines/transport.md`
-    # § 2a.16, *Extending it*; `task-setup.md` § 3): the rungs it keeps,
-    # its voltages, its rename and its label stay -- another junction is
-    # another calculation, refused above by its id -- the one rule the Transport
-    # tab's Describe asks (the kind's ``extension`` part,
-    # `kind_table.description_part`), each change measured against the
-    # folder's own description, so what the command line wrote is never
-    # refused for what it holds.  A finished calculation that no longer
-    # reads leaves its groups prepared here (§ 2a.16, *At prep*), nothing to
-    # keep.
-    from molbuilder.kind_table import description_part
-    Extension = description_part(str(task.calculation), "extension")
-    if Extension is not None and getattr(task, "reuses", ""):
-        from molbuilder.issues import Issue
-        from molbuilder.projects import find_projects_root
-        try:
-            ext = Extension.of(task.reuses,
-                               tree_root=find_projects_root(dest))
-        except Extension.Error:
-            ext = None
-        no = ext.refusal(task, against=prior) if ext is not None else None
-        if no is not None:
-            return err(no.message, 400, findings=_issues_to_json(
-                [Issue("error", no.message)]))
-
-    # WHAT A STAGE THAT HAS RUN COMPUTES IS NOT CHANGED (`web/task-setup.md`
-    # § 8; the user, 2026-10-27): its settings, its points, or the stage
-    # taken out, each read from the folder's records before and after --
-    # refused with the way back, the state before its group's first launch;
-    # its run card alone may change (`execution/job-request.md` § 5).
-    if prior_calc is not None:
-        import dataclasses as _dc
-        from molbuilder.jobset.ready import changed_once_run
-        from molbuilder.runrecord import LaunchRecordError
-        try:
-            no_run = changed_once_run(
-                prior_calc, _dc.replace(prior_calc, task=task,
-                                        request=job_req))
-        except (LaunchRecordError, ValueError) as exc:
-            return err(str(exc), 409)
-        if no_run is not None:
-            return err(no_run, 409)
+            400, findings=judged.findings)
+    if judged.refusal is not None:
+        words, status, carried = judged.refusal
+        return err(words, status,
+                   **({"findings": carried} if carried is not None else {}))
+    prior_calc = judged.prior_calc
 
     # NOTHING TO SAVE (`task-setup.md` § 8; the user, 2026-10-23): the
     # records sent, each read by its reader, are the calculation's own as
@@ -1556,8 +1452,7 @@ def api_task_setup_save():
             "handover_name": TASK_HANDOVER_NAME,
             "handover_here": (dest / TASK_HANDOVER_NAME).is_file(),
             "stages": [st.name for st in task.stages],
-            "findings": _issues_to_json(_pf, cfg=_pf_cfg,
-                                        calculation=task.calculation)})
+            "findings": judged.findings})
 
     # THE FOLDER'S STATE, SAVED FIRST -- always, by the one function prep
     # calls (`checkpointing.md` § 9; user, 2026-10-03, B10: "make this
@@ -1594,9 +1489,129 @@ def api_task_setup_save():
         # Gate ③'s non-refusing findings (sequence warnings and the
         # fingerprint note): the save proceeded, and the reader deserves
         # what the CLI would have echoed.
-        "findings":      _issues_to_json(_pf, cfg=_pf_cfg,
-                                         calculation=task.calculation),
+        "findings":      judged.findings,
+        # WHAT IT MEANS FOR WHAT HAS RUN (§ 8), said once more after the
+        # write -- the page's *Before Prep* holds it while it stands.
+        "ran":           list(judged.ran),
     })
+
+
+class _SaveJudgement(NamedTuple):
+    """What Save's checks answer of the records in a folder
+    (:func:`_save_judgement`)."""
+    #: The preflight's findings, every severity -- none when the template's
+    #: door or its reader refuses it.
+    issues: list
+    #: The same, on the wire (`_issues_to_json`, the config class with them).
+    findings: list
+    #: Save's first refusal other than the preflight's -- ``(words, status,
+    #: findings it carries or None)`` -- or ``None``.
+    refusal: Optional[Tuple[str, int, Optional[list]]]
+    #: The calculation the folder holds, as its door read it, or ``None``.
+    prior_calc: Any
+    #: The template beside the description, as read -- ``None`` when there is
+    #: none, or its door or its reader refuses it.
+    template_text: Optional[str] = None
+    #: What the records mean for what has run, a sentence each
+    #: (`ready.changed_after_run`) -- said, never a refusal.
+    ran: Tuple[str, ...] = ()
+
+
+def _save_judgement(dest, task, job_req) -> _SaveJudgement:
+    """SAVE'S CHECKS OF ``task`` AND ``job_req`` IN THE FOLDER ``dest``
+    (`web/task-setup.md` § 2.3, § 8): the save route refuses on what this
+    answers, in its order, and the edited answer says all of it before the
+    click -- one set of checks, so Save refuses nothing the page has not
+    said.  The preflight's findings are always answered; of the folder's
+    own checks, the first that refuses; and what the records mean for
+    what has run (``ran``), said and never refused.  Nothing here
+    writes."""
+    # GATE ③ FIRES HERE TOO (G-1b): a description naming an unknown field,
+    # a value outside its bounds, or a bench point that fits no item is
+    # refused here rather than at prep, on the cluster.  Same function the
+    # CLI runs (`validation.task.preflight`), so the two surfaces cannot
+    # disagree; the template beside the description adds the sequence
+    # findings when it is already there.
+    from molbuilder.template_file import of as template_of
+    from molbuilder.validation.task import (preflight as _task_preflight,
+                                            config_class_for as _cfg_cls_for)
+    # A TEMPLATE ITS DOOR OR ITS READER REFUSES -- two templates, one under
+    # another calculation's name, one holding a run setting, one written
+    # before molbuilder 2.101.0 -- is a calculation its readers refuse, never
+    # written over, 409 (`web/task-setup.md` § 8, `web/web-api.md`): its
+    # words, as the folder answer gives them.
+    try:
+        _tpl_file = template_of(dest, task.label)
+    except ValueError as exc:
+        return _SaveJudgement([], [], (str(exc), 409, None), None)
+    if _tpl_file is not None:
+        no = _read_template_file(_tpl_file)[1]
+        if no is not None:
+            return _SaveJudgement([], [], (no, 409, None), None)
+    template_text = _tpl_file.text if _tpl_file is not None else None
+    issues = _task_preflight(task, template_text=template_text,
+                             request=job_req)
+    # THE CONFIG CLASS RIDES WITH THE FINDINGS.  Without it `_issues_to_json`
+    # omits `card` and the page has no card to put a finding on
+    # (`web/ui-contract.md` § 5.1).
+    findings = _issues_to_json(issues, cfg=_cfg_cls_for(task),
+                               calculation=task.calculation)
+
+    def refused(words, status, carried=None, prior_calc=None):
+        return _SaveJudgement(issues, findings, (words, status, carried),
+                              prior_calc, template_text)
+
+    # ONE CALCULATION PER FOLDER (`job-contracts.md` § 2.1 Rule 1).  A folder
+    # already describing a DIFFERENT calculation is not a folder this save
+    # may land in: the ids say they are different calculations, and
+    # overwriting one with the other orphans every warm file and output
+    # already keyed to it.
+    #
+    # Compared by RUN ID, not by path: the id is `<label>_<formula>` and is
+    # the one thing that says which calculation a folder is
+    # (`run-identity.md` § 2.0a).  Re-saving the SAME calculation is the
+    # ordinary case and must stay free.
+    from molbuilder.calculation import NotACalculation, open as open_calc
+    from molbuilder.task import of as task_of
+    prior_calc = None
+    try:
+        prior_calc = open_calc(dest)
+        prior = prior_calc.task
+    except NotACalculation:
+        # DESCRIBED, NO JOB REQUEST YET -- or nothing described, a hand-over
+        # (`None`): the door has read it already, so it reads.
+        prior = task_of(dest)
+    except (OSError, ValueError) as exc:
+        # A CALCULATION ITS READERS REFUSE is not written over: their words,
+        # as the folder answer gives them (`refused`).
+        return refused(str(exc), 409)
+    if prior is not None and prior.run.id != task.run.id:
+        return refused(
+            f"this folder already describes a different "
+            f"calculation ({prior.run.id!r}); saving {task.run.id!r} "
+            f"here would orphan its results. One calculation per folder — "
+            f"pick or make another.",
+            409, prior_calc=prior_calc)
+    # WHAT THE DESCRIPTION MEANS FOR WHAT HAS RUN (`web/task-setup.md` § 8;
+    # the user, 2026-12-08: "just be explicit to user that what could
+    # broken"): each stage that has run -- launched, or copied in from a
+    # finished calculation -- changed in what it computes, taken out, or
+    # its group's members changed, said against what its prep recorded,
+    # the comparison `status` makes (`ready.changed_after_run`) -- never a
+    # refusal: Save writes it, and says it before the click and after.
+    from molbuilder.runrecord import LaunchRecordError
+    ran: list = []
+    if prior_calc is not None:
+        from molbuilder.jobset.ready import changed_after_run
+        try:
+            ran = changed_after_run(dataclasses.replace(
+                prior_calc, task=task, request=job_req))
+        except (LaunchRecordError, ValueError) as exc:
+            # A LAUNCH RECORD THAT DOES NOT READ: a calculation its readers
+            # refuse is not written over (§ 8), in the reader's words.
+            return refused(str(exc), 409, prior_calc=prior_calc)
+    return _SaveJudgement(issues, findings, None, prior_calc, template_text,
+                          tuple(ran))
 
 
 @bp.route("/api/task-setup/value", methods=["POST"])
@@ -1713,8 +1728,9 @@ def api_task_setup_sweepable():
 def _column_items(engine: str, kind: str):
     """The catalogue items that may be a COLUMN of the stage table for this
     (engine, kind) -- **the one membership rule**, read by the columns route
-    and by the presets route (`web/task-setup.md` § 5, § 9), so a preset can
-    never offer to fill a column the table would refuse to add.
+    (`web/task-setup.md` § 5); the tier door asks the same setting door of
+    every tier it offers (`jobset.ladder.tiers_of`), so a preset can never
+    offer to fill a column the table would refuse to add.
 
     `engines/stages.md` § 6.2: *"Any setting the description is allowed to
     hold may become a column. The ones it is not allowed to hold may not."*
@@ -1767,8 +1783,28 @@ def api_task_setup_columns():
     # with the columns as data (`template.stage_role_rule`, plan § 5w K4):
     # the table maps each row to its role with it and keeps no rule of its
     # own.  `null` for a kind without roles -- every rung reads every item.
+    # AND THE KIND'S CARDS, in the form's order with their titles
+    # (`template.cards`): the picker lists each column under the card a
+    # parameter form draws it in, its record's `card` (`task-setup.md` § 5).
     return jsonify({"ok": True, "engine": engine, "items": out,
-                    "roles": _T.stage_role_rule(engine, _calc_kind)})
+                    "roles": _T.stage_role_rule(engine, _calc_kind),
+                    "cards": [{"card": c.key, "title": c.title}
+                              for c in _T.cards(_calc_kind)]})
+
+
+def _read_template_file(found):
+    """The template file ``found`` through its reader
+    (`template_file.TemplateFile.read`): ``(template, None)``, or
+    ``(None, words)`` -- the reader's
+    refusal, the file named -- for a template it refuses: one of an older
+    major, written before molbuilder 2.101.0 (`engines/template.md` § 3),
+    or one that does not parse.  The folder answer opens a calculation whose
+    template is refused as refused, and Save refuses it
+    (`web/task-setup.md` § 8)."""
+    try:
+        return found.read(), None
+    except ValueError as exc:
+        return None, str(exc)
 
 
 def _folder_template(folder, label, *, found=None, task=None) -> dict:
@@ -1782,8 +1818,7 @@ def _folder_template(folder, label, *, found=None, task=None) -> dict:
     read-only with whose it is (`task-setup.md` § 3, `engines/template.md`
     § 6.6 obligation 3).
     """
-    from molbuilder.template import (SOURCE_WORDS, read_template, select,
-                                     shared_scope_words)
+    from molbuilder.template import SOURCE_WORDS, select, shared_scope_words
     from molbuilder.template_file import of as template_of
     if found is None:
         if label is None:
@@ -1795,20 +1830,18 @@ def _folder_template(folder, label, *, found=None, task=None) -> dict:
         if found is None:
             return {"ok": True, "name": None, "values": {}}
 
-    try:
-        tmpl = read_template(found.text)
-    except Exception as exc:
-        # A template that does not parse is the user's to fix, and saying which
+    tmpl, refusal = _read_template_file(found)
+    if refusal is not None:
+        # A template its reader refuses is the user's to fix, and saying which
         # file beats an empty table that looks like "nothing was sent".
-        return {"ok": False, "name": found.path.name,
-                "error": f"{found.path.name}: {exc}"}
+        return {"ok": False, "name": found.path.name, "error": refusal}
 
     # Through `select` -- `engines/template.md` § 8.0 owns the rule.
     values = {it.name: it.value for it in select(tmpl) if it.is_set}
     # ...AND WHOSE EACH ONE IS, in the words every surface says it
     # (`template.SOURCE_WORDS`, `engines/template.md` § 6.6 obligation 2):
-    # the hover's *"450.0 Ry -- you set this"*.  A file written before the
-    # key existed says *not recorded*, never a guess.
+    # the hover's *"450.0 Ry -- you set this"*.  An item without one --
+    # written into the file by hand -- says *not recorded*, never a guess.
     said = {it.name: SOURCE_WORDS[it.source or "unrecorded"]
             for it in select(tmpl) if it.is_set}
     # EVERY VALUE SHARED BY EVERY STAGE, read-only, with whose it is: not a
@@ -1942,6 +1975,30 @@ def api_task_setup_bench_grid():
                     "rows": _row_kinds(calc.request, bench)})
 
 
+def _names_refused(text) -> Dict[str, str]:
+    """``{name: refusal}`` -- each stage name of the description ``text``
+    the rule refuses, in its words: the rule the description holds
+    (`task.Stage`), asked of each name alone (`task-setup.md` § 5) -- keyed
+    by the name, so a page draws it under the cell that holds it.  A text
+    that does not parse names none: its reader's refusal says why."""
+    import json
+
+    from molbuilder.task import Stage
+    try:
+        raw = json.loads(text)
+    except ValueError:
+        return {}
+    out: Dict[str, str] = {}
+    stages = raw.get("stages") if isinstance(raw, dict) else None
+    for st in stages if isinstance(stages, list) else []:
+        name = st.get("name") if isinstance(st, dict) else None
+        try:
+            Stage(name=name)
+        except ValueError as exc:
+            out[str(name)] = str(exc)
+    return out
+
+
 @bp.route("/api/task-setup/prep-plan", methods=["POST"])
 def api_task_setup_prep_plan():
     """What a `prep` would write, stage by stage — `task-setup.md` § 7.1.
@@ -1955,32 +2012,46 @@ def api_task_setup_prep_plan():
     the same function the prep itself resolves through -- so the row cannot
     promise a wall the run will not ask for.
 
-    POST ``{task, request, dest?}`` -- the description and its job request
-    AS THEY ARE BEING EDITED, not what is saved, for the reason the grid
-    door gives: the cards' edits live in the browser's model until the
-    person saves -- and the folder, whose files hold the stages' numbers (a
+    POST ``{text, request_text, dest?}`` -- the description's and its job
+    request's texts AS THEY ARE BEING EDITED, not what is saved: the
+    editor's, as Save sends them, each read by the reader Save reads it
+    with (`task.from_text`, `job_request.from_text`), so a text Save would
+    refuse -- one that does not parse among them -- is refused here in the
+    same words -- and the folder, whose files hold the stages' numbers (a
     stage that has files keeps its own, W38 F4).  Nothing here writes --
     but what the status door records of a run's ending as it reads it, as
     for every reader of a run (the memory need, ``need``).
+
+    **THE RECORDS AS EDITED, JUDGED** (`task-setup.md` § 2.3): each stage
+    whose name the rule refuses (``names``, in the refusal too); what Save
+    would refuse of them in this folder and the preflight's findings
+    (:func:`_save_judgement`, the one set of checks Save refuses on), and
+    what they mean for what has run (``ran``, `ready.changed_after_run`);
+    each stage's group (:func:`_group_rows`); and each stage whose run card
+    states no launch value its run needs, in prep's words (``launch``) --
+    said, never refused.
     """
     body = request.get_json(silent=True) or {}
-    raw = body.get("task")
-    raw_request = body.get("request")
-    if not isinstance(raw, dict):
-        return err("must be the description object", 400)
-    if not isinstance(raw_request, dict):
-        return err("request: must be the job request object", 400)
+    text = body.get("text")
+    request_text = body.get("request_text")
+    if not isinstance(text, str):
+        return err("text: must be the description's text", 400)
+    if not isinstance(request_text, str):
+        return err("request_text: must be the job request's text", 400)
     from molbuilder import job_request as _job_request
     from molbuilder.jobset.naming import stage_home
     from molbuilder.runfiles import manifest
-    from molbuilder.task import Task
+    from molbuilder.task import from_text
     try:
-        task = Task.from_dict(raw)
-        job_req = _job_request.from_dict(raw_request, task)
+        task = from_text(text)
+        job_req = _job_request.from_text(request_text, task)
     except Exception as exc:                      # noqa: BLE001
         # A description mid-edit is often unreadable, and that is ordinary.
-        # Its own words, so the card can say why rather than going blank.
-        return err(str(exc), 400)
+        # Its reader's words, Save's, so the card can say why rather than
+        # going blank -- and EACH STAGE WHOSE NAME THE RULE REFUSES, by the
+        # rule the description holds (`task.Stage`), so the page says it
+        # under the name as typed (§ 5).
+        return err(str(exc), 400, names=_names_refused(text))
 
     # ONE allocation for the calculation (`job-request.md` § 3.1), and the
     # run card each rung runs at (§ 3.2).  Two reads because they are two
@@ -2006,16 +2077,14 @@ def api_task_setup_prep_plan():
     if body.get("dest"):
         folder = _resolve_within_roots(str(body["dest"]))
 
-    # THE CALCULATION THE FOLDER HOLDS, as saved: what its runs held (the
-    # memory need) and which of its stages run as a run of points (the
-    # walk's files) -- a folder that holds none has neither.
-    saved = None
-    if folder is not None:
-        from molbuilder import calculation as _calculation
-        try:
-            saved = _calculation.open(folder)
-        except (_calculation.NotACalculation, OSError, ValueError):
-            saved = None
+    # SAVE'S CHECKS OF THE RECORDS IN THIS FOLDER (:func:`_save_judgement`)
+    # -- and with them THE CALCULATION THE FOLDER HOLDS, as saved: what its
+    # runs held (the memory need), which of its stages run as a run of
+    # points (the walk's files) and which were launched -- a folder that
+    # holds none has none of it.
+    judged = (_save_judgement(folder, task, job_req)
+              if folder is not None and folder.is_dir() else None)
+    saved = judged.prior_calc if judged is not None else None
 
     # THE MEMORY EACH STAGE NEEDS, measured on its runs, at the ranks its
     # card states as edited (`job-request.md` § 3.1a) -- asked by the page
@@ -2029,6 +2098,26 @@ def api_task_setup_prep_plan():
             needs[st.name] = _need(
                 saved, st.name,
                 job_req.run_condition(st.name).get("mpi_np"))
+    # EACH RUN'S LAUNCH VALUES, by prep's one rule on what the run card and
+    # the allocation state (`placement.launch_refusal`, the run's processes
+    # -- the queue, the wall and the memory are the queue card's, for the
+    # machine chosen), the allocation folded as prep folds it
+    # (`resolve.declared_run_shape`, `prep_inputs.fold_allocation`).
+    from molbuilder.jobset.placement import launch_refusal
+    from molbuilder.resolve import declared_run_shape
+
+    from molbuilder.jobset.errors import PrepError
+
+    def _launch_of(stage: str) -> Optional[str]:
+        # A VALUE THE RUN CARD'S DOOR REFUSES (`resolve.card_values`) is the
+        # preflight's finding, said in ``findings``: no launch line for it.
+        try:
+            res, _src = fold_allocation(None, job_req.allocation,
+                                        declared_run_shape(job_req, stage))
+        except (PrepError, ValueError):
+            return None
+        return launch_refusal(res, engine=task.engine, header=False,
+                              shape=True, stage=stage)
     rows = []
     for st in task.stages:
         home = stage_home(folder, task, st.name)
@@ -2043,6 +2132,7 @@ def api_task_setup_prep_plan():
         rows.append({"stage": st.name, "dir": home.token,
                      **({"need": needs[st.name].to_wire()} if needs else {}),
                      "ask": _ask_of(st.name),
+                     "launch": _launch_of(st.name),
                      # PER STAGE, because the condition is (§ 3.2): the
                      # calculation's card with this rung's laid over it.
                      "chosen": {k: v for k, v in
@@ -2114,7 +2204,17 @@ def api_task_setup_prep_plan():
                             calculation=task.calculation), ("calculation",))
     out = {"ok": True, "stages": rows,
            "bench": bench, "bundle": bundle, "once": once,
-           "warm": _warm_in_effect(task, folder)}
+           "warm": _warm_in_effect(task, folder),
+           # THE RECORDS AS EDITED, JUDGED (§ 2.3): Save's first refusal,
+           # in its words; the preflight's findings; each stage's group.
+           "refusal": (judged.refusal[0] if judged is not None
+                       and judged.refusal is not None else None),
+           "findings": judged.findings if judged is not None else [],
+           # ...AND WHAT THEY MEAN FOR WHAT HAS RUN (§ 8), said.
+           "ran": list(judged.ran) if judged is not None else [],
+           "groups": _group_rows(task, job_req,
+                                 judged.template_text if judged else None,
+                                 saved)}
     if needs:
         from molbuilder.jobset.memory import largest
         out["largest_need"] = largest(list(needs.values())).to_wire()
@@ -2221,13 +2321,12 @@ def _folder_attempts(calc) -> dict:
     (`materialize.runs_launched`).  A stage whose newest launch record does
     not read is left out: its count is not known."""
     from molbuilder.jobset.materialize import runs_launched
-    from molbuilder.jobset.naming import stage_home
     from molbuilder.runrecord import LaunchRecordError
     stages = {}
     for st in calc.task.stages:
         try:
             stages[st.name] = {"attempts": runs_launched(
-                stage_home(calc.base, calc.task, st.name).dir)}
+                calc.home(st.name).dir)}
         except LaunchRecordError:
             continue
     return {"stages": stages}
@@ -2308,10 +2407,10 @@ def api_task_setup_folder():
     # (A16); a folder that is no calculation yet -- a hand-over, or
     # empty -- has none, and the description alone is asked for.
     from molbuilder.calculation import NotACalculation, open as open_calc
-    # A CALCULATION ITS READERS REFUSE -- a template holding a run setting,
-    # a plan written before a rule, each naming `jobset migrate` -- is
-    # answered with their words (`refused`), which the page shows and Save
-    # refuses with; it is never read as a calculation not yet prepared.
+    # A CALCULATION ITS READERS REFUSE -- a template written or a plan
+    # prepared before molbuilder 2.101.0 -- is answered with
+    # their words (`refused`), which the page shows and Save refuses with;
+    # it is never read as a calculation not yet prepared.
     _calc = refused = None
     try:
         _calc = open_calc(folder)
@@ -2319,6 +2418,8 @@ def api_task_setup_folder():
         pass
     except (OSError, ValueError) as exc:
         refused = str(exc)
+    if _calc is not None and _calc.template is not None:
+        refused = _read_template_file(_calc.template)[1]
 
     # `task.json` and the hand-over are mutually exclusive by design: a save
     # writes the first and deletes the second (`task-setup.md` § 3), so the
@@ -2452,11 +2553,12 @@ def api_task_setup_folder():
         # the page says them in (`web/task-setup.md` § 3;
         # `engines/transport.md` § 2a.16, *Extending it*); null otherwise.
         "extension": _folder_extension(task, folder),
-        # HOW A TRANSPORT DESCRIPTION TREATS ITS BIAS LIST, by the one rule
-        # the record names it with (`Task.treatment`); null for every other
-        # kind.  The "What came over" card says it in the record's one
-        # wording of it, `treatment_note`, as the run's record carries it
-        # (`transport/record.py` TREATMENT_NOTE; `task-setup.md` § 3).
+        # HOW A TRANSPORT DESCRIPTION TREATS ITS BIAS LIST, the
+        # description's (`Task.treatment`) -- the record names the one its
+        # runs were prepared with (`record.treatment_run`); null for every
+        # other kind.  The "What came over" card says it in the record's
+        # one wording of it, `treatment_note` (`transport/record.py`
+        # TREATMENT_NOTE; `task-setup.md` § 3).
         "treatment": task.treatment if task is not None else None,
         "treatment_note": _treatment_note(task),
         # WHAT THE CITED JUNCTION'S FRAMES ARE -- the count and the rows as
@@ -2478,12 +2580,12 @@ def api_task_setup_folder():
         # THE TASK'S LADDER, as `prep task` shows it before it asks: each
         # stage described, prepared or launched with the ready door's words,
         # and the groups `prep task` offers (`jobset.ready`) -- and THE
-        # GROUPS: each stage's number, whether the rule lets it share the
-        # group above and why not, and where each group stands
-        # (`engines/stages.md` § 2; `web/task-setup.md` § 5.3, § 11).
+        # THE SAVED FILES' GROUPS: each group's members and where it stands
+        # (`engines/stages.md` § 2; `web/task-setup.md` § 2.3, § 11) -- each
+        # stage's row as edited is the edited answer's (`prep-plan`).
         **(_folder_ladder(_calc) if _calc is not None
            else {"ladder": {"stages": [], "offer": []},
-                 "groups": {"stages": [], "groups": []}, "steps": []}),
+                 "groups": {"groups": []}, "steps": []}),
     })
 
 
@@ -2544,25 +2646,80 @@ def _folder_extension(task, folder) -> Optional[dict]:
         return {"error": str(exc)}
 
 
+def _group_rows(task, job_req, template_text, calc) -> list:
+    """EACH STAGE'S GROUP, OF THE RECORDS ``task`` AND ``job_req`` AS EDITED
+    (`web/task-setup.md` § 2.3, § 5): its number; why it may not join the
+    group above as the records stand -- the rule's own sentence
+    (`group.why_not_join`), ``template_text`` the template beside them; and
+    whether it has run, in the calculation the folder holds (``calc``,
+    ``None`` when it holds none), by the one rule (`materialize.ever_launched`)
+    -- then what a group given it means (``ran``, `ready.ran_in_group`), and
+    for the row below it what joining its group means
+    (`ready.joins_ran_group`): said beside the row, never a refusal (§ 5)."""
+    from molbuilder.jobset.errors import PrepError
+    from molbuilder.jobset.group import why_not_join
+    from molbuilder.jobset.materialize import ever_launched
+    from molbuilder.jobset.ready import joins_ran_group, ran_in_group
+    from molbuilder.persist import FileRefused
+    from molbuilder.resolve import ResolveError
+    from molbuilder.runrecord import LaunchRecordError
+
+    def launched(name: str) -> bool:
+        job = (calc.job(name)
+               if calc is not None and calc.jobset is not None else None)
+        if job is None:
+            return False
+        try:
+            return ever_launched(calc, job)
+        except LaunchRecordError:
+            # A LAUNCH RECORD THAT DOES NOT READ is said in its reader's
+            # words by the folder's answer and by Save, which refuses on it.
+            return False
+
+    def why_same(name: str, above: list) -> Optional[str]:
+        # RECORDS MID-EDIT THE LADDER CANNOT RESOLVE -- an override the
+        # engine has no setting for, a template its reader refuses -- are
+        # said by the preflight's findings and by Save's refusal; the row
+        # then has no sentence of its own.
+        try:
+            return why_not_join(task, job_req, name, above, template_text)
+        except (ResolveError, ValueError, PrepError, FileRefused):
+            return None
+
+    number = [job_req.group_of(s.name) for s in task.stages]
+    rows = []
+    for i, st in enumerate(task.stages):
+        above = [s.name for j, s in enumerate(task.stages[:i])
+                 if number[j] == number[i - 1]]
+        was = launched(st.name)
+        # A GROUP THAT HAS RUN, said beside its row and the row below it
+        # (§ 5): what a group given it, or joining it, means.
+        ran = (ran_in_group(calc, st.name) if was
+               else joins_ran_group(calc, rows[-1]["stage"], st.name)
+               if rows and rows[-1]["launched"] else None)
+        rows.append({"stage": st.name, "group": number[i], "launched": was,
+                     "why_same": why_same(st.name, above) if above else None,
+                     "ran": ran})
+    return rows
+
+
 def _folder_ladder(calc) -> dict:
-    """``{"ladder": {stages, offer}, "groups": {stages, groups}}`` -- the
-    ready door's answer for every stage (`ready.ladder`) and the groups
-    `prep task` offers (`ready.prep_offer`), the one `prep task` and
-    `status` read; and the groups: each stage's number, why it may not join
-    the group above, and whether it was launched (its group is then fixed);
-    each group's members, where it stands, whether it may be prepared and
-    what it waits for (`web-api.md`); and ``steps`` -- each group's next
+    """``{"ladder": {stages, offer}, "groups": {groups}}`` -- the ready
+    door's answer for every stage (`ready.ladder`) and the groups `prep
+    task` offers (`ready.prep_offer`), the one `prep task` and `status`
+    read; and the saved files' groups: each group's members, where it
+    stands, whether it may be prepared and what it waits for (`web-api.md`)
+    -- each stage's row as edited is the edited answer's
+    (:func:`_group_rows`); and ``steps`` -- each group's next
     step, as `jobset status` prints it under *each group, and what is next*
     (`runstatus.jobset_status`), so the page says it whatever it last did
     (`task-setup.md` § 11).  Fail-soft, like the folder's other parts."""
     from molbuilder.jobset.errors import PrepError
-    from molbuilder.jobset.group import why_not_join
-    from molbuilder.jobset.ready import task_state, why_group_fixed
+    from molbuilder.jobset.ready import task_state
     from molbuilder.jobset.runstatus import ladder_view
     from molbuilder.persist import FileRefused
     try:
         state = task_state(calc)
-        task, text = calc.task, calc.template_text
         answers, gs = state.stages, state.groups
         # THE LADDER VIEW, once (`runstatus.ladder_view`, the Results tab's):
         # each group's next step, and each stage's runs copied in from a
@@ -2576,25 +2733,6 @@ def _folder_ladder(calc) -> dict:
         # ...and each stage's one line about the scratch folder its run keeps
         # (`engines/transport.md` § 2a.11), as `status` says it.
         scratch = {s["name"]: s["scratch"] for s in ladder["stages"]}
-        # EACH STAGE'S ROW; the reader's check (`group.check_groups`)
-        # refuses at Save what the rule forbids after edits.
-        rows = []
-        job_req = calc.request
-        number = [job_req.group_of(s.name) for s in task.stages]
-        for i, (st, a) in enumerate(zip(task.stages, answers)):
-            # WHY THIS ROW MAY NOT JOIN THE GROUP ABOVE, as the records
-            # stand: the rule's own sentence (`group.why_not_join`); a
-            # launched group above is the page's to apply, from `launched`
-            # and `why_fixed`, to every row as edited (`task-setup.md` § 5).
-            above = [s.name for j, s in enumerate(task.stages[:i])
-                     if number[j] == number[i - 1]]
-            why_same = (why_not_join(task, job_req, st.name, above, text)
-                        if above else None)
-            rows.append({"stage": st.name, "group": number[i],
-                         "launched": a.launched,
-                         "why_same": why_same,
-                         "why_fixed": (why_group_fixed(calc, st.name)
-                                       if a.launched else None)})
         return {
             "ladder": {"stages": [{"stage": a.stage, "group": a.group,
                                    "state": a.state, "detail": a.detail,
@@ -2603,7 +2741,7 @@ def _folder_ladder(calc) -> dict:
                                    "copied": copied.get(a.stage, [])}
                                   for a in answers],
                        "offer": state.prep_offer},
-            "groups": {"stages": rows, "groups": [
+            "groups": {"groups": [
                 {"number": g.number, "members": g.members,
                  "state": ("launched" if g.launched else
                            "prepared" if g.prepared or g.changed
@@ -2618,7 +2756,7 @@ def _folder_ladder(calc) -> dict:
         # calculation's copy of its machine's record among them); a defect
         # in this code is not one of them.
         return {"ladder": {"error": str(exc), "stages": [], "offer": []},
-                "groups": {"error": str(exc), "stages": [], "groups": []},
+                "groups": {"error": str(exc), "groups": []},
                 "steps": []}
 
 
@@ -2750,10 +2888,18 @@ def api_task_setup_commands():
             # the lines that move it.
             stuck = next((g for g in gs if g.no_verb_takes), None)
             if stuck is not None:
-                step = next(s for s in jobset_status(calc, state=state).steps
-                            if s.group == stuck.number)
-                return jsonify({"ok": True,
-                                "lines": [step.words, *step.lines]})
+                # ...ITS STEP FOUND BY ITS MEMBERS, never its number: a step
+                # of a job prep formed carries prep's number, the page the
+                # job request's (`ready`, *a group*).
+                from molbuilder.identity import stage_key
+                held = {stage_key(m) for m in stuck.members}
+                step = next((s for s in
+                             jobset_status(calc, state=state).steps
+                             if {stage_key(m) for m in s.stages} == held),
+                            None)
+                if step is not None:
+                    return jsonify({"ok": True,
+                                    "lines": [step.words, *step.lines]})
         except (OSError, ValueError) as exc:
             return err(str(exc), 400)
         # A GROUP THAT NEEDS NO PREP -- the ready door's one answer -- has
@@ -2761,6 +2907,11 @@ def api_task_setup_commands():
         # (`prep`), which prepares it again.
         prepared = (len(groups) == 1 and len(gs) == 1
                     and not gs[0].needs_prep and not body.get("prep"))
+        # ...ITS LAUNCH BY THE NUMBER PREP GAVE ITS JOB, the one `launch
+        # task --group` reads (`JobSet.group_of`); the page names the job
+        # request's...
+        if prepared and calc.jobset is not None:
+            groups = [calc.jobset.group_of(gs[0].members[0])]
         # ...AND A PREP NAMES EVERY GROUP IT FORMS (`GroupAnswer.prep_with`).
         if not prepared:
             groups = sorted({n for g in gs for n in g.prep_with})
@@ -2836,25 +2987,16 @@ def api_task_setup_machines():
 
 @bp.route("/api/task-setup/presets", methods=["GET"])
 def api_task_setup_presets():
-    """The shipped tier presets, for filling a stage's row.
-
-    These are the SAME tiers the engine's shipped ladder is built from
-    (`jobset.ladder.engine_tiers`, the engine record's ``presets``), so a
-    stage filled here and a stage of the default ladder cannot drift --
-    `engines/tuning.md` § 4 is the authority for what number each tier
-    carries, and this serves it rather than restating it.  Every tier is
-    offered whatever a strategy enables: the enable-mask is the ladder's
-    business, not this menu's.
-
-    **Offered per KIND, by the columns' own membership rule.** A tier is a
-    set of values for named fields; it is offered for this folder's kind
-    only when every one of those fields may be a column of the table
-    (`_column_items`) -- `task-setup.md` § 9: *"a preset that half-applied
-    would be worse than one that refused"*.  The relaxation tiers are
-    columns of an optimization and of a vibration's stage (its relaxation's
-    settings), and of NO transport rung (`stages` routes each rung its own items;
-    `engines/transport.md` § 2a.7: a rung carries its role's profile), so a
-    transport description gets an empty menu and its rows draw none.
+    """The tiers this calculation is offered, for filling a stage's row --
+    THE ONE DOOR's (`jobset.ladder.tiers_of`, `engines/tuning.md` § 4): a
+    pair's own (a SIESTA vibration's optical cutoff), none for a pair with
+    a ladder of its own and no tiers of its own (a PySCF vibration, a
+    transport calculation, whose rows draw no menu), else the engine's,
+    which the engine's shipped ladder is built from, so a stage filled here
+    and a stage of that ladder cannot drift.  Every tier is offered
+    whatever a strategy enables: the enable-mask is the ladder's business,
+    not this menu's.  The door has asked the setting door of every value it
+    offers, so no tier half-applies (`task-setup.md` § 9).
     """
     engine = str(request.args.get("engine") or "").lower()
     kind = str(request.args.get("calculation") or "")
@@ -2863,10 +3005,8 @@ def api_task_setup_presets():
     refused = _not_in_tables(calculation=kind, engine=engine)
     if refused is not None:
         return refused
-    from molbuilder.jobset.ladder import engine_tiers
+    from molbuilder.jobset.ladder import tiers_of
     out = [{"tier": tier, "name": name, "values": values}
-           for tier, name, values in engine_tiers(engine)]
-    columns = {it.name for it in _column_items(engine, kind)}
-    out = [ps for ps in out if set(ps["values"]) <= columns]
+           for tier, name, values in tiers_of(kind, engine)]
     return jsonify({"ok": True, "engine": engine, "calculation": kind,
                     "presets": out})

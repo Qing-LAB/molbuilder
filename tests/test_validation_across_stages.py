@@ -28,35 +28,38 @@ from molbuilder.validation.stages import (
 #  R3 — the sequence                                                    #
 # --------------------------------------------------------------------- #
 
-@pytest.mark.parametrize("field,loose,tight", [
-    ("relax_force_tol", 0.05, 0.01),     # tighter is SMALLER
-    ("relax_max_displ", 0.30, 0.02),     # tighter is SMALLER
-    ("dm_tolerance",    1e-3, 1e-5),     # tighter is SMALLER
-    ("mesh_cutoff",     150.0, 500.0),   # tighter is LARGER
-])
-def test_a_ladder_that_loosens_is_reported(field, loose, tight):
-    """The four parameters ``tuning.md`` § 2 gives an explicit tier table for,
-    each in its own direction.  A later stage that is coarser discards what the
-    earlier one paid for."""
+#: (field, a looser value, a tighter one, the kind) -- the four parameters
+#: ``tuning.md`` § 2 gives an explicit tier table for, and the one a kind's
+#: own tiers grade: a SIESTA vibration's optical cutoff (`engines/vibration.md`
+#: § 3.1, coarse 5 eV to tight 20 eV).
+_TIERED = [
+    ("relax_force_tol", 0.05, 0.01, "optimization"),     # tighter is SMALLER
+    ("relax_max_displ", 0.30, 0.02, "optimization"),     # tighter is SMALLER
+    ("dm_tolerance",    1e-3, 1e-5, "optimization"),     # tighter is SMALLER
+    ("mesh_cutoff",     150.0, 500.0, "optimization"),   # tighter is LARGER
+    ("optical_energy_max", 5.0, 20.0, "vibration"),      # tighter is LARGER
+]
+
+
+@pytest.mark.parametrize("field,loose,tight,kind", _TIERED)
+def test_a_ladder_that_loosens_is_reported(field, loose, tight, kind):
+    """Each tiered parameter in its own direction.  A later stage that is
+    coarser discards what the earlier one paid for.  On 2.100.2 a vibration's
+    later stage with a lower optical cutoff was not noted."""
     backwards = [("first", SiestaConfig(**{field: tight})),
                  ("second", SiestaConfig(**{field: loose}))]
     found = check_ladder_does_not_loosen(backwards, engine="siesta",
-                                    kind="optimization")
+                                         kind=kind)
     assert [i.where for i in found] == [f"stages.loosens.{field}"]
 
 
-@pytest.mark.parametrize("field,loose,tight", [
-    ("relax_force_tol", 0.05, 0.01),
-    ("relax_max_displ", 0.30, 0.02),
-    ("dm_tolerance",    1e-3, 1e-5),
-    ("mesh_cutoff",     150.0, 500.0),
-])
-def test_a_ladder_that_tightens_is_silent(field, loose, tight):
+@pytest.mark.parametrize("field,loose,tight,kind", _TIERED)
+def test_a_ladder_that_tightens_is_silent(field, loose, tight, kind):
     """The half that stops this being a check that always fires."""
     forwards = [("first", SiestaConfig(**{field: loose})),
                 ("second", SiestaConfig(**{field: tight}))]
     assert check_ladder_does_not_loosen(forwards, engine="siesta",
-                                    kind="optimization") == []
+                                        kind=kind) == []
 
 
 def test_a_ladder_that_holds_a_parameter_steady_is_silent():

@@ -207,12 +207,14 @@ class SiestaConfig:
     # range and the bands -- each written against the manual, *Optical
     # properties* (siesta/vibration_deck.py::optical_block).  The energy
     # range is a cutoff on the pairs of states the calculation couples:
-    # 3 Ry, not SIESTA's 10 (the catalogue item's help; the method's § 3.1).
+    # 20 eV, the vibration's tight tier, not SIESTA's 10 Ry (the catalogue
+    # item's help; the method's § 3.1a).  Both in eV, the deck writing the
+    # word: the count line divides one by the other.
     optical_direction: Tuple[float, float, float] = field(
         default_factory=lambda: (0.0, 0.0, 1.0))
     optical_mesh: Optional[Tuple[int, int, int]] = None
-    optical_broaden: float = 0.002
-    optical_energy_max: float = 3.0
+    optical_broaden: float = 0.027
+    optical_energy_max: float = 20.0
     optical_bands: Optional[int] = None
     # THE RAMAN STEP (`engines/vibration.md` § 5.11, part 9): how far each
     # optical call pushes along its mode -- the force-constant displacement for
@@ -545,7 +547,22 @@ SIESTA_STAGE_PRESETS: Dict[int, Dict[str, Any]] = {
 }
 
 
+#: A SIESTA VIBRATION'S OWN TIERS -- its pair's ``presets`` in the kind
+#: table (`execution/architecture.md` § 3.3), in the engine table's shape:
+#: the optical cutoff, eV, the junction's ladder
+#: (`science/vibrational-optical-response.md` § 3.1a;
+#: `engines/vibration.md` § 3.1).  No relaxation setting: a vibration's
+#: relaxation is the kind's recommendation, the tight tier above, whichever
+#: of these a stage takes.  The tight tier is the cutoff's default.
+SIESTA_VIBRATION_PRESETS: Dict[int, Dict[str, Any]] = {
+    1: {"optical_energy_max": 5.0},
+    2: {"optical_energy_max": 10.0},
+    3: {"optical_energy_max": 20.0},
+}
+
+
 __all__ = [
     "SiestaConfig",
     "SIESTA_STAGE_PRESETS",
+    "SIESTA_VIBRATION_PRESETS",
 ]

@@ -16,14 +16,17 @@ hand.
 A folder that is not a described calculation is refused as one thing
 (:class:`NotACalculation`): from one of a calculation's stage or attempt
 folders, naming the root the verbs work on; a description that does not
-read is refused in its reader's own words.
+read is refused in its reader's own words -- but by `launch task` and
+`status` in a prepared calculation, which read what prep wrote
+(`job-system.md` § 3): there its template or job request missing, or not
+reading, is said (:attr:`Calculation.unread`).
 """
 from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING, Optional, Tuple
 
 from .identity import as_typed
 from . import job_request as _job_request
@@ -33,6 +36,9 @@ from .job_request import JobRequest
 from .jobset.model import JobSet
 from .task import Task
 from .template_file import TemplateFile
+
+if TYPE_CHECKING:
+    from .jobset.naming import StageHome
 
 
 class NotACalculation(ValueError):
@@ -57,6 +63,13 @@ class Calculation:
     #: ``None`` only in `jobset migrate`'s own composition from raw records,
     #: before it has written one.
     request: Optional[JobRequest] = None
+    #: WHAT OF THE DESCRIPTION DID NOT READ, in a prepared calculation
+    #: opened as prepared (:func:`open`): the template or the job request
+    #: missing, or refused, each in its reader's words -- then ``None``
+    #: above.  Its stages launch and are shown as prep wrote them; what
+    #: compares them with the description says this instead
+    #: (`prepared_with.changes`).  ``()`` otherwise.
+    unread: Tuple[str, ...] = ()
 
     @property
     def label(self) -> str:
@@ -72,6 +85,45 @@ class Calculation:
         ``None``, as it is with no plan.  PREPARED is that row
         (`job-system.md` § 5.0): the one door every reader asks."""
         return self.jobset.job(stage) if self.jobset is not None else None
+
+    def group_of(self, stage: str) -> Optional[int]:
+        """THE GROUP ``stage`` IS IN: once prepared, the job prep formed it
+        in (`Job.group`) -- what launch sends and `status` shows, never the
+        job request again (`job-system.md` § 3); before, the job request's,
+        which its prep forms.  ``None`` for neither."""
+        job = self.job(stage)
+        if job is not None:
+            return job.group
+        return (self.request.group_of(stage) if self.request is not None
+                else None)
+
+    def home(self, stage: str) -> "StageHome":
+        """THE STAGE'S HOME -- its number, folder and files' names
+        (`naming.StageHome`), the one door every reader holding the
+        calculation asks (`project-layout.md` § 4.2): a prepared stage's as
+        its plan names it (`naming.prepared_home` -- the folder prep wrote,
+        whatever the description holds since, `job-system.md` § 3); any
+        other's as the description and the disk number it
+        (`naming.stage_home`), which refuses a stage the description does
+        not hold."""
+        from .jobset.naming import prepared_home, stage_home
+        job = self.job(stage)
+        if job is not None:
+            return prepared_home(self.base, self.jobset, job)
+        return stage_home(self.base, self.task, stage)
+
+    def homes(self) -> Tuple["StageHome", ...]:
+        """Every stage's home (:meth:`home`): the description's ladder in
+        its order, then each stage prepared and since removed from it, as
+        its plan names it -- its folder holds its runs still."""
+        from .identity import stage_key
+        from .jobset.naming import ladder_homes, prepared_home
+        jobs = self.jobset.jobs if self.jobset is not None else []
+        prepared = {stage_key(j.name): prepared_home(self.base, self.jobset, j)
+                    for j in jobs}
+        out = [prepared.pop(stage_key(h.name), h)
+               for h in ladder_homes(self.base, self.task)]
+        return tuple(out + list(prepared.values()))
 
     def with_plan(self, jobset: Optional[JobSet]) -> "Calculation":
         """The same calculation with ``jobset`` as its plan -- what a prep
@@ -103,7 +155,7 @@ def register_readers() -> None:
     register(JobSetSweepFileParser)
 
 
-def open(base) -> Calculation:
+def open(base, *, as_prepared: bool = False) -> Calculation:
     """THE DOOR: the described calculation in ``base``, read once.
 
     Refused (:class:`NotACalculation`) when ``base`` holds no description
@@ -113,8 +165,13 @@ def open(base) -> Calculation:
     describe a new one inside an attempt (W52).  A record that does not read
     is refused in its reader's own words (`ValueError`): those name the file
     and, for a record written before a rule, `jobset migrate`.
+
+    ``as_prepared`` -- `launch task` and `status`, which read what prep
+    wrote (`job-system.md` § 3): with a plan on disk, a template or job
+    request missing or refused is no refusal -- its words are kept
+    (:attr:`Calculation.unread`), the record ``None``.
     """
-    calc = _open(base)
+    calc = _open(base, as_prepared=as_prepared)
     if calc is None:
         raise NotACalculation(refusal(base))
     return calc
@@ -140,21 +197,44 @@ def at(path) -> Calculation:
     return open(root)
 
 
-def _open(base) -> Optional[Calculation]:
+def _open(base, *, as_prepared: bool = False) -> Optional[Calculation]:
     """The calculation, or ``None`` when ``base`` holds no description, no
-    template or no job request -- one look at each record."""
+    template or no job request -- one look at each record; opened
+    ``as_prepared`` with a plan on disk, those two missing or refused are
+    said instead (:func:`open`)."""
     base = Path(base).resolve()
     task = _task.of(base)
     if task is None:
         return None
-    template = _template_file.of(base, task.label)
-    if template is None:
+    prepared = as_prepared and JobSet.of(base) is not None
+    unread = []
+
+    def _record(read, absent: str):
+        # A RECORD OF THE DESCRIPTION, by its door: in a prepared
+        # calculation opened as prepared, one missing or refused is said.
+        try:
+            got = read()
+        except ValueError as exc:
+            if not prepared:
+                raise
+            unread.append(str(exc))
+            return None
+        if got is None and prepared:
+            unread.append(f"{base} holds no {absent} beside "
+                          f"{_task.FILENAME}")
+        return got
+
+    template = _record(lambda: _template_file.of(base, task.label),
+                       _template_file.template_filename(task.label))
+    if template is None and not prepared:
         return None
-    request = _job_request.of(base, task)
-    if request is None:
+    request = _record(lambda: _job_request.of(base, task),
+                      _job_request.FILENAME)
+    if request is None and not prepared:
         return None
     return Calculation(base=base, task=task, template=template,
-                       jobset=JobSet.of(base), request=request)
+                       jobset=JobSet.of(base), request=request,
+                       unread=tuple(unread))
 
 
 def refusal(base, *, named=None) -> str:

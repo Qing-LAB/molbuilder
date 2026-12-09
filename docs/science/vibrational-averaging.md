@@ -162,10 +162,10 @@ hydrogen about the C–O bond, and its mode 3 (1107.9 cm⁻¹), the C–O stretc
 ## 1. The quantities
 
 A normal mode $\nu$ has an angular frequency $\omega_\nu$ and a mass-weighted
-normal coordinate $Q_\nu$ (units $\mathrm{amu}^{1/2}\,\text{Å}$). Displacing the
+normal coordinate $Q_\nu$ (in amu½·Å). Displacing the
 junction along the mode moves each atom $A$ by its row of the mode's
 **pattern** $\mathbf L_{\nu,A}$ — how far that atom moves per unit $Q$, in
-amu$^{-1/2}$, normalised with the masses (§ 2b.2); the result calls it the
+amu⁻½, normalised with the masses (§ 2b.2); the result calls it the
 *canonical eigenvector* ([`engines/vibration.md`](?doc=engines/vibration.md)
 § 6.3):
 
@@ -762,7 +762,7 @@ Q_{\mathrm{zp}} \;=\; \sqrt{\frac{\hbar}{2\omega}} \;=\; \sqrt{\frac{C}{\tilde\n
 \qquad C = 16.8576\ \mathrm{amu}\,\text{Å}^2\,\mathrm{cm}^{-1}
 $$
 
-in amu$^{1/2}$·Å, $\tilde\nu$ the wavenumber in cm⁻¹ — `constants.ZERO_POINT_Q2_AMU_ANG2_CM1`,
+in amu½·Å, $\tilde\nu$ the wavenumber in cm⁻¹ — `constants.ZERO_POINT_Q2_AMU_ANG2_CM1`,
 derived from the hartree in cm⁻¹, the Bohr radius and the amu in electron
 masses (16.857629, as SI's $\hbar$, $c$ and amu give). It is the
 ground state's r.m.s. coordinate, $\langle Q^2\rangle_0 = Q_{\mathrm{zp}}^2$, and the
@@ -812,7 +812,7 @@ diagonalised again from the stored force constants
 
 The canonical eigenvector $\mathbf L$ is normalised with the masses,
 $\sum_A m_A\lvert\mathbf L_A\rvert^2 = 1$ ($m_A$ in amu, $\mathbf L_A$ in
-amu$^{-1/2}$; `vibration.md` § 6.3). A coordinate $Q$ moves **every atom $A$ by**
+amu⁻½; `vibration.md` § 6.3). A coordinate $Q$ moves **every atom $A$ by**
 
 $$
 \mathbf u_A(Q) \;=\; Q\,\mathbf L_A \qquad (\text{Å, its x, y and z}),
@@ -827,15 +827,15 @@ Q \;=\; \sum_A m_A\,\mathbf L_A\cdot\mathbf u_A ,
 $$
 
 exact because different modes are orthogonal with the masses. The coordinate
-may be given as a number (amu$^{1/2}$·Å), as $k$ zero-point amplitudes
+may be given as a number (amu½·Å), as $k$ zero-point amplitudes
 ($Q = k\,Q_{\mathrm{zp}}$, each atom moving $k\,\mathbf u_{\mathrm{zp},A}$ —
 `zero_point_displacement_ang`), or as a state's r.m.s. ($\sqrt{\langle
 Q^2\rangle}$, each atom's r.m.s. move $\sqrt{\langle Q^2\rangle}\,\lvert\mathbf
 L_A\rvert$ along $\mathbf L_A$).
 
 **H₂, worked.** At 4400 cm⁻¹, $Q_{\mathrm{zp}} = \sqrt{16.8576/4400} = 0.0619$
-amu$^{1/2}$·Å. The stretch moves the two atoms oppositely, $\lvert\mathbf
-L_{\mathrm H}\rvert = 1/\sqrt{2m_{\mathrm H}} = 0.7043$ amu$^{-1/2}$, so at
+amu½·Å. The stretch moves the two atoms oppositely, $\lvert\mathbf
+L_{\mathrm H}\rvert = 1/\sqrt{2m_{\mathrm H}} = 0.7043$ amu⁻½, so at
 $Q_{\mathrm{zp}}$ each atom moves 0.0436 Å and the bond changes by 0.0872 Å —
 $Q_{\mathrm{zp}}/\sqrt\mu$ with $\mu = m_{\mathrm H}/2$, the textbook zero-point
 amplitude.
@@ -989,7 +989,7 @@ part 9 (*The rules for the record*), item 6).
 
 | what | the test's expectation | where it comes from |
 |---|---|---|
-| $Q_{\mathrm{zp}}$ | H₂ at 4400 cm⁻¹: 0.0619 amu$^{1/2}$·Å; the bond's r.m.s. 0.0872 Å $= Q_{\mathrm{zp}}/\sqrt\mu$ | $\sqrt{\hbar/2\omega}$; the textbook zero-point amplitude |
+| $Q_{\mathrm{zp}}$ | H₂ at 4400 cm⁻¹: 0.0619 amu½·Å; the bond's r.m.s. 0.0872 Å $= Q_{\mathrm{zp}}/\sqrt\mu$ | $\sqrt{\hbar/2\omega}$; the textbook zero-point amplitude |
 | a harmonic diatomic built from a spring constant $k$ and two masses | its frequency $\sqrt{k/\mu}$; at $Q_{\mathrm{zp}}$ the atoms move $\tfrac{m_2}{M}\,\tfrac{Q_{\mathrm{zp}}}{\sqrt\mu}$ and $\tfrac{m_1}{M}\,\tfrac{Q_{\mathrm{zp}}}{\sqrt\mu}$ in opposite directions, the centre of mass still | the two-body problem in closed form |
 | an atom's move and its way back | the projection $\sum_A m_A\mathbf L_A\cdot\mathbf u_A$ returns $Q$; the displaced geometry's harmonic energy $\tfrac12\mathbf u^{\mathsf T}H\mathbf u = \tfrac12\omega^2Q^2$ | the eigenproblem's orthonormality with the masses |
 | $n$ quanta exactly | each $P_n$ integrates to 1; $\langle Q^2\rangle$ and $\langle Q^4\rangle$ as in § 2b.3; $n$ zeros; the weight beyond the classical turning points (§ 2b.3's 15.7 %, 11.2 %, 9.5 %); the potential energy half of $\hbar\omega(n+\tfrac12)$ | the oscillator's eigenfunctions; the virial theorem |
@@ -1410,12 +1410,12 @@ that moves the result adds to that spread. Its error and how to shrink it
 are § 5.5.
 
 **Worked — one snapshot of two modes.** A soft mode, 50 cm⁻¹, thermal at
-300 K: $Q_{\mathrm{zp}} = \sqrt{16.8576/50} = 0.581$ amu$^{1/2}$·Å and its
+300 K: $Q_{\mathrm{zp}} = \sqrt{16.8576/50} = 0.581$ amu½·Å and its
 spread $\sigma_1 = 2.895\,Q_{\mathrm{zp}} = 1.681$. A stiff mode, 1000 cm⁻¹,
 thermal at 300 K: $Q_{\mathrm{zp}} = 0.130$ and, its 0.008 quanta barely
 widening it, $\sigma_2 = 1.008\,Q_{\mathrm{zp}} = 0.131$. Take an atom whose
 rows are $\mathbf L_1 = (0, 0, 0.30)$ and $\mathbf L_2 = (0.50, 0, 0)$
-amu$^{-1/2}$. Four frames, each from its own draws — a normal number for
+amu⁻½. Four frames, each from its own draws — a normal number for
 each mode:
 
 | frame | $z_1$ | $Q_1 = \sigma_1 z_1$ | $z_2$ | $Q_2 = \sigma_2 z_2$ | the atom's move $Q_1\mathbf L_1 + Q_2\mathbf L_2$ (Å) |
@@ -1428,8 +1428,8 @@ each mode:
 Every other atom moves by its own rows with the same $Q_1$ and $Q_2$, and
 the property is computed at each of the four geometries. **The average, step
 by step.** Say the property is a tunnelling that falls as
-$X/X_0 = e^{-0.4\,Q_1 - 1.0\,Q_2}$ ($Q$ in amu$^{1/2}$·Å, each factor in
-amu$^{-1/2}$·Å$^{-1}$). At the four frames it is 0.8956, 2.1265, 0.4889 and
+$X/X_0 = e^{-0.4\,Q_1 - 1.0\,Q_2}$ ($Q$ in amu½·Å, each factor in
+1/(amu½·Å)). At the four frames it is 0.8956, 2.1265, 0.4889 and
 1.0616:
 
 1. **The average** is the plain mean, each frame at ¼:
@@ -2350,7 +2350,7 @@ $$
 The stretch at 3700 cm⁻¹, thermal at 300 K: $\bar n = 2\times10^{-8}$, so
 $\sigma_2 = Q_{\mathrm{zp},2} = 0.0675$. The same normal numbers as § 2c.3's
 table, and an atom whose rows are $\mathbf L_1 = (0, 0, 0.30)$ and
-$\mathbf L_2 = (0.50, 0, 0)$ amu$^{-1/2}$:
+$\mathbf L_2 = (0.50, 0, 0)$ amu⁻½:
 
 | frame | $z_1$ | $\Phi(z_1)$ | $Q_1 = F_1^{-1}(\Phi(z_1))$ | $z_2$ | $Q_2 = \sigma_2 z_2$ | the atom's move $Q_1\mathbf L_1 + Q_2\mathbf L_2$ (Å) |
 |---|---|---|---|---|---|---|

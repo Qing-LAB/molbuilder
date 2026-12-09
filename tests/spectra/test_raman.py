@@ -20,11 +20,12 @@ from molbuilder.constants import RYDBERG_EV
 from molbuilder.spectra.raman import (eps1_minus_one, photon_energy_ev,
                                       spreader)
 
-#: SIESTA's grid at the default run width, 0.002 Ry: Optical.Broaden / 10
-#: apart (`Src/optical.F`; `engines/vibration.md` § 5.11, part 9, *Optical
-#: resolution*), here up to SIESTA's own cutoff, 10 Ry -- a longer axis than
-#: molbuilder's default 3 Ry (*Optical spectrum cutoff*), so the transform
-#: is checked well past every line it is given.
+#: SIESTA's grid at a run width of 0.002 Ry (0.0272 eV, about the default
+#: 0.027 eV): Optical.Broaden / 10 apart (`Src/optical.F`;
+#: `engines/vibration.md` § 5.11, part 9, *Optical resolution*), here up to
+#: SIESTA's own cutoff, 10 Ry -- a longer axis than molbuilder's default
+#: 20 eV (*Optical spectrum cutoff*), so the transform is checked well past
+#: every line it is given.
 RUN_EV = 0.002 * RYDBERG_EV
 GRID = np.arange(0.0, 10.0 * RYDBERG_EV + RUN_EV / 20, RUN_EV / 10)
 

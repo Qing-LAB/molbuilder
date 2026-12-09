@@ -31,9 +31,10 @@ continuation rows (:func:`warm_declaration` — the seed's ``.DM``, the
 device's ``.TSDE``), and the sweep's points (:func:`sweep_points`,
 :func:`point_folders`, :func:`points_in`; their folder names are the
 codec's one spelling, ``task.bias_token``).  A point is a frame and a
-voltage (:class:`Point`, :func:`rung_points`; `engines/transport.md` § 2a.9
-*Both axes*): every reader of a rung's points asks these doors and none asks
-which axis varies.
+voltage (:class:`Point`; `engines/transport.md` § 2a.9 *Both axes*): the
+description's, at a prep (:func:`described_points`); once prepared, the ones prep
+wrote (`jobset.points.rung_points_of`).  Every reader of a rung's points asks
+these doors and none asks which axis varies.
 """
 from __future__ import annotations
 
@@ -108,7 +109,8 @@ def same_volts(a: float, b: float) -> bool:
     """``a`` and ``b`` are one voltage -- THE rule a reader asks when it
     finds a voltage it was given along the axis (the record, its average,
     the data file).  Points joined by the values one door gave both sides
-    (`rung_points`) carry the same floats and are joined by them."""
+    (the prepared points, `jobset.points.rung_points_of`) carry the same
+    floats and are joined by them."""
     return abs(float(a) - float(b)) < SAME_VOLTS_V
 
 
@@ -140,7 +142,9 @@ def per_point_rungs() -> frozenset:
 
 
 def sweep_points(task, stage: str) -> Tuple[float, ...]:
-    """The voltages ``stage`` runs at, as a sweep -- the bias list
+    """The voltages the description gives ``stage``, as a sweep -- what
+    a prep writes; once prepared, the rung runs at the points prep wrote
+    (`jobset.points.rung_points_of`) -- the bias list
     -- the list its item is answered from -- for a rung the bias item names
     (:func:`per_point_rungs`: the device, the transmission) when the
     calculation states ``low_bias_approximation: false``; ``()`` for every
@@ -206,6 +210,28 @@ class Point:
         f = entry.get("facts") or {}
         return cls(frame=f.get("frame"), volts=f.get("volts"), of=f.get("of"))
 
+    @classmethod
+    def of_folder(cls, rel: str, *, of: Optional[int]) -> "Optional[Point]":
+        """The point a folder below its stage or run is -- ``f001/v0.2``,
+        ``f001``, ``v0.2`` -- the reader of :attr:`rel` (`paths.
+        frame_index`, `task.token_volts`); ``of`` how many frames the set
+        holds.  ``None`` for a path that is no point's."""
+        from ..paths import frame_index
+        from ..task import token_volts
+        frame = volts = None
+        for level in str(rel).split("/"):
+            if frame is None and volts is None and \
+                    frame_index(level) is not None:
+                frame = frame_index(level)
+            elif volts is None and token_volts(level) is not None:
+                volts = token_volts(level)
+            else:
+                return None
+        if frame is None and volts is None:
+            return None
+        return cls(frame=frame, volts=volts,
+                   of=of if frame is not None else None)
+
     @property
     def to_run(self) -> str:
         """THE WAY FROM THE POINT'S FOLDER UP TO ITS RUN'S, as a deck in
@@ -238,9 +264,12 @@ class Point:
         return {"frame": self.frame, "of": self.of, "bias_v": self.bias_v}
 
 
-def rung_points(task, stage: str, *, frames: int) -> Tuple[Point, ...]:
-    """THE POINTS ``stage`` RUNS AT -- one door, asked by prep, the gather,
-    the walk, `status` and the record (`engines/transport.md` § 2a.11): for a
+def described_points(task, stage: str, *, frames: int) -> Tuple[Point, ...]:
+    """THE POINTS THE DESCRIPTION GIVES ``stage`` -- what a prep writes a
+    deck for, and what a prepared rung's points are compared with
+    (`transport.points`; once prepared, every reader asks the ones prep
+    wrote, `jobset.points.rung_points_of`; `engines/transport.md` § 2a.11):
+    for a
     rung that runs per point (:func:`per_point_rungs`: the device, the
     transmission), each of the cited set's ``frames`` when it holds more than
     one, and each voltage of a self-consistent sweep (:func:`sweep_points`),
@@ -255,32 +284,25 @@ def rung_points(task, stage: str, *, frames: int) -> Tuple[Point, ...]:
                  for f in (fs or (None,)) for v in (volts or (None,)))
 
 
-def point_folders(base, task, stage: str, *, frames: int
-                  ) -> List[Tuple[Path, Point]]:
-    """A rung's PREPARED points -- ``[(<stage>/<point>, Point)]``, each
-    folder holding that point's deck and run script, what every run of the
-    stage copies -- or ``[]`` for a rung that runs once
-    (`engines/transport.md` § 2a.11), at the junction's ``frames``
-    (`rung.frames_had`, or the junction prep holds)."""
+def point_folders(stage_dir, points) -> List[Tuple[Path, Point]]:
+    """Each of ``points``' PREPARED folder below the stage's folder
+    ``stage_dir`` -- ``[(<stage>/<point>, Point)]``, each holding that
+    point's deck and run script, what every run of the stage copies --
+    ``[]`` for a rung that runs once (`engines/transport.md` § 2a.11).
+    ``points`` the caller's: the description's at a prep
+    (:func:`described_points`), the prepared ones after (`transport.points`)."""
     from ..calcdirs import prepared_folder
-    from ..jobset.naming import stage_home
-    stage_dir = stage_home(base, task, stage).dir
-    return [(prepared_folder(stage_dir, pt.prepared), pt)
-            for pt in rung_points(task, stage, frames=frames)]
+    return [(prepared_folder(stage_dir, pt.prepared), pt) for pt in points]
 
 
-def points_in(task, stage: str, run, *, frames: int
-              ) -> List[Tuple[Path, Point]]:
+def points_in(points, run) -> List[Tuple[Path, Point]]:
     """A run's points -- ``[(run-<n>/<point>, Point)]`` -- or ``[]`` for a
-    run of a rung that runs once (`engines/transport.md` § 2a.11): the
-    points it HOLDS, each opened at its launch -- a point the description
-    gained after the run was opened is not the run's (`job-system.md`,
-    *Changed since prepared*): ``task``'s points at the junction's
-    ``frames`` (`rung.frames_had`, which its caller asks)."""
+    run of a rung that runs once (`engines/transport.md` § 2a.11): of the
+    rung's prepared ``points`` (`transport.points`), those it HOLDS, each
+    opened at its launch."""
     from ..calcdirs import RunPlace
     place = RunPlace.of(run)
-    return [(place.point(pt.rel), pt)
-            for pt in rung_points(task, stage, frames=frames)
+    return [(place.point(pt.rel), pt) for pt in points
             if place.point(pt.rel).is_dir()]
 
 
@@ -292,21 +314,25 @@ def point_key(pt) -> Tuple[int, float]:
     return (0, 0.0) if pt is None else (pt.frame or 0, float(pt.volts or 0.0))
 
 
-def run_folder_at(task, stage: str, run: Path, pt, *, frames: int,
-                  downstream: bool) -> Optional[Path]:
-    """THE FOLDER ``run`` OF ``stage`` HOLDS AT THE POINT ``pt`` -- a frame
-    and a voltage, matched as such (:func:`point_key`), ``task``'s points
-    at the junction's ``frames`` (`rung.frames_had`, which its caller
-    asks) -- THE ONE ANSWER, asked by the gather and the reuse decision
-    (`engines/transport.md` § 2a.11, § 2a.16): for a rung of points, its
-    point's folder at the same frame and voltage; for a rung that ran once,
-    the run itself -- to whichever point of a rung ``downstream`` asks, as
-    the gather takes it, and else only at its own one point, frame 0 at
-    0 V, as ``pt`` ``None`` is.  ``None`` when it holds no such point."""
+def run_folder_at(theirs, run: Path, pt, *, rung: str, downstream: bool
+                  ) -> Optional[Path]:
+    """THE FOLDER ``run`` HOLDS AT THE POINT ``pt`` -- a frame and a
+    voltage, matched as such (:func:`point_key`) among ``theirs``, the
+    prepared points of ``rung``, the rung ``run`` is of
+    (`transport.points`) -- THE ONE ANSWER, asked by the gather and the
+    reuse decision (`engines/transport.md` § 2a.11, § 2a.16): for a rung of
+    points, its point's folder at the same frame and voltage; for a rung
+    that ran once, the run itself at its own one point, frame 0 at 0 V, as
+    ``pt`` ``None`` is -- and to whichever point of a rung ``downstream``
+    asks where what it hands on holds no bias: a rung a sweep does not run
+    per point (:func:`per_point_rungs` -- the seed, the leads).  A device
+    that ran once holds one voltage's Hamiltonian, never another's (each
+    transmission point reads its own device point's, § 2a.10).  ``None``
+    when it holds no such point."""
     from ..calcdirs import RunPlace
-    theirs = rung_points(task, stage, frames=frames)
     if not theirs:
-        return run if downstream or point_key(pt) == (0, 0.0) else None
+        return (run if point_key(pt) == (0, 0.0)
+                or (downstream and rung not in per_point_rungs()) else None)
     match = {point_key(q): q for q in theirs}.get(point_key(pt))
     return (RunPlace.of(run).point(match.rel) if match is not None
             else None)

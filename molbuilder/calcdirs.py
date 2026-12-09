@@ -67,16 +67,38 @@ except ImportError:                        # beside a job
 SCHEMA = "molbuilder/calcdir@1"
 
 #: WHEN THE CALCULATION SETUP THIS MOLBUILDER READS BEGAN: a description, a
-#: job request, a template, a plan or a calculation's own warm-file list of
-#: an older version than `jobset migrate` translates belongs to a
-#: calculation described before it (`execution/job-contracts.md` § 6.1, the
-#: family table; the user, 2026-11-26: "Everything before 2026-11-04").
+#: job request, a plan or a calculation's own warm-file list of an older
+#: version than `jobset migrate` translates belongs to a calculation
+#: described before it (`execution/job-contracts.md` § 6.1, the family table;
+#: the user, 2026-11-26: "Everything before 2026-11-04").  A template and a
+#: plan each have their own cut, :data:`TEMPLATE_SINCE`, :data:`PLAN_SINCE`.
 SETUP_SINCE = "2026-11-04"
+
+
+def described_before(since: str) -> str:
+    """The setup family's way on for a file of an older version: the
+    calculation it belongs to was described before ``since``, and is
+    described again."""
+    return (f"it belongs to a calculation described before {since}: "
+            f"describe the calculation again")
+
+
 #: ...AND ITS WAY ON, said after its reader's refusal of an older version
 #: (`persist.check_schema`'s ``way``) and by `jobset migrate`, which does not
 #: translate it.
-DESCRIBE_AGAIN = (f"it belongs to a calculation described before "
-                  f"{SETUP_SINCE}: describe the calculation again")
+DESCRIBE_AGAIN = described_before(SETUP_SINCE)
+#: A TEMPLATE'S OWN CUT: its major moved when SIESTA's optical cutoff and
+#: broadening moved from Ry to eV, so a template written before holds numbers
+#: this release would read otherwise than they were written
+#: (`execution/job-contracts.md` § 6.1, the family table; `engines/template.md`
+#: § 3).
+TEMPLATE_SINCE = "molbuilder 2.101.0"
+#: A PLAN'S OWN CUT: its major moved when each job came to carry what its
+#: prep resolved -- its group's number, the stage it continues from, what
+#: travels beside its deck, a transport rung's points -- so a plan written
+#: before holds jobs that say none of it, and no reader takes it from
+#: elsewhere (`execution/job-contracts.md` § 6.1, the family table).
+PLAN_SINCE = "molbuilder 2.101.0"
 
 #: § 1.4's own two words.  What a folder IS -- a stage's, an attempt, a
 #: point's, a benchmark's, a trial's, support -- is READ OFF ITS PLACE

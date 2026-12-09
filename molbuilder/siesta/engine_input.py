@@ -58,7 +58,8 @@ NEQ_LINE_DELTA = ("0.01", "eV")
 
 def engine_input_differences(ran: str, now: str) -> List[str]:
     """Every difference between the input SIESTA reads from the deck a run
-    ran (``ran``) and from the deck its stage renders now (``now``), in
+    ran (``ran``) and from the deck it is compared with (``now``: the one
+    prep wrote for its stage, or, a prep's read, the one it renders now), in
     words -- ``[]`` when they are the same engine input
     (`engines/transport.md` § 6.1).
 

@@ -71,7 +71,7 @@ def test_a_sweep_is_read_by_a_parser_so_the_door_can_offer_it(tmp_path,
     kind = detect(str(plan))
     assert kind.name == "job-set-sweep"
     got = kind.parse(plan)
-    assert got.schema == "job-set/v1"
+    assert got.schema == "job-set/v2"
     assert got.payload["kind"] == "sweep"
     assert got.payload["jobs"], got.payload
 

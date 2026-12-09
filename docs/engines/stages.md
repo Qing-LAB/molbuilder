@@ -207,17 +207,18 @@ config field becomes a command-line option.
 
 #### Why `group = "stage"` is the right home
 
-§ 1.3's mechanism — *the default selection is a group each engine declares* — is
-already live in the catalogue and already per-engine. SIESTA declares 35 items
-in `group = "stage"` and PySCF 12 (the vibration kind's six
-electronic-structure-probe selectors are not among them —
-nothing steps them per stage; [`engines/vibration.md`](?doc=engines/vibration.md)
-§ 3.1), and the same UI, the same `varies` machinery and the same resolver
+The `stage` card is already live in the catalogue and already per-engine.
+SIESTA declares 37 items in `group = "stage"` and PySCF 13 (the vibration
+kind's six electronic-structure-probe selectors are not among them — nothing
+steps them per stage; [`engines/vibration.md`](?doc=engines/vibration.md)
+§ 3.1) — the card a form draws them in and the column picker lists them under
+(§ 1.3) — and the same UI, the same `varies` machinery and the same resolver
 serve both engines.
 
 **No new mechanism is introduced by this decision.** The catalogue is the
-master, `overrides` names schema fields, a group declares the default selection,
-`prep` resolves — every part is the one already in use for SIESTA.
+master, `overrides` names schema fields, the calculation's tiers give the
+columns a fresh table starts with (§ 1.3), `prep` resolves — every part is the
+one already in use for SIESTA.
 
 #### No engine config carries a stage list, and PySCF is not an exception to that
 
@@ -236,7 +237,10 @@ resolved description on every render.
 **The tier values are a table, not a field.** Each engine ships one —
 `SIESTA_STAGE_PRESETS` and `PYSCF_STAGE_PRESETS`, both keyed by the same three
 tiers and named by each engine record's `presets` — and
-`jobset/ladder.py::engine_ladder` turns it into the shipped ladder. A table of defaults is not a declaration: nothing reads it at
+`jobset/ladder.py::engine_ladder` turns it into the shipped ladder; a kind
+that grades other settings ships its own in its pair's record
+(`SIESTA_VIBRATION_PRESETS`, the optical cutoff,
+[`tuning.md`](?doc=engines/tuning.md) § 4). A table of defaults is not a declaration: nothing reads it at
 render time, and a description that names no tier gets no value from it.
 
 #### What stays PySCF's own
@@ -263,8 +267,9 @@ is what limited a stage to four values.**
 | the **catalogue** | *What settings exist? What type, unit, range and label does each carry?* | **the catalogue itself** — `molbuilder/data/catalogue.template.toml`, authored as TOML ([`template.md`](?doc=engines/template.md) § 4.3). *(A config class translates the catalogue on the way out and defines nothing — `template.md` § 2.1.)* |
 | the **selection** | *Which of those settings vary per stage?* | **the user**, in the UI, recorded as `varies` in `task.json` (§ 6.2) |
 
-Today's four relaxation values are a **default selection** over that catalogue —
-and not a privileged class of parameter. Any field of the shared schema can be
+The settings a fresh table starts with — the keys of the calculation's tiers
+(§ 1.3) — are a **starting selection** over that catalogue, not a privileged
+class of parameter. Any field of the shared schema can be
 selected, except the items bound to the whole calculation — the items the catalogue marks `shared` for the kind, the
 electronic state first among them (§ 1.3's note; ES1) — the items the rung
 itself fixes (`role`: SIESTA's per-step forces and coordinates, a transport
@@ -272,10 +277,10 @@ rung's solver and bias; `template.md` § 6.4) — and the run settings, the
 catalogue's `execution` items, which each rung's run card states, in the job
 request ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.2).
 
-### 1.3 The default selection is a group each engine declares, not a list in code
+### 1.3 What the table starts with is read off the tiers — `group` is the card
 
-**Every item in the catalogue carries a `group`**, and the tag is exactly this
-question. The vocabulary is closed and lives in `template.GROUPS`
+**Every item in the catalogue carries a `group`** — the card a parameter form
+draws it in. The vocabulary is closed and lives in `template.GROUPS`
 ([`template.md`](?doc=engines/template.md) § 5), in render order:
 
 | group | meaning | SIESTA | PySCF |
@@ -294,37 +299,43 @@ the five items that declare no `engines` list and therefore apply everywhere
 `use_gpu`)
 ([`template.md`](?doc=engines/template.md) § 4.2).
 
-> **So `varies` starts as what the proposed stages vary** (`task.varies_for` over their overrides — nothing for a fresh one-stage ladder; carried on the hand-over as `proposed_varies`, the one rule `molbuilder describe` and a hand-over's proposal both write with, 2026-10-18), and the user adds to or
-> removes from it — declared by each engine, beside the fields themselves, in the
-> one place that already knows what a field *is*. No engine needs code in the
-> shared machinery, and a new engine gets a working starting point by tagging its
-> own fields.
+> **So `varies` starts as what the proposed stages vary and what the
+> calculation's tiers change** (`jobset.ladder.fresh_varies`): the keys the proposed
+> stages override (`task.varies_for`), then each key of the tiers the
+> calculation is offered (`jobset.ladder.tiers_of`,
+> [`tuning.md`](?doc=engines/tuning.md) § 4), its cells empty — the template's
+> value. A fresh SIESTA vibration starts with its optical cutoff, an
+> optimization with the settings its engine's tiers grade (SIESTA's four
+> relaxation settings; PySCF's seven, its SCF tolerance and six of its
+> relaxation), a transport calculation and a PySCF vibration with none.
+> One rule, asked by `molbuilder describe` and by the hand-over's proposal
+> (`proposed_varies`), so the same hand-over makes the same description by
+> either door; the person adds to it or removes from it. A new engine or kind
+> gets its starting columns by declaring its tiers, with no code in the shared
+> machinery.
 
-**`group` says which panel asks about a setting. It does not say whether the
-setting may differ between stages.** Those are two questions, and the answer to
-the second is § 6.2's: any setting the description is allowed to hold may differ
-between stages. The `stage` group is where the table *starts*, not what it is
-limited to.
+**`group` says which card draws a setting. It does not say whether the setting
+may differ between stages, nor which columns the table starts with.** The
+first is § 6.2's: any setting the description is allowed to hold may differ
+between stages; the second is the tiers', above.
 
 > `restart` is the case that matters most: **it decides whether a ladder is a
 > ladder.** It is no physics parameter, so it sits in `staging`, yet it is a
 > column of the stage table like any override; its default is `continue`, so a
 > ladder that says nothing continues.
 >
-> ⚠ **The tag is a default, never a restriction.** Any field of the shared schema
+> ⚠ **The tag is never a restriction.** Any field of the shared schema
 > may be promoted, whatever group it carries — § 1.2's rule stands, with its
 > exceptions: an item bound to the whole calculation (`shared`), one the rung
 > fixes (`role`) and a run setting (the catalogue's `execution` items, each
 > rung's run card in the job request, [`execution/job-request.md`](?doc=execution/job-request.md) § 3.2) are not columns
-> at all. The group only decides what
-> is *already ticked* when the tab opens.
+> at all.
 >
 > **The tag is a UI grouping**: `form-schema.js` orders the cards by it, and
 > `_shared.py::card_of_finding` routes a finding to the card of its field
-> (`web/ui-contract.md` § 5.1). **It is never a model constraint.** Under the
-> checkbox design it
-> keeps three honest jobs: ordering the form, routing findings, and deciding which
-> boxes start ticked.
+> (`web/ui-contract.md` § 5.1). **It is never a model constraint.** It keeps
+> three honest jobs: ordering the form, grouping Task setup's column picker
+> by card ([`web/task-setup.md`](?doc=web/task-setup.md) § 5), and routing findings.
 >
 > `profile`'s line says what its settings are, never that they are set once —
 > a stage may override any setting that is not shared
@@ -351,12 +362,12 @@ limited to.
 >
 > | Question | Decided by | When | By whom |
 > |---|---|---|---|
-> | **where a value lives** — template only, or template + `task.json` | **the checkbox** | per calculation | the **user** |
+> | **where a value lives** — template only, or template + `task.json` | **the column picker** | per calculation | the **user** |
 > | **how a field is presented, and where its advice lands** | **the tag** | per engine, once | **us** |
 >
 > So `profile` does not mean *template-only*, and asking which file it "belongs
-> to" is the wrong question. A `profile` field a user ticks simply gains a stage
-> column, like any other.
+> to" is the wrong question. A `profile` field a person picks simply gains a
+> stage column, like any other.
 >
 > **Which is how the tag earns its keep under the rule that a tag must be
 > meaningful structurally or functionally: it is functional, and it is not
@@ -368,12 +379,12 @@ limited to.
 > and an item is on the form because the catalogue carries it: no presentation
 > tag gates whether a parameter is shown.
 >
-> **And the selection is made in place, one checkbox per parameter** (user,
-> 2026-08-07) — **not** a separate list of stage-able settings anywhere. The form
-> already lists every parameter; each one carries a *vary per stage* checkbox
-> beside it, and what is ticked **is** `varies`. A second list would be a second
-> copy of the field set, drifting from the first — the same duplication this whole
-> correction removed. [`web/task-setup.md`](?doc=web/task-setup.md) § 5 and
+> **And the selection is made from the catalogue** (user, 2026-08-07) —
+> **not** a separate list of stage-able settings anywhere. Task setup's picker
+> offers every setting the folder's kind may hold as a column, grouped by the
+> card a parameter form draws it in, and what is picked **is** `varies`. A
+> second list would be a second copy of the field set, drifting from the
+> first — the same duplication this whole correction removed. [`web/task-setup.md`](?doc=web/task-setup.md) § 5 and
 > [`web/form-schema.md`](?doc=web/form-schema.md) § 1.3 carry the surface detail.
 >
 > **`relax_type` is a `stage` item** (user, 2026-08-07): a ladder changes the
@@ -577,7 +588,9 @@ fact about the description, not about a member of it (the rule
 parameters must not go backwards, and by how much — is `engines/tuning.md`'s to
 say, not this contract's; **the catalogue carries it**, each item's `tightens`
 (`"down"` for a tolerance, `"up"` for a mesh cutoff — `template.md` § 5), set
-where `tuning.md` § 2 gives a tier table, and read on every engine. **Only rungs of one role are
+where a tier table gives the item's tiers — `tuning.md` § 2, or a kind's own
+([`vibration.md`](?doc=engines/vibration.md) § 3.1: the optical cutoff) — and
+read on every engine. **Only rungs of one role are
 compared** (`template.stage_roles`, `template.md` § 6.4): a ladder tightens one
 calculation as it goes, and rungs that are different programs on different cells
 — transport's five — are not one calculation tuned twice, so a transport rung's own tolerance never reads as

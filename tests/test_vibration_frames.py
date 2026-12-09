@@ -31,7 +31,7 @@ _H2 = "2\nH2\nH 0 0 0\nH 0 0 0.74\n"
 #  The weights for a set's rows at a state (§ 7)                           #
 # ----------------------------------------------------------------------- #
 
-#: A mode of 1000 cm-1 whose zero-point amplitude is 1 amu^1/2 Angstrom.
+#: A mode of 1000 cm-1 whose zero-point amplitude is 1 amu½·Å.
 _NU, _QZP = 1000.0, 1.0
 
 
@@ -1532,7 +1532,7 @@ def test_the_reader_and_the_run_door_refuse_by_name(tmp_path, call, cls,
 # --------------------------------------------------------------------- #
 
 def _q_zp(nu_cm1):
-    """``sqrt(hbar / 2 omega)`` in amu^1/2.Å, from CODATA."""
+    """``sqrt(hbar / 2 omega)`` in amu½·Å, from CODATA."""
     from scipy import constants as codata
     amu = codata.physical_constants["atomic mass constant"][0]
     omega = 2.0 * math.pi * codata.c * nu_cm1 * 100.0
@@ -1547,7 +1547,7 @@ def _n_th(nu_cm1, temperature_k):
 
 
 def _classical_spread(nu_cm1, temperature_k):
-    """The classical bell curve's ``sqrt(k_B T) / omega`` in amu^1/2.Å."""
+    """The classical bell curve's ``sqrt(k_B T) / omega`` in amu½·Å."""
     from scipy import constants as codata
     amu = codata.physical_constants["atomic mass constant"][0]
     omega = 2.0 * math.pi * codata.c * nu_cm1 * 100.0

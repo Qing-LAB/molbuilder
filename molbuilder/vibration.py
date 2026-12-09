@@ -102,9 +102,8 @@ USED-BY the PySCF vibration deck's probe -- its node and its imaginary
         vibration's Raman displacements by their step
         (`spectra.siesta_vibration`), the
         spectrum tab's load door (`web.blueprints.spectra`), the node
-        counts the `frameset from-mode` command offers (`cli`) and
-        `jobset migrate` writes (`jobset.migrate`), the probe's derived
-        keys the result's names hold (`spectra.result_keys`), a result's
+        counts the `frameset from-mode` command offers (`cli`), the probe's
+        derived keys the result's names hold (`spectra.result_keys`), a result's
         modes (`spectra.results.SpectraResults.vibration`) and the script
         door (`postprocess`: `vibration`, `degenerate_set_totals`, and the
         Raman step's rules and words handed on); a result's sets read as
@@ -218,7 +217,7 @@ NO_MODES_YET = ("the result holds no modes yet -- its vibration is still "
 def thermal_row(frequency_cm1: float, has_imag: bool,
                 temperatures_k: Sequence[float]):
     """A mode's spread and mean quanta at each of ``temperatures_k`` --
-    ``(spreads, quanta)``, lists in amu^1/2.Å and quanta, or ``(None,
+    ``(spreads, quanta)``, lists in amu½·Å and quanta, or ``(None,
     None)`` for an imaginary mode, which holds no thermal state: the row the
     record states over the modes' own temperatures (`engines/vibration.md`
     § 6.11, part 3)."""
@@ -261,14 +260,14 @@ def mode_over_atoms(mode_free, free_idxs, n_atoms) -> np.ndarray:
 
 def _row_lengths(mode_rows) -> np.ndarray:
     """Each atom's ``|L_A|``, the length of its row of the mode, in Å per
-    amu^1/2.Å."""
+    amu½·Å."""
     return np.linalg.norm(np.asarray(mode_rows, dtype=float), axis=1)
 
 
 def largest_move(mode_rows) -> float:
     """How far the atom that moves most moves per unit ``Q``: ``max_A
     |L_A|``, the largest of the mode's per-atom vector LENGTHS, in Å per
-    amu^1/2.Å -- the one meaning of "the largest move" (§ 6.11, part 2).
+    amu½·Å -- the one meaning of "the largest move" (§ 6.11, part 2).
     ``mode_rows`` is the mode's pattern, a row per atom (the free atoms' or
     every atom's)."""
     return float(_row_lengths(mode_rows).max())
@@ -305,7 +304,7 @@ def outer_nodes_words(move_ang: float) -> str:
 
 
 def q_for_largest_move(mode_rows, move_ang: float) -> float:
-    """The coordinate ``Q`` in amu^1/2.Å at which the atom that moves most
+    """The coordinate ``Q`` in amu½·Å at which the atom that moves most
     moves ``move_ang`` Å: ``move / max_A |L_A|`` (:func:`largest_move`) --
     a SIESTA Raman phase's ``±δQ`` under the force-constant step, and an
     imaginary mode's under the zero-point one (:func:`raman_step_q`,
@@ -357,7 +356,7 @@ def raman_step_q(rule: str, mode_rows, *, delta_ang: float,
                  zero_point_fraction: Optional[float] = None
                  ) -> Tuple[float, str]:
     """A SIESTA RAMAN PHASE'S ``δQ`` FOR ONE MODE, by the step's rule, and the
-    rule it was taken by -- ``(dq, rule)``, amu^1/2.Å: under
+    rule it was taken by -- ``(dq, rule)``, amu½·Å: under
     :data:`RAMAN_STEP_FORCE_CONSTANT`, ``δ / max_A |L_A|`` -- the atom that
     moves most moves the force-constant step ``delta_ang``
     (:func:`q_for_largest_move`); under :data:`RAMAN_STEP_ZERO_POINT`,
@@ -430,13 +429,13 @@ def raman_step_words(rule: str, *, delta_ang: Optional[float] = None,
 
 
 def atom_moves(mode_rows, q: float) -> np.ndarray:
-    """Every atom's move at the coordinate ``q`` (amu^1/2.Å), in Å along x,
+    """Every atom's move at the coordinate ``q`` (amu½·Å), in Å along x,
     y, z: ``u_A = q L_A`` -- a held atom's row is zero (§ 2b.2)."""
     return float(q) * np.asarray(mode_rows, dtype=float)
 
 
 def displaced(positions, mode_rows, q: float) -> np.ndarray:
-    """Every atom moved along the mode by ``q`` (amu^1/2.Å): ``R + q L`` --
+    """Every atom moved along the mode by ``q`` (amu½·Å): ``R + q L`` --
     the one displacement rule the frame-set maker and a SIESTA Raman
     phase's plan apply."""
     return np.asarray(positions, dtype=float) + atom_moves(mode_rows, q)
@@ -479,9 +478,9 @@ def projected_on_mode(derivative, mode_rows) -> np.ndarray:
     ``derivative`` holds ``dX/dR_k`` with respect to each atom's x, y, z,
     shape ``(atoms, 3, ...)`` -- the trailing axes the quantity's own: none
     for a charge, three for a dipole, three by three for a polarizability;
-    ``mode_rows`` the mode's canonical rows over the same atoms, per
-    amu^1/2 (``sum_k m_k |L_k|^2 = 1``), shape ``(atoms, 3)``.  The change
-    is per amu^1/2.Å, in the quantity's shape -- a number, a vector, a
+    ``mode_rows`` the mode's canonical rows over the same atoms, in
+    amu⁻½ (``sum_k m_k |L_k|^2 = 1``), shape ``(atoms, 3)``.  The change
+    is per amu½·Å, in the quantity's shape -- a number, a vector, a
     tensor.  Asked by the PySCF script for the infrared and the Raman (its
     ``DMU_DR``, ``DALPHA_DR``) and by the free atoms' infrared view
     (`spectra.infrared`)."""
@@ -606,7 +605,7 @@ def _separations(pos: np.ndarray, pairs: np.ndarray, images) -> np.ndarray:
 
 def bond_rates(positions, bonds, mode_rows, images=None) -> np.ndarray:
     """EACH BOND'S CHANGE PER UNIT ``Q`` for each mode, in Å per
-    amu^1/2.Å (`engines/vibration.md` § 5.10 ①): ``b = (L_a - L_b) .
+    amu½·Å (`engines/vibration.md` § 5.10 ①): ``b = (L_a - L_b) .
     e_ab``, ``e_ab`` the bond's direction, ``R_a - R_b - t_ab`` over its
     length -- the bond's first-order change.  ``positions`` a row per atom;
     ``bonds`` ``(a, b)`` pairs; ``mode_rows`` the modes' patterns over every
@@ -1004,7 +1003,7 @@ def weights_of_frames(distribution: Distribution, q_amu12_ang,
     THEM (`engines/vibration-frames.md` § 7; science § 5.4) -- the one rule
     a mode's state's :meth:`ModeDistribution.weights_at`, a set's rows
     (`vibration_frames.weights_for_set`) and the probe re-weighted
-    (:meth:`Probe.at`) ask: ``distribution`` a state's in amu^1/2.Å, the
+    (:meth:`Probe.at`) ask: ``distribution`` a state's in amu½·Å, the
     frames at ``q_amu12_ang``, ``written`` the weights they were written
     with, ``noun`` what its words call them -- ``"frame"``, or the probe's
     ``"node"``.  The numbers are the distribution's own
@@ -1129,7 +1128,7 @@ class ModeDistribution:
     ``chain`` the chain as given -- both ``None`` for a distribution given;
     ``given`` a distribution given, in ``x = Q / Q_zp``, as given -- what
     its words and record read (``None`` for a chain); ``distribution`` its
-    distribution of ``Q`` in amu^1/2.Å, the one in ``x`` scaled by
+    distribution of ``Q`` in amu½·Å, the one in ``x`` scaled by
     ``Q_zp`` -- a `distribution.Scaled`, flattened: for a distribution
     given already scaled, its own base and the scales multiplied, so
     ``given``, not ``distribution.base``, is what was given;
@@ -1149,7 +1148,7 @@ class ModeDistribution:
 
     @property
     def spread_amu12_ang(self) -> float:
-        """``sqrt(<Q^2>)``, the r.m.s. coordinate, amu^1/2.Å."""
+        """``sqrt(<Q^2>)``, the r.m.s. coordinate, amu½·Å."""
         return math.sqrt(self.distribution.moment(2))
 
     @property
@@ -1171,7 +1170,7 @@ class ModeDistribution:
             self.mode.eigenvector_canonical_over_atoms_per_amu12)
 
     def draw(self, size: int, *, seed: int, start: int = 0) -> np.ndarray:
-        """``size`` coordinates drawn from the state, amu^1/2.Å -- draws
+        """``size`` coordinates drawn from the state, amu½·Å -- draws
         ``start`` ... ``start + size - 1`` of the mode's own stream of
         ``seed``, ``(seed, mode, 0)`` (`sampling.normal_stream`; § 3.3),
         each the distribution's draw of one standard normal number, so
@@ -1259,7 +1258,7 @@ def probe_state(temperature_k: float) -> Dict[str, Any]:
 
 def _probe_distribution(frequency_cm1: float,
                         state: Mapping[str, Any]) -> Distribution:
-    """The distribution of ``Q`` (amu^1/2.Å) of the probe's ``state``
+    """The distribution of ``Q`` (amu½·Å) of the probe's ``state``
     (:func:`probe_state`'s shape) on the oscillator of the frequency's
     magnitude -- an imaginary mode's at the width ``|omega|`` gives -- by
     the one binding (:func:`_placed`)."""
@@ -1276,7 +1275,7 @@ def probe_rule(frequency_cm1: float, state: Mapping[str, Any],
     probe's ``state`` on the mode's oscillator (:func:`_probe_distribution`),
     ``nodes`` of them, exactly symmetric in the set's order ``(0, +q1, -q1,
     ...)`` -- a mode's own frames' rule (:func:`_rule_of`): ``(q, weights)``,
-    ``q`` in amu^1/2.Å."""
+    ``q`` in amu½·Å."""
     q, weights, _ = _rule_of(_probe_distribution(frequency_cm1, state), nodes)
     return q, weights
 
@@ -1512,7 +1511,7 @@ class Probe:
     def slope_eh_per_amu12_ang(self) -> List[Optional[float]]:
         """Each orbital's slope, the state's regression ``sum_j w_j eps_j
         Q_j / sum_j w_j Q_j^2`` -- three nodes ``(eps+ - eps-) / 2 Q+`` --
-        Eh/(amu^1/2.Å); ``None`` beside ``degenerate`` or ``reordered``."""
+        Eh/(amu½·Å); ``None`` beside ``degenerate`` or ``reordered``."""
         q, w = self._q, self.weights
         spread = float(np.dot(w, q * q))
         if len(q) < 2 or spread == 0.0:
@@ -1954,7 +1953,7 @@ class Mode:
     def displacement(self, q: Optional[float] = None, *,
                      zero_point_amplitudes: Optional[float] = None) -> np.ndarray:
         """Each atom's move (Å, x y z), ``u_A = Q L_A``, at the coordinate
-        ``q`` (amu^1/2.Å) or at ``zero_point_amplitudes`` times ``Q_zp``, the
+        ``q`` (amu½·Å) or at ``zero_point_amplitudes`` times ``Q_zp``, the
         mode's zero-point amplitude -- one of the two (§ 2b.2)."""
         return atom_moves(self.eigenvector_canonical_over_atoms_per_amu12,
                           self._coordinate(q, zero_point_amplitudes))
@@ -1975,7 +1974,7 @@ class Mode:
     @property
     def bond_change_per_q_per_amu12(self) -> np.ndarray:
         """Each bond's change per unit ``Q`` in this mode, ``b = (L_a -
-        L_b) . e_ab``, Å per amu^1/2.Å, in the order of the vibration's
+        L_b) . e_ab``, Å per amu½·Å, in the order of the vibration's
         ``bonds`` (`engines/vibration.md` § 5.10 ①; :func:`bond_rates`) --
         refused by name for a vibration that states no bonds."""
         v = self._v
@@ -2342,7 +2341,7 @@ class Vibration:
     def displaced(self, coordinates: Mapping[int, float]) -> np.ndarray:
         """The geometry for coordinates a person gives
         (`engines/vibration-frames.md` § 3.2): every atom at
-        ``R^0 + sum_k Q_k L_k``, the modes by number, ``Q`` in amu^1/2.Å --
+        ``R^0 + sum_k Q_k L_k``, the modes by number, ``Q`` in amu½·Å --
         the relaxed geometry itself for none.  Refused by name: a mode the
         result holds none of (:meth:`mode`), a coordinate that is no number
         (`units.finite_number`)."""

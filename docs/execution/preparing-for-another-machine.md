@@ -139,7 +139,7 @@ The whole calculation folder travels; what matters in it:
 | in the calculation folder | written by | why it travels |
 |---|---|---|
 | the decks, run scripts and headers | prep | that is the point |
-| `task.json`, the template, `job-request.json` | describe / Task setup | the description and how it runs — launch reads the job request for its groups ([`job-request.md`](?doc=execution/job-request.md) § 7) |
+| `task.json`, the template, `job-request.json` | describe / Task setup | the description and how it runs — launch sends what prep wrote, the groups too, and reads these to say what changed since ([`job-request.md`](?doc=execution/job-request.md) § 7) |
 | `job-set.json` | prep | what each job is, and where it was placed |
 | the pseudopotentials | copied in at prep | the files are the same everywhere; the library path is not ([`project-layout.md`](?doc=execution/project-layout.md) § 2.6) |
 | the structure pair | copied in | the same reason |

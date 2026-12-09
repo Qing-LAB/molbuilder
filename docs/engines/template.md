@@ -106,7 +106,7 @@ the engine seam, and for the same reason.)*
 | **one file, every reader** — `select` / `one` are the read API | ✅ wired. The prep, resolve, placement, validation and template readers call `select` / `one`; none parses the file a second way | § 8.0 |
 | **`prep` rebuilds a config and renders; it never splices** | ✅ wired | § 8.1 |
 | **the template is the master; nothing derives it from a config class** | ✅ wired — the catalogue is authored TOML and `template_with_values` fills it from a config; nothing writes a template from a class | § 2.1 |
-| **a run setting in a template is refused on read** | ✅ wired — the template file's door, `template_file.of`, naming `jobset migrate` | § 2, § 7 |
+| **a run setting in a template is refused on read** | ✅ wired — the template file's door, `template_file.of`, saying it belongs on a run card | § 2, § 7 |
 | **`kind` lets a layer find its own items** | ⚠ **in part.** `resolve` asks `select(kind=("engine","deck"))` for the items a rung's deck is rendered from (its provenance rows), and the run script asks `select(kind="wrapper")` for the run settings every job must carry. `kind` also forces `anchor` on an engine item and `expands` on a deck one, and tells a reader who owns the item | § 6, § 8 |
 | **`read_by` tells the wrapper which items it depends on** | ⚠ **declared, and read by nothing.** The one value it names reaches the wrapper another way: it rides `Resources.use_gpu` — the allocation that already travels to the wrapper whole (A8) — and every reader asks the job's GPU request (`jobset.model.gpu_request`, `execution/architecture.md` § 3.2). The wrapper reads no deck keyword for it, which is what lets a PySCF GPU run route at all; no code reads the `read_by` declaration itself (§ 12.1 row 4) | § 6.1, § 11.3, `execution/gpu.md` G7 |
 
@@ -174,9 +174,8 @@ The template is a **floor 2 — description** object
   never policed.** A surface asks the catalogue which questions a run has
   (`/api/task-setup/sweepable`), and the wrapper is handed their answers on
   the job's `Resources` (§ 6.1). A template holding a run-setting item is
-  refused by its reader, naming `molbuilder jobset migrate`, which takes it
-  out — a value it holds onto the calculation's run card (§ 6.4;
-  [`job-request.md`](?doc=execution/job-request.md) § 8).
+  refused by its door, saying it belongs on a run card (§ 6.4;
+  [`job-request.md`](?doc=execution/job-request.md) § 2).
 - **But a parameter a person may set is still a parameter.**
   `BlockSize` is the case that makes the distinction sharp: a rank count's VALUE
   is a machine fact, while `BlockSize` is an ordinary SIESTA keyword
@@ -302,7 +301,7 @@ missing **refuses and says which**; it never guesses, and it never silently
 drops the item.
 
 ```toml
-schema      = "molbuilder/template@2"   # REQUIRED — what this file is
+schema      = "molbuilder/template@3"   # REQUIRED — what this file is
 engines     = ["siesta"]                # REQUIRED — which engines this
                                         #   calculation can run on (§ 6.3)
 ```
@@ -310,8 +309,9 @@ engines     = ["siesta"]                # REQUIRED — which engines this
 > **`engines` is a list.** A template describes a calculation, and a
 > calculation may run on more than one engine, so the file lists them and each
 > item says which it applies to (§ 6.3). A file whose schema names another
-> major, `@1` included, is refused, which is what the `@major` convention is
-> for.
+> major is refused, which is what the `@major` convention is for: an earlier
+> major saying to describe the calculation again, a later one to open it with
+> the molbuilder that wrote it.
 
 | top-level key | why it must be there |
 |---|---|
@@ -319,108 +319,38 @@ engines     = ["siesta"]                # REQUIRED — which engines this
 | `engines` | which schemas the items belong to. Without it a reader cannot know which config class to rebuild, and would have to infer it from the item names. A reader given an engine not in this list refuses rather than returning an empty catalogue — *"this calculation does not run on that engine"* and *"no items matched"* are different answers |
 
 **And one written by molbuilder since 2.1.0: `written_by`** — the molbuilder
-version that wrote the file (`written_by = "2.1.0"`;
+version that wrote the file (`written_by = "2.101.0"`;
 [`process/conventions.md`](?doc=process/conventions.md) § 2, *Versioning*).
-Not required, since a file written before 2.1.0 has none and is read as
-written before it; three whole numbers when present, refused otherwise. **It
-is what a reader asks when an item's meaning changed at a version**: before
-2.1.0 a `0` for `negf_neq_eta_ev` or `tbt_contours_eta_ev` meant *not set*,
-since then a `0` is written to the deck as zero broadening, so a file written
-before 2.1.0 that holds one is refused, naming `molbuilder jobset migrate`,
-which rewrites it blank — what it meant (`template.ZERO_WAS_NOT_SET`,
-[`transport.md`](?doc=engines/transport.md) § 2a.13). The file's
-`written_by` dates its calculation's stages too: a rung's override of 0 in
-`task.json` beside such a template is refused at `prep` the same way
-(`template.zeros_written_before`, asked by `resolve`).
+Not required; three whole numbers when present, refused otherwise.
 
-**An item a release retired, holding a value, is refused by name, never
-dropped** — with why it was retired (`template.RETIRED_ITEMS`): `copy_psml`,
-the pseudopotential staging switch, retired at 2.10.0 — nothing read it, and
-prep always copies a calculation's pseudopotentials beside its decks, without
-which SIESTA cannot run *(user, 2026-10-16)*; PySCF's `es_top_n`,
-`es_threshold` and `optimizer`, retired 2026-09-28/29; and SIESTA's
-molecular-dynamics settings, `md_initial_temperature`,
-`md_target_temperature` and `md_length_timestep`, retired at 2.40.2 with
-the dynamics run types `Verlet` and `Nose` — no calculation kind of
-molbuilder runs molecular dynamics, and no relaxation's deck ever wrote
-them *(the user, 2026-10-25: "yes, remove MD from the optimization
-kind")*; at 2.45.0, a SIESTA vibration's `charge_hirshfeld` and
-`charge_voronoi`, fixed by the kind until 2.45.0, when *Compute IR* became a
-setting of both engines and the force-constant block writes the charge
-keywords while it is on, and — **on SIESTA alone**, the retirement
-naming its engine (`Retired.engines`) — `es_mode_selection`,
-`es_explicit_indices`, `freq_min_cm1` and `freq_max_cm1`, which picked
-SIESTA's Raman modes until *Compute Raman* and *Raman for* did; on PySCF
-they stay the orbital probe's ([`engines/vibration.md`](?doc=engines/vibration.md)
-§ 3.1) *(the user, 2026-10-27)*. And at 2.89.0, PySCF's
-`displacement_amplitude_ang` retired: the orbital probe's fixed push, which
-its nodes at a stated temperature replace
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4). A run setting retires the same way, on the
-run card: `continue_retries`, the run script's count of starts — a run is one
-start, and to continue is to launch again
+**A name that is no item is refused by name, never dropped** — a
+misspelling, a value written on a machine fact, or an item a release retired
+or renamed, which no template this molbuilder reads holds: a template written
+before molbuilder 2.101.0 is refused by its version (above), and the
+calculation described again. A blank one in a template asks nothing and is
+read as absent. Every door that reads a name — the template
+reader, the description's `varies` and a stage's overrides, a run card (the
+description's check and prep's alike, `job_request.why_not_on_card`) — says
+it in one sentence (`template.why_not_items`): the name, with the setting it
+is close to when one is, among the settings its place may hold, never one it
+may not (a template's, `template.template_settings`; a stage's overrides', a
+run card's and a benchmark row's, `template.settings_in`, by the one
+membership rule the stage table's columns read too, `template.items_in`).
+The settings are not listed, too many to read in a refusal, but for a run
+card's few *(the user, 2026-11-13: "suggest the closest")*. A benchmark
+row's names and its pins are refused in the one sentence for unknown keys
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1),
+named with the setting a benchmark row may sweep that they are close to.
+**On a run card, a run setting a release retired is told so**, with why and
+the way on (`template.RETIRED_ITEMS`): `continue_retries`, the run script's
+count of starts, retired at 2.60.0 — a run is one start, and to continue is
+to launch again
 ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1;
 [`execution/job-request.md`](?doc=execution/job-request.md) § 2) *(the user,
-2026-10-31)*. A blank one,
-retired or renamed, asks nothing and is read as absent. **An item a release
-renamed** is refused under its old name, naming the new and `jobset migrate`
-(`template.RENAMED_ITEMS`). Every door that
-reads a name where `jobset migrate` reaches — the template reader, the
-description's `varies` and a stage's overrides, a run card (the description's
-check and prep's alike, `job_request.why_not_on_card`), a migration — says it
-in one sentence (`template.why_not_items`): a retired or renamed name told
-so, with the way out the migration takes where the name is written
-(`template.why_not_an_item`, by `template.MIGRATE_AT`): in a template the
-retired row's own words; a stage's override taken out, unless the row names
-the way out of a stage it refuses (`Retired.on_a_stage`, the migration's
-refusal and the door reading it alike); a `varies` entry taken out; a run
-card's name taken off — a renamed one there no answer, the migration
-renaming nothing on a run card — and any other name with the
-setting it is close to when one is,
-among the settings its place may hold, never one it may not (a template's,
-`template.template_settings`; a stage's overrides', a run card's and a
-benchmark row's, `template.settings_in`, by the one membership rule the stage
-table's columns read too, `template.items_in`). The settings are not listed, too
-many to read in a refusal, but for a run card's few *(the user,
-2026-11-13: "suggest the closest")*. A benchmark row's names and
-its pins, which no migration reaches, are refused in the one sentence for
-unknown keys ([`execution/job-contracts.md`](?doc=execution/job-contracts.md)
-§ 6.1), named with the setting a benchmark row may sweep that they are close
-to — a row listing what it may sweep — never a retired setting's story,
-which would send a person to a migration that does not reach them.
-**`molbuilder jobset migrate` takes a retired item out** — of the template,
-of a stage's own values and of `varies`, blank or set — **when its value
-runs as before without it** (each item's `runs`: any value of `copy_psml`
-and of the three dynamics settings, `optimizer = "geometric"`) — and
-`displacement_amplitude_ang` at any value, the rule changed for that one by
-the person's decision: no push runs as before once the probe computes at
-nodes, so migrate takes it out and states the probe's temperature from the
-thermochemistry's, `probe_temperature_K = temperature_K` (that item's default
-where the file left it blank), and `probe_nodes = 3`, saying each
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 9, item 1). A retired
-run setting it takes off the job request's run cards, the calculation's and
-each stage's, and out of each job's resources in `job-set.json`
-([`execution/job-request.md`](?doc=execution/job-request.md) § 8). SIESTA's
-retired Raman selector it takes out of a template stating *Compute IR*,
-*Compute Raman* and *Raman for* from it, refusing an explicit list of
-modes, which has no range to become; a stage that overrides it it refuses
-by name (its row's way out, `Retired.on_a_stage`); a `varies` entry naming
-it, which decides nothing alone, it takes out ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9).
-It
-**renames a renamed one** in the same three
-places, keeping its value or its blank; it says each, and keeps the old file
-as `<name>.pre-<rule>`, once — the earliest rule it was written before
-(a plan's code, a day or a release; `migrate._kept_as`), whichever steps of
-the migration rewrite it. A
-retired value
-that no longer runs is refused by name, since taking it out would change the
-calculation, and deleting it is the person's; so is one item at two values
-under its two names. **A migration carries the rest of the file whole** —
-every value, every blank, each item's `source` as the file records it, *not
-recorded* where it records none — and says what it cannot carry: a value of
-an item no longer of this kind, comments a person wrote inside the file
-— a value's source carried as recorded, so a blank a cited run brought is
-never rewritten as nobody's choice. A name no release ever held — a misspelling, a value
-written on a machine fact — is refused, as the reader refuses it.
+2026-10-31)*; `molbuilder jobset migrate` takes it off the job request's run
+cards, the calculation's and each stage's, and out of each job's resources
+in `job-set.json`
+([`execution/job-request.md`](?doc=execution/job-request.md) § 8).
 
 **On every item — four required keys**, and each earns *required* by a goal:
 
@@ -522,7 +452,7 @@ carried by run settings alone, which no template holds (§ 2): the catalogue's
 
 ```toml
 # BDT on Au(111) — geometry relaxation.
-schema      = "molbuilder/template@2"
+schema      = "molbuilder/template@3"
 engines     = ["siesta"]
 
 # kind = "engine" — the ordinary case: one keyword, one value.
@@ -653,7 +583,7 @@ recorded because the reverse assumption produced a "leak" that was not one.)*
 | `kind` | which layer owns this item — § 6's closed vocabulary |
 | `value` | the value in force. Absent means **explicitly unset** |
 | `type` | the **validation** type — `int` · `float` · `str` · `bool` · `enum` · `pow2` · `int3` · `float3` · `strlist` · `intlist` · `text`. An `enum`'s members are strings **or whole numbers**, and a value must be one of them with its own type: `unpaired_electrons` is `0`–`10` or `"free"`, so `2` is a member and `"2"` or `true` is not *(2026-09-28, M6 — a count that also has a named state is a list, not a number with a magic value)* |
-| `source` | **where `value` came from** — `cited` · `person` · `default` (§ 6.6 obligation 2): a cited run, the person, or nobody — a blank item's too (a cited run's blank `psml_lib` is *cited*: the run brings its pseudopotentials). Absent beside a value is *not recorded*: a file written before the key existed, or a value a migration carried out of one — never a guess |
+| `source` | **where `value` came from** — `cited` · `person` · `default` (§ 6.6 obligation 2): a cited run, the person, or nobody — a blank item's too (a cited run's blank `psml_lib` is *cited*: the run brings its pseudopotentials). Absent beside a value is *not recorded* — never a guess |
 | `default` | what untouched means — the value a field nobody chose is written at, and the hint a surface shows beside a blank field. Whose a value is, `source` says |
 | `anchor` | the engine keyword this becomes. A bare keyword, never a sentence — it is what a **deck writer** matches on |
 | `engine_key` | how the engine **spells** this, in full — `gto.M(basis=...)`, `mf = mf.density_fit()`, or a `(molbuilder: …)` note when the setting never reaches the deck. A different fact from `anchor`, and a **surface** shows this one. Collapsing the two loses it: four PySCF controls would all read `gto.M`, three `mf`, and every molbuilder note would vanish — and the note is the only way a reader learns the setting is not an engine keyword at all |
@@ -681,14 +611,14 @@ recorded because the reverse assumption produced a "leak" that was not one.)*
 | `why_fixed` | **why the rung fixes this item**, in the sentence a refusal of any other value says — on a `role` item whose reason is its own: *"every SIESTA run writes each step's forces and coordinates, because molbuilder reads them back — the relaxation record, the trajectory and a vibration's finish"* on `write_forces` and `write_coor_step`; on `bias_voltage_v`, that the bias is the description's bias list. Absent, the reason is `role`'s own: the value is what makes the rung that rung, a choice with one correct answer (`template.why_role`). Only on a `role` item. Catalogue-only |
 | `per_point_from` | **the description field whose list answers this item point by point** — `per_point_from = "bias"` on `bias_voltage_v`: a rung renders one point of the description's bias list, and that point is its value ([`transport.md`](?doc=engines/transport.md) § 2a.10). Only on a `role` item, the field one a kind's description carries (`kind_table.DESCRIPTION_FIELDS`), checked when the catalogue loads. Such an item has no one answer, so `template.fixed_answers` leaves it out; the rungs its `stages` names are the ones a sweep runs once per point (`transport.stages.per_point_rungs`). Catalogue-only |
 | `stages` | **which rungs of the kind read it, by the rung's ROLE** — `stages = ["electrode_L", "electrode_R"]` on a lead's item, `stages = ["relaxation"]` on the relaxation settings (2026-09-30, plan § 5w K4) — or **the name of a set of roles**, `stages = "scf"`: every rung that runs an SCF, never the transmission, on the solver, mixer, tolerance, diagonaliser and GPU items alike (the roles that compute an SCF, `kind_table.role_set`; a fact eighteen rows share, stated once), read as its roles, a name no set has refused; only those rungs may carry their own value, and on a `role` item, which nobody sets, it names the rungs that write it. Absent means every rung reads it (§ 6.4). **With `shared`, one value carried by the named rungs only** — `electrodes_bulk`, `stages = ["device", "transmission"]` (TD11, 2026-10-11): no stage sets its own, the other rungs' decks never write it, and the shared panel and Task setup say which rungs it is for (`template.shared_scope_words`); a refusal says why (`why_shared`) |
-| `tightens` | **which way a ladder makes this item tighter** — `"down"` for a tolerance, `"up"` for a mesh cutoff (2026-09-30, plan § 5w K4). Set where [`tuning.md`](?doc=engines/tuning.md) § 2 gives a tier table and nowhere else; the ladder check reads it on every engine ([`stages.md`](?doc=engines/stages.md) § 4 R3) |
+| `tightens` | **which way a ladder makes this item tighter** — `"down"` for a tolerance, `"up"` for a mesh cutoff (2026-09-30, plan § 5w K4). Set where a tier table gives the item's tiers — [`tuning.md`](?doc=engines/tuning.md) § 2, or a kind's own tiers ([`vibration.md`](?doc=engines/vibration.md) § 3.1: the optical cutoff, `"up"`) — and nowhere else; the ladder check reads it on every engine ([`stages.md`](?doc=engines/stages.md) § 4 R3) |
 | `label` | the **human name** — *"MPI ranks (np)"*. Not the field name; a surface shows this |
 | `null_label` | what **unset** is called on an optional item — *"(auto)"*, *"(no cap)"* — in the words every surface says it: the form's blank, Task setup's stage cells, run cards and shared values, the deck's provenance table and the pipeline log. **Every optional item states one, and only an optional item** — checked when the catalogue is read, so no surface coins one |
 | `engine_default` | **the engine's own value for this keyword, and the line of its source that sets it** — `engine_default = { value = 0.001, source = "SIESTA 5.4.2 read_options.F90: fdf_get('SCF.H.Tolerance', 1.e-3_dp*eV, 'Ry')" }` on `h_tolerance` (`SCF.H.Tolerance`, eV) *(decided with the user 2026-10-15, plan UPG)* — or, when the engine has no one value and its value follows something else (another keyword, the build, the run), what it follows and that line: `engine_default = { none = "the ranks and the orbitals", source = "SIESTA 5.4.2 initparallel.F:229,230: …" }` on `block_size`. **Stated on every item whose anchor is a keyword (not a `%block`) of a deck its engine reads as keywords** (the engine record names its `keyword_reader` — SIESTA's fdf, [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3) — the catalogue refuses one that states neither, by name — each checked against SIESTA 5.4.2's source and, where a run used the default, SIESTA's own fdf log (`# default value`). The value passes the item's own `type` at parse time, as `value` and `default` do, in the item's own unit; the source is required. Read by the gather's *same engine input* ([`engines/transport.md`](?doc=engines/transport.md) § 6.1): a keyword one deck states at this value and the other leaves out is the same input; one whose value follows something else is a difference. And by the words a blank field's default is said in: where the default is this value, *SIESTA's own default* (`template.default_words`, [`web/form-schema.md`](?doc=web/form-schema.md) § 1.1; 2.68.1). Not `default`, which is molbuilder's own and differs from the engine's where § 5.2 says why. A catalogue key: it does not travel into a calculation's template |
 | `not_set` | **what the engine does when this item writes nothing**, in one sentence read from the engine's source — *"SIESTA works out its own block size from the ranks and the orbital count (`initparallel.F`, `set_blocksizedefault`)"*. Where an item's line would be and the engine's own default applies — an `optional` item at no value — the deck writes `# <keyword> not written: <not_set>` in its place, so no value reaches the engine by omission (§ 6.6 obligation 4). **Required on every `optional` item of kind `engine` or `deck` that the scheduler does not answer**, checked when the catalogue is read; an item in that state with none is refused where the deck is written. `null_label` names the same state in a few words on every surface; this is the deck's sentence *(named `not_set`, not `unset`, because unset reads as removed by a person — the user, 2026-10-11)* |
 | `range` · `unit` · `choices` | bounds, unit label, enum members. `unit` is also the **deck's unit word**: the SIESTA renderer writes it beside the number (`siesta/engine_input.unit_word`, one source), spelling Å as fdf's `Ang`; the bias, held in volts, is written `eV`, the one declared exception. A PySCF deck's header says a value in it too (`pyscf/layout.unit_of`, [`engines/pyscf.md`](?doc=engines/pyscf.md) § 3). `range` is a **recommendation**: a value outside it is warned on every surface and refused on none (§ 5.3) |
 | `above` | **a hard limit: the value must be greater than `value`**, and `why` is the reason — `above = { value = 0, why = "SIESTA divides each force difference by it (ofc.f90)" }`. Refused on every surface with one message, through `template.why_not` (§ 5.3, 2026-09-30); for a triple, each component |
-| `group` | **which card**, from the closed vocabulary `template.GROUPS`, in render order: `setup` (what the run is called and where its pseudopotentials come from — nothing can be built without these, so they come first) · `profile` (the method and the physical character of the system) · `stage` (what counts as converged — the set a staged sequence tightens, and what makes *vary per stage* start ticked) · `budget` (how much compute) · `output` (what the run writes) · `staging` (answered by the staging surface, not by a parameter form). **What each card says** — its title and the line under it — has one home, `template.GROUP_WORDS`, served with every form schema in its `cards`, beside a kind's result cards (§ 6.2a; `web/form-schema.md` § 1.3); the *Setup* and *Run profile* cards' lines follow the fields a form shows them with, beside it (`SETUP_WORDS`, `PROFILE_STATE_WORDS`, `PROFILE_METHOD_WORDS`, chosen by `template.card_line`). Optional on a template item — it is presentation, and `prep` reading one headlessly never asks — but **required on every item of the catalogue**, which is what a form is built from: an item with none renders loose below the cards and its findings fall to the residual panel |
+| `group` | **which card**, from the closed vocabulary `template.GROUPS`, in render order: `setup` (what the run is called and where its pseudopotentials come from — nothing can be built without these, so they come first) · `profile` (the method and the physical character of the system) · `stage` (what counts as converged — the set a staged sequence tightens) · `budget` (how much compute) · `output` (what the run writes) · `staging` (answered by the staging surface, not by a parameter form). **What each card says** — its title and the line under it — has one home, `template.GROUP_WORDS`, served with every form schema in its `cards`, beside a kind's result cards (§ 6.2a; `web/form-schema.md` § 1.3); the *Setup* and *Run profile* cards' lines follow the fields a form shows them with, beside it (`SETUP_WORDS`, `PROFILE_STATE_WORDS`, `PROFILE_METHOD_WORDS`, chosen by `template.card_line`). Optional on a template item — it is presentation, and `prep` reading one headlessly never asks — but **required on every item of the catalogue**, which is what a form is built from: an item with none renders loose below the cards and its findings fall to the residual panel |
 | `optional` | whether **unset** is a state this item has. A surface must offer it — *(auto)*, *(no cap)* — in the item's own words (`null_label`, which every optional item states) (§ 1.2 of [`web/form-schema.md`](?doc=web/form-schema.md)) |
 | `required` | **which calculation KINDS' forms draw this optional item as required** — only an item whose Send refuses on those kinds until it is answered, whatever else the calculation holds: the form marks it required and shows it red while it is empty. A list, like `calculations`; absence means *not required*. It refuses nothing itself — the Send's check does. *No item declares it now: `psml_lib` is answered by the `.psml` files already in the calculation's folder too (`handover-procedure.md` § 2.2), so its Send does not refuse it blank* |
 | `tier` | `basic` or `advanced`. A judgement about the **parameter**, not about the widget: a surface dims the advanced ones so a first-time reader is not asked to weigh every knob at once |
@@ -973,7 +903,7 @@ its own:
 
 | home | who asks | when |
 |---|---|---|
-| the template | `read_template` / `config_from_template` — the item's type, as the door reads it (`as_declared`), the catalogue's of today and not the one the file declares beside it, which a hand edit or an older file can make another; a run setting is refused by the file's own door (`template_file.of`, naming `jobset migrate`, § 2), a rung's answer stated otherwise by `resolve` (§ 6.4); the file names no kind, so the kind's rules — a component it fixes, a choice it does not offer, a limit — are `resolve`'s to ask when the template meets its kind (§ 5.3, `why_not`) | every read — prep, migrate, the folder answer |
+| the template | `read_template` / `config_from_template` — the item's type, as the door reads it (`as_declared`), the catalogue's of today and not the one the file declares beside it, which a hand edit or an older file can make another; a run setting is refused by the file's own door (`template_file.of`, § 2), a rung's answer stated otherwise by `resolve` (§ 6.4); the file names no kind, so the kind's rules — a component it fixes, a choice it does not offer, a limit — are `resolve`'s to ask when the template meets its kind (§ 5.3, `why_not`) | every read — prep, migrate, the folder answer |
 | a stage's overrides | the description's preflight (`validation.task`) and `resolve` | every describe and prep, and Task setup's Save |
 | a run card, a benchmark row | the job request's check (`validation.task.request_checks`), and prep's read of the cards and the bench (`prep_inputs`), whose values `resolve` lays | every prep, and Task setup's Save |
 | a prep flag | `jobset prep`'s flags (`--np`, `--cpus-per-task`, `--gpus`, `--max-memory-mb`) | as they are typed |
@@ -1290,9 +1220,10 @@ title and line, from `GROUP_WORDS` and the kind's `results`, served with every f
 the kind as the schema's `cards` ([`web/form-schema.md`](?doc=web/form-schema.md)
 § 1.3). A result's card draws its settings without the category headings —
 its title already says what they are for — its basic settings before its
-advanced ones, a switch before what it switches on. `group` keeps its other jobs:
-whether *vary per stage* starts ticked on Task setup, and that a run-card
-setting is not on a parameter form. So a setting moved into its result's
+advanced ones, a switch before what it switches on. `group` keeps its other
+job: that a run-card setting is not on a parameter form; which columns Task
+setup's stage table starts with is the calculation's tiers'
+([`stages.md`](?doc=engines/stages.md) § 1.3). So a setting moved into its result's
 card changes where it is drawn and nothing else.
 
 **A setting every engine of the kind shares is drawn once — on the Spectrum
@@ -1440,8 +1371,7 @@ sounds alike and permits the rest.
 > `free`), and PySCF's `method` says HF or DFT. A blank flag or count means
 > *auto*
 > ([`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md)
-> § 2a). `jobset migrate` rewrites a template carrying SIESTA's `spin_total`
-> or PySCF's `spin`.
+> § 2a).
 
 #### How a merge is DECLARED — the field name is the item name
 
@@ -1533,8 +1463,9 @@ kind's recommendation: it is what a template is read with for an item it
 leaves unset or does not carry (`config_from_template`, § 8). After that
 the template is the answer and the person changes it like any other value —
 the recommendation is where the number starts, never a lock. A test compares every `recommended` value of a
-tier field against the engine's tier table, so the two homes of that number
-cannot drift.
+tier field against the engine's tier table, and the default of every item a
+kind's own tiers change against the kind's tight tier (a SIESTA vibration's
+optical cutoff, 20 eV), so the two homes of that number cannot drift.
 
 #### `offered` — the choices a kind may take *(2026-09-30, plan § 5w K2)*
 
@@ -1630,7 +1561,7 @@ run answers, since the marker names kinds (§ 8.0).
 
 | marker | who answers | when | what the template holds |
 |---|---|---|---|
-| `allocation` | the job request's run card or a `prep` flag — the launch shape and the memory cap, the machine's answers; stated nowhere, the shape is refused and the cap is none ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2) | at `prep`, on the machine that runs it | **no item** — a run setting is not a template item (§ 2); one found here is refused, naming `jobset migrate` |
+| `allocation` | the job request's run card or a `prep` flag — the launch shape and the memory cap, the machine's answers; stated nowhere, the shape is refused and the cap is none ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2) | at `prep`, on the machine that runs it | **no item** — a run setting is not a template item (§ 2); one found here is refused, saying it belongs on a run card |
 | the `execution` category's other items, the speed settings | the job request's run card, else the catalogue's default (`default_of`, § 5.4; [`execution/job-request.md`](?doc=execution/job-request.md) § 2, § 4) | at `prep` | **no item**, as above |
 | `citation` | the citation's recorded contract — a cited run's deck, or a cited pair's `info.calculation` (`engines/transport.md` § 3.1) | at **`molbuilder describe`**, once | **a value**, which the person may then change |
 | `role` | the rung — the catalogue's `value`, or the rung's own `role_values` answer, or the bias point it renders | at `resolve`, for each rung | nothing — declared, valueless; no door may set it (the third answerer, below) |
@@ -1966,7 +1897,7 @@ Five obligations, each naming the reader it binds.
 
 | the choice | how |
 |---|---|
-| the source key on a template item, and its vocabulary | `source`, one of `cited` · `person` · `default`. The one writer (`template_with_values`) writes it from what its caller knows: a cited run's answers are `cited`, what the person's form sent `person`, and everything else `default` — *not chosen* (its value is what the writer wrote before: the documented default, or none for transport's unanswered `citation` rows, § 3.8.3). The one reader (`read_template`) reads it, and every form field carries it (`form-schema.md` § 1.1). A template written before has no `source`: it reads as *not recorded*, said so and never guessed, until the next describe writes one |
+| the source key on a template item, and its vocabulary | `source`, one of `cited` · `person` · `default`. The one writer (`template_with_values`) writes it from what its caller knows: a cited run's answers are `cited`, what the person's form sent `person`, and everything else `default` — *not chosen* (its value is what the writer wrote before: the documented default, or none for transport's unanswered `citation` rows, § 3.8.3). The one reader (`read_template`) reads it, and every form field carries it (`form-schema.md` § 1.1). An item without `source` — one written into the file by hand — reads as *not recorded*, said so and never guessed |
 | where a deck carries its per-parameter table | the PROVENANCE reserved block grows it — the deck is what is opened months later, `.validation.txt` is never read back, and G4's text comparison already tolerates that block's rendering moment — rather than a file beside the deck. **Its shape** *(2026-10-11)*: `parameters:`, one row per item the rung's deck is rendered from — the kind's `engine` and `deck` items the rung reads (`reads`), the scheduler's excepted — each by its name — the template's own word for it — and **who set its value**, in the words of `resolve`'s layers (*a pin · a sweep point · this stage's override · the rung · the stage's run card · the calculation's run card · the catalogue's default · not chosen*, [`execution/job-request.md`](?doc=execution/job-request.md) § 4) and, for the template's, the template's own (*the template · from the junction you cited · you set this · not chosen · not recorded*), an optional item nobody set with who answers it — the electronic state (`resolve.BLANK_ANSWERED_BY`), else the item's own blank in the catalogue's words (`null_label`, § 5) — and a `SystemLabel` prep spells as the rung's or the trial's (`resolve.SET_AFTER`); the rows a rung decided first, as the pipeline log orders them (`pipeline_log.config_rows`). `resolve` puts them on each element (`ResolvedConfig.deck_sources`), and every road that renders a deck hands them over — prep's, and the re-render the gather compares with (`job-contracts.md` § 3.2) |
 | the deck's *not set* line for an `optional` item at `None` | a comment where the line would be, `# <keyword> not written: <not_set>` — the item's `not_set` (§ 5), written by whatever writes the item: the engine's line door, which alone knows whether an item it writes nothing for is not set or does not apply to this run (a target temperature in a CG relaxation), or the block that writes it (PySCF's solvent decoration and the vibration deck's density-fitting keywords). One helper words it for both engines (`script_emit.not_set_line`) *(2026-10-11)* |
 
@@ -1986,7 +1917,7 @@ Three things are **not** items, each excluded by a rule that already exists:
 
 | not an item | why | where it lives instead |
 |---|---|---|
-| **a run setting** — how many ranks, which solver, the GPU; and a machine fact's value, which queue, what wall time | this file must never *assert* a machine (§ 2, G1), and how a calculation runs is not what it computes | the job request: a run card states each run setting, the allocation the queue's asks, checked at `prep` against the target's record (`execution/architecture.md` § 5.2). The catalogue declares the item; a template holding one is **refused**, naming `jobset migrate` (§ 2) |
+| **a run setting** — how many ranks, which solver, the GPU; and a machine fact's value, which queue, what wall time | this file must never *assert* a machine (§ 2, G1), and how a calculation runs is not what it computes | the job request: a run card states each run setting, the allocation the queue's asks, checked at `prep` against the target's record (`execution/architecture.md` § 5.2). The catalogue declares the item; a template holding one is **refused**, saying it belongs on a run card (§ 2) |
 | **the ladder** — the list of stages | an item is a parameter; a list of stages is the mission | `task.json` ([`stages.md`](?doc=engines/stages.md) § 1.1) |
 | **the structure** — which atoms exist, and their labels | an input to the calculation, never edited by the generator, and it travels as its own file (§ 9.1) | the data files ([`project-layout.md`](?doc=execution/project-layout.md) § 2.1) |
 
@@ -2033,7 +1964,7 @@ no layer carries a field list — this is G3 in operation.
 
 | the reader | floor | what it takes | how it filters |
 |---|:--:|---|---|
-| a **generating surface** — builds `task.json` without asking a server | 7 | `type` · `choices` to pick a control, `range` · `unit` to bound it, `default` to show what untouched means, `group` to decide whether *vary per stage* starts ticked | the engine's items, less the `staging` group, the items the kind does not carry, and those the rung fixes (shown locked) |
+| a **generating surface** — builds `task.json` without asking a server | 7 | `type` · `choices` to pick a control, `range` · `unit` to bound it, `default` to show what untouched means; the columns it starts with by the one rule (`jobset.ladder.fresh_varies`: the stages' overrides, then the keys of the calculation's tiers, [`stages.md`](?doc=engines/stages.md) § 1.3) | the engine's items, less the `staging` group, the items the kind does not carry, and those the rung fixes (shown locked) |
 | **`prep` step 2** — resolve the parameters | 2 → 3 | every item's `value`, then this stage's `overrides` on top | none — it wants them all |
 | **validation** | its own contract | the resolved config object | none |
 | the **deck writer**, `prep` step 3 | 3 | the parameters it renders from | `kind` in `engine`, `deck` |

@@ -1908,7 +1908,7 @@ def test_the_results_tab_shows_a_siesta_vibrations_free_atoms_infrared(
             "are not counted. Zero means light along z does not see this "
             "vibration."), note
         assert page.inner_text("#charge-col-head") == \
-            "Charge moved† (e/(√amu·Å))"
+            "Charge moved† (e/(amu½·Å))"
         assert page.inner_text("#note-charge").startswith(
             "† Charge moved — how much electric charge the free atoms gain "
             "or lose as this vibration moves them, per unit of vibration "
@@ -2554,6 +2554,38 @@ def test_a_displacement_sweep_compares_every_stages_force_constants(unticked):
     assert len(rec2["modes"]) == 4 and all(
         m["flagged"] is True for m in rec2["modes"]), rec2["modes"]
     assert rec2["tolerance_cm1"] == 1e-6
+
+
+def test_a_sweep_states_the_displacement_its_runs_computed_whatever_the_description_says_since(
+        unticked, tmp_path_factory):
+    """§ 5.9's `stages[]`: what a stage varies is each value *"its prep
+    recorded ... the value its runs computed, never the description's value
+    since"*; `job-system.md`, *Changed after it ran*: *"Whatever names what
+    was computed reads prep's records or the runs, never the
+    description"*.  On a copy of the sweep (`support.real_runs.copy_of`),
+    `freq_half`'s displacement is changed in the description by hand after
+    it ran -- the description is the person's to write, on Task setup or by
+    hand -- and the sweep summarized again: its record still states the
+    0.02 Bohr its runs computed.  THE SILENT FAILURE: the record naming the
+    displacement the description says now beside force constants computed
+    at another."""
+    import json
+    from molbuilder.task import of as task_of
+    from support.road import description_with_overrides
+
+    def changed_since(copy):
+        task = description_with_overrides(
+            copy.bundle, {"freq_half": {"fc_displacement": 0.03}})
+        (copy.bundle / "task.json").write_text(json.dumps(task, indent=2))
+        with road_at(copy.tree.parent, tmp_path_factory):
+            typed(copy, "summarize", "summarize", "task")
+    copy = copy_of(unticked, "freq-half-changed-since", changed_since)
+    said = copy.said["summarize"]
+    assert said.exit_code == 0, said.output
+    rec = json.loads((copy.bundle / f"{task_of(copy.bundle).label}"
+                                     f".fc-sweep.json").read_text())
+    (half,) = [s for s in rec["stages"] if s["name"] == "freq_half"]
+    assert half["varies"]["fc_displacement"] == 0.02, half["varies"]
 
 
 @makes_a_real_run("module", "molbuilder-siesta")

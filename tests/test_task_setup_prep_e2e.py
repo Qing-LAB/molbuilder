@@ -391,12 +391,10 @@ def test_the_tab_saves_the_folder_first_and_says_so(
             "b => /Prep task here/.test(b.textContent) && !b.disabled)",
             arg=f"{box} .ts-prep button", timeout=30000)
 
-    # AN UNSAVED EDIT IS NOT IN THE FILES PREP READS, so the page refuses a
-    # Preview or a Prep while the save bar says *edited* (§ 7a, § 11.1) and
-    # nothing renders -- an edit of value (§ 8: a column added), its
-    # spelling aside, made by hand in the page's editor.  The panels drawn
-    # again from the edit hold Prep, unpreviewed; the Preview a person can
-    # still press says why.
+    # AN UNSAVED EDIT IS NOT IN THE FILES PREP READS, so Preview and Prep
+    # are disabled while the save bar says *edited*, saying why (§ 2.3,
+    # § 7a, § 11.1), and nothing renders -- an edit of value (§ 8: a column
+    # added), its spelling aside, made by hand in the page's editor.
     ready()
     original = file_text(page, "task")
     edited = json.loads(original)
@@ -408,21 +406,24 @@ def test_the_tab_saves_the_folder_first_and_says_so(
         "(sel) => Array.from(document.querySelectorAll(sel)).some("
         "b => /Prep task here/.test(b.textContent) && b.disabled)",
         arg=f"{box} .ts-prep button", timeout=20000)
-    page.locator(preview).first.click()
     page.wait_for_function(
         "() => Array.from(document.querySelectorAll('.ts-prep-say'))"
         " .some(n => /Save first/.test(n.textContent))", timeout=20000)
+    assert page.locator(preview).first.is_disabled(), (
+        "Preview is offered over an unsaved edit")
     assert page.locator(prep_sel).first.is_disabled(), (
         "Prep is offered over an unsaved edit")
-    # ...AND THE TWO PREVIEWS, the one answered and the one refused over the
-    # edit, wrote nothing: a preview is prep's entry stopping before it
-    # writes (`job-system.md` § 5.0).
+    # ...AND THE PREVIEW answered before the edit wrote nothing: a preview is
+    # prep's entry stopping before it writes (`job-system.md` § 5.0).
     assert not home.exists(), (
         "a Preview wrote the stage's folder: a preview writes nothing")
+    held = page.query_selector(f"{box} .ts-prep")
     edited_by_hand(page, "task", original)
     # The edit put back: the save bar says nothing is edited, and the panels
     # drawn again from it hold no refusal.
     page.wait_for_selector("#ts-dirty", state="hidden", timeout=20000)
+    page.wait_for_function("(n) => !n.isConnected", arg=held,
+                           timeout=20000)
     page.wait_for_function(
         "() => !Array.from(document.querySelectorAll('.ts-prep-say'))"
         " .some(n => /Save first/.test(n.textContent))", timeout=20000)

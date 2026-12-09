@@ -9,10 +9,12 @@ state (:func:`transport_parts`), each deck's spec at its point
 (:func:`rung_spec`, :func:`at_frame`, :func:`at_point`) and its
 pseudopotentials (:func:`provide_pseudos`).
 
-Asked by the conductor through the builder, and by the gather, which renders
-an upstream rung NOW to compare it with the deck its run ran
-(`gather.rung_deck_now`; `engines/transport.md` § 6.1) -- one builder, so
-the two cannot render a rung two ways.
+Asked by the conductor through the builder, and by a prep's read that
+renders an upstream rung NOW to compare it with the deck its run ran
+(`gather.rung_deck_now`: a calculation that reuses a finished one, at its
+prep; a launch's gather reads the deck prep wrote, `gather.prepared_deck`;
+`engines/transport.md` § 6.1) -- one builder, so the two cannot render a
+rung two ways.
 """
 from __future__ import annotations
 
@@ -146,7 +148,7 @@ def transport_parts(task, stage: str, composed, config):
     electronic state.
 
     ONE DOOR, asked by the conductor through the rung
-    (:func:`transport_rung_of`) and by the gather when it renders an
+    (:func:`transport_rung_of`) and by a prep's read when it renders an
     upstream rung NOW (:func:`transport_rung`, plan § 5w K11, T-F30).
     """
     from ..kind_table import lead_of, rung_label
@@ -224,8 +226,8 @@ def transport_parts(task, stage: str, composed, config):
 def transport_rung(task, stage: str, composed, allocation, *,
                    template_text, run_settings=None, log=None):
     """``(struct, config, state, element)`` of one transport rung, resolved
-    NOW from the current template, junction and run card -- what the gather
-    renders an upstream rung from (:func:`rung_deck_now`): the template ⊕
+    NOW from the current template, junction and run card -- what a prep's
+    read renders an upstream rung from (:func:`rung_deck_now`): the template ⊕
     the rung's overrides ⊕ its run card (:func:`resolve_transport`), then
     the parts the conductor's rung reads too (:func:`transport_parts`)."""
     element = resolve_transport(task, stage, allocation,
@@ -490,11 +492,13 @@ def transport_rung_of(calc, pset, *, seam, sweep, log, plan,
     composed = composed_for_prep(calc, plan)
     struct, configure, state = transport_parts(task, stage, composed,
                                                 pset[0].render_config())
-    from .stages import point_folders, warm_declaration
-    # THE RUNG'S POINTS (`transport.stages.rung_points`): a frame of the
-    # cited set and a voltage each, the frames the junction composed here.
-    points = tuple(point_folders(base, task, stage,
-                                 frames=composed.junction.n_frames))
+    from .stages import point_folders, described_points, warm_declaration
+    # THE RUNG'S POINTS as the description gives them (`transport.stages.
+    # described_points`): a frame of the cited set and a voltage each, the
+    # frames the junction composed here -- what this prep writes.
+    points = tuple(point_folders(
+        stage_home(base, task, stage).dir,
+        described_points(task, stage, frames=composed.junction.n_frames)))
     citation = citation_of(task)
 
     def provide_data(plan):
@@ -519,11 +523,15 @@ def transport_rung_of(calc, pset, *, seam, sweep, log, plan,
     def job_facts(job):
         # The rung's own restart files (`transport.stages.warm_declaration`:
         # the seed's and the device's; the leads and the transmission carry
-        # none).  The program its deck is read by and the scratch folder its
-        # run keeps are the deck's own statement (`DeckSpec.program`,
-        # ``scratch_dir``), taken onto the job by `_job_for`.
+        # none), AND ITS POINTS in the listing order
+        # (`Job.point_folders`): what launch opens, never the description's
+        # voltages again.  The program its deck is read by and the scratch
+        # folder its run keeps are the deck's own statement
+        # (`DeckSpec.program`, ``scratch_dir``), taken onto the job by
+        # `_job_for`.
         return dataclasses.replace(
-            job, warm=warm_declaration(stage, task.label, base))
+            job, warm=warm_declaration(stage, task.label, base),
+            point_folders=[pt.rel for _d, pt in points] or None)
     # WHAT THE JUNCTION SAYS, said by prep as the Transport card says it
     # (`compose.junction_said`): every rung carries it, so a prep that
     # writes several says it once, above them (`prep.prep_said`).

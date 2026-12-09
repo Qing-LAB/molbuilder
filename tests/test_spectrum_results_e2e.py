@@ -1151,7 +1151,7 @@ def test_an_imaginary_mode_stays_negative_and_has_no_amplitude(
 
 
 def _sigma_codata(nu_cm1: float, temperature_k: float) -> float:
-    """A mode's thermal spread ``Q_zp sqrt(2n + 1)``, amu^1/2.Å, from
+    """A mode's thermal spread ``Q_zp sqrt(2n + 1)``, amu½·Å, from
     CODATA (`science/vibrational-averaging.md` § 2a)."""
     from scipy import constants as codata
     omega = 2.0 * math.pi * codata.c * nu_cm1 * 100.0

@@ -23,6 +23,9 @@
     /* strength not computed (§ 6.2).  TEXT as well as marks -- the note
        above the plot -- so it clears 4.5:1 on the chart's ground: 5.8. */
     --spectrumchart-pending:   #959ba7;
+    /* words that ask the person for something (§ 6.2): the app's
+       call-to-action amber, 9.7:1 on the chart's ground. */
+    --spectrumchart-attention: #fbbf24;
     --spectrumchart-imaginary: #d98c7a;   /* not at rest (§ 6.4) */
     --spectrumchart-hovered:   #b9c8dc;   /* the mode a click would pick right now */
 

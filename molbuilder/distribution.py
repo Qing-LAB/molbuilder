@@ -641,7 +641,7 @@ class Scaled(Distribution):
     -- ``P_y(y) = P_x(y / s) / s``, ``F_y(y) = F_x(y / s)``, ``<y^k> = s^k
     <x^k>``, its quantile, Gauss rule and draws the base's times ``s``; its
     weights for points placed elsewhere the base's way, in ``y``.  A mode's
-    state in amu^1/2.Å is its distribution of ``x = Q / Q_zp`` scaled by
+    state in amu½·Å is its distribution of ``x = Q / Q_zp`` scaled by
     ``Q_zp`` (`vibration.Mode.bind`).  A Scaled of a Scaled is one, the
     scales multiplied.  Refused by name: a base that is no distribution, a
     scale that is no positive number."""

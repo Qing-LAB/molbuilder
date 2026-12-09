@@ -189,7 +189,8 @@ def describe(*, calculation: str, engine: Optional[str],
     from ..describe import DescribeError
     from ..issues import Issue, ValidationError
     from ..kind_table import kind
-    from ..task import Task, derive_run, fresh_varies
+    from ..jobset.ladder import fresh_varies
+    from ..task import Task, derive_run
     from ..validation.task import refuse_on_error
     from .citation_defaults import (charge_finding, check_pseudopotentials,
                                     citation_answers,
@@ -296,7 +297,7 @@ def describe(*, calculation: str, engine: Optional[str],
     # THE RUNGS: each as the person holds it; an extension's, its own where
     # none is given -- the rungs it keeps always its own (§ 2a.16) -- and a
     # window fitted to the finished grid written into its rung's values.
-    ext = Extension(reuses_rel, finished.task) if finished is not None \
+    ext = Extension.at(finished, reuses_rel) if finished is not None \
         else None
     if ext is not None and stages is None:
         bags = {st.name: dict(st.overrides) for st in finished.task.stages}
@@ -320,7 +321,7 @@ def describe(*, calculation: str, engine: Optional[str],
         # THE stages.md 6.2 RULE: an override names a promoted field, and
         # `varies` is the promotion; an extension keeps what the finished
         # calculation varied (§ 6.2: `varies` is intent).
-        varies = fresh_varies(ladder)
+        varies = fresh_varies(ladder, rec.name, engine)
         if finished is not None:
             varies = tuple(dict.fromkeys((*finished.task.varies, *varies)))
             task = citing(dataclasses.replace(

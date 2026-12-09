@@ -45,7 +45,7 @@ def omega_si(nu_cm1: float) -> float:
 
 
 def q_zp_codata(nu_cm1: float) -> float:
-    """``sqrt(hbar / 2 omega)`` in amu^1/2.Å, from CODATA."""
+    """``sqrt(hbar / 2 omega)`` in amu½·Å, from CODATA."""
     return math.sqrt(codata.hbar / (2.0 * omega_si(nu_cm1)) / AMU_KG) * 1e10
 
 
@@ -85,7 +85,7 @@ def h2_mode(nu_cm1: float = 4400.0, temperature_k=None) -> V.Mode:
 # --------------------------------------------------------------------- #
 
 def test_h2s_zero_point_amplitude_and_its_bond_move_are_the_textbooks():
-    """§ 2b.2, H2 worked: at 4400 cm-1 ``Q_zp = 0.0619`` amu^1/2.Å; at it
+    """§ 2b.2, H2 worked: at 4400 cm-1 ``Q_zp = 0.0619`` amu½·Å; at it
     each atom moves 0.0436 Å and the bond changes by ``Q_zp/sqrt(mu)``, the
     textbook zero-point amplitude ``sqrt(hbar / 2 mu omega)``, each atom's
     move the largest."""

@@ -251,6 +251,27 @@ def lines(verb: str, kind: str, *words, base) -> List[str]:
     return [command(verb, *words_for(kind, *words), base=base)]
 
 
+def prep_of(stages, *, calc) -> List[str]:
+    """THE PREP THAT PREPARES ``stages`` AGAIN, one command: the job
+    request's groups that hold them now, and every group the members of
+    their prepared jobs are in now (`group.formed_again`, R-P6) -- by the
+    job request's numbers, which `prep task --group N` reads, never the
+    numbers prep gave its jobs, which `launch task --group N` reads
+    (`job-system.md` § 3).  ``[]`` where the job request holds none of them,
+    or does not read.  ``calc`` the calculation as the verb read it
+    (A16)."""
+    from .group import formed_again
+    request = calc.request
+    if request is None:
+        return []
+    numbers = sorted({request.group_of(s) for s in stages} - {None})
+    if not numbers:
+        return []
+    jobs = calc.jobset.jobs if calc.jobset is not None else []
+    return prep_group_lines(formed_again(request, jobs, numbers),
+                            base=calc.base)
+
+
 def run_first(stage: str, *, calc) -> List[str]:
     """Run ``stage`` first -- its group's prep, then its group's launch: the
     remedy every refusal that waits on a stage not prepared gives; ``calc``
@@ -259,7 +280,7 @@ def run_first(stage: str, *, calc) -> List[str]:
     g = request.group_of(stage) if request is not None else None
     if g is None:
         return launch_lines(TASK, stage, base=base)
-    return prep_group_lines([g], base=base) + launch_lines(
+    return prep_of([stage], calc=calc) + launch_lines(
         TASK, base=base, groups=[g])
 
 
@@ -297,6 +318,16 @@ def reason_of(refusal: str) -> str:
         return first
     reason, sep, _intro = first.rpartition(".  ")
     return reason + "." if sep else first.rstrip(" -")
+
+
+def with_notes(words: str, notes) -> str:
+    """``words`` with each of ``notes`` after it, ``; `` between -- one
+    sentence, so the full stop ``words`` ends on goes: a stage's row
+    (`ready.Readiness.detail`) and a group's step (`runstatus`)."""
+    notes = [n for n in notes if n]
+    if not notes:
+        return words
+    return words.rstrip(".") + "".join(f"; {n}" for n in notes)
 
 
 def launch_save_note(group: str, inside=None) -> str:
@@ -362,13 +393,38 @@ def _saved_states(base) -> str:
             + f"\n  then `{restore}` with the id of the one you pick.")
 
 
+def ways_to_compute(stage: str, *, calc, points: bool) -> str:
+    """THE WAYS TO COMPUTE A STAGE THAT HAS RUN AS DESCRIBED NOW -- prep
+    does not prepare it again as another calculation (`job-system.md`,
+    *Changed since prepared*, *Changed after it ran*): more voltages
+    (``points``, its points changed), an extension of it where the kind
+    has one (its ``extension`` part's ``WAY_ON``); another stage with
+    these values where the kind's stages are not fixed (`kind_table.pair`);
+    or its group started from the beginning (:func:`redo_launched`).  The
+    one composer Save's answer and prep's refusals say them in."""
+    from ..kind_table import description_part, pair
+    task = calc.task
+    ways = []
+    extension = description_part(str(task.calculation), "extension")
+    if points and extension is not None:
+        ways.append(extension.WAY_ON)
+    kind = pair(str(task.calculation), str(task.engine))
+    if kind is None or kind.stages is None:
+        ways.append("describe another stage with these values")
+    return ("".join(w + "; or " for w in ways)
+            + redo_launched(stage, calc=calc))
+
+
 def redo_launched(stage: Optional[str], *, calc) -> str:
     """How a LAUNCHED stage is changed: its group **started from the
     beginning** (`job-system.md`, *The task*, *Changed since prepared*; the
     user, 2026-10-25) -- the folder saved as it stands, so its runs are kept
     in a saved state; the state saved before its group's first launch
     restored, every run it builds on in it and the group there prepared,
-    never launched; the group prepared again.  The three lines whole, the
+    never launched -- its description and job request as they were then,
+    so a change made since is made again there; the group prepared again,
+    named by the number prep gave its job, the one the job request saved
+    there gives it.  The three lines whole, the
     state named by its id, found in the folder's history by the note its
     launch saved it with (:func:`_state_before`); for a group copied in from
     a finished calculation, the state saved before the prep that copied it
@@ -381,8 +437,7 @@ def redo_launched(stage: Optional[str], *, calc) -> str:
     import shlex
     from ..identity import checkpoint_as_typed
     from ..runrecord import copied_in
-    from .group import members_of, named
-    from .naming import stage_home
+    from .group import members_of
     base, request = calc.base, calc.request
     g = (request.group_of(stage)
          if request is not None and stage is not None else None)
@@ -390,32 +445,45 @@ def redo_launched(stage: Optional[str], *, calc) -> str:
     ran = members_of(job) if job is not None else (
         request.members(g) if g is not None else [])
     who = f"({', '.join(ran)})"
-    group = (f"group {g} {who}" if g is not None else "its group")
+    # THE JOB AS IT WAS LAUNCHED, by the number prep gave it -- the one its
+    # launch's saved state names (`submit`, `group.named` of the plan), and
+    # the number the job request restored with it gives the group.
+    launched_as = job.group if job is not None else g
+    group = (f"group {launched_as} {who}" if launched_as is not None
+             else "its group")
     # A GROUP COPIED IN from the finished calculation a transport
     # calculation reuses was launched by no launch of this one: its state is
     # the one saved before the prep that copied it in
     # (`engines/transport.md` § 2a.16).
     if (stage is not None and g is not None
-            and copied_in(stage_home(base, calc.task, stage).dir)):
-        what = (f"the prep that copied {named(request, g)} in from "
+            and copied_in(calc.home(stage).dir)):
+        what = (f"the prep that copied {group} in from "
                 f"{Path(calc.task.reuses).name}")
         state = _state_before(base, lambda note: names_copy_of(note, who))
     else:
         what = f"the first launch of {group}"
         state = _state_before(base, lambda note: names_launch_of(note, who))
+    # THE DESCRIPTION GOES BACK WITH THE FOLDER (`checkpointing.md`: a
+    # restore is whole), so a change made since is made again there; and
+    # the prep after it names the group as the job request saved there
+    # numbers it -- the number prep gave the job then, never the job
+    # request's now, which may number it otherwise (`job-system.md` § 3).
+    back = (f"go back to the state saved before {what} -- its description "
+            f"and job request go back with it, so a change made since is "
+            f"made again there")
     if state is None:
-        return (f"start {group} from the beginning: go back to the state "
-                f"saved before {what}, and prepare it again -- "
-                + _saved_states(base))
+        return (f"start {group} from the beginning: {back}; and prepare it "
+                f"again -- " + _saved_states(base))
     folder = shlex.quote(str(Path(base).resolve()))
     _shown, restore = checkpoint_as_typed(Path(base).resolve())
     note = shlex.quote(f"{group} as launched, before going back")
     return (f"start {group} from the beginning -- save the folder as it "
-            f"stands, so its runs are kept in a saved state; go back to the "
-            f"state saved before {what}; prepare it again --\n"
+            f"stands, so its runs are kept in a saved state; {back}; "
+            f"prepare it again --\n"
             + block([as_typed("checkpoint", "save", "-p", folder, "-m", note),
                      f"{restore} {state}",
-                     *(prep_group_lines([g], base=base) if g is not None
+                     *(prep_group_lines([launched_as], base=base)
+                       if launched_as is not None
                        else [command("prep", "task", base=base)])]))
 
 
@@ -458,17 +526,24 @@ def way_back(stage: str, *, calc, launched: bool) -> str:
     (`job-system.md`, *The task*) -- the one composer of a stage's way back:
     never launched, its group prepared again; launched, its group prepared
     again as long as what it computes is unchanged, else
-    :func:`redo_launched` (`execution/job-request.md` § 5).  ``launched`` is
-    the caller's answer from the one rule (`materialize.ever_launched`)."""
-    base, request = calc.base, calc.request
+    :func:`redo_launched` (`execution/job-request.md` § 5) -- and a
+    launched group whose members changed, which prep does not prepare
+    again (R-P5), the group rule's way on (`ready.joined_launched`).
+    ``launched`` is the caller's answer from the one rule
+    (`materialize.ever_launched`)."""
+    request = calc.request
     g = request.group_of(stage) if request is not None else None
     if g is not None and not launched:
         return ("prepare its group again -- it was never launched:\n"
-                + block(prep_group_lines([g], base=base)))
+                + block(prep_of([stage], calc=calc)))
     if g is not None:
+        from .ready import joined_launched, launched_without
+        hit = launched_without(calc, g)
+        if hit:
+            return joined_launched(calc, g, *hit)
         return ("prepare its group again -- a launched stage is prepared "
                 "again for its job request, each deck the same calculation "
-                "as its runs ran:\n" + block(prep_group_lines([g], base=base))
+                "as its runs ran:\n" + block(prep_of([stage], calc=calc))
                 + "\n  For a change of what it computes, "
                 + redo_launched(stage, calc=calc))
     return redo_launched(stage, calc=calc)
@@ -544,6 +619,7 @@ __all__ = ["TASK", "BENCH", "words_for", "bundle_flag", "command",
            "configured_mode", "prep_group_lines",
            "prep_sequence_lines",
            "launch_lines", "lines", "run_first", "name_a_stage",
-           "block", "said_lines", "reason_of", "rollback", "redo_launched", "way_back",
+           "block", "said_lines", "reason_of", "with_notes", "rollback",
+           "redo_launched", "ways_to_compute", "way_back", "prep_of",
            "launch_pending",
            "stage_lines", "takes_a_queue", "target_flags"]

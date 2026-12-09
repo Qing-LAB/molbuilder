@@ -4,24 +4,25 @@ this is the declaration the kind table's record names for the pair
 (``declaration``, `execution/runs-of-points.md` § 2.2).
 
 MODULE  transport.points (floor 4, the declaration `jobset.points` reads):
-        the rungs' points, their folders, what each must hold and hands on
-        are `transport.stages`'s, which lower floors read; what a reader of
-        a run's points asks is answered here, from them.
+        the points the description gives a rung, their folders, what each
+        must hold and hands on are `transport.stages`'s, which lower floors
+        read; a prepared rung's points are the ones its prep wrote (its
+        row's ``point_folders``); what a reader of a run's points asks is
+        answered here, from them.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
 from .stages import (STAGE_FACT, Point, hands_on, must_hold,
-                     points_in, rung_points)
+                     points_in, described_points)
 from ..jobset.points import PointsOf, Start
 
 
 def _declared_points_in(calc, stage: str, run):
-    """A run's points (`stages.points_in`), at the frames its junction
-    holds (`rung.frames_had`)."""
-    from .rung import frames_had
-    return points_in(calc.task, stage, run, frames=frames_had(calc))
+    """A run's points (`stages.points_in`): of the rung's prepared points
+    (:func:`_declared_rung_points`), those it holds."""
+    return points_in(_declared_rung_points(calc, stage), run)
 
 
 def _deck_text(deck):
@@ -30,14 +31,43 @@ def _deck_text(deck):
     return read_deck(Path(deck))
 
 
-def _declared_rung_points(calc, stage: str, *, read=None):
+def _frames(calc, stage: str, *, read=None) -> int:
+    """How many frames ``stage``'s points are taken over: the junction's
+    (`rung.frames_had`) -- ONLY A RUNG THAT RUNS PER POINT ASKS, its frames
+    possibly the citation's whole frame set read -- else one."""
     from .rung import frames_had
     from .stages import per_point_rungs
-    # ONLY A RUNG THAT RUNS PER POINT ASKS, its frames possibly the citation's
-    # whole frame set read.
-    return rung_points(calc.task, stage,
-                       frames=(frames_had(calc, read=read)
-                               if stage in per_point_rungs() else 1))
+    return (frames_had(calc, read=read) if stage in per_point_rungs()
+            else 1)
+
+
+def _described_rung_points(calc, stage: str, *, read=None):
+    """THE POINTS THE DESCRIPTION GIVES ``stage`` NOW (`PointsOf.
+    described`): its frames and voltages (`stages.described_points`) -- what
+    a prep writes a deck for, and what *Changed since prepared* compares the
+    prepared ones with (`prepared_with.differences`)."""
+    return described_points(calc.task, stage,
+                            frames=_frames(calc, stage, read=read))
+
+
+def _declared_rung_points(calc, stage: str, *, read=None):
+    """THE RUNG'S PREPARED POINTS (`PointsOf.rung_points`), in the listing
+    order -- frames outer, each frame's voltages as the description listed
+    them at its prep: a prepared stage's as its row records them
+    (`Job.point_folders`) -- what prep wrote, whatever the description
+    holds since (`job-system.md` § 3).  A rung prepared to run once has
+    none -- ``null`` recorded, read as ``()``.  A stage not prepared, the
+    description's (:func:`_described_rung_points`).
+    The junction's frames are read for every prepared rung of points, one
+    that runs once too: its record is refused once such a rung is prepared
+    (`engines/transport.md` § 1.1, *The first prep*).  ``calc``'s plan
+    as the caller holds it: a prep's, its rows merged in."""
+    job = calc.job(stage)
+    if job is None:
+        return _described_rung_points(calc, stage, read=read)
+    frames = _frames(calc, stage, read=read)
+    return tuple(Point.of_folder(rel, of=frames)
+                 for rel in job.point_folders or ())
 
 
 def _entry(calc, stage: str, point: Point, deck) -> dict:
@@ -112,6 +142,7 @@ def _run_facts(calc, stage: str, *, carried, deck) -> dict:
 #: ``points.declaration``): a transport rung's points are a frame of the
 #: cited set and a voltage each, decided at prep.
 POINTS = PointsOf(rung_points=_declared_rung_points,
+                  described=_described_rung_points,
                   points_in=_declared_points_in,
                   entry=_entry,
                   point_of=Point.from_entry,

@@ -96,7 +96,11 @@
 # else as the pair lists them -- a vibration's one stage, `freq`, to which a
 # person may add stages (engines/vibration.md § 5.9); a pair that lists none
 # starts from its engine's ladder (the engine table's `presets`,
-# execution/job-system.md § 5.4).
+# execution/job-system.md § 5.4).  Its own tiers (`presets`), a part: the
+# tier table `{tier: {item: value}}` of the engine's shape, for a pair whose
+# science grades other settings than its engine's ladder -- offered in its
+# engine's place; a pair with a ladder of its own and no tiers of its own is
+# offered none (`jobset.ladder.tiers_of`, execution/architecture.md § 3.3).
 #
 # A pair's `sum`: what `summarize task` adds up for it, a part -- with none,
 # its stages each write their own result.  Its `retired`: a stage older
@@ -167,10 +171,16 @@ atom_order = "held-first"
 # ...in one stage, `freq`, the harmonic analysis -- a new description's.
 ladder = ["freq"]
 relaxation = "The run's own relaxation (its `relax` phase)"
+# Its own tiers, the optical cutoff's -- the relaxation kept tight in every
+# one (`engines/vibration.md` § 3.1, `engines/tuning.md` § 4).
+presets = "molbuilder.config.siesta:SIESTA_VIBRATION_PRESETS"
 rung = "molbuilder.spectra.siesta_rung:siesta_vibration_rung_of"
 # A displacement sweep's later stage continues from the first, whose
-# relaxation it takes over (`engines/vibration.md` § 5.9).
+# relaxation it takes over (`engines/vibration.md` § 5.9) -- asked of the
+# phases each stage runs: as its config switches them on (`phases`), or as
+# its prepared job records them.
 continues = "molbuilder.siesta.vibration_phases:continues_from"
+phases = "molbuilder.siesta.vibration_phases:phase_names"
 # Its stages' force constants compared, where it has two or more
 # (`engines/vibration.md` § 5.9).
 sum = "molbuilder.spectra.vibration_sum:SUM"

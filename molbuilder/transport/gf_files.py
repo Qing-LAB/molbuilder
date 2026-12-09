@@ -236,22 +236,21 @@ def estimate_from(deck_text: str, n_orbitals: int) -> float:
     return file_bytes(n_orbitals, _Deck(deck_text))
 
 
-def _lead_orbitals(base, task) -> Dict[str, Optional[int]]:
+def _lead_orbitals(calc) -> Dict[str, Optional[int]]:
     """Each lead's orbital count from its newest run's output (the reading
     pass's ``n_orbitals``), ``None`` where the lead has not run -- keyed by
     the lead's block name (`TS.Elecs`).  The leads are the kind table's
     (`kind_table.CalculationKind.leads`, each role to the region it is cut
     from), each region's block name TranSIESTA's (`transiesta.lead_name`)."""
     from ..jobset.materialize import latest_attempt
-    from ..jobset.naming import stage_home
     from ..kind_table import kind
     from ..parse import detect
     from ..runs import run_of
     from .transiesta import lead_name
     out: Dict[str, Optional[int]] = {}
-    for stage, region in kind(task.calculation).leads.items():
+    for stage, region in kind(calc.task.calculation).leads.items():
         lead = lead_name(region)
-        attempt = latest_attempt(stage_home(base, task, stage).dir)
+        attempt = latest_attempt(calc.home(stage).dir)
         run = run_of(attempt) if attempt is not None else None
         output = run.stdout if run is not None else None
         if output is None:
@@ -276,16 +275,12 @@ def _decks_per_voltage(calc, stage: str,
                        stage_dir: Path) -> List[Tuple[float, Path]]:
     """One prepared deck of ``stage`` per voltage -- any frame's, the decks
     being the same across frames."""
-    from ..transport.rung import frames_had
+    from ..jobset.points import rung_points_of
     from ..transport.stages import point_folders
-    from ..jobset.naming import stage_home
     from ..runfiles import deck_role
-    base, task = calc.base, calc.task
-    names = stage_home(base, task, stage).names
-    deck = names.name(deck_role(task.engine))
+    deck = calc.home(stage).names.name(deck_role(calc.task.engine))
     seen: Dict[float, Path] = {}
-    pts = point_folders(base, task, stage,
-                        frames=frames_had(calc))
+    pts = point_folders(stage_dir, rung_points_of(calc, stage))
     for d, pt in pts:
         v = pt.bias_v
         p = Path(d) / deck
@@ -309,7 +304,7 @@ def _estimate_line(calc, stage: str, stage_dir: Path,
         said = _kept_in_memory(first, scratch_dir)
         if said:
             return said
-        orbitals = _lead_orbitals(calc.base, calc.task)
+        orbitals = _lead_orbitals(calc)
     except _Unread as why:
         return (f"{scratch_dir}/: one pair at a time; the size cannot be "
                 f"said -- {why}")

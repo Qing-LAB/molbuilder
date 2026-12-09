@@ -24,9 +24,11 @@ This module answers the group's questions, each in one place:
   `runfiles.GroupNames.of_stages`) -- one
   ``GroupNames`` from the members' tokens, in order.
 
-The numbers are the job request's; what a stage builds on is the
-description's.  A function that asks both takes both, and reads each as
-itself (A17).
+The numbers are the job request's when prep forms the jobs, and the plan's
+once it has: launch sends what prep formed, named by its rows
+(:func:`names_in_plan`, :func:`sequence_in_plan`; `job-system.md` § 3).
+What a stage builds on is the description's.  A function that asks both
+takes both, and reads each as itself (A17).
 """
 from __future__ import annotations
 
@@ -369,13 +371,14 @@ def sequence_headers_holding(base, task, request,
             for seq in combinations(every, k) if mine & set(seq)]
 
 
-def named(request, number: int) -> str:
+def named(groups, number: int) -> str:
     """Group ``number`` in words, by its members as well as its number --
     ``group 2 (device)`` -- since a group is matched by its members and a
     number shifts when a stage above it is removed
     (`execution/job-request.md` § 3.3): what a saved state's note and a way
-    back name it by."""
-    return f"group {number} ({', '.join(request.members(number))})"
+    back name it by.  ``groups`` holds them -- the job request, a prep's;
+    the plan, the jobs prep formed, a launch's (`JobSet.members`)."""
+    return f"group {number} ({', '.join(groups.members(number))})"
 
 
 def members_of(job) -> List[str]:
@@ -400,6 +403,13 @@ def formed_again(request, jobs, numbers) -> List[int]:
     left out."""
     from ..identity import stage_key
     jobs_of = {stage_key(j.name): members_of(j) for j in jobs}
+    # A MEMBER WITH NO ROW OF ITS OWN -- removed, its row dropped by a later
+    # prep, then described again -- is in the job its members' rows record:
+    # that job is what prep formed (`job-system.md` § 3, the `group` row),
+    # and it is formed again whole (§ 5.0 2a; R-L5).
+    for j in jobs:
+        for m in members_of(j):
+            jobs_of.setdefault(stage_key(m), members_of(j))
     out: Set[int] = set(numbers)
     while True:
         more = set()
@@ -417,26 +427,44 @@ def formed_again(request, jobs, numbers) -> List[int]:
 
 def header_of(calc, job):
     """The header of the job ``job`` is prepared in -- a group of several's,
-    in the calculation's `launch/`, named by its members' own files, their
-    rows in ``calc``'s plan (`naming.run_names`) -- or ``None`` for a
-    job of one.  What a prep removes when that job is formed again, or when
-    a member's row leaves the plan."""
-    from .naming import run_names
-    base, jobset = calc.base, calc.jobset
+    in the calculation's `launch/`, named by its members' rows in ``calc``'s
+    plan (:func:`names_in_plan`) -- or ``None`` for a job of one.  What a
+    prep removes when that job is formed again, or when a member's row
+    leaves the plan."""
     members = members_of(job)
     if len(members) < 2:
         return None
+    return names_in_plan(calc.jobset, members).path(calc.base, GROUP_HEADER)
+
+
+def names_in_plan(jobset, members: Sequence[str]) -> GroupNames:
+    """THE NAMES OF THE ONE JOB PREP FORMED of ``members`` -- its header,
+    walker and log in `launch/` -- by their rows in the plan: the plan's
+    label and each member's token (`naming.run_names`), the names
+    :func:`names_for` gave them when prep wrote it.  What launch sends
+    (`job-system.md` § 3: never the description again)."""
+    from .naming import run_names
     jobs = [jobset.job(m) for m in members]
-    return GroupNames.of_stages(jobset.name, [
-        run_names(jobset, j).stage
-        for j in jobs if j is not None]).path(base, GROUP_HEADER)
+    return GroupNames.of_stages(jobset.name, [run_names(jobset, j).stage
+                                              for j in jobs if j is not None])
+
+
+def sequence_in_plan(jobset, numbers: Sequence[int]) -> GroupNames:
+    """The names of a sequence of the groups prep formed, ``numbers`` -- by
+    their rows, as :func:`names_in_plan` names a group's: the names
+    :func:`sequence_names` gave them when prep wrote its header."""
+    from .naming import run_names
+    return GroupNames.of_sequence(jobset.name, [
+        run_names(jobset, jobset.job(m)).stage
+        for g in sorted(numbers) for m in jobset.members(g)])
 
 
 def names_for(base, task, members: Sequence[str]) -> GroupNames:
     """The names of the one job ``members`` make, as the description gives
     them -- its header, walker and log in `launch/`: the label and each
-    member's token (`naming.stage_home`).  What prep writes and launch
-    sends; a job already written is named by its rows (:func:`header_of`)."""
+    member's token (`naming.stage_home`).  What prep writes; a job prep
+    has written is named by its rows in the plan (:func:`names_in_plan`),
+    and launch sends it so."""
     from .naming import stage_home
     return GroupNames.of_stages(task.label, [stage_home(base, task, n).token
                                              for n in members])
@@ -448,5 +476,6 @@ __all__ = ["GroupError", "SHARED", "card_shares", "summed_walls",
            "default_groups", "fresh_groups",
            "check_groups", "envelope", "named", "members_of",
            "same_members", "formed_again", "header_of",
-           "names_for", "own_request", "sequence_names", "sequence_request",
+           "names_for", "names_in_plan", "own_request", "sequence_names",
+           "sequence_in_plan", "sequence_request",
            "sequence_headers_holding"]

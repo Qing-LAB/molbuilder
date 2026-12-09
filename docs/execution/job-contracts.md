@@ -841,8 +841,8 @@ script:
   with every change to what molbuilder writes
   ([`process/conventions.md`](?doc=process/conventions.md) § 2), and what
   changed is the [changelog](?doc=process/changelog.md). Nothing refuses on
-  it: the transport gather asks whether the upstream run ran what its rung
-  renders now, by what the engine computes from the two decks
+  it: the transport gather asks whether the upstream run ran the deck prep
+  wrote for its rung, by what the engine computes from the two decks
   (`deck_record.same_calculation`), never by which molbuilder wrote them. A
   file written before 2.0.0 names only its commit. A PySCF vibration script states the version again, for its
   result (`deck_record.BUILD_NAME`). Both are masked when two decks are compared
@@ -862,8 +862,9 @@ script:
   electronic state (`resolve.BLANK_ANSWERED_BY`), else the item's own blank
   in the catalogue's words (`null_label`). A value set after `resolve` is said as that
   step's (`resolve.SET_AFTER`) — a transport rung's `SystemLabel`, a trial's.
-  Every road that renders a deck hands the rows over, the gather's comparison
-  render included (`gather.rung_deck_now`); a deck rendered without them says
+  Every road that renders a deck hands the rows over, the render a prep's
+  read compares a run with included (`gather.rung_deck_now`); a deck rendered
+  without them says
   *not recorded*.
 - **`resolved-defaults`** is the run script's, four keys always:
   `target_env`, `omp_threads`, `max_memory_mb` (`n/a` when none is stated) and
@@ -1457,7 +1458,7 @@ few (`template.why_not_items`, [`engines/template.md`](?doc=engines/template.md)
 | description | `task.json` | `molbuilder/task@2` | `task.py` | [`engines/stages.md`](?doc=engines/stages.md) § 6; a cited junction, [`engines/transport.md`](?doc=engines/transport.md) § 3.1 |
 | description hand-over | `task.1st.json`, beside where `task.json` will go; removed when the description is saved | `molbuilder/task-handover@1` | `web/blueprints/build.py` | [`engines/stages.md`](?doc=engines/stages.md) § 6.5a |
 | job request | `job-request.json`, beside `task.json` | `molbuilder/job-request@1` | `job_request.py` | [`job-request.md`](?doc=execution/job-request.md) § 3 |
-| template | `<label>.template.toml` | `molbuilder/template@2` | `template.py` | [`engines/template.md`](?doc=engines/template.md) § 4 |
+| template | `<label>.template.toml` | `molbuilder/template@3` | `template.py` | [`engines/template.md`](?doc=engines/template.md) § 4 |
 | structure pair | `<stem>.xyz` + `<stem>.molstruct.json`; a description's own `<label>.source.xyz` + `.source.molstruct.json` | a bare integer `schema_version`, `sidecars/molstruct.SCHEMA_VERSION` | `sidecars/molstruct.py`, `workingcopy_structure.StructureCodec` | [`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2 |
 | warm-file vocabulary | `<engine>/warm-files.toml` in the engine's package; a calculation's own copy beside `task.json` | `molbuilder/warm-files@1` | `warmfiles.py` | § 4.2a |
 | slot provenance | `slot-provenance.json` at a transport calculation's root | `molbuilder/slot-provenance@2` | `transport/compose.py` | [`engines/transport.md`](?doc=engines/transport.md) § 3.1 |
@@ -1466,8 +1467,8 @@ few (`template.why_not_items`, [`engines/template.md`](?doc=engines/template.md)
 
 | artifact | file | schema | owner module | fields |
 |---|---|---|---|---|
-| job set | `job-set.json` at the root, merged per stage; a benchmark's in `<NN>_<stage>/bench/` | `molbuilder/job-set@1` | `jobset/model.py` | below; what each field means, [`job-system.md`](?doc=execution/job-system.md) § 3 |
-| what each stage was prepared with | `prepared-with.json` at the root, merged per stage | `molbuilder/prepared-with@1` | `jobset/prepared_with.py` | [`job-system.md`](?doc=execution/job-system.md), *Changed since prepared* |
+| job set | `job-set.json` at the root, merged per stage; a benchmark's in `<NN>_<stage>/bench/` | `molbuilder/job-set@2` | `jobset/model.py` | below; what each field means, [`job-system.md`](?doc=execution/job-system.md) § 3 |
+| what each stage was prepared with | `prepared-with.json` at the root, merged per stage | `molbuilder/prepared-with@2` | `jobset/prepared_with.py` | [`job-system.md`](?doc=execution/job-system.md), *Changed since prepared* |
 | folder record | `calcdir.json` in every folder prep and launch make below the calculation — a container, a run, a run's scratch folder, a point's `shared/` | `molbuilder/calcdir@1` | `calcdirs.py` | [`project-layout.md`](?doc=execution/project-layout.md) § 1.4a |
 | run launch record | `run.json` in each run | `molbuilder/run-launch@1` | `runrecord.py` | [`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3 |
 | sequence launch record | `launch/<label>_sequence-<tokens>.launch.json` | `molbuilder/sequence-launch@1` | `jobset/sequence.py` | [`job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of groups* |
@@ -1507,19 +1508,31 @@ is none:
 - `point` (a trial's sweep coordinate, `{}` otherwise), `finish` (the bundle
   that finishes a run its engine leaves unfinished), `phases` (a SIESTA
   vibration's phases in walk order,
-  [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11);
-- `members` — the members of the job it was prepared in, in ladder order,
-  `null` for a group of one
-  ([`job-request.md`](?doc=execution/job-request.md) § 3.3);
+  [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11),
+  `point_folders` (a transport rung's points by their folders in the listing
+  order,
+  [`engines/transport.md`](?doc=engines/transport.md) § 2a.11, `null`
+  otherwise);
+- `group` and `members` — the number of the group it was prepared in, and
+  the members of that job in ladder order, `null` for a group of one
+  ([`job-request.md`](?doc=execution/job-request.md) § 3.3): the job launch
+  sends and `status` shows ([`job-system.md`](?doc=execution/job-system.md)
+  § 3); `group` `null` for a trial;
+- `continues_from` — the stage its first launch continues from by default,
+  as its prep resolved it, `null` for none
+  ([`job-system.md`](?doc=execution/job-system.md) § 3);
+- `beside_deck` — the files that travel beside its deck, by name, as its prep
+  listed them: what every launch copies into a run with the deck
+  ([`job-system.md`](?doc=execution/job-system.md) § 3);
 - `placement` — for a run prepared for a queue, the queue (`domain`,
   `partition`, `qos`) and where each value came from (`from`: `flag`, `run
   card` or `allocation`, per field), what its header renders and launch sends
   to ([`job-system.md`](?doc=execution/job-system.md) § 6.0).
 
-None of these names another job as its source: which run a stage continues
-is decided at its launch. A set missing a key, or holding a run setting a
-release retired, is refused naming `jobset migrate`
-([`job-request.md`](?doc=execution/job-request.md) § 8).
+None of these names another job as its dependency: `continues_from` names
+the stage, as its prep resolved it, and which of its runs is taken is decided
+at its launch. A job missing a key, or holding one its reader does not know,
+is a set that does not read, refused naming the file.
 
 **A file a reader cannot read is refused by name, in one kind.** Each reader
 reads the versions it lists — its own, and an older one only where it
@@ -1610,7 +1623,9 @@ handled differently for structural, calculation setup etc.")*:
 | | this machine's record, a named target's | refused | written again by `jobset probe --write`, on that machine ([`configuration.md`](?doc=configuration.md) § 5) |
 | | a calculation's copy of its machine's record | translated | `jobset migrate --bundle <calc>`, the old file kept beside |
 | | this machine's `report-cards.json` | refused (any version but the one read) | put right, or moved aside and the shipped layout lays the cards out ([`configuration.md`](?doc=configuration.md) § 3.1) |
-| calculation setup | `task.json`, `job-request.json`, `<label>.template.toml`, `job-set.json`, a calculation's own `warm-files.toml` | the shapes `jobset migrate` knows translated, on the person's word ([`job-request.md`](?doc=execution/job-request.md) § 8); any other older one belongs to a calculation described before 2026-11-04 | `jobset migrate --bundle <calc>`; else the calculation described again |
+| calculation setup | `task.json`, `job-request.json`, a calculation's own `warm-files.toml` | the shapes `jobset migrate` knows translated, on the person's word ([`job-request.md`](?doc=execution/job-request.md) § 8); any other older one belongs to a calculation described before 2026-11-04 | `jobset migrate --bundle <calc>`; else the calculation described again |
+| | `job-set.json`, `prepared-with.json` | refused (`@1`: prepared before molbuilder 2.101.0, when each job came to carry what its prep resolved — its group's number, what it continues from, what travels beside its deck, a transport rung's points) | the calculation described again |
+| | `<label>.template.toml` | refused (`@2` and before: written before molbuilder 2.101.0, when its optical settings' unit became the catalogue's — an older one's numbers would read otherwise than they were written) | the calculation described again |
 | | a hand-over, `task.1st.json`, beside where `task.json` will go | refused, in Task setup's folder | handed over again from its tab, which replaces it whole ([`handover-procedure.md`](?doc=web/handover-procedure.md) § 2) |
 | | `slot-provenance.json` | refused (`@1`, composed before 2.10.0) | a new transport calculation of the same junction, described and run ([`engines/transport.md`](?doc=engines/transport.md) § 1.1) |
 | | a calculation's `<label>.source.molstruct.json` | refused at its next prep (described before 2026-11-04) | the calculation described again from the structure it was made from ([`engines/stages.md`](?doc=engines/stages.md) § 6.3) |

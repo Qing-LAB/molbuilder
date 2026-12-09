@@ -22,8 +22,8 @@ this README in the same commit.
 ## `catalogue.template.toml` — the parameter catalogue
 
 **The master list of every parameter both engines declare**, in the template
-format ([`engines/template.md`](../../docs/engines/template.md)). 82 items:
-45 apply to SIESTA, 40 to PySCF, 3 to both.
+format ([`engines/template.md`](../../docs/engines/template.md)). 137 items:
+91 apply to SIESTA, 63 to PySCF, 17 to both.
 
 **It sits here because it is data, and because it is not one engine's.** The
 per-engine `warm-files.toml` files live inside `siesta/` and `pyscf/`; this one
@@ -54,7 +54,7 @@ calculation.
 |---|---|---|---|
 | `fcc_lattice.json` | v3 | `molbuilder.modify.load_fcc_lattice_full` (and `_load_fcc_lattice`, the default reference — `LATTICE_REFERENCES`'s first — `add_slab`'s constant when none is stated) | live |
 | `contact_distance.json` | — | `molbuilder.modify` | live |
-| `catalogue.template.toml` | `molbuilder/template@2` | `molbuilder.template.read_template` | **new 2026-08-14 — the parameter catalogue** |
+| `catalogue.template.toml` | `molbuilder/template@3` | `molbuilder.template.read_template` | **new 2026-08-14 — the parameter catalogue** |
 | `jupyter.toml` | `molbuilder/jupyter@1` | `molbuilder.jupyter.load_rules` | **new 2026-09-15 — the framed notebook's settings** |
 | `report-cards.json` | `molbuilder/report-cards@1` | `molbuilder.report_cards.load` — and the monitor beside a job, from its bundle | **2026-10-19 — the chat card's layout per receiver**. Its override is `<config dir>/report-cards.json`: the config dir travels with the monitor (`run-reports.md` § 4.1c) |
 | `chart_table.toml` | — (a rule table) | `molbuilder.chartdata.table` | **new 2026-11-17 — what each chart on the Results page draws, as a data file holds it** (`model/datafiles.md` § 5b, § 9.7) |

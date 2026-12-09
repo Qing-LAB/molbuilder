@@ -16,7 +16,7 @@ from molbuilder.vibration_frames import readout
 def _the_carried_methanols_c_o_stretch(tree):
     """Mode 3 of the carried methanol, the C-O stretch -- the example of
     `science/vibrational-averaging.md` § 5 (1107.9 cm-1, its largest row
-    0.2676 amu^-1/2) -- read from the result the run wrote, through
+    0.2676 amu⁻½) -- read from the result the run wrote, through
     `postprocess.vibration`, the run copied into the projects tree ``tree``
     as the example notebook copies it (`process/testing.md` § 6, the
     carried runs)."""

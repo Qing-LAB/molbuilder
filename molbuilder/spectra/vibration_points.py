@@ -53,10 +53,8 @@ def _declared_points_in(calc, stage: str, run) -> List[Tuple[Path, Call]]:
     the run; before launch wrote the index, the calls prep opened (the
     plan's row's phases as ``calc`` holds the plan, :func:`_job_phases`).
     The index is the run's one, written by the launch that opened the run."""
-    from ..jobset.naming import stage_home
     place = RunPlace.of(run)
-    index = index_at(place.run_dir,
-                     stage_home(calc.base, calc.task, stage).names)
+    index = index_at(place.run_dir, calc.home(stage).names)
     if index is None:
         return [(place.point(c.rel), c)
                 for c in _prepared(_job_phases(calc, stage))]

@@ -65,7 +65,8 @@ mixing you already have between science request vs job request".)*
   describe door write both; a person may edit either (§ 7).
 - **Who reads them**: prep reads both — every deck from the description; each
   job's launch values, header, run script and groups from the job request.
-  Launch reads the job request for its groups only (§ 7).
+  Launch decides nothing by either: it sends what prep wrote, the groups too,
+  and reads them only to say what changed since its prep (§ 7).
 
 **What "nothing in one is read as the other" forbids.** A reader of the job
 request may read the description to learn which stages there are and what each
@@ -104,10 +105,9 @@ missing value means, is one ladder:
 **A run setting lives in the job request and nowhere else.**
 
 - The catalogue declares it; no template carries it, valueless or not. A
-  template holding one is refused by its reader, naming `molbuilder jobset
-  migrate` (§ 8), which takes it out and moves a value it holds onto the
-  calculation's run card ([`template.md`](?doc=engines/template.md) § 2: *a
-  home that must stay empty is removed, never policed*).
+  template holding one is refused by its door, saying it belongs on a run
+  card ([`template.md`](?doc=engines/template.md) § 2: *a home that must stay
+  empty is removed, never policed*).
 - A stage's `overrides` never names one
   ([`stages.md`](?doc=engines/stages.md) § 6.2).
 - **Its default is the catalogue's `default`**, a kind's `recommended` first —
@@ -581,8 +581,8 @@ formed again by its prep.** Groups and prepared jobs are matched by membership
   it — named while every member's row is still there;
 - **a launched stage's row stays, and its job's header**: its runs are read
   through them. A launched group's members are fixed — putting a stage into it
-  or taking one out is refused, naming the way back (`job-system.md` R-P5, R-L7;
-  § 5).
+  or taking one out is refused, naming the way back (`job-system.md` R-P5;
+  § 5); a job holding a stage removed is launched whole by nothing (R-L7).
 
 **A first launch sends a group whole**; launched again, a stage goes alone or
 with its group, as you name it. Every group may be prepared at once; a stage
@@ -764,8 +764,12 @@ setup's run card shows each default in its place before anyone fills it.
   next launch opens the next one.
 - **The same calculation, or refused.** Each launched member's deck must be the
   same calculation as the deck its newest launched run ran (§ 6), else the prep
-  is refused, naming each difference and the way back: the state saved before
-  the group's first launch
+  is refused, naming each difference and every way to compute it as described
+  ([`job-system.md`](?doc=execution/job-system.md), *Changed since prepared*):
+  another stage with these values, where the kind's stages are not fixed; an
+  extension, for more voltages of a transport calculation; or the
+  group started from the beginning from the state saved before its first
+  launch, its description going back with it
   ([`checkpointing.md`](?doc=execution/checkpointing.md) § 5). A change of the
   job request passes; so does an edit of the description that leaves what the
   engine computes unchanged — the test is the engine's input, never which file
@@ -787,14 +791,15 @@ setup's run card shows each default in its place before anyone fills it.
   the release that prepared that run and this one, and prepared as asked: its next launch runs
   this release's code *(the user, 2026-11-21: "Say it, prep anyway")*.
 - **The members of a launched group stay fixed.** A stage put into it or taken
-  out takes the way back (`job-system.md` R-P5, R-L7). What may be done to a
+  out takes the way back (`job-system.md` R-P5; a job holding a stage removed,
+  R-L7). What may be done to a
   group now is one answer, `ready.GroupAnswer` — prep's offer and refusals, the
   launch's, `status`'s next step and Task setup's boxes all read it — and every
   way on is one composer's (`commands.way_back`).
 - **A launch sends what prep wrote.** A job request changed since its prep
   reaches a run when its group is prepared again; until then `status` and
   Task setup say the group is *changed since prepared*, each value that
-  differs, and a launch that names no group does not send it
+  differs, and a launch sends it as it was prepared, the change said beside it
   ([`job-system.md`](?doc=execution/job-system.md), *Changed since prepared*). In a sequence
   (`--one-job`), a launched group is read as its last prep wrote it
   ([`job-system.md`](?doc=execution/job-system.md) § 5.0).
@@ -853,8 +858,9 @@ record names (`same_calculation`, [`architecture.md`](?doc=execution/architectur
 
 **Asked by:**
 
-- the transport gather — the upstream run computed what this rung's deck
-  computes now ([`engines/transport.md`](?doc=engines/transport.md) § 6.1);
+- the transport gather — at a launch, the upstream run ran the deck prep
+  wrote for its rung; at a prep, the deck its description renders now
+  ([`engines/transport.md`](?doc=engines/transport.md) § 6.1);
 - prep, of a launched stage (§ 5);
 - a transport calculation that reuses a finished one — whether a finished point
   is the same calculation as the deck this calculation renders for that point
@@ -883,7 +889,6 @@ flowchart LR
   DS["molbuilder describe<br/>· the Transport tab's describe door"] --> JR
   P["a person, by hand"] --> JR
   JR --> PREP["prep — launch values,<br/>header, run script, groups"]
-  JR --> L["launch — its groups only"]
   JR --> O["status · summarize · the transport gather<br/>· the continuation door · migrate · the cards"]
 ```
 
@@ -900,12 +905,19 @@ may edit either file; a reader refuses what does not read, naming the file.
   and plan). Prep's flags lay over it field by field for that prep alone; what a
   flag said reaches the job's row as the values it resolved to (`resources`),
   never this file.
-- **launch takes no launch value from it**: it sends what prep wrote, `--time`
-  restating a submitted job's wall for that launch
-  ([`job-system.md`](?doc=execution/job-system.md) § 6.0). It reads the job
-  request for its groups — which stages one launch sends.
+- **launch decides nothing by it**: it sends what prep wrote, `--time` restating a
+  submitted job's wall for that launch
+  ([`job-system.md`](?doc=execution/job-system.md) § 6.0) — the groups too,
+  each the job prep formed, by the number and members its rows record
+  (`job-system.md` § 3). The job request grouping its stages otherwise since is
+  said beside the launch, never a refusal, and a group number prep formed no
+  job of is refused naming the job request's group of that number and where
+  its members were prepared (R-L10); a job request that does not read is said
+  as why nothing was compared (`Calculation.unread`).
 - **status, summarize, the transport gather and the continuation door** take it
-  from the calculation their verb opened (`Calculation.request`, A16);
+  from the calculation their verb opened (`Calculation.request`, A16) —
+  `status` to compare a prepared stage with it and to group the stages not
+  prepared, a prepared stage's group its row's (`job-system.md` § 3);
   `jobset migrate` and the Task setup cards read it through the same door.
 - **Task setup works on both as edited**: its prep plan reads the job request as
   the page holds it — the page sends it, read by the one reader — and its bench
@@ -948,7 +960,11 @@ catalogue's (`runfiles.WRITTEN`):
 `molbuilder jobset migrate --bundle <calc>` rewrites a calculation an older
 molbuilder wrote. It is the one road for every file a reader refuses naming
 this command — the description, the job request, the job set, the
-calculation's copy of its machine's record, a run's files and the template.
+calculation's copy of its machine's record and a run's files. **The template
+it reads and never rewrites**: one its door or its reader refuses — one
+written before molbuilder 2.101.0 among them
+([`engines/template.md`](?doc=engines/template.md) § 3) — is refused by name,
+nothing written.
 
 **How it works** (`jobset/migrate.py`, `migrate_state`):
 
@@ -985,8 +1001,9 @@ calculation's copy of its machine's record, a run's files and the template.
   *`jobset migrate` does not translate `<file>`, so nothing was written:*
   then its reader's words — what it says, what is read, and the way on, its
   family's ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1): an
-  older version belongs to a calculation described before 2026-11-04 —
-  *describe the calculation again* (`calcdirs.DESCRIBE_AGAIN`); a later one
+  older version belongs to a calculation described before 2026-11-04 — a
+  template, before molbuilder 2.101.0 — *describe the calculation again*
+  (`calcdirs.described_before`); a later one
   was written by a later molbuilder — *open it with the molbuilder that wrote
   it*. Never *current*, and never a rewrite its reader *would still refuse*:
   no rewrite of it is this command's. The readers refuse the same file with
@@ -1007,57 +1024,45 @@ calculation's copy of its machine's record, a run's files and the template.
 | found | rewritten as |
 |---|---|
 | a job request inside `task.json` (`molbuilder/task@1`) | its own `job-request.json` (1) |
-| a run setting in the template | onto the calculation's run card (2) |
-| `restart` or `density_fit` on a run card | into the description (3) |
-| a run setting a release retired | taken off (4) |
-| a job key nothing reads — `asked`, `written_at` | taken off (4a) |
-| older keys of `task.json` and `job-set.json` | written with the meaning their absence had (5) |
-| a stage its kind does not hold on its own — a SIESTA vibration's `relax` | folded into the other stages, its overrides carried, its job-request entry dropped (5a) |
-| the calculation's copy of its machine's record | today's shape (6) |
-| a run named by the try (`<stem>-run0<role>`) | each file named once (7) |
-| the template's older spellings | today's items (8) |
+| `restart` or `density_fit` on a stage's run card | into its overrides (2) |
+| a run setting a release retired | taken off (3) |
+| a job key nothing reads — `asked`, `written_at` | taken off (3a) |
+| older keys of `task.json` and `job-set.json` | written with the meaning their absence had (4) |
+| a stage its kind does not hold on its own — a SIESTA vibration's `relax` | folded into the other stages, its overrides carried, its job-request entry dropped (4a) |
+| the calculation's copy of its machine's record | today's shape (5) |
+| a run named by the try (`<stem>-run0<role>`) | each file named once (6) |
 
 1. `job-request.json` is written from `task.json`'s `allocation`, `execution`,
    each stage's `execution` and `group`, `bench` and `notify` — a `notify`
    block's missing keys with what their absence meant, `every_hours: 0` as
    `null` — and `task.json` is rewritten without them, at `molbuilder/task@2`.
-2. Every run-setting item leaves the template, valueless or not; a value it
-   holds moves onto the calculation's run card where the card states none —
-   unless the template records it *not chosen* and it is the catalogue's
-   default now (`template.default_of`). Every deck renders the values it did.
-3. The calculation's card's value goes into the template, a stage's into its
-   overrides, `varies` gaining it. A `bench` row naming either is refused, naming
-   it.
-4. `template.RETIRED_ITEMS` (`continue_retries`): taken off every run card and
+2. A stage's card's value goes into its overrides, `varies` gaining it. One
+   on the calculation's card is the template's, which the migration never
+   rewrites — such a card is only a `molbuilder/task@1` description's, whose
+   template, written before molbuilder 2.101.0, is refused by its version
+   first. A `bench` row naming either is refused, naming it.
+3. `template.RETIRED_ITEMS` (`continue_retries`): taken off every run card and
    out of each job's resources in `job-set.json`, saying why. A job set that
    held one names each group's prep again — a benchmark's prep anew where a
    trial is not yet launched.
-4a. `jobset.model.JOB_RETIRED_KEYS` — a job's `asked` and `written_at`, which
+3a. `jobset.model.JOB_RETIRED_KEYS` — a job's `asked` and `written_at`, which
    nothing reads: the job set's reader refuses a job holding either, naming
    this command, which takes it out of each job, saying so, the old file kept
    beside the new one (`job-set.json.pre-2.65.7`, when nothing earlier is
    rewritten with it).
-5. Among them each stage's `group`, the program onto the job (`Job.program`),
+4. Among them each stage's `group`, the program onto the job (`Job.program`),
    and a placement's source `description` as `allocation`.
-5a. A stage its kind does not hold on its own — a SIESTA vibration's
+4a. A stage its kind does not hold on its own — a SIESTA vibration's
    `relax`: folded into the other stages, its overrides carried, its
    job-request entry dropped. The description's preflight refuses such a
    stage, naming this command.
-6. Its scheduler as a block — the word it held becomes its kind, each command
+5. Its scheduler as a block — the word it held becomes its kind, each command
    its kind's own name, run from PATH
    ([`configuration.md`](?doc=configuration.md) § 5, M-2) — and its environment
    entry under its name, `env_init`.
-7. On its stage's stem, SIESTA's history under SIESTA's own name, a session log
+6. On its stage's stem, SIESTA's history under SIESTA's own name, a session log
    stamped with the clock as the one session log; every byte kept, each old name
    said and in the ledger.
-8. The electronic state's items; a `0` on the two NEGF broadenings that meant
-   *not set*, written blank
-   ([`engines/transport.md`](?doc=engines/transport.md) § 2a.13); a SIESTA
-   vibration's older Raman selector, stated as *Compute IR intensities*,
-   *Compute Raman intensities* and *Raman for*; renamed items
-   (`template.RENAMED_ITEMS`) and retired ones (`Retired.runs`): each old value
-   carried as a stated value; a value that cannot run as before is refused by
-   name.
 
 **A run it cannot name so is left as it is, said with its reason, and not
 read.** A run is decided whole — a run of points with every point of it — and
@@ -1090,8 +1095,6 @@ its way on — the list, and each one's way on, is
   as § 5 says. A PySCF script written before holds no run-settings block, so none
   rendered now is the same calculation (§ 6): a launched PySCF stage takes the
   way back for any change.
-- **A benchmark's trials take the calculation's card** (§ 3.4) where they took
-  the template's values — the same values, but where the two disagreed.
 
 ## 9. Describing is not a job verb — `molbuilder describe`
 

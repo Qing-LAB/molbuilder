@@ -210,6 +210,15 @@ _JS_TEST_PACKAGES = Path(__file__).with_name("js")
 #: Where in an env that step installs them -- below its prefix, so they are
 #: removed with it; what a test reads them from.
 JS_TEST_PACKAGES_HOME = "share/molbuilder-js"
+#: THE WEBPDF EXPORT'S PAGE -- nbconvert's own page with mermaid set up
+#: before it loads and every cell's content fit to the paper (the
+#: template's note says why), and the Jupyter config
+#: that names it: data beside the host env's list, what the notebook env's
+#: step copies into its prefix (`web/jupyter.md` § 7).
+_WEBPDF_FILES = Path(__file__).with_name("webpdf")
+#: That page's template, by the name nbconvert finds it under and the config
+#: names.
+WEBPDF_TEMPLATE = "molbuilder-webpdf"
 
 
 @dataclass(frozen=True)
@@ -1253,6 +1262,23 @@ def _source_path_step() -> "ExtraStep":
 #: The host env's step that points it at this checkout (:func:`_source_path_step`).
 SOURCE_PATH_STEP = _source_path_step()
 
+#: CHROMIUM FOR PLAYWRIGHT, INSIDE THE ENV'S PREFIX -- the one step, the host
+#: env's (its `e2e` tests) and the notebook env's (its WebPDF export).
+#: `playwright install` defaults to `~/.cache/ms-playwright` -- measured
+#: 2026-09-18 at 1.3 GB there, outside every env and surviving `conda env
+#: remove`.  Pointing PLAYWRIGHT_BROWSERS_PATH at the prefix puts it under the
+#: env's own `share/`, so removing the env removes the browser, exactly as
+#: `env_for_step` already does for TMPDIR and the pip cache.  The activate.d
+#: hook makes it hold whenever the env is used, not only at install: `<mgr>
+#: run` performs the env's own activation, so the variable is set for the
+#: process that launches the browser too.  It writes a LITERAL
+#: `$CONDA_PREFIX`, like the siesta-gpu hooks, so a cloned or moved env stays
+#: valid.  NO ELEVATED PRIVILEGE, EVER: `playwright install-deps` installs
+#: distro packages as root and is NOT run here and must not be -- a missing
+#: system library is a host prerequisite, the same class of thing as conda
+#: itself.
+CHROMIUM_INTO_THE_PREFIX = ("bash", "-c", 'set -e; D="$CONDA_PREFIX/share/ms-playwright"; H="$CONDA_PREFIX/etc/conda/activate.d"; mkdir -p "$D" "$H"; printf \'export PLAYWRIGHT_BROWSERS_PATH="$CONDA_PREFIX/share/ms-playwright"\\n\' > "$H/playwright-browsers.sh"; export PLAYWRIGHT_BROWSERS_PATH="$D"; "${CONDA_PREFIX:?}/bin/python" -m playwright install chromium; echo "[molbuilder] chromium -> $D (inside the env; removed with it, no sudo, nothing in ~/.cache)" >&2')
+
 
 _HOST = Recipe(
     name="molbuilder",
@@ -1290,23 +1316,8 @@ _HOST = Recipe(
         PipPackage("playwright", opt_in='test tooling -- drives headless chromium for the `e2e` tests'),
         PipPackage("pytest-playwright", opt_in='test tooling -- drives headless chromium for the `e2e` tests'),
     ),
-    # CHROMIUM GOES INSIDE THE PREFIX, and that is the whole reason this is a
-    # step rather than a line in a README.  `playwright install` defaults to
-    # `~/.cache/ms-playwright` -- measured 2026-09-18 at 1.3 GB there,
-    # outside every env and surviving `conda env remove`.  Pointing
-    # PLAYWRIGHT_BROWSERS_PATH at the prefix puts it under the env's own
-    # `share/`, so removing the env removes the browser, exactly as
-    # `env_for_step` already does for TMPDIR and the pip cache.
-    #
-    # The activate.d hook is what makes it hold at TEST time as well as at
-    # install time: `<mgr> run` performs the env's own activation, so the
-    # variable is set for the pytest process too.  It writes a LITERAL
-    # `$CONDA_PREFIX`, like the siesta-gpu hooks, so a cloned or moved env
-    # stays valid.
-    #
-    # NO ELEVATED PRIVILEGE, EVER.  `playwright install-deps` installs distro
-    # packages as root and is NOT run here and must not be: a missing system
-    # library is a host prerequisite, the same class of thing as conda itself.
+    # CHROMIUM GOES INSIDE THE PREFIX (:data:`CHROMIUM_INTO_THE_PREFIX`), and
+    # that is the whole reason this is a step rather than a line in a README.
     #
     # THE JS TEST PACKAGES, the same kind of step: exactly what the lockfile
     # beside the host env's list pins (`_JS_TEST_PACKAGES`, passed as bash's
@@ -1318,7 +1329,7 @@ _HOST = Recipe(
     # prefix of the env it runs in.
     extra_steps=(
         SOURCE_PATH_STEP,
-        ExtraStep(("bash", "-c", 'set -e; D="$CONDA_PREFIX/share/ms-playwright"; H="$CONDA_PREFIX/etc/conda/activate.d"; mkdir -p "$D" "$H"; printf \'export PLAYWRIGHT_BROWSERS_PATH="$CONDA_PREFIX/share/ms-playwright"\\n\' > "$H/playwright-browsers.sh"; export PLAYWRIGHT_BROWSERS_PATH="$D"; "${CONDA_PREFIX:?}/bin/python" -m playwright install chromium; echo "[molbuilder] chromium -> $D (inside the env; removed with it, no sudo, nothing in ~/.cache)" >&2'), opt_in='test tooling -- a ~115 MB browser download, and nobody should pay for it by accident'),
+        ExtraStep(CHROMIUM_INTO_THE_PREFIX, opt_in='test tooling -- a ~115 MB browser download, and nobody should pay for it by accident'),
         ExtraStep(("bash", "-c", f'set -e; D="$CONDA_PREFIX/{JS_TEST_PACKAGES_HOME}"; mkdir -p "$D"; cp "$1/package.json" "$1/package-lock.json" "$D/"; cd "$D"; "${{CONDA_PREFIX:?}}/bin/npm" ci --ignore-scripts --no-audit --no-fund --no-update-notifier; echo "[molbuilder] JS test packages -> $D (inside the env; removed with it, no sudo, nothing in ~/.npm)" >&2', "js-test-packages", str(_JS_TEST_PACKAGES)), opt_in='test tooling -- the DOM the Node tests run the page scripts on (jsdom), pinned by molbuilder/envs/js/package-lock.json'),
     ),
     # NOT A NOTEBOOK KERNEL.  The user's design: the notebook env is
@@ -2706,8 +2717,9 @@ NOTEBOOK_KERNEL_PACKAGES = ("numpy", "scipy", "pandas", "matplotlib",
 _JUPYTER = Recipe(
     name=DEFAULT_ENV_NAMES["jupyter"],
     category="jupyter",
-    description="JupyterLab for the notebook tab: the server, its kernel "
-                "and the analysis stack, all in this one env.",
+    description="JupyterLab for the notebook tab: the server, its kernel, "
+                "the analysis stack and the WebPDF export, all in this one "
+                "env.",
     # NOT in the default stack, and not because it is expensive -- it is a
     # feature you choose.  A machine that will never open the notebook tab
     # should not carry a notebook server because somebody ran `bootstrap`.
@@ -2733,19 +2745,60 @@ _JUPYTER = Recipe(
         # today as jupyterlab's dependencies; named because this env relies
         # on them directly, as `ipykernel` is.
         "nbclient", "nbformat",
+        # playwright-python: A NOTEBOOK SAVED AS A PDF AS LAB SHOWS IT --
+        # nbconvert's WebPDF export (Lab's *Save and Export Notebook As* ▸
+        # *WebPDF*, `jupyter nbconvert --to webpdf`) prints the notebook's
+        # HTML in a headless Chromium it drives through Playwright's Python
+        # bindings: the math as MathJax typesets it, Markdown's tables, the
+        # plots, a mermaid diagram (the user, 2026-12-08: "add webpdf to the
+        # recipe").  conda-forge's, its driver the `playwright` package on
+        # nodejs, so this env stays conda-only; Chromium itself is the step
+        # below, inside the prefix.  nbconvert, whose export it is, arrives
+        # today as jupyter-server's dependency; named because this env relies
+        # on it directly, as `ipykernel` is.
+        "nbconvert", "playwright-python",
         # git: uniform across every env -- see the _HOST recipe for why it is
         # everywhere.  A notebook that inspects a calculation folder wants it.
         "git",
     ),
+    # THE BROWSER THE WEBPDF EXPORT PRINTS IN, inside the prefix -- the host
+    # env's step (:data:`CHROMIUM_INTO_THE_PREFIX`), a default here: it is
+    # what the export is.  THEN THE PAGE IT PRINTS, its diagrams drawn and
+    # its formulas, code and figures within the paper
+    # (:data:`WEBPDF_TEMPLATE`, from :data:`_WEBPDF_FILES`, passed as bash's
+    # ``$1``): the template under the prefix's `share/jupyter`, where
+    # nbconvert finds templates, and the config that names it as
+    # `etc/jupyter/jupyter_config.json` -- the one file every Jupyter app
+    # reads, `jupyter nbconvert` and the notebook's server alike, though
+    # that server is handed a config file of its own
+    # (`jupyter.prepare_lab_home`).  Both are removed with the env.
+    extra_steps=(
+        CHROMIUM_INTO_THE_PREFIX,
+        ExtraStep(("bash", "-c", f'set -e; T="$CONDA_PREFIX/share/jupyter/nbconvert/templates"; C="$CONDA_PREFIX/etc/jupyter"; mkdir -p "$T" "$C"; cp -r "$1/{WEBPDF_TEMPLATE}" "$T/"; cp "$1/jupyter_config.json" "$C/jupyter_config.json"; echo "[molbuilder] WebPDF page -> $T/{WEBPDF_TEMPLATE}, named in $C/jupyter_config.json (inside the env; removed with it)" >&2', "webpdf-page", str(_WEBPDF_FILES))),
+    ),
     # THE ENV'S OWN PYTHON for both halves -- JupyterLab's version asked
     # of it, as the notebook is started (`jupyter.notebook_argv`), never a
-    # `jupyter` PATH finds (`installation.md` M6).
+    # `jupyter` PATH finds (`installation.md` M6) -- and the WebPDF export:
+    # its exporter as the env's Jupyter config sets it, printing with this
+    # env's page, and its browser started and closed, as the export starts
+    # it.  All offline: the page's mermaid and MathJax are fetched only as
+    # a notebook is exported.
     verify_argv=("bash", "-c",
                  "set -e; \"${CONDA_PREFIX:?}/bin/python\" -m jupyterlab "
                  "--version; "
                  "\"${CONDA_PREFIX:?}/bin/python\" -c \"import jupyter_server, "
                  "ipykernel, numpy, "
                  "scipy, pandas, matplotlib, ase, sisl, netCDF4, xarray; "
+                 "import nbconvert.exporters.webpdf; "
+                 "from nbconvert.nbconvertapp import NbConvertApp; "
+                 "a = NbConvertApp(); a.load_config_file(); "
+                 "e = nbconvert.exporters.webpdf.WebPDFExporter("
+                 "config=a.config); "
+                 f"assert e.template_name == '{WEBPDF_TEMPLATE}', "
+                 "e.template_name; e.template; "
+                 "from playwright.sync_api import sync_playwright; "
+                 "p = sync_playwright().start(); "
+                 "p.chromium.launch().close(); p.stop(); "
                  "print('jupyternb OK')\""),
     verify_expect_contains="jupyternb OK",
     system_preconditions=(
@@ -2756,6 +2809,12 @@ _JUPYTER = Recipe(
         "is arbitrary code execution as the account running the server, "
         "which is why starting, stopping and reaching it are admin actions"
         ".",
+        "For the WebPDF export: the system libraries headless Chromium "
+        "needs (libnss3, libatk-bridge, libgbm and their kind; the install "
+        "never runs `playwright install-deps`, which needs root), and, as "
+        "a notebook is exported, the network to cdnjs.cloudflare.com, "
+        "where nbconvert's page loads MathJax and mermaid -- offline, the "
+        "math prints as its TeX.",
     ),
 )
 

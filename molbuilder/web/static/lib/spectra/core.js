@@ -2116,7 +2116,7 @@
         const moved = !!(view && view.source === "charges");
         _nameColumn(els.irColHead, view ? "IR* (km/mol)" : "IR (km/mol)");
         _nameColumn(els.chargeColHead, moved
-            ? "Charge moved† (e/(√amu·Å))" : "Charge moved (e/(√amu·Å))");
+            ? "Charge moved† (e/(amu½·Å))" : "Charge moved (e/(amu½·Å))");
         _setNote(els.noteIr, "*", "IR", view ? _irNote(view) : null);
         _setNote(els.noteCharge, "†", "Charge moved",
                  moved ? _chargeNote(view) : null);
@@ -3497,8 +3497,8 @@
      *
      *   PHYSICAL  the atoms swing by as much as they do. The size comes from the
      *             mode's own frequency, using the mass-weighted eigenvector
-     *             (Σ mᵢ|Lᵢ|² = 1, so L is in 1/√mass) — and the amplitude is then
-     *             in √amu·Å, which is why the two can never share a slider.
+     *             (Σ mᵢ|Lᵢ|² = 1, so L is in amu⁻½) — and the amplitude is then
+     *             in amu½·Å, which is why the two can never share a slider.
      *
      *         zero-point   Q = √(ħ / 2ω)
      *         thermal      Q = √(ħ / 2ω · coth(ħω / 2k_BT))
@@ -3572,7 +3572,7 @@
 
         /* WHICH PAIRING (§ 12.2). The array and the amplitude go together: a
          * display eigenvector with an amplitude in angstrom, or a canonical one
-         * with an amplitude in √amu·Å. Crossing them would be a correctness
+         * with an amplitude in amu½·Å. Crossing them would be a correctness
          * bug. */
         const wantPhysical = state.animAmplitudeMode !== "display";
         const physical = wantPhysical
@@ -3751,7 +3751,7 @@
         }
         /* The amplitude is set BEFORE the mode, and it belongs to the pairing the
          * cut chose: a display eigenvector wants angstrom, a canonical one wants
-         * √amu·Å (§ 12.2).  Amplitude has one home on the handle, so the tab
+         * amu½·Å (§ 12.2).  Amplitude has one home on the handle, so the tab
          * decides the number and the viewer just multiplies. */
         state.vib.setAmplitude(inputs.amplitude, inputs.norm);
         /* THE MODE ONLY WHEN IT CHANGED: shown again it would restart from
@@ -4755,8 +4755,15 @@
             const r = state.results || {};
             const bandless = (band) => band && !band.holds_a_band
                 ? band.found : null;
+            // The laser asked for, or why the server gave no view for
+            // what was asked: drawn to be seen (spectrumchart.md § 6.2).
             handle.setAbsentWords("raman", wait ? wait.words
-                : bandless(r.raman ? r.raman.band : (r.bands || {}).raman));
+                : bandless(r.raman ? r.raman.band : (r.bands || {}).raman),
+                wait ? "attention" : null);
+            // ...AND THE LASER A VIEW IS DRAWN AT, in the lane's corner
+            // (web/spectra.md § 3.3).
+            handle.setLaneNote("raman",
+                r.raman ? "laser " + r.raman.laser_nm + " nm" : null);
             handle.setAbsentWords("ir", bandless(
                 r.infrared ? r.infrared.band : (r.bands || {}).ir));
             handle.setBroadening(state.broadeningFWHM || 0);

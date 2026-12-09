@@ -186,3 +186,51 @@ def test_a_benchmark_trial_whose_run_is_gone_is_said_before_any_launch(
     assert f"{gone.name}: missing" in said, r.output
     assert "the state saved before the benchmark's prep" in said, r.output
     assert "launch" not in said, r.output
+
+
+def test_a_stage_put_into_a_group_that_has_run_is_offered_no_prep_refused(
+        tmp_path, monkeypatch, web_client):
+    """`job-system.md`, *The task* (a launched group's members are fixed;
+    R-P5): `coarse` prepared here and launched, its run ended badly; a
+    stage `extra` then put into its group, as Task setup's Save writes it,
+    and the group after it prepared.  `status`'s step for the group offers
+    no prep its own refusal refuses -- it says the group rule's way on, each
+    way with its lines, the start from the beginning's included -- and
+    `prep task` naming no group says why none is offered, never that each
+    is prepared.  THE SILENT FAILURE: `status` offering `prep task --group
+    1`, which prep refuses, and its last way on ending with no line under
+    it; prep claiming every group prepared while one is held."""
+    from support.road import (group_words, jobset, left_in_the_background,
+                              prepared_here, read_request, save_both)
+    calc, _run, _names = prepared_here(tmp_path, monkeypatch, "sleep 60;")
+    with left_in_the_background("task", "--stage", "coarse", "--bundle",
+                                calc):
+        pass
+    task = json.loads((calc / "task.json").read_text())
+    req = read_request(calc)
+    task["stages"].insert(1, {"name": "extra",
+                              "overrides": {"restart": "clean"}})
+    task["varies"] = sorted(set(task["varies"]) | {"restart"})
+    req["stages"]["extra"] = {**req["stages"]["coarse"], "group": 1}
+    saved = save_both(calc, task, req, web_client)
+    assert saved.status_code == 200, saved.get_json()
+    r = jobset("prep", "task", *group_words(calc, "medium"), "--bundle",
+               calc, "--target", "this")
+    assert r.exit_code == 0, r.output
+    r = jobset("status", "--bundle", calc)
+    assert r.exit_code == 0, r.output
+    (step,) = [s for s in _steps(r.output)
+               if s.lstrip().startswith(("1  coarse", "group 1  coarse"))]
+    words = " ".join(step.split())
+    assert "a launched stage is prepared again for its job request" \
+        not in words, step
+    assert "give `extra` a group of its own" in words, step
+    tail = step.split("or, to form the group anew")[1]
+    assert "checkpoint save" in tail and "checkpoint restore" in tail \
+        and "prep task --group 1" in tail, step
+    r = jobset("prep", "task", "--bundle", calc, "--target", "this")
+    said = " ".join(r.output.split())
+    assert r.exit_code != 0, r.output
+    assert ("it offers no group -- each is prepared, or not offered as said "
+            "below") in said, r.output
+    assert "group 1 is not offered:" in said, r.output

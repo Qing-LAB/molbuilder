@@ -8,7 +8,7 @@
  * values back into a flat object whose keys match the dataclass
  * field names.
  *
- * Public API (via window.molbuilder.formSchema) -- nine calls, the whole
+ * Public API (via window.molbuilder.formSchema) -- eleven calls, the whole
  * list and what each guarantees in form-schema.md § 3; showPoints,
  * heldValues and setValues are described there:
  *
@@ -46,6 +46,11 @@
  *     over one schema or several: the map a page places a finding by and
  *     knows a field by.  The id is the server's (form-schema.md § 1), read
  *     from the schema and never derived.
+ *
+ *   * takesEffect(activeWhen, valueOf) -- whether a setting takes effect
+ *     under the values it waits on (its ``active_when``), ``valueOf(name)``
+ *     answering each: the one rule of a form's greyed fields and Task
+ *     setup's greyed stage cells.
  *
  * Kinds handled (the server's are `_shared.py::control_for`'s):
  *
@@ -740,13 +745,7 @@
         };
         const apply = () => {
             for (const f of waiting) {
-                const on = Object.keys(f.active_when).every((name) => {
-                    const wants = f.active_when[name];
-                    const v = valueOf(name);
-                    return wants === "set"
-                        ? v !== null && v !== undefined && v !== ""
-                        : wants.some((w) => same(v, w));
-                });
+                const on = takesEffect(f.active_when, valueOf);
                 const box = container.querySelector("#" + CSS.escape(f.id));
                 const wrap = box && box.closest(".schema-field");
                 if (!wrap) continue;
@@ -1091,6 +1090,22 @@
         return show(v, f);
     }
 
+    /* WHETHER A SETTING TAKES EFFECT under the values it waits on -- its
+     * `active_when` (form-schema.md § 1.3; the catalogue's,
+     * `engines/template.md` § 5): every named setting holds one of the
+     * values listed, or, where it waits on one being "set", holds any.
+     * ``valueOf(name)`` answers each named setting's value.  The one rule:
+     * a form's greying and Task setup's stage cells (`task-setup.md` § 5). */
+    function takesEffect(activeWhen, valueOf) {
+        return Object.keys(activeWhen).every((name) => {
+            const wants = activeWhen[name];
+            const v = valueOf(name);
+            return wants === "set"
+                ? v !== null && v !== undefined && v !== ""
+                : wants.some((w) => same(v, w));
+        });
+    }
+
     /* Values arrive typed (numbers, arrays, booleans), so comparing the
      * JSON is right for the composite kinds and safe for the scalars.
      * The one trap is 300 vs "300" -- a field the user typed into may
@@ -1187,5 +1202,6 @@
         setValues:   setValues,
         diffFromDefaults: diffFromDefaults,
         keepInTab:   keepInTab,
+        takesEffect: takesEffect,
     };
 })(typeof window !== "undefined" ? window : this);

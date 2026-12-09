@@ -62,8 +62,9 @@ flowchart TD
 ```
 
 Both engines ship three tiers as stage presets — `coarse` / `medium` / `tight`
-(§ 4), one vocabulary for both engines. What a new description starts with,
-and the tiers each strategy writes, is § 4.
+(§ 4), one vocabulary for both engines and for a calculation kind's own tiers
+(a SIESTA vibration's optical cutoff, § 4). What a new description starts
+with, and the tiers each strategy writes, is § 4.
 
 **Three rungs, and no fourth** *(the user, 2026-09-03: "retire all of
 them")*. `tight` already targets the SCF noise floor, so a rung past it would
@@ -840,11 +841,27 @@ engine, strategy)`): one `task.Stage` per tier of the engine's stage presets
 `config/siesta.py::SIESTA_STAGE_PRESETS`, `config/pyscf.py::
 PYSCF_STAGE_PRESETS`) — that tier's values as its `overrides`, the tiers the
 strategy runs. The presets are the **one** place the values enter, so nothing
-can drift from them; the Task setup tab's preset menu serves the same tiers
-(`jobset/ladder.py::engine_tiers`). The stage names are `coarse` / `medium` /
+can drift from them. The stage names are `coarse` / `medium` /
 `tight` on both engines. The ladder is declared in `task.json` and executes
 the same way on both — N decks, N jobs
 ([`stages.md § 1.1a`](?doc=engines/stages.md)).
+
+**A calculation kind grades what its science grades.** These tiers grade a
+relaxation; a kind that measures at a relaxed geometry has other settings to
+grade, and its pair in the kind table carries its own tiers
+([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3,
+`presets`): a SIESTA vibration's coarse / medium / tight are its optical
+cutoff, 5 / 10 / 20 eV, and carry no relaxation setting — its relaxation is
+this table's tight tier whichever of its own tiers a stage takes, the kind's
+recommendation (§ 2.3;
+[`vibration.md`](?doc=engines/vibration.md) § 3.1). **The tiers a
+calculation is offered come through one door**,
+`jobset/ladder.py::tiers_of(kind, engine)`: the pair's own; none for a pair
+with a ladder of its own and no tiers of its own (a PySCF vibration, a
+transport calculation); else this table's. Task setup's preset menu and the
+stage table's starting columns ask it
+([`web/task-setup.md`](?doc=web/task-setup.md) § 5, § 9), so an optimization
+is offered these tiers and a vibration never a relaxation's coarse tier.
 
 > **No ladder carries a policy between rungs: the next rung runs only when a
 > person launches it.** What a rung does at its step budget is its own: a

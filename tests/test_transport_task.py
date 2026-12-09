@@ -176,24 +176,36 @@ class TestDescribeRefuses:
         assert r.exit_code != 0
         assert "--vacuum does not apply to" in r.output, r.output
 
-    @pytest.mark.parametrize("extra, words", [
-        (["--name", "R"], "--name does not apply beside --reuses"),
-        (["--finer", "3"], "--finer cuts the window fitted by --window"),
-        (["--window", "lo"], "--window lo: two energies in eV"),
-        ([], "is not a transport calculation"),
-    ], ids=["name", "finer-alone", "window-spelled-wrong", "not-transport"])
+    @pytest.mark.parametrize("extra, words, template", [
+        (["--name", "R"], "--name does not apply beside --reuses", None),
+        (["--finer", "3"], "--finer cuts the window fitted by --window", None),
+        (["--window", "lo"], "--window lo: two energies in eV", None),
+        ([], "is not a transport calculation", None),
+        ([], "is not a transport calculation", "molbuilder/template@2"),
+    ], ids=["name", "finer-alone", "window-spelled-wrong", "not-transport",
+            "not-transport-described-before-2.101.0"])
     def test_what_an_extension_does_not_take_is_refused(self, tmp_path,
                                                         monkeypatch, extra,
-                                                        words):
+                                                        words, template):
         """`engines/transport.md` § 2a.16: beside `--reuses`, an option
         naming what the extension keeps is refused by name, and a folder
         that is not a transport calculation's is refused in its
-        description's words -- before anything is written.  THE SILENT
-        FAILURE: an option taken and dropped, the extension written as if
-        it had been read.  The folder reused is an optimization described
-        by the road (`support.road.described`)."""
+        description's words -- before anything is written, and before its
+        template's version: describing it again would describe the same
+        kind.  THE SILENT FAILURES: an option taken and dropped, the
+        extension written as if it had been read; an optimization described
+        before molbuilder 2.101.0 told to be described again.  The folder
+        reused is an optimization described by the road
+        (`support.road.described`), its template of ``template``'s version
+        where one is given."""
+        import re
         from support.road import described, road_tree
         finished = described(road_tree(tmp_path, monkeypatch))
+        if template is not None:
+            path = next(finished.glob("*.template.toml"))
+            path.write_text(re.sub(r'(?m)^schema\s*=\s*"[^"]*"',
+                                   f'schema = "{template}"',
+                                   path.read_text(), count=1))
         rel = finished.relative_to(tmp_path / "projects").as_posix()
         r = _describe(["--calculation", "transport", "--bundle",
                        "P/transport/R", "--reuses", rel] + extra)
@@ -325,113 +337,30 @@ def test_a_described_calculations_report_opens_before_its_first_prep(
     assert body["record"]["average"]["why"], body["record"]["average"]
 
 
-def test_extending_a_finished_calculation_says_its_voltages_as_every_surface_does():
+def test_extending_a_finished_calculation_says_what_it_computed():
     """`engines/transport.md` § 2a.16, *Extending it*: what the bias control
-    says of the finished calculation's voltages, in the one spelling every
-    surface says a voltage in (`units.volts_words`, the user, 2026-11-22) --
-    *0 V*, never *0.0 V*.  The finished calculation is its description
-    alone, as Task setup's Save holds one: what the control says is read
-    of the description (`reuse.Extension.says`), and a finished run of it
-    only an engine makes (the real junction's e2e)."""
+    says of the finished calculation's voltages -- the ones its runs
+    computed (`reuse.Extension.computed`, `record.treatment_run`), never
+    its description since (`job-system.md`, *Changed after it ran*; the
+    user, 2026-12-08) -- in the one spelling every surface says a voltage
+    in (`units.volts_words`, the user, 2026-11-22): *0 V*, never *0.0 V*.
+    The finished calculation's description gives 0.4 V more than its runs
+    computed, as a Save after its device ran leaves it; its runs only an
+    engine makes (the real junction's e2e reads ``computed`` off them).
+    THE SILENT FAILURE: an extension told the finished calculation
+    computed a voltage it never did, and copying nothing for it."""
+    from molbuilder.task import SELF_CONSISTENT
     from molbuilder.transport.reuse import Extension
     finished = Task(engine="siesta",
                     run=Run(name="T", id=run_id("T", _CITE,
                                                 stage_names=_STAGES)),
                     structure=None, calculation="transport",
-                    slots={"junction": _CITE}, bias=(0.0, 0.2),
+                    slots={"junction": _CITE}, bias=(0.0, 0.2, 0.4),
                     low_bias_approximation=False, varies=(),
                     stages=_stages())
-    said = Extension("P/transport/T", finished).says["bias"]
+    said = Extension("P/transport/T", finished,
+                     computed=(SELF_CONSISTENT, (0.0, 0.2))).says["bias"]
     assert "computed 0 V, 0.2 V." in said, said
-
-
-#: EACH DOOR A PERSON REACHES A TRANSPORT CALCULATION BY, as typed or asked:
-#: its command, or the route the Results, Transport and Task setup tabs ask,
-#: and how it refuses -- a command's exit, a route's status (the extension
-#: pick answers 200: the calculation is not citable, the summary saying why;
-#: Task setup opens the folder, its frames saying why) -- and the groups
-#: prepared besides the first, where the door asks one of their stages: the
-#: launch of the device rung, which runs per point (a dry run: nothing is
-#: sent).
-_DOORS_OF_A_CALCULATION = {
-    "status": ("jobset", ("status",)),
-    "launch": ("jobset", ("launch", "task", "--stage", "device", "--mode",
-                          "direct", "--dry-run"), ("2", "3")),
-    "summarize": ("jobset", ("summarize", "task")),
-    "extending it": ("molbuilder", (
-        "describe", "--engine", "siesta", "--calculation", "transport",
-        "--bundle", "P/transport/T2", "--reuses", "{address}")),
-    "the Results tab's report": (
-        "route", "/api/transport/record?path={folder}"),
-    "the Results tab's readings": (
-        "route", "/api/transport/digest?path={folder}"),
-    "the Transport tab's extension pick": (
-        "route", "/api/transport/describe_attempt?path={address}"),
-    "Task setup's folder": ("route", "/api/task-setup/folder?dir={folder}"),
-}
-
-
-@pytest.mark.parametrize("door", list(_DOORS_OF_A_CALCULATION))
-def test_a_calculation_composed_before_2_10_0_is_refused_by_name_at_every_door(
-        door, tmp_path, monkeypatch):
-    """`engines/transport.md` § 1.1, `execution/job-contracts.md` § 6.1 (the
-    user, 2026-11-26: "Drop all as asked"): a transport calculation whose
-    composition record is of another format -- `slot-provenance@1`, composed
-    before 2.10.0 -- is refused by name wherever a person reaches it, in the
-    record reader's words: the format it found, the one this molbuilder reads
-    and the way on, a new transport calculation of the same junction.  The
-    calculation is the road's -- a frame-less junction cited as a pair
-    (`support.junction.bridged_chain`) stating the optimization it came from,
-    group 1 prepared, and the groups a door's stage is in -- its record's
-    format then set as an older molbuilder wrote it.  THE SILENT FAILURE: a
-    Python traceback or a server error where the person was owed the
-    refusal's words -- the device rung's launch died of one once 2.87.0's
-    first part refused the older record (2.86.0 read it at any major)."""
-    import json
-    from molbuilder.projects import address
-    from molbuilder.runfiles import SLOT_PROVENANCE_FILE
-    from molbuilder.web.app import create_app
-    from support.junction import bridged_chain
-    from support.road import described, jobset, molbuilder, road_tree
-    junction = {**bridged_chain(), "info": {"calculation": {"contract": {}}}}
-    tree = road_tree(tmp_path, monkeypatch, structure=junction)
-    transport = described(tree, calculation="transport", name="T")
-    how, what, *also = _DOORS_OF_A_CALCULATION[door]
-    for group in ("1", *(also[0] if also else ())):
-        prep = jobset("prep", "task", "--group", group, "--bundle",
-                      transport, "--target", "this")
-        assert prep.exit_code == 0, prep.output
-    record = transport / SLOT_PROVENANCE_FILE
-    record.write_text(json.dumps({**json.loads(record.read_text()),
-                                  "schema": "molbuilder/slot-provenance@1"}))
-    if how != "route":
-        typed = [str(w).format(address=address(transport)) for w in what]
-        r = (jobset(*typed, "--bundle", transport) if how == "jobset"
-             else molbuilder(*typed))
-        assert r.exit_code != 0, r.output
-        # A REFUSAL, never a Python error the command line dies of.
-        assert isinstance(r.exception, SystemExit), repr(r.exception)
-        said = r.output
-    else:
-        got = create_app(config={}).test_client().get(
-            what.format(folder=transport, address=address(transport)))
-        body = got.get_json()
-        if door == "the Transport tab's extension pick":
-            assert got.status_code == 200, body
-            assert body["citation"] is None, body
-            said = body["summary"]
-        elif door == "Task setup's folder":
-            assert got.status_code == 200, body
-            said = body["frame_set"]["why"]
-        else:
-            assert got.status_code == 400, body
-            said = body["error"]
-    for words in ("'molbuilder/slot-provenance@1'",
-                  "a transport calculation composed before 2.10.0",
-                  "reads molbuilder/slot-provenance@2 --",
-                  "describe a new transport calculation of the same junction "
-                  "and run it"):
-        assert words in " ".join(said.split()), (words, said)
 
 
 #: THE COMPOSITION RECORD'S VERSIONS, a row each: what it says, and whether
@@ -454,9 +383,11 @@ def test_a_composition_record_is_read_by_its_name_and_major(
     addition reads, and a later major says a later molbuilder wrote it, to
     be opened with that one, never the way of a calculation composed before
     2.10.0.  The calculation is the road's, as above, `jobset status` the
-    door.  THE SILENT FAILURES: a same-major record refused (the string
-    compared whole, in 2.87.0's first part; 2.86.0 read the record at any
-    major); a later one told to be described again."""
+    door, the device's group prepared too: its points read the record
+    (`engines/transport.md` § 1.1).  THE SILENT FAILURES: a same-major
+    record refused (the string compared whole, in 2.87.0's first part;
+    2.86.0 read the record at any major); a later one told to be described
+    again."""
     import json
     from molbuilder.runfiles import SLOT_PROVENANCE_FILE
     from support.junction import bridged_chain
@@ -464,9 +395,10 @@ def test_a_composition_record_is_read_by_its_name_and_major(
     junction = {**bridged_chain(), "info": {"calculation": {"contract": {}}}}
     tree = road_tree(tmp_path, monkeypatch, structure=junction)
     transport = described(tree, calculation="transport", name="T")
-    prep = jobset("prep", "task", "--group", "1", "--bundle", transport,
-                  "--target", "this")
-    assert prep.exit_code == 0, prep.output
+    for group in ("1", "2"):
+        prep = jobset("prep", "task", "--group", group, "--bundle",
+                      transport, "--target", "this")
+        assert prep.exit_code == 0, prep.output
     schema, words = _COMPOSITION_RECORD_VERSIONS[version]
     record = transport / SLOT_PROVENANCE_FILE
     record.write_text(json.dumps({**json.loads(record.read_text()),
@@ -483,3 +415,207 @@ def test_a_composition_record_is_read_by_its_name_and_major(
         assert w in said, (w, said)
     assert "composed before 2.10.0" not in said, said
 
+
+
+def _a_junction_described(tmp_path, monkeypatch, bias):
+    """A transport calculation on the road's bridged chain, ``bias`` its
+    voltages, its device's group prepared."""
+    from support.junction import bridged_chain
+    from support.road import described, group_words, jobset, road_tree
+    junction = {**bridged_chain(), "info": {"calculation": {"contract": {}}}}
+    tree = road_tree(tmp_path, monkeypatch, structure=junction)
+    bundle = described(tree, calculation="transport", name="T", bias=bias)
+    r = jobset("prep", "task", *group_words(bundle, "device"),
+               "--bundle", bundle, "--target", "this")
+    assert r.exit_code == 0, r.output
+    return bundle
+
+
+def _saved_with(bundle, **bias):
+    """The description's bias block changed as Task setup saves it."""
+    import json
+    from support.road import read_request, save_both
+    task = json.loads((bundle / "task.json").read_text())
+    task["bias"] = {**task["bias"], **bias}
+    saved = save_both(bundle, task, read_request(bundle))
+    assert saved.status_code == 200, saved.get_json()
+
+
+def test_a_voltage_removed_after_prep_leaves_the_points_prep_wrote(
+        tmp_path, monkeypatch):
+    """`execution/job-system.md` § 3 (the row's ``point_folders``): a
+    prepared transport rung's points are the ones prep wrote, whatever the
+    description holds since.  The device prepared at 0, 0.1 and 0.2 V; 0.2 V
+    then removed on Task setup before anything ran, which Save takes: the
+    device's points are still the three -- what launch opens and every
+    reader of its runs asks -- and `status` says the change.  THE SILENT
+    FAILURE: a launch opening two of the three points prep wrote, a reader
+    of its runs missing the third."""
+    from molbuilder.calculation import open as open_calculation
+    from molbuilder.jobset.points import rung_points_of
+    from support.road import jobset
+    bundle = _a_junction_described(tmp_path, monkeypatch, "0,0.1,0.2")
+    _saved_with(bundle, voltages_v=[0.0, 0.1])
+    points = rung_points_of(open_calculation(bundle), "device")
+    assert [pt.bias_v for pt in points] == [0.0, 0.1, 0.2], points
+    st = jobset("status", "--bundle", bundle)
+    assert st.exit_code == 0, st.output
+    assert ("changed since prepared: points: 0 V, 0.1 V, 0.2 V → 0 V, "
+            "0.1 V") in st.output, st.output
+
+
+def test_a_rung_prepared_to_run_once_keeps_running_once_when_voltages_are_added(
+        tmp_path, monkeypatch):
+    """`execution/job-system.md` § 3 (``point_folders``: *null for a rung
+    that runs once*): the device prepared at 0 V alone runs once -- no
+    points -- whatever the description lists since.  A self-consistent
+    sweep of 0, 0.1 and 0.2 V then saved on Task setup before anything ran:
+    the device still has no points, and `status` says the change.  THE
+    SILENT FAILURE: the three described points read as prepared -- a launch
+    walking point folders prep never wrote, the one deck it wrote never
+    run."""
+    from molbuilder.calculation import open as open_calculation
+    from molbuilder.jobset.points import rung_points_of
+    from support.road import jobset
+    bundle = _a_junction_described(tmp_path, monkeypatch, "0")
+    _saved_with(bundle, voltages_v=[0.0, 0.1, 0.2],
+                low_bias_approximation=False)
+    assert rung_points_of(open_calculation(bundle), "device") == ()
+    st = jobset("status", "--bundle", bundle)
+    assert st.exit_code == 0, st.output
+    assert "changed since prepared: points: none → 0 V, 0.1 V, 0.2 V" \
+        in st.output, st.output
+
+
+def test_a_launched_sweep_switched_to_run_once_is_not_prepared_again(
+        tmp_path, monkeypatch):
+    """`execution/job-system.md`, *Changed after it ran*: prep does not
+    prepare a stage that has run as another calculation in its folder
+    (R-P5).  The device prepared as a self-consistent sweep at 0, 0.1 and
+    0.2 V and launched (its run's launch record, as launch writes it); the
+    low-bias approximation then switched on and saved, which runs it once:
+    the device's group prepared again is refused, every point its runs ran
+    named as taken away, with the ways to compute it as described, and its
+    points stay the three its runs ran.  THE SILENT FAILURE: a run-once deck
+    written beside the swept points in the launched device's folder, its
+    swept runs then read as *0 of 0 points*."""
+    from molbuilder.calculation import open as open_calculation
+    from molbuilder.jobset.points import rung_points_of
+    from molbuilder.runrecord import write_launch
+    from support.road import group_words, jobset
+    bundle = _a_junction_described(tmp_path, monkeypatch, "0,0.1,0.2")
+    (device,) = [p for p in bundle.iterdir() if p.name.endswith("_device")]
+    write_launch(device / "run-0", mode="direct", command=["run.sh"])
+    _saved_with(bundle, low_bias_approximation=True)
+    r = jobset("prep", "task", *group_words(bundle, "device"),
+               "--bundle", bundle, "--target", "this")
+    said = " ".join(r.output.split())
+    assert r.exit_code != 0, r.output
+    for words in ("stage 'device' was launched, and its points now are not "
+                  "the ones its runs ran -- taken away: v0/, v0.1/, v0.2/.",
+                  "its runs are of one calculation",
+                  "extend it on the Transport tab"):
+        assert words in said, (words, said)
+    assert [pt.bias_v for pt in rung_points_of(
+        open_calculation(bundle), "device")] == [0.0, 0.1, 0.2]
+
+
+def test_a_voltage_removed_between_the_two_preps_stays_on_the_data_files_axis(
+        tmp_path, monkeypatch):
+    """`model/datafiles.md`, `bias_v`: the voltages the device and the
+    transmission ran at, each rung's as prep wrote them.  The device
+    prepared at 0, 0.1 and 0.2 V; 0.2 V removed on Task setup; the
+    transmission then prepared at 0 and 0.1 V.  The export writes its data
+    file, every voltage the device was prepared at on its axis.  THE
+    SILENT FAILURE: the export refused -- *0.2 V is not one of the file's
+    voltages* -- the axis read from the transmission alone."""
+    import netCDF4
+    from support.road import group_words, jobset
+    bundle = _a_junction_described(tmp_path, monkeypatch, "0,0.1,0.2")
+    _saved_with(bundle, voltages_v=[0.0, 0.1])
+    r = jobset("prep", "task", *group_words(bundle, "transmission"),
+               "--bundle", bundle, "--target", "this")
+    assert r.exit_code == 0, r.output
+    out = tmp_path / "exported"
+    r = jobset("export", "--bundle", bundle, "--format", "netcdf",
+               "--to", out)
+    assert r.exit_code == 0, r.output
+    (written,) = out.glob("*.nc")
+    with netCDF4.Dataset(written) as ds:
+        assert list(ds["summary"]["bias_v"][:]) == [0.0, 0.1, 0.2]
+
+
+def test_the_record_names_the_treatment_the_runs_were_prepared_with(
+        tmp_path, monkeypatch):
+    """`engines/transport.md` § 2a.10, the treatment named beside the curve:
+    the device and the transmission prepared as a self-consistent sweep,
+    then the low-bias
+    approximation switched on in the description before anything ran.  The
+    runs are the sweep prep wrote, so the record names it self-consistent
+    and takes its I-V from the points' own currents.  THE SILENT FAILURE:
+    the record calling a sweep the low-bias approximation, its I-V
+    integrated from a 0 V slice the runs never took alone."""
+    from molbuilder.calculation import open as open_calculation
+    from molbuilder.transport.record import collect_record
+    from support.road import group_words, jobset
+    bundle = _a_junction_described(tmp_path, monkeypatch, "0,0.1,0.2")
+    r = jobset("prep", "task", *group_words(bundle, "transmission"),
+               "--bundle", bundle, "--target", "this")
+    assert r.exit_code == 0, r.output
+    _saved_with(bundle, low_bias_approximation=True)
+    record = collect_record(open_calculation(bundle), partial=True)
+    assert record["treatment"] == "self-consistent", record["treatment"]
+    assert record["iv"]["computed"] == "tbtrans", record["iv"]
+
+
+def test_status_reads_the_composition_record_only_where_points_ask_it(
+        tmp_path, monkeypatch):
+    """`engines/transport.md` § 1.1: `status` reads the junction's
+    composition record once a rung of points is prepared -- its points ask
+    it the frames.  With the seed and the leads alone prepared, a record of
+    an older major leaves `status` as it is; the device's prep refuses it,
+    by its schema.  THE SILENT FAILURE: `status` refused on a calculation
+    whose prepared stages never read the record."""
+    import json
+    from molbuilder.runfiles import SLOT_PROVENANCE_FILE
+    from support.junction import bridged_chain
+    from support.road import described, jobset, road_tree
+    junction = {**bridged_chain(), "info": {"calculation": {"contract": {}}}}
+    tree = road_tree(tmp_path, monkeypatch, structure=junction)
+    bundle = described(tree, calculation="transport", name="T", bias="0")
+    r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
+               "--target", "this")
+    assert r.exit_code == 0, r.output
+    record = bundle / SLOT_PROVENANCE_FILE
+    record.write_text(json.dumps({**json.loads(record.read_text()),
+                                  "schema": "molbuilder/slot-provenance@1"}))
+    st = jobset("status", "--bundle", bundle)
+    assert st.exit_code == 0, st.output
+    pr = jobset("prep", "task", "--group", "2", "--bundle", bundle,
+                "--target", "this")
+    assert pr.exit_code != 0, pr.output
+    assert "slot-provenance@1" in pr.output, pr.output
+
+
+@pytest.mark.parametrize("rung, answers", [
+    ("device", False), ("electrode_L", True), ("seed", True)])
+def test_a_rung_run_once_answers_another_voltage_only_where_it_holds_no_bias(
+        tmp_path, rung, answers):
+    """`engines/transport.md` § 2a.10, § 2a.11: each transmission point reads
+    its own device point's Hamiltonian, never another's.  A rung that ran
+    once ran at 0 V, on frame 0 (`stages.run_folder_at`, the one answer the
+    gather and the reuse decision ask): to a point of a rung downstream at
+    0.2 V it answers only where what it hands on holds no bias -- the seed,
+    the leads -- never a device that ran once, as one does whose treatment
+    is switched to self-consistent after it ran, the transmission then
+    prepared as a sweep (`job-system.md`, *Changed after it ran*).  Its own
+    0 V point it answers to anyone.  THE SILENT FAILURE: every transmission
+    voltage taking the device's 0 V Hamiltonian, its record saying each its
+    own device SCF."""
+    from molbuilder.transport.stages import Point, run_folder_at
+    run = tmp_path / "run-0"
+    run.mkdir()
+    at = run_folder_at((), run, Point(volts=0.2), rung=rung, downstream=True)
+    assert (at == run) is answers, at
+    assert run_folder_at((), run, Point(volts=0.0), rung=rung,
+                         downstream=True) == run

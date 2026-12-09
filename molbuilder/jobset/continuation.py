@@ -182,10 +182,8 @@ def read_run(calc, stage: str, attempt: Path
     (:meth:`PointsReading.converged`)."""
     from ..runs import concluded as _concluded
     from ..runrecord import ending
-    from .naming import stage_home
     base = Path(calc.base)
-    home = stage_home(base, calc.task, stage)
-    names = home.names
+    names = calc.home(stage).names
     if where(attempt).of_points:
         from ..parse.dirs.job import FINAL_STATES
         got = read_points(calc, stage, attempt, names)
@@ -201,6 +199,24 @@ def read_run(calc, stage: str, attempt: Path
     return concluded, st.state, st.converged_words, st.detail
 
 
+def source_stage(calc, stage: str) -> Optional[str]:
+    """THE STAGE ``stage``'s FIRST LAUNCH CONTINUES FROM BY DEFAULT -- the
+    one door every reader asks (`job-system.md` § 5.4): prepared, what its
+    prep resolved and its job records (`Job.continues_from`), so its launch
+    and every page that says what it will take read what prep wrote, never
+    the description again; not prepared yet, as its prep will resolve it,
+    from the description as it stands (`ladder.stage_before`).
+    ``calc`` is the calculation as the verb read it (A16) -- a prep's, its
+    plan as the prep leaves it, so a stage it is preparing reads its own
+    new job.  ``None``: it builds on no stage's run.  Raises ``ValueError``
+    -- the person's to act on (:func:`unreadable`) -- for a stage not
+    prepared whose description does not resolve, in its reader's words."""
+    job = calc.job(stage)
+    if job is not None:
+        return job.continues_from
+    return stage_before(calc.task, stage, calc.template_text)
+
+
 def continuation_answer(calc, stage: str, *, from_attempt=None,
                         cold: bool = False, bench: bool = False
                         ) -> Tuple[Optional[Continuation], Optional[str]]:
@@ -214,8 +230,8 @@ def continuation_answer(calc, stage: str, *, from_attempt=None,
     read and reported; `prepare_attempt` refuses only what cannot be done
     (no restart files in it; a run of points, none of the points its kind
     carries done, `ready.first_launch_takes`).  **By default**, for a
-    stage that continues (`stage_before`: an independent ladder's, the
-    stage before it; a displacement sweep's later stage, the first): the
+    stage that continues (:func:`source_stage`: an independent ladder's,
+    the stage before it; a displacement sweep's later stage, the first): the
     NEWEST attempt of that stage, which must have finished
     (:func:`usable`) -- an older one never stands in, because a stage
     re-launched to tighten is the run the person means.
@@ -229,7 +245,7 @@ def continuation_answer(calc, stage: str, *, from_attempt=None,
     ``bench`` asks for a benchmark of the stage, which takes no ``--from``
     and is offered none."""
     from ..identity import stage_name
-    base, task = Path(calc.base), calc.task
+    base = Path(calc.base)
     refused = cannot_be_named(calc, stage, from_attempt, cold)
     if refused:
         return None, refused
@@ -245,14 +261,14 @@ def continuation_answer(calc, stage: str, *, from_attempt=None,
                             by_default=False, concluded=concluded, state=state,
                             converged=converged), None
     try:
-        prev = stage_before(task, stage, calc.template_text)
+        prev = source_stage(calc, stage)
         if prev is None:
             return None, None
         return _by_default(calc, stage, prev, bench=bench)
     except unreadable() as exc:
-        # RAISES NOTHING THE PERSON CAN FIX, as this module promises: a
-        # template prep would refuse is a refusal here too, said.  A
-        # `TypeError` is a bug, and looks like one.
+        # RAISES NOTHING THE PERSON CAN FIX, as this module promises: for
+        # a stage not prepared, a template prep would refuse is a refusal
+        # here too, said.  A `TypeError` is a bug, and looks like one.
         return None, (f"what `{stage}` continues from cannot be read: "
                       f"{exc}")
 
@@ -269,9 +285,8 @@ def cannot_be_named(calc, stage: str, from_attempt, cold: bool
                     ) -> Optional[str]:
     """Why ``--from`` / ``--cold`` cannot be taken here -- said before
     anything is written -- or ``None``.  Every door that takes them asks
-    through this, with the calculation whole: its template resolves the
-    stages, as prep does, for whether a linked stage continues from another
-    (`ladder.stage_before`)."""
+    through this, with the calculation whole: whether a linked stage
+    continues from another is the one door's (:func:`source_stage`)."""
     if not (from_attempt or cold):
         return None
     base, task = Path(calc.base), calc.task
@@ -298,9 +313,9 @@ def cannot_be_named(calc, stage: str, from_attempt, cold: bool
         # nothing to start cold from (`--cold` is a launch again's).  A
         # displacement sweep's later stage continues from its first
         # (`engines/vibration.md` § 5.9), and takes them as an independent
-        # stage does.  A template prep would refuse is a refusal here too.
+        # stage does -- by the one door (:func:`source_stage`).
         try:
-            continues = stage_before(task, stage, calc.template_text)
+            continues = source_stage(calc, stage)
         except unreadable() as exc:
             return f"what `{stage}` continues from cannot be read: {exc}"
         if continues is None:
@@ -323,9 +338,16 @@ def cannot_be_named(calc, stage: str, from_attempt, cold: bool
         head = where(base / from_attempt).stage
         named = stage_name(head)
         if named not in {s.name for s in task.stages}:
-            return (f"--from {from_attempt!r}: not a run in a stage folder "
-                    f"of this calculation -- name a run as "
-                    f"<NN>_<stage>/run-<n>.")
+            # A STAGE TAKEN OUT OF THE DESCRIPTION keeps its folder and runs,
+            # and nothing continues from it (`project-layout.md` § 4.2).
+            return ((f"--from {from_attempt!r}: a run of {named!r}, which "
+                     f"the description no longer holds -- nothing "
+                     f"continues from a stage removed; describe it again, "
+                     f"or name a run of a stage it holds.")
+                    if named and calc.job(named) is not None else
+                    (f"--from {from_attempt!r}: not a run in a stage folder "
+                     f"of this calculation -- name a run as "
+                     f"<NN>_<stage>/run-<n>."))
         # A RUN THAT WAS NEVER LAUNCHED holds nothing to continue from -- and
         # one opened by a refused send is the very run this launch fills.
         from ..runrecord import LaunchRecordError, launch_record
@@ -345,11 +367,7 @@ def _by_default(calc, stage: str, prev: str, *, bench: bool = False
     before it: the newest attempt, or the refusal (`continuation_answer`).
     A benchmark is offered no earlier run (it takes no ``--from``)."""
     from .materialize import latest_attempt
-    from .naming import stage_home
     base, task = Path(calc.base), calc.task
-    # THE STAGE BEFORE'S FOLDER, from the one door.
-    container = stage_home(base, task, prev).dir
-
     # THE COMMANDS, from the one composer (`commands`): each names the
     # calculation and states the mode where its config sets none.  A choice
     # of run is said where it is taken, at the stage's launch
@@ -357,15 +375,20 @@ def _by_default(calc, stage: str, prev: str, *, bench: bool = False
     from ..identity import stage_key
     from ..runfiles import JOB_REQUEST_FILE
     from .commands import block, launch_lines, launch_pending, run_first
+    from .group import members_of
     run_prev = block(run_first(prev, calc=calc))
-    g_prev = calc.request.group_of(prev)
-    g_stage = calc.request.group_of(stage)
+    # EACH STAGE'S GROUP (`Calculation.group_of`): as prep formed it, or,
+    # not prepared yet, the job request's, which its prep forms.
+    job = calc.job(stage)
+    g_prev, g_stage = calc.group_of(prev), calc.group_of(stage)
+    together = (members_of(job) if job is not None
+                else calc.request.members(g_stage)
+                if calc.request is not None else [stage])
     # A CHOICE OF RUN A LAUNCH SAYS FOR ONE STAGE (`job-system.md` § 5.4):
     # a member of a group of several, whose first launch takes the group
     # whole, is offered it once it is a group of its own -- a benchmark
     # measures one stage, never a group.
-    mates = [n for n in calc.request.members(g_stage)
-             if stage_key(n) != stage_key(stage)]
+    mates = [n for n in together if stage_key(n) != stage_key(stage)]
     alone = bench or not mates
 
     def _taking(*typed) -> List[str]:
@@ -379,8 +402,23 @@ def _by_default(calc, stage: str, prev: str, *, bench: bool = False
              f"{g_stage} with {', '.join(f'`{m}`' for m in mates)}, so give "
              f"it a group of its own first (Task setup, or {JOB_REQUEST_FILE}) "
              f"and prepare that group\n")
+    if not task.holds(prev):
+        # A STAGE THE DESCRIPTION NO LONGER HOLDS is continued from by
+        # nothing (`project-layout.md` § 4.2): its prep, which resolves what
+        # it continues from now (`commands.prep_of`) -- or a start from the
+        # structure.
+        from .commands import command, prep_of
+        return None, (f"`{stage}` was prepared to continue from `{prev}`, "
+                      f"which the description no longer holds -- nothing "
+                      f"continues from a stage removed.  Prepare it again, "
+                      f"which takes what it continues from now --\n"
+                      + block(prep_of([stage], calc=calc)
+                              or [command("prep", "task", base=base)])
+                      + "\n" + clean)
     relation = _relation(task, stage, prev)
     lead = f"`{stage}` continues from {relation}, `{prev}`"
+    # THE STAGE BEFORE'S FOLDER, from the one door.
+    container = calc.home(prev).dir
 
     attempt = latest_attempt(container)
     if attempt is None:
@@ -451,7 +489,6 @@ def carried_points(calc, stage: str, cont: Continuation) -> list:
     with its folder, ``[(folder, point)]`` in the listing order -- what a
     displacement sweep's later stage measures at (`engines/vibration.md`
     § 5.9).  ``[]`` for a kind whose run carries no point."""
-    from .naming import stage_home
     from .points import points_of
     base, task = Path(calc.base), calc.task
     from .points import carried_of
@@ -460,7 +497,7 @@ def carried_points(calc, stage: str, cont: Continuation) -> list:
     if declared is None or not run.is_dir():
         return []
     wanted = {pt.rel for pt in carried_of(calc, stage)}
-    names = stage_home(base, task, cont.stage).names
+    names = calc.home(cont.stage).names
     return [(pdir, pt)
             for pdir, pt in declared.points_in(calc, cont.stage, run)
             if pt.rel in wanted
@@ -527,15 +564,18 @@ def continue_from_choices(calc, stage: str) -> Optional[dict]:
     its first launch acts on -- served before it does."""
     from ..paths import attempt_dir as _adir
     from ..paths import attempts_in
-    from .naming import stage_home
-    base, task = Path(calc.base), calc.task
-    prev = stage_before(task, stage, calc.template_text)
+    base = Path(calc.base)
+    prev = source_stage(calc, stage)
     if prev is None:
         return None
     got, refused = _by_default(calc, stage, prev)
     runs = []
-    container = stage_home(base, task, prev).dir
-    for n in reversed(attempts_in(container)):
+    # THE RUNS IT MAY BE STARTED FROM: none of a stage the description no
+    # longer holds -- nothing continues from a stage removed
+    # (`project-layout.md` § 4.2), and the refusal above says so with its
+    # way on.
+    container = calc.home(prev).dir if calc.task.holds(prev) else None
+    for n in reversed(attempts_in(container) if container else []):
         a = _adir(container, n)
         c, s, _v, d = read_run(calc, prev, a)
         runs.append({"source": str(a.relative_to(base)),
@@ -920,12 +960,11 @@ def read_points(calc, stage: str, run, names=None) -> PointsReading:
     its stage's file names, read here when not handed in."""
     from ..runrecord import launch_record
     from ..runs import older_run
-    from .naming import stage_home
     from .errors import PrepError
     base = Path(calc.base)
     try:
         if names is None:
-            names = stage_home(base, calc.task, stage).names
+            names = calc.home(stage).names
         launch = launch_record(run)
     except (LaunchRecordError, PrepError, OSError) as exc:
         return PointsReading("unreadable", str(exc))

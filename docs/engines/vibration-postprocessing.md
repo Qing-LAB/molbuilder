@@ -49,9 +49,9 @@ and [`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessin
 **Words used here.**
 
 - A *mode* is one pattern of motion of the molecule, numbered from 1 by
-  frequency. Its coordinate $Q$ is mass-weighted, in amu^½·Å: moving along
+  frequency. Its coordinate $Q$ is mass-weighted, in amu½·Å: moving along
   a mode by $Q$ moves atom $A$ by $Q\,\mathbf L_A$, where $\mathbf L_A$ is
-  that atom's row of the mode's eigenvector, in amu^−½. The mode's
+  that atom's row of the mode's eigenvector, in amu⁻½. The mode's
   *zero-point amplitude* $Q_{\mathrm{zp}}=\sqrt{\hbar/2\omega}$ is the
   spread of its coordinate at absolute zero.
 - A *held* atom is one the structure holds fixed; the *free* atoms are the

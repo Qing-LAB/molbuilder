@@ -282,7 +282,11 @@ module ([`results.md`](?doc=web/results.md) § 1.2), reading the module through
 its one read-only door (§ 8.3); less box and lasso select, a selection picking
 nothing here; and less its logo and its share button, each a way off the page.
 A press on the toolbar is not a pick, nor is the pointer over it a position
-(§ 8.4).
+(§ 8.4). **A zoom is the person's, and a reset returns the chart's own**: a
+range the person zoomed to stays theirs until the chart is drawn again; the
+toolbar's reset returns every lane, and a double-click the lane it lands in,
+to the range the chart set it at last, the note's row clear (§ 6.2) — never
+the range the library first drew it at, an empty lane's 0 to 1.
 
 ### 5.4 The host gives the width; the chart's frame states its height
 
@@ -437,6 +441,27 @@ strength depends on it* would run past its panel into the next lane's title
 if it were written along the axis. Written across the empty panel, the
 reason has the panel's width, and the axis title is the label and the unit
 the caller declared.
+
+**Words that ask the person for something are drawn to be seen.** The caller
+says which: words the lane waits on the person for — the spectrum page's
+*type the laser's wavelength …*, or the server's reason it gave no value for
+what was asked, *not given: …* ([`spectra.md`](?doc=web/spectra.md) § 3.3) —
+come with the tone `attention` (`setAbsentWords`, § 8.3) and are drawn in the
+chart's attention colour; a reason the module or the caller's rule gives —
+*not computed*, *no band* — in the colour of what is not computed *(the user,
+2026-12-07: "when none was set, it is clear (with some colored message)")*.
+
+**A lane may name what its values are drawn at, in its top-right corner**
+(`setLaneNote`, § 8.3) — the spectrum page's *laser 633 nm* — in the chart's
+ink, on the chart's ground so a curve beneath never hides it, whether or not
+the lane has a value yet; so the chart says it, and so does an image exported
+from it *(the user, 2026-12-07: "when one is selected it is also displayed with
+some normal color on the corner")*. **While a note stands, its row is kept
+clear**: the lane's range rises so its tallest band ends below the note's
+row — a row of the strip's height (§ 6.3.1), in pixels, so it holds at any
+chart height and again after a resize, a lane the person zoomed keeping its
+zoom (§ 5.3) — and the note covers no band. The
+module names no quantity: the caller's words, drawn as given.
 
 **Which picture you get is derived, never configured.** A flag would be a second
 place to believe something the data already says, and the failure mode is a flat
@@ -621,7 +646,7 @@ if (chart.ok) {                   // the one branch every caller makes (§ 7)
 </script>
 ```
 
-That is the whole surface: **seven doors in, one that reads back what is
+That is the whole surface: **eight doors in, one that reads back what is
 drawn, and one callback.** The page above styles
 a box, hands over four numbers per mode, and gets a spectrum it can click. There
 is no stylesheet `<link>` and no library `<script>` — the module brings both
@@ -667,17 +692,23 @@ setDisplayFloor(pct)         hide bands below this percentage of the
                              because one control serves two incommensurate
                              units.  Changes what is DRAWN and nothing
                              else; the rug is never filtered
-setAbsentWords(key, words)   what a lane with nothing to draw says across its panel
+setAbsentWords(key, words, tone)
+                             what a lane with nothing to draw says across its panel
                              in place of "not computed" or its values -- the
                              caller's reason, such as what the person must
-                             name first, or that its values hold no band
+                             name first, or that its values hold no band;
+                             tone "attention" for words that ask the person
+                             for something, or say why what they asked for was
+                             not given
+setLaneNote(key, words)      what a lane names in its top-right corner -- what
+                             its values are drawn at
 drawn()                      what is drawn -- the one door that reads back
                              (below); nothing goes in through it
 refit()                      re-measure the box and redraw at its size
 dispose()                    release, disconnect, empty
 ```
 
-Seven doors in, and **every fact the chart holds arrives through exactly one
+Eight doors in, and **every fact the chart holds arrives through exactly one
 of them.** There is no property to assign, no options object to mutate after the
 fact, no global to publish into, and no second path that "also" sets something.
 Data goes in one way; what comes back out is a click, and — asked, through
@@ -691,7 +722,8 @@ Data goes in one way; what comes back out is a click, and — asked, through
 | `setSelected` | one `index`, or `null` for *nothing chosen*. It is **remembered whether or not the current list holds it**, and drawn as soon as a list does | nothing — an index no list holds is not an error (below) | nothing |
 | `setBroadening` | a width in cm⁻¹, $\ge 0$. Zero means *no curve*: bare sticks, and click bands at their floor (§ 6.3) | a negative number or a value that is not a number — the width already set stands, because substituting a default would hide a caller's bug | nothing |
 | `setDisplayFloor` | a percentage, `0`–`100`, of each channel's strongest peak; `0` hides nothing | a value outside `0`–`100` or not a number — the floor already set stands, for the same reason | nothing |
-| `setAbsentWords` | a channel's key and the words its lane says across its panel in place of a spectrum (§ 6.2): while no mode has a value in it — *type the laser's wavelength …* where the strength waits on what the person names (`web/spectra.md` § 3.3) — and while it has values the caller's rule finds no band in — *no band*, *no real strength* — the lane then drawing no stick and no curve rather than scaling its residue to full height; `null` restores the lane's own: *not computed*, or its values drawn; the words already set, given again, draw nothing. The module names no quantity and knows no reason: the caller's words, drawn as given | words that are not a non-empty string or `null` — the words already set stand | nothing |
+| `setAbsentWords` | a channel's key and the words its lane says across its panel in place of a spectrum (§ 6.2): while no mode has a value in it — *type the laser's wavelength …* where the strength waits on what the person names (`web/spectra.md` § 3.3) — and while it has values the caller's rule finds no band in — *no band*, *no real strength* — the lane then drawing no stick and no curve rather than scaling its residue to full height; `null` restores the lane's own: *not computed*, or its values drawn; the words already set, given again, draw nothing. The module names no quantity and knows no reason: the caller's words, drawn as given; `tone` `"attention"` where the words ask the person for something — what they must name, or why what they asked for was not given — drawn in the chart's attention colour, else left out and drawn in the colour of what is not computed (§ 6.2) | words that are not a non-empty string or `null`, or a tone other than `"attention"` or none — the words and tone already set stand | nothing |
+| `setLaneNote` | a channel's key and the words its lane names in its top-right corner — what its values are drawn at, the spectrum page's *laser 633 nm* (`web/spectra.md` § 3.3) — in the chart's ink, on the chart's ground, whether or not the lane has a value; `null` removes it; the words already set, given again, draw nothing. The caller's words, drawn as given | words that are not a non-empty string or `null` — the words already set stand | nothing |
 | `drawn` | — | — | `{lanes: [{key, sticks: {x, y}, curve}], image(fmt)}`: each lane's bands' frequencies and drawn values — `null` for a band not drawn, a relative lane's values its screen percentages — and its broadened curve (`null` at zero width); `image` the drawing's data URL, made inside the seal; after `dispose`, no lanes and an image that refuses |
 | `refit` | — | — | nothing |
 | `dispose` | — | — | nothing; safe to call twice |
@@ -765,7 +797,9 @@ draw(picture)                   put this picture on the surface
 recolour(marks, words)          change the colours already drawn, and the line
                                 naming what the pointer is near — either may be
                                 left out when it did not move; no rebuild
-resize()                        the box changed; fill it
+resize()                        the box changed; fill it -- and a lane with a
+                                note, its range again where its height moved
+                                it (§ 6.2), a zoom the person set kept (§ 5.3)
 onClick(cb)                     the user clicked: hand up where it landed on
                                 the frequency axis, and what a pixel is worth there
 onHover(cb)                     the pointer moved: the same, continuously, or
@@ -789,6 +823,10 @@ picture = {
         words,                                    // what the lane says across its own
                                                   // panel when it has nothing to draw
                                                   // (§ 6.2), or nothing
+        wordsTone: "attention" | null,            // the words ask the person for
+                                                  // something (§ 6.2)
+        note,                                     // what the lane names in its top-right
+                                                  // corner (§ 6.2), or nothing
         positions,                                // true on the positions lane only:
                                                   // its heights carry no number
         sticks: { x: [...], y: [...], width: [...],
@@ -1092,6 +1130,7 @@ the difference, because § 8.4 is the whole of what it asks of that library.
 | § 5.1 — recolouring is not redrawing | after `setSelected`, the picture handed to the seal is the same picture, with only its colours changed |
 | § 5.2 — the selection is mirrored, not owned | a click emits `onSelect` and changes **nothing** on screen until `setSelected` is called; a chart mounted without `onSelect` still draws |
 | § 5.3 — no controls | a mounted chart contains no heading, button, input or control of its own — the library's toolbar is the library's |
+| § 5.3 — a zoom is the person's, a reset the chart's own | in a real page, a zoom in both lanes stays as the box changes width and height; the toolbar's reset and a double-click return a lane first drawn empty to its range now, the note's row clear |
 | § 5.4 — the host gives the width | the module writes no width or height onto its host — not at mount, not at any door — and a box that changes size redraws while the window sits still |
 | § 6.1 — the two required fields | a record without `index`, or without `freq`, is refused |
 | § 6.1 — a refusal takes the whole call | one malformed record among many draws **nothing**, rather than a spectrum quietly missing that mode |
@@ -1103,6 +1142,8 @@ the difference, because § 8.4 is the whole of what it asks of that library.
 | § 6.2 — the markings are in the plot | the pending marks and the "not computed" wording are drawn on the surface: the module's markup carries no label, banner or text node beside the chart |
 | § 6.2 — a lane's reason is across its panel | a lane with no value, given the caller's words, says them inside its own panel, its axis titled with its label and unit alone; given `null`, it says *not computed* there |
 | § 6.2 — a band is the caller's to say | a lane with values, given the caller's words, draws no stick and no curve and says them inside its panel; given `null`, it draws its values again (`test_a_lane_whose_values_hold_no_band_draws_none_and_says_why`) |
+| § 6.2 — words that ask are drawn to be seen | a lane's words given the tone `attention` are drawn in the attention colour, the same words with none in the colour of what is not computed; a tone other than `attention` changes nothing |
+| § 6.2 — a lane names what it is drawn at | a lane's note stands in its own panel's top-right corner, in the ink, on the ground, with values and without; `null` removes it; while it stands, the lane's tallest band ends below the note's row, and again after a resize; a resize ranges no lane without a note |
 | § 6.3 — one width, two uses | changing the broadening changes both the envelope and the band widths, and there is no way to set either alone |
 | § 6.3 — every mode keeps a full-size target | the width does not take the frequencies as an argument at all, so no arrangement of neighbours can shrink one |
 | § 6.3 — the floor applies below it | at any broadening under 8 cm⁻¹, zero included, a band is 8 cm⁻¹ half-wide |

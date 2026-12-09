@@ -113,12 +113,11 @@ commit** (`generator-version 2.9.0 (git …)`,
 check that meets a file from another molbuilder names both versions instead
 of calling the file different (*"prepared by molbuilder 2.8.0; this is
 2.9.0"*), and the commit tells two builds of one version apart; a file written
-before 2.0.0 records only its git commit and reads as *before 2.0.0*. Two
-places order versions: a template written before 2.1.0, whose zeros meant
-*not set* (`template.version_key`, `ZERO_MEANING_CHANGED_AT`), and
-`jobset migrate`, which keeps a rewritten file under the earliest rule it was
-written before (`migrate._kept_as`); every other check asks only whether two
-versions are the same.
+before 2.0.0 records only its git commit and reads as *before 2.0.0*. One
+place orders versions: `jobset migrate`, which keeps a rewritten file under
+the earliest rule it was written before (`migrate._kept_as`,
+`template.version_key`); every other check asks only whether two versions
+are the same.
 
 The changelog exists because downstream things — a user's run directory, a
 parser, the gather that compares a run's deck with the one prep writes now —

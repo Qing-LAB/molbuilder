@@ -667,8 +667,8 @@ def data_file_bytes(calc, record: Dict, *,
     from .record import iv_rows
     from ..paths import frame_token
     from .rung import frames_had
-    from .stages import (TRANSPORT_STAGES,
-                         per_point_rungs, rung_points)
+    from ..jobset.points import rung_points_of
+    from .stages import TRANSPORT_STAGES, per_point_rungs
     from .transiesta import LEAD_NAMES
     base, task = Path(calc.base), calc.task
     # A READING JUST TRIED AND NOT KEPT, in its outcome's words -- never
@@ -686,8 +686,11 @@ def data_file_bytes(calc, record: Dict, *,
     junction = (recorded.structure.restored() if recorded is not None
                 else None)
     n_frames = frames_had(calc)
-    biases = voltages_once(pt.bias_v for pt in rung_points(
-        task, window_rung(), frames=n_frames)) or [0.0]
+    # THE VOLTAGES THE DEVICE AND THE TRANSMISSION RAN AT, each rung's as
+    # prep wrote them, the device's first (`model/datafiles.md`, `bias_v`):
+    # a voltage removed between the two preps is still one the device ran.
+    biases = voltages_once(pt.bias_v for rung in (DEVICE_RUNG, window_rung())
+                           for pt in rung_points_of(calc, rung)) or [0.0]
     from .energies import same_grid
     done_points = list(record.get("points") or ())
     grid = done_points[0]["energy_ev"] if done_points else []
@@ -724,7 +727,10 @@ def data_file_bytes(calc, record: Dict, *,
     n_eig = max((len(c.get("eigenchannels") or ())
                  for p in done_points for c in by_spin(p)), default=0)
     iv = record.get("iv") or {}
-    iv_biases = voltages_once(task.bias)
+    # THE I-V'S VOLTAGES, the ones the record took it at
+    # (`record.treatment_run`): a sweep's prepared points, else the listed.
+    from .record import treatment_run
+    iv_biases = treatment_run(calc)[1]
     # THE JUNCTION'S BASIS, each orbital's atom by user index -- the device
     # run's own order, the engine's (`record.device_orbital_index`).
     # A table that cannot be read is said, never the file refused for it:

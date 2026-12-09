@@ -1,0 +1,115 @@
+# Reading your results
+
+**Role:** guide
+**Domain:** engines
+**Companions:** [`model/parse.md`](?doc=model/parse.md) § 3, *One layer a
+notebook imports* — every call below, and the part of molbuilder that answers
+it; the worked examples, kind by kind —
+[`engines/optimization-postprocessing.md`](?doc=engines/optimization-postprocessing.md),
+[`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md),
+[`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessing.md);
+[`model/datafiles.md`](?doc=model/datafiles.md) § 9 — every variable a data
+file holds.
+
+Everything a script or a notebook reads of a calculation's results comes
+through one import, `molbuilder.postprocess`. This page lists it, kind by kind:
+what a calculation leaves, the call that reads it, and where that call is
+shown at length. In Python, `help(molbuilder.postprocess)` lists the same
+calls, and `help()` on each call gives its arguments.
+
+## 1. One import
+
+A notebook on the Notebook tab imports the molbuilder its server runs
+([`web/jupyter.md`](?doc=web/jupyter.md) § 7); a script on the machine
+imports it from its checkout:
+
+```python
+from molbuilder.postprocess import read_steps, vibration, read_transport_data
+```
+
+Each call says whose atom order it answers in: **your order** — the index your
+structure gave each atom — or **the file's own**, with the map that turns it
+into yours (`atom_index_map`, § 7).
+
+## 2. Finding a calculation
+
+| call | answers | shown in |
+|---|---|---|
+| `projects_root()` | the projects tree molbuilder keeps your work in | [optimization](?doc=engines/optimization-postprocessing.md) § 2 |
+| `list_projects()` · `list_topics(project)` · `list_structures(project, topic)` | the names in it | the same |
+| `project_dir` · `topic_dir` · `structure_dir(project, topic, name)` | the folder, each name checked | the same |
+| `list_runs(calculation)` | its runs, stage by stage | the same |
+| `openable(folder)` | the file a viewer opens in a run's folder | [`model/parse.md`](?doc=model/parse.md) § 5 |
+
+## 3. A structure, and any file a run wrote
+
+| you have | call | answers | shown in |
+|---|---|---|---|
+| a structure pair — an `.xyz` and its `.molstruct.json`: a calculation's `junction.xyz`, a frame set | `read_structure(path)` | `(structure, atoms, said)`, in your order | [optimization](?doc=engines/optimization-postprocessing.md) § 4; [transport](?doc=engines/transport-postprocessing.md) § 1; [`model/overview.md`](?doc=model/overview.md) § 2.2a |
+| an engine's output, a log, a geometry — `.out`, `.molwatch.log`, `.XV`, `.TBT.nc`, … | `parse(path)` | the file as it stands, in the file's own order | [optimization](?doc=engines/optimization-postprocessing.md) § 5; [`model/parse.md`](?doc=model/parse.md) § 3 |
+| SIESTA's `.XV` | `read_xv(path)` · `read_xv_cell(path)` | its structure and its cell, in the engine's order | [optimization](?doc=engines/optimization-postprocessing.md) § 4; [transport](?doc=engines/transport-postprocessing.md) § 4 |
+
+## 4. An optimization
+
+| you have | call | answers | shown in |
+|---|---|---|---|
+| a run's folder, its `.out` or `.molwatch.log` | `read_steps(path)` | the steps it finished — positions, forces, energies, the SCF — in your order | [optimization](?doc=engines/optimization-postprocessing.md) § 3 |
+| `<label>.optimization.nc`, an export | `read_steps_data(path)` | every run's steps on one grid, each step's SCF cycles beside them | [optimization](?doc=engines/optimization-postprocessing.md) § 6; [`model/datafiles.md`](?doc=model/datafiles.md) § 9.5 |
+
+## 5. A vibration
+
+Its result is in the folder of the run that made it, `01_freq/run-<n>/`.
+
+| you have | call | answers | shown in |
+|---|---|---|---|
+| the run's folder, its `<label>.spectra.json` or `<label>.spectra.nc` | `vibration(path)` | the modes to compute with: each mode's frequency, shape and mechanics, its states and frames | [vibration](?doc=engines/vibration-postprocessing.md) § 2a |
+| the same | `infrared_view(path, …)` | the infrared the Results tab draws, each mode marked | [vibration](?doc=engines/vibration-postprocessing.md) § 3 |
+| the same, of a SIESTA run with optical calls | `raman_view(path, laser_nm=…)` | the Raman at a laser, each mode marked | [vibration](?doc=engines/vibration-postprocessing.md) § 3 |
+| `<label>.spectra.nc` | `read_spectra_data(path)` | the whole result as data | [vibration](?doc=engines/vibration-postprocessing.md) § 2; [`model/datafiles.md`](?doc=model/datafiles.md) § 9.2 |
+| `<label>.optical.nc` | `read_optical_data(path)` | the optical calls, each frame's ε₂ | [vibration](?doc=engines/vibration-postprocessing.md) § 6; [`model/datafiles.md`](?doc=model/datafiles.md) § 9.3 |
+| a SIESTA run's `relax` or `fc` folder, a PySCF run | `read_steps(path)` | its steps, in your order | [vibration](?doc=engines/vibration-postprocessing.md) § 7 |
+| a result's rows of modes | `activity_classes(modes, …)` · `degenerate_set_totals(values, sets)` | each mode's marks at another share; each degenerate set's total | [vibration](?doc=engines/vibration-postprocessing.md) § 3 |
+| a rule and a mode | `RAMAN_STEPS` · `raman_step_q(…)` · `raman_step_words(…)` | SIESTA's Raman step: its rules, a mode's push, the step in words | [vibration](?doc=engines/vibration-postprocessing.md) § 3 |
+| an exported `<label>.raman.nc`, `<label>.steps.nc` | `read_raman_data(path)` · `read_steps_data(path)` | the exported Raman view; the runs' steps | [vibration](?doc=engines/vibration-postprocessing.md) § 9; [`model/datafiles.md`](?doc=model/datafiles.md) § 9.4, § 9.5 |
+| a mode and a state | `write_frame_set` · `read_frame_set` · `weights_for_set` · `outermost_move` | a frame set for another calculation, read back, its weights for another state, how far it moves its most-moving atom | [vibration](?doc=engines/vibration-postprocessing.md) § 2b; [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) |
+| — | `Oscillator` · `states` · `dist` · `oscillator` · `sampling` | one oscillator, a mode's state built in steps, one coordinate's distribution, random streams and their statistics | [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1 |
+
+**The example notebook**: `vibration-frames.ipynb`, in the projects tree's
+`notebooks/examples/`, works these calls on the two vibrations molbuilder
+carries ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
+§ 6.1).
+
+## 6. A transport calculation
+
+| you have | call | answers | shown in |
+|---|---|---|---|
+| `<label>.transport.nc`, in the calculation's folder (`jobset summarize task`) | `read_transport_data(path)` | every result — T(E), the conductance, the I–V, the DOS, the eigenchannels, each run's state — with its atom index map | [transport](?doc=engines/transport-postprocessing.md) § 3; [`model/datafiles.md`](?doc=model/datafiles.md) § 9.1 |
+| the data file and a point | `pdos(data_file, point, atoms=…, labels=…, regions=…, orbitals=…)` | the PDOS of a selection, summed as the report sums | [transport](?doc=engines/transport-postprocessing.md) § 5.1 |
+| a point's `<label>.TBT.nc` | `parse(path)`; sisl | the DOS per orbital, kept beside it in `<label>.TBT.digest.nc`; TBtrans's own data | [transport](?doc=engines/transport-postprocessing.md) § 5, § 6; [`model/datafiles.md`](?doc=model/datafiles.md) § 9.6 |
+| a frame set's data file | `frame_rows` · `averaged_at` · `reaveraged` · `with_weights` · `equal_weights` · `weights_for_set` | each frame's rows; the frames averaged at weights you give, or for another state | [transport](?doc=engines/transport-postprocessing.md) § 3.2 |
+| `<label>.transport-csv/`, an export | pandas | the same results as long tables, `README.txt` naming every column | [transport](?doc=engines/transport-postprocessing.md) § 3.4 |
+
+**The example notebook**: `transport-junction-by-hand.ipynb`, in
+`notebooks/examples/`, computes the theory by hand on a model chain, then reads
+a transport calculation of yours from its engine files with sisl
+([`engines/transport.md`](?doc=engines/transport.md) § 1.3, *The script, and
+the notebook*).
+
+## 7. Any calculation
+
+| you have | call | answers | shown in |
+|---|---|---|---|
+| a calculation's folder | `export(calculation, to, fmt=…)` | the files the Results tab's Export writes, into a folder outside the calculation | [`model/datafiles.md`](?doc=model/datafiles.md) § 5a; [vibration](?doc=engines/vibration-postprocessing.md) § 9; [optimization](?doc=engines/optimization-postprocessing.md) § 6 |
+| `<label>.<chart>.nc`, a chart's own Export | `read_chart_data(path)` | what the chart drew, as drawn | [`model/datafiles.md`](?doc=model/datafiles.md) § 9.7 |
+| any file of a run | `atom_index_map(path)`, an `AtomIndexMap` | which index the file lists its atoms by, and both indices of each | [`model/overview.md`](?doc=model/overview.md) § 2.2b; [optimization](?doc=engines/optimization-postprocessing.md) § 7; [vibration](?doc=engines/vibration-postprocessing.md) § 8; [transport](?doc=engines/transport-postprocessing.md) § 4 |
+
+## 8. When a read is refused
+
+Each refusal names the file and says why, in one sentence.
+
+| refusal | from | when |
+|---|---|---|
+| `RunStepsError` | `read_steps` | a path that is not there, a file that holds no steps, a run that finished none |
+| `AtomIndexUnknown` | `atom_index_map` | nothing states which index the file's atoms are listed by — the sentence says where it is stated |
+| `molbuilder.persist.FileRefused` | every data file's reader | a file it does not read: another schema, a later molbuilder's, what is no data file, or an older version of its own, with where that file is written again ([`model/datafiles.md`](?doc=model/datafiles.md) § 3a) |
+| `molbuilder.parse.errors`: `ParseError`, `FileUnreadable`, `UnknownFormatError`, `AmbiguousFormatError` | `parse` | a file its parser refuses; a file no parser, or more than one, claims ([`model/parse.md`](?doc=model/parse.md) § 3, *Errors*) |
