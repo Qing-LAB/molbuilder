@@ -214,30 +214,67 @@ Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4,
   `test_task_setup_save_bar_js.py`; the third found at the release; the save
   door's page went with T1 in 2.100.2) — and the installer's repair audit.
 
-### 4b. Raman in steps — the user's request (2026-12-06), after the roadmap (the user, 2026-12-06: "The original roadmap: R4 part 2 next")
+### 4b. Continuations made visible — Raman in steps, the relaxed structure at the vibration, a structure's history — the user's requests (2026-12-06, 2026-12-09); parts 1 and 3 next, part 2 after R4
 
-Designed in `engines/vibration.md` § 5.12; its item 4, the order of the points by the person's weights, shipped as
-2.100.0. Still to build, the person's yes on § 5.12 given (2026-12-06, and 2026-12-09: "yes confirmed"):
+*(the person, 2026-12-09: "accept all eight, fix the text defects, also consolidate this with the meta data/vibration
+related work, including how UI present this "continued calculation/refined stage" overall. the consistency between the
+continuation etc should be visible and clarified otherwise")* — one program, because each part is work carried over
+from earlier work: a stage taking a run's calls over, a structure carrying its relaxation's record, a launch taking
+finished points. Its contract comes first, for the person's yes before any code; then the builds, each showing its
+continuation the one way the contract says.
 
-- **Raman in steps, coarse to fine** *(the person, 2026-12-06: "qualitative -> coars quantitative -> accurate
-  quantitative steps to fully update the result"; "the cutoff as the only parameter (or maybe some others if make
-  sense and correct)")*:
-  - a vibration's **later stage that takes over the relaxation and the force constants and modes** (the displacement
-    sweep takes over the relaxation alone, § 5.9) and runs only the optical points — the modes its *Raman for* picks,
-    all or a frequency range, and the equilibrium, in the order the person's weights set, each mode named by its
-    number in the stage's `raman-order` (§ 5.12 item 4; the person chose the weights over a pick by number,
-    2026-12-06) — at its own optical settings: the
-    cutoff, and only what the optical points alone read (the optical k-mesh, the broadening, the push size); never the
-    basis, functional, mesh, SCF k-points, pseudopotentials, relaxation or force-constant displacement ("one stage, one
-    model", § 5.11 part 1);
-  - each stage's result in its own run, never merged; the modes table shows each mode's Raman strength from the finest
-    stage that computed it, its stage and cutoff named, the earlier value kept beside it; the infrared and Raman cells
-    shaded by strength (one hue each, light to dark), the verdict's words kept;
-  - beside the Raman column: the cutoff and the laser, a molecule's gap (its `.EIG`), and each mode's move with its spectra
-    cut at 0.45, 0.50 and 0.55 of the cutoff, the largest shown, computed from the data file's spectra (`science/vibrational-optical-response.md` § 3.1a) — information,
-    never a refusal;
-  - the steps' cutoffs: the kind's own steps (2.101.0, 5 / 10 / 20 eV); a molecule's coarse step set above its gap, the
-    setting's help saying so.
+**1. The contract — one idea of a continuation, shown one way** (documents only):
+- **Where something is carried over today**: a stage continuing from the stage before (`execution/job-system.md`
+  § 5.4, the one rule; Task setup's *Continue from*); a displacement sweep's later stage taking the first stage's
+  relaxation (`engines/vibration.md` § 5.9); a *Refine Raman* stage taking its force constants, and its relaxation where one ran
+  (§ 5.12, designed, not built); a launch again taking finished points over (§ 5.11 part 6, `execution/runs-of-points.md`); a structure
+  carrying its relaxation and calculation records into a new calculation (§ 2.2); a transport calculation citing a
+  vibration's frame set (`engines/vibration-frames.md` § 0, *cites*).
+- **Decided** *(the person, 2026-12-09, on a survey of every surface)* — **four words, one meaning each**:
+  *continues from* (a stage's run and the run it builds on); *takes over* / *taken over* (a call or point copied
+  whole from another run, not run again — in place of *would copy*, *copied* and *handed on* for calls and points;
+  *copied* stays for files); *started from* (inside a run, the point a point took its files from); `--cold` (takes
+  nothing it would continue from — a transport rung launched again keeps what it gathered); and *Structure is
+  already relaxed* the one spelling (six today). **One place on each surface**:
+  - Task setup: a *Continues from* column in the stage table; *Continue from*'s default naming the right stage
+    (today "the stage before it" on a sweep's later stage too, where the note under it says the first stage);
+  - `status`, `launch` and `prep`: each idea in one sentence from one composer (today one relaxation taken over is
+    *would copy*, *takes … over from* and *takes over … from*); the vibration's count saying a single call taken
+    over (today "relax done");
+  - the Results tab: a *Continued from* line on the run card and a *taken over* mark on the calls and points taken
+    over (today neither; a point taken over reads *Started from*);
+  - MolView's Metadata page: the relaxation and calculation records in words, naming the run they came from (today
+    raw keys, the source a file name) — with part 3's history;
+  - the export and `postprocess`: the run a run continued from and each point's *taken from*, a sweep's later
+    stage's relaxation stage among them (today the optimization steps file, the transport file's provenance
+    chain and the vibration's optical file, `computed_in`, carry a source; `relaxation_stage` is said only in a
+    remedy). The optical file's `computed_in` stays the vibration's *taken from*, one key; a point a transport
+    calculation takes from a finished one it reuses is *taken over*, a whole run prep copies in *copied in from*
+    *(the person, 2026-12-09)*.
+- **The contract written** (2026-12-09): [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4, *How a
+  continuation is said* — for the person's yes before any code. **Texts its build makes true**: `web/task-setup.md`
+  § 5 (the column), § 7.2's heading ("Restart files carried between runs"), § 11 (the default's words);
+  `web/results.md` § 2.4, § 3a (the none sentence); `web/spectra.md` (the *Relaxation* row's text, to write);
+  `web/molview.md` § 8.4a; `model/parse.md` § 5b (the records' `source` naming its run); `model/datafiles.md`
+  § 9.1 (the provenance chain), § 9.5 (`continued_from`'s note) and a vibration's result (the run its relaxation
+  was taken over from); `execution/job-system.md` § 5.0 *A preview*, § 5.3 *The verb that reads* (its `continued from` row and
+  sentence) and § 5.4's `STAGE-PLAN.md` line, `execution/checkpointing.md`'s S3 ("started from the structure"), and
+  `execution/worked-example.md` § 6 (the *at launch* line); `engines/transport.md` § 2a.11 (the count), § 2a.12
+  (the chain), § 2a.16 (a reused point taken over); `execution/runs-of-points.md` § 1.4 (the count's example)
+  and `engines/vibration.md` § 5.11 part 6 (the count); the spellings of *Structure is
+  already relaxed* (`validation/spectra.py`, `validation/sidecar.py`, the spectra viewer's "asserted relaxed",
+  `vibration_frames`' "described as already relaxed", PySCF's printed "the structure was stated relaxed",
+  `pyscf/vibration_emitters.py`).
+- **Done in this part already** (2026-12-09): § 5.12 rewritten with the eight decisions (D1–D8: a *Refine Raman*
+  stage carries `fc`, and `relax` where the first stage ran one, its own deck its own Raman settings; the one
+  rule's run; its own job; the finest
+  cutoff leads; the light's direction kept; the three cuts above the gap and twice the laser; no sweep stage, its
+  table a reader of its own; the label *Refine Raman*) and the review's text defects; a reader of the rewrite, its
+  nine findings fixed the same day, and a reader of those fixes, its seven — the record `archive/audits/2026-12-09-raman-in-steps-review.md`.
+
+**2. Raman in steps — `engines/vibration.md` § 5.12** (its item 4 shipped as 2.100.0; built after R4, the person's choice 2026-12-09): the rest built by § 5.12's
+developer table, `status` naming the next point and its weight with it. Open beside it:
+
 - **The junction's check of the ladder** (no new run; the person's leave given 2026-12-06): the AuBDTAu vibration's
   (`spectrum/siesta-vib-updated`, 3 Ry, 16 ranks, 8.1 h a point) finished modes' ±δQ spectra cut at 5–30 eV against
   3 Ry. Mode 26 (243 cm⁻¹), the first: its Raman strength 0.45 % off at 5 eV, 0.10 % at 10 eV, 0.02 % at 20 eV at
@@ -249,7 +286,6 @@ Designed in `engines/vibration.md` § 5.12; its item 4, the order of the points 
   at 10 Ry against 3 Ry through one jobset run of the carried calculation at 10 Ry, its spectra cut at 3 Ry (§ 3.1a;
   the carried run itself is at 20 eV since 2.101.1), the person's yes first, and state it in
   `science/vibrational-optical-response.md` § 3.1a's table.
-- **`status` names the next point and its weight** (§ 5.12, the developer table) — with the *Raman only* stage.
 - **The Raman step's default: half of each mode's zero-point amplitude** *(the person, 2026-12-07: "Change it"; the
   share ½ theirs since 2026-11-29; "i believe we have fully measured this a long time ago" — § 3.2b's 500 Ry CO₂ under
   both rules, the symmetric stretch 45.385 and 45.323 Å⁴/amu, measured again at 20 eV, 2026-12-09)* — its own release after 2.101.0: the catalogue's `raman_step`
@@ -265,7 +301,9 @@ Designed in `engines/vibration.md` § 5.12; its item 4, the order of the points 
   line and its crossing placed at that mode's own half-step push (`co2[RAMAN_STEPS[1]][k]`), not δ, Figure 3-1's
   caption (0.0212 and 0.0040 Å) with them (the 2.101.1 readers).
 
-### 4c. A relaxed structure's settings said where the vibration is described — the user's request (2026-12-09), next after 2.101.1
+**3. The relaxed structure at the vibration, the reserved label, a structure's history** — the person's
+requests of 2026-12-09:
+
 
 *(the person, 2026-12-09: "when a structure is brought to the vibrational calculation and the "already optimized" is
 checked, we should detect the condition of the optimization from the meta data, and if no such meta data is detected,
@@ -339,7 +377,7 @@ is missing:
   it (read `contract_fields_of` first).
 - The contract first (§ 2.2, § 2.3a), then the code, a test seen failing on 2.101.1.
 
-### 4d. The jobs verbs named where a person looks — the user's request (2026-12-06), its own small release
+### 4c. The jobs verbs named where a person looks — the user's request (2026-12-06), its own small release
 
 *(the person, 2026-12-06: "i think we should provide message in the returned jobset status or launch so that the user
 knows the jobs verbe for the other operation. i don't think we need another add to jobset which would be duplicated
@@ -375,8 +413,8 @@ is missing is the pointer from the calculation's own verbs:
 
 ## Waiting on the user
 
-- **Next**: § 4c (the user, 2026-12-09: "put this as the next step after you finish the current task"); § 4d; then R4 (§ 4) — the user, 2026-12-06: "The original
-  roadmap: R4 part 2 next"; Raman in steps (§ 4b, its item 4 shipped as 2.100.0) waits after it —
+- **Next**: § 4b parts 1 and 3, the contract first (the user, 2026-12-09: "put this as the next step after you finish the current task"; "consolidate this with the meta data/vibration related work"); § 4c; then R4 (§ 4) — the user, 2026-12-06: "The original
+  roadmap: R4 part 2 next"; then § 4b part 2, Raman in steps' build (the person's choice, 2026-12-09). R4 goes
   in five releases by area, the user's order (2026-12-05): the
   describe pages (part 1 shipped as 2.99.3, part 2 as 2.100.1–2.100.2), the Results and
   Transport result pages, MolView, the vibration and spectrum viewers, the test
