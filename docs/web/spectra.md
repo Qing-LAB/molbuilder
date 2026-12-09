@@ -797,7 +797,7 @@ changes only the infrared. The two boxes:
 - **Electronic broadening (eV)** — the width the absorption spectrum is
   smoothed to before the polarizability is taken: empty for the run's own
   (`Optical.Broaden`), which the bar's line says once a view is
-  shown — *the run's own broadening: 0.0272114 eV*, six significant digits
+  shown — *the run's own broadening: 0.027 eV*, six significant digits
   rounded up, so that typed back it is never narrower — and refused below
   it. It is not the chart's *Lorentzian FWHM (cm⁻¹)*, the lines' width on
   the frequency axis.
@@ -823,26 +823,26 @@ reads the smoothed spectrum and no laser. On the carried CO₂ (500 Ry,
 ("the force-constant displacement, 0.02117 Å for each mode's most-moving atom", False, {'ir': None, 'raman': None})
 >>> rv = load("CO2", raman={"laser_nm": 633})["results"]["raman"]
 >>> rv["broaden_words"], rv["run_broaden_words"], rv["direction_words"]
-('0.0272114', '0.0272114', 'z')
+('0.027', '0.027', 'z')
 >>> for m in rv["modes"]:
 ...     print(m["index_1based"], m["strength_laser_a4_amu_words"], m["strength_static_a4_amu_words"], m["raman_active"], m["state"])
-1 4.90e-18 3.51e-18 False finished
-2 7.02e-17 7.24e-17 False finished
-3 0.000160 0.000129 False finished
-4 45.1 36.4 True finished
+1 4.67e-18 3.31e-18 False finished
+2 2.00e-17 2.14e-17 False finished
+3 0.000163 0.000131 False finished
+4 45.4 36.7 True finished
 >>> rv["cut"]["words"]
-'Raman-active above 0.00451 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 12.4 decades, lies between 0.000160 and 7.02e-17 Å⁴/amu'
+'Raman-active above 0.00454 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 12.9 decades, lies between 0.000163 and 2.00e-17 Å⁴/amu'
 >>> rv["band"]
 {'found': 'gap', 'holds_a_band': True}
 >>> load("CO2", raman={"laser_nm": 633, "broaden_ev": 0.001})["results"]["raman_said"]
-"a broadening of 0.001 eV is narrower than the run's own, 0.0272114 eV (Optical.Broaden) -- the narrowest there is"
+"a broadening of 0.001 eV is narrower than the run's own, 0.027 eV (Optical.Broaden) -- the narrowest there is"
 ```
 
 Before a laser the result loads with its step's words and no view; the file
 stores no SIESTA strength, so neither channel has a band of its own
 (`bands`) — the views bring theirs. At 633 nm only mode 4, the symmetric
-stretch (both C–O bonds lengthening together), scatters: 45.1 Å⁴/amu (36.4
-static). Mode 3's 0.000160 — the antisymmetric stretch, one bond shortening
+stretch (both C–O bonds lengthening together), scatters: 45.4 Å⁴/amu (36.7
+static). Mode 3's 0.000163 — the antisymmetric stretch, one bond shortening
 as the other lengthens — is the slight mixing of the two stretches, under
 the cut; the centre of inversion leaves the bends nothing. The table's two notes read, composed by
 the page around the words served above:
@@ -852,14 +852,14 @@ the page around the words served above:
 > polarizability along z changes as the vibration moves it, from SIESTA's
 > optical calculation with the atoms pushed slightly each way — by the
 > force-constant displacement, 0.02117 Å for each mode's most-moving atom —
-> the absorption spectrum smoothed by 0.0272114 eV. Raman-active above
-> 0.00451 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the
-> strengths, 12.4 decades, lies between 0.000160 and 7.02e-17 Å⁴/amu — a
+> the absorption spectrum smoothed by 0.027 eV. Raman-active above
+> 0.00454 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the
+> strengths, 12.9 decades, lies between 0.000163 and 2.00e-17 Å⁴/amu — a
 > mode below the cut reads inactive beside its number.
 >
 > § **Raman strength, static** — the same, in the limit of zero light
 > frequency, so it does not depend on the laser (absorption spectrum
-> smoothed by 0.0272114 eV). When this limit is meaningful:
+> smoothed by 0.027 eV). When this limit is meaningful:
 > [the method](?doc=science/vibrational-optical-response.md) (its § 3.1).
 
 **Each mode's verdict, and the cut** — served by the load route with the
@@ -886,7 +886,7 @@ view ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10):
 - the note names the step the strengths were taken with.
 
 The table's CSV writes a view's numbers unrounded, as served, and adds its
-mark column (§ 3), `raman_active_along_z_633nm_0.0272114eV_share_0.0001`,
+mark column (§ 3), `raman_active_along_z_633nm_0.027eV_share_0.0001`,
 and `raman_largest_move_ang`, how far each mode's frames pushed its
 most-moving atom. The chart's rug is § 2.1's, so the verdict is the table's
 and the note's.
@@ -908,8 +908,8 @@ not ended*) — the state of a run of points' call
 either states, else *not ended*. A mode no call was made for reads `—`.
 
 The table's CSV names the two columns the same way,
-`raman_strength_a4_amu_along_z_633nm_0.0272114eV` and
-`raman_strength_static_a4_amu_along_z_0.0272114eV` — a PySCF result's stays
+`raman_strength_a4_amu_along_z_633nm_0.027eV` and
+`raman_strength_static_a4_amu_along_z_0.027eV` — a PySCF result's stays
 `raman_activity_a4_amu`. The chart's lane, named *Raman* for both engines,
 draws those strengths with the chart's own line width, and a lane whose
 values hold no band says the rule's word for why — `no band`, `no real

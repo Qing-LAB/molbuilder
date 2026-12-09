@@ -45,7 +45,7 @@ a metal surface); [`engines/vibration-postprocessing.md`](?doc=engines/vibration
 > - **On the carried CO₂** (carbon held, 500 Ry): along z only mode 3, the
 >   antisymmetric stretch (one C–O shortens as the other lengthens), absorbs
 >   (216 km/mol); at 633 nm only mode 4, the symmetric stretch (both
->   lengthen together), scatters (45.1 Å⁴/amu) — a centre of inversion's
+>   lengthen together), scatters (45.4 Å⁴/amu) — a centre of inversion's
 >   mutual exclusion, read from the numbers.
 
 ---
@@ -853,9 +853,9 @@ the cell's volume $V_{\mathrm{cell}}$. On the carried CO₂ in its 10 Å box:
 >>> from molbuilder.postprocess import raman_view
 >>> rv = raman_view(run, laser_nm=633)          # light along z, the run's own broadening
 >>> round(rv.photon_energy_ev, 5), round(rv.broaden_ev, 4), rv.direction_name, round(rv.cell_volume_a3, 1)
-(1.95868, 0.0272, 'z', 1000.0)
+(1.95868, 0.027, 'z', 1000.0)
 >>> round(rv.alpha_static_a3, 3), round(rv.alpha_laser_real_a3, 3), rv.alpha_laser_imag_a3
-(9.159, 9.626, 0.0)
+(8.626, 9.09, 0.0)
 ```
 
 The laser lies far below CO₂'s first transition, so its polarizability along
@@ -967,7 +967,7 @@ else.
 - **The gap.** A molecule's pairs start at its gap — below it there is
   nothing to absorb — so for a molecule the cutoff is set against the gap,
   read free from the run's own states (`<label>.EIG`). The carried CO₂
-  first absorbs light along $z$ at 8.4 eV: against its 3 Ry spectrum, its
+  first absorbs light along $z$ at 8.4 eV: against the same run computed to 3 Ry, its
   symmetric stretch's Raman change at 633 nm is 18 % off cut at 10.2 eV and
   0.35 % off at 20.4 eV. A junction has no gap — the gold's states run through the
   Fermi level — so there the laser and the basis set the scale.
@@ -1073,14 +1073,15 @@ still leaves out:
   per doubling of the cutoff, as on the junction (above): the move from half
   the cutoff to the cutoff is then at least what lies above;
 - **for a strength it is an estimate of the size, not a bound**: a strength
-  need not settle smoothly — CO₂'s symmetric stretch's Raman change at
+  need not settle smoothly — on the carried calculation computed to 3 Ry,
+  CO₂'s symmetric stretch's Raman change at
   633 nm is 18 % off at 10.2 eV and 0.35 % off at 20.4 eV, its error
   changing sign between (its strength, the square, about twice as far off);
 - **a line moves between the two pushes, and a cutoff that falls between its
-  two places counts it at one push alone**: among CO₂'s lines, one sits at
-  26.32 eV at $+\delta Q$ and 26.24 eV at $-\delta Q$, one at 27.65 and
-  28.23 eV, one at 29.10 and 30.49 eV, one at 30.16 and 30.87 eV. So its
-  stretch's Raman change at 633 nm, 0.34–0.35 % off at every cutoff from 19.5 to 27.5 eV
+  two places counts it at one push alone**: among the lines of the same
+  3 Ry run, one sits at 26.32 eV at $+\delta Q$ and 26.24 eV at
+  $-\delta Q$, one at 27.65 and 28.23 eV, one at 29.10 and 30.49 eV, one at
+  30.16 and 30.87 eV. So CO₂'s stretch's Raman change at 633 nm, 0.34–0.35 % off at every cutoff from 19.5 to 27.5 eV
   clear of the first, swings to −0.8 % cut at 26.28 eV, and is 8.4 % off cut
   at 28.0 eV and 13.7 % at 30.3 eV. A run at such a cutoff does the
   same — SIESTA keeps the pair at one push and skips it at the other — so a
@@ -1118,7 +1119,7 @@ at 10 Ry lie between 41 and 136 eV (from its eigenvalues, `<label>.EIG`).
 (CO₂'s row is its 1250 cm⁻¹ mode, a run at 10 Ry not carried: in every CO₂
 this chapter names, 1250 cm⁻¹ is the antisymmetric stretch, Raman-inactive,
 its derivative a leftover (§ 3.2b) — so for CO₂'s active stretch the measure
-is the carried run's, above.) A person lowers it for a large cell after
+is the one above, on the same run computed to 3 Ry.) A person lowers it for a large cell after
 checking a few modes' strengths at two cutoffs — the medium and coarse tiers —
 and raises it for a basis with many more empty states, or to check a result
 against it. **The f-sum in the `.EPSIMG` header reads
@@ -1318,14 +1319,14 @@ a laser changed on the page is a new number in a second
 >>> for m in rv.modes:
 ...     print(m.index_1based, round(m.frequency_cm1, 1), f"{m.strength_laser_a4_amu:.3g}", f"{m.strength_static_a4_amu:.3g}", f"{m.relative:.2g}", m.raman_active, m.state)
 ...
-1 324.7 4.9e-18 3.51e-18 1.1e-19 False finished
-2 324.7 7.02e-17 7.24e-17 1.6e-18 False finished
-3 1244.6 0.00016 0.000129 3.6e-06 False finished
-4 1305.3 45.1 36.4 1 True finished
+1 324.7 4.67e-18 3.31e-18 1e-19 False finished
+2 324.7 2e-17 2.14e-17 4.4e-19 False finished
+3 1244.6 0.000163 0.000131 3.6e-06 False finished
+4 1305.3 45.4 36.7 1 True finished
 ```
 
-The symmetric stretch (mode 4) is the one band: 45.1 Å⁴/amu at
-633 nm against 36.4 static — the laser's pre-resonance weight (§ 3.1)
+The symmetric stretch (mode 4) is the one band: 45.4 Å⁴/amu at
+633 nm against 36.7 static — the laser's pre-resonance weight (§ 3.1)
 raises it a quarter where it raised the polarizability itself 5 %. The other
 three lie at a few millionths of it and far below; what each is, § 3.2b
 says.
@@ -1350,7 +1351,7 @@ share everything except which pairs of states weigh most:
 | $R$, Å⁴/amu | its square | its real part's square plus its imaginary part's |
 
 On a molecule with a gap the two are close: the carried CO₂'s symmetric
-stretch, 36.4 and 45.1 Å⁴/amu (above). Beside a metal, the smallest gaps
+stretch, 36.7 and 45.4 Å⁴/amu (above). Beside a metal, the smallest gaps
 are the gold's pairs at the Fermi level, a hundredth of an eV and more
 apart: SIESTA keeps none closer than 10⁻³ Ry, 0.0136 eV (§ 3.1), and the
 junction below has its lowest at 0.014 eV, its strongest at 0.027 eV.
@@ -1420,9 +1421,9 @@ Two errors, pulling opposite ways:
   $(d/\ell)^2/3$, relative to $R = \alpha'^2$. Measured on the symmetric
   stretch, from the carried CO₂'s strength at the force-constant step and
   that of a 500 Ry CO₂ pushed by the other Raman step, half the zero-point
-  amplitude (below: 45.07 and 45.00 Å⁴/amu at pushes of 0.0212 and
+  amplitude (below: 45.385 and 45.323 Å⁴/amu at pushes of 0.0212 and
   0.0101 Å):
-  $9.4\times10^{-4}$ of $\alpha'$ at 0.0212 Å, so $\ell \approx$ 0.28 Å, and
+  $8.8\times10^{-4}$ of $\alpha'$ at 0.0212 Å, so $\ell \approx$ 0.29 Å, and
   about 1 % of $R$ at 0.05 Å — small at either rule's pushes on the stiff
   modes;
 - **the leftover** — $(\varepsilon_+-\varepsilon_-)/2\delta Q$. For a mode
@@ -1562,7 +1563,7 @@ built so:
   run's leftovers, so it cannot draw the line itself.
 
 **The share against the step.** On one run the band's strength does not
-move with the step (45.07 and 45.00 Å⁴/amu under the two rules, below), so
+move with the step (45.385 and 45.323 Å⁴/amu under the two rules, below), so
 there the share stands against a forbidden mode's leftover as a fixed cut
 would: at a small enough step the leftover, growing as $1/\delta Q^2$,
 crosses it — $f$ = 0.1 on CO₂'s stretch would raise a leftover some
@@ -1586,14 +1587,16 @@ stretches (§ 7), not the step: no step removes it, and the verdict reads
 the run as it is, not the symmetry the mesh blurred.
 
 **The carried CO₂ (500 Ry), Raman for all four modes**, beside a 500 Ry CO₂
-pushed by the other Raman step, half the zero-point amplitude (made by hand,
-not carried; eight ranks, about 3.6 minutes a run):
+pushed by the other Raman step, half the zero-point amplitude (the carried
+calculation made again and the second, both by
+`tests/test_siesta_raman_step_e2e.py`, the second not carried; eight ranks,
+about 3.6 minutes a run):
 
-- **the symmetric stretch**: 45.07 Å⁴/amu under the force-constant
-  displacement and 45.00 at half the zero-point amplitude — 0.15 % apart,
+- **the symmetric stretch**: 45.385 Å⁴/amu under the force-constant
+  displacement and 45.323 at half the zero-point amplitude — 0.14 % apart,
   the curve's $\delta Q^2$ term at pushes of 0.0212 and 0.0101 Å;
-- **the antisymmetric stretch**: $1.60\times10^{-4}$ and
-  $1.66\times10^{-4}$, $3.6\times10^{-6}$ of the band. That is the square
+- **the antisymmetric stretch**: $1.63\times10^{-4}$ and
+  $1.68\times10^{-4}$, $3.6\times10^{-6}$ and $3.7\times10^{-6}$ of the band. That is the square
   of the two stretches' mixing, $\eta = (z_2-z_1)/(z_1+z_2)$ from its oxygens'
   z components 0.17644 and 0.17712, $\eta^2 = 3.7\times10^{-6}$ — the same at
   both steps, as a mixing is and a $1/\delta Q^2$ leftover is not (that
@@ -1604,7 +1607,7 @@ not carried; eight ranks, about 3.6 minutes a run):
 The mixed stretch lies under a ten-thousandth of the strongest, the cut
 $4.5\times10^{-3}$ Å⁴/amu, so the symmetric stretch is the one
 Raman-active mode under both steps — the centre of inversion's verdict. The widest gap, stated beside it, lies between the mixed stretch
-and the bends' rounding — 12.4 and 11.4 decades, its middle some
+and the bends' rounding — 12.9 and 11.4 decades, its middle some
 $10^{-12}$ of the strongest. Asked at a share of a millionth, the mixed
 stretch reads Raman-active: the cut moved, the numbers did not — the
 person's to judge.
@@ -1631,7 +1634,7 @@ both engines' classes take. On the carried CO₂:
 
 ```python
 >>> rv.cut["words"]
-'Raman-active above 0.00451 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 12.4 decades, lies between 0.000160 and 7.02e-17 Å⁴/amu'
+'Raman-active above 0.00454 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 12.9 decades, lies between 0.000163 and 2.00e-17 Å⁴/amu'
 >>> rv.band
 {'holds_a_band': True, 'found': 'gap'}
 >>> [(m.index_1based, m.raman_active) for m in raman_view(run, laser_nm=633, activity_share=1e-6).modes]

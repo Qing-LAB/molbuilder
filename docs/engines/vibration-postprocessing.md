@@ -782,18 +782,18 @@ made at $\pm\delta Q$ along each mode, at the laser's photon energy
 
 ```python
 >>> raman = raman_view(co2, laser_nm=633)
->>> round(raman.photon_energy_ev, 5), raman.broaden_ev, raman.direction_name
-(1.95868, 0.027211386245987998, 'z')
+>>> round(raman.photon_energy_ev, 5), round(raman.broaden_ev, 4), raman.direction_name
+(1.95868, 0.027, 'z')
 >>> raman.step
 {'rule': 'force_constant_step', 'zero_point_fraction': None}
 >>> raman.step_words
 "the force-constant displacement, 0.02117 Å for each mode's most-moving atom"
 >>> raman.cut["words"]
-'Raman-active above 0.00451 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 12.4 decades, lies between 0.000160 and 7.02e-17 Å⁴/amu'
+'Raman-active above 0.00454 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 12.9 decades, lies between 0.000163 and 2.00e-17 Å⁴/amu'
 >>> raman.band
 {'holds_a_band': True, 'found': 'gap'}
 >>> [(k.index_1based, f"{k.strength_laser_a4_amu:.3g}", k.raman_active) for k in raman.modes]
-[(1, '4.9e-18', False), (2, '7.02e-17', False), (3, '0.00016', False), (4, '45.1', True)]
+[(1, '4.67e-18', False), (2, '2e-17', False), (3, '0.000163', False), (4, '45.4', True)]
 >>> [round(k.dq_amu12_ang, 4) for k in raman.modes], round(raman.modes[0].largest_move_ang, 5)
 ([0.1197, 0.1197, 0.1195, 0.1195], 0.02117)
 >>> loose = raman_view(co2, laser_nm=633, activity_share=1e-6)
@@ -999,7 +999,7 @@ and the geometry it computed at:
 ```python
 >>> optical = read_optical_data(co2 / "CO2.optical.nc")
 >>> optical["photon_energy_ev"][:3], optical["spin"]
-([0.0, 0.002721138624598741, 0.005442277249197482], ['unpolarized'])
+([0.0, 0.0027, 0.0054], ['unpolarized'])
 >>> len(optical["frames"])
 9
 >>> call = optical["frames"][1]
@@ -1107,7 +1107,7 @@ result file — with the Raman view at 633 nm:
 >>> to = Path(tempfile.mkdtemp())                 # a folder outside the calculation
 >>> w = export(co2 / "CO2.spectra.json", to, laser_nm=633, activity_share=1e-4)
 >>> w.path.name, [p.name for p in w.files], w.size
-('CO2.vibration-netcdf', ['CO2.spectra.nc', 'CO2.optical.nc', 'CO2.raman.nc'], 1245184)
+('CO2.vibration-netcdf', ['CO2.spectra.nc', 'CO2.optical.nc', 'CO2.raman.nc'], 786432)
 >>> for line in w.said: print(line)
 no CO2.steps.nc: it is made from the runs' own output files, and none of CO2's runs has one with a step in it
 >>> r = read_raman_data(w.path / "CO2.raman.nc")

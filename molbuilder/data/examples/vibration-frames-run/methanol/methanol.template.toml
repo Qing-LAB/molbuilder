@@ -1,6 +1,6 @@
-schema      = "molbuilder/template@2"
+schema      = "molbuilder/template@3"
 engines     = ["pyscf"]
-written_by  = "2.95.0"
+written_by  = "2.101.0"
 
 [item.net_charge]
 kind = "deck"
@@ -21,7 +21,7 @@ not_set = "the engine's own default is a neutral system -- SIESTA's NetCharge 0,
 help = """
 Net charge of the system, in units of |e|.  Sign convention: -1 = one extra electron; +1 = one missing electron.
 
-Left blank it is worked out from the phosphate groups -- one negative charge per deprotonated backbone phosphate, which is right for DNA/RNA from tleap -- and the chemistry card says what it came to and why.  For everything else (peptide, SMILES, PDB load) that comes to 0, so state the charge of a charged species: carboxylates (Asp/Glu), protonated amines (Lys/Arg/His+), sulfonates.  The spin is then worked out at this charge.
+Left blank it is the charge of the run the structure came out of, when it carries that run's record (not edited since); else it is worked out from the phosphate groups -- one negative charge per deprotonated backbone phosphate, which is right for DNA/RNA from tleap; a phosphate oxygen a metal touches counts none, and where that lowers the count a note says so -- and the chemistry card says what it came to and why.  Worked out, a structure with no deprotonated phosphate comes to 0, so state the charge of a charged species: carboxylates (Asp/Glu), protonated amines (Lys/Arg/His+), sulfonates, metal ions -- a sodium's or a magnesium's is not counted, and in a molecule a note says so.  The spin is then worked out at this charge.
 
 Get it wrong and the run solves for the wrong number of electrons, which is a different molecule from the one you meant.
 """
@@ -107,8 +107,9 @@ group = "profile"
 label = "Use point-group symmetry"
 help = """
 Have PySCF detect the molecule's point group and use it, skipping the integrals that symmetry makes redundant.
-A symmetric molecule can run 2-10x faster with this on. It is unforgiving of numerical drift, though: builder output rarely places atoms on the symmetry elements to the precision PySCF checks, and a near miss is refused rather than approximated.
+A symmetric molecule can run 2-10x faster with this on. It is unforgiving of numerical drift, though: builder output rarely places atoms on the symmetry elements to the precision PySCF checks (1e-5 Bohr), and on a near miss PySCF finds a lower group, or none.
 Leave it off unless you know the geometry is exact.
+On a vibration, the relaxation and every displaced point run without it -- a geometry step leaves the point group -- and the equilibrium SCF on the CPU with it, in the group PySCF finds at the relaxed geometry, and the Hessian where it is taken from that SCF; gpu4pyscf's SCF uses no point group.
 """
 
 [item.solvent]
@@ -878,6 +879,7 @@ Which modes get Raman, decided before the run:
   Modes in a frequency range  -- only the modes whose frequency lies between Min and Max below (cm-1); either may be left blank.
 A range is the one choice that can be made before any calculation, from chemistry: C-H stretches sit at about 2800-3200 cm-1, and a lower limit of about 300 cm-1 leaves out a gold junction's many slow modes.
 SIESTA runs two optical calculations per mode picked, so a range is how to spend less.  PySCF computes every mode at once from its sweep, so there a range narrows nothing -- the checks say so.
+THE ORDER THEY RUN IN (SIESTA): a file named raman-order in the stage's folder, on the machine the job runs on -- one mode and one weight a line, the equilibrium as mode 0 -- runs the unfinished mode with the largest weight next; a mode not listed weighs 0, so with no file the modes run from low to high frequency.  It is read again after every optical calculation, so a weight changed while the run goes counts from the next pick, and a mode already computed never runs again.
 """
 
 [item.raman_freq_min_cm1]

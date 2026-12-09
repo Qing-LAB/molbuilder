@@ -900,7 +900,7 @@ folder:
 
 The methanol has 6 atoms, 12 modes, 48 molecular orbitals and its modes
 stated at 36 temperatures; the carried CO₂'s `CO2.optical.nc` holds 9
-optical calls over 15,001 photon energies (9.3).
+optical calls over 7,408 photon energies (9.3).
 
 **Axes and labels.** Every group holds the coordinate of each axis it runs
 over, and the labels beside it, so a group read alone is whole (§ 2a rule 3).

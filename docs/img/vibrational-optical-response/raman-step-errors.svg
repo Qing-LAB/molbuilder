@@ -370,20 +370,20 @@ L -3.5 0
     </g>
    </g>
    <g id="line2d_27">
-    <path d="M 51.700781 160.102801 
-L 453.460781 31.926639 
-L 453.460781 31.926639 
+    <path d="M 51.700781 161.083913 
+L 453.460781 32.907751 
+L 453.460781 32.907751 
 " clip-path="url(#p1ba6a5f1a8)" style="fill: none; stroke: #2563eb; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_28">
-    <path d="M 51.700781 93.556398 
-L 453.460781 221.73256 
-L 453.460781 221.73256 
+    <path d="M 51.700781 93.467431 
+L 453.460781 221.643594 
+L 453.460781 221.643594 
 " clip-path="url(#p1ba6a5f1a8)" style="fill: none; stroke-dasharray: 7.4,3.2; stroke-dashoffset: 0; stroke: #dc2626; stroke-width: 2"/>
    </g>
    <g id="line2d_29">
-    <path d="M 51.700781 162.151407 
-L 453.460781 162.151407 
+    <path d="M 51.700781 162.062441 
+L 453.460781 162.062441 
 " clip-path="url(#p1ba6a5f1a8)" style="fill: none; stroke-dasharray: 1.2,1.98; stroke-dashoffset: 0; stroke: #dc2626; stroke-width: 1.2"/>
    </g>
    <g id="line2d_30">
@@ -437,7 +437,7 @@ L 0 -4.5
     <g clip-path="url(#p1ba6a5f1a8)">
      <use xlink:href="#m7687f59d93" x="372.879751" y="217.592375" style="fill: #7c3aed; stroke: #7c3aed; stroke-width: 1.5"/>
      <use xlink:href="#m7687f59d93" x="303.634659" y="217.592375" style="fill: #7c3aed; stroke: #7c3aed; stroke-width: 1.5"/>
-     <use xlink:href="#m7687f59d93" x="249.185933" y="217.592375" style="fill: #7c3aed; stroke: #7c3aed; stroke-width: 1.5"/>
+     <use xlink:href="#m7687f59d93" x="249.185934" y="217.592375" style="fill: #7c3aed; stroke: #7c3aed; stroke-width: 1.5"/>
      <use xlink:href="#m7687f59d93" x="302.736483" y="217.592375" style="fill: #7c3aed; stroke: #7c3aed; stroke-width: 1.5"/>
      <use xlink:href="#m7687f59d93" x="309.770127" y="217.592375" style="fill: #7c3aed; stroke: #7c3aed; stroke-width: 1.5"/>
      <use xlink:href="#m7687f59d93" x="307.287216" y="217.592375" style="fill: #7c3aed; stroke: #7c3aed; stroke-width: 1.5"/>
@@ -468,12 +468,12 @@ L 453.460781 254.026359
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #1f2933" x="55.137437" y="224.351634" transform="rotate(-0 55.137437 224.351634)">half the zero-point amplitude</text>
    </g>
    <g id="patch_5">
-    <path d="M 149.266715 71.785806 
-Q 149.240858 97.227149 149.216137 121.550458 
+    <path d="M 149.325141 71.785806 
+Q 149.405337 97.227149 149.482008 121.550463 
 " style="fill: none; stroke: #dc2626; stroke-linecap: round"/>
-    <path d="M 150.779308 118.432045 
-L 149.216137 121.550458 
-L 147.659309 118.428875 
+    <path d="M 151.032166 118.425561 
+L 149.482008 121.550463 
+L 147.912181 118.435396 
 " style="fill: none; stroke: #dc2626; stroke-linecap: round"/>
    </g>
    <g id="text_13">
@@ -491,7 +491,7 @@ L 74.320781 298.247079
 " style="fill: none; stroke: #2563eb; stroke-width: 2; stroke-linecap: square"/>
     </g>
     <g id="text_15">
-     <!-- the curve: $(d/\ell)^2/3$ of an allowed mode's $R$, $\ell$ = 0.28 Å -->
+     <!-- the curve: $(d/\ell)^2/3$ of an allowed mode's $R$, $\ell$ = 0.29 Å -->
      <g transform="translate(80.560781 300.977079)">
       <text>
        <tspan x="0" y="-0.731725" style="font-size: 7.8px; font-family: 'DejaVu Sans'">t</tspan>
@@ -540,7 +540,7 @@ L 74.320781 298.247079
        <tspan x="183.484635" y="-0.731725" style="font-size: 7.8px; font-family: 'DejaVu Sans'">0</tspan>
        <tspan x="188.445252" y="-0.731725" style="font-size: 7.8px; font-family: 'DejaVu Sans'">.</tspan>
        <tspan x="190.923661" y="-0.731725" style="font-size: 7.8px; font-family: 'DejaVu Sans'">2</tspan>
-       <tspan x="195.884278" y="-0.731725" style="font-size: 7.8px; font-family: 'DejaVu Sans'">8</tspan>
+       <tspan x="195.884278" y="-0.731725" style="font-size: 7.8px; font-family: 'DejaVu Sans'">9</tspan>
        <tspan x="200.844895" y="-0.731725" style="font-size: 7.8px; font-family: 'DejaVu Sans'"> </tspan>
        <tspan x="203.323304" y="-0.731725" style="font-size: 7.8px; font-family: 'DejaVu Sans'">Å</tspan>
        <tspan x="45.266068" y="-0.731725" style="font-style: oblique; font-size: 7.8px; font-family: 'DejaVu Sans'">d</tspan>

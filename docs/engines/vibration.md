@@ -84,14 +84,14 @@ names its run:
   150 Ry mesh, with Raman for its two stretches only; it is made again by
   every run of the SIESTA end-to-end tests
   (`tests/test_siesta_vibration_e2e.py`), whose numbers are the tests';
-- **the carried CO₂ made again** — its own 500 Ry calculation, remade by
-  `tests/test_siesta_raman_step_e2e.py` to hold the Raman step's two rules
-  (§ 5.11, part 13);
-- **a 500 Ry CO₂ relaxed more tightly** (to 0.001 eV/Å) and **a 500 Ry CO₂
-  pushed by the other Raman step** (a fraction of each mode's zero-point
-  amplitude) — older runs made by hand, whose numbers are kept in
+- **the carried CO₂ made again**, and beside it **the same calculation
+  pushed by the other Raman step** (half of each mode's zero-point
+  amplitude) — both made by `tests/test_siesta_raman_step_e2e.py` to hold
+  the Raman step's two rules (§ 5.11, part 13), their numbers in
   [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
-  § 7.
+  § 3.2b;
+- **a 500 Ry CO₂ relaxed more tightly** (to 0.001 eV/Å) — an older run made
+  by hand, whose numbers are kept in that chapter's § 7.
 
 Each `>>>` example runs on copies of the two carried runs in a scratch
 folder — never your projects folder — made by these lines. On a run of
@@ -1594,7 +1594,7 @@ reported, never deciding, § 6.6). The same classes at another share are
 ...     print(m["index_1based"], round(m["frequency_cm1"], 2), round(m["ir_intensity_km_mol"], 3),
 ...           round(m["raman_activity_a4_amu"], 3), m["activity_class"])
 1 338.09 123.887 3.676 both
-2 1070.61 89.513 1.079 both
+2 1070.61 89.514 1.079 both
 3 1107.89 38.979 6.039 both
 4 1171.79 0.795 6.184 both
 >>> [round(x, 4) + 0.0 for x in d["modes"][2]["dipole_derivative_d_per_ang_amu12"]]   # mode 3's dμ/dQ; + 0.0 prints a zero by symmetry unsigned
@@ -4098,7 +4098,7 @@ prep prints:
 
 ```text
   one job walking its calls -- 2 prepared, the rest planned by the job (one time limit for the whole run)
-  the run: relax up to 100 geometry steps · fc 13 SCFs (1 + 6 × 2 free atoms) · optical 9 calls (1 + 2 × 4 modes, each mode's two pushed by the force-constant displacement, 0.02117 Å for each mode's most-moving atom), each .EPSIMG about 776.4 KiB (15,001 photon energies, one spin channel; 380.9 KiB more with two)
+  the run: relax up to 100 geometry steps · fc 13 SCFs (1 + 6 × 2 free atoms) · optical 9 calls (1 + 2 × 4 modes, each mode's two pushed by the force-constant displacement, 0.02117 Å for each mode's most-moving atom), each .EPSIMG about 383.4 KiB (7,408 photon energies, one spin channel; 188.1 KiB more with two)
 ```
 
 - **2 prepared**: the `relax` and `fc` calls, opened by prep; the optical
@@ -4320,23 +4320,23 @@ is the person's to judge:
 >>> from molbuilder.postprocess import raman_view
 >>> r = raman_view("CO2/01_freq/run-0", laser_nm=633)        # at the run's own width
 >>> round(r.photon_energy_ev, 5), round(r.broaden_ev, 4), r.direction_name
-(1.95868, 0.0272, 'z')
+(1.95868, 0.027, 'z')
 >>> for m in r.modes:                                        # Å⁴/amu at the laser, and static
 ...     print(m.index_1based, round(m.frequency_cm1, 2), f"{m.strength_laser_a4_amu:.3g}",
 ...           f"{m.strength_static_a4_amu:.3g}", m.raman_active, m.state)
-1 324.7 4.9e-18 3.51e-18 False finished
-2 324.7 7.02e-17 7.24e-17 False finished
-3 1244.62 0.00016 0.000129 False finished
-4 1305.31 45.1 36.4 True finished
+1 324.7 4.67e-18 3.31e-18 False finished
+2 324.7 2e-17 2.14e-17 False finished
+3 1244.62 0.000163 0.000131 False finished
+4 1305.31 45.4 36.7 True finished
 >>> r.cut["words"]
-'Raman-active above 0.00451 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 12.4 decades, lies between 0.000160 and 7.02e-17 Å⁴/amu'
+'Raman-active above 0.00454 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 12.9 decades, lies between 0.000163 and 2.00e-17 Å⁴/amu'
 >>> r.band
 {'holds_a_band': True, 'found': 'gap'}
 >>> [n["name"] for n in r.derived_from]
 ['CO2.spectra.json', 'CO2.optical.nc']
 >>> loose = raman_view("CO2/01_freq/run-0", laser_nm=633, activity_share=1e-6)
 >>> [m.raman_active for m in loose.modes], loose.cut["words"]
-([False, False, True, True], 'Raman-active above 4.51e-05 Å⁴/amu, 1e-06 of the strongest; the widest gap among the strengths, 12.4 decades, lies between 0.000160 and 7.02e-17 Å⁴/amu')
+([False, False, True, True], 'Raman-active above 4.54e-05 Å⁴/amu, 1e-06 of the strongest; the widest gap among the strengths, 12.9 decades, lies between 0.000163 and 2.00e-17 Å⁴/amu')
 ```
 
 **Where it is asked** — one derivation, four ways:
@@ -4696,14 +4696,14 @@ carried CO₂'s 500 Ry calculation, made again by
     decades wide; one whose middle lies above a thousandth; one strength; no
     band — and an imaginary mode beside the bands, on measured strengths kept
     as the test's rows: ethylene's Raman, PySCF's CO₂ and water, the test
-    suite's CO₂ at 150 Ry and the carried CO₂ at 500 Ry
-    (`tests/spectra/test_activity.py`; API). It checks:
+    suite's CO₂ at 150 Ry and a CO₂ at 500 Ry, the carried calculation
+    computed to 3 Ry (`tests/spectra/test_activity.py`; API). It checks:
     - the verdict first as a result states it, then the cut, the gap's name
       and its two strengths;
     - with every mode computed imaginary, or none computed: no real
       strength — no line, and every verdict `null`;
     - the cut's sentence on each outcome;
-    - at another share: the carried CO₂'s antisymmetric stretch (3.6·10⁻⁶
+    - at another share: that CO₂'s antisymmetric stretch (3.6·10⁻⁶
       of the symmetric one) inactive at a ten-thousandth and active at a
       millionth, the cut that share of the strongest and its words naming
       it; at a thousandth and a hundredth, the 150 Ry stretches;
@@ -4713,7 +4713,7 @@ carried CO₂'s 500 Ry calculation, made again by
       tenth, its bends silent.
 
     Catches: the stated cut not the one the verdict took — two functions
-    deciding one rule; the carried CO₂'s antisymmetric stretch read
+    deciding one rule; that CO₂'s antisymmetric stretch read
     Raman-active (the widest-gap rule fails here); an imaginary mode taken
     as the reference; a share asked and not taken, or not said; a share
     outside (0, 1) taken — by a script asking `channel_cut` itself too.
@@ -4758,8 +4758,8 @@ carried CO₂'s calculation under both rules (that chapter's § 3.2b).
 ### 5.12 Raman in steps — a later stage refines picked modes, and the order the points run in
 
 > **The order of the points (item 4) built in 2.100.0; the rest designed
-> 2026-12-06, not built** — the person's yes before its code
-> ([`plans/plan.md`](?doc=plans/plan.md) § 4b). *(The person, 2026-12-06:
+> 2026-12-06, not built** — the person's yes given (2026-12-09: "yes
+> confirmed"; [`plans/plan.md`](?doc=plans/plan.md) § 4b). *(The person, 2026-12-06:
 > "qualitative -> coars quantitative -> accurate quantitative steps to fully
 > update the result"; "the cutoff as the only parameter (or maybe some others
 > if make sense and correct)"; "can we have the stage to allow user to adjust
@@ -4782,7 +4782,9 @@ the hours on the few that matter, as an optimization goes coarse to tight.
 
 1. **The first stage, coarse**: the vibration as today — relaxation, force
    constants, modes, infrared — with Raman for every mode *Raman for* picks at
-   the coarse tier's cutoff, 5 eV (§ 3.1).
+   the coarsest tier that counts its pairs (§ 3.1): the coarse tier's 5 eV on a
+   junction, whose states run through the Fermi level; on a molecule a tier
+   above its gap — CO₂'s, 8.4 eV, takes the medium tier's 10 eV.
 2. **A later stage, finer**: on Task setup, add a stage after it and turn on
    its *Raman only* (`raman_refine`). It **takes over the first stage's
    relaxation, force constants and modes** — computed once — and runs only the
@@ -5623,11 +5625,11 @@ a NetCDF-4 file any reader opens, with molbuilder or without:
 (19, 'pyscf')
 >>> o = read_optical_data("CO2/01_freq/run-0/CO2.optical.nc")             # every optical call
 >>> len(o["frames"]), len(o["photon_energy_ev"]), o["settings"]["step"]
-(9, 15001, {'rule': 'force_constant_step', 'zero_point_fraction': None})
+(9, 7408, {'rule': 'force_constant_step', 'zero_point_fraction': None})
 >>> import xarray as xr                                                   # no molbuilder needed
 >>> frames = xr.open_dataset("CO2/01_freq/run-0/CO2.optical.nc", group="frames")
 >>> frames.sizes["frame"], frames.eps2.sel(frame=0).sum("spin").shape
-(9, (15001,))
+(9, (7408,))
 ```
 
 ### 6.9 What each file of a vibration holds

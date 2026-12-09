@@ -1,6 +1,6 @@
-schema      = "molbuilder/template@2"
+schema      = "molbuilder/template@3"
 engines     = ["siesta"]
-written_by  = "2.95.0"
+written_by  = "2.101.0"
 
 [item.system_label]
 kind = "engine"
@@ -80,7 +80,7 @@ not_set = "the engine's own default is a neutral system -- SIESTA's NetCharge 0,
 help = """
 Net charge of the system, in units of |e|.  Sign convention: -1 = one extra electron; +1 = one missing electron.
 
-Left blank it is worked out from the phosphate groups -- one negative charge per deprotonated backbone phosphate, which is right for DNA/RNA from tleap -- and the chemistry card says what it came to and why.  For everything else (peptide, SMILES, PDB load) that comes to 0, so state the charge of a charged species: carboxylates (Asp/Glu), protonated amines (Lys/Arg/His+), sulfonates.  The spin is then worked out at this charge.
+Left blank it is the charge of the run the structure came out of, when it carries that run's record (not edited since); else it is worked out from the phosphate groups -- one negative charge per deprotonated backbone phosphate, which is right for DNA/RNA from tleap; a phosphate oxygen a metal touches counts none, and where that lowers the count a note says so -- and the chemistry card says what it came to and why.  Worked out, a structure with no deprotonated phosphate comes to 0, so state the charge of a charged species: carboxylates (Asp/Glu), protonated amines (Lys/Arg/His+), sulfonates, metal ions -- a sodium's or a magnesium's is not counted, and in a molecule a note says so.  The spin is then worked out at this charge.
 
 Get it wrong and the run solves for the wrong number of electrons, which is a different molecule from the one you meant.
 """
@@ -554,41 +554,50 @@ anchor = "Optical.Broaden"
 engine_key = "Optical.Broaden"
 manual = "SIESTA 5.4.2 §6.20 'Optical properties' (Optical.Broaden)"
 type = "float"
-value = 0.002
+value = 0.027
 source = "default"
-default = 0.002
+default = 0.027
 stages = ["optical"]
-unit = "Ry"
-range = [0.0005, 0.1]
+unit = "eV"
+range = [0.007, 1.4]
 above = { value = 0, why = "SIESTA spreads each transition as a Gaussian of this width on an energy grid a tenth of it (optical.F:287); 0 writes spikes on no grid" }
 tier = "advanced"
 group = "stage"
 label = "Optical resolution"
 help = """
 THE RUN'S RESOLUTION, not the width you will read the spectrum at.  SIESTA spreads every transition as a Gaussian of this width, on an energy grid a tenth of it, and writes only the spread spectrum (<label>.EPSIMG).  The width a person reads the Raman strength at -- 0.1 eV, 0.5 eV -- is applied when the result is read -- in the bar above the Results tab's spectrum, or by a script -- by spreading SIESTA's spectrum with one more Gaussian: two Gaussians compose into one, so it is the spectrum SIESTA would have written at that width, but for the few widths nearest the ends of its energy grid.  This number only sets the finest width you can ask for later, and the size of the file.
-0.002 Ry (0.027 eV) gives 15,001 energies up to the 3 Ry cutoff (Optical spectrum cutoff): 776.4 KiB of text per optical call, 91.7 MiB over a junction's 121 calls.  Halving it doubles both.
+0.027 eV gives 7,408 energies up to the 20 eV cutoff (Optical spectrum cutoff): 383.4 KiB of text per optical call, 45.3 MiB over a junction's 121 calls.  Halving it doubles both.
 """
 
 [item.optical_energy_max]
 kind = "engine"
 category = ["accuracy"]
+refs = ["SiestaOptical2021"]
 anchor = "Optical.Energy.Maximum"
 engine_key = "Optical.Energy.Maximum"
 manual = "SIESTA 5.4.2 §6.20 'Optical properties' (Optical.Energy.Maximum, Optical.Energy.Minimum)"
 type = "float"
-value = 3.0
+value = 20.0
 source = "default"
-default = 3.0
+default = 20.0
 stages = ["optical"]
-unit = "Ry"
-range = [0.5, 50.0]
-tier = "advanced"
+unit = "eV"
+range = [4.0, 680.0]
+tightens = "up"
+tier = "basic"
 group = "stage"
 label = "Optical spectrum cutoff"
 help = """
-A CUTOFF ON THE CALCULATION, in photon energy -- not a field and not an energy given to the molecule: the optical calculation applies no field at all.  What it computes, at the equilibrium and at each displaced geometry: SIESTA takes every pair of an occupied and an empty electronic state it has already solved, computes how strongly light polarized along the chosen direction couples the two (their dipole matrix element), and places that coupling at the energy between them -- together, the absorption spectrum ε₂(ω) (<label>.EPSIMG).  The polarizability at your laser, and so the Raman strength, is one integral over that spectrum (Kramers-Kronig), each pair weighing about one over its energy squared, so pairs far above the laser count little.
-This cutoff is the spectrum's top: a pair whose energy lies above it is skipped -- SIESTA computes no coupling for it -- and the spectrum is written up to it.  3 Ry (41 eV) keeps every valence excitation the basis describes: a DZP basis describes optical properties reasonably below about 10-20 eV, and its empty states far above are artefacts of the confined orbitals, not states a molecule has.  Measured on our runs against 10 Ry, the Raman derivative dα/dQ moved by 0.34 % or less (α itself by 1.1 % on CO2), while a molecule like CO2 needed half the couplings and each spectrum file is 30 % of the size.
-A DEVIATION from SIESTA's own default, 10 Ry (136 eV): that range reaches only the basis's artefacts.  Raise it for a basis with many more empty states, or to check a result against it.
+WHICH PAIRS OF ELECTRON STATES THE OPTICAL CALCULATION ADDS UP -- a cutoff on the calculation, in photon energy; no field is applied and no energy is given to the molecule.
+IT TOUCHES ONLY THE POLARIZABILITY AND THE RAMAN STRENGTHS: the frequencies, the modes and the infrared come from the force-constant run, before any optical calculation.
+THE TIERS: coarse 5 eV, medium 10 eV, tight 20 eV -- the default is the tight tier.  On a 312-atom gold-BDT-gold junction (16 ranks) a point took 8.1 h at 40.8 eV, measured, and would take about 18 min at 5 eV, 1.2 h at 10 eV and 3.4 h at 20 eV, estimated from the pairs each counts; its polarizability at 633 nm is 15.6 %, 4.3 % and 0.5 % off the 40.8 eV value.  A coarse tier screens every mode cheaply; a finer one refines the modes that matter.
+What it computes, at the equilibrium and at each pushed geometry: SIESTA takes every pair of a filled and an empty state it has solved, computes how strongly light along the chosen direction couples the two, and places that coupling at the energy gap between them -- together, the absorption spectrum (<label>.EPSIMG).  The polarizability at your laser, and so each Raman strength, is one integral over that spectrum, taken after the run; for the same strength, a pair weighs about one over its gap squared, so pairs far above the laser count little.  A pair whose gap lies above the cutoff is skipped, and the spectrum ends there.
+COMPARE IT WITH YOUR LASER: the cutoff must lie well above the laser's photon energy (785 nm is 1.58 eV, 633 nm 1.96 eV, 532 nm 2.33 eV); twice the laser's energy is too near.  Near the laser, the pairs a cutoff leaves out weigh most, and differently at each laser.
+FOR A MOLECULE, WITH ITS GAP: its pairs start at the gap, so the cutoff must reach well above it -- CO2 first absorbs light along z at 8.4 eV, above the coarse tier's 5 eV, and its Raman change at 633 nm is 18 % off cut at 10.2 eV and 0.35 % at 20.4 eV.  A metal junction has no gap; there the laser and the basis set the scale.
+A CUTOFF ON A MOVING LINE: a line moves a little between the two pushed geometries, and a cutoff that falls between its two places counts it at one of them alone -- CO2's Raman change at 633 nm is 8 % off cut at 28 eV.  Compare a mode's strength at a few nearby cutoffs, from the run's own spectra, with no new run: by hand, from the run's data file or its .EPSIMG files -- the Spectrum view does not cut them.
+AND WITH YOUR BASIS: a DZP basis describes optical properties reasonably below about 10 eV, a more complete one to about 20 eV; its empty states far above are artefacts of the confined orbitals, so pairs reaching them add no accuracy.
+WHAT IT COSTS: the optical step's time is the number of pairs it computes, and most pairs sit at large gaps -- on the junction 20 eV computes 42 % of the pairs 40.8 eV does, 10 eV 15 %.  On CO2 the Raman change of its active stretch at 633 nm moved 0.35 % between 20.4 and 40.8 eV, while its polarizability at 633 nm cut at about 20 eV is 5.6 % off.
+A DEVIATION from SIESTA's own default, 10 Ry (136 eV), which reaches only the basis's artefacts.  Lower it for a large cell after checking a few modes' Raman strengths at two cutoffs -- the medium and coarse tiers; raise it for a basis with many more empty states, or to check a result against it.
 """
 
 [item.optical_bands]
@@ -1018,6 +1027,7 @@ Which modes get Raman, decided before the run:
   Modes in a frequency range  -- only the modes whose frequency lies between Min and Max below (cm-1); either may be left blank.
 A range is the one choice that can be made before any calculation, from chemistry: C-H stretches sit at about 2800-3200 cm-1, and a lower limit of about 300 cm-1 leaves out a gold junction's many slow modes.
 SIESTA runs two optical calculations per mode picked, so a range is how to spend less.  PySCF computes every mode at once from its sweep, so there a range narrows nothing -- the checks say so.
+THE ORDER THEY RUN IN (SIESTA): a file named raman-order in the stage's folder, on the machine the job runs on -- one mode and one weight a line, the equilibrium as mode 0 -- runs the unfinished mode with the largest weight next; a mode not listed weighs 0, so with no file the modes run from low to high frequency.  It is read again after every optical calculation, so a weight changed while the run goes counts from the next pick, and a mode already computed never runs again.
 """
 
 [item.raman_freq_min_cm1]

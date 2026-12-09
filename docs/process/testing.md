@@ -1097,7 +1097,9 @@ These are the durable patterns — follow them and the e2e tests stay stable:
     reader handed the run's folder or its result refusing each as no frame
     set (the carried CO₂) (`tests/test_vibration_frames.py`);
   - the carried CO₂ is the run the suite's Raman-step test makes again, by
-    its own records (`tests/test_the_shipped_examples.py`).
+    its own records, and each carried run's template holds the settings a
+    calculation described today does, each the person left at today's value
+    (`tests/test_the_shipped_examples.py`).
 - **API tests check what molbuilder prepares; end-to-end tests make the run**
   *(user, 2026-10-04: "you have to rely on more api and framework test rather
   than fucking e2e test. e2e test is only necessary when i say so";

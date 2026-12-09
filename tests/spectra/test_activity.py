@@ -248,8 +248,8 @@ def test_a_narrow_gap_low_down_is_not_named_a_gap():
 #: strongest real mode's strength (the user, 2026-11-29: "Keep it: one
 #: simple rule").  Real runs' strengths: ethylene's Raman (the cases
 #: above), PySCF's CO2, water's, and SIESTA's CO2 at 150 and 500 Ry, at
-#: 633 nm along z (`science/vibrational-optical-response.md` § 3.2b,
-#: measured 2026-11-29).
+#: 633 nm along z -- the 500 Ry one the carried calculation computed to
+#: 3 Ry, measured 2026-11-29.
 _ETHYLENE = [212.9, 143.1, 37.31, 10.57, 1.721, 1.381, 7.07e-4, 3.25e-4,
              2.4e-7, 1.2e-7, 8.4e-7, 3.2e-8]
 CUT_ROWS = {
@@ -420,8 +420,8 @@ def test_the_cut_is_said_in_one_sentence(row):
 #: sentence.  SIESTA's CO2 at 500 Ry: its antisymmetric stretch 3.6e-6 of the
 #: band -- inactive at a ten-thousandth, active at a
 #: millionth; at 150 Ry, its two stretches 5.1e-3 apart -- active at a
-#: thousandth, the mixed one inactive at a hundredth (`science/vibrational-
-#: optical-response.md` § 3.2b, measured 2026-11-29).
+#: thousandth, the mixed one inactive at a hundredth (the 500 Ry one the
+#: carried calculation computed to 3 Ry, measured 2026-11-29).
 _CO2_500_RY = [4.9e-18, 7.02e-17, 1.603e-4, 45.07]
 _CO2_150_RY = [44.8, 0.231]
 SHARE_ROWS = {

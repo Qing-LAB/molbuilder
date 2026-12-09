@@ -20,8 +20,9 @@ Each figure is drawn one of three ways, and its function says which:
   most-moving atom, and the activity rule's default share and Raman band
   floor (`spectra.activity.DEFAULT_ACTIVITY_SHARE`,
   ``CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU``).  One number is typed: the
-  500 Ry CO2's band strength at half its zero-point amplitude, from a run
-  made under the other step rule and not carried
+  carried CO2's band strength at half its zero-point amplitude, from the
+  same calculation made under the other step rule by
+  `tests/test_siesta_raman_step_e2e.py`, not carried
   (:data:`_CO2_STRETCH_AT_HALF_QZP_A4_AMU`);
 - from a person's run that is not carried, its numbers typed
   (:data:`_JUNCTION_CUTS`): a gold-BDT-gold junction's equilibrium optical
@@ -651,12 +652,14 @@ def fig_probe_reweighted():
 # ---------------------------------------------------------------------- #
 #  vibrational-optical-response.md § 3.2b: the Raman step and the verdict  #
 # ---------------------------------------------------------------------- #
-#: THE RAMAN-ACTIVE STRETCH OF THE 500 Ry CO2 AT HALF ITS ZERO-POINT
-#: AMPLITUDE, Å⁴/amu at 633 nm -- a run made under the other step rule,
-#: not carried (science § 3.2b, measured 2026-11-29); beside the carried
-#: run's own strength at the force-constant step it measures the curve's
-#: term, (d/l)^2/3 of R at a push d.
-_CO2_STRETCH_AT_HALF_QZP_A4_AMU = 45.00
+#: THE RAMAN-ACTIVE STRETCH OF THE CARRIED CO2 AT HALF ITS ZERO-POINT
+#: AMPLITUDE, Å⁴/amu at 633 nm -- the same calculation made under the other
+#: step rule by `tests/test_siesta_raman_step_e2e.py`, not carried (science
+#: § 3.2b, measured 2026-12-09); beside the carried run's own strength at
+#: the force-constant step it measures the curve's term, (d/l)^2/3 of R at
+#: a push d -- the two 0.14 % apart, so typed to the digits that difference
+#: needs.
+_CO2_STRETCH_AT_HALF_QZP_A4_AMU = 45.3231
 
 
 def _raman_pushes(run, laser_nm=633.0):

@@ -15,7 +15,9 @@
     "atoms": 3,
     "fingerprint": "7dcc160d7ae32914cf595d21087b60fcbe5795722d5983f91e6e74f054090379"
   },
-  "varies": [],
+  "varies": [
+    "optical_energy_max"
+  ],
   "stages": [
     {
       "name": "freq",

@@ -12,7 +12,8 @@ would show it as a calculation.  The installation's own call of the same door
 is `tests/test_seeding_a_fresh_machine.py`'s.  And in a git checkout, every
 file the package carries for its examples is one a commit takes; and the
 carried CO2 is the run `tests/test_siesta_raman_step_e2e.py` makes again,
-by its own records.
+by its own records; and each carried run's template holds the settings a
+calculation described today does, every one the person left at its value.
 """
 from __future__ import annotations
 
@@ -100,6 +101,53 @@ def test_every_file_molbuilder_carries_for_its_examples_is_one_git_keeps():
     assert ignored.stdout.splitlines() == [], ignored.stdout
 
 
+def _left_as_today(carried_text: str, today_text: str) -> dict:
+    """A CARRIED RUN'S SETTINGS AGAINST A CALCULATION DESCRIBED TODAY, each
+    template read by its reader: the same settings by name, and every one
+    the person left at the value today's takes -- a carried run made before
+    a default moved, or before a setting was added, is not the run a person
+    makes, and the notebook's numbers are then no one's.  The differences by
+    name -- ``(carried, today)`` for a value, the one side a setting is on
+    -- empty when there are none."""
+    from molbuilder.template import read_template
+
+    def settings(text):
+        return {it.name: ((list(it.value) if isinstance(it.value, tuple)
+                           else it.value), it.source)
+                for it in read_template(text).items}
+    carried, today = settings(carried_text), settings(today_text)
+    out = {name: ("the carried run's alone" if name in carried
+                  else "today's alone")
+           for name in carried.keys() ^ today.keys()}
+    out.update({name: (value, today[name][0])
+                for name, (value, source) in carried.items()
+                if source != "person" and name in today
+                and today[name][0] != value})
+    return out
+
+
+def test_the_carried_methanol_leaves_every_setting_at_todays_value(
+        isolated_projects_root):
+    """`engines/vibration-frames.md` § 6.1: the carried methanol is made as a
+    person makes one, so every setting of its template the person left is at
+    the value a PySCF vibration of that molecule described today takes, and
+    its template holds the settings today's does.  THE SILENT FAILURE: a
+    PySCF default moved, the methanol not made again -- the notebook's
+    numbers then no current run's."""
+    from molbuilder.calculation import open as open_calculation
+    from molbuilder.postprocess import vibration
+    from support.real_runs import carried
+    from support.road import described, structure_saved
+    calc = open_calculation(carried(isolated_projects_root, "methanol"))
+    molecule = vibration(calc.base / "01_freq" / "run-0").structure
+    today = open_calculation(described(
+        isolated_projects_root, "P/spectrum/today", name="methanol",
+        calculation="vibration", engine="pyscf", psml_lib=None,
+        structure=structure_saved(isolated_projects_root, molecule,
+                                  at="P/structure/methanol.xyz")))
+    assert _left_as_today(calc.template_text, today.template_text) == {}
+
+
 def test_the_carried_co2_is_the_run_the_raman_step_test_makes_again(
         isolated_projects_root):
     """`engines/vibration-frames.md` § 6.1: the carried CO2 is the test
@@ -111,13 +159,16 @@ def test_the_carried_co2_is_the_run_the_raman_step_test_makes_again(
     Its own records say so, copied into a tree of the test's own: its
     description a SIESTA vibration of the road's CO2 as saved -- the same
     structure, by the fingerprint the description records -- in one stage,
-    `freq`; its template's settings the person set; its result's molecule,
+    `freq`; its template's settings the person set, the same settings as
+    a calculation described today, every one they left at its value
+    (:func:`_left_as_today`); its result's molecule,
     held atom and box the road's, its pseudopotentials the suite's by their
     sha256; its force-constant call's deck prepared on those ranks and
     threads.  THE SILENT FAILURE: `tools/make_example_runs.py`, which cannot
     import the suite, typing a run apart from the one the suite holds the
     science to -- the notebook's numbers then no test's."""
     import hashlib
+    import shutil
     from pathlib import Path
 
     import numpy as np
@@ -128,7 +179,7 @@ def test_the_carried_co2_is_the_run_the_raman_step_test_makes_again(
     from molbuilder.template import read_template
     from molbuilder.trajectory_log.keys import RUNTIME_LINE
     from molbuilder.workingcopy_structure import StructureCodec
-    from support.real_runs import CO2_SETTINGS, carried
+    from support.real_runs import CO2_SETTINGS, carried, co2_vibration
     from support.road import CO2, structure_saved
     from test_siesta_raman_step_e2e import AT_500, RANKS
     calc = open_calculation(carried(isolated_projects_root, "CO2"))
@@ -148,6 +199,13 @@ def test_the_carried_co2_is_the_run_the_raman_step_test_makes_again(
             if it.source == "person"}
     assert mine.pop("psml_lib"), mine
     assert mine == {"system_label": "CO2", **CO2_SETTINGS, **AT_500}, mine
+    from _road import PSML_DIR
+    from support.road import library_of
+    for psml in sorted(PSML_DIR.glob("*.psml")):      # as the road lays them
+        shutil.copy(psml, library_of(isolated_projects_root) / psml.name)
+    today = open_calculation(co2_vibration(isolated_projects_root,
+                                           "P/spectrum/today"))
+    assert _left_as_today(calc.template_text, today.template_text) == {}
     run = calc.base / "01_freq" / "run-0"
     molecule = vibration(run).structure
     assert (list(molecule.elements), molecule.regions.get("frozen_atoms"),

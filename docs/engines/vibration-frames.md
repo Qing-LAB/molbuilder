@@ -1677,7 +1677,10 @@ as the user asked (2026-11-23):
   a configuration of its own, which then runs the notebook and saves it
   with its outputs (each step alone by its `--only`: `runs`, `carry` —
   carrying again from the runs its tree holds, computing nothing — or
-  `notebooks`):
+  `notebooks`), each on today's settings — its template holds the settings a
+  calculation described today does, each the person left at today's value,
+  so the tool makes it again for a release that moves a default or adds a
+  setting (`tests/test_the_shipped_examples.py`):
   - **the carried methanol** — PySCF, staggered, B3LYP/def2-SVP with
     D3(BJ), nothing held — twelve modes, among them a stiff,
     infrared-active C–O stretch and the soft torsion that turns the
