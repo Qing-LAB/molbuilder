@@ -11,9 +11,9 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ---
 
-## ▶ Where we are *(2026-12-06)*
+## ▶ Where we are *(2026-12-09)*
 
-**2.100.2.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.101.0.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -81,6 +81,7 @@ shipped — R3 is done; R4 is under way:
 | 2.100.0 | the user's request | a SIESTA vibration's Raman points run in the order a person's `raman-order` weights set, read after every point — `engines/vibration.md` § 5.12, item 4 | `2026-12-06-raman-order-review.md` |
 | 2.100.1 | R4, the describe pages part 2, release 1 | what the server owns, asked of it: short ids, Slab defaults, the preview's window and binary flag, the store's window, the channels file's mode (the doctor's sentence) and recipe, Task setup's file names, citations, suffixes, the name rule in words | `fix57-review.md` |
 | 2.100.2 | R4, the describe pages part 2, release 2 | the pages' small shared parts one copy each — the loader of a vendored file, the element builder that takes attributes, `CSS.escape`, the colour fallbacks; the Molbuilder page's, Save panel's and save bar's tests on the real page | `fix58-review.md` |
+| 2.101.0 | a kind's own setup, the user's request | a SIESTA vibration set up by its optical cutoff in eV, its own tiers and starting columns; Task setup judging the records as edited (*Before Prep*); `launch` and `status` reading a prepared stage from prep's records alone; older templates and plans refused by their version; Save writing what is described after a stage has run and saying what it means, prep never preparing a stage that has run as another calculation | `fix59-review.md`, `fix59-template3-review.md`, `fix59-prepared-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -212,41 +213,6 @@ Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4,
   `test_task_setup_save_bar_js.py`; the third found at the release; the save
   door's page went with T1 in 2.100.2) — and the installer's repair audit.
 
-### 4a. A calculation kind's own setup — the vibration on Task setup — the user's request (2026-12-06), next, as 2.101.0
-
-*(the person, 2026-12-06: "the task prep is not understanding it as it does for other tasks. it clearly do not have the
-correct default values and/or the default columns for these setup"; "why would you offer CG for optimization even for
-coarse?"; "the setup fo cutoff was in unit of Ry … there must be something you can do to make it easier for common
-users"; "this should be a framework level support - i don't want a patch"; "use claude in browser to verify ui when this
-design is complete. i want reasonable logical and clean setup vibration calculation")* — the survey and the person's
-decisions (2026-12-06: the steps 5 / 10 / 20 eV; the default cutoff 20 eV, the tight step; one starting-columns rule for
-every kind):
-
-- **A kind's own steps**: the pair record (`data/kind_table.toml`, `[vibration.on.siesta]`) carries its own `presets`,
-  in the engine record's shape; one door in `jobset/ladder.py`, asked with the kind and the engine, answers Task setup's
-  menu (`build.api_task_setup_presets`) and `describe --stage-strategy`: a pair with a ladder of its own takes its own
-  steps or none, any other the engine's. Checked when the table loads: each key a column of the pair, each value
-  accepted, each name in `STAGE_NAMES`. A SIESTA vibration's coarse / medium / tight: `optical_energy_max` 5 / 10 / 20 eV
-  (`science/vibrational-optical-response.md` § 3.1a), no relaxation item, so every step keeps the kind's tight
-  relaxation; a PySCF vibration: no menu. Today both vibrations are offered their engine's relaxation steps (SIESTA's
-  coarse: CG, 0.05 eV/Å), the command line refusing them.
-- **The default**: `optical_energy_max` 20 eV, the tight step (3 Ry, 40.8 eV, before); the test holding a kind's
-  recommendation equal to the tight tier holds the pair's steps too.
-- **What the stage table starts with**: `task.fresh_varies` — the proposed overrides and the keys the kind's steps
-  change, their cells empty: a SIESTA vibration the cutoff, an optimization its relaxation columns, transport none; the
-  seven stale "a `group = "stage"` item starts ticked" sentences (`template.md` § 5, § 6.2a and its generating-surface
-  row; `stages.md` § 1.3; `vibration.md` § 3.1) replaced by it. The picker grouped by the form's cards
-  (`template.card_of`, served in the column record), in the form's order; the cutoff `tier = "basic"`.
-- **eV**: `optical_energy_max` and `optical_broaden` declared in eV (the count line divides one by the other,
-  `siesta/vibration_phases.py`), the deck writing `… eV`; their help, range and engine default restated; the mesh
-  cutoff and the energy shift stay in Ry.
-- **The chapters first**: `execution/architecture.md` § 3.3, `engines/tuning.md` § 1, § 2, § 4, `engines/stages.md`
-  § 1.1a, § 1.3, `engines/template.md` § 5, § 6.3a, `web/task-setup.md` § 5, § 9, `web/handover-procedure.md` § 5,
-  `engines/vibration.md` § 3.1, § 5.11 part 9, § 5.12, the science chapter's § 3.1a (its steps named coarse / medium /
-  tight, the one vocabulary of `tuning.md` § 1).
-- **The proof**: the review rounds, then Task setup on a SIESTA vibration walked in the person's Chrome (Claude in
-  Chrome) — the steps menu, the starting columns, the picker, the cutoff in eV: a clean, logical setup.
-
 ### 4b. Raman in steps — the user's request (2026-12-06), after the roadmap (the user, 2026-12-06: "The original roadmap: R4 part 2 next")
 
 Designed in `engines/vibration.md` § 5.12; its item 4, the order of the points by the person's weights, shipped as
@@ -267,7 +233,7 @@ Designed in `engines/vibration.md` § 5.12; its item 4, the order of the points 
   - beside the Raman column: the cutoff and the laser, a molecule's gap (its `.EIG`), and each mode's move at half the
     cutoff, computed from the data file's spectra (`science/vibrational-optical-response.md` § 3.1a) — information,
     never a refusal;
-  - the steps' cutoffs: the kind's own steps (§ 4a, 5 / 10 / 20 eV); a molecule's coarse step set above its gap, the
+  - the steps' cutoffs: the kind's own steps (2.101.0, 5 / 10 / 20 eV); a molecule's coarse step set above its gap, the
     setting's help saying so.
 - **The junction's check of the ladder** (no new run; the person's leave given 2026-12-06): the AuBDTAu vibration's
   (`spectrum/siesta-vib-updated`, 3 Ry, 16 ranks, 8.1 h a point) finished modes' ±δQ spectra cut at 5–30 eV against
@@ -282,14 +248,14 @@ Designed in `engines/vibration.md` § 5.12; its item 4, the order of the points 
 - **`status` names the next point and its weight** (§ 5.12, the developer table) — with the *Raman only* stage.
 - **The Raman step's default: half of each mode's zero-point amplitude** *(the person, 2026-12-07: "Change it"; the
   share ½ theirs since 2026-11-29; "i believe we have fully measured this a long time ago" — § 3.2b's 500 Ry CO₂ under
-  both rules, the symmetric stretch 45.07 and 45.00 Å⁴/amu)* — its own release after § 4a: the catalogue's `raman_step`
+  both rules, the symmetric stretch 45.07 and 45.00 Å⁴/amu)* — its own release after 2.101.0: the catalogue's `raman_step`
   default `zero_point_fraction`, f ½ as now, an imaginary mode keeping the force-constant displacement; the contract
   (`engines/vibration.md` § 5.11 part 9), § 3.2b's *The default is* paragraph and its reason (every mode pushed the
   same share of its own zero-point motion, where the force-constant displacement pushes methanol's torsion a ninth of
   its and CO₂'s stretches a whole one; the gold junction's ring mode 0.0253 Å at ½ against 0.0212 today, 2026-11-29),
   the tests that pin the default, the shipped CO₂ and methanol runs made on it.
 
-### 4c. The jobs verbs named where a person looks — the user's request (2026-12-06), its own small release after § 4a
+### 4c. The jobs verbs named where a person looks — the user's request (2026-12-06), its own small release, next
 
 *(the person, 2026-12-06: "i think we should provide message in the returned jobset status or launch so that the user
 knows the jobs verbe for the other operation. i don't think we need another add to jobset which would be duplicated
@@ -325,7 +291,8 @@ is missing is the pointer from the calculation's own verbs:
 
 ## Waiting on the user
 
-- **Next**: § 4a, a kind's own setup (2.101.0), then § 4c; then R4 (§ 4) — the user, 2026-12-06: "The original
+- **Next**: 2.101.1, the shipped CO₂ and methanol examples made again on `template@3` after the SIESTA job
+  (*Open beside the finish line*); then § 4c; then R4 (§ 4) — the user, 2026-12-06: "The original
   roadmap: R4 part 2 next"; Raman in steps (§ 4b, its item 4 shipped as 2.100.0) waits after it —
   in five releases by area, the user's order (2026-12-05): the
   describe pages (part 1 shipped as 2.99.3, part 2 as 2.100.1–2.100.2), the Results and
