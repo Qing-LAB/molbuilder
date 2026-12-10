@@ -4787,7 +4787,7 @@ carried CO₂'s calculation under both rules (that chapter's § 3.2b).
 > **Built: the order of the points (item 4), 2.100.0. The rest designed,
 > not built** — the person's yes given (2026-12-06; 2026-12-09: "yes
 > confirmed"), and the eight decisions below theirs (2026-12-09: "accept all
-> eight"); what is still open, [`plans/plan.md`](?doc=plans/plan.md) § 4b.
+> eight"); what is still open, [`plans/plan.md`](?doc=plans/plan.md), *Raman in steps*.
 > *(The person, 2026-12-06: "qualitative -> coars quantitative -> accurate
 > quantitative steps to fully update the result"; "the cutoff as the only
 > parameter (or maybe some others if make sense and correct)"; "can we have
