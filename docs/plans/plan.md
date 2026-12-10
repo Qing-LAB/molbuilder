@@ -13,7 +13,7 @@ at 2.90.0, with where each open item sat in the code then, is
 
 ## ▶ Where we are *(2026-12-09)*
 
-**2.101.1.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
+**2.102.0.** F0–F11 and F7a are closed (2.56.2–2.77.2). F12, *Proven*,
 walked its three roads in the browser on real runs and ran the full batch
 (6106 fast and 805 e2e tests, none failed, at 2.77.2); its two review rounds
 ([`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md))
@@ -83,6 +83,7 @@ shipped — R3 is done; R4 is under way:
 | 2.100.2 | R4, the describe pages part 2, release 2 | the pages' small shared parts one copy each — the loader of a vendored file, the element builder that takes attributes, `CSS.escape`, the colour fallbacks; the Molbuilder page's, Save panel's and save bar's tests on the real page | `fix58-review.md` |
 | 2.101.0 | a kind's own setup, the user's request | a SIESTA vibration set up by its optical cutoff in eV, its own tiers and starting columns; Task setup judging the records as edited (*Before Prep*); `launch` and `status` reading a prepared stage from prep's records alone; older templates and plans refused by their version; Save writing what is described after a stage has run and saying what it means, prep never preparing a stage that has run as another calculation | `fix59-review.md`, `fix59-template3-review.md`, `fix59-prepared-review.md` |
 | 2.101.1 | the holistic reading's R-10 | the shipped CO₂ and methanol examples made again on `template@3`, the CO₂'s optical spectrum to 20 eV; the documents' numbers read from them made again | changelog |
+| 2.102.0 | § 4b part 1, the user's request | how a stage continues and takes over, said one way from one record per fact: a run of points launched again says what its walk takes over (and its relaxation, where it left files to continue from); the *Continues from* column; a finish alone runs the finish, no point; the steps file's `started_from` (`run-steps@2`), the transport file's `taken_from` (`transport-data@15`) | `2026-12-09-continuation-holistic-review.md` |
 
 Records: `archive/audits/2026-11-18-f12-review/fix<N>-review.md`. Since
 2.77.23 the host env holds `molbuilder-source.pth` on the development machine
@@ -214,7 +215,7 @@ Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4,
   `test_task_setup_save_bar_js.py`; the third found at the release; the save
   door's page went with T1 in 2.100.2) — and the installer's repair audit.
 
-### 4b. Continuations made visible — Raman in steps, the relaxed structure at the vibration, a structure's history — the user's requests (2026-12-06, 2026-12-09); parts 1 and 3 next, part 2 after R4
+### 4b. Continuations made visible — Raman in steps, the relaxed structure at the vibration, a structure's history — the user's requests (2026-12-06, 2026-12-09); part 1 shipped as 2.102.0; part 3 next, part 2 after R4
 
 *(the person, 2026-12-09: "accept all eight, fix the text defects, also consolidate this with the meta data/vibration
 related work, including how UI present this "continued calculation/refined stage" overall. the consistency between the
@@ -223,81 +224,17 @@ from earlier work: a stage taking a run's calls over, a structure carrying its r
 finished points. Its contract comes first, for the person's yes before any code; then the builds, each showing its
 continuation the one way the contract says.
 
-**1. The contract — one idea of a continuation, shown one way** (documents only):
-- **Where something is carried over today**: a stage continuing from the stage before (`execution/job-system.md`
-  § 5.4, the one rule; Task setup's *Continue from*); a displacement sweep's later stage taking the first stage's
-  relaxation (`engines/vibration.md` § 5.9); a *Refine Raman* stage taking its force constants, and its relaxation where one ran
-  (§ 5.12, designed, not built); a launch again taking finished points over (§ 5.11 part 6, `execution/runs-of-points.md`); a structure
-  carrying its relaxation and calculation records into a new calculation (§ 2.2); a transport calculation citing a
-  vibration's frame set (`engines/vibration-frames.md` § 0, *cites*).
-- **Decided** *(the person, 2026-12-09, on a survey of every surface)* — **four words, one meaning each**:
-  *continues from* (a stage's run and the run it builds on); *takes over* / *taken over* (a call or point copied
-  whole from another run, not run again — in place of *would copy*, *copied* and *handed on* for calls and points;
-  *copied* stays for files); *started from* (inside a run, the point a point took its files from); `--cold` (takes
-  nothing it would continue from — a transport rung launched again keeps what it gathered); and *Structure is
-  already relaxed* the one spelling (six today). **One place on each surface**:
-  - Task setup: a *Continues from* column in the stage table; *Continue from*'s default naming the right stage
-    (today "the stage before it" on a sweep's later stage too, where the note under it says the first stage);
-  - `status`, `launch` and `prep`: each idea in one sentence from one composer (today one relaxation taken over is
-    *would copy*, *takes … over from* and *takes over … from*); the vibration's count saying a single call taken
-    over (today "relax done");
-  - the Results tab: a *Continued from* line on the run card and a *taken over* mark on the calls and points taken
-    over (today neither; a point taken over reads *Started from*);
-  - MolView's Metadata page: the relaxation and calculation records in words, naming the run they came from (today
-    raw keys, the source a file name) — with part 3's history;
-  - the export and `postprocess`: the run a run continued from and each point's *taken from*, a sweep's later
-    stage's relaxation stage among them (today the optimization steps file, the transport file's provenance
-    chain and the vibration's optical file, `computed_in`, carry a source; `relaxation_stage` is said only in a
-    remedy). The optical file's `computed_in` stays the vibration's *taken from*, one key; a point a transport
-    calculation takes from a finished one it reuses is *taken over*, a whole run prep copies in *copied in from*
-    *(the person, 2026-12-09)*.
-- **The contract written** (2026-12-09): [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4, *How a
-  continuation is said* — for the person's yes before any code. **Texts its build makes true**: `web/task-setup.md`
-  § 5 (the column), § 7.2's heading ("Restart files carried between runs"), § 11 (the default's words);
-  `web/results.md` § 2.4, § 3a (the none sentence); `web/spectra.md` (the *Relaxation* row's text, to write);
-  `web/molview.md` § 8.4a; `model/parse.md` § 5b (the records' `source` naming its run); `model/datafiles.md`
-  § 9.1 (the provenance chain), § 9.5 (`continued_from`'s note) and a vibration's result (the run its relaxation
-  was taken over from); `execution/job-system.md` § 5.0 *A preview*, § 5.3 *The verb that reads* (its `continued from` row and
-  sentence) and § 5.4's `STAGE-PLAN.md` line, `execution/checkpointing.md`'s S3 ("started from the structure"), and
-  `execution/worked-example.md` § 6 (the *at launch* line); `engines/transport.md` § 2a.11 (the count), § 2a.12
-  (the chain), § 2a.16 (a reused point taken over); `execution/runs-of-points.md` § 1.4 (the count's example)
-  and `engines/vibration.md` § 5.11 part 6 (the count); the spellings of *Structure is
-  already relaxed* (`validation/spectra.py`, `validation/sidecar.py`, the spectra viewer's "asserted relaxed",
-  `vibration_frames`' "described as already relaxed", PySCF's printed "the structure was stated relaxed",
-  `pyscf/vibration_emitters.py`).
-- **The holistic review** (2026-12-09, the person: "a holistic review of the whole jobset, continue, take over etc
-  … consistent, correct, and not over-complicate things"; "checkpoint is our friend") — five readers, 39 findings,
-  every one accepted, the record `archive/audits/2026-12-09-continuation-holistic-review.md`. **Built with this part,
-  contract first** (the documents for the person's yes, then the code):
-  - **G1 one record per fact** *(the person's yes)*: a run's source `run.json`'s `continued_from` alone (the run-root
-    `.continued-from` and `submit._continues_run` gone; a reuse's copy-in writes it moved or null); a point taken over
-    the index's `taken_from` alone, one copier for warm, carried and reused take-overs (`submit._take_over` and
-    `reuse.take_into` one); `.continued-from` a point's start, or a call continued from its own last run, said
-    *continued from*; the run root's copy of its gathered inputs gone; the ledger's take-over one shape, no *copied*
-    of a call.
-  - **G2 one door**: Task setup's *Continue from* answered by `ready.first_launch_takes` (the launch's), a stage that
-    has run defaulting to its own latest run, only launched runs listed; `--from` at a launch again through the same
-    door; prep's preview naming the restart files when the stage above is not prepared; `status <stage>` of a
-    prepared stage that waits giving the way on; the dead code (`bench`, the unreachable branches).
-  - **G3 no machinery for hand-made cases** *(the person's yes)*: the *missing* state gone; a stage removed and
-    described again after a prep dropped its row refused, naming the state to restore (R-L5) — which ends the road
-    *Open beside the finish line* lists for such a job (its regrouped note, its two-step launch); that part of the
-    item goes when this is built.
-  - **G4 the words**: § 5.4's table corrected (a prepared stage says the run it would take, `Continuation.line`;
-    a stage not prepared and the preview, `ready.at_launch`; a kind that does not resume among the no-run cases);
-    `status <stage>` reading `run.json`; `relaunch_words` in the kind's unit; a gathered input one spelling; prep's
-    size line without a relaxation taken over; `--from`'s help; Task setup's *copied in* of runs only; MolView's
-    words the server's; the *Continues from* column's records.
-  - **G5 a finish alone** *(the person's yes)*: every point done and the finish failed — a launch again runs the
-    finish, no point.
-  - **G6**: the Results ladder's *read at*; an unreadable index's refusal naming `--cold`; the transport chapter's
-    "closest converged voltage"; a stale docstring.
-- **Done in this part already** (2026-12-09): § 5.12 rewritten with the eight decisions (D1–D8: a *Refine Raman*
-  stage carries `fc`, and `relax` where the first stage ran one, its own deck its own Raman settings; the one
-  rule's run; its own job; the finest
-  cutoff leads; the light's direction kept; the three cuts above the gap and twice the laser; no sweep stage, its
-  table a reader of its own; the label *Refine Raman*) and the review's text defects; a reader of the rewrite, its
-  nine findings fixed the same day, and a reader of those fixes, its seven — the record `archive/audits/2026-12-09-raman-in-steps-review.md`.
+**1. One idea of a continuation, shown one way — shipped as 2.102.0** (2026-12-10): the contract
+(`execution/job-system.md` § 5.4, *How a continuation is said*) and the holistic review's six fixes, G1–G6, built
+through six review rounds — the record [`archive/audits/2026-12-09-continuation-holistic-review.md`](?doc=archive/audits/2026-12-09-continuation-holistic-review.md).
+Open from it:
+
+- **Later** (round 2, one-home-3 #11, the person's "fix one, plan one"): the transport report's *shares N of M
+  energies with … — computes K here* is composed by the page (`inspectors/transport.js`, from the record's `shared`
+  counts) beside the reuse's own words in the server; the record carries the sentence, the page shows it. Waits: a
+  page and record change, no fault today.
+- **Task setup § 7.2's *Restart files carried between runs*** (`web/task-setup.md` § 7.2, `task-setup/viewer.js`):
+  its heading in the four words' terms — the words the person's to give.
 
 **2. Raman in steps — `engines/vibration.md` § 5.12** (its item 4 shipped as 2.100.0; built after R4, the person's choice 2026-12-09): the rest built by § 5.12's
 developer table, `status` naming the next point and its weight with it. Open beside it:
@@ -330,6 +267,14 @@ developer table, `status` naming the next point and its weight with it. Open bes
 
 **3. The relaxed structure at the vibration, the reserved label, a structure's history** — the person's
 requests of 2026-12-09:
+
+- **Carried here from part 1** *(the person's choice, 2026-12-09)*: a relaxation record's `source` names the run it
+  came from, written by its writer (`model/parse.md` § 5b.1) — so MolView's Metadata page shows the relaxation and
+  calculation records in words with their run, the words a key of each block composed by the server
+  (`parse.dirs.run_info`, the tree unchanged, `web/molview.md` § 8.4a), and the spectra viewer's *Relaxation* row
+  names the run a relaxation was taken over from by reading the result's `relaxation.record` — no new key, no result
+  schema change; the row's text written in `web/spectra.md`. Both are `job-system.md` § 5.4's *One place on each
+  surface*, held for this part.
 
 
 *(the person, 2026-12-09: "when a structure is brought to the vibrational calculation and the "already optimized" is
@@ -418,6 +363,30 @@ is missing is the pointer from the calculation's own verbs:
   `jobs stop <id>`* already (`submit.py`); a queue job's line and a walk's to be checked and made the same;
 - the contract first: `execution/job-system.md` § 5.3 (the printed commands) and § 6.0a; the lines composed by
   `identity.jobs_as_typed`, the one spelling.
+- *(the user, 2026-12-09: later, after 2.102.0; the round-5 reader's note f)* a run of points with a call that
+  continues (a SIESTA vibration's relaxation) whose job ended before it left any file to continue from — failed at
+  start, cancelled in the queue: `jobset status` prints the plain launch, and launch refuses it naming `--cold`
+  (R-L17). The step prints the `--cold` launch where the run would take nothing from its last run, asked by the walk's
+  own test.
+
+### 4d. The Cell tab says an origin that leaves atoms outside, and centres them in one click — the user's request (2026-12-09), its own small release after 2.102.0
+
+*(the user, 2026-12-09: "i set a manual origin when i selected the corner atom … but i did not see the warning and i
+thought the run would correct it. but i'll suggest the notification also show up in that cell operation
+panel/tab/card")* — a run on Sol drew its atoms at and past the box's faces: the origin was set from a picked corner
+atom, a person's origin that every door keeps (`model/structure-periodicity.md` § 6.0, *A stated offset*), and since
+2.97.0 the atoms it leaves outside are said, not refused. The note (`cell.atoms_outside`) shows only among the viewer's
+notes, and the way back takes two steps (*Automatic* blanks the three boxes, then Apply).
+
+- In the Molbuilder tab's Cell operation tab, beside the origin boxes: a line shown only while a set origin leaves atoms
+  outside the box — which atoms, along which axis, and on a transport axis that TranSIESTA stops on it; gone once they
+  are inside.
+- On it, *Centre the atoms*: one click sets the origin back to Automatic (the `box_corner` op with `null`), no server
+  change.
+- Nothing blocks a save (every check advisory); the line stays until the atoms are inside.
+- Where the cell is shorter than the molecule (`cell.unfittable`) no placement fits: no button, the line says make the
+  cell longer.
+- The contract first: `web/molview.md` (the Cell tab) and `model/structure-periodicity.md` § 6.0 check 1.
 
 ### 5. R5 — the documents and the proof
 
