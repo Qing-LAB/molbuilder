@@ -789,19 +789,25 @@ def plan_call(deck) -> None:
         f"{came_from}")
 
 
-def _relaxation_record(output: Path) -> Optional[dict]:
+def _relaxation_record(output: Path, here: "_CallHere") -> Optional[dict]:
     """The `relax` call's record -- the one record function
     (`parse.contract.relaxation_of_output`, `model/parse.md` § 5b.1) over
     SIESTA's one reading pass: each step a frame, its structure, its
     forces and the engine's own Max lines, made the parser's trajectory by
     its own conversion (`siesta_frames.trajectory_of`), so this record and
     the one a viewer makes of the same output count the same steps;
-    ``None`` for a run that relaxed nothing."""
+    ``None`` for a run that relaxed nothing.  Written beside the engine,
+    which does not know the projects tree, it names the output from the
+    calculation's folder, the call's folder spelled as a run of this
+    calculation is (`runrecord.RunRef`, `job-system.md` § 5.4) --
+    *02_freq/run-0/relax/CO2_02_freq.out*."""
+    output = Path(output)
     return relaxation_of_output(
         output,
         trajectory_of(read_output(output).finish(),
                       envelope=ParseResult.envelope("siesta", output),
                       source_format="siesta"),
+        source=f"{RunRef.at(here.root, here.folder)}/{output.name}",
         engine="siesta")
 
 
@@ -1341,7 +1347,7 @@ def record_call(deck, output, exit_code: int) -> None:
 
     if call.phase == RELAX and output.is_file():
         try:
-            relaxation = _relaxation_record(output)
+            relaxation = _relaxation_record(output, here)
             _rp.note(index, call.rel, relaxation=relaxation)
             _rp.write_index(here.index, index)
         except Exception as exc:                        # noqa: BLE001

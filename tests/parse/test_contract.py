@@ -23,12 +23,18 @@ def _prepared_deck(tmp_path, monkeypatch, **template):
 
 
 def test_one_siesta_deck_answers_the_contract(tmp_path, monkeypatch):
+    """And the record names the deck as its caller names it -- the run door
+    by its place in the projects tree -- and says so in its own words
+    (`model/parse.md` § 5b), the words MolView's Metadata page shows."""
+    from molbuilder.projects import address
     deck = _prepared_deck(tmp_path, monkeypatch, basis_size="SZ",
                           mesh_cutoff=250.0, xc_authors="PBEsol",
                           kgrid=(4, 4, 2), electronic_temperature=200.0)
-    out = contract_of(deck)
+    out = contract_of(deck, source=address(deck))
     assert out["engine"] == "siesta"
-    assert out["source"] == deck.name
+    assert out["source"] == address(deck)
+    assert out["said"] == (f"The level of theory SIESTA ran with, as "
+                           f"{address(deck)} states it."), out["said"]
     assert len(out["source_sha256"]) == 64
     c = out["contract"]
     assert c["basis_size"] == "SZ"
@@ -40,10 +46,10 @@ def test_one_siesta_deck_answers_the_contract(tmp_path, monkeypatch):
 
 def test_no_deck_or_one_stating_nothing_is_none(tmp_path):
     """The one example of *nothing to read*: no answer, never a guess."""
-    assert contract_of(None) is None
-    assert contract_of(tmp_path / "absent.fdf") is None
+    assert contract_of(None, source="x") is None
+    assert contract_of(tmp_path / "absent.fdf", source="x") is None
     (tmp_path / "empty.fdf").write_text("SystemLabel x\n")
-    assert contract_of(tmp_path / "empty.fdf") is None
+    assert contract_of(tmp_path / "empty.fdf", source="x") is None
 
 
 def test_a_deck_prep_writes_answers_everything_a_citation_takes(
@@ -64,8 +70,8 @@ def test_a_deck_prep_writes_answers_everything_a_citation_takes(
 
     from molbuilder.config.siesta import SiestaConfig
     from molbuilder import template as T
-    answered = set(contract_of(_prepared_deck(tmp_path,
-                                              monkeypatch))["contract"])
+    answered = set(contract_of(_prepared_deck(tmp_path, monkeypatch),
+                               source="deck")["contract"])
     cited = {it.name for it in T.select(T.catalogue(), citation="transport")}
     state = {"net_charge", "spin_treatment", "unpaired_electrons"}
     assert (cited | state) - answered == set()

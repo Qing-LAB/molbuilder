@@ -162,6 +162,38 @@ class Run:
         hits = _rf.find_on_label(self.folder, self.label, role)
         return hits[0] if hits else None
 
+    def record_name(self, path) -> str:
+        """HOW A RECORD NAMES ``path``, A FILE OF THIS RUN, so it names the
+        run (`model/parse.md` § 5b.1): by its place in the projects tree --
+        and, for a point taken over, by the point that computed it, read off
+        this run's own index alone (`runpoints.point_taken_from`, where it
+        lies `runpoints.taken_from_folder`): that point's place, and the
+        file's name as that point's stage names it
+        (`runfiles.RunNames.restaged`).  So a file of a point taken over --
+        a relaxation across a sweep's stages, a transport point a reuse takes
+        from a finished calculation -- names the run that computed it, as
+        the Run panel does (the user, 2026-12-10: "The run that computed
+        it").  A point whose index
+        does not read is named by its own place: the name never costs the
+        record."""
+        from molbuilder.paths import run_folder_of
+        from molbuilder.projects import address
+        from molbuilder.runpoints import point_taken_from, taken_from_folder
+        root = self.place.root
+        try:
+            taken = (point_taken_from(root, self.folder) if root is not None
+                     else None)
+        except (OSError, ValueError):
+            taken = None
+        computed_in = run_folder_of(taken) if taken is not None else None
+        if computed_in is None:
+            return address(path)
+        here = taken_from_folder(root, taken)
+        point = address(here) if here is not None else taken
+        named = _rf.RunNames(self.label, computed_in.parent.name).restaged(
+            Path(path).name, self.names)
+        return f"{point}/{named}"
+
     @property
     def deck(self) -> Optional[Path]:
         """The deck this run read, the one its engine runs
@@ -599,14 +631,21 @@ def view_of(run: Optional[Run], *, output=None, traj: Any = None,
     ``run`` ``None`` -- a file no run of ours holds -- is a view of the output
     alone: its lattice and its own record, the engine asked of its folder."""
     from molbuilder.parse.dirs.run_info import run_info
+    from molbuilder.projects import address
     said = said if said is not None else (
         declared(run) if run is not None else Declared())
     return RunView(atom_metadata=said.atom_metadata_for(n_atoms),
                    periodicity=said.frame(lattice),
-                   # WHICH ENGINE RAN, the run door's (:func:`engine_at`):
+                   # A RECORD NAMES ITS RUN (`model/parse.md` § 5b.1): a
+                   # run's file as :meth:`Run.record_name` names it, a file
+                   # no run of ours holds by its place in the projects tree.
+                   # WHICH ENGINE RAN is the run door's (:func:`engine_at`):
                    # the run's folder, or the output's where no run of ours
                    # holds it.
-                   info=run_info(deck=said.deck, output=output, traj=traj,
+                   info=run_info(named=(run.record_name if run is not None
+                                        else address),
+                                 deck=said.deck,
+                                 output=output, traj=traj,
                                  engine=(engine_at(run.folder, run.place)
                                          if run is not None else
                                          engine_at(Path(output).parent)

@@ -29,7 +29,9 @@ USED-BY prep, through the rung (`spectra.siesta_rung`) and the engine's seam
         (`siesta.seam`: the phase a deck plays); `siesta.vibration_deck`;
         `spectra.vibration_points`; `spectra.siesta_vibration`;
         `spectra.raman` (a side's words); `spectra.displacement_sweep` and
-        `vibration_frames` (a run's force-constant call); the kind table's
+        `vibration_frames` (a run's force-constant call, and its relaxation
+        call), `tools/make_example_runs.py` (the calls a carried example
+        keeps); the kind table's
         ``phases`` and ``continues`` (the ladder, of a description's stages
         and of a plan's rows) and ``count`` (the monitor and `status`,
         through the index's part)
@@ -496,12 +498,21 @@ def force_constants_call(run_dir) -> Path:
     return RunPlace.of(run_dir).point(Call(FC, FC).rel)
 
 
+def relaxation_call(run_dir) -> Path:
+    """THE RELAXATION CALL of the run at ``run_dir`` -- its folder below the
+    run (`Call.rel`): the call whose deck relaxed the structure the force
+    constants were measured at (§ 5.11, part 1), the one a reader of the
+    settings it was relaxed with takes (a mode's frame set,
+    `engines/vibration-frames.md` § 1).  Its own, or one taken over."""
+    return RunPlace.of(run_dir).point(Call(RELAX, RELAX).rel)
+
+
 __all__ = ["RELAX", "FC", "OPTICAL", "SIDE_WORDS", "PhaseRule", "PHASES",
            "phase",
            "phases_on", "phase_names", "continues_from", "Call", "calls_of",
            "must_hold",
            "point_entry", "count_words", "run_size_words",
-           "force_constants_call", "next_point", "write_next_point"]
+           "force_constants_call", "relaxation_call", "next_point", "write_next_point"]
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it

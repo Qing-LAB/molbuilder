@@ -10,6 +10,13 @@ from __future__ import annotations
 from typing import Any, List, Mapping, Optional, Tuple
 
 from ..issues import Issue
+# A RECORD IS SAID IN ITS WRITER'S WORDS (`model/parse.md` § 5b.1): the
+# engine, a force, the relaxation's clause -- one composer for the record's
+# own `said` and for this check.
+from ..engine_table import engine_words
+from ..parse.contract import (held_atoms_of, relaxation_judged_force,
+                              relaxation_record_words)
+from ..units import UNIT_ON_A_PAGE, force_words
 from ..structure import Structure
 
 
@@ -204,22 +211,6 @@ def check_junction_boundary(struct: Structure, cell=None, *,
     return []
 
 
-def _engine_said(name) -> str:
-    """An engine as a person reads it (`engine_table`, ``words``); a name its
-    table does not hold, as the record states it."""
-    from ..engine_table import engine, engines
-    return engine(name).words if name in engines() else str(name)
-
-
-def _ev(x) -> str:
-    """A force in eV/Å, readable at both ends of the range: four decimals down
-    to half a milli-eV/Å, an exponent below that -- a measured one, and a
-    tolerance the record converted.  A tolerance the person typed on this form
-    prints as they typed it (``:g``)."""
-    x = float(x)
-    return f"{x:.4f}" if x >= 5e-4 else f"{x:.1e}"
-
-
 def _held_sets_compared(struct: Structure, rec: Mapping[str, Any]
                         ) -> Optional[Tuple[int, int, List[int]]]:
     """``(held then, held now, freed)`` when a relaxation record's held set
@@ -234,7 +225,6 @@ def _held_sets_compared(struct: Structure, rec: Mapping[str, Any]
     every atom the relaxation held and more -- a partial Hessian over fewer
     atoms, every one of which the relaxation moved and balanced
     (`engines/vibration.md` § 2.3a)."""
-    from ..parse.contract import held_atoms_of
     then = held_atoms_of(struct, rec)
     if then is None:
         return None
@@ -303,6 +293,32 @@ def _held_set_finding(struct: Structure, held: Tuple[int, int, List[int]],
                  f"relaxation -- a partial Hessian over fewer atoms."))
 
 
+#: WHAT A DIFFERENT LEVEL OF THEORY DOES to a structure stated relaxed --
+#: said after the settings that differ, with what was measured, its numbers
+#: and the chapter that holds them (`engines/vibration.md` § 2.2;
+#: `science/normal-modes.md` § 4.2; the user, 2026-12-09: "the impact ...
+#: should be explained in more details (or refer to a document right on this
+#: topic with all the details and numbers").
+LEVEL_DIFFERENCE_DOES = (
+    "The force constants are the curvature at these coordinates, not where "
+    "this calculation's settings would bring them to rest. Estimated from "
+    "one gold-benzenedithiol-gold junction's own run (relaxed at 5×5×1 "
+    "k-points, 400 Ry and an energy shift of 0.005 Ry; its vibration at "
+    "1×1×1, 300 Ry and 0.01 Ry), over the step to rest: every mode above "
+    "150 cm⁻¹ keeps its shape, and all but one contact mode (−11 %) move by "
+    "−3.9 % to +1.6 % (ring stretches under 1 %, C–H stretches +1.3 to "
+    "+1.6 %); the estimate says nothing of the two softest, and the settings' "
+    "own effect is not measured (science/normal-modes.md § 4.2).")
+
+#: The unit a force is shown in, the units door's spelling.
+_FORCE_UNIT = UNIT_ON_A_PAGE["eV/angstrom"]
+
+#: THE PERSON'S STATEMENT, standing alone -- said once, wherever nothing
+#: vouches for it: no record, or one about other coordinates.
+_ON_YOUR_WORD = ("Structure is already relaxed stands on your word, and the "
+                 "run measures the forces at the starting geometry.")
+
+
 def check_relaxation_record(struct: Structure, *, calculation: str,
                             engine: str, already_relaxed: bool,
                             force_tolerance_ev_ang: Optional[float],
@@ -338,16 +354,18 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
     info = getattr(struct, "info", None) or {}
     rec = info.get("relaxation")
     if not isinstance(rec, dict) or not rec.get("geometry_sha256"):
+        # NOTHING VOUCHES FOR THE STATEMENT: a warning, never a refusal (the
+        # user, 2026-12-09: "if no such meta data is detected, there should
+        # be a warning").
         if already_relaxed:
             issues.append(Issue(
-                severity="info",
+                severity="warn",
                 message=(
-                    "No relaxation record travels with this structure (its "
-                    "metadata has no `relaxation` entry -- a pair exported "
-                    "from a finished relaxation on the Results tab carries "
-                    "one), so Structure is already relaxed stands on its "
-                    "own; the "
-                    "run measures the forces at the starting geometry."),
+                    "No relaxation record travels with this structure, so "
+                    "nothing shows it was relaxed at this calculation's "
+                    "level of theory: " + _ON_YOUR_WORD + "  A structure "
+                    "saved from a finished relaxation on the Results tab "
+                    "carries its record."),
                 where=where))
         return issues
     disagree = "warn" if already_relaxed else "info"
@@ -372,14 +390,11 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
         issues.append(Issue(
             severity=disagree,
             message=(
-                f"This structure carries a relaxation record "
-                f"({rec_engine or 'engine not recorded'}, "
-                f"{rec.get('n_steps', '?')} geometry step(s)), but for a "
-                f"different geometry -- another frame of that run, or edited "
-                f"since -- so it does not vouch for these coordinates."
-                + ("  Structure is already relaxed stands on its own; the "
-                   "run measures it." if already_relaxed
-                   else "")),
+                f"This structure carries a relaxation record -- "
+                f"{relaxation_record_words(rec)} -- but for a different "
+                f"geometry: another frame of that run, or edited since, so it "
+                f"does not vouch for these coordinates."
+                + ("  " + _ON_YOUR_WORD if already_relaxed else "")),
             where=where))
         return issues
     # -- the level of theory: the engine, then the recorded contract ------
@@ -394,8 +409,8 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
         issues.append(Issue(
             severity=disagree,
             message=(
-                f"This structure was relaxed on {_engine_said(rec_engine)}; "
-                f"this is a {_engine_said(engine)} calculation -- a different "
+                f"This structure was relaxed on {engine_words(rec_engine)}; "
+                f"this is a {engine_words(engine)} calculation -- a different "
                 f"level of theory, so "
                 f"the geometry is not a stationary point here."
                 + ("  " + _remedy if already_relaxed else
@@ -420,7 +435,8 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
                     "This structure was relaxed at a different level of "
                     "theory than this calculation runs (" + "; ".join(differing)
                     + "), so its geometry is not a stationary point here."
-                    + ("  " + _remedy if already_relaxed else
+                    + ("  " + LEVEL_DIFFERENCE_DOES + "  " + _remedy
+                       if already_relaxed else
                        f"  {_first()} relaxes it at this "
                        f"level first.")),
                 where=where))
@@ -435,23 +451,10 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
                   else f"  {_first()} relaxes this set "
                        f"first.")))
     # -- the largest remaining force against THIS calculation's tolerance --
-    from ..parse.contract import relaxation_judged_force
     judged = relaxation_judged_force(rec)
-    rec_tol = rec.get("force_tolerance_ev_ang")
-    # WHAT THE RECORD SAYS OF THE TARGET: reached, or only aimed at -- by the
-    # record's own `converged` and how its run ended (`contract.relaxation_of`).
-    reached = rec.get("converged") is not False
-    engine_said = (_engine_said(rec_engine) if rec_engine
-                   else "an engine the record does not name")
-    target = ("" if rec_tol is None else
-              f" to {_ev(rec_tol)} eV/Å" if reached else
-              f" against a target of {_ev(rec_tol)} eV/Å")
-    who = (f"relaxed on {engine_said}{target} in "
-           f"{rec.get('n_steps', '?')} geometry step(s)"
-           + ("" if reached or rec_tol is None else
-              ", not reaching it" + (" (the run had not ended)"
-                                     if rec.get("run_state") == "running"
-                                     else "")))
+    # THE RECORD'S OWN CLAUSE -- its run named, its target said reached or
+    # only aimed at (`parse.contract.relaxation_record_words`).
+    who = relaxation_record_words(rec)
     if judged is None:
         issues.append(Issue(severity="info", where=where,
                             message=f"This structure was {who}; the record "
@@ -460,14 +463,16 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
         issues.append(Issue(severity="info", where=where,
                             message=f"This structure was {who}; the largest "
                                     f"force left on the atoms it moved is "
-                                    f"{_ev(judged)} eV/Å."))
+                                    f"{force_words(judged)}."))
     elif float(judged) <= float(force_tolerance_ev_ang):
         issues.append(Issue(
             severity="info", where=where,
+            # A TOLERANCE THE PERSON TYPED on this form prints as they typed
+            # it (``:g``); a measured force by the record's own figure.
             message=(f"This structure was {who}; the largest force left on "
-                     f"the atoms it moved is {_ev(judged)} eV/Å, within "
+                     f"the atoms it moved is {force_words(judged)}, within "
                      f"this calculation's tolerance of "
-                     f"{float(force_tolerance_ev_ang):g} eV/Å."
+                     f"{float(force_tolerance_ev_ang):g} {_FORCE_UNIT}."
                      + ("" if (already_relaxed or disagreed) else
                         "  The record already meets this calculation's "
                         "criterion: Structure is already relaxed may be "
@@ -477,9 +482,9 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
         issues.append(Issue(
             severity=disagree, where=where,
             message=(f"This structure was {who}, but the largest force left "
-                     f"on the atoms it moved is {_ev(judged)} eV/Å, "
+                     f"on the atoms it moved is {force_words(judged)}, "
                      f"above this calculation's tolerance of "
-                     f"{float(force_tolerance_ev_ang):g} eV/Å."
+                     f"{float(force_tolerance_ev_ang):g} {_FORCE_UNIT}."
                      + ("  The frequencies will be off unless it is relaxed "
                         "further.  " + _remedy if already_relaxed else
                         f"  {_first()} tightens it."))))

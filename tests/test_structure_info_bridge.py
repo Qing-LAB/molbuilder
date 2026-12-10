@@ -22,6 +22,8 @@ opens one, and what the server answered is what the viewer must hold.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from support import molview_page
@@ -39,8 +41,35 @@ class TestTheComposer:
         """``None`` when the run says nothing: absent when there is nothing
         to say.  An empty dict would be a store the viewer then holds."""
         from molbuilder.parse.dirs.run_info import run_info
-        assert run_info() is None
-        assert run_info(deck=tmp_path / "absent.fdf") is None
+        assert run_info(named=str) is None
+        assert run_info(named=str, deck=tmp_path / "absent.fdf") is None
+
+
+def test_the_run_door_names_a_records_deck_by_its_place_in_the_tree(
+        tmp_path, monkeypatch):
+    """`model/parse.md` § 5b (the user, 2026-12-09: "the consistency between
+    the continuation etc should be visible"): the shipped CO2 vibration run,
+    placed in a projects tree as a person's calculation and read through the
+    run door -- the level of theory its force-constant call ran with names
+    that call's deck by its place in the tree, and says so in its own words,
+    the words MolView's Metadata page shows.  THE SILENT FAILURE: a record
+    naming a bare file, the run it came from said nowhere."""
+    import shutil
+    from molbuilder import data_dir
+    from molbuilder.projects import address
+    from molbuilder.runs import run_of, view_of
+    from support.road import road_tree
+    tree = road_tree(tmp_path, monkeypatch)
+    calc = tree / "P" / "spectrum" / "CO2"
+    shutil.copytree(Path(data_dir()) / "examples" / "vibration-frames-run"
+                    / "CO2", calc)
+    run = run_of(calc / "01_freq" / "run-0" / "fc")
+    record = (view_of(run).info or {}).get("calculation") or {}
+    deck = address(run.deck)
+    assert deck.startswith("P/spectrum/CO2/01_freq/run-0/fc/"), deck
+    assert record.get("source") == deck, record
+    assert record.get("said") == (
+        f"The level of theory SIESTA ran with, as {deck} states it."), record
 
 
 # --------------------------------------------------------------------- #

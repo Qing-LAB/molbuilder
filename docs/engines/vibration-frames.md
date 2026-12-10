@@ -1723,7 +1723,8 @@ as the user asked (2026-11-23):
   | `01_freq/run-0/calcdir.json` | `runfiles.CALCDIR_FILE` in the run the calculation's folder names (`vibration_frames.result_file_of`) — the stage's one run, so its newest | the run's own record of its folder — a run, or a run of points' root: a path inside it names that run (`calcdirs.where`), the run an export by that path is of (`spectra.export.result_path`, by the same rule) |
   | `01_freq/run-0/<label>.spectra.json`, `<label>.spectra.nc` | `vibration_frames.result_file_of` of the calculation's folder, the one rule of a path a script's `vibration` and the export ask; `runs.on_label_at` for the data file beside it | the result and its data file, which the export copies and `read_spectra_data` reads |
   | `01_freq/run-0/<label>.optical.nc` — the SIESTA run's | `spectra.raman.optical_data_of`, the file the result cites | the optical calls a Raman view is composed from, at any laser |
-  | `01_freq/run-0/fc/calcdir.json`, `fc/<label>_01_freq.fdf`, `fc/coordinates.fdf` — where the result lies at a run of points' root, the SIESTA run's | `vibration_phases.force_constants_call` and its run's deck (`runs.Run.deck`), and the coordinates that deck reads beside it (`runfiles.COORDINATES_FILE`) | the call that measured the result: the run reader (`runs`) finds the result's run by it (refused without it: *holds CO2.spectra.json but no run that measured it*), and frame 0's relaxation record is its deck's (`v.relaxation_calculation`) |
+  | `01_freq/run-0/fc/calcdir.json`, `fc/<label>_01_freq.fdf`, `fc/coordinates.fdf` — where the result lies at a run of points' root, the SIESTA run's | `vibration_phases.force_constants_call` and its run's deck (`runs.Run.deck`), and the coordinates that deck reads beside it (`runfiles.COORDINATES_FILE`) | the call that measured the result: the run reader (`runs`) finds the result's run by it (refused without it: *holds CO2.spectra.json but no run that measured it*) |
+  | `01_freq/run-0/relax/calcdir.json`, `relax/<label>_01_freq.fdf`, `relax/coordinates.fdf` — where the run relaxed | `vibration_phases.relaxation_call` and its run's deck, the same way | the call that relaxed the structure: frame 0's relaxation record is its deck's (`v.relaxation_calculation`), the deck named by its place in the tree |
 
   The notebook reads those folders from molbuilder's package
   (`molbuilder.data_dir()`) — never from the person's tree, where they would
@@ -2180,6 +2181,9 @@ them, file by file:
     a stage whose newest run holds no result refused by every road to it,
     naming the run and its state
     (`test_a_run_that_holds_no_result_is_refused_naming_it_and_its_state`);
+  - frame 0's relaxation record on the carried SIESTA CO₂ (§ 1): its relax
+    call's deck, named by its place in the tree and said in words
+    (`test_a_siesta_runs_relaxation_record_is_its_relaxation_calls_deck`);
   - a re-weighted snapshot set analysed at the weights its file stores, by
     § 9.1's closed form
     (`test_a_snapshot_sets_analyses_take_the_weights_it_stores`); a set

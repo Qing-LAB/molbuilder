@@ -290,6 +290,29 @@ def test_every_atom_held_is_refused_by_prep(tmp_path, monkeypatch, row):
     assert not list(calc.rglob("*.fdf")), sorted(calc.rglob("*.fdf"))
 
 
+def test_a_structure_stated_relaxed_with_no_record_is_warned_at_prep(
+        tmp_path, monkeypatch):
+    """`engines/vibration.md` § 2.2's record table, row *ticked -- absent*
+    (the user, 2026-12-09: "if no such meta data is detected, there should
+    be a warning"): the road's CO2, saved with no relaxation record,
+    described as a SIESTA vibration with *Structure is already relaxed*
+    ticked -- prep writes its decks and warns that nothing shows the
+    structure was relaxed at this level of theory.  THE SILENT FAILURE: the
+    person's statement taken with a line of information while nothing
+    vouches for it."""
+    from support.road import CO2, described_and_prepared, road_structure
+    _calc, _stage, _deck, said = described_and_prepared(
+        tmp_path, monkeypatch, road_structure(CO2), "siesta",
+        calculation="vibration", template=_STATED_RELAXED_ROWS["stated relaxed"],
+        said_too=True)
+    lines = [ln for ln in said.splitlines()
+             if "No relaxation record travels with this structure" in ln]
+    assert len(lines) == 1, said
+    assert lines[0].lstrip().lower().startswith("warn"), lines
+    assert ("nothing shows it was relaxed at this calculation's level of "
+            "theory") in lines[0], lines
+
+
 @pytest.mark.parametrize("step", ["plann", "loads", "finish"])
 def test_a_kind_step_its_finish_does_not_run_is_refused_at_prep(
         tmp_path, monkeypatch, step):

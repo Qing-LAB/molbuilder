@@ -22,7 +22,9 @@ ROLE    the run's index -- one per run, at its root
         of one is named here.
 USED-BY `jobset.submit` (launch), `jobset.points`, `jobset.continuation`,
         `jobset.prep` (:func:`taken_from`), `runs` (a point's own folder
-        read alone), `runwrap` (the relaunch words, a part's module),
+        read alone; a record naming a point taken over by the point that
+        computed it, `Run.record_name`), `transport.reuse` (`origin`),
+        `runwrap` (the relaunch words, a part's module),
         `kind_table` (the run's finished words), `monitor` (the report
         steps, a member's line, `notify`), `spectra.siesta_vibration` (the
         vibration's own steps), `siesta.vibration_phases` and
@@ -156,13 +158,26 @@ def point_taken_from(base, folder) -> Optional[str]:
     run's index found by role; ``None`` for a run's own folder, a point its
     run walked, a run with no index.  The door of a reader holding a
     folder alone: the Run panel's record, `reuse.origin`, the steps data
-    file."""
+    file, a record naming the point (`runs.Run.record_name`).  Where it lies
+    is :func:`taken_from_folder`'s."""
     base, folder = Path(base).resolve(), Path(folder).resolve()
     rel = folder.relative_to(base)
     run = run_folder_of(rel)
     if run is None or run == rel:
         return None
     return taken_from(base / run, rel.relative_to(run).as_posix())
+
+
+def taken_from_folder(base, taken: str) -> Optional[Path]:
+    """WHERE A ``taken_from`` LIES -- the one reading of the record
+    (`execution/runs-of-points.md` § 2.3): the folder of a point of this
+    calculation, in ``base``, where it lies there; ``None`` where it names a
+    point of a finished calculation a reuse takes from, its folder from the
+    projects tree, which the record holds as it is.  Asked by every reader
+    that follows a point taken over: `transport.reuse.origin`,
+    `runs.Run.record_name`."""
+    here = Path(base) / taken
+    return here if here.exists() else None
 
 
 # --------------------------------------------------------------------- #
@@ -601,7 +616,7 @@ def part(ref: str) -> Any:
 __all__ = ["SCHEMA", "DONE", "RAN", "FAILED", "NOT_DONE", "ENDED_WORDS",
            "AGAIN", "CONTINUE", "NOT_RUN", "tally",
            "NEVER_REACHED", "NOT_STARTED", "NOT_ENDED", "TAKEN_OVER", "walk_began",
-           "index_path",
+           "index_path", "taken_from_folder",
            "index_of", "read_index", "index_at", "write_index",
            "taken_from", "point_taken_from",
            "empty_index", "add_point", "entry_of", "planned_by", "why_not_run",

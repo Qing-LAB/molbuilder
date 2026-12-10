@@ -2030,8 +2030,7 @@ the second launched — is [`worked-example.md`](?doc=execution/worked-example.m
 #### How a continuation is said — four words, one composer each, one place on each surface
 
 > The person's decisions (2026-12-09), on a survey of every surface. *(The person: "the consistency between the
-> continuation etc should be visible and clarified otherwise".)* The spectra viewer's *Relaxation* row and MolView's
-> words below are not built yet ([`plans/plan.md`](?doc=plans/plan.md) § 4b part 3).
+> continuation etc should be visible and clarified otherwise".)*
 
 **Four words, one meaning each**, used by the command line, the pages and the exports alike:
 
@@ -2079,12 +2078,14 @@ nothing taken over. No other word says any of these.
   each point taken over is marked so; the Run panel's *Continued from* row, its none sentence the composer's, and a point's *Taken over from*,
   *Continued from* or *Started from* row
   ([`web/results.md`](?doc=web/results.md) § 2.4, § 3a); the spectra viewer's *Relaxation* row names the run a
-  relaxation was taken over from (the result's `relaxation` block,
-  [`engines/vibration.md`](?doc=engines/vibration.md) § 6.2; the row's text in `web/spectra.md` to be written).
+  relaxation ran in, or was taken over from, in its record's own words (the result's `relaxation.record`,
+  [`engines/vibration.md`](?doc=engines/vibration.md) § 6.2; [`web/spectra.md`](?doc=web/spectra.md), the run
+  summary's relaxation).
 - **MolView's Metadata page** — a structure's relaxation and calculation records in words, each naming the run it
   came from: the words and the run written into the record by its writer (the records' `source`,
   [`model/parse.md`](?doc=model/parse.md) § 5b), so the Metadata tree, which draws every key as it lies
-  ([`web/molview.md`](?doc=web/molview.md) § 8.4a), shows them unchanged — the viewer composes nothing.
+  ([`web/molview.md`](?doc=web/molview.md) § 8.4a), shows them unchanged, a long line in full on hover — the viewer
+  composes nothing.
 - **The exports and `postprocess`** — each kind's data file states each run's `continued_from` (the steps file's key,
   the one spelling), each point's start (`started_from`) and each point taken over with the run it was taken from: a vibration's optical file by
   `computed_in`, the run that computed each call or the one a launch took it over from

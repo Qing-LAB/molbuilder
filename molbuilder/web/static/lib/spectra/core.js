@@ -2600,7 +2600,14 @@
                                : (results.phase_relaxation || "\u2014")) + force;
         }
         let out = results.phase_relaxation || "empty";
-        if (rx.n_steps != null) {
+        // THE RECORD'S OWN WORDS where the result carries its `relax`
+        // call's record (SIESTA): the run it ran in named, so a relaxation
+        // taken over names the run it came from (web/spectra.md, the run
+        // summary; model/parse.md § 5b.1) -- else its steps.
+        const said = rx.record && rx.record.said;
+        if (said) {
+            out += " \u2014 " + said;
+        } else if (rx.n_steps != null) {
             out += " \u2014 " + rx.n_steps
                 + (rx.n_steps === 1 ? " step" : " steps");
         }

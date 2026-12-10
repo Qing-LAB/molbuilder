@@ -667,8 +667,16 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
     # the job as in molbuilder: one conversion of the reading into frames
     # (`siesta_frames`, `model/parse.md` § 4a, § 5b.1), so the two count
     # the same steps and judge the same forces.
+    # NAMED FROM THE CALCULATION'S FOLDER, as a run of it is
+    # (`model/parse.md` § 5b.1; `job-system.md` § 5.4): written beside the
+    # engine, which does not know the projects tree.
     from molbuilder.parse.contract import relaxation_of
-    assert relaxation_of(run.call("freq", RELAX) / rec["source"],
+    calc = run.bundle
+    assert rec["source"] == (run.call("freq", RELAX).relative_to(calc)
+                             / Path(rec["source"]).name).as_posix(), rec
+    assert rec["said"].startswith(
+        f"Relaxed on SIESTA in {Path(rec['source']).parent.as_posix()} "), rec
+    assert relaxation_of(calc / rec["source"], source=rec["source"],
                          engine="siesta") == rec, rec
     assert after_relax.startswith(
         f"running (the relaxation "
@@ -2244,6 +2252,13 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
         assert summary("Raman").endswith(
             "type the laser's wavelength — the strength depends on it"), \
             summary("Raman")
+        # THE RELAXATION IN ITS RECORD'S OWN WORDS, its run named
+        # (`web/spectra.md`, the run summary; `model/parse.md` § 5b.1).
+        from molbuilder.siesta.vibration_phases import RELAX
+        relaxed_in = run.call("freq", RELAX).relative_to(run.bundle).as_posix()
+        assert summary("Relaxation").startswith(
+            f"complete — Relaxed on SIESTA in {relaxed_in} "), \
+            summary("Relaxation")
         assert _shown(page, '.spectra-phase-dot[data-phase="raman"]')
         assert "spectra-phase-complete" in page.get_attribute(
             '.spectra-phase-dot[data-phase="raman"]', "class")
@@ -2489,6 +2504,20 @@ def test_a_displacement_sweep_compares_every_stages_force_constants(unticked):
     assert a2["relaxation"]["enabled"] is True, a2["relaxation"]
     assert a2["relaxation"]["n_steps"] == record["n_steps"], (
         a2["relaxation"], record)
+    # NAMED FOR THE RUN THAT COMPUTED IT (`model/parse.md` § 5b.1;
+    # `job-system.md` § 5.4; the user, 2026-12-10: "The run that computed
+    # it"): the record the later stage's result carries says `freq`'s run,
+    # and so does the record the run door writes of the copied call's
+    # output -- what the Results tab shows and a pair saved from it carries.
+    assert (a2["relaxation"]["record"] or {}).get("said", "").startswith(
+        f"Relaxed on SIESTA in {relax['taken_from']} "), a2["relaxation"]
+    from molbuilder.projects import address
+    from molbuilder.runs import view_of
+    copied = run_of(called)
+    door = (view_of(copied, output=copied.stdout).info or {}).get(
+        "relaxation") or {}
+    computed_in = run_of(unticked.call("freq", RELAX, 0))
+    assert door.get("source") == address(computed_in.stdout), door
     assert a2["engine_metadata"]["reference_force_criterion_ev_ang"] == \
         record["force_tolerance_ev_ang"], (a2["engine_metadata"], record)
 

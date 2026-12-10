@@ -2,8 +2,8 @@
   "schema_version": 19,
   "engine": "siesta",
   "engine_version": "5.4.2",
-  "molbuilder_version": "2.101.1",
-  "timestamp": "2026-12-10T05:28:20Z",
+  "molbuilder_version": "2.104.0",
+  "timestamp": "2026-12-10T22:25:31Z",
   "n_atoms_total": 3,
   "free_atom_idxs": [
     0,
@@ -698,7 +698,7 @@
     "stage": "freq",
     "deck": {
       "name": "CO2_01_freq.fdf",
-      "sha256": "2e2746b7a72cf86cb76e7ba7b16c9417c2ab58a166abac2343f30f749c757e4f",
+      "sha256": "d2681c29986efe4c5274305181cf6b2e60bff006b5e148fcbf51f25d74393e99",
       "keywords": {
         "SystemName": "CO2",
         "SystemLabel": "CO2",
@@ -781,7 +781,7 @@
     "n_steps": 5,
     "record": {
       "engine": "siesta",
-      "source": "CO2_01_freq.out",
+      "source": "01_freq/run-0/relax/CO2_01_freq.out",
       "n_steps": 5,
       "force_tolerance_ev_ang": 0.01,
       "max_force_ev_ang": 0.014755,
@@ -791,7 +791,8 @@
       ],
       "converged": true,
       "run_state": "ended",
-      "geometry_sha256": "sha256:63ee9fe7f36333d968c2c3cd99a01f082967275c658fc143537e67b4947e60d3"
+      "geometry_sha256": "sha256:63ee9fe7f36333d968c2c3cd99a01f082967275c658fc143537e67b4947e60d3",
+      "said": "Relaxed on SIESTA in 01_freq/run-0/relax to 0.0100 eV/Å in 5 geometry step(s)."
     },
     "max_force_eh_bohr": 6.110214953921922e-05,
     "max_force_all_atoms_eh_bohr": 0.00027600980535013957,
@@ -1293,7 +1294,7 @@
   },
   "optical": {
     "data_file": "CO2.optical.nc",
-    "data_sha256": "3360d2f556331660bf12db74489256c2043d20588d573a5f8d1c0d2201efa61f",
+    "data_sha256": "a22f1ac3cfa0fa75ab675aa5694450d75421c22cb7ae23077ab03710c13fa44e",
     "direction": [
       0.0,
       0.0,

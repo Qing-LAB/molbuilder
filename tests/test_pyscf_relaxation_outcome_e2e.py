@@ -165,12 +165,15 @@ def test_halt_stops_the_rung_and_keeps_the_geometry_it_reached(halted):
     assert log.run_state == "stopped", log.run_state
     # WHAT A PAGE SAYS OF THE GEOMETRY IT REACHED (`engines/vibration.md`
     # § 2.2): the target it had, and that it did not reach it -- "relaxed on
-    # PySCF against a target of …, not reaching it", where a reached one
-    # reads "relaxed on PySCF to …".  THE SILENT FAILURE: *relaxed to* of a
-    # run that ran out of steps.
+    # PySCF in <its run> against a target of …, not reaching it", where a
+    # reached one reads "… to …".  THE SILENT FAILURE: *relaxed to* of a run
+    # that ran out of steps.  The file named as the run door names it.
     from molbuilder.parse.contract import relaxation_of_output
     from molbuilder.validation.sidecar import check_relaxation_record
-    rec = relaxation_of_output(run.file(".molwatch.log"), log, engine="pyscf")
+    rec = relaxation_of_output(run.file(".molwatch.log"), log,
+                               source=run.record_name(
+                                   run.file(".molwatch.log")),
+                               engine="pyscf")
     assert rec["converged"] is False, rec
     reached = [fr for fr in log.frames if fr.structure is not None][-1].structure
     reached.apply_info_dict({"relaxation": rec})
@@ -179,6 +182,8 @@ def test_halt_stops_the_rung_and_keeps_the_geometry_it_reached(halted):
         already_relaxed=False, force_tolerance_ev_ang=None))
     assert "against a target of" in words and "not reaching it" in words, (
         words)
+    from molbuilder.projects import address
+    assert f" in {address(run.folder)} against a target of" in words, words
     # ITS OWN WORDS on every surface (:func:`_the_engines_words_kept`) --
     # and what a launch again will do, said by the run script: this stage
     # continues (`running-a-job.md` § 3.5, 3: *"a stage that continues |

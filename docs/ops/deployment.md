@@ -69,11 +69,25 @@ cluster as well as here.
   rewrites the path file to name it. Until then, `doctor`'s host check fails
   (molbuilder is not found), naming `bootstrap` after `repair`.
 - **You cloned a second checkout:** the host env finds the one whose
-  `bootstrap` ran last, and `doctor` cannot tell you meant the other — run
-  `bootstrap` from the one you work in.
-- **A new release in the same checkout:** nothing to rerun; restart the
-  server (§ 1.1) so it runs the new code.
+  `bootstrap` ran last — `bootstrap` rewrites the path file on every run,
+  naming the checkout it runs from, and says nothing of the one it named
+  before — and `doctor` cannot tell you meant the other: run `bootstrap`
+  from the one you work in. Which one the host env runs, its own Python
+  says, isolated from the folder you stand in (`-I`): `"${CONDA_PREFIX:?}/bin/python"
+  -I -c "import molbuilder; print(molbuilder.__file__)"`.
+- **A new release in the same checkout:** restart the server (§ 1.1) so it
+  runs the new code. Where the release's changelog row says an env's recipe
+  gained a package, bring the default envs up to it with
+  `bootstrap --no-skip-existing` — an opt-in env you installed (the
+  notebook's, GPU SIESTA) with `install <name>` again: a plain `bootstrap`
+  skips every env that is already present, and `doctor` names a package an
+  env lacks.
 - **An env removed or broken:** `doctor` names the command that repairs it.
+- **A leftover of an older install:** a `molbuilder.egg-info` folder in the
+  checkout, from an earlier `pip install -e`, makes `pip show molbuilder`
+  report that install's version. Nothing of molbuilder reads it, git
+  ignores it, and molbuilder is installed nowhere else (the checkout row
+  above): remove it.
 
 ## 1. Running it
 

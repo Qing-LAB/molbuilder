@@ -5555,7 +5555,7 @@ what that record states:
 concluded (rc=0 at …) · geometry yes · SZP · 150 Ry · GGA/PBE · k 1x1x1 · 52 atoms
 concluded (rc=0 at …) · geometry NO -- its last geometry is the last one SIESTA wrote, not a converged minimum · …
 not concluded -- running · last wrote 2m ago
-a structure pair · 3 frames · optimized with J_01_coarse.fdf · SZ · 150 Ry · … · 22 atoms
+a structure pair · 3 frames · optimized with P/optimization/J/01_coarse/run-0/J_01_coarse.fdf · SZ · 150 Ry · … · 22 atoms
 ```
 
 A run that ended without finishing is not citable (§ 3.1): the status line

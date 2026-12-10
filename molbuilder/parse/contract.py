@@ -22,15 +22,18 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 
-def contract_of(deck) -> Optional[Dict[str, Any]]:
+def contract_of(deck, *, source: str) -> Optional[Dict[str, Any]]:
     """The recorded-contract block of a run's own ``deck``, or ``None``:
     no deck, a deck that states nothing, or a deck whose role has no reader
     (its row names no ``contract`` -- a PySCF script).
 
     Shape (the ``info.calculation`` block):
     ``{"engine", "contract": {catalogue name -> value},
-    "source": <deck name>, "source_sha256"}`` — only fields the deck
-    actually states appear in ``contract``.
+    "source", "source_sha256", "said"}`` — only fields the deck actually
+    states appear in ``contract``; ``source`` the deck as the caller names
+    it, so it names its run (`model/parse.md` § 5b: the run door, by its
+    place in the projects tree), ``said`` the record in words
+    (:func:`calculation_record_said`).
     """
     if deck is None:
         return None
@@ -50,12 +53,78 @@ def contract_of(deck) -> Optional[Dict[str, Any]]:
     if not set(contract) - set(STATE_RECORD_KEYS) - set(SCF_RECORD_KEYS):
         return None
     from ..persist import sha256_of
-    return {
+    record = {
         "engine": engine_of_role(role),
         "contract": contract,
-        "source": deck.name,
+        "source": source,
         "source_sha256": sha256_of(deck),
     }
+    record["said"] = calculation_record_said(record)
+    return record
+
+
+# --------------------------------------------------------------------- #
+#  The records in words -- one composer each, their writer's             #
+# --------------------------------------------------------------------- #
+
+def _words(name: str):
+    """THE ONE SPELLING OF A RECORD'S PARTS, from their owners -- an engine
+    from the engine table, a force from the units door -- imported where
+    this module runs: in molbuilder, or beside the job (`mb_vibration.pyz`)."""
+    try:
+        from .. import engine_table as _engines, units as _units
+    except ImportError:                     # beside the job (mb_vibration.pyz)
+        import engine_table as _engines  # type: ignore[no-redef]
+        import units as _units  # type: ignore[no-redef]
+    return {"engine": _engines.engine_words, "force": _units.force_words}[name]
+
+
+def _folder_named_by(source) -> Optional[str]:
+    """The folder a record's ``source`` names -- the one above the file it
+    names, a run or a call of one (`model/parse.md` § 5b.1); ``None`` for a
+    name with no folder."""
+    if not isinstance(source, str) or "/" not in source:
+        return None
+    return source.rsplit("/", 1)[0]
+
+
+def relaxation_record_words(rec: Mapping[str, Any]) -> str:
+    """WHAT A RELAXATION RECORD SAYS OF ITS RUN, as the clause both its own
+    words (:func:`relaxation_record_said`) and the vibration's check say it
+    (`engines/vibration.md` § 2.2): *relaxed on SIESTA in P/…/03_fine/run-0
+    to 0.0100 eV/Å in 45 geometry step(s)* -- the target said reached, or
+    only aimed at by the record's own ``converged`` and how its run ended."""
+    engine = rec.get("engine")
+    where = _folder_named_by(rec.get("source"))
+    tol = rec.get("force_tolerance_ev_ang")
+    reached = rec.get("converged") is not False
+    target = ("" if tol is None else
+              f" to {_words('force')(tol)}" if reached else
+              f" against a target of {_words('force')(tol)}")
+    return (f"relaxed on "
+            f"{_words('engine')(engine) if engine else 'an engine the record does not name'}"
+            + (f" in {where}" if where else "")
+            + f"{target} in {rec.get('n_steps', '?')} geometry step(s)"
+            + ("" if reached or tol is None else
+               ", not reaching it" + (" (the run had not ended)"
+                                      if rec.get("run_state") == "running"
+                                      else "")))
+
+
+def relaxation_record_said(rec: Mapping[str, Any]) -> str:
+    """A relaxation record in words, naming its run -- its ``said``
+    (`model/parse.md` § 5b.1)."""
+    words = relaxation_record_words(rec)
+    return words[0].upper() + words[1:] + "."
+
+
+def calculation_record_said(rec: Mapping[str, Any]) -> str:
+    """A recorded contract in words, naming the deck it was read from --
+    its ``said`` (`model/parse.md` § 5b)."""
+    engine = rec.get("engine")
+    return (f"The level of theory "
+            f"{_words('engine')(engine) if engine else 'the engine'} ran with, as "
+            f"{rec.get('source')} states it.")
 
 
 @lru_cache(maxsize=None)
@@ -155,7 +224,7 @@ def _force_tolerance_of(targets: Optional[Dict[str, Any]]) -> Optional[float]:
     return float(v) if isinstance(v, (int, float)) else None
 
 
-def relaxation_of(output, *, traj: Any = None,
+def relaxation_of(output, *, source: str, traj: Any = None,
                   engine: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """The relaxation record -- what the run did to the geometry it left --
     read from ``output``, the run output a viewer has open, or ``None``
@@ -165,7 +234,14 @@ def relaxation_of(output, *, traj: Any = None,
 
         {"engine", "source", "n_steps", "force_tolerance_ev_ang",
          "max_force_ev_ang", "max_force_free_ev_ang", "held_atom_keys",
-         "converged", "run_state", "geometry_sha256"}
+         "converged", "run_state", "geometry_sha256", "said"}
+
+    ``source`` is the file as the caller names it, so it names its run
+    (`model/parse.md` § 5b.1): where molbuilder writes the record with the
+    projects tree at hand -- the run door's view (`runs.Run.record_name`) --
+    by its place in the tree, a point taken over by the point that computed
+    it; where a run writes it beside the engine, from its calculation's
+    folder; ``said`` the record in words (:func:`relaxation_record_said`).
 
     **The file is the caller's**: the one in front of the person -- the
     run door's choice for a folder (`runs.openable`, what the Results tab
@@ -207,7 +283,7 @@ def relaxation_of(output, *, traj: Any = None,
         # reader is not caught.
         return None
     return relaxation_of_output(
-        path, traj, engine=engine if engine is not None
+        path, traj, source=source, engine=engine if engine is not None
         else engine_of(path.parent))
 
 
@@ -251,7 +327,7 @@ def force_figures(frame, held) -> "tuple[Optional[float], Optional[float]]":
             float(comp[free].max()) if free else None)
 
 
-def relaxation_of_output(path, traj, *,
+def relaxation_of_output(path, traj, *, source: str,
                          engine: Optional[str] = None
                          ) -> Optional[Dict[str, Any]]:
     """The relaxation record of ONE output already parsed -- ``traj``, the
@@ -260,7 +336,8 @@ def relaxation_of_output(path, traj, *,
     viewer has open; a SIESTA vibration's record step asks it of its
     `relax` call's own output (`engines/vibration.md` § 5.11, part 3), so the
     record is of that call and no other, whatever else the directory
-    holds."""
+    holds.  ``source`` is ``path`` as the caller names it
+    (:func:`relaxation_of`)."""
     frames = [fr for fr in getattr(traj, "frames", []) if fr.structure is not None]
     if not frames:
         return None
@@ -278,9 +355,9 @@ def relaxation_of_output(path, traj, *,
     judged = max_free if max_free is not None else max_all
     last = frames[-1]
     lines = last.structure.geometry_lines()
-    return {
+    record = {
         "engine": (engine if engine and engine != "unknown" else None),
-        "source": Path(path).name,
+        "source": source,
         "n_steps": int(last.step_index if last.step_index is not None
                        else len(frames) - 1),
         "force_tolerance_ev_ang": tol,
@@ -291,6 +368,8 @@ def relaxation_of_output(path, traj, *,
         "run_state": str(getattr(traj, "run_state", "") or ""),
         "geometry_sha256": last.structure.geometry_fingerprint(),
     }
+    record["said"] = relaxation_record_said(record)
+    return record
 
 
 def relaxation_judged_force(rec: Mapping[str, Any]) -> Optional[float]:
@@ -475,4 +554,6 @@ def _from_cluster(directory: Path) -> set:
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
 #: imports there by their bare names (`runwrap.bundle_members`).
 TRAVELS_WITH = ("molbuilder.runfiles",
-                "molbuilder.trajectory_log.keys")
+                "molbuilder.trajectory_log.keys",
+                "molbuilder.engine_table",
+                "molbuilder.units")

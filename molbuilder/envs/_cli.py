@@ -1719,7 +1719,7 @@ def _point_the_host_env_here(caps) -> bool:
               help="WIPE each env and build it again from the recipe.  The "
                    "exact-rebuild door: use it when you want the solve a "
                    "fresh machine would get, rather than the convergence "
-                   "an ordinary run already performs.  Implies "
+                   "--no-skip-existing performs.  Implies "
                    "--no-skip-existing (there is nothing to skip).  The "
                    "HOST env is rebuilt by scripts/install-env.sh before it "
                    "dispatches here, because this process runs from it.")

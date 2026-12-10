@@ -1643,8 +1643,10 @@ doors (`viewer.data.info` — § 9.3): a run's file opened on the Results tab
 arrives carrying the finished run's electronic contract
 (`info.calculation`) and what the run did to the geometry it left
 (`info.relaxation`), the server's one read of it
-([`model/parse.md` § 5b.1](?doc=model/parse.md)); a future tab records
-whatever describes its structure.
+([`model/parse.md` § 5b.1](?doc=model/parse.md)) — each naming the run it
+came from, in its `source` and in its own words, `said`, which the tree shows
+as it shows every field: the page composes no sentence of its own; a future
+tab records whatever describes its structure.
 
 **Read through, not scrolled past** *(user, 2026-10-03: "we need a good
 way to go through them")*.  A run's recorded contract and relaxation fill

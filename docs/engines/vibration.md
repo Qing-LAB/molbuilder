@@ -366,23 +366,27 @@ the result, the viewer shows them, and above the tolerance the remedy is
 one text on both engines (§ 5.5).
 
 **The structure can carry its own evidence**, and the tool shows it where
-the choice is made; with none, it accepts the statement with a hint. A
+the choice is made; with none, it accepts the statement and warns that
+nothing vouches for it. A
 structure pair exported from the Results tab of a finished relaxation
-carries a **relaxation record**, `info.relaxation` — the run's engine, its
-force tolerance, the largest force left on the atoms it moved, the atoms it
-held, and a fingerprint of the geometry it describes
+carries a **relaxation record**, `info.relaxation` — the run's engine, the
+run it came from, its force tolerance, the largest force left on the atoms
+it moved, the atoms it held, a fingerprint of the geometry it describes, and
+the record in words naming its run
 ([`model/parse.md` § 5b.1](?doc=model/parse.md)) — beside `info.calculation`,
-the level of theory the deck stated (on SIESTA). The vibration's checks
+the level of theory the deck stated (on SIESTA), which names its run's deck
+the same way. The vibration's checks
 before the run read them on both engines (`check_relaxation_record`), and
 every finding lands on the box's own card, so the record is displayed where
-the choice is made; the Metadata pane shows the raw record.
+the choice is made, its run named in the same words; the Metadata pane shows
+the record, its words among its fields.
 
 | the box | the record | the finding |
 |---|---|---|
-| ticked | absent | the plain warning of the table above, and an info line that no record travels with this structure — *Structure is already relaxed* stands on its own and the finish measures it |
+| ticked | absent | the plain warning of the table above, and a **warning** that no relaxation record travels with this structure, so nothing shows it was relaxed at this calculation's level of theory — *Structure is already relaxed* stands on the person's word, and the run measures the forces at the starting geometry; a structure saved from a finished relaxation on the Results tab carries its record *(the user, 2026-12-09: "if no such meta data is detected, there should be a warning")* |
 | ticked | present, for a different geometry (another frame of that run, or edited since — the fingerprint differs) | **warning**: the record does not vouch for these coordinates |
 | any | edited by hand (`edited_by_hand`, a person's change on MolView's Metadata page — [`web/molview.md`](?doc=web/molview.md) § 8.4a) | an info line first: the record's values are the person's word, not the run's — then the findings below, read from those values |
-| ticked | present, for these coordinates | the engine, the tolerance, the steps and the largest remaining force are shown. Each of these is a **warning** naming the number, the setting or the atoms: <br/>• a different engine; <br/>• a different level of theory — `info.calculation` against this form's basis, functional, mesh cutoff, electronic temperature, the k-point grid its deck will write, and the charge and spin it will carry; <br/>• a largest force above **this calculation's** tolerance; <br/>• an atom the relaxation held left free here (§ 2.3a). <br/>Within tolerance at the same level is an info line, and so is holding more atoms than the relaxation held (§ 2.3a) |
+| ticked | present, for these coordinates | the engine, the run it came from, the tolerance, the steps and the largest remaining force are shown. Each of these is a **warning** naming the number, the setting or the atoms: <br/>• a different engine; <br/>• a different level of theory — `info.calculation` against every setting a record compares (`contract_fields_of`: the catalogue's, [`model/parse.md`](?doc=model/parse.md) § 5b — the basis's reach, SIESTA's `PAO.EnergyShift`, among them; the k-point grid as this calculation's deck will write it; the charge and spin it will carry) — each that differs named, and **what the difference does** said after them (`sidecar.LEVEL_DIFFERENCE_DOES`): the force constants are the curvature at these coordinates, not where this calculation's settings would bring them to rest, with what was estimated from one gold–benzenedithiol–gold junction's own run whose settings differed in k-points, mesh cutoff and the basis's reach — its numbers, that the settings' own effect is not measured, and the chapter that holds them, [`science/normal-modes.md`](?doc=science/normal-modes.md) § 4.2 *(the user, 2026-12-09: "the impact as you explained here should be explained in more details (or refer to a document right on this topic with all the details and numbers)")*; <br/>• a largest force above **this calculation's** tolerance; <br/>• an atom the relaxation held left free here (§ 2.3a). <br/>Within tolerance at the same level is an info line, and so is holding more atoms than the relaxation held (§ 2.3a) |
 | unticked | present, for these coordinates, within this calculation's tolerance at the same level, holding every atom the relaxation held | an info line: the record already meets this calculation's criterion, so *Structure is already relaxed* may be ticked and the relaxation skipped |
 | unticked | anything else | the same facts as information; the calculation relaxes first regardless — the SIESTA run's `relax` call, the PySCF script's own Phase 0 |
 
@@ -400,8 +404,10 @@ show a force at the very coordinates its relaxation left at rest. What the
 tool does about it:
 
 - **before the run**, the checks name each setting that differs between the
-  structure's relaxation record and this calculation (§ 2.2, *a different
-  level of theory*) — a warning, never a refusal;
+  structure's relaxation record and this calculation, and say what that does,
+  with the measured junction's numbers of
+  [`science/normal-modes.md`](?doc=science/normal-modes.md) § 4.2 (§ 2.2, *a
+  different level of theory*) — a warning, never a refusal;
 - **after the run**, the result states the largest force on the free atoms
   at the reference geometry, against this calculation's tolerance (§ 5.5);
 - **the force itself does not enter the force constants**: SIESTA
@@ -1594,7 +1600,7 @@ reported, never deciding, § 6.6). The same classes at another share are
 ...     print(m["index_1based"], round(m["frequency_cm1"], 2), round(m["ir_intensity_km_mol"], 3),
 ...           round(m["raman_activity_a4_amu"], 3), m["activity_class"])
 1 338.09 123.887 3.676 both
-2 1070.61 89.514 1.079 both
+2 1070.61 89.513 1.079 both
 3 1107.89 38.979 6.039 both
 4 1171.79 0.795 6.184 both
 >>> [round(x, 4) + 0.0 for x in d["modes"][2]["dipole_derivative_d_per_ang_amu12"]]   # mode 3's dμ/dQ; + 0.0 prints a zero by symmetry unsigned
@@ -5729,8 +5735,11 @@ SIESTA from the label (§ 5.4).
 
 On the carried CO₂ (§ 0) the label is `CO2` and the stage `01_freq`: its
 result is `CO2/01_freq/run-0/CO2.spectra.json` beside `CO2.spectra.nc` and
-`CO2.optical.nc`, and its force-constant deck
-`CO2/01_freq/run-0/fc/CO2_01_freq.fdf`. A run you make holds the rest of
+`CO2.optical.nc`, its force-constant deck
+`CO2/01_freq/run-0/fc/CO2_01_freq.fdf` and its relaxation's,
+`CO2/01_freq/run-0/relax/CO2_01_freq.fdf`, each with its `calcdir.json` and
+`coordinates.fdf` ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
+§ 6.1). A run you make holds the rest of
 the table too — `fc/CO2_01_freq.out`, `fc/CO2.FC`, the run's index
 `CO2_01_freq.points.json` — which the carried copy leaves out.
 
@@ -7811,8 +7820,13 @@ The Raman run's own tests are § 5.11, part 13, the order its calls run in
     every step;
   - the record table of § 2.2 on a relaxation run made on the road: a
     matching record's information line, a looser record's warning, another
-    geometry, another level of theory or engine, the unticked offer to
-    skip, and no record accepted, with a hint;
+    geometry, another level of theory or engine — what the difference does
+    said, the basis's reach among the settings — the unticked offer to skip
+    naming the run that relaxed it, and no record accepted with a warning, at
+    prep too (`tests/test_siesta_vibration_deck.py`); the record naming its
+    run and saying it in words, a relaxation taken over naming the run that
+    computed it, and the spectrum viewer's *Relaxation* line showing those
+    words;
   - the whole SIESTA road through `jobset` on the test suite's CO₂ — one
     run of calls, its calls, index, result and notifications; the force it
     judges the free atoms', as SIESTA printed them at the force-constant

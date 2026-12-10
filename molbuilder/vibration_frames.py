@@ -475,12 +475,18 @@ def _vibration_of_named(named: NamedResult, run_folder):
     from .runs import run_of
     from .sidecars.spectra import (SpectraJsonError, parse_spectra_json,
                                    result_sha256_of)
-    from .siesta.vibration_phases import force_constants_call
+    from .siesta.vibration_phases import (force_constants_call,
+                                          relaxation_call)
     folder, result = named.run, named.path
     # THE RUN WHOSE DECK MEASURED THE FORCE CONSTANTS: the run's folder --
     # PySCF's one run -- or, a run of points' root, its force-constant call
     # (`vibration_phases.force_constants_call`).
-    run = run_of(folder) or run_of(force_constants_call(folder))
+    own = run_of(folder)
+    run = own or run_of(force_constants_call(folder))
+    # ...AND THE ONE WHOSE DECK RELAXED THE STRUCTURE (§ 1): PySCF's one run,
+    # which relaxes before it measures, or a run of points' `relax` call --
+    # its own, or one taken over (`vibration_phases.relaxation_call`).
+    relaxed_by = own or run_of(relaxation_call(folder))
     if run is None:
         raise FrameSetError(
             f"{folder}: holds {result.name} but no run that measured it")
@@ -494,7 +500,7 @@ def _vibration_of_named(named: NamedResult, run_folder):
                           result_sha256=result_sha256_of(result))
     except ValueError as exc:
         raise FrameSetError(f"{result.name}: {exc}") from exc
-    calculation, why = _relaxation_record(run, res)
+    calculation, why = _relaxation_record(relaxed_by, run, res)
     return replace(v, run=folder, relaxation_calculation=calculation,
                    relaxation_said=why, said=named.said)
 
@@ -679,11 +685,13 @@ def _no_result_at(calculation: Path, label: str, run: Path,
             f"state cannot be read: {detail}")
 
 
-def _relaxation_record(run, res) -> Tuple[Optional[Dict[str, Any]], str]:
+def _relaxation_record(relaxed_by, run, res
+                       ) -> Tuple[Optional[Dict[str, Any]], str]:
     """THE RECORD OF THE RELAXATION a vibration run's geometry came from
     (§ 1, `v.relaxation_calculation`; `engines/vibration.md` § 5.10 ③) and,
-    where there is none, why: the run's own `relax` call relaxed it at the
-    one template's settings, so its own deck's record (`runs.view_of`); a
+    where there is none, why: the run that relaxed it, ``relaxed_by`` -- a
+    run of points' `relax` call, PySCF's one run -- its own deck's record
+    (`runs.view_of`), the deck named as the run door names it; a
     structure stated already relaxed states its own -- the calculation's
     structure beside it, its ``info.calculation``.  WHETHER IT WAS STATED
     RELAXED is what the run's own result ``res`` states
@@ -696,7 +704,8 @@ def _relaxation_record(run, res) -> Tuple[Optional[Dict[str, Any]], str]:
     from .structure_pair import MolstructVersionError
     from .workingcopy_structure import StructureCodec
     if not (res.relaxation or {}).get("already_relaxed"):
-        own = (view_of(run).info or {}).get("calculation")
+        own = ((view_of(relaxed_by).info or {}).get("calculation")
+               if relaxed_by is not None else None)
         return own, ("" if own is not None else
                      f"{run.label}'s run does not record the settings it "
                      f"relaxed the structure with (a PySCF run's input "

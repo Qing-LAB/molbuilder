@@ -253,6 +253,13 @@ def engines() -> Tuple[str, ...]:
     return tuple(_table())
 
 
+def engine_words(name) -> str:
+    """An engine as a person reads it -- its record's ``words`` -- and a
+    name the table does not hold as it is given: how a record that names an
+    engine is said (`model/parse.md` § 5b.1)."""
+    return engine(name).words if name in engines() else str(name)
+
+
 def engine(name: str) -> Engine:
     """The engine called ``name``, or :class:`EngineTableError` naming the
     engines there are."""
@@ -343,7 +350,8 @@ def stage_presets(name: str) -> dict:
 
 
 __all__ = ["TABLE_FILE", "COMPUTES_IN", "EngineTableError", "Engine",
-           "engines", "engine", "config_class", "relabelled", "engine_of_config",
+           "engines", "engine", "engine_words", "config_class", "relabelled",
+           "engine_of_config",
            "keywords", "read_deck", "scf_columns", "stage_presets"]
 
 

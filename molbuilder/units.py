@@ -94,7 +94,7 @@ __all__ = [
     "ENERGY_EV", "ENERGY_RY", "LENGTH_ANGSTROM", "TEMPERATURE_K",
     "UNITS", "UNIT_IN_NAME", "UNIT_ON_A_PAGE",
     "UnknownUnit", "convert", "energy_ev", "energy_ry", "length_ang",
-    "temperature_k", "unit_of_name", "unit_spelled",
+    "temperature_k", "unit_of_name", "unit_spelled", "force_words",
     "finite_number", "finite_number_in_text", "whole_number", "given_words",
 ]
 
@@ -172,6 +172,17 @@ def size_words(n_bytes: float) -> str:
         if n_bytes >= 1024 ** power:
             return f"{n_bytes / 1024 ** power:.1f} {unit}"
     return f"{int(n_bytes)} B"
+
+
+def force_words(x: float) -> str:
+    """A force as a person reads it -- *0.0100 eV/Å*, *3.5e-04 eV/Å* --
+    four decimals down to half a milli-eV/Å, an exponent below that, in the
+    unit a page shows forces in: how a relaxation record's words and the
+    vibration's record check spell a force (`parse.contract`,
+    `validation.sidecar`)."""
+    x = float(x)
+    number = f"{x:.4f}" if x >= 5e-4 else f"{x:.1e}"
+    return f"{number} {UNIT_ON_A_PAGE['eV/angstrom']}"
 
 
 def volts_words(v: float) -> str:

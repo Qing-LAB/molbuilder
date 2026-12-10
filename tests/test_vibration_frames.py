@@ -1707,6 +1707,27 @@ def test_a_set_of_a_pyscf_run_says_why_no_transport_calculation_can_cite_it(
     assert words in written.said, written.said
 
 
+def test_a_siesta_runs_relaxation_record_is_its_relaxation_calls_deck(
+        isolated_projects_root):
+    """`engines/vibration-frames.md` § 1, `v.relaxation_calculation`: where
+    the vibration's own run relaxed the structure, "its `relax` call's
+    settings" (the user, 2026-12-10: "The relaxation's deck") -- on the
+    carried SIESTA CO2 (§ 6.1), copied into this test's tree as the example
+    notebook copies it: the record names the relaxation call's deck by its
+    place in the tree, and says so in its words.  THE SILENT FAILURE: a
+    frame set saying it was optimized with the force constants' deck, which
+    relaxed nothing."""
+    from molbuilder.postprocess import vibration
+    from molbuilder.projects import address
+    from support.real_runs import carried
+    run = carried(isolated_projects_root, "CO2") / "01_freq" / "run-0"
+    rec = vibration(run).relaxation_calculation or {}
+    deck = address(run / "relax" / "CO2_01_freq.fdf")
+    assert rec.get("source") == deck, rec
+    assert rec.get("said") == (
+        f"The level of theory SIESTA ran with, as {deck} states it."), rec
+
+
 @pytest.mark.parametrize("snapshots", [False, True],
                          ids=["a mode's own set", "snapshots"])
 def test_a_set_whose_run_does_not_read_now_is_read_without_it(tmp_path,

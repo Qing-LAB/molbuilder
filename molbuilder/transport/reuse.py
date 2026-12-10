@@ -819,12 +819,12 @@ def origin(base, folder) -> str:
     copy's ``.copied-from`` says, one hop: a point read in a calculation
     and in one that copied it in whole has one origin."""
     from ..projects import address
-    from ..runpoints import point_taken_from
+    from ..runpoints import point_taken_from, taken_from_folder
     from ..runrecord import copied_of
     taken = point_taken_from(base, folder)
     if taken is not None:
-        here = Path(base) / taken
-        return origin(base, here) if here.exists() else taken
+        here = taken_from_folder(base, taken)
+        return origin(base, here) if here is not None else taken
     said = copied_of(base, folder)
     return said or address(folder, tree_of(base))
 

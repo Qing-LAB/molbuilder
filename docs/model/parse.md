@@ -584,6 +584,8 @@ molbuilder/parse/
 ├── errors.py      # ParseError, FileUnreadable, UnknownFormatError, AmbiguousFormatError
 ├── contract.py    # what a DIRECTORY records about itself:
 │                  #   contract_of  — the electronic contract its deck states (§ 5b)
+│                  #   relaxation_of — what the run did to its geometry (§ 5b.1)
+│                  #   *_record_said — each record in words, its writer's (§ 5b, § 5b.1)
 │                  #   engine_of    — WHICH ENGINE RAN (`running-a-job.md` § 4.2)
 ├── fdf.py         # a SIESTA deck read back, by fdf's own label rule
 ├── _log.py        # parse-side logging helper
@@ -1246,9 +1248,10 @@ only — a fixture must be allowed to spell a real filename.
 
 ## 5b. The recorded contract — the run's own deck defines the answer
 
-`contract.contract_of(deck)` reads back **what a run was actually run with** —
-the `info.calculation` block: the engine, the fields the deck states (and only
-those), the deck's name, and its `sha256`.
+`contract.contract_of(deck, source=…)` reads back **what a run was actually
+run with** — the `info.calculation` block: the engine, the fields the deck
+states (and only those), the deck named so it names its run (`source`, below),
+its `sha256`, and the record in words (`said`).
 
 **The run's own deck, handed by its caller** — the run door's
 (`runs.declared(run).deck`, `execution/architecture.md` § 3.2), as the labels
@@ -1281,20 +1284,29 @@ the transport citation (`transport/citation_defaults.py`), which reads a cited
 run's deck through this door and a cited pair's record as this door wrote it.
 A deck that states no level of theory has no record, whatever its SCF
 settings. Which engine and which deck the values came from is the block's own
-`engine`, `source` and `source_sha256`.
+`engine`, `source` and `source_sha256`: `source` the deck as the run door
+names it (`runs.Run.record_name`, § 5b.1's rule) — by its place in the
+projects tree — and `said`, the record in words, naming that deck
+(`contract.calculation_record_said`): *The level of theory SIESTA ran with, as
+P/…/03_fine/run-0/AuBDTAu_03_fine.fdf states it.* MolView's Metadata
+page shows the words among the record's fields
+([`web/molview.md`](?doc=web/molview.md) § 8.4a) — it composes nothing
+([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4, *One place
+on each surface*).
 
 *Nothing reads any other name for these settings (the user: "don't care about
 old projects").*
 
 ### 5b.1 The relaxation record — what the run says about its final geometry
 
-`contract.relaxation_of(output)` reads back **what the run did to the
+`contract.relaxation_of(output, source=…)` reads back **what the run did to the
 geometry it left**, from the run output a viewer has open — the
 `info.relaxation` block:
 
 | key | what it is |
 |---|---|
-| `engine` · `source` | which engine ran — the run door's answer for a view (`runs.engine_at`: a folder of a calculation, its description's; else what its files declare), `engine_of` of its folder for a file read on its own (`null` where neither is known) — and the output file the numbers were read from |
+| `engine` · `source` | which engine ran — the run door's answer for a view (`runs.engine_at`: a folder of a calculation, its description's; else what its files declare), `engine_of` of its folder for a file read on its own (`null` where neither is known) — and the output file the numbers were read from, **named so it names its run**, by the one rule of [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4: where molbuilder writes the record with the projects tree at hand — the run door's view of a run's file (the Results tab, a pair saved from it, `xv2xyz --from-run` on the command line) — by its place in the tree (`runs.Run.record_name`: *P/…/03_fine/run-0/AuBDTAu_03_fine.out*), a file of a point taken over by the point that computed it — read off its run's own index alone: that point's place (`runpoints.taken_from_folder`, a finished calculation's a reuse takes from by its place in the tree as the index holds it) and the file's name as that point's stage names it (`runfiles.RunNames.restaged`) (*the run that computed it*, the user, 2026-12-10) — a file outside the tree by its full path (`projects.address`), and a point whose index does not read by its own place, so the name never costs the record; where a run writes it beside the engine, which does not know the tree — a SIESTA vibration's `relax` call — from its calculation's folder, the call spelled as a run of the calculation is (`runrecord.RunRef`: *02_freq/run-0/relax/CO2_02_freq.out*), read in that calculation's own result. The writer's caller hands the name; `parse/` asks no door |
+| `said` | the record in words, naming its run — *Relaxed on SIESTA in P/…/03_fine/run-0 to 0.0100 eV/Å in 45 geometry step(s).* — composed by its writer (`contract.relaxation_record_said`), the clause the vibration's check says of it too (`contract.relaxation_record_words`, [`engines/vibration.md`](?doc=engines/vibration.md) § 2.2); MolView's Metadata page (a long line in full on hover) and the spectrum viewer's *Relaxation* row show them as written |
 | `n_steps` | the geometry steps the run took (the last frame's step index) |
 | `force_tolerance_ev_ang` | the run's **own** criterion, as the engine echoed it — `convergence_targets.max_force_tol_eV_per_A`, by the log's one rule (`trajectory_log.keys.targets_of`) |
 | `max_force_ev_ang` · `max_force_free_ev_ang` | the last step that reported forces: the **largest absolute Cartesian component** over every atom, and over the atoms the run **moved** — the held set excluded, from that step's per-atom forces (the engine's own `Max` / `Max … constrained` lines, which are that same component, when the step carries no per-atom block). The component, not a per-atom norm: it is what SIESTA's `MD.MaxForceTol` tests and what both read-backs judge by (V1.30); a norm would call a run the engine converged "not converged" by up to √3 |
@@ -1314,8 +1326,9 @@ force tolerance and has **no record**; no output, or one that does not parse,
 is `None`, never a guess.
 
 **Read once per load.** The trajectory viewer's load hands the file it opened
-and its parse on (`run_info(deck=…, output=path, traj=parse)`, which asks
-`relaxation_of(path, traj=parse)`) and composes the run's view once, for
+and its parse on (`run_info(named=…, deck=…, output=path, traj=parse)`, which
+asks `relaxation_of(path, source=named(path), traj=parse)`) and composes the
+run's view once, for
 the structure envelope it answers with; the record parses the
 file itself only for a caller that has not (the codec's read of an engine's
 own structure file in a run, which hands the run door's choice for the run's

@@ -63,7 +63,7 @@ def info_without_run_records(info: Optional[Mapping[str, Any]]) -> Dict[str, Any
     return {k: v for k, v in (info or {}).items() if k not in RUN_INFO_KEYS}
 
 
-def run_info(*, deck: Union[str, Path, None] = None,
+def run_info(*, named, deck: Union[str, Path, None] = None,
              output: Union[str, Path, None] = None,
              traj: Any = None,
              engine: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -77,7 +77,10 @@ def run_info(*, deck: Union[str, Path, None] = None,
     whose record is ``relaxation`` (`contract.relaxation_of`), ``traj`` its
     parse when the caller holds one -- the viewer's load -- so the file is
     not parsed again; ``engine``, which ran -- the run door's answer
-    (`runs.engine_at`, `running-a-job.md` § 4.2).
+    (`runs.engine_at`, `running-a-job.md` § 4.2); ``named``, how a file is
+    named in a record so it names its run -- the run door's naming: a run's
+    file by `runs.Run.record_name`, one no run of ours holds by its place in
+    the projects tree (`projects.address`; `model/parse.md` § 5b.1).
 
     ``None`` rather than ``{}`` when the run says nothing: a field that is
     absent when there is nothing to say.  A caller that wants a dict either way writes
@@ -95,13 +98,15 @@ def run_info(*, deck: Union[str, Path, None] = None,
     unreadable = (OSError, ValueError, ParseError)
     out: Dict[str, Any] = {}
     try:
-        calculation = contract_of(deck)
+        calculation = (contract_of(deck, source=named(deck))
+                       if deck is not None else None)
     except unreadable:
         calculation = None
     if calculation is not None:
         out["calculation"] = calculation
     try:
-        relaxation = (relaxation_of(output, traj=traj, engine=engine)
+        relaxation = (relaxation_of(output, source=named(output), traj=traj,
+                                    engine=engine)
                       if output else None)
     except unreadable:
         relaxation = None

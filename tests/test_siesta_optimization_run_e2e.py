@@ -170,9 +170,12 @@ def test_the_run_reads_its_own_deck(opt, real_h2_layered, monkeypatch):
     rt = d["data"]["runtime_info"]
     assert rt.get("mdnc_source") == "H2.MD.nc", rt
     assert rt.get("frozen_atoms") == [0], rt
-    # ITS OWN DECK STATES ITS CONTRACT.
+    # ITS OWN DECK STATES ITS CONTRACT, the deck named by its place in the
+    # projects tree (`model/parse.md` § 5b).
+    from molbuilder.projects import address
     calc = d["structure"]["info"]["calculation"]
-    assert calc["source"] == "H2_01_coarse.fdf", calc
+    assert calc["source"] == address(_run(opt).folder / "H2_01_coarse.fdf"), \
+        calc
     assert calc["contract"]["basis_size"] == _template_value(
         bundle, "basis_size"), calc
 

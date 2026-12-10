@@ -283,7 +283,8 @@ def carry(example: Example, places: Dict[str, Path]) -> None:
                                      ROLE_SPECTRA_DATA)
     from molbuilder.runs import on_label_at, run_of
     from molbuilder.sidecars.spectra import parse_spectra_json
-    from molbuilder.siesta.vibration_phases import force_constants_call
+    from molbuilder.siesta.vibration_phases import (force_constants_call,
+                                                    relaxation_call)
     from molbuilder.spectra.raman import has_optical_route, optical_data_of
     from molbuilder.task import path_of as task_path
     from molbuilder.vibration_frames import result_file_of
@@ -303,9 +304,16 @@ def carry(example: Example, places: Dict[str, Path]) -> None:
     if has_optical_route(read):
         carried.append(optical_data_of(result, read))
     if run_of(run) is None:
-        measured = run_of(force_constants_call(run))
-        carried += [measured.folder / CALCDIR_FILE, measured.deck,
-                    measured.deck.parent / COORDINATES_FILE]
+        # A RUN OF POINTS' CALLS a script reads the decks of: the force
+        # constants' (what measured them), and the relaxation's where the
+        # run relaxed (the settings a frame set says it was relaxed with,
+        # `engines/vibration-frames.md` § 1).
+        for call in (force_constants_call(run), relaxation_call(run)):
+            called = run_of(call)
+            if called is None:
+                continue
+            carried += [called.folder / CALCDIR_FILE, called.deck,
+                        called.deck.parent / COORDINATES_FILE]
     into = data_dir() / "examples" / example.carried
     for source in carried:
         target = into / source.relative_to(bundle)

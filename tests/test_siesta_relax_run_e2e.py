@@ -124,9 +124,13 @@ def test_a_finished_relaxation_answers_its_record(relaxed):
     of the FINAL geometry, whatever order the atoms are listed in."""
     from molbuilder.parse.contract import relaxation_of
     from molbuilder.structure import Structure
-    rec = relaxation_of(_out(relaxed))
+    from molbuilder.projects import address
+    from molbuilder.runs import run_of
+    rec = relaxation_of(_out(relaxed),
+                        source=run_of(_run(relaxed)).record_name(_out(relaxed)))
     assert rec is not None
-    assert (rec["engine"], rec["source"]) == ("siesta", _out(relaxed).name)
+    assert (rec["engine"], rec["source"]) == ("siesta",
+                                              address(_out(relaxed)))
     tol = _tolerance(relaxed)
     assert rec["force_tolerance_ev_ang"] == pytest.approx(tol)
     assert rec["n_steps"] == _moves(relaxed)
@@ -156,7 +160,7 @@ def test_the_run_record_states_the_forces_the_relaxation_judged(
     from molbuilder.parse.contract import relaxation_of
     from molbuilder.runs import folder_answer
     _at_the_runs_tree(relaxed, monkeypatch)
-    rec = relaxation_of(_out(relaxed))
+    rec = relaxation_of(_out(relaxed), source=_out(relaxed).name)
     assert rec["max_force_ev_ang"] > rec["max_force_free_ev_ang"], (
         "the held carbon carries no larger force: the held part goes "
         "unasked", rec)
@@ -190,7 +194,17 @@ def test_both_doors_answer_one_record_of_the_run(relaxed, web_client,
                          json={"path": str(run / "CO2.xyz")}).get_json()
     assert opened["ok"] is True, opened
     record = loaded["structure"]["info"]["relaxation"]
-    assert record["source"] == Path(loaded["path"]).name, record
+    # THE RECORD NAMES ITS RUN by the file's place in the projects tree, and
+    # says so in its own words (`model/parse.md` § 5b.1; the user,
+    # 2026-12-09: "the consistency between the continuation etc should be
+    # visible"); so does the level of theory, by its deck.
+    from molbuilder.projects import address
+    assert record["source"] == address(Path(loaded["path"])), record
+    assert record["said"].startswith(
+        f"Relaxed on SIESTA in {address(run)} to "), record
+    calculation = loaded["structure"]["info"]["calculation"]
+    assert calculation["source"].startswith(address(run.parent)), calculation
+    assert calculation["source"] in calculation["said"], calculation
     assert record["converged"] is True
     said = opened["structure"]["info"]
     assert said["relaxation"] == record
@@ -201,7 +215,8 @@ def test_both_doors_answer_one_record_of_the_run(relaxed, web_client,
     assert (Structure.from_dict(opened["structure"]).geometry_fingerprint()
             == record["geometry_sha256"]), record
     assert (said["calculation"] == loaded["structure"]["info"]["calculation"]
-            == contract_of(_deck(relaxed)))
+            == contract_of(_deck(relaxed),
+                           source=address(_deck(relaxed))))
 
 
 # --------------------------------------------------------------------- #
@@ -248,7 +263,7 @@ def test_a_relaxation_cut_short_is_said_as_it_stands(relaxed, tmp_path):
     cut = tmp_path / out.name
     cut.write_text(text[:moves[2]])
     traj = parse(cut)
-    rec = relaxation_of_output(cut, traj, engine="siesta")
+    rec = relaxation_of_output(cut, traj, source=cut.name, engine="siesta")
     assert rec["converged"] is False and rec["run_state"] == "running", rec
     struct = [fr for fr in traj.frames if fr.structure is not None][-1].structure
     struct.apply_info_dict({"relaxation": rec})
@@ -276,8 +291,10 @@ def test_a_force_block_still_being_written_states_no_figure(relaxed, tmp_path):
     before.parent.mkdir()
     torn.write_text(text[:first_row_ends])
     before.write_text(text[:text.rindex("\n", 0, block - 1) + 1])
-    got = relaxation_of_output(torn, parse(torn), engine="siesta")
-    whole = relaxation_of_output(before, parse(before), engine="siesta")
+    got = relaxation_of_output(torn, parse(torn), source=torn.name,
+                               engine="siesta")
+    whole = relaxation_of_output(before, parse(before), source=before.name,
+                                 engine="siesta")
     assert got["max_force_free_ev_ang"] == pytest.approx(
         whole["max_force_free_ev_ang"]), (got, whole)
     assert got["max_force_ev_ang"] == pytest.approx(whole["max_force_ev_ang"])
@@ -285,7 +302,7 @@ def test_a_force_block_still_being_written_states_no_figure(relaxed, tmp_path):
 
 def _ev(x: float) -> str:
     """A force as the gate words it: four decimals down to half a
-    milli-eV/Å, an exponent below that (`validation/sidecar._ev`)."""
+    milli-eV/Å, an exponent below that (`units.force_words`)."""
     return f"{x:.4f}" if x >= 5e-4 else f"{x:.1e}"
 
 
@@ -314,7 +331,9 @@ def test_a_matching_record_answers_the_ticked_box_with_its_numbers(relaxed):
     found = _record_findings(s, _cfg(already_relaxed=True,
                                      relax_force_tol=tol))
     assert len(found) == 1 and found[0].severity == "info", found
-    assert f"relaxed on SIESTA to {tol:.4f} eV/Å" in found[0].message
+    from molbuilder.projects import address
+    assert (f"relaxed on SIESTA in {address(_run(relaxed))} to {tol:.4f} eV/Å"
+            in found[0].message), found[0].message
     assert (f"{_ev(rec['max_force_free_ev_ang'])} eV/Å, within this "
             f"calculation's tolerance of {tol:g}") in found[0].message
     s.info["relaxation"] = dict(rec, edited_by_hand="2026-10-03T12:00:00Z")
@@ -359,6 +378,12 @@ def test_a_record_for_another_geometry_does_not_vouch(relaxed):
     found = _record_findings(s, _cfg(already_relaxed=True))
     assert len(found) == 1 and found[0].severity == "warn", found
     assert "different geometry" in found[0].message
+    # IN THE RECORD'S OWN WORDS, its run named, and the statement said as
+    # the no-record line says it (`engines/vibration.md` § 2.2).
+    from molbuilder.projects import address
+    assert (f"relaxed on SIESTA in {address(_run(relaxed))} to "
+            in found[0].message), found[0].message
+    assert "stands on your word" in found[0].message, found[0].message
 
 
 def test_a_record_at_another_level_of_theory_warns(relaxed):
@@ -371,9 +396,11 @@ def test_a_record_at_another_level_of_theory_warns(relaxed):
     contract against a form that runs another basis, named field by field
     -- and another engine the same fact at the engine level."""
     from molbuilder.config.pyscf import PySCFConfig
-    from molbuilder.parse.contract import contract_of
     s = _carrying_the_record(relaxed)
-    ran = contract_of(_deck(relaxed))["contract"]["basis_size"]
+    # THE SETTINGS AS THE STRUCTURE'S OWN RECORD STATES THEM -- what the
+    # check compares.
+    recorded = s.info["calculation"]["contract"]
+    ran = recorded["basis_size"]
     other = "SZ" if ran != "SZ" else "DZP"
     found = [i for i in _record_findings(
         s, _cfg(already_relaxed=True, basis_size=other))
@@ -381,10 +408,26 @@ def test_a_record_at_another_level_of_theory_warns(relaxed):
     assert len(found) == 1, found
     assert f"basis_size: relaxed with {ran}, this run {other}" \
         in found[0].message
+    # WHAT THE DIFFERENCE DOES, and where the numbers are (the user,
+    # 2026-12-09: "the impact ... should be explained in more details (or
+    # refer to a document right on this topic with all the details and
+    # numbers)").
+    assert ("The force constants are the curvature at these coordinates"
+            in found[0].message), found[0].message
+    assert "science/normal-modes.md § 4.2" in found[0].message
+    # THE BASIS'S REACH, PAO.EnergyShift, is a level of theory too.
+    reach = recorded.get("pao_energy_shift")
+    assert reach is not None, "the deck states no basis reach"
+    found = [i for i in _record_findings(
+        s, _cfg(already_relaxed=True, pao_energy_shift=2 * reach))
+        if i.severity == "warn"]
+    assert len(found) == 1, found
+    assert (f"pao_energy_shift: relaxed with {reach}, this run {2 * reach}"
+            in found[0].message), found[0].message
     # THE K-POINT GRID, as this run's deck will write it (`model/parse.md`
     # § 5b): the silent failure, the 2026-10-10 walk's slab relaxed at one
     # k-point and its vibration read at its own grid unsaid.
-    grid = contract_of(_deck(relaxed))["contract"]["kgrid"]
+    grid = recorded["kgrid"]
     more = [n + 1 for n in grid]
     found = [i for i in _record_findings(
         s, _cfg(already_relaxed=True, kgrid=more)) if i.severity == "warn"]
@@ -420,28 +463,36 @@ def test_a_good_record_under_an_unticked_box_offers_the_skip(relaxed):
 
     `engines/vibration.md` § 2.2's record table, row *unticked -- present,
     for these coordinates, within this calculation's tolerance at the same
-    level*: the info line offers the skip."""
+    level*: the info line offers the skip -- naming the run that relaxed
+    it, by its place in the projects tree, in the record's own words
+    (`model/parse.md` § 5b.1)."""
+    from molbuilder.projects import address
     s = _carrying_the_record(relaxed)
     found = _record_findings(s, _cfg(already_relaxed=False,
                                      relax_force_tol=_tolerance(relaxed)))
     assert len(found) == 1 and found[0].severity == "info", found
     assert "Structure is already relaxed may be ticked and the relaxation skipped" \
         in found[0].message
+    assert (f"This structure was relaxed on SIESTA in {address(_run(relaxed))} "
+            f"to " in found[0].message), found[0].message
 
 
-def test_no_record_under_a_ticked_box_is_accepted_with_a_hint(relaxed):
+def test_no_record_under_a_ticked_box_is_accepted_with_a_warning(relaxed):
     """THE SILENT FAILURE: a ticked box with no evidence refused, or
-    accepted with nothing said of the missing record.
+    accepted with only a line of information while nothing vouches for it
+    (the user, 2026-12-09: "if no such meta data is detected, there should
+    be a warning").
 
     `engines/vibration.md` § 2.2's record table, row *ticked -- absent*:
-    accepted, with the hint that *Structure is already relaxed* stands on
-    its own."""
+    accepted, with a warning that nothing shows the structure was relaxed
+    at this level of theory."""
     s = _carrying_the_record(relaxed)
     s.apply_info_dict(None)
     found = _record_findings(s, _cfg(already_relaxed=True))
-    assert len(found) == 1 and found[0].severity == "info", found
-    assert "No relaxation record travels with this structure" \
-        in found[0].message
+    assert len(found) == 1 and found[0].severity == "warn", found
+    assert ("No relaxation record travels with this structure, so nothing "
+            "shows it was relaxed at this calculation's level of theory"
+            in found[0].message), found[0].message
 
 
 # --------------------------------------------------------------------- #
@@ -539,7 +590,8 @@ _ROWS = [
          ok=False, says="engine order", wrote=False),
     dict(name="xv2xyz --from-run writes the pair in the user order, and says so",
          door="xv2xyz", file="CO2.XV", from_run=True,
-         ok=True, says="restored", structure="user", wrote=True),
+         ok=True, says="restored", structure="user", wrote=True,
+         names_its_run=True),
     dict(name="a bare file reader reads the run's output as the engine wrote "
               "it, and says so", door="watch_parse",
          ok=True, says="engine order"),
@@ -654,6 +706,12 @@ def test_every_door_asked_of_the_run_says_its_order(
         assert got.mark == (_SAID if row["marked"] else None), got.mark
     if "wrote" in row:
         assert got.wrote is row["wrote"], got
+    if row.get("names_its_run"):
+        # ITS RECORD NAMES THE RUN by the output's place in the projects
+        # tree, on the command line too (`model/parse.md` § 5b.1).
+        from molbuilder.projects import address
+        rec = (got.structure.info or {}).get("relaxation") or {}
+        assert rec.get("source") == address(_out(relaxed)), rec
 
 
 @makes_a_real_run("module", "molbuilder-siesta")

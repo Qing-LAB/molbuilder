@@ -353,8 +353,10 @@ bash scripts/install-env.sh install molbuilder-siesta-gpu --yes
 bash scripts/install-env.sh bootstrap --yes --include-source-builds
 
 # 3b. REBUILD every env from scratch (the exact-rebuild door).
-#     An ordinary `bootstrap --yes` already installs whatever a
-#     recipe has gained since the env was built; use --clean when
+#     An ordinary `bootstrap --yes` skips every env already present;
+#     `bootstrap --no-skip-existing --yes` installs into each default
+#     env whatever its recipe has gained since it was built (an opt-in
+#     env: `install <name>` again).  Use --clean when
 #     you want the solve a fresh machine would get.  Everything in
 #     those envs that is not in a recipe is destroyed -- including
 #     hand-installed pip extras like playwright (see TEST TOOLING):
