@@ -215,7 +215,7 @@ Done. R3f shipped as 2.98.4 (`fix52-review.md`); its side rail item moved to R4,
   `test_task_setup_save_bar_js.py`; the third found at the release; the save
   door's page went with T1 in 2.100.2) — and the installer's repair audit.
 
-### 4b. Continuations made visible — Raman in steps, the relaxed structure at the vibration, a structure's history — the user's requests (2026-12-06, 2026-12-09); part 1 shipped as 2.102.0; part 3 next, part 2 after R4
+### 4b. Continuations made visible — Raman in steps, the relaxed structure at the vibration, a structure's history — the user's requests (2026-12-06, 2026-12-09); part 1 shipped as 2.102.0, part 3's first release as 2.104.0; part 3's rest next, part 2 after R4
 
 *(the person, 2026-12-09: "accept all eight, fix the text defects, also consolidate this with the meta data/vibration
 related work, including how UI present this "continued calculation/refined stage" overall. the consistency between the
@@ -268,26 +268,18 @@ developer table, `status` naming the next point and its weight with it. Open bes
 **3. The relaxed structure at the vibration, the reserved label, a structure's history** — the person's
 requests of 2026-12-09:
 
-- **Carried here from part 1** *(the person's choice, 2026-12-09)*: a relaxation record's `source` names the run it
-  came from, written by its writer (`model/parse.md` § 5b.1) — so MolView's Metadata page shows the relaxation and
-  calculation records in words with their run, the words a key of each block composed by the server
-  (`parse.dirs.run_info`, the tree unchanged, `web/molview.md` § 8.4a), and the spectra viewer's *Relaxation* row
-  names the run a relaxation was taken over from by reading the result's `relaxation.record` — no new key, no result
-  schema change; the row's text written in `web/spectra.md`. Both are `job-system.md` § 5.4's *One place on each
-  surface*, held for this part.
-
+- **Shipped as 2.104.0** (2026-12-10, the person's order "smallest first"): the ticked box with no record a warning;
+  a different level of theory said with what it does and the chapter's numbers; each relaxation and level-of-theory
+  record naming its run and saying itself in words, shown by MolView's Metadata page and the spectrum viewer; a
+  frame set's record its relaxation call's. Next, in that order: the reserved label, then the metadata history (with
+  the record lost on the way, below).
 
 *(the person, 2026-12-09: "when a structure is brought to the vibrational calculation and the "already optimized" is
 checked, we should detect the condition of the optimization from the meta data, and if no such meta data is detected,
 there should be a warning, and if the meta data is present, then we should compare the k-grid and energyshift settings
 and put a note there to remind the user, the impact as you explained here should be explained in more details (or
-refer to a document right on this topic with all the details and numbers")* — what is there today
-(`engines/vibration.md` § 2.2, its record table; `validation/sidecar.check_relaxation_record`): with the box ticked, a
-structure whose `info.relaxation` describes these coordinates is compared field by field with this calculation's level
-of theory (`info.calculation`'s contract against `parse.contract.contract_fields_of`), each difference a warning. What
-is missing:
+refer to a document right on this topic with all the details and numbers")* — what is left of it:
 
-- **No record, box ticked: a warning, not today's info line** — § 2.2's *ticked / absent* row.
 - **The record lost on the way.** The person's AuBDTAu: the relaxed pair `AuBDTAu_fine_optimized` carries the record
   (3×3×1 k-points, `PAO.EnergyShift` 0.005 Ry), and so does its labelled copy of 2026-10-04 (`…_vibonly`, more atoms
   held: the label edit kept it, as `model/structure.md` § 2.2a requires). The pair sent,
@@ -342,13 +334,6 @@ is missing:
   - **the review**: the full program of *How a release closes* — round 1, round 2 by new readers, the full-text pair,
     a discipline reader, a reader of the last fixes; tests of the outcome on the person's own roads (the AuBDTAu
     labels added, a cell edited, a pair made again), each seen failing on the release before.
-- **The level-of-theory warning says what the difference does and points to the numbers**: the force constants
-  untouched, the curvature taken off rest; ring modes under 1 %, C–H stretches 1–2 %, a contact mode about 10 %, the
-  softest modes unreliable; mode shapes kept above 150 cm⁻¹ — `science/normal-modes.md` § 4.2, the measured junction.
-  § 2.2's finding list names the k-point grid but not the basis's reach: `pao_energy_shift` named if the code compares
-  it (read `contract_fields_of` first).
-- The contract first (§ 2.2, § 2.3a), then the code, a test seen failing on 2.101.1.
-
 ### 4c. The jobs verbs named where a person looks — the user's request (2026-12-06), its own small release
 
 *(the person, 2026-12-06: "i think we should provide message in the returned jobset status or launch so that the user
@@ -368,6 +353,51 @@ is missing is the pointer from the calculation's own verbs:
   start, cancelled in the queue: `jobset status` prints the plain launch, and launch refuses it naming `--cold`
   (R-L17). The step prints the `--cold` launch where the run would take nothing from its last run, asked by the walk's
   own test.
+
+### 4e. The installer, learning back from femkit — the user's choice (2026-12-10), its own release after § 4b part 3
+
+*(the user, 2026-12-10: "we are working on a new software called femkit … it learns from molbuilder's script bootstrap
+design etc. but it has its own improvements. see if we can learn a bit from that"; then, choosing: the four below and
+"a local command such as molbuilder to invoke the python -m xxx and take care of the conda env (or other package
+manager as installation figured out)")* — read side by side with femkit's `scripts/install-env.sh`,
+`docs/contracts/envs.md`, its manual's install chapter and ADRs 0005, 0006, 0026, 0028, 0030. The contract first
+(`ops/installation.md`, `ops/deployment.md`, `ops/env-framework.md`), for the person's yes before any code.
+
+- **A plain re-run of `envs bootstrap` brings existing envs up to date.** Today it skips every env that exists
+  (`--skip-existing` on by default, `envs/_cli.py` ~1712, ~1818), as its usage text (`scripts/install-env.sh` ~356)
+  and `deployment.md` § 0 now say: a package a release adds to a recipe (`netcdf4` into `host-env.txt`) reaches an
+  existing machine only through `bootstrap --no-skip-existing`, `install` or `repair`. An install on an existing env
+  checks its conda set for nothing (`env-framework.md` § 4.4), but its pip and extra steps run every time — the
+  PySCF env's `pyscf-properties` fetched and force-reinstalled (`envs/recipes.py` ~1408) — so the design settles
+  what a plain re-run does when nothing is missing. molbuilder's install-into-the-env kept (M5), never femkit's
+  remove-and-rebuild.
+- **The setup questions asked before the installs**, not after up to forty minutes of them (`_seed_config`,
+  `envs/_cli.py` ~1957): the answers gathered first, the configuration still written at the end, so a failed install
+  loses no built env.
+- **Which checkout molbuilder runs — `doctor` detects it, `bootstrap` checks and sets it up** *(the user,
+  2026-12-10: "doctor should detect this, bootstrap should check and set this up")*. Today nothing compares: the
+  shim sets `PYTHONPATH` to its own checkout for its own calls, `bootstrap` rewrites the host env's
+  `molbuilder-source.pth` on every run without looking (`_point_the_host_env_here`, `envs/_cli.py` ~1680), so a second
+  checkout's bootstrap re-points the env, naming the new checkout but not the one it replaced, and `doctor` checks
+  none of it (`deployment.md` § 0: "doctor cannot
+  tell you meant the other"); `molbuilder.json` records no checkout. `doctor`: one row naming the checkout the path
+  file names, the one `doctor` runs from, the one the running server loaded and the one the `molbuilder` command
+  calls (below), saying when they differ and how to point them back. `bootstrap`: checks the same, sets the path file
+  and the command to the checkout it runs from, and says what it found and what it changed — from which checkout to
+  which.
+- **What each env was built with, kept; one rule for channels; no `--clean` under a running server**:
+  `conda list --explicit` saved into an env after each install, so `doctor` can say what changed; the host env
+  following `.condarc` and the engine envs always adding `-c conda-forge` (`envs/install.py` ~369) made one rule;
+  the shim's `--clean` refused while `serve status` says the server runs (femkit holds a lock).
+- **A `molbuilder` command** (the user's): a launcher that runs molbuilder on the host env's own Python, found as the
+  installation found the manager — conda, mamba or micromamba, a module-loaded one by `envs.manager` — isolated
+  (`-I`; femkit's `femkit` launcher, linked from `~/.local/bin`, the `export PATH` line printed where that folder is
+  not on PATH). It changes molbuilder's one spelling of its own command (`identity.as_typed`, `job-system.md` § 5.3,
+  2.77.23's *"Spell in full, one printer"*) and every printed line and test that quotes it — the contract settles how
+  the printed commands read with it.
+- Not taken, with their reasons: femkit's override of every channel (a site that requires a mirror is refused);
+  rebuilding an env on any recipe change (hours of compiling); one home folder (the person's configuration and
+  secrets would move).
 
 ### 5. R5 — the documents and the proof
 
