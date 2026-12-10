@@ -367,7 +367,7 @@ def test_every_structure_answer_carries_the_structure_once(
         f"{route} answered keys the contract does not list: {sorted(answer)}")
     assert Structure.from_dict(answer["structure"]).n_atoms == n_atoms
     assert set(answer["resolved_box"]) == {
-        "resolved_cell", "box_corner", "resolved_vacuum"}
+        "resolved_cell", "box_corner", "resolved_vacuum", "outside"}
 
 
 def test_modify_delete_silently_ignores_out_of_range(web_client):

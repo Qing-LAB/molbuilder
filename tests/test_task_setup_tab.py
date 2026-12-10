@@ -1011,6 +1011,34 @@ def test_a_refused_cell_is_the_door_s_400_not_a_500(web_client,
         "the 400 does not carry the gate's reason", r.get_json())
 
 
+def test_a_hand_over_says_what_the_origin_it_keeps_leaves_outside(
+        web_client, isolated_projects_root):
+    """`model/structure-periodicity.md` § 6.0, *Every stated origin is kept*:
+    a run's result handed to a new calculation is judged as it stands, its
+    engine's origin kept -- water read back from a run in a typed 10 Å box,
+    hydrogen 2 at x = -0.257, outside along a -- and the hand-over's answer
+    names that atom and says every calculation keeps the origin, the
+    calculation's files written as set.  THE SILENT FAILURE: the box judged
+    as if the origin were dropped, the atom never named, while every prep
+    keeps it."""
+    from support.envelope import envelope
+    d = fresh_calc_dir(isolated_projects_root, species=["H", "O"])
+    out, _over, _t = handed_over(web_client, d, dict(
+        {"structure": envelope(
+            ["O", "H", "H"],
+            [[0.5, 1.0, 1.0], [1.257, 1.586, 1.0], [-0.257, 1.586, 1.0]],
+            cell=[[10.0, 0, 0], [0, 10.0, 0], [0, 0, 10.0]],
+            axis_kind=("isolated",) * 3,
+            engine_offset=[0.0, 0.0, 0.0], offset_by="engine")},
+        engine="siesta", calculation="optimization", name="outside",
+        params={"system_label": "outside"}))
+    said = [n["message"] for n in out["notices"]
+            if "outside the box" in n["message"]]
+    assert len(said) == 1, out["notices"]
+    assert re.search(r"a \(isolated\): atom index 2(?!\d)", said[0]), said
+    assert "every calculation keeps it" in said[0], said
+
+
 # --------------------------------------------------------------------- #
 #  The value SHAPE reaches the tab (user, 2026-08-20)                    #
 # --------------------------------------------------------------------- #

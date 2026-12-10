@@ -285,10 +285,10 @@ export function createModel(opts) {
      */
     /* WHAT THE SERVER SAID ABOUT THE LAST ANSWER (§ 6.8).
      *
-     * `{where, list}` -- `where` is "load", "structure" or "cell", and it exists
-     * to answer ONE question: does this belong under a Cell-page row, or at the
-     * top of the panel (§ 6.8)? `list` is the server's `{level, message}` rows
-     * verbatim. MolView neither writes nor rewords them.
+     * A flat list of the server's `{severity, message, where, stage?, about}`
+     * -- `about` decides where MolView draws one (under a Cell-page row, or at
+     * the top of the panel, § 6.8), `where` is the finding's own id. Verbatim:
+     * MolView neither writes nor rewords them.
      *
      * NOT STORED, not saved, not restored: they describe one exchange. Any
      * change to the structure clears them, because a condition is a fact about
@@ -1050,10 +1050,10 @@ export function createModel(opts) {
         // The RAW values — what the structure actually says, `null` where it says
         // nothing (§ 9.3: "the raw 3×3 or null").
         getUnitCell()       { return copy(structure && structure.periodicity && structure.periodicity.cell) || null; },
-        // The ASSIGNED origin -- the corner the person set -- or null for
-        // Automatic: the structure states an offset, and the server's
-        // `box_corner` is where that puts the box (§ 6.0).  Read, never
-        // computed here.
+        // The STATED origin -- the corner the person set, or an engine's own
+        // -- or null for Automatic: the structure states an offset, and the
+        // server's `box_corner` is where that puts the box (§ 6.0).  Read,
+        // never computed here.
         getUnitCellOrigin() {
             const per = structure && structure.periodicity;
             return (per && per.engine_offset != null)

@@ -3,7 +3,8 @@
  * Contract: docs/web/molview.md § 8.5 (the controls, and what each one reads),
  *           § 1.1, § 9.5, § 11.4, § 11.6, § 6.4.
  * Owns:     the frame bar; the View menu; the Export menu; the selection panel
- *           and click-to-select; the measurement readout; the corner badge.
+ *           and click-to-select; the measurement readout; the corner badge;
+ *           the cell-origin chip.
  * Called by: mount.js, which assembles them. Each control is a CALLER OF THE
  *           MODEL — the same doors a tab would use, with the same rules and the
  *           same read-only gate (§ 9.4) in front of them.
@@ -105,6 +106,26 @@ export function mountControls(card, model, handle, files) {
             for (const fn of off.reverse()) { try { fn(); } catch (_) {} }
         },
     };
+}
+
+
+/* THE CELL ORIGIN'S TWO STATES, IN WORDS (§ 10.3; the user, 2026-12-10: "is
+ * fixed, structure center may not align with cell center", "is automatic,
+ * the structure center is aligned with the cell center").  Said by the chip
+ * over the window and by the Cell page's Origin row alike; which one holds is
+ * whether the structure states an offset (`getUnitCellOrigin()`), never
+ * worked out here. */
+const ORIGIN_SAID = {
+    automatic: { name: "Automatic",
+                 meaning: "the structure's centre is aligned with the cell's "
+                        + "centre" },
+    fixed:     { name: "fixed",
+                 meaning: "the structure's centre may not align with the "
+                        + "cell's centre" },
+};
+function originSaid(model) {
+    return model.getUnitCellOrigin() === null
+        ? ORIGIN_SAID.automatic : ORIGIN_SAID.fixed;
 }
 
 
@@ -405,6 +426,34 @@ function mountMenus(doc, card, model, handle, files) {
     // The playback bar is the third thing in this row (§ 8.5). The scaffold owns
     // the element; this is the only place that knows where the row is.
     if (card.frameBar) bar.appendChild(card.frameBar);
+    /* THE CELL'S ORIGIN, SAID (§ 10.3): an overlay hung under this row, at
+     * the window's right -- it takes no room in the row, so a narrow window
+     * wraps nothing for it, and it follows the row down when the frame bar
+     * wraps (the user, 2026-12-10: "can we have the "cell origin" notion put
+     * as a overlay in the view window?").  Shown with the cell -- the switch
+     * on, a structure loaded, whose box the server always resolves -- in
+     * every viewer, read-only ones too: a calculation tab shows the input a
+     * run will take (the user, 2026-12-10: "Every viewer"). */
+    const originChip = doc.createElement("div");
+    originChip.className = "molviewer-overlay molviewer-overlay--under-chrome "
+                         + "molviewer-origin-chip";
+    originChip.hidden = true;
+    bar.appendChild(originChip);
+    const drawOriginChip = () => {
+        const said = originSaid(model);
+        // LOADED is the frame count -- not `getStructure()`, which copies
+        // the whole structure on every selection click.
+        originChip.hidden = !(model.selection.getState().showCell
+                              && model.frameCount() > 0);
+        // A FIXED ORIGIN TAKES THE ACCENT EDGE, the overlays' own `info`
+        // tint: the words carry the state, the edge tells it at a glance.
+        originChip.classList.toggle("molviewer-overlay--info",
+                                    said === ORIGIN_SAID.fixed);
+        originChip.textContent = "Cell origin: " + said.name;
+    };
+    const chipOffs = [model.subscribe(drawOriginChip),
+                      model.selection.subscribe(drawOriginChip)];
+    drawOriginChip();
 
     /* ── Placing an open popover ───────────────────────────────────────────
      *
@@ -498,6 +547,7 @@ function mountMenus(doc, card, model, handle, files) {
                 doc.removeEventListener("click", dismiss, true);
             }
             view.dispose(); exportMenu.dispose();
+            for (const off of chipOffs) { try { off(); } catch (_) {} }
             try { bar.remove(); } catch (_) {}
         },
     };
@@ -2831,8 +2881,9 @@ function mountPanel(doc, card, model) {
      *   Lattice   default when there is no explicit `cell` -- the box shown is
      *             then bbox + 2*vacuum on each isolated axis, resolved server
      *             side (model/structure-periodicity.md § 4).
-     *   Origin    default (Automatic) when the structure states no offset --
-     *             the box is then centred on the atoms (§ 6.0).
+     *   Origin    never "(default)": it says which origin it is in its own
+     *             words, (Automatic) when the structure states no offset and
+     *             (fixed) when it states one (§ 10.3).
      *   Axes      default when unset OR every axis is `isolated` -- a fresh
      *             molecule loads all-isolated, and that is still the default
      *             configuration rather than a choice somebody made.
@@ -2914,7 +2965,6 @@ function mountPanel(doc, card, model) {
         // row knows whether what it shows was given or derived.
         const cell = model.getUnitCellInfo();
         const rawCell = model.getUnitCell();
-        const rawOrigin = model.getUnitCellOrigin();
         const rawAxes = model.getAxisKind();
         const rawVacuum = model.getVacuum();
 
@@ -2939,8 +2989,10 @@ function mountPanel(doc, card, model) {
             Lattice: "The box the calculation runs in. Type one to fix it; "
                    + "leave it and it is worked out from the molecule, the "
                    + "vacuum and the axis kinds.",
-            Origin:  "Where the box starts. Automatic centres it on the "
-                   + "atoms; on a typed lattice you can set it yourself.",
+            Origin:  "Where the box starts -- the corner every engine is "
+                   + "handed at (0, 0, 0). Automatic: "
+                   + ORIGIN_SAID.automatic.meaning + ". Fixed: "
+                   + ORIGIN_SAID.fixed.meaning + ".",
             Axes:    "periodic repeats forever · isolated is a molecule in a "
                    + "box · transport is a device length. Vacuum applies to "
                    + "isolated axes only.",
@@ -2953,11 +3005,13 @@ function mountPanel(doc, card, model) {
                    + "too little.",
         };
 
-        for (const [label, value, isDefault, inert] of [
+        const origin = originSaid(model);
+        for (const [label, value, isDefault, inert, said] of [
             // THE LATTICE IS SHOWN, not summarised: reporting it is the page's
             // whole job.
             ["Lattice", matrixText(cell.cell), !rawCell, false],
-            ["Origin",  vector(cell.box_corner), !rawOrigin, false],
+            // THE ORIGIN SAYS WHICH IT IS (§ 10.3), its tag in its own words.
+            ["Origin",  vector(cell.box_corner), false, false, origin],
             ["Axes",    Array.isArray(cell.axis_kind)
                             ? cell.axis_kind.join(" · ") : "—",
                         !rawAxes || isolatedEverywhere(rawAxes), false],
@@ -2983,6 +3037,12 @@ function mountPanel(doc, card, model) {
                 const tag = el("span", "molviewer-cell-default-tag");
                 tag.textContent = " (default)";
                 tag.title = "derived, not set on this structure";
+                detail.appendChild(tag);
+            }
+            if (said) {
+                const tag = el("span", "molviewer-cell-default-tag");
+                tag.textContent = " (" + said.name + ")";
+                tag.title = said.meaning;
                 detail.appendChild(tag);
             }
             cellReadout.appendChild(term);

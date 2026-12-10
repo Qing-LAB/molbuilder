@@ -243,9 +243,8 @@ def box_of_run(engine_offset: Optional[Dict[str, Any]],
         out["cell"] = rec["cell"]
     if "cell" in out:
         out["engine_offset"] = [0.0, 0.0, 0.0]
-        # ...THE ENGINE'S origin, recorded as such: a new calculation made
-        # from these coordinates does not carry it (§ 6.0, *Entering a new
-        # calculation*).
+        # ...THE ENGINE'S origin, recorded as such: kept, as every stated
+        # origin is (§ 6.0, *Every stated origin is kept*).
         out["offset_by"] = "engine"
     return out or None
 

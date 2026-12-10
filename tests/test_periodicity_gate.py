@@ -864,7 +864,8 @@ class TestPeriodicAxesAreNeverContained:
     is required along NON-PERIODIC axes only).
 
     Along a periodic axis, atoms past a face are periodic images — legal, and
-    WARNED (`cell.beyond_periodic_face`, user 2026-09-25: *"warning/error when
+    WARNED (`cell.beyond_periodic_face`, or `cell.origin_past_periodic_face`
+    where an origin put them there; user 2026-09-25: *"warning/error when
     atoms are outside boundary for all cases"*).  Requiring containment there
     made real crystal and junction files unopenable."""
 
@@ -902,6 +903,47 @@ class TestPeriodicAxesAreNeverContained:
             assert [(n["where"], n["severity"]) for n in _problems(notes)] == [
                 ("cell.beyond_periodic_face", "warn")], notes
 
+
+    @pytest.mark.parametrize("assigned", [True, False],
+                             ids=["an origin on a picked atom", "Automatic"])
+    def test_atoms_past_a_periodic_face_under_an_origin_are_the_origins(
+            self, assigned):
+        """§ 6.0, *A stated offset*, and its findings table (the user,
+        2026-12-09: "i set a manual origin when i selected the corner atom
+        ... i thought the run would correct it"): on a typed periodic cell
+        whose origin is put on a picked atom -- the Cell op-tab's gesture,
+        through the block it applies -- the atoms below it lie past the face,
+        and the finding names them and says whose origin it can be, its way
+        on Automatic -- the origin's own finding, never the crystal's.  Under
+        Automatic the rule centres the molecule and nothing is said.  THE
+        SILENT FAILURE: a person told only that crossing a periodic face is
+        legal, while the run is handed atoms they believe centred."""
+        water = Structure(elements=["O", "H", "H"],
+                          positions=np.array([[0.0, 0.0, 0.0],
+                                              [0.957, 0.0, 0.0],
+                                              [-0.239, 0.927, 0.0]]))
+        block = {"cell": [[10.0, 0, 0], [0, 10.0, 0], [0, 0, 10.0]],
+                 "axis_kind": ["periodic"] * 3, "vacuum": None,
+                 "box_corner": ([-0.239, 0.927, 0.0] if assigned else None)}
+        s, _receipts = apply_edit(water, "block", block)
+        _, notes = validate_periodicity(s)
+        said = [n["message"] for n in notes
+                if n["where"] == "cell.origin_past_periodic_face"]
+        assert not [n for n in notes
+                    if n["where"] == "cell.beyond_periodic_face"], notes
+        # THE SAME VERDICT RIDES THE STRUCTURE (`web-api.md` § 1): the box's
+        # findings that atoms lie outside, current with it -- what the Cell
+        # op-tab's check and the save's reminder read.
+        outside = s.to_wire()["resolved_box"]["outside"]
+        if assigned:
+            assert len(said) == 1, notes
+            assert "b (periodic): atom indices 0, 1" in said[0], said
+            assert "every calculation keeps it" in said[0], said
+            assert "Automatic" in said[0], said
+            assert [o["message"] for o in outside] == said, outside
+        else:
+            assert said == [], notes
+            assert outside == [], outside
 
     def test_an_unfittable_cell_edit_is_applied_and_said_naming_the_axis(self):
         """A cell the structure cannot fit is the person's: applied, and said

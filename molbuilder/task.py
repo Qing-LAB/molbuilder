@@ -661,10 +661,10 @@ def _task_from_dict(obj: Mapping[str, Any]) -> Task:
     check_schema(str(obj.get("schema") or ""), SCHEMA, label=FILENAME,
                  way=DESCRIBE_AGAIN)
     # 2.5.0'S CENTRING CHOICE IS RETIRED: a transport junction enters its
-    # calculation centred (`model/structure-periodicity.md` § 6.0).
+    # calculation as cited (`model/structure-periodicity.md` § 6.0).
     if "centre_junction" in obj:
         _refuse("centre_junction is retired (2.6.0): a transport junction "
-                "enters its calculation centred in its cell.  "
+                "enters its calculation as cited, its stated origin kept.  "
                 f"`{migrate_as_typed()}` in the calculation's folder "
                 "removes the key", where="centre_junction")
     for key in _job_request_keys(_TOP_KEYS, stage=False):
@@ -978,7 +978,7 @@ def _written_before(obj: Mapping[str, Any]) -> List[str]:
             isinstance(st, Mapping) and "enabled" in st for st in stages):
         out.append("its stages with no on/off switch (2026-10-03)")
     if "centre_junction" in obj:
-        out.append("its junction centred, with no `centre_junction` (2.6.0)")
+        out.append("its `centre_junction` removed (2.6.0)")
     bias = obj.get("bias")
     from .kind_table import carrying, kind as _kind
     calc = obj.get("calculation")

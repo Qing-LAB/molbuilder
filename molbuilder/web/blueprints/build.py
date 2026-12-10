@@ -1050,15 +1050,11 @@ def api_task_setup_handover():
     from molbuilder.workingcopy_structure import StructureCodec
     from ._shared import for_writing
     # A CALCULATION'S STRUCTURE IS WRITTEN AS A SAVE WRITES IT
-    # (`_shared.for_writing`): in the user order, its box judged -- AS PREP WILL
-    # PLACE IT (`cell.entering`, structure-periodicity.md § 6.0): an
-    # engine's origin is not carried into the calculation, so a flush face
-    # it left is not this calculation's.  The pair is written as given, its
+    # (`_shared.for_writing`): in the user order, its box judged as every
+    # prep will place it -- its stated origin kept (structure-periodicity.md
+    # § 6.0, *Every stated origin is kept*) -- and written as given, its
     # origin's record with it.
-    from molbuilder.cell import entering
-    struct, struct_notices = for_writing(struct, judged_as=lambda s: entering(
-        s, keep_engine_frame=bool(getattr(cfg, "already_relaxed", False))),
-        engine=engine)
+    struct, struct_notices = for_writing(struct, engine=engine)
     try:
         # ``<label>.source.xyz`` -- the dotted segment is the reservation
         # (`job-contracts.md` § 6.3): every identity is validated

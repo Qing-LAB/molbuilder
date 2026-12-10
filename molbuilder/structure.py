@@ -226,8 +226,8 @@ def atom_metadata_has_something(payload: Optional[Mapping[str, Any]]) -> bool:
 
 #: WHOSE A STATED OFFSET IS (`model/structure-periodicity.md` § 6.0): an
 #: origin the person assigned on the Cell page, or the engine's own origin of
-#: coordinates read back from a run.  A new calculation keeps the person's
-#: and drops the engine's (``cell.entering``).
+#: coordinates read back from a run.  Every calculation keeps either (§ 6.0,
+#: *Every stated origin is kept*); this records only whose it is.
 OFFSET_BY = ("person", "engine")
 
 #: What every door that would edit a frame set answers (``model/structure.md``
@@ -1520,8 +1520,12 @@ class Structure:
           resolver and the one placement rule (``model/structure.md``
           § 2.1, ``structure-periodicity.md`` § 6.0): ``resolved_cell``,
           the cell with the defaults filled in; ``box_corner``, where it is
-          drawn; ``resolved_vacuum``, the vacuum each axis gets.  The raw
-          values a person set are the dict's ``metadata``.
+          drawn; ``resolved_vacuum``, the vacuum each axis gets;
+          ``outside``, the box's own findings that atoms lie outside the cell
+          or past a face, ``[]`` when every atom is inside
+          (``cell.outside_said``) -- a fact of this structure, current with
+          it, where a notice is one exchange's.  The raw values a person set
+          are the dict's ``metadata``.
         * ``atom_order_said`` -- the order the atoms are in, in words
           (``model/overview.md`` § 2.2a; ``web/results.md`` § 4): *in the
           engine's order (held atoms first)* for a structure carrying an
@@ -1550,11 +1554,17 @@ class Structure:
                 box_corner = (-_engine_offset(self)).tolist()
             except Exception:  # noqa: BLE001
                 box_corner = None
+        try:
+            from .cell import outside_said
+            outside = [i.to_json() for i in outside_said(self)]
+        except Exception:  # noqa: BLE001
+            outside = []
         return {
             "resolved_box": {
                 "resolved_cell":   resolved_cell,
                 "box_corner":      box_corner,
                 "resolved_vacuum": [float(x) for x in self.effective_vacuum()],
+                "outside":         outside,
             },
             "atom_order_said": (self.atom_order.said
                                 if self.atom_order is not None else None),

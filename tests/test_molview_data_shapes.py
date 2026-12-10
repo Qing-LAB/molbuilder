@@ -624,8 +624,12 @@ def test_the_effective_cell_prefers_the_resolved_answer_over_the_raw_one():
     # NEVER null ITSELF, whatever it is handed -- § 9.3 says so explicitly, and
     # a caller that has to null-check the main way in has two shapes to handle.
     assert out["nothing"] is not None
-    assert set(out["nothing"]) == {"cell", "box_corner", "axis_kind", "vacuum"}
-    assert all(v is None for v in out["nothing"].values())
+    assert set(out["nothing"]) == {"cell", "box_corner", "axis_kind", "vacuum",
+                                   "outside"}
+    # `outside` is a list -- the box's findings that atoms lie outside -- and
+    # with nothing there it is the empty one, as every list read answers.
+    assert out["nothing"]["outside"] == []
+    assert all(v is None for k, v in out["nothing"].items() if k != "outside")
 
 
 def test_the_axis_kinds_are_carried_verbatim_and_never_guessed():

@@ -863,8 +863,8 @@ def test_an_origin_is_assigned_on_a_typed_cell_and_automatic_returns(
 
     org = [page.locator(f"#pv-org-{ax}") for ax in "abc"]
     assert [b.input_value() for b in org] == ["", "", ""]
-    assert "default" in page.locator("#pv-org-tag").inner_text().lower()
-    assert "(default)" in _cell_row(page, "Origin")
+    assert "(Automatic)" in page.locator("#pv-org-tag").inner_text()
+    assert "(Automatic)" in _cell_row(page, "Origin")
 
     page.locator("#pv-cell-grid input").nth(0).fill("12.345678")
     for b in org:
@@ -872,9 +872,16 @@ def test_an_origin_is_assigned_on_a_typed_cell_and_automatic_returns(
     _apply_and_wait(page)
     assert [float(b.input_value()) for b in org] == [-1.234567] * 3
     assert float(page.locator("#pv-cell-grid input").nth(0).input_value()) == 12.345678
-    assert "default" not in page.locator("#pv-org-tag").inner_text().lower()
+    assert "Automatic" not in page.locator("#pv-org-tag").inner_text()
     row = _cell_row(page, "Origin")
-    assert row.startswith("-1.235, -1.235, -1.235") and "(default)" not in row, row
+    assert row.startswith("-1.235, -1.235, -1.235") and "(fixed)" in row, row
+    # THE BOX'S CHECK beside the origin boxes while an origin is set (§ 7;
+    # the user, 2026-12-10: "checking of all atoms to be within the cell
+    # boundary should be provided"): this origin leaves every atom inside.
+    page.locator("#pv-org-check").wait_for(state="visible", timeout=WAIT_MS)
+    assert "All atoms are inside the cell" in page.locator(
+        "#pv-org-inside").inner_text()
+    assert page.locator("#pv-org-outside-notes").is_hidden()
     # A second Apply re-sends what the boxes now hold, and nothing drifts.
     # The edit it answers is c's length (the vacuum is hidden under a typed
     # cell); a and the origin ride along untouched.
@@ -886,8 +893,67 @@ def test_an_origin_is_assigned_on_a_typed_cell_and_automatic_returns(
     page.locator("#pv-org-auto").click()
     _apply_and_wait(page)
     assert [b.input_value() for b in org] == ["", "", ""]
-    assert "default" in page.locator("#pv-org-tag").inner_text().lower()
-    assert "(default)" in _cell_row(page, "Origin")
+    assert "(Automatic)" in page.locator("#pv-org-tag").inner_text()
+    assert "(Automatic)" in _cell_row(page, "Origin")
+    assert page.locator("#pv-org-check").is_hidden()   # the rule centres them
+
+
+def _origin_on_picked_atom_3(page, kind="isolated"):
+    """The user's gesture (2026-12-09): the molecule's own box typed -- its
+    kinds ``kind`` -- and its origin put on a picked atom, hydrogen 3 at
+    (-0.239, 0.927, 0.000), which leaves atoms 0 and 1 below it along b."""
+    page.locator("#optab-btn-cell").click()
+    _cell_explicit(page)
+    if kind == "periodic":
+        for ax in "abc":
+            page.select_option(f"#pv-axis-{ax}", "periodic")
+    _apply_and_wait(page)                     # the molecule's box, typed
+    _pick_atom(page, 3)
+    page.wait_for_function(
+        "() => !document.getElementById('pv-org-from-selection').disabled",
+        timeout=WAIT_MS)
+    page.locator("#pv-org-from-selection").click()
+    _apply_and_wait(page)
+
+
+@pytest.mark.parametrize("kind", ["periodic", "isolated"])
+def test_an_origin_on_a_picked_atom_says_what_it_leaves_outside_and_centres(
+        page, flask_server, labelled_xyz, kind):
+    """`model/structure-periodicity.md` § 7 and § 6.0, *A stated offset*
+    (the user, 2026-12-09: "i set a manual origin when i selected the corner
+    atom ... i did not see the warning and i thought the run would correct
+    it"; "the notification also show up in that cell operation panel"): on a
+    typed cell, the origin put on a picked atom leaves the atoms below it
+    past the face -- along a periodic b an image (the user's case), along an
+    isolated one outside the box -- and beside the origin boxes the Cell
+    op-tab's check says so, in the box's own finding naming them and saying
+    every calculation keeps the origin; *Centre the atoms* sets it back to
+    Automatic and applies, the line goes, and no lattice vector changes
+    (2026-12-10: the correction "does not change the type of the cell, the
+    size of the cell").  THE SILENT FAILURE: the run handed atoms past the
+    face while the person believes molbuilder centres them."""
+    _open(page, flask_server)
+    _load(page, labelled_xyz)
+    check = page.locator("#pv-org-check")
+    _origin_on_picked_atom_3(page, kind)
+    check.wait_for(state="visible", timeout=WAIT_MS)
+    assert page.locator("#pv-org-inside").is_hidden()
+    said = " ".join(page.locator("#pv-org-outside-notes").inner_text().split())
+    assert f"b ({kind}): atom indices 0, 1" in said, said
+    assert "every calculation keeps it" in said, said
+
+    cell = _cell_boxes(page)
+    before = page.locator(f"{_CARD} .molviewer-cell-readout").inner_text()
+    page.locator("#pv-org-centre").click()
+    page.wait_for_function(
+        "(prev) => (document.querySelector("
+        "  '.molviewer-cell-readout')?.innerText || '') !== prev",
+        arg=before, timeout=WAIT_MS)
+    check.wait_for(state="hidden", timeout=WAIT_MS)
+    assert [page.locator(f"#pv-org-{ax}").input_value()
+            for ax in "abc"] == ["", "", ""]
+    assert "(Automatic)" in _cell_row(page, "Origin")
+    assert _cell_boxes(page) == cell, "centring changed a lattice vector"
 
 
 def test_an_edit_that_happens_takes_the_cell_refusal_down(
@@ -1373,6 +1439,128 @@ def test_saving_to_the_project_writes_the_pair_and_remembers_where(
     question.locator("[data-action='cancel']").click()
     question.wait_for(state="hidden", timeout=WAIT_MS)
     assert [(f.read_bytes(), f.stat().st_mtime_ns) for f in pair] == kept
+
+
+def test_a_save_reminds_before_it_writes_an_origin_that_is_not_automatic(
+        page, flask_server, labelled_xyz, isolated_projects_root):
+    """`web/tabs.md` § 6, step 1 (the user, 2026-12-10: "it should remind user
+    for both (a) cell origin is not set to automatic, and (b) there are atoms
+    falling outside the boundary"): with the origin on a picked atom, Save to
+    project first reminds -- the origin is not Automatic, and the box's own
+    finding naming the atoms outside.  Go back writes nothing and opens the
+    Cell tab; Save as it is writes the structure as set, its origin kept;
+    centred, the save asks nothing of the box.  THE SILENT FAILURE: a
+    structure written with its atoms outside the cell, nobody reminded.
+    """
+    from molbuilder.projects import populate_project_skeleton
+    from molbuilder.workingcopy_structure import StructureCodec
+    project = isolated_projects_root.resolve() / "P"
+    populate_project_skeleton(project, project_name="P")
+    where = project / "structure"
+    _open(page, flask_server)
+    _load(page, labelled_xyz)
+    _origin_on_picked_atom_3(page)
+    reminder = page.locator("#save-reminder")
+    page.locator("#optab-btn-atom").click()       # away from the Cell tab
+
+    page.locator("#save-to-source-btn").click()
+    reminder.wait_for(state="visible", timeout=WAIT_MS)
+    said = " ".join(reminder.inner_text().split())
+    assert "origin is fixed" in said, said
+    assert "b (isolated): atom indices 0, 1" in said, said
+    page.locator("#save-reminder-back").click()
+    reminder.wait_for(state="hidden", timeout=WAIT_MS)
+    # GO BACK WRITES NOTHING: no question of where, nothing saving.
+    assert page.locator("dialog[open]").count() == 0, "Go back asked where"
+    assert "Saving" not in page.locator("#save-status").inner_text()
+    assert not list(where.glob("*.xyz")), "Go back wrote the structure"
+    assert page.locator("#optab-btn-cell").get_attribute(
+        "aria-selected") == "true", "Go back did not open the Cell tab"
+    assert page.locator("#pv-org-centre").is_visible()
+
+    page.locator("#save-to-source-btn").click()
+    reminder.wait_for(state="visible", timeout=WAIT_MS)
+    page.locator("#save-reminder-save").click()
+    where_and_name_answered(page, project, where, "as_set")
+    page.wait_for_function(
+        "() => /Saved/.test(document.getElementById('save-status').textContent)",
+        timeout=WAIT_MS)
+    assert StructureCodec().load(where / "as_set.xyz").offset_by == "person"
+
+    before = page.locator(f"{_CARD} .molviewer-cell-readout").inner_text()
+    page.locator("#pv-org-centre").click()
+    page.wait_for_function(
+        "(prev) => (document.querySelector("
+        "  '.molviewer-cell-readout')?.innerText || '') !== prev",
+        arg=before, timeout=WAIT_MS)
+    page.locator("#save-to-source-btn").click()
+    where_and_name_answered(page, project, where, "centred")
+    page.wait_for_function(
+        "() => /Saved centred/.test("
+        "  document.getElementById('save-status').textContent)",
+        timeout=WAIT_MS)
+    assert reminder.is_hidden()
+    assert StructureCodec().load(where / "centred.xyz").engine_offset is None
+
+
+def test_a_runs_origin_in_a_box_sized_from_the_vacuum_is_checked_and_centred(
+        page, flask_server, isolated_projects_root):
+    """`model/structure-periodicity.md` § 7 and `web/tabs.md` § 6 (the
+    user, 2026-12-10: "should remind the user so the user can get back to
+    do the operation"): a PySCF result -- its box sized from the vacuum,
+    its origin the engine's 0, as the run writes it -- is reminded at the
+    save; Go back opens the Cell tab, where the box's check says every atom
+    is inside, with *Centre the atoms*.  With the reminder open again,
+    *Centre the atoms* there closes it, and Save then writes the structure
+    centred.  THE SILENT FAILURE: Go back to a tab with nothing to act on;
+    a reminder left standing once nothing holds, Save swallowed under it."""
+    import numpy as np
+    from molbuilder.cell import to_engine
+    from molbuilder.projects import populate_project_skeleton
+    from molbuilder.pyscf.input import _sidecar_for
+    from molbuilder.structure import Structure
+    from molbuilder.workingcopy_structure import StructureCodec
+    water = Structure(elements=["O", "H", "H"],
+                      positions=np.array([[0.0, 0.0, 0.0], [0.957, 0.0, 0.0],
+                                          [-0.239, 0.927, 0.0]]))
+    project = isolated_projects_root.resolve() / "P"
+    populate_project_skeleton(project, project_name="P")
+    where = project / "structure"
+    # THE PAIR A PYSCF RUN SAVES, by the run's own two calls: its sidecar
+    # made at compose time, and the codec writing it beside the engine's
+    # coordinates (`pyscf.input.emit_save_helper`).
+    pair = isolated_projects_root.resolve() / "water_optimized.xyz"
+    StructureCodec().write_moved(pair, water.elements,
+                                 to_engine(water).positions,
+                                 _sidecar_for(water), comment="optimized")
+    _open(page, flask_server)
+    _load(page, pair)
+    reminder = page.locator("#save-reminder")
+    check = page.locator("#pv-org-check")
+
+    page.locator("#save-to-source-btn").click()
+    reminder.wait_for(state="visible", timeout=WAIT_MS)
+    assert "origin is fixed" in " ".join(reminder.inner_text().split())
+    page.locator("#save-reminder-back").click()
+    reminder.wait_for(state="hidden", timeout=WAIT_MS)
+    check.wait_for(state="visible", timeout=WAIT_MS)
+    assert page.locator("#pv-org-a").is_hidden(), "a typed cell's origin boxes"
+    inside = page.locator("#pv-org-inside")
+    assert inside.is_visible(), "no line says every atom is inside"
+    assert "All atoms are inside the cell" in inside.inner_text()
+
+    page.locator("#save-to-source-btn").click()
+    reminder.wait_for(state="visible", timeout=WAIT_MS)
+    page.locator("#pv-org-centre").click()
+    check.wait_for(state="hidden", timeout=WAIT_MS)
+    reminder.wait_for(state="hidden", timeout=WAIT_MS)
+    page.locator("#save-to-source-btn").click()
+    where_and_name_answered(page, project, where, "centred")
+    page.wait_for_function(
+        "() => /Saved centred/.test("
+        "  document.getElementById('save-status').textContent)",
+        timeout=WAIT_MS)
+    assert StructureCodec().load(where / "centred.xyz").engine_offset is None
 
 
 def test_the_page_remembers_which_file_it_is_showing_across_a_reload(

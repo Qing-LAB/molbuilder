@@ -680,6 +680,103 @@ def test_the_cell_door_speaks_the_route_it_posts_to(demo):
         f"clearing the origin did not return the box to the rule: {got['cleared']}")
 
 
+def test_the_chip_says_which_origin_the_box_has(demo):
+    """§ 10.3, *The origin is said* (the user, 2026-12-10:
+    ""automatic" or fixed origin can be somehow made clear either with a
+    overlay label or some color marking"): with the cell shown, the chip
+    hung under the chrome row reads *Cell origin: Automatic* for a structure
+    stating no offset, *Cell origin: fixed* once an origin is set through the
+    cell door, and *Automatic* again once it is cleared -- the Cell page's
+    Origin row saying the same -- and it is not shown while the cell is not;
+    a read-only viewer shows it too (2026-12-10: "Every viewer").  And it
+    takes no room in the row ("can we have the "cell origin" notion put as a
+    overlay in the view window?"): in a narrow window holding a frame set,
+    whose row carries the frame bar, the chip hangs below the row's bottom
+    edge, inside the window's right edge, and showing it leaves the row's
+    height as it was.  THE SILENT FAILURE: a fixed origin nobody can see on
+    the box; a chip that pushes the viewer's controls onto another line.
+    """
+    got = demo.evaluate(
+        """async () => {
+            const { mount } = await import("/static/lib/molview/index.js");
+            const { ask } = await import("/static/lib/server.js");
+            const host = document.createElement("div");
+            host.style.width = "900px";
+            document.body.appendChild(host);
+            const ws = """ + _MEMORY_WORKSPACE + """;
+            const v = await mount(host, ws, { server: { ask }, owner: "origin-chip" });
+            await v.data.installMolecule({
+                text: "2\\n\\nAu 0 0 0\\nAu 2 2 0\\n", filename: "au.xyz" });
+            await v.data.commitPeriodicityOp("cell", [[8,0,0],[0,8,0],[0,0,8]]);
+            const chip = host.querySelector(".molviewer-origin-chip");
+            const row = () => {
+                const term = [...host.querySelectorAll("dt")]
+                    .find((t) => t.textContent === "Origin");
+                return term ? term.nextElementSibling.textContent : null;
+            };
+            const said = () => ({
+                chip: chip && getComputedStyle(chip).display !== "none"
+                    ? chip.textContent : null,
+                row:  row(),
+            });
+            const unshown = said();
+            host.querySelector('button[aria-label="Show unit cell"]').click();
+            const automatic = said();
+            await v.data.commitPeriodicityOp("box_corner", [-1, -1, -1]);
+            const fixed = said();
+            await v.data.commitPeriodicityOp("box_corner", null);
+            const cleared = said();
+
+            // A NARROW READ-ONLY WINDOW HOLDING A FRAME SET, whose chrome
+            // row carries the frame bar.
+            const roHost = document.createElement("div");
+            roHost.style.width = "420px";
+            document.body.appendChild(roHost);
+            const ro = await mount(roHost, ws, { server: { ask },
+                owner: "origin-chip-readonly", mode: "readonly" });
+            await ro.data.installMolecule({
+                text: "2\\n\\nAu 0 0 0\\nAu 2 2 0\\n"
+                    + "2\\n\\nAu 0 0 0\\nAu 2.1 2 0\\n",
+                filename: "au2.xyz" });
+            const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+            const roRow = roHost.querySelector(".molviewer-menu-bar");
+            await frame();
+            const rowHeightWithout = roRow.getBoundingClientRect().height;
+            roHost.querySelector('button[aria-label="Show unit cell"]').click();
+            await frame();
+            const roChip = roHost.querySelector(".molviewer-origin-chip");
+            const box = (e) => e.getBoundingClientRect();
+            const win = roHost.querySelector(".molviewer-window-canvas");
+            const frames = roRow.querySelector(".molviewer-frames-bar:not([hidden])");
+            const view = roRow.querySelector(".molviewer-menu > summary");
+            const readonly = {
+                chip: roChip && getComputedStyle(roChip).display !== "none"
+                    ? roChip.textContent : null,
+                // THE ROW WRAPS: the frame bar on a line below View.
+                rowWraps: !!frames && box(frames).top >= box(view).bottom,
+                belowRow: box(roChip).top >= box(roRow).bottom,
+                insideRight: box(roChip).right <= box(win).right,
+                atTheRight: box(roChip).left - box(win).left
+                          > box(win).right - box(roChip).right,
+                rowHeightKept: box(roRow).height === rowHeightWithout,
+            };
+            return { unshown, automatic, fixed, cleared, readonly };
+        }"""
+    )
+    assert got["unshown"]["chip"] is None, got
+    assert got["automatic"]["chip"] == "Cell origin: Automatic", got
+    assert got["automatic"]["row"].endswith("(Automatic)"), got
+    assert got["fixed"]["chip"] == "Cell origin: fixed", got
+    assert got["fixed"]["row"] == "-1.000, -1.000, -1.000 (fixed)", got
+    assert got["cleared"] == got["automatic"], got
+    assert got["readonly"]["chip"] == "Cell origin: Automatic", got
+    assert got["readonly"]["rowWraps"], got
+    assert got["readonly"]["belowRow"], got
+    assert got["readonly"]["insideRight"], got
+    assert got["readonly"]["atTheRight"], got
+    assert got["readonly"]["rowHeightKept"], got
+
+
 def test_two_viewers_on_one_page_collide_over_nothing(demo, molview_server):
     """§ 5.6 and § 12.6: two mounts are two viewers that share nothing — and the
     things they can collide over in a real document are NAMES: element ids, and

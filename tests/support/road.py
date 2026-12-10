@@ -195,19 +195,20 @@ def water_in_vacuum():
                      vacuum=(8.0, 8.0, 8.0))
 
 
-def water_with_an_assigned_origin(corner, positions=None):
+def water_with_an_assigned_origin(corner, positions=None,
+                                  axis_kind=("isolated",) * 3):
     """Water in a typed 10 Å box, and the same with its origin assigned at
     ``corner`` through the Cell page's own op (`periodicity_gate.apply_edit`,
     ``box_corner``): ``(typed, assigned)``.  ``positions`` -- its atoms
     placed otherwise, as a person may place them (one pressed against
-    another, say)."""
+    another, say); ``axis_kind`` -- the box's kinds, a periodic cell say."""
     from molbuilder.periodicity_gate import apply_edit
     from molbuilder.structure import Structure
     at = (positions if positions is not None
           else [[0.0, 0.0, 0.0], [0.757, 0.586, 0.0], [-0.757, 0.586, 0.0]])
     typed = Structure(elements=["O", "H", "H"],
                       positions=np.array(at, dtype=float),
-                      cell=np.eye(3) * 10.0, axis_kind=("isolated",) * 3)
+                      cell=np.eye(3) * 10.0, axis_kind=tuple(axis_kind))
     out, _ = apply_edit(typed, "box_corner", list(corner))
     return typed, out
 

@@ -90,7 +90,7 @@ def copy_of_another_version(candidate: Path, exc) -> str:
             f"was made from")
 
 
-def structure_for(task, base: Path, pset):
+def structure_for(task, base: Path):
     """The structure this calculation is *of*, from the reference in the
     description (`stages.md` § 6.3 — a reference plus a witness, never a copy).
 
@@ -101,6 +101,11 @@ def structure_for(task, base: Path, pset):
     **The witness is checked and the mismatch is loud**: a description opened
     against a structure that has since changed would otherwise build a
     different calculation under the same id — § 1's second failure mode.
+
+    **As it was written**: a stated origin -- the person's, or an engine's
+    -- is kept, and nothing re-centres an atom; what the box leaves outside
+    is said in this stage's report (`model/structure-periodicity.md` § 6.0,
+    *Every stated origin is kept*).
     """
     from ..runfiles import TASK_FILE
     from ..structure_pair import GeometryChangedError, MolstructVersionError
@@ -151,15 +156,7 @@ def structure_for(task, base: Path, pset):
             f"{struct.formula} with {struct.n_atoms}.\n"
             f"  Describing again is the honest fix -- rendering this deck would "
             f"build a different calculation under the same id.")
-    # THE STRUCTURE ENTERS THIS CALCULATION (`model/structure-periodicity.md`
-    # § 6.0): an engine's stated origin is not carried in, so the one rule
-    # places it -- unless the kind keeps the engine's frame: a vibration
-    # whose input is stated relaxed, as THIS stage resolves it (``pset``,
-    # the stage's own values over the template's -- the door every other
-    # reader of `already_relaxed` asks).
-    from ..cell import entering
-    relaxed = bool(getattr(pset[0].render_config(), "already_relaxed", False))
-    return entering(struct, keep_engine_frame=relaxed)
+    return struct
 
 
 # --------------------------------------------------------------------- #
@@ -255,7 +252,7 @@ def described_rung(calc, pset, *, seam, sweep, log, plan,
     every kind with no steps of its own.  ``reuse`` -- what the kind's own
     reuse decided for the prep, handed to its own builder -- is no concern
     of a kind with no steps of its own."""
-    return Rung(struct=structure_for(calc.task, calc.base, pset),
+    return Rung(struct=structure_for(calc.task, calc.base),
                 render_kind=calc.task.calculation)
 
 

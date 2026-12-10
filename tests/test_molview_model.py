@@ -621,7 +621,8 @@ def test_the_reads_answer_nothing_when_nothing_is_loaded_except_the_counts(
         )
     assert out["frame"] is None
     assert out["cellInfo"] == {"cell": None, "box_corner": None,
-                               "axis_kind": None, "vacuum": None}, (
+                               "axis_kind": None, "vacuum": None,
+                               "outside": []}, (
         "the cell as it will be used must ALWAYS have an answer — an object with "
         f"empty fields, never nothing: {out['cellInfo']}"
     )

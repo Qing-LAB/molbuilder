@@ -126,9 +126,16 @@ class ResolvedCell:
     #: Per-axis (near, far) gap in Å between the structure and the box faces.
     #: Negative means atoms poke out of that face.  Empty without a box.
     clearances: Tuple[Tuple[float, float], ...] = ()
-    #: PERIODIC axes along which an atom lies past a face once placed: legal --
-    #: an image the engine wraps -- and warned (§ 6.0, check 1).
+    #: PERIODIC axes the atoms' span is longer than, so some lie past a face
+    #: for any origin: legal -- an image the engine wraps, a crystal written
+    #: with whole molecules -- and warned (§ 6.0, check 1).
     beyond_periodic_axes: Tuple[int, ...] = ()
+    #: PERIODIC axes the span fits along with atoms past a face once placed,
+    #: each with those atoms (0-based, in the user order, as
+    #: ``outside_atoms``): the rule centres a span that fits, so there the
+    #: ORIGIN the structure states put them past (§ 6.0, *A stated offset*),
+    #: whatever frame the coordinates are in.
+    origin_past_periodic_atoms: Tuple[Tuple[int, Tuple[int, ...]], ...] = ()
     #: NON-periodic axes with atoms outside the box, each with those atoms
     #: (0-based, in the user order -- ``Structure.map_to_user_index``) -- what
     #: ``contains_atoms`` is False about, named so a person can say which
@@ -217,6 +224,7 @@ def resolve(struct: Structure, *,
     frac = _fractional(struct, box, corner)
     det = float(np.linalg.det(box))
     outside = _outside(frac, box)
+    longer = _longer_than_cell(frac, box)
     return ResolvedCell(
         box=box,
         volume=abs(det),
@@ -224,10 +232,14 @@ def resolve(struct: Structure, *,
         contains_atoms=frac is not None and not any(
             kinds[i] != "periodic" for i in outside),
         right_handed=det > 0.0,
-        unfittable_axes=_unfittable(frac, kinds, box),
+        unfittable_axes=tuple(i for i in longer if kinds[i] != "periodic"),
         clearances=_clearances(frac, box),
-        beyond_periodic_axes=tuple(i for i in sorted(outside)
+        beyond_periodic_axes=tuple(i for i in longer
                                    if kinds[i] == "periodic"),
+        origin_past_periodic_atoms=tuple(
+            (i, tuple(struct.map_to_user_index(atoms)))
+            for i, atoms in sorted(outside.items())
+            if kinds[i] == "periodic" and i not in longer),
         outside_atoms=tuple((i, tuple(struct.map_to_user_index(atoms)))
                             for i, atoms in sorted(outside.items())
                             if kinds[i] != "periodic"),
@@ -299,6 +311,15 @@ def _transiesta_stops(axes, kinds: Sequence[str]) -> str:
             "bias.")
 
 
+#: What a finding of atoms an origin left outside or past a face says of it
+#: -- the one sentence both findings carry: the cell's origin is fixed, and
+#: every calculation keeps it (§ 6.0, *A stated offset*, *Every stated origin
+#: is kept*; who fixed it does not matter -- the user, 2026-12-10: "it is
+#: about the fact: automatic or explicitly set").
+_ORIGIN_KEPT = ("The cell's origin is fixed, and every calculation keeps it: "
+                "nothing moves the atoms for you.")
+
+
 def _name_outside(bad, kinds: Sequence[str]) -> str:
     """``{axis: atoms}`` in words -- "a (isolated): atom index 2; c
     (transport): atom indices 0, 1", each atom by its index in the user order
@@ -308,13 +329,15 @@ def _name_outside(bad, kinds: Sequence[str]) -> str:
         for i, atoms in sorted(dict(bad).items()))
 
 
-def _unfittable(frac: Optional[np.ndarray], kinds: Sequence[str],
-                box: np.ndarray) -> Tuple[int, ...]:
-    """Non-periodic axes the structure cannot fit along for ANY origin.
+def _longer_than_cell(frac: Optional[np.ndarray],
+                      box: np.ndarray) -> Tuple[int, ...]:
+    """Lattice vectors the structure cannot fit along for ANY origin.
 
     The distinction from containment is the actionable one: a contained-ness
     failure is fixed by moving the corner, this one cannot be — the cell is
-    simply too short along that axis.
+    simply too short along that axis.  Along a non-periodic axis it is
+    ``cell.unfittable``; along a periodic one, a crystal written with whole
+    molecules, crossing its faces whatever the origin.
 
     Measured on the SPAN of the fractional coordinates, which no choice of
     origin changes -- so the caller passes the projection it already made
@@ -324,9 +347,8 @@ def _unfittable(frac: Optional[np.ndarray], kinds: Sequence[str],
         return ()
     tol = _tolerances(box)
     return tuple(
-        i for i, kind in enumerate(kinds)
-        if kind != "periodic"
-        and float(frac[:, i].max() - frac[:, i].min()) > 1.0 + 2 * tol[i]
+        i for i in range(3)
+        if float(frac[:, i].max() - frac[:, i].min()) > 1.0 + 2 * tol[i]
     )
 
 
@@ -503,8 +525,7 @@ def check(rc: ResolvedCell) -> List[Issue]:
             f"{_name_outside(rest, rc.axis_kind)}. "
             f"Room to spare at each end, in "
             f"Å — a negative number means atoms stick out that side: {gaps}. "
-            f"The box sits at the origin this structure states -- one you "
-            f"assigned, or the engine's own -- and nothing moves it for you."
+            f"{_ORIGIN_KEPT}"
             f"{_transiesta_stops([i for i, _ in rest], rc.axis_kind)}"
             f" Move the origin, or set it back to Automatic, or make the cell "
             f"bigger.",
@@ -513,15 +534,30 @@ def check(rc: ResolvedCell) -> List[Issue]:
     # PAST A PERIODIC FACE: legal -- an image the engine wraps -- and said,
     # now that every engine is handed placed coordinates (user, 2026-09-25:
     # "we should now give warning/error when atoms are outside boundary for
-    # all cases").  A crystal written with whole molecules is the case.
-    if rc.beyond_periodic_axes and rc.has_volume:
-        where = ", ".join("abc"[i] for i in rc.beyond_periodic_axes)
+    # all cases").  Two causes, two findings.  Where the atoms would fit, the
+    # origin put them there: the atoms named and the origin said, its way on
+    # Automatic (the user, 2026-12-09: "i set a manual origin when i selected
+    # the corner atom ... i thought the run would correct it").
+    if rc.origin_past_periodic_atoms and rc.has_volume:
         out.append(Issue(
             "warn",
-            f"Some atoms lie past a face of the cell along {where}, which is "
-            f"periodic: the engine treats them as images of atoms inside it. "
-            f"That is legal -- a crystal written with whole molecules crosses "
-            f"its faces -- but check it is what you meant.",
+            f"Some atoms lie past a face of the cell where it is periodic -- "
+            f"{_name_outside(rc.origin_past_periodic_atoms, rc.axis_kind)}: "
+            f"the engine treats them as images of atoms inside it. "
+            f"{_ORIGIN_KEPT} If they are not meant to cross, set it back to "
+            f"Automatic: the structure's centre is then aligned with the "
+            f"cell's centre.",
+            "cell.origin_past_periodic_face"))
+    # Where the span is longer than the cell, no origin fits it: a crystal
+    # written with whole molecules is the case.
+    if rc.beyond_periodic_axes and rc.has_volume:
+        out.append(Issue(
+            "warn",
+            f"Some atoms lie past a face of the cell along "
+            f"{', '.join('abc'[i] for i in rc.beyond_periodic_axes)}, which "
+            f"is periodic: the engine treats them as images of atoms inside "
+            f"it. That is legal -- a crystal written with whole molecules "
+            f"crosses its faces -- but check it is what you meant.",
             "cell.beyond_periodic_face"))
 
     return out
@@ -533,6 +569,21 @@ def resolve_and_check(struct: Structure, *,
     """The whole line in one call — what almost every caller wants."""
     rc = resolve(struct, box=box)
     return rc, check(rc)
+
+
+#: The box's findings that atoms lie outside it or past a face -- what the
+#: check "every atom is inside the cell" answers (§ 7: the Cell op-tab's line
+#: and the save's reminder read it off the structure, `Structure.to_wire`).
+OUTSIDE_FINDINGS = ("cell.atoms_outside", "cell.origin_past_periodic_face",
+                    "cell.beyond_periodic_face", "cell.unfittable")
+
+
+def outside_said(struct: Structure) -> List[Issue]:
+    """The box's own findings that atoms of ``struct``, as it stands, lie
+    outside the cell or past a face (:data:`OUTSIDE_FINDINGS`) -- empty when
+    every atom is inside (§ 6.0, check 1).  The structure's own kinds: no
+    engine is asked."""
+    return [i for i in check(resolve(struct)) if i.where in OUTSIDE_FINDINGS]
 
 
 # --------------------------------------------------------------------- #
@@ -639,10 +690,9 @@ def require_placed(frame: "EngineFrame") -> None:
     not centred reached the engine without :func:`to_engine`, the one door:
     molbuilder's own placement, a bug in an emitter, and it should look like
     one.  What a placement leaves outside a face -- a stated origin, a cell
-    shorter than the atoms -- is the box's to say (:func:`check`,
-    ``cell.atoms_outside``, ``cell.unfittable``; § 6.0, check 1), in the
-    report of every deck whose engine computes in the cell, and the deck is
-    written as set.
+    shorter than the atoms -- is the box's to say (:func:`check`; § 6.0,
+    check 1), in the report of every deck whose engine computes in the cell,
+    and the deck is written as set.
     """
     if not frame.stated:
         left = _centring(frame.cell, frame.positions)
@@ -653,23 +703,6 @@ def require_placed(frame: "EngineFrame") -> None:
                 + " Å: they were not placed by cell.to_engine"
                 ", so the engine would "
                 "see them where nobody put them")
-
-
-def entering(struct: Structure, *, keep_engine_frame: bool = False
-             ) -> Structure:
-    """THE STRUCTURE AS A NEW CALCULATION TAKES IT (§ 6.0, *Entering a new
-    calculation*; user, 2026-10-11): an offset the ENGINE stated -- the
-    origin of coordinates read back from a run -- is not carried over, so
-    the one rule places the atoms; an origin the person assigned is kept,
-    and one whose kind nothing states; ``keep_engine_frame`` keeps the
-    engine's too -- for an input stated relaxed (``already_relaxed``, a
-    vibration's item: only its form and template carry it), used as the
-    force minimum on the grid it was found on, where a rigid shift would
-    move it off.  ``struct`` itself when its offset is kept, else a copy;
-    ``struct`` is never changed."""
-    if struct.offset_by != "engine" or keep_engine_frame:
-        return struct
-    return struct.replace(engine_offset=None)
 
 
 def to_engine(struct: Structure, *,

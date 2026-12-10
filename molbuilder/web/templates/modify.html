@@ -361,11 +361,34 @@
         Clear structure
       </button>
     </div>
+    {#- THE SAVE'S REMINDER (`tabs.md` § 6; structure-periodicity.md § 7; the
+        user, 2026-12-10): before a structure whose origin is not Automatic,
+        or with atoms outside the cell, is written -- so the person can go back
+        and centre it, or save it as it is.  Shown and filled by
+        modify/structure/save.js. -#}
+    <div id="save-reminder" hidden>
+      <p id="save-reminder-origin" hidden>The cell's origin is fixed: the
+        structure's centre may not align with the cell's centre.</p>
+      <ul id="save-reminder-notes" class="issues-panel" hidden
+          aria-label="Atoms outside the cell or past a face"></ul>
+      <div class="modify-op-row">
+        <button id="save-reminder-back" class="modify-ghost" type="button"
+                title="Write nothing, and open the Cell tab.">
+          Go back
+        </button>
+        <button id="save-reminder-save" class="modify-ghost" type="button">
+          Save as it is
+        </button>
+      </div>
+    </div>
 
     {#- WHAT THE LAST OP DID -- one line, and only that.  What the SERVER says
         about the structure is MolView's to show, in its own panel (molview.md
         § 6.8): a cell notice under the Cell rows it is about, everything else on
-        one line above the tabs.  Wired in modify/viewer.js. -#}
+        one line above the tabs.  The one exception is the box's check, which
+        the Cell tab and the save's reminder draw from the structure's own
+        verdict where the person acts on it (structure-periodicity.md § 7,
+        tabs.md § 6).  Wired in modify/viewer.js. -#}
     <div class="modify-messages" role="status" aria-live="polite">
       <p id="edit-status" class="modify-status status" role="status"
          data-state-window="{{ state_window }}"></p>
@@ -765,7 +788,8 @@
             one shorter than the molecule along a non-periodic direction, is
             applied and said under the Cell rows.
             Where the box sits is decided once: leave the origin blank
-            (<b>Automatic</b>) and the atoms are centred in the cell; assign an
+            (<b>Automatic</b>) and the structure's centre is aligned with the
+            cell's centre; assign an
             origin and the box sits there, and an atom it leaves outside is
             warned about here, and again when an input file is written for an
             engine that computes in the cell; the file is written as set. Along
@@ -889,7 +913,8 @@
           </p>
         </fieldset>
 
-        {#- TYPED CELL ONLY -- a box sized from the vacuum stays centred (§ 6.0). -#}
+        {#- TYPED CELL ONLY -- an origin is typed on a typed cell; a box sized
+            from the vacuum keeps the vacuum a per-side gap (§ 6.0). -#}
         <fieldset class="modify-op-block pv-explicit-only">
           <legend>Cell origin (Å) <span id="pv-org-tag" class="modify-cell-tag"></span></legend>
           {#- § 6.0 (*A stated offset*): the corner the box is drawn from.  Setting
@@ -914,12 +939,33 @@
               Use picked atom
             </button>
             <button id="pv-org-auto" class="modify-ghost" type="button"
-                    title="Empty the boxes — Apply centres the atoms.">
+                    title="Empty the boxes — Apply aligns the structure's centre with the cell's centre.">
               Automatic
             </button>
           </div>
-          <p class="modify-op-hint">Blank means <b>Automatic</b> — the atoms are
-            centred in the cell, which is also what the engine is handed.</p>
+          <p class="modify-op-hint">Blank means <b>Automatic</b>: the
+            structure's centre is aligned with the cell's centre.</p>
+        </fieldset>
+
+        {#- § 7: WHILE THE STRUCTURE STATES AN ORIGIN -- typed above, or
+            come with its coordinates, on either kind of box (a box sized from
+            the vacuum states one only as it came) -- THE BOX'S CHECK: every atom inside
+            the cell, or the box's own findings naming those outside or past a
+            face (the structure's `outside`, the server's sentences drawn by
+            the one findings renderer), and the calibration: Automatic, then
+            the panel's one Apply.  Shown and filled by periodicity.js. -#}
+        <fieldset id="pv-org-check" class="modify-op-block" hidden>
+          <legend>Cell origin fixed</legend>
+          <p id="pv-org-inside" class="modify-op-hint" hidden>All atoms are
+            inside the cell.</p>
+          <ul id="pv-org-outside-notes" class="issues-panel" hidden
+              aria-label="Atoms outside the cell or past a face"></ul>
+          <div class="modify-op-row">
+            <button id="pv-org-centre" class="modify-ghost" type="button"
+                    title="Set the origin back to Automatic and apply: the structure's centre is aligned with the cell's centre.">
+              Centre the atoms
+            </button>
+          </div>
         </fieldset>
 
         {#- ============================================================ -#}

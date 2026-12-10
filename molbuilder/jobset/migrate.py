@@ -17,7 +17,7 @@ its overrides.
 (W57), a notify block's four values and *never* as ``null`` (W57); a stage's
 `enabled` (2026-10-03) -- a ``true`` removed, a stage switched off refused by
 name, since whether it runs is the person's; `centre_junction` removed
-(2.6.0, the junction enters its calculation centred); a transport
+(2.6.0, the junction enters its calculation as cited); a transport
 description's voltages, ``[0.0]`` where it stated none (2.16.3); the
 low-bias switch from the word it replaced (2026-10-08); every stage's
 `group` in a description written before 2.27.0 (2.7.0,
@@ -622,10 +622,10 @@ def _migrate_description(rec: "_Records", said: List[str], writes: "_Writes"):
                       f"stage has no on/off switch)", "2026-10-03"))
     _fold_retired_stage(rec, obj, lines)
     if obj.pop("centre_junction", None) is not None:
-        # RETIRED IN 2.6.0: the junction enters its calculation centred
+        # RETIRED IN 2.6.0: the junction enters its calculation as cited
         # (`model/structure-periodicity.md` § 6.0).
         lines.append(("centre_junction removed (2.6.0: the junction enters "
-                      "its calculation centred)", "2.6.0"))
+                      "its calculation as cited)", "2.6.0"))
     bias = obj.get("bias")
     if obj.get("calculation") == "transport" and (
             bias is None

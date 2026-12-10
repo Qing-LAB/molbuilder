@@ -321,7 +321,6 @@ def api_transport_describe_attempt() -> Any:
         # and the rename is still worth offering on a junction whose
         # refusal is about something else entirely.
         try:
-            from molbuilder.cell import entering
             from molbuilder.transport.compose import with_swapped_leads
             cited_struct, _src = labeled_citation_structure(cited)
             # WITH THE RENAME HELD, as compose takes it (§ 4): the viewer
@@ -330,8 +329,9 @@ def api_transport_describe_attempt() -> Any:
             if swap:
                 cited_struct = with_swapped_leads(cited_struct,
                                                    cited.path.name)
-            # As this calculation will take it (`cell.entering`).
-            structure_wire = entering(cited_struct).to_dict()
+            # As this calculation will take it: as cited, its stated origin
+            # kept (`structure-periodicity.md` § 6.0).
+            structure_wire = cited_struct.to_dict()
             if electrode_orientation(cited_struct) == ORDER_INVERTED:
                 fix = "swap_electrodes"
         except (ComposeError, OSError, ValueError):

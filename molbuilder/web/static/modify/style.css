@@ -151,7 +151,10 @@ html, body { height: 100%; }
 /* NO ADVISORY ROWS HERE. What the server says about a structure is shown by
  * MolView, in its own panel (molview.md § 6.8) -- a cell notice under the Cell
  * rows it is about, everything else on one line above the tabs; drawing the
- * same facts twice is what the one-place rule exists to stop. */
+ * same facts twice is what the one-place rule exists to stop.  The box's
+ * check is the exception: the Cell tab and the save's reminder draw it where
+ * the person acts on it (structure-periodicity.md § 7, tabs.md § 6), in the
+ * shared findings style. */
 
 .modify-body {
     display: block;       /* single column: op-tabs only */

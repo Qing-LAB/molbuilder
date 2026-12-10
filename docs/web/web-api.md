@@ -56,7 +56,8 @@ molecule — the load, the builds, every edit and the cell door — is built by
                   identity columns, metadata (labels, box, channels, customized,
                   order record) and info…" },
   "resolved_box": { "resolved_cell": [[…]], "box_corner": […],
-                    "resolved_vacuum": […] },
+                    "resolved_vacuum": […], "outside": [ { "severity": "warn",
+                    "message": "…", "where": "cell.atoms_outside" } ] },
   "atom_order_said": null,
   "labels": [ { "name": "L-electrode", "description": "…what it is for…" } ],
   "notices": [ { "severity": "info|warn", "message": "…", "about": "cell" } ],
@@ -65,8 +66,11 @@ molecule — the load, the builds, every edit and the cell door — is built by
 
 `structure` is the one copy; beside it is only what the server works out
 about it that the dict cannot carry (`Structure.to_wire`): the box as it will
-be used, `resolved_box`, and the order the atoms are in, in words,
-`atom_order_said`. Nothing about the structure is said twice: no per-atom
+be used, `resolved_box` — with `outside`, the box's own findings that atoms
+lie outside the cell or past a face, `[]` when every atom is inside
+(`cell.outside_said`): a standing fact of this structure, where a notice is
+one exchange's and goes with the next edit (`molview.md` § 6.8) — and the
+order the atoms are in, in words, `atom_order_said`. Nothing about the structure is said twice: no per-atom
 rows, box block, channels or identity columns beside it, and no file text, PDB
 copy or format name — a copy beside the structure is a second source of it.
 MolView's translator reads the structure (`molview.md` § 6.2). `notices` carry

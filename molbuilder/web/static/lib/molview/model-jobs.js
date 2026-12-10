@@ -353,6 +353,10 @@ export function effectiveCell(periodicity) {
         box_corner:  per.box_corner || null,
         axis_kind:   per.axis_kind || null,
         vacuum:      per.resolved_vacuum      || per.vacuum      || null,
+        // WHAT THE BOX SAYS OF THE ATOMS, as the server judged this structure
+        // (`structure-periodicity.md` § 7): its findings that atoms lie
+        // outside the cell or past a face, `[]` when every atom is inside.
+        outside:     per.outside || [],
     };
 }
 

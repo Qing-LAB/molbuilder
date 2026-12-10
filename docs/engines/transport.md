@@ -6077,18 +6077,17 @@ as-is, no Bloch expansion in the shipped 2-terminal scope.)
 > (`gather.composed_for_prep`, *No usable record*, above). Nothing else is
 > needed for it: no identity of its own, no sentence of its own.
 
-> **The junction enters the calculation centred in its cell** *(user,
-> 2026-10-11: "the engine doesn't really care about what is users coordinate
-> origin ... when the engine receives it then we would like to normalize
-> it")*. A cited run's coordinates are the engine's own frame, and the engine's
-> origin is not carried into a new calculation
+> **The junction enters the calculation in the frame it was cited in** *(the
+> user, 2026-12-10: "when it conflicts/impacts calculation in any steps this
+> should be provided as a warning at that step instead of being changed without
+> any user interference")*. A cited run's coordinates are the engine's own
+> frame, and a cited pair states its origin, the person's or an engine's; every
+> stated origin is kept
 > ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)
-> § 6.0, *Entering a new calculation*): compose takes the junction stating no
-> offset (`cell.entering`), so the one rule centres it for every rung — a
-> rigid shift of every atom, along every lattice vector as the rule always
-> does; along x and y, which repeat, it changes nothing. A cited pair is taken
-> the same way when its stated origin is the engine's, and keeps an origin a
-> person assigned. The cited run's geometry and labels are never written.
+> § 6.0, *Every stated origin is kept*), so compose takes the junction as
+> cited and every rung is placed where its citation put the atoms — no rigid
+> shift. A pair stating no origin is centred by the one rule. The cited run's
+> geometry and labels are never written.
 >
 > **An atom outside the cell along z is said at every prep, and every rung
 > written as set.** TranSIESTA stops if a lead atom is outside the cell. It
@@ -6885,7 +6884,7 @@ sideways.
 | regions, annotations, `info`, identity | hops 2→6 | `replace()` names the per-atom fields and carries everything else, so the label store, the recorded contract and the identity columns all survive the sort; a cited pair states its identity, and a cited run has none to survive |
 | regions, annotations, `info`, identity | **hop 7 — NOT carried** | `as_structure()` states elements, positions, title, cell and `axis_kind`, and nothing else. A lead therefore renders with no region partition (correct — it has no partition to state), and also with no recorded contract and no identity columns |
 | `axis_kind` | **z stated at hop 2; x and y as the citation recorded them** | along z it is a fact of *being a transport calculation*: I8 settles it, z is open. Across z it is the person's declaration: a cited run's deck recorded it — its ENGINE-OFFSET block carries the structure's kinds — and a cited pair's sidecar states it: a slab junction is periodic across, a wire or chain junction isolated (§ 6.1c). A deck from before that record states none, and its junction is read periodic across. SIESTA's own output carries no kinds; it has no such concept |
-| `engine_offset` | **a cited run's: the engine's `0` read at hop 2 (`Declared.frame`), dropped entering the calculation — none, so the rule centres it; a cited pair's: the one its sidecar states, dropped likewise when it is the engine's (`cell.entering`)** | a run's output is SIESTA's own frame, the cell at the origin, and the Results tab's view of the run draws it there; the engine's origin is not carried into a new calculation (`structure-periodicity.md` § 6.0, *Entering a new calculation*). A person's assigned origin on a cited pair is kept. An authoring sidecar's offset belonged to *different* coordinates and is never carried |
+| `engine_offset` | **a cited run's: the engine's `0` read at hop 2 (`Declared.frame`), kept; a cited pair's: the one its sidecar states, kept, or none, so the rule centres it** | a run's output is SIESTA's own frame, the cell at the origin, and the Results tab's view of the run draws it there; every stated origin is kept in a new calculation (`structure-periodicity.md` § 6.0, *Every stated origin is kept*), and an atom it leaves outside along z is said at every prep (below). An authoring sidecar's offset belonged to *different* coordinates and is never carried |
 
 #### Where the box and the atoms come from
 
@@ -6896,9 +6895,9 @@ refuses a citation without one, and hop 7 always states one. There is nothing
 for `resolve_cell()` to derive, and if it ever did derive one the answer would
 be a padded box, which is the thing § 7 forbids. The **atoms** are placed by
 `cell.to_engine` (`structure-periodicity.md` § 6.0): the junction enters the
-calculation stating no offset (§ 4), so the rule centres it in its cell — or,
-cited as a pair with a person's assigned origin, places it there; a lead taken
-out at hop 7 states none, so the rule centres it in its own cell.
+calculation as cited (§ 4) — a cited run's engine origin and a cited pair's
+stated origin kept, a pair stating none centred by the rule; a lead taken out
+at hop 7 states none, so the rule centres it in its own cell.
 
 ---
 

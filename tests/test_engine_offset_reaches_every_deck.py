@@ -218,6 +218,7 @@ def test_an_origin_that_leaves_an_atom_outside_writes_the_deck_as_set(
     assert len(lines) == 1, said
     assert re.search(r"a \(isolated\): atom index 2(?!\d)", lines[0]), lines
     assert "b (" not in lines[0] and "c (" not in lines[0], lines
+    assert "every calculation keeps it" in lines[0], lines
 
 
 @pytest.mark.parametrize("engine", ["siesta", "pyscf"])
@@ -249,8 +250,7 @@ def test_an_atom_past_a_periodic_face_is_a_warning_in_the_report(
     the cell after it is something the person should see, not a silence
     (user, 2026-09-25: "we should now give warning/error when atoms are
     outside boundary for all cases").  CONTRACT: `model/structure-periodicity.md`
-    § 6.0, checks 1 and 3: warned along a periodic vector, refused along any
-    other.
+    § 6.0, check 1: warned along every axis, the deck written as set.
     """
     # 1.2 cells long along a, so no translation fits it -- and the atom past
     # the face sits 3 Å off the others' line, so its image meets no atom.
@@ -264,6 +264,38 @@ def test_an_atom_past_a_periodic_face_is_a_warning_in_the_report(
     report = stage_file(dest, stage, ".validation.txt").read_text()
     assert "[cell.beyond_periodic_face]" in report, report
     assert "along a, which is periodic" in report, report
+    # The prep's subject states the engine's origin 0, and no origin put
+    # these atoms past the face: the molecule is longer than its cell.
+    assert "[cell.origin_past_periodic_face]" not in report, report
+
+
+def test_an_origin_that_puts_an_atom_past_a_periodic_face_is_said_in_the_report(
+        prepared):
+    """Water in a typed periodic 10 Å cell, its origin assigned at
+    (-0.5, -1, -1): hydrogen 2 lands at x = -0.257, past the face along a,
+    though the molecule fits the cell.  The deck's report names that atom and
+    says the origin is the structure's, its way on Automatic -- the deck
+    written as set.  THE SILENT FAILURE (the user, 2026-12-09: "i set a manual
+    origin when i selected the corner atom ... i did not see the warning and
+    i thought the run would correct it"): the report calls it a crystal's
+    legal crossing, and the person believes the run centres the atoms.
+
+    CONTRACT: `model/structure-periodicity.md` § 6.0, *A stated offset* and
+    check 1, and its findings table (`cell.origin_past_periodic_face`).
+    """
+    _typed, assigned = water_with_an_assigned_origin(
+        [-0.5, -1.0, -1.0], axis_kind=("periodic",) * 3)
+    dest, stage, _text = prepared(assigned, "siesta")
+    report = stage_file(dest, stage, ".validation.txt").read_text()
+    lines = [ln for ln in report.splitlines()
+             if "[cell.origin_past_periodic_face]" in ln]
+    assert len(lines) == 1, report
+    assert re.search(r"a \(periodic\): atom index 2(?!\d)", lines[0]), lines
+    # Whose origin it can be, that every calculation keeps it, and its way
+    # back (§ 6.0, *A stated offset*, *Every stated origin is kept*).
+    assert "every calculation keeps it" in lines[0], lines
+    assert "Automatic" in lines[0], lines
+    assert "[cell.beyond_periodic_face]" not in report, report
 
 
 def test_a_crystal_that_fills_its_cell_is_not_called_tight(
@@ -294,38 +326,93 @@ def _engine_frame():
                      engine_offset=[0.0, 0.0, 0.0], offset_by="engine")
 
 
-@pytest.mark.parametrize("calculation, said, kept", [
-    # an engine's origin is not carried into a new calculation ...
-    ("optimization", {}, False),
-    ("vibration", {}, False),
-    # ... save a SIESTA vibration's input stated relaxed: its grid minimum --
-    # by the template, or by the force-constant stage's own value
-    ("vibration", {"template": {"already_relaxed": True}}, True),
-    ("vibration", {"overrides": {"already_relaxed": True}}, True),
+@pytest.mark.parametrize("calculation, said", [
+    ("optimization", {}),
+    ("vibration", {}),
+    ("vibration", {"template": {"already_relaxed": True}}),
 ])
-def test_an_engines_origin_enters_a_new_calculation_by_the_rule(
-        prepared, calculation, said, kept):
-    """A structure whose stated origin is the engine's enters a new
-    calculation stating none, so the deck is placed by the rule -- unless the
-    calculation keeps the engine's frame: a vibration whose input is stated
-    relaxed, as the stage being prepared resolves it.  Read from the deck's
-    own ENGINE-OFFSET record.
+def test_an_engines_origin_is_kept_in_a_new_calculation(
+        prepared, calculation, said):
+    """A structure whose stated origin is the engine's -- coordinates read
+    back from a run -- enters a new calculation in that frame, whatever the
+    calculation: its deck applies no shift, and its record says the offset
+    was stated.  Read from the deck's own ENGINE-OFFSET record.
 
-    THE SILENT FAILURE: the engine's origin carried over keeps whatever
-    placement the run had -- a layer flush against a face reached a
-    transport prep through two hand-offs on 2026-10-11 -- while dropping it
-    on a relaxed vibration moves the reference geometry off its force
-    minimum; neither says so.
+    THE SILENT FAILURE (the user, 2026-12-10: "when it conflicts/impacts
+    calculation in any steps this should be provided as a warning at that
+    step instead of being changed without any user interference"): the
+    run's coordinates moved, between one calculation and the next, by a
+    rigid shift nobody asked for.
 
-    CONTRACT: `model/structure-periodicity.md` § 6.0, *Entering a new
-    calculation*.
+    CONTRACT: `model/structure-periodicity.md` § 6.0, *Every stated origin
+    is kept*.
     """
     struct = _engine_frame()
-    _dest, _stage, text = prepared(struct, "siesta", calculation=calculation,
-        **said)
-    record = extract_engine_offset(text)
     rule = cellmod.engine_offset(struct.replace(engine_offset=None))
     assert np.linalg.norm(rule) > 1.0, "the fixture must be one the rule moves"
-    assert record["stated"] is kept, record
-    np.testing.assert_allclose(record["applied_offset"],
-                               np.zeros(3) if kept else rule, atol=1e-7)
+    _dest, _stage, text = prepared(struct, "siesta", calculation=calculation,
+                                   **said)
+    record = extract_engine_offset(text)
+    assert record["stated"] is True, record
+    np.testing.assert_allclose(record["applied_offset"], np.zeros(3),
+                               atol=1e-7)
+
+
+def test_an_engines_origin_that_leaves_an_atom_outside_is_said_at_that_step(
+        prepared):
+    """Water read back from a run in a typed 10 Å box, in the engine's
+    frame, with hydrogen 2 at x = -0.257 -- outside along a.  The new
+    calculation's deck is written as set, and prep says, at that step, which
+    atom is outside and that every calculation keeps the origin.  THE SILENT
+    FAILURE: the atom moved inside where nobody asked, or left outside where
+    nobody is told.
+
+    CONTRACT: `model/structure-periodicity.md` § 6.0, *Every stated origin
+    is kept*, and check 1.
+    """
+    struct = Structure(elements=["O", "H", "H"],
+                       positions=_water().positions + np.array([0.5, 1.0, 1.0]),
+                       cell=np.eye(3) * 10.0, axis_kind=("isolated",) * 3,
+                       engine_offset=[0.0, 0.0, 0.0], offset_by="engine")
+    _dest, _stage, deck, said = prepared(struct, "siesta", said_too=True)
+    assert _written("siesta", deck)[2, 0] < 0.0, "atom 2 was moved inside"
+    lines = [ln for ln in said.splitlines() if "[cell.atoms_outside]" in ln]
+    assert len(lines) == 1, said
+    assert re.search(r"a \(isolated\): atom index 2(?!\d)", lines[0]), lines
+    assert "every calculation keeps it" in lines[0], lines
+
+
+def test_a_junction_cited_in_an_engines_frame_is_kept_in_its_decks(
+        tmp_path, monkeypatch):
+    """A transport junction cited as a pair that states the engine's origin
+    -- a relaxed junction saved with its run's frame -- enters the
+    calculation in that frame: every deck of the junction applies no shift
+    and records the offset as stated.  Read from each deck's own
+    ENGINE-OFFSET record, the junction's decks known by its cell.  THE
+    SILENT FAILURE: the junction re-centred between its relaxation and its
+    transport calculation, nobody told.
+
+    CONTRACT: `model/structure-periodicity.md` § 6.0, *Every stated origin
+    is kept* ("a transport junction is composed from its citation as
+    cited"); `engines/transport.md`, *Where the box and the atoms come
+    from*.
+    """
+    from support.junction import bridged_chain
+    from support.road import described, prep_groups, road_structure, road_tree
+    junction = road_structure(
+        {**bridged_chain(), "info": {"calculation": {"contract": {}}}}
+    ).replace(engine_offset=np.zeros(3), offset_by="engine")
+    rule = cellmod.engine_offset(junction.replace(engine_offset=None))
+    assert np.linalg.norm(rule) > 0.1, "the fixture must be one the rule moves"
+    tree = road_tree(tmp_path, monkeypatch, structure=junction)
+    calc = described(tree, calculation="transport", name="T")
+    prep_groups(calc, 1)
+    records = [extract_engine_offset(deck.read_text())
+               for deck in sorted(calc.rglob("*.fdf"))]
+    of_the_junction = [r for r in records
+                       if r and np.allclose(r["cell"], junction.cell)]
+    assert of_the_junction, "no deck of the junction was prepared"
+    for record in of_the_junction:
+        assert record["stated"] is True, record
+        np.testing.assert_allclose(record["applied_offset"], np.zeros(3),
+                                   atol=1e-7)

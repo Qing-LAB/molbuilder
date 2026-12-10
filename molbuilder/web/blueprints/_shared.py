@@ -848,7 +848,7 @@ class PeriodicityRefused(Exception):
     """
 
 
-def for_writing(struct: Structure, *, judged_as=None, engine=None):
+def for_writing(struct: Structure, *, engine=None):
     """``(struct, notices)``: a structure the browser sent, as a web door
     writes it for a person -- IN THE USER ORDER (``model/overview.md`` § 2.2a,
     I1): one in an engine's order is put back (``Structure.in_user_order``)
@@ -857,10 +857,8 @@ def for_writing(struct: Structure, *, judged_as=None, engine=None):
     door's 400, the verdicts said after the restore.  THE ONE SEQUENCE the
     save, the export and the hand-over run, so a save, a download and a
     calculation's structure cannot disagree about what is written or
-    refused.  ``judged_as`` -- the hand-over's -- is what the gate judges in
-    the structure's place: the box as prep will place it (`cell.entering`);
-    what is written stays as given.  ``engine`` -- the hand-over's too --
-    the engine its findings are said to (`cell.box_findings_for`).  A title
+    refused.  ``engine`` -- the hand-over's -- the engine its findings are
+    said to (`cell.box_findings_for`).  A title
     holding a line break is said to be written on one line
     (`structure.title_folded_said`; the user, 2026-12-04: "Fold to a space,
     say so")."""
@@ -874,8 +872,7 @@ def for_writing(struct: Structure, *, judged_as=None, engine=None):
         from molbuilder.issues import Issue
         said_first += notices_for_report([Issue("info", folded,
                                                 "structure.title_folded")])
-    _judged, notices = checked_periodicity(
-        judged_as(struct) if judged_as is not None else struct, engine=engine)
+    _judged, notices = checked_periodicity(struct, engine=engine)
     return struct, said_first + notices
 
 

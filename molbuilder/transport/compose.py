@@ -27,7 +27,6 @@ from typing import TYPE_CHECKING, ClassVar, Dict, List, Optional, Tuple
 import numpy as np
 
 from ..identity import JOBSET_PROG, TASK, as_typed, words_for
-from ..cell import entering
 from ..frameset import FEWEST_FRAMES
 from ..parse.fdf import read_deck
 from ..persist import FileRefused, sha256_of
@@ -743,8 +742,8 @@ from ..kmesh import TRANSPORT_AXIS as _TRANSPORT_AXIS  # noqa: E402
 def _held_by_its_relaxation(relaxed: Structure):
     """The atoms the cited junction's relaxation held, in the user order, as its
     record says (`parse.contract.held_atoms_of`) -- read from the junction
-    as cited, before it enters the calculation, because the record is about
-    those coordinates; ``None`` when it carries no record about them."""
+    as cited, because the record is about those coordinates; ``None`` when it
+    carries no record about them."""
     from ..parse.contract import held_atoms_of
     rec = (getattr(relaxed, "info", None) or {}).get("relaxation")
     if (not isinstance(rec, dict)
@@ -771,11 +770,6 @@ def compose_junction(citation: str, *, tree_root, engine: str,
              else _run_parts(cited, citation, swap_electrodes))
     relaxed, start, deck_text, files, said = parts
     held = _held_by_its_relaxation(relaxed)
-    # THE JUNCTION ENTERS THIS CALCULATION (`structure-periodicity.md` § 6.0):
-    # the engine's origin of a cited run's coordinates is not carried into
-    # it, so the one rule centres it for every rung; a person's assigned
-    # origin on a cited pair is kept.
-    relaxed = entering(relaxed)
 
     # THE JUNCTION'S SORTED COPY, by the order its decks list atoms in on
     # ``engine`` (the pair's `atom_order`, `kind_table.atom_order`).

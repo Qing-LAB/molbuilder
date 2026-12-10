@@ -14,6 +14,9 @@
  *
  *   * the readout beside the button -- "Target: <name>.xyz", and
  *     "Unsaved" once you edit again;
+ *   * the reminder before a write whose origin is not Automatic, or whose
+ *     atoms lie outside the cell (`tabs.md` § 6) -- Go back, or Save as it
+ *     is;
  *   * the button's enabled state;
  *   * recording where the bytes went (`structurePage.markSavedTo`) --
  *     the PAGE's note, because the viewer tracks contents and not files
@@ -220,6 +223,10 @@
             } else {
                 readout.textContent = "";
             }
+            /* AN OPEN REMINDER FOLLOWS THE STRUCTURE: centred from the Cell
+             * tab, with the reminder still open, it closes, and the next Save
+             * writes. */
+            if (reminder && !reminder.hidden && !remind()) reminder.hidden = true;
         }
 
         /* The app's one severity surface (`lib/status.js`); its `error` IS
@@ -231,7 +238,7 @@
         _refresh = refreshState;
         _attach();
 
-        button.addEventListener("click", function () {
+        function doSave() {
             _inFlight = true;
             button.disabled = true;
             setStatus("Saving…");
@@ -260,6 +267,47 @@
                           + ((err && err.message) || String(err)), "error");
                 refreshState();
             });
+        }
+
+        /* THE REMINDER BEFORE THE WRITE (`tabs.md` § 6; the user,
+         * 2026-12-10: "it should remind user for both (a) cell origin is not
+         * set to automatic, and (b) there are atoms falling outside the
+         * boundary"): what the structure states -- its origin -- and what
+         * the server judged of it -- the box's findings that atoms lie
+         * outside (`getUnitCellInfo().outside`), drawn by the one renderer.
+         * Nothing is written until the person answers; Go back opens the
+         * Cell tab, where *Centre the atoms* is. */
+        var reminder = doc.getElementById("save-reminder");
+        function remind() {
+            if (!reminder || !_model) return false;
+            var origin = _model.getUnitCellOrigin();
+            var info = _model.getUnitCellInfo();
+            var outside = (info && info.outside) || [];
+            if (origin === null && !outside.length) return false;
+            doc.getElementById("save-reminder-origin").hidden = origin === null;
+            root.molbuilder.validationFindings.render(
+                outside, { panel: doc.getElementById("save-reminder-notes") });
+            reminder.hidden = false;
+            setStatus("");
+            return true;
+        }
+        if (reminder) {
+            doc.getElementById("save-reminder-back").addEventListener(
+                "click", function () {
+                    reminder.hidden = true;
+                    var cellTab = doc.getElementById("optab-btn-cell");
+                    if (cellTab) cellTab.click();
+                });
+            doc.getElementById("save-reminder-save").addEventListener(
+                "click", function () {
+                    reminder.hidden = true;
+                    doSave();
+                });
+        }
+
+        button.addEventListener("click", function () {
+            if (reminder && !reminder.hidden) return;
+            if (!remind()) doSave();
         });
     }
 

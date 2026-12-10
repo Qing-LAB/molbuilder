@@ -188,6 +188,12 @@ class TestWhatIsChecked:
                  engine_offset=np.array([-50.0, -50.0, -50.0]))   # corner at 50 Å
         found = _by_id(s, "cell.atoms_outside")
         assert found is not None and found.severity == "warn"
+        # Whose origin it can be, and that every calculation keeps it
+        # (§ 6.0, *A stated offset*, *Every stated origin is kept*).
+        assert "every calculation keeps it" in found.message, found.message
+        assert _by_id(s, "cell.origin_past_periodic_face") is None, (
+            "an atom outside along an isolated axis said to be past a "
+            "periodic face")
         assert "TranSIESTA" not in found.message, (
             "an isolated molecule told of TranSIESTA's stop on a transport "
             "axis it does not have")

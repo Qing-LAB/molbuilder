@@ -137,8 +137,9 @@
      * UNDER the rebuild cover, because eating those clicks is the whole reason
      * the cover exists (§ 10.9). Everything that only reads — the badge, the
      * measurement — goes over it, so a rebuild does not blank the numbers a user
-     * is reading. The popover clears the lot, including whatever the HOST has
-     * stacked nearby. */
+     * is reading; save the cell-origin chip, which rides in the chrome row's
+     * layer (`--under-chrome`) and is dimmed with it. The popover clears the lot,
+     * including whatever the HOST has stacked nearby. */
     --molviewer-layer-chrome:  3;      /* the View/Export row and the frame bar */
     --molviewer-layer-busy:    4;      /* the "Updating view…" cover — eats clicks */
     --molviewer-layer-overlay: 5;      /* the badge, the measurement readout */
@@ -706,13 +707,14 @@
 
 /* ── VIEWER-OVERLAY FRAMEWORK ─────────────────────────────────────────────────────────────── //
  * ONE shared class for every corner overlay the MolView module draws over the viewer square
- * (persistence indicator, the measurement chip).  The concealed factory
- * lib/molview/mount.js builds the element with these classes so EVERY overlay is
- * positioned + styled identically, from TOKENS only, with no per-consumer tweaking.  Anchors to
- * .molviewer-window-wrap (position: relative already), so it tracks the viewer in every fold state. */
+ * (persistence indicator, the measurement chip, the cell-origin chip).  lib/molview/ui.js
+ * builds each element with these classes so EVERY overlay is positioned + styled identically,
+ * from TOKENS only, with no per-consumer tweaking.  The corner ones anchor to the window's
+ * canvas, so they track the viewer in every fold state; the one under the chrome row anchors
+ * to that row (its modifier, below). */
 .molviewer-overlay {
     position: absolute;
-    z-index: var(--molviewer-layer-overlay);  /* over the drawing AND over the rebuild cover: it only reads */
+    z-index: var(--molviewer-layer-overlay);  /* over the drawing AND over the rebuild cover: it only reads (one hung from the chrome row stays in the row's layer) */
     display: inline-flex;
     align-items: center;
     gap: var(--molviewer-space-xs);
@@ -728,9 +730,15 @@
     pointer-events: none;             /* never intercept viewer drags; the text carries the meaning */
 }
 .molviewer-overlay[hidden] { display: none; }
-/* Corner placement modifiers (the factory picks one). */
+/* Corner placement modifiers (ui.js picks one). */
 .molviewer-overlay--bottom-right { bottom: var(--molviewer-space-sm); right: var(--molviewer-space-sm); }
 .molviewer-overlay--bottom-left  { bottom: var(--molviewer-space-sm); left:  var(--molviewer-space-sm); }
+/* UNDER THE CHROME ROW, at the window's right: a child of the row (absolutely placed, so it
+ * anchors to the row and takes no room in it), hung just below its bottom edge however many
+ * lines the row wraps to -- the cell-origin chip's place (molview.md § 10.3), the bottom
+ * corners being the badge's and the measurement's.  It paints in the ROW's layer, so the
+ * rebuild cover dims it with the row while "Updating view..." shows. */
+.molviewer-overlay--under-chrome { top: calc(100% + var(--molviewer-space-sm)); right: var(--molviewer-space-sm); }
 /* Semantic tint modifiers (border + surface), consistent with the palette's severity tokens. */
 .molviewer-overlay--warn { border-color: var(--molviewer-color-warn);   background: var(--molviewer-color-warn-bg); }
 .molviewer-overlay--info { border-color: var(--molviewer-color-accent); }
@@ -1616,7 +1624,7 @@
 .molviewer-window-busy {
     position:       absolute;
     inset:          0;
-    z-index:        var(--molviewer-layer-busy);   /* over everything with a button in it, under what only reads */
+    z-index:        var(--molviewer-layer-busy);   /* over everything with a button in it, under what only reads (the cell-origin chip excepted: it rides in the chrome row) */
     display:        flex;
     align-items:    center;
     justify-content: center;

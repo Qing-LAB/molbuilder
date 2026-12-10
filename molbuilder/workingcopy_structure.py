@@ -656,8 +656,8 @@ class StructureCodec:
         (`runfiles.WRITTEN`, `job-contracts.md` § 6.3), for :meth:`files` to
         give the format's suffix.  Both writers of a calculation's structure
         ask it: the hand-over and `molbuilder describe`.  Written AS GIVEN, its
-        origin's record with it: prep decides how the calculation takes it
-        (`cell.entering`, `jobset.rung.structure_for`)."""
+        origin's record with it, and prep reads it as written
+        (`jobset.rung.structure_for`)."""
         from .runfiles import ROLE_SOURCE, compose
         return self.files(struct, compose(label, ROLE_SOURCE))
 

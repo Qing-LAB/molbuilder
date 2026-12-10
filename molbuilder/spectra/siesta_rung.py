@@ -101,7 +101,7 @@ def siesta_vibration_rung_of(calc, pset, *, seam, sweep, log, plan,
     # (`model/overview.md` § 2.2a, I3-I5): the structure as given, every
     # phase's deck at it.  THE ORDER RECORD RIDES THE COPY into its deck's
     # ATOM-METADATA block (I5): the deck states the way back, beside the job.
-    struct = structure_for(task, base, pset)
+    struct = structure_for(task, base)
     key = atom_order(task.calculation, task.engine, pset.stage)
     struct = sort_by(struct, key).structure
     log.step(f"the atom order the engine needs -- {key}, {struct.n_atoms} "

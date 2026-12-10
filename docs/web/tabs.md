@@ -346,8 +346,9 @@ as its five parts, below):
    button offering the rename as **this calculation's own** (`swap_electrodes`
    in the description; the cited junction is never written — § 4), made
    about one citation: citing another junction starts without it; the
-   junction enters the calculation centred in its cell, save a cited
-   pair's origin a person assigned, which it keeps (§ 4). A read-only
+   junction enters the calculation in the frame it was cited in, its stated
+   origin kept — a cited run's, the engine's; a cited pair's, the one its
+   file states (§ 4). A read-only
    **MolView** follows the citation, re-opened on every cite and reload as
    this calculation composes it.
 2. **Shared by every rung** — the template's one electronic description, the
@@ -633,9 +634,26 @@ door MolView's own Export → Data row goes through
 ([`projects.md` § 5](?doc=web/projects.md)). A tab that saves supplies two
 things and no more: **what** (the viewer's export) and **a suggested stem**.
 
-1. You click **Save to project**. The door asks **where** — a folder, then a
-   name — through `projects.chooseSavePath`, *"one door for every flow that
-   deposits"*. Cancel at either step and nothing is written.
+1. You click **Save to project**. **If the cell's origin is not *Automatic*,
+   or some atoms lie outside the cell**, the panel first reminds you, beside
+   the button: *The cell's origin is fixed: the structure's centre may not
+   align with the cell's centre* — whoever fixed it (the user, 2026-12-10:
+   "it is irrelevant who set it. it is about the fact: automatic or
+   explicitly set") — and the box's own findings
+   naming the atoms outside (`getUnitCellInfo().outside`, drawn by the one
+   findings renderer). An open reminder follows the structure: an edit
+   redraws it, and once nothing is left to remind it closes and Save writes.
+   **Go back** writes nothing and opens the Cell tab — where, under a fixed
+   origin, *Centre the atoms* is, and under *Automatic* with atoms outside (a
+   crystal longer than its cell), where the cell is lengthened; **Save as it
+   is** goes on
+   ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)
+   § 6.0, *Every stated origin is kept*, and § 7) *(the user, 2026-12-10: "it
+   should remind user for both (a) cell origin is not set to automatic, and
+   (b) there are atoms falling outside the boundary")*. Then the door asks
+   **where** — a folder, then a name — through `projects.chooseSavePath`,
+   *"one door for every flow that deposits"*. Cancel at either step and
+   nothing is written.
 2. The model **serialises itself** — `molview.data.exportFile()` — so what is
    saved is exactly what is on screen (*viewer is truth*). The tab does **not**
    scan the structure for regions or frozen atoms; the model already knows

@@ -240,8 +240,8 @@ def _emit_geometry(struct: Structure, cfg=None, frame=None) -> List[str]:
 
     Coordinates are emitted in the ENGINE frame by the one placement rule
     (`model/structure-periodicity.md` § 6.0): the design coordinates plus
-    ``cell.engine_offset``, which centres the atoms in the box -- the rule
-    every emitter takes, so a lead, the device and a relaxation cannot place
+    ``cell.engine_offset`` -- the origin the structure states, else the atoms
+    centred in the box -- the rule every emitter takes, so a lead, the device and a relaxation cannot place
     their atoms differently.
     """
     from ..chemistry import atomic_number

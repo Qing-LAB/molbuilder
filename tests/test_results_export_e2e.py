@@ -2,8 +2,8 @@
 (`model/structure-periodicity.md` § 6.0): *"a structure saved from an
 engine's output carries the engine's coordinates with the engine's origin,
 (0,0,0), set together and recorded as the engine's"* -- so the saved pair
-draws its box where the engine had it, and a new calculation made from it is
-centred.
+draws its box where the engine had it, and a new calculation made from it
+keeps that frame (§ 6.0, *Every stated origin is kept*).
 
 § 6.0 asks it of "every door that makes a structure from an engine's output
 ... and every save of a run's output", and the Results tab reaches a run's
@@ -106,9 +106,8 @@ def _the_decks_cell(run_dir):
 
 def _holds_the_engines_frame(saved, cell, positions):
     """The saved pair, read back through the codec: the engine's cell and
-    coordinates, its origin a stated 0 recorded as the ENGINE's (§ 6.0) --
-    recorded as the person's, *Entering a new calculation* would keep the
-    0 instead of centring it."""
+    coordinates, its origin a stated 0 recorded as the ENGINE's (§ 6.0):
+    the record says whose the origin is."""
     from molbuilder.workingcopy_structure import StructureCodec
     back = StructureCodec().load(saved)
     assert back.engine_offset is not None, (
@@ -117,7 +116,7 @@ def _holds_the_engines_frame(saved, cell, positions):
     assert np.allclose(back.engine_offset, 0.0), back.engine_offset
     assert back.offset_by == "engine", (
         f"the saved origin is recorded as {back.offset_by!r}'s, not the "
-        "engine's, so a new calculation made from it is not centred")
+        "engine's")
     assert back.cell is not None, "the saved pair carries no cell"
     assert np.allclose(back.cell, cell, atol=1e-5), (back.cell, cell)
     assert np.allclose(back.positions, positions, atol=1e-5), (

@@ -118,7 +118,7 @@ Three methods on `Structure` (`structure.py`), all shipped:
 |---|---|---|
 | `to_dict()` → `dict` | The ONE canonical serializer: coordinates + per-atom columns + the full metadata block (via `metadata_to_dict()`). | **Yes** — `from_dict(s.to_dict())` reproduces `s` exactly. |
 | `from_dict(d)` → `Structure` | The ONE canonical deserializer: builds the object, then `apply_metadata_dict` (the same validator a fresh Structure runs). | inverse of `to_dict` |
-| `to_wire()` → `dict` | What the server works out about the structure that `to_dict` does not carry, sent beside it in every structure answer (`web-api.md` § 1): `resolved_box` — `resolved_cell`, `box_corner`, `resolved_vacuum`, the box as it will be used, through the one resolver and placement rule, which the client must not recompute (`structure-periodicity.md` § 6.0) — and `atom_order_said`, the order the atoms are in, in words. Nothing `to_dict` carries | No — derived, read-only |
+| `to_wire()` → `dict` | What the server works out about the structure that `to_dict` does not carry, sent beside it in every structure answer (`web-api.md` § 1): `resolved_box` — `resolved_cell`, `box_corner`, `resolved_vacuum`, the box as it will be used, through the one resolver and placement rule, which the client must not recompute (`structure-periodicity.md` § 6.0), and `outside`, the box's findings that atoms lie outside it or past a face (`cell.outside_said`) — and `atom_order_said`, the order the atoms are in, in words. Nothing `to_dict` carries | No — derived, read-only |
 
 ```python
 # to_dict() — the loss-free round-trip unit; NOBODY else assembles this dict
@@ -370,10 +370,14 @@ and neither stops anything: the person decides (`structure-periodicity.md`
 § 6.0, check 1).
 
 **Why row 2 is load-bearing for this.** If `axis_kind` rode in from the
-cell-carrier, the axes would be `periodic` and both `_unfittable` and the
-containment test (`contains_atoms`, which counts an atom outside only along a
-non-periodic axis) skip periodic axes — so the same geometry reports
-**nothing at all**. The silence the row prevents is the safety net for row 1.
+cell-carrier, the axes would be `periodic`, and both `cell.unfittable` and
+the containment test (`contains_atoms`, which counts an atom outside only along
+a non-periodic axis) count only non-periodic axes — so the same geometry would
+be said only as atoms past a periodic face, images the engine wraps
+(`cell.beyond_periodic_face`, or `cell.origin_past_periodic_face` where the
+atoms fit and a stated origin put them past), never as a molecule meeting its
+own image. The
+warning the row keeps is the safety net for row 1.
 
 ### 2.2c `title` — the geometry file's *(user, 2026-09-23)*
 

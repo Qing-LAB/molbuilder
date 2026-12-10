@@ -14,10 +14,16 @@
  * has one". The server works the cell out once and sends both halves; nothing here
  * decides which values are defaults, because a second opinion is a second resolver.
  *
+ * AND THE BOX'S CHECK: getUnitCellInfo().outside, the server's findings that
+ * atoms lie outside the cell, drawn while the structure states an origin --
+ * typed in the origin boxes, or a run's, on either kind of box.
+ *
  * (k-grid is NOT here: it is a reciprocal-space sampling knob on the config, not
  * geometry.)
  */
 "use strict";
+
+import { render as renderFindings } from "../lib/validation-findings.js";
 
 
 export function init(viewer) {
@@ -375,7 +381,8 @@ export function init(viewer) {
     }
 
     // Mirror the in-memory periodicity into the inputs (don't clobber a field the user is
-    // editing) + tag each group "(default)" when it was never set.
+    // editing) + tag each group "(default)" when it was never set -- the origin's
+    // "(Automatic)", its own word.
     function refresh() {
         var panel = $("optab-panel-cell");
         if (!panel) return;
@@ -400,6 +407,7 @@ export function init(viewer) {
                 var sel = $(id);
                 if (sel) sel.value = "isolated";
             });
+            drawBoxCheck(null, null);
             return;
         }
 
@@ -485,8 +493,9 @@ export function init(viewer) {
 
         // § 6.0: the box's origin -- the corner it is drawn from, the server's
         // `box_corner`.  Typing it assigns the origin (stored as the offset);
-        // blank is Automatic, the atoms centred.  Only on a typed cell -- a box
-        // sized from the vacuum stays centred, so the group is enabled only there.
+        // blank is Automatic, the atoms centred.  Typed only on a typed cell: a
+        // box sized from the vacuum states one only as it came with its
+        // coordinates, and the box's check below says so.
         {
             /* BLANK MEANS AUTOMATIC, and the corner the rule placed the box
              * at is shown as the PLACEHOLDER rather than as content.  Filling
@@ -504,8 +513,34 @@ export function init(viewer) {
                  * value Apply re-sends (`round` above). */
                 setIdle(f, rawOrigin === null ? "" : String(round(rawOrigin[i] || 0)));
             });
-            tag("pv-org-tag", rawOrigin === null);
+            // THE ORIGIN SAYS WHICH IT IS, not "(default)": Automatic, the
+            // word MolView's row and chip use on the same screen (the user,
+            // 2026-12-10); a fixed one is said by the box's check below.
+            var orgTag = $("pv-org-tag");
+            if (orgTag) orgTag.textContent = rawOrigin === null ? "(Automatic)" : "";
         }
+        drawBoxCheck(used, rawOrigin);
+    }
+
+    /* THE BOX'S CHECK, while the structure states an origin -- yours, or an
+     * engine's, on either kind of box (structure-periodicity.md § 7; the
+     * user, 2026-12-10: "after the correction/calibration, the user should
+     * have a chance to visually validate and also checking of all atoms to
+     * be within the cell boundary should be provided").  Every atom inside,
+     * said; else the box's own findings naming them, as the server judged
+     * this structure (`getUnitCellInfo().outside`, current with the
+     * structure where a notice is one exchange's) -- drawn by the one
+     * renderer, never worded here -- and *Centre the atoms*, the
+     * calibration.  Under Automatic the rule centres the atoms: no line. */
+    function drawBoxCheck(used, rawOrigin) {
+        var line = $("pv-org-check");
+        var inside = $("pv-org-inside");
+        var notes = $("pv-org-outside-notes");
+        if (!line || !inside || !notes) return;
+        var outside = (used && rawOrigin !== null && used.outside) || [];
+        renderFindings(outside, { panel: notes });
+        inside.hidden = outside.length > 0;
+        line.hidden = !used || rawOrigin === null;
     }
 
     function num(id, dflt, isInt) {
@@ -523,7 +558,9 @@ export function init(viewer) {
      *
      * The notices are NOT in the answer: they are delivered inside the door and
      * MolView draws them (§ 6.8). Pushing them to the notification bar as well
-     * would put one fact in two places. */
+     * would put one fact in two places.  The box's check is drawn from the
+     * structure's own verdict, not from these notices
+     * (`drawBoxCheck`). */
     function commitOp(op, payload) {
         var w = data();
         if (!w) return Promise.resolve();
@@ -613,6 +650,16 @@ export function init(viewer) {
         return commitOp("block", payload);
     }
 
+    // Blank the three origin boxes -- "Automatic" said as a gesture, since
+    // the way to say it is to type nothing and there is otherwise no way to
+    // get BACK to nothing once something is typed.
+    function blankOrigin() {
+        ["pv-org-a", "pv-org-b", "pv-org-c"].forEach(function (id) {
+            var el = $(id);
+            if (el) el.value = "";
+        });
+    }
+
     function wire() {
         /* ONE COMMIT AND ONE DISCARD.  `applyCell` sends the whole block;
          * Revert makes no request
@@ -631,15 +678,14 @@ export function init(viewer) {
             }
             refresh();
         });
-        // Blank the three origin boxes -- "Automatic" said as a gesture, since
-        // the way to say it is to type nothing and there is otherwise no way
-        // to get BACK to nothing once something is typed.
         var orgAuto = $("pv-org-auto");
-        if (orgAuto) orgAuto.addEventListener("click", function () {
-            ["pv-org-a", "pv-org-b", "pv-org-c"].forEach(function (id) {
-                var el = $(id);
-                if (el) el.value = "";
-            });
+        if (orgAuto) orgAuto.addEventListener("click", blankOrigin);
+        // CENTRE THE ATOMS: Automatic, then the panel's one commit -- the
+        // gesture the finding beside it names, in one click (§ 7).
+        var orgCentre = $("pv-org-centre");
+        if (orgCentre) orgCentre.addEventListener("click", function () {
+            blankOrigin();
+            return applyCell();
         });
         // Editing any of the nine restates the lengths and the span, so they
         // track what is staged rather than what was last committed.

@@ -41,7 +41,7 @@ file.
 |---|---|---|---|
 | `cell` | 3×3 (rows = lattice vectors, Å) or `null` | the lattice / box vectors | derived (§ 4) |
 | `engine_offset` | 3 floats (Å) or `null` | the offset the structure **states** (§ 6.0): an origin the person assigned at P, stored as `−P`, on a typed `cell` only; or an engine's own output, `[0, 0, 0]`. The box is drawn at `−engine_offset` of the coordinates beside it, and the engine gets those coordinates plus it | `null` = **the rule places the atoms**, centred in the cell (§ 6.0) |
-| `offset_by` | `person`, `engine` or `null` | whose the stated offset is (§ 6.0): the person's assigned origin, kept; or an engine's own frame, kept from stage to stage and not carried into a new calculation (`cell.entering`) | `null` beside a `null` offset; a later frame of a set (`Structure.frame_at`) states frame 0's offset as the rule placed it, as `engine` (*A frame set gets one offset*, below) |
+| `offset_by` | `person`, `engine` or `null` | whose the stated offset is (§ 6.0): the person's assigned origin, or an engine's own frame — each kept in every calculation (*Every stated origin is kept*) | `null` beside a `null` offset; a later frame of a set (`Structure.frame_at`) states frame 0's offset as the rule placed it, as `engine` (*A frame set gets one offset*, below) |
 | **`axis_kind`** | 3 × enum `{periodic, isolated, transport}` | **how axis *i* is treated — the authoritative periodicity field** (§ 2) | `(periodic,periodic,periodic)` if a cell is present, else all-`isolated` |
 | `pbc` | — | not a field: the boolean view is the accessor `Structure.pbc()`, computed from `axis_kind` on demand (§ 2.0a) | — |
 | `vacuum` | 3 floats (Å) **or `null`** | isolation padding, **per side** — meaningful only on an `isolated` axis. `null` means *nobody chose one*, which is what earns that axis the default gap (§ 6.1); `[0,0,0]` means *no gap, deliberately*, and is used verbatim | `null` (unset) |
@@ -394,8 +394,8 @@ recipe gives (`AtomicCoordinatesOrigin 0 0 1.1773`: half its 2.3545 Å
 | **design coordinates** | the `.xyz`: the author's intent. No engine step rewrites them |
 | **engine coordinates** | design + `engine_offset`, the cell at `(0,0,0)` — what SIESTA, TranSIESTA and PySCF are all handed |
 | **where a viewer draws the box** | at `−engine_offset` **of the coordinates on screen**: for design coordinates, the structure's offset negated — the computed one, or the origin the person assigned; for engine coordinates, `(0,0,0)`. The viewer draws the coordinates it is given and moves no atom *(user, 2026-09-25: "the 3d viewer should just follow what coordinate is in the structure, and draw the cell box with the offset in mind (start from -offset). i don't believe the 3d viewer should do the job of translation")* |
-| **coordinates that came from an engine** | `engine_offset = 0`, **stated by the engine** and recorded as the engine's (`offset_by`): they are the engine's own frame, drawn verbatim (§ 6.1 clause 5), and kept from stage to stage within one calculation — a ladder's next stage, or a vibration's force-constant call after its `relax` call, continues the geometry on the grid it was found on (`engines/vibration.md` § 5.11, part 3). **Entering a new calculation they are placed by the rule** (*Entering a new calculation*, below): the engine's origin is a fact about the run that produced them, not a choice anyone made for the next one |
-| **a structure saved from an engine's output** | carries the engine's coordinates **with the engine's origin**, `(0,0,0)`, set together and recorded as the engine's — so the saved pair draws its box where the engine had it, and a new calculation made from it is centred (below). *Automatic* on the Cell page centres the pair itself |
+| **coordinates that came from an engine** | `engine_offset = 0`, **stated by the engine** and recorded as the engine's (`offset_by`): they are the engine's own frame, drawn verbatim (§ 6.1 clause 5), and kept in every calculation and at every step, as an origin the person assigned is (*Every stated origin is kept*, below): a ladder's next stage, a vibration's force-constant call after its `relax` call, a new calculation made from them, each continues the geometry in the frame it was computed in (`engines/vibration.md` § 5.11, part 3) |
+| **a structure saved from an engine's output** | carries the engine's coordinates **with the engine's origin**, `(0,0,0)`, set together and recorded as the engine's — so the saved pair draws its box where the engine had it, and a new calculation made from it keeps that frame (below). *Automatic* on the Cell page centres the pair itself |
 
 **Why fractional, and why never re-wrapped** — both measured on the junction
 that surfaced this, a gold–BDT slab:
@@ -440,9 +440,13 @@ or `engine` — beside the offset (`model/structure-molstruct.md` v12).
   ops, or the Cell page's switch to *Derived*)
   the assignment goes with the typed cell. It is the person's, so edits keep
   it: an atom it then leaves outside the box along a non-periodic lattice
-  vector is named on the Cell page and in the report of every deck whose
-  engine computes in the cell (§ 2.1), and the edit and the deck stand
-  (check 1).
+  vector, or past a face along a periodic one, is named on the Cell page and
+  in the report of every deck whose engine computes in the cell (§ 2.1), the
+  sentence saying the cell's origin is fixed and every calculation keeps it
+  (*Every stated origin is kept*), and the edit and the deck stand (check 1). On the Modify Cell op-tab the same
+  sentence stands in the box's check, with *Centre the atoms* (§ 7)
+  *(the user, 2026-12-09: "i set a manual origin when i selected the corner
+  atom … i did not see the warning and i thought the run would correct it")*.
 * **Coordinates that came from an engine** state `0`: their origin is the
   engine's, `(0,0,0)`, set together with them — the table above. Every door
   that makes a structure from an engine's output states it: the next stage of
@@ -456,36 +460,31 @@ or `engine` — beside the offset (`model/structure-molstruct.md` v12).
   --from-run`, which also takes the run's labels and held atoms from it — its
   own deck's records, never a sidecar looked for beside the file.
 
-**Entering a new calculation, the engine's origin is not carried over**
-*(user, 2026-10-11: "the engine doesn't really care about what is users
-coordinate origin ... the only thing that we care about is that when the
-engine receives it then we would like to normalize it such that it's cleaned
-up")*. A structure whose stated offset is the engine's (`offset_by =
-engine`) enters a new calculation stating none, so the rule centres it
-(`cell.entering`). Prep takes it, where the template's word is final: the
-calculation's structure as prep reads it for a stage (`rung.structure_for`
-— its `.source` pair is written as given, its origin's record with it), and a
-transport junction composed from its citation — a cited run, whose
-coordinates are always the engine's, or a cited pair recording the engine's
-origin ([`engines/transport.md`](?doc=engines/transport.md) § 4). The
-hand-over judges the box as prep will place it. What is kept:
-
-* **an origin the person assigned** — theirs, by choice;
-* **the engine's frame from step to step within one calculation** — a
-  vibration's force-constant call from its `relax` call (`engines/vibration.md`
-  § 5.11), a relaxation continuing from the stage before it: the geometry continues on the grid it was found
-  on, and a rigid shift moves a relaxed geometry against SIESTA's real-space
-  mesh, where it is no longer stationary (`engines/vibration.md` § 5.2a);
-* **a vibration's input stated relaxed** — *already relaxed* ticked
-  (`engines/vibration.md` § 2.2) — keeps the engine's frame, for the same
-  reason: it is used as the force minimum on that grid *(user, 2026-10-11)*.
-
-Every other new calculation — a transport calculation, a relaxation or a
-single point started from a saved run's output — is centred: a rigid shift,
-which changes nothing those runs compute but SIESTA's meV egg-box ripple. The
-Results tab still draws a run's own coordinates in its own frame. A run's flush
-face carried into a new calculation is what TranSIESTA's cell check refuses,
-so a new calculation is centred.
+**Every stated origin is kept: decided at the save, warned at each step,
+never changed for you** *(the user, 2026-12-10: "i'd rather having this to be
+warned/discussed/decided at the moment of the structure being saved, and when
+it conflicts/impacts calculation in any steps this should be provided as a
+warning at that step instead of being changed without any user
+interference")*. A structure that states its offset — a fixed origin,
+whoever fixed it — keeps it in every calculation it enters and at
+every step of a chain: prep reads the calculation's structure as it was
+written (`rung.structure_for`), a transport junction is composed from its
+citation as cited, and no door re-centres an atom. The origin is decided where
+the structure is saved: what it leaves outside the box or past a face is said
+in the outcome of every door that writes a structure for a person — the
+Molbuilder save, the export, a run's result handed to a new calculation
+(`_shared.for_writing`) — in the Cell op-tab's box check, with
+*Centre the atoms* (§ 7), where the person centres it or keeps it, and in the
+Molbuilder save's reminder before it writes
+([`web/tabs.md`](?doc=web/tabs.md) § 6). Wherever the
+structure then reaches a calculation, the same finding stands in that step's
+report — every deck whose engine computes in the cell, and prep's notes
+(check 1) — so a step it affects is warned at that step: an atom outside along
+a transport axis is where TranSIESTA stops, said before the run is paid for.
+Nothing between the save and the run moves an atom, so each step computes the
+coordinates the person saw: a run's output keeps the frame its geometry was
+computed in, and a relaxed geometry stays on the grid it was found on
+(*Why centring*, above).
 
 The engine gets the coordinates plus the stated offset, the cell at
 `(0,0,0)`, and the deck's record says the offset was stated. An operation that
@@ -526,7 +525,6 @@ it is judged"*, and the one place atoms are placed: every emitter takes
 | `engine_offset(struct)` | the rule: the offset the structure states when it states one, else the centring | `to_engine`, `resolve`, `Structure.to_wire`, `Structure.frame_at` (a later frame of a set states frame 0's, below), `Structure.to_ase` (the atoms where the engine puts them in the box ASE is given) |
 | `to_engine(struct) → EngineFrame` | the cell, the engine coordinates, the offset, and whether it was stated; a box the atoms cannot be placed in — a singular lattice, a periodic axis with no lattice — refused with the one checker's finding | every emitter — the SIESTA deck (its box too: the deck works out no box of its own), the TranSIESTA rungs, the PySCF script, the molwatch log's step 0, the validators' subject |
 | every door that builds a structure from an engine's output | states `engine_offset = 0` on it, set together with the coordinates and recorded as the engine's (`offset_by = engine`) — keywords, no API of their own | the `.XV` reader, a run's view (`runs.Declared.frame`: the transport citation, the Results door, `xv2xyz`), PySCF's own pairs, the vibration `freq` stage, the SIESTA validators' subject |
-| `entering(struct, *, keep_engine_frame)` | the structure as a new calculation takes it: an engine's stated offset dropped, so the rule places it; a person's kept; the engine's kept when the kind says so (a vibration's input stated relaxed, read from the template at prep) | `rung.structure_for`, the transport compose, and the two that show or judge it as it will be taken: the hand-over's box check, the Transport tab's describe of a citation |
 | `Structure.to_wire` | `box_corner = −engine_offset`, the one place a viewer's corner is worked out | every payload that tells a viewer where to draw |
 | `require_placed(frame)` | refuses coordinates that were not placed: a computed frame whose atoms are not centred | the deck renderer, before it writes a line |
 | the periodicity door's `box_corner` op | assigns the box's origin on a typed cell (`offset_by = person`), or clears it back to the rule | the Cell page |
@@ -566,9 +564,15 @@ that block's.
    that the correction of origin is applied universally at the output of the
    engine")*: a molecular crystal written with whole molecules is the legal
    case, and the warning says the engine will wrap it. The placement rule itself stays blind to the axis kind; only
-   this check reads it. With an assigned origin the question is where the atoms are,
+   this check reads it. With a stated origin the question is where the atoms are,
    not their span: an atom outside the box along a non-periodic lattice
-   vector is named (`cell.atoms_outside`), on the Cell page and in the
+   vector is named (`cell.atoms_outside`), and one past a face along a
+   periodic one the atoms would fit along too
+   (`cell.origin_past_periodic_face` — the rule centres a span that fits, so
+   only an origin puts an atom past there, in whatever frame the coordinates
+   are; a span longer than the cell is the crystal's, `cell.beyond_periodic_face`),
+   on the
+   Cell page, in the Modify Cell op-tab's box check (§ 7) and in the
    report of every deck whose engine computes in the cell, and the edit and
    the deck stand (*A stated offset*).
    Outside is measured as a distance, 1e-6 Å past a face, never a fraction:
@@ -662,7 +666,7 @@ to these or is a bug:
    |---|---|
    | no `cell` | derived (§ 4); **vacuum authoritative**; nothing stored to judge |
    | explicit `cell` | the rule centres the atoms (§ 6.0); nothing stored; vacuum **reference-only**; `cell.unfittable` if they cannot fit |
-   | explicit `cell` + an assigned origin | the person's, kept verbatim; vacuum reference-only; atoms it leaves outside are warned (`cell.atoms_outside`), never moved |
+   | explicit `cell` + an assigned origin | the person's, kept verbatim; vacuum reference-only; atoms it leaves outside or past a face are warned (§ 6.0, check 1), never moved |
 
    **The default vacuum gap.** Vacuum has **three** states, not two,
    and the third is what makes the rule sayable: `None` means *"I never chose
@@ -734,8 +738,8 @@ Two traps worth stating outright:
 
 **Where the box sits, under any cell**, is § 6.0's: the atoms centred by the
 rule, unless the structure states an offset — an origin the person assigned,
-kept verbatim and warned about if it leaves atoms outside (`cell.atoms_outside`),
-or an engine's own 0.
+kept verbatim and warned about if it leaves atoms outside or past a face
+(§ 6.0, check 1), or an engine's own 0.
 
 **B. What is checked, and who hears it.** The verdict depends on **who is
 asking** — generating a script refuses a box it cannot compute in; loading or
@@ -745,7 +749,7 @@ modifying one reports it, so you can investigate and fix it (§ 8.2).
 wording — notices carry the id on the wire exactly as `Issue` does, so a
 reworded message never breaks a consumer and a *deleted* check always does.
 
-The first eight come from the one checker, `cell.check` (`molbuilder/cell.py`),
+The first nine come from the one checker, `cell.check` (`molbuilder/cell.py`),
 and reach **both** surfaces. The last three are engine-specific and
 live with the engine that knows them.
 
@@ -753,8 +757,9 @@ live with the engine that knows them.
 |---|---|---|---|
 | No vacuum set; the default gap is sizing the box | `cell.vacuum_defaulted` | `info` | `info` |
 | A vacuum you set is inert, because you typed a cell | `cell.vacuum_ignored` | `info` | `info` |
-| Atoms outside the box along a non-periodic axis, under a stated origin — one the person assigned, or an engine's own (§ 6.0 — the rule's own placement cannot leave one; that is `cell.unfittable`). The message names them, per axis | `cell.atoms_outside` | `warn` | `warn` |
-| Atoms past a face along a PERIODIC axis — images the engine wraps (§ 6.0, check 1) | `cell.beyond_periodic_face` | `warn` | `warn` |
+| Atoms outside the box along a non-periodic axis, under a fixed origin, whoever fixed it (§ 6.0 — the rule's own placement cannot leave one; that is `cell.unfittable`). The message names them, per axis, and says the origin is fixed and every calculation keeps it | `cell.atoms_outside` | `warn` | `warn` |
+| Atoms past a face along a PERIODIC axis they would fit along — images the engine wraps, put there by a stated origin (§ 6.0, check 1: the rule centres a span that fits). The message names them, per axis, says the origin is fixed and every calculation keeps it, and its way on *Automatic*, the structure's centre aligned with the cell's | `cell.origin_past_periodic_face` | `warn` | `warn` |
+| Structure longer than the cell along a PERIODIC axis — atoms past a face for any origin, images the engine wraps: a crystal written with whole molecules (§ 6.0, check 1) | `cell.beyond_periodic_face` | `warn` | `warn` |
 | Box has **no volume** (`det ≈ 0`) | `cell.no_volume` | `warn` | **error — no script** |
 | Structure longer than the cell along a non-periodic axis — no corner can fit it, and the molecule meets its own image there (§ 6.0, check 1) | `cell.unfittable` | `warn` | `warn` |
 | Left-handed cell (`det < 0`) — SIESTA takes the volume's absolute value (`volcel.f`) and runs it | `cell.left_handed` | `warn` | `warn` |
@@ -896,7 +901,7 @@ silently contradicts downstream state — it resets it, loudly:
 | `vacuum` | **Resets to derived** (explicit cell + assigned origin cleared; the boundary moves, and the receipt says so — the Cell page reaches this only through its *Derived* switch and the `block` op). Refused while an axis is periodic (a bbox is not a lattice — make the axis isolated first or edit the cell). |
 | `axis_kind` | Same reset-to-derived when the new kinds are non-periodic. Switching **to** periodic keeps an existing explicit cell (respected) or is refused when there is none. |
 | `cell` | Explicit: **keeps an assigned origin** (containment-warned); with none, the rule centres the atoms and nothing is stored. `null` = back to derived, and an assigned origin goes with the cell (refused on a periodic axis). |
-| `box_corner` | Assigns the box's origin at the corner typed or picked — stored as `engine_offset = −corner` — **on a typed cell only**. Kept as typed; an atom it leaves outside is warned (`cell.atoms_outside`), on the Cell page and at the deck (§ 6.0, check 1). `null` = **Automatic**: the offset is cleared and the rule centres the atoms again. |
+| `box_corner` | Assigns the box's origin at the corner typed or picked — stored as `engine_offset = −corner` — **on a typed cell only**. Kept as typed; an atom it leaves outside or past a face is warned (§ 6.0, check 1). `null` = **Automatic**: the offset is cleared and the rule centres the atoms again. |
 
 Coordinate rewrites are not a periodicity edit: emission places the atoms
 where the engine gets them and records the offset (§ 6.0), so nothing on the
@@ -945,7 +950,8 @@ server's `box_corner` — and `axis_kind` per axis. Each field pairs what the
 structure itself says (`getUnitCell`, `getUnitCellOrigin`, `getAxisKind`,
 `getVacuum`: null where it says nothing) with the box as it will be used
 (`getUnitCellInfo`), so the page tags a value "(default)" exactly when the raw
-read is null. **MolView never writes**; it mirrors the in-memory data, and the
+read is null -- the origin excepted, whose row says *(Automatic)* or *(fixed)*
+(`molview.md`, the Cell page's rows). **MolView never writes**; it mirrors the in-memory data, and the
 findings the gate returns are drawn under its Cell rows (`molview.md` § 6.8).
 
 **Edit (write) — the Modify "Cell" op-tab** (`modify/periodicity.js`). Editing
@@ -960,8 +966,30 @@ change; the JS calls and renders). A refusal — the gate's own sentence, or the
 page's own for a half-typed origin (below) — is said in the message bar, and an
 Apply that lands takes it down, as a save that lands lowers the save warning
 ([`web/notifications.md`](?doc=web/notifications.md) § 3). The origin group sets the offset the structure
-states (§ 6.0): three numbers or one atom, and blank is *Automatic*, the atoms
-centred; a half-typed origin is refused before it is sent. Every value shown
+states (§ 6.0): three numbers or one atom, and blank is *Automatic*, the
+structure's centre aligned with the cell's centre, the group's heading saying
+*(Automatic)* — a fixed origin is said by the box's check below, headed *Cell
+origin fixed*; a half-typed origin is refused before it is sent. **While the
+structure states an origin** — fixed, whoever fixed it — **the box's check
+stands in the panel**, headed *Cell origin fixed*, on either kind of box:
+beside the origin boxes under a typed cell, and alone under a box sized from
+the vacuum, which states an origin only as it came with its coordinates (a
+PySCF result's, the engine's `0`; a later frame of a frame set's) and has no
+origin boxes. It says *All atoms are inside the cell*, or the box's
+own findings that atoms lie outside it or past a face (the structure's
+`outside`, `cell.outside_said`: the server's sentences, drawn by the one
+findings renderer, never reworded), with **Centre the atoms** — the
+calibration: one click sets the origin to *Automatic* and applies, the panel's
+one commit. Under *Automatic* the rule centres the atoms and
+nothing is drawn there. *Automatic* changes no lattice vector, only where the
+atoms sit in the cell, on any cell — it works in fractions of the lattice
+vectors (§ 6.0) — and the box redrawn around the atoms is the check a person
+sees. Nothing waits on it: Apply goes as set, and the save reminds before it
+writes ([`web/tabs.md`](?doc=web/tabs.md) § 6) *(the user, 2026-12-09: "the
+notification also show up in that cell operation panel/tab/card"; 2026-12-10:
+"after the correction/calibration, the user should have a chance to visually
+validate and also checking of all atoms to be within the cell boundary should
+be provided")*. Every value shown
 or re-sent is rounded once, at the 6th decimal — half the hand-off's 1e-6 Å
 tolerance, so a re-sent box never moves an atom past a face.
 **Only the Molbuilder tab has this editor**: the other tabs mount MolView

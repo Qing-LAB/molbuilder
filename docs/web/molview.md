@@ -600,7 +600,7 @@ classDiagram
 |---|---|---|
 | `elements` | `string[]` | element per atom. **Shared by every frame.** |
 | `annotations` | per atom: the labels it carries, its identity — residue name, atom name, residue id, chain, real ones from a format that has them or the server's synthesized placeholders from one that does not (§ 6.1) — and its per-atom channel values (the sidecar's `annotations` block, atom-indexed half) | **Shared by every frame.** These are facts about the molecule, not switches — the panel reads them, writes them and filters on them (§ 9.5); the drawing does not use them. Writing one is a change to the structure, gated like any other (§ 9.4). Some label names are **reserved** and mean something downstream (§ 6.6) |
-| `periodicity` | the a/b/c vectors, the offset the structure states (if any) and the corner the box is drawn at, how each axis is treated — repeating, isolated, or a transport lead — how much empty space an isolated axis should have, and beside each of those the **resolved** answer the server worked out. Every structure has one — an isolated molecule's states each axis isolated | **One fact that travels together**, which is why there is one door to change it (§ 9.3). **Carried under the server's field names** — `cell`, `engine_offset` with its `offset_by`, `axis_kind`, `vacuum`, the same names the sidecar on disk uses, because both are the codec's — composed by the inbound translator from the box keys of the structure's `metadata` (`BOX_METADATA_KEYS`) and, beside them, the answer's `resolved_box` (`resolved_cell`, `box_corner`, `resolved_vacuum`), the one shape every answer carries, the cell door's included (`web-api.md` § 1). MolView holds the block, offers it, edits it through that one door, and interprets none of it. Those names and the rules for resolving them belong to [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) |
+| `periodicity` | the a/b/c vectors, the offset the structure states (if any) and the corner the box is drawn at, how each axis is treated — repeating, isolated, or a transport lead — how much empty space an isolated axis should have, and beside each of those the **resolved** answer the server worked out. Every structure has one — an isolated molecule's states each axis isolated | **One fact that travels together**, which is why there is one door to change it (§ 9.3). **Carried under the server's field names** — `cell`, `engine_offset` with its `offset_by`, `axis_kind`, `vacuum`, the same names the sidecar on disk uses, because both are the codec's — composed by the inbound translator from the box keys of the structure's `metadata` (`BOX_METADATA_KEYS`) and, beside them, the answer's `resolved_box` (`resolved_cell`, `box_corner`, `resolved_vacuum`, `outside`), the one shape every answer carries, the cell door's included (`web-api.md` § 1). MolView holds the block, offers it, edits it through that one door, and interprets none of it. Those names and the rules for resolving them belong to [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) |
 | `title` + `channelDefs` | the structure's title, and per channel its `kind`/`color`/`fdf` — the channel-LEVEL half of the sidecar's `annotations` block | **Carried verbatim** *(2026-08-20)*: the viewer edits neither, so neither is per-atom — the atom-indexed half of each channel rides on the atoms (above), and the two doors (§ 11.1's adoption, the one outbound read) fold and unfold between this split and the wire's shape. Whether an identity value is a placeholder is the **server's** judgment; this module carries what it is given |
 | `info` | the records that describe the structure without being it (§ 8.4a) | **Shared by every frame**, carried verbatim; never hashed, never gated for the host's writes |
 | `customized` | `Row[]` — `{name, value, unit?, note?}`, the structure's named values (`model/structure.md` § 2.2d) | **Shared by every frame.** Part of the structure: written only through `data.customized` (§ 9.3), gated like any edit (§ 9.4) |
@@ -1150,7 +1150,7 @@ field, and that field decides the place:
 
 | A notice about… | is shown | because |
 |---|---|---|
-| **the cell** (`about: "cell"`) | on the **Cell page**, under the rows it names | it names an axis and a clearance, and those numbers *are* those four rows — the only controls that can change what it is complaining about |
+| **the cell** (`about: "cell"`) | on the **Cell page**, under the rows it names | it names an axis and a clearance, and those numbers *are* those four rows |
 | **anything else** (no `about`, or another subject) | one line at the **top of the panel**, above the tabs, visible on every page | it is about the structure as a whole, so it has no row to sit under |
 
 **And a page you are not looking at still has to reach you.** Loading happens
@@ -1524,8 +1524,10 @@ card's own width includes it rather than the drawing losing space to it (§ 8.2)
 
 Along the window's top edge, MolView's own **chrome row**: the **View** and
 **Export** menus (§ 11.4), and the **frame bar** beside them once a structure has
-more than one frame. Over the window's remaining corners, the **overlays** — the
-unsaved badge and the measurement readout.
+more than one frame. Over the window's remaining corners, the **overlays** —
+the unsaved badge and the measurement readout, and, hung just under the
+chrome row at the window's right while the cell is shown, the **cell-origin
+chip** (§ 10.3).
 
 **The busy cover is not one of those**, and grouping it with them is a mistake
 worth avoiding: the badge and the readout sit in a corner and *report*, while the
@@ -2044,8 +2046,8 @@ read answers `null`** — "there is nothing here", which is a different answer f
 | `getLabelsOffered()` | — | the labels a calculation kind reads that the structure arrived with, `[{name, description}]` (*The viewer does hold the SPELLINGS*) — **`[]` with nothing loaded**, not `null`: a list the choosers read |
 | `getNotices()` | — | what the server said about the answer now showing, `[{severity, message, about}]`, or `null` (§ 6.8) |
 | `getFrameAllAtoms(i)` | `i` — frame index, 0-based | every atom of that frame, original order |
-| `getUnitCellInfo()` | — | the cell **as it will be used** — `{cell, box_corner, axis_kind, vacuum}`, each `null` where there is nothing; `box_corner` is the server's, where the box is drawn (`structure-periodicity.md` § 6.0), never worked out here. **Never `null` itself** |
-| `getUnitCell()` · `getUnitCellOrigin()` · `getAxisKind()` · `getVacuum()` | — | what the structure itself states, `null` where it states nothing — `getUnitCellOrigin()` is the ASSIGNED origin, `null` for *Automatic* |
+| `getUnitCellInfo()` | — | the cell **as it will be used** — `{cell, box_corner, axis_kind, vacuum, outside}`, each `null` where there is nothing; `box_corner` is the server's, where the box is drawn (`structure-periodicity.md` § 6.0), never worked out here; `outside`, the box's own findings that atoms lie outside the cell or past a face, `[]` when every atom is inside — the server's, for this structure as it stands (`web-api.md` § 1). **Never `null` itself** |
+| `getUnitCell()` · `getUnitCellOrigin()` · `getAxisKind()` · `getVacuum()` | — | what the structure itself states, `null` where it states nothing — `getUnitCellOrigin()` is the STATED origin — the person's, or an engine's — `null` for *Automatic* |
 | `currentFrame()` · `frameCount()` | — | **`0` with nothing loaded**, not `null` — they are counts |
 | `setCurrentFrame(i)` | `i` — resolved against the range, never taken on trust | — |
 | `onFrameChange(fn)` · `subscribe(fn)` | `fn` | an unsubscribe function |
@@ -2084,7 +2086,7 @@ the rule, verified against the server's resolver
 | Row | Shown | Counts as a **default** when |
 |---|---|---|
 | **Lattice** | the box as it will be used | there is no explicit `cell` |
-| **Origin** | the corner the box is drawn from (the server's `box_corner`) | the structure states no offset — *Automatic*, the atoms centred |
+| **Origin** | the corner the box is drawn from (the server's `box_corner`), tagged *(Automatic)* or *(fixed)* — the row's own words in place of *(default)* | the structure states no offset — *Automatic*, the structure's centre aligned with the cell's centre; one it states is *(fixed)* (§ 10.3) |
 | **Axes** | `periodic` · `isolated` · `transport`, per axis | unset **or** every axis is `isolated` |
 | **Vacuum** | the per-side gap, per axis | the structure states none (`null`) |
 
@@ -2936,6 +2938,29 @@ stays correct under isolate, where the drawn numbering has changed.
 > structure, a box the server could not resolve — draws no box and no a/b/c
 > triad, rather than one anchored at a corner the browser made up; the world
 > triad, which needs no cell, still draws.
+>
+> **The origin is said** *(the user, 2026-12-10: "can we have molview module
+> respect this and make sure the display of cell frame is correct and
+> "automatic" or fixed origin can be somehow made clear")*. An overlay hung
+> just under the chrome row, at the window's right, says which origin the box
+> has — it takes no room in the row, so a narrow window wraps nothing for it
+> *(the user, 2026-12-10: "can we have the "cell origin" notion put as a
+> overlay in the view window?")*: **Cell origin:
+> Automatic**, the structure's centre aligned with the cell's centre; or
+> **Cell origin: fixed**, the structure states an origin
+> (`getUnitCellOrigin()` not `null`) and its centre may not align with the
+> cell's centre. It comes and goes with **Show unit cell** while a structure
+> is loaded, in every viewer, read-only ones too: a calculation tab shows the
+> input a run will take, and the Results tab a run's output, which keeps the
+> engine's origin and so reads fixed *(the user, 2026-12-10: "Every
+> viewer")*. It paints in the chrome row's layer, so the rebuild cover dims it
+> with the row. The words alone say it: nothing is drawn at the
+> corner, because a mark there reads as an atom *(the user, 2026-12-10:
+> "the origin seems to show up as a ball, which could mix up with atoms in a
+> structure")*. MolView decides nothing here: the corner is the server's
+> `box_corner`, and the state is whether the structure states an offset
+> ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)
+> § 6.0).
 
 ### 10.4 Load once; playing is a frame swap, not a redraw
 
@@ -4859,6 +4884,8 @@ This table is the test plan. **A rule with no row here is a rule nothing guards.
 | § 10.3 — frame *f*'s arrows come from frame *f* | arrows on a played trajectory match their own frame's forces |
 | § 6.2 — the cell is one fact with one door | every path that changes the cell goes through that door; nothing writes a part of it — the vectors, the anchor, how an axis is treated — on its own |
 | § 10.3 — cell geometry and cell visibility travel separately | turning the cell on **after** a hidden load draws the box at the structure's corner, and a cell edit while the cell is hidden still updates the anchor. The assertion is where the wireframe is drawn, not what the cell data says |
+| § 10.3 — the origin is said | with the cell shown, the chip reads *Cell origin: Automatic* for a structure stating no offset and *Cell origin: fixed* for one that states one, follows an edit that sets or clears it, and goes with **Show unit cell**, in a read-only viewer too |
+| § 10.3 — the chip takes no room in the chrome row | in a narrow window whose row wraps, the chip hangs below the row's bottom edge, at the window's right, inside its edge, and showing it leaves the row's height unchanged |
 | § 10.3 — the cell box and the axes are worked out once | they are not recomputed per frame, and playing a trajectory does not re-derive them |
 | § 10.4 — playing does not re-process | stepping or playing issues no per-frame derivation; the frames were finished at load |
 | § 10.5 — the cost matches what changed | flipping a switch does not reload coordinates; an isolate does; the choice never consults the atom count |

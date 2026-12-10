@@ -87,8 +87,8 @@ BLOCK_KEYS = ("cell", "box_corner", "axis_kind", "vacuum")
 #: THE ORIGIN'S PAIRING RULE in the one sentence every op that meets it says
 #: (the periodic axis's is the structure's, `PERIODIC_NEEDS_A_CELL`).
 ORIGIN_ON_A_TYPED_CELL = ("an origin is assigned on a typed cell only -- a "
-                          "box sized from the vacuum stays centred, its "
-                          "vacuum a per-side gap")
+                          "box sized from the vacuum keeps its vacuum a "
+                          "per-side gap")
 
 
 # --------------------------------------------------------------------- #

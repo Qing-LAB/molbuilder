@@ -350,7 +350,7 @@ engines, *Structure is already relaxed* (`already_relaxed`):
 | the box | what the tool does, on either engine |
 |---|---|
 | **unticked** (the default) | the calculation **relaxes first**, at the template's convergence settings — recommended tight, a largest remaining force of about 0.01 eV/Å — and then takes the second derivatives at the relaxed geometry. On PySCF that is Phase 0 of the one script (§ 4.2); on SIESTA it is the **`relax` call of the one run** (§ 5.11, part 1), whose last geometry the run's step before the force-constant call writes as that call's coordinates (§ 5.11, part 3) |
-| **ticked** | the person states the structure is already relaxed **at this level of theory**. Nothing is relaxed; the tool measures the forces at the starting geometry and, above the template's force tolerance, **warns in plain words that the frequencies will be off** — never refuses, because the statement is the person's to make. The hint beside the box says the same before the run is paid for. **The structure also keeps the engine's frame** when it was read back from a run: it was a force minimum on the grid it was found on, so it enters this calculation unmoved, where every other new calculation is centred ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.0, *Entering a new calculation*) |
+| **ticked** | the person states the structure is already relaxed **at this level of theory**. Nothing is relaxed; the tool measures the forces at the starting geometry and, above the template's force tolerance, **warns in plain words that the frequencies will be off** — never refuses, because the statement is the person's to make. The hint beside the box says the same before the run is paid for. A structure read back from a run enters unmoved, in the engine's frame, as every stated origin does ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.0, *Every stated origin is kept*): the force minimum on the grid it was found on |
 
 Why the warning is plain and the default is to relax: an unrelaxed
 structure is the one error that looks like a result — H₂ sent through
@@ -7871,10 +7871,10 @@ The Raman run's own tests are § 5.11, part 13, the order its calls run in
     (`tests/test_siesta_vibration_e2e.py::test_a_raman_view_of_a_run_with_compute_raman_off_names_the_setting`,
     the ticked run).
 - **`tests/test_engine_offset_reaches_every_deck.py`** — a vibration's
-  force-constant deck keeps the engine's frame when its input is stated
-  relaxed, and is placed by the rule otherwise, read from the `fc` call's
-  deck as the engine reads it; the input's relaxation record left out,
-  while its calculation record still sets the electronic state.
+  force-constant deck keeps the engine's frame of a structure read back from
+  a run, its input stated relaxed or not, read from the `fc` call's deck as
+  the engine reads it; the input's relaxation record left out, while its
+  calculation record still sets the electronic state.
 - **`tests/test_vibration_e2e.py` · `tests/test_displacement_sweep.py`** —
   modes matched by shape on free water made on the road (atoms of unequal
   mass): two modes that swap places found, a mixed pair's overlap the
