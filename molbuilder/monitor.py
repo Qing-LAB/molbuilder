@@ -2867,8 +2867,11 @@ def _deck_main(args) -> int:
 
 #: A POINT'S TWO REPORT STEPS (`execution/runs-of-points.md` § 3,
 #: operations 9 and 10): the verb and its two words, as every point's run
-#: script renders them (`runwrap._point_block`).
+#: script renders them (`runwrap._point_block`) -- and the run's end alone,
+#: every point taken over (op. 17), as its finish script renders it
+#: (`runwrap.render_finish_script`).
 POINT_VERB, POINT_STARTED, POINT_ENDED = "point", "started", "ended"
+POINT_FINISH = "finish"
 
 def _point_of(folder: Path) -> "Tuple[Optional[Path], Optional[str]]":
     """THE RUN A POINT'S FOLDER LIES IN, AND WHICH POINT IT IS -- its path
@@ -2905,11 +2908,12 @@ def _kind_step(bundle: Optional[str], verb: str, *args: str) -> int:
 
 
 def _point_main(argv) -> int:
-    """``mb_monitor.pyz point started|ended --label L --stage S --deck D
+    """``mb_monitor.pyz point started|ended|finish --label L --stage S --deck D
     [--exit RC --output OUT] [--bundle B --before V --after V --finish V]``
     -- ONE OF A POINT'S TWO REPORT STEPS, run in the point's folder by its
-    run script, the one report path of every run of points
-    (`execution/runs-of-points.md` § 3, operations 9 and 10; `run-reports.md`
+    run script, or the run's end alone, run by its finish script -- the one
+    report path of every run of points (`execution/runs-of-points.md` § 3,
+    operations 9, 10 and 17; `run-reports.md`
     § 2.4, § 2.9).  The run is found by the folders' records
     (:func:`_run_of`).
 
@@ -2931,12 +2935,18 @@ def _point_main(argv) -> int:
     `milestone`, or a `part_failed` once per reason.  Exits with the
     after-step's code after a clean engine, else 0.
 
+    ``finish``, every point of the run taken over and none run (op. 17):
+    the run's end alone, as ``ended`` ends it with no point left to run --
+    run in the run's last point's folder by its finish script.  Exits with
+    the finish step's code.
+
     **The report never fails a point**: what it cannot do -- an index that
     does not read, a message not sent -- is said in the point's session
     log."""
     import argparse
     p = argparse.ArgumentParser(prog=f"{_rf.MONITOR_BUNDLE} {POINT_VERB}")
-    p.add_argument("verb", choices=(POINT_STARTED, POINT_ENDED))
+    p.add_argument("verb", choices=(POINT_STARTED, POINT_ENDED,
+                                    POINT_FINISH))
     p.add_argument("--label", required=True)
     p.add_argument("--stage", required=True)
     p.add_argument("--deck", required=True)
@@ -2976,6 +2986,38 @@ def _point_main(argv) -> int:
             return None
     said_as = (["--label", a.label, "--stage", a.stage, "--dir",
                 str(run_dir)] if run_dir is not None else None)
+
+    def _the_run_ends(index, rows, detail) -> int:
+        # THE WALK IS OVER: a point it never ran said *not run*, as the
+        # status door says it; the kind's finish step; the run's state by its
+        # one rule (`runpoints.run_state`).  Returns the finish step's exit.
+        closed = _write(lambda index: _rp.close(index, rows))
+        if closed is not None:
+            index, rows = closed, _rp.rows_of(closed, run_dir)
+        fin = 0
+        if a.finish:
+            began = _rr.stamp()
+            fin = _kind_step(a.bundle, a.finish, a.deck)
+            stamped = _write(lambda index: _rp.stamp_finish(
+                index, began, _rr.stamp(), fin))
+            if stamped is not None:
+                index, rows = stamped, _rp.rows_of(stamped, run_dir)
+        state, why = _rp.run_state(rows, index)
+        words = "; ".join(w for w in (why, detail) if w) or None
+        _notify_main(["finish"] + said_as + ["--state", state]
+                     + (["--detail", words] if words else []))
+        return fin
+    if a.verb == POINT_FINISH:
+        # THE RUN'S END ALONE (`runs-of-points.md` § 3, op. 17).
+        if said_as is None:
+            return 1
+        try:
+            index = _rp.read_index(path)
+            rows = _rp.rows_of(index, run_dir)
+        except (OSError, ValueError, KeyError) as exc:
+            say("ERROR", f"report step: the run's index not read -- {exc}")
+            return 1
+        return _the_run_ends(index, rows, None)
     if a.verb == POINT_STARTED:
         _write(lambda index: _rp.stamp_start(index, rel, _rr.stamp()))
         rc = (_kind_step(a.bundle, a.before, a.deck) if a.before else 0)
@@ -3037,24 +3079,7 @@ def _point_main(argv) -> int:
         return back
     event, detail, reason = got
     if event == "finish":
-        # THE WALK IS OVER: a point it never ran said *not run*, as the
-        # status door says it; the kind's finish step; the run's state by its
-        # one rule (`runpoints.run_state`).
-        closed = _write(lambda index: _rp.close(index, rows))
-        if closed is not None:
-            index, rows = closed, _rp.rows_of(closed, run_dir)
-        fin = None
-        if a.finish:
-            began = _rr.stamp()
-            fin = _kind_step(a.bundle, a.finish, a.deck)
-            stamped = _write(lambda index: _rp.stamp_finish(
-                index, began, _rr.stamp(), fin))
-            if stamped is not None:
-                index, rows = stamped, _rp.rows_of(stamped, run_dir)
-        state, why = _rp.run_state(rows, index)
-        words = "; ".join(w for w in (why, detail) if w) or None
-        _notify_main(["finish"] + said_as + ["--state", state]
-                     + (["--detail", words] if words else []))
+        _the_run_ends(index, rows, detail)
     elif event == "milestone":
         _notify_main(["milestone"] + said_as + ["--detail", detail])
     else:
@@ -3076,7 +3101,8 @@ def _notify_main(argv) -> int:
     has ended -- and, once a point has started, its clock, read from its one
     index (`runpoints`), which the step sending it has just written.  The channels and
     report fields are the policy's, from the environment the call's run
-    script set (:data:`NOTIFY_CHANNELS_VAR`, :data:`NOTIFY_REPORT_VAR`);
+    script, or the run's finish script, set (:data:`NOTIFY_CHANNELS_VAR`,
+    :data:`NOTIFY_REPORT_VAR`; `runwrap.notify_policy_exports`);
     none set up, nothing is sent -- the record holds what was said all the
     same, whether or not a channel took it."""
     import argparse

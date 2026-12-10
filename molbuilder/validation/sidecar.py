@@ -345,7 +345,8 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
                     "No relaxation record travels with this structure (its "
                     "metadata has no `relaxation` entry -- a pair exported "
                     "from a finished relaxation on the Results tab carries "
-                    "one), so the statement stands on its own; the "
+                    "one), so Structure is already relaxed stands on its "
+                    "own; the "
                     "run measures the forces at the starting geometry."),
                 where=where))
         return issues
@@ -376,8 +377,8 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
                 f"{rec.get('n_steps', '?')} geometry step(s)), but for a "
                 f"different geometry -- another frame of that run, or edited "
                 f"since -- so it does not vouch for these coordinates."
-                + ("  The statement that the structure is relaxed stands on "
-                   "its own; the run measures it." if already_relaxed
+                + ("  Structure is already relaxed stands on its own; the "
+                   "run measures it." if already_relaxed
                    else "")),
             where=where))
         return issues
@@ -469,7 +470,8 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
                      f"{float(force_tolerance_ev_ang):g} eV/Å."
                      + ("" if (already_relaxed or disagreed) else
                         "  The record already meets this calculation's "
-                        "criterion: the box may be ticked and the relaxation "
+                        "criterion: Structure is already relaxed may be "
+                        "ticked and the relaxation "
                         "skipped."))))
     else:
         issues.append(Issue(

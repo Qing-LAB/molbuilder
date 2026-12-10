@@ -403,13 +403,6 @@ def formed_again(request, jobs, numbers) -> List[int]:
     left out."""
     from ..identity import stage_key
     jobs_of = {stage_key(j.name): members_of(j) for j in jobs}
-    # A MEMBER WITH NO ROW OF ITS OWN -- removed, its row dropped by a later
-    # prep, then described again -- is in the job its members' rows record:
-    # that job is what prep formed (`job-system.md` § 3, the `group` row),
-    # and it is formed again whole (§ 5.0 2a; R-L5).
-    for j in jobs:
-        for m in members_of(j):
-            jobs_of.setdefault(stage_key(m), members_of(j))
     out: Set[int] = set(numbers)
     while True:
         more = set()

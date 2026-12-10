@@ -358,7 +358,7 @@ def _launch_record(f: RunFiles) -> Dict[str, Any]:
     (`runrecord.launch_record`), read where it lies -- a point's in its
     run's folder above it (``launched_in``), as the run's state reads it
     (`runs.concluded`)."""
-    from ...runrecord import launch_record, read_continued_from
+    from ...runrecord import launch_record
     rec = launch_record(f.launched_in) or {}
     # `continued_from`: the run this one continued from, as its launch took it
     # (`job-system.md` § 5.4, plan W37) -- the launch's own hand-over,
@@ -371,18 +371,53 @@ def _launch_record(f: RunFiles) -> Dict[str, Any]:
     # § 6.0), null for a run its launch sent itself -- a record written
     # before sequences states none, and its launch sent it.
     # `run.json` is the run's (`project-layout.md` § 1.6.3): where the run
-    # continued from is said of it.  Not of a point, which starts from
-    # the point before it: `started_from`, its own `.continued-from`
-    # (`runs-of-points.md` § 1.2 *start*) -- stated only where the marker
-    # is, since a planned point's start is copied with no marker.
+    # continued from is said of it -- none in the one composer's words
+    # (`job-system.md` § 5.4).  Not of a point, which says where it came
+    # from by the same composer: *taken over from*, *continued from* or
+    # *started from* (`runrecord.point_source`), stated only where a record
+    # says it.
     launch = {k: rec.get(k) for k in _LAUNCH_KEYS}
     if f.launched_in.resolve() == f.directory.resolve():
         launch["continued_from"] = rec.get("continued_from")
+        if not rec.get("continued_from"):
+            launch["continued_from_none"] = _no_run_said(f.directory)
     else:
-        source = read_continued_from(f.directory)
-        if source is not None:
-            launch["started_from"] = str(source)
+        came = _point_came_from(f)
+        if came is not None:
+            launch[_point_key(came[0])] = came[1]
     return {"computation": {"launch": launch}}
+
+
+def _point_key(relation: str) -> str:
+    """A point's relation (`runrecord.point_source`), its key in the Run
+    panel's record -- each its row, a key of its own whatever its words."""
+    from ...runrecord import CONTINUED_FROM, STARTED_FROM, TAKEN_OVER_FROM
+    return {TAKEN_OVER_FROM: "taken_over_from",
+            CONTINUED_FROM: "continued_from",
+            STARTED_FROM: "started_from"}[relation]
+
+
+def _no_run_said(run: Path) -> str:
+    """A run that continued from no run, said by the one composer
+    (`runrecord.no_run_said`): from what it gathered, where it gathered,
+    else from the calculation's structure."""
+    from ...runrecord import no_run_said, read_gathered_from
+    return no_run_said(bool(read_gathered_from(run)))
+
+
+def _point_came_from(f: RunFiles):
+    """Where the point in ``f`` came from -- ``(relation, where)`` by the one
+    composer (`runrecord.point_source`): its run index's ``taken_from``,
+    else its own `.continued-from` -- or ``None``."""
+    from ...calcdirs import where
+    from ...runpoints import point_taken_from
+    from ...runrecord import RunRef, point_source, read_continued_from
+    root = where(f.directory).root
+    if root is None:
+        return None
+    point = RunRef.at(root.resolve(), f.directory.resolve())
+    return point_source(point, read_continued_from(f.directory),
+                        point_taken_from(root, f.directory))
 
 
 def _concluded(f: RunFiles) -> Dict[str, Any]:
@@ -407,7 +442,7 @@ def _deck(f: RunFiles) -> Dict[str, Any]:
     share it, then what a point took alone (§ 5d.1; `engines/transport.md`
     § 2a.11)."""
     from ...persist import sha256_of
-    from ...runrecord import read_gathered_from
+    from ...runrecord import gathered_said, read_gathered_from
     if f.deck is None:
         return {}
     deck: Dict[str, Any] = {"path": str(f.deck), "sha256": sha256_of(f.deck)}
@@ -418,7 +453,9 @@ def _deck(f: RunFiles) -> Dict[str, Any]:
         gathered += [g for g in read_gathered_from(f.directory)
                      if g not in gathered]
     if gathered:
-        deck["gathered_from"] = [{"file": fn, "from": str(src)}
+        # EACH IN THE ONE COMPOSER'S WORDS too (`runrecord.gathered_said`).
+        deck["gathered_from"] = [{"file": fn, "from": str(src),
+                                  "said": gathered_said(fn, src)}
                                  for src, fn in gathered]
     return {"deck": deck}
 
@@ -467,6 +504,8 @@ _EVERY_RUN: Tuple[Contributor, ...] = (
     Contributor("run-json",
                 tuple(f"computation.launch.{k}" for k in _LAUNCH_KEYS)
                 + ("computation.launch.continued_from",
+                   "computation.launch.continued_from_none",
+                   "computation.launch.taken_over_from",
                    "computation.launch.started_from"),
                 None, _launch_record),
     Contributor("concluded", ("computation.exit",), None, _concluded),

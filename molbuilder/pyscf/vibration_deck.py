@@ -402,7 +402,7 @@ def _vib_relax_block(cfg, names) -> List[str]:
     out += [
         "    state['phase_relaxation'] = PHASE_COMPLETE",
         "    _mb_write_spectra_payload(state, JSON_PATH)",
-        "# A structure stated relaxed is not relaxed here: its gradient is",
+        "# Under Structure is already relaxed nothing is relaxed here: its gradient is",
         "# checked after the equilibrium SCF below, where the mean field",
         "# exists, and a warning -- never a refusal -- carries the number.",
     ]
@@ -443,7 +443,7 @@ def _vib_gradient_check() -> List[str]:
     return [
         "",
         "if ALREADY_RELAXED:",
-        "    print('=== Phase 1: the gradient check (already_relaxed stated) ===')",
+        "    print('=== Phase 1: the gradient check (Structure is already relaxed) ===')",
         "    try:",
         "        # Judged in the subspace that is diagonalised (science/",
         "        # normal-modes.md R5): a held atom carries the constraint",
@@ -458,7 +458,7 @@ def _vib_gradient_check() -> List[str]:
         "        state['relaxation']['converged'] = _jf0.converged",
         "        if not _jf0.converged:",
         f"            {warned} = ({_not_stationary_words('_jf0.largest_free')}",
-        "                + '  already_relaxed was stated, so this run '",
+        "                + '  Structure is already relaxed is on, so this run '",
         "                'carries on.  '",
         f"                + {_remedy!r})",
         f"            print('WARNING: ' + {warned})",

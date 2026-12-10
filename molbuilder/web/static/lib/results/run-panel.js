@@ -107,8 +107,9 @@ function machine(v) {
 
 function gathered(v) {
     if (!Array.isArray(v)) return words(v);
+    // EACH IN THE SERVER'S WORDS, the one composer's (`said`).
     return v.map((g) => (g && typeof g === "object"
-                         ? `${g.file} from ${g.from}` : String(g))).join("\n");
+                         ? String(g.said) : String(g))).join("\n");
 }
 
 function force(v) {
@@ -162,8 +163,7 @@ const FIELDS = {
     // launch
     mode:           { label: "Launched" },
     // A NULL IS AN ANSWER here (`job-contracts.md` § 6.1): a run here has
-    // no job id and no queue, and a run that continued from nothing started
-    // from the structure.
+    // no job id and no queue.
     job_id:         { label: "Job id", none: "none -- run here" },
     placed_on:      { label: "Placed on", none: "no queue -- run here" },
     // A RUN A SEQUENCE OF GROUPS' JOB SENT names that sequence -- its job
@@ -177,11 +177,14 @@ const FIELDS = {
     threads_engine: { label: "Threads the engine used" },
     command:        { label: "Command", fmt: (v) => (Array.isArray(v) ? v.join(" ") : String(v)), style: MONO },
     launched_at:    { label: "Launched at", fmt: utc },
-    continued_from: { label: "Continued from", style: MONO,
-                      none: "nothing -- it started from the structure" },
-    // A POINT'S START: the point it took its files from, stated only where
-    // its marker is (execution/runs-of-points.md § 1.2 *start*).
-    started_from:   { label: "Started from", style: MONO },
+    // WHAT A RUN CONTINUED FROM -- none said in the server's words, the one
+    // composer's (`continued_from_none`, execution/job-system.md § 5.4);
+    // a point's: taken over, continued from its own last run's point, or
+    // started from a point of its run, each stated only where a record says
+    // it (execution/runs-of-points.md § 1.2).
+    continued_from:  { label: "Continued from", style: MONO },
+    taken_over_from: { label: "Taken over from", style: MONO },
+    started_from:    { label: "Started from", style: MONO },
     // time
     run_start_local:  { label: "Started (the node's clock)", fmt: local },
     run_end_local:    { label: "Ended (the node's clock)", fmt: local },
@@ -254,16 +257,27 @@ function chip(state) {
     return NS.stateChip(state);
 }
 
+/* A FIELD'S NONE IN THE SERVER'S WORDS: `<field>_none` beside it, said in
+ * its field's row. */
+const NONE = "_none";
+
 /** One field as a row: its label, its value through its formatter. */
-function row(name, value) {
+function row(name, value, none) {
     const d = describe(name);
     const r = el("div", "rp-row");
     r.appendChild(el("span", "rp-key", d.label));
-    // A FIELD WHOSE NULL IS AN ANSWER says it (`none`); any other null is
-    // an empty cell.
+    // A FIELD WHOSE NULL IS AN ANSWER says it -- the server's words where
+    // it sends them, else the panel's (`none`); any other null is an empty
+    // cell.
+    const cls = "rp-val" + (d.style === MONO ? " rp-mono" : "");
+    if (value === null && none) {
+        // THE SERVER'S SENTENCE, drawn as one (ui-contract.md § 12.1).
+        r.appendChild(NS.dom.wordsEl("span", cls, none));
+        return r;
+    }
     const text = (value === null && d.none) ? d.none
         : (d.fmt ? d.fmt(value) : words(value));
-    r.appendChild(el("span", "rp-val" + (d.style === MONO ? " rp-mono" : ""), text));
+    r.appendChild(el("span", cls, text));
     return r;
 }
 
@@ -272,6 +286,8 @@ function row(name, value) {
 function rows(part) {
     const box = el("div", "rp-rows");
     ordered(part).forEach((name) => {
+        // SAID IN ITS FIELD'S ROW.
+        if (name.endsWith(NONE) && name.slice(0, -NONE.length) in part) return;
         const v = part[name];
         if (v && typeof v === "object" && !Array.isArray(v) && !describe(name).fmt) {
             const g = el("div", "rp-group");
@@ -279,7 +295,7 @@ function rows(part) {
             g.appendChild(rows(v));
             box.appendChild(g);
         } else {
-            box.appendChild(row(name, v));
+            box.appendChild(row(name, v, part[name + NONE]));
         }
     });
     return box;

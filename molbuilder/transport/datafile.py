@@ -66,7 +66,7 @@ from .window import window_rung
 
 #: The file's schema, stated in it: an older file is refused by its
 #: version, and `summarize task` writes it again.
-DATA_SCHEMA = "molbuilder/transport-data@14"
+DATA_SCHEMA = "molbuilder/transport-data@15"
 
 
 #: THE FILE'S GROUPS by name (`engines/transport.md` § 2a.12, *The
@@ -331,8 +331,14 @@ def _variables() -> Tuple[Var, ...]:
             source="the transmission point's TBtrans output"),
         Var("copied_from", ("frame", "bias_v"), "state", "",
             "the run a point is a copy of",
-            "a calculation that reuses a finished one "
-            "(engines/transport.md 2a.16)", dtype=S),
+            "a point of a run copied in from the finished calculation this "
+            "one reuses (engines/transport.md 2a.16)", dtype=S),
+        Var("taken_from", ("frame", "bias_v"), "state", "",
+            "the point a point was taken over from",
+            "the point that computed it -- of this calculation, or of the "
+            "finished one it reuses, from the projects tree -- by its run's "
+            "index (execution/job-system.md 5.4); empty for a point its run "
+            "computed", dtype=S),
         Var("shared_from", ("frame", "bias_v"), "state", "",
             "the finished point whose energies a point shares",
             "that point's folder, in the calculation it reuses "
@@ -576,7 +582,8 @@ _FROM_RECORD: Dict[str, Tuple[str, ...]] = {
     "point": ("point_state", "point_folder", "point_why", "point_progress",
               "transmission", "conductance_g0", "current_a", "current_from",
               "tbt_kpoints", "tbt_kpoint_method", "loop_elapsed_s",
-              "copied_from", "shared_from", "shared_held", "shared_computed",
+              "copied_from", "taken_from", "shared_from", "shared_held",
+              "shared_computed",
               "dos_why", "dos_total_per_ev", "dos_per_orbital_files"),
     "device": ("device_state", "device_detail", "device_scf_converged",
                "device_scf_phases", "device_fermi_level_ev", "device_vha_ev",

@@ -191,8 +191,16 @@ def siesta_vibration_rung_of(calc, pset, *, seam, sweep, log, plan,
             warm=(warm_declaration(task.engine, task.label,
                                    phase(RELAX).warm_kind, base)
                   if relaxes and job.warm else []))
+    # A LATER STAGE OF A DISPLACEMENT SWEEP takes its relaxation over from
+    # the first (§ 5.9): said so, not counted as run (the ladder's rule) --
+    # never of a bench's trial, which starts cold (`sweep`, R-L29).
+    from ..jobset.ladder import stage_before
     return Rung(struct=struct, render_kind=task.calculation,
-                said=(run_size_words(cfg0, n_free, n_modes),),
+                said=(run_size_words(
+                    cfg0, n_free, n_modes,
+                    takes_over_from=(None if sweep is not None
+                                     else stage_before(task, pset.stage,
+                                                       calc.template_text))),),
                 spec_extra=spec_extra, points=points, wrapper_at=wrapper_at,
                 beside=beside, role_at=role_at,
                 relaxes_at=lambda pt: pt is not None and pt.phase == RELAX,

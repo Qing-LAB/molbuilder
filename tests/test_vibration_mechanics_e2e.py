@@ -353,7 +353,7 @@ def test_a_set_of_a_run_stated_relaxed_whose_calculation_keeps_an_older_pair_say
                              described_before).attempt("freq")
     v = vibration(run)
     assert v.relaxation_calculation is None
-    for words in ("structure was described as already relaxed",
+    for words in ("ran with Structure is already relaxed on",
                   "cannot be read",
                   "its .molstruct.json is version 16, saved before "
                   "2026-11-04, and this molbuilder reads version 17 alone",
@@ -389,8 +389,9 @@ def test_a_set_of_a_run_stated_relaxed_with_no_record_says_why(
     run = real_water_linear.attempt("freq")
     v = vibration(run)
     assert v.relaxation_calculation is None
-    for words in ("structure was described as already relaxed, and it "
-                  "carries no record of the relaxation it came from",
+    for words in ("ran with Structure is already relaxed on, and its "
+                  "structure carries no record of the relaxation it came "
+                  "from",
                   "so a frame set made from it carries none, and a "
                   "transport calculation, which takes its settings from "
                   "that relaxation, cannot cite the set",

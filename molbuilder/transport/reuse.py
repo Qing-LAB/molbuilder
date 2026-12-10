@@ -372,11 +372,11 @@ class Extension:
     WAY_ON = ("extend it on the Transport tab -- a new calculation that "
               "copies in every run that still answers and runs only what "
               "is new (`engines/transport.md` § 2a.16)")
-    #: What a change of a rung it offers means once that rung's points are
-    #: copied in: they have run, so the change is said as for any stage
-    #: that has run, never run again in this folder (`job-system.md`,
-    #: *Changed after it ran*).
-    ONCE_COPIED_IN = ("Once they are, they have run: a change is said as "
+    #: What a change of a rung it offers means once that rung's runs are
+    #: copied in or launched: they have run, so the change is said as for
+    #: any stage that has run, never run again in this folder
+    #: (`job-system.md`, *Changed after it ran*).
+    ONCE_IT_HAS_RUN = ("Once they are, they have run: a change is said as "
                       "for any stage that has run, and its runs stay as "
                       "they ran.")
     reuses: str          # the finished calculation's folder, tree-relative
@@ -449,7 +449,7 @@ class Extension:
             f"nothing while the window reaches it."))
         out = {
             "bias": (f"{self.name} computed {volts}.  A voltage you keep is "
-                     f"copied from it; one you add runs its device point "
+                     f"taken over from it; one you add runs its device point "
                      f"(self-consistent) and its transmission point -- "
                      f"under the low-bias approximation, nothing while the "
                      f"window reaches it; one you remove is left behind."),
@@ -459,12 +459,12 @@ class Extension:
                        "shared exactly."),
             "shared": f"The values {self.name} ran with -- {self.said}.",
             "fixed": f"fixed by {self.name}",
-            DEVICE_RUNG: ("A change here, before its points are copied in, "
-                          "re-runs every device point, and the transmission "
-                          f"on it.  {self.ONCE_COPIED_IN}"),
-            window_rung(): ("A change here, before its points are copied "
-                            "in, re-runs the whole transmission, every "
-                            f"point.  {self.ONCE_COPIED_IN}"),
+            DEVICE_RUNG: ("A change here, before its runs are copied in or "
+                          "launched, re-runs every device point, and the "
+                          f"transmission on it.  {self.ONCE_IT_HAS_RUN}"),
+            window_rung(): ("A change here, before its runs are copied in "
+                            "or launched, re-runs the whole transmission, "
+                            f"every point.  {self.ONCE_IT_HAS_RUN}"),
         }
         for rung in self.fixed:
             out[rung] = f"{self.said[0].upper()}{self.said[1:]}."
@@ -585,6 +585,9 @@ class Copy:
     #: the results the run holds that this calculation does not describe,
     #: in words -- copied with it, never read, or, re-laid, left behind
     unasked: Tuple[str, ...] = ()
+    #: RE-LAID, the run its launch record says it continued from, where
+    #: this calculation keeps it -- or ``None``, kept nowhere here
+    continued_from: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -593,11 +596,12 @@ class Take:
     at its first launch."""
     #: this calculation's point
     point: object
-    #: the finished point's folder, as the manifest names it, and what the
-    #: point's ``.copied-from`` names (:func:`origin`)
+    #: the finished point's folder, as the manifest names it, and the point
+    #: that computed it (:func:`origin`) -- what the run's index names it
+    #: taken over from (``taken_from``)
     source: Path
     shown: str
-    copied_from: str
+    taken_from: str
 
 
 @dataclass(frozen=True)
@@ -627,8 +631,9 @@ class Takes:
         """Its words at the launch, beside the walk's own: the points taken
         over and from what run, and why each point the finished calculation
         holds runs here, as the manifest said it at prep."""
-        return ((f"takes over {', '.join(t.point.words() for t in self.taken)}"
-                 f" from {self.run}; " if self.taken else "")
+        from ..runrecord import took_over_said
+        return ((took_over_said([t.point.words() for t in self.taken],
+                                self.run) + "; " if self.taken else "")
                 + (f"not taken over from {_finished_name(self.reuses)}: "
                    f"{'; '.join(self.why)}; " if self.why else ""))
 
@@ -641,8 +646,10 @@ class Takes:
                 f"and it is copied in")
 
     def line(self) -> str:
-        took = (f"takes over {', '.join(t.point.words() for t in self.taken)}"
-                f" from {self.run}" if self.taken else "takes over no point")
+        from ..runrecord import took_over_said
+        took = (took_over_said([t.point.words() for t in self.taken],
+                               self.run)
+                if self.taken else took_over_said(["no point"]))
         walks = (f"walks {', '.join(p.words() for p in self.walked)}"
                  if self.walked else "walks none")
         if self.taken and not self.walked:
@@ -801,17 +808,25 @@ def finished_of(calc):
 
 def origin(base, folder) -> str:
     """THE COMPUTATION ``folder`` HOLDS -- a run, or a point of a run of
-    points, of the calculation in ``base`` -- tree-relative: the run or
-    point it is a copy of (`runrecord.copied_of`), or itself.  Two folders
-    hold the same computation exactly when their origins are one -- what a
-    point taken over is matched by, and what a copy's ``.copied-from``
-    says, one hop."""
-    from ..runrecord import copied_of
-    said = copied_of(base, folder)
-    if said:
-        return said
+    points, of the calculation in ``base`` -- tree-relative: for a point
+    taken over, the point that computed it, its run's index's
+    ``taken_from`` (`execution/runs-of-points.md` § 2.3: a point of this
+    calculation -- whose own origin it is, a copy's included -- or one of a
+    finished calculation, tree-relative); else the run or point it is a
+    copy of (`runrecord.copied_of`: a run copied in, a point of one); else
+    itself.  Two folders hold the same computation exactly when their
+    origins are one -- what a point taken over is matched by, and what a
+    copy's ``.copied-from`` says, one hop: a point read in a calculation
+    and in one that copied it in whole has one origin."""
     from ..projects import address
-    return address(folder, tree_of(base))
+    from ..runpoints import point_taken_from
+    from ..runrecord import copied_of
+    taken = point_taken_from(base, folder)
+    if taken is not None:
+        here = Path(base) / taken
+        return origin(base, here) if here.exists() else taken
+    said = copied_of(base, folder)
+    return said or address(folder, tree_of(base))
 
 
 def _words(pt) -> str:
@@ -912,7 +927,7 @@ def _decided(calc, numbers: Sequence[int]) -> Reuse:
     def takes(st, points) -> Takes:
         t = _takes_over(calc, finished, st, points, once=once,
                         inputs=given_to(st))
-        forecast[st] = {point_key(x.point): x.copied_from for x in t.taken}
+        forecast[st] = {point_key(x.point): x.taken_from for x in t.taken}
         return t
     out: List[Decision] = []
     asked = set(numbers)
@@ -1458,8 +1473,9 @@ def _relaid_copy(finished, stage: str, newest: Path, run: Path,
                  ) -> Copy:
     """The newest run's results this calculation describes, as they will be
     copied re-laid (:func:`_member`): how that run ended; what is copied --
-    each result's files and, for a run of points, the run's own, what its
-    gather gave it -- and the engine's scratch left behind; and what each
+    each result's files and, for a run of points, the run's own -- its index
+    and its record of what its gather gave its points -- and the engine's
+    scratch left behind; and what each
     was given and continued from (`runrecord.carried_gather`, the one
     answer a launch again takes its inputs by), each run it names moved to
     where this calculation keeps it (``moved``, :func:`_laid_here`) -- a
@@ -1498,10 +1514,14 @@ def _relaid_copy(finished, stage: str, newest: Path, run: Path,
     # THE RUN'S `.copied-from`: the result itself, for a rung run once here
     # (its one result is the run); else the run the results come from.
     once = len(points) == 1 and points[0][1] == ""
+    # ITS LAUNCH RECORD'S RUN IT CONTINUED FROM, moved as the others are.
+    was = read_continued_from(newest)
     return Copy(stage=stage, source=newest, run=run, shown=which,
                 copied_from=points[0][2] if once else origin(fbase, newest),
                 ended=state, size=size, left=tuple(dict.fromkeys(left)),
-                points=points, given=tuple(given), unasked=unasked)
+                points=points, given=tuple(given), unasked=unasked,
+                continued_from=(moved.get(str(was)) if was is not None
+                                else None))
 
 
 def _scratch_folders(run: Path) -> List[Path]:
@@ -1549,22 +1569,20 @@ def _measured(folder: Path, *, named_from: Path) -> Tuple[int, List[str]]:
     return size, left
 
 
-def _copied_files(folder: Path, *, also=()) -> List[Path]:
-    """THE FILES OF ``folder`` ITSELF A COPY TAKES, in a stable order -- the
-    one filter a re-laid copy (:func:`_copy_relaid`) and a point taken over
-    (:func:`take_into`) copy by, and a re-laid run's own files are counted
-    by (a run copied whole takes every file it carries but the records its
-    copy writes, :func:`copy_in`): never its sub-folders, a file no copy carries
-    (`warmfiles.never_carried`), its folder's stamp, nor a record of the
-    run's a copy writes itself or names runs by (`runrecord.RUN_RECORDS`,
-    every one but those carried as they lie) -- nor ``also``, the files a
-    gather gave a point taken over."""
+def _copied_files(folder: Path) -> List[Path]:
+    """THE FILES OF ``folder`` ITSELF A RE-LAID COPY TAKES, in a stable order
+    -- the one filter a re-laid copy (:func:`_copy_relaid`) copies by and a
+    re-laid run's own files are counted by (a run copied whole takes every
+    file it carries but the records its copy writes, :func:`copy_in`):
+    never its sub-folders, a file no copy carries (`warmfiles.never_carried`),
+    its folder's stamp, nor a record of the run's a copy writes itself or
+    names runs by (`runrecord.RUN_RECORDS`, every one but those carried as
+    they lie)."""
     from ..runfiles import CALCDIR_FILE
     from ..runrecord import COPY_CARRIED, RUN_RECORDS
     from ..warmfiles import never_carried
     records = {CALCDIR_FILE,
-               *(r.name for r in RUN_RECORDS if r.copy != COPY_CARRIED),
-               *also}
+               *(r.name for r in RUN_RECORDS if r.copy != COPY_CARRIED)}
     return [f for f in sorted(folder.iterdir())
             if f.is_file() and f.name not in records
             and not never_carried(f.name)]
@@ -1611,7 +1629,7 @@ def copy_in(calc, decision: Decision, plan) -> None:
         stamp_containers(base, c.run.parents, plan)
         record = launch_record_path(c.source)
         if c.points:
-            _copy_relaid(calc, c, record, plan)
+            _copy_relaid(calc, c, plan)
             continue
         # THE RUN'S OWN RECORDS a copy writes itself (`runrecord.RUN_RECORDS`:
         # its `.copied-from` anew, its launch record last), below -- at the
@@ -1626,21 +1644,22 @@ def copy_in(calc, decision: Decision, plan) -> None:
         plan.copy(record, launch_record_path(c.run))
 
 
-def _copy_relaid(calc, c: Copy, record: Path, plan) -> None:
+def _copy_relaid(calc, c: Copy, plan) -> None:
     """A RE-LAID COPY into ``plan`` (`engines/transport.md` § 2a.16, *A
     group copied in*): the run stamped as this calculation keeps it -- a
     run of points a container, a result run once here a run -- its scratch
-    folders made, empty, and a run of points' own files, what its gather
-    gave it; each result's files where this calculation keeps it, its
+    folders made, empty, and a run of points' own files, its index and its
+    record of what its gather gave its points; each result's files where this calculation keeps it, its
     folder stamped, its own `.copied-from`; what each was given and
     continued from, each run named where this calculation keeps it
     (``c.given``); then the run's `.copied-from`, and the launch record of
     the run the results come from, last, so a copy cut short reads as a run
-    never launched."""
+    never launched -- its ``continued_from`` moved as the others, or null
+    (``c.continued_from``)."""
     from .. import calcdirs
-    from ..runrecord import (RunRef, launch_record_path,
-                             write_continued_from, write_copied_from,
-                             write_gathered_from)
+    from ..runrecord import (RunRef, launch_record, write_continued_from,
+                             write_copied_from, write_gathered_from,
+                             write_launch_relaid)
     from ..jobset.materialize import open_scratch
     base = Path(calc.base)
     of_points = any(rel for _src, rel, _made in c.points)
@@ -1668,7 +1687,8 @@ def _copy_relaid(calc, c: Copy, record: Path, plan) -> None:
         if continued is not None:
             write_continued_from(dest, RunRef.read(continued), plan=plan)
     write_copied_from(c.run, c.copied_from, plan=plan)
-    plan.copy(record, launch_record_path(c.run))
+    write_launch_relaid(c.run, launch_record(c.source),
+                        continued_from=c.continued_from, plan=plan)
 
 
 def takes_over(calc, stage: str, points, took) -> Optional[Takes]:
@@ -1749,8 +1769,8 @@ def _given_the_same(finished, run: Path, src: Path,
                     mine: Dict[str, Optional[str]]) -> bool:
     """Whether each file this rung's point is given has the origin of what
     the finished point ``src`` of ``run`` was given -- what its
-    run carries, its own record and, through `.continued-from`, what the
-    runs it continues from gathered (`runrecord.carried_gather`: a device
+    run carries, its own record and, through the run each continued from,
+    what the runs it continues from gathered (`runrecord.carried_gather`: a device
     launched warm carries the seed's density its first launch gathered),
     and the point's own record (`runrecord.read_gathered_from`)."""
     from ..runrecord import carried_gather, read_gathered_from
@@ -1769,21 +1789,21 @@ def _given_the_same(finished, run: Path, src: Path,
 def take_into(calc, takes: Sequence[Take], points, plan, *,
               given: Sequence[str]) -> None:
     """The points taken over, into their folders of this run, ``points``
-    ``[(folder, Point)]`` (`engines/transport.md` § 2a.16): each finished
-    point's files -- the engine's and the run's own account -- but never
-    its records of runs (``.continued-from``, ``.gathered-from``), its
-    folder's stamp, a launch record, the engine's scratch, or the files
-    the gather gave this point (``given``), which are this run's; then its
-    ``.copied-from``."""
-    from ..runrecord import write_copied_from
+    ``[(folder, Point)]`` (`engines/transport.md` § 2a.16), by the one
+    copier (`materialize.take_over`): each finished point's files -- the
+    engine's and the run's own account -- but the files the gather gave
+    this point (``given``) and their record (`.gathered-from`), which are
+    this run's; then its shared energies.  Where it came from is the run's
+    index's (``taken_from``, the launch's), the one record."""
+    from ..jobset.materialize import take_over
+    from ..runfiles import GATHERED_FROM_FILE
     folder_of = {point_key(pt): pdir for pdir, pt in points}
     for t in takes:
         pdir = folder_of[point_key(t.point)]
-        for f in _copied_files(t.source, also=given):
-            plan.copy(f, pdir / f.name)
+        take_over(calc.base, pdir, t.source, plan,
+                  leave=(*given, GATHERED_FROM_FILE))
         # ITS SHARED ENERGIES, with it (§ 2a.16).
         carry_shared(t.source, pdir, plan, root=calc.base)
-        write_copied_from(pdir, t.copied_from, plan=plan)
 
 
 def carry_shared(src: Path, dest: Path, plan, *, root) -> bool:

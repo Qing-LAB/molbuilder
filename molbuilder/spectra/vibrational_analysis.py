@@ -299,8 +299,9 @@ def nonstationary_remedy(relaxation_stage: Optional[str],
                 f"every call of the run again, the relaxation from the "
                 f"structure at the steps it has.")
     return (f"Relax first -- if this stage was launched, first go back to "
-            f"{LAUNCHED_WAY_BACK}{_RESTORE}; then untick `already_relaxed` "
-            f"(Task setup, or {TASK_FILE}) so the calculation relaxes first, "
+            f"{LAUNCHED_WAY_BACK}{_RESTORE}; then untick Structure is "
+            f"already relaxed (Task setup, or `already_relaxed` in "
+            f"{TASK_FILE}) so the calculation relaxes first, "
             f"or relax "
             f"elsewhere at this level of theory and hand the result over -- "
             f"or keep this run knowing that.")

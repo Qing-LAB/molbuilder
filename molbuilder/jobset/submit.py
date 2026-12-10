@@ -62,21 +62,21 @@ if TYPE_CHECKING:
 from ..scheduler.quantities import slurm_time as _slurm_time
 
 from .agreement import TrialNotCold, check_trial_starts_cold
-from .model import (KIND_LADDER, KIND_SWEEP, Job, JobSet, Resources,
-                    warm_carry)
-from .continuation import Continuation, relaunch
+from .model import KIND_LADDER, KIND_SWEEP, Job, JobSet, Resources
+from .continuation import Continuation, relaunch, warm_left
 from .ledger import rel_to
 from .planned import Plan, found
 from ..identity import (JOBS_PROG, checkpoint_as_typed, in_double_quotes,
                         jobs_as_typed)
 from ..runfiles import (GROUP_HEADER, GROUP_LOG, GROUP_RUN_SCRIPT,
-                        ROLE_RUN_SCRIPT, ROLE_SESSION_LOG, GroupNames,
+                        ROLE_FINISH_SCRIPT, ROLE_RUN_SCRIPT, ROLE_SESSION_LOG,
+                        GroupNames,
                         RunNames)
 from .materialize import (CONTINUED, GATHERED, HandOver, ever_launched,
                           gather_into, hand_over, job_folder, latest_attempt,
                           newest_launched)
 from .naming import job_dir_names, open_container, run_names
-from ..runrecord import LaunchRecordError, RunRef
+from ..runrecord import TAKEN_OVER, LaunchRecordError, RunRef, took_over_said
 from ..scheduler.kinds import (CPUS_PER_TASK, JOB_ID, LAUNCH_CLAIM,
                                LAUNCH_CLAIM_VAR, NTASKS)
 from .commands import block, command as _cmd, launch_lines, rollback
@@ -447,12 +447,14 @@ def _gathered_from(took: List[dict]) -> str:
     ``T.DM from 01_seed/run-0; T.TS.HSX from 04_device/run-1`` -- a point's
     file said by its run (`RunRef.run_folder`), its points the walk's to say
     (`job-system.md` § 6.0, step 1: what each member takes, shown)."""
+    from ..runrecord import gathered_said
     by: Dict[str, List[str]] = {}
     for t in took:
         files = by.setdefault(t["from"].run_folder(), [])
         if t["file"] not in files:
             files.append(t["file"])
-    return "; ".join(f"{', '.join(fs)} from {run}" for run, fs in by.items())
+    return "; ".join(gathered_said(", ".join(fs), run)
+                     for run, fs in by.items())
 
 
 @dataclass
@@ -513,10 +515,6 @@ class _Member:
     #: points it takes over from the newest launched run and which it runs,
     #: each from what start -- ``None`` for a run of one.
     walk: Optional[str] = None
-    #: A RUN OF POINTS' FIRST LAUNCH in a calculation that reuses a finished
-    #: one: the points it takes over from that calculation (the kind's
-    #: reuse part's ``Take``; `engines/transport.md` § 2a.16).
-    copied: tuple = ()
     #: The calculation's folder, so what the plan says names it.
     base: Optional[Path] = None
 
@@ -1111,21 +1109,6 @@ def _warm_impossible(stage: str, source, why, *, base) -> "SubmitError":
                                   typed=(("--cold", True),))))
 
 
-def _continues_run(base: Path, run: Path, source: Optional[RunRef],
-                   writes) -> tuple:
-    """A RUN OF POINTS CONTINUING FROM ``source`` -- its own newest
-    launched run, or another stage's run it continues from, where the walk
-    takes something from it (:func:`_points_walk`) -- said once at the run,
-    a hand-over of no file, so its launch record carries it
-    (`project-layout.md` § 1.6.3) like every other run's: ``(hand-over,)``,
-    or ``()`` where it continues from none."""
-    if source is None:
-        return ()
-    h = HandOver(run, CONTINUED, source=source)
-    hand_over(base, h, writes)
-    return (h,)
-
-
 def _launch_again(calc, job, *, member, container: Path,
                   points: bool, writes: Plan, cold: bool, from_attempt,
                   gather) -> "_Member":
@@ -1177,16 +1160,21 @@ def _launch_again(calc, job, *, member, container: Path,
                       points=list(sweep.points), ran=ran, took=took,
                       hands=hands)
     took = []
+    carry = None
     if from_attempt:
-        # A RUN NAMED, taken anew (`job-system.md` § 5.4): the one door, as a first launch asks
-        # it -- what cannot be taken is refused (a transport rung, a run
-        # that is not this calculation's, a vibration's).
-        from .continuation import continuation_answer
-        cont, why = continuation_answer(calc, stage,
-                                        from_attempt=from_attempt, cold=cold)
+        # A RUN NAMED, taken anew (`job-system.md` § 5.4): the one door a
+        # first launch asks, and a run of points' launch again -- what
+        # cannot be taken is refused (a transport rung, a run that is not
+        # this calculation's, a vibration's, one holding none of the files
+        # it would take).
+        from .ready import first_launch_takes
+        cont, _got, why = first_launch_takes(calc, stage,
+                                             from_attempt=from_attempt,
+                                             cold=cold)
         if why:
             raise SubmitError(why)
         source, named_by = cont.source, True
+        carry = list(cont.carries) if cont.carries is not None else None
     else:
         cont = relaunch(calc, job, cold=cold, ran=ran)
         source, named_by = (cont.source if cont is not None else None), False
@@ -1202,7 +1190,7 @@ def _launch_again(calc, job, *, member, container: Path,
         # nothing, cold.
         opened = prepare_attempt(calc, stage,
                                  continue_from=source, cold=source is None,
-                                 named=named_by, plan=writes)
+                                 named=named_by, carry=carry, plan=writes)
     except ValueError as e:
         if named_by:
             raise SubmitError(f"{stage}: {e}") from e
@@ -1229,8 +1217,8 @@ def _launch_again(calc, job, *, member, container: Path,
 
 
 def _carry_the_gather(source: Path, target: Path, writes: Plan, *,
-                      base: Path, stage: str,
-                      keep=()) -> Optional[HandOver]:
+                      base: Path, stage: str, keep=(),
+                      record_only: bool = False) -> Optional[HandOver]:
     """A rung launched again takes the inputs its kind gathered
     for ``source`` -- a run, or a point of one -- one hand-over into
     ``target``, a run of ``stage`` or a point of one: each file from
@@ -1239,12 +1227,14 @@ def _carry_the_gather(source: Path, target: Path, writes: Plan, *,
     when asked (``--gather``, `job-system.md` § 5.4).  ``keep`` are the
     files ``target`` takes from the stage's own run, warm, which stand:
     warm is its own latest run (a device's `.DM`), and the gather gives
-    what it does not carry itself.  Returns the hand-over; ``None`` for a
-    run that gathered nothing.
+    what it does not carry itself.  ``record_only``: a run of points' own
+    record, its points holding the files (:func:`_gather_sweep`).  Returns
+    the hand-over; ``None`` for a run that gathered nothing.
 
     WHAT A RUN CARRIES is its own record and, for an input it kept from the
     run before it (warm, so its record does not list it), what that run
-    carries -- one hop at a time through `.continued-from`: a device
+    carries -- one hop at a time through the run it continued from
+    (`runrecord.carried_gather`): a device
     launched warm, then cold, still takes the seed's density its first
     launch gathered (`job-system.md` § 5.4, *either way a transport rung
     keeps the inputs its first launch gathered*)."""
@@ -1266,7 +1256,7 @@ def _carry_the_gather(source: Path, target: Path, writes: Plan, *,
                 f"anew, from the newest runs upstream:\n"
                 + block(launch_lines("task", stage, base=base,
                                      typed=(("--gather", True),))))
-    return gather_into(base, target, took, writes)
+    return gather_into(base, target, took, writes, record_only=record_only)
 
 
 def _the_queue(jobs) -> Tuple[Optional[str], Optional[str]]:
@@ -1560,9 +1550,9 @@ def _the_group(calc, *, group, only,
     group of several (R-L9); a member's first launch alone while its job
     holds others -- a group goes whole the first time (R-L6); a job holding
     a stage the description no longer holds, launched whole
-    (`ready.left_the_description`, R-L7); a job a member of which is not
-    prepared -- described again after a prep dropped its row -- with the
-    prep that forms it again (R-L5).  What the job request says now is a
+    (`ready.left_the_description`, R-L7); a job a member of which has no
+    row -- removed, its row dropped by a later prep, and described again --
+    naming the restore that brings it back as it was (R-L5).  What the job request says now is a
     note beside the launch (`ready.regrouped`), never a refusal."""
     from ..identity import stage_key
     from .commands import launch_lines, prep_of
@@ -1621,12 +1611,19 @@ def _the_group(calc, *, group, only,
     gone = left_the_description(calc, group, members)
     if gone:
         raise SubmitError(gone)
-    # A MEMBER NOT PREPARED -- a stage removed, its row dropped by a later
-    # prep, then described again (*The states*: removed -> described): the
-    # job prep formed goes once the prep of its members' groups forms it
-    # again (R-L5).
-    if any(calc.job(m) is None for m in members):
-        raise SubmitError(not_prepared(members))
+    # A MEMBER WITH NO ROW -- removed, its row dropped by a later prep, and
+    # described again: the restore is the one way back (R-L5;
+    # `project-layout.md` § 4.2).
+    rowless = [m for m in members if calc.job(m) is None]
+    if rowless:
+        from .commands import rollback
+        named = ", ".join(f"`{m}`" for m in rowless)
+        was = "was" if len(rowless) == 1 else "were"
+        raise SubmitError(
+            f"group {group} is the job prep formed of "
+            f"{', '.join(f'`{m}`' for m in members)}; {named} {was} removed, "
+            f"and a later prep dropped its row -- "
+            + rollback(f"{named} {was} removed", base=base, prep_anew=False))
     if one and len(members) > 1:
         raise SubmitError(
             f"--from / --cold / --gather speak for one stage, and group "
@@ -1737,18 +1734,20 @@ def send_launch(plan: LaunchPlan, *, said) -> List[JobResult]:
     if said.other:
         plan.background = not plan.background
     # WHAT EACH STAGE TAKES, recorded where it lands (`job-system.md`
-    # § 5.4): the run it continues from and what came across (`continues`),
-    # a rung's gathered inputs (`gathers`), or nothing at a first launch
-    # (`starts-cold`).
+    # § 5.4): the run it continues from and the files that came across
+    # (`continues`), a rung's gathered inputs (`gathers`), or nothing at a
+    # first launch (`starts-cold`); a run of points' take-overs, of every
+    # kind, its launch line's `walks` -- one shape.
     for s in plan.submissions:
         for m in s.members:
             if m.continuation is not None:
-                # WHAT CAME ACROSS: a run's restart files, or the points a
-                # run of points took over from the run it continues from.
+                # WHAT CAME ACROSS: a run's restart files -- files alone;
+                # the points a run of points takes over are its `walks`.
                 plan.record("continues", stage=m.name,
                             **m.continuation.ledger_facts(),
-                            copied=list(m.carries
-                                        or m.continuation.carries or ()),
+                            **({} if m.walk else {"copied": list(
+                                m.carries or m.continuation.carries
+                                or ())}),
                             written_as_ended=dict(m.warned))
             if m.took:
                 # EACH INPUT WITH THE POINT IT IS FOR, in the point's one
@@ -1766,12 +1765,6 @@ def send_launch(plan: LaunchPlan, *, said) -> List[JobResult]:
                     {**t, "from": str(t["from"])} for t in m.carried_gather])
             elif m.first and m.continuation is None:
                 plan.record("starts-cold", stage=m.name, asked=m.cold)
-            for take in m.copied:
-                # A POINT TAKEN OVER from the finished calculation this one
-                # reuses (`engines/transport.md` § 2a.16).
-                plan.record("taken over", stage=m.name,
-                            point=take.point.words(), source=take.shown,
-                            copied_from=take.copied_from)
 
     results: List[JobResult] = list(plan.skipped)
     refused: List[str] = []
@@ -2399,7 +2392,7 @@ def _walk_script(name: str, steps, *, where: str, log: str,
                 pq = _shlex.quote(os.path.dirname(run_sh.next) or ".")
                 skip = " ".join(run_sh.skip)
                 run = ([f'for _n in {skip}; do echo "{head} {when} '
-                        f'{member}@$_n taken over -- not run" >> "$LOG"; '
+                        f'{member}@$_n {TAKEN_OVER} -- not run" >> "$LOG"; '
                         f'done'] if run_sh.skip else [])
                 run += [
                     '_ran=" "',
@@ -2449,8 +2442,8 @@ def _walk_script(name: str, steps, *, where: str, log: str,
                 if run_sh.skip:
                     run.append(
                         f'    case " {" ".join(run_sh.skip)} " in *" $_n "*) '
-                        f'echo "{head} {when} {member}@$_n taken over -- not '
-                        f'run" >> "$LOG"; continue ;; esac')
+                        f'echo "{head} {when} {member}@$_n {TAKEN_OVER} -- '
+                        f'not run" >> "$LOG"; continue ;; esac')
                 if copies:
                     run.append(
                         f'    if ! {copies}; then echo "{head} {when} '
@@ -2722,7 +2715,7 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
                              index_at, index_path, planned_by, write_index)
     from ..runrecord import launch_record
     from .continuation import point_done
-    from .materialize import bring_files, open_run
+    from .materialize import bring_files, open_run, take_over
     from .points import points_of, record_of
     base, task = Path(calc.base), calc.task
     job, names, stage = m.job, m.names, m.job.name
@@ -2747,7 +2740,9 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         try:
             prev_index = index_at(prev, names)
         except ValueError as exc:
-            raise SubmitError(f"{stage}: {exc}") from None
+            # COLD READS NO INDEX: the way on (`job-system.md` R-L21).
+            raise _warm_impossible(stage, RunRef.at(base, prev), str(exc),
+                                   base=base) from None
     # THE POINTS CARRIED FROM THE RUN IT CONTINUES FROM, each by its folder
     # there, and that run's index -- what it knew of each.
     carried_in: Dict[str, Path] = {}
@@ -2761,7 +2756,12 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         try:
             src_index = index_at(src_run, src_names)
         except ValueError as exc:
-            raise SubmitError(f"{stage}: {exc}") from None
+            # COLD READS NO INDEX: the way on (`job-system.md` R-L21).
+            raise SubmitError(
+                f"{stage}: {exc}\n  Launch it cold instead, taking nothing "
+                f"from {cont.source}:\n"
+                + block(launch_lines("task", stage, base=base,
+                                     typed=(("--cold", True),)))) from None
 
     def _done(pt) -> bool:
         # DONE IN THE NEWEST LAUNCHED RUN, by the one done door -- what a
@@ -2792,9 +2792,9 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     taken = [(pdir, pt) for pdir, pt in calls if done[pt.rel]]
     walked = [(pdir, pt) for pdir, pt in calls if not done[pt.rel]
               and (across is None or not across.covers(pt))]
-    #: A run with every point done whose last point the walk runs again,
-    #: its report step finishing the run (:func:`_all_done`).
-    handed_back = False
+    #: EVERY POINT TAKEN OVER, the run's end alone: the point in whose
+    #: folder its finish script runs, the walk's one step (:func:`_all_done`).
+    finish_alone = None
     if not walked and across is not None:
         # BOTH WAYS ON, each its line (`job-system.md` R-L18): its group
         # prepared again, which copies the stage in, or a cold launch.
@@ -2807,20 +2807,24 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
                                   typed=(("--cold", True),))))
     if not walked:
         # EVERY POINT DONE: refused, unless the run needs more than its
-        # points -- then its last point runs again, its report step
-        # finishing the run (:func:`_all_done`) -- the stage's own run
-        # judged where the points come from it.
+        # points -- then every point is taken over and the walk's one step
+        # is the run's end, its finish script in the last point's folder
+        # (:func:`_all_done`; `runs-of-points.md` § 3, op. 17) -- the
+        # stage's own run judged where the points come from it.
         if own:
             _all_done(calc, stage, prev, names, record, prev_launch)
-        walked.append(taken.pop())
-        handed_back = True
+        finish_alone = taken[-1]
     # WHETHER THE RUN TAKES A POINT FROM THE RUN IT CONTINUES FROM.
     takes_points = bool(taken)
     walked_rels = {pt.rel for _p, pt in walked}
     every = [pt for _p, pt in calls]
-    # THE POINTS TAKEN OVER, each one hand-over (:func:`_take_over`), and
-    # where its kind reuses a finished calculation, the energies it shares
-    # with it (`engines/transport.md` § 2a.16).
+    # THE POINTS TAKEN OVER, each copied by the one copier
+    # (`materialize.take_over`), and where its kind reuses a finished
+    # calculation, the energies it shares with it (`engines/transport.md`
+    # § 2a.16).  Its one record is its index entry's ``taken_from``: the
+    # point that COMPUTED it, one hop -- a point the run it comes from took
+    # over itself names that point's origin, as that run's index says; one
+    # it walked is its own (`execution/runs-of-points.md` § 3, op. 3).
     opened = {pt.rel for _p, pt in m.points}
     taken_from: Dict[str, str] = {}
     for pdir, pt in taken:
@@ -2829,22 +2833,24 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         # FROM THE RUN IT CONTINUES FROM, named for this stage; else from
         # its own newest launched run.
         src = carried_in.get(pt.rel)
-        taken_from[pt.rel] = str(
-            _take_over(base, pdir, src, src_run, plan.writes,
-                       names=src_names, pt=pt, restage=(src_names, names))
-            if src is not None else
-            _take_over(base, pdir, last.point(pt.rel), prev, plan.writes,
-                       names=names, pt=pt))
+        if src is not None:
+            take_over(base, pdir, src, plan.writes,
+                      restage=(src_names, names))
+            hop = (entry_of(src_index, pt.rel) or {}) if src_index else {}
+        else:
+            src = last.point(pt.rel)
+            take_over(base, pdir, src, plan.writes)
+            hop = (entry_of(prev_index, pt.rel) or {}) if prev_index else {}
+        taken_from[pt.rel] = (hop.get("taken_from")
+                              or str(RunRef.at(base, src)))
         if reuse is not None:
-            reuse.carry_shared(src if src is not None
-                               else last.point(pt.rel), pdir, plan.writes,
-                               root=base)
+            reuse.carry_shared(src, pdir, plan.writes, root=base)
     # THE POINTS TAKEN OVER FROM THE FINISHED CALCULATION, into their folders
     # beside what the gather gave them (the reuse part's `take_into`).
     if across is not None and across.taken:
         reuse.take_into(calc, across.taken, m.points, plan.writes,
                         given=[t["file"] for t in m.took])
-        taken_from.update((t.point.rel, t.copied_from)
+        taken_from.update((t.point.rel, t.taken_from)
                           for t in across.taken)
     # A PLANNED POINT RUN AGAIN: opened from its container's copy of its
     # prepared files -- the copy this run keeps, as its planner fills a
@@ -2933,8 +2939,7 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         if (declared.relaunch_of(pt) == CONTINUE and own
                 and last.point(pt.rel).is_dir()):
             at = RunRef.at(base, last.point(pt.rel))
-            files = tuple((at, f) for f in warm_carry(job, job)
-                          if (last.point(pt.rel) / f).is_file())
+            files = tuple((at, f) for f in warm_left(job, last.point(pt.rel)))
             if files:
                 warmed = True
                 h = HandOver(pdir, CONTINUED, source=at, files=files)
@@ -2970,6 +2975,31 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         said.append(pt.words() + words)
         plan.reads += [_as_found(place.prepared(pt.prepared) / f, base)
                        for f in (job.script, names.run_script)]
+    # THE RUN'S END ALONE, every point taken over: its finish script, this
+    # prep's, run in the last point's folder (§ 3, op. 17) -- with this
+    # prep's bundles beside it, never the copies the point was taken over
+    # with: what prep wrote is what runs.
+    if finish_alone is not None:
+        pdir, pt = finish_alone
+        script = names.name(ROLE_FINISH_SCRIPT)
+        mine = place.prepared(pt.prepared) / script
+        if not mine.is_file():
+            from .commands import prep_of
+            raise SubmitError(
+                f"{stage}: every {record.unit} of {rel_to(base, prev)} is "
+                f"done and its finish is not, which a launch runs alone "
+                f"from {script} -- not among the files {stage}'s prep "
+                f"wrote, an earlier molbuilder's: prepare its group again, "
+                f"then launch it again --\n"
+                + block(prep_of([stage], calc=calc)))
+        from ..runwrap import BUNDLES
+        for f in (script, *sorted(BUNDLES)):
+            if f == script or (mine.parent / f).is_file():
+                plan.writes.copy(mine.parent / f, pdir / f)
+        needs.append(())
+        steps.append((f"{stage}@{pt.rel}", place.walked(pt.rel), script,
+                      "", ()))
+        said.append("its finish alone")
     # A LOOP STEP PER CONTAINER whose planned points or planner this walk
     # runs: the folders there when it runs, each seeded just before it
     # runs, the ones taken over passed by name (§ 3, op. 2).
@@ -3027,22 +3057,23 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         first = declared.next_point(run, index) if c.next else None
         if first:
             plan.writes.text(place.point(c.point.rel) / c.next, f"{first}\n")
+    # WHAT IT TAKES OVER, by the one composer (`runrecord.took_over_said`),
+    # each with its run.
+    own_taken = [pt.words() for _p, pt in taken if pt.rel not in carried_in]
     walk = ((f"gathers {_gathered_from(m.took)}; " if m.took else "")
-            + (f"takes over "
-               f"{', '.join(pt.words() for _p, pt in taken if pt.rel not in carried_in)} "
-               f"done in {prev.name}; "
-               if any(pt.rel not in carried_in for _p, pt in taken) else "")
-            + (f"takes over "
-               f"{', '.join(pt.words() for _p, pt in taken if pt.rel in carried_in)} "
-               f"from {cont.source}; " if carried_in else "")
+            + (took_over_said(own_taken, RunRef.at(base, prev)) + "; "
+               if own_taken else "")
+            + (took_over_said([pt.words() for _p, pt in taken
+                               if pt.rel in carried_in], cont.source) + "; "
+               if carried_in else "")
             # WHAT IT TAKES OVER FROM THE FINISHED CALCULATION, and why a
             # point that calculation holds runs here (`Takes.said`).
             + (across.said() if across is not None else "")
             + f"runs {', '.join(said)}")
     # WHAT THE RUN CONTINUES FROM -- the run named or carried from, or warm
-    # its own newest launched run -- said once at the run where it takes
-    # something from it: a point taken over, or a walked point's warm
-    # files (`project-layout.md` § 1.6.3).  Warm, a stage that takes files
+    # its own newest launched run -- said once, by the run's launch record,
+    # where it takes something from it: a point taken over, or a walked
+    # point's warm files (`project-layout.md` § 1.6.3).  Warm, a stage that takes files
     # from a run and would take nothing is refused naming --cold, as a run
     # of one is (R-L17).
     source = (RunRef.read(cont.source) if cont is not None
@@ -3053,17 +3084,19 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     would_take = job.warm and any(
         declared.relaunch_of(pt) == CONTINUE
         for _p, pt in walked if pt.rel not in is_planned)
-    if own and not takes and would_take and not handed_back:
+    if own and not takes and would_take:
         raise _warm_impossible(
             stage, source, f"no {record.unit} of it is done, and none left "
                            f"a file a {record.unit} takes", base=base)
     read_from = place.prepared(order[0][1].prepared if order
+                               else finish_alone[1].prepared
+                               if finish_alone is not None
                                else containers[0].point.prepared)
     member = dataclasses.replace(
         m, read_from=read_from, walk=walk,
-        copied=across.taken if across else (),
-        hands=tuple(m.hands) + (_continues_run(base, run, source,
-                                               plan.writes)
+        # THE RUN IT CONTINUES FROM, said by its launch record alone
+        # (`job-system.md` § 5.4, *One hand-over*): a hand-over of no file.
+        hands=tuple(m.hands) + ((HandOver(run, CONTINUED, source=source),)
                                 if source is not None and takes else ()))
     gn = GroupNames.of_points(names.stem)
     script = _walk_script(
@@ -3103,43 +3136,14 @@ def _send_walk(plan: LaunchPlan, w: _Walk, calc, *, machine,
                      redo=_redo(calc, w.member.job), rides="rides the sweep")
 
 
-def _take_over(base: Path, pdir: Path, src: Path, prev: Path,
-               writes, *, names, pt, restage=None) -> RunRef:
-    """A POINT DONE IN ``prev`` -- ``src`` -- TAKEN OVER into ``pdir``, one
-    hand-over: its folder whole but what no copy carries
-    (`warmfiles.never_carried`), its record the run that COMPUTED it, one
-    hop (`execution/runs-of-points.md` § 3, op. 3) -- a point ``prev`` took
-    over itself, as ``prev``'s index says (`runpoints.taken_from`, the door
-    `status` asks), names that point's origin; one ``prev`` walked -- its
-    start a point of that run, or, a point continued, its own earlier run
-    -- has its origin in ``prev``.  ``restage``, ``(prev's names, the run's
-    own)`` where ``prev`` is another stage's run: each file named for this
-    stage (`materialize.HandOver.restage`).  The origin is returned, for
-    the run's index."""
-    from ..runpoints import taken_from
-    from ..runrecord import read_continued_from
-    from ..warmfiles import never_carried
-    at = RunRef.at(base, src)
-    marker = read_continued_from(src)
-    origin = (marker if marker is not None
-              and not marker.within(RunRef.at(base, prev))
-              and taken_from(prev, names, pt.rel) is not None else at)
-    hand_over(base, HandOver(
-        pdir, CONTINUED, source=origin,
-        files=tuple((at, f.name) for f in sorted(src.iterdir())
-                    if f.is_file() and not never_carried(f.name)),
-        restage=restage), writes)
-    return origin
-
-
 def _all_done(calc, stage: str, prev: Path, names, record, launch) -> None:
     """EVERY POINT OF ``prev`` DONE, the stage launched again warm: a run
     its one state door does not call finished (`continuation.points_state`,
     `execution/runs-of-points.md` § 4.4) -- its finish step failed, or what
     it needs beyond its points is not there (`points.PointsOf.also_needs`,
-    a vibration's result) -- has its last point run again, whose report
-    step finishes the run, and this returns; a finished run is refused,
-    naming `--cold` (§ 3, op. 17)."""
+    a vibration's result) -- has every point taken over and its finish run
+    alone, and this returns; a finished run is refused, naming `--cold`
+    (§ 3, op. 17)."""
     from .continuation import points_state
     base = Path(calc.base)
     state, _detail, _rows = points_state(calc, stage, prev, names,
@@ -3191,18 +3195,18 @@ def _gathered_now(calc, stage: str):
 
 def _gather_sweep(base: Path, run: Path, points, got, writes
                   ) -> Tuple[List[dict], Tuple[HandOver, ...]]:
-    """A swept run given its gather: what every point takes from one run
-    into the run once -- the clean source a launch again copies from -- and
-    each point's own into its folder (`engines/transport.md` § 2a.11), each
-    one hand-over with its record; returns the gather as the ledger records
-    it, and the run's own hand-over."""
+    """A swept run given its gather: each point's into its folder, with its
+    record, and the run's own record of what every point takes from one run
+    -- the record alone, the files each point's (`engines/transport.md`
+    § 2a.11); returns the gather as the ledger records it, and the run's
+    own hand-over."""
     by_point = {pt: inputs for pt, inputs in got}
     whole = gather_into(base, run,
                         list(dict.fromkeys(fi for inputs in by_point.values()
                                            for fi in inputs
                                            if all(fi in other for other
                                                   in by_point.values()))),
-                        writes)
+                        writes, record_only=True)
     for pdir, pt in points:
         gather_into(base, pdir, by_point.get(pt, []), writes)
     return ([row for pt, inputs in got for row in _took(inputs, pt)],
@@ -3216,7 +3220,8 @@ def _carry_sweep_gather(prev_run: Path, run: Path, points, writes, *,
     record into the new run, and each point's into its point, by the one
     carry (:func:`_carry_the_gather`).  Returns the run's own hand-over."""
     from ..calcdirs import RunPlace
-    whole = _carry_the_gather(prev_run, run, writes, base=base, stage=stage)
+    whole = _carry_the_gather(prev_run, run, writes, base=base, stage=stage,
+                              record_only=True)
     last = RunPlace.of(prev_run)
     for pdir, pt in points:
         _carry_the_gather(last.point(pt.rel), pdir, writes, base=base,

@@ -33,3 +33,75 @@ the main ones again by the lead (D-W1, D-W2, D-I1, E-W1, E-O1, E-O2, B-W1, C-C1,
 writes saves a state first; no place without a way back.
 
 **Tally**: 39 in = 39 accepted (G1 10, G2 9, G3 3, G4 11, G5 1, G6 5).
+
+
+## The build (2.102.0) — six review rounds
+
+The lessons, the person's words first: *"we want to work with rationale users who understands the contract"* — a
+round's findings on cases no such user makes were dropped, and each round's real findings came from the build's own
+seams. **A door's signature change is not done until every caller is read**: round 1 moved `runpoints.taken_from`'s
+arguments and missed prep's one caller, so every prep of a launched group crashed (four round-2 readers found it). **A
+new script beside the run script inherits the run script's whole duty**: the finish alone entered the environment as
+the run script does but did not carry its notification policy, so the person's channel never heard the run's end (both
+full-text readers found it alone). **A sentence that says what a launch will do asks the launch's own test**: the
+relaxation clause asked only whether the relaxation was done, the walk whether it left files to continue from, so a
+job that ended before any file was told its relaxation continues and then refused (round 5).
+
+| round | readers | findings | verdicts |
+|---|---|---|---|
+| 1 | correctness ×3, one home ×3, notes and tests, pages | 55 | 53 fixed (the person's four decisions among them), 1 left as is, 1 not a defect |
+| 2 | new: correctness ×3, one home ×3, notes and tests, pages | 52 | 43 fixed, 2 accepted, 2 later, 3 left as is, 2 not a defect |
+| 3 | new: full text ×2, discipline | 19 | 17 fixed, 1 accepted, 1 left as is |
+| 4 | new: the last fixes | 2 findings, 3 notes | 5 fixed; the person's decision: the relaxation named |
+| 5 | new: the very last fixes | 2 findings, 6 notes | 4 fixed, 2 left as is, 1 not a defect, 1 later |
+| 6 | new: the fixes after round 5 | 1 finding, 3 notes | 2 fixed (a docstring left in round 5's words; a chapter's comma), 2 not a defect |
+
+**The person's decisions during the build** (2026-12-09): a new `taken_from` in the steps file and the transport data
+file; the *Continues from* column without *changed since prepared*; *copied in from* said of a run and its stage only;
+*Structure is already relaxed* quoted as the catalogue writes it (round 1). Task setup § 11's warning of a refused
+default is the first launch's, a launch again saying its own refusal; the steps file's `started_from` beside
+`continued_from`, within `run-steps@2`; *warm or --cold* dropped from Task setup's hint, the transport report's
+*shares N of M energies* sentence to the record later (round 2), and from the CLI's launch question too. A run of points
+launched again said by what its walk takes over — *launched again: takes over every call done in its own latest run* —
+never *continues from* a run its launch records only where it takes something (round 3).
+
+**Round 2, by finding** — D1 prep's `taken_from` call (4 readers) fixed with a re-prep test; D2 the stage said once;
+D3 `relaunch_words` on its floor (`kind_table.run_of_points`); D4 a sweep's later stage's bench takes over nothing;
+D5–D6 the run options and the named run's note in the server's words; D7 the documents and docstrings (14); D8 one
+home each (the role scan, `runpoints.point_taken_from`, `copied_in_said`, `CONTINUES_FROM`, the dead inputs branch,
+`_PROVENANCE`, `took_over_said`, `ladder.inputs_by_upstream`); D9 the tests (the finish-script tests made to fail at
+their assertions). Later: the transport report's *shares* sentence (plan § 4b). Left as is: `materialize.take_over`'s
+record set (not a copy's rule — its note now says so), the Run panel's *none -- run here*, a node test of
+`continued_from_none` (the server's field is pinned). Not a defect: the column's hover; the cell's two server sentences.
+
+**Round 3, by finding** — the finish alone's notification policy (`runwrap.notify_policy_exports`, both scripts); the
+take-over line (the person's decision); R-L21's `--cold`; op. 17's row; `status <stage>`'s word and its § 5.4 row;
+runwrap's env reasoning in `job_environment`'s docstring; RUN_RECORDS' note; S3 in the run's words; the chapters'
+missing doors; `taken_from` by role alone; the transport chapter's ledger line; the vibration chapter's finish-fails way
+on and its tree; three test notes without release history; an API-level mark. Left as is: two `CONTINUES_FROM` names in
+separate modules.
+
+**Round 4** — the chapters' two findings and notes a, b, c fixed; the person's decision: a vibration's relaxation,
+not done, named after the take-over — *…; the relaxation, not done, continues from it*.
+
+**Round 5, by finding** — 1 the relaxation said to continue where the walk takes nothing from it (a job ended
+before any file; `restart: clean`): fixed by one test both ask, `continuation.warm_left`; 2 the two road tests
+pinned it on that very run: restaged on a relaxation that left its files, and a case with none; d op. 17's gloss;
+e the finish script's header. Left as is: a (STAGE-PLAN.md holds the line at prep time; *Preview again* is the
+designed answer), b (the walk's own door asked twice). Not a defect: c (only a corrupt index raises). Later (plan
+§ 4c): f, `status` printing the plain launch for a run that would take nothing.
+
+**Tests, each seen failing on the code before its fix at its assertion**: the re-prep of a launched group (a
+TypeError before the fix); the stage named once; the bench row of a sweep's later stage; the Continue-from card's
+refusal per run and its `cold`; the finish script beside each call (its tests spelled to fail at the assertion on
+2.101.1); the finish's notification policy; the take-over line of a run of points launched again; the relaxation said only where it left files (the
+*job ended before any file* case).
+
+**At the close** (2026-12-10): the shipped examples made again (the CO₂ run 211 s; both notebooks ran; the carried
+files differ in hashes, dates and last digits); the fast suite 7,764 passed; 22 e2e files run once, each alone —
+20 passed whole, two read what the build changed on purpose: the relaxation gate's tests dropped the statement's
+own finding by its old opening words (*You stated…*, the fragility the 2026-11-03 e2e review named; now the one
+spelling, *Structure is already relaxed is on/off, so…*), and the transport junction's count lacked *1 taken over*
+and its copy-in check read a point taken over by its old `.copied-from` (now the index's `taken_from`, G1) — the
+answer the same as 2.101.1's. Their failing tests run again: 22 and 6 passed. The engine e2e read `started_from`,
+the Run panel's *Taken over from*, the finish alone and the atom-index refusal of a run of points' own file.

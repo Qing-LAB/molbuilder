@@ -262,7 +262,7 @@ It prints what it resolved — where the configuration came from, each stage's
 deck and resources, what each first launch will take — and under `tight`:
 
 ```text
-at launch: takes BDT_Au_relax.XV, BDT_Au_relax.DM from `coarse`'s newest run, which must have finished
+at launch: continues from `coarse`'s newest run, which must have finished: would copy BDT_Au_relax.XV, BDT_Au_relax.DM
 ```
 
 The optimizer history, `BDT_Au_relax.CG`, is not among them: it carries only

@@ -629,13 +629,15 @@ const WORKSPACE_TAG = "results:transport";
         Object.keys(rec.current_means || {}).sort().forEach((spin) => {
             panel.appendChild(_el("p", "transport-note", rec.current_means[spin]));
         });
-        /* WHAT A POINT IS A COPY OF, AND WHAT IT SHARES -- a calculation
-         * that reuses a finished one (engines/transport.md § 2a.16): the
-         * run that computed it, or the energies a finished point computed
-         * and those its own run did, in the manifest's words. */
+        /* WHERE A POINT CAME FROM, AND WHAT IT SHARES: a point taken over,
+         * from where, in the server's words (`came_from`; a run copied in
+         * is said on its rung, never of a point -- execution/job-system.md
+         * § 5.4); and, a calculation that reuses a finished one
+         * (engines/transport.md § 2a.16), the energies a finished point
+         * computed and those its own run did, in the manifest's words. */
         state.points.forEach((p) => {
             const bits = [];
-            if (p.copied_from) bits.push("copied from " + p.copied_from);
+            if (p.came_from) bits.push(p.came_from);
             if (p.shared) bits.push("shares " + p.shared.held + " of "
                 + p.n_energies + " energies with " + p.shared.from
                 + " — computes " + p.shared.computed + " here");
@@ -715,8 +717,9 @@ const WORKSPACE_TAG = "results:transport";
                 bits.push(pointWords(_pf(src), n, src.bias_v));
             if (src.detail) bits.push(src.detail);
             // THE RUN IT IS A COPY OF -- copied in from the finished
-            // calculation this one reuses (engines/transport.md § 2a.16).
-            if (st.copied_from) bits.push("copied from " + st.copied_from);
+            // calculation this one reuses (engines/transport.md § 2a.16),
+            // the server's words.
+            if (st.copied_said) bits.push(st.copied_said);
             if (src.negf) {
                 bits.push("NEGF: " + src.negf.cycles + " cycles");
                 if (src.negf.ef !== undefined)
@@ -786,7 +789,7 @@ const WORKSPACE_TAG = "results:transport";
              * density was integrated on. */
             const where = (st.attempt || "—")
                 // THE RUN IT IS A COPY OF (engines/transport.md § 2a.16).
-                + (st.copied_from ? " · copied from " + st.copied_from : "")
+                + (st.copied_said ? " · " + st.copied_said : "")
                 + (st.gathered_by ? " · gathered by the " + st.gathered_by : "")
                 + (st.negf && st.negf.contour && st.negf.contour.poles
                     ? " · " + st.negf.contour.poles + " poles" : "")
@@ -818,27 +821,25 @@ const WORKSPACE_TAG = "results:transport";
                 li.appendChild(_el("span", "transport-prov-val",
                     c.unreadable ? String(c.unreadable)
                         : c.gathered.length
-                        ? c.gathered.map((g) => g.file + " ← " + g.from).join(", ")
+                        ? c.gathered.map((g) => String(g.said)).join(", ")
                         : "nothing gathered"));
-                /* A SWEPT RUN'S POINTS: what each started from (a point
-                 * taken over names the run that computed it; a walked
-                 * point the point before it) and what it alone took
+                /* A SWEPT RUN'S POINTS: where each came from (a point
+                 * taken over, the point that computed it; a walked point,
+                 * the point it started from) and what it alone took
                  * (§ 2a.11, § 2a.12). */
                 if (Array.isArray(c.points) && c.points.length) {
                     const pts = _el("ul", "transport-chain-points");
                     c.points.forEach((p) => {
                         const bits = [];
-                        if (p.copied_from) bits.push("copied from " + p.copied_from);
-                        if (p.started_from) bits.push("from " + p.started_from);
+                        /* WHERE IT CAME FROM, in the server's words. */
+                        if (p.came_from) bits.push(p.came_from);
                         if (p.start_unread) bits.push(String(p.start_unread));
                         /* `took` is the status door's own sentence per
-                         * file ("<file> <- <run>"). */
+                         * file ("<file> from <run>", `runrecord.gathered_said`). */
                         (p.took || []).forEach((g) => bits.push(String(g)));
                         pts.appendChild(_el("li", null,
                             pointWords(p.frame, n, p.bias_v)
-                            + ": "
-                            + (bits.length ? bits.join(", ")
-                               : "started from what the run gathered")));
+                            + (bits.length ? ": " + bits.join(", ") : "")));
                     });
                     li.appendChild(pts);
                 }

@@ -45,7 +45,8 @@ try:                                       # inside molbuilder
     from .parse.engines._run_ending import (DONE, ENDED_WORDS, FAILED,
                                             NOT_DONE, NOT_RUN, holds,
                                             not_done_why, points_state)
-    from .runrecord import LaunchRecordError
+    from .paths import run_folder_of
+    from .runrecord import TAKEN_OVER, LaunchRecordError
     #: Where this module was imported from: the package, or the bundle
     #: beside a job -- where a part the index names is resolved too
     #: (:func:`part`).
@@ -56,7 +57,9 @@ except ImportError:                        # beside a job
     from _run_ending import (DONE, ENDED_WORDS,  # type: ignore[no-redef]
                              FAILED, NOT_DONE, NOT_RUN, holds,
                              not_done_why, points_state)
-    from runrecord import LaunchRecordError  # type: ignore[no-redef]
+    from paths import run_folder_of  # type: ignore[no-redef]
+    from runrecord import (TAKEN_OVER,  # type: ignore[no-redef]
+                           LaunchRecordError)
     from calcdirs import RunPlace  # type: ignore[no-redef]
     _IN_PACKAGE = False
 
@@ -133,14 +136,33 @@ def index_at(run_dir, names) -> Optional[Dict[str, Any]]:
     return read_index(path) if path is not None else None
 
 
-def taken_from(run_dir, names, rel: str) -> Optional[str]:
-    """The point the point in ``rel`` was taken over from, as launch decided
-    it and wrote it into the run's index -- ``None`` for a point the run
-    walks itself, or a run with no index (`runs-of-points.md` § 5)."""
-    index = index_at(run_dir, names)
+def taken_from(run_dir, rel: str) -> Optional[str]:
+    """WHERE A POINT TAKEN OVER CAME FROM -- the point the point in ``rel``
+    was taken over from, as launch decided it and wrote it into the run's
+    index; ``None`` for a point the run walks itself, or a run with no
+    index (`runs-of-points.md` § 5).  The index is found by its role in
+    ``run_dir`` (`runfiles.ROLE_POINTS`, read off a name alone); a reader
+    holding a point's folder alone asks :func:`point_taken_from`."""
+    found = next(iter(_rf.find_by_role(run_dir, _rf.ROLE_POINTS)), None)
+    index = read_index(found) if found is not None else None
     if index is None:
         return None
     return (entry_of(index, rel) or {}).get("taken_from") or None
+
+
+def point_taken_from(base, folder) -> Optional[str]:
+    """WHERE THE POINT IN ``folder`` WAS TAKEN OVER FROM -- a point of a run
+    of points of the calculation in ``base`` -- by :func:`taken_from`, its
+    run's index found by role; ``None`` for a run's own folder, a point its
+    run walked, a run with no index.  The door of a reader holding a
+    folder alone: the Run panel's record, `reuse.origin`, the steps data
+    file."""
+    base, folder = Path(base).resolve(), Path(folder).resolve()
+    rel = folder.relative_to(base)
+    run = run_folder_of(rel)
+    if run is None or run == rel:
+        return None
+    return taken_from(base / run, rel.relative_to(run).as_posix())
 
 
 # --------------------------------------------------------------------- #
@@ -424,14 +446,16 @@ def not_done_words(row: Dict[str, Any]) -> str:
     return f"{row['words']}: {state_word(row)} -- {row['why'] or row['state']}"
 
 
-def tally(rows) -> Tuple[int, int, int]:
-    """How many of ``rows`` failed, are not run, and ran to their end and are
-    not done -- not converged where that counts, or a file it must leave
-    missing (`runs-of-points.md` § 1.3, § 1.4): what a kind's count says
-    beside its points done (§ 4.7), one rule for the job's rows and
-    `status`'s, each row's ``state`` its run's."""
+def tally(rows) -> Tuple[int, int, int, int]:
+    """How many of ``rows`` are done and taken over (its run index's
+    ``taken_from``, :data:`TAKEN_OVER`), failed, are not run, and ran to
+    their end and are not done -- not converged where that counts, or a
+    file it must leave missing (`runs-of-points.md` § 1.3, § 1.4): what a
+    kind's count says beside its points done (§ 4.7), one rule for the
+    job's rows and `status`'s, each row's ``state`` its run's."""
     rows = list(rows)
-    return (sum(1 for r in rows if r.get("state") == "failed"),
+    return (sum(1 for r in rows if r["done"] and r.get("taken_from")),
+            sum(1 for r in rows if r.get("state") == "failed"),
             sum(1 for r in rows if r.get("state") == NOT_RUN),
             sum(1 for r in rows
                 if r.get("state") == "finished" and not r["done"]))
@@ -576,10 +600,10 @@ def part(ref: str) -> Any:
 
 __all__ = ["SCHEMA", "DONE", "RAN", "FAILED", "NOT_DONE", "ENDED_WORDS",
            "AGAIN", "CONTINUE", "NOT_RUN", "tally",
-           "NEVER_REACHED", "NOT_STARTED", "NOT_ENDED", "walk_began",
+           "NEVER_REACHED", "NOT_STARTED", "NOT_ENDED", "TAKEN_OVER", "walk_began",
            "index_path",
            "index_of", "read_index", "index_at", "write_index",
-           "taken_from",
+           "taken_from", "point_taken_from",
            "empty_index", "add_point", "entry_of", "planned_by", "why_not_run",
            "stamp_start", "stamp_end", "stamp_step_error", "stamp_finish",
            "note", "rows_of", "still_to_run", "close", "state_word",
@@ -593,5 +617,6 @@ __all__ = ["SCHEMA", "DONE", "RAN", "FAILED", "NOT_DONE", "ENDED_WORDS",
 TRAVELS_WITH = ("molbuilder.parse.engines._run_ending",
                 "molbuilder.calcdirs",
                 "molbuilder.persist",
+                "molbuilder.paths",
                 "molbuilder.runfiles",
                 "molbuilder.runrecord")

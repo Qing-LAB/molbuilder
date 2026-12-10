@@ -51,11 +51,11 @@ by a second reader: it is that composition on its grid, for analysis.
 
 | file | what it is | written by | schema | its chapter · its names |
 |---|---|---|---|---|
-| `<label>.transport.nc` | every result of a transport calculation, in groups: the junction, each stage, each point and its device run, and the summary across the points | `jobset summarize task`; an export composes the same file | `molbuilder/transport-data@14` | `engines/transport.md` § 2a.12 · § 9.1 |
+| `<label>.transport.nc` | every result of a transport calculation, in groups: the junction, each stage, each point and its device run, and the summary across the points | `jobset summarize task`; an export composes the same file | `molbuilder/transport-data@15` | `engines/transport.md` § 2a.12 · § 9.1 |
 | `<label>.spectra.nc` | a vibration result, beside its JSON — the same payload, tied by the JSON's sha256 | the result's one writer, at every write on both engines | `molbuilder/spectra-data@15` — read at its own version alone, § 9.0.7 | `engines/vibration.md` § 6.10, *The data file* · § 9.2 |
 | `<label>.TBT.digest.nc` (`.TBT_UP` / `.TBT_DN`) | a TBtrans data file's DOS per orbital, k-averaged once and kept | the reading of the `.TBT.nc` beside it | `molbuilder/tbt-digest@5` | `model/parse.md` § 5e · § 9.6 |
 | `<label>.optical.nc` | a SIESTA vibration's optical calls — each frame's ε₂ on the photon energies, its mode, side and geometry, the settings the calls read — the Raman step among them: what the Raman phase has done so far | the run's own steps around its SIESTA calls (§ 9.0.7) | `molbuilder/optical-data@6` — read at its own version alone, § 9.0.7 | `engines/vibration.md` § 5.11, part 8 · § 9.3 |
-| `<label>.optimization.nc` · `<label>.steps.nc` | a calculation's runs and their steps (§ 9.5): every step its runs finished on one grid — each atom's position and force, its charges where the run printed them, the energy, the stress, the largest force — each step's SCF cycles, and each run's own record: whether it converged, how it ended; an optimization's data file, and a vibration's runs beside its own data files | an export alone (`stepsdata`, through `optimization.export` and `spectra.export`), never into the calculation | `molbuilder/run-steps@1` | `engines/optimization-postprocessing.md` § 6, `engines/vibration-postprocessing.md` § 7, § 9 · § 9.5 |
+| `<label>.optimization.nc` · `<label>.steps.nc` | a calculation's runs and their steps (§ 9.5): every step its runs finished on one grid — each atom's position and force, its charges where the run printed them, the energy, the stress, the largest force — each step's SCF cycles, and each run's own record: whether it converged, how it ended; an optimization's data file, and a vibration's runs beside its own data files | an export alone (`stepsdata`, through `optimization.export` and `spectra.export`), never into the calculation | `molbuilder/run-steps@2` | `engines/optimization-postprocessing.md` § 6, `engines/vibration-postprocessing.md` § 7, § 9 · § 9.5 |
 | `<label>.<chart>.nc` | what one chart on the Results page draws, as drawn: each curve of each tag, the thresholds, what the person had chosen | an export alone (`chartdata`, `POST /api/export/chart`), never into the calculation | `molbuilder/chart-data@1` | `web/results.md` § 1.2 · § 9.7 |
 | `<label>.raman.nc` | a SIESTA vibration's Raman view at the laser, width and share a person named — per picked mode `∂α/∂Q` and the strength, at the laser and static, its push and its verdict, the cut, the share it is of and the Raman step, and the equilibrium `α`; what it was derived from by name and sha256 — the result, `<label>.spectra.json`, and the optical calls' data file | an export alone (`spectra.export`), never into the calculation | `molbuilder/raman-view@6` | `engines/vibration.md` § 5.11, part 10 · § 9.4 |
 
@@ -1125,7 +1125,7 @@ run again (or, for an export, exported again):
 | `.spectra.nc` | `molbuilder/spectra-data@15` | refused, its way on *run the vibration again* |
 | `.optical.nc` | `molbuilder/optical-data@6` | refused, its way on *run the vibration again* |
 | `.raman.nc` | `molbuilder/raman-view@6` | refused, its way on *export the view again* |
-| `.steps.nc` · `.optimization.nc` | `molbuilder/run-steps@1` | refused, its way on *its export writes it again* — an optimization's file of 2.67–2.73 too, under the name it was written under then, `molbuilder/optimization-data@1`–`@3` (`stepsdata.FORMER_SCHEMA_NAMES`) |
+| `.steps.nc` · `.optimization.nc` | `molbuilder/run-steps@2` | refused, its way on *its export writes it again* — an optimization's file of 2.67–2.73 too, under the name it was written under then, `molbuilder/optimization-data@1`–`@3` (`stepsdata.FORMER_SCHEMA_NAMES`) |
 
 **This table is the one home of which data-file versions are read**; the
 JSON result's own schema version is
@@ -1138,7 +1138,7 @@ JSON result's own schema version is
 Every result of a transport calculation, in groups: the junction, each stage
 that runs once, each point and its device run, and a summary across the
 points. Written by `jobset summarize task` beside `<label>.transport.json`,
-and composed the same way by an export; schema `molbuilder/transport-data@14`
+and composed the same way by an export; schema `molbuilder/transport-data@15`
 — another is refused, `summarize task` writing it again. The science — the
 ladder, the bias treatment, how each number is computed — is
 [`engines/transport.md`](?doc=engines/transport.md) § 2a.12; reading it in a
@@ -1196,7 +1196,7 @@ No variable.
 | `n_frames` | how many frames the cited structure has: 1 for one structure |
 | `fermi_frames` | **record**: the Fermi levels, each in its run's own frame — the device's (`device_ef_ev`), the seed's (`seed_ef_ev`), each lead's (`lead_ef_ev`) — the JSON result's own keys; the `ts-Vha` of the device's periodic start (`vha_ev`, printed in `vha_from`) that relates the device's zero to the seed's; the device's E_F in the seed's frame and its difference from the seed's; and the same in words (`note`) ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12, *The Fermi levels*) |
 | `scf_criteria` | **record**: each stage's SCF tolerances by phase — each criterion (`dDmax`, `dHmax`, `EDM`, `Eharris`, `FreeEng`), its tolerance, its unit and whether it is required |
-| `provenance_chain` | **record**: each stage's run (`attempt`) and which file it gathered from which run; for the device, each point's run and the run it started from |
+| `provenance_chain` | **record**: each stage's run (`attempt`) and which file it gathered from which run; for the device, each point's run and where it came from, in the one composer's words (`came_from`, `runrecord.point_source`): *taken over from* the point that computed it (`taken_from`), *started from* a point of its own run (`started_from`), or *continued from* its own last run's point (`continued_from`) — a reused point's run *copied in from* (`copied_from`) |
 | `citation` | the structure the junction was composed from, as the description cites it: a saved structure's path, or a run's folder |
 | `citation_kind` | which `citation` is: `pair` — a saved structure — or `run` |
 | `description` | *JSON text*: the calculation's description, its `task.json`, as read when the file was written |
@@ -1312,7 +1312,8 @@ A group per point the description asks for, named as its folder is — `v0`,
 | `tbt_kpoints` | — | raw | 1 | how many transverse k-points the transmission used; `−1` where not stated — *from the transmission point's TBtrans output* · *its JSON key* `k_points` |
 | `tbt_kpoint_method` | — | raw | — | how those k-points were chosen, as TBtrans states it — *from its output* · *its JSON key* `k_method` |
 | `loop_elapsed_s` | — | raw | s | the transmission's loop time: its passes' k-point × energy loops summed, as TBtrans measured them — *from its output* |
-| `copied_from` | — | state | — | the run this point is a copy of, in a calculation that reuses a finished one ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16); empty otherwise |
+| `copied_from` | — | state | — | the run this point is a copy of — a point of a run copied in from the finished calculation this one reuses ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16); empty otherwise |
+| `taken_from` | — | state | — | the point this point was taken over from, the point that computed it — of this calculation, or of the finished one it reuses, from the projects tree — by its run's index ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4); empty for a point its run computed |
 | `shared_from` | — | state | — | the finished point whose energies this point shares, by its folder ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16); empty for a point that shares none · *its JSON key* `shared.from` |
 | `shared_held` | — | state | 1 | how many energies of its grid that finished point and it hold in common — those its own run did not compute; `−1` where the point shares none · *its JSON key* `shared.held` |
 | `shared_computed` | — | state | 1 | how many energies this point's own run computes beside them; `−1` where it shares none · *its JSON key* `shared.computed` |
@@ -1852,7 +1853,7 @@ whose runs take steps: an
 optimization's data file, `<label>.optimization.nc`, and a vibration's,
 `<label>.steps.nc` — its relaxation's, its force constants' and its optical
 calls' runs — beside its own data files in its export. Schema
-`molbuilder/run-steps@1`; which versions are read, 9.0.7. Written only by an
+`molbuilder/run-steps@2`; which versions are read, 9.0.7. Written only by an
 export (§ 5a: the `jobset export` command, the Results tab's Export, a
 script's `postprocess.export`), never into the calculation. Its runs are
 every run of the calculation's stages, a SIESTA vibration's every call; a
@@ -1883,7 +1884,9 @@ The science and examples:
 |---|---|---|---|---|
 | `run` | run | coordinate | — | a run, by its folder below the calculation (`01_coarse/run-0`, a run of points' point `01_freq/run-0/relax`): stage by stage and each stage's starts in turn — the order of the calculation's stages, not always the order they ran in; a run that gave no step is listed too |
 | `stage_of_run` | run | given | — | **label**: the stage the run is of, by its name |
-| `continued_from` | run | given | — | the run it continued from, as `run` names it, as the run itself states; empty for a run that started from the structure |
+| `continued_from` | run | given | — | the run it continued from, as `run` names it, as the run itself states — a run's launch record, a point's its own last run's point (a relaunch that continues); empty for one that continued from no run |
+| `started_from` | run | given | — | the point it started from, as `run` names it — a point of the same run, by the point's own record ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4, *started from*); empty for a run, and for a point that started from what prep wrote |
+| `taken_from` | run | given | — | the point it was taken over from, as `run` names it — one of a finished calculation from the projects tree — by its run's index (`runpoints.taken_from`, [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4); empty for a point its run walked, and for a run |
 | `output_file` | run | state | — | the file its steps were read from — the run's own output |
 | `final_total_energy_ev` | run | derived | eV | the last energy of a step it finished, as `/steps` `total_energy_ev` states it; NaN where none states one |
 | `force_tolerance_ev_per_ang` | run | raw | eV/angstrom | the force tolerance the run's relaxation was to reach, as the run states it; NaN for a run that relaxed nothing |

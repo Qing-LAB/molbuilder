@@ -17,7 +17,7 @@ stage is taken is the layout's (`continuation.continuation_answer`).
 """
 from __future__ import annotations
 
-from typing import Callable, Optional, Set
+from typing import Callable, Dict, List, Optional, Set
 
 
 def inputs_of(task) -> Optional[Callable]:
@@ -27,6 +27,17 @@ def inputs_of(task) -> Optional[Callable]:
     floor that asks; ``None`` for every other ladder."""
     from ..kind_table import part_of
     return part_of(str(task.calculation), str(task.engine), "inputs")
+
+
+def inputs_by_upstream(task, stage: str) -> Dict[str, List[str]]:
+    """``{stage upstream: [file, ...]}`` -- what ``stage`` takes from each
+    rung (:func:`inputs_of`), in the ladder's order; empty for a stage that
+    takes no input, and for every other ladder."""
+    inputs = inputs_of(task)
+    by: Dict[str, List[str]] = {}
+    for up, fn in (inputs(task, stage) if inputs is not None else ()):
+        by.setdefault(up, []).append(fn)
+    return by
 
 
 def upstream_of(task, stage: str,

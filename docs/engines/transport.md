@@ -2360,11 +2360,9 @@ place*).
 │                           every run of the stage copies, as a single stage's
 │                           folder holds its one deck
 └── run-0/                  one run: the whole sweep
-    ├── .gathered-from      what the run took from the rungs upstream, once
-    ├── <label>_L-electrode.TSHS, <label>_R-electrode.TSHS, <label>.DM
-    │                       the gathered inputs, kept once as taken; every
-    │                       point's own copy is taken from the run upstream,
-    │                       as these are
+    ├── .gathered-from      what its points took from the rungs upstream, in
+    │                       common: the record alone -- every point holds its
+    │                       own copies, taken from the run upstream
     ├── tsgf/               the leads' surface Green's functions -- the one
     │                       pair of the voltage being worked on, written by
     │                       the round's first point, read by the rest, emptied
@@ -2378,14 +2376,14 @@ place*).
     └── v0.4/
 05_transmission/
 ├── v0/ v0.2/ v0.4/         the prepared decks
-└── run-0/                  one run: the leads' .TSHS kept once; each point
-    ├── .gathered-from      holds its device point's .TS.HSX and its own copies
+└── run-0/                  one run: each point holds its device point's .TS.HSX
+    ├── .gathered-from      and its own copies of the leads' .TSHS
     └── v0/ v0.2/ v0.4/
 ```
 
 A point folder holds everything its engine reads, as every run folder does
-(`project-layout.md` § 1.0) — its own copies of the run's inputs; the run keeps
-them once, clean, as their source — and, for a transmission point of a
+(`project-layout.md` § 1.0) — its own copies of the run's inputs, each taken
+from the run upstream its record names — and, for a transmission point of a
 calculation that reuses a finished one, the energies it shares with the
 finished point, in its `shared/` (§ 2a.16) — but for the
 leads' surface Green's functions, which the engine reads from the run's `tsgf/` above the point and
@@ -2599,20 +2597,24 @@ first point short of done. A walk that stopped among its points — some run,
 the rest not run — is a run that ended, failed, never one still queued;
 where no job holding the run is on file, or this machine cannot tell, the
 points' verdict is said. Beside the state, how many of its points are done,
+how many of those it took over from an earlier run (its index's `taken_from`),
 how many failed — ran and ended with an error — and how many are not run —
 never started by its ended walk — as a vibration's calls are counted
 (`run-reports.md` § 2.9); a point that ran and did not converge is *not
 done*, the converged column saying why; with its axes (*3 of 5 points done
 (1 frame × 5 voltages)*, *3 of 5 points done, 1 failed, 1 not run (1 frame ×
-5 voltages)*, *4 of 5 points done, 1 not done (1 frame × 5 voltages)* — `transport.run_words.count_words`, the kind table's `count`,
+5 voltages)*, *4 of 5 points done, 1 not done (1 frame × 5 voltages)*, a
+launch again's *5 of 5 points done, 3 taken over (1 frame × 5 voltages)* —
+`transport.run_words.count_words`, the kind table's `count`,
 the job's own count too —
 and *(between two points)* while the walk is between them);
-`status <stage>` says what the run gathered and what it continued from, read
-at the point (*0 V, 0.2 V taken over from run-1; the rest walked* — taken
-over as the run's index records launch's decision, `taken_from`), then lists
-the points — each run's state, each point's own word and why
-([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.3), what each started
-from, and what each alone took (a transmission point's device point). Every transport rung's
+`status <stage>` says what the run gathered and the run it continued from
+(its `run.json`'s `continued_from`, [`job-system.md`](?doc=execution/job-system.md)
+§ 5.4), then lists the points — each run's state, each point's own word and why
+([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.3), where each
+came from — a point taken over, *taken over from* the point that computed it
+(its run index's `taken_from`), else what it started from — and what each alone
+took (a transmission point's device point). Every transport rung's
 `status <stage>` shows its gather the same way.
 
 #### The frame axis (§ 2a.9) — a level for each axis that varies
@@ -2647,7 +2649,7 @@ does not:
 ├── 04_device/                   ← varies over frames and voltages
 │   ├── f000/v0/ f000/v0.2/ f001/v0/ …   each point's prepared deck
 │   └── run-0/                   one run: every point
-│       ├── .gathered-from  <label>_L-electrode.TSHS  <label>_R-electrode.TSHS  <label>.DM
+│       ├── .gathered-from                          ← what its points took in common: the record alone
 │       ├── tsgf/                                   ← the round's one pair, every frame's at that voltage
 │       └── f000/v0/ f000/v0.2/ f001/v0/ …
 └── 05_transmission/
@@ -2924,9 +2926,9 @@ rows of `stage_inputs`, as real files, never links (`materialize.hand_over`):
 the device takes the seed's `<label>.DM` and each lead's
 `<label>_L-electrode.TSHS` / `<label>_R-electrode.TSHS`; the transmission
 takes the device's `<label>.TS.HSX` and the same two `.TSHS`. A run that has
-points keeps once, in the run's own folder, what every point takes from one
-run (`submit._gather_sweep`), and each point holds its own copies of
-everything it takes — each transmission point its own device point's
+points records once, in the run's own folder, what every point takes from one
+run — the record alone (`submit._gather_sweep`) — and each point holds its own
+copies of everything it takes — each transmission point its own device point's
 `.TS.HSX` (the bias sweep above). The leads' surface Green's functions are
 never among them: no rung takes them, and the transmission computes its own
 in memory (*What a run's points share*). Three conditions gate every copy —
@@ -3194,7 +3196,7 @@ that each calculation has its own group, so it can separate them and look at
 each data set carefully … to access the IV curve, the user could decide to
 take individual points from each calculation group, or … just go for the
 summary and then look at the final. This should be consistent and coming
-from the same result")* — schema `molbuilder/transport-data@14`. The file
+from the same result")* — schema `molbuilder/transport-data@15`. The file
 is the calculation's ladder: the junction,
 each stage that runs once, each point — its device run and its transmission —
 and a summary that gathers across the points what is compared between them.
@@ -3374,7 +3376,7 @@ runs over, its kind, its units and what it is: [`model/datafiles.md`](?doc=model
 `definition` and, for a raw one, `source`, the file it was read from
 ([`model/datafiles.md`](?doc=model/datafiles.md) § 2, § 9.0) — and the file
 says what it is (§ 2b): its `title`, each group's own, its `schema`
-(`molbuilder/transport-data@14`), the molbuilder that wrote it, and its
+(`molbuilder/transport-data@15`), the molbuilder that wrote it, and its
 `source` — the engine and its version that computed it, as the runs' own
 outputs state it (*the user, 2026-11-16: "transport can also save siesta
 version where appropriate in the meta data"*): *computed by SIESTA 5.4.2 in
@@ -4118,11 +4120,11 @@ only read, never changed.
     then the transmission)            (each one's first launch saves the
                                        folder's state first)
       -> every result O already has -- the same voltage at the same frame,
-         computed the same way from the same inputs -- is copied from O;
-         every other one is computed, and the launch says why
+         computed the same way from the same inputs -- is taken over
+         from O; every other one is computed, and the launch says why
  |
  4  SUMMARIZE -> one record with every voltage and every frame, each
-                 saying whether it was copied from O or computed here
+                 saying whether it was taken over from O or computed here
 ```
 
 **Which of O's results can be used.** Only O's newest run of each stage,
@@ -4466,8 +4468,8 @@ calculation keeps it** — the seed's and the leads' runs, copied whole, keep
 their names — so a launch again takes the inputs the result was computed
 from, and a calculation that later reuses this one compares them; a result
 it continued from that this calculation does not hold is not named. A run of
-points brings its own files too — what its gather gave it — and its record
-of them; its scratch folder (`tsgf/`) is made, empty, the engine's files
+points brings its own files too — its index, and its record of what its
+gather gave its points; its scratch folder (`tsgf/`) is made, empty, the engine's files
 left behind; the results this calculation does not describe are left
 behind, and the manifest names them. The newest run's launch record is
 copied last, its `continued_from` the one record of what the run continued
@@ -4480,8 +4482,9 @@ reference, the relaxed geometry for every set the motion toolkit writes
 
 **A run copied in is a launched run of this calculation**, its launch record
 the one it was launched with: `status`, the gather, the ladder, the record and
-the Results tab read it as any finished run, saying *copied from* the run its
-`.copied-from` names. Its group is launched, and the next step is the first
+the Results tab read it as any finished run, saying *copied in from* the run its
+`.copied-from` names (`runrecord.copied_in_said`) — of the run and its stage, never
+of its points. Its group is launched, and the next step is the first
 group not finished (`job-system.md`, *The next step*) — with every group copied
 in, `summarize task`. A group copied in is in no sequence of groups
 (`--one-job`): no job launches it. Changing what a member computes is then
@@ -4508,7 +4511,7 @@ the engine's files and the run's own account (its output, its ending, its
 monitor's records), but never its records of runs (`.continued-from`,
 `.gathered-from`), its folder's stamp or a launch record. Its records are this
 run's — what the gather gave the point, as for a point walked — and the run's
-index names the point it is a copy of (`taken_from`), the one record, as for a
+index names the point it was taken over from (`taken_from`), the one record, as for a
 point a warm launch takes over: one copier (`materialize.take_over`). The rest are walked, a new
 voltage starting from the closest voltage before it in its frame that ran, a
 point taken over among them (§ 1.1, step 4). A point is a frame and a voltage,
@@ -4573,8 +4576,8 @@ reuses AuBDTAu/transport/lowbias_local -- what this calculation copies, and what
   writes the plan the Preview showed (R-P14).
 - **Kept**: in the plan the folder holds in reading order (`STAGE-PLAN.md`,
   under its table, where what each stage's first launch takes is said), and
-  in the ledger (`jobset-decisions.log`), a line for each copy and for each
-  point taken over.
+  in the ledger (`jobset-decisions.log`), a line for each copy; the first
+  launch's `launched` line names each point taken over.
 
 The take-over is the first launch's, and its launch shows its points and
 asks once, as every launch does (`job-system.md` § 6.0) — taken from the
@@ -4889,9 +4892,9 @@ the size of what it copies.
   launch takes over — so what is copied, and what it costs, is seen before
   anything is written ([`web/task-setup.md`](?doc=web/task-setup.md) § 11.1).
 - **The Results tab** reads a run copied in as any run of the calculation,
-  *copied from* beside its state on the ladder, and the report's provenance
-  naming the run that computed each rung and point, and what each point
-  shares ([`web/results.md`](?doc=web/results.md) § 2.4, § 2.5).
+  *copied in from* beside the run's state on the ladder, never of its points,
+  and the report's provenance naming the run each rung was copied in from, the
+  point each point was taken over from, and what each point shares ([`web/results.md`](?doc=web/results.md) § 2.4, § 2.5).
 
 #### What stays yours
 

@@ -237,8 +237,8 @@ def _runs_under(folder: Path) -> List[Path]:
 def _of_run(p: Path, folder: Path) -> AtomIndexMap:
     """The map of the run that holds ``p`` -- its deck's (F3): the file's
     own run (`runs.run_of`), a point's ``shared/`` folder the point's.  A lead's file gathered into another rung's run is that lead's
-    own (I6), refused naming the electrode run that answers it; an input a
-    run of points keeps once, in its attempt, refused naming its points.  A
+    own (I6), refused naming the electrode run that answers it; a file of a
+    run of points' own folder, not a point's, refused naming its points.  A
     file whose catalogue row lists it by user index -- a result written
     before it said so -- is that map listed by user index."""
     from .kind_table import kind, rung_label
@@ -278,8 +278,8 @@ def _no_run_words(p: Path, folder: Path, task) -> str:
     """Why no run answers ``p``, by where it lies: an engine's scratch, which
     every run recomputes and which lists no atom of the structure (I6) -- a
     lead's surface Green's function, an optical call's imaginary-part
-    contributions; an input a run of points keeps once, in its
-    attempt -- its points named; a calculation's or a stage's own file --
+    contributions; a file of a run of points' own folder, not a
+    point's -- its points named; a calculation's or a stage's own file --
     the runs that answer named; a file no calculation of ours claims."""
     from .calcdirs import ATTEMPT
     from .runs import place_of
@@ -293,8 +293,8 @@ def _no_run_words(p: Path, folder: Path, task) -> str:
     runs = _runs_under(folder)
     named = ", ".join(str(r.relative_to(folder)) for r in runs[:_RUNS_NAMED])
     if place_of(folder).where.what == ATTEMPT and runs:
-        return (f"{p.name} is an input this attempt keeps once for its "
-                f"points, each a run of its own -- ask one of them: {named}")
+        return (f"{p.name} is its run's own file, not a point's -- each "
+                f"point is a run of its own: ask one of them: {named}")
     return (f"{p.name} is no run's file -- its calculation's or its stage's "
             f"own, listing no atom of a run" + (
                 f"; a run's file or folder answers: {named}" if runs else ""))

@@ -1110,7 +1110,7 @@ stage takes at its launch, `--from`, `--cold` and launching again are
 | | what happens |
 |---|---|
 | **the label** | every deck declares it in one literal (`SystemLabel` / `JOB = "…"`), and the engine names its restart files on it: `<label>.XV`, `<label>.chk` |
-| **warm** | `launch` copies the restart files of the run a stage continues from into its new run, and records which run (`.continued-from`, `run.json`'s `continued_from`). The engine reads them as its deck says — SIESTA's restart keywords, a PySCF script's reads gated on its described `continue` ([`run-identity.md`](?doc=execution/run-identity.md) § 4) |
+| **warm** | `launch` copies the restart files of the run a stage continues from into its new run, and records which run (`run.json`'s `continued_from`, the one record of it). The engine reads them as its deck says — SIESTA's restart keywords, a PySCF script's reads gated on its described `continue` ([`run-identity.md`](?doc=execution/run-identity.md) § 4) |
 | **cold** | `launch --cold` copies nothing: the run holds its stage's own files, and the engine starts from the deck |
 
 **Cold needs no sweep.** A run folder is opened empty and filled by prep and
@@ -1387,7 +1387,7 @@ restart files of the list in effect (§ 4.2a) that lie in the run, each named
 | MODE line | means |
 |---|---|
 | `a clean start (no restart file here)` | the run holds none — a first launch with nothing to take, or a cold one |
-| `continues (engine will load <files>)` | launch copied restart files in, and the deck reads them; the run it continued from is its `.continued-from` |
+| `continues (engine will load <files>)` | launch copied restart files in, and the deck reads them; the run it continued from is its `run.json`'s `continued_from` |
 | `clean (this deck reads no prior state; the files here are not read)` | restart files lie here, but the deck's `restart` is `clean` ([`run-identity.md`](?doc=execution/run-identity.md) § 4) |
 | `from the first step (this kind of run does not resume)` | restart files lie here, on a kind that does not resume (`resumes = false`): it runs from its first step, reading back only what that step saved |
 
@@ -1489,10 +1489,10 @@ few (`template.why_not_items`, [`engines/template.md`](?doc=engines/template.md)
 | optical data | `<label>.optical.nc` at a SIESTA vibration run's root | `molbuilder/optical-data@6` | `spectra/optical_data.py` | [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 |
 | displacement sweep | `<label>.fc-sweep.json` at the root | `molbuilder/fc-displacement-sweep@2` | `spectra/displacement_sweep.py` | [`engines/vibration.md`](?doc=engines/vibration.md) § 5.9 |
 | Raman view | a NetCDF file an export writes | `molbuilder/raman-view@6` | `spectra/raman.py` | [`model/datafiles.md`](?doc=model/datafiles.md) § 1 |
-| runs and their steps | `<label>.optimization.nc`, a vibration's `<label>.steps.nc`, written by an export, never into the calculation | `molbuilder/run-steps@1` | `stepsdata.py` | [`model/datafiles.md`](?doc=model/datafiles.md) § 9.5 |
+| runs and their steps | `<label>.optimization.nc`, a vibration's `<label>.steps.nc`, written by an export, never into the calculation | `molbuilder/run-steps@2` | `stepsdata.py` | [`model/datafiles.md`](?doc=model/datafiles.md) § 9.5 |
 | a chart's drawn data | `<label>.<chart>.nc`, written by a chart's own Export, never into the calculation | `molbuilder/chart-data@1` | `chartdata.py` | [`model/datafiles.md`](?doc=model/datafiles.md) § 9.7 |
 | transport result | `<label>.transport.json` at the root | `molbuilder/transport-result@19` | `transport/record.py` | [`engines/transport.md`](?doc=engines/transport.md) § 2a.12 |
-| transport data | `<label>.transport.nc` at the root | `molbuilder/transport-data@14` | `transport/datafile.py` | [`engines/transport.md`](?doc=engines/transport.md) § 2a.12 |
+| transport data | `<label>.transport.nc` at the root | `molbuilder/transport-data@15` | `transport/datafile.py` | [`engines/transport.md`](?doc=engines/transport.md) § 2a.12 |
 | transmission point digest | `<label>.TBT.digest.nc` beside each point's TBtrans data (`.TBT_UP…`, `.TBT_DN…` for spin) | `molbuilder/tbt-digest@5` | `parse/engines/tbtrans_nc.py` | [`model/parse.md`](?doc=model/parse.md) § 5e |
 
 **A job set is written whole.** `job-set.json` holds `name` (the
@@ -1871,7 +1871,7 @@ point: without it every stage folder holds an identically named deck, and two
 swapped by a bad copy disagree with nothing. The progress log takes the deck's
 stem. A file of the calculation rather than of a stage — `task.json`, the
 template, the structure pair, `job-set.json` — carries no stage, and neither
-does a run's own record in its run folder (`run.json`, `.continued-from`).
+does a run's own record in its run folder (`run.json`, `.gathered-from`, `.copied-from`) or a point's start (`.continued-from`).
 
 **`<NN>_<stage>` is one token, not two fields** — the stage token, built by
 `identity.stage_token` and used verbatim as a folder name and in a filename.

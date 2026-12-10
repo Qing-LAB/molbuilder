@@ -19,9 +19,12 @@ from typing import Callable, List, Optional, Tuple
 # package or from beside the job, as `wrapper_log` is.
 try:                                        # inside molbuilder
     from . import runfiles as _rf
+    from .paths import attempt_dir, attempt_index, attempts_in, run_folder_of
     from .persist import FileRefused
 except ImportError:                         # beside a job, as the monitor's
     import runfiles as _rf
+    from paths import (attempt_dir, attempt_index,  # type: ignore[no-redef]
+                       attempts_in, run_folder_of)
     from persist import FileRefused  # type: ignore[no-redef]
 
 
@@ -94,21 +97,22 @@ class RunRef:
         """The run it lies in -- itself, or for a point of a run of points
         the run folder above it (`paths.run_folder_of`, the one reading of
         which run a point belongs to)."""
-        from .paths import run_folder_of      # inside molbuilder only
         got = run_folder_of(self.folder)
         return self if got is None else RunRef(PurePosixPath(got.as_posix()))
 
 
 def continued_from_marker(where) -> Path:
-    """Where the run a run continues from is recorded, in the run's folder
-    (`project-layout.md` § 1.6.3): its ``.continued-from``."""
+    """Where a point of a run of points records the point it starts from, or
+    the point of its own last run it is continued from, in its folder
+    (`project-layout.md` § 1.6.3): its ``.continued-from``.  A run's is its
+    launch record's ``continued_from`` (:func:`read_continued_from`)."""
     return Path(where) / _rf.CONTINUED_FROM_FILE
 
 
 def write_continued_from(where, source: RunRef, *, plan=None) -> Path:
-    """The run a run continues from, written -- a hand-over's record beside
-    the run (`materialize.hand_over`, `job-system.md` § 5.4): ``source`` as
-    the run's :func:`continued_from_marker`, in the text
+    """The point a point starts from, or is continued from, written -- a
+    hand-over's record beside the point (`materialize.hand_over`,
+    `job-system.md` § 5.4): ``source`` as its :func:`continued_from_marker`, in the text
     :meth:`RunRef.read` reads back, through `persist`, or into ``plan``
     (`jobset.planned.Plan`).  The record's one writer."""
     marker = continued_from_marker(where)
@@ -136,12 +140,19 @@ def _record_text(path: Path, what: str, empty: str) -> Optional[str]:
 
 
 def read_continued_from(where) -> Optional[RunRef]:
-    """The run :func:`write_continued_from` recorded for the run in
-    ``where``, or ``None`` when there is no marker -- the run started from
-    the structure, or from what it gathered.  A marker that is there and
-    does not read -- or names no run -- is a :class:`LaunchRecordError`
-    naming it (`checkpointing.md` S3: a record that does not read stops
-    what would build on it)."""
+    """WHAT THE RUN OR POINT IN ``where`` CONTINUED FROM -- ONE RECORD PER
+    FACT (`job-system.md` § 5.4): a run's (a ``run-<n>`` folder,
+    `paths.attempt_index`) its launch record's ``continued_from``
+    (:func:`launch_record`); a point's, the point it starts from or is
+    continued from, its :func:`continued_from_marker`.  ``None`` when it
+    continued from no run -- it took the calculation's structure, or what
+    it gathered (:func:`no_run_said`) -- or is not launched.  A record that is there and does not
+    read -- or names no run -- is a :class:`LaunchRecordError` naming it
+    (`checkpointing.md` S3: a record that does not read stops what would
+    build on it)."""
+    if attempt_index(Path(where).name) is not None:
+        said = (launch_record(where) or {}).get("continued_from")
+        return RunRef.read(said) if said else None
     text = _record_text(continued_from_marker(where),
                         "what this run continues from", "names no run")
     return None if text is None else RunRef.read(text)
@@ -447,6 +458,19 @@ def record_ended(where, *, asked_on: str, said: str) -> Path:
     return _persist().write_json(launch_record_path(where), body)
 
 
+def write_launch_relaid(where, record: dict, *, continued_from,
+                        plan) -> Path:
+    """A RE-LAID COPY'S LAUNCH RECORD (`engines/transport.md` § 2a.16, *A
+    group copied in*): ``record``, the launch record of the finished run it
+    is a copy of, as it lies but its ``continued_from`` -- the run that run
+    continued from, where this calculation keeps it, or ``None`` where it
+    keeps none (one record per fact, `job-system.md` § 5.4) -- into
+    ``plan``, the copy's last act."""
+    return _persist().write_json(
+        launch_record_path(where),
+        {**record, "continued_from": continued_from}, plan=plan)
+
+
 def launch_record(where) -> Optional[dict]:
     """THE door for *was this run launched?* (`execution/architecture.md`
     § 3.2; plan W38 F2) -- the launch record of the run in ``where``, or
@@ -547,18 +571,100 @@ def read_gathered_from(attempt_dir) -> "List[Tuple[RunRef, str]]":
     return out
 
 
+# HOW A CONTINUATION IS SAID (`job-system.md` § 5.4, *How a continuation is
+# said*): one composer for each sentence, on this floor so every reader --
+# `status`, the Run panel's record, the transport record, the steps data
+# file -- says it in the same words.
+
+#: A POINT TAKEN OVER, the one word -- a count's (`runpoints.tally`) and a
+#: point's relation alike (`job-system.md` § 5.4, *the count*).
+TAKEN_OVER = "taken over"
+
+#: What a point came from, each relation its one word.
+TAKEN_OVER_FROM, CONTINUED_FROM, STARTED_FROM = (
+    f"{TAKEN_OVER} from", "continued from", "started from")
+
+#: WHAT A RUN WILL CONTINUE FROM, before it is open -- *continued from* once
+#: it is (`job-system.md` § 5.4).
+CONTINUES_FROM = "continues from"
+
+#: A RUN COPIED IN, the one word: what prep copied a run of the finished
+#: calculation in as (`engines/transport.md` § 2a.16) -- said of a run,
+#: never of a point (`job-system.md` § 5.4).
+COPIED_IN_FROM = "copied in from"
+
+
+def copied_in_said(source: str) -> str:
+    """A RUN COPIED IN, said -- the finished calculation's run it is a copy
+    of, tree-relative: *copied in from P/transport/O/04_device/run-0*."""
+    return f"{COPIED_IN_FROM} {source}"
+
+
+def no_run_said(gathered: bool) -> str:
+    """A RUN THAT CONTINUES FROM NO RUN, said: what it starts from -- what it
+    gathered (a transport rung), else the calculation's structure (a first
+    stage, a stage set ``restart: clean``, ``--cold``, a launch again whose
+    kind does not resume)."""
+    return "no run -- " + ("what it gathered" if gathered
+                           else "the calculation's structure")
+
+
+def own_start_said(gathered: bool) -> str:
+    """A POINT WITH NO START OF ITS OWN, said -- it began from what its run
+    gathered (a transport rung's), else from what prep wrote
+    (`runs-of-points.md` § 1.2; `job-system.md` § 5.4)."""
+    return "from what it gathered" if gathered else "from what prep wrote"
+
+
+def point_source(point, started: Optional[RunRef],
+                 taken: Optional[str]) -> Optional[Tuple[str, str]]:
+    """WHERE A POINT OF A RUN OF POINTS CAME FROM -- ``(relation, where)``
+    or ``None``: ``taken`` (its run index's ``taken_from``), *taken over
+    from* that point; else ``started`` (its `.continued-from`), *started
+    from* a point of its own run -- ``point``, its :class:`RunRef` -- or
+    *continued from* its own last run's point (relaunch *continue*).  Never
+    *started from* a point taken over (`job-system.md` § 5.4)."""
+    if taken:
+        return TAKEN_OVER_FROM, str(taken)
+    if started is None:
+        return None
+    own = point.run_folder()
+    return ((STARTED_FROM if started.within(own) else CONTINUED_FROM),
+            str(started))
+
+
+def took_over_said(points, source=None, *,
+                   would: Optional[bool] = None) -> str:
+    """THE CALLS OR POINTS A LAUNCH TAKES OVER, said -- ``points`` in their
+    words, ``source`` the run they come from where the sentence names it:
+    *would take over the relaxation, the force constants* before the launch
+    (``would``) -- the calls' words, or a phase's in prep's size line -- *took over*
+    once sent (``would=False``), *takes over* in the plan's own words
+    (``None``: what a walk says it does).  Never *copied* of a call or a
+    point (`job-system.md` § 5.4)."""
+    verb = ("takes over" if would is None
+            else "would take over" if would else "took over")
+    return (f"{verb} {', '.join(points)}"
+            + (f" from {source}" if source is not None else ""))
+
+
+def gathered_said(filename: str, source) -> str:
+    """AN INPUT A RUNG GATHERED, said -- the file and the run it came from,
+    one spelling: ``T.DM from 01_seed/run-0``."""
+    return f"{filename} from {source}"
+
+
 def carried_gather(base, source) -> "List[Tuple[RunRef, str]]":
     """WHAT A RUN CARRIES -- ``[(the run it came from, filename), ...]``:
     ``source``'s own `.gathered-from` (:func:`read_gathered_from`), then, for
     each input it kept from the run before it (warm, so its record does not
-    list it), what that run gathered, one hop at a time through
-    `.continued-from` (:func:`read_continued_from`), each run named from
+    list it), what that run gathered, one hop at a time through the run it
+    continued from, its launch record's (:func:`read_continued_from`), each run named from
     ``base``.  A device launched warm still carries the seed's density its
     first launch gathered (`job-system.md` § 5.4).  A point of a run of
     points carries its own record alone.  The one answer the launch takes
     again (`submit._carry_the_gather`) and a reuse compares a finished run
     by (`transport.reuse.takes_over`)."""
-    from .paths import attempt_index
     base = Path(base)
     took = list(read_gathered_from(source))
     have = {fn for _src, fn in took}
@@ -584,8 +690,8 @@ def carried_gather(base, source) -> "List[Tuple[RunRef, str]]":
 # The finished calculation's run a run is a copy of, tree-relative -- one
 # line, written by the prep that copies a group in from the finished
 # calculation a transport calculation reuses (`transport.reuse.copy_in`,
-# :func:`write_copied_from`) and read by the readers that say *copied from*
-# and by the way back (:func:`read_copied_from`; `engines/transport.md`
+# :func:`write_copied_from`) and read by the readers that say *copied in
+# from* (:func:`copied_in_said`) and by the way back (:func:`read_copied_from`; `engines/transport.md`
 # § 2a.16).
 
 
@@ -614,15 +720,15 @@ def read_copied_from(run_dir) -> Optional[str]:
 
 
 def copied_of(base, folder) -> Optional[str]:
-    """WHAT ``folder`` IS A COPY OF -- a run, or a point of a run of points,
-    of the calculation in ``base`` -- tree-relative: its own
-    ``.copied-from`` (a point taken over from the finished calculation its
-    calculation reuses), or its run's with the point's place in it (a run
+    """WHAT ``folder`` IS A COPY OF -- a run prep copied in from the finished
+    calculation its calculation reuses, or a point of one -- tree-relative:
+    its own ``.copied-from`` (a run, or a result a re-laid copy put in a
+    point's folder), or its run's with the point's place in it (a run
     copied in whole), one hop; ``None`` for one computed in this
-    calculation (`engines/transport.md` § 2a.16).  The one answer every
-    reader that says *copied from* asks: `status`, the Results tab's ladder
-    and the transport record."""
-    from .paths import run_folder_of
+    calculation, or taken over by a launch -- its run's index says where
+    from (`runpoints.taken_from`) -- (`engines/transport.md` § 2a.16).
+    The one answer every reader that says *copied in from* asks: `status`,
+    the Results tab's ladder and the transport record."""
     base, folder = Path(base).resolve(), Path(folder).resolve()
     said = read_copied_from(folder)
     if said:
@@ -642,7 +748,6 @@ def copied_in(stage_dir) -> Optional[str]:
     whose runs were made here: a stage its calculation's prep COPIED IN from
     the finished calculation it reuses (`engines/transport.md` § 2a.16),
     asked by the way back -- the state saved before that prep."""
-    from .paths import attempt_dir, attempts_in
     if stage_dir is None:
         return None
     runs = attempts_in(stage_dir)
@@ -660,13 +765,17 @@ class RunRecordFile:
     folder; and what a COPY of the run does with it (`engines/transport.md`
     § 2a.16, *A group copied in*) --
 
-    - :data:`COPY_LAST`: copied as it lies, the copy's last act, so a copy cut
-      short reads as a run never launched;
+    - :data:`COPY_LAST`: copied, the copy's last act, so a copy cut short
+      reads as a run never launched -- as it lies, or, by a copy that lays the
+      runs out otherwise, its ``continued_from`` named where this calculation
+      keeps that run (:func:`write_launch_relaid`);
     - :data:`COPY_ANEW`: written for the copy, naming what it is a copy of;
     - :data:`COPY_RUNS`: it names runs by their folders -- carried as it lies by a
-      copy that keeps the run's folders, written anew where this
-      calculation keeps those runs by one laid out otherwise, and not taken
-      with a point taken over, whose run is the one taking it;
+      copy that keeps the run's folders, and written anew where this
+      calculation keeps those runs by one laid out otherwise (a point taken
+      over keeps what it was given, `.gathered-from`, and never its
+      `.continued-from`: its run's index says where it came from,
+      `materialize.take_over`);
     - :data:`COPY_CARRIED`: carried as it lies.
 
     Who writes and reads each is its catalogue row's (`runfiles.WRITTEN`)."""
@@ -675,8 +784,10 @@ class RunRecordFile:
     copy: str
 
 
-#: A RUN'S OWN RECORDS, one row each -- the one list of them a copy asks
-#: (`transport.reuse`).
+#: A RUN'S OWN RECORDS, one row each -- the one list of them a copy of a
+#: run asks (`transport.reuse`).  A point taken over is no copy: it leaves
+#: its source's launch record and records of where it came from, and keeps
+#: what it gathered (`jobset.materialize.take_over`).
 RUN_RECORDS = (
     RunRecordFile(_rf.LAUNCH_RECORD_FILE, launch_record_path, COPY_LAST),
     RunRecordFile(_rf.NOTIFIED_RECORD_FILE, notified_path, COPY_CARRIED),
@@ -689,11 +800,12 @@ RUN_RECORDS = (
 __all__ = ["RUN_LAUNCH_SCHEMA", "LaunchRecordError", "RunRef", "run_output",
            "conclude_line", "NOTIFIED_SCHEMA", "stamp", "stamp_time",
            "record_ended",
-           "continued_from_marker", "write_continued_from", "read_continued_from", "read_concluded", "Ending", "ending", "launch_record_path", "write_launch", "launch_record", "sent_wall_s", "write_gathered_from", "read_gathered_from", "carried_gather", "write_copied_from", "read_copied_from", "copied_of", "copied_in", "gathered_from_path", "copied_from_path", "notified_path", "read_notified", "read_notified_file", "note_notified", "RunRecordFile", "RUN_RECORDS", "COPY_LAST", "COPY_ANEW", "COPY_RUNS", "COPY_CARRIED"]
+           "continued_from_marker", "write_continued_from", "read_continued_from", "read_concluded", "Ending", "ending", "launch_record_path", "write_launch", "write_launch_relaid", "launch_record", "sent_wall_s", "write_gathered_from", "read_gathered_from", "carried_gather", "TAKEN_OVER", "TAKEN_OVER_FROM", "CONTINUED_FROM", "CONTINUES_FROM", "STARTED_FROM", "COPIED_IN_FROM", "copied_in_said", "no_run_said", "own_start_said", "point_source", "took_over_said", "gathered_said", "write_copied_from", "read_copied_from", "copied_of", "copied_in", "gathered_from_path", "copied_from_path", "notified_path", "read_notified", "read_notified_file", "note_notified", "RunRecordFile", "RUN_RECORDS", "COPY_LAST", "COPY_ANEW", "COPY_RUNS", "COPY_CARRIED"]
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
 #: imports there by their bare names (`runwrap.bundle_members`).
 TRAVELS_WITH = ("molbuilder.persist",
                 "molbuilder.scheduler.quantities",
-                "molbuilder.runfiles")
+                "molbuilder.runfiles",
+                "molbuilder.paths")

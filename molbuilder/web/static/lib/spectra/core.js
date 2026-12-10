@@ -2593,7 +2593,7 @@
             // force-constant route that relaxes nothing and says so in its
             // warning.
             if (rx.already_relaxed) {
-                return "asserted relaxed"
+                return "Structure is already relaxed"
                      + (rx.warning ? " \u2014 " + rx.warning : "") + force;
             }
             return (rx.warning ? "none \u2014 " + rx.warning

@@ -619,7 +619,7 @@ name no refusal.
 | **R-L14** | `--gather` at a first launch, on a stage that is not a transport rung, on a rung that gathers nothing (the seed, a lead), or with `--from`; `--from` with `--cold` | the flag that does it, or none | `submit._plan_member`, `continuation.cannot_be_named` |
 | **R-L17** | launched again warm, and its newest launched run left none of the files it takes — a run of points: no point done, and none that would continue from its warm files left them | `--cold` | `submit._launch_again`; a run of points, `submit._points_walk` |
 | **R-L18** | a run of points launched again warm with every point done and nothing more needed (a vibration's finish done too); or, at its first launch over a reused finished calculation, nothing left to walk | warm: `--cold`; over a finished calculation: its group prepared again, which copies it in, or `--cold` | `submit._points_walk` (`_all_done`, `PointsOf.also_needs`; [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3) |
-| **R-L21** | a record the plan reads does not read, or a job of the plan no file can be named for (below) | the record's own words | each reader (`runrecord.LaunchRecordError`, `naming.NamingError`, `warmfiles.WarmFilesError`), refused once by `submit.plan_launch` (`_refusal_kinds`) |
+| **R-L21** | a record the plan reads does not read, or a job of the plan no file can be named for (below) | the record's own words; a run of points' index, `--cold` beside them (a cold launch reads none) | each reader (`runrecord.LaunchRecordError`, `naming.NamingError`, `warmfiles.WarmFilesError`), refused once by `submit.plan_launch` (`_refusal_kinds`); a run of points' index, by `submit._points_walk` |
 | **R-L22** | at the send, the folder is not what it was when planned — the plan made again from it now differs, or is refused | launch again, to see the new plan | `submit.send_launch` (`_same_folder`) |
 | **R-L23** | at the send, nobody to ask and no `--yes` | `--yes` | `submit.send_launch` |
 | **R-L24** | the folder's state cannot be saved | the save's words | `checkpoint.save_before`, said by `jobset/ledger.save_then_carry_out` |
@@ -1382,8 +1382,8 @@ flowchart TD
 **A preview is the same entry, stopping before the save.** It shows the plan
 — the answer a prep gives, said as what it would do: what it found (the
 decks' own checks among it); for each stage, what its first launch will take
-and from which stage (*"at launch: takes &lt;files&gt; from &lt;stage&gt;'s
-newest run, which must have finished"*); which config files answered; every
+and from which stage (*"at launch: continues from &lt;stage&gt;'s newest run,
+which must have finished: would copy &lt;files&gt;"*, § 5.4); which config files answered; every
 file it would write; and the launch values the job would be launched with,
 from the text it rendered (the header where a scheduler runs it, else the run
 script) — or the refusal prep would give, with what it found. Nothing is
@@ -1686,7 +1686,7 @@ JOB-SET STATUS -- h2_pyscf (pyscf)
 
   seq  stage   group  attempt  state    converged  warm files  detail
   ---  ------  -----  -------  -------  ---------  ----------  ---------------------------------------------------------------------------------
-  1    coarse  1      run-0    pending  -          -           ready to launch (prepared by molbuilder 2.60.0) -- takes nothing from another run
+  1    coarse  1      run-0    pending  -          -           ready to launch (prepared by molbuilder 2.60.0) -- continues from no run -- the calculation's structure
 
 each group, and what is next:
   group 1  coarse  ready to launch (prepared by molbuilder 2.60.0) -- next:
@@ -1708,7 +1708,7 @@ STAGE 01_coarse -- finished
   attempt         run-1   (of run-0, run-1)
   launched        direct at 2026-11-01T04:19:56Z
   command         bash h2_siesta_01_coarse.run.sh -np 1 -omp 1
-  continued from  nothing -- it started from the structure
+  continued from  no run -- the calculation's structure
   converged       geometry yes
   warm files      h2_siesta.XV, h2_siesta.DM, h2_siesta.CG
   detail          ended, exit 0
@@ -1718,10 +1718,13 @@ Directory: 01_coarse/run-1
 
 - **None of it is inferred**: a run is a folder and a launch is a record
   ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3).
-  `continued from` is said every time: *nothing -- it started from the
-  structure*, or, for a run that gathered its inputs, *nothing -- it started
-  from what it gathered*; a run of points says which points it took over from
-  which runs.
+  `continued from` is said every time: *no run -- the calculation's
+  structure*, or, for a run that gathered its inputs, *no run -- what it
+  gathered* (`runrecord.no_run_said`); a run of points' point rows say which
+  point each took over from (*taken over from*).
+- **A prepared stage that waits** says what for, under *It waits:* after its
+  directory, with the commands that move it, as a stage not prepared does
+  (`runstatus.render_stage_status`).
 - **A stage removed from the description** after its prep is not listed but
   in its job's row, beside a member still described (*its job holds a stage
   removed*); its folder is kept, untouched, and `jobset scratch` still lists
@@ -2026,9 +2029,9 @@ the second launched — is [`worked-example.md`](?doc=execution/worked-example.m
 
 #### How a continuation is said — four words, one composer each, one place on each surface
 
-> **Designed, not built** — the person's decisions (2026-12-09), on a survey of every surface; its build,
-> [`plans/plan.md`](?doc=plans/plan.md) § 4b part 1. *(The person: "the consistency between the continuation etc
-> should be visible and clarified otherwise".)*
+> The person's decisions (2026-12-09), on a survey of every surface. *(The person: "the consistency between the
+> continuation etc should be visible and clarified otherwise".)* The spectra viewer's *Relaxation* row and MolView's
+> words below are not built yet ([`plans/plan.md`](?doc=plans/plan.md) § 4b part 3).
 
 **Four words, one meaning each**, used by the command line, the pages and the exports alike:
 
@@ -2048,29 +2051,32 @@ nothing taken over. No other word says any of these.
 
 | what is said | its words | composed by |
 |---|---|---|
-| what a stage will continue from while it reads no run — prep's preview and its answer, `status` of a stage not prepared, `STAGE-PLAN.md` | ``at launch: continues from `coarse`'s newest run, which must have finished: would copy H2.XV, H2.DM`` — or `: would take over relax`; a stage that takes nothing, `at launch: continues from no run` and why | `jobset/ready.at_launch`, to extend |
-| what a prepared stage would continue from (`status`, Task setup's *Continue from*), and what a launched run continued from | `continues from 01_coarse/run-0 (the first stage; concluded …; geometry NO)` — the run named, how it ended and what it converged, a run that finished without converging said so (*An explicit choice* above); the relation the ladder's (*the stage before it*, *the first stage*, the stage by name, *named*, *its own latest run*) | `jobset/continuation.Continuation.line` (*would* before the launch) |
+| what a stage will continue from while it reads no run — prep's preview and its answer, `status` of a stage not prepared, `STAGE-PLAN.md` | ``at launch: continues from `coarse`'s newest run, which must have finished: would copy H2.XV, H2.DM`` — or `: would take over the relaxation`; a stage that takes nothing, `at launch: continues from no run -- the calculation's structure` (`runrecord.no_run_said`); a transport rung, ``at launch: takes T.DM from `seed`'s newest run, which must have finished`` | `jobset/ready.at_launch`; a prepared stage that takes nothing, `ready._takes_lines` |
+| a launched run, on its row (`status <stage>`, the Results ladder) | `continued from 01_coarse/run-0` — its launch record's run | the ladder's run rows `jobset/runstatus._continued_said`, `status <stage>`'s row `runstatus.render_stage_status`; the word `runrecord.CONTINUED_FROM` |
+| what a prepared stage would continue from (`status`, Task setup's *Continue from*), and what a launched run continued from | `continues from 01_coarse/run-0 (the first stage; concluded …; geometry NO)` — the run named, how it ended and what it converged, a run that finished without converging said so (*An explicit choice* above); the relation the ladder's (*the stage before it*, *the first stage*, the stage by name, *named*, *its own latest run*); a run of points launched again, what its walk takes, `would take over every call done in 02_freq/run-0 (its own latest run; …)` (`runrecord.took_over_said`, the kind's unit), each call not done there that its walk continues from the warm files it left (`continuation.warm_left`) after it, `; the relaxation, not done, would continue from it` (`continuation.resumed_in`, `commands.resumed_from_it`) | `jobset/continuation.Continuation.line` (*would* before the launch) |
 | the files it takes | `: would copy H2.XV, H2.DM` before the launch, `: copied …` once sent | `Continuation.line` |
-| the calls or points it takes over | `: would take over relax, fc` before the launch, `: took over …` once sent, each with its run | one composer in `jobset/continuation`, to build — in place of the lines `ready`, `prep`, the walk and a reuse (`transport/reuse.Takes`) each compose today |
-| a run that continues from no run | `continues from no run — the calculation's structure` (a first stage, a stage set `restart: clean`, `--cold`, a launch again whose kind does not resume); `— what it gathered` (a transport rung) | one composer in `jobset/continuation`, to build — read by `status <stage>`, the Run panel and the steps data file's note |
-| a point taken over | `taken over from 01_freq/run-0` — from its index entry's `taken_from`, a reused point's too; never *started from* | the same composer, to build (today `runstatus` says the run's whole, a point's row `; from …`, a reused point `copied from the finished calculation`) |
-| a point's start, or a point continued from its own last run | `started from 01_freq/run-1/fc` — a point of the same run; `continued from 01_freq/run-0/relax` — its own last run's point (relaunch *continue*); both from its `.continued-from` | the same composer, to build |
-| what a launched stage's next launch will take | `launch it again -- it takes over every call done in its own latest run, or --cold runs them all again` — in the kind's unit (*call*, *point*); a kind that does not resume, `it starts over` | `jobset/commands.relaunch_words`, to extend (today *point* for every kind) |
-| a gathered input | `T.DM from 01_seed/run-0` — one spelling | one composer in `jobset/continuation`, to build (today `<-`, `←` and `from`) |
-| the count | a call or point taken over counted so: `relax taken over · fc taken over · optical 7 of 11 done (4 taken over)`; `7 of 12 points done, 3 taken over (3 frames × 4 voltages)` | each kind's count, to extend (`siesta/vibration_phases.count_words`, today `relax done` for a call taken over; `transport/run_words.count_words`, today none) |
-| a structure stated relaxed | *Structure is already relaxed*, the catalogue's label — the one spelling wherever it is said; the relaxation phase's state stays *not requested* ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9) | the catalogue |
+| the calls or points it takes over | `: would take over the relaxation, the force constants` before the launch, `: took over …` once sent, each with its run — the size line prep prints beside the wall names the phase, ``would take over relax from `freq` `` | `runrecord.took_over_said` — read by `ready.at_launch`, `Continuation.line`, the walk and a reuse (`transport/reuse.Takes`) |
+| a run that continues from no run | `continues from no run -- the calculation's structure` (a first stage, a stage set `restart: clean`, `--cold`, a launch again whose kind does not resume); `no run -- what it gathered` (a transport rung) | `runrecord.no_run_said` — on the records' floor, so the Run panel's reader asks it too; read by `status <stage>` and the Run panel |
+| a point taken over | `taken over from 01_freq/run-0/relax` — the point, from its index entry's `taken_from` (`runpoints.taken_from`), a reused point's too; never *started from* | `runrecord.point_source` — read by `status <stage>`'s point rows, the Results ladder, the Run panel and the transport record (`came_from`) |
+| a point's start, or a point continued from its own last run | `started from 01_freq/run-1/fc` — a point of the same run; `continued from 01_freq/run-0/relax` — its own last run's point (relaunch *continue*); both from its `.continued-from` | `runrecord.point_source` |
+| a point with no start of its own | `from what it gathered` (a transport rung's point), `from what prep wrote` | `runrecord.own_start_said` — read by `status <stage>`'s point rows and the transport record's chain (`continuation.point_rows`' `came_from`) |
+| a run copied in | `copied in from P/transport/O/01_seed/run-0` — the finished calculation's run, tree-relative; said of the run, and of its stage, never of its points | `runrecord.copied_in_said` — read by `status`, the Results ladder, the transport record and Task setup |
+| what a launched stage's next launch will take | `launch it again -- it takes over every call done in its own latest run, or --cold runs them all again` — in the kind's unit (*call*, *point*); each call not done there that its walk continues from the warm files it left after it, `…latest run, the relaxation, not done, continuing from it, or --cold …` (`continuation.resumed_in`); a kind that does not resume, `it starts over` | `jobset/commands.relaunch_words`, in the kind's unit (`kind_table.run_of_points`) |
+| a gathered input | `T.DM from 01_seed/run-0` — one spelling | `runrecord.gathered_said` — read by `status`, `status <stage>`, `launch`, the Run panel and the transport record |
+| the count | a call or point taken over counted so: `relax taken over · fc taken over · optical 7 of 11 done (4 taken over)`; `7 of 12 points done, 3 taken over (3 frames × 4 voltages)` | each kind's count (`siesta/vibration_phases.count_words`, `transport/run_words.count_words`), one tally (`runpoints.tally`), the word `runrecord.TAKEN_OVER` |
+| a structure stated relaxed | *Structure is already relaxed*, the catalogue's label — quoted as the catalogue writes it wherever it is said, as a form's other labels are (*Compute IR*, *Raman for*); the relaxation phase's state stays *not requested* ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9) | the catalogue |
 
 **One place on each surface**:
 
 - **Task setup** — the stage table's *Continues from* column: each stage's relation as the edited records say it,
-  prep's recorded source beside it marked *changed since prepared* where the two differ, and, once the stage has run,
-  its own latest run; the stage's *Continue from* choice, the launch's own answer
+  and, once the stage has run, its own latest run — what prep recorded is the Prep card's (`prepared_with`); the
+  stage's *Continue from* choice, the launch's own answer
   ([`web/task-setup.md`](?doc=web/task-setup.md) § 5, § 11).
 - **The command line** — `prep` and `status` say a stage's continuation before its launch (*at launch*, *would*);
   `launch` before the question and once sent; `status <stage>` a run's *continued from* row, read from its
   `run.json` for every kind, and, for each point, *taken over from*, *continued from* or *started from*.
-- **The Results tab** — the ladder's run row says the run it continued from, and each point taken over is marked
-  so; the Run panel's *Continued from* row, its none sentence the composer's, and a point's *Taken over from*,
+- **The Results tab** — the ladder's run row says the run it continued from, or the run it was copied in from, and
+  each point taken over is marked so; the Run panel's *Continued from* row, its none sentence the composer's, and a point's *Taken over from*,
   *Continued from* or *Started from* row
   ([`web/results.md`](?doc=web/results.md) § 2.4, § 3a); the spectra viewer's *Relaxation* row names the run a
   relaxation was taken over from (the result's `relaxation` block,
@@ -2080,7 +2086,7 @@ nothing taken over. No other word says any of these.
   [`model/parse.md`](?doc=model/parse.md) § 5b), so the Metadata tree, which draws every key as it lies
   ([`web/molview.md`](?doc=web/molview.md) § 8.4a), shows them unchanged — the viewer composes nothing.
 - **The exports and `postprocess`** — each kind's data file states each run's `continued_from` (the steps file's key,
-  the one spelling) and each point taken over with the run it was taken from: a vibration's optical file by
+  the one spelling), each point's start (`started_from`) and each point taken over with the run it was taken from: a vibration's optical file by
   `computed_in`, the run that computed each call or the one a launch took it over from
   ([`model/datafiles.md`](?doc=model/datafiles.md) § 9.3); a transport file's provenance chain naming a point taken
   over as taken over, not as started from (§ 9.1); a vibration's result, the run its relaxation was taken over

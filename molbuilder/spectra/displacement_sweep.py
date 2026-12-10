@@ -370,10 +370,10 @@ def collect_sweep(calc, *,
                 # 5.9).
                 raise SweepError(
                     lead + f"{name!r} takes no relaxation from {ref_name!r}: "
-                    f"one of them is stated relaxed (`already_relaxed`) and "
-                    f"the other relaxes.  State it alike on every stage, "
-                    f"from the state saved before their groups' first "
-                    f"launch: " + rollback("their groups' first launch",
+                    f"one of them ran with Structure is already relaxed on "
+                    f"and the other relaxed.  Set Structure is already "
+                    f"relaxed alike on every stage, from the state saved "
+                    f"before their groups' first launch: " + rollback("their groups' first launch",
                                            base=base))
             raise SweepError(
                 lead + f"A later stage takes the first stage's relaxation "

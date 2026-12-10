@@ -117,6 +117,7 @@ ROLE_SPECTRA       = ".spectra.json"       # a vibration's result
 ROLE_SPECTRA_DATA  = ".spectra.nc"         # the same result as structured data
 ROLE_OPTICAL       = ".optical.nc"         # a SIESTA vibration's optical calls, as data
 ROLE_RUN_SCRIPT    = ".run.sh"             # the run script
+ROLE_FINISH_SCRIPT = ".finish.sh"          # a run of points' end, alone
 ROLE_HEADER        = ".sbatch"             # its queue header
 ROLE_MOLWATCH      = ".molwatch.log"       # the run as it happens, every engine
 ROLE_SIESTA_OUT    = ".out"                # the SIESTA family's stdout
@@ -1370,6 +1371,18 @@ WRITTEN: "tuple[Artifact, ...]" = (
                               "tees the output, catches a kill",
              when="prep", level="stage", kind="derived", travels=True,
              writer="prep, beside its deck; a copy in each run -- a run of points' container keeps one for the points its job plans, and its planner's step copies it into each, and a launch into one it opens again"),
+    # A RUN OF POINTS' END, ALONE: every point taken over, the walk runs
+    # this in place of any point (`execution/runs-of-points.md` § 3, op. 17)
+    # -- the kind's finish step, of the one pair that has one (the kind
+    # table's `steps`): SIESTA's vibration.
+    Artifact(ROLE_FINISH_SCRIPT, "the run's end alone, run by a launch "
+                                 "again that takes every call over — enters "
+                                 "the environment, then closes the run's "
+                                 "index, runs the finish step and sends "
+                                 "`finish`",
+             engine="siesta", calculation="vibration",
+             when="prep", level="stage", kind="derived", travels=True,
+             writer="prep, beside each call's run script; a copy in each call"),
     # ON A MACHINE WITH A QUEUE, whether the run is then submitted or not --
     # unless prep is told `--no-sbatch`, and never for a run of points, which
     # its walk's header sends (`jobset.prep`).
@@ -1748,13 +1761,14 @@ WRITTEN: "tuple[Artifact, ...]" = (
              door="siesta.vibration_phases.next_point",
              only="a person writes it"),
     Artifact(name=CONTINUED_FROM_FILE,
-             what="the run this one continues from -- a stage's run, a run "
-                  "of points, a point's start (a walked point's, a planned "
-                  "point's), a taken-over point's computing run (one hop)",
+             what="a point's start -- the point of its run it starts from "
+                  "(a walked point's, a planned point's) -- or the point "
+                  "of its own last run it is continued from; a run's is "
+                  "its launch record's `continued_from`",
              when="launch", level="run", kind="record",
-             writer="launch, as it hands the run the files it takes; a planner's own step for each point it plans",
+             writer="launch, as it hands the point the files it takes; a planner's own step for each point it plans",
              door="runrecord.read_continued_from",
-             only="it continues from an earlier run"),
+             only="a point of a run of points that starts from, or is continued from, another point"),
     Artifact(name=CALCDIR_FILE,
              what="what this folder is in its calculation — a container, "
                   "a run, a run's scratch folder, or a transmission point's "
@@ -1790,17 +1804,19 @@ WRITTEN: "tuple[Artifact, ...]" = (
              writer='prep; a copy in each run',
              only="a charged, isolated deck"),
     Artifact(name=GATHERED_FROM_FILE,
-             what="what a stage took, from which upstream run",
+             what="what a stage took, from which upstream run -- a run of "
+                  "points' own, what its points took in common, each point "
+                  "holding its copies",
              calculation="transport", when="launch", level="run",
              kind="record",
              writer="launch, as it hands the run what it takes -- a stage's first launch or a `--gather`, or a launch again keeping what its last run was given",
              door="runrecord.read_gathered_from"),
     Artifact(name=COPIED_FROM_FILE,
-             what="the finished calculation's run, or point, this one is a "
+             what="the finished calculation's run, or result, this one is a "
                   "copy of, tree-relative",
              calculation="transport", when="prep", level="run",
              kind="record",
-             writer="prep, copying a group in from the finished calculation it reuses, before the run's launch record; a stage of points' first launch, in each point it takes over and each point's `shared/`, written last",
+             writer="prep, copying a group in from the finished calculation it reuses, before the run's launch record -- a re-laid copy in each result's folder too; a launch, in each point's `shared/`, written last",
              door="runrecord.read_copied_from",
              only="a transport calculation that reuses a finished one"),
     Artifact(name=SCHEDULER_STDOUT,
@@ -2538,9 +2554,12 @@ def progress_roles() -> "tuple[str, ...]":
 def deck_roles(engine: Optional[str] = None) -> "tuple[str, ...]":
     """The DECKS -- what a stage's engine reads: the stage's own file, derived
     at prep, that one engine owns (`.fdf`, `.py`) -- for ``engine``, or every
-    engine's.  Read off the rows, so a new engine's deck is its row."""
+    engine's.  Read off the rows, so a new engine's deck is its row; a row
+    that travels beside the deck (a SIESTA vibration's finish script) is
+    never one."""
     return tuple(a.role for a in ON_THE_LABEL
                  if a.level == "stage" and a.kind == "derived" and a.engine
+                 and not a.travels
                  and (engine is None or a.engine == engine))
 
 

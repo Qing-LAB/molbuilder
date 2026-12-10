@@ -30,13 +30,6 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 
-#: A PREPARED stage whose run folder is not on disk -- against the design,
-#: said as such, never *ready to launch* (`job-system.md`, *The task*): the
-#: question launch's own gate asks (R-L28), ``(state, detail)``.
-MISSING = ("missing", "the job set names this run's folder; it is not on "
-                      "disk")
-
-
 #: The wait of a stage prepared to continue from a stage the description no
 #: longer holds (:attr:`Readiness.blocked`): its prep is its way on, said
 #: with its line wherever its group's step is (`runstatus._steps`).
@@ -63,8 +56,8 @@ class Readiness:
     ready: bool = False
     #: What it takes, one line each: for a stage not prepared, what its
     #: first launch will take, said before any run is read; for one
-    #: prepared, what its launch would take now.  ``[]`` for a stage that
-    #: builds on nothing.
+    #: prepared, what its launch would take now -- a stage that builds on
+    #: no run said so (`runrecord.no_run_said`).  ``[]`` while it waits.
     takes: List[str] = field(default_factory=list)
     #: The refusal of the door that decides what it takes -- what it waits
     #: for, and what to do.
@@ -74,8 +67,8 @@ class Readiness:
     #: not there yet; ``"removed"`` -- it was prepared to continue from a
     #: stage the description no longer holds, and its own prep, which takes
     #: what it continues from now, is its way on (:data:`SOURCE_REMOVED`);
-    #: ``"unreadable"`` -- its launch record does not read; ``"missing"`` --
-    #: its run is not on disk (:data:`MISSING`).  ``None`` otherwise.
+    #: ``"unreadable"`` -- its launch record does not read.  ``None``
+    #: otherwise.
     blocked: Optional[str] = None
     #: The members of the job it is prepared in (`Job.members`, or itself
     #: alone) -- ``None`` when not prepared.
@@ -136,17 +129,14 @@ class Readiness:
         if self.prepared:
             if not self.ready:
                 return ({"unreadable": "its launch record does not read: ",
-                         "missing": f"{MISSING[0]}: ",
                          }.get(self.blocked, "waits for: ")
                         + with_notes(first, self.notes))
             return with_notes(ready_words(self.prepared_by)
-                              + " -- " + ("; ".join(self.takes) if self.takes
-                                          else "takes nothing from another "
-                                               "run"),
+                              + " -- " + "; ".join(self.takes),
                               self.notes)
         if not self.ready:
             return "waits before it can be prepared: " + first
-        return "; ".join(self.takes) if self.takes else "builds on nothing"
+        return "; ".join(self.takes)
 
 
 @dataclass
@@ -200,14 +190,14 @@ class GroupAnswer:
     @property
     def needs_prep(self) -> bool:
         """IT NEEDS A PREP, as `prep task` offers one: a member not prepared
-        in the one job these members make (:attr:`prepared`), a member's run
-        not on disk, or -- never launched -- a value changed since its prep
+        in the one job these members make (:attr:`prepared`), or -- never
+        launched -- a value changed since its prep
         (`job-system.md`, *Changed since prepared*: nothing ran, so it is
         prepared again).  A launched group changed since its prep is not
         among them: its way on is its next step's (`runstatus._steps`).  The
         one answer `prep task` offers by (:func:`prep_offer`) and a group's
         lines on Task setup lead with its prep by."""
-        return (not self.prepared or self.missing is not None
+        return (not self.prepared
                 or bool(self.since_prepared and not self.launched))
 
     @property
@@ -269,18 +259,10 @@ class GroupAnswer:
                     None)
 
     @property
-    def missing(self) -> Optional[str]:
-        """A member prepared whose run is not on disk (:data:`MISSING`) --
-        its name -- or ``None``: its group's prep opens it anew, and no verb
-        launches the group meanwhile (R-L28)."""
-        return next((a.stage for a in self.answers
-                     if a.blocked == MISSING[0]), None)
-
-    @property
     def launchable(self) -> bool:
         """A launch that names no group may send it now, its first:
         prepared as described, never launched, no sequence holding it, and
-        each member ready -- what it takes there, its run on disk.  A launch
+        each member ready -- what it takes there.  A launch
         sends what prep wrote, named or not: a member changed since its
         prep is said beside the launch, never a reason to pass it by
         (`job-system.md`, *Changed since prepared*)."""
@@ -700,7 +682,8 @@ def first_launch_takes(calc, stage: str, *,
     The continuation carries what it would take: a run's files (the pair's
     rule, `materialize.continuation_files`); a run of points, the points
     its kind carries, done there (`continuation.carried_points`) -- so a
-    run holding none is refused here, before anything is sent.  ``calc`` is the calculation as the verb
+    run holding none is refused here, before anything is sent; a stage not
+    prepared, nothing yet -- what it takes is its prep's to list.  ``calc`` is the calculation as the verb
     read it (A16): every question about another stage -- prepared, its
     newest run, its job -- is its plan's, the whole plan, never a set
     narrowed to what one launch sends."""
@@ -737,16 +720,16 @@ def first_launch_takes(calc, stage: str, *,
     if cont is None:
         # FROM NOTHING.
         return None, None, None
+    if calc.job(stage) is None:
+        # NOT PREPARED: the run it continues from is the answer now; what it
+        # would take from it is its prep's to list.
+        return cont, None, None
     from .points import carried_of, rung_points_of
     if rung_points_of(calc, stage):
         # A RUN OF POINTS CARRIES POINTS -- each its kind takes over, done
         # in the run it continues from (`runs-of-points.md` § 3, op. 3).
         from .commands import block, launch_lines
         from .continuation import carried_points
-        if not carried_of(calc, stage):
-            # PREPARED CARRYING NOTHING (stated relaxed when prepared): it
-            # takes nothing from another run, as prep left it.
-            return None, None, None
         took = carried_points(calc, stage, cont)
         if not took:
             # THE WAYS ON, each typed out: an earlier run of that stage
@@ -770,9 +753,10 @@ def first_launch_takes(calc, stage: str, *,
                 + block(launch_lines("task", stage, base=base,
                                      typed=(("--cold", True),)))
                 + "\n")
-        # WHAT IT WOULD COPY, in the points' own words (`Continuation.line`).
+        # WHAT IT WOULD TAKE OVER, in the points' own words
+        # (`Continuation.line`).
         return (dataclasses.replace(cont, carries=tuple(
-            pt.words() for _p, pt in took)), None, None)
+            pt.words() for _p, pt in took), points=True), None, None)
     try:
         names = continuation_files(calc, stage, cont.source,
                                    named=not cont.by_default)
@@ -784,50 +768,58 @@ def first_launch_takes(calc, stage: str, *,
 
 def at_launch(calc, stage: str) -> List[dict]:
     """What ``stage``'s first launch will take, said before any run is read
-    (`job-system.md` § 5.0, *a preview*) -- ``[{"from", "files", "line"}]``,
-    the line *at launch: takes <files> from <stage>'s newest run, which must
-    have finished*: a rung that takes inputs one per stage upstream, its
-    files by its pair's (`ladder.inputs_of` -- a transport rung's, the
-    ladder's DAG); an independent stage its restart files (its job's,
-    when prepared; ``files`` ``None`` before) from the stage before it, by
-    the pair's rule the launch copies by (`model.warm_carry`) against that
-    stage's job in the calculation's plan, ``calc`` as the verb read it
-    (A16); a run of points that continues from another stage, the points
-    its kind carries (`points.PointsOf.carried`: a displacement sweep's
-    later stage, the first stage's relaxation); ``[]`` for a stage that
-    builds on nothing."""
+    (`job-system.md` § 5.0, *a preview*; § 5.4, the composer of these
+    words) -- ``[{"from", "files", "line"}]``, never empty: a rung that
+    takes inputs one per stage upstream, its files by its pair's
+    (`ladder.inputs_of` -- a transport rung's, the ladder's DAG), *at
+    launch: takes <files> from <stage>'s newest run, which must have
+    finished*; a stage that continues from another, *at launch: continues
+    from <stage>'s newest run, which must have finished*, then what it
+    would take -- an independent stage its restart files, by the pair's
+    rule the launch copies by (`model.warm_carry`) once both stages are
+    prepared in the calculation's plan, ``calc`` as the verb read it (A16):
+    *: would copy H2.XV, H2.DM*; ``files`` ``None`` before, *its restart
+    files*; a run of points, the points its
+    kind carries (`points.PointsOf.carried`: a displacement sweep's later
+    stage, the first stage's relaxation): *: would take over the
+    relaxation*; a stage that builds on no run, *at launch: continues from
+    no run -- the calculation's structure* (`runrecord.no_run_said`),
+    ``from`` ``None``."""
     from .continuation import source_stage
-    from .ladder import inputs_of
+    from .ladder import inputs_by_upstream
     task = calc.task
-    inputs = inputs_of(task)
-    if inputs is not None:
-        by: Dict[str, List[str]] = {}
-        for up, fn in inputs(task, stage):
-            by.setdefault(up, []).append(fn)
+    by = inputs_by_upstream(task, stage)
+    if by:
         return [{"from": up, "files": fns,
-                 "line": f"at launch: takes {', '.join(fns)} from `{up}`'s "
-                         f"newest run, which must have finished"}
+                 "line": f"at launch: takes {', '.join(fns)} from "
+                         f"`{up}`'s newest run, which must have finished"}
                 for up, fns in by.items()]
+    from ..runrecord import CONTINUES_FROM, no_run_said, took_over_said
     prev = source_stage(calc, stage)
     if prev is None:
-        return []
+        return [{"from": None, "files": None,
+                 "line": f"at launch: {CONTINUES_FROM} {no_run_said(False)}"}]
+    continues = (f"at launch: {CONTINUES_FROM} `{prev}`'s newest run, which "
+                 f"must have finished")
     from .points import carried_of, points_of
     if points_of(task) is not None:
         # A RUN OF POINTS CARRIES POINTS -- named once its prep has listed
         # them, else said as the run it continues from.
         took = [pt.words() for pt in carried_of(calc, stage)]
         return [{"from": prev, "files": took,
-                 "line": (f"at launch: takes {', '.join(took)} over from "
-                          if took else "at launch: continues from ")
-                         + f"`{prev}`'s newest run, which must have finished"}]
+                 "line": continues + (": " + took_over_said(took, would=True)
+                                      if took else "")}]
     from .model import warm_carry
-    job = calc.job(stage)
-    files = (warm_carry(job, calc.job(prev))
-             if job is not None and job.warm else None)
+    # BOTH STAGES PREPARED, the pair's rule names the files: a file the rule
+    # takes only between stages that share a setting (an optimizer's
+    # history) is known only then -- else *its restart files*.
+    job, prev_job = calc.job(stage), calc.job(prev)
+    files = (warm_carry(job, prev_job)
+             if job is not None and prev_job is not None and job.warm
+             else None)
     return [{"from": prev, "files": files,
-             "line": f"at launch: takes "
-                     f"{', '.join(files) if files else 'its restart files'} "
-                     f"from `{prev}`'s newest run, which must have finished"}]
+             "line": continues + ": would copy "
+                     + (", ".join(files) if files else "its restart files")}]
 
 
 def takes_sentence(items: List[dict]) -> str:
@@ -888,14 +880,6 @@ def readiness(calc, stage: str) -> Readiness:
         if launched:
             return Readiness(stage, group, prepared=True, launched=True,
                              job_members=members, **since)
-        # ITS RUN NOT ON DISK -- the question launch's gate asks (R-L28), of
-        # the folder its plan names: never ready to launch; its group's prep
-        # opens it anew.
-        from .materialize import job_folder, latest_attempt
-        if latest_attempt(job_folder(calc, job)) is None:
-            return Readiness(stage, group, prepared=True, why=MISSING[1],
-                             blocked=MISSING[0], job_members=members,
-                             **since)
         cont, gather, why = first_launch_takes(calc, stage)
         if why:
             # A REFUSAL WAITS for a run the stage builds on -- or, the stage
@@ -937,8 +921,7 @@ def readiness(calc, stage: str) -> Readiness:
         return Readiness(stage, group,
                          why=f"what `{stage}` continues from cannot be read: "
                              f"{exc}")
-    return Readiness(stage, group, ready=True,
-                     takes=[takes_sentence(items)] if items else [])
+    return Readiness(stage, group, ready=True, takes=[takes_sentence(items)])
 
 
 def _prepared_by_another(calc, job) -> Optional[str]:
@@ -968,7 +951,9 @@ def _takes_lines(cont, gather) -> List[str]:
     continues from, with the files it would copy; or, for a transport rung,
     one line per file (a file every point takes from one run said once; a
     file each point takes from its own point of one run, that run and the
-    count)."""
+    count); or, taking nothing, *continues from no run -- the calculation's
+    structure* (`runrecord.no_run_said`)."""
+    from ..runrecord import CONTINUES_FROM, gathered_said, no_run_said
     if cont is not None:
         return [cont.line(cont.carries or (), would=True)]
     srcs: Dict[str, list] = {}
@@ -979,15 +964,15 @@ def _takes_lines(cont, gather) -> List[str]:
     out = []
     for fn, where in srcs.items():
         if len(where) == 1:
-            out.append(f"{fn} <- {where[0]}")
+            out.append(gathered_said(fn, where[0]))
             continue
         # THE RUN a point lies in (`RunRef.run_folder`), the folders below
         # it its point's levels (a frame, a voltage).
         runs = {str(w.run_folder()) for w in where}
-        out.append(f"{fn} <- {runs.pop()} ({len(where)} points)"
+        out.append(gathered_said(fn, f"{runs.pop()} ({len(where)} points)")
                    if len(runs) == 1
-                   else f"{fn} <- " + ", ".join(str(w) for w in where))
-    return out
+                   else gathered_said(fn, ", ".join(str(w) for w in where)))
+    return out or [f"{CONTINUES_FROM} {no_run_said(False)}"]
 
 
 def ladder(calc) -> List[Readiness]:
@@ -1206,7 +1191,7 @@ def groups_text(gs: List[GroupAnswer]) -> str:
     return "\n".join(out)
 
 
-__all__ = ["MISSING", "SOURCE_REMOVED", "Readiness", "GroupAnswer", "TaskState", "task_state",
+__all__ = ["SOURCE_REMOVED", "Readiness", "GroupAnswer", "TaskState", "task_state",
            "readiness", "launched_without", "held_by_sequence", "held_why",
            "sequence_sent",
            "joined_launched", "changed_after_run", "ran_in_group",

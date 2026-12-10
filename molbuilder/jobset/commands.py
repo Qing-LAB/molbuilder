@@ -346,8 +346,10 @@ def launch_save_note(group: str, inside=None) -> str:
 
 def copied_in_note(who: str, source: str) -> str:
     """How a prep's saved state names a member it copied in from ``source``,
-    read back by :func:`names_copy_of`."""
-    return f"{who}, copied in from {source}"
+    in the one composer's words (`runrecord.copied_in_said`), read back by
+    :func:`names_copy_of`."""
+    from ..runrecord import copied_in_said
+    return f"{who}, {copied_in_said(source)}"
 
 
 def names_copy_of(note: str, who: str) -> bool:
@@ -367,19 +369,21 @@ def names_launch_of(note: str, who: str) -> bool:
     return group.endswith(who)
 
 
-def rollback(what: str, *, base) -> str:
+def rollback(what: str, *, base, prep_anew: bool = True) -> str:
     """How ``what`` is redone: the state saved before it, restored, and a
     prep anew (user, 2026-10-02: *"refuse it, redo via rollback"*;
     `job-system.md` § 5.0) -- the way back from what is not done again in
     place: a prepared benchmark, a prep made for another machine, groups
-    launched.  A launched stage's own way back, the three lines, is
-    :func:`redo_launched`.
+    launched; ``prep_anew`` ``False`` where the restore alone is the way
+    back -- a stage removed, back as it was (R-L5).  A launched stage's own
+    way back, the three lines, is :func:`redo_launched`.
 
     WHICH STATE is the person's to pick, so it is asked for in words, never
     a ``<state>``; the list that shows them is a command, and both verbs
     name the folder -- by its path, `checkpoint`'s ``-p`` -- every time,
     as every printed line names its calculation (:func:`bundle_flag`)."""
-    return (f"go back to the state saved before {what}, and prep anew -- "
+    return (f"go back to the state saved before {what}"
+            + (", and prep anew" if prep_anew else "") + " -- "
             + _saved_states(base))
 
 
@@ -507,14 +511,44 @@ def _state_before(base, matches) -> Optional[str]:
     return None
 
 
-def relaunch_words(*, points: bool, continues: bool) -> str:
+def every_done_in(unit: str, where: str) -> str:
+    """*every call done in <where>* -- what a run of points launched
+    again takes over from its own latest run, in its kind's ``unit``
+    (`kind_table.run_of_points`): the object of `runrecord.took_over_said`
+    wherever it is said -- :func:`relaunch_words`, Task setup's
+    (`continuation.Continuation.line`, `continues_said`)."""
+    return f"every {unit} done in {where}"
+
+
+def resumed_from_it(resumes, *, verb: str = "continues") -> str:
+    """*the relaxation, not done, continues from it* -- the calls of a run
+    of points not done in its own latest run that its walk continues from
+    the warm files they left there (``resumes``, their words,
+    `continuation.resumed_in`),
+    said after what it takes over: :func:`relaunch_words` (*continuing*),
+    Task setup's (*continues*; *would continue* before the launch)."""
+    return f"{', '.join(resumes)}, not done, {verb} from it"
+
+
+def relaunch_words(task, *, points: bool, continues: bool,
+                   resumes=()) -> str:
     """What a launched stage's next launch takes (`job-system.md` § 5.4), in
-    the one sentence prep and `status` say it in: a run of points takes over
-    the points done; any other stage continues or starts over, its job's one
-    fact (`Job.relaunch_continues`)."""
+    the one sentence prep and `status` say it in: a run of points
+    (``points``) takes over each of its points done, in the unit of
+    ``task``'s (`task.Task`) pair (*point*, *call*: the kind table's record,
+    `kind_table.run_of_points`), each call not done there that its walk
+    continues from the warm files it left (``resumes``,
+    `continuation.resumed_in`) said after it (:func:`resumed_from_it`); any
+    other stage continues or starts over, its job's one fact
+    (`Job.relaunch_continues`)."""
+    from ..kind_table import run_of_points
+    from ..runrecord import took_over_said
     if points:
-        return ("it takes over every point done in its own latest run, or "
-                "`--cold` runs them all again")
+        unit = run_of_points(str(task.calculation), str(task.engine)).unit
+        said = took_over_said([every_done_in(unit, "its own latest run")])
+        also = (f", {resumed_from_it(resumes, verb='continuing')}"
+                if resumes else "")
+        return f"it {said}{also}, or `--cold` runs them all again"
     if continues:
         return ("it continues from its own latest run, or `--cold` starts it "
                 "over")

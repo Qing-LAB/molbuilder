@@ -428,12 +428,12 @@ run, beside it in a stage folder, or the cited deck at a transport
 calculation's root, a relaxation's deck, whose order a relaxation's sort
 rule judges), an engine's file or a run folder (its run's deck — **the
 file's own run**). **A file that describes another structure** — a
-lead's `.TSHS` or `.TSDE` gathered into a device or transmission run, or
-kept once in a run of points' attempt — is that structure's own (I6):
-refused by name, naming the electrode run that answers it; an electrode
-rung's own files are its run's, answered by its deck. **An input a run of
-points keeps once**, in its attempt rather than a point, is refused naming
-the points. **A folder that is no run** — a calculation, a stage, an attempt
+lead's `.TSHS` or `.TSDE` gathered into a device or transmission run — is
+that structure's own (I6): refused by name, naming the electrode run that
+answers it; an electrode rung's own files are its run's, answered by its
+deck. **A file of a run of points' own folder**, its attempt rather than a
+point — which holds its records alone, every input each point's own — is
+refused naming the points. **A folder that is no run** — a calculation, a stage, an attempt
 of points — is refused by name, naming the run folders it holds, their maps
 differing (the electrode rungs and the device); a point's `shared/` is the
 point's. Each answer carries `stated_by`, the file

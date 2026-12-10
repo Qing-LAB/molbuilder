@@ -800,6 +800,34 @@ def test_each_bundle_loads_on_the_packages_its_row_allows_alone(tmp_path,
         f"{proc.stderr[-2000:]}")
 
 
+@pytest.mark.parametrize("bundle", sorted(
+    b for b in BUNDLES if "runrecord" in job_python.bundle_members(b)))
+def test_what_a_run_or_point_continued_from_is_read_beside_the_job(
+        tmp_path, bundle):
+    """`job-system.md` § 5.4: what a run or a point continued from is read
+    beside the job too -- a SIESTA vibration's plan step asks it of its
+    relaxation call on every launch (`spectra.siesta_vibration.plan_call`),
+    on the job's python with molbuilder absent.  A first launch's run and
+    its relaxation point hold no record of it: each answers none."""
+    from molbuilder import runwrap
+
+    ship = tmp_path / "jobdir"
+    run = ship / "01_freq" / "run-0"
+    (run / "relax").mkdir(parents=True)
+    (ship / bundle).write_bytes(runwrap.build(bundle))
+    proc = job_python.run(
+        [f"sys.path.insert(0, {bundle!r})",
+         "import runrecord",
+         f"print(runrecord.read_continued_from({str(run)!r}),"
+         f" runrecord.read_continued_from({str(run / 'relax')!r}))"],
+        packages=CHAPTER_PACKAGES[bundle],
+        members=job_python.bundle_members(bundle), cwd=ship,
+        env={"XDG_CONFIG_HOME": str(tmp_path / "scratch")}, timeout=60)
+    assert proc.returncode == 0 and proc.stdout.strip() == "None None", (
+        f"{bundle}: what a run continued from does not read beside the "
+        f"job:\n{proc.stderr[-2000:]}")
+
+
 def test_the_shipped_monitor_reads_its_card_layout_from_its_own_bundle(
         tmp_path):
     """`run-reports.md` § 4.1c: the chat card's layout travels as a member

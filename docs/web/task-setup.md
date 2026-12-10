@@ -477,6 +477,28 @@ the launched one launched again alone, or the restore
 ([`job-system.md`](?doc=execution/job-system.md), *The task*,
 `ready.joined_launched`; § 8).
 
+**Every row states what it continues from** — the *Continues from* column,
+read only ([`job-system.md`](?doc=execution/job-system.md) § 5.4, *How a
+continuation is said*): the stage's relation as the records stand, edited —
+*the stage before it, coarse*; *the first stage, freq* (a displacement
+sweep's later stage, [`engines/vibration.md`](?doc=engines/vibration.md)
+§ 5.9); *no run -- the calculation's structure* (the first stage, a stage set
+`restart: clean`); a transport rung, what it takes and from which rung
+(*takes T.DM from seed*). What its prep recorded is the Prep card's to
+compare (*changed since prepared*, `prepared_with`), never this column's.
+Once the stage has run, what a launch again continues from, the launch's
+own answer (`continuation.relaunch`): *launched again: its own latest run,
+01_coarse/run-1*; a run of points, what its walk takes from it — *launched
+again: takes over every call done in its own latest run, 02_freq/run-0*, in
+its kind's unit, taking none where none is done, and each call not done
+there that its walk continues from the warm files it left, named after it —
+*; the relaxation, not done, continues from it* (`continuation.resumed_in`) *(the person,
+2026-12-09)*; or *no run* where its kind does not resume. The sentences
+are the server's, of the records as edited (§ 2.3; `continuation.
+continues_said`, each row's `continues` in the group answer); the page
+composes none. Which run a launch takes is chosen on the stage's *Continue
+from* (§ 11).
+
 ### 5.1 An empty cell shows the number, and it comes from the folder
 
 An empty cell says *"the template's value"* — so it **shows that value**, greyed,
@@ -1121,7 +1143,7 @@ distinction the names themselves draw (`job-contracts.md` § 2.3):
 |---|---|
 | **For the whole run** | `prep`'s own records — the job set, the plan, the machine as probed, the decision ledger — the catalogue's calculation-level rows |
 | **Once, for the calculation** | the files that carry **no** stage token, because one run writes one of them — one that lands in each run (a vibration's result) says so on its line |
-| **one per rung** | everything stemmed on that rung's token, in the rung's directory and its first run's — and, for a run of points, its walk in `launch/` (its run script, header and log, `runfiles.GroupNames.of_points`); a file written only sometimes is listed with its row's condition (`only`), as the stage's own header is — its row says a run of points sends the walk's; a rung's file at the root (its prep's pipeline log) says where. A run's own records carry fixed names, `run.json` and `.continued-from`, the same in every run: they are on no rung's card, and listed with the run's files in `project-layout.md` § 5.3 |
+| **one per rung** | everything stemmed on that rung's token, in the rung's directory and its first run's — and, for a run of points, its walk in `launch/` (its run script, header and log, `runfiles.GroupNames.of_points`); a file written only sometimes is listed with its row's condition (`only`), as the stage's own header is — its row says a run of points sends the walk's; a rung's file at the root (its prep's pipeline log) says where. A run's own records carry fixed names, the same in every run — `run.json`, `.gathered-from`, `.copied-from`, and a point's `.continued-from`: they are on no rung's card, and listed with the run's files in `project-layout.md` § 5.3 |
 
 **Each group folds** *(user, 2026-10-13: "the 'what this calculation writes'
 panel should have the organization of the files clear by foldable segments
@@ -1692,11 +1714,17 @@ later stage, whose relaxation it takes over,
 each launched run of that stage with what it was; or the calculation's
 structure (`--cold`). **Once it has run**: its own latest run, the default of a
 launch again (§ 5.4, *A stage launched again*); each launched run of the stage
-it continues from; or `--cold`. Under it, what the choice means: the default's
-own line — *continues from 01_coarse/run-1 (the stage before it; concluded
-rc=0 …)* — or, while the launch would refuse it, why, whole, with the commands
-it names. It is the launch's own answer — `ready.first_launch_takes` before the
-first launch, `continuation.relaunch` after — served as the folder's
+it continues from; or `--cold`. Under it, what the choice means, in the
+server's words: the default's own line — *continues from 01_coarse/run-1 (the
+stage before it; concluded rc=0 …)*; a run of points launched again, *would
+take over every call done in 02_freq/run-0 (its own latest run; …); the
+relaxation, not done, would continue from it* — a run named, its launch's own line for
+`--from` — *continues from 01_coarse/run-0 (named; concluded …)* — `--cold`'s,
+*continues from no run -- the calculation's structure* (`runrecord.no_run_said`),
+or, while a first launch, or a launch naming a run, would refuse it, why, whole,
+with the commands it names; a launch again refused warm says so itself, naming
+`--cold`, before anything is sent (R-L17, R-L18) *(the person, 2026-12-09)*. It is the launch's own answer — `ready.first_launch_takes` before the
+first launch and for a run named, `continuation.relaunch` after — served as the folder's
 `continue_from` each time the folder is opened; the command line follows the
 choice (`--from <run>`, `--cold`). A transport rung, a vibration's first stage and a rung that starts
 clean show no choice: their first launch takes their input itself, or none — and a choice

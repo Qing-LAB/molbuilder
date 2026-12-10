@@ -211,18 +211,11 @@ def _env_python_block(names, stdout_role: str, target_env: str,
     refused alike, but concluding nothing: it starts nothing."""
     from .parse.dirs.job import NO_ENV_PYTHON
     env_name = _env_name(target_env)
-    # SAID WORD FOR WORD inside the echo's quotes, whatever the checkout's
-    # path the command names holds (`identity.in_double_quotes`).
-    remedy = in_double_quotes(env_repair(recipe))
     return (
         f'_out_file="{names.name(stdout_role)}"\n'
         f"# --- The job's python: its env's own (running-a-job.md 2) ---\n"
         + env_python_check(env_name)
-        + f'    echo "ERROR: this job has no python of its env \'{env_name}\' -- '
-        f'CONDA_PREFIX is ${{CONDA_PREFIX:-<unset>}}, and '
-        f'${{_mb_py:-<no python>}} is not there.  The activation did not '
-        f'take, or the env holds no python of its own: {remedy}.  Nothing '
-        f'was started." >&2\n'
+        + no_env_python_echo(env_name, recipe, "Nothing was started.")
         + '    [ "$_dry_run" = "1" ] || ' + conclude_line(
             1, f"{NO_ENV_PYTHON} (%s)",
             '"${_mb_py:-${CONDA_PREFIX:-no CONDA_PREFIX}}"') + "\n"
@@ -230,6 +223,22 @@ def _env_python_block(names, stdout_role: str, target_env: str,
         "fi\n"
         "\n"
     )
+
+
+def notify_policy_exports(notify_channels, notify_report) -> str:
+    """Bash that puts the run's NOTIFICATION POLICY in the environment, for
+    a run of points' own python to send the run's events with -- its start,
+    milestones, failed parts and finish (`mb_monitor.pyz notify`,
+    `run-reports.md` § 2.4; `engines/vibration.md` § 5.11, part 7a): what
+    every run script and a run's finish script export alike; nothing for an
+    answer not stated."""
+    from .monitor import NOTIFY_CHANNELS_VAR, NOTIFY_REPORT_VAR
+    return (("" if notify_channels is None
+             else f'export {NOTIFY_CHANNELS_VAR}='
+                  f'"{",".join(notify_channels)}"\n')
+            + ("" if notify_report is None
+               else f'export {NOTIFY_REPORT_VAR}='
+                    f'"{",".join(notify_report)}"\n'))
 
 
 def _monitor_block(names, notify_on_scf: bool,
@@ -264,21 +273,14 @@ def _monitor_block(names, notify_on_scf: bool,
     ``MB_MONITOR=0``.  Stopped by ``_mb_stop_monitor``; it also exits when
     this run script's PID (``$$``) disappears.
     """
-    from .monitor import NOTIFY_CHANNELS_VAR, NOTIFY_REPORT_VAR
     head = (
         # A '# ---' header in the EMITTED text names the block as
         # `job-contracts.md` § 2.6 lists it.
         "# --- Background job monitor ---------------------------\n"
         '_monitor_pid=""\n'
-        # THE POLICY, in the environment too, for a run of points' own
-        # python to send the run's events with -- its start, milestones,
-        # failed parts and finish (`mb_monitor.pyz notify`,
-        # `engines/vibration.md` § 5.11, part 7a) -- the same two answers the
+        # THE POLICY, in the environment too -- the same two answers the
         # flags below carry.
-        + ("" if notify_channels is None
-           else f'export {NOTIFY_CHANNELS_VAR}="{",".join(notify_channels)}"\n')
-        + ("" if notify_report is None
-           else f'export {NOTIFY_REPORT_VAR}="{",".join(notify_report)}"\n')
+        + notify_policy_exports(notify_channels, notify_report)
     )
     return head + (
         f'if [ "${{MB_MONITOR:-1}}" = "1" ] '
@@ -1808,6 +1810,21 @@ def env_python_check(env_name: str) -> str:
             f'|| [ ! -x "$_mb_py" ]; then\n')
 
 
+def no_env_python_echo(env_name: str, recipe, nothing_done: str) -> str:
+    """The line a job's script prints, to stderr, when :func:`env_python_check`
+    fails: which env, what the activation gave, and ``recipe``'s repair
+    (:func:`env_repair`), then ``nothing_done`` -- what that script did not
+    run."""
+    # SAID WORD FOR WORD inside the echo's quotes, whatever the checkout's
+    # path the command names holds (`identity.in_double_quotes`).
+    remedy = in_double_quotes(env_repair(recipe))
+    return (f'    echo "ERROR: this job has no python of its env \'{env_name}\' '
+            f'-- CONDA_PREFIX is ${{CONDA_PREFIX:-<unset>}}, and '
+            f'${{_mb_py:-<no python>}} is not there.  The activation did not '
+            f'take, or the env holds no python of its own: {remedy}.  '
+            f'{nothing_done}" >&2\n')
+
+
 def host_env_name() -> str:
     """molbuilder's own environment's name -- its recipe's, the one with no
     engine category (`envs.recipes`, `configuration.md` § 2.1c)."""
@@ -2268,7 +2285,6 @@ def render_run_wrapper(script_path: Path, *,
     ``env`` stays loose: a per-invocation override (``prep --env``).
     """
     from .engine_table import EngineTableError, engine as _engine
-    from .envs.recipes import recipe_of_category, recipe_of_env
     from .parse.engines._run_ending import (advice_of as _advice_of,
                                             wall_causes as _wall_causes)
     from .parse.instruments.scf_timing_rows import scf_row_patterns
@@ -2388,32 +2404,9 @@ def render_run_wrapper(script_path: Path, *,
     # from its own deck (`execution/gpu.md` G8).
     gpu_ranks = gpus.uses and ranks
 
-    # THE ENVIRONMENT IS THE RECORD'S (`running-a-job.md` § 2.3): its
-    # `environment`, or -- for a job that uses a GPU -- its
-    # `gpu_environment` where it names one.  An env the USER named always
-    # wins.
-    #
-    # THE TWO SIESTA ENVS SPLIT ON PROVENANCE, NOT ON HARDWARE (2026-08-13).
-    # ``molbuilder-siesta`` is installable from packages on ANY machine;
-    # ``molbuilder-siesta-gpu`` must be BUILT FROM SOURCE, which some HPC
-    # sites do not permit.  CPU-ELPA needs NEITHER: the packaged build
-    # carries ELPA through ELSI and runs both stages on CPU (measured on H2,
-    # `engines/siesta.md` § 7.2) -- only the GPU entry is absent from it, a
-    # build capability, not a missing device.  So the ONE thing that
-    # decides which env a run enters is whether it uses the GPU -- never
-    # the solver.
-    category = (eng.gpu_environment
-                if env is None and gpus.uses and eng.gpu_environment
-                else eng.environment)
-    caps = get_capabilities()
-    target_env = (env if env is not None
-                  else caps.env_for_category(category))
-    if target_env is None:
-        raise WrapperError(
-            f"engine_table.toml [{engine}] names the environment category "
-            f"{category!r}, and no environment is registered for it -- the "
-            f"categories are diagnostics.DEFAULT_ENV_NAMES; pass --env to name "
-            f"one.")
+    # THE ENVIRONMENT IS THE RECORD'S (:func:`job_environment`).
+    category, target_env, _recipe, caps = job_environment(engine, eng, gpus,
+                                                          env)
 
     # THE GPU BUILD'S PRESENCE IS SAID, NEVER A VETO (`gpu.md` G6; the
     # user, 2026-10-17: the record is shown, the person decides).  When the
@@ -2428,11 +2421,6 @@ def render_run_wrapper(script_path: Path, *,
     # WHICH MACHINE IS ASKED WHETHER THE ENV EXISTS: the one that will run
     # this, by its record (`configuration.md` § 5 M-1) -- including when
     # that record cannot answer.
-    # WHAT INSTALLS THE ENV THE RUN ENTERS: a routed one, its category's
-    # recipe; one forced by `prep --env`, the recipe whose env is called
-    # that here, or none (`envs.recipes`).
-    _recipe = (recipe_of_category(category) if env is None
-               else recipe_of_env(_env_name(target_env), caps))
     _known_envs = [str(e) for e in (machine_record.conda_envs or [])]
     if (env is None and category != eng.environment and _known_envs
             and target_env not in _known_envs):
@@ -3712,6 +3700,96 @@ class RenderedWrapper:
         return self.files[0][0]
 
 
+def job_environment(engine: str, eng, gpus, env: Optional[str]):
+    """THE ENVIRONMENT A JOB ENTERS (`running-a-job.md` § 2.3) --
+    ``(category, env, recipe, capabilities)`` for ``engine`` (``eng``, its
+    record): the env the user named (``env``, ``prep --env``), else the one
+    registered for the engine's category -- the GPU environment where the
+    job uses the GPU (``gpus``, `jobset.model.gpu_request`) and the record
+    names one; and the recipe that installs it -- a routed env, its
+    category's; a named one, the recipe whose env is called that here, or
+    none (`envs.recipes`).  What a run script and a finish script both
+    enter; an env the user named always wins.
+
+    THE TWO SIESTA ENVS SPLIT ON PROVENANCE, NOT ON HARDWARE (2026-08-13).
+    ``molbuilder-siesta`` is installable from packages on ANY machine;
+    ``molbuilder-siesta-gpu`` must be BUILT FROM SOURCE, which some HPC
+    sites do not permit.  CPU-ELPA needs NEITHER: the packaged build
+    carries ELPA through ELSI and runs both stages on CPU (measured on H2,
+    `engines/siesta.md` § 7.2) -- only the GPU entry is absent from it, a
+    build capability, not a missing device.  So the ONE thing that decides
+    which env a run enters is whether it uses the GPU -- never the
+    solver."""
+    from .envs.recipes import recipe_of_category, recipe_of_env
+    category = (eng.gpu_environment
+                if env is None and gpus.uses and eng.gpu_environment
+                else eng.environment)
+    caps = get_capabilities()
+    target_env = (env if env is not None
+                  else caps.env_for_category(category))
+    if target_env is None:
+        raise WrapperError(
+            f"engine_table.toml [{engine}] names the environment category "
+            f"{category!r}, and no environment is registered for it -- the "
+            f"categories are diagnostics.DEFAULT_ENV_NAMES; pass --env to name "
+            f"one.")
+    recipe = (recipe_of_category(category) if env is None
+              else recipe_of_env(_env_name(target_env), caps))
+    return category, target_env, recipe, caps
+
+
+def render_finish_script(names, *, script_name: str, engine: str,
+                         resources: "Resources", env: Optional[str],
+                         machine_record, finish: str, verb: str) -> str:
+    """THE RUN'S END ALONE (`execution/runs-of-points.md` § 3, op. 17): the
+    script a run of points' walk runs, in place of any point, in the run's
+    last point's folder, when a launch again takes every point over --
+    the job's environment entered as its run script enters it
+    (:func:`env_bootstrap`, :func:`job_environment`), the job's python
+    checked and the run's notification policy exported as its run script
+    exports it (:func:`notify_policy_exports`), then the monitor's ``point
+    finish``: the run's index closed, the kind's finish step (``finish``
+    ``verb``) run and stamped, the run's `finish` sent.  ``script_name`` is
+    the point's deck, the step's
+    argument.  Exits with the finish step's code."""
+    from .engine_table import EngineTableError, engine as _engine
+    from .jobset.model import GpuRequestError, gpu_request
+    from .monitor import POINT_FINISH, POINT_VERB
+    from .runfiles import ROLE_FINISH_SCRIPT
+    try:
+        eng = _engine(engine)
+        gpus = gpu_request(resources)
+    except (EngineTableError, GpuRequestError) as exc:
+        raise WrapperError(f"`{script_name}`: {exc}") from None
+    _category, target_env, recipe, _caps = job_environment(engine, eng,
+                                                           gpus, env)
+    env_name = _env_name(target_env)
+    return (
+        "#!/usr/bin/env bash\n"
+        f"# {names.name(ROLE_FINISH_SCRIPT)} -- the run's end alone "
+        f"(execution/runs-of-points.md 3, op. 17).\n"
+        "# Every point of its run taken over, the walk runs this in place of\n"
+        "# any point, in the run's last point's folder: the job's environment\n"
+        "# entered as the run script enters it, then the run's report step\n"
+        f"# `{POINT_VERB} {POINT_FINISH}` -- the run's index closed, the kind's "
+        f"finish step\n"
+        f"# ({finish} {verb}) run and stamped, the run's `finish` sent, by the\n"
+        "# notification settings exported below, as the run script exports them.\n"
+        "# Regenerated at each prep.\n"
+        "set -e\n"
+        + LOG_FUNCTION
+        + env_bootstrap(machine_record, target_env)
+        + env_python_check(env_name)
+        + no_env_python_echo(env_name, recipe, "The finish was not run.")
+        + "    exit 1\n"
+        "fi\n"
+        + notify_policy_exports(resources.notify_channels,
+                                resources.notify_report)
+        + f'exec {_bundle_python()} {MONITOR_BUNDLE} {POINT_VERB} {POINT_FINISH} '
+        f'--label "{names.label}" --stage "{names.stage}" '
+        f'--deck "{script_name}" --bundle "{finish}" --finish "{verb}"\n')
+
+
 def render_wrappers(script_path: Path, *,
                     names,
                     engine: str,
@@ -3788,6 +3866,19 @@ def render_wrappers(script_path: Path, *,
     _validate_rendered_wrapper(text, script_path)
     # THE STAGE'S NAMES NAME IT (`runfiles.RunNames`), as every file of it.
     files = [(names.run_script, text)]
+    executable = [names.run_script]
+    # A POINT WHOSE KIND HAS A FINISH STEP: beside its run script, the
+    # run's end alone, which a launch again taking every point over runs
+    # (`execution/runs-of-points.md` § 3, op. 17).
+    if point is not None and point.step("finish"):
+        from .runfiles import ROLE_FINISH_SCRIPT
+        fin = render_finish_script(
+            names, script_name=script_path.name, engine=engine,
+            resources=r, env=env, machine_record=machine_record,
+            finish=finish, verb=point.step("finish"))
+        _validate_rendered_wrapper(fin, script_path)
+        files.append((names.name(ROLE_FINISH_SCRIPT), fin))
+        executable.append(names.name(ROLE_FINISH_SCRIPT))
 
     # THE MONITOR TRAVELS WITH EVERY JOB, and the framework it reads the run
     # through with it: it runs under the job's own python
@@ -3814,7 +3905,7 @@ def render_wrappers(script_path: Path, *,
             _validate_rendered_wrapper(sbatch, script_path)
             files.append((names.header, sbatch))
 
-    return RenderedWrapper(files=tuple(files), executable=(files[0][0],),
+    return RenderedWrapper(files=tuple(files), executable=tuple(executable),
                            blobs=blobs, notes=tuple(_notes))
 
 

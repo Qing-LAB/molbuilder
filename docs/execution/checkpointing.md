@@ -1571,9 +1571,9 @@ never by a run ([`project-layout.md`](?doc=execution/project-layout.md) § 1.1).
   archive too; git's half alone passes while a run overwrites another run's
   `.DM`.
 
-**S3 — a run records what it started from.** `run.json`'s `continued_from` names
+**S3 — a run records what it continued from.** `run.json`'s `continued_from` names
 the run its files came from, or is `null` when it continued from no run — it
-started from the structure, or from what it gathered — the key always written.
+took the calculation's structure, or what it gathered — the key always written.
 A point's `.continued-from` that does not read, or names no run, stops what
 would build on it rather than reading as a start from the structure; so does a
 `.gathered-from` whose line does not read as
@@ -1657,7 +1657,7 @@ are § 13.4's.
 | **S8** | a folder out of step is never acted on as whole | ✅ | ✅ |
 | **S9** | two saves cannot corrupt each other | ✅ | ✅ |
 | **S2** | a run writes only inside its run folder | held | owed |
-| **S3** | a run records what it started from | held | owed |
+| **S3** | a run records what it continued from | held | owed |
 | **S4** | the description is never modified but by Save and `jobset migrate` | held | owed |
 | **S5** | nothing about a run changes the id | ✅ | the half a save sees ✅ — the run layer's owed |
 | **S6** | a restored folder is consistent | held | owed |

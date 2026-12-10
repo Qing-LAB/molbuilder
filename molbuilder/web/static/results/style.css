@@ -179,6 +179,9 @@
  * (`engines/stages.md` § 2) -- of any length a person types: it breaks
  * inside its own cell, so it never widens the table past the card. */
 .results-ladder-table td:nth-child(2) { overflow-wrap: anywhere; }
+/* The detail names runs by their paths -- a stage's name inside them -- and
+ * breaks the same way. */
+.results-ladder-table td:nth-child(5) { overflow-wrap: anywhere; }
 .results-ladder-table tr.is-next td:nth-child(2) { font-weight: var(--weight-semibold); }
 .results-ladder-table td:last-child { color: var(--text-muted); }
 /* Every run of a rung, under it (results.md § 2.4): the row steps in by

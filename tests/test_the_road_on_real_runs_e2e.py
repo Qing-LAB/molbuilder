@@ -266,11 +266,11 @@ def test_the_next_stage_builds_on_the_newest_run_of_the_stage_before_it(
     from molbuilder.jobset.plan import FILENAME as PLAN_FILE
     b = real_h2_layered.bundle
     _said(real_h2_layered, "prep medium",
-          "at launch: takes", "from `coarse`'s newest run, which must have "
-          "finished")
+          "at launch: continues from `coarse`'s newest run, which must have "
+          "finished: would copy ")
     plan = (b / PLAN_FILE).read_text()
     for words in ("restart files it declares",
-                  "This prep: `medium` at launch: takes"):
+                  "This prep: `medium` at launch: continues from `coarse`"):
         assert words in plan, (words, plan)
     _said(real_h2_layered, "launch naming no stage",
           "continues from 01_coarse/run-2 (the stage before it; concluded "

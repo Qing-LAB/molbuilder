@@ -227,8 +227,9 @@ def _record_findings(struct, cfg):
     from molbuilder.validation import validate
     return [i for i in validate(struct, cfg, calculation="vibration")
             if i.where == "config.already_relaxed"
-            and not i.message.startswith(("You stated",
-                                          "The structure is not stated"))]
+            and not i.message.startswith(
+                ("Structure is already relaxed is on, so",
+                 "Structure is already relaxed is off, so"))]
 
 
 def test_a_relaxation_cut_short_is_said_as_it_stands(relaxed, tmp_path):
@@ -424,7 +425,7 @@ def test_a_good_record_under_an_unticked_box_offers_the_skip(relaxed):
     found = _record_findings(s, _cfg(already_relaxed=False,
                                      relax_force_tol=_tolerance(relaxed)))
     assert len(found) == 1 and found[0].severity == "info", found
-    assert "the box may be ticked and the relaxation skipped" \
+    assert "Structure is already relaxed may be ticked and the relaxation skipped" \
         in found[0].message
 
 
@@ -433,7 +434,8 @@ def test_no_record_under_a_ticked_box_is_accepted_with_a_hint(relaxed):
     accepted with nothing said of the missing record.
 
     `engines/vibration.md` § 2.2's record table, row *ticked -- absent*:
-    accepted, with the hint that the statement stands on its own."""
+    accepted, with the hint that *Structure is already relaxed* stands on
+    its own."""
     s = _carrying_the_record(relaxed)
     s.apply_info_dict(None)
     found = _record_findings(s, _cfg(already_relaxed=True))

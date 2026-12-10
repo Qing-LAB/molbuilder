@@ -319,8 +319,7 @@ def stage_plan_text(jobset: JobSet, this_prep, *, base, provenance,
 def this_prep_lines(stage: str, takes) -> List[str]:
     """What ``stage``'s first launch takes, as `STAGE-PLAN.md` says it under
     its table -- the stage, then each line both prep doors print."""
-    return ([f"`{stage}` {t['line']}" for t in takes]
-            or [f"`{stage}` takes nothing from another run"])
+    return [f"`{stage}` {t['line']}" for t in takes]
 
 
 # --------------------------------------------------------------------- #
@@ -1206,7 +1205,7 @@ def _shipped_code_changed(base, plan, answer, calc) -> Optional[str]:
     changed: Dict[str, Path] = {}
     for name, now in written.items():
         for copy in sorted(last.rglob(name)):
-            if taken_from(last, names, str(copy.parent.relative_to(last))):
+            if taken_from(last, str(copy.parent.relative_to(last))):
                 continue
             if copy.read_bytes() != now:
                 changed[name] = copy.parent
@@ -1797,11 +1796,6 @@ class PrepAnswer:
     #: The stage's deck, by file name.
     deck: Optional[str] = None
     pipeline_log: Optional[Path] = None
-    #: A LINKED stage -- its ladder's (`ladder.independent`) -- which
-    #: builds on what its kind says, never on the stage before it:
-    #: when it takes nothing from another run, both doors say so without
-    #: "the first stage, or one that starts clean".
-    linked: bool = False
     #: WHERE IT WAS PLACED -- a run's placement, as its job records it
     #: (`job-system.md` § 6.0), or ``None`` with no queue.
     placement: Optional[dict] = None
@@ -1950,10 +1944,6 @@ class PrepAnswer:
         # WHAT ITS FIRST LAUNCH WILL TAKE (*a preview*): nothing is copied at
         # prep.
         out += ["  " + t["line"] for t in self.takes]
-        if not self.takes:
-            out.append("  takes nothing from another run"
-                       + ("" if self.linked else
-                          " (the first stage, or one that starts clean)"))
         # WHERE IT WAS PLACED, where each value came from, and the FIT of what
         # it sends (`job-system.md` § 6.0; `scheduler.md` R6); with no header,
         # where each value it states came from.
@@ -2422,9 +2412,7 @@ def _planned_stage(described: Described, kind: str, stage: str, *,
     js = pcalc.jobset
     # THE STAGE'S FIRST RUN -- opened with its own files (`_open_attempts`);
     # what it takes from another run is its first launch's.
-    from .ladder import independent
     from .materialize import SweepRun
-    out.linked = not independent(task)
     _rung_pts: tuple = ()
     if opened and isinstance(opened[0], SweepRun):
         # A SWEPT RUNG'S RUN: each point (`engines/transport.md` § 2a.11).
@@ -2457,12 +2445,17 @@ def _planned_stage(described: Described, kind: str, stage: str, *,
     # (`job-system.md` § 5.0, *a preview*) -- a launched stage's next
     # launch is a launch again, from its own runs (§ 5.4).
     from .commands import relaunch_words
+    from .continuation import resumed_in
+    from .materialize import launched_run
     from .ready import at_launch
     out.takes = ([{"from": stage, "files": [],
                    "line": "at its next launch: launched again, "
                            + relaunch_words(
-                               points=bool(_rung_pts),
-                               continues=job.relaunch_continues)}]
+                               task, points=bool(_rung_pts),
+                               continues=job.relaunch_continues,
+                               resumes=resumed_in(
+                                   pcalc, stage, launched_run(pcalc, job))
+                               if _rung_pts else ())}]
                  if out.launched
                  else at_launch(pcalc, stage))
     if job is not None and run_dir is not None:

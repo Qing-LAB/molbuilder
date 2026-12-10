@@ -178,8 +178,7 @@ def latest_attempt(stage_dir: Path) -> Optional[Path]:
     directory, where everything the run writes is created in place, because
     the wrapper is invoked there.  So anything asking *what happened to this
     stage?* asks here (§ 1.5a: every reader asks this one function), and
-    ``None`` -- no run opened -- for a prepared stage is said *missing*
-    (`ready.MISSING`).
+    ``None`` when no run is opened.
 
     This is a layout question, so it is answered in the layout layer rather
     than by each observer working out where to look.
@@ -518,8 +517,10 @@ def empty_old_points(stage_dir, points, plan, *, keep=()) -> List[str]:
 
 
 #: A hand-over's two records (`job-system.md` § 5.4): the one run a run
-#: continues from (`.continued-from`), and a rung's gathered inputs, each
-#: from its run (`.gathered-from`).
+#: continues from -- a run's in its launch record (`run.json`'s
+#: ``continued_from``), a point's start or the point it is continued from in
+#: its `.continued-from` -- and a rung's gathered inputs, each from its run
+#: (`.gathered-from`).
 CONTINUED, GATHERED = "continued", "gathered"
 
 
@@ -533,19 +534,23 @@ class HandOver:
     ``target`` is the run that takes -- a run, or a point of a run of
     points; ``files`` each file it takes, with the run it comes from;
     ``record`` which record says so: :data:`CONTINUED` -- the one run it
-    continues from, ``source`` (a taken-over point's is the run that
-    COMPUTED it, one hop, whatever folder its files are copied from) -- or
-    :data:`GATHERED`, each file with its run.  ``walk``: copied by the walk
-    just before the run starts (a point's start, which the point before it
-    may finish in the same walk), not with the plan.  ``restage``: the
+    continues from, ``source``: a run's said by its launch record, written
+    at the send (`runrecord.write_launch`), a point's by its
+    `.continued-from` -- or :data:`GATHERED`, each file with its run.
+    ``walk``: copied by the walk just before the run starts (a point's
+    start, which the point before it may finish in the same walk), not with
+    the plan.  ``record_only``: no file copied, the record alone -- a run of
+    points' own gather, what its points took in common, each point holding
+    its own copies (`engines/transport.md` § 2a.11).  ``restage``: the
     names of the stage the files come from and of the run's own, where
-    they differ -- a point taken over from another stage's run, each file
-    named for the stage it now lies in (`runfiles.RunNames.restaged`)."""
+    they differ -- each file named for the stage it now lies in
+    (`runfiles.RunNames.restaged`)."""
     target: Path
     record: str
     files: Tuple[Tuple["runrecord.RunRef", str], ...] = ()
     source: Optional["runrecord.RunRef"] = None
     walk: bool = False
+    record_only: bool = False
     restage: Optional[Tuple["runfiles.RunNames", "runfiles.RunNames"]] = None
 
     def __post_init__(self):
@@ -623,23 +628,29 @@ def hand_over(base, h: HandOver, plan=None) -> List[str]:
     through (`job-system.md` § 5.4): its files copied into its run -- as
     real files, never linked, since the engine writes to those very names
     (`project-layout.md` § 1.6.5) -- unless the walk copies them
-    (``h.walk``), and its record written beside the run
-    (`runrecord.write_continued_from`, `write_gathered_from`), each file
-    named for the run's own stage where ``h.restage`` says so.  Into
-    ``plan`` (`jobset.planned.Plan`); with none, now.  Returns the files
-    copied, by the names their source holds them under."""
+    (``h.walk``) or the record is all it is (``h.record_only``), and its
+    record written beside the run: a point's start, or the point it is
+    continued from, its `.continued-from` (`runrecord.write_continued_from`)
+    -- a run's is its launch record's, written at the send -- and what it
+    gathered, `.gathered-from` (`write_gathered_from`); each file named for
+    the run's own stage where ``h.restage`` says so.  Into ``plan``
+    (`jobset.planned.Plan`); with none, now.  Returns the files copied, by
+    the names their source holds them under."""
     from .planned import Plan
     own = plan is None
     plan = Plan() if own else plan
     copied: List[str] = []
-    if not h.walk:
+    if not (h.walk or h.record_only):
         for src, name in h.files:
             plan.copy(src.path(base) / name, Path(h.target) / (
                 h.restage[1].restaged(name, h.restage[0]) if h.restage
                 else name))
             copied.append(name)
     if h.record == CONTINUED:
-        runrecord.write_continued_from(h.target, h.source, plan=plan)
+        # ONE RECORD PER FACT (`job-system.md` § 5.4): a run's is its
+        # launch record's; a point's, its own.
+        if attempt_index(Path(h.target).name) is None:
+            runrecord.write_continued_from(h.target, h.source, plan=plan)
     elif h.files:
         # A RECORD NAMES WHAT IT SAYS: a gather that took nothing writes
         # none (`runrecord.read_gathered_from`).
@@ -649,16 +660,52 @@ def hand_over(base, h: HandOver, plan=None) -> List[str]:
     return copied
 
 
-def gather_into(base, run, inputs, plan) -> Optional[HandOver]:
+def take_over(base, pdir, src, plan, *, restage=None,
+              leave=()) -> List[str]:
+    """A POINT DONE ELSEWHERE, TAKEN OVER into ``pdir`` -- THE ONE COPIER
+    (`execution/runs-of-points.md` § 3, op. 3), for a warm, a carried and a
+    reused take-over alike: the files of ``src``, the point that computed
+    it or its copy, copied whole but what no copy carries
+    (`warmfiles.never_carried`: an engine's scratch, a transient file), its
+    folder's stamp -- ``pdir`` is this run's, opened as such -- a launch
+    record (a rung run once is its own run's folder, whose `run.json` is
+    that run's) and the records of where a folder came from
+    (`.continued-from`, `.copied-from`): the run's index says where a point
+    taken over came from (`taken_from`), the one record, and its folder
+    holds none.  ``leave``: the files this
+    run's gather gave the point, which stand -- a point taken over from a
+    finished calculation, matched by what this gather gives it
+    (`engines/transport.md` § 2a.16).  Each file named for the stage it now
+    lies in where ``restage``, ``(the source's names, the run's)``, says so
+    (`runfiles.RunNames.restaged`).  Into ``plan``; returns the files
+    copied, by the names their source holds them under."""
+    from ..warmfiles import never_carried
+    records = {runfiles.CALCDIR_FILE, runfiles.LAUNCH_RECORD_FILE,
+               runfiles.CONTINUED_FROM_FILE, runfiles.COPIED_FROM_FILE,
+               *leave}
+    copied: List[str] = []
+    for f in sorted(Path(src).iterdir()):
+        if not f.is_file() or f.name in records or never_carried(f.name):
+            continue
+        plan.copy(f, Path(pdir) / (restage[1].restaged(f.name, restage[0])
+                                   if restage else f.name))
+        copied.append(f.name)
+    return copied
+
+
+def gather_into(base, run, inputs, plan, *,
+                record_only: bool = False) -> Optional[HandOver]:
     """A RUNG'S GATHER HANDED OVER into ``run``, a run or a point of one:
     ``inputs``, ``[(the run it comes from, filename)]`` -- what its kind's
     gather decided (the pair's ``gather`` part, `ready.gather_of`) -- copied
     with the record of what came from where (`.gathered-from`), into
-    ``plan`` (:func:`hand_over`).  The hand-over, or ``None`` for a run that
-    takes nothing."""
+    ``plan`` (:func:`hand_over`); ``record_only``, the record alone -- a run
+    of points' own, its points holding the files.  The hand-over, or
+    ``None`` for a run that takes nothing."""
     if not inputs:
         return None
-    h = HandOver(Path(run), GATHERED, files=tuple(inputs))
+    h = HandOver(Path(run), GATHERED, files=tuple(inputs),
+                 record_only=record_only)
     hand_over(base, h, plan)
     return h
 
@@ -801,9 +848,6 @@ def continuation_files(calc, stage_name: str, continue_from: str, *,
             f"{base}. Name an attempt directory that has already run, "
             f"e.g. '01_coarse/run-0'.")
     job = jobset.job(stage_name)
-    if job is None:
-        raise ValueError(f"{stage_name!r} is not prepared -- it has no job "
-                         f"to carry its files.")
     # The pair, resolved here and nowhere else -- `--from` is what names
     # the source, so this is the first moment both stages are known.
     dir_of = job_dir_names(jobset)
@@ -846,7 +890,7 @@ def _source_job(jobset: JobSet, dir_of: Dict[str, str], continue_from):
 
 __all__ = [
     "Attempt", "CONTINUED", "GATHERED", "HandOver", "hand_over",
-    "gather_into",
+    "gather_into", "take_over",
     "bench_owner", "bench_stage_of", "scratch_in", "ScratchFile",
     "materialize", "latest_attempt", "newest_launched", "runs_launched",
     "job_folder", "launched_run",

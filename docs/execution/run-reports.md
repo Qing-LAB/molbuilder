@@ -96,7 +96,7 @@ a run with no block still records its `start` and `finish` beside it.
 | `milestone` | a round ended, and the run goes on | the report step `point ended`, through the `notify` verb | the point that ends its round, while points are left to run | always, on a run of points |
 | `part_failed` | a point short of done, and the run goes on | `point ended`, through `notify` | a point short of done while its round goes on, once per reason | always, on a run of points |
 | `finish` | it ended | the run's monitor | as it stops: SIGTERM from the run script's exit trap (also what a scheduler's wall or cancel sends), or the watched PID gone | always |
-| | — a run of points | `point ended` of the point that leaves none to run | once its index is closed and its kind's finish step has run | always |
+| | — a run of points | `point ended` of the point that leaves none to run — or, every point taken over, `point finish`, the run's finish script ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 17) | once its index is closed and its kind's finish step has run | always |
 
 When a run of points' events are said, and each one's words, are
 [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.6 and § 2.9 here; *short of done* is
@@ -381,9 +381,10 @@ says `pending` or `queued`: a monitor exists only while its run runs.
   ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, ops 9 and 10). They send the run's `start` once,
   a `milestone` or a `part_failed` as the run's send rule says
   ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.6), and, once no point is left to run, the run's
-  `finish`. Each goes through the bundle's `notify` verb (`mb_monitor.pyz notify <event> --label <label> --stage
-  <stage> --dir <run>`), which reads the policy from the environment the run script exports
-  (`MB_NOTIFY_CHANNELS`, `MB_NOTIFY_REPORT`), skips a `start` already sent and a `part_failed` of a reason
+  `finish` — or `point finish`, the run's finish script, sends it when a launch again took every point over
+  ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 17). Each goes through the bundle's `notify` verb (`mb_monitor.pyz notify <event> --label <label> --stage
+  <stage> --dir <run>`), which reads the policy from the environment the run script, or the run's finish
+  script, exports (`MB_NOTIFY_CHANNELS`, `MB_NOTIFY_REPORT`; `runwrap.notify_policy_exports`), skips a `start` already sent and a `part_failed` of a reason
   already reported, and writes the run's `notified.json` and its lines into the `<stem>.monitor.log` at the run's
   root (§ 2.5).
 
@@ -530,7 +531,7 @@ it. Nothing else reaches stderr in a healthy run.
 |---|---|---|
 | `mb_monitor.pyz ending OUTPUT [--stderr FILE] [QUESTION]` | the run script, asking how a failed run ended — `_run_ending`'s door: the ending in words, `out-of-time` (exit 0 yes, 1 no) or `advice` (words, exit 1 for none) | answers 2, *cannot read*, for a bundle that does not load; the run script asks it once, before its first question, so that error prints once ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.5) |
 | `mb_monitor.pyz deck READER DECK` | the run script's record of what the engine will read — the deck's lines as the engine parses them, by `READER`, the keyword reader the engine's record names (`keyword_reader`) | 1, saying why, for a deck that does not read ([`running-a-job.md`](?doc=execution/running-a-job.md) § 1 step 16) |
-| `point started\|ended --label --stage --deck [--exit --output] [--bundle --before --after --finish]` | a point's report steps | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, ops 9 and 10 |
+| `point started\|ended\|finish --label --stage --deck [--exit --output] [--bundle --before --after --finish]` | a point's report steps; `finish`, the run's finish script alone | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, ops 9 and 10; `finish`, op. 17 |
 | `notify <event> --label --stage --dir <run> [--state --detail --reason]` | one event for a run of points | § 2.4 |
 
 `molbuilder monitor` runs the same monitor from the package, for a job you point it at.
@@ -540,7 +541,7 @@ it. Nothing else reaches stderr in a healthy run.
 | `MB_MONITOR` | the run script | `0` starts no monitor |
 | `MB_MONITOR_INTERVAL` | the run script | seconds between wakes |
 | `MB_NOTIFY_URL` · `MB_NOTIFY_KEY` | the monitor | report to this one URL instead of the channel file (§ 3) |
-| `MB_NOTIFY_CHANNELS` · `MB_NOTIFY_REPORT` | the `notify` verb | the policy a run of points' run script exports for the events its report steps send — `start`, `milestone`, `part_failed`, `finish` (§ 2.4) |
+| `MB_NOTIFY_CHANNELS` · `MB_NOTIFY_REPORT` | the `notify` verb | the policy a run of points' run script, and its finish script, export for the events its report steps send — `start`, `milestone`, `part_failed`, `finish` (§ 2.4; `runwrap.notify_policy_exports`) |
 | `MOLBUILDER_CONFIG_DIR` · `XDG_CONFIG_HOME` | the monitor | where `secrets/notify` is (§ 1) |
 | `MB_JOB_ID` | the monitor | inside a scheduler's job (§ 2.1a); the report's `job` — the scheduler's id, said in molbuilder's name by the job's header ([`scheduler.md`](?doc=execution/scheduler.md) § 6a) |
 | `MB_CPUS_ON_NODE` · `MB_CPUS_PER_TASK` | the monitor | the cores held when no affinity mask answers, as the job's header says them |
@@ -1207,7 +1208,7 @@ the run's events they send (`notify`) ([`runs-of-points.md`](?doc=execution/runs
 | how it reaches the monitor | the flags on the `mb_monitor.pyz` line (§ 2.6), rendered by `runwrap._monitor_block` |
 | which run it watches | `--label` / `--stage`; every file named through `runfiles` (§ 2.3) |
 | what it reads, and with what | the framework's own readers in `mb_monitor.pyz` — `runwrap.members` (§ 2.3) |
-| when to fire | `monitor.run_monitor` (§ 2); for a run of points, its start, milestones, failed parts and finish by its points' report steps (`monitor._point_main`: `mb_monitor.pyz point started`, `point ended`) through `mb_monitor.pyz notify` (§ 2.4, § 2.9) |
+| when to fire | `monitor.run_monitor` (§ 2); for a run of points, its start, milestones, failed parts and finish by its points' report steps (`monitor._point_main`: `mb_monitor.pyz point started`, `point ended`, `point finish`) through `mb_monitor.pyz notify` (§ 2.4, § 2.9) |
 | a run of points' index, and the rule each event is judged by | `runpoints` ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.3, § 4) — `rows_of`, `still_to_run`, `close`, `run_state`, `said`, `reason` |
 | what the summary line says | `monitor.JobStatus.as_text` (§ 4.1a), from the run's declared structure (§ 2.8) |
 | which fields a report may carry | `molbuilder/report_fields.py` (§ 4.1a) |

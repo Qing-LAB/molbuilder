@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 from ..calcdirs import RunPlace, where
-from ..runrecord import LaunchRecordError
+from ..runrecord import CONTINUES_FROM, LaunchRecordError
 from .ladder import independent, inputs_of, stage_before
 
 
@@ -44,11 +44,24 @@ class Continuation:
     #: What it carries into the attempt: the files, by the pair's rule
     #: (`model.warm_carry`) of what the run holds -- counted against the
     #: stage's job -- or, for a run of points, the points its kind carries,
-    #: in their words (`ready.first_launch_takes`); ``None`` until then.
+    #: in their words (`ready.first_launch_takes`, ``points``); ``None``
+    #: until then.
     carries: Optional[Tuple[str, ...]] = None
+    #: Whether ``carries`` are points it takes over -- a run of points --
+    #: not files it copies.
+    points: bool = False
     #: The stage's OWN latest run: a stage launched again (:func:`relaunch`;
     #: `job-system.md` § 5.4, *A stage launched again*).
     own: bool = False
+    #: A run of points launched again: its kind's unit (*point*, *call*,
+    #: `kind_table.run_of_points`), in which its line says what its walk
+    #: takes from that run -- never *continues from*, which its launch
+    #: records only where it takes something (`runs-of-points.md` § 3).
+    unit: Optional[str] = None
+    #: A run of points launched again: the calls not done in that run that
+    #: its walk continues from the warm files they left there, in their
+    #: words (:func:`resumed_in`) -- said after what it takes over.
+    resumes: Tuple[str, ...] = ()
     #: Where the stage it continues from stands in the ladder, in words --
     #: *the stage before it*, or *the first stage* a sweep's later stage
     #: continues from (:func:`_relation`).
@@ -57,21 +70,38 @@ class Continuation:
     def line(self, copied=(), *, would: bool = False, warned=None) -> str:
         """``continues from 01_coarse/run-0 (the stage before it; concluded
         rc=0 at ...; geometry yes): copied H2.XV, ...`` -- what both doors
-        print; ``would``, a preview's: what it would copy.  ``warned`` is
-        ``{name: why}`` for a copied file written as its run ended
+        print; ``would``, a preview's: what it would copy -- or, for a run of
+        points (``points``), the points it would take over, by the one
+        composer (`runrecord.took_over_said`); a run of points launched
+        again (``unit``), *would take over every call done in 02_freq/run-0
+        (its own latest run; …)*.  ``warned`` is ``{name:
+        why}`` for a copied file written as its run ended
         (`HandOver.written_as_ended`, `running-a-job.md` § 3.6), said after
         the file's name."""
+        from ..runrecord import took_over_said
+        from .commands import every_done_in, resumed_from_it
         warned = warned or {}
         facts = [("named" if not self.by_default else
-                  "its own latest run" if self.own else self.relation),
+                  OWN_LATEST if self.own else self.relation),
                  _what_it_is(self.concluded, self.state)]
         if self.converged is not None:
             facts.append(self.converged)
-        return (f"continues from {self.source} ({'; '.join(facts)})"
-                + (f": {'would copy' if would else 'copied'} "
-                   + ", ".join(n + (f" -- WARNING: {warned[n]}"
-                                    if n in warned else "")
-                               for n in copied) if copied else ""))
+        if self.unit is not None:
+            verb = "would continue" if would else "continued"
+            return (took_over_said([every_done_in(self.unit, self.source)],
+                                   would=would)
+                    + f" ({'; '.join(facts)})"
+                    + (f"; {resumed_from_it(self.resumes, verb=verb)}"
+                       if self.resumes else ""))
+        head = f"{CONTINUES_FROM} {self.source} ({'; '.join(facts)})"
+        if not copied:
+            return head
+        if self.points:
+            return f"{head}: {took_over_said(copied, would=would)}"
+        return (head + f": {'would copy' if would else 'copied'} "
+                + ", ".join(n + (f" -- WARNING: {warned[n]}"
+                                 if n in warned else "")
+                            for n in copied))
 
     def as_dict(self) -> dict:
         return dataclasses.asdict(self)
@@ -83,6 +113,9 @@ class Continuation:
         d = self.as_dict()
         d["from_stage"] = d.pop("stage")
         d.pop("carries", None)
+        d.pop("points", None)
+        d.pop("unit", None)
+        d.pop("resumes", None)
         d.pop("relation", None)
         return d
 
@@ -218,7 +251,7 @@ def source_stage(calc, stage: str) -> Optional[str]:
 
 
 def continuation_answer(calc, stage: str, *, from_attempt=None,
-                        cold: bool = False, bench: bool = False
+                        cold: bool = False
                         ) -> Tuple[Optional[Continuation], Optional[str]]:
     """``(continuation, refusal)`` for ``stage`` (`job-system.md` § 5.4).
 
@@ -241,9 +274,7 @@ def continuation_answer(calc, stage: str, *, from_attempt=None,
     the description does not hold (which prep refuses at its checkpoint 2).
 
     ``calc`` is the calculation as the verb read it (A16) -- prep's, with
-    its plan as prep's overlay leaves it (`Calculation.as_planned`).
-    ``bench`` asks for a benchmark of the stage, which takes no ``--from``
-    and is offered none."""
+    its plan as prep's overlay leaves it (`Calculation.as_planned`)."""
     from ..identity import stage_name
     base = Path(calc.base)
     refused = cannot_be_named(calc, stage, from_attempt, cold)
@@ -264,7 +295,7 @@ def continuation_answer(calc, stage: str, *, from_attempt=None,
         prev = source_stage(calc, stage)
         if prev is None:
             return None, None
-        return _by_default(calc, stage, prev, bench=bench)
+        return _by_default(calc, stage, prev)
     except unreadable() as exc:
         # RAISES NOTHING THE PERSON CAN FIX, as this module promises: for
         # a stage not prepared, a template prep would refuse is a refusal
@@ -361,11 +392,10 @@ def cannot_be_named(calc, stage: str, from_attempt, cold: bool
     return None
 
 
-def _by_default(calc, stage: str, prev: str, *, bench: bool = False
+def _by_default(calc, stage: str, prev: str
                 ) -> Tuple[Optional[Continuation], Optional[str]]:
     """The default for ``stage``, which continues from ``prev``, the stage
-    before it: the newest attempt, or the refusal (`continuation_answer`).
-    A benchmark is offered no earlier run (it takes no ``--from``)."""
+    before it: the newest attempt, or the refusal (`continuation_answer`)."""
     from .materialize import latest_attempt
     base, task = Path(calc.base), calc.task
     # THE COMMANDS, from the one composer (`commands`): each names the
@@ -386,10 +416,9 @@ def _by_default(calc, stage: str, prev: str, *, bench: bool = False
                 if calc.request is not None else [stage])
     # A CHOICE OF RUN A LAUNCH SAYS FOR ONE STAGE (`job-system.md` § 5.4):
     # a member of a group of several, whose first launch takes the group
-    # whole, is offered it once it is a group of its own -- a benchmark
-    # measures one stage, never a group.
+    # whole, is offered it once it is a group of its own.
     mates = [n for n in together if stage_key(n) != stage_key(stage)]
-    alone = bench or not mates
+    alone = not mates
 
     def _taking(*typed) -> List[str]:
         return launch_lines("task", stage, base=base, typed=typed)
@@ -446,7 +475,7 @@ def _by_default(calc, stage: str, prev: str, *, bench: bool = False
     # question, not its relaxation.
     other = (earlier_run(base, container, attempt, lambda a: usable(
                  read_run(calc, prev, a)[1]))
-             if not bench and alone else None)
+             if alone else None)
     alt = (f"or continue from an earlier run of `{prev}` that finished --\n"
            + block(_taking(("--from", other))) + "\n"
            if other else "")
@@ -468,17 +497,79 @@ def earlier_run(base, home, current, holds) -> Optional[str]:
     return None
 
 
+#: A STAGE'S OWN NEWEST LAUNCHED RUN, as every sentence of a launch again
+#: names it (`job-system.md` § 5.4).
+OWN_LATEST = "its own latest run"
+
+
+def _own_said(ran, base) -> str:
+    """*its own latest run, 01_coarse/run-1* -- the run a launch again
+    continues from, named from the calculation's folder."""
+    return f"{OWN_LATEST}, {Path(ran).relative_to(Path(base))}"
+
+
+def _stage_said(task, stage: str, prev: str) -> str:
+    """*the stage before it, coarse* -- the stage ``stage`` continues from,
+    with where it stands (:func:`_relation`); a relation that is its name
+    already, said once: *stage `coarse`*."""
+    relation = _relation(task, stage, prev)
+    return relation if relation == _by_name(prev) else f"{relation}, {prev}"
+
+
+def _by_name(prev: str) -> str:
+    """The relation of a stage that is neither the one before nor the
+    first: *stage `coarse`*."""
+    return f"stage `{prev}`"
+
+
 def _relation(task, stage: str, prev: str) -> str:
     """Where ``prev``, the stage ``stage`` continues from, stands in the
     ladder, in words: *the stage before it*, *the first stage* (a sweep's
-    later stage's), or by its name."""
+    later stage's), or by its name (:func:`_by_name`)."""
     order = [s.name for s in task.stages]
     if prev in order and stage in order:
         if order.index(prev) == order.index(stage) - 1:
             return "the stage before it"
         if order.index(prev) == 0:
             return "the first stage"
-    return f"stage `{prev}`"
+    return _by_name(prev)
+
+
+def continues_said(task, stage: str, *, template_text=None,
+                   calc=None) -> List[str]:
+    """WHAT ``stage`` CONTINUES FROM, a sentence each -- Task setup's
+    *Continues from* column (`web/task-setup.md` § 5; `job-system.md` § 5.4):
+    its relation as ``task``, the records as edited, says it -- a rung that
+    takes inputs, what it takes from each rung (`ladder.inputs_of`); else the
+    stage `ladder.stage_before` names (:func:`_relation`), or no run
+    (`runrecord.no_run_said`); then, in ``calc`` -- the calculation the
+    folder holds, ``None`` for none -- a launched stage what a launch again
+    continues from, :func:`relaunch`'s answer: its own latest run -- a run
+    of points, every point done there taken over -- or no run.  What its prep recorded is the Prep card's to compare
+    (`prepared_with`), never this column's.  Raises what the records'
+    readers raise mid-edit."""
+    from ..runrecord import no_run_said, took_over_said
+    from .commands import every_done_in, resumed_from_it
+    from .ladder import inputs_by_upstream, stage_before
+    from .materialize import launched_run
+    by = inputs_by_upstream(task, stage)
+    prev = None if by else stage_before(task, stage, template_text)
+    out = ([f"takes {', '.join(fns)} from {up}" for up, fns in by.items()]
+           or [no_run_said(False) if prev is None
+               else _stage_said(task, stage, prev)])
+    job = calc.job(stage) if calc is not None else None
+    ran = launched_run(calc, job) if job is not None else None
+    if ran is not None:
+        again = relaunch(calc, job, ran=ran)
+        out.append("launched again: " + (
+            no_run_said(bool(by)) if again is None
+            else took_over_said([every_done_in(again.unit,
+                                          _own_said(ran, calc.base))])
+            + (f"; {resumed_from_it(again.resumes)}" if again.resumes
+               else "")
+            if again.unit is not None
+            else _own_said(ran, calc.base)))
+    return out
 
 
 def carried_points(calc, stage: str, cont: Continuation) -> list:
@@ -512,18 +603,66 @@ def relaunch(calc, job, *, ran, cold: bool = False
     launched again, however its last run ended: warm, from its OWN latest
     run -- ``ran``, its newest attempt launched, as launch found it -- when
     its kind resumes and it takes something from a run
-    (`Job.relaunch_continues`); cold (``cold``), or a stage that takes
-    nothing, continues from nothing: ``None``.  How that run ended is read
-    in the run door's order (:func:`read_run`) and said, never judged.
+    (`Job.relaunch_continues`); and a run of points always, said as what
+    its walk takes over from that run, in its kind's unit (``unit``) --
+    its launch records the run only where it takes something
+    (`runs-of-points.md` § 3, *Plan the walk (2), in full*:
+    `submit._launch_again`'s own rule); cold (``cold``), or a stage that
+    takes nothing, continues from nothing: ``None``.  How that run ended is
+    read in the run door's order (:func:`read_run`) and said, never judged.
     ``calc`` is the calculation as the launch opened it (A16)."""
+    from ..kind_table import run_of_points
+    from .points import rung_points_of
     base = Path(calc.base)
     stage = job.name
-    if cold or not job.relaunch_continues:
+    points = bool(rung_points_of(calc, stage))
+    if cold or not (job.relaunch_continues or points):
         return None
     concluded, state, converged, _ = read_run(calc, stage, ran)
+    unit = (run_of_points(str(calc.task.calculation),
+                          str(calc.task.engine)).unit if points else None)
     return Continuation(stage=stage, source=str(Path(ran).relative_to(base)),
                         by_default=True, concluded=concluded, state=state,
-                        converged=converged, own=True)
+                        converged=converged, points=points, own=True,
+                        unit=unit,
+                        resumes=resumed_in(calc, stage, ran) if points
+                        else ())
+
+
+def warm_left(job, folder) -> List[str]:
+    """THE WARM FILES A POINT CONTINUED FROM ITS OWN LAST RUN TAKES -- each
+    of ``job``'s own (`model.warm_carry` of the job from itself) that its
+    ``folder`` in that run holds: none for a stage set ``restart: clean``,
+    or a folder its run left nothing in (`runs-of-points.md` § 3: a run
+    continues from another only where it takes something from it).  Asked
+    by the walk that hands them over (`submit._points_walk`) and by the
+    words that say it will (:func:`resumed_in`), so the two cannot
+    disagree."""
+    from .model import warm_carry
+    return [f for f in warm_carry(job, job) if (Path(folder) / f).is_file()]
+
+
+def resumed_in(calc, stage: str, ran) -> Tuple[str, ...]:
+    """THE CALLS A LAUNCH AGAIN CONTINUES -- of ``stage``'s run ``ran``,
+    each its kind continues (its relaunch *continue*, `runs-of-points.md`
+    § 1.2: a SIESTA vibration's relaxation, `engines/vibration.md` § 5.11,
+    part 6), not done there by the one done door, whose folder there holds
+    the warm files its walk continues it from (:func:`warm_left`), in their
+    words; ``()`` for a kind whose points start over, or none left to
+    continue."""
+    from ..runpoints import CONTINUE
+    from .points import points_of
+    declared = points_of(calc.task)
+    if declared is None or ran is None:
+        return ()
+    job = calc.job(stage)
+    names = calc.home(stage).names
+    return tuple(pt.words()
+                 for pdir, pt in declared.points_in(calc, stage, Path(ran))
+                 if declared.relaunch_of(pt) == CONTINUE
+                 and warm_left(job, pdir)
+                 and not point_done(calc, stage, Path(ran), pdir, pt,
+                                    names)[0])
 
 
 def state_remedy(concluded: Optional[str], state: Optional[str],
@@ -556,37 +695,71 @@ def state_remedy(concluded: Optional[str], state: Optional[str],
 
 
 def continue_from_choices(calc, stage: str) -> Optional[dict]:
-    """What Task setup's **Continue from** offers ``stage`` -- the default
-    and, when the verb that takes it would refuse it, why; every run of the
-    stage before it with what it was; whether the structure (``--cold``) is
-    a choice here -- or ``None`` when the stage continues from nothing by
-    default (`job-system.md` § 5.4, `web/task-setup.md` § 11).  The answer
-    its first launch acts on -- served before it does."""
+    """What Task setup's **Continue from** offers ``stage`` -- the launch's
+    own answer (`web/task-setup.md` § 11; `job-system.md` § 5.4), served
+    before it acts: before its first launch, `ready.first_launch_takes` --
+    the run it continues from by default and what it would take, or, while
+    the launch would refuse it, the refusal whole; once it has run,
+    :func:`relaunch` -- its own latest run, the default of a launch again,
+    or, for a kind that does not resume, no run.  ``by_default`` names that
+    default in words.  Beside it, each LAUNCHED run of the stage it
+    continues from, with what it was (`materialize.newest_launched`: a run
+    never launched is no choice) and what a launch naming it would take --
+    the launch's own answer for ``--from`` (``line``), or its refusal
+    (``refused``); and ``cold``, the calculation's structure, ``--cold``, a
+    choice for every stage that continues -- each said by the server.  ``None`` when it continues from no stage's run
+    (:func:`source_stage`)."""
     from ..paths import attempt_dir as _adir
-    from ..paths import attempts_in
+    from ..paths import attempt_index, attempts_in
+    from ..runrecord import no_run_said
+    from .materialize import launched_run, newest_launched
+    from .ready import first_launch_takes
     base = Path(calc.base)
     prev = source_stage(calc, stage)
     if prev is None:
         return None
-    got, refused = _by_default(calc, stage, prev)
-    runs = []
-    # THE RUNS IT MAY BE STARTED FROM: none of a stage the description no
-    # longer holds -- nothing continues from a stage removed
+    job = calc.job(stage)
+    ran = launched_run(calc, job) if job is not None else None
+    if ran is not None:
+        got, refused = relaunch(calc, job, ran=ran), None
+        by_default = (_own_said(ran, base) if got is not None
+                      else no_run_said(False))
+    else:
+        got, _gather, refused = first_launch_takes(calc, stage)
+        by_default = (f"{_stage_said(calc.task, stage, prev)} -- its "
+                      f"newest run")
+    default = (dict(got.as_dict(),
+                    line=got.line(got.carries or (), would=True))
+               if got is not None
+               else {"line": f"{CONTINUES_FROM} {no_run_said(False)}"}
+               if refused is None else None)
+    # THE RUNS IT MAY BE STARTED FROM, each launched: none of a stage the
+    # description no longer holds -- nothing continues from a stage removed
     # (`project-layout.md` § 4.2), and the refusal above says so with its
     # way on.
     container = calc.home(prev).dir if calc.task.holds(prev) else None
-    for n in reversed(attempts_in(container) if container else []):
+    newest = newest_launched(container) if container else None
+    runs = []
+    for n in (reversed(attempts_in(container)) if newest is not None else ()):
+        if n > attempt_index(newest.name):
+            continue
         a = _adir(container, n)
-        c, s, _v, d = read_run(calc, prev, a)
-        runs.append({"source": str(a.relative_to(base)),
-                     "what": _what_it_is(c, s, d)})
-    return {"from_stage": prev,
-            "default": (dict(got.as_dict(), line=got.line())
-                        if got is not None else None),
-            "refused": refused, "runs": runs,
-            # THE STRUCTURE, a choice for every stage that continues: a
-            # launch's --cold opens its run with nothing taken.
-            "cold": True}
+        source = str(a.relative_to(base))
+        c, st, _v, d = read_run(calc, prev, a)
+        named, _gather, why = first_launch_takes(calc, stage,
+                                                 from_attempt=source)
+        runs.append({"source": source, "what": _what_it_is(c, st, d),
+                     **({"line": named.line(named.carries or (),
+                                            would=True)}
+                        if named is not None else {"refused": why})})
+    # THE CALCULATION'S STRUCTURE, ``--cold``: no run, in the one
+    # composer's words (`runrecord.no_run_said`) -- a stage that continues
+    # from another's run gathers nothing (a transport rung continues from
+    # none, :func:`source_stage`).
+    none = no_run_said(False)
+    return {"from_stage": prev, "by_default": by_default,
+            "default": default, "refused": refused, "runs": runs,
+            "cold": {"said": none, "line": f"{CONTINUES_FROM} {none}"}}
 
 
 def point_done(calc, stage: str, run, pdir, pt, names, *, st=None
@@ -621,18 +794,17 @@ def point_done(calc, stage: str, run, pdir, pt, names, *, st=None
 def point_rows(calc, stage: str, run, names, *, index=None):
     """A SWEPT RUN'S POINTS AS `status` READS THEM -- `StageStatus.points`'
     rows for ``run``, a run of ``calc``, the calculation whole: the folder
-    each ran in, whether it is done, what it started from (its
-    `.continued-from`), what it is a copy of -- a point
-    taken over from the finished calculation this one reuses, or of a run
-    copied in whole (`runrecord.copied_of`, `engines/transport.md`
-    § 2a.16) -- and what it alone took (its `.gathered-from`, beyond the
-    run's own gather).  The one per-point
+    each ran in, whether it is done, where it came from -- taken over (the
+    run's index, ``taken_from``), the point of its run it started from, or
+    the point of its own last run it is continued from (its
+    `.continued-from`), each said by the one composer
+    (`runrecord.point_source`: ``came_from``) -- what it is a copy of, a
+    point of a run copied in whole (`runrecord.copied_of`,
+    `engines/transport.md` § 2a.16), and what it alone took (its
+    `.gathered-from`, beyond the run's own gather).  The one per-point
     reader (`engines/transport.md` § 2a.11): the status door asks it for a
     stage's latest run, the record for the run a transmission gathered
-    (§ 2a.12), so the two never read a point two ways.  A planned point
-    has no `.continued-from` -- its loop step copies its start with no
-    record (`execution/runs-of-points.md` § 1.2) -- so its start is said
-    from the run's index: its planner's words, copied by the walk.  Each row in the
+    (§ 2a.12), so the two never read a point two ways.  Each row in the
     job's own shape too (`runpoints.rows_of`, `execution/runs-of-points.md`
     § 4.7): ``rel``, ``words``, ``phase``, ``round``, ``needs`` -- launch's,
     from the run's index (``index``, read here when not handed in) --
@@ -643,7 +815,9 @@ def point_rows(calc, stage: str, run, names, *, index=None):
     from ..parse.engines._run_ending import verdict_words
     from ..runpoints import entry_of, index_at
     from ..runs import concluded
-    from ..runrecord import copied_of, read_continued_from
+    from ..runrecord import (CONTINUED_FROM, STARTED_FROM, RunRef,
+                             copied_of, own_start_said, point_source,
+                             read_continued_from)
     from .points import points_of
     base, task = Path(calc.base), calc.task
     declared = points_of(task)
@@ -676,7 +850,6 @@ def point_rows(calc, stage: str, run, names, *, index=None):
         unread = None
         try:
             src = read_continued_from(pdir) if pdir.is_dir() else None
-            src = str(src) if src is not None else None
         except LaunchRecordError as exc:
             # A RECORD THAT DOES NOT READ is said on its point's row, in
             # its reader's words -- never read as a start, and never the
@@ -688,6 +861,10 @@ def point_rows(calc, stage: str, run, names, *, index=None):
             copied, unread = None, str(exc)
         took = [g for g in gathered_lines(pdir) if g not in gathered]
         entry = entry_of(index, pt.rel) or {}
+        # WHERE IT CAME FROM, by the one composer: taken over, started
+        # from a point of this run, or continued from its own last run's.
+        came = point_source(RunRef.at(base, pdir), src,
+                            entry.get("taken_from"))
         pts.append({**pt.to_wire(),
                     # THE POINT IN ITS ONE WIRE FORM, whole -- what a view
                     # names a row's point by (`runstatus.points_view`).
@@ -713,10 +890,19 @@ def point_rows(calc, stage: str, run, names, *, index=None):
                     # relaxation, `SCF NO` for an SCF (`job-system.md`,
                     # rule 4).
                     "verdict_words": verdict_words(verdict),
-                    "started_from": src, "start_unread": unread,
+                    "started_from": (came[1] if came and came[0]
+                                     == STARTED_FROM else None),
+                    "continued_from": (came[1] if came and came[0]
+                                       == CONTINUED_FROM else None),
+                    "start_unread": unread,
                     # WHAT LAUNCH TOOK IT OVER FROM, its run's own index
                     # (`runpoints.taken_from`).
                     "taken_from": entry.get("taken_from") or None,
+                    # WHERE IT CAME FROM, said: by the one composer, or,
+                    # opened with no record of its own, what it began from.
+                    "came_from": (" ".join(came) if came
+                                  else own_start_said(bool(gathered))
+                                  if opened and unread is None else None),
                     "copied_from": copied, "took": took})
     return pts, running
 
@@ -768,12 +954,12 @@ def _walked_here(pts) -> list:
 
 
 def gathered_lines(folder) -> List[str]:
-    """``<file> ← <run>`` for each entry of ``folder``'s ``.gathered-from``
-    (`runrecord.read_gathered_from`), in the order taken; ``[]`` when there
-    is none."""
-    from ..runrecord import read_gathered_from
+    """Each entry of ``folder``'s ``.gathered-from`` said
+    (`runrecord.read_gathered_from`, `runrecord.gathered_said`: ``T.DM from
+    01_seed/run-0``), in the order taken; ``[]`` when there is none."""
+    from ..runrecord import gathered_said, read_gathered_from
     try:
-        return [f"{fn} \u2190 {src}"
+        return [gathered_said(fn, src)
                 for src, fn in read_gathered_from(folder)]
     except LaunchRecordError as exc:
         # SAID ON ITS ROW, in its reader's words -- never the whole status.

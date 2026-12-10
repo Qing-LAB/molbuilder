@@ -2458,8 +2458,9 @@ def test_a_displacement_sweep_compares_every_stages_force_constants(unticked):
     assert _said(half, "FC.Displacement")[:1] == ["0.02"]
     # ONE RELAXATION FOR THE SWEEP (§ 5.9; § 5.11, part 6): `freq_half`'s run
     # took `freq`'s `relax` call over and ran none of its own -- its index
-    # naming the call that computed it, as its start's record does, and its
-    # files named for `freq_half`, so the run door finds its output.
+    # naming the call that computed it, the one record of it (its folder
+    # holds no `.continued-from`), and its files named for `freq_half`, so
+    # the run door finds its output.
     from molbuilder.runrecord import read_continued_from
     from molbuilder.runs import run_of
     from molbuilder.siesta.vibration_phases import RELAX
@@ -2470,7 +2471,7 @@ def test_a_displacement_sweep_compares_every_stages_force_constants(unticked):
         .relative_to(unticked.bundle).as_posix(), relax
     assert relax["started"] is None, relax
     called = unticked.call("freq_half", RELAX)
-    assert str(read_continued_from(called)) == relax["taken_from"]
+    assert read_continued_from(called) is None, read_continued_from(called)
     assert run_of(called).stdout is not None, sorted(
         f.name for f in called.iterdir())
     a1, a2 = (_the_result(unticked, "freq"),
@@ -2777,9 +2778,9 @@ def test_launched_again_warm_after_a_stop_runs_only_the_optical_calls(
     constants and its first optical call ended (`engines/vibration.md`
     § 5.11, part 6): run-2 takes over, from run-1 -- the run that computed
     them -- the relaxation, the force constants and every optical call
-    run-1 finished, each call's `.continued-from` naming run-1's, as
-    `jobset status` reads it, and its index entry naming it too, its start
-    and end run-1's, so none ran again; it runs the optical calls run-1
+    run-1 finished, each call's index entry naming run-1's (`taken_from`,
+    the one record), as `jobset status` reads it, its start and end
+    run-1's, so none ran again; it runs the optical calls run-1
     left unfinished, from the coordinates run-1's force constants planned,
     and nothing else -- the launch says so in its words; `status` counts
     the calls taken over; the run reports as one run (`start` once,
@@ -2831,26 +2832,27 @@ def test_launched_again_warm_after_a_stop_runs_only_the_optical_calls(
     before = {r["facts"]["name"]: r for r in run.stopped_index["points"]}
     said = run.said["launch freq warm"]
     assert said.exit_code == 0, said.output
+    run1_said = run.attempt("freq", 1).relative_to(run.bundle).as_posix()
     assert ("takes over the relaxation, the force constants, the "
             "equilibrium" in said.output
-            and f"done in run-1; runs the calls planned by the force "
+            and f"from {run1_said}; runs the calls planned by the force "
                 f"constants, in run-2/optical/ "
                 f"({len(_OPTICAL_CALLS) - len(finished)} to run again)"
             in said.output), \
         said.output
     status, _folder = _the_run(run, n=2)
     n = len(_OPTICAL_CALLS)
-    assert status.detail == (f"relax done · fc done · optical {n} of {n} "
-                             f"done ({len(finished)} taken over)"), \
-        status.detail
+    assert status.detail == (f"relax taken over · fc taken over · optical "
+                             f"{n} of {n} done ({len(finished)} taken "
+                             f"over)"), status.detail
     run1 = run.attempt("freq", 1).relative_to(run.bundle).as_posix()
     run2 = run.attempt("freq", 2).relative_to(run.bundle).as_posix()
     # WHAT EACH RUN CONTINUES FROM (`runs-of-points.md` § 3: "only where
-    # it takes something from it ... That is the run's `.continued-from`,
-    # its launch record's `continued_from`"; "Cold, nothing is taken
-    # over"): run-2, which took run-1's calls over, from run-1 -- its
-    # launch record through the status door, its marker through its reader
-    # -- and run-1, launched cold, from nothing.
+    # it takes something from it ... That is its launch record's
+    # `continued_from` (`run.json`), the run's one record of it"; "Cold,
+    # nothing is taken over"): run-2, which took run-1's calls over, from
+    # run-1 -- its launch record through the status door and through its
+    # reader -- and run-1, launched cold, from nothing.
     from molbuilder.runrecord import read_continued_from
     assert status.launch["continued_from"] == run1, status.launch
     assert str(read_continued_from(run.attempt("freq", 2))) == run1
@@ -2861,14 +2863,16 @@ def test_launched_again_warm_after_a_stop_runs_only_the_optical_calls(
         taken = p["phase"] in (RELAX, FC) or name in finished
         rel = f"{run1}/{p['phase']}" + (f"/{name}" if p["phase"] == OPTICAL
                                          else "")
-        # WHAT IT STARTED FROM, its `.continued-from` as `status` reads it:
-        # taken over, the call that computed it; an optical call walked
-        # again, the force constants' call in this run, whose `.DM` the loop
-        # step copies in -- recorded by launch as it opened the call again
+        # WHERE IT CAME FROM, as `status` reads it: taken over, the call
+        # that computed it (its run index's `taken_from`); an optical call
+        # walked again, started from the force constants' call in this run,
+        # whose `.DM` the loop step copies in -- its `.continued-from`,
+        # recorded by launch as it opened the call again
         # (`runs-of-points.md` § 1.2, *start*; § 3, op. 6).
         walked_optical = p["phase"] == OPTICAL and not taken
+        assert p["taken_from"] == (rel if taken else None), p
         assert p["started_from"] == (
-            rel if taken else f"{run2}/{FC}" if walked_optical else None), p
+            f"{run2}/{FC}" if walked_optical else None), p
         assert index[name].get("taken_from") == (rel if taken else None), \
             index[name]
         if taken:
@@ -3024,15 +3028,16 @@ def test_a_failed_part_is_said_at_once_and_once_per_reason(failed_parts):
     said, = told(run, "part_failed", "freq", n=2)
     assert said.startswith(
         f"running ({first['words']}: failed -- {first['why']}) | the "
-        f"run: relax done · fc done · optical {len(taken)} of "
+        f"run: relax taken over · fc taken over · optical {len(taken)} of "
         f"{len(optical)} done ({len(taken)} taken over, 1 failed) |"), said
     left = [r for r in rows if not r["done"]]
     finish, = told(run, "finish", "freq", n=2)
     assert finish.startswith(
         f"failed ({left[0]['words']}: failed -- {left[0]['why']}; "
         f"{len(left)} of {len(rows)} calls short of done) | the run: relax "
-        f"done · fc done · optical {len(taken)} of {len(optical)} done "
-        f"({len(taken)} taken over, {len(ran)} failed) |"), finish
+        f"taken over · fc taken over · optical {len(taken)} of "
+        f"{len(optical)} done ({len(taken)} taken over, {len(ran)} "
+        f"failed) |"), finish
 
 
 @makes_a_real_run("module", "molbuilder-siesta")
@@ -3056,16 +3061,16 @@ def test_a_call_taken_over_twice_names_the_run_that_computed_it(
     folder in the run that computed it ..., one hop"): run-3, launched warm
     after run-2 took run-1's done calls over, takes them over in its turn,
     and each one's record names run-1's folder -- where it was computed --
-    never run-2's, which only copied it: its index entry, and its start as
-    `jobset status` reads it (`.continued-from`).
+    never run-2's, which only copied it: its index entry, and its row as
+    `jobset status` reads it (*taken over from*).
 
     THE SILENT FAILURE: a chain of warm launches pointing each reused
     calculation at the run before, which holds only a copy -- the Run
-    panel's *Started from* and the run's record leading the person to a
+    panel's *Taken over from* and the run's record leading the person to a
     folder that never computed it.
 
     MUTATION THIS MUST FAIL AGAINST: the take-over naming the run it copied
-    from (`submit._take_over` without its one hop)."""
+    from (the one hop dropped)."""
     run = taken_twice
     run1 = run.attempt("freq", 1).relative_to(run.bundle).as_posix()
     run2 = run.attempt("freq", 2).relative_to(run.bundle).as_posix()
@@ -3078,17 +3083,132 @@ def test_a_call_taken_over_twice_names_the_run_that_computed_it(
     assert twice, index2
     status = stage_status(run.bundle, "freq")
     assert status.attempt == run.attempt("freq", 3).name, status.attempt
-    started = {p["call"]: p["started_from"] for p in status.points}
+    came = {p["call"]: p["taken_from"] for p in status.points}
     for name in twice:
         computed = index2[name]["taken_from"]
         assert computed.startswith(f"{run1}/"), index2[name]
         assert index3[name].get("taken_from") == computed, (
             name, index3[name], computed)
-        assert started[name] == computed, (name, started[name], computed)
+        assert came[name] == computed, (name, came[name], computed)
     # NONE OF RUN-3'S CALLS names run-2, which computed nothing done.
     assert not [r for r in index3.values()
                 if (r.get("taken_from") or "").startswith(f"{run2}/")], \
         index3
+
+
+@makes_a_real_run("module", "molbuilder-siesta")
+def finish_failed(real_co2_vibration, tmp_path_factory):
+    """THE RUN'S FINISH FAILED, EVERY CALL DONE (`execution/runs-of-points.md`
+    § 3, op. 17): a copy of the shared run's calculation
+    (`support.real_runs.copy_of`) whose run-0 is as a failed finish leaves
+    it -- its index's finish stamped with a non-zero exit, through the
+    index's own writer (`runpoints.stamp_finish`), and no result at the
+    run's root -- and each call's copy of the finish's bundle an earlier
+    molbuilder's, as a run launched before an upgrade holds (a stand-in
+    that refuses to run): read by `jobset status` (``before``); then
+    `freq` launched again warm, in the foreground -- run-1."""
+    from molbuilder.jobset.naming import stage_home
+    from molbuilder.runfiles import ROLE_SPECTRA, VIBRATION_BUNDLE
+    from molbuilder.runpoints import index_of, stamp_finish, write_index
+    from molbuilder.runs import on_label_at
+    from molbuilder.task import of as task_of
+
+    def failed_finish(c):
+        run0 = c.attempt("freq", 0)
+        index = _index_of(c, "freq", 0)
+        done = index["finish"]
+        stamp_finish(index, done["started"], done["ended"], 1)
+        names = stage_home(c.bundle, task_of(c.bundle), "freq").names
+        write_index(index_of(run0, names), index)
+        on_label_at(run0, ROLE_SPECTRA).unlink()
+        for older in run0.rglob(VIBRATION_BUNDLE):
+            older.write_text("raise SystemExit('an earlier molbuilder')\n")
+        c.before = stage_status(c.bundle, "freq")
+        with road_at(c.tree.parent, tmp_path_factory):
+            typed(c, "launch freq warm", "launch", "task", "--stage",
+                  "freq", "--mode", "direct", "--foreground", "--yes")
+    return copy_of(real_co2_vibration, "finish-failed", failed_finish)
+
+
+def test_a_failed_finish_launched_again_runs_the_finish_alone(
+        finish_failed, real_co2_vibration, tmp_path, monkeypatch, web_client):
+    """EVERY CALL DONE AND THE FINISH FAILED (`execution/runs-of-points.md`
+    § 3, op. 17; the person, 2026-12-09: "a finish of seconds never costs a
+    point again"): launched again warm, run-1 takes every call over from
+    run-0 -- its index naming run-0's folder for each, so no engine runs --
+    and its walk's one step is the run's finish script: the launch says
+    so, the finish is stamped clean in run-1's index, the result is at
+    run-1's root and states the modes run-0's own finish stated (the
+    shared run's), and the run sends `finish` alone -- no point started,
+    so no `start` (`run-reports.md` § 2.4).  The finish runs this prep's
+    bundles, never the earlier ones the calls were taken over with.  The
+    export's steps file states each call of run-1 taken over from run-0's
+    (`taken_from`, `model/datafiles.md` § 9.5), none continued or started
+    from, and run-0's later calls started from a call of their own run
+    (`started_from`), none continued from; the Results tab's Run panel says
+    run-1's force constants *Taken over from* run-0's (`results.md` § 3a).
+
+    THE SILENT COST: the launch handing the last call back to run, its
+    engine run again only to reach the finish."""
+    run = finish_failed
+    run0 = run.attempt("freq", 0).relative_to(run.bundle).as_posix()
+    # THE PREMISE: run-0 read failed by its finish, every call done.
+    assert run.before.state == "failed", (run.before.state,
+                                          run.before.detail)
+    assert all(p["done"] for p in run.before.points), run.before.points
+    said = run.said["launch freq warm"]
+    assert said.exit_code == 0, said.output
+    # EVERY CALL TAKEN OVER, none run: each one's index entry, and its row
+    # as `jobset status` reads it, name run-0's folder.
+    index1 = _index_of(run, n=1)
+    ran = [r["facts"]["name"] for r in index1["points"]
+           if not (r.get("taken_from") or "").startswith(f"{run0}/")]
+    assert not ran, f"run-1 ran {ran} again"
+    assert "runs its finish alone" in said.output, said.output
+    # THE FINISH, alone and clean; the result whole, as run-0's finish
+    # stated it.
+    assert index1["finish"]["exit"] == 0, index1["finish"]
+    status = stage_status(run.bundle, "freq")
+    assert all((p["taken_from"] or "").startswith(f"{run0}/")
+               for p in status.points), status.points
+    got = _the_result(run, n=1)
+    want = _the_result(real_co2_vibration)
+    assert [m["frequency_cm1"] for m in got["modes"]] == pytest.approx(
+        [m["frequency_cm1"] for m in want["modes"]], abs=1e-6)
+    assert notified(run, "freq", 1) == ["finish"], notified(run, "freq", 1)
+    from conftest import point_the_one_door_at
+    from molbuilder.postprocess import read_steps_data
+    from molbuilder.task import of as task_of
+    from support.road import jobset
+    point_the_one_door_at(run.tree.parent, monkeypatch.setenv)
+    exported = jobset("export", "--bundle", run.bundle, "--format", "netcdf",
+                      "--to", tmp_path)
+    assert exported.exit_code == 0, exported.output
+    label = task_of(run.bundle).label
+    runs = read_steps_data(tmp_path / f"{label}.vibration-netcdf"
+                           / f"{label}.steps.nc")["groups"]["runs"]["variables"]
+    run1 = run.attempt("freq", 1).relative_to(run.bundle).as_posix()
+    rows = list(zip(runs["run"]["data"], runs["taken_from"]["data"],
+                    runs["continued_from"]["data"],
+                    runs["started_from"]["data"]))
+    calls = {name: (taken, continued, started)
+             for name, taken, continued, started in rows
+             if name.startswith(f"{run1}/")}
+    assert calls and all(
+        taken == f"{run0}/{name[len(run1) + 1:]}" and not continued
+        and not started
+        for name, (taken, continued, started) in calls.items()), calls
+    # RUN-0'S CALLS, which ran: each later one STARTED FROM a call of its
+    # own run, none continued from another run (§ 5.4, *started from*).
+    first = [(name, continued, started) for name, _t, continued, started
+             in rows if name.startswith(f"{run0}/")]
+    assert first and not any(c for _n, c, _s in first), first
+    assert any(s.startswith(f"{run0}/") for _n, _c, s in first), first
+    got = web_client.get("/api/results/dir", query_string={
+        "path": str(run.attempt("freq", 1) / "fc")})
+    assert got.status_code == 200, got.get_json()
+    launch = got.get_json()["record"]["computation"]["launch"]
+    assert launch.get("taken_over_from") == f"{run0}/fc", launch
 
 
 @makes_a_real_run("module", "molbuilder-siesta")

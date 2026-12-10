@@ -713,15 +713,16 @@ def _relaxation_record(run, res) -> Tuple[Optional[Dict[str, Any]], str]:
         # (`structure-molstruct.md` § 2): its run is current, so no record,
         # and why -- the version's fact, which says which.
         return None, (
-            f"{run.label}'s structure was described as already relaxed, so "
-            f"its relaxation settings are the ones saved with it -- but the "
-            f"copy of it the calculation keeps, {path.name}, cannot be read: "
+            f"{run.label} ran with Structure is already relaxed on, so its "
+            f"relaxation settings are the ones saved with its structure -- "
+            f"but the copy of that structure the calculation keeps, "
+            f"{path.name}, cannot be read: "
             f"{exc.fact}; so a frame set made from it carries no relaxation "
             f"settings, and {TRANSPORT_CANNOT_CITE}")
     if stated is None:
         return None, (
-            f"{run.label}'s structure was described as already relaxed, and "
-            f"it carries no record of the relaxation it came from, so a "
+            f"{run.label} ran with Structure is already relaxed on, and its "
+            f"structure carries no record of the relaxation it came from, so a "
             f"frame set made from it carries none, and "
             f"{TRANSPORT_CANNOT_CITE} -- save the "
             f"structure from its relaxation run (the Results tab, or "

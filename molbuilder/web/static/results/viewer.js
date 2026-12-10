@@ -87,6 +87,11 @@
      * re-announces, `pickedRun` says a run is showing in its place. */
     let rootDir = "";
     let rootSel = null;
+    /* WHEN EACH LADDER WAS READ -- stamped as its answer lands, so a redraw
+     * of the same reading (a run picked off it, *back to the calculation*,
+     * both re-announcing the one ladder) keeps the read's own time
+     * (results.md § 2.4). */
+    const _readAt = new WeakMap();
     let pickedRun = false;
     let pickedDir = "";         // the folder of the run picked
     let pickSeq = 0;            // the newest pick; a later answer wins
@@ -311,15 +316,15 @@
      * as the terminal prints them -- a hint, read only, saying when it was
      * read, since the panel reads the ladder again only when the tab is
      * shown again or the folder reloaded. */
-    function _renderSteps(host, steps) {
+    function _renderSteps(host, steps, readAt) {
         if (!steps.length) return;
         const box = document.createElement("div");
         box.className = "results-ladder-steps";
         const head = document.createElement("p");
         head.className = "results-ladder-steps-head";
         head.textContent = "What is next \u2014 read at "
-            + new Date().toLocaleTimeString([], { hour: "2-digit",
-                                                  minute: "2-digit" })
+            + readAt.toLocaleTimeString([], { hour: "2-digit",
+                                              minute: "2-digit" })
             + "; Reload reads it again.";
         box.appendChild(head);
         const list = document.createElement("ul");
@@ -401,8 +406,9 @@
             tr.appendChild(tdWords([s.detail,
                 s.standing && s.standing.say, s.scratch,
                 // A RUN COPIED IN from a finished calculation this one
-                // reuses (engines/transport.md \u00a7 2a.16).
-                s.copied_from && "copied from " + s.copied_from,
+                // reuses (engines/transport.md \u00a7 2a.16), the server's
+                // words.
+                s.copied_said,
             ].filter(Boolean).join(" \u00b7 ")));
             tr.appendChild(td(""));
             tr.appendChild(td(""));
@@ -432,9 +438,11 @@
                 row.appendChild(td(name));
                 row.appendChild(td(chip(r.state)));
                 row.appendChild(td(r.converged || "\u2014"));
-                row.appendChild(tdWords((r.detail || "")
-                    + (r.copied_from ? " \u00b7 copied from " + r.copied_from
-                       : "")));
+                // WHERE IT CAME FROM, in the server's words: a run, the run
+                // it continued from, or the one it is a copy of; a point
+                // taken over, from where (execution/job-system.md \u00a7 5.4).
+                row.appendChild(tdWords([r.detail, r.came_from, r.copied_said]
+                    .filter(Boolean).join(" \u00b7 ")));
                 const result = td("");
                 if (r.opens) {
                     /* A ROW THAT OPENS ITS CALCULATION'S REPORT -- a
@@ -512,7 +520,8 @@
             });
         });
         host.appendChild(table);
-        _renderSteps(host, Array.isArray(ladder.steps) ? ladder.steps : []);
+        _renderSteps(host, Array.isArray(ladder.steps) ? ladder.steps : [],
+                     _readAt.get(ladder));
         host.appendChild(said);
         if (pickedRun) {
             const back = document.createElement("button");
@@ -620,6 +629,7 @@
         const meta  = (sel && sel.meta) || null;
         const place = (sel && sel.place) || null;
         const ladder = (sel && sel.ladder) || null;
+        if (ladder && !_readAt.has(ladder)) _readAt.set(ladder, new Date());
         const scope = { dir: (sel && sel.dir) || "",
                         diverged: !!(sel && sel.diverged),
                         point: (sel && sel.point) || null,

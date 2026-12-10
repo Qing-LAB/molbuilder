@@ -42,6 +42,7 @@ from ..calcdirs import RunPlace
 from ..constants import BOLTZMANN_EV_K, CONDUCTANCE_QUANTUM_S
 from ..persist import FileRefused, json_safe
 from ..runpoints import FAILED, NOT_ENDED, NOT_RUN
+from ..runrecord import copied_in_said
 from ..identity import COMPUTES_PRODUCT
 from ..task import LOW_BIAS_APPROXIMATION, SELF_CONSISTENT, SINGLE_BIAS
 from ..units import volts_words
@@ -462,8 +463,9 @@ def _stage_facts(calc, *, status) -> List[Dict]:
                       "detail": s.detail,
                       # THE RUN IT IS A COPY OF, a run copied in from the
                       # finished calculation this one reuses
-                      # (`engines/transport.md` § 2a.16).
-                      **({"copied_from": s.copied_from}
+                      # (`engines/transport.md` § 2a.16), and its words.
+                      **({"copied_from": s.copied_from,
+                          "copied_said": copied_in_said(s.copied_from)}
                          if s.copied_from else {})}
         run = None
         if name == DEVICE_RUNG and device_run is not None:
@@ -486,7 +488,7 @@ def _stage_facts(calc, *, status) -> List[Dict]:
                          and answers != COMPUTES_PRODUCT)
         several = len(set(device_runs.values())) > 1
 
-        def gathered_said(said: str) -> str:
+        def with_the_gathered_run(said: str) -> str:
             whose = ("the run the transmission's first point gathered"
                      if several else "the run the transmission gathered")
             return (f"{said}; {whose} ({fact['attempt']}); the stage's "
@@ -496,13 +498,15 @@ def _stage_facts(calc, *, status) -> List[Dict]:
             # newest run's beside the other's figures (§ 2a.16).
             from ..runrecord import LaunchRecordError, copied_of
             fact.pop("copied_from", None)
+            fact.pop("copied_said", None)
             try:
                 copied = copied_of(base, run)
             except LaunchRecordError as exc:
                 copied = None
                 _say_unreadable(fact, str(exc))
             if copied:
-                fact["copied_from"] = copied
+                fact.update(copied_from=copied,
+                            copied_said=copied_in_said(copied))
         # A POINT WHOSE ``.gathered-from`` DOES NOT READ, said on the rung.
         if name == DEVICE_RUNG and device_unread:
             _say_unreadable(fact, *device_unread)
@@ -549,7 +553,7 @@ def _stage_facts(calc, *, status) -> List[Dict]:
                 # ITS STATE, as the one reading said it for this run
                 # (`continuation.read_points`, above).
                 fact["state"] = gathered[0]
-                fact["detail"] = gathered_said(gathered[1])
+                fact["detail"] = with_the_gathered_run(gathered[1])
             first = next((p for p in fact["by_point"]
                           if p.get("energy_ev") is not None), None)
             if first is not None:
@@ -586,7 +590,7 @@ def _stage_facts(calc, *, status) -> List[Dict]:
             from ..runs import concluded
             st = concluded(run, calc.home(name).names,
                            base=base, launched_in=run)
-            fact["state"], fact["detail"] = st.state, gathered_said(st.detail)
+            fact["state"], fact["detail"] = st.state, with_the_gathered_run(st.detail)
         output = (_output_of(run)
                   if answers != COMPUTES_PRODUCT and run is not None else None)
         if output is None:
@@ -857,12 +861,14 @@ def _say_unreadable(fact: Dict, *said: str) -> None:
         [*([fact["unreadable"]] if fact.get("unreadable") else []), *said])
 
 
-#: WHAT A POINT STARTED FROM AND TOOK, as its run's row states it -- the
-#: status door's reading of its ``.continued-from`` and ``.gathered-from``
-#: (`StageStatus.points`; `engines/transport.md` § 2a.12): why its start is
-#: not known where that does not read, and the point it is a copy of
-#: (§ 2a.16).
-_PROVENANCE = ("started_from", "start_unread", "copied_from", "took")
+#: WHERE A POINT CAME FROM AND WHAT IT TOOK, as its run's row states it --
+#: the status door's reading of its run index's ``taken_from``, its
+#: ``.continued-from`` and ``.gathered-from`` (`StageStatus.points`;
+#: `engines/transport.md` § 2a.12), said by the one composer
+#: (``came_from``, `runrecord.point_source`): why its start is not known
+#: where that does not read, and the run copied in it lies in (§ 2a.16).
+_PROVENANCE = ("came_from", "started_from", "continued_from", "taken_from",
+               "start_unread", "copied_from", "took")
 
 
 def _taken(p: Dict, attempt: Optional[str]) -> Dict:
@@ -871,7 +877,8 @@ def _taken(p: Dict, attempt: Optional[str]) -> Dict:
     return {"frame": p.get("frame"), "of": p.get("of"),
             "bias_v": p.get("bias_v"), "attempt": attempt,
             "started_from": p.get("started_from"),
-            **{k: p[k] for k in ("start_unread", "copied_from") if p.get(k)},
+            **{k: p[k] for k in _PROVENANCE
+               if k not in ("started_from", "took") and p.get(k)},
             "took": p.get("took") or []}
 
 
@@ -953,12 +960,13 @@ def device_regions(junction) -> Dict[str, List[int]]:
 
 
 def _chain(base: Path, stages: List[Dict]) -> List[Dict]:
-    """``[{stage, attempt, gathered: [{file, from}]}]`` -- what each rung's
+    """``[{stage, attempt, gathered: [{file, from, said}]}]`` -- what each rung's
     attempt was gathered from, read from its `.gathered-from`
     (`runrecord.read_gathered_from`); a rung that gathered nothing is
     listed with ``[]``, one whose record does not read with why
     (``unreadable``) -- never the whole record refused."""
-    from ..runrecord import LaunchRecordError, read_gathered_from
+    from ..runrecord import (LaunchRecordError, gathered_said,
+                             read_gathered_from)
     out = []
     for st in stages:
         if not st.get("attempt"):
@@ -969,7 +977,9 @@ def _chain(base: Path, stages: List[Dict]) -> List[Dict]:
         except LaunchRecordError as exc:
             got, unread = [], str(exc)
         row = {"stage": st["stage"], "attempt": st["attempt"],
-               "gathered": [{"file": fn, "from": str(src)}
+               # EACH IN THE ONE COMPOSER'S WORDS too.
+               "gathered": [{"file": fn, "from": str(src),
+                             "said": gathered_said(fn, src)}
                             for src, fn in got],
                **({"unreadable": unread} if unread else {})}
         # A SWEPT RUN'S POINTS, each with what it started from and what it
@@ -1241,10 +1251,15 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
             # EACH DIGEST BY ITS PATH FROM THE CALCULATION'S FOLDER, where
             # the data file lies (`record.record_path`).
             src["digest"] = str(Path(src["digest"]).relative_to(base))
-        # THE POINT IT IS A COPY OF -- taken over from, or copied in with
-        # its run from, the finished calculation this one reuses (§ 2a.16):
-        # the run that computed it (`runrecord.copied_of`).
+        # WHERE IT CAME FROM: a point taken over -- from this calculation's
+        # run or the finished one this one reuses -- in the one composer's
+        # words (``came_from``), as the ladder says it (`runstatus.every_run`);
+        # and the run it is a copy of, a point of a run copied in from the
+        # finished calculation (§ 2a.16, `runrecord.copied_of`) -- the data
+        # file's, never said of the point.
         from ..runrecord import LaunchRecordError, copied_of
+        taken = row.get("taken_from") if row is not None else None
+        came = row.get("came_from") if taken else None
         if row is not None:
             copied = row.get("copied_from")
         else:
@@ -1287,6 +1302,7 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
             "window_ev": [min(energies), max(energies)],
             "n_energies": len(energies),
             **shares,
+            **({"came_from": came, "taken_from": taken} if taken else {}),
             **({"copied_from": copied} if copied else {}),
             **({"engine_version": version} if version else {}),
             "spin": spin,

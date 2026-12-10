@@ -139,7 +139,7 @@ roles = [
 # (`engines/template.md` § 6.2a) -- the cards a form of the kind draws after
 # *Setup*; which of them an engine gives is its catalogue items'.
 results = [
-    { key = "modes", title = "Frequencies and mode shapes", line = "Relax the structure first -- unless you say it is already relaxed -- then take the force constants: every vibrational mode, its frequency and how the atoms move.  Everything below is computed from these modes." },
+    { key = "modes", title = "Frequencies and mode shapes", line = "Relax the structure first -- unless Structure is already relaxed is on -- then take the force constants: every vibrational mode, its frequency and how the atoms move.  Everything below is computed from these modes." },
     { key = "infrared", title = "Infrared", line = "How strongly each mode absorbs infrared light -- from how the dipole changes as the mode moves.  Cheap on SIESTA and for a free molecule on PySCF; with atoms held and Raman off, PySCF takes 6 extra SCFs per free atom." },
     { key = "raman", title = "Raman", line = "How strongly each mode scatters laser light -- from how the polarizability changes as the mode moves.  The expensive one: extra calculations at displaced geometries." },
     { key = "thermochemistry", title = "Thermochemistry", line = "The zero-point energy, and the energy, entropy and free energy at a temperature -- the vibrational part on SIESTA and with atoms held, the free molecule's whole answer on PySCF (with its translation and rotation).  No extra calculation." },

@@ -25,7 +25,7 @@ from .persist import FileRefused
 from .spectra.results import PARTITIONS
 
 #: Which layout this is, at which version (`model/datafiles.md` § 2b).
-DATA_SCHEMA = "molbuilder/run-steps@1"
+DATA_SCHEMA = "molbuilder/run-steps@2"
 #: THE NAME AN OPTIMIZATION'S EXPORT WROTE THIS FILE UNDER BEFORE --
 #: ``<label>.optimization.nc`` at ``@1``-``@3``, 2.67 to 2.73 -- an older
 #: version of this file, so its refusal says this file's way on
@@ -61,7 +61,17 @@ RUN_VARS = (
         "the stage's name", dtype=str, auxiliary=True),
     Var("continued_from", ("run",), "given", "", "the run it continued from",
         "that run's folder, as the run axis names it, by the run's own "
-        "record; empty for a run that started from the structure", dtype=str),
+        "record -- a run's its launch record, a point's its own last run's "
+        "point (a relaunch that continues); empty for one that continued "
+        "from no run", dtype=str),
+    Var("started_from", ("run",), "given", "", "the point it started from",
+        "that point's folder, as the run axis names it -- a point of the "
+        "same run, by the point's own record; empty for a run, and for a "
+        "point that started from what prep wrote", dtype=str),
+    Var("taken_from", ("run",), "given", "", "the point it was taken over from",
+        "that point's folder, as the run axis names it -- one of a finished "
+        "calculation from the projects tree -- by its run's index; empty "
+        "for a point its run walked, and for a run", dtype=str),
     Var("output_file", ("run",), "state", "", "the file its steps are from",
         "the run's own output, read by molbuilder's reader of a run's steps",
         dtype=str),
@@ -182,18 +192,34 @@ class DataFileUnreadable(DataFileError, FileRefused):
 
 
 def _runs_read(calc) -> List[Dict[str, Any]]:
-    """Each run of ``calc``: its folder below the calculation, its stage, what
-    it continued from, its steps (`runs.steps_at`) -- ``None`` where it gives
-    none, ``why`` then saying why, in the door's words."""
+    """Each run of ``calc``: its folder below the calculation, its stage,
+    where it came from by the one rule (`runrecord.point_source`,
+    `job-system.md` § 5.4) -- the run it continued from, a point's start
+    (*started from*), a point taken over where from (its run's index,
+    `runpoints.taken_from`) -- its steps (`runs.steps_at`) -- ``None``
+    where it gives none, ``why`` then saying why, in the door's words."""
     from .jobset.runstatus import runs_of
-    from .runrecord import read_continued_from
+    from .paths import run_folder_of
+    from .runpoints import point_taken_from
+    from .runrecord import (STARTED_FROM, RunRef, point_source,
+                            read_continued_from)
     from .runs import RunStepsError, steps_at
     base = Path(calc.base)
     read = []
     for stage, folder in runs_of(calc):
         continued = read_continued_from(folder)
-        row = {"run": folder.relative_to(base).as_posix(), "stage": stage,
-               "continued_from": "" if continued is None else str(continued),
+        rel = folder.relative_to(base)
+        run = run_folder_of(rel)
+        point = run is not None and run != rel
+        taken = point_taken_from(base, folder) if point else None
+        came = (point_source(RunRef.at(base, folder), continued, None)
+                if point else None)
+        started = came is not None and came[0] == STARTED_FROM
+        row = {"run": rel.as_posix(), "stage": stage,
+               "continued_from": ("" if continued is None or started
+                                  else str(continued)),
+               "started_from": str(continued) if started else "",
+               "taken_from": taken or "",
                "steps": None, "why": ""}
         try:
             row["steps"] = steps_at(folder, named=row["run"])
@@ -258,6 +284,8 @@ def data_file_bytes(calc, name: str) -> Tuple[bytes, Tuple[str, ...]]:
     runs["run"][:] = [row["run"] for row in read]
     runs["stage_of_run"][:] = [row["stage"] for row in read]
     runs["continued_from"][:] = [row["continued_from"] for row in read]
+    runs["started_from"][:] = [row["started_from"] for row in read]
+    runs["taken_from"][:] = [row["taken_from"] for row in read]
     runs["said"][:] = [row["why"] for row in read]
     steps_v["step"][:] = np.arange(n_steps)
     steps_v["element"][:] = list(first.elements)

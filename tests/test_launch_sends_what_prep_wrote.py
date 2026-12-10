@@ -187,19 +187,15 @@ def test_a_job_whose_removed_stage_a_later_prep_dropped_is_refused_alike_everywh
     assert "H2_02_medium.run.sh" not in r.output, r.output
 
 
-def test_a_stage_described_again_after_a_prep_dropped_its_row_leaves_its_job_not_prepared(
+def test_a_stage_described_again_after_a_prep_dropped_its_row_is_refused_naming_the_restore(
         tmp_path, monkeypatch):
     """`coarse` and `medium` prepared as one job; `coarse` then removed, a
     later prep drops its row, and `coarse` is added back at the top on Task
-    setup.  The job prep formed holds `coarse`, now described and not
-    prepared (*The states*: removed → described): `status`'s step for group 1
-    says *not prepared* with the prep of its members' groups (*The next
-    step*), `launch task --group 1` and `launch task --stage coarse` refuse
-    it with that prep (R-L5), a prep of `coarse`'s group alone is refused
-    naming the other (R-P6), and that prep forms the jobs again, which launch
-    then sends.  THE SILENT FAILURES: `launch task --group 1` a traceback;
-    `status` saying *waits for:* with no reason; a prep of `coarse`'s group
-    alone leaving `coarse` in two jobs."""
+    setup.  The job prep formed holds `coarse`, which has no row now:
+    `launch task --group 1` refuses it, naming the one way back -- the state
+    saved before `coarse` was removed, restored (R-L5; `project-layout.md`
+    § 4.2) -- and `status` reads.  THE SILENT FAILURES: a traceback; a prep
+    offered that forms the job again in place of the restore."""
     bundle = described(road_tree(tmp_path, monkeypatch))
     task = description_with_overrides(bundle, {"medium": {"restart":
                                                           "clean"}})
@@ -209,40 +205,17 @@ def test_a_stage_described_again_after_a_prep_dropped_its_row_leaves_its_job_not
     _prep(bundle, 1)
     _removed_then_another_prepared(bundle)
     assert ladder_edited({"added": [{"name": "coarse", "at": 0}]}, bundle)
-    groups = sorted({s["group"] for name, s in
-                     read_request(bundle)["stages"].items()
-                     if name in ("coarse", "medium")})
-    prep = "prep task " + " ".join(f"--group {g}" for g in groups) + " --bundle"
 
     st = jobset("status", "--bundle", bundle)
     assert st.exit_code == 0, st.output
-    step = _first_step(st.output)
-    assert "group 1  coarse, medium  not prepared" in step, st.output
-    assert prep in step, st.output
-    assert "waits for:" not in step, st.output
     r = _launch_dry(bundle, "--group", "1")
     assert r.exit_code != 0 and isinstance(r.exception, SystemExit), (
         r.output, r.exception)
-    for words in ("group 1 (`coarse`, `medium`) is not prepared -- prepare "
-                  "the group first", prep):
+    for words in ("`coarse` was removed, and a later prep dropped its row",
+                  "go back to the state saved before `coarse` was removed --",
+                  "the folder's saved states:"):
         assert words in r.output, r.output
-    # ...THE STAGE'S OWN LAUNCH NAMES THE SAME PREP, and a prep of its group
-    # alone is refused, naming the other: the job is formed again whole.
-    r = _launch_dry(bundle, "--stage", "coarse")
-    assert r.exit_code != 0, r.output
-    assert prep in r.output, r.output
-    alone = read_request(bundle)["stages"]["coarse"]["group"]
-    r = jobset("prep", "task", "--group", str(alone), "--bundle", bundle,
-               "--target", "this")
-    assert r.exit_code != 0, r.output
-    assert "that job's members are no longer one group" in r.output, r.output
-    assert prep in r.output, r.output
-    # ...AND THE WAY ON IS ONE: that prep, one command, then group 1's launch.
-    r = jobset("prep", "task", *[w for g in groups for w in ("--group", str(g))],
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
-    r = _launch_dry(bundle, "--group", "1")
-    assert r.exit_code == 0, r.output
+    assert "prep task" not in r.output, r.output
 
 
 def test_task_setups_continue_from_card_says_the_launchs_refusal_for_a_removed_stage(
@@ -266,6 +239,103 @@ def test_task_setups_continue_from_card_says_the_launchs_refusal_for_a_removed_s
     assert card["runs"] == [], card
 
 
+def test_task_setups_continue_from_card_is_the_launchs_own_answer(
+        tmp_path, monkeypatch, web_client):
+    """`coarse` and `medium` prepared as groups 1 and 2.  Task setup's
+    *Continue from* for `medium` is the launch's own answer
+    (`web/task-setup.md` § 11): before `coarse` is launched it offers no
+    run of it -- a run never launched is no choice; once `coarse`'s run is
+    launched, that run, the default named by its relation, and, named, the
+    launch's own answer for `--from` it -- here its refusal: a run that
+    wrote nothing holds none of the files `medium` continues from -- and
+    `--cold`, no run, in the one composer's words; once `medium`
+    has run, its default is its own latest run, the default of a launch
+    again (`job-system.md` § 5.4).  Each launch record is written by the
+    product's own writer.  THE SILENT FAILURES: a run never launched
+    offered, its launch then refused (R-L37); a stage that has run told it
+    continues from the stage before it's newest run."""
+    from molbuilder.jobset.materialize import latest_attempt
+    from molbuilder.runrecord import write_launch
+    bundle = described(road_tree(tmp_path, monkeypatch))
+    _prep(bundle, 1, 2)
+
+    def card():
+        return web_client.get("/api/task-setup/folder?dir=" + str(bundle)
+                              ).get_json()["continue_from"]["medium"]
+    assert card()["runs"] == [], card()
+    write_launch(latest_attempt(bundle / "01_coarse"), mode="here",
+                 command=["bash", "H2_01_coarse.run.sh"])
+    got = card()
+    assert [r["source"] for r in got["runs"]] == ["01_coarse/run-0"], got
+    assert got["by_default"].startswith("the stage before it, coarse"), got
+    assert got["runs"][0]["refused"].startswith(
+        "--from '01_coarse/run-0': that attempt holds none of the files"), got
+    assert got["cold"] == {
+        "said": "no run -- the calculation's structure",
+        "line": "continues from no run -- the calculation's structure"}, got
+    write_launch(latest_attempt(bundle / "02_medium"), mode="here",
+                 command=["bash", "H2_02_medium.run.sh"])
+    got = card()
+    assert got["by_default"] == "its own latest run, 02_medium/run-0", got
+    assert got["default"]["line"].startswith(
+        "continues from 02_medium/run-0 (its own latest run"), got
+
+
+def test_a_run_of_points_launched_again_is_said_by_what_its_walk_takes():
+    """`web/task-setup.md` § 11 (`job-system.md` § 5.4, the words table): the
+    *Continue from* default of a run of points launched again says what its
+    walk takes from its own latest run -- every call done there taken over,
+    in its kind's unit, and the relaxation, not done, continued from it --
+    never *continues from* a run its launch records only where it takes
+    something.  API-LEVEL: the card is a stage's that continues from
+    another's run -- a displacement sweep's later stage -- which the
+    suite's road does not prepare; the line is the composer's, asked as
+    `continuation.continue_from_choices` asks it.  THE SILENT FAILURE: a
+    relaxation cut off at its wall read as one that starts over."""
+    from molbuilder.jobset.continuation import Continuation
+    c = Continuation(stage="freq", source="01_freq/run-0", by_default=True,
+                     concluded=None, state="stopped", converged=None,
+                     points=True, own=True, unit="call",
+                     resumes=("the relaxation",))
+    assert c.line(would=True) == (
+        "would take over every call done in 01_freq/run-0 (its own latest "
+        "run; NOT concluded -- stopped without its conclusion marker); the "
+        "relaxation, not done, would continue from it")
+
+
+def test_task_setups_continue_from_names_the_stage_by_name_once(
+        tmp_path, monkeypatch, web_client):
+    """`coarse` and `medium` prepared; then `warmup` added at the top and
+    `extra` between them, neither prepared.  `medium`'s *Continue from*
+    default names the stage its prep recorded by its relation -- here the
+    stage by name, neither the one before it nor the first
+    (`job-system.md` § 5.4) -- once: *stage `coarse` -- its newest run*.
+    THE SILENT FAILURE: the name said twice."""
+    bundle = described(road_tree(tmp_path, monkeypatch))
+    _prep(bundle, 1, 2)
+    assert ladder_edited({"added": [{"name": "warmup", "at": 0},
+                                    {"name": "extra", "at": 2}]}, bundle)
+    got = web_client.get("/api/task-setup/folder?dir=" + str(bundle)
+                         ).get_json()["continue_from"]["medium"]
+    assert got["by_default"] == "stage `coarse` -- its newest run", got
+
+
+def test_status_of_a_prepared_stage_that_waits_gives_its_way_on(
+        tmp_path, monkeypatch):
+    """`coarse` and `medium` prepared as groups 1 and 2, `coarse` never
+    launched.  `status medium` -- the look before a launch
+    (`job-system.md` § 5.3) -- says what it waits for with the commands that
+    move it, as it does for a stage not prepared.  THE SILENT FAILURE: the
+    row's first line alone, the launch of `coarse` it names left out."""
+    bundle = described(road_tree(tmp_path, monkeypatch))
+    _prep(bundle, 1, 2)
+    r = jobset("status", "medium", "--bundle", bundle)
+    assert r.exit_code == 0, r.output
+    waits = r.output.split("It waits:")[-1]
+    assert "It waits:" in r.output, r.output
+    assert "launch task --group 1" in waits, r.output
+
+
 def test_a_stage_added_above_a_prepared_one_is_said_beside_it_in_one_wording(
         tmp_path, monkeypatch):
     """`coarse` and `medium` prepared as groups 1 and 2, never launched;
@@ -273,9 +343,9 @@ def test_a_stage_added_above_a_prepared_one_is_said_beside_it_in_one_wording(
     prepared, starting clean, and `status` says the description now has it
     continue from `warmup` -- on its row and in its group's step, in one
     wording (`job-system.md`, *Changed since prepared*, *The next step*) --
-    with the prep that takes it.  THE SILENT FAILURES: `coarse` said
-    *ready to launch -- takes nothing from another run* and nothing more;
-    one note worded two ways in one print."""
+    with the prep that takes it.  THE SILENT FAILURES: `coarse` said ready
+    to launch and nothing of the stage now above it; one note worded two
+    ways in one print."""
     bundle = described(road_tree(tmp_path, monkeypatch))
     _prep(bundle, 1, 2)
     assert ladder_edited({"added": [{"name": "warmup", "at": 0}]}, bundle)
@@ -650,6 +720,30 @@ def test_prep_records_what_travels_beside_each_deck_and_its_run_holds_it(
         if (bundle / "01_coarse" / name).is_file():
             assert (run / name).is_file(), (name, sorted(
                 p.name for p in run.iterdir()))
+
+
+def test_a_launched_group_is_prepared_again_for_its_job_request(
+        tmp_path, monkeypatch):
+    """`coarse` launched, then its job request given four ranks on Task
+    setup's run card and its group prepared again: prepared as asked
+    (`execution/job-request.md` § 5, *how it runs may change*) -- prep
+    reading each copy of the code shipped beside the decks that the
+    launched run holds, to say one this prep writes differently.  THE
+    SILENT FAILURE: a traceback where the prep should go on."""
+    calc, _run, _names = prepared_here(tmp_path, monkeypatch, "sleep 60;")
+    with left_in_the_background("task", "--stage", "coarse", "--bundle",
+                                calc):
+        pass
+    task = json.loads((calc / "task.json").read_text())
+    req = read_request(calc)
+    execution = req["stages"]["coarse"].setdefault("execution", {})
+    execution.update(mpi_np=4, omp_threads=1)
+    assert save_both(calc, task, req).status_code == 200
+    r = jobset("prep", "task", "--group", "1", "--bundle", calc,
+               "--target", "this")
+    assert r.exit_code == 0, (r.output, repr(r.exception))
+    assert "a launched stage is prepared again for its job request" \
+        in " ".join(r.output.split()), r.output
 
 
 def test_a_run_card_value_a_prep_flag_gave_is_said_with_the_flag(

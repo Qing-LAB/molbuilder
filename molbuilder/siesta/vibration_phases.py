@@ -368,8 +368,8 @@ def point_entry(call: Call, label: str) -> Dict[str, Any]:
 
 def count_words(rows, facts) -> str:
     """THE RUN'S COUNT in the vibration's words (the kind table's
-    ``count`` part, `runs-of-points.md` § 4.7): *relax done · fc done ·
-    optical 7 of 11 done (4 taken over, 2 failed)* -- the calls taken over,
+    ``count`` part, `runs-of-points.md` § 4.7): *relax taken over · fc taken
+    over · optical 7 of 11 done (4 taken over, 2 failed)* -- the calls taken over,
     and those that ended without being done, each said where there are any;
     a planned phase with no call yet, where the run walks it (``facts``'
     ``phases``), *after fc* -- or, its planner done, *no mode picked*.
@@ -378,10 +378,10 @@ def count_words(rows, facts) -> str:
     phases = tuple((facts or {}).get("phases") or ())
     try:                                   # inside molbuilder
         from ..runpoints import (DONE, FAILED, NOT_DONE, NOT_RUN,
-                                 state_word, tally)
+                                 TAKEN_OVER, state_word, tally)
     except ImportError:                    # beside a job, the monitor's
         from runpoints import (  # type: ignore[no-redef]
-            DONE, FAILED, NOT_DONE, NOT_RUN, state_word, tally)
+            DONE, FAILED, NOT_DONE, NOT_RUN, TAKEN_OVER, state_word, tally)
     parts: List[str] = []
     by: Dict[str, list] = {}
     for r in rows:
@@ -398,15 +398,14 @@ def count_words(rows, facts) -> str:
                              else f"{p.name}: after {p.planned_by}")
             continue
         n_done = sum(bool(r["done"]) for r in got)
-        # TAKEN OVER is the index's ``taken_from`` (`continuation.taken_over`),
-        # the key the job's rows and the status door's rows share.
-        taken = sum(bool(r.get("taken_from")) for r in got if r["done"])
-        failed, not_run, not_done = tally(got)
+        taken, failed, not_run, not_done = tally(got)
         if len(got) == 1:
-            # ONE CALL: its own word (`runpoints.state_word`).
-            parts.append(f"{p.name} {state_word(got[0])}")
+            # ONE CALL: its own word (`runpoints.state_word`), or taken
+            # over (`job-system.md` § 5.4, *the count*).
+            parts.append(f"{p.name} "
+                         + (TAKEN_OVER if taken else state_word(got[0])))
         else:
-            notes = ([f"{taken} taken over"] if taken else []) + (
+            notes = ([f"{taken} {TAKEN_OVER}"] if taken else []) + (
                 [f"{failed} {FAILED}"] if failed else []) + (
                 [f"{not_run} {NOT_RUN}"] if not_run else []) + (
                 [f"{not_done} {NOT_DONE}"] if not_done else [])
@@ -422,10 +421,13 @@ def count_words(rows, facts) -> str:
 EPSIMG_COLUMN_BYTES = 26
 
 
-def run_size_words(cfg, n_free: int, n_modes: int) -> str:
+def run_size_words(cfg, n_free: int, n_modes: int, *,
+                   takes_over_from: Optional[str] = None) -> str:
     """THE COUNT AND THE SIZES OF THE RUN the stage's settings make, in
     words -- what prep says beside the wall (`engines/vibration.md` § 5.11,
-    part 9): the relaxation up to ``relax_steps`` geometry steps; the force
+    part 9): the relaxation up to ``relax_steps`` geometry steps -- taken
+    over from the stage ``takes_over_from`` names where its launch takes it
+    over (§ 5.9), run only by a launch ``--cold``; the force
     constants ``1 + 6·n_free`` SCFs;
     Raman ``1 + 2·N`` calls, ``N`` every one of the ``n_modes`` the
     run reports under *Raman for* ``all`` (prep's count, the rank rule,
@@ -441,7 +443,14 @@ def run_size_words(cfg, n_free: int, n_modes: int) -> str:
     on = {p.name for p in phases_on(cfg)}
     parts = []
     if RELAX in on:
-        parts.append(f"relax up to {int(cfg.relax_steps)} geometry steps")
+        steps = f"up to {int(cfg.relax_steps)} geometry steps"
+        # A DISPLACEMENT SWEEP'S LATER STAGE takes the relaxation over from
+        # the first (§ 5.9), in the one composer's words -- said at prep,
+        # inside molbuilder only.
+        from ..runrecord import took_over_said
+        parts.append(took_over_said([RELAX], f"`{takes_over_from}`",
+                                    would=True) + f" (with --cold, {steps})"
+                     if takes_over_from else f"relax {steps}")
     parts.append(f"fc {_n(fc_step_count(n_free), 'SCF')} "
                  f"(1 + {len(FC_STEP_PATTERN)} × {_n(n_free, 'free atom')})")
     if OPTICAL in on:

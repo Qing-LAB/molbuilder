@@ -189,6 +189,116 @@ def test_a_group_that_has_run_is_said_beside_its_row_and_the_row_below(
     assert "has run" not in (rows[1]["why_same"] or ""), rows
 
 
+def test_each_row_says_what_its_stage_continues_from(
+        web_client, tmp_path, monkeypatch):
+    """§ 5, the *Continues from* column (`job-system.md` § 5.4, *How a
+    continuation is said*): each row of the edited answer says what its
+    stage continues from, of the records as edited (`continues`) -- the
+    first stage no run, the next the stage before it; that next stage set
+    `restart: clean` in the editor, no run -- what its prep recorded is the
+    Prep card's to compare, never the column's; the first stage, launched,
+    what a launch again continues from: its own latest run.  The
+    calculation is prepared on the road, both groups, and its first launched
+    and left going (no engine runs).  THE SILENT FAILURE: no place on Task
+    setup saying what a stage builds on."""
+    from support.road import group_words, jobset
+    calc, run, _names = prepared_here(tmp_path, monkeypatch, "sleep 60;")
+    r = jobset("prep", "task", *group_words(calc, "medium"), "--bundle",
+               calc, "--target", "this")
+    assert r.exit_code == 0, r.output
+    task, request = _records(calc)
+    status, said = _judged(web_client, calc, task, request)
+    assert status == 200, said
+    rows = {r["stage"]: r.get("continues") for r in said["groups"]}
+    assert rows["coarse"] == ["no run -- the calculation's structure"], rows
+    assert rows["medium"] == ["the stage before it, coarse"], rows
+    with left_in_the_background("task", "--stage", "coarse", "--bundle",
+                                calc):
+        pass
+    medium = next(st for st in task["stages"] if st["name"] == "medium")
+    medium.setdefault("overrides", {})["restart"] = "clean"
+    task["varies"] = sorted(set(task["varies"]) | {"restart"})
+    status, said = _judged(web_client, calc, task, request)
+    assert status == 200, said
+    rows = {r["stage"]: r.get("continues") for r in said["groups"]}
+    assert rows["medium"] == ["no run -- the calculation's structure"], rows
+    assert rows["coarse"] == [
+        "no run -- the calculation's structure",
+        f"launched again: its own latest run, "
+        f"{run.relative_to(calc).as_posix()}"], rows
+
+
+#: A relaxation cut off before it ends: the files SIESTA writes first, left
+#: in its folder, then the wait the launch is killed in.
+RELAXATION_LEFT_ITS_FILES = ": > H2vib.XV; : > H2vib.DM; sleep 60;"
+
+
+@pytest.mark.parametrize("left", [True, False],
+                         ids=["the relaxation left its files",
+                              "the job ended before any file"])
+def test_a_vibration_launched_says_a_launch_again_takes_its_latest_run(
+        web_client, tmp_path, monkeypatch, left):
+    """§ 5 and § 11 (`job-system.md` § 5.4, *A stage launched again*): a
+    SIESTA vibration launched -- a run of calls -- launched again takes
+    over each call done in its own latest run (`runs-of-points.md` § 3),
+    and continues its relaxation, not done, from the files it left there:
+    the column says what its walk takes, in the kind's unit.  A job that
+    ended before the relaxation left a file -- failed at its start,
+    cancelled in the queue -- leaves nothing to continue from, and the
+    relaxation is not said to continue.  Prepared on the road and its
+    launch left going (no engine runs).  THE SILENT FAILURES: the column
+    saying *no run* while the launch takes over every call done; or the
+    relaxation said to continue from a run that left it nothing."""
+    from support.road import until
+    calc, run, _names = prepared_here(
+        tmp_path, monkeypatch,
+        RELAXATION_LEFT_ITS_FILES if left else "sleep 60;",
+        name="H2vib", calculation="vibration", stage="freq", engine="siesta")
+    with left_in_the_background("task", "--stage", "freq", "--bundle",
+                                calc):
+        if left:
+            until(lambda: (run / "relax" / "H2vib.DM").is_file(),
+                  within=15, what="the relaxation's first files")
+    task, request = _records(calc)
+    status, said = _judged(web_client, calc, task, request)
+    assert status == 200, said
+    rows = {r["stage"]: r.get("continues") for r in said["groups"]}
+    assert rows["freq"] == [
+        "no run -- the calculation's structure",
+        f"launched again: takes over every call done in its own latest "
+        f"run, {run.relative_to(calc).as_posix()}"
+        + ("; the relaxation, not done, continues from it" if left
+           else "")], rows
+
+
+def test_a_vibration_launched_prepared_again_says_its_relaxation_continues(
+        tmp_path, monkeypatch):
+    """`job-system.md` § 5.4 (*what a launched stage's next launch will
+    take*, `commands.relaunch_words`): a SIESTA vibration launched, its
+    relaxation not done, its group prepared again for its job request --
+    prep's preview says what the launch again takes: every call done
+    taken over, and the relaxation continued from the files it left in that
+    run.  Prepared on the road and its launch left going once the
+    relaxation left its first files (no engine runs).  THE SILENT FAILURE:
+    a relaxation cut off before it ends read as one that starts over."""
+    from support.road import group_words, jobset, until
+    calc, run, _names = prepared_here(tmp_path, monkeypatch,
+                                      RELAXATION_LEFT_ITS_FILES,
+                                      name="H2vib", calculation="vibration",
+                                      stage="freq", engine="siesta")
+    with left_in_the_background("task", "--stage", "freq", "--bundle",
+                                calc):
+        until(lambda: (run / "relax" / "H2vib.DM").is_file(), within=15,
+              what="the relaxation's first files")
+        r = jobset("prep", "task", *group_words(calc, "freq"),
+                   "--bundle", calc, "--target", "this")
+    assert r.exit_code == 0, r.output
+    assert ("at its next launch: launched again, it takes over every call "
+            "done in its own latest run, the relaxation, not done, "
+            "continuing from it, or `--cold` runs them all again"
+            in " ".join(r.output.split())), r.output
+
+
 @pytest.mark.parametrize("above", [False, True],
                          ids=["as it stands", "a stage added above it"])
 def test_a_change_to_a_stage_that_has_run_is_saved_and_said(

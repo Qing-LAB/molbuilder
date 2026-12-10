@@ -283,8 +283,8 @@ def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
             message=(
                 f"{len(frozen_now)} atom(s) ({named}) are "
                 f"frozen: the deck's relaxation, when it runs, holds them "
-                f"fixed (geomeTRIC $freeze; under already_relaxed there is "
-                f"no relaxation), and the Hessian is taken over the free "
+                f"fixed (geomeTRIC $freeze; with Structure is already "
+                f"relaxed on there is no relaxation), and the Hessian is taken over the free "
                 f"atoms only.  "
                 f"Frequencies will be those of the free atoms moving in "
                 f"the static field of the fixed ones; thermochemistry "
@@ -469,8 +469,8 @@ def siesta_vibration_checks(struct: Structure, cfg, *, state,
         issues.append(Issue(
             severity="info",
             message=(
-                f"The structure is not stated to be relaxed, so the run "
-                f"relaxes it first: its relaxation phase runs before the "
+                f"Structure is already relaxed is off, so the run "
+                f"relaxes the structure first: its relaxation phase runs before the "
                 f"force constants, to this calculation's own force "
                 f"tolerance ({_tol_text}, the relaxation settings on this "
                 f"form), and the force constants are taken at the relaxed "
@@ -480,9 +480,9 @@ def siesta_vibration_checks(struct: Structure, cfg, *, state,
         issues.append(Issue(
             severity="warn",
             message=(
-                f"You stated the structure is already relaxed at this level "
-                f"of theory, so nothing here relaxes it: the force constants "
-                f"are taken at the geometry as given.  If it is not relaxed "
+                f"Structure is already relaxed is on, so nothing here "
+                f"relaxes the structure: the force constants are taken at "
+                f"the geometry as given.  If it is not relaxed "
                 f"at this level of theory -- another code, another basis, a "
                 f"looser tolerance -- the frequencies will be off, the low "
                 f"ones most.  The job measures the forces SIESTA "

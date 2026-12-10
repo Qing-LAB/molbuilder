@@ -397,3 +397,50 @@ def test_the_run_scripts_finish_check_starts_the_bundle_isolated(
         env={**os.environ, "PYTHONPATH": str(decoy.parent)})
     assert done.returncode == 0 and "cannot finish itself" not in (
         done.stdout + done.stderr), done.stdout + done.stderr
+
+
+def test_prep_writes_the_runs_finish_script_beside_each_calls_run_script(
+        tmp_path, monkeypatch):
+    """`execution/runs-of-points.md` § 3, op. 17: a launch again that takes
+    every call of the run over -- each one done, the run's finish failed --
+    runs the run's finish alone, from the finish script prep wrote beside
+    each call's run script (the catalogue's `.finish.sh` row): there in
+    every folder prep wrote a run script in, runnable, read by bash without
+    an error, and handing the run's `finish` the notification policy the
+    run script hands its events (`run-reports.md` § 2.4).  THE SILENT
+    FAILURES: a launch again running the last call's engine to reach the
+    finish; the finish alone sent to no channel the person set up."""
+    import os
+    import subprocess
+    from support.road import (CO2, described, group_words, jobset,
+                              road_tree, set_by_the_person)
+    bundle = described(road_tree(tmp_path, monkeypatch, CO2), name="CO2",
+                       calculation="vibration")
+    set_by_the_person(bundle, {"compute_raman": True})
+    # A PERSON WHO SET UP NOTIFICATION: one channel, one report field.
+    from support.road import read_request, write_request
+    request = read_request(bundle)
+    request["notify"] = {"on_scf_converged": False, "every_hours": None,
+                         "channels": ["lab"], "report": ["elapsed_s"]}
+    write_request(bundle, request)
+    r = jobset("prep", "task", *group_words(bundle, "freq"),
+               "--bundle", bundle, "--target", "this")
+    assert r.exit_code == 0, r.output
+    names = RunNames("CO2", "01_freq")
+    scripts = [p for p in (bundle / "01_freq").glob(f"*/{names.run_script}")
+               if "run-" not in p.parent.name]
+    assert {p.parent.name for p in scripts} >= {FC_PART, "optical"}, scripts
+    for run_script in scripts:
+        finish = run_script.parent / "CO2_01_freq.finish.sh"
+        assert finish.is_file(), f"no {finish.name} beside {run_script}"
+        assert os.access(finish, os.X_OK), finish
+        read = subprocess.run(["bash", "-n", str(finish)],
+                              capture_output=True, text=True, timeout=60)
+        assert read.returncode == 0, read.stderr
+        # THE NOTIFICATION POLICY, in the environment each script exports
+        # for the run's own python to send its events with.
+        policy = [[ln for ln in s.read_text().splitlines()
+                   if ln.startswith(("export MB_NOTIFY_CHANNELS=",
+                                     "export MB_NOTIFY_REPORT="))]
+                  for s in (run_script, finish)]
+        assert len(policy[0]) == 2 and policy[1] == policy[0], policy

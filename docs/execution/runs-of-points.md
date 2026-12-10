@@ -157,7 +157,7 @@ stateDiagram-v2
 | word | what it is | a transport rung | a SIESTA vibration |
 |---|---|---|---|
 | **the index** | the run's one record of its points as the job sees them, at the run's root (§ 2.3) | | |
-| **count** | the run's progress, in the kind's words; beside the points done, how many *failed*, are *not run* and ran but are *not done*, each said where there are any *(the user, 2026-10-29)* | *7 of 12 points done, 1 failed, 2 not run, 1 not done (3 frames × 4 voltages)* | *relax done · fc done · optical 7 of 11 done (4 taken over, 2 failed)* |
+| **count** | the run's progress, in the kind's words; beside the points done, how many were *taken over*, and how many *failed*, are *not run* and ran but are *not done*, each said where there are any *(the user, 2026-10-29)* | *7 of 12 points done, 3 taken over, 1 failed, 2 not run, 1 not done (3 frames × 4 voltages)* | *relax taken over · fc taken over · optical 7 of 11 done (4 taken over, 2 failed)* |
 | **outcome** | what a point came to, in its kind's words, written by its after-step; a **round's outcome** is the kind's words over the round's points | the round's: each frame's NEGF iterations, or its G/G₀ at E_F and the frames' average | the relaxation's moves and largest force; the force constants' modes, stationarity and the frames planned |
 | **events** | `start`, `milestone`, `part_failed`, `finish` — when each is sent is § 4.6; what each says is [`run-reports.md`](?doc=execution/run-reports.md) § 2.9 | | |
 
@@ -450,7 +450,7 @@ flowchart TD
 |---|---|---|---|---|---|
 | 1 | **prepare the points** | this machine · `prep` | the declaration's prepared points; the record's `steps` | each prepared point's deck and run script — its report steps, and the kind's steps where it has them — in its prepared folder; the run's first folder, its points and containers opened — each container with the run's copy of its points' prepared files | the conductor (`prep`), `materialize.open_sweep_run` |
 | 2 | **plan the walk** | this machine · `launch`, before the question | the stage's newest launched run: each point by the done rule, its index (the points it took over, the points each planner planned); a run continuing from another stage's run, that run and its index instead | nothing: the plan — which points are taken over, which are walked, each walked point's start and needs, the rounds' order, the loop steps | `submit._points_walk` |
-| 3 | **take a point over** | launch · the send | the done point's folder | its copy but the engine's scratch — no record in it: its index entry's `taken_from` (op. 7) is the one | `materialize.take_over` — the one copier, for a warm, a carried and a reused take-over |
+| 3 | **take a point over** | launch · the send | the done point's folder | its copy but the engine's scratch, its folder's stamp, a launch record and the records of where it came from (`.continued-from`, `.copied-from`) — what it was given, its `.gathered-from`, kept: where it came from is its index entry's `taken_from` (op. 7), the one record | `materialize.take_over` — the one copier, for a warm, a carried and a reused take-over |
 | 4 | **continue a point** | launch · the send | its last run's folder | its job's warm files, and its record | `materialize.hand_over` |
 | 5 | **hand a start** | launch records it; the walk copies it | the source's files | the record now; the files just before the point runs — a planned point's by its loop step | `materialize.hand_over` (`walk=True`), the walk |
 | 6 | **open a planned point again** | launch · the send | its container's copy of its prepared files, in this run; the inputs its planning wrote in the last run | its folder, its deck and those inputs — never the last run's outputs — and its start's record (op. 5) | `materialize.open_run`, `bring_files`, `materialize.hand_over` |
@@ -464,7 +464,7 @@ flowchart TD
 | 14 | **count** | both sides | the points judged, the index's `facts` | — | the record's `count` |
 | 15 | **say where the run is** | the job · each point's monitor | the index | its status line: the count, this point, the clocks, the pace, what is left | `monitor` |
 | 16 | **read a run of points** | this machine · `status`, Task setup, the Results views, the transport record | each point's own files; the run's launch record; the index's `taken_from`, planned points and `finish` — once per answer | — | `continuation.read_points` (`point_rows`, `points_state`); `runstatus` (`points_view`, `every_run`, `views_of`) |
-| 17 | **refuse a warm launch with nothing to run** | launch | every point done, and the run finished (§ 4.4) | the refusal, naming `--cold` | `submit._all_done` |
+| 17 | **refuse a warm launch with nothing to run; run the finish alone** | launch · the job | every point done: the run finished (§ 4.4), or not finished by § 4.4 (its finish failed or never ended, or what it needs beyond its points is not there — a vibration's result at the run's root, `PointsOf.also_needs`) | the refusal, naming `--cold`; or the run's finish script, run in its last point's folder — the finish step run and stamped, `finish` sent | `submit._all_done`, `submit._points_walk`; `runwrap.render_finish_script`, `monitor` (`point finish`) |
 
 **Plan the walk (2), in full.**
 
@@ -513,7 +513,11 @@ point), and send `finish` with the run's state; otherwise a `milestone` or a `pa
 naming `--cold` — unless the run is not finished by its state's one rule (§ 4.4: its finish step failed, or it needs
 more than its points, `also_needs`, a vibration's result): then every point is taken over and **no point runs** —
 the walk's one step is the run's end: its finish step and its `finish` *(the person, 2026-12-09: a finish of seconds
-never costs a point again)*.
+never costs a point again)*. That step is the run's **finish script** (`<label>_<NN>_<stage>.finish.sh`, the catalogue's
+row), which prep writes beside each point's run script where the kind has a finish step, and the launch copies, its
+prep's, into the run's last point's folder, with the bundles that prep wrote beside it, and runs there: the job's environment entered and the run's
+notification policy exported as the run script does them (`runwrap.notify_policy_exports`), then the report step `point finish` — the index closed, the finish step run and stamped, `finish` sent *(the
+person's choice, 2026-12-09)*. A stage prepared before the finish script existed is refused there, naming its prep.
 
 **The report steps never fail a point** for their own sake: an index that does not read or a message that is not
 sent is logged in the point's session log. Only the kind's own steps fail it.
@@ -618,7 +622,8 @@ After `point ended` has stamped the point and run its after-step, the one rule `
 
 - **The count** is the record's `count` part over the points judged and the index's `facts` (`runpoints.count`):
   one shape of row on both sides — the point's facts and its judgement. It says, beside the points done, how many
-  failed, are not run and ran but are not done (§ 1.4).
+  were taken over, failed, are not run and ran but are not done (§ 1.4) — one tally for every kind
+  (`runpoints.tally`), a point taken over the one its index entry names (`taken_from`).
 - **The pace** is a phase's: the mean time of the points of the phase underway that this run computed — that ran
   here, never one taken over, as the run's clock counts them.
 - **What is left** is the points of that phase still to run (§ 4.3) — a point that ended without being done is not
@@ -641,7 +646,7 @@ Every file has one reader; every side asks it.
 | what its output says it converged | its output | `_run_ending.verdict_of` | `point ended` (stamped); `status` (through `run_status`) |
 | what it holds | its folder | `_run_ending.holds` | both sides |
 | what it started from | `.continued-from` — every point with a start, a planned point's written by its planner's step; a point continued from its own last run | `runrecord.read_continued_from` | `status`; the run record (`parse.dirs.record`, the Run panel's *Started from*, or *Continued from* for a point continued) |
-| where a point taken over came from | the index's `taken_from` | `runpoints.taken_from` | launch (one hop), `status`, the Run panel, the finish, `reuse.origin` |
+| where a point taken over came from | the index's `taken_from` | `runpoints.taken_from`; of a point's folder alone, `runpoints.point_taken_from` (the Run panel's record, `reuse.origin`, the steps data file) | launch (one hop), `status`, the Run panel, the finish, `reuse.origin` |
 | what the run gathered | `.gathered-from` | `runrecord.read_gathered_from` | `status`, the record |
 | the run's launch, and the run it continued from | `run.json` | `runrecord.launch_record` | `status`; the Run panel; the steps data file; each point's monitor (the wall) |
 | what the run has said | `notified.json` | `runrecord.read_notified` | the `notify` verb; each point's monitor |
@@ -657,15 +662,17 @@ Every file has one reader; every side asks it.
 | `kind_table` | 1 | `run_of_points(kind, engine)` — the record of § 2.1; a part resolved on this machine, `part` |
 | `calcdirs` | 1, travels | the folders (§ 2.4): `where`, `read_with`, `RunPlace`, `prepared_folder` (below) |
 | `jobset.points` | 4 | `PointsOf`, `points_of(task)`, `record_of(task)`, `rung_points_of`, `carried_of` (the points a stage takes over from the run it continues from), `walls_of`, `point_of(calc, folder)` (the point a folder is) |
-| `jobset.submit` | 5 | `_points_walk` — the one walk; `_take_over`, `_all_done`, `_walk_script` |
+| `jobset.submit` | 5 | `_points_walk` — the one walk; `_all_done`, `_walk_script` |
 | `jobset.continuation` | 4 | the run's one reading, `read_points` → `PointsReading` (below); `point_done`, `point_rows`, `points_state`, `points_verdict`, `never_reached`; `carried_points` — what a run continuing from another stage's takes over |
 | `jobset.runstatus` | 6 | a run of points as a reader sees it: `points_view`, `every_run`, `views_of`, `run_answer` (below) |
-| `monitor` | travels | `point started`, `point ended`, `notify`; a member's line |
-| `runwrap` | 3 | each point's run script: its monitor a member, its report steps, the kind's steps as their arguments — rendered by SIESTA's launch block, the engine every run of points runs on |
+| `monitor` | travels | `point started`, `point ended`, `point finish` (the run's end alone, § 3, op. 17), `notify`; a member's line |
+| `runwrap` | 3 | each point's run script: its monitor a member, its report steps, the kind's steps as their arguments — rendered by SIESTA's launch block, the engine every run of points runs on; the finish script, the run's end alone when every point was taken over (§ 3, op. 17), sent with this prep's bundles beside it |
+| `jobset.materialize` | 4 | `take_over` — the one copier of a point taken over: its files whole but its stamp, a launch record and the records of where it came from; what it was given kept (§ 3, op. 3) |
 
 - **`runpoints`** — the index: `index_path`, `index_of`, `read_index`, `index_at`, `write_index`, `empty_index`,
-  `add_point`, `entry_of`, `planned_by`, `taken_from`; the stamps: `stamp_start`, `stamp_end`,
-  `stamp_step_error`, `stamp_finish`, and a kind's own step's facts and outcome, `note`; the rules: `rows_of`,
+  `add_point`, `entry_of`, `planned_by`, `taken_from` (a point's entry's, the index found by its role in the run's
+  folder); the stamps: `stamp_start`, `stamp_end`,
+  `stamp_step_error`, `stamp_finish`, and a kind's own step's facts and outcome, `note`; the rules: `rows_of`, `tally`,
   `still_to_run`, `why_not_run`, `close`, `run_state`, `round_ended`, `said`, `reason`; the words: `count`,
   `round_outcome`, `outcomes`, `not_done_words`, a point's words once it has ended — `DONE`, `NOT_DONE`,
   `FAILED`, `NOT_RUN`, `ENDED_WORDS`, spelled beside `_run_ending.points_state` and read from there by

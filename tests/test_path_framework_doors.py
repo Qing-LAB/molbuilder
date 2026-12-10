@@ -95,12 +95,19 @@ def test_find_by_role_answers_for_the_family_without_a_label(tmp_path):
         "a.TBT.digest.nc", "b.TBT_UP.digest.nc"]
 
 
+#: The stage's names every deck of :func:`test_what_travels_beside_a_deck_is_its_engines_and_its_kinds` is named by.
+_NAMES = runfiles.RunNames("h2", "01_coarse")
+
+
 @pytest.mark.parametrize("engine,calculation,theirs", [
     ("pyscf", "optimization", (runfiles.PYSCF_BUNDLE,)),
     ("siesta", "optimization", (runfiles.MAKOV_PAYNE_SCRIPT,)),
+    ("pyscf", "vibration", (runfiles.PYSCF_BUNDLE,)),
     ("siesta", "vibration", (runfiles.MAKOV_PAYNE_SCRIPT,
+                             "h2_01_coarse.finish.sh",
                              runfiles.COORDINATES_FILE)),
-], ids=["a-PySCF-deck", "a-SIESTA-relaxation", "a-SIESTA-vibration"])
+], ids=["a-PySCF-deck", "a-SIESTA-relaxation", "a-PySCF-vibration",
+        "a-SIESTA-vibration"])
 def test_what_travels_beside_a_deck_is_its_engines_and_its_kinds(
         engine, calculation, theirs):
     """`job-contracts.md` § 2.2: the files a launch brings beside a deck are
@@ -110,7 +117,7 @@ def test_what_travels_beside_a_deck_is_its_engines_and_its_kinds(
     one hand list for every deck -- SIESTA's charge-correction script and a
     vibration call's coordinates file brought beside a PySCF script, and
     claimed as prep's own beside it."""
-    names = runfiles.RunNames("h2", "01_coarse")
+    names = _NAMES
     assert sorted(runfiles.beside_the_deck(engine, calculation, None,
                                            names)) == sorted(
         (names.run_script, names.header, runfiles.MONITOR_BUNDLE, *theirs))

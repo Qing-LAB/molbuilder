@@ -183,7 +183,7 @@ def fc_block(struct: Structure, cfg, derived: dict) -> str:
             "§ 5.4).  No atom is",
             "# relaxed here: the coordinates are taken as the stationary point",
             "# -- the ones the run's relax call reached, or the input's when the",
-            "# person stated them relaxed (already_relaxed) -- and the record",
+            "# form's Structure is already relaxed was on -- and the record",
             "# step after this call judges them with the forces of FC step 0,",
             f"# then writes {compose(cfg.system_label, ROLE_SPECTRA)} at the "
             "run's root",

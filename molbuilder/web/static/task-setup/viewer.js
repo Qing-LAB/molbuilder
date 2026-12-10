@@ -201,7 +201,12 @@ function renderStages(task) {
 
     const hrow = el("tr", null, el("th", null, "Stage"),
                     el("th", { title: "the job each stage runs in -- the "
-                               + "stages with one number are one job" }, "Group"));
+                               + "stages with one number are one job" }, "Group"),
+                    el("th", { title: "what each stage's launch continues "
+                               + "from -- another run is chosen on its "
+                               + "Continue from, in its group's tab under "
+                               + "What each group runs" },
+                       "Continues from"));
     for (const col of varies) {
         // A COLUMN A KEPT RUNG STATES stays: removing it drops that rung's
         // value, which an extension keeps (§ 3) -- held, in the one door's
@@ -244,6 +249,7 @@ function renderStages(task) {
                 // title; one it offers, what a change there re-runs (§ 3).
                 extensionNote(name)));
             row.appendChild(groupCell(stages, i));
+            row.appendChild(continuesCell(stages, i));
             appendCells(row, st, i, name);
             tbody.appendChild(row);
             return;
@@ -315,7 +321,7 @@ function renderStages(task) {
                                        hidden: true });
         const tr = el("tr", null,
             el("td", null, nameInput, drop, preset, ranMark(name), nameNote),
-            groupCell(stages, i));
+            groupCell(stages, i), continuesCell(stages, i));
         appendCells(tr, st, i, name);
         tbody.appendChild(tr);
     });
@@ -549,6 +555,29 @@ function paintGroup(td, stages, i) {
     note.replaceChildren(...words.flatMap((w, k) => k ? [" ", codeWords(w)]
                                                     : [codeWords(w)]));
     note.hidden = !words.length;
+}
+
+/** Row ``i``'s *Continues from* cell (`task-setup.md` § 5), read only:
+ *  drawn empty, filled by the edited answer (`paintContinues`). */
+function continuesCell(stages, i) {
+    const td = el("td", { class: "ts-continues", id: _rowId(i, "continues") });
+    paintContinues(td, stages, i);
+    return td;
+}
+
+/** Row ``i``'s *Continues from* cell ``td`` as the edited answer says it
+ *  (§ 2.3, § 5): the server's sentences (``continues``, from
+ *  `continuation.continues_said`) -- its relation as the records stand,
+ *  edited, and what a launch again continues from -- a line each.  The
+ *  page composes none. */
+function paintContinues(td, stages, i) {
+    const rows = (_fs.edited && _fs.edited.groups) || [];
+    const name = (stages[i] || {}).name;
+    const said = rows.find((r) => r.stage === name) || null;
+    const lines = (said && Array.isArray(said.continues)) ? said.continues
+                                                          : [];
+    td.replaceChildren(...lines.map((w) =>
+        el("small", { class: "ts-row-note" }, codeWords(w))));
 }
 
 /** Row ``i`` repeats the number above (``"same"``) or adds one (``"new"``);
@@ -1990,21 +2019,10 @@ async function readFolder(projects, dir, opts) {
     }
     _fs.walks = said.walks || {};
     _fs.benchRefusal = said.bench_refusal || null;
-    /* WHAT EACH STAGE CAN CONTINUE FROM, the folder's answer (plan W37):
-     * its default, the runs of the stage before it, `--cold` where it is a
-     * choice.  The same answer prep acts on, served before it does. */
+    /* WHAT EACH STAGE CAN CONTINUE FROM, the folder's answer (§ 11): its
+     * default, each launched run of the stage it continues from, and
+     * `--cold`.  The launch's own answer, served before it acts. */
     _fs.continueFrom = said.continue_from || {};
-    /* A CHOICE THE FOLDER NO LONGER OFFERS IS DROPPED -- a stage set clean
-     * since, or one whose stage before it was turned off, offers none -- or
-     * every Preview would send it, and its command print it, with no select
-     * left to clear it. */
-    for (const [name, chose] of Object.entries(_fs.continueChoice)) {
-        const cf = _fs.continueFrom[name];
-        const offered = !!(cf && cf.from_stage) && (chose === ""
-            || (chose === "--cold" ? !!cf.cold
-                : (cf.runs || []).some((r) => r.source === chose)));
-        if (!offered) delete _fs.continueChoice[name];
-    }
     /* THE MACHINE IT IS SET TO, and the stages prepared -- the folder's own
      * answer (W55 B4): a calculation's machine is its first prep's and does
      * not change (`configuration.md` M-3), so the card shows it fixed. */
@@ -3019,6 +3037,8 @@ function paintEdited() {
         }
         const group = $(_rowId(i, "group"));
         if (group) paintGroup(group.parentNode, stages, i);
+        const continues = $(_rowId(i, "continues"));
+        if (continues) paintContinues(continues, stages, i);
     });
     paintTodo();
 }
@@ -3433,8 +3453,7 @@ function renderNext(task) {
                                   === "function"
                                   && proj.relativeToProjects(d)) || d;
             block.appendChild(el("p", { class: "hint" },
-                copies.map((c) => shown(c.dir) + " copied in from "
-                                  + c.copied_from)
+                copies.map((c) => shown(c.dir) + " " + wordsText(c.said))
                     .join("; ") + "."));
         }
         block.appendChild(runCard(task, g.members));
@@ -3443,9 +3462,9 @@ function renderNext(task) {
             "Run it \u2014 prepared by Prep the task below, once saved; "
             + "--np / --cpus-per-task / --time on the command line override "
             + "the card."));
-        /* CONTINUE FROM (plan W37, `job-system.md` § 5.4): for a group of
-         * one stage that continues from the stage before it -- its launch's
-         * choice.  The folder's answer, the one the verb acts on. */
+        /* CONTINUE FROM (`job-system.md` § 5.4): for a group of one stage
+         * that continues from another stage -- its launch's choice.  The
+         * folder's answer, the one the verb acts on. */
         const chooser = g.members.length === 1 ? g.members[0] : null;
         const cf = chooser ? _fs.continueFrom[chooser] : null;
         if (cf) block.appendChild(continueFromChoice(task, chooser, cf));
@@ -3455,7 +3474,7 @@ function renderNext(task) {
         block.appendChild(commandsFor("task", { groups: [g.number] }));
         for (const name of g.members.filter((n) => launched[n])) {
             block.appendChild(el("p", { class: "hint" },
-                name + " launched again alone, warm or --cold:"));
+                name + " launched again alone:"));
             block.appendChild(commandsFor("task", { stages: [name] }));
         }
         panels.appendChild(block);
@@ -3647,8 +3666,9 @@ function extensionNote(stage) {
 }
 
 /** Each run of ``stage`` copied in from the finished calculation this one
- *  reuses, ``{dir, copied_from}`` (`.copied-from`, the ladder's answer) --
- *  none for a stage whose runs are all made here. */
+ *  reuses, ``{dir, copied_from, said}`` (`.copied-from`, the ladder's
+ *  answer, ``said`` its words) -- none for a stage whose runs are all made
+ *  here. */
 function copiesOf(stage) {
     const r = ((_fs.ladder || {}).stages || []).find((x) => x.stage === stage);
     return (r && r.copied) || [];
@@ -3679,10 +3699,11 @@ function nextSteps() {
               list);
 }
 
-/** The Continue-from choice for one stage (plan W37): a select over the
- *  default, every run of the stage before it with what it was, and the
- *  structure where `--cold` is a choice -- and under it what the choice
- *  means: the default's own line, or why its launch refuses it for now. */
+/** The Continue-from choice for one stage (§ 11): a select over the
+ *  default, each launched run of the stage it continues from with what it
+ *  was, and the structure (`--cold`) -- and under it what the choice
+ *  means, the launch's own line for it, or why its launch refuses it for
+ *  now. */
 function continueFromChoice(task, name, cf) {
     const wrap = el("div", { class: "ts-continue-from" });
     /* WHAT IT CONTINUES FROM COULD NOT BE READ: said in the reader's words,
@@ -3698,13 +3719,17 @@ function continueFromChoice(task, name, cf) {
     }
     const sel = el("select", { "aria-label": "continue " + name + " from" });
     const add = (value, text) => sel.appendChild(el("option", { value }, text));
-    // WHAT IT CONTINUES FROM BY DEFAULT: the stage before it.
-    add("", "the stage before it, " + cf.from_stage + " — its newest run");
-    for (const r of (cf.runs || [])) add(r.source, r.source + " — " + r.what);
-    if (cf.cold) add("--cold", "the calculation's structure (--cold)");
-    const choice = _fs.continueChoice[name] || "";
-    sel.value = choice;
-    if (sel.value !== choice) { _fs.continueChoice[name] = ""; sel.value = ""; }
+    // WHAT IT CONTINUES FROM BY DEFAULT, in the server's words: the
+    // stage it continues from, or, once it has run, its own latest run.
+    add("", wordsText(cf.by_default));
+    for (const r of (cf.runs || [])) {
+        add(r.source, r.source + " — " + wordsText(r.what));
+    }
+    add("--cold", wordsText(cf.cold.said) + " (--cold)");
+    // A CHOICE THE FOLDER NO LONGER OFFERS shows the default, and is never
+    // sent (`continueBody`).
+    sel.value = _fs.continueChoice[name] || "";
+    if (sel.selectedIndex < 0) sel.value = "";
     sel.addEventListener("change", () => {
         _fs.continueChoice[name] = sel.value;
         renderNext(_task || task);
@@ -3720,11 +3745,18 @@ function continueFromChoice(task, name, cf) {
             note.setAttribute("data-attention", "");
         }
     } else if (sel.value === "--cold") {
-        note.textContent = "starts from the calculation's structure — nothing "
-            + "is carried in";
+        note.append(codeWords(cf.cold.line));
     } else {
-        note.textContent = "named: taken as it is — its launch says what "
-            + "it was";
+        // A RUN NAMED: what its launch would take, or why it refuses it --
+        // the launch's own answer for --from, in the server's words.
+        const r = (cf.runs || []).find((x) => x.source === sel.value);
+        if (r && r.line) {
+            note.append(codeWords(r.line));
+        } else if (r && r.refused) {
+            note.append(codeWords(r.refused));
+            tone(note, "warn");
+            note.setAttribute("data-attention", "");
+        }
     }
     wrap.append(el("label", {}, "Continue from ", sel), note);
     return wrap;
@@ -3757,11 +3789,17 @@ function commandsFor(kind, pick) {
     return pre;
 }
 
-/** The choice as the fields the prep and commands routes take -- the
- *  CLI's two flags. */
+/** The choice as the fields the commands route takes for a launch line --
+ *  the CLI's two flags.  A CHOICE THE FOLDER NO LONGER OFFERS IS NEVER
+ *  SENT -- a stage set clean since, or a run no longer listed: the one
+ *  check, against the folder's answer as it was last read. */
 function continueBody(name) {
     const c = _fs.continueChoice[name] || "";
-    return c === "--cold" ? { cold: true } : c ? { from: c } : {};
+    const cf = _fs.continueFrom[name];
+    const offered = !!(cf && cf.from_stage) && (c === "--cold"
+        || (cf.runs || []).some((r) => r.source === c));
+    if (!offered) return {};
+    return c === "--cold" ? { cold: true } : { from: c };
 }
 
 /** The members of the groups numbered ``numbers``, in order. */

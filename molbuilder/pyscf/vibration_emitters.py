@@ -1463,8 +1463,8 @@ def pyscf_methods_fragment(cfg: "VibrationConfigView") -> str:
         _held_by = ("the geometry relaxation constrained them (geomeTRIC "
                     "`$freeze`) and"
                     if not bool(getattr(cfg, "already_relaxed", False))
-                    else "no relaxation ran (the structure was stated relaxed) "
-                         "and")
+                    else "no relaxation ran (Structure is already relaxed "
+                         "was on) and")
         # HOW MANY is the composer's count clause's; which, here.
         parts.append(
             f"The held atoms ({atom_words(sorted(frozen))}, counted "

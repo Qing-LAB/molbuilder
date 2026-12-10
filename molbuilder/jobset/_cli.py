@@ -1233,7 +1233,7 @@ def _launch_unit(calc, *, told: dict, dry_run: bool = False):
                 text + "\nno prepared group can go yet -- each one above "
                 "says why.")
         text += ("\nno prepared group can go; launched before, and "
-                 "launched again warm or --cold:")
+                 "launched again:")
         offered = again
         question = "which stage to launch again?"
         lines_for = [ln for st in again
@@ -1677,9 +1677,10 @@ def _show_and_ask(plan, *, dry_run: bool, auto_yes: bool,
               metavar="NN_STAGE/run-N",
               help="ONE stage: the run it continues from, by its folder -- "
                    "e.g. '01_coarse/run-0' -- at its first launch, or "
-                   "launched again, taken as said; its restart files are "
-                   "COPIED in -- a SIESTA displacement sweep's later stage, "
-                   "the run's relaxation.  A transport stage has no run to "
+                   "launched again, taken as said: its restart files copied "
+                   "in; for a SIESTA displacement sweep's later stage, the "
+                   "run whose relaxation it takes over.  A transport stage, "
+                   "and a SIESTA vibration's first stage, have no run to "
                    "name.")
 @click.option("--gather", is_flag=True,
               help="ONE transport stage launched again: take its inputs anew "

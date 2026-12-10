@@ -35,16 +35,17 @@ from typing import Any, Dict, List, Optional
 from ..calcdirs import where
 from ..identity import StageRef, jobs_as_typed, stage_key
 from ..parse.dirs.job import FINAL_STATES, LIVE_STATES, NOT_ENDED_STATES
-from ..paths import attempts_in
-from .materialize import latest_attempt
+from ..paths import attempt_index, attempts_in
+from .materialize import latest_attempt, launched_run
 from .naming import job_dir_names, run_names, stage_refs
-from ..runrecord import LaunchRecordError, launch_record
+from ..runrecord import (CONTINUED_FROM, COPIED_IN_FROM, LaunchRecordError,
+                         copied_in_said, launch_record, no_run_said)
 from .commands import (block, command, launch_lines, launch_pending,
-                       prep_group_lines, prep_of, rollback)
+                       prep_group_lines, prep_of)
 from .continuation import (PointsReading, gathered_lines, pending_words,
-                           read_points, stage_run_state, taken_over)
+                           read_points, resumed_in, stage_run_state)
 from .plan import resources_text
-from .ready import MISSING, SOURCE_REMOVED, ready_words
+from .ready import SOURCE_REMOVED, ready_words
 
 # Engine-native warm-restart files keyed by the project id (system label),
 # DERIVED from the one rules file (job-contracts § 4.2a; U3/W2).  The carry rows are status's
@@ -70,8 +71,7 @@ class StageStatus:
     ref:        StageRef
     #: The stage's directory, or ``None`` before anything prepared it.
     dir:        Optional[str]
-    #: ``described`` (not prepared: the ready door's word), ``missing``
-    #: (:data:`~molbuilder.jobset.ready.MISSING`), or the run's state
+    #: ``described`` (not prepared: the ready door's word), or the run's state
     #: (`running-a-job.md` § 4.2, `job.RUN_STATES`).  ``queued`` is
     #: launched, its start not yet begun (no session log); a run whose start
     #: began with no output yet is ``running``.
@@ -123,12 +123,13 @@ class StageStatus:
     #: point's wire form (its kind's ``to_wire()``), ``point`` (its words),
     #: ``folder``, ``state`` (its run's), ``opened`` (its folder is there),
     #: ``converged`` (its run's verdict), ``done``, ``why``,
-    #: ``started_from`` (``start_unread``, the reader's words, when its
-    #: record does not read) and ``took``, read from the point's own files
+    #: ``started_from``, ``continued_from``, ``taken_from`` and ``came_from``
+    #: (the one composer's sentence; ``start_unread``, the reader's words,
+    #: when its record does not read) and ``took``, read from the point's own files
     #: (`continuation.point_rows`, `execution/runs-of-points.md` § 4.7) --
     #: or ``[]``.
     points: List[Dict[str, Any]] = field(default_factory=list)
-    #: What the run GATHERED from the rungs upstream -- ``<file> ← <run>``
+    #: What the run GATHERED from the rungs upstream -- ``<file> from <run>``
     #: each, the run's own ``.gathered-from`` (`runrecord.read_gathered_from`;
     #: `engines/transport.md` § 2a.11) -- or ``[]`` for a stage that gathers
     #: nothing.  A sweep's point adds what it alone took in its own row.
@@ -184,6 +185,10 @@ class StageStatus:
         """
         d = dataclasses.asdict(self)
         d.pop("ref")
+        # A STAGE WHOSE RUN WAS COPIED IN, said by the one composer
+        # (`runrecord.copied_in_said`), beside what it is a copy of.
+        d["copied_said"] = (copied_in_said(self.copied_from)
+                            if self.copied_from else None)
         return {"name": self.ref.name, "seq": self.ref.seq, **d}
 
 
@@ -355,7 +360,8 @@ def points_view(calc, run, reading: Optional[PointsReading] = None
 
 def _run_row(calc, n: int, folder: Path, point, *, state, detail,
              converged, opens: Optional[str], copied: Optional[str],
-             opens_at=None, ran=None) -> Dict[str, Any]:
+             opens_at=None, ran=None,
+             came: Optional[str] = None) -> Dict[str, Any]:
     """One row of the ladder's every run (`web/results.md` § 2.4): the run,
     its point in its one wire form (``None``: every field ``null``), its
     folder, state, detail and verdict, the file it opens (``opens``, the
@@ -363,8 +369,10 @@ def _run_row(calc, n: int, folder: Path, point, *, state, detail,
     (``opens_report``) and the point it opens it at (``opens_at``, its own
     unless the caller names the point at work's), the deck its run read and
     the check written before it -- through the run door (``ran``, its
-    `Run`), every path whole -- and what it is a copy of (``copied``, the
-    caller's reading, :func:`_copied`)."""
+    `Run`), every path whole -- what it is a copy of (``copied``, the
+    caller's reading, :func:`_copied`), and where it came from in the one
+    composer's words (``came``: a run, the run it continued from; a point,
+    the point it was taken over from -- `job-system.md` § 5.4)."""
     deck, report = (ran.deck, ran.report) if ran is not None else (None,
                                                                    None)
     from ..calcdirs import description_path
@@ -384,8 +392,26 @@ def _run_row(calc, n: int, folder: Path, point, *, state, detail,
             "deck": str(deck) if deck is not None else None,
             "validation": str(report) if report is not None else None,
             # A RUN COPIED IN from the finished calculation this one reuses,
-            # named by what it is a copy of (`engines/transport.md` § 2a.16).
-            "copied_from": copied}
+            # named by what it is a copy of (`engines/transport.md` § 2a.16),
+            # and said so of a run, never of a point (`job-system.md` § 5.4).
+            "copied_from": copied,
+            "copied_said": (copied_in_said(copied)
+                            if copied and attempt_index(folder.name) is not None
+                            else None),
+            "came_from": came}
+
+
+def _continued_said(run_dir: Path) -> Optional[str]:
+    """*continued from* the run ``run_dir``'s launch record names, said by
+    the one composer's word (`runrecord.CONTINUED_FROM`) -- ``None`` where
+    it continued from none, or its record does not read (its state says
+    so)."""
+    from ..runrecord import read_continued_from
+    try:
+        src = read_continued_from(run_dir)
+    except LaunchRecordError:
+        return None
+    return f"{CONTINUED_FROM} {src}" if src is not None else None
 
 
 def every_run(calc, st: StageStatus) -> List[Dict[str, Any]]:
@@ -435,7 +461,8 @@ def every_run(calc, st: StageStatus) -> List[Dict[str, Any]]:
                 opens=_run_opens(run_dir, opened.get(row["rel"])
                                  if row is not None else None),
                 copied=_copied(calc.base, run_dir),
-                opens_at=row["wire"] if row is not None else None))
+                opens_at=row["wire"] if row is not None else None,
+                came=_continued_said(run_dir)))
             for r in reading.rows:
                 if not r["opened"]:
                     continue
@@ -444,7 +471,9 @@ def every_run(calc, st: StageStatus) -> List[Dict[str, Any]]:
                     calc, n, folder, r["wire"], state=r["state"],
                     detail=r["detail"] if r["done"] else r["why"],
                     converged=r["verdict_words"], opens=opened[r["rel"]],
-                    copied=r["copied_from"], ran=run_of(folder)))
+                    copied=r["copied_from"], ran=run_of(folder),
+                    # A POINT TAKEN OVER, marked so (§ 5.4).
+                    came=r["came_from"] if r.get("taken_from") else None))
             continue
         ran = run_of(run_dir)
         if ran is None:
@@ -456,7 +485,8 @@ def every_run(calc, st: StageStatus) -> List[Dict[str, Any]]:
                              state=got.state, detail=got.detail,
                              converged=got.converged_words,
                              opens=openable(run_dir)[0],
-                             copied=_copied(calc.base, run_dir), ran=ran))
+                             copied=_copied(calc.base, run_dir), ran=ran,
+                             came=_continued_said(run_dir)))
     return rows
 
 
@@ -593,8 +623,8 @@ def _sweep_status(calc, job, *, run: Path, columns: dict) -> "StageStatus":
     (`continuation.read_points`): ``pending`` before it is launched; while
     launched, ``running`` while a point runs, ``finished`` once every point
     is done, ``queued`` when nothing has run yet, else ``failed`` -- and its
-    points, each by its own word (`runpoints.state_word`) and what it
-    started from; ``columns``, the stage's own (:func:`_job_status`)."""
+    points, each by its own word (`runpoints.state_word`) and where it came
+    from; ``columns``, the stage's own (:func:`_job_status`)."""
     base, task = calc.base, calc.task
     got = read_points(calc, job.name, run)
     pts = got.rows
@@ -611,8 +641,8 @@ def _job_status(calc, job, *, dirs, refs) -> StageStatus:
     points' row (:func:`_sweep_status`) or one run's
     (:func:`_one_run_status`), its scratch folder's line (:func:`_scratch_line`)
     and a queued row's standing (`runs.standing_of`, `running-a-job.md`
-    § 4.2) asked the same way for both; a prepared stage with no run on
-    disk is :data:`MISSING`, said."""
+    § 4.2) asked the same way for both.  A job with no run open is
+    *pending*: its launch refuses it, naming the way on (R-L28)."""
     base = Path(calc.base)
     d = base / dirs[job.name]
     # WHAT THE STAGE IS -- the plan's own columns, and its runs: every
@@ -627,7 +657,7 @@ def _job_status(calc, job, *, dirs, refs) -> StageStatus:
     # stage's latest run (project-layout.md § 1.5a).
     run = latest_attempt(d)
     if run is None:
-        return StageStatus(state=MISSING[0], detail=MISSING[1], **columns)
+        return StageStatus(state="pending", detail="", **columns)
     # WHAT THE RUN IS, its folder's answer (`calcdirs.where`): a run of
     # points' root, or one run -- as every reader of a run asks it
     # (`continuation.read_run`).
@@ -901,13 +931,6 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
             # since its prep (R-P23 refuses its prep).
             step = ("in a job", f"{g.said} ({g.held[2]})",
                     [jobs_as_typed("status")])
-        elif g.missing is not None and live is None and bad is None:
-            # A PREPARED MEMBER WHOSE RUN IS NOT ON DISK -- the ready door's
-            # answer (`GroupAnswer.missing`) -- against the design, said,
-            # launched group or not; its group's prep prepares it again, the
-            # launched members' runs kept (`job-system.md`, *The next step*).
-            step = (MISSING[0], f"{MISSING[0]}: {g.missing} -- {MISSING[1]}",
-                    prep_of([g.missing], calc=calc))
         elif not g.launched:
             # PREPARED BY ANOTHER MOLBUILDER: said, the launch sending what
             # it wrote (`job-system.md` § 6.0).
@@ -939,8 +962,11 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
                 # `engines/vibration.md` § 5.11, part 6); any other stage
                 # continues from its own latest run or starts over -- its
                 # job's one fact (`Job.relaunch_continues`).
-                again = relaunch_words(points=bool(bad.points),
-                                       continues=bad.relaunch_continues)
+                again = relaunch_words(
+                    calc.task, points=bool(bad.points),
+                    continues=bad.relaunch_continues,
+                    resumes=resumed_in(calc, bad.name, launched_run(
+                        calc, calc.job(bad.name))) if bad.points else ())
                 # ...OR CHANGED FIRST, its way on the one composer's, whole
                 # (`commands.way_back`) -- said once: a regrouped note after
                 # the step that holds it says it (:func:`_noted`).
@@ -1064,7 +1090,7 @@ def render_status(status: JobSetStatus) -> str:
              " \u00b7 ".join(
                  part for part in (s.detail, s.scratch,
                                    s.copied_from
-                                   and f"copied from {s.copied_from}") if part))
+                                   and copied_in_said(s.copied_from)) if part))
             for s in status.stages]
     # Widths and the rule are both driven off `hdr`, never off a literal count.
     w = [max(len(r[k]) for r in rows + [hdr]) for k in range(len(hdr))]
@@ -1083,34 +1109,6 @@ def render_status(status: JobSetStatus) -> str:
     return "\n".join(lines)
 
 
-def _sweep_took_over(s: StageStatus) -> str:
-    """What a sweep's run continued from, read at the point: the points
-    taken over from an earlier run, named by that run; a run that took none
-    over walked every point (the first launch, or ``--cold``)."""
-    from ..runrecord import RunRef
-    # A POINT COPIED from the finished calculation this one reuses -- taken
-    # over from it, or in a run copied in whole (`engines/transport.md`
-    # § 2a.16).
-    copied = [p["point"] for p in s.points if p.get("copied_from")]
-    # TAKEN OVER, as launch decided it (`continuation.taken_over`).
-    taken = [(p["point"], p["taken_from"]) for p in s.points
-             if taken_over(p) and not p.get("copied_from")]
-    if not taken and not copied:
-        return "nothing taken over -- every point walked"
-    # THE RUN a point was taken over from, the run its point lies in.
-    runs = sorted({str(RunRef.read(src).run_folder())
-                   for _w, src in taken})
-    said = []
-    if taken:
-        said.append(", ".join(w for w, _s in taken) + " taken over from "
-                    + ", ".join(runs))
-    if copied:
-        said.append(", ".join(copied) + " copied from the finished "
-                    "calculation")
-    walked = len(s.points) - len(taken) - len(copied)
-    return "; ".join(said) + ("; the rest walked" if walked else "")
-
-
 def _sweep_next(status: JobSetStatus) -> str:
     """A benchmark's next step: its own verbs, for the stage it measures, on
     the calculation (`job-system.md` § 7) -- the trials launch together, the
@@ -1119,16 +1117,13 @@ def _sweep_next(status: JobSetStatus) -> str:
     stage, base = status.bench_of, status.base
     read = block([command("summarize", "bench", stage, base=base)])
     states = {s.state for s in status.stages}
-    # A TRIAL WHOSE RUN IS NOT ON DISK, OR DOES NOT READ, said by name with
-    # its way on (R-L28) -- before any launch, which would refuse it; never
-    # *ended*.
+    # A TRIAL WHOSE RUN DOES NOT READ, said by name in its own words --
+    # before any launch; never *ended*.
     odd = [s for s in status.stages
            if s.state not in FINAL_STATES + NOT_ENDED_STATES]
     if odd:
-        return ("; ".join(f"{s.name}: {_said(s.state, s.detail)}"
-                          for s in odd)
-                + (" -- " + rollback("the benchmark's prep", base=base)
-                   if any(s.state == MISSING[0] for s in odd) else ""))
+        return "; ".join(f"{s.name}: {_said(s.state, s.detail)}"
+                         for s in odd)
     if "pending" in states:
         return ("Trials not launched yet -- launch the sweep (the ones "
                 "launched are passed over):\n"
@@ -1176,8 +1171,8 @@ def render_stage_status(status: JobSetStatus, stage_name: str, *,
         # (`job-system.md` § 5.3).
         ("deck", s.script or "-"),
         # WHAT IT DECLARES, never what was copied -- the plan's column
-        # (`STAGE-PLAN.md`, D28): each run's `.continued-from` and launch
-        # record say what came across.
+        # (`STAGE-PLAN.md`, D28): each run's launch record says what it
+        # continued from, its points' records what came across.
         ("declares", ", ".join(s.carries) or "-"),
         ("resources", s.resources or "-"),
     ]
@@ -1204,19 +1199,14 @@ def render_stage_status(status: JobSetStatus, stage_name: str, *,
         if cmd:
             rows.append(("command", " ".join(cmd)))
         # SAID EVERY TIME (checkpointing.md S3): the run it continued from,
-        # or null -- it started from the structure, or from what it gathered.
-        # A sweep's run continues at the point (rule 3, `engines/transport.md`
-        # § 2a.11): its row says which points were taken over from which
-        # runs, never the run-level marker alone.
+        # its launch record's, for every kind -- or none, said by the one
+        # composer (`job-system.md` § 5.4); a run of points' take-overs
+        # after it.
         src = s.launch.get("continued_from")
-        rows.append(("continued from",
+        rows.append((CONTINUED_FROM,
                      # NOTHING SAID while the run's records do not read.
                      "-" if s.state == "unreadable"
-                     else _sweep_took_over(s) if s.points
-                     else src if src
-                     else "nothing -- it started from what it gathered"
-                     if s.gathered else
-                     "nothing -- it started from the structure"))
+                     else src if src else no_run_said(bool(s.gathered))))
     else:
         # NO LAUNCH RECORD READ: not launched where the run is `pending`; a
         # record that does not read, or a folder gone, is said by its state
@@ -1226,7 +1216,7 @@ def render_stage_status(status: JobSetStatus, stage_name: str, *,
     if s.copied_from:
         # A RUN COPIED IN from the finished calculation this one reuses
         # (`engines/transport.md` § 2a.16): a launched run of this one.
-        rows.append(("copied from", s.copied_from))
+        rows.append((COPIED_IN_FROM, s.copied_from))
     rows.append(("converged", s.converged or "-"))
     rows.append(("warm files", ", ".join(s.warm_files) or "-"))
     rows.append(("detail", s.detail or "-"))
@@ -1241,22 +1231,15 @@ def render_stage_status(status: JobSetStatus, stage_name: str, *,
     if s.regrouped:
         rows.append(("grouped now", s.regrouped))
     # A SWEEP'S POINTS, one row each (`engines/transport.md` § 2a.11): its
-    # own word (`runpoints.state_word`) and why, what it started from, what
-    # it alone took.
+    # own word (`runpoints.state_word`) and why, where it came from in the
+    # one composer's words (`runrecord.point_source`), what it alone took.
     from ..runpoints import state_word
     for p in s.points:
         rows.append((f"  {p['point']}",
                      _said(state_word(p), None if p["done"] else p["why"])
-                     + (f"; from {p['started_from']}" if p.get("started_from")
+                     + (f"; {p['came_from']}" if p.get("came_from")
                         else f"; {p['start_unread']}" if p.get("start_unread")
-                        else f"; copied from {p['copied_from']}"
-                        if p.get("copied_from")
-                        # NO RECORD OF ITS OWN: it started from what its run
-                        # gathered, or what prep wrote -- the run's line's
-                        # own rule (`job-system.md` § 5.3).
-                        else ("; from what it gathered" if s.gathered
-                              else "; from what prep wrote")
-                        if p["opened"] else "")
+                        else "")
                      + (f"; took {', '.join(p['took'])}" if p.get("took")
                         else "")))
 
@@ -1267,6 +1250,10 @@ def render_stage_status(status: JobSetStatus, stage_name: str, *,
     lines.append("")
     lines.append(
         f"Directory: {s.dir}" + (f"/{s.attempt}" if s.attempt else ""))
+    if s.why:
+        # A PREPARED STAGE THAT WAITS is told what for, with the commands
+        # that move it, as one not prepared is (`job-system.md` § 5.3).
+        lines += ["", "It waits:", textwrap.indent(s.why, "    ")]
     return "\n".join(lines)
 
 

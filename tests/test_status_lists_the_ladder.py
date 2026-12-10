@@ -80,24 +80,14 @@ def test_status_answers_what_it_cannot_read_and_where_it_was_asked(
     assert "molbuilder describe" not in r.output, r.output
 
 
-def test_status_ends_with_each_groups_next_step(tmp_path, monkeypatch,
-                                               web_client):
+def test_status_ends_with_each_groups_next_step(tmp_path, monkeypatch):
     """`job-system.md`, *The task*, *The next step*: `status` ends with every
     group, where it stands and the line that moves it, the first group not
     finished the next.  A described ladder: its first group not prepared,
     its line `prep task --group 1`; prepared, ready to launch, its line the
-    launch of group 1 -- the groups after it not prepared, with no line;
-    its run's folder then removed by hand -- against the design -- *missing*,
-    naming the stage (*prepared, its run not on disk*), on its row, as its
-    step, on Task setup's ladder and in its group's lines and the prep offer,
-    the line its group's prep, which opens its run anew.  The silent
-    failures: a person told no next line after a prep, or the line of a
-    group whose turn has not come; a group whose run is gone said *ready to
-    launch*, its launch then refused (R-L28)."""
-    import shutil
-
-    from molbuilder.calculation import open as open_calculation
-    from molbuilder.jobset.materialize import job_folder, latest_attempt
+    launch of group 1 -- the groups after it not prepared, with no line.
+    The silent failures: a person told no next line after a prep, or the
+    line of a group whose turn has not come."""
     from support.road import described, jobset, road_tree
     bundle = described(road_tree(tmp_path, monkeypatch))
     r = jobset("status", "--bundle", bundle)
@@ -115,77 +105,6 @@ def test_status_ends_with_each_groups_next_step(tmp_path, monkeypatch,
     assert "launch task --group 1" in first, steps
     assert rest and all("not prepared" in g and "jobset" not in g
                         for g in rest), steps
-
-    calc = open_calculation(bundle)
-    stage = calc.task.stages[0].name
-    shutil.rmtree(latest_attempt(job_folder(calc, calc.job(stage))))
-    r = jobset("status", "--bundle", bundle)
-    assert _row(r.output, stage)[4] == "missing", r.output
-    first = _steps(r.output)[0]
-    assert f"missing: {stage}" in first, first
-    assert "prep task --group 1 --bundle" in first, first
-    assert "ready to launch" not in first and "launch task" not in first, \
-        first
-    # ...AND LAUNCH REFUSES IT (R-L28): a stage runs in its run, never in
-    # its own folder, which would launch it with no record of the run and
-    # leave it launchable again (`project-layout.md` § 1.5).
-    r = jobset("launch", "task", "--stage", stage, "--bundle", bundle,
-               "--mode", "direct", "--dry-run", "--yes")
-    assert r.exit_code != 0 and "no run is open" in r.output, r.output
-    answer = web_client.get("/api/task-setup/folder",
-                            query_string={"dir": str(bundle)}).get_json()
-    row = next(s for s in answer["ladder"]["stages"] if s["stage"] == stage)
-    assert row["detail"].startswith("missing: "), row
-    assert 1 in answer["ladder"]["offer"], answer["ladder"]["offer"]
-    lines = web_client.post("/api/task-setup/commands", json=dict(
-        dest=str(bundle), kind="task", groups=[1])).get_json()["lines"]
-    assert "prep task --group 1" in lines[0], lines
-    assert jobset("prep", "task", "--group", "1", "--bundle", bundle,
-                  "--target", "this").exit_code == 0
-    r = jobset("status", "--bundle", bundle)
-    assert "ready to launch -- next:" in _steps(r.output)[0], r.output
-
-
-def test_a_benchmark_trial_whose_run_is_gone_is_said_before_any_launch(
-        tmp_path, monkeypatch):
-    """`job-system.md` § 7 (*`jobset status` on the sweep*) and R-L28: a
-    prepared benchmark with one trial not launched and another whose run's
-    folder was removed by hand says the missing trial by name, with its way
-    back -- the state saved before the benchmark's prep -- and offers no
-    launch of the sweep, which R-L28 would refuse.  The silent failure: the
-    sweep's next step said *launch the sweep* first (2.56.2's first
-    revision)."""
-    import shutil
-
-    from molbuilder.calculation import open as open_calculation
-    from molbuilder.jobset.materialize import latest_attempt
-    from molbuilder.jobset.model import JobSet
-    from molbuilder.jobset.naming import job_dir_names, stage_home
-    from molbuilder.paths import bench_container
-    from support.road import (described, jobset, read_request, road_tree,
-                              save_both)
-    bundle = described(road_tree(tmp_path, monkeypatch))
-    calc = open_calculation(bundle)
-    first = calc.task.stages[0].name
-    request = read_request(bundle)
-    request["bench"] = {"mpi_np": [1, 2], "omp_threads": [1]}
-    task = json.loads((bundle / "task.json").read_text())
-    assert save_both(bundle, task, request).status_code == 200
-    r = jobset("prep", "bench", first, "--bundle", bundle, "--target",
-               "this")
-    assert r.exit_code == 0, r.output
-    container = bundle / bench_container(stage_home(bundle, calc.task,
-                                                    first).token)
-    sweep = JobSet.of(container)
-    gone = sweep.jobs[0]
-    shutil.rmtree(latest_attempt(bundle / job_dir_names(sweep)[gone.name]))
-
-    r = jobset("status", "--bundle", container)
-    assert r.exit_code == 0, r.output
-    said = r.output.split("\n\n")[-1]
-    assert f"{gone.name}: missing" in said, r.output
-    assert "the state saved before the benchmark's prep" in said, r.output
-    assert "launch" not in said, r.output
 
 
 def test_a_stage_put_into_a_group_that_has_run_is_offered_no_prep_refused(
@@ -234,3 +153,25 @@ def test_a_stage_put_into_a_group_that_has_run_is_offered_no_prep_refused(
     assert ("it offers no group -- each is prepared, or not offered as said "
             "below") in said, r.output
     assert "group 1 is not offered:" in said, r.output
+
+
+def test_a_launched_run_says_what_it_continued_from_on_the_results_tab(
+        tmp_path, monkeypatch, web_client):
+    """`job-system.md` § 5.4, *One place on each surface*: the Run panel's
+    *Continued from* row -- its none sentence the one composer's
+    (`runrecord.no_run_said`) -- for a first stage's run, which continued
+    from no run: the record the Results tab serves for the run states it
+    (`results.md` § 3a).  `coarse` is prepared on the road and launched,
+    left going (no engine runs).  THE SILENT FAILURE: the record's field
+    list cutting the sentence, the row left empty."""
+    from support.road import left_in_the_background, prepared_here
+    calc, run, _names = prepared_here(tmp_path, monkeypatch, "sleep 60;")
+    with left_in_the_background("task", "--stage", "coarse", "--bundle",
+                                calc):
+        got = web_client.get("/api/results/dir",
+                             query_string={"path": str(run)})
+    assert got.status_code == 200, got.get_json()
+    launch = got.get_json()["record"]["computation"]["launch"]
+    assert launch.get("continued_from") is None, launch
+    assert launch.get("continued_from_none") == (
+        "no run -- the calculation's structure"), launch

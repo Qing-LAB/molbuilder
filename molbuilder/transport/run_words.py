@@ -6,8 +6,9 @@ milestone says of each frame's point (`engines/transport.md` § 2a.11;
 MODULE  transport.run_words (floor 1 + stdlib; travels in
         ``mb_monitor.pyz``, `runwrap.members`)
 ROLE    the kind table's ``count`` and ``outcome`` parts of a transport
-        rung's run of points: :func:`count_words` -- *k of N points done, m
-        failed (F frames × V voltages)* -- over the job's rows
+        rung's run of points: :func:`count_words` -- *k of N points done, t
+        taken over, m failed, j not run, i not done (F frames × V
+        voltages)*, each part said where it counts one -- over the job's rows
         (`runpoints.rows_of`) or `status`'s (`continuation.point_rows`), one
         shape; :func:`round_outcome` -- a device round's NEGF iterations per
         frame, a transmission round's G/G0 at E_F per frame and the frames'
@@ -28,22 +29,23 @@ from typing import Any, Dict, Optional, Sequence
 try:                                       # inside molbuilder
     from .. import runrecord as _rr
     from ..calcdirs import RunPlace
-    from ..runpoints import DONE, FAILED, NOT_DONE, NOT_RUN
+    from ..runpoints import DONE, FAILED, NOT_DONE, NOT_RUN, TAKEN_OVER
     from ..runpoints import state_word, tally, why_not_run
     from ..identity import COMPUTES_PRODUCT, COMPUTES_SCF
 except ImportError:                        # beside a job
     import runrecord as _rr  # type: ignore[no-redef]
     from identity import COMPUTES_PRODUCT, COMPUTES_SCF  # type: ignore[no-redef]
     from runpoints import (  # type: ignore[no-redef]
-        DONE, FAILED, NOT_DONE, NOT_RUN)
+        DONE, FAILED, NOT_DONE, NOT_RUN, TAKEN_OVER)
     from runpoints import state_word, tally, why_not_run  # type: ignore[no-redef]
     from calcdirs import RunPlace  # type: ignore[no-redef]
 
 
 def count_words(rows, facts=None) -> str:
     """THE COUNT AND ITS AXES, in full every time (`engines/transport.md`
-    § 2a.11): *k of N points done, m failed, j not run, i not done (F
-    frames × V voltages)* -- *failed* a point that ran and ended with an
+    § 2a.11): *k of N points done, t taken over, m failed, j not run, i not
+    done (F frames × V voltages)* -- *taken over* a done point its run
+    index names where from (``taken_from``), *failed* a point that ran and ended with an
     error, *not run* one its ended walk never started, *not done* one that
     ran to its end and is not done (`runs-of-points.md` § 1.3), each said
     where there are any.  ``rows`` the job's (`runpoints.rows_of`) or
@@ -51,10 +53,11 @@ def count_words(rows, facts=None) -> str:
     run's."""
     rows = list(rows)
     n_done = sum(bool(r["done"]) for r in rows)
-    failed, not_run, not_done = tally(rows)
+    taken, failed, not_run, not_done = tally(rows)
     n_frames = len({r.get("frame") for r in rows})
     n_volts = len({r["bias_v"] for r in rows})
     return (f"{n_done} of {len(rows)} points {DONE}"
+            + (f", {taken} {TAKEN_OVER}" if taken else "")
             + (f", {failed} {FAILED}" if failed else "")
             + (f", {not_run} {NOT_RUN}" if not_run else "")
             + (f", {not_done} {NOT_DONE}" if not_done else "")

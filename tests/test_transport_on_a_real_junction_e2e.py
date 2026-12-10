@@ -2196,9 +2196,10 @@ def test_launched_cold_every_point_runs_again(junction):
     """`engines/transport.md` § 2a.11, *Launched again*: *"Cold (`--cold`),
     nothing is taken over and every point runs"* -- every point of the new
     run walked, each start written beside it: the 0 V point from the seed's
-    density, what its run gathered (its `.gathered-from`, and no
-    `.continued-from`, which a point taken over would carry), and the next
-    from the point before it in this walk (its `.continued-from`).  And the
+    density, what its run gathered (its `.gathered-from`; no start of its
+    own, and nothing taken over -- no `taken_from` in the run's index), and
+    the next from the point before it in this walk (its `.continued-from`).
+    And the
     run itself continues from no run (`execution/runs-of-points.md` § 3,
     *What the run continues from*, 2.62.0: *"Points that start over take
     nothing: the run is launched, and not said to continue from the
@@ -2212,7 +2213,8 @@ def test_launched_cold_every_point_runs_again(junction):
     assert device.launch["continued_from"] is None, device.launch
     zero, then = (point_row(device, v) for v in _BIAS)
     assert zero["started_from"] is None and zero["done"], zero
-    assert f"{label}.DM \u2190 01_seed/run-0" in device.gathered, \
+    assert zero["taken_from"] is None, zero
+    assert f"{label}.DM from 01_seed/run-0" in device.gathered, \
         device.gathered
     assert then["started_from"] == f"04_device/run-1/v{_BIAS[0]:g}", then
 
@@ -2271,14 +2273,15 @@ def test_a_device_launched_warm_then_cold_keeps_the_seeds_density(junction):
 def test_launched_again_warm_it_takes_the_done_points_over(junction):
     """§ 2a.11, *Launched again*: a device walk stopped after its first
     point, launched again warm -- the point done in the stopped run is taken
-    over into the new run, its `.continued-from` naming the run that
+    over into the new run, its run index's `taken_from` naming the run that
     computed it; the point not done is walked in the new run, starting from
     the point before it in this walk; the stopped run is kept as it ended.
     And the new run continues from the stopped one, which it takes a point
     from (`execution/runs-of-points.md` § 3, *What the run continues from*,
     2.62.0: *"Warm, its own newest launched run ... but only where it takes
-    something from it ... That is the run's `.continued-from`, its launch
-    record's `continued_from`"*).  The silent failures: a done point run
+    something from it ... That is its launch record's `continued_from`
+    (`run.json`), the run's one record of it"*).  The silent failures: a
+    done point run
     again, or a point not done copied as done; a run holding a point it took
     over whose record names no run it came from.
 
@@ -2300,7 +2303,7 @@ def test_launched_again_warm_it_takes_the_done_points_over(junction):
     # that computed it; the second walked from it.
     zero, then = (point_row(device, v) for v in _BIAS)
     assert zero["done"] and then["done"], device.points
-    assert zero["started_from"] == f"{ended.dir}/{first['folder']}", zero
+    assert zero["taken_from"] == f"{ended.dir}/{first['folder']}", zero
     assert then["started_from"] == f"{device.dir}/{zero['folder']}", then
     assert device.launch["continued_from"] == (
         f"{ended.dir}/{ended.attempt}"), device.launch
@@ -2350,7 +2353,7 @@ def test_the_transmission_takes_the_devices_newest_run_whole(junction):
     transmission = stage_status(junction.bundle, "transmission")
     for v in _BIAS:
         took = point_row(transmission, v)["took"]
-        assert f"{label}.TS.HSX \u2190 04_device/run-1/v{v:g}" in took, \
+        assert f"{label}.TS.HSX from 04_device/run-1/v{v:g}" in took, \
             (v, took)
 
 
@@ -2558,8 +2561,7 @@ def test_a_points_run_panel_says_how_its_run_was_launched(junction):
         launch = record["computation"]["launch"]
         assert launch["mode"] == "direct" and launch["launched_at"], launch
         assert "continued_from" not in launch, launch
-        given = {f"{g['file']} \u2190 {g['from']}"
-                 for g in record["deck"].get("gathered_from", ())}
+        given = {g["said"] for g in record["deck"].get("gathered_from", ())}
         assert gathered <= given, (v, gathered - given)
     assert runs.folder_answer(run.attempt("device"))["status"] is None
 
@@ -2667,8 +2669,9 @@ def _round_said(rec, stage: str, volts: float, frames: int) -> str:
 
 
 def _count(done: int, n: int, frames: int, failed: int = 0,
-           not_run: int = 0) -> str:
+           not_run: int = 0, taken: int = 0) -> str:
     return (f"{done} of {n} points done"
+            + (f", {taken} taken over" if taken else "")
             + (f", {failed} failed" if failed else "")
             + (f", {not_run} not run" if not_run else "")
             + f" ({frames} frame{'' if frames == 1 else 's'} × "
@@ -3070,7 +3073,7 @@ def test_a_stopped_walk_says_no_finish_and_its_warm_launch_one(junction):
     finish, = told(c, "finish", "device", warm)
     assert finish.startswith(f"finished ({_BIAS[1]:g} V: converged in "), \
         finish
-    assert f"| the run: {_count(2, 2, 1)} |" in finish, finish
+    assert f"| the run: {_count(2, 2, 1, taken=1)} |" in finish, finish
 
 
 def _frame_curves(run, label, volts):
@@ -3774,6 +3777,12 @@ def test_the_files_say_which_index_their_atoms_are_listed_by(junction):
     own = atom_index_map(run.attempt("electrode_L")
                          / f"{rung_label(label, 'electrode_L')}.XV")
     assert (own.listed_by, own.user) == ("engine_index", None), own
+    # A FILE OF A RUN OF POINTS' OWN FOLDER, not a point's -- its launch
+    # record -- is no run's file: refused, naming its points.
+    from molbuilder.runfiles import LAUNCH_RECORD_FILE
+    with pytest.raises(AtomIndexUnknown,
+                       match="its run's own file, not a point's"):
+        atom_index_map(run.attempt("device") / LAUNCH_RECORD_FILE)
 
 
 def test_a_scripts_parse_keeps_a_reading_that_states_both_indices(
@@ -5726,9 +5735,10 @@ def _runs_of(made, stage):
 
 
 def _resolves(bundle, said) -> bool:
-    """A ``<file> ← <run>`` line the status door states: the file is in
-    that run's folder of this calculation."""
-    fn, _, ref = said.partition(" \u2190 ")
+    """A ``<file> from <run>`` line the status door states
+    (`runrecord.gathered_said`): the file is in that run's folder of this
+    calculation."""
+    fn, _, ref = said.partition(" from ")
     return (Path(bundle) / ref / fn).is_file()
 
 
@@ -5870,11 +5880,14 @@ def test_a_question_the_finished_results_answer_is_copied_in(
                 == psml.read_bytes()), psml.name
 
     def one_hop(status, folder):
-        """What a copy of the finished result in ``folder`` names: its own
-        copy's origin where the finished calculation took it over, else
-        the result itself."""
+        """What a copy of the finished result in ``folder`` names: the
+        computation it holds -- where the finished calculation took it
+        over, the point that computed it (its run's index's
+        ``taken_from``) -- or its own copy's origin, else the result
+        itself."""
         row = next((p for p in status.points if p["folder"] == folder), {})
-        return row.get("copied_from") or f"{where}/{status.dir}/{folder}"
+        return (row.get("taken_from") or row.get("copied_from")
+                or f"{where}/{status.dir}/{folder}")
     # EACH STAGE AS `jobset status` READS IT, here and in the finished one.
     mine = {st: stage_status(made.bundle, st) for st in TRANSPORT_STAGES}
     for stage, here in mine.items():
@@ -5921,16 +5934,20 @@ def test_a_question_the_finished_results_answer_is_copied_in(
     for stage, here in mine.items():
         runs = every_run(open_calculation(made.bundle), here)
         assert runs and all(r["copied_from"] for r in runs), (stage, runs)
-        assert sorted((c["dir"], c["copied_from"]) for c in tab[stage]) == \
-            sorted((r["dir"], r["copied_from"]) for r in runs), (stage, tab)
+        # EACH RUN, said as the ladder says it -- never a point of one
+        # (`job-system.md` § 5.4).
+        assert sorted((c["dir"], c["copied_from"], c["said"])
+                      for c in tab[stage]) == sorted(
+            (r["dir"], r["copied_from"], r["copied_said"]) for r in runs
+            if r["copied_said"]), (stage, tab)
     # THE TRANSMISSION GIVEN THE DEVICE'S RESULT AT ITS OWN POINT.
     device, transmission = mine["device"], mine["transmission"]
     if transmission.points:
         for p, d in zip(transmission.points, device.points):
-            assert (f"{label}.TS.HSX \u2190 {device.dir}/{d['folder']}"
+            assert (f"{label}.TS.HSX from {device.dir}/{d['folder']}"
                     in p["took"]), (p, d)
     else:
-        assert (f"{label}.TS.HSX \u2190 {device.dir}/{device.attempt}"
+        assert (f"{label}.TS.HSX from {device.dir}/{device.attempt}"
                 in transmission.gathered), transmission.gathered
     # THE RECORD: the voltages asked, each the finished result, copied.
     def by_point(run):
@@ -5981,12 +5998,15 @@ def test_a_frame_set_of_the_same_junction_takes_over_frame_0(reused):
     the transmission take over O's point on frame 0 and walk every other
     frame's -- O's device launched twice, the second warm, so what its
     newest run carries, not its own record alone, is what the point was
-    given (*At prep*); the record holds a point per frame, frame 0's copied
-    from O.  The set is checked at describe, which says so, and again at the
+    given (*At prep*) -- each point taken over naming the point of O that
+    computed it, in its run's index (`taken_from`), the one record; the
+    record holds a point per frame, frame 0's taken over from O.  The set is
+    checked at describe, which says so, and again at the
     first prep, which writes it here (2.65.4).  THE SILENT FAILURE: a frame
     set's frame 0 not taken over, or its other frames copied from a junction
     they are not."""
     from molbuilder.parse.sidecars.transport import TransportRecordFileParser
+    from molbuilder.runpoints import taken_from
     from molbuilder.runrecord import read_copied_from, read_gathered_from
     from molbuilder.task import of as task_of
     from molbuilder.transport.compose import read_provenance, recorded_junction
@@ -6024,15 +6044,15 @@ def test_a_frame_set_of_the_same_junction_takes_over_frame_0(reused):
             open_calculation(framed.bundle)))
         assert len(points) == _N_FRAMES, points
         for pt in points:
-            got = read_copied_from(run / pt.rel)
-            assert got == (f"P/transport/O/{theirs.parent.name}/"
-                           f"{theirs.name}" if pt.frame == 0 else None), (
-                stage, pt, got)
+            got = taken_from(run, pt.rel)
+            assert (got.startswith(f"P/transport/O/{theirs.parent.name}/")
+                    if pt.frame == 0 else got is None), (stage, pt, got)
+            assert read_copied_from(run / pt.rel) is None, (stage, pt)
     rec = TransportRecordFileParser.parse(
         framed.bundle / f"{label}.transport.json").payload
     assert sorted(p["frame"] for p in rec["points"]) == list(range(_N_FRAMES))
     for p in rec["points"]:
-        assert bool(p.get("copied_from")) == (p["frame"] == 0), p
+        assert bool(p.get("taken_from")) == (p["frame"] == 0), p
 
 
 def test_more_voltages_take_the_finished_points_over(reused):
@@ -6041,12 +6061,14 @@ def test_more_voltages_take_the_finished_points_over(reused):
     each rung of points takes over the finished calculation's done points,
     the same calculation given the same inputs, and walks the new voltage
     from the closest converged one before it; each point taken over names
-    the finished point; the ledger keeps a line for each.  THE SILENT
+    the finished point in its run's index (`taken_from`), the one record;
+    the ledger's launch keeps the walk's words.  THE SILENT
     FAILURE: a point the finished calculation computed the same run again,
     or one taken over that names no finished point -- its result's
     provenance lost."""
     import json
     from molbuilder.jobset import ledger
+    from molbuilder.runpoints import taken_from
     from molbuilder.runrecord import read_copied_from
     wider, finished = reused["wider"], reused["finished"]
     # THE FINISHED CALCULATION'S NEWEST RUN of each rung -- its device was
@@ -6067,18 +6089,20 @@ def test_more_voltages_take_the_finished_points_over(reused):
     device = wider.said["launch device"].output
     assert f"takes over 0 V, 0.2 V from {shown['device']}" in device
     assert "runs 0.4 V (from 0.2 V's T.TSDE)" in device
+    walks = {member: words for e in ledger.read(wider.bundle)
+             if e["decision"] == "launched"
+             for member, words in (e.get("walks") or {}).items()}
     for stage in ("device", "transmission"):
         run = _runs_of(wider, stage)[0]
-        assert read_copied_from(run / "v0") == f"P/transport/{shown[stage]}/v0"
-        assert read_copied_from(run / "v0.4") is None
-    taken = [e for e in ledger.read(wider.bundle)
-             if e["decision"] == "taken over"]
-    assert sorted((t["stage"], t["point"]) for t in taken) == [
-        ("device", "0 V"), ("device", "0.2 V"),
-        ("transmission", "0 V"), ("transmission", "0.2 V")]
+        assert taken_from(run, "v0") == f"P/transport/{shown[stage]}/v0", \
+            stage
+        assert taken_from(run, "v0.4") is None, stage
+        assert read_copied_from(run / "v0") is None
+        assert (f"takes over 0 V, 0.2 V from {shown[stage]}"
+                in walks.get(stage, "")), walks
     rec = json.loads((wider.bundle / "T.transport.json").read_text())
     assert [p["bias_v"] for p in rec["points"]] == [0.0, 0.2, 0.4]
-    assert [bool(p.get("copied_from")) for p in rec["points"]] == [
+    assert [bool(p.get("taken_from")) for p in rec["points"]] == [
         True, True, False]
 
 

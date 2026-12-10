@@ -2527,10 +2527,10 @@ def api_task_setup_folder():
         # EACH RUN OF POINTS' ONE JOB, in prep's words -- what its run
         # card's wall is (`web/task-setup.md` § 6.2b).
         "walks": _folder_walks(_calc) if _calc is not None else {},
-        # WHAT EACH STAGE CAN CONTINUE FROM -- its default, the runs of the
-        # stage before it with what each was, and `--cold` where it is a
-        # choice (`job-system.md` § 5.4, plan W37): the Continue-from choice
-        # reads the folder's answer, so it shows what prep would take.
+        # WHAT EACH STAGE CAN CONTINUE FROM -- its default, each launched
+        # run of the stage it continues from with what each was
+        # (`web/task-setup.md` § 11): the launch's own answer, so the
+        # Continue-from choice shows what the launch would take.
         "continue_from": (_folder_continue_from(_calc)
                           if _calc is not None else {}),
         # WHY THIS DESCRIPTION HAS NO BENCH, or null -- the prep entry's own
@@ -2655,7 +2655,10 @@ def _group_rows(task, job_req, template_text, calc) -> list:
     ``None`` when it holds none), by the one rule (`materialize.ever_launched`)
     -- then what a group given it means (``ran``, `ready.ran_in_group`), and
     for the row below it what joining its group means
-    (`ready.joins_ran_group`): said beside the row, never a refusal (§ 5)."""
+    (`ready.joins_ran_group`): said beside the row, never a refusal (§ 5);
+    and what it continues from (``continues``,
+    `continuation.continues_said`), its *Continues from* cell."""
+    from molbuilder.jobset.continuation import continues_said
     from molbuilder.jobset.errors import PrepError
     from molbuilder.jobset.group import why_not_join
     from molbuilder.jobset.materialize import ever_launched
@@ -2686,6 +2689,16 @@ def _group_rows(task, job_req, template_text, calc) -> list:
         except (ResolveError, ValueError, PrepError, FileRefused):
             return None
 
+    def continues(name: str) -> list:
+        # ...AND WHAT IT CONTINUES FROM: none for records mid-edit, said as
+        # above; a launch record that does not read, as `launched` says.
+        try:
+            return continues_said(task, name, template_text=template_text,
+                                  calc=calc)
+        except (ResolveError, ValueError, PrepError, FileRefused,
+                LaunchRecordError):
+            return []
+
     number = [job_req.group_of(s.name) for s in task.stages]
     rows = []
     for i, st in enumerate(task.stages):
@@ -2699,7 +2712,7 @@ def _group_rows(task, job_req, template_text, calc) -> list:
                if rows and rows[-1]["launched"] else None)
         rows.append({"stage": st.name, "group": number[i], "launched": was,
                      "why_same": why_same(st.name, above) if above else None,
-                     "ran": ran})
+                     "ran": ran, "continues": continues(st.name)})
     return rows
 
 
@@ -2723,12 +2736,15 @@ def _folder_ladder(calc) -> dict:
         answers, gs = state.stages, state.groups
         # THE LADDER VIEW, once (`runstatus.ladder_view`, the Results tab's):
         # each group's next step, and each stage's runs copied in from a
-        # finished calculation (`.copied-from`) -- every one, each by its
-        # folder, as the root's every run reads them.
+        # finished calculation (`.copied-from`) -- every run, each by its
+        # folder and in the ladder's words (``copied_said``: a run, never a
+        # point of one; `task-setup.md` § 3: a group copied in says where
+        # each run came from).
         ladder = ladder_view(calc, state=state)
         copied = {s["name"]: [{"dir": r["dir"],
-                               "copied_from": r["copied_from"]}
-                              for r in s["runs"] if r["copied_from"]]
+                               "copied_from": r["copied_from"],
+                               "said": r["copied_said"]}
+                              for r in s["runs"] if r["copied_said"]]
                   for s in ladder["stages"]}
         # ...and each stage's one line about the scratch folder its run keeps
         # (`engines/transport.md` § 2a.11), as `status` says it.

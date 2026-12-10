@@ -1623,9 +1623,12 @@ A plain JSON-ready dict, served as it is. **A field is present only when a file
 in the run states it**; a missing field is the record saying it could not
 check, and the panel shows nothing for it rather than a guess. **The launch
 part is `run.json`'s keys as written**, its nulls answers, never "could not
-check": no job id and no queue for a run here, nothing continued from — it
-started from the structure (`job-contracts.md` § 6.1) — and the panel says
-them.
+check": no job id and no queue for a run here (`job-contracts.md` § 6.1),
+which the panel says; and a run that continued from no run, said beside it
+in the one composer's words, `continued_from_none`
+(`runrecord.no_run_said`, `execution/job-system.md` § 5.4). A field whose
+none is the server's sentence carries it so, `<field>_none`, and the panel
+draws it in its field's row.
 
 ```text
 record
@@ -1635,7 +1638,8 @@ record
 │   ├── host             hostname · user · cwd · conda_env · python · node_phys_cores ·
 │   │                    node_sockets · node_cores_per_socket · machine{node, cores, mem_gb, gpu}
 │   ├── launch           mode · command · job_id · launched_at · placed_on ·
-│   │                    continued_from · started_from · sequence · ranks_asked ·
+│   │                    continued_from · continued_from_none · taken_over_from ·
+│   │                    started_from · sequence · ranks_asked ·
 │   │                    threads · ranks · threads_engine
 │   ├── time             run_start_local · run_end_local · engine_elapsed_s · s_per_iter ·
 │   │                    iters_measured · s_per_iter_<phase> · iters_measured_<phase> · rows_<phase> ·
@@ -1691,7 +1695,7 @@ nothing here (`record.contributors`).
 | `wrapper-log` | `<base>.runwrap.log`, the run's session log | `wrapper_log.read_wrapper_log` | any | `computation.host` · `launch.ranks_asked` · `launch.threads` · `engine.binary` · `time.engine_elapsed_s` |
 | `instruments` | the run's timing file (`scf_timing_rows.timing_file`: `.scf-timing.log`, a PySCF run its `.molwatch.log`'s stamped rows) · `.monitor.log` · `.util.csv` | the instruments, through `instruments.metrics_of` — a file that does not read tells less, a defect in a reader is not caught — and `utilisation` (§ 5c) | any | `computation.time.s_per_iter` · `iters_measured`, and per phase `s_per_iter_<phase>` · `iters_measured_<phase>` · `rows_<phase>` (`periodic`, `negf`) · `memory` · `host.machine` |
 | `.log` | `<base>.log`, PySCF's own logger | its row's `record` reader, `parse/engines/pyscf.record_fields` — its family's reader, `read_pyscf_sys_info` | the `.log`'s: PySCF | `computation.engine` (program, version, python) · `launch.threads_engine` |
-| `run-json` | `run.json` | `runrecord.launch_record` | any | `computation.launch` (mode, command, job_id, launched_at, placed_on, continued_from — the run it continued from, `execution/job-system.md` § 5.4 — started_from, a point's own `.continued-from` (`runrecord.read_continued_from`), present only where the marker is — and sequence, the sequence of groups whose job sent it, `execution/job-system.md` § 6.0) |
+| `run-json` | `run.json` | `runrecord.launch_record` | any | `computation.launch` (mode, command, job_id, launched_at, placed_on, continued_from — the run it continued from, `execution/job-system.md` § 5.4 — and, for a run that continued from no run, continued_from_none, the one composer's sentence (`runrecord.no_run_said`); for a point, where it came from by the one composer (`runrecord.point_source`), stated only where a record says it — taken_over_from (its run index's `taken_from`), continued_from or started_from (its own `.continued-from`); and sequence, the sequence of groups whose job sent it, `execution/job-system.md` § 6.0) |
 | `concluded` | `<base>.concluded` | the marker `run_status` found through `runrecord.ending`, read by `runrecord.read_concluded` | any | `computation.exit` |
 | `deck` | the deck · `.gathered-from` | `deck_record.same_calculation` · `runrecord.read_gathered_from` | any | `deck` |
 | `setup` | the parameters fence (§ 5d.3a) · the deck · the engine's log of what it read — SIESTA's `fdf.<stamp>.log`, paired by its output's start (found by the output's row, its `used_log`) | `deck_record.read_parameters_fence` · `script_emit.parameter` · the `siesta-fdf-log` parser | any that writes the fence | `setup.rows` · `setup.engine_only` · `verdict.findings` |
@@ -1841,7 +1845,8 @@ answer, `runs.Run.current`, which the record and the run's check report
 (`Run.report`) both give · for a gathered rung, what was taken from which run,
 read from `.gathered-from` — a point of a run of points, its run's at
 `run-<n>/` and its own (`runrecord.read_gathered_from`, beside its writer
-`write_gathered_from`) — the provenance a transport record cites, never a newest-file guess.
+`write_gathered_from`), each entry said in the one composer's words
+(`said`, `runrecord.gathered_said`: *T.DM from 01_seed/run-0*) — the provenance a transport record cites, never a newest-file guess.
 
 ### 5d.5 The grammar — the SIESTA family's output lines
 

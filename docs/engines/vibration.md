@@ -379,11 +379,11 @@ the choice is made; the Metadata pane shows the raw record.
 
 | the box | the record | the finding |
 |---|---|---|
-| ticked | absent | the plain warning of the table above, and an info line that no record travels with this structure — the statement stands on its own and the finish measures it |
+| ticked | absent | the plain warning of the table above, and an info line that no record travels with this structure — *Structure is already relaxed* stands on its own and the finish measures it |
 | ticked | present, for a different geometry (another frame of that run, or edited since — the fingerprint differs) | **warning**: the record does not vouch for these coordinates |
 | any | edited by hand (`edited_by_hand`, a person's change on MolView's Metadata page — [`web/molview.md`](?doc=web/molview.md) § 8.4a) | an info line first: the record's values are the person's word, not the run's — then the findings below, read from those values |
 | ticked | present, for these coordinates | the engine, the tolerance, the steps and the largest remaining force are shown. Each of these is a **warning** naming the number, the setting or the atoms: <br/>• a different engine; <br/>• a different level of theory — `info.calculation` against this form's basis, functional, mesh cutoff, electronic temperature, the k-point grid its deck will write, and the charge and spin it will carry; <br/>• a largest force above **this calculation's** tolerance; <br/>• an atom the relaxation held left free here (§ 2.3a). <br/>Within tolerance at the same level is an info line, and so is holding more atoms than the relaxation held (§ 2.3a) |
-| unticked | present, for these coordinates, within this calculation's tolerance at the same level, holding every atom the relaxation held | an info line: the record already meets this calculation's criterion, so the box may be ticked and the relaxation skipped |
+| unticked | present, for these coordinates, within this calculation's tolerance at the same level, holding every atom the relaxation held | an info line: the record already meets this calculation's criterion, so *Structure is already relaxed* may be ticked and the relaxation skipped |
 | unticked | anything else | the same facts as information; the calculation relaxes first regardless — the SIESTA run's `relax` call, the PySCF script's own Phase 0 |
 
 Never a refusal: the record informs the person's explicit choice; it does
@@ -2329,7 +2329,18 @@ reads failed. Then — the commands written for a calculation
 
 1. **Fix the cause** — most often the job's environment, which needs numpy
    and netCDF4.
-2. **To see the spectrum at once**, run the analysis by hand in the
+2. **To finish the run**, launch the stage again warm: every call is taken
+   over and the run's finish runs alone, in seconds, no call computed again
+   (§ 5.11, part 6;
+   [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 17);
+   the run reads finished once its finish succeeds:
+
+   ```bash
+   "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset launch task --bundle P/spectrum/CO2 \
+       --stage freq --mode direct --yes
+   ```
+
+3. **To see the spectrum at once**, run the analysis by hand in the
    force-constant call's folder, the job's environment active, with that
    environment's own Python:
 
@@ -2341,7 +2352,7 @@ reads failed. Then — the commands written for a calculation
    It writes the spectrum beside that call's deck in seconds. The run still
    reads failed: its finish never ended, and its root holds no result
    (§ 5.11, part 7).
-3. **To compute the force constants again**, launch the stage again cold:
+4. **To compute the force constants again**, launch the stage again cold:
    every call runs again from the deck, the force constants from `FC.First`
    ([`job-system.md`](?doc=execution/job-system.md) § 5.4, *A stage
    launched again*); launched warm, the run would take over every call its
@@ -2352,7 +2363,7 @@ reads failed. Then — the commands written for a calculation
        --stage freq --cold --mode direct --yes
    ```
 
-4. **To change what the stage computes first**, start its group from the
+5. **To change what the stage computes first**, start its group from the
    beginning — this document calls it **going back to the state saved
    before the group's first launch**
    ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.0,
@@ -2653,9 +2664,9 @@ info | 1 atom(s), atom index 2 (C), are held: they sit in Geometry.Constraints
   Hirshfeld and Voronoi charge is recorded at every nudge, so the spectrum
   viewer gives the free atoms' infrared; with Compute Raman on, Raman comes
   from the optical calls at the modes Raman for picks.
-info | The structure is not stated to be relaxed, so the run relaxes it first:
-  its relaxation phase runs before the force constants, to this calculation's
-  own force tolerance (0.01 eV/Å, the relaxation settings on this form), and
+info | Structure is already relaxed is off, so the run relaxes the structure
+  first: its relaxation phase runs before the force constants, to this
+  calculation's own force tolerance (0.01 eV/Å, the relaxation settings on this form), and
   the force constants are taken at the relaxed geometry.
 ```
 
@@ -3137,6 +3148,7 @@ CO2/                                    THE CALCULATION
     relax/  fc/  optical/               one folder per phase the settings turn on, each with:
                                           CO2_01_freq.fdf             the phase's deck (part 4)
                                           CO2_01_freq.run.sh          its run script
+                                          CO2_01_freq.finish.sh       the run's end alone (part 6; a copy in each call)
                                           coordinates.fdf             the structure's coordinates
                                           CO2_01_freq.validation.txt  prep's checks of the deck
                                           mb_vibration.pyz  mb_monitor.pyz    the bundles
@@ -3595,10 +3607,13 @@ entry's facts and outcome, and no stamp: it did not run in this run.
 **What launch says.** It shows its plan and asks once. For example, a run
 of eleven optical calls (five picked modes) stopped after its first optical
 call: *it takes over the relaxation, the force constants, the equilibrium
-done in run-0; runs the calls planned by the force constants, in
-run-1/optical/ (10 to run again)* — each call taken over in its words, then
+from 01_freq/run-0; runs the calls planned by the force constants, in
+run-1/optical/ (10 to run again)* — each call taken over in its words and
+the run it is taken over from (`runrecord.took_over_said`), then
 the calls still to run by the call that planned them, their folder and how
-many.
+many. `status` counts the calls taken over in the run's count: *relax taken
+over · fc taken over · optical 11 of 11 done (1 taken over)* once the run
+ends (`vibration_phases.count_words`; `job-system.md` § 5.4, *the count*).
 
 **When every call is done:**
 
@@ -3683,8 +3698,9 @@ no optical call was planned, *optical: no mode picked*. Beside the calls done it
 how many a warm launch took over, how many failed (ran and ended with an
 error) and how many are not run (the ended walk never started them — never
 counted failed): *(4 taken over, 2 failed, 1 not run)* (runs-of-points
-§ 1.3, § 1.4). A phase of one call says *done*, *not done* where it ran and
-is not done, else its call's state — *fc failed*, *fc not run*. The count of
+§ 1.3, § 1.4). A phase of one call says *done*, *taken over* where a launch
+took it over, *not done* where it ran and is not done, else its call's state —
+*relax taken over*, *fc failed*, *fc not run*. The count of
 the run above, as it went: *relax running · fc queued · optical: after fc*,
 then *relax done · fc queued · optical: after fc*, and at its end *relax
 done · fc done · optical 9 of 9 done*.
@@ -3826,7 +3842,7 @@ modes it picked are the optical citation's and the index's.
 
 | field | PySCF | SIESTA, this run |
 |---|---|---|
-| `phase_relaxation` | *running* → *complete*; *not requested* under `already_relaxed` (§ 4.9) | the `relax` call: *complete* in every result the run writes — the first is written after the force constants; *not requested* when the structure was stated relaxed |
+| `phase_relaxation` | *running* → *complete*; *not requested* under *Structure is already relaxed* (§ 4.9) | the `relax` call: *complete* in every result the run writes — the first is written after the force constants; *not requested* under *Structure is already relaxed* |
 | `phase_frequencies` | *running* → *complete* | the `fc` call and its analysis |
 | `phase_ir` · `ir_route` | the dipole sweep; `analytic` or `finite-difference` | *complete* once the charges are stored (`partial_charges`), `ir_route` `charges`: the infrared derived from them when asked (§ 5.10 ②). *not requested* with *Compute IR* off, `ir_route` `none` |
 | `phase_raman` · `raman_route` · `raman_fd_step_ang` | the polarizability sweep; `finite-difference`; `SWEEP_STEP_ANG` | *running* while the optical calls run, *complete* when all ended — and *complete* with no call and `raman_route` `none` where *Raman for*'s range kept no mode; *not requested* with *Compute Raman* off. `raman_route` **`optical`**: SIESTA's optical calculation at $\pm\delta Q$ along each mode. `raman_fd_step_ang` is $\delta$ under the force-constant displacement, `null` under the zero-point fraction, where each mode's push is its own $\delta Q$ in `optical` (part 9) |
@@ -4104,7 +4120,10 @@ prep prints:
 
 - **2 prepared**: the `relax` and `fc` calls, opened by prep; the optical
   calls are planned by the job.
-- **relax**: up to `relax_steps` geometry steps.
+- **relax**: up to `relax_steps` geometry steps — a displacement sweep's
+  later stage, which takes the relaxation over from the first (§ 5.9), says
+  so in the one composer's words (`runrecord.took_over_said`): *would take
+  over relax from `freq` (with --cold, up to 100 geometry steps)*.
 - **fc**: $1 + 6 \times$ (free atoms) SCFs.
 - **optical**: $1 + 2 \times$ (modes picked) calls, each pushed by the
   Raman step in its one wording. Under *Raman for* `all` the modes picked are
@@ -4889,7 +4908,7 @@ its own `<label>.optical.nc`; the table is a view of them.
 |---|---|---|
 | *Refine Raman* | `data/catalogue.template.toml` | `raman_refine`: a stage item, bool, off; `group = "staging"` (Task setup's stage table, as `restart`), `engines = ["siesta"]`, `calculations = ["vibration"]`, `active_when = {compute_raman = [true]}`; `engines/stages.md`'s counts of the staging items made true |
 | a *Refine Raman* stage's calls | `siesta/vibration_phases`: `PhaseRule.carried`, `continues_from`; prep | `fc` carried by a *Refine Raman* stage, and `relax` where the first stage runs one (a sweep's later stage carries `relax` alone): `continues_from` names the first stage for it whether or not that stage relaxed — today it names none where the first stage runs no carried phase; prep prepares its `relax` and `fc` decks as any stage's, its `fc` deck's `vibration` block its own *Raman for*, *Raman step*, stage and temperature |
-| what it takes over | launch: `jobset/ready.first_launch_takes`, `jobset/continuation.carried_points`, `jobset/submit._points_walk` and `_take_over` | the first stage's `fc` call, and its `relax` call where it ran one, from the run the one rule names (`job-system.md` § 5.4), copied whole, `taken_from` in the index — never its optical calls |
+| what it takes over | launch: `jobset/ready.first_launch_takes`, `jobset/continuation.carried_points`, `jobset/submit._points_walk` and `jobset/materialize.take_over` | the first stage's `fc` call, and its `relax` call where it ran one, from the run the one rule names (`job-system.md` § 5.4), copied whole, `taken_from` in the index — never its optical calls |
 | planning its optical calls | its own `fc` call's record step, in its job (§ 5.11, part 3, step 2), run by the walk (`jobset/submit._points_walk`) on the taken-over call | reads the stage's own prepared `fc` deck's `vibration` block — its prepared folder's, never the deck in the taken-over folder, which keeps the first stage's, the one its force constants were measured with (`vibration_phases.force_constants_call`) — on the taken-over force constants, and the finish reads the same; no planning at launch; the walk, which today passes over a call taken over (§ 5.11, part 6), runs a *Refine Raman* stage's taken-over `fc` call's record step, never its SCFs |
 | prep's count of the run's size | `siesta/vibration_phases.run_size_words` | the calls a *Refine Raman* stage takes over said as taken over, its optical calls counted — the cost it pays, never the force constants' it does not |
 | the model's and the light's notes | prep's checks, `validation/spectra.py`, through `parse.contract.contract_fields_of` | a note naming each level-of-theory setting, and the light's direction, that differs from the first stage's (item 3); on the first stage, that the switch takes nothing over |

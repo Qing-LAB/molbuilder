@@ -211,7 +211,18 @@ calculation = "vibration"
 saved_first = true
 added = [{ name = "freq_half", overrides = { fc_displacement = 0.02 } }]
 stage = ["freq", "freq_half"]
-said = ["at launch: takes the relaxation over from `freq`'s newest run, which must have finished"]
+said = ["at launch: continues from `freq`'s newest run, which must have finished: would take over the relaxation",
+        "would take over relax from `freq` (with --cold, up to"]
+
+[[case]]
+name = "...and its benchmark says no take-over: a trial starts cold, its relaxation its own (job-system.md R-L29)"
+calculation = "vibration"
+saved_first = true
+added = [{ name = "freq_half", overrides = { fc_displacement = 0.02 } }]
+stage = "freq_half"
+bench = { mpi_np = [2], omp_threads = [1] }
+said = ["relax up to"]
+said_lacks = ["would take over"]
 
 [[case]]
 name = "...and put in one group with the first stage it is refused, naming both and why: it builds on that stage"
@@ -297,13 +308,18 @@ kept = ["01_coarse/H2_01_coarse.fdf", "01_coarse/H2_01_coarse.run.sh", "01_coars
 name = "every group is prepared before anything has run -- what a stage takes from the stage before it is its first launch's, said"
 stage = ["coarse", "medium"]
 made = ["01_coarse/run-0", "02_medium/run-0"]
-said = ["at launch: takes", "from `coarse`'s newest run, which must have finished"]
+said = ["at launch: continues from `coarse`'s newest run, which must have finished: would copy "]
 
 [[case]]
 name = "...each file it names by the rule its launch copies by -- the optimizer's history only between stages that run one optimizer: `medium` (Broyden) takes no `.CG` from `coarse` (CG)"
 stage = ["coarse", "medium"]
-said = ["at launch: takes H2.XV, H2.DM"]
-said_lacks = ["H2.CG from `coarse`"]
+said = ["at launch: continues from `coarse`'s newest run, which must have finished: would copy H2.XV, H2.DM"]
+said_lacks = ["H2.CG"]
+
+[[case]]
+name = "...and a stage prepared before the one it continues from names no file it cannot know yet -- the optimizer's history goes only between stages that run one optimizer, known once both are prepared: *its restart files*"
+stage = "medium"
+said = ["at launch: continues from `coarse`'s newest run, which must have finished: would copy its restart files"]
 
 # A trial measures its point once (`submit._plan_trial`), so its run
 # script's way on after a failure, and its one-start guard, say so -- never
@@ -415,7 +431,7 @@ name = "a stage removed after its prep leaves every later number as it was -- #2
 before = [["prep", "task", "--group", "1"], ["prep", "task", "--group", "2"]]
 removed = ["coarse"]
 stage = "#2"
-said = ["prepared medium: 02_medium/run-0", "prepared again -- differed from what was prepared: its row in job-set.json", "takes nothing from another run (the first stage, or one that starts clean)"]
+said = ["prepared medium: 02_medium/run-0", "prepared again -- differed from what was prepared: its row in job-set.json", "at launch: continues from no run -- the calculation's structure"]
 
 [[case]]
 name = "...and the plan keeps the gap: the stage after one removed is the number its folder carries -- in STAGE-PLAN.md's seq column, its folder, and the run script its launch sends -- never the row it stands on (engines/stages.md R5)"
@@ -729,7 +745,7 @@ name = "both doors say one stage's answer in the same lines, and its preview say
 run = { max_memory_mb = 2048 }
 both_doors = true
 said = ["memory cap 2048 MB"]
-preview_said = ["would prepare coarse: 01_coarse/run-0", "would bring in: ", "takes nothing from another run", "memory cap 2048 MB"]
+preview_said = ["would prepare coarse: 01_coarse/run-0", "would bring in: ", "at launch: continues from no run -- the calculation's structure", "memory cap 2048 MB"]
 preview_lacks = ["the folder's state was saved first", "pipeline log:", "prepared coarse:", "brought in: H2"]
 
 [[case]]
@@ -751,9 +767,9 @@ name = "both doors say a benchmark's answer in the same lines -- its grid, its t
 bench = { mpi_np = [1, 2], omp_threads = [1] }
 both_doors = true
 said = ["bench grid: 2 combination(s) enumerated"]
-said_lacks = ["takes nothing from another run"]
+said_lacks = ["continues from"]
 preview_said = ["bench grid: 2 combination(s) enumerated", "would prepare 2 trial dir(s) for stage 'coarse'"]
-preview_lacks = ["takes nothing from another run", "pipeline log:", "prepared 2 trial dir(s)"]
+preview_lacks = ["continues from", "pipeline log:", "prepared 2 trial dir(s)"]
 
 [[case]]
 name = "both doors name a run of points in the same words -- each point as a message names it, beside its folder -- and walk it as one job"
