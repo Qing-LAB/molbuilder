@@ -369,25 +369,6 @@ is missing is the pointer from the calculation's own verbs:
   (R-L17). The step prints the `--cold` launch where the run would take nothing from its last run, asked by the walk's
   own test.
 
-### 4d. The Cell tab says an origin that leaves atoms outside, and centres them in one click — the user's request (2026-12-09), its own small release after 2.102.0
-
-*(the user, 2026-12-09: "i set a manual origin when i selected the corner atom … but i did not see the warning and i
-thought the run would correct it. but i'll suggest the notification also show up in that cell operation
-panel/tab/card")* — a run on Sol drew its atoms at and past the box's faces: the origin was set from a picked corner
-atom, a person's origin that every door keeps (`model/structure-periodicity.md` § 6.0, *A stated offset*), and since
-2.97.0 the atoms it leaves outside are said, not refused. The note (`cell.atoms_outside`) shows only among the viewer's
-notes, and the way back takes two steps (*Automatic* blanks the three boxes, then Apply).
-
-- In the Molbuilder tab's Cell operation tab, beside the origin boxes: a line shown only while a set origin leaves atoms
-  outside the box — which atoms, along which axis, and on a transport axis that TranSIESTA stops on it; gone once they
-  are inside.
-- On it, *Centre the atoms*: one click sets the origin back to Automatic (the `box_corner` op with `null`), no server
-  change.
-- Nothing blocks a save (every check advisory); the line stays until the atoms are inside.
-- Where the cell is shorter than the molecule (`cell.unfittable`) no placement fits: no button, the line says make the
-  cell longer.
-- The contract first: `web/molview.md` (the Cell tab) and `model/structure-periodicity.md` § 6.0 check 1.
-
 ### 5. R5 — the documents and the proof
 
 - **One docs pass, no version**: `TRIAGE-round1.md` § I's chapter sentences —
