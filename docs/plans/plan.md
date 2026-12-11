@@ -277,6 +277,47 @@ one program: developers keep the checkout and `bootstrap`; a person `pip install
   so the two cannot drift; the `pythonpath=["."]` convention and its guard test (`process/conventions.md`) kept for
   the checkout road.
 
+### 8. Reading by key, a version a note — a larger plan, after the items above (the user, 2026-12-10)
+
+*(the user, 2026-12-10, on the Results tab refusing an optimization's export over its `job-set.json` of
+`job-set@1`: "is it really so significant that you can't even display what you have?"; "read/parse is
+different from prep and run … read/parse can safely just claim something is not present/missing and display
+what can be decoded with best effort unless a true error is detected, while prep and run must make sure
+everything are consistent, present and correct based on the correct version"; "when an api is looking for a
+matching key or value, the version is really just a warning sign … it is entirely the caller to decide";
+agreeing to the addition below: "this framework should be improved to include that and it should be put as a
+later step as a larger plan")*
+
+**Today**: one strictness at the bottom — `persist.check_schema` raises for any other major, a record's
+unknown key is refused (`RecordRefusals.refuse_unknown_keys`), `calculation.open` refuses a calculation when
+any of its four records fails, and the edges turn any `FileRefused` into a whole-answer refusal; gentleness
+exists door by door (`execution/job-contracts.md` § 6.1, "a door answers more gently only by design", its list
+of exceptions).
+
+**The design** (to be written into the contract first, for the person's yes):
+
+- **Retrieval reports, the caller decides.** A record or data file is read key by key; each retrieval answers
+  three facts: found or not (and the value); the version that wrote the file; whether this key's meaning is
+  known to be the same in that version.
+- **A table of the keys whose meaning changed** across majors — the one place a version is more than a note
+  (atom indices 0- to 1-based, `listed_by` engine to user order, the engine offset's frame, a share's or a
+  tolerance's definition): each with the version since which it means what the code assumes. Every other key's
+  version difference is a note.
+- **True errors stay errors, scoped to their item**: a file that is not what it says (not JSON, not one
+  object, another kind of file), a file that contradicts itself, a request naming something wrong.
+- **A missing key is said missing, never filled with the reader's default**; **writing stays strict** — never
+  into a file of another version.
+- **Callers' policy**: every reading door (the Results tab, the export, the pages, `postprocess`, a script's
+  readers) shows what it found, the notes beside it (`said`, `X-Molbuilder-Said`); every acting door (describe,
+  prep, launch, probe) requires the records it acts on present and current, refusing with the family's way on;
+  § 6.1's per-door exceptions go, and most of `jobset migrate`'s reason with them.
+- **Where it lands**: `persist.check_schema` returning a version note; the record readers' strict parse
+  (`from_dict`, unknown keys refused) given a reading form; `calculation.open` reading what each caller needs;
+  NetCDF data files already read variable by variable. The contract: `execution/job-contracts.md` § 6.1,
+  `model/datafiles.md` § 3a and § 5a, `web/results.md`.
+- **First test case**: the export of a calculation whose `job-set.json`, template and one result file are of
+  older versions — everything readable shown, each of the three said.
+
 ## Open from shipped work — each read again in the code before it is worked
 
 **From the installer** (2.105.0, `archive/audits/2026-12-10-installer-review.md`, *later*):
