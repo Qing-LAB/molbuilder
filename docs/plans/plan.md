@@ -13,7 +13,7 @@ listed in [`archive/README.md`](?doc=archive/README.md); the plan as it stood at
 
 ## ▶ Where we are *(2026-12-10)*
 
-**2.104.0.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
+**2.105.0.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
 roads in the browser on real runs). Of the finish plan's five releases
 *(the user, 2026-11-19: "a consolidated plan to get things finished, not to
 drag things along")*, R1–R3 are done (2.77.13–2.98.4) and R4 is under way (the
@@ -21,18 +21,17 @@ side rail, R3f's leftovers and the describe pages, 2.99.1–2.100.2). Between
 them, the person's requests: the optical cutoff explained (2.99.4), the Raman
 points' order (2.100.0), a kind's own setup (2.101.0), the examples made again
 (2.101.1), how a stage continues said one way (2.102.0), the cell's origin kept
-and checked (2.103.0), and a structure stated relaxed checked against its
-evidence, every relaxation record naming its run (2.104.0). What each release
+and checked (2.103.0), a structure stated relaxed checked against its
+evidence, every relaxation record naming its run (2.104.0), and the installer
+learning back from femkit — the `molbuilder` command, a machine pointed at its
+checkout, envs brought up to their recipes (2.105.0). What each release
 built is its row in [`process/changelog.md`](?doc=process/changelog.md); how it
 was reviewed, its record in `archive/audits/`.
 
-**This machine** (2026-12-10): a plain `bootstrap` ran — every env present,
-verified and audited by `doctor`, the host env's path file naming
-`/home/qqing/molbuilder`. The GPU's driver is half-updated (the kernel module
-595.99.02, the library 595.112: *Driver/library version mismatch*), so no
-GPU is visible: the machine's record (`environment.json`, probed 2026-11-02,
-one RTX GPU) is left as it is until the driver is whole (*Waiting on the
-user*).
+**This machine** (2026-12-10): after 2.105.0, a plain `bootstrap` writes the
+`molbuilder` command (`~/.local/bin`) and keeps each env's build record; every
+env present, verified and audited by `doctor`, the host env's path file naming
+`/home/qqing/molbuilder`.
 
 ---
 
@@ -43,7 +42,7 @@ person's yes, the code, each new test seen failing on the last release at its
 assertion, the review rounds, the fixes, one e2e run, last (*How a release
 closes*). The order is the person's (2026-12-05, 2026-12-09, 2026-12-10).
 
-### 1. The reserved label for the vibration's extra held atoms — § 4b part 3, next
+### 1. The reserved label for the vibration's extra held atoms — § 4b part 3
 
 - **A reserved label for the vibration's extra held atoms — the person's decision** (2026-12-09: "this allows me to
   create the structure from the start before relaxation without having to edit again after optimization … and then in
@@ -128,54 +127,7 @@ is missing is the pointer from the calculation's own verbs:
   (R-L17). The step prints the `--cold` launch where the run would take nothing from its last run, asked by the walk's
   own test.
 
-### 4. The installer, learning back from femkit — the user's choice (2026-12-10), its own release
-
-*(the user, 2026-12-10: "we are working on a new software called femkit … it learns from molbuilder's script bootstrap
-design etc. but it has its own improvements. see if we can learn a bit from that"; then, choosing: the four below and
-"a local command such as molbuilder to invoke the python -m xxx and take care of the conda env (or other package
-manager as installation figured out)")* — read side by side with femkit's `scripts/install-env.sh`,
-`docs/contracts/envs.md`, its manual's install chapter and ADRs 0005, 0006, 0026, 0028, 0030. The contract first
-(`ops/installation.md`, `ops/deployment.md`, `ops/env-framework.md`), for the person's yes before any code.
-
-- **A plain re-run of `envs bootstrap` brings existing envs up to date.** Today it skips every env that exists
-  (`--skip-existing` on by default, `envs/_cli.py` ~1712, ~1818), as its usage text (`scripts/install-env.sh` ~356)
-  and `deployment.md` § 0 now say: a package a release adds to a recipe (`netcdf4` into `host-env.txt`) reaches an
-  existing machine only through `bootstrap --no-skip-existing`, `install` or `repair`. An install on an existing env
-  checks its conda set for nothing (`env-framework.md` § 4.4), but its pip and extra steps run every time — the
-  PySCF env's `pyscf-properties` fetched and force-reinstalled (`envs/recipes.py` ~1408) — so the design settles
-  what a plain re-run does when nothing is missing. molbuilder's install-into-the-env kept (M5), never femkit's
-  remove-and-rebuild.
-- **The setup questions asked before the installs**, not after up to forty minutes of them (`_seed_config`,
-  `envs/_cli.py` ~1957): the answers gathered first, the configuration still written at the end, so a failed install
-  loses no built env.
-- **Which checkout molbuilder runs — `doctor` detects it, `bootstrap` checks and sets it up** *(the user,
-  2026-12-10: "doctor should detect this, bootstrap should check and set this up")*. Today nothing compares: the
-  shim sets `PYTHONPATH` to its own checkout for its own calls, `bootstrap` rewrites the host env's
-  `molbuilder-source.pth` on every run without looking (`_point_the_host_env_here`, `envs/_cli.py` ~1680), so a second
-  checkout's bootstrap re-points the env, naming the new checkout but not the one it replaced, and `doctor` checks
-  none of it (`deployment.md` § 0: "doctor cannot
-  tell you meant the other"); `molbuilder.json` records no checkout. `doctor`: one row naming the checkout the path
-  file names, the one `doctor` runs from, the one the running server loaded and the one the `molbuilder` command
-  calls (below), saying when they differ and how to point them back. `bootstrap`: checks the same, sets the path file
-  and the command to the checkout it runs from, and says what it found and what it changed — from which checkout to
-  which.
-- **What each env was built with, kept; one rule for channels; no `--clean` under a running server**:
-  `conda list --explicit` saved into an env after each install, so `doctor` can say what changed; the host env
-  following `.condarc` and the engine envs always adding `-c conda-forge` (`envs/install.py` ~369) made one rule;
-  the shim's `--clean` refused while `serve status` says the server runs (femkit holds a lock).
-- **A `molbuilder` command** (the user's): a launcher that runs molbuilder on the host env's own Python, found as the
-  installation found the manager — conda, mamba or micromamba, a module-loaded one by `envs.manager` — isolated
-  (`-I`; femkit's `femkit` launcher, linked from `~/.local/bin`, the `export PATH` line printed where that folder is
-  not on PATH). It changes molbuilder's one spelling of its own command (`identity.as_typed`, `job-system.md` § 5.3,
-  2.77.23's *"Spell in full, one printer"*) and every printed line and test that quotes it — the contract settles how
-  the printed commands read with it.
-- **`bootstrap`'s closing *next steps* say what is true** (seen 2026-12-10): it names
-  `install molbuilder-siesta-gpu` as the step to take on a machine where that env is present and verified.
-- Not taken, with their reasons: femkit's override of every channel (a site that requires a mirror is refused);
-  rebuilding an env on any recipe change (hours of compiling); one home folder (the person's configuration and
-  secrets would move).
-
-### 5. R4 — one home per fact, the pages and the tests
+### 4. R4 — one home per fact, the pages and the tests
 
 In five releases by area, the user's order (2026-12-05): the describe pages
 (shipped, 2.99.3, 2.100.1–2.100.2), the Results and Transport result pages,
@@ -255,7 +207,7 @@ read again in the code before the item is worked.
   `test_task_setup_save_bar_js.py`; the third found at the release; the save
   door's page went with T1 in 2.100.2) — and the installer's repair audit.
 
-### 6. Raman in steps — § 4b part 2, after R4 (the person's choice, 2026-12-09)
+### 5. Raman in steps — § 4b part 2, after R4 (the person's choice, 2026-12-09)
 
 `engines/vibration.md` § 5.12 (its item 4 shipped as 2.100.0): the rest built by § 5.12's
 developer table, `status` naming the next point and its weight with it. Open beside it:
@@ -286,7 +238,7 @@ developer table, `status` naming the next point and its weight with it. Open bes
   line and its crossing placed at that mode's own half-step push (`co2[RAMAN_STEPS[1]][k]`), not δ, Figure 3-1's
   caption (0.0212 and 0.0040 Å) with them (the 2.101.1 readers).
 
-### 7. R5 — the documents and the proof
+### 6. R5 — the documents and the proof
 
 - **One docs pass, no version**: `TRIAGE-round1.md` § I's chapter sentences —
   70 of its 84 left (11 done, 3 refuted: B-U2, I-U7, MB-U3) — most with no
@@ -305,7 +257,37 @@ developer table, `status` naming the next point and its weight with it. Open bes
 
 ---
 
+### 7. molbuilder on PyPI — the user's (2026-12-10), its place in the order the person's to give
+
+*(the user, 2026-12-10: "I want to prepare this project for PYPI so help me figure out the correct way to set up this
+project, not only for an integrated GitHub project but also helped to develop into a PYPI project")* — two roads to
+one program: developers keep the checkout and `bootstrap`; a person `pip install molbuilder` into a conda env, then
+`molbuilder envs bootstrap` builds the engine envs. The design first, with the person, before any code:
+
+- **A release workflow**: a tag builds the sdist and the wheel and publishes them (trusted publishing from the
+  repository), `[project.urls]` set; `pyproject.toml`'s own note names what is missing today.
+- **The package carries what molbuilder reads from the checkout**: the documents the Documents tab serves and the
+  citations read (`docs/`, `docs/science/references.bib`), the host env's list (`envs/host-env.txt`, already in the
+  package), the JS test packages' pins; what `repo_root()` answers for a pip install.
+- **The env commands a pip install prints**: today `bash <checkout>/scripts/install-env.sh …` by its full path
+  (`installation.md` § 2) — with no checkout, `molbuilder envs …`; the host env made by the person, not the shim; the
+  path file (`molbuilder-source.pth`) not needed; the `molbuilder` command the console script `pyproject.toml`
+  already declares (`[project.scripts]`, kept for this, 2.105.0).
+- **The dependency lists checked against the recipes** (`pyproject.toml`'s lists, `envs/recipes.py`, `host-env.txt`),
+  so the two cannot drift; the `pythonpath=["."]` convention and its guard test (`process/conventions.md`) kept for
+  the checkout road.
+
 ## Open from shipped work — each read again in the code before it is worked
+
+**From the installer** (2.105.0, `archive/audits/2026-12-10-installer-review.md`, *later*):
+
+- **The host env's fallback channel in two homes** (round 2, #13): the install script's `-c conda-forge`
+  (`scripts/install-env.sh`, `resolve_host_env_channels`) copies `_HOST.channels` (`envs/recipes.py`); one home — a
+  `channel` line in `envs/host-env.txt`, read by both, as its packages are (`env-framework.md` § 3.4). Waits: a
+  change of that file's format.
+- **The compatibility notes for supervisors older molbuilders started** (round 1, #27): `cli._PREDATES_NOTE` and
+  `serve status`'s *this supervisor kept no host* — a development version keeps no compatibility; each read again in
+  the code, then removed.
 
 **From § 4b part 1** (2.102.0, `archive/audits/2026-12-09-continuation-holistic-review.md`):
 
@@ -338,10 +320,6 @@ developer table, `status` naming the next point and its weight with it. Open bes
 
 ## Waiting on the user
 
-- **This machine's GPU** (2026-12-10): the NVIDIA driver's kernel module (595.99.02) and its library (595.112)
-  differ, so `nvidia-smi` and every GPU run fail here. A reboot, or the NVIDIA modules reloaded while nothing uses
-  the GPU — the person's to do. Then `jobset probe --write` records the machine again (its record still says one
-  RTX GPU, from 2026-11-02), and the PySCF engine test's GPU case runs.
 - At their releases: R4's selection-route question; every deletion, listed before its commit.
 - **Run reports from the cluster** (2026-12-05): the listener here holds 256
   reports, the cluster's newest from October 29, while the runs reach Slack
