@@ -11,9 +11,9 @@ listed in [`archive/README.md`](?doc=archive/README.md); the plan as it stood at
 
 ---
 
-## ▶ Where we are *(2026-12-10)*
+## ▶ Where we are *(2026-12-11)*
 
-**2.105.0.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
+**2.106.0.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
 roads in the browser on real runs). Of the finish plan's five releases
 *(the user, 2026-11-19: "a consolidated plan to get things finished, not to
 drag things along")*, R1–R3 are done (2.77.13–2.98.4) and R4 is under way (the
@@ -24,7 +24,9 @@ points' order (2.100.0), a kind's own setup (2.101.0), the examples made again
 and checked (2.103.0), a structure stated relaxed checked against its
 evidence, every relaxation record naming its run (2.104.0), and the installer
 learning back from femkit — the `molbuilder` command, a machine pointed at its
-checkout, envs brought up to their recipes (2.105.0). What each release
+checkout, envs brought up to their recipes (2.105.0), and the vibration's
+second held label, `frozen_for_spectrum`, with the structure module made the
+one door to every label (2.106.0). What each release
 built is its row in [`process/changelog.md`](?doc=process/changelog.md); how it
 was reviewed, its record in `archive/audits/`.
 
@@ -40,29 +42,43 @@ env present, verified and audited by `doctor`, the host env's path file naming
 Each release: its owning chapters first, the design written there for the
 person's yes, the code, each new test seen failing on the last release at its
 assertion, the review rounds, the fixes, one e2e run, last (*How a release
-closes*). The order is the person's (2026-12-05, 2026-12-09, 2026-12-10).
+closes*). The order is the person's (2026-12-05, 2026-12-09, 2026-12-10, 2026-12-11).
 
-### 1. The reserved label for the vibration's extra held atoms — § 4b part 3
+### 1. The structure module the one door to all its data — 2.107.0
 
-- **A reserved label for the vibration's extra held atoms — the person's decision** (2026-12-09: "this allows me to
-  create the structure from the start before relaxation without having to edit again after optimization … and then in
-  the transport i would need to remember to cite the correct structure where this edit was not done because the
-  frozen atoms would be different. if we have vibration to honor both frozen_atoms and a special label for any
-  additional constrain of fixed atoms, all the information is reserved throughout the process, we only need to make
-  sure during sorting/recovery of atom index during calculation is always correct in handling the labels associated
-  with each atoms such that no errors/mixing of label happens through that process"). One structure from the start
-  serves the relaxation, the vibration and the transport:
-  - the label `frozen_for_spectrum` (the person's name) reserved in the one label store
-    (`model/structure-annotations.md`), read by the vibration alone, on both engines: it holds `frozen_atoms` and
-    `frozen_for_spectrum` together; the relaxation and the transport read `frozen_atoms` alone, as now;
-  - the held set taken as that union wherever the vibration holds atoms — SIESTA's held-first deck order and its
-    `FC.First … FC.Last` range, `Geometry.Constraints`, PySCF's Hessian over the free atoms, the free-atom rule
-    (`atom_permutation.free_atoms`), the run's record of what it held, the record check of § 2.3a (holding more
-    than the relaxation held stays an info line);
-  - the labels carried atom by atom through every sort and its restore (`model/structure.md` § 2.2a,
-    `Structure.restored()`): a test on a junction whose extra held atoms are not the first ones, every label read back
-    on the same atoms after the run;
-  - § 2.3 and § 2.3a rewritten: the common road is one structure, labelled once.
+*(the user, 2026-12-11: "you should screen the code and detect the read and write or access of the structure, module,
+overall, and make sure we didn't miss any spots. I want unified API and disciplined access control to that module.
+We don't want handcrafted code."; its own release after 2.106.0, "Separate 2.107.0"; the box written through one
+door, "One box door")*. 2.106.0 made the structure module the one door to every label
+(`model/structure-annotations.md` § 3); the screen after it found the same rule broken for the rest of the
+structure's data — each predating 2.106.0:
+
+- **Records read or built by hand outside the module.** The deck's atom record: its atom count (`n_atoms_total`)
+  by key in `runs.py` (427, 544), `cli.py` (1362), `transport/compose.py` (639), `web/blueprints/transport.py`
+  (227); its order (`atom_order`) in `atom_permutation.order_record_of`; its `schema_version` in `script_emit.py`
+  (338) and `parse/sidecars/_helpers.py` (45). The deck's box record: `deck_record.box_of_run` builds a metadata
+  dict by key (`cell`, `axis_kind`, `engine_offset`, `offset_by`), read by key in `runs.py` (633–647),
+  `transport/compose.py` (564), `spectra/siesta_vibration.py` (364–402), `cli.py` (1373). The wire envelope,
+  checked by key in `web/blueprints/_shared.struct_from_body`. `periodicity_gate.py` reading `cell`, `axis_kind`,
+  `vacuum` from a payload by key (319–329). → the module's reads of a record's atom count and order; one door
+  applying the deck's box record to a structure; the envelope's checks the codec's own.
+- **Fields written directly, past the validator.** `periodicity_gate.py` (about 18 writes of `cell`,
+  `engine_offset`, `offset_by`, `axis_kind`, `vacuum`), `runs.py` (647, `order_unstated`),
+  `parse/coords/pyscf_geom.py` (33, `title`). → **one validated box door**, `Structure.set_box(cell=,
+  engine_offset=, offset_by=, axis_kind=, vacuum=)` (the person's choice), which the gate and every other writer
+  call; any other field through `replace`.
+- **Pages opening the server's structure dict outside the translator** (`model/structure.md`, *the one-object
+  rule*: `model-jobs.js` alone names a field): `lib/structure-card.js` (196), `lib/trajectory/core.js` (735),
+  `lib/spectra/core.js` (3755), `lib/vibrationview/index.js` (154, 234, 278, 403),
+  `modify/structure/panel-deps.js` (112), `modify/selection-bootstrap.js` (369). → each through
+  `structureFromServer`, reading the model.
+- **A second XYZ reader.** `parse/engines/xyz.read_frames` hand-parses frames beside the module's own reader
+  (`Structure.from_xyz`, the codec's frames) to drop a frame torn mid-write. → the module's frame reader drops a
+  torn last frame; the parser asks it.
+- Contract first: `model/structure.md` (*the one-object rule* extended to the records and the box),
+  `model/structure-periodicity.md` (the gate writing through the box door), `model/parse.md` § 4 (the XYZ frames),
+  the pages' chapters (the translator); then the code, each new test failing on 2.106.0 at its assertion, its own
+  review rounds.
 
 ### 2. A structure's metadata history, and the record lost on the way — § 4b part 3
 
