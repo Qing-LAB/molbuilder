@@ -640,7 +640,7 @@ Every file has one reader; every side asks it.
 
 | what | file | reader | who asks |
 |---|---|---|---|
-| the run's index | `<stem>.points.json` | `runpoints.read_index` — another schema refused by name; the registry parser `run-points-json` | the report steps, the kind's steps, the monitor; launch (the newest launched run's, and the run another stage's points are taken over from); `status` (taken over, planned points, the finish) |
+| the run's index | `<stem>.points.json` | `runpoints.read_index` — another schema refused by name; the registry parser `run-points-json` | the report steps, the kind's steps, the monitor; launch (the newest launched run's, and the run another stage's points are taken over from); `status` (taken over, planned points, the finish); a refusal naming a run's points, in its order (`runs.points_listed`, `atom_index`) |
 | where a point is | `calcdir.json` and the folders' names | `calcdirs.where` (its composing half, `calcdirs.RunPlace`, places every folder this table's readers are handed) | the report steps, the kind's steps, the monitor; the run door |
 | how a point's run ended | its conclusion marker | `parse.dirs.run_status` (with the run's launch record) | `status` (`continuation.point_rows`) |
 | what its output says it converged | its output | `_run_ending.verdict_of` | `point ended` (stamped); `status` (through `run_status`) |

@@ -79,10 +79,10 @@ def jobset(*args, input=None):
 
 
 #: molbuilder's command as a person types it, word for word as
-#: `execution/job-system.md` § 5.3 states it: the host env's own Python,
-#: named by its path, running the package.  Every printed line to type
-#: starts with it.
-TYPED = '"${CONDA_PREFIX:?}/bin/python" -m molbuilder'
+#: `execution/job-system.md` § 5.3 states it: the `molbuilder` command
+#: `bootstrap` puts in ``~/.local/bin``.  Every printed line to type starts
+#: with it.
+TYPED = 'molbuilder'
 
 #: A CHECKOUT WHOSE PATH THE SHELL QUOTES -- a space and an apostrophe -- and
 #: the launcher it names, by the launcher's own door (`envs.hints.
@@ -100,13 +100,13 @@ def printed_commands(output: str):
     """Every ``jobset`` command line an output prints, as a shell splits it
     -- a ``#`` comment cut off, as bash does -- without the program's
     words: the program as a person types it (:data:`TYPED`).  A line that
-    starts ``molbuilder jobset`` bare fails here: no shell finds that
-    program."""
+    names molbuilder through a Python (``-m molbuilder``) fails here."""
     program = shlex.split(TYPED) + ["jobset"]
     for line in output.splitlines():
         line = line.strip()
-        assert not line.startswith("molbuilder jobset "), (
-            f"printed bare, a line no shell takes: {line}")
+        assert " -m molbuilder " not in line, (
+            f"a molbuilder command printed through a Python, not as typed "
+            f"(`job-system.md` § 5.3): {line}")
         if line.startswith(TYPED + " jobset "):
             yield shlex.split(line, comments=True)[len(program):]
 

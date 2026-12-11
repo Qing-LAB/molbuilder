@@ -105,7 +105,7 @@ def test_an_opt_in_row_never_silences_a_required_failure(capsys):
     machine that has not run `--with-dev-tools`) the FAILED branch became
     unreachable: a REQUIRED missing package printed nothing and `doctor`
     exited 0 over it.  `bootstrap` keys its verdict on that exit code, so it
-    would have announced "every env installed and verified" over the exact
+    would have announced "bootstrap complete" over the exact
     failure its verdict block was written to catch.
 
     Rendered, not inspected: the defect was invisible to a test that asked

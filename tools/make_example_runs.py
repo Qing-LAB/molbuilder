@@ -281,7 +281,7 @@ def carry(example: Example, places: Dict[str, Path]) -> None:
     from molbuilder.job_request import path_of as request_path
     from molbuilder.runfiles import (CALCDIR_FILE, COORDINATES_FILE,
                                      ROLE_SPECTRA_DATA)
-    from molbuilder.runs import on_label_at, run_of
+    from molbuilder.runs import on_label_at, points_index_of, run_of
     from molbuilder.sidecars.spectra import parse_spectra_json
     from molbuilder.siesta.vibration_phases import (force_constants_call,
                                                     relaxation_call)
@@ -304,6 +304,10 @@ def carry(example: Example, places: Dict[str, Path]) -> None:
     if has_optical_route(read):
         carried.append(optical_data_of(result, read))
     if run_of(run) is None:
+        # A RUN OF POINTS' INDEX: its points in the listing order, which a
+        # reader naming them lists them in (`runs-of-points.md` § 1.1,
+        # § 2.3).
+        carried.append(points_index_of(run))
         # A RUN OF POINTS' CALLS a script reads the decks of: the force
         # constants' (what measured them), and the relaxation's where the
         # run relaxed (the settings a frame set says it was relaxed with,

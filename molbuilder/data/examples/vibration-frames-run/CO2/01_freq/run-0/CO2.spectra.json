@@ -2,8 +2,8 @@
   "schema_version": 19,
   "engine": "siesta",
   "engine_version": "5.4.2",
-  "molbuilder_version": "2.104.0",
-  "timestamp": "2026-12-10T22:25:31Z",
+  "molbuilder_version": "2.105.0",
+  "timestamp": "2026-12-11T02:55:55Z",
   "n_atoms_total": 3,
   "free_atom_idxs": [
     0,
@@ -698,7 +698,7 @@
     "stage": "freq",
     "deck": {
       "name": "CO2_01_freq.fdf",
-      "sha256": "d2681c29986efe4c5274305181cf6b2e60bff006b5e148fcbf51f25d74393e99",
+      "sha256": "0980b81ee6317f7950b9a35bd56717c1987dbf94a6af43f1aac5d616cd6b486c",
       "keywords": {
         "SystemName": "CO2",
         "SystemLabel": "CO2",
@@ -1294,7 +1294,7 @@
   },
   "optical": {
     "data_file": "CO2.optical.nc",
-    "data_sha256": "a22f1ac3cfa0fa75ab675aa5694450d75421c22cb7ae23077ab03710c13fa44e",
+    "data_sha256": "b46929d2bf9309260bf89c58e05434806ef732688fbfd83146ae39a93fd9614f",
     "direction": [
       0.0,
       0.0,

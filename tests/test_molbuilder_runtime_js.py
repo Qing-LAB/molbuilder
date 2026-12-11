@@ -316,7 +316,7 @@ def test_a_page_spells_a_command_as_its_head_hands_it():
 
 def test_a_page_whose_head_hands_no_spelling_says_so():
     """No meta, no command spelled: a page whose head is not the shared one
-    is said at once, never a bare `molbuilder`."""
+    is said at once, never a command the page spells itself."""
     out = run_node([MODULE], '''
         let thrown = null;
         try { window.molbuilder.typed("describe"); }

@@ -485,3 +485,33 @@ def test_status_writes_its_detection_into_the_log(tmp_path, monkeypatch):
     text = log.read_text()
     assert "[serve-status]" in text and "DETECTED" in text
     assert "not" in text or "gave nothing" in text
+
+
+def test_the_server_records_the_checkout_it_loaded_and_status_says_it(
+        tmp_path, monkeypatch):
+    """`ops/deployment.md` § 1.0a (the user, 2026-12-10: "doctor should
+    detect this"): the server, as it starts, writes the checkout it loaded
+    into a file of the account's own beside its pidfile, and `serve status`
+    on its port says it.
+
+    THE SILENT FAILURE: a server running one checkout while the person edits
+    another, and nothing that says which."""
+    from click.testing import CliRunner
+    from molbuilder import repo_root
+    from molbuilder.cli import cli
+    import molbuilder.web.app as web_app
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "run"))
+
+    def _no_app(*a, **k):
+        raise RuntimeError("the app is not this test's")
+    monkeypatch.setattr(web_app, "create_app", _no_app)
+    CliRunner().invoke(cli, ["serve", "foreground", "--no-supervise",
+                             "--port", "9331"])
+    record = tmp_path / "run" / "molbuilder" / "serve-9331.checkout"
+    assert record.is_file() and record.read_text().strip() == str(
+        repo_root()), sorted(p.name for p in record.parent.glob("*"))
+
+    monkeypatch.setattr(sd, "read_pid", lambda port: os.getpid())
+    monkeypatch.setattr(sd, "pid_state", lambda pid, **kw: "ours")
+    r = CliRunner().invoke(cli, ["serve", "status", "--port", "9331"])
+    assert f"checkout:  {repo_root()}" in r.output, r.output

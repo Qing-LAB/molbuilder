@@ -14,7 +14,7 @@
 #        walk, common install prefixes on disk).  Report what it
 #        found and ask the user to confirm (unless --yes is passed).
 #     2. On ``bootstrap``: ensure the host env exists (auto-create
-#        from the inlined HOST_*_PACKAGES list if missing).
+#        from molbuilder/envs/host-env.txt if missing).
 #     3. Forward "$@" verbatim to `-m molbuilder envs ...` on the host
 #        env's own Python, by its path (docs/ops/installation.md M6) --
 #        ``examples`` alone to `-m molbuilder examples`: molbuilder's
@@ -81,11 +81,10 @@
 #     bash scripts/install-env.sh install molbuilder-siesta --dry-run
 #
 #   This shim is the canonical entry point.  molbuilder is not
-#   pip-installed into the host env, so after ``conda activate
-#   molbuilder`` the bare ``molbuilder`` command does NOT exist on
-#   PATH -- you'd need the env's own Python running ``-m molbuilder ...``,
-#   which finds the package through the path file ``bootstrap`` writes
-#   into the host env (docs/ops/deployment.md section 0).  The shim works
+#   pip-installed into the host env: before ``bootstrap`` has run there is
+#   no ``molbuilder`` command; bootstrap writes it, ~/.local/bin/molbuilder
+#   (docs/ops/installation.md section 4), and the path file it finds the
+#   package through (docs/ops/deployment.md section 0).  The shim works
 #   before that, from any CWD.
 #
 # EXIT CODES:
@@ -353,11 +352,12 @@ bash scripts/install-env.sh install molbuilder-siesta-gpu --yes
 bash scripts/install-env.sh bootstrap --yes --include-source-builds
 
 # 3b. REBUILD every env from scratch (the exact-rebuild door).
-#     An ordinary `bootstrap --yes` skips every env already present;
-#     `bootstrap --no-skip-existing --yes` installs into each default
-#     env whatever its recipe has gained since it was built (an opt-in
-#     env: `install <name>` again).  Use --clean when
-#     you want the solve a fresh machine would get.  Everything in
+#     An ordinary `bootstrap --yes` gives every env already present --
+#     an opt-in one included -- only what doctor's audit finds missing;
+#     `bootstrap --every-step --yes` runs every install step again
+#     on each default env.  Use --clean when
+#     you want the solve a fresh machine would get.  Refused while a
+#     molbuilder server runs from the host env.  Everything in
 #     those envs that is not in a recipe is destroyed -- including
 #     hand-installed pip extras like playwright (see TEST TOOLING):
 bash scripts/install-env.sh bootstrap --clean --yes
@@ -472,7 +472,8 @@ Post-bootstrap subcommands (forwarded verbatim to the Python CLI):
   validate <recipe>  run post-install correctness probes
   clean <recipe>     delete build-only dirs to free disk; keeps the
                      installed binaries, so SIESTA still runs after
-  bootstrap       install every conda-only recipe + run doctor
+  bootstrap       install the missing envs, bring those there up to their
+                  recipes, point this machine at this checkout, run doctor
 
 THE TWO FLAGS THIS SCRIPT OWNS (Python's --help does not list them):
 
@@ -518,36 +519,35 @@ Two equivalent entry points (use whichever you prefer):
   (a) This shim:
         bash scripts/install-env.sh <subcommand> [flags]
 
-  (b) The Python CLI, after activating the host env -- its own Python,
-      named by its path (docs/ops/installation.md M6):
-        conda activate molbuilder
-        "${CONDA_PREFIX:?}/bin/python" -m molbuilder envs <subcommand> [flags]
+  (b) The molbuilder command bootstrap puts in ~/.local/bin
+      (docs/ops/installation.md § 4):
+        molbuilder envs <subcommand> [flags]
 
-  (Note: molbuilder is intentionally NOT pip-installed into the
-  host env, so the bare ``molbuilder`` command does NOT exist on
-  PATH after activation -- the env's Python running ``-m molbuilder``
-  is the form.  It finds molbuilder from any folder through the path
-  file ``bootstrap`` writes into the host env, molbuilder-source.pth,
-  naming this checkout (docs/ops/deployment.md section 0).  The shim
-  sets PYTHONPATH itself, so it works before bootstrap has run.)
+  (Note: molbuilder is NOT pip-installed into the host env.  The
+  molbuilder command runs the host env's own Python, which finds
+  molbuilder through the path file ``bootstrap`` writes into the env,
+  molbuilder-source.pth, naming this checkout (docs/ops/deployment.md
+  section 0), and hands it the package manager bootstrap found, as
+  this shim does.  The shim sets PYTHONPATH itself, so it works before
+  bootstrap has run.)
 
-  Equivalent EXCEPT for two things.  ``--gcc`` only the shim understands
-  (it must be set before Python imports the recipes); on path (b), export
-  MOLBUILDER_GCC=<X.Y> before the command instead.  And the shim looks
-  harder for the manager: besides PATH and $MAMBA_EXE/$CONDA_EXE it walks
-  up from $CONDA_PREFIX and checks the common install prefixes on disk
-  (detect_env_mgr steps 3-4), so a shell where conda is only a function
-  finds a manager through the shim and none through path (b) -- there,
-  record it once as `envs.manager` in molbuilder.json.
+  Equivalent EXCEPT for what only the shim does.  ``--gcc`` and
+  ``--python`` it consumes (they must be set before Python imports the
+  recipes); on path (b), export MOLBUILDER_GCC=<X.Y> or
+  MOLBUILDER_PYTHON=<X.Y> before the command instead.  And ``bootstrap
+  --clean`` rebuilds the host env only through the shim -- molbuilder
+  runs from that env -- refused while a molbuilder server runs from it.
 
 Environment variables:
-  MOLBUILDER_HOST_ENV_CHANNELS   comma-separated channels to pass when
-                                 creating the host env, overriding
+  MOLBUILDER_CHANNELS            comma-separated channels every env's
+                                 conda commands pass, overriding
                                  .condarc.  Leave unset to respect
                                  ~/.condarc (recommended on HPC nodes
                                  with site-configured mirrors).
-                                 Falls back to "conda-forge" only when
-                                 .condarc has NO channels configured.
+                                 Falls back to each recipe's own
+                                 channels only when .condarc has NO
+                                 channels configured
+                                 (docs/ops/env-framework.md § 3.5).
   MOLBUILDER_DEBUG_CHANNELS      when set, echo the raw output of
                                  ``<mgr> config --get channels`` so you
                                  can verify how the bootstrap probed
@@ -602,7 +602,7 @@ Environment variables:
                                  Equivalent to the --gcc <X.Y> flag.
 
 .condarc / pip config:
-  The host-env create step respects ~/.condarc by default -- if you
+  Every env's conda commands respect ~/.condarc by default -- if you
   have channels configured (likely via Miniforge defaults or
   ``conda config --add channels ...``), no ``-c`` flag is added.
   pip's user config (~/.pip/pip.conf) is always respected (the env
@@ -875,8 +875,10 @@ resolve_host_env_channels() {
     # 2026-06-25 behavior always prepended ``-c conda-forge`` to the
     # create command, which overrode that order silently.
     #
-    # Resolution order (first hit wins):
-    #   1. MOLBUILDER_HOST_ENV_CHANNELS env var (explicit user
+    # THE ONE RULE FOR EVERY ENV (docs/ops/env-framework.md § 3.5): this is
+    # its host-env half, the one Python cannot run yet; `install.channels_for`
+    # is the rest.  Resolution order (first hit wins):
+    #   1. MOLBUILDER_CHANNELS env var (explicit user
     #      override; comma-separated, e.g. "site-mirror,conda-forge").
     #   2. ~/.condarc-configured channels (probed via
     #      ``<mgr> config --get channels``).  If the user has any
@@ -886,13 +888,16 @@ resolve_host_env_channels() {
     #      with no .condarc, where the default ``defaults`` channel
     #      doesn't carry our scientific stack).
     HOST_ENV_CHANNEL_ARGS=()
-    if [[ -n "${MOLBUILDER_HOST_ENV_CHANNELS:-}" ]]; then
+    if [[ -n "${MOLBUILDER_CHANNELS:-}" ]]; then
         local _chs
-        IFS=',' read -r -a _chs <<< "${MOLBUILDER_HOST_ENV_CHANNELS}"
+        IFS=',' read -r -a _chs <<< "${MOLBUILDER_CHANNELS}"
         for _ch in "${_chs[@]}"; do
-            HOST_ENV_CHANNEL_ARGS+=(-c "${_ch}")
+            # TRIMMED, as `install.channels_for` reads the same variable.
+            _ch="${_ch#"${_ch%%[![:space:]]*}"}"
+            _ch="${_ch%"${_ch##*[![:space:]]}"}"
+            [[ -n "${_ch}" ]] && HOST_ENV_CHANNEL_ARGS+=(-c "${_ch}")
         done
-        echo "[molbuilder] channels from MOLBUILDER_HOST_ENV_CHANNELS:" \
+        echo "[molbuilder] channels from MOLBUILDER_CHANNELS:" \
              "${_chs[*]}" >&2
         return 0
     fi
@@ -1051,9 +1056,9 @@ create_host_env() {
             echo "[molbuilder] WARNING: pip install failed for the optional" >&2
             echo "[molbuilder] extras (${HOST_PIP_PACKAGES[*]}).  The host env" >&2
             echo "[molbuilder] is usable; you'll lose only the UI's peptide-" >&2
-            echo "[molbuilder] builder + PubChem-lookup features until you" >&2
-            echo "[molbuilder] install them manually:" >&2
-            echo "[molbuilder]   ${_py} -m pip install ${HOST_PIP_PACKAGES[*]}" >&2
+            echo "[molbuilder] builder + PubChem-lookup features until the" >&2
+            echo "[molbuilder] repair that installs them:" >&2
+            echo "[molbuilder]   ${LAUNCHER_TYPED} repair molbuilder --include-optional" >&2
             echo "[molbuilder] continuing bootstrap..." >&2
         fi
     fi
@@ -1088,6 +1093,28 @@ recreate_host_env() {
     # is no host env, so a create that fails leaves the machine without one.
     # The recovery is one command and it is printed BEFORE the removal, not
     # after it fails.
+    # NOT UNDER A RUNNING SERVER (docs/ops/installation.md § 2): it runs from
+    # this env, and the removal would take the env from under it.  Its own
+    # `serve status` says whether one runs: 0 answering, 4 up and not
+    # answering, 3 none.
+    local _py _serving=3 _said="" _line
+    if _py="$(_resolve_env_python "${HOST_ENV}" 2>/dev/null)"; then
+        _serving=0
+        _said="$(PYTHONPATH="${REPO_ROOT}${PYTHONPATH:+:${PYTHONPATH}}" \
+            "${_py}" -m molbuilder serve status 2>&1)" || _serving=$?
+    fi
+    if [[ "${_serving}" -eq 0 || "${_serving}" -eq 4 ]]; then
+        echo "[molbuilder] --clean refused: a molbuilder server runs from the" \
+             "host env '${HOST_ENV}', and removing the env would remove it" \
+             "from under the server:" >&2
+        while IFS= read -r _line; do
+            echo "[molbuilder]   ${_line}" >&2
+        done <<< "${_said}"
+        echo "[molbuilder] Stop each one -- \`molbuilder serve stop --port\`" \
+             "and its port above -- then run this again.  Nothing was" \
+             "removed." >&2
+        exit 2
+    fi
     echo "" >&2
     echo "[molbuilder] --clean: rebuilding the host env '${HOST_ENV}'." >&2
     echo "[molbuilder] Everything in it that is not in the recipe goes --" >&2

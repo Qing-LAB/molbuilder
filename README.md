@@ -46,8 +46,9 @@ and touches nothing that is already current. `--clean` rebuilds every
 environment from scratch when you want the exact solve a new machine gets.
 
 You do not install, configure, or activate those backends one at
-a time. You activate the host environment once; molbuilder selects the right
-backend when it creates or runs a calculation.
+a time, and you activate nothing: the `molbuilder` command runs on the host
+environment, and molbuilder selects the right backend when it creates or runs
+a calculation.
 
 | Environment | Purpose | Created by default |
 |---|---|---|
@@ -103,7 +104,7 @@ rather than depending on hidden browser state.
 2. Inspect the structure and save it to a project folder.
 3. On **Structure optimization**, choose PySCF and **Send to Task setup**.
 4. On **Task setup**, save the description and press **Prep**; launch it from a
-   terminal, the host env active: `"${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset launch task --bundle <project>/<topic>/<calculation>`.
+   terminal: `molbuilder jobset launch task --bundle <project>/<topic>/<calculation>`.
 5. On **Spectrum calculation**, load the optimized structure, describe the
    vibration, Send it to Task setup, and prep and launch it the same way.
 6. Open the resulting `.spectra.json` in **Results** to inspect peaks, modes,
@@ -131,17 +132,15 @@ cd molbuilder
 bash scripts/install-env.sh bootstrap --yes
 
 # Start the local web application.
-conda activate molbuilder
-"${CONDA_PREFIX:?}/bin/python" -m molbuilder serve start
+molbuilder serve start
 ```
 
 Open <http://127.0.0.1:8000>. The app opens on the **Molbuilder** workspace.
-The supported command form is `"${CONDA_PREFIX:?}/bin/python" -m molbuilder ...` in any folder,
-the host environment active (`bootstrap` points it at this checkout,
-`docs/ops/deployment.md` § 0): its own Python, named by its path, never
-a bare `python` — activation does not put the env's Python first on `PATH`
-([installation guide](docs/ops/installation.md), M6). You activate only the host
-environment. The web application and
+The command is `molbuilder ...` in any folder: `bootstrap` puts it in
+`~/.local/bin` — which has to be on your `PATH`; `bootstrap` says so where it
+is not — and it runs molbuilder on the host environment's own Python, pointed
+at this checkout, nothing activated ([installation guide](docs/ops/installation.md)
+§ 4, `docs/ops/deployment.md` § 0). The web application and
 generated run scripts select and activate the correct SIESTA or PySCF backend
 environment for you. The job files preserve that backend choice when you run
 locally or transfer a prepared run directory to a cluster. The [installation guide](docs/ops/installation.md) covers SIESTA,
@@ -189,7 +188,7 @@ flowchart TD
     P["Shared deployment<br/>reverse proxy + TLS + optional SSO"] --> S
 ```
 
-- **Local workstation:** `"${CONDA_PREFIX:?}/bin/python" -m molbuilder serve start` binds to loopback
+- **Local workstation:** `molbuilder serve start` binds to loopback
   by default. This is the simplest and safest starting point.
 - **Lab network:** a non-loopback bind requires TLS. TLS encrypts traffic, but
   it does not add user authentication by itself.

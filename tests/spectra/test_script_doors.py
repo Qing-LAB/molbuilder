@@ -63,7 +63,11 @@ _UNMAPPED = {
     "a run of points' root": (
         "CO2", "01_freq/run-0", None,
         "run-0 is a run of points: each point lists its atoms by its own "
-        "deck -- name one of its points: fc"),
+        "deck -- name one of its points: relax, fc"),
+    "the stage above a run of points": (
+        "CO2", "01_freq", None,
+        "01_freq is no run's folder: each run lists its atoms by its own "
+        "deck -- name one of its runs: run-0/relax, run-0/fc"),
 }
 
 
@@ -129,3 +133,45 @@ def test_an_export_of_a_path_in_no_calculation_is_refused_in_one_doors_words(
     assert " ".join(f"Error: {folder_words}".split()) in " ".join(
         r.output.split()), r.output
     assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("typed", ["relative", "absolute"])
+def test_a_folder_below_a_run_of_points_names_its_points_in_the_runs_order(
+        isolated_projects_root, monkeypatch, typed):
+    """`model/parse.md` § 3's `atom_index_map` on a folder below a run of
+    points' root -- a vibration's `optical/`, its calls planned in the order
+    the run's index keeps (`runs-of-points.md` § 1.1, § 2.3: the optical
+    calls "in the order the stage's raman-order weights set") -- refused by
+    name, its points in that order, the folder named as a person types it:
+    relative to where they stand, or in full.
+
+    THE SILENT FAILURE: a refusal that became a bare `ValueError` for a path
+    typed relative, or that named the calls by folder name."""
+    import json
+    from molbuilder.postprocess import AtomIndexUnknown, atom_index_map
+    from support.real_runs import carried
+    run = carried(isolated_projects_root, "CO2") / "01_freq" / "run-0"
+    index = run / "CO2_01_freq.points.json"
+    kept = json.loads(index.read_text())
+    calls = {e["rel"]: e for e in kept["points"]}
+    kept["points"] = [e for e in kept["points"]
+                      if e["rel"] not in ("optical/f000", "optical/f003")]
+    kept["points"] += [calls["optical/f003"], calls["optical/f000"]]
+    index.write_text(json.dumps(kept))
+
+    def stated(folder, role, of):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "calcdir.json").write_text(json.dumps(
+            {"schema": "molbuilder/calcdir@1", "role": role, "of": of}))
+    stated(run / "optical", "container", "../../..")
+    for call in ("f000", "f003"):
+        stated(run / "optical" / call, "run", "../../../..")
+    monkeypatch.chdir(isolated_projects_root)
+    folder = (run / "optical" if typed == "absolute"
+              else Path("P/spectrum/CO2/01_freq/run-0/optical"))
+
+    with pytest.raises(AtomIndexUnknown) as refused:
+        atom_index_map(folder)
+
+    assert str(refused.value).endswith("name one of its runs: f003, f000"), \
+        str(refused.value)

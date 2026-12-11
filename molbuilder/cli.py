@@ -2631,6 +2631,16 @@ def cmd_serve(host, port, debug, cert, key, allow_insecure_binding, no_auth,
     except (OSError, ValueError, AttributeError):
         pass          # a box without SIGUSR1 or a read-only home still serves
 
+    # THE CHECKOUT THIS SERVER RUNS, said where `serve status` and `envs
+    # doctor` read it (`ops/deployment.md` § 1.0a) -- written at every start,
+    # a restart included, so it names the code this process loaded.
+    try:
+        from . import repo_root
+        from .serve_daemon import write_checkout
+        write_checkout(port, repo_root())
+    except OSError:
+        pass          # a read-only runtime folder still serves
+
     from .web.app import create_app
 
     # THE SAME PREFLIGHT `serve start` RUNS BEFORE IT DETACHES.
@@ -2696,8 +2706,9 @@ def cmd_serve_start(host, port, cert, key, allow_insecure_binding, no_auth,
     if state == "ours":
         raise click.ClickException(
             f"already running (pid {read_pid(port)}, port {port}).  "
-            f"`{as_typed('serve', 'status')}` to look, "
-            f"`{as_typed('serve', 'restart')}` to recycle it.")
+            f"`{as_typed('serve', 'status', '--port', port)}` to look, "
+            f"`{as_typed('serve', 'restart', '--port', port)}` to recycle "
+            f"it.")
     # AND IS THE PORT ACTUALLY FREE?  The pidfile answers "is a supervisor of
     # mine there", which is not the same question (`plan.md` § 5n.8).
     #
@@ -3231,6 +3242,8 @@ def cmd_serve_status(port):
         raise SystemExit(3)
     click.echo(f"process:   up (supervisor pid {pid})")
     click.echo(f"log:       {serve_log(port)}")
+    from .serve_daemon import read_checkout
+    click.echo(f"checkout:  {read_checkout(port) or 'not recorded'}")
     ok, said = _probe_health(port)
     click.echo(f"answering: {said}")
     if not ok and read_bound_host(port) is None:
@@ -3238,8 +3251,10 @@ def cmd_serve_status(port):
         # asked at the default bind -- the wrong place for a server started
         # on another (`deployment.md` § 1.0b).
         click.echo("  NOTE: this supervisor kept no host, so it was asked at "
-                   f"{_DEFAULT_SERVE_HOST}; `{as_typed('serve', 'stop')}` then "
-                   f"`{as_typed('serve', 'start')}` records it.")
+                   f"{_DEFAULT_SERVE_HOST}; "
+                   f"`{as_typed('serve', 'stop', '--port', port)}` then "
+                   f"`{as_typed('serve', 'start', '--port', port)}` records "
+                   f"it.")
     # A SUPERSET OF THE SURVEY ROW THAT SENT YOU HERE.  The survey prints
     # `notebook: yes|no` and the port-clash note and then says "detail on
     # one: ... --port <port>" (`plan.md` § 5n.8).
@@ -3254,7 +3269,7 @@ def cmd_serve_status(port):
     if ok:
         return
     click.echo("  `kill -USR1` the child pid and read the stacks log, or "
-               f"`{as_typed('serve', 'restart')}`.")
+               f"`{as_typed('serve', 'restart', '--port', port)}`.")
     _note_wedge(port, pid, said)
     raise SystemExit(4)
 
@@ -3266,10 +3281,8 @@ def _say_where_else(missing_port: int) -> None:
     molbuilder serves happily two ports away is the answer that sends a
     person looking for a bug in the server.
     """
-    from .config_dir import ports_with_pidfile
-    from .serve_daemon import pid_state, read_pid
-    others = [p for p in ports_with_pidfile()
-              if p != missing_port and pid_state(read_pid(p)) == "ours"]
+    from .serve_daemon import running_ports
+    others = [p for p in running_ports() if p != missing_port]
     if others:
         click.echo("  but a molbuilder IS running on port "
                    + ", ".join(str(p) for p in others)
@@ -3886,17 +3899,6 @@ def cmd_watch_tail(input_path, poll_ms, max_frames):
 # --------------------------------------------------------------------- #
 
 
-def _spelled_in_full(text: str, verbs) -> str:
-    """``text`` with each ``molbuilder <verb>`` whose verb is one of
-    ``verbs`` spelled as a person types it (`identity.PROG`;
-    `execution/job-system.md` § 5.3): the docstrings keep the short form,
-    and the help they become is what a person copies."""
-    import re
-    names = "|".join(map(re.escape, sorted(verbs, key=len, reverse=True)))
-    return re.sub(rf"(?<![\w./-])(?<!-m )molbuilder(?= (?:{names})\b)",
-                  lambda _m: PROG, text)
-
-
 def _kept_as_written(text: str) -> str:
     """``text`` with each indented paragraph -- an example to type, a table
     -- marked for click to print line by line as written (its ``\\b``),
@@ -3910,21 +3912,19 @@ def _kept_as_written(text: str) -> str:
     return "\n\n".join(kept)
 
 
-def _help_as_typed(command, verbs) -> None:
+def _help_as_typed(command) -> None:
     """Every command's help under ``command`` as a person reads and types
-    it -- its commands spelled in full (:func:`_spelled_in_full`), its
-    examples and tables as written (:func:`_kept_as_written`): ONE place for
-    the whole CLI."""
+    it -- its examples and tables as written (:func:`_kept_as_written`): ONE
+    place for the whole CLI."""
     for attr in ("help", "epilog"):
         said = getattr(command, attr, None)
         if said:
-            setattr(command, attr,
-                    _kept_as_written(_spelled_in_full(said, verbs)))
+            setattr(command, attr, _kept_as_written(said))
     for sub in getattr(command, "commands", {}).values():
-        _help_as_typed(sub, verbs)
+        _help_as_typed(sub)
 
 
-_help_as_typed(cli, set(cli.commands))
+_help_as_typed(cli)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

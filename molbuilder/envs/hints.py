@@ -24,6 +24,12 @@ from typing import Iterator, Optional
 
 from .. import repo_root
 
+
+def install_script_of(checkout) -> Path:
+    """The install script of the checkout at ``checkout``."""
+    return Path(checkout) / "scripts" / "install-env.sh"
+
+
 #: The launcher form, and why it is the launcher rather than ``molbuilder envs``:
 #: ``bash <checkout>/scripts/install-env.sh <verb> ...`` works from a bare shell
 #: -- it finds the manager, ensures the host env and dispatches -- which is
@@ -35,8 +41,7 @@ from .. import repo_root
 def launcher_of(checkout) -> str:
     """The launcher of the checkout at ``checkout`` as typed in any folder:
     its install script by full path, quoted for a shell."""
-    return "bash " + shlex.quote(str(Path(checkout) / "scripts"
-                                     / "install-env.sh"))
+    return "bash " + shlex.quote(str(install_script_of(checkout)))
 
 
 LAUNCHER = launcher_of(repo_root())
@@ -96,11 +101,14 @@ def no_manager(what: str, refusal: Optional[str] = None) -> str:
             "(an absolute path).")
 
 
-def fix_cmd(action: str, *args: str) -> str:
+def fix_cmd(action: str, *args: str, checkout=None) -> str:
     """The ONE spelling of an env command: the launcher, the verb, then the
-    recipe and flags -- by this checkout's full path, or as typed in
-    molbuilder's checkout (:func:`typed_in_checkout`)."""
-    launcher = LAUNCHER_IN_CHECKOUT if _IN_CHECKOUT.get() else LAUNCHER
+    recipe and flags -- by this checkout's full path, or another
+    ``checkout``'s (`doctor` naming each checkout this machine runs), or as
+    typed in molbuilder's checkout (:func:`typed_in_checkout`)."""
+    launcher = (launcher_of(checkout) if checkout is not None
+                else LAUNCHER_IN_CHECKOUT if _IN_CHECKOUT.get()
+                else LAUNCHER)
     return " ".join([launcher, action, *args])
 
 

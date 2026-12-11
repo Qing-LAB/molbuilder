@@ -74,6 +74,10 @@ def test_every_credential_door_in_config_dir_has_a_row(isolated_tree):
         "serve_pidfile", "jupyter_pidfile", "jupyter_runtime",
         # Not a path door.
         "ports_with_pidfile",
+        # The person's own programs' folder, `~/.local/bin`, shared with
+        # every program there -- not molbuilder's to police; the command
+        # molbuilder writes in it is 0755 and holds no credential.
+        "user_bin_dir",
     }
     rows = {p.what for p in P.places()}
     doors = [n for n in CD.__all__

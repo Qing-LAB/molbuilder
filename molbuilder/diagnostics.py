@@ -35,6 +35,7 @@ cheaply.  Don't mutate it.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import sys
@@ -280,6 +281,24 @@ def _find_conda_binary() -> "tuple[Optional[str], Optional[str]]":
         if val and os.path.isfile(val) and os.access(val, os.X_OK):
             return val, f"${var}"
     return None, None
+
+
+@functools.lru_cache(maxsize=None)
+def configured_channels(conda: str) -> Tuple[str, ...]:
+    """The channels the manager's own configuration lists (``<mgr> config
+    --get channels``, the person's ``.condarc``), in its order; ``()`` when
+    it lists none or will not say.  Read as the install script reads them --
+    the quoted name on each ``--add channels`` line -- and once per process,
+    so a plan and the run after it name the same channels."""
+    try:
+        cp = subprocess.run([conda, "config", "--get", "channels"],
+                            capture_output=True, text=True, timeout=30)
+    except (subprocess.SubprocessError, OSError):
+        return ()
+    if cp.returncode != 0:
+        return ()
+    return tuple(line.split("'")[1] for line in cp.stdout.splitlines()
+                 if line.startswith("--add channels") and line.count("'") >= 2)
 
 
 def manager_info(conda: str) -> Dict[str, Any]:
@@ -563,7 +582,9 @@ def local_facts(env: "Any", env_init: "Optional[Mapping[str, str]]"
         run_unknown = why_none or "no environment manager answers here"
     else:
         from .envs.builds import measure_manager_run
-        here = os.environ.get("CONDA_PREFIX") or sys.prefix
+        # ITS OWN ENVIRONMENT, the one this Python is: the shell's active one
+        # may be another (base), the `molbuilder` command activating nothing.
+        here = sys.prefix
         works = measure_manager_run(caps.conda_binary, here)
         if works is None:
             run_unknown = (f"`{caps.conda_binary} run` on {here} failed in "

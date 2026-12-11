@@ -110,7 +110,7 @@ same question**, and the answer is the same: ask the thing that knows.
 | **M3** | **A remedy names the DETECTED manager** — `caps.conda_binary` | a literal `conda env remove …` printed on a machine that has only micromamba: a remedy the person cannot run |
 | **M4** | **A manager's bug is MEASURED, then worked around — inside the one door.** Taken only when that bug's signature actually appears, reported once, and **not** recorded as the step's outcome: a broken manager is a fact about the machine — so **the machine's record remembers it** (`jobset probe` measures it there, `manager_run`, [`configuration.md`](?doc=configuration.md) § 5 M-2) and the door reads the record before it tries, trying nothing the record says is broken; calling every step on such a machine `RECOVERED` would say the PACKAGE came from elsewhere | making the workaround unconditional: every other machine loses the manager's real activation, the bug becomes invisible, and the hand-written copy drifts — twice, here |
 | **M5** | **A remedy the program prints may not destroy working state.** A fix command must be runnable *and* must not be ruinous: nothing may propose removing the env the process is running from | `doctor` printing `install molbuilder --clean --yes` for the host env |
-| **M6** | **What runs in an env is the env's own — its Python and its programs, named by its path; no other is ever tried.** The door hands the manager no active env, so the manager's activation puts the env's `bin` first on `PATH`; a Python it carries is named `<prefix>/bin/python` (or `python3`) (`builds.env_python_argv`); a tool molbuilder routes (`diagnostics.TOOL_TO_CATEGORY`: `tleap`, `sander`, `cpptraj`, `parmchk2`, `antechamber`) runs from its env by its path, and where the env lacks it nothing runs (`envs.run_tool`); a probe names the env's binaries by path — `envs validate`'s `python`, `ctest`, `make`, `mpiexec` and `mpirun`, its ELPA check entered through the door so the validators' own bare `mpiexec` is the env's; a step or self-test written as a shell line names `"${CONDA_PREFIX:?}/bin/python"` and the env's own program likewise (an env not entered stops the line, never reaching `/bin/python`); a program of the env's Python is started as that Python running it (the notebook: `python -m jupyterlab`, its kernel the env's own); a job's Python is `$_mb_py` ([`running-a-job.md`](?doc=execution/running-a-job.md) § 2.2a), its program the first on `PATH` in a folder of its env and its MPI `$CONDA_PREFIX/bin/mpirun`, else the job stops before its engine starts (§ 2.3). An env lacking one fails, said, naming the repair. A file molbuilder writes for a person to run carries no interpreter line, and a line it prints names the env's Python the same way — a molbuilder command as `identity.as_typed` spells it ([`job-system.md`](?doc=execution/job-system.md) § 5.3). The machine's own programs — the shell, the driver's `nvidia-smi` — are the machine's | `shutil.which("python") or "python"` when the env has none; `shutil.which("mpirun")` when it has none; `python -c …` or `tleap` in a self-test, which the host's answers when the env lacks one; a routed tool run from the host's `PATH` when its env is missing; `#!/usr/bin/env python3` atop a written script; `jupyter lab`, which PATH's `jupyter` answers when the env lacks JupyterLab |
+| **M6** | **What runs in an env is the env's own — its Python and its programs, named by its path; no other is ever tried.** The door hands the manager no active env, so the manager's activation puts the env's `bin` first on `PATH`; a Python it carries is named `<prefix>/bin/python` (or `python3`) (`builds.env_python_argv`); a tool molbuilder routes (`diagnostics.TOOL_TO_CATEGORY`: `tleap`, `sander`, `cpptraj`, `parmchk2`, `antechamber`) runs from its env by its path, and where the env lacks it nothing runs (`envs.run_tool`); a probe names the env's binaries by path — `envs validate`'s `python`, `ctest`, `make`, `mpiexec` and `mpirun`, its ELPA check entered through the door so the validators' own bare `mpiexec` is the env's; a step or self-test written as a shell line names `"${CONDA_PREFIX:?}/bin/python"` and the env's own program likewise (an env not entered stops the line, never reaching `/bin/python`); a program of the env's Python is started as that Python running it (the notebook: `python -m jupyterlab`, its kernel the env's own); a job's Python is `$_mb_py` ([`running-a-job.md`](?doc=execution/running-a-job.md) § 2.2a), its program the first on `PATH` in a folder of its env and its MPI `$CONDA_PREFIX/bin/mpirun`, else the job stops before its engine starts (§ 2.3). An env lacking one fails, said, naming the repair. A file molbuilder writes for a person to run carries no Python interpreter line — the `molbuilder` command is a `/bin/sh` script that names the host env's Python by its path (§ 4) — and a molbuilder command it prints is that command, as `identity.as_typed` spells it ([`job-system.md`](?doc=execution/job-system.md) § 5.3). The machine's own programs — the shell, the driver's `nvidia-smi` — are the machine's | `shutil.which("python") or "python"` when the env has none; `shutil.which("mpirun")` when it has none; `python -c …` or `tleap` in a self-test, which the host's answers when the env lacks one; a routed tool run from the host's `PATH` when its env is missing; `#!/usr/bin/env python3` atop a written script; `jupyter lab`, which PATH's `jupyter` answers when the env lacks JupyterLab |
 
 **Why M4 is stated as a fallback rather than a version check.** Some mambas'
 `run` generates a shell stub whose `exec --` bash rejects (mamba 1.x; the `mamba`
@@ -154,7 +154,7 @@ pip install` installs into whichever interpreter answered — the host env, or
 another install, or runs ELPA's validator under an MPI it was not built
 against; a system AmberTools builds different chemistry from the pinned one.
 Nor is a bare word the env's because the env was entered. The manager's `run`,
-called from a shell where an env is active — molbuilder's own always is — puts
+called from a shell where an env is active — molbuilder's own may be — puts
 the entered env's `bin` on `PATH` where the active env's stood, not first:
 whatever stands ahead of it answers, an env holding its own program included
 (measured 2026-11-21, conda 26.7.1: a `python` placed ahead on `PATH` ran for
@@ -221,9 +221,38 @@ That script is a small **bootstrap shim** whose only job is the chicken-and-egg
 problem — you can't run `molbuilder envs` until the host env exists. It: finds
 conda/mamba, creates the **host `molbuilder`** env from its package list,
 **`molbuilder/envs/host-env.txt`**, then hands off to `molbuilder envs bootstrap` on that
-env's own Python, which creates the
-**conda-only backend envs** (siesta, pySCF, MDtools) and runs a health check
-(`doctor`). Add `--include-source-builds` to also build the GPU SIESTA env (§6).
+env's own Python. **`bootstrap`, in order** *(the user, 2026-12-10)*:
+
+1. **asks its questions first** — how this machine enters a conda env, where the
+   projects tree lives (§ 2.1) — before anything is installed, so no one waits
+   through the installs to answer them; the answers are written at the end,
+   so an install that fails loses no env already built. The plan is shown
+   first, and *Proceed?* asked (without `--yes`) only when something will be
+   installed;
+2. **brings every env of the default stack to its recipe**: an env that is
+   absent is installed; one that exists is audited (`doctor`'s audit,
+   [`env-framework.md`](?doc=ops/env-framework.md) § 6) and given only what the
+   audit finds missing — nothing installed or fetched again where nothing is
+   missing — an opt-in env you installed (the notebook's, GPU SIESTA)
+   included, never installed again or wiped unasked. `--every-step` runs
+   every step again on every env of the default stack;
+   `--include-source-builds` adds the GPU SIESTA env (§ 6);
+3. **points this machine at this checkout** — the host env's path file and the
+   `molbuilder` command (§ 4) — saying what each named before and what it names
+   now, from which checkout to which, where they differ;
+4. **checks that `~/.local/bin` is on `PATH`**, and where it is not says so
+   plainly, with the line to add to your shell's start file;
+5. **writes the config** (§ 2.1) and **runs `doctor`**;
+6. **says what is next, and only what is true** — an install offered for an env
+   that is absent, never for one that is there.
+
+Every env keeps a record of the conda packages it was built with
+([`env-framework.md`](?doc=ops/env-framework.md) § 6.1), so `doctor` can say
+what changed in it since. `bootstrap --clean`, which removes each env of the
+default stack (and GPU SIESTA with `--include-source-builds`) and builds it
+again, is refused while a molbuilder server runs from the host env — it would
+remove the env under it — naming each server and its stop,
+`molbuilder serve stop --port` and its port.
 
 **The host env's packages are that one file.** It is a plain list — `python
 3.12`, `conda numpy`, `pip PeptideBuilder <why>`, one per line: a `pip` line
@@ -263,24 +292,21 @@ one — `env-framework.md` § 8 has the rule.) `bootstrap` without `--yes` asks
 what `molbuilder.json` does not already say, and says so up front when there is
 no terminal to ask in.
 
-Then you're ready:
+Then you're ready, from any folder, in any shell:
 
 ```bash
-conda activate molbuilder
-"${CONDA_PREFIX:?}/bin/python" -m molbuilder serve start      # the web UI on 127.0.0.1:8000
+molbuilder serve start      # the web UI on 127.0.0.1:8000
 ```
 
-> **molbuilder is run as the host env's own Python running `-m molbuilder`,
-> named by its path** — `"${CONDA_PREFIX:?}/bin/python"` once the env is active, never a bare
-> `python`, which activation does not put first on `PATH` (M6; `:?` stops the
-> line where no env is active, rather than reaching `/bin/python`) — **from any
-> folder**. It is not pip-installed into the host env: `bootstrap` writes the
-> env one path file naming this checkout, `molbuilder-source.pth` in its
-> `site-packages`, so the env's own Python finds molbuilder wherever you are,
-> and reruns it each time, so a moved checkout follows
+> **`molbuilder` is the command `bootstrap` puts in `~/.local/bin`** (§ 4). It
+> runs molbuilder on the host env's own Python, by its path, isolated — never a
+> bare `python`, which activation does not put first on `PATH` (M6) — so
+> nothing has to be activated first. molbuilder is not pip-installed into the
+> host env: `bootstrap` writes the env one path file naming this checkout,
+> `molbuilder-source.pth` in its `site-packages`, so the env's own Python finds
+> molbuilder, and rewrites it on each run, so a moved checkout follows
 > ([`deployment.md`](?doc=ops/deployment.md) § 0; the user, 2026-11-22: "Host
-> env points at the repo"). (A `molbuilder` console-script entry point exists
-> in `pyproject.toml`, but the supported form is `-m`.)
+> env points at the repo").
 
 Once the host env exists, **`molbuilder envs` is the same surface** the shim used —
 `list`, `install <name>`, `bootstrap`, `doctor`, `validate`, `clean`, `repair`,
@@ -289,11 +315,12 @@ Once the host env exists, **`molbuilder envs` is the same surface** the shim use
 
 
 **What `bootstrap` leaves you with** — the whole shape (the checkout, the host
-env and its path file, the engine envs, the config directory, the projects
-tree) and how a command finds molbuilder is
-[`deployment.md`](?doc=ops/deployment.md) § 0. `init-config` runs after the
-installs, before the closing `doctor`, and seeds a config directory you can
-start from rather than one you have to discover:
+env and its path file, the `molbuilder` command, the engine envs, the config
+directory, the projects tree) and how a command finds molbuilder is
+[`deployment.md`](?doc=ops/deployment.md) § 0. Its questions are asked first;
+`init-config` writes the answers after the installs, before the closing
+`doctor`, and seeds a config directory you can start from rather than one you
+have to discover:
 
 ```
 ~/.config/molbuilder/              0700
@@ -346,8 +373,9 @@ projects  /home/qqing/molbuilder/projects   (default -- no paths.projects set)
 
 ### 2.1 What `bootstrap` seeds — the config directory *(2026-09-08)*
 
-`bootstrap` runs **`molbuilder envs init-config`** after the installs, before
-the closing `doctor`; it creates
+`bootstrap` asks **`molbuilder envs init-config`**'s questions before the
+installs and writes its answers after them, before the closing `doctor`; it
+creates
 the per-user config directory and writes the one thing a fresh machine cannot
 work out for itself:
 
@@ -558,9 +586,29 @@ activities have no fallback path at all.
 
 ## 4. The `molbuilder` command
 
-After install, `"${CONDA_PREFIX:?}/bin/python" -m molbuilder <cmd>` — the host env active — gives you
-the CLI, and `"${CONDA_PREFIX:?}/bin/python" -m molbuilder --help` lists every command with what it does — the one
-list, kept by the CLI itself. The ones a person starts with: `serve` (the web
+**`bootstrap` writes `molbuilder`, a small script, into `~/.local/bin`** — the
+folder the XDG Base Directory specification names for a person's own programs
+*(the user, 2026-12-10: "install under ~/.local/bin, and make that clear user
+need to allow that path")*. It runs `<host env>/bin/python -I -m molbuilder`
+with the words you give it: the host env's own Python, its prefix as the
+installation found it through the package manager it found, and isolated
+(`-I`), so the folder you stand in, `PYTHONPATH` and your user site-packages
+never reach it; molbuilder is found through the host env's path file alone.
+It hands molbuilder that package manager — conda, mamba or micromamba — where
+your shell names none, as the install script does. Nothing has to be
+activated. `bootstrap` writes it again on every run. **`~/.local/bin` has to be on your `PATH`**: on Ubuntu the default
+`~/.profile` adds it at login once the folder exists; elsewhere, or for a shell
+that does not read `~/.profile`, `bootstrap` says so plainly and prints the
+line to add, and `doctor` checks it every time. Every molbuilder command
+printed for you to type uses it, `molbuilder <verb> …`
+([`execution/job-system.md`](?doc=execution/job-system.md) § 5.3) — an env
+command (`bootstrap`, `install`, `repair`, as `doctor`'s *next:* lines name
+them) stays the install script by its full path (§ 2), which runs where the
+host env itself is broken; a job's run script never uses
+it — it runs molbuilder on the job's own Python.
+
+After install, `molbuilder <cmd>` gives you the CLI, and `molbuilder --help`
+lists every command with what it does — the one list, kept by the CLI itself. The ones a person starts with: `serve` (the web
 UI), `describe` and `jobset` (a calculation: describe it, prepare it, launch
 it, read it back), `jobs` (the jobs launched from this machine), `envs` (this
 doc), `examples` (molbuilder's example notebooks written into the projects
@@ -576,9 +624,8 @@ git clone <repo> && cd molbuilder
 bash scripts/install-env.sh bootstrap --yes
 # → creates molbuilder, molbuilder-siesta, molbuilder-pySCF, molbuilder-MDtools
 #   then runs `molbuilder envs doctor`
-conda activate molbuilder
-"${CONDA_PREFIX:?}/bin/python" -m molbuilder envs list      # every default env exists (the doctor at the end of bootstrap verifies them)
-"${CONDA_PREFIX:?}/bin/python" -m molbuilder serve start    # open http://127.0.0.1:8000
+molbuilder envs list      # every default env exists (the doctor at the end of bootstrap verifies them)
+molbuilder serve start    # open http://127.0.0.1:8000
 ```
 
 A SIESTA job's run script enters `molbuilder-siesta`, and a PySCF job's

@@ -10,8 +10,12 @@ The report is a pure data structure (:class:`EnvReport`) so callers
 (CLI, tests, future web-surface) all read the same shape; the CLI
 renders it as a text table, tests assert against the fields.
 
-This module performs no installation -- it only reports.  All side
-effects live in :mod:`molbuilder.envs.install`.
+This module performs no installation.  It writes one file: each env's
+record of what it was built with (:func:`write_built_with`,
+`env-framework.md` § 6.1), kept after an install or a repair that
+installed something, and by `bootstrap` for an env that keeps none, and read
+back by its report; every other side effect lives in
+:mod:`molbuilder.envs.install`.
 """
 from __future__ import annotations
 
@@ -181,14 +185,16 @@ def _parse_conda_spec(
     return name, comparator, version, build
 
 
-def _read_conda_meta(env_prefix: Path) -> Dict[str, Tuple[str, str]]:
-    """Return ``{name: (version, build)}`` from ``<env>/conda-meta/*.json``.
+def _read_conda_meta(env_prefix: Path) -> Dict[str, Tuple[str, str, str]]:
+    """Return ``{name: (version, build, url)}`` from
+    ``<env>/conda-meta/*.json`` -- ``url`` the package's file, as `conda list
+    --explicit` prints it, ``""`` where the record names none.
 
     Each conda-meta JSON file is one installed package's record.
     Empty dict if the directory doesn't exist (env missing or
     corrupted).
     """
-    out: Dict[str, Tuple[str, str]] = {}
+    out: Dict[str, Tuple[str, str, str]] = {}
     meta_dir = env_prefix / "conda-meta"
     if not meta_dir.is_dir():
         return out
@@ -201,8 +207,96 @@ def _read_conda_meta(env_prefix: Path) -> Dict[str, Tuple[str, str]]:
         version = data.get("version", "")
         build = data.get("build", "")
         if name:
-            out[name] = (version, build)
+            out[name] = (version, build, data.get("url") or "")
     return out
+
+
+#: Each env's record of the conda packages it was built with
+#: (`env-framework.md` § 6.1), in its ``conda-meta``.
+BUILT_WITH_FILE = "molbuilder-built-with.txt"
+
+
+def _built_with_text(env_prefix: Path, when: str) -> str:
+    """The record's text: the env's conda packages by URL, as `conda list
+    --explicit` prints them -- the file `conda create --file` rebuilds them
+    from -- under a comment saying when."""
+    urls = sorted(url for _v, _b, url in _read_conda_meta(env_prefix).values()
+                  if url)
+    return "\n".join(["# this env's conda packages when molbuilder kept "
+                      "this record (docs/ops/env-framework.md § 6.1)",
+                      f"{_WRITTEN}{when}", "@EXPLICIT", *urls]) + "\n"
+
+
+_WRITTEN = "# written "
+
+
+def _package_of(url: str) -> str:
+    """A package's name from its file's URL (``<name>-<version>-<build>``)."""
+    stem = url.rsplit("/", 1)[-1]
+    for suffix in (".conda", ".tar.bz2"):
+        if stem.endswith(suffix):
+            stem = stem[:-len(suffix)]
+    return stem.rsplit("-", 2)[0]
+
+
+def _recorded_urls(text: str) -> Dict[str, str]:
+    """``{name: url}`` of a record's text."""
+    return {_package_of(line): line for line in text.splitlines()
+            if line and not line.startswith(("#", "@"))}
+
+
+def write_built_with(env_prefix: Path, *,
+                     only_where_none: bool = False) -> None:
+    """Keep what ``env_prefix`` holds now as its record, where it differs
+    from the one kept, or none is -- called after each install or repair
+    that installed something; ``only_where_none``, where it keeps none yet
+    (an env `bootstrap` finds with nothing to install)."""
+    from datetime import datetime
+    record = Path(env_prefix) / "conda-meta" / BUILT_WITH_FILE
+    try:
+        kept = record.read_text(encoding="utf-8")
+    except OSError:
+        kept = None
+    if only_where_none and kept is not None:
+        return
+    now = _built_with_text(Path(env_prefix), "")
+    if kept is not None and _recorded_urls(kept) == _recorded_urls(now):
+        return
+    if not record.parent.is_dir():
+        return
+    from ..persist import write_bytes
+    stamp = datetime.now().isoformat(timespec="seconds")
+    write_bytes(record, _built_with_text(Path(env_prefix), stamp)
+                .encode("utf-8"))
+
+
+@dataclass(frozen=True)
+class BuiltWithChanges:
+    """How an env differs from its record (`env-framework.md` § 6.1)."""
+    when: str
+    added: Tuple[str, ...]
+    removed: Tuple[str, ...]
+    changed: Tuple[str, ...]
+
+
+def built_with_changes(env_prefix: Path) -> Optional[BuiltWithChanges]:
+    """What changed in ``env_prefix`` since its record, by name; ``None``
+    where it has none."""
+    try:
+        kept = (Path(env_prefix) / "conda-meta"
+                / BUILT_WITH_FILE).read_text(encoding="utf-8")
+    except OSError:
+        return None
+    when = next((line[len(_WRITTEN):] for line in kept.splitlines()
+                 if line.startswith(_WRITTEN)), "")
+    was = _recorded_urls(kept)
+    now = _recorded_urls(_built_with_text(Path(env_prefix), ""))
+    return BuiltWithChanges(
+        when=when,
+        added=tuple(sorted(set(now) - set(was))),
+        removed=tuple(sorted(set(was) - set(now))),
+        changed=tuple(sorted(n for n in set(now) & set(was)
+                             if now[n] != was[n])))
 
 
 def _read_pip_dists(env_prefix: Path) -> Dict[str, Tuple[str, Optional[str]]]:
@@ -413,7 +507,7 @@ def audit_packages(env_prefix: Path, recipe: Recipe) -> PackageAudit:
                 reason=pkg.opt_in or pkg.reason,
             ))
             continue
-        installed_version, installed_build = installed_conda[name]
+        installed_version, installed_build, _url = installed_conda[name]
         # Only do a strict version glob match when the spec uses ``=``.
         # For ``>=``, ``<=``, ``<``, ``>``, ``!=``, ``~=`` we skip the
         # version check -- proper semver comparison would need
@@ -616,4 +710,6 @@ def report_all(
 
 
 __all__ = ["EnvReport", "PackageAudit", "PackageAuditIssue",
-           "absent_conda_specs", "audit_packages", "report_all"]
+           "absent_conda_specs", "audit_packages", "report_all",
+           "BUILT_WITH_FILE", "BuiltWithChanges", "built_with_changes",
+           "write_built_with"]

@@ -51,7 +51,7 @@ from pathlib import Path
 from typing import (TYPE_CHECKING, Any, Dict, List, Mapping, NamedTuple,
                     Optional, Tuple)
 
-from .identity import as_typed, in_template
+from .identity import as_typed
 from .config_dir import PRIVATE_FILE_MODE, config_dir
 from .persist import read_object, unknown_keys, write_json
 from .runfiles import (JOB_REQUEST_FILE, PYSCF_CHK, PYSCF_CUBE, SIESTA_DM,
@@ -252,7 +252,7 @@ _NAMED_SECRET_REFUSED = (
     "{path}: auth.providers[{idx}]: '{key}' is refused -- molbuilder.json "
     "names no secret but the cert files.  "
     "The {kind} client secret's home is {home}: write it there, mode 0600 "
-    "(`" + in_template(as_typed("auth-setup"))
+    "(`" + as_typed("auth-setup")
     + "` does it for Google), and delete '{key}'.")
 
 

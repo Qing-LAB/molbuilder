@@ -87,9 +87,9 @@ flowchart LR
   its queue, wall and memory too (`--domain`, `--time`, `--mem`):
 
   ```bash
-  "${CONDA_PREFIX:?}/bin/python" -m molbuilder describe --structure P/structure/water.xyz \
+  molbuilder describe --structure P/structure/water.xyz \
       --bundle P/optimization/water --engine pyscf --calculation optimization
-  "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset prep task --group 1 \
+  molbuilder jobset prep task --group 1 \
       --bundle P/optimization/water --target this --cpus-per-task 4
   ```
 

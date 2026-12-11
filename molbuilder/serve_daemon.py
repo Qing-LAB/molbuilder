@@ -40,7 +40,8 @@ from typing import List, Optional, Tuple
 # it restarts -- reach it.
 from .config_dir import (PRIVATE_FILE_MODE, ensure_private_dir,
                          ensure_runtime_dir, jupyter_log, jupyter_pidfile,
-                         serve_log, serve_pidfile)
+                         ports_with_pidfile, serve_checkout_file, serve_log,
+                         serve_pidfile)
 # `persist` likewise: stdlib-only, and the one atomic writer of a whole file
 # -- the pidfile's (:func:`write_pidfile`).
 from .persist import write_bytes
@@ -221,6 +222,32 @@ def read_bound_host(port: int) -> Optional[str]:
     """The address the server on ``port`` was started on -- its pidfile's
     second line (:func:`read_pidfile_lines`) -- or ``None``."""
     return read_pidfile_lines(serve_pidfile(port))[1]
+
+
+def write_checkout(port: int, checkout) -> None:
+    """THE ONE WRITER of the checkout the server on ``port`` loaded
+    (`config_dir.serve_checkout_file`, `ops/deployment.md` § 1.0a): one line,
+    the folder, through the one atomic writer -- written by the server at
+    each start."""
+    ensure_runtime_dir()
+    write_bytes(serve_checkout_file(port), f"{checkout}\n".encode("utf-8"))
+
+
+def read_checkout(port: int) -> Optional[str]:
+    """The checkout the server on ``port`` recorded at its start
+    (:func:`write_checkout`); ``None`` with no record."""
+    try:
+        return (serve_checkout_file(port).read_text(encoding="utf-8")
+                .strip() or None)
+    except OSError:
+        return None
+
+
+def running_ports() -> List[int]:
+    """Each port whose pidfile names a supervisor that is up and ours
+    (:func:`pid_state`)."""
+    return [port for port in ports_with_pidfile()
+            if pid_state(read_pid(port)) == "ours"]
 
 
 def unverified_ctx():

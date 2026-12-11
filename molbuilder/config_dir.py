@@ -36,11 +36,11 @@ __all__ = [
     # The directories.  A format owner asks for one of these and joins its
     # own filename; nobody else joins at all.
     "config_dir", "state_dir", "runtime_dir", "logs_dir", "reports_dir",
-    "jobs_dir",
+    "jobs_dir", "user_bin_dir",
     # The files with no format to own them -- spelled here and nowhere else.
     "session_key", "client_secret", "secrets_dir",
     "relative_home",
-    "serve_pidfile", "serve_log", "serve_stacks_log",
+    "serve_pidfile", "serve_log", "serve_stacks_log", "serve_checkout_file",
     "ports_with_pidfile",
     "jupyter_pidfile", "jupyter_log", "jupyter_runtime",
     "jupyter_lab_home",
@@ -109,6 +109,14 @@ def config_dir() -> Path:
 #: so the two cannot part.
 CONFIG_DIR_SHELL = (f"${{{CONFIG_DIR_ENV}:-${{XDG_CONFIG_HOME:-$HOME/.config}}"
                     f"/{DIRNAME}}}")
+
+
+def user_bin_dir() -> Path:
+    """``~/.local/bin`` -- the folder the XDG Base Directory specification
+    names for a person's own programs, where `bootstrap` writes the
+    `molbuilder` command (`ops/installation.md` § 4).  The specification
+    names no variable for it."""
+    return Path.home() / ".local" / "bin"
 
 
 def state_dir() -> Path:
@@ -358,6 +366,13 @@ def _pidfile(family: str, port: int) -> Path:
 def serve_pidfile(port: int) -> Path:
     """The supervisor's pidfile -- the address ``stop``/``restart`` act on."""
     return _pidfile(SERVE_PIDFILES, port)
+
+
+def serve_checkout_file(port: int) -> Path:
+    """The checkout the server on ``port`` loaded its code from, written by
+    the server itself each time it starts (`ops/deployment.md` § 1.0a) --
+    its writer and reader `serve_daemon.write_checkout`, `read_checkout`."""
+    return runtime_dir() / _with_port(f"{SERVE_PIDFILES}-*.checkout", port)
 
 
 def ports_with_pidfile(family: str = SERVE_PIDFILES) -> List[int]:

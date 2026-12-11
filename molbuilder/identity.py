@@ -193,46 +193,33 @@ def command_stage(token: str) -> str:
     return got[1]
 
 
-#: The module a Python runs molbuilder as.
+#: The module a Python runs molbuilder as, and the command a person types:
+#: ``~/.local/bin/molbuilder``, which `bootstrap` writes to run it on the
+#: host env's own Python (`ops/installation.md` § 4).
 MODULE = "molbuilder"
-#: THE PYTHON A PERSON TYPES molbuilder ON -- the host env's own, by its
-#: path, the env active (`ops/installation.md` M6): never a bare `python`,
-#: which activation does not put first on PATH; ``:?`` stops the line where
-#: no env is active, rather than reaching ``/bin/python``.
-TYPED_PYTHON = '"${CONDA_PREFIX:?}/bin/python"'
 
 
 def run_as(python: str, *words) -> str:
     """``<python> -m molbuilder <words>`` -- molbuilder run by ``python``,
-    the ONE spelling of its command line: as a person types it
-    (:func:`as_typed`), or as a job runs it on its own Python
-    (``"$_mb_py"``)."""
+    as a job runs it on its own Python (``"$_mb_py"``), never depending on
+    the `molbuilder` command or on PATH."""
     return " ".join((python, "-m", MODULE, *(str(w) for w in words)))
 
 
 def as_typed(*words) -> str:
-    """molbuilder's command ``words`` as a person types it -- the host env's
-    own Python running it (:data:`TYPED_PYTHON`): every line molbuilder
-    prints for a person to type starts here (`job-system.md` § 5.3; the
-    user, 2026-11-21: "Spell in full, one printer").  Never a bare
-    ``molbuilder``, which no install puts on PATH."""
-    return run_as(TYPED_PYTHON, *words)
-
-
-def in_template(text: str) -> str:
-    """``text`` -- a line :func:`as_typed` spelled -- placed in a
-    ``str.format`` template, its braces doubled: the typed spelling's
-    ``${...}`` would otherwise be read as a field, and the template's own
-    sentence lost (a refusal, an engine's advice)."""
-    return text.replace("{", "{{").replace("}", "}}")
+    """molbuilder's command ``words`` as a person types it, ``molbuilder
+    <words>`` -- the command `bootstrap` puts in ``~/.local/bin``: every line
+    molbuilder prints for a person to type starts here (`job-system.md`
+    § 5.3; the user, 2026-11-21: "Spell in full, one printer"; 2026-12-10:
+    "a local command such as molbuilder")."""
+    return " ".join((MODULE, *(str(w) for w in words)))
 
 
 def in_double_quotes(text: str) -> str:
-    """``text`` -- a line naming a command as typed, with its quotes and
-    ``${...}`` -- escaped to stand word for word inside a double-quoted
-    shell word whose other words the shell reads (an ``echo "..."`` saying
-    ``$CONDA_PREFIX``): ``\\``, ``"``, ``$`` and the backquote escaped, so
-    nothing of it is read by the shell."""
+    """``text`` -- a line naming a command as typed, its quotes included --
+    escaped to stand word for word inside a double-quoted shell word whose
+    other words the shell reads (an ``echo "..."``): ``\\``, ``"``, ``$``
+    and the backquote escaped, so nothing of it is read by the shell."""
     return re.sub(r'([\\"$`])', r"\\\1", text)
 
 
@@ -715,7 +702,7 @@ def run_id(label: str, formula: str = "", *,
 
 
 __all__ = ["BENCH", "JOBSET_PROG", "JOBS_PROG", "MODULE", "PROG",
-           "TYPED_PYTHON", "TASK", "as_typed", "in_template", "run_as",
+           "TASK", "as_typed", "run_as",
            "words_for",
            "started_by_launch",
            "LAUNCHED_WAY_BACK", "launched_way_back", "LAUNCH_MODE_NOTE",

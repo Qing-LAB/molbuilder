@@ -770,7 +770,7 @@ def as_carried(argv: Sequence[str], env_prefix: Optional[str]
 
 
 #: The marks of an env active in the caller's shell -- molbuilder's own
-#: always is.  Handed to the manager, its ``run`` puts the entered env's
+#: may be.  Handed to the manager, its ``run`` puts the entered env's
 #: ``bin`` on PATH where the active env's stood, behind whatever stands
 #: ahead of it; handed none, its activation is a first one and puts the
 #: entered env's ``bin`` first (measured 2026-11-21, conda 26.7.1;

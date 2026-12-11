@@ -22,13 +22,14 @@ front of it**.
 
 *(The user, 2026-11-22: "in the deployment section/part, explain what is the
 design/setup after bootstrap".)* `bash scripts/install-env.sh bootstrap --yes`
-([`installation.md`](?doc=ops/installation.md) § 2) leaves five parts on the
+([`installation.md`](?doc=ops/installation.md) § 2) leaves six parts on the
 machine. Everything later in this guide runs on them.
 
 | part | where | what it is | made by |
 |---|---|---|---|
 | **the checkout** | the folder you cloned | molbuilder's source — the code every command and the server run. It is installed nowhere else, so a `git pull` in it is the update (then § 1.1: restart the server) | you |
 | **the host env** `molbuilder` | the manager's env folder | the Python molbuilder runs on and its packages (`molbuilder/envs/host-env.txt`), and **one path file in its `site-packages`, `molbuilder-source.pth`, naming the checkout** — so this env's own Python finds molbuilder from any folder. Nothing is copied; the file goes when the env does | the shim creates the env; `bootstrap` writes the path file every time it runs |
+| **the `molbuilder` command** | `~/.local/bin/molbuilder` | a small script running molbuilder on the host env's own Python, isolated, with nothing to activate — every printed line's `molbuilder <verb> …`; `~/.local/bin` has to be on your `PATH`, which `bootstrap` checks and says, with the line to add ([`installation.md`](?doc=ops/installation.md) § 4) | `bootstrap`, every time it runs |
 | **the engine envs** | beside the host env | `molbuilder-siesta`, `molbuilder-pySCF`, `molbuilder-MDtools` by default; the GPU build of SIESTA and the notebook's env when you install them — each entered only as [`installation.md`](?doc=ops/installation.md) M1–M6 say, its own programs by their paths | `bootstrap`, `install` |
 | **the config directory** | `~/.config/molbuilder/`, or `$MOLBUILDER_CONFIG_DIR` | `molbuilder.json`, this machine's record `environment.json`, the records of machines you prepare for in `environments/`, and every credential in `secrets/` ([`installation.md`](?doc=ops/installation.md) § 2's tree; § 5 here) | `init-config`, at the end of `bootstrap`; `jobset probe` |
 | **the projects tree** | `paths.projects`, asked at `bootstrap` | every calculation's folder — where the server reads and writes your work (§ 6) — and molbuilder's example notebooks in `notebooks/examples/` ([`installation.md`](?doc=ops/installation.md) § 2.1) | you, through the pages and `describe`; the examples `init-config` and `molbuilder examples` |
@@ -38,12 +39,14 @@ flowchart LR
   CO["the checkout<br/>(molbuilder's source)"]
   HE["the host env 'molbuilder'<br/>its Python + packages"]
   PTH["molbuilder-source.pth<br/>(in the env's site-packages)"]
-  SRV["the server + every CLI verb<br/>#quot;${CONDA_PREFIX:?}/bin/python#quot; -m molbuilder …"]
+  CMD["the molbuilder command<br/>~/.local/bin/molbuilder"]
+  SRV["the server + every CLI verb<br/>molbuilder …"]
   ENG["the engine envs<br/>siesta · pySCF · MDtools · (GPU, notebook)"]
   CFG["the config directory<br/>molbuilder.json · records · secrets/"]
   PRJ["the projects tree<br/>your calculations"]
   JOB["a job's run script<br/>(here or on a cluster)"]
   HE --> PTH --> CO
+  CMD -->|runs the host env's Python| HE
   HE --> SRV
   SRV -->|reads| CFG
   SRV -->|reads and writes| PRJ
@@ -51,9 +54,9 @@ flowchart LR
   JOB -->|enters, by the machine's record| ENG
 ```
 
-**How you run it.** Activate the host env and run its own Python —
-`conda activate molbuilder`, then `"${CONDA_PREFIX:?}/bin/python" -m molbuilder <verb>` — **from any
-folder**: the path file finds the checkout. That is the spelling of every
+**How you run it.** `molbuilder <verb>` — the command in `~/.local/bin`,
+running the host env's own Python, nothing activated — **from any folder**:
+the path file finds the checkout. That is the spelling of every
 command molbuilder prints ([`execution/job-system.md`](?doc=execution/job-system.md)
 § 5.3): a deck's header, a refusal's next step, this guide's own lines. The
 server is one of those commands (`serve start`, § 1); what it starts of its
@@ -65,23 +68,20 @@ cluster as well as here.
 
 **When something moves.**
 
-- **The checkout moved:** run `bootstrap` again from where it is now — it
-  rewrites the path file to name it. Until then, `doctor`'s host check fails
-  (molbuilder is not found), naming `bootstrap` after `repair`.
-- **You cloned a second checkout:** the host env finds the one whose
-  `bootstrap` ran last — `bootstrap` rewrites the path file on every run,
-  naming the checkout it runs from, and says nothing of the one it named
-  before — and `doctor` cannot tell you meant the other: run `bootstrap`
-  from the one you work in. Which one the host env runs, its own Python
-  says, isolated from the folder you stand in (`-I`): `"${CONDA_PREFIX:?}/bin/python"
-  -I -c "import molbuilder; print(molbuilder.__file__)"`.
-- **A new release in the same checkout:** restart the server (§ 1.1) so it
-  runs the new code. Where the release's changelog row says an env's recipe
-  gained a package, bring the default envs up to it with
-  `bootstrap --no-skip-existing` — an opt-in env you installed (the
-  notebook's, GPU SIESTA) with `install <name>` again: a plain `bootstrap`
-  skips every env that is already present, and `doctor` names a package an
-  env lacks.
+- **Which checkout molbuilder runs:** `doctor` says it, and `bootstrap` sets
+  it and says from which checkout to which
+  ([`env-framework.md`](?doc=ops/env-framework.md) § 6.2).
+- **The checkout moved, or you cloned a second one:** run `bootstrap` from the
+  one you work in; it points everything there and says so. Until then,
+  `doctor` names the difference.
+- **A new release in the same checkout:** run `bootstrap`: it gives every
+  env on the machine — an opt-in one you installed included — what its
+  audit finds missing, and nothing more
+  ([`env-framework.md`](?doc=ops/env-framework.md) § 4.4); where the
+  release's changelog row says a recipe's step changed, `bootstrap
+  --every-step` runs every step again on the default stack, and
+  `install <name>` on an opt-in env. Then restart the server (§ 1.1) so it
+  runs the new code on them.
 - **An env removed or broken:** `doctor` names the command that repairs it.
 - **A leftover of an older install:** a `molbuilder.egg-info` folder in the
   checkout, from an earlier `pip install -e`, makes `pip show molbuilder`
@@ -94,12 +94,11 @@ cluster as well as here.
 **`serve` is a group of verbs** — a verb is named, never implied:
 
 ```bash
-conda activate molbuilder               # the host env; its own Python below (installation.md M6)
-"${CONDA_PREFIX:?}/bin/python" -m molbuilder serve start        # background: detach, log, pidfile
-"${CONDA_PREFIX:?}/bin/python" -m molbuilder serve status       # SURVEYS every server; --port for one
-"${CONDA_PREFIX:?}/bin/python" -m molbuilder serve restart      # recycle the server in place
-"${CONDA_PREFIX:?}/bin/python" -m molbuilder serve stop         # bring it down
-"${CONDA_PREFIX:?}/bin/python" -m molbuilder serve foreground   # today's terminal-bound run (dev)
+molbuilder serve start        # background: detach, log, pidfile
+molbuilder serve status       # SURVEYS every server; --port for one
+molbuilder serve restart      # recycle the server in place
+molbuilder serve stop         # bring it down
+molbuilder serve foreground   # today's terminal-bound run (dev)
 ```
 
 ### 1.0a `serve start` — the background server
@@ -111,12 +110,13 @@ you ran) and its child, `serve foreground --host … --port …`, the server —
 marked supervised by the environment the supervisor starts it with
 (`reload_protocol.server_environment`, which also gives it its one numerical
 thread, § 1.0f). The many lines a thread view lists under the child are its
-threads, not processes. Three files, each in a directory of **your own** account
+threads, not processes. Four files, each in a directory of **your own** account
 (which is what makes every bit of this per-user):
 
 | file | what |
 |---|---|
 | `$XDG_RUNTIME_DIR/molbuilder/serve-<port>.pid` | the supervisor's pid — the address `stop`/`restart`/`status` act on — and, on its second line, the address its server was started on (`--host`), where `status` asks it.  `<state>/run` when that variable is unset; a variable naming a directory that cannot be made here is refused before `start` detaches ([`configuration.md`](?doc=configuration.md) § 2.1d) |
+| `$XDG_RUNTIME_DIR/molbuilder/serve-<port>.checkout` | the checkout the server's code was loaded from, written by the server child each time it starts — a restart included — so `serve status --port <port>` and `doctor` name the checkout the running server runs, from a file of your own account, never from an answer anyone can ask the server for |
 | `$XDG_STATE_HOME/molbuilder/logs/serve-<port>.log` | everything the server prints (default `~/.local/state/molbuilder/logs/`) |
 | `$XDG_STATE_HOME/molbuilder/logs/serve-<port>.stacks.log` | thread stacks, appended each time the server child receives `SIGUSR1` (§ 1.0c) |
 
@@ -323,6 +323,7 @@ first** — anything you conclude before that describes the old build. A route
 that 404s while `create_app()` lists it is this, every time:
 
 ```bash
+conda activate molbuilder          # its Python below (installation.md M6)
 "${CONDA_PREFIX:?}/bin/python" -c "from molbuilder.web.app import create_app; \
 print([str(r) for r in create_app(config={}).url_map.iter_rules() if 'bench' in str(r)])"
 ```
@@ -431,7 +432,7 @@ reach your server.
 **Step 2 — run the wizard on the server**, in the clone:
 
 ```bash
-"${CONDA_PREFIX:?}/bin/python" -m molbuilder auth-setup --provider google
+molbuilder auth-setup --provider google
 ```
 
 Paste the client ID and secret at the prompts (the secret is typed
@@ -443,7 +444,7 @@ and the secret into `<config dir>/secrets/google_client_secret`
 **Step 3 — restart and test:**
 
 ```bash
-"${CONDA_PREFIX:?}/bin/python" -m molbuilder serve restart --port 8888
+molbuilder serve restart --port 8888
 ```
 
 Open the site: you get a login page with a Google button. Sign in
@@ -452,7 +453,7 @@ with one of the allowed accounts.
 ### 3.2 ASURITE sign-in (CAS)
 
 ```bash
-"${CONDA_PREFIX:?}/bin/python" -m molbuilder auth-setup --provider asu
+molbuilder auth-setup --provider asu
 ```
 
 No console, no secret — CAS has neither. The allowed user is your
@@ -720,6 +721,7 @@ mkdir -p -m 700 "$cfg"
 # creates it on first run if you skip this.  Every credential lives in
 # `secrets/`; nothing molbuilder keeps sits beside the config.
 mkdir -p -m 700 "$cfg/secrets"
+conda activate molbuilder          # its Python below (installation.md M6)
 "${CONDA_PREFIX:?}/bin/python" -c "import secrets; print(secrets.token_hex(32))" > "$cfg/secrets/secret_key"
 chmod 600 "$cfg/secrets/secret_key"
 

@@ -25,7 +25,10 @@ packages) and must not be confused with this one.
 | **Five outcomes, one transition rule**, and every step in a result carries one | § 5.1 |
 | **A step's success criteria ride on the STEP**, so the runner has no per-phase special cases | § 5.2 |
 | **The verdict is DERIVED from the steps**, never tracked beside them | § 5.3 |
+| **One channel rule for every env** — the override, else the manager's own configuration, else the recipe's | § 3.5 |
 | **The audit reads disk, never the network**, and answers on identity *and* provenance | § 6 |
+| **Each env keeps what it was built with**, and `doctor` says what changed since | § 6.1 |
+| **`doctor` says which checkout each part of the machine runs**, and the `molbuilder` command and `PATH` | § 6.2 |
 | **Repair re-reads the RECORD**, never a flattened copy of an instruction | § 7 |
 
 ```
@@ -399,6 +402,20 @@ molbuilder/envs/recipes.py ── reads it ──►  `_HOST`'s packages; every 
 *(User: "both bash and recipes.py can read one ... well formatted file that
 has one ... list" — no second copy is kept equal by a test.)*
 
+### 3.5 The channels — one rule for every env *(the user, 2026-12-10)*
+
+Where a conda package comes from is decided one way for every env, the host's
+and each engine's: an explicit override first (`MOLBUILDER_CHANNELS`,
+comma-separated); else the channels the package manager's own configuration
+lists (`<manager> config --get channels`, your `.condarc`), when it lists any —
+then no `-c` is passed, and that configuration drives the solve, its mirror and
+order with it; else the recipe's own channels. A site that serves conda through
+a mirror set in `.condarc` reaches every env, not the host's alone. The rule's
+one door is `install.channels_for`, every conda command's channels (the create,
+the packages step and its fallback, `repair`'s batch), the configuration read by
+`diagnostics.configured_channels`; the install script's `resolve_host_env_channels`
+is its host-env half, the one install made before Python can run.
+
 ## 4. The pipeline
 
 ### 4.1 The sequence, and which orderings may never move
@@ -530,6 +547,16 @@ idempotence.
 pure, so `--dry-run` has already printed this line; narrowing it at dispatch
 would print one command and run another. The runner decides *whether*, never
 *what*.
+
+**An env that exists, under `bootstrap`** *(the user, 2026-12-10)*. A plain
+`bootstrap` gives an env that is already there — an opt-in one included —
+only what § 6's audit finds missing: a conda package, a pip package or the
+from-git piece only when the audit finds it absent, through `repair`'s own
+sorting of the findings and mapping of each back to its recipe step (§ 7),
+optional packages and version pins left as `repair` leaves them. A satisfied
+env is left untouched: nothing installed, nothing fetched again.
+`--every-step` runs every step of every default recipe again, as
+`install` does.
 
 **Absence only.** A version or build mismatch is `repair --include-version-fix`,
 deliberately: those rebuilds are destructive and opt-in. `install` closes
@@ -769,6 +796,36 @@ just said. It trims its excerpt tighter (2 KiB against the installer's 4) becaus
 it prints one block per env, six at most; that is a display choice,
 not a second rule.
 
+### 6.1 What each env was built with *(the user, 2026-12-10)*
+
+After every install, and every repair that installed something, the env's
+conda packages are kept in it as that run left them — each by its URL, as
+`conda list --explicit` prints it, the file `conda create --file` rebuilds
+them from, read off `conda-meta/` like the audit — with the date, in
+`conda-meta/molbuilder-built-with.txt`, rewritten only where the packages
+differ from it (`doctor.write_built_with`). An env `bootstrap` finds with
+nothing to install keeps one where it has none, and is never rewritten over
+what changed in it since. `doctor` reads it beside the env as it is and says
+how many packages were added, removed or changed since, by name
+(`doctor.built_with_changes`): information, never a failure — the audit above
+says whether the env is usable, its pip packages included.
+
+### 6.2 What `doctor` says of the machine
+
+After the envs, one block about the machine:
+
+* **which checkout molbuilder runs** *(the user, 2026-12-10: "doctor should
+  detect this, bootstrap should check and set this up")*: the checkout the host
+  env's path file names, the one `doctor` runs from, the one the running server
+  loaded (its own record, [`deployment.md`](?doc=ops/deployment.md) § 1.0a) and
+  the one the `molbuilder` command calls — the same, said once; different, each
+  named, with the line that points them back: `bootstrap`, run from the one you
+  mean (a checkout no longer there named so, with no line), and for a server
+  that runs another checkout than the path file names, `serve restart` on its
+  port — a server runs the code it loaded at its start;
+* **the `molbuilder` command**: present in `~/.local/bin`, calling this host env,
+  and `~/.local/bin` on `PATH` — where it is not, the line to add.
+
 ## 7. Repair
 
 `repair` acts on audit issues, and for each one it **maps back to the record**
@@ -827,7 +884,10 @@ manager's own binary — so `env remove` here is an ordinary conda command
 followed by the `create` the shim already owns. The window between them is real
 and is named: the recovery command is printed *before* the removal, not after a
 failure. Python applies `--clean` to every other recipe and says so for the one
-it skips.
+it skips. **Refused while a molbuilder server runs from the host env**
+*(2026-12-10)*: before the removal the shim asks the env's own `serve status`
+(0 answering, 4 up and not answering: a server runs), and refuses, printing
+what it said — each server by its port — and the stop, removing nothing.
 
 **The env-manager confirmation is asked only by the verbs that CREATE an env**
 *(2026-09-12)*. `require_conda` prompts *"use this env manager?"* — which exists

@@ -3477,7 +3477,7 @@ file or folder of it is named: the calculation's **Export** in the Results tab's
 (`GET /api/export`, [`web/results.md`](?doc=web/results.md) § 2.5;
 handed over by the file layer's export door, `projects.downloadExport`) — the tables as one zip,
 `<label>.transport-csv.zip` — the points whose DOS by region is not in it
-said beside the buttons; **`"${CONDA_PREFIX:?}/bin/python" -m molbuilder
+said beside the buttons; **`molbuilder
 jobset export --bundle <calc> --format csv|netcdf [--dos-per-orbital] --to
 <folder>`** and a script's `postprocess.export(calc, folder, fmt=…[,
 dos_per_orbital=True])`, written into the folder named — the tables as a folder, `<label>.transport-csv/`, the data

@@ -1596,11 +1596,10 @@ there (§ 2's table).
    never refused; how the page's dialog asks first is
    [`web/spectra.md`](?doc=web/spectra.md) § 4.3's.
 
-**The command line** — spelled as molbuilder prints it, with the molbuilder
-environment active:
+**The command line** — spelled as molbuilder prints it:
 
 ```text
-"${CONDA_PREFIX:?}/bin/python" -m molbuilder frameset from-mode RUN --mode M (--temperature T | --mean-quanta N | --quanta N) [--nodes 3|5|7] --out PAIR.xyz
+molbuilder frameset from-mode RUN --mode M (--temperature T | --mean-quanta N | --quanta N) [--nodes 3|5|7] --out PAIR.xyz
 ```
 
 `RUN` is the vibration run's folder — or another folder of its
@@ -1621,7 +1620,7 @@ width. On the torsion of a copy of the carried
 methanol placed in a project `P` of your projects tree:
 
 ```text
-$ "${CONDA_PREFIX:?}/bin/python" -m molbuilder frameset from-mode P/spectrum/methanol/01_freq/run-0 --mode 1 --temperature 300 --out P/structure/methanol-m1-300K.xyz
+$ molbuilder frameset from-mode P/spectrum/methanol/01_freq/run-0 --mode 1 --temperature 300 --out P/structure/methanol-m1-300K.xyz
 wrote …/projects/P/structure/methanol-m1-300K.xyz -- mode 1, 3 frames (and its .molstruct.json)
   thermal at 300 K (0.246 mean quanta)
   it holds 0.2463 quanta on average; its spread is 1.222 times its zero-point amplitude
@@ -1723,6 +1722,7 @@ as the user asked (2026-11-23):
   | `01_freq/run-0/calcdir.json` | `runfiles.CALCDIR_FILE` in the run the calculation's folder names (`vibration_frames.result_file_of`) — the stage's one run, so its newest | the run's own record of its folder — a run, or a run of points' root: a path inside it names that run (`calcdirs.where`), the run an export by that path is of (`spectra.export.result_path`, by the same rule) |
   | `01_freq/run-0/<label>.spectra.json`, `<label>.spectra.nc` | `vibration_frames.result_file_of` of the calculation's folder, the one rule of a path a script's `vibration` and the export ask; `runs.on_label_at` for the data file beside it | the result and its data file, which the export copies and `read_spectra_data` reads |
   | `01_freq/run-0/<label>.optical.nc` — the SIESTA run's | `spectra.raman.optical_data_of`, the file the result cites | the optical calls a Raman view is composed from, at any laser |
+  | `01_freq/run-0/<label>_01_freq.points.json` — the SIESTA run's, at its run of points' root | `runs.points_index_of` | the run's index: its points in the listing order ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.1, § 2.3), which a reader naming them — a refusal of the run's folder — lists them in |
   | `01_freq/run-0/fc/calcdir.json`, `fc/<label>_01_freq.fdf`, `fc/coordinates.fdf` — where the result lies at a run of points' root, the SIESTA run's | `vibration_phases.force_constants_call` and its run's deck (`runs.Run.deck`), and the coordinates that deck reads beside it (`runfiles.COORDINATES_FILE`) | the call that measured the result: the run reader (`runs`) finds the result's run by it (refused without it: *holds CO2.spectra.json but no run that measured it*) |
   | `01_freq/run-0/relax/calcdir.json`, `relax/<label>_01_freq.fdf`, `relax/coordinates.fdf` — where the run relaxed | `vibration_phases.relaxation_call` and its run's deck, the same way | the call that relaxed the structure: frame 0's relaxation record is its deck's (`v.relaxation_calculation`), the deck named by its place in the tree |
 

@@ -16,17 +16,21 @@ import shlex
 import sys
 import textwrap as _textwrap
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Optional, TextIO
 
 import click
 
-from ..config_dir import config_dir
+from .. import repo_root
+from ..config_dir import config_dir, user_bin_dir
+from ..identity import as_typed
 from ..diagnostics import DEFAULT_ENV_NAMES, get_capabilities
 from ..runfiles import MACHINE_RECORD_FILE
 from ..runtime_config import (ACTIVATION_FORMS, ACTIVATION_ROWS,
                                activation_form)
 from .recipes import SOURCE_PATH_FILE, SOURCE_PATH_STEP, recipe_of_category
+from . import checkout as _checkout
 from . import builds as _builds
 from . import hints as _hints
 from . import doctor as _doctor
@@ -440,6 +444,12 @@ def _render_doctor(reports: Iterable[_doctor.EnvReport]) -> int:
                                + (f"  -- {issue.reason}" if issue.reason
                                   else ""))
                 click.echo("    add:     " + _hints.opt_in_cmd(rep.recipe.name))
+        # WHAT CHANGED SINCE MOLBUILDER KEPT ITS RECORD (`env-framework.md`
+        # § 6.1): information -- the audit above says whether it is usable.
+        if rep.prefix is not None:
+            click.echo("    built:   "
+                       + _built_with_words(_doctor.built_with_changes(
+                           Path(rep.prefix))))
 
     click.echo("")
     if any_failed:
@@ -450,74 +460,22 @@ def _render_doctor(reports: Iterable[_doctor.EnvReport]) -> int:
     return 0
 
 
-@envs_group.command("repair",
-                    short_help="install missing packages flagged by audit")
-@click.argument("name")
-@click.option("--include-optional", is_flag=True,
-              help="also retry installing optional packages (e.g. GPU "
-                   "wheels for molbuilder-pySCF).  Default: skip.")
-@click.option("--include-version-fix", is_flag=True,
-              help="also attempt to install specs whose version / build "
-                   "doesn't match the recipe pin.  Default: skip "
-                   "(destructive; may rebuild many dependent packages).")
-def cmd_repair(name: str, include_optional: bool,
-               include_version_fix: bool) -> None:
-    """Install missing packages reported by ``doctor``'s audit.
+@dataclass(frozen=True)
+class _RepairSorted:
+    """An audit's findings sorted by what a repair does with each: install
+    (conda's, pip's) or leave by its flags (optional, version or build,
+    opt-in)."""
+    conda: list
+    pip: list
+    skipped_optional: list
+    skipped_version: list
+    skipped_opt_in: list
 
-    Designed for non-interactive use on remote HPC nodes: no prompts,
-    streams per-package progress to stderr, returns exit code 0 iff
-    all REQUIRED missing packages got installed.
 
-    What it does:
-      * Runs the same audit doctor uses on the named recipe's env.
-      * Maps each issue back to its RECORD in the recipe and runs the step
-        the installer would -- `pip_step_for` per pip package (so force
-        flags, sources and declared alternatives all apply), and one
-        batched `conda_step_for` for conda, because each conda command is
-        a whole solve.  It does not build command lines of its own; a
-        second copy of an instruction can only drift from the first.
-      * Skips ``*-optional`` issues unless ``--include-optional``.
-      * Skips ``conda-version`` / ``conda-build`` issues unless
-        ``--include-version-fix`` (those rebuilds can take a long time
-        on slow HPC filesystems, so they're opt-in).
-
-    What it does NOT do:
-      * Recreate the env (use ``install <recipe> --clean`` for that).
-      * Run the recipe's verify_argv (use ``doctor`` for that).
-      * Touch packages not declared in the recipe.
-
-    Re-running is safe: if everything is already installed, repair
-    exits 0 with "nothing to do".
-    """
-    caps = get_capabilities()
-    recipe = _recipe_named(name)
-    _require_manager(caps, "repair", recipe.name)
-    effective = effective_name(recipe, caps)
-    if not caps.env_available(effective):
-        click.echo(
-            f"env `{effective}` does not exist.  Install it first:",
-            err=True,
-        )
-        click.echo(
-            "    " + _hints.install_again_cmd(recipe),
-            err=True,
-        )
-        sys.exit(2)
-    prefix_str = _install._env_prefix(effective, caps.conda_binary)
-    if prefix_str is None:
-        click.echo(
-            f"could not resolve env prefix for `{effective}`.  Run "
-            f"`{caps.conda_binary} env list` to check.",
-            err=True,
-        )
-        sys.exit(2)
-    prefix = Path(prefix_str)
-    click.echo(f"[repair] {effective}", err=True)
-    click.echo(f"[repair]   env prefix: {prefix}", err=True)
-    click.echo(f"[repair]   package manager: {caps.conda_binary}  "
-               f"(from {caps.conda_binary_source})", err=True)
-    audit = _doctor.audit_packages(prefix, recipe)
-    # Partition issues by what we'll act on.
+def _repair_sorted(audit, *, include_optional: bool,
+                   include_version_fix: bool) -> _RepairSorted:
+    """What a repair with these flags installs of ``audit``'s findings
+    (`env-framework.md` § 7)."""
     to_install_conda: list = []
     # ONE list of pip issues: the RECORD decides each package's flags, so
     # there is nothing to sort.
@@ -558,6 +516,52 @@ def cmd_repair(name: str, include_optional: bool,
             continue
         if issue.kind in ("conda-missing", "pip-missing", "pip-source"):
             bucket.append(issue)
+    return _RepairSorted(to_install_conda, to_install_pip, skipped_optional,
+                         skipped_version, skipped_opt_in)
+
+
+@dataclass(frozen=True)
+class _Repaired:
+    """What a repair did to one env: the packages installed and failed, the
+    issues still standing that its flags asked it to fix, and the ones it
+    left by its flags."""
+    successes: list
+    failures: list
+    remaining: list
+    skipped_optional: list
+    skipped_version: list
+
+
+def _repair_missing(recipe, effective: str, caps, *,
+                    include_optional: bool = False,
+                    include_version_fix: bool = False
+                    ) -> "Optional[_Repaired]":
+    """THE ONE REPAIR of an env that exists (`env-framework.md` § 7): the
+    audit doctor runs, each issue mapped back to its record and installed by
+    the installer's own steps; ``None`` when the env's prefix cannot be
+    resolved, said.  `repair` asks it, and so does a plain `bootstrap` of an
+    env that is already there (§ 4.4) -- nothing installed or fetched where
+    the audit finds nothing missing."""
+    prefix_str = _install._env_prefix(effective, caps.conda_binary)
+    if prefix_str is None:
+        click.echo(
+            f"could not resolve env prefix for `{effective}`.  Run "
+            f"`{caps.conda_binary} env list` to check.",
+            err=True,
+        )
+        return None
+    prefix = Path(prefix_str)
+    click.echo(f"[repair] {effective}", err=True)
+    click.echo(f"[repair]   env prefix: {prefix}", err=True)
+    click.echo(f"[repair]   package manager: {caps.conda_binary}  "
+               f"(from {caps.conda_binary_source})", err=True)
+    audit = _doctor.audit_packages(prefix, recipe)
+    sorted_ = _repair_sorted(audit, include_optional=include_optional,
+                             include_version_fix=include_version_fix)
+    to_install_conda, to_install_pip = sorted_.conda, sorted_.pip
+    skipped_optional, skipped_version = (sorted_.skipped_optional,
+                                         sorted_.skipped_version)
+    skipped_opt_in = sorted_.skipped_opt_in
     if skipped_opt_in:
         click.echo(
             f"[repair]   {len(skipped_opt_in)} opt-in package(s) not "
@@ -577,7 +581,7 @@ def cmd_repair(name: str, include_optional: bool,
             )
         else:
             click.echo("[repair]   audit clean -- nothing to do.", err=True)
-        sys.exit(0)
+        return _Repaired([], [], [], skipped_optional, skipped_version)
     failures: list = []
     successes: list = []
     conda_by_name = {
@@ -673,6 +677,9 @@ def cmd_repair(name: str, include_optional: bool,
                 if reason:
                     click.echo(f"[repair]     {reason}", err=True)
 
+    # WHAT THIS REPAIR LEFT IN THE ENV, kept in it (`env-framework.md` § 6.1).
+    if successes:
+        _doctor.write_built_with(prefix)
     # Re-audit so the user sees the new state.
     click.echo("[repair]   re-running audit...", err=True)
     audit2 = _doctor.audit_packages(prefix, recipe)
@@ -688,6 +695,149 @@ def cmd_repair(name: str, include_optional: bool,
     if not include_version_fix:
         _excluded |= {"conda-version", "conda-build"}
     remaining = [i for i in audit2.issues if i.kind not in _excluded]
+    return _Repaired(successes, failures, remaining, skipped_optional,
+                     skipped_version)
+
+
+def _built_with_words(changes) -> str:
+    """An env's record against the env, in words (`env-framework.md` § 6.1)."""
+    if changes is None:
+        return ("no record of what it was built with; the next `bootstrap` "
+                "keeps one")
+    parts = [f"{len(names)} {word} ({', '.join(names[:6])}"
+             + (", ..." if len(names) > 6 else "") + ")"
+             for word, names in (("added", changes.added),
+                                 ("removed", changes.removed),
+                                 ("changed", changes.changed)) if names]
+    if not parts:
+        return f"as when molbuilder kept its record ({changes.when})"
+    return (f"since molbuilder kept its record ({changes.when}): "
+            + "; ".join(parts))
+
+
+def _render_machine(caps) -> None:
+    """Which checkout each part of this machine runs, and the `molbuilder`
+    command (`env-framework.md` § 6.2): information, never a failure.  A
+    line to type is said once, and only for a checkout that is still there."""
+    host = effective_name(recipe_of_category(None), caps)
+    prefix = caps.env_prefix(host)
+    found = _checkout.checkouts(prefix)
+    nexts: list = []
+
+    def _next(line: str) -> None:
+        if line not in nexts:
+            nexts.append(line)
+            click.echo(f"    next:     {line}")
+
+    click.echo("")
+    click.echo("==  this machine  ==")
+    if len(found.distinct) == 1:
+        click.echo(f"    checkout: {found.distinct[0]}  ("
+                   + ", ".join(what for what, _ in found.named) + ")")
+        for what, where in found.named:
+            if where is None:
+                click.echo(f"              {what}: not recorded")
+    else:
+        click.echo("    checkout: NOT ONE --")
+        width = max(len(what) for what, _ in found.named)
+        for what, where in found.named:
+            gone = (where is not None
+                    and not _hints.install_script_of(where).is_file())
+            click.echo(f"        {what:<{width}}  {where or 'none'}"
+                       + ("  (no checkout there now)" if gone else ""))
+        if len(found.pointed) > 1:
+            for where in found.pointed:
+                if _hints.install_script_of(where).is_file():
+                    _next(f"{_fix_cmd('bootstrap', '--yes', checkout=where)}"
+                          f"   # points this machine at {where}")
+    for port in found.servers_elsewhere:
+        _next(f"{as_typed('serve', 'restart', '--port', port)}"
+              f"   # a server runs the checkout it loaded at its start")
+    command = _checkout.command_file()
+    bootstrap_here = (f"{_fix_cmd('bootstrap', '--yes')}   # points this "
+                      f"machine at {repo_root()}")
+    if not found.command_file_there:
+        click.echo(f"    command:  none at {command}")
+        _next(bootstrap_here)
+    elif not found.has_command:
+        click.echo(f"    command:  {command} is not molbuilder's command")
+        _next(bootstrap_here)
+    elif (prefix is not None and _checkout.command_python()
+          != _checkout.host_python(prefix)):
+        click.echo(f"    command:  {command} calls "
+                   f"{_checkout.command_python()}, not this host env's Python")
+        _next(bootstrap_here)
+    else:
+        click.echo(f"    command:  {command}, calling this host env's Python")
+    if not _checkout.folder_on_path():
+        click.echo(f"    PATH:     {_checkout.path_advice()}:")
+        click.echo(f"                  {_checkout.PATH_LINE}")
+
+
+@envs_group.command("repair",
+                    short_help="install missing packages flagged by audit")
+@click.argument("name")
+@click.option("--include-optional", is_flag=True,
+              help="also retry installing optional packages (e.g. GPU "
+                   "wheels for molbuilder-pySCF).  Default: skip.")
+@click.option("--include-version-fix", is_flag=True,
+              help="also attempt to install specs whose version / build "
+                   "doesn't match the recipe pin.  Default: skip "
+                   "(destructive; may rebuild many dependent packages).")
+def cmd_repair(name: str, include_optional: bool,
+               include_version_fix: bool) -> None:
+    """Install missing packages reported by ``doctor``'s audit.
+
+    Designed for non-interactive use on remote HPC nodes: no prompts,
+    streams per-package progress to stderr, returns exit code 0 iff
+    all REQUIRED missing packages got installed.
+
+    What it does:
+      * Runs the same audit doctor uses on the named recipe's env.
+      * Maps each issue back to its RECORD in the recipe and runs the step
+        the installer would -- `pip_step_for` per pip package (so force
+        flags, sources and declared alternatives all apply), and one
+        batched `conda_step_for` for conda, because each conda command is
+        a whole solve.  It does not build command lines of its own; a
+        second copy of an instruction can only drift from the first.
+      * Skips ``*-optional`` issues unless ``--include-optional``.
+      * Skips ``conda-version`` / ``conda-build`` issues unless
+        ``--include-version-fix`` (those rebuilds can take a long time
+        on slow HPC filesystems, so they're opt-in).
+
+    What it does NOT do:
+      * Recreate the env (use ``install <recipe> --clean`` for that).
+      * Run the recipe's verify_argv (use ``doctor`` for that).
+      * Touch packages not declared in the recipe.
+
+    Re-running is safe: if everything is already installed, repair
+    exits 0 with "nothing to do".
+    """
+    caps = get_capabilities()
+    recipe = _recipe_named(name)
+    _require_manager(caps, "repair", recipe.name)
+    effective = effective_name(recipe, caps)
+    if not caps.env_available(effective):
+        click.echo(
+            f"env `{effective}` does not exist.  Install it first:",
+            err=True,
+        )
+        click.echo(
+            "    " + _hints.install_again_cmd(recipe),
+            err=True,
+        )
+        sys.exit(2)
+    repaired = _repair_missing(recipe, effective, caps,
+                               include_optional=include_optional,
+                               include_version_fix=include_version_fix)
+    if repaired is None:
+        sys.exit(2)
+    successes, failures, remaining = (repaired.successes, repaired.failures,
+                                      repaired.remaining)
+    skipped_optional, skipped_version = (repaired.skipped_optional,
+                                         repaired.skipped_version)
+    if not successes and not failures and not remaining:
+        sys.exit(0)
     if remaining:
         for issue in remaining[:10]:
             click.echo(
@@ -943,7 +1093,9 @@ def cmd_doctor(no_verify: bool) -> None:
                 click.echo(("  - " if i == 0 else "    ") + part.strip())
 
     reports = _doctor.report_all(caps, run_verify=not no_verify)
-    sys.exit(_render_doctor(reports))
+    exit_code = _render_doctor(reports)
+    _render_machine(caps)
+    sys.exit(exit_code)
 
 
 # --------------------------------------------------------------------- #
@@ -1673,54 +1825,87 @@ def _install_one(recipe, effective: str, caps, *,
 
 
 # --------------------------------------------------------------------- #
-#  bootstrap -- install every conda-only recipe + run doctor             #
+#  bootstrap -- install, bring up, point this machine here, run doctor   #
 # --------------------------------------------------------------------- #
 
 
-def _point_the_host_env_here(caps) -> bool:
-    """Run the host env's step that names this checkout in its
-    ``site-packages`` (`recipes.SOURCE_PATH_STEP`), through the one door
-    (`install.run_step`); ``True`` when it failed, said."""
+def _from_to(before, here) -> str:
+    """How a part that names a checkout changed: from what to what."""
+    if before is None:
+        return f"now names {here} (it named none)"
+    if str(before) == str(here):
+        return f"names {here}, as before"
+    return f"from {before} to {here}"
+
+
+def _point_this_machine_here(caps, before) -> Optional[str]:
+    """Point the host env's path file (`recipes.SOURCE_PATH_STEP`, run
+    through the one door, `install.run_step`) and the `molbuilder` command
+    at this checkout, each said from what it named ``before`` anything of
+    this bootstrap ran (`checkout.checkouts`) to what it names now, then say
+    whether the command's folder is on PATH (`installation.md` § 2, § 4);
+    the part that could not be pointed, in words, or ``None``."""
     env_name = effective_name(recipe_of_category(None), caps)
     prefix = caps.env_prefix(env_name)
+    here = str(repo_root())
     click.echo("")
-    click.echo(f"[bootstrap] the host env `{env_name}` finds this checkout "
-               f"({SOURCE_PATH_FILE})", err=True)
+    click.echo("=" * 70)
+    click.echo(f"this machine runs this checkout, {here}")
+    click.echo("=" * 70)
     if prefix is None:
-        click.echo(f"[bootstrap]   ! `{env_name}` is not on this machine; "
+        click.echo(f"  ! `{env_name}` is not on this machine; "
                    f"`{_fix_cmd('bootstrap', '--yes')}` makes it", err=True)
-        return True
+        return "the host env is not on this machine"
     step = _install.extra_step_for(SOURCE_PATH_STEP, caps.conda_binary,
                                    env_name)
     done = _install.run_step(step, prefix=prefix, sink=sys.stderr,
                              timeout=120)
-    if done.outcome.is_success:
-        return False
-    click.echo(f"[bootstrap]   ! could not point `{env_name}` at this "
-               f"checkout (rc={done.returncode})", err=True)
-    reason = _install.unlaunched_reason(done)
-    if reason:
-        click.echo(f"[bootstrap]     {reason}", err=True)
-    return True
-
+    if not done.outcome.is_success:
+        click.echo(f"  ! could not point `{env_name}` at this checkout "
+                   f"(rc={done.returncode})", err=True)
+        reason = _install.unlaunched_reason(done)
+        if reason:
+            click.echo(f"    {reason}", err=True)
+        return "the host env's path file was not pointed at this checkout"
+    click.echo(f"  the host env's path file: {_from_to(before.path_file, here)}")
+    command = _checkout.command_file()
+    try:
+        _checkout.write_command(_checkout.host_python(prefix),
+                                caps.conda_binary)
+    except OSError as exc:
+        click.echo(f"  ! could not write the molbuilder command {command}: "
+                   f"{exc}", err=True)
+        return "the molbuilder command was not written"
+    replacing = before.command_file_there and not before.has_command
+    click.echo(f"  the molbuilder command ({command}): "
+               + (f"written over a file that was not molbuilder's command; "
+                  f"now names {here}" if replacing
+                  else _from_to(before.command, here)))
+    if not _checkout.folder_on_path():
+        click.echo("")
+        click.echo(f"  ! {_checkout.path_advice()}:", err=True)
+        click.echo(f"      {_checkout.PATH_LINE}", err=True)
+    return None
 
 @envs_group.command(
     "bootstrap",
-    short_help="install every conda-only recipe + run doctor at the end")
+    short_help="install the envs that are missing, bring those that are "
+               "there up to their recipes, point this machine at this "
+               "checkout, run doctor")
 @click.option("--dry-run", is_flag=True,
               help="print the plan; do not install anything.")
-@click.option("--skip-existing", is_flag=True, default=True,
-              help="default: skip recipes whose env already exists.  "
-                   "Pass ``--no-skip-existing`` to re-run install on "
-                   "envs that are already present (idempotent re-pass).")
-@click.option("--no-skip-existing", "skip_existing", flag_value=False,
-              help="re-run install on envs that are already present.")
+@click.option("--every-step", is_flag=True,
+              help="run every install step again on each env of the default "
+                   "stack that is already there, rather than giving it only "
+                   "what doctor's audit finds missing in it.")
 @click.option("--clean", is_flag=True,
-              help="WIPE each env and build it again from the recipe.  The "
+              help="WIPE each env of the default stack (and GPU SIESTA with "
+                   "--include-source-builds) and build it again from the "
+                   "recipe; an opt-in env that is there is only brought up.  "
+                   "The "
                    "exact-rebuild door: use it when you want the solve a "
                    "fresh machine would get, rather than the convergence "
-                   "--no-skip-existing performs.  Implies "
-                   "--no-skip-existing (there is nothing to skip).  The "
+                   "--every-step performs.  Implies --every-step.  The "
                    "HOST env is rebuilt by scripts/install-env.sh before it "
                    "dispatches here, because this process runs from it.")
 @click.option("--include-source-builds", is_flag=True,
@@ -1739,17 +1924,19 @@ def _point_the_host_env_here(caps) -> bool:
 @click.option("--yes", "-y", "auto_yes", is_flag=True,
               help="proceed without interactive confirmation.  Required "
                    "for headless / CI / HPC-batch use.")
-def cmd_bootstrap(dry_run: bool, skip_existing: bool, clean: bool,
+def cmd_bootstrap(dry_run: bool, every_step: bool, clean: bool,
                   include_source_builds: bool, auto_yes: bool,
                   projects: "Optional[str]") -> None:
-    """Install every registered recipe, then run ``doctor`` for the
-    summary.
+    """Install the default stack's envs that are missing, bring every env
+    that is there up to its recipe, point this machine at this checkout,
+    then run ``doctor`` for the summary.
 
     The bootstrap path is intended for first-run deployment on an
     HPC / supercomputer cluster (or any fresh machine) where the user
-    wants the full molbuilder env stack present in one command.
-    Existing envs are skipped by default so the command is idempotent
-    and safe to re-run.
+    wants the full molbuilder env stack present in one command, and for
+    every release after: an env that exists is given only what its audit
+    finds missing, so the command is safe to re-run
+    (`installation.md` § 2).
 
     Source-build recipes (e.g. ``molbuilder-siesta-gpu``) are NOT
     included by default because each takes 30-45 minutes.  Use
@@ -1758,13 +1945,12 @@ def cmd_bootstrap(dry_run: bool, skip_existing: bool, clean: bool,
     At the end runs molbuilder's ``envs doctor`` so the user sees the
     health of every env in one report.
     """
-    failures: list = []      # recipes whose install did not finish
+    failures: list = []      # envs not installed or not brought up
     caps = get_capabilities()
-    # NOTHING TO SKIP WHEN EVERYTHING IS BEING REBUILT.  `--skip-existing` is
-    # the default and would otherwise drop every present env from the plan --
-    # which is every env `--clean` exists to wipe.
+    # EVERY STEP WHEN EVERYTHING IS BEING REBUILT: an env that is there is
+    # otherwise only brought up, and `--clean` exists to wipe it.
     if clean:
-        skip_existing = False
+        every_step = True
 
     # WHAT BOOTSTRAP INSTALLS: the default stack, and nothing a recipe says
     # is opt-in.  `Recipe.opt_in` states the reason, so a cheap env can be
@@ -1793,6 +1979,12 @@ def cmd_bootstrap(dry_run: bool, skip_existing: bool, clean: bool,
     plan: list = list(default_set)
     if include_source_builds:
         plan.extend(source_builds)
+    # AN OPT-IN ENV THAT IS THERE is brought up like every env that is there
+    # (`installation.md` § 2): given what its audit finds missing, never
+    # installed again or wiped unasked.
+    kept_opt_in = [r for r in opt_in_set if r not in plan
+                   and caps.env_available(effective_name(r, caps))]
+    plan.extend(kept_opt_in)
     # SAY WHAT IS NOT BEING INSTALLED, why, and the command that installs it.
     # An env left out silently reads as an env that does not exist.
     skipped = [r for r in opt_in_set if r not in plan]
@@ -1814,32 +2006,46 @@ def cmd_bootstrap(dry_run: bool, skip_existing: bool, clean: bool,
         click.echo("(no recipes registered)")
         return
 
-    # Filter out present envs by default.
-    if skip_existing:
-        click.echo("[bootstrap] checking which envs are already "
-                   "present...", err=True)
-        before = len(plan)
-        new_plan: list = []
-        for r in plan:
-            # Through the one door (see `effective_name`).
-            env_name = effective_name(r, caps)
-            present = caps.env_available(env_name)
-            click.echo(
-                f"[bootstrap]   {env_name:<30}  "
-                f"{'present (will skip + validate at end)' if present else 'missing (will install)'}",
-                err=True,
-            )
-            if not present:
-                new_plan.append(r)
-        plan = new_plan
-        skipped = before - len(plan)
-        if skipped:
-            click.echo(
-                f"[bootstrap] skipping {skipped} env(s) already present; "
-                f"doctor at the end will verify them.  Pass "
-                f"--no-skip-existing to re-run install on them.",
-                err=True,
-            )
+    # WHICH ENVS ARE THERE.  One that is absent is installed; one that is
+    # there is given what its audit finds missing (`env-framework.md` § 4.4),
+    # nothing installed or fetched where nothing is -- unless --every-step,
+    # which runs every step of each env of the default stack again.
+    click.echo("[bootstrap] checking which envs are already present...",
+               err=True)
+    to_install: list = []
+    rebuilt: list = []              # of those, the ones --clean removes first
+    to_bring_up: list = []          # (recipe, the names its repair installs)
+    for r in plan:
+        env_name = effective_name(r, caps)
+        present = caps.env_available(env_name)
+        if present and (not every_step or r in kept_opt_in):
+            prefix = caps.env_prefix(env_name)
+            sorted_ = _repair_sorted(
+                _doctor.audit_packages(Path(prefix), r),
+                include_optional=False, include_version_fix=False) \
+                if prefix is not None else None
+            missing = ([] if sorted_ is None else
+                       [i.name or i.spec for i in sorted_.conda + sorted_.pip])
+            to_bring_up.append((r, missing))
+            said = ("present, its audit finds nothing missing" if not missing
+                    else f"present, its audit finds missing: "
+                         f"{' '.join(missing)}")
+        else:
+            to_install.append(r)
+            # --clean REMOVES an env that is there and builds it again --
+            # but never the one this process runs from (M5).
+            if present and clean and not _install.runs_from_prefix(
+                    caps.env_prefix(env_name)):
+                rebuilt.append(r)
+                said = "present, removed and built again (--clean)"
+            elif present and clean:
+                said = ("present, rebuilt by the install script before it "
+                        "hands over (--clean)")
+            elif present:
+                said = "present, every step runs again"
+            else:
+                said = "missing (will install)"
+        click.echo(f"[bootstrap]   {env_name:<30}  {said}", err=True)
 
     # BEFORE ANYTHING SLOW: the seeding at the end has preconditions, and they
     # are true or false already.  Printed here so a 40-minute install is not
@@ -1847,142 +2053,168 @@ def cmd_bootstrap(dry_run: bool, skip_existing: bool, clean: bool,
     if not dry_run:
         _warn_about_seeding_now(auto_yes, projects)
 
-    if not plan:
-        if dry_run:
-            # A DRY RUN WITH NOTHING TO INSTALL STILL HAS TO DO NOTHING:
-            # falling through to `_seed_config` would PROMPT for the activation
-            # form and the projects root, and CREATE the config directory and
-            # its files, against a flag whose own help says "do not install
-            # anything".
-            click.echo("Every env in the default stack is already present.")
-            click.echo("(dry-run: nothing installed, nothing written, no "
-                       "doctor pass.)")
-            click.echo("")
-            click.echo("Without --dry-run this run would:")
-            click.echo(f"  - seed the config directory at {config_dir()} "
-                       f"(if it is not already there)")
-            click.echo("  - point the host env at this checkout "
-                       f"({SOURCE_PATH_FILE})")
-            click.echo("  - run doctor over every env to verify it")
-            return
-        click.echo("Every env in the default stack is already present.  "
-                   "Pointing the host env at this checkout, then running "
-                   "doctor to verify.")
-    else:
-        # Per-recipe banner.
-        click.echo(f"bootstrap plan: {len(plan)} env(s)")
-        for r in plan:
-            click.echo(
-                f"  - {r.name:<30}  {r.description}")
-        click.echo("then: seed the config directory, point the host env at "
-                   f"this checkout ({SOURCE_PATH_FILE}), run doctor")
-        if dry_run:
-            click.echo("(dry-run: no install executed.)")
-            return
-        if not auto_yes and not click.confirm(
-                f"Proceed with bootstrap of {len(plan)} env(s)?",
-                default=True):
-            click.echo("aborted.")
-            sys.exit(0)
-        # Run installs sequentially.  Failures are recorded but
-        # bootstrap continues so the user gets a full report at the
-        # end.
-        for i, recipe in enumerate(plan, 1):
-            click.echo("")
-            click.echo("=" * 70)
-            click.echo(f"[{i}/{len(plan)}] {recipe.name}")
-            click.echo("=" * 70)
-            # THE SAME DOOR `install` USES (D7).
-            env_name = effective_name(recipe, caps)
-            # `installation.md` M5: `--clean` removes an env and installs into
-            # it again, and when that env is the one this interpreter runs from
-            # the removal succeeds and the create after it does not.  The SHIM
-            # rebuilds the host env before dispatching here -- it runs conda
-            # from outside that env -- so by this point it is already fresh and
-            # applying `--clean` again would only destroy the process.
-            clean_this = clean and not _install.runs_from_prefix(
-                caps.env_prefix(env_name))
-            if clean and not clean_this:
-                click.echo(
-                    f"  (--clean not applied to `{env_name}`: molbuilder runs "
-                    f"FROM it.  scripts/install-env.sh rebuilt it before "
-                    f"dispatching here.)", err=True)
-            try:
-                result = _install_one(
-                    recipe, env_name, caps,
-                    auto_yes=auto_yes, clean=clean_this)
-            except _Aborted:
-                failures.append((recipe.name, "declined",
-                                 "you said no at a confirmation"))
-                continue
-            except _CannotInstall as exc:
-                # A refusal ends `install`; here it is one line of a report
-                # that still has other envs to build.
-                failures.append((recipe.name, "refused", str(exc)))
-                continue
-            except RuntimeError as e:
-                click.echo(f"  ERROR: {e}", err=True)
-                failures.append(
-                    (recipe.name, "run_install raised", str(e)))
-                continue
-            if not result.succeeded:
-                failures.append((recipe.name, "install step failed",
-                                 "see the log path above"))
+    installs_something = bool(to_install) or any(m for _r, m in to_bring_up)
+    click.echo("")
+    click.echo("bootstrap, in order:")
+    click.echo("  1. the setup questions molbuilder.json does not answer")
+    for r in to_install:
+        click.echo(f"  2. {'rebuild' if r in rebuilt else 'install':<10}"
+                   f"{r.name:<30}  {r.description}")
+    for r, missing in to_bring_up:
+        click.echo(f"  2. bring up  {r.name:<30}  "
+                   + (f"install {' '.join(missing)}" if missing
+                      else "nothing to install"))
+    click.echo(f"  3. point this machine at this checkout, {repo_root()}: the "
+               f"host env's path file ({SOURCE_PATH_FILE}) and the molbuilder "
+               f"command ({_checkout.command_file()})")
+    click.echo(f"  4. check that {user_bin_dir()} is on PATH")
+    click.echo(f"  5. seed the config directory at {config_dir()}, run doctor")
+    if dry_run:
+        click.echo("(dry-run: nothing asked, installed or written.)")
+        return
+    if installs_something and not auto_yes and not click.confirm(
+            "Proceed?", default=True):
+        click.echo("aborted.")
+        sys.exit(0)
 
-        # Final summary banner.
-        click.echo("")
-        click.echo("=" * 70)
-        if failures:
-            click.echo(f"bootstrap finished with {len(failures)} failure(s):",
-                       err=True)
-            for name, why, hint in failures:
-                click.echo(f"  - {name}: {why} -- {hint}", err=True)
-        else:
-            # SAY ONLY WHAT THE STEP LIST PROVED: did any install step report
-            # a failure.  The verdict comes after doctor, because doctor is
-            # what knows it.
-            click.echo(f"all {len(plan)} install(s) completed without a "
-                       f"failed step.")
-
-    # THE CONFIG DIRECTORY IS PART OF A FIRST INSTALL: without it the machine
-    # is one file short of being able to render any wrapper
-    # (`running-a-job.md` 5.2).  This is the moment the answer is known: the
-    # env manager has just been located and confirmed.
+    # THE QUESTIONS FIRST (`installation.md` § 2; the user, 2026-12-10), so no
+    # one waits through the installs to answer them; written at the end, so a
+    # failed install loses no env already built.  Where they cannot be asked
+    # -- no terminal, said above -- the seeding is counted as not done.
+    answers: "Optional[_ConfigAnswers]" = None
+    seed_failed = False
     click.echo("")
     click.echo("=" * 70)
-    click.echo(f"config directory: {config_dir()}")
+    click.echo(f"setup questions (config directory: {config_dir()})")
     click.echo("=" * 70)
-    seed_failed = False
-    try:
-        _seed_config(None, auto_yes, True, caps.conda_binary, projects)
-    except Exception as exc:                                  # noqa: BLE001
-        # REPORTED, NOT FATAL -- the same rule the installs above follow
-        # ("Failures are recorded but bootstrap continues so the user gets a
-        # full report at the end").  A read-only HOME or a config path that
-        # is a file would otherwise abort a bootstrap that had just spent
-        # forty minutes building envs, and take the doctor report with it.
-        click.echo(f"  ! could not seed the config directory: "
-                   f"{type(exc).__name__}: {exc}", err=True)
-        click.echo(f"  ! fix that, then run: "
-                   f"{_fix_cmd('init-config')}", err=True)
-        # AND IT COUNTS AGAINST THE EXIT CODE.  Not fatal on the spot -- a
-        # read-only $HOME should not throw away forty minutes of built envs or
-        # take the doctor report with it -- but recorded, so bootstrap never
-        # reports success having created no config directory.  The realistic
-        # trigger is the documented form: `bootstrap` without `--yes` asks
-        # what molbuilder.json does not say, and with no tty on stdin (nohup,
-        # CI, a batch step) click aborts on the first question.
+    if _questions_unaskable(auto_yes, projects):
         seed_failed = True
+        click.echo("  (not asked: no terminal to ask them in -- said above)")
+    else:
+        try:
+            answers = _config_answers(None, auto_yes, caps.conda_binary,
+                                      projects)
+        except click.Abort:
+            raise
+        except Exception as exc:                              # noqa: BLE001
+            click.echo(f"  ! could not take the setup answers: "
+                       f"{type(exc).__name__}: {exc}", err=True)
+            click.echo(f"  ! fix that, then run: "
+                       f"{_fix_cmd('init-config')}", err=True)
+            seed_failed = True
 
-    # Refresh capabilities so doctor sees newly-created envs.
+    # WHAT THE PATH FILE AND THE COMMAND NAME BEFORE ANYTHING RUNS: the host
+    # env's own install writes its path file again (`--every-step`), so what
+    # they named is read now, and said beside what they name at the end.
+    before = _checkout.checkouts(caps.env_prefix(
+        effective_name(recipe_of_category(None), caps)))
+
+    # Installs and repairs run in turn.  Failures are recorded but bootstrap
+    # continues so the user gets a full report at the end.
+    steps = len(to_install) + len(to_bring_up)
+    for i, recipe in enumerate(to_install, 1):
+        click.echo("")
+        click.echo("=" * 70)
+        click.echo(f"[{i}/{steps}] {recipe.name}")
+        click.echo("=" * 70)
+        # THE SAME DOOR `install` USES (D7).
+        env_name = effective_name(recipe, caps)
+        # `installation.md` M5: `--clean` removes an env and installs into
+        # it again, and when that env is the one this interpreter runs from
+        # the removal succeeds and the create after it does not.  The SHIM
+        # rebuilds the host env before dispatching here -- it runs conda
+        # from outside that env -- so by this point it is already fresh and
+        # applying `--clean` again would only destroy the process.
+        clean_this = clean and not _install.runs_from_prefix(
+            caps.env_prefix(env_name))
+        if clean and not clean_this:
+            click.echo(
+                f"  (--clean not applied to `{env_name}`: molbuilder runs "
+                f"FROM it.  The install script rebuilds it from outside, "
+                f"before it hands over to this command: "
+                f"`{_fix_cmd('bootstrap', '--clean', '--yes')}`.)", err=True)
+        try:
+            result = _install_one(
+                recipe, env_name, caps,
+                auto_yes=auto_yes, clean=clean_this)
+        except _Aborted:
+            failures.append((recipe.name, "declined",
+                             "you said no at a confirmation"))
+            continue
+        except _CannotInstall as exc:
+            # A refusal ends `install`; here it is one line of a report
+            # that still has other envs to build.
+            failures.append((recipe.name, "refused", str(exc)))
+            continue
+        except RuntimeError as e:
+            click.echo(f"  ERROR: {e}", err=True)
+            failures.append(
+                (recipe.name, "run_install raised", str(e)))
+            continue
+        if not result.succeeded:
+            failures.append((recipe.name, "install step failed",
+                             "see the log path above"))
+    for i, (recipe, missing) in enumerate(to_bring_up, len(to_install) + 1):
+        if not missing:
+            # NOTHING TO INSTALL: its record of what it was built with kept
+            # where it has none (`env-framework.md` § 6.1), never rewritten
+            # over what changed in it since.
+            prefix = caps.env_prefix(effective_name(recipe, caps))
+            if prefix is not None:
+                _doctor.write_built_with(Path(prefix), only_where_none=True)
+            continue
+        click.echo("")
+        click.echo("=" * 70)
+        click.echo(f"[{i}/{steps}] {recipe.name}: what its audit finds missing")
+        click.echo("=" * 70)
+        # THE ONE REPAIR (`env-framework.md` § 7), what `repair` runs.
+        repaired = _repair_missing(recipe, effective_name(recipe, caps), caps)
+        if repaired is None or repaired.failures or repaired.remaining:
+            failures.append((recipe.name, "not brought up to its recipe",
+                             _fix_cmd("repair", recipe.name)))
+
+    click.echo("")
+    click.echo("=" * 70)
+    if failures:
+        click.echo(f"bootstrap: {len(failures)} env(s) not done:", err=True)
+        for name, why, hint in failures:
+            click.echo(f"  - {name}: {why} -- {hint}", err=True)
+    else:
+        # SAY ONLY WHAT THE STEP LIST PROVED: did any install step report
+        # a failure.  The verdict comes after doctor, because doctor is
+        # what knows it.
+        click.echo(f"every env of the plan installed or brought up without a "
+                   f"failed step ({steps}).")
+
+    # Refresh capabilities so what follows sees newly-created envs.
     from .. import diagnostics as _diag
     caps_after = _diag.initialize()
 
-    # THE HOST ENV FINDS THIS CHECKOUT, every bootstrap -- a moved checkout
-    # follows (`ops/deployment.md` § 0): the host recipe's own step
-    # (`recipes.SOURCE_PATH_STEP`), run through the one door into the host
-    # env, present or just made; doctor's host verify then reads it.
-    host_failed = _point_the_host_env_here(caps_after)
+    # THIS MACHINE RUNS THIS CHECKOUT, every bootstrap -- a moved checkout
+    # follows (`ops/deployment.md` § 0): the host env's path file and the
+    # molbuilder command, each said from what to what, then PATH checked.
+    not_pointed = _point_this_machine_here(caps_after, before)
+
+    # THE CONFIG DIRECTORY IS PART OF A FIRST INSTALL: without it the machine
+    # is one file short of being able to render any wrapper
+    # (`running-a-job.md` 5.2).  Its answers were taken at the start.
+    if answers is not None:
+        click.echo("")
+        click.echo("=" * 70)
+        click.echo(f"config directory: {config_dir()}")
+        click.echo("=" * 70)
+        try:
+            _write_config(answers, True)
+        except Exception as exc:                              # noqa: BLE001
+            # REPORTED, NOT FATAL, AND COUNTED: a read-only HOME or a config
+            # path that is a file must not throw away forty minutes of built
+            # envs or take the doctor report with it -- nor may bootstrap
+            # report success having created no config directory.
+            click.echo(f"  ! could not seed the config directory: "
+                       f"{type(exc).__name__}: {exc}", err=True)
+            click.echo(f"  ! fix that, then run: "
+                       f"{_fix_cmd('init-config')}", err=True)
+            seed_failed = True
 
     click.echo("")
     click.echo("=" * 70)
@@ -1990,19 +2222,19 @@ def cmd_bootstrap(dry_run: bool, skip_existing: bool, clean: bool,
     click.echo("=" * 70)
     reports = _doctor.report_all(caps_after, run_verify=True)
     exit_code = _render_doctor(reports)
+    _render_machine(caps_after)
 
-    # "What now?" -- show the most common next-step commands so the
-    # user knows how to proceed once bootstrap finishes.  Includes
-    # the GPU SIESTA install (commonly missed because source builds
-    # are opt-in) + ``doctor`` itself for re-verification -- the doctor
-    # report above already names each env's own fix.  Always shown
-    # at the end of bootstrap, even on success, so the GPU path is
-    # discoverable from the bootstrap output alone.
+    # "What now?" -- the next-step commands, ONLY WHAT IS TRUE
+    # (`installation.md` § 2; the user, 2026-12-10): the GPU SIESTA install
+    # (commonly missed because source builds are opt-in) only while its env
+    # is absent, and ``doctor`` itself for re-verification -- the doctor
+    # report above already names each env's own fix.
     click.echo("")
     click.echo("=" * 70)
     click.echo("NEXT STEPS (copy-paste any of these):")
     click.echo("=" * 70)
-    if not include_source_builds:
+    if not caps_after.env_available(effective_name(
+            recipe_of_category("siesta-gpu"), caps_after)):
         click.echo("")
         # NO INVENTED FIGURES: the install's own preflight derives the time
         # and measures the disk.
@@ -2021,19 +2253,20 @@ def cmd_bootstrap(dry_run: bool, skip_existing: bool, clean: bool,
     click.echo(f"{_hints.LAUNCHER} --help")
     click.echo("")
 
-    # THE VERDICT, ONCE, AFTER EVERYTHING THAT CAN CHANGE IT.  Three things
-    # decide whether this machine is ready -- the installs, the config seeding
-    # and doctor's report.
+    # THE VERDICT, ONCE, AFTER EVERYTHING THAT CAN CHANGE IT.  Four things
+    # decide whether this machine is ready -- the envs, the pointing at this
+    # checkout, the config seeding and doctor's report.
     click.echo("")
     click.echo("=" * 70)
-    if failures or seed_failed or host_failed or exit_code != 0:
+    if failures or seed_failed or not_pointed or exit_code != 0:
         parts = []
         if failures:
-            parts.append(f"{len(failures)} install(s) failed")
+            parts.append(f"{len(failures)} env(s) not installed or not "
+                         f"brought up")
         if seed_failed:
             parts.append("the config directory was not seeded")
-        if host_failed:
-            parts.append("the host env was not pointed at this checkout")
+        if not_pointed:
+            parts.append(not_pointed)
         if exit_code != 0:
             parts.append("doctor reported a problem above")
         click.echo(f"bootstrap did NOT finish its job: {'; '.join(parts)}.",
@@ -2041,7 +2274,8 @@ def cmd_bootstrap(dry_run: bool, skip_existing: bool, clean: bool,
         click.echo("Each item above carries the command that fixes it.",
                    err=True)
         sys.exit(1)
-    click.echo("bootstrap complete: every env installed and verified.")
+    click.echo("bootstrap complete: every env installed or brought up, "
+               "and verified.")
     sys.exit(0)
 
 
@@ -2099,22 +2333,34 @@ def _render_init_config(steps: "Iterable") -> None:
             click.echo(f"      {step.note}")
 
 
+def _questions_unaskable(auto_yes: bool, projects: "Optional[str]") -> list:
+    """The setup questions molbuilder.json does not answer, where there is no
+    terminal to ask them in and no ``--yes`` to take their defaults; empty
+    where they can be answered."""
+    asks = initconfig.unanswered(initconfig.declared_config(),
+                                 projects=projects)
+    if asks and not auto_yes and not _hints.stdin_can_answer():
+        return list(asks)
+    return []
+
+
 def _warn_about_seeding_now(auto_yes: bool,
                             projects: "Optional[str]") -> bool:
     """Say at the START what would only be discovered at the END.
 
-    The config directory is seeded after every install, and that ordering is
+    The config directory is written after every install, and that ordering is
     right -- a failure there must not discard forty minutes of built envs.  Its
     preconditions -- a read-only $HOME, or a bootstrap with no terminal to ask
     its questions in -- are knowable before the first install, so they are
-    stated here, while an interactive user can still say no at the
-    Proceed prompt (user, 2026-09-12: *"if it's read only, then we should give
-    the warning early rather than wait at the very end"*).
+    stated here, before anything is installed (user, 2026-09-12: *"if it's
+    read only, then we should give the warning early rather than wait at the
+    very end"*).
 
     A WARNING AND NOT A REFUSAL: the envs are worth installing either way, and
     the honest response to "your config root is read-only" is to let the person
-    decide, not to refuse to install anything.  The seeding still runs at the
-    end, and still sets the exit code if it fails.
+    decide, not to refuse to install anything.  Questions that cannot be asked
+    leave the config directory unseeded; a write that fails at the end is
+    said there; either sets the exit code.
 
     ``True`` when something was printed.
     """
@@ -2127,15 +2373,14 @@ def _warn_about_seeding_now(auto_yes: bool,
             initconfig.projects_setting(projects)
         except RuntimeConfigError as exc:
             problems.append(str(exc))
-    asks = initconfig.unanswered(initconfig.declared_config(),
-                                 projects=projects)
-    if asks and not auto_yes and not _hints.stdin_can_answer():
+    asks = _questions_unaskable(auto_yes, projects)
+    if asks:
         # The OTHER half, and the one that actually bites: the documented form
         # is `bootstrap` without `--yes`, and under nohup / CI / a batch step
-        # click aborts on the first question the seeding asks.
+        # there is no one to answer.
         problems.append(
             "there is no terminal to ask the install-time questions in ("
-            + "; ".join(asks) + "), so the seeding at the end will abort.  "
+            + "; ".join(asks) + "), so the config directory is not seeded.  "
             "Pass --yes to take the detected defaults, or run this from a "
             "terminal.")
     if not problems:
@@ -2153,10 +2398,21 @@ def _warn_about_seeding_now(auto_yes: bool,
     return True
 
 
-def _seed_config(activation: "Optional[str]", auto_yes: bool,
-                 probe: bool, conda_binary: "Optional[str]",
-                 projects: "Optional[str]" = None) -> None:
-    """Ask (unless told), seed, report.  Shared by the command and bootstrap.
+@dataclass(frozen=True)
+class _ConfigAnswers:
+    """What `init-config` writes: the activation and its preamble, the
+    projects tree, and which of them the person typed."""
+    activation: "Optional[str]"
+    preamble: "Optional[str]"
+    projects: "Optional[Path]"
+    typed: frozenset
+
+
+def _config_answers(activation: "Optional[str]", auto_yes: bool,
+                    conda_binary: "Optional[str]",
+                    projects: "Optional[str]" = None) -> _ConfigAnswers:
+    """Ask (unless told) what `init-config` writes -- `bootstrap` before
+    anything is installed (`installation.md` § 2).
 
     The activation goes into ``molbuilder.json``'s ``env_init`` -- where this
     machine declares how a shell enters an environment here -- and the probe
@@ -2195,18 +2451,25 @@ def _seed_config(activation: "Optional[str]", auto_yes: bool,
         # non-interactive shell; a form that needs no hook would carry a
         # preamble that sources a file for no reason.
         preamble = None
+    answered_projects = None
     if "projects" in typed or initconfig.PROJECTS_QUESTION in asks:
-        projects = _ask_projects_root(auto_yes, projects)
-        if projects is not None:
+        answered_projects = _ask_projects_root(auto_yes, projects)
+        if answered_projects is not None:
             # CHECKED NOW, before a file or a folder is written.
-            initconfig.projects_setting(projects)
+            initconfig.projects_setting(answered_projects)
     else:
         # Declared, so not asked -- and still SAID: where the tree is.
         from ..projects import projects_root_with_source
         click.echo(f"  {projects_root_with_source().describe()}")
+    return _ConfigAnswers(activation, preamble, answered_projects, typed)
+
+
+def _write_config(answers: _ConfigAnswers, probe: bool) -> None:
+    """Seed the config directory with ``answers``, and report it."""
     try:
-        _render_init_config(initconfig.init_config(activation, preamble, probe,
-                                                  projects, typed=typed))
+        _render_init_config(initconfig.init_config(
+            answers.activation, answers.preamble, probe, answers.projects,
+            typed=answers.typed))
     except RuntimeError as exc:
         # The blockers, as a sentence rather than a traceback (D1).  One catch,
         # because this is the one place `init_config` is called -- `bootstrap`
@@ -2214,6 +2477,14 @@ def _seed_config(activation: "Optional[str]", auto_yes: bool,
         # records the failure and carries on, which is the behaviour a
         # forty-minute install needs.
         raise click.ClickException(str(exc)) from None
+
+
+def _seed_config(activation: "Optional[str]", auto_yes: bool,
+                 probe: bool, conda_binary: "Optional[str]",
+                 projects: "Optional[str]" = None) -> None:
+    """Ask (unless told), seed, report: `init-config`'s whole work."""
+    _write_config(_config_answers(activation, auto_yes, conda_binary,
+                                  projects), probe)
 
 
 def _ask_projects_root(auto_yes: bool,

@@ -961,12 +961,12 @@ def test_help_names_the_program_as_a_person_types_it(capsys, monkeypatch,
                                                      path, columns):
     """`job-system.md` § 5.3: each command's ``--help`` says molbuilder's
     command as a person types it (`support.road.TYPED`, the chapter's
-    words) -- its ``Usage:`` line and every example -- never click's own
-    guess, ``python -m molbuilder``, nor a bare ``molbuilder <verb>`` that
-    no shell finds; and each such line on one line, whole, a line a person
-    copies: never refilled into a run-on paragraph, never broken where the
-    help's column ends, on a wide terminal or a narrow one, its prose after
-    ``#`` (*one command a line*)."""
+    words, the `molbuilder` command) -- its ``Usage:`` line and every
+    example -- never click's own guess, ``python -m molbuilder``; and each
+    such line on one line, whole, a line a person copies: never refilled
+    into a run-on paragraph, never broken where the help's column ends, on a
+    wide terminal or a narrow one, its prose after ``#`` (*one command a
+    line*)."""
     from support.road import TYPED
     monkeypatch.setenv("COLUMNS", str(columns))
     with pytest.raises(SystemExit) as done:
@@ -976,27 +976,27 @@ def test_help_names_the_program_as_a_person_types_it(capsys, monkeypatch,
     usage = next((ln for ln in said.splitlines()
                   if ln.lower().startswith("usage: ")), "")
     assert usage[len("usage: "):].startswith(f"{TYPED} {' '.join(path)}"), said
+    assert "python -m molbuilder" not in said, said
     verbs = "|".join(map(re.escape, cli.cli.commands))
-    bare = re.compile(rf"(?<![\w./-])(?<!-m )molbuilder (?:{verbs})\b")
-    assert not bare.search(said), said
+    #: A command as typed: the program and one of its verbs.
+    command = re.compile(rf"(?<![\w./-]){re.escape(TYPED)} (?:{verbs})\b")
     lines = said.splitlines()
-    assert " ".join(said.split()).count(TYPED) == sum(
-        ln.count(TYPED) for ln in lines), f"a line broken mid-program:\n{said}"
     for ln in lines:
-        for at in (m.start() for m in re.finditer(re.escape("`" + TYPED), ln)):
+        for at in (m.start() for m in re.finditer(re.escape("`" + TYPED + " "),
+                                                   ln)):
             assert "`" in ln[at + 1:], f"a line broken mid-command: {ln}\n{said}"
     for ln in lines:
         typed = ln.strip()
         outside = re.sub(r"`[^`]*`", "", typed)
-        if TYPED in outside and not typed.lower().startswith("usage: "):
+        if command.search(outside) and not typed.lower().startswith("usage: "):
             # a shell's continuation of the line before (`&&`, `|`) aside
-            assert re.sub(r"^(&&|\|\|?)\s*", "", outside).startswith(TYPED), (
+            assert command.match(re.sub(r"^(&&|\|\|?)\s*", "", outside)), (
                 f"a typed line not first on its line: {ln}\n{said}")
-        if typed.startswith(TYPED + " "):
+        if command.match(typed):
             assert not re.search(r"\S {2,}[^#\s]", typed[len(TYPED):]), (
                 f"prose on a typed line, not after `#`: {ln}\n{said}")
     printed = {ln.strip() for ln in lines}
     written = [ln.strip() for ln in (_command_at(path).help or "").splitlines()
-               if ln.strip().startswith(TYPED + " ")]
+               if command.match(ln.strip())]
     for line in written:
         assert line in printed, f"refilled, not printed whole: {line}\n{said}"

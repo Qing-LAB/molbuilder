@@ -198,7 +198,7 @@ root:
 | ours | variable | default |
 |---|---|---|
 | `logs/`, `reports/`, `jobs/`, `locks/`, `jupyter-lab/` | `XDG_STATE_HOME` | `~/.local/state/molbuilder/` |
-| `run/` — pidfiles, the notebook's runtime file | `XDG_RUNTIME_DIR` | `<state>/run` when unset |
+| `run/` — pidfiles, the server's checkout record, the notebook's runtime file | `XDG_RUNTIME_DIR` | `<state>/run` when unset |
 
 The XDG spec names logs first for `XDG_STATE_HOME`; `XDG_RUNTIME_DIR` is cleared
 when the session ends, which suits a pidfile and nothing a detached server
@@ -486,9 +486,13 @@ $XDG_STATE_HOME/molbuilder, else ~/.local/state/molbuilder
 └── locks/                 one prep of a calculation at a time  0700   config_dir.locks_dir()
     └── prep-<hash>.lock        a prep's lock, held while it writes; empty   config_dir.prep_lock()
 
+~/.local/bin                                  config_dir.user_bin_dir()
+└── molbuilder             the molbuilder command, written by bootstrap   0755   envs.checkout.command_file()
+
 $XDG_RUNTIME_DIR/molbuilder, else <state dir>/run
 │                                      0700   config_dir.runtime_dir()
 ├── serve-<port>.pid       the address stop/restart/status act on, and where its server listens  config_dir.serve_pidfile()
+├── serve-<port>.checkout  the checkout the server loaded, written at each start  config_dir.serve_checkout_file()
 ├── jupyter-<port>.pid     the shepherd's — jupyter stop's address  config_dir.jupyter_pidfile()
 └── jupyter-<port>.json    where the notebook is AND ITS TOKEN 0600 config_dir.jupyter_runtime()
 ```

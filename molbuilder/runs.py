@@ -304,6 +304,36 @@ class Run:
         return hits[0][0] if hits else None
 
 
+def points_index_of(folder) -> Optional[Path]:
+    """A run of points' index, at its root (`runs-of-points.md` § 2.3):
+    ``None`` for a folder that is no run of points' root, or whose run
+    keeps none."""
+    from molbuilder.runpoints import index_of
+    place = place_of(folder)
+    if not place.ours or not place.where.of_points:
+        return None
+    label, stage, _trial = _position(place)
+    if stage is None:
+        return None
+    return index_of(folder, _rf.RunNames(label, stage))
+
+
+def points_listed(folder) -> Optional[List[str]]:
+    """A run of points' points -- each its folder below the run -- in the
+    listing order, as its index lists them (:func:`points_index_of`,
+    `runs-of-points.md` § 1.1, § 2.3); ``None`` where there is no index, or one
+    that does not read."""
+    from molbuilder.runpoints import read_index
+    path = points_index_of(folder)
+    if path is None:
+        return None
+    try:
+        index = read_index(path)
+    except ValueError:                 # `runrecord.LaunchRecordError`
+        return None
+    return [str(entry["rel"]) for entry in index.get("points", [])]
+
+
 def run_of(path) -> Optional[Run]:
     """THE RUN ``path`` BELONGS TO -- a file of a run, or a run's folder --
     or ``None``: a container, a folder no calculation claims, or one whose
@@ -1600,7 +1630,8 @@ def folder_answer(directory) -> Dict[str, Any]:
             "files": files}
 
 
-__all__ = ["Place", "place_of", "Run", "run_of", "Declared",
+__all__ = ["Place", "place_of", "Run", "run_of", "points_index_of",
+           "points_listed", "Declared",
            "declared", "declared_of_deck", "deck_atom_index_map",
            "stage_atom_map",
            "OrderUnstated", "atom_index_map_of", "RunView",

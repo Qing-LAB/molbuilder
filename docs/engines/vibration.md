@@ -63,8 +63,7 @@ states, and its data file) and § 6.11 (the vibration record).
 glossary (§ 12), and in a line where it is first used.
 
 **Commands.** A command to type is spelled as molbuilder prints it,
-`"${CONDA_PREFIX:?}/bin/python" -m molbuilder <verb> …`, with the molbuilder
-environment active ([`execution/job-system.md`](?doc=execution/job-system.md)
+`molbuilder <verb> …` ([`execution/job-system.md`](?doc=execution/job-system.md)
 § 5.3). A command named inside a sentence is named by its verb alone —
 `jobset prep`.
 
@@ -302,15 +301,15 @@ pair saved as `P/structure/water.xyz` in project `P`, described as the
 calculation `P/spectrum/water` (every path is from the projects folder):
 
 ```bash
-"${CONDA_PREFIX:?}/bin/python" -m molbuilder describe --structure P/structure/water.xyz \
+molbuilder describe --structure P/structure/water.xyz \
     --bundle P/spectrum/water --engine siesta --calculation vibration --name water
 # SIESTA: its ranks and the cores per rank
-"${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset prep task --bundle P/spectrum/water \
+molbuilder jobset prep task --bundle P/spectrum/water \
     --target this --np 2 --cpus-per-task 1
 # PySCF (--engine pyscf above): its threads alone -- a rank count (--np) is refused
-#   "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset prep task --bundle P/spectrum/water \
+#   molbuilder jobset prep task --bundle P/spectrum/water \
 #       --target this --cpus-per-task 2
-"${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset launch task --bundle P/spectrum/water \
+molbuilder jobset launch task --bundle P/spectrum/water \
     --mode direct --yes
 ```
 
@@ -2342,7 +2341,7 @@ reads failed. Then — the commands written for a calculation
    the run reads finished once its finish succeeds:
 
    ```bash
-   "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset launch task --bundle P/spectrum/CO2 \
+   molbuilder jobset launch task --bundle P/spectrum/CO2 \
        --stage freq --mode direct --yes
    ```
 
@@ -2365,7 +2364,7 @@ reads failed. Then — the commands written for a calculation
    last run finished (§ 5.11, part 6):
 
    ```bash
-   "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset launch task --bundle P/spectrum/CO2 \
+   molbuilder jobset launch task --bundle P/spectrum/CO2 \
        --stage freq --cold --mode direct --yes
    ```
 
@@ -2381,9 +2380,9 @@ reads failed. Then — the commands written for a calculation
    prep`, Task setup's Save):
 
    ```bash
-   "${CONDA_PREFIX:?}/bin/python" -m molbuilder checkpoint save -p /…/projects/P/spectrum/CO2 -m 'group 1 (freq) as launched, before going back'
-   "${CONDA_PREFIX:?}/bin/python" -m molbuilder checkpoint restore -p /…/projects/P/spectrum/CO2 <its id>
-   "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset prep task --group 1 --bundle P/spectrum/CO2
+   molbuilder checkpoint save -p /…/projects/P/spectrum/CO2 -m 'group 1 (freq) as launched, before going back'
+   molbuilder checkpoint restore -p /…/projects/P/spectrum/CO2 <its id>
+   molbuilder jobset prep task --group 1 --bundle P/spectrum/CO2
    ```
 
 A deck that carries no `vibration` block — one an older molbuilder
@@ -2724,8 +2723,8 @@ projects folder):
    over:
 
    ```bash
-   "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset prep task --group 2 --bundle P/spectrum/CO2 --target this
-   "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset launch task --stage freq_half --bundle P/spectrum/CO2 \
+   molbuilder jobset prep task --group 2 --bundle P/spectrum/CO2 --target this
+   molbuilder jobset launch task --stage freq_half --bundle P/spectrum/CO2 \
        --mode direct --yes
    ```
 
@@ -2733,7 +2732,7 @@ projects folder):
    frequency spreads by more than 2 cm⁻¹ across them:
 
    ```bash
-   "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset summarize task --bundle P/spectrum/CO2 --tolerance-cm1 2
+   molbuilder jobset summarize task --bundle P/spectrum/CO2 --tolerance-cm1 2
    ```
 
    It prints the record as a table and writes `CO2.fc-sweep.json` at the
@@ -5735,13 +5734,13 @@ SIESTA from the label (§ 5.4).
 
 On the carried CO₂ (§ 0) the label is `CO2` and the stage `01_freq`: its
 result is `CO2/01_freq/run-0/CO2.spectra.json` beside `CO2.spectra.nc` and
-`CO2.optical.nc`, its force-constant deck
+`CO2.optical.nc` and the run's index `CO2_01_freq.points.json`, its force-constant deck
 `CO2/01_freq/run-0/fc/CO2_01_freq.fdf` and its relaxation's,
 `CO2/01_freq/run-0/relax/CO2_01_freq.fdf`, each with its `calcdir.json` and
 `coordinates.fdf` ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
 § 6.1). A run you make holds the rest of
-the table too — `fc/CO2_01_freq.out`, `fc/CO2.FC`, the run's index
-`CO2_01_freq.points.json` — which the carried copy leaves out.
+the table too — `fc/CO2_01_freq.out`, `fc/CO2.FC` — which the carried copy
+leaves out.
 
 ### 6.10 The result states its structure, in a JSON and a NetCDF
 

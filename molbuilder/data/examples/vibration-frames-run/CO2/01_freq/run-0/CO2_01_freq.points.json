@@ -1,0 +1,498 @@
+{
+  "schema": "molbuilder/run-points@1",
+  "stage": "freq",
+  "unit": "call",
+  "finished": "done",
+  "count": "molbuilder.siesta.vibration_phases:count_words",
+  "outcome": "molbuilder.runpoints:outcomes",
+  "facts": {
+    "phases": [
+      "relax",
+      "fc",
+      "optical"
+    ],
+    "selection": {
+      "asked": {
+        "modes": "all",
+        "freq_min_cm1": null,
+        "freq_max_cm1": null
+      },
+      "applied": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "delta_ang": 0.02116708843612,
+      "step": {
+        "rule": "force_constant_step",
+        "zero_point_fraction": null
+      }
+    }
+  },
+  "points": [
+    {
+      "rel": "relax",
+      "words": "the relaxation",
+      "phase": "relax",
+      "round": "relax",
+      "needs": [],
+      "must_hold": [],
+      "verdict_counts": false,
+      "planned_by": null,
+      "taken_from": null,
+      "started": "2026-12-11T02:52:30Z",
+      "ended": "2026-12-11T02:52:51Z",
+      "exit": 0,
+      "verdict": {
+        "of": "geometry",
+        "converged": true
+      },
+      "step_error": null,
+      "not_run": null,
+      "outcome": "the relaxation converged in 5 moves: the largest force on the free atoms 0.003498 eV/Å (tol 0.01)",
+      "facts": {
+        "name": "relax",
+        "mode": null,
+        "side": null,
+        "frequency_cm1": null,
+        "dq_amu12_ang": null,
+        "deck_sha256": "c35024a725c1207959f8f08d96f69461ca60f37804f649c2c5ba22ce09767933",
+        "coordinates_sha256": "ca6c1a715676a5c63a0b8b83fa898110d4b1895a7bf9570d3ee674a32876d2a5",
+        "coordinates_from": "the structure, as prep wrote it",
+        "seed": null,
+        "seed_from": null,
+        "relaxation": {
+          "engine": "siesta",
+          "source": "01_freq/run-0/relax/CO2_01_freq.out",
+          "n_steps": 5,
+          "force_tolerance_ev_ang": 0.01,
+          "max_force_ev_ang": 0.014755,
+          "max_force_free_ev_ang": 0.003498,
+          "held_atom_keys": [
+            "C 5.000000 5.000000 4.980000"
+          ],
+          "converged": true,
+          "run_state": "ended",
+          "geometry_sha256": "sha256:63ee9fe7f36333d968c2c3cd99a01f082967275c658fc143537e67b4947e60d3",
+          "said": "Relaxed on SIESTA in 01_freq/run-0/relax to 0.0100 eV/Å in 5 geometry step(s)."
+        }
+      }
+    },
+    {
+      "rel": "fc",
+      "words": "the force constants",
+      "phase": "fc",
+      "round": "fc",
+      "needs": [
+        "relax"
+      ],
+      "must_hold": [
+        [
+          "CO2.FC",
+          "CO2.FC"
+        ]
+      ],
+      "verdict_counts": true,
+      "planned_by": null,
+      "taken_from": null,
+      "started": "2026-12-11T02:52:57Z",
+      "ended": "2026-12-11T02:53:39Z",
+      "exit": 0,
+      "verdict": {
+        "of": "SCF",
+        "converged": true
+      },
+      "step_error": null,
+      "not_run": null,
+      "outcome": "the force constants: 4 modes, none imaginary; at the reference geometry the largest force on the free atoms 0.003142 eV/Å (tol 0.01) -- a stationary point at this level of theory; 9 optical calls planned",
+      "facts": {
+        "name": "fc",
+        "mode": null,
+        "side": null,
+        "frequency_cm1": null,
+        "dq_amu12_ang": null,
+        "deck_sha256": "0980b81ee6317f7950b9a35bd56717c1987dbf94a6af43f1aac5d616cd6b486c",
+        "coordinates_sha256": "8b130eaa8cb944243e8469da79abf40b3a1b3540ff4ae813c24e1d78bb8800fd",
+        "coordinates_from": "relax/CO2_01_freq.out, its last geometry step",
+        "seed": "CO2.DM",
+        "seed_from": "relax, copied by the walk",
+        "modes": 4
+      }
+    },
+    {
+      "rel": "optical/f000",
+      "words": "the equilibrium",
+      "phase": "optical",
+      "round": "optical",
+      "needs": [
+        "fc"
+      ],
+      "must_hold": [
+        [
+          "CO2.EPSIMG",
+          "CO2.EPSIMG"
+        ]
+      ],
+      "verdict_counts": true,
+      "planned_by": "fc",
+      "taken_from": null,
+      "started": "2026-12-11T02:53:45Z",
+      "ended": "2026-12-11T02:53:53Z",
+      "exit": 0,
+      "verdict": {
+        "of": "SCF",
+        "converged": true
+      },
+      "step_error": null,
+      "not_run": null,
+      "outcome": null,
+      "facts": {
+        "name": "f000",
+        "mode": null,
+        "side": 0,
+        "frequency_cm1": null,
+        "dq_amu12_ang": null,
+        "coordinates_sha256": "8b130eaa8cb944243e8469da79abf40b3a1b3540ff4ae813c24e1d78bb8800fd",
+        "coordinates_from": "the force-constant run's reference geometry",
+        "planned": "2026-12-11T02:53:41Z",
+        "deck_sha256": "1747711b7a6c9ef13031d9f5b326b5f1d69a6a41fd95c574f9d746315b1e9420",
+        "seed": "CO2.DM",
+        "seed_from": "fc, copied by the walk"
+      }
+    },
+    {
+      "rel": "optical/f001",
+      "words": "mode 1 (325 cm⁻¹), +δQ",
+      "phase": "optical",
+      "round": "optical",
+      "needs": [
+        "fc"
+      ],
+      "must_hold": [
+        [
+          "CO2.EPSIMG",
+          "CO2.EPSIMG"
+        ]
+      ],
+      "verdict_counts": true,
+      "planned_by": "fc",
+      "taken_from": null,
+      "started": "2026-12-11T02:53:59Z",
+      "ended": "2026-12-11T02:54:07Z",
+      "exit": 0,
+      "verdict": {
+        "of": "SCF",
+        "converged": true
+      },
+      "step_error": null,
+      "not_run": null,
+      "outcome": null,
+      "facts": {
+        "name": "f001",
+        "mode": 1,
+        "side": 1,
+        "frequency_cm1": 324.7025892258602,
+        "dq_amu12_ang": 0.11972756787515652,
+        "coordinates_sha256": "4136b056898314137c1893cfbb62869a05adabeef7cb11ce4fff88d85b6e1b80",
+        "coordinates_from": "the reference geometry displaced by +1 δQ along mode 1",
+        "planned": "2026-12-11T02:53:41Z",
+        "deck_sha256": "1747711b7a6c9ef13031d9f5b326b5f1d69a6a41fd95c574f9d746315b1e9420",
+        "seed": "CO2.DM",
+        "seed_from": "fc, copied by the walk"
+      }
+    },
+    {
+      "rel": "optical/f002",
+      "words": "mode 1 (325 cm⁻¹), −δQ",
+      "phase": "optical",
+      "round": "optical",
+      "needs": [
+        "fc"
+      ],
+      "must_hold": [
+        [
+          "CO2.EPSIMG",
+          "CO2.EPSIMG"
+        ]
+      ],
+      "verdict_counts": true,
+      "planned_by": "fc",
+      "taken_from": null,
+      "started": "2026-12-11T02:54:13Z",
+      "ended": "2026-12-11T02:54:22Z",
+      "exit": 0,
+      "verdict": {
+        "of": "SCF",
+        "converged": true
+      },
+      "step_error": null,
+      "not_run": null,
+      "outcome": null,
+      "facts": {
+        "name": "f002",
+        "mode": 1,
+        "side": -1,
+        "frequency_cm1": 324.7025892258602,
+        "dq_amu12_ang": 0.11972756787515652,
+        "coordinates_sha256": "5b37c68d6e8f177aa4770b14de0be4c0b7e9a5a8eac9356b4942c962ca9e6144",
+        "coordinates_from": "the reference geometry displaced by -1 δQ along mode 1",
+        "planned": "2026-12-11T02:53:41Z",
+        "deck_sha256": "1747711b7a6c9ef13031d9f5b326b5f1d69a6a41fd95c574f9d746315b1e9420",
+        "seed": "CO2.DM",
+        "seed_from": "fc, copied by the walk"
+      }
+    },
+    {
+      "rel": "optical/f003",
+      "words": "mode 2 (325 cm⁻¹), +δQ",
+      "phase": "optical",
+      "round": "optical",
+      "needs": [
+        "fc"
+      ],
+      "must_hold": [
+        [
+          "CO2.EPSIMG",
+          "CO2.EPSIMG"
+        ]
+      ],
+      "verdict_counts": true,
+      "planned_by": "fc",
+      "taken_from": null,
+      "started": "2026-12-11T02:54:28Z",
+      "ended": "2026-12-11T02:54:36Z",
+      "exit": 0,
+      "verdict": {
+        "of": "SCF",
+        "converged": true
+      },
+      "step_error": null,
+      "not_run": null,
+      "outcome": null,
+      "facts": {
+        "name": "f003",
+        "mode": 2,
+        "side": 1,
+        "frequency_cm1": 324.7025934948065,
+        "dq_amu12_ang": 0.11972756787515651,
+        "coordinates_sha256": "5cd081d428a000a4ec6f28627bcdd78bf4b5cbbb0f20b9fa675b567c8dbfc148",
+        "coordinates_from": "the reference geometry displaced by +1 δQ along mode 2",
+        "planned": "2026-12-11T02:53:41Z",
+        "deck_sha256": "1747711b7a6c9ef13031d9f5b326b5f1d69a6a41fd95c574f9d746315b1e9420",
+        "seed": "CO2.DM",
+        "seed_from": "fc, copied by the walk"
+      }
+    },
+    {
+      "rel": "optical/f004",
+      "words": "mode 2 (325 cm⁻¹), −δQ",
+      "phase": "optical",
+      "round": "optical",
+      "needs": [
+        "fc"
+      ],
+      "must_hold": [
+        [
+          "CO2.EPSIMG",
+          "CO2.EPSIMG"
+        ]
+      ],
+      "verdict_counts": true,
+      "planned_by": "fc",
+      "taken_from": null,
+      "started": "2026-12-11T02:54:42Z",
+      "ended": "2026-12-11T02:54:50Z",
+      "exit": 0,
+      "verdict": {
+        "of": "SCF",
+        "converged": true
+      },
+      "step_error": null,
+      "not_run": null,
+      "outcome": null,
+      "facts": {
+        "name": "f004",
+        "mode": 2,
+        "side": -1,
+        "frequency_cm1": 324.7025934948065,
+        "dq_amu12_ang": 0.11972756787515651,
+        "coordinates_sha256": "8bf50f1a7dfe7c257f1f26ee3b72d7c6dfb9405bce0a095032df527aaccf25bd",
+        "coordinates_from": "the reference geometry displaced by -1 δQ along mode 2",
+        "planned": "2026-12-11T02:53:41Z",
+        "deck_sha256": "1747711b7a6c9ef13031d9f5b326b5f1d69a6a41fd95c574f9d746315b1e9420",
+        "seed": "CO2.DM",
+        "seed_from": "fc, copied by the walk"
+      }
+    },
+    {
+      "rel": "optical/f005",
+      "words": "mode 3 (1245 cm⁻¹), +δQ",
+      "phase": "optical",
+      "round": "optical",
+      "needs": [
+        "fc"
+      ],
+      "must_hold": [
+        [
+          "CO2.EPSIMG",
+          "CO2.EPSIMG"
+        ]
+      ],
+      "verdict_counts": true,
+      "planned_by": "fc",
+      "taken_from": null,
+      "started": "2026-12-11T02:54:56Z",
+      "ended": "2026-12-11T02:55:06Z",
+      "exit": 0,
+      "verdict": {
+        "of": "SCF",
+        "converged": true
+      },
+      "step_error": null,
+      "not_run": null,
+      "outcome": null,
+      "facts": {
+        "name": "f005",
+        "mode": 3,
+        "side": 1,
+        "frequency_cm1": 1244.6154290282764,
+        "dq_amu12_ang": 0.11950605856944498,
+        "coordinates_sha256": "a2965573979ace9fcc2ee389059ced337b399b746f717cf0f8db017880018eab",
+        "coordinates_from": "the reference geometry displaced by +1 δQ along mode 3",
+        "planned": "2026-12-11T02:53:41Z",
+        "deck_sha256": "1747711b7a6c9ef13031d9f5b326b5f1d69a6a41fd95c574f9d746315b1e9420",
+        "seed": "CO2.DM",
+        "seed_from": "fc, copied by the walk"
+      }
+    },
+    {
+      "rel": "optical/f006",
+      "words": "mode 3 (1245 cm⁻¹), −δQ",
+      "phase": "optical",
+      "round": "optical",
+      "needs": [
+        "fc"
+      ],
+      "must_hold": [
+        [
+          "CO2.EPSIMG",
+          "CO2.EPSIMG"
+        ]
+      ],
+      "verdict_counts": true,
+      "planned_by": "fc",
+      "taken_from": null,
+      "started": "2026-12-11T02:55:12Z",
+      "ended": "2026-12-11T02:55:21Z",
+      "exit": 0,
+      "verdict": {
+        "of": "SCF",
+        "converged": true
+      },
+      "step_error": null,
+      "not_run": null,
+      "outcome": null,
+      "facts": {
+        "name": "f006",
+        "mode": 3,
+        "side": -1,
+        "frequency_cm1": 1244.6154290282764,
+        "dq_amu12_ang": 0.11950605856944498,
+        "coordinates_sha256": "8e1a1cbe41ef357cfe1106bec1fcfc6be285715bc27bab5531ec6c05426746ac",
+        "coordinates_from": "the reference geometry displaced by -1 δQ along mode 3",
+        "planned": "2026-12-11T02:53:41Z",
+        "deck_sha256": "1747711b7a6c9ef13031d9f5b326b5f1d69a6a41fd95c574f9d746315b1e9420",
+        "seed": "CO2.DM",
+        "seed_from": "fc, copied by the walk"
+      }
+    },
+    {
+      "rel": "optical/f007",
+      "words": "mode 4 (1305 cm⁻¹), +δQ",
+      "phase": "optical",
+      "round": "optical",
+      "needs": [
+        "fc"
+      ],
+      "must_hold": [
+        [
+          "CO2.EPSIMG",
+          "CO2.EPSIMG"
+        ]
+      ],
+      "verdict_counts": true,
+      "planned_by": "fc",
+      "taken_from": null,
+      "started": "2026-12-11T02:55:27Z",
+      "ended": "2026-12-11T02:55:37Z",
+      "exit": 0,
+      "verdict": {
+        "of": "SCF",
+        "converged": true
+      },
+      "step_error": null,
+      "not_run": null,
+      "outcome": null,
+      "facts": {
+        "name": "f007",
+        "mode": 4,
+        "side": 1,
+        "frequency_cm1": 1305.3071526090073,
+        "dq_amu12_ang": 0.119506058569445,
+        "coordinates_sha256": "f59eb793e314853f823d104612cb72c2e621e0beed1bdc9387b449523d7005ac",
+        "coordinates_from": "the reference geometry displaced by +1 δQ along mode 4",
+        "planned": "2026-12-11T02:53:41Z",
+        "deck_sha256": "1747711b7a6c9ef13031d9f5b326b5f1d69a6a41fd95c574f9d746315b1e9420",
+        "seed": "CO2.DM",
+        "seed_from": "fc, copied by the walk"
+      }
+    },
+    {
+      "rel": "optical/f008",
+      "words": "mode 4 (1305 cm⁻¹), −δQ",
+      "phase": "optical",
+      "round": "optical",
+      "needs": [
+        "fc"
+      ],
+      "must_hold": [
+        [
+          "CO2.EPSIMG",
+          "CO2.EPSIMG"
+        ]
+      ],
+      "verdict_counts": true,
+      "planned_by": "fc",
+      "taken_from": null,
+      "started": "2026-12-11T02:55:43Z",
+      "ended": "2026-12-11T02:55:52Z",
+      "exit": 0,
+      "verdict": {
+        "of": "SCF",
+        "converged": true
+      },
+      "step_error": null,
+      "not_run": null,
+      "outcome": null,
+      "facts": {
+        "name": "f008",
+        "mode": 4,
+        "side": -1,
+        "frequency_cm1": 1305.3071526090073,
+        "dq_amu12_ang": 0.119506058569445,
+        "coordinates_sha256": "2ac2c07a1006fdcb76080ad0811178d3a0ebf8ce7db943e222e62785ded380c3",
+        "coordinates_from": "the reference geometry displaced by -1 δQ along mode 4",
+        "planned": "2026-12-11T02:53:41Z",
+        "deck_sha256": "1747711b7a6c9ef13031d9f5b326b5f1d69a6a41fd95c574f9d746315b1e9420",
+        "seed": "CO2.DM",
+        "seed_from": "fc, copied by the walk"
+      }
+    }
+  ],
+  "finish": {
+    "started": "2026-12-11T02:55:54Z",
+    "ended": "2026-12-11T02:55:55Z",
+    "exit": 0
+  }
+}

@@ -3309,7 +3309,7 @@ mode's thermal set of 3, 5 or 7 frames, its σ from $T$;
 `d.outermost_move(nodes)` → the outermost move, Å;
 `outermost_move(run_folder, mode=k, chain_or_distribution=chain, nodes=3)`
 → the same before a set is written; the command line,
-`"${CONDA_PREFIX:?}/bin/python" -m molbuilder frameset from-mode RUN --mode k --temperature T --nodes 3 --out PAIR.xyz`,
+`molbuilder frameset from-mode RUN --mode k --temperature T --nodes 3 --out PAIR.xyz`,
 and the spectrum tab's *Write frame set…* write the set
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 4,
 § 6). The table, and the two modes' outermost moves at 300 K:

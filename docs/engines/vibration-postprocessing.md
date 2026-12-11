@@ -168,7 +168,7 @@ here touches your own projects:
 >>> sorted(p.name for p in methanol.iterdir())
 ['calcdir.json', 'methanol.spectra.json', 'methanol.spectra.nc']
 >>> sorted(p.name for p in co2.iterdir())
-['CO2.optical.nc', 'CO2.spectra.json', 'CO2.spectra.nc', 'calcdir.json', 'fc']
+['CO2.optical.nc', 'CO2.spectra.json', 'CO2.spectra.nc', 'CO2_01_freq.points.json', 'calcdir.json', 'fc', 'relax']
 ```
 
 The examples below run in this one session, in order. A run of your own is
@@ -1134,7 +1134,7 @@ dos_per_orbital is asked by the export of a transport calculation; CO2 is a vibr
   you wrote it, and nothing is written.
 
 ***From a terminal, on your own projects tree*** — the same export,
-spelled as molbuilder prints it, with the molbuilder environment active.
+spelled as molbuilder prints it.
 `--bundle` is the calculation's path from the top of your projects tree,
 `--to` a folder (here one beside you); after its opening lines — its
 version, and where its configuration and projects are — the command prints
@@ -1147,11 +1147,11 @@ project `P`, then on the full CO₂ run of a project `mine`, whose steps the
 export writes too:
 
 ```console
-$ "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset export --bundle P/spectrum/CO2 --format netcdf --to exports --laser-nm 633 --activity-share 1e-4
+$ molbuilder jobset export --bundle P/spectrum/CO2 --format netcdf --to exports --laser-nm 633 --activity-share 1e-4
 wrote …/exports/CO2.vibration-netcdf (1.2 MiB, 3 files)
 note: read CO2/01_freq/run-0, the newest run of CO2's one stage
 note: no CO2.steps.nc: it is made from the runs' own output files, and none of CO2's runs has one with a step in it
-$ "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset export --bundle mine/spectrum/CO2 --format netcdf --to exports-mine --laser-nm 633
+$ molbuilder jobset export --bundle mine/spectrum/CO2 --format netcdf --to exports-mine --laser-nm 633
 wrote …/exports-mine/CO2.vibration-netcdf (1.4 MiB, 4 files)
 note: read CO2/01_freq/run-0, the newest run of CO2's one stage
 ```

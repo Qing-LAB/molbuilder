@@ -1,7 +1,7 @@
 # === Run with ===
 # The managed way, and the usual one -- from the calculation's folder:
-#     "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset launch task               # its group's first launch, offered once what it builds on has finished
-#     "${CONDA_PREFIX:?}/bin/python" -m molbuilder jobset launch task --stage freq  # this stage alone: launched again, or a group of one
+#     molbuilder jobset launch task               # its group's first launch, offered once what it builds on has finished
+#     molbuilder jobset launch task --stage freq  # this stage alone: launched again, or a group of one
 #     (--mode direct runs it here, --mode submit sends it to the queue; unsaid, molbuilder.json's launch.mode decides)
 # The run script beside this deck is self-contained: it runs unattended in a shell
 # that inherits nothing, so it bakes in the environment activation, resolves the
@@ -677,17 +677,18 @@ Diag.Algorithm     ELPA-1STAGE
 # PySCF: run the SCF (and geom-opt forces) on an NVIDIA GPU via the
 # gpu4pyscf extension.  The recipe for ``molbuilder-pySCF`` installs
 # the matching ``cupy-cudaNx[ctk]`` + ``gpu4pyscf-cudaNx`` wheels
-# for the project's pinned CUDA toolkit (see ``molbuilder envs
-# doctor molbuilder-pySCF``).  The script probes gpu4pyscf at run
-# start and STOPS with an actionable message if the package isn't
-# importable or the GPU is missing / too old (compute capability <
-# 7.0).  There is no silent CPU fallback: a run that changed where
-# it executed would report a CPU time under a GPU label.  What
-# gpu4pyscf does not do, for you to weigh: it has no stability
-# analysis, so an unrestricted reference (UHF, UKS) keeps its first
-# SCF solution unchecked on the GPU, where the CPU path may find a
-# lower one; and its solvent model has not been compared with
-# PySCF's here.  Said, never refused -- the choice is yours.
+# for the project's pinned CUDA toolkit (``doctor``'s report of
+# ``molbuilder-pySCF`` says whether they are there).  The script
+# probes gpu4pyscf at run start and STOPS with an actionable message
+# if the package isn't importable or the GPU is missing / too old
+# (compute capability < 7.0).  There is no silent CPU fallback: a
+# run that changed where it executed would report a CPU time under a
+# GPU label.  What gpu4pyscf does not do, for you to weigh: it has
+# no stability analysis, so an unrestricted reference (UHF, UKS)
+# keeps its first SCF solution unchecked on the GPU, where the CPU
+# path may find a lower one; and its solvent model has not been
+# compared with PySCF's here.  Said, never refused -- the choice is
+# yours.
 Diag.ELPA.GPU      .false.
 
 # --- Force constants ---
@@ -906,8 +907,8 @@ SaveHS             .false.
 
 # === molbuilder provenance BEGIN ===
 #   engine               siesta
-#   generator-version    2.104.0 (git c8428a7bf)
-#   generated-at         2026-12-10T15:22:00-07:00
+#   generator-version    2.105.0 (git 972b36813)
+#   generated-at         2026-12-10T19:52:23-07:00
 #   parameters:          who set each value this deck is rendered from
 #     write_coor_step                 the stage's role
 #     write_forces                    the stage's role
@@ -973,7 +974,7 @@ SaveHS             .false.
 #   "customized":null,
 #   "atom_order":{"key":"held-first","sorted_to_original":[2,0,1],"original_to_sorted":[1,2,0]},
 #   "created_by":"molbuilder jobset prep",
-#   "created_at":"2026-12-10T15:22:00-07:00"
+#   "created_at":"2026-12-10T19:52:23-07:00"
 # }
 # === molbuilder atom-metadata END ===
 
@@ -998,7 +999,7 @@ SaveHS             .false.
 #   "relaxation_stage":null,
 #   "temperature_K":298.15,
 #   "masses_amu":[12.011,15.999,15.999],
-#   "molbuilder_version":"2.104.0",
+#   "molbuilder_version":"2.105.0",
 #   "raman":{"modes":"all","freq_min_cm1":null,"freq_max_cm1":null,"step_rule":"force_constant_step","zero_point_fraction":null},
 #   "title":"Built by molbuilder",
 #   "identity":{"atom_names":["C","O","O"],"residue_ids":[1,1,1],"residue_names":["MOL","MOL","MOL"],"chain_ids":["A","A","A"]},

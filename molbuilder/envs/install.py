@@ -357,6 +357,27 @@ def pip_step_for(pkg: PipPackage, conda: str, env_name: str) -> InstallStep:
     )
 
 
+#: THE ONE OVERRIDE of where conda packages come from, every env
+#: (`env-framework.md` § 3.5): comma-separated channels.
+CHANNELS_VARIABLE = "MOLBUILDER_CHANNELS"
+
+
+def channels_for(recipe: Recipe, conda: str) -> Tuple[str, ...]:
+    """The channels a conda command for ``recipe`` passes, one rule for every
+    env (`env-framework.md` § 3.5; the user, 2026-12-10): the override
+    first; else none where the manager's own configuration lists channels,
+    so that configuration -- its mirror and order -- drives the solve; else
+    the recipe's own.  A package that needs a channel names it on its spec
+    (``dacase::ambertools-dac``), whichever answers."""
+    override = os.environ.get(CHANNELS_VARIABLE, "")
+    if override.strip():
+        return tuple(ch.strip() for ch in override.split(",") if ch.strip())
+    from ..diagnostics import configured_channels
+    if configured_channels(conda):
+        return ()
+    return tuple(recipe.channels)
+
+
 def conda_argv(conda: str, subcommand: str, env_name: str,
                channels: Sequence[str], specs: Sequence[str]
                ) -> Tuple[str, ...]:
@@ -396,7 +417,7 @@ def create_step_for(recipe: Recipe, conda: str,
         label="conda create",
         role=StepRole.CREATE,
         argv=conda_argv(conda, "create", env_name,
-                        recipe.channels, recipe.python_specs),
+                        channels_for(recipe, conda), recipe.python_specs),
     )
 
 
@@ -436,11 +457,12 @@ def conda_packages_step_for(recipe: Recipe, conda: str, env_name: str, *,
     # down instead of degrading it.
     if required and len(required) != len(specs):
         fallbacks = (conda_argv(conda, "install", env_name,
-                                recipe.channels, required),)
+                                channels_for(recipe, conda), required),)
     return InstallStep(
         label="conda install",
         role=StepRole.CONDA,
-        argv=conda_argv(conda, "install", env_name, recipe.channels, specs),
+        argv=conda_argv(conda, "install", env_name,
+                        channels_for(recipe, conda), specs),
         fallbacks=fallbacks,
     )
 
@@ -456,7 +478,8 @@ def conda_step_for(specs: Sequence[str], recipe: Recipe, conda: str,
     return InstallStep(
         label="conda install",
         role=StepRole.PACKAGES,
-        argv=conda_argv(conda, "install", env_name, recipe.channels, specs),
+        argv=conda_argv(conda, "install", env_name,
+                        channels_for(recipe, conda), specs),
     )
 
 
@@ -1439,6 +1462,12 @@ def run_install(
     # step, and preflight errors or a declined warning are an undispatched
     # one.
     succeeded = not any(s.outcome.stops_the_install for s in executed)
+
+    # WHAT THIS INSTALL LEFT IN THE ENV, kept in it (`env-framework.md`
+    # § 6.1), so `doctor` can say what changed since.
+    if dispatcher.prefix is not None:
+        from .doctor import write_built_with
+        write_built_with(Path(dispatcher.prefix))
 
     return InstallResult(
         recipe=recipe,

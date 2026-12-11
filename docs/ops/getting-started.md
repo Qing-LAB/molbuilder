@@ -56,11 +56,11 @@ bash scripts/install-env.sh bootstrap    # finds conda, creates the host
 The bootstrap creates one env per engine (SIESTA, PySCF, …). What each env
 holds, GPU builds, and what to do when one refuses:
 [`ops/installation.md`](?doc=ops/installation.md). Every
-`molbuilder <verb>` below means `"${CONDA_PREFIX:?}/bin/python" -m molbuilder <verb>` — the host
-env's own Python, by its path ([`installation.md`](?doc=ops/installation.md)
-M6) — in any folder, the host env active (its path file finds the clone,
-[`deployment.md`](?doc=ops/deployment.md) § 0) — molbuilder is deliberately
-not pip-installed.
+`molbuilder <verb>` below is the command `bootstrap` puts in `~/.local/bin`,
+which runs molbuilder on the host env's own Python, in any folder, nothing
+activated ([`installation.md`](?doc=ops/installation.md) § 4; its path file
+finds the clone, [`deployment.md`](?doc=ops/deployment.md) § 0) — molbuilder
+is deliberately not pip-installed.
 
 ---
 

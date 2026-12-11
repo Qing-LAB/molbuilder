@@ -542,9 +542,9 @@ def _args_parse(*, stated: str, omp_aliases: str, usage: str,
 def shell_literal(text: str, live: Optional[Dict[str, str]] = None) -> str:
     """``text`` as ONE double-quoted shell word, word for word -- ``\\``,
     ``"``, ``$`` and the backquote escaped, so a sentence naming a command
-    as a person types it, with its quotes and ``${...}``
-    (`identity.as_typed`, `job-system.md` § 5.3), is never read by the
-    shell, and every other sentence is written as it reads -- each
+    as a person types it, in backquotes, with a quoted path (an env
+    command's install script), is never read by the shell, and every other
+    sentence is written as it reads -- each
     placeholder in ``live`` spliced in as the shell expression it maps to
     (a file's variable, the time), read live."""
     import re
@@ -559,7 +559,7 @@ def shell_literal(text: str, live: Optional[Dict[str, str]] = None) -> str:
 def _echo_literal(text: str) -> str:
     """``text`` as the run script's ``echo`` says it, word for word
     (:func:`shell_literal`): a sentence that names a command as typed --
-    its quotes, ``${...}`` and backquotes -- printed, never run, and
+    its quotes and backquotes -- printed, never run, and
     readable as written in the script, apostrophes and all.  (The
     parameter rows' ``echo`` quotes data, a JSON row, by ``shlex.quote``.)"""
     return "echo " + shell_literal(text)

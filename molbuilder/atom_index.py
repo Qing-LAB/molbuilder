@@ -220,17 +220,41 @@ def _of_its_run(run) -> AtomIndexMap:
 
 
 def _runs_under(folder: Path) -> List[Path]:
-    """The run folders below ``folder``, in name order -- what a refusal of a
-    folder that is no run names."""
-    from .runs import run_of
-    found, stack = [], [folder]
+    """The run folders below ``folder`` -- what a refusal of a folder that is
+    no run names: below each run of points the walk meets, or the one
+    ``folder`` lies in, its points in the listing order its index keeps
+    (`runs-of-points.md` § 1.1, § 2.3) -- a folder holding points (a
+    vibration's ``optical/``) at its first point's place, each folder's
+    place below its run as `calcdirs.where` says it -- else in name order."""
+    from .calcdirs import where
+    from .runs import points_listed, run_of
+
+    def place(d, order):
+        rel = where(d).point
+        return next((at for at, r in enumerate(order)
+                     if rel is not None
+                     and (r == rel or r.startswith(rel + "/"))), len(order))
+
+    # A FOLDER BELOW A RUN OF POINTS' ROOT (a vibration's `optical/`, a
+    # transport frame's folder) takes its order from that run's index.
+    run_root = where(folder).run_folder
+    order = (points_listed(run_root) if run_root is not None
+             and Path(run_root).resolve() != Path(folder).resolve() else None)
+    found: List[Path] = []
+    stack: list = [(folder, order)]
     while stack:
-        here = stack.pop(0)
-        for d in sorted(c for c in here.iterdir() if c.is_dir()):
+        here, order = stack.pop(0)
+        listed = points_listed(here)
+        if listed is not None:
+            order = listed
+        below = sorted(c for c in here.iterdir() if c.is_dir())
+        if order is not None:
+            below = sorted(below, key=lambda d, order=order: place(d, order))
+        for d in below:
             if run_of(d) is not None:
                 found.append(d)
             else:
-                stack.append(d)
+                stack.append((d, order))
     return found
 
 

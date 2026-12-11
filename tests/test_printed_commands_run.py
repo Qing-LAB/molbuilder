@@ -158,25 +158,28 @@ def test_a_calculation_with_no_benchmark_says_so_first(tmp_path,
         each_is_taken(r.output)
 
 
-def test_a_printed_line_runs_in_a_shell_with_the_host_env_active(
+def test_a_printed_line_runs_in_any_shell_through_the_molbuilder_command(
         tmp_path, monkeypatch):
-    """§ 5.3, *the program is named as you type it* (the user, 2026-11-21:
-    "Spell in full, one printer"): a command line molbuilder prints, typed
-    into a shell where the host env is active -- its folder in
-    ``CONDA_PREFIX`` -- in the calculation's own folder, runs molbuilder on
-    that env's own Python, which finds this checkout by the path file its
-    recipe writes (`ops/deployment.md` § 0; the user, 2026-11-22: "Host env
-    points at the repo").  Asked for its ``--help``, so it answers and
-    changes nothing.  THE SILENT FAILURES: a printed ``molbuilder jobset
-    ...`` that a shell answered with *command not found* -- no install puts
-    a ``molbuilder`` on PATH -- and a full line answered with *No module
-    named molbuilder* outside the checkout.
+    """§ 5.3, *the program is named as you type it* (the user, 2026-12-10:
+    "a local command such as molbuilder to invoke the python -m xxx and take
+    care of the conda env"): a command line molbuilder prints, typed into a
+    shell where ``~/.local/bin`` is on PATH and nothing is activated, in the
+    calculation's own folder, runs molbuilder through the `molbuilder`
+    command `bootstrap` writes there -- the host env's own Python, which
+    finds this checkout by the path file its recipe writes
+    (`ops/installation.md` § 4, `ops/deployment.md` § 0).  Asked for its
+    ``--help``, so it answers and changes nothing.  THE SILENT FAILURES: a
+    printed line a shell answered with *command not found*, and one answered
+    with *No module named molbuilder* outside the checkout, and one that
+    ran another molbuilder found in the folder it was typed in (a decoy
+    package there: the command runs isolated, ``-I``).
 
     The host env is a scratch one -- a named need: the real host env is off
     limits to a test -- a venv whose own folder names the suite's packages
     (so no path file of the real env's is read), the host recipe's default
     steps after its packages run in it as its manager runs them
-    (``CONDA_PREFIX`` its folder)."""
+    (``CONDA_PREFIX`` its folder); the home is a scratch one, so the command
+    is written where the person's is not."""
     import os
     import subprocess
     import sys
@@ -188,6 +191,8 @@ def test_a_printed_line_runs_in_a_shell_with_the_host_env_active(
     line = next((ln.strip().split("   #")[0] for ln in r.output.splitlines()
                  if ln.strip().startswith(TYPED + " jobset ")), None)
     assert line, r.output
+    from molbuilder.config_dir import user_bin_dir
+    from molbuilder.envs.checkout import write_command
     host_env = tmp_path / "host-env"
     subprocess.run([sys.executable, "-m", "venv", "--without-pip",
                     str(host_env)], check=True, timeout=120)
@@ -197,12 +202,22 @@ def test_a_printed_line_runs_in_a_shell_with_the_host_env_active(
         capture_output=True, text=True, check=True).stdout.strip())
     (own / "the-suites-packages.pth").write_text(
         sysconfig.get_paths()["purelib"] + "\n")
-    active = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
-    active["CONDA_PREFIX"] = str(host_env)
+    in_the_env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    in_the_env["CONDA_PREFIX"] = str(host_env)
     for step in recipe_by_name("molbuilder").extra_set():
-        subprocess.run(step.argv, env=active, cwd=tmp_path, check=True,
+        subprocess.run(step.argv, env=in_the_env, cwd=tmp_path, check=True,
                        capture_output=True, timeout=60)
-    done = subprocess.run(["bash", "-c", line + " --help"], env=active,
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    write_command(host_env / "bin" / "python", None)
+    decoy = Path(bundle) / "molbuilder"
+    decoy.mkdir()
+    (decoy / "__init__.py").write_text(
+        'raise SystemExit("the folder\'s own molbuilder ran")\n')
+    shell = {k: v for k, v in os.environ.items()
+             if k not in ("PYTHONPATH", "CONDA_PREFIX")}
+    shell["PATH"] = f"{user_bin_dir()}{os.pathsep}{shell.get('PATH', '')}"
+    done = subprocess.run(["bash", "-c", line + " --help"], env=shell,
                           cwd=bundle, capture_output=True, text=True,
                           timeout=120)
     assert done.returncode == 0, (line, done.stderr)

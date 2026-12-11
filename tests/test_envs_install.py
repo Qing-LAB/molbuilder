@@ -970,11 +970,10 @@ def test_bootstrap_dry_run_lists_recipes_without_installing(monkeypatch):
         _cli.envs_group, ["bootstrap", "--dry-run", "--yes"],
         catch_exceptions=False,
     )
-    # Dry-run still shows the plan + calls doctor at the end (per the
-    # cmd_bootstrap code path), but does not call run_install.
+    # A dry run shows the plan and installs nothing.
     assert install_calls == [], (
         f"--dry-run should not call run_install; got: {install_calls}")
-    assert "bootstrap plan:" in result.output
+    assert "bootstrap, in order:" in result.output
     assert "dry-run" in result.output.lower()
 
 
@@ -994,7 +993,7 @@ def test_dry_run_writes_nothing_when_every_env_is_present(monkeypatch,
     from molbuilder.envs.recipes import builtin_recipes
     cfg = tmp_path / "cfg"
     monkeypatch.setenv("MOLBUILDER_CONFIG_DIR", str(cfg))
-    # Every env present -> --skip-existing empties the plan.
+    # Every env present: nothing to install, every env brought up.
     _bind(conda_envs=tuple(r.name for r in builtin_recipes()))
     from molbuilder import diagnostics as _diag_mod
     monkeypatch.setattr(_diag_mod, "detect", lambda: Capabilities(
@@ -1002,8 +1001,10 @@ def test_dry_run_writes_nothing_when_every_env_is_present(monkeypatch,
         conda_envs=frozenset(r.name for r in builtin_recipes())))
 
     def _boom(*a, **k):
-        raise AssertionError("a --dry-run must not seed the config directory")
-    monkeypatch.setattr(_cli, "_seed_config", _boom)
+        raise AssertionError("a --dry-run must not ask or seed the config "
+                             "directory")
+    monkeypatch.setattr(_cli, "_config_answers", _boom)
+    monkeypatch.setattr(_cli, "_write_config", _boom)
     doctor_ran = []
     monkeypatch.setattr(_cli._doctor, "report_all",
                         lambda caps, **kw: doctor_ran.append(1) or [])
@@ -1039,7 +1040,7 @@ def test_bootstrap_gives_a_source_build_the_same_eyes_as_install(monkeypatch):
     monkeypatch.setattr(_cli._install, "run_install", _fake_run_install)
     monkeypatch.setattr(_cli._doctor, "report_all", lambda caps, **kw: [])
     monkeypatch.setattr(_cli, "_render_doctor", lambda reports: 0)
-    monkeypatch.setattr(_cli, "_seed_config", lambda *a, **k: None)
+    monkeypatch.setattr(_cli, "_write_config", lambda *a, **k: None)
     from molbuilder import diagnostics as _diag_mod
     monkeypatch.setattr(_diag_mod, "detect", lambda: Capabilities(
         runtime_config={}, conda_binary="/c/bin", conda_envs=frozenset()))
@@ -1132,7 +1133,7 @@ def test_bootstrap_hard_stops_on_a_wrecked_env_like_install_does(
     seen = _dispatch_log(monkeypatch)
     monkeypatch.setattr(_cli._doctor, "report_all", lambda caps, **kw: [])
     monkeypatch.setattr(_cli, "_render_doctor", lambda reports: 0)
-    monkeypatch.setattr(_cli, "_seed_config", lambda *a, **k: None)
+    monkeypatch.setattr(_cli, "_write_config", lambda *a, **k: None)
 
     result = _make_runner().invoke(_cli.envs_group, ["bootstrap", "--yes"])
 
@@ -1431,8 +1432,13 @@ def test_clean_answered_no_removes_nothing(monkeypatch, tmp_path,
     assert seen == [], (f"a declined --clean dispatched:\n{seen}\n"
                         f"{result.output}")
     asked = calls.read_text().splitlines() if calls.is_file() else []
-    assert all(c in ("env list --json", "info --json") for c in asked), asked
+    assert all(c in _MANAGER_READS for c in asked), asked
     assert prefix.is_dir()
+
+
+#: What a manager is asked when it is only to say what it holds: its envs,
+#: its folders, its configured channels (`env-framework.md` § 3.5).
+_MANAGER_READS = ("env list --json", "info --json", "config --get channels")
 
 
 def test_clean_REFUSES_to_remove_the_env_molbuilder_IS_RUNNING_FROM(
@@ -1491,8 +1497,7 @@ def test_clean_REFUSES_to_remove_the_env_molbuilder_IS_RUNNING_FROM(
         f"`--clean --yes` on the env molbuilder runs from dispatched "
         f"something:\n{seen}\n{result.output}")
     asked = calls.read_text().splitlines() if calls.is_file() else []
-    assert asked and all(c in ("env list --json", "info --json")
-                         for c in asked), (
+    assert asked and all(c in _MANAGER_READS for c in asked), (
         f"the manager was told more than to say what it holds: {asked}")
     assert result.exit_code == 2, (
         f"refusal must be an error, not a warning it then ignores "
@@ -1634,9 +1639,10 @@ def test_bootstrap_that_could_not_seed_the_config_exits_nonzero(monkeypatch):
     later verb then refuses for want of an activation in this machine's
     record.
 
-    The realistic trigger is the form the guide shows: `bootstrap` without
-    `--yes` has two questions to ask, and with no tty on stdin (nohup, CI, a
-    batch step) click aborts on the first.
+    The realistic triggers: a config root that cannot be written (stood in
+    here), and the form the guide shows, `bootstrap` without `--yes` with no
+    tty on stdin (nohup, CI, a batch step), where its questions cannot be
+    asked.
     """
     _bind()
     from molbuilder.envs import _cli
@@ -1649,7 +1655,7 @@ def test_bootstrap_that_could_not_seed_the_config_exits_nonzero(monkeypatch):
 
     def _refuse(*a, **kw):
         raise OSError("Read-only file system: '/config/molbuilder.json'")
-    monkeypatch.setattr(_cli, "_seed_config", _refuse)
+    monkeypatch.setattr(_cli, "_write_config", _refuse)
 
     from molbuilder import diagnostics as _diag_mod
     monkeypatch.setattr(_diag_mod, "detect",
@@ -1672,7 +1678,7 @@ def test_bootstrap_runs_install_for_each_conda_only_recipe(monkeypatch, isolated
 
     The rule is `Recipe.opt_in is None` (2026-09-14): the notebook env is
     cheap, conda-only and still opt-in.  All envs are absent here so
-    --skip-existing has nothing to skip."""
+    none is brought up."""
     _bind()  # caps with empty conda_envs set
     from molbuilder.envs import _cli
     install_stub, install_calls = _make_install_stub()
@@ -1752,10 +1758,11 @@ def test_bootstrap_include_source_builds_adds_them(monkeypatch, isolated_project
     )
 
 
-def test_bootstrap_skips_existing_envs_by_default(monkeypatch, isolated_projects_root):
-    """When ``--skip-existing`` is the default and the env already
-    exists in caps, ``run_install`` is not called for that recipe.
-    This keeps bootstrap idempotent (safe to re-run)."""
+def test_bootstrap_installs_no_env_that_is_there(monkeypatch, isolated_projects_root):
+    """An env that already exists in caps is brought up, never installed
+    again: ``run_install`` is not called for that recipe
+    (`env-framework.md` § 4.4).  This keeps bootstrap idempotent (safe to
+    re-run)."""
     from molbuilder.envs.recipes import builtin_recipes
     conda_only_names = [
         r.name for r in builtin_recipes() if r.opt_in is None
@@ -1780,8 +1787,8 @@ def test_bootstrap_skips_existing_envs_by_default(monkeypatch, isolated_projects
         catch_exceptions=False,
     )
     assert already_present not in install_calls, (
-        f"--skip-existing default should have skipped already-present "
-        f"env {already_present!r}; got install_calls={install_calls!r}.\n"
+        f"a plain bootstrap installed the env that is there, "
+        f"{already_present!r}; got install_calls={install_calls!r}.\n"
         f"output:\n{result.output}"
     )
     # The remaining conda-only recipes still got installed.
@@ -1790,8 +1797,8 @@ def test_bootstrap_skips_existing_envs_by_default(monkeypatch, isolated_projects
 
 
 def test_bootstrap_runs_doctor_at_end(monkeypatch, isolated_projects_root):
-    """At the end of every bootstrap run (whether installs ran or
-    everything was skipped), doctor must run to verify env health.
+    """At the end of every bootstrap run (whether its envs were installed
+    or brought up), doctor must run to verify env health.
     This is the user-facing smoke-check promise of the bootstrap CLI.
     """
     _bind()
@@ -1906,10 +1913,10 @@ def test_bootstrap_points_the_host_env_at_this_checkout(
         isolated_projects_root):
     """`ops/deployment.md` § 0 (the user, 2026-11-22: "Host env points at
     the repo"): every bootstrap writes the host env's path file naming this
-    checkout -- the host env already there, its install skipped, and its
-    path file naming a folder the checkout has moved from -- so a printed
-    line finds molbuilder from any folder; a dry run says so and writes
-    nothing."""
+    checkout -- the host env already there, its audit finding nothing
+    missing so nothing is installed, and its path file naming a folder the
+    checkout has moved from -- so a printed line finds molbuilder from any
+    folder; a dry run says so and writes nothing."""
     from molbuilder import diagnostics as _diag_mod
     from molbuilder import repo_root
     from molbuilder.envs import _cli
@@ -1922,6 +1929,13 @@ def test_bootstrap_points_the_host_env_at_this_checkout(
     monkeypatch.setattr(_cli._install, "run_install", install_stub)
     monkeypatch.setattr(_cli._doctor, "report_all", lambda caps, **kw: [])
     monkeypatch.setattr(_cli, "_render_doctor", lambda reports: 0)
+    # NOTHING MISSING: the scratch env is no full host env, and a package
+    # the audit found missing would be installed by the real manager.
+    from molbuilder.envs.doctor import PackageAudit
+    monkeypatch.setattr(_cli._doctor, "audit_packages",
+                        lambda prefix, recipe: PackageAudit(
+                            checked=True, n_conda_declared=0,
+                            n_pip_declared=0, issues=()))
     site = Path(subprocess.run(
         [str(prefix / "bin" / "python"), "-I", "-c",
          "import sysconfig; print(sysconfig.get_paths()['purelib'])"],
@@ -1972,7 +1986,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 _INSTALL_ENV_SH = _REPO_ROOT / "scripts" / "install-env.sh"
 
 
-def _make_stub_mamba(bin_dir, *, host_env_present=True,
+def _make_stub_mamba(bin_dir, *, host_env_present=True, serving=3,
                      configured_channels=()):
     """Create a stub ``mamba`` binary at ``bin_dir/mamba`` PLUS the
     env-python it REPORTS, out of tree at ``<bin_dir.parent>/scratch/
@@ -2042,8 +2056,12 @@ def _make_stub_mamba(bin_dir, *, host_env_present=True,
     env_python_dir = env_prefix / "bin"
     env_python_dir.mkdir(parents=True, exist_ok=True)
     env_python = env_python_dir / "python"
+    # ITS OWN `serve status` answers as molbuilder's does (`cli._survey`,
+    # `env-framework.md` § 8): 0 when a server answers, 3 when none runs.
     env_python.write_text(
         "#!/usr/bin/env bash\n"
+        'if [[ "$*" == "-m molbuilder serve status" ]]; then '
+        f'echo "port 8888   pid 1   answering: yes"; exit {serving}; fi\n'
         'echo "[stub-dispatch] python $*"\n'
         'echo "[stub-env] PYTHONPATH=${PYTHONPATH:-} '
         'MOLBUILDER_REPO_ROOT=${MOLBUILDER_REPO_ROOT:-}"\n'
@@ -2054,16 +2072,19 @@ def _make_stub_mamba(bin_dir, *, host_env_present=True,
 
 
 def _run_install_env_sh(args, *, tmp_path, host_env_present=True,
-                        cwd=None, configured_channels=(), extra_env=None):
-    """Run ``install-env.sh`` with a stubbed ``mamba`` on PATH."""
+                        cwd=None, configured_channels=(), extra_env=None,
+                        serving=3):
+    """Run ``install-env.sh`` with a stubbed ``mamba`` on PATH, the host
+    env's own ``serve status`` exiting ``serving`` (`cli._survey`: 0 a
+    server answers, 4 one is up and not answering, 3 none)."""
     bin_dir = tmp_path / "bin"
     _make_stub_mamba(bin_dir, host_env_present=host_env_present,
-                     configured_channels=configured_channels)
+                     configured_channels=configured_channels, serving=serving)
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}:{env['PATH']}"
     env.pop("MAMBA_EXE", None)
     env.pop("CONDA_EXE", None)
-    env.pop("MOLBUILDER_HOST_ENV_CHANNELS", None)
+    env.pop("MOLBUILDER_CHANNELS", None)
     if extra_env:
         env.update(extra_env)
     return subprocess.run(
@@ -2162,6 +2183,26 @@ def test_shim_clean_removes_the_host_env_when_it_installs(tmp_path):
     said = r.stdout + r.stderr
     assert "[stub-mamba] env remove -n molbuilder -y" in said, said
     assert "[stub-create]" in said, said
+
+
+@pytest.mark.parametrize("serving", [0, 4], ids=["answering",
+                                                 "up, not answering"])
+def test_shim_clean_is_refused_while_a_server_runs_from_the_host_env(
+        tmp_path, serving):
+    """`installation.md` § 2 (the user, 2026-12-10): ``bootstrap --clean``
+    removes the host env, and a molbuilder server runs from it -- so while
+    one runs, answering or not, it is refused, naming each server by its
+    port and the stop, and nothing is removed.
+
+    THE SILENT FAILURE: the env removed from under a running server."""
+    r = _run_install_env_sh(["bootstrap", "--clean", "--yes"],
+                            tmp_path=tmp_path, host_env_present=True,
+                            serving=serving)
+    said = r.stdout + r.stderr
+    assert r.returncode != 0, said
+    assert "env remove" not in said, said
+    assert "port 8888" in said, said
+    assert "`molbuilder serve stop --port`" in said, said
 
 
 def test_shim_help_needs_no_tty(tmp_path):
@@ -2322,7 +2363,7 @@ def test_bootstrap_falls_back_to_conda_forge_when_no_channels(tmp_path):
     assert "-c conda-forge" in create_lines[0]
 
 
-def test_bootstrap_honors_molbuilder_host_env_channels_override(tmp_path):
+def test_bootstrap_honors_molbuilder_channels_override(tmp_path):
     """Explicit override via env var beats both .condarc probing and
     the conda-forge fallback.  Lets an admin pin the host-env
     channels deterministically without modifying .condarc."""
@@ -2330,16 +2371,54 @@ def test_bootstrap_honors_molbuilder_host_env_channels_override(tmp_path):
         ["bootstrap", "--yes"],
         tmp_path=tmp_path, host_env_present=False,
         configured_channels=("conda-forge",),  # would otherwise skip -c
-        extra_env={"MOLBUILDER_HOST_ENV_CHANNELS":
-                   "site-mirror,conda-forge"},
+        extra_env={"MOLBUILDER_CHANNELS": "site-mirror,conda-forge"},
     )
     assert r.returncode == 0, r.stderr
-    assert "channels from MOLBUILDER_HOST_ENV_CHANNELS" in r.stderr
+    assert "channels from MOLBUILDER_CHANNELS" in r.stderr
     create_lines = [ln for ln in r.stdout.splitlines()
                     if ln.startswith("[stub-create]")]
     assert create_lines, f"no create line; got:\n{r.stdout}"
     assert "-c site-mirror" in create_lines[0]
     assert "-c conda-forge" in create_lines[0]
+
+
+@pytest.mark.parametrize("configured, override, expected", [
+    ((), None, ("-c", "dacase", "-c", "conda-forge")),
+    (("site-mirror",), None, ()),
+    (("site-mirror",), "mine,conda-forge", ("-c", "mine", "-c", "conda-forge")),
+], ids=["no .condarc: the recipe's", ".condarc lists some: none passed",
+        "the override first"])
+def test_every_env_takes_its_channels_by_the_hosts_rule(
+        tmp_path, monkeypatch, configured, override, expected):
+    """`env-framework.md` § 3.5 (the user, 2026-12-10): an engine env's conda
+    command takes its channels as the host env's does -- the override, else
+    none where the manager's configuration lists channels (so a site's
+    mirror drives the solve), else the recipe's own; the package that needs
+    a channel still names it on its spec.
+
+    THE SILENT FAILURE: a site's `.condarc` mirror honoured for the host
+    env and bypassed for every engine env."""
+    from molbuilder.envs import install
+    from molbuilder.envs.recipes import recipe_by_name
+    manager = tmp_path / "conda"
+    manager.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1 $2 $3" = "config --get channels" ]; then\n'
+        + "".join(f"  echo \"--add channels '{ch}'   # lowest priority\"\n"
+                  for ch in configured)
+        + "fi\n")
+    manager.chmod(0o755)
+    if override is None:
+        monkeypatch.delenv("MOLBUILDER_CHANNELS", raising=False)
+    else:
+        monkeypatch.setenv("MOLBUILDER_CHANNELS", override)
+    recipe = recipe_by_name("molbuilder-MDtools")
+    argv = install.conda_packages_step_for(recipe, str(manager),
+                                           recipe.name).argv
+    passed = tuple(w for i, w in enumerate(argv)
+                   if w == "-c" or (i and argv[i - 1] == "-c"))
+    assert passed == expected, argv
+    assert "dacase::ambertools-dac=26" in argv, argv
 
 
 def test_unknown_subcommand_forwards_to_python(tmp_path):
@@ -2455,3 +2534,617 @@ def test_the_install_log_lands_in_the_home_of_the_moment(monkeypatch, tmp_path):
     p = _cli._resolve_install_log_path("molbuilder-siesta")
     assert str(p).startswith(str(tmp_path)), (
         f"the install log escaped the current HOME: {p}")
+
+
+# --------------------------------------------------------------------- #
+#  bootstrap on a machine whose envs are there (installation.md § 2)     #
+# --------------------------------------------------------------------- #
+
+
+def _every_env_there(monkeypatch, tmp_path, *, missing=None):
+    """Every recipe's env on this machine, as the manager leaves one -- its
+    folder with ``conda-meta/``, the host env's with its ``site-packages``
+    -- its audit finding nothing missing but ``missing``, ``{recipe name:
+    package}``; the installer, doctor and config writer standing in.
+    Returns ``(prefixes, dispatched, installed)``: each env's folder, what
+    went through the one door, what `run_install` was asked for."""
+    from molbuilder import diagnostics as _diag_mod
+    from molbuilder.envs import _cli
+    from molbuilder.envs.doctor import PackageAudit, PackageAuditIssue
+    from molbuilder.envs.recipes import builtin_recipes
+    prefixes = {}
+    for r in builtin_recipes():
+        prefix = tmp_path / "envs" / r.name
+        (prefix / "conda-meta").mkdir(parents=True)
+        (prefix / "lib" / "python3.12" / "site-packages").mkdir(parents=True)
+        (prefix / "bin").mkdir()
+        prefixes[r.name] = prefix
+    envs = {name: str(prefix) for name, prefix in prefixes.items()}
+    _bind(conda_envs=envs)
+    monkeypatch.setattr(_diag_mod, "detect", lambda: Capabilities(
+        runtime_config={}, conda_binary="/usr/bin/conda", conda_envs=envs))
+    monkeypatch.setattr(_cli._install, "_env_prefix",
+                        lambda name, conda=None: envs.get(name))
+    wanted = dict(missing or {})
+
+    def _audit(prefix, recipe):
+        issues = tuple(PackageAuditIssue(kind="conda-missing", spec=pkg,
+                                         found="(not found)", name=pkg)
+                       for name, pkg in wanted.items() if name == recipe.name)
+        return PackageAudit(checked=True,
+                            n_conda_declared=len(recipe.conda_packages),
+                            n_pip_declared=len(recipe.pip_packages),
+                            issues=issues)
+    monkeypatch.setattr(_cli._doctor, "audit_packages", _audit)
+    installed = []
+
+    def _no_install(recipe, caps=None, **kw):
+        installed.append(recipe.name)
+        return _installed(recipe, caps)
+    monkeypatch.setattr(_cli._install, "run_install", _no_install)
+    monkeypatch.setattr(_cli._doctor, "report_all", lambda caps, **kw: [])
+    monkeypatch.setattr(_cli, "_render_doctor", lambda reports: 0)
+    monkeypatch.setattr(_cli, "_write_config", lambda *a, **k: None)
+    return prefixes, _dispatch_log(monkeypatch), installed
+
+
+def test_a_plain_bootstrap_gives_an_env_that_is_there_what_its_audit_finds_missing(
+        monkeypatch, tmp_path, isolated_projects_root):
+    """`env-framework.md` § 4.4, `installation.md` § 2 (the user,
+    2026-12-10): a plain `bootstrap` brings every env that is there up to
+    its recipe -- an opt-in env it finds there included -- the package its
+    audit finds missing installed by the repair's own step, the env then
+    keeping a record of what it holds (§ 6.1) -- and leaves an env whose
+    audit finds nothing untouched: nothing installed again.
+
+    THE SILENT FAILURE: a release whose recipe gained a package, and a
+    `bootstrap` that skipped every env that was there."""
+    from molbuilder.envs import _cli
+    prefixes, dispatched, installed = _every_env_there(
+        monkeypatch, tmp_path, missing={"molbuilder-siesta": "sisl",
+                                        "molbuilder-jupyternb": "nbconvert"})
+
+    result = _make_runner().invoke(_cli.envs_group, ["bootstrap", "--yes"])
+
+    conda_installs = [argv for argv in dispatched
+                      if len(argv) > 1 and argv[1] == "install"]
+    assert [(argv[argv.index("-n") + 1], argv[-1])
+            for argv in conda_installs] == [
+                ("molbuilder-siesta", "sisl"),
+                ("molbuilder-jupyternb", "nbconvert")], (
+        f"{conda_installs}\n{result.output}")
+    assert installed == [], result.output
+    assert (prefixes["molbuilder-siesta"] / "conda-meta"
+            / "molbuilder-built-with.txt").is_file(), result.output
+
+
+def _a_checkout(where):
+    """A checkout at ``where``, as far as a line naming its install script
+    needs: the script there."""
+    (where / "scripts").mkdir(parents=True)
+    (where / "scripts" / "install-env.sh").write_text("")
+    return where
+
+
+def _command_calling(home, python):
+    """The `molbuilder` command a bootstrap wrote, calling ``python``."""
+    from molbuilder.envs.checkout import command_text
+    command = home / ".local" / "bin" / "molbuilder"
+    command.parent.mkdir(parents=True, exist_ok=True)
+    command.write_text(command_text(python, None))
+    return command
+
+
+def _path_file(prefix, names):
+    """The env at ``prefix`` finding molbuilder in ``names``."""
+    site = prefix / "lib" / "python3.12" / "site-packages"
+    site.mkdir(parents=True, exist_ok=True)
+    (site / "molbuilder-source.pth").write_text(f"{names}\n")
+
+
+@pytest.mark.parametrize("every_step", [False, True],
+                         ids=["bootstrap", "bootstrap --every-step"])
+def test_bootstrap_points_this_machine_at_this_checkout_and_says_from_what(
+        monkeypatch, tmp_path, isolated_projects_root, every_step):
+    """`installation.md` § 2 and § 4 (the user, 2026-12-10: "doctor should
+    detect this, bootstrap should check and set this up"; "install under
+    ~/.local/bin, and make that clear user need to allow that path"):
+    `bootstrap` points the host env's path file and the `molbuilder`
+    command at the checkout it runs from -- the command running the host
+    env's own Python, isolated, handed the manager the installation found --
+    says of each what it named BEFORE this bootstrap ran anything and what
+    it names now (the command, calling the host env, reaches what the path
+    file named; with --every-step the host env's own install writes the path
+    file first), and says plainly that ``~/.local/bin`` is not on PATH, with
+    the line to add.  The checkout it named before has a space and an
+    apostrophe in its path.
+
+    THE SILENT FAILURES: "as before" said of a part that moved, a command
+    left calling another env, or a person told nothing of a folder their
+    shell does not search."""
+    import os
+    from molbuilder import repo_root
+    from molbuilder.envs import _cli
+    from support.road import QUOTED_CHECKOUT
+    prefixes, _dispatched, _installed_ = _every_env_there(monkeypatch,
+                                                          tmp_path)
+    host = prefixes["molbuilder"]
+    _path_file(host, QUOTED_CHECKOUT)
+    if every_step:
+        # THE HOST ENV'S OWN INSTALL WRITES ITS PATH FILE, as its recipe's
+        # step does, before the pointing.
+        def _installs(recipe, caps=None, **kw):
+            if recipe.name == "molbuilder":
+                _path_file(host, repo_root())
+            return _installed(recipe, caps)
+        monkeypatch.setattr(_cli._install, "run_install", _installs)
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    command = _command_calling(home, host / "bin" / "python")
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+
+    result = _make_runner().invoke(
+        _cli.envs_group,
+        ["bootstrap", "--yes", *(["--every-step"] if every_step else [])])
+
+    text = command.read_text()
+    assert f"exec {host / 'bin' / 'python'} -I -m molbuilder \"$@\"" in text, (
+        f"{text}\n{result.output}")
+    assert "CONDA_EXE=/usr/bin/conda; export CONDA_EXE" in text, text
+    assert os.access(command, os.X_OK), oct(command.stat().st_mode)
+    said = " ".join(result.output.split())
+    assert said.count(f"from {QUOTED_CHECKOUT} to {repo_root()}") == 2, said
+    assert "is not on your PATH" in said, said
+    assert 'export PATH="$HOME/.local/bin:$PATH"' in said, said
+
+
+def test_bootstrap_offers_gpu_siesta_only_while_it_is_absent(
+        monkeypatch, tmp_path, isolated_projects_root):
+    """`installation.md` § 2 (the user, 2026-12-10): `bootstrap` says what
+    is next, and only what is true -- no install offered for GPU SIESTA when
+    its env is there.
+
+    THE SILENT FAILURE: a closing list that tells a person to build, for
+    forty minutes, what they already have."""
+    from molbuilder.envs import _cli
+    _every_env_there(monkeypatch, tmp_path)
+
+    result = _make_runner().invoke(_cli.envs_group, ["bootstrap", "--yes"])
+
+    assert "NEXT STEPS" in result.output, result.output
+    assert "GPU SIESTA" not in result.output, result.output
+
+
+def test_bootstrap_asks_its_questions_before_it_installs(
+        monkeypatch, tmp_path, isolated_projects_root):
+    """`installation.md` § 2 (the user, 2026-12-10): `bootstrap` asks its
+    setup questions -- how this machine enters a conda env, where the
+    projects tree lives -- before anything is installed.
+
+    THE SILENT FAILURE: a person who walks away from a forty-minute install
+    and comes back to a question it has waited on since."""
+    from molbuilder.envs import _cli
+    _bind()
+    install_stub, _calls = _make_install_stub()
+    monkeypatch.setattr(_cli._install, "run_install", install_stub)
+    monkeypatch.setattr(_cli._doctor, "report_all", lambda caps, **kw: [])
+    monkeypatch.setattr(_cli, "_render_doctor", lambda reports: 0)
+    monkeypatch.setattr(_cli._hints, "stdin_can_answer", lambda: True)
+    _dispatch_log(monkeypatch)
+    from molbuilder import diagnostics as _diag_mod
+    monkeypatch.setattr(_diag_mod, "detect", lambda: Capabilities(
+        runtime_config={}, conda_binary="/usr/bin/conda",
+        conda_envs=frozenset()))
+
+    result = _make_runner().invoke(_cli.envs_group, ["bootstrap"],
+                                   input="y\n1\ny\n")
+
+    said = result.output
+    asked = said.find("How does this machine enter a conda env?")
+    first_install = said.find("[1/")
+    assert 0 <= asked < first_install, said
+
+
+def test_doctor_names_each_checkout_when_they_differ_and_the_command(
+        monkeypatch, tmp_path):
+    """`env-framework.md` § 6.2 (the user, 2026-12-10: "doctor should detect
+    this"): `doctor` names the checkout the host env's path file names, the
+    one it runs from and the one the `molbuilder` command reaches -- each,
+    where they differ, with the line that points this machine at each, said
+    once -- names a checkout no longer there as such, with no line to a
+    script that is gone, and says when the command calls another env's
+    Python, and when its folder is not on PATH.
+
+    THE SILENT FAILURES: edits made in one checkout while every command
+    runs another; a line printed that cannot run."""
+    from molbuilder import repo_root
+    from molbuilder.envs import _cli
+    from molbuilder.envs.hints import launcher_of
+    prefixes, _dispatched, _installed_ = _every_env_there(monkeypatch,
+                                                          tmp_path)
+    paths = _a_checkout(tmp_path / "a b" / "molbuilder")
+    _path_file(prefixes["molbuilder"], paths)
+    other = tmp_path / "other-env"
+    _path_file(other, tmp_path / "moved-away")
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    _command_calling(home, other / "bin" / "python")
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+
+    result = _make_runner().invoke(_cli.envs_group, ["doctor", "--no-verify"])
+
+    said = result.output
+    for where in (paths, repo_root()):
+        line = f"{launcher_of(where)} bootstrap --yes"
+        assert said.count(line) == 1, said
+    assert f"{tmp_path / 'moved-away'}  (no checkout there now)" in said, said
+    assert f"{tmp_path / 'moved-away'}/scripts" not in said, said
+    assert f"calls {other}/bin/python, not this host env's Python" in said, \
+        said
+    assert 'export PATH="$HOME/.local/bin:$PATH"' in said, said
+
+
+def test_doctor_says_one_checkout_once_and_moves_a_server_by_its_port(
+        monkeypatch, tmp_path):
+    """`env-framework.md` § 6.2: a machine whose parts all name one checkout
+    is said in one line, nothing to type; a running server that loaded
+    another checkout than the path file names is moved by `serve restart`
+    on its port -- it runs the code it loaded at its start
+    (`deployment.md` § 1.0a)."""
+    from molbuilder import repo_root
+    from molbuilder import serve_daemon
+    from molbuilder.envs import _cli
+    prefixes, _dispatched, _installed_ = _every_env_there(monkeypatch,
+                                                          tmp_path)
+    _path_file(prefixes["molbuilder"], repo_root())
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    _command_calling(home, prefixes["molbuilder"] / "bin" / "python")
+    monkeypatch.setenv("PATH", f"{home / '.local' / 'bin'}:/usr/bin:/bin")
+    monkeypatch.setattr(serve_daemon, "running_ports", lambda: [8888])
+    monkeypatch.setattr(serve_daemon, "read_checkout",
+                        lambda port: str(repo_root()))
+
+    one = _make_runner().invoke(_cli.envs_group, ["doctor", "--no-verify"])
+    monkeypatch.setattr(serve_daemon, "read_checkout",
+                        lambda port: str(tmp_path / "the-old-one"))
+    elsewhere = _make_runner().invoke(_cli.envs_group,
+                                      ["doctor", "--no-verify"])
+
+    assert f"checkout: {repo_root()}  (" in one.output, one.output
+    assert "next:" not in one.output.split("==  this machine  ==")[1], \
+        one.output
+    assert "molbuilder serve restart --port 8888" in elsewhere.output, \
+        elsewhere.output
+
+
+def test_doctor_says_what_changed_in_an_env_since_molbuilder_built_it(
+        monkeypatch, tmp_path):
+    """`env-framework.md` § 6.1 (the user, 2026-12-10: "Yes, keep a
+    record"): a repair keeps what it left in the env, and `doctor` then says
+    what changed since, by name -- here a package added by hand.
+
+    THE SILENT FAILURE: an env drifted by hand, and nothing that says so."""
+    import json as _json
+    from molbuilder import diagnostics as _diag_mod
+    from molbuilder.envs import _cli
+    prefix = tmp_path / "envs" / "molbuilder-MDtools"
+    meta = prefix / "conda-meta"
+    meta.mkdir(parents=True)
+
+    def _package(name, version):
+        url = (f"https://conda.anaconda.org/conda-forge/linux-64/"
+               f"{name}-{version}-h0_0.conda")
+        (meta / f"{name}-{version}-h0_0.json").write_text(_json.dumps(
+            {"name": name, "version": version, "build": "h0_0",
+             "url": url}))
+    _package("python", "3.12.4")
+    _package("ambertools-dac", "26.0")
+    envs = {"molbuilder-MDtools": str(prefix)}
+    _bind(conda_envs=envs)
+    monkeypatch.setattr(_diag_mod, "detect", lambda: Capabilities(
+        runtime_config={}, conda_binary="/usr/bin/conda", conda_envs=envs))
+    monkeypatch.setattr(_cli._install, "_env_prefix",
+                        lambda name, conda=None: envs.get(name))
+    _dispatch_log(monkeypatch)
+
+    _make_runner().invoke(_cli.envs_group, ["repair", "molbuilder-MDtools"])
+    _package("htop", "3.3.0")
+    result = _make_runner().invoke(_cli.envs_group, ["doctor"])
+
+    said = " ".join(result.output.split())
+    assert "since molbuilder kept its record" in said, said
+    assert "1 added (htop)" in said, said
+
+
+def test_bootstrap_every_step_installs_each_default_env_and_brings_up_the_rest(
+        monkeypatch, tmp_path, isolated_projects_root):
+    """`env-framework.md` § 4.4: ``bootstrap --every-step`` runs every
+    install step again on each env of the default stack that is there; an
+    opt-in env that is there, not asked for, is only brought up -- never
+    installed again."""
+    from molbuilder.envs import _cli
+    from molbuilder.envs.recipes import builtin_recipes
+    _every_env_there(monkeypatch, tmp_path)
+    install_stub, install_calls = _make_install_stub()
+    monkeypatch.setattr(_cli._install, "run_install", install_stub)
+
+    result = _make_runner().invoke(_cli.envs_group,
+                                   ["bootstrap", "--yes", "--every-step"])
+
+    assert sorted(install_calls) == sorted(
+        r.name for r in builtin_recipes() if r.opt_in is None), (
+        f"{install_calls}\n{result.output}")
+
+
+def test_an_install_keeps_what_it_left_and_a_second_keeps_its_date(tmp_path):
+    """`env-framework.md` § 6.1: an install keeps the env's conda packages
+    as it left them, and one that changes nothing leaves the record as it
+    was -- its date the last change's."""
+    import json as _json
+    from molbuilder.envs import doctor
+    meta = tmp_path / "env" / "conda-meta"
+    meta.mkdir(parents=True)
+    url = ("https://conda.anaconda.org/conda-forge/linux-64/"
+           "numpy-2.1.0-py312h0_0.conda")
+    (meta / "numpy-2.1.0-py312h0_0.json").write_text(_json.dumps(
+        {"name": "numpy", "version": "2.1.0", "build": "py312h0_0",
+         "url": url}))
+    doctor.write_built_with(tmp_path / "env")
+    record = meta / doctor.BUILT_WITH_FILE
+    first = record.read_text()
+    assert url in first.splitlines(), first
+    record.write_text(first.replace("# written ", "# written then "))
+    doctor.write_built_with(tmp_path / "env")
+    assert "# written then " in record.read_text(), record.read_text()
+
+
+def test_bootstrap_offers_gpu_siesta_while_it_is_absent(
+        monkeypatch, isolated_projects_root):
+    """`installation.md` § 2: the closing list offers GPU SIESTA's install
+    while its env is absent -- on a machine stood in with no env at all,
+    never this one's."""
+    from molbuilder import diagnostics as _diag_mod
+    from molbuilder.envs import _cli
+    from molbuilder.envs.hints import install_cmd
+    _bind()
+    monkeypatch.setattr(_diag_mod, "detect", lambda: Capabilities(
+        runtime_config={}, conda_binary="/usr/bin/conda",
+        conda_envs=frozenset()))
+    install_stub, _calls = _make_install_stub()
+    monkeypatch.setattr(_cli._install, "run_install", install_stub)
+    monkeypatch.setattr(_cli._doctor, "report_all", lambda caps, **kw: [])
+    monkeypatch.setattr(_cli, "_render_doctor", lambda reports: 0)
+    monkeypatch.setattr(_cli, "_write_config", lambda *a, **k: None)
+    _dispatch_log(monkeypatch)
+
+    result = _make_runner().invoke(_cli.envs_group, ["bootstrap", "--yes"])
+
+    assert install_cmd("molbuilder-siesta-gpu") in (
+        result.output.split("NEXT STEPS")[-1]), result.output
+
+
+def test_bootstrap_asks_no_proceed_when_nothing_is_to_install(
+        monkeypatch, tmp_path, isolated_projects_root):
+    """`installation.md` § 2: with every env there and nothing missing,
+    `bootstrap` installs nothing, so asks no *Proceed?* -- only its setup
+    questions."""
+    from molbuilder.envs import _cli
+    _every_env_there(monkeypatch, tmp_path)
+    monkeypatch.setattr(_cli._hints, "stdin_can_answer", lambda: True)
+
+    result = _make_runner().invoke(_cli.envs_group, ["bootstrap"],
+                                   input="1\ny\n")
+
+    assert "Proceed?" not in result.output, result.output
+    assert "How does this machine enter a conda env?" in result.output, \
+        result.output
+
+
+@pytest.mark.parametrize("shell_names, said", [
+    (None, "/opt/found/bin/conda"),
+    ("/home/me/my/conda", "/home/me/my/conda"),
+], ids=["the shell names none: the one found", "the shell's own"])
+def test_the_molbuilder_command_hands_down_the_manager_found(
+        tmp_path, shell_names, said):
+    """`installation.md` § 4: the `molbuilder` command hands molbuilder the
+    package manager the installation found where the shell names none, and
+    leaves the shell's own where it names one -- as the install script
+    does."""
+    import os
+    from molbuilder.envs.checkout import command_text
+    python = tmp_path / "env" / "bin" / "python"
+    python.parent.mkdir(parents=True)
+    python.write_text('#!/bin/sh\necho "$CONDA_EXE"\n')
+    python.chmod(0o755)
+    command = tmp_path / "molbuilder"
+    command.write_text(command_text(python, "/opt/found/bin/conda"))
+    command.chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if k != "CONDA_EXE"}
+    if shell_names is not None:
+        env["CONDA_EXE"] = shell_names
+
+    done = subprocess.run([str(command), "--help"], env=env,
+                          capture_output=True, text=True, timeout=30)
+
+    assert done.stdout.strip() == said, (done.stdout, done.stderr)
+
+
+def _a_failing_door(monkeypatch, refused):
+    """THE ONE DOOR, answering a conda install of ``refused`` as the
+    manager does when no channel holds it -- every other command answered
+    success -- and recording what went through it."""
+    from molbuilder.envs import builds as _b
+    seen = []
+
+    def _door(argv, prefix, **kw):
+        argv = [str(a) for a in argv]
+        seen.append(argv)
+        if len(argv) > 1 and argv[1] == "install" and refused in argv:
+            return (1, f"PackagesNotFoundError: {refused}")
+        return (0, "")
+    monkeypatch.setattr(_b, "dispatch_into_env", _door)
+    return seen
+
+
+def test_bootstrap_fails_where_an_env_is_not_brought_up(
+        monkeypatch, tmp_path, isolated_projects_root):
+    """`installation.md` § 2: `bootstrap` brings every env to its recipe; an
+    env it could not give what its audit found missing makes it end
+    unfinished, naming the repair -- never *bootstrap complete*.
+
+    THE SILENT FAILURE: an env still lacking a package, and a bootstrap
+    that says it is done."""
+    from molbuilder.envs import _cli
+    from molbuilder.envs.hints import fix_cmd
+    _every_env_there(monkeypatch, tmp_path,
+                     missing={"molbuilder-siesta": "sisl"})
+    _a_failing_door(monkeypatch, "sisl")
+
+    result = _make_runner().invoke(_cli.envs_group, ["bootstrap", "--yes"])
+
+    assert result.exit_code != 0, result.output
+    assert "bootstrap complete" not in result.output, result.output
+    assert fix_cmd("repair", "molbuilder-siesta") in result.output, \
+        result.output
+
+
+def test_an_install_keeps_what_it_left_in_the_env(monkeypatch, tmp_path):
+    """`env-framework.md` § 6.1: after an install the env keeps its conda
+    packages as the install left them, each by its URL."""
+    recipe = _ALL_PHASES_RECIPE
+    fake_env = _with_its_python(tmp_path / recipe.name)
+    meta = fake_env / "conda-meta"
+    meta.mkdir(parents=True)
+    urls = []
+    for spec in recipe.conda_set():
+        name = spec.split("=")[0]
+        url = (f"https://conda.anaconda.org/conda-forge/linux-64/"
+               f"{name}-1.0-h0.conda")
+        urls.append(url)
+        (meta / f"{name}-1.0-h0.json").write_text(json.dumps(
+            {"name": name, "version": "1.0", "build": "h0", "url": url}))
+    _bind(conda_envs={recipe.name: str(fake_env)})
+
+    def fake_run(argv, *a, **kw):
+        argv_list = list(argv) if not isinstance(argv, str) else [argv]
+        if argv_list[1:3] == ["env", "list"]:
+            return _stub(0, stdout=f'{{"envs": ["{fake_env}"]}}')
+        if argv_list[1:2] == ["info"]:
+            return _stub(0, stdout=f'{{"envs_dirs": ["{tmp_path}"]}}')
+        return _stub(0, stdout="")
+    monkeypatch.setattr(_diag.subprocess, "run", fake_run)
+    monkeypatch.setattr(install._builds, "run_streaming",
+                        lambda *a, **kw: (0, "Version 1.40"))
+
+    install.run_install(recipe)
+
+    record = meta / "molbuilder-built-with.txt"
+    assert record.is_file(), sorted(p.name for p in meta.iterdir())
+    assert set(urls) <= set(record.read_text().splitlines()), \
+        record.read_text()
+
+
+def test_bootstrap_never_rewrites_a_record_over_what_changed_since(
+        monkeypatch, tmp_path, isolated_projects_root):
+    """`env-framework.md` § 6.1: an env `bootstrap` finds with nothing to
+    install keeps its record as it was -- never rewritten over a package
+    added by hand since, which `doctor` goes on naming.
+
+    THE SILENT FAILURE: every bootstrap hiding the drift the record is
+    kept to show."""
+    from molbuilder.envs import _cli, doctor
+    prefixes, _dispatched, _installed_ = _every_env_there(monkeypatch,
+                                                          tmp_path)
+    meta = prefixes["molbuilder-siesta"] / "conda-meta"
+
+    def _package(name):
+        (meta / f"{name}-1.0-h0.json").write_text(json.dumps(
+            {"name": name, "version": "1.0", "build": "h0",
+             "url": f"https://conda.anaconda.org/conda-forge/linux-64/"
+                    f"{name}-1.0-h0.conda"}))
+    _package("siesta")
+    doctor.write_built_with(meta.parent)
+    kept = (meta / doctor.BUILT_WITH_FILE).read_text()
+    _package("htop")
+
+    _make_runner().invoke(_cli.envs_group, ["bootstrap", "--yes"])
+
+    assert (meta / doctor.BUILT_WITH_FILE).read_text() == kept
+    assert doctor.built_with_changes(meta.parent).added == ("htop",)
+
+
+def test_bootstrap_asks_proceed_before_bringing_an_env_up(
+        monkeypatch, tmp_path, isolated_projects_root):
+    """`installation.md` § 2: the plan is shown and, without `--yes`,
+    *Proceed?* asked when something will be installed -- here what an env
+    that is there lacks; said no, nothing is installed."""
+    from molbuilder.envs import _cli
+    _prefixes, dispatched, _installed_ = _every_env_there(
+        monkeypatch, tmp_path, missing={"molbuilder-siesta": "sisl"})
+    monkeypatch.setattr(_cli._hints, "stdin_can_answer", lambda: True)
+
+    result = _make_runner().invoke(_cli.envs_group, ["bootstrap"],
+                                   input="n\n")
+
+    assert "Proceed?" in result.output, result.output
+    assert not [argv for argv in dispatched
+                if len(argv) > 1 and argv[1] == "install"], dispatched
+
+
+def test_bootstrap_every_step_only_brings_up_an_opt_in_env(
+        monkeypatch, tmp_path, isolated_projects_root):
+    """`env-framework.md` § 4.4: under `--every-step` an opt-in env that is
+    there, not asked for, is still brought up -- given what its audit finds
+    missing -- and never installed again."""
+    from molbuilder.envs import _cli
+    _prefixes, dispatched, _installed_ = _every_env_there(
+        monkeypatch, tmp_path, missing={"molbuilder-jupyternb": "nbconvert"})
+    install_stub, install_calls = _make_install_stub()
+    monkeypatch.setattr(_cli._install, "run_install", install_stub)
+
+    result = _make_runner().invoke(_cli.envs_group,
+                                   ["bootstrap", "--yes", "--every-step"])
+
+    assert [(argv[argv.index("-n") + 1], argv[-1]) for argv in dispatched
+            if len(argv) > 1 and argv[1] == "install"] == [
+                ("molbuilder-jupyternb", "nbconvert")], result.output
+    assert "molbuilder-jupyternb" not in install_calls, install_calls
+
+
+def test_the_shim_trims_the_channels_it_is_given(tmp_path):
+    """`env-framework.md` § 3.5: `MOLBUILDER_CHANNELS` is read as Python's
+    `channels_for` reads it, each name trimmed -- `site-mirror, conda-forge`
+    passes `-c conda-forge`, never a channel named with a space."""
+    r = _run_install_env_sh(
+        ["bootstrap", "--yes"], tmp_path=tmp_path, host_env_present=False,
+        extra_env={"MOLBUILDER_CHANNELS": "site-mirror, conda-forge"})
+    create = [ln for ln in r.stdout.splitlines()
+              if ln.startswith("[stub-create]")]
+    assert create and "-c site-mirror -c conda-forge " in create[0] + " ", (
+        r.stdout, r.stderr)
+
+
+def test_a_file_at_the_commands_place_that_is_not_molbuilders(
+        monkeypatch, tmp_path, isolated_projects_root):
+    """`env-framework.md` § 6.2, `installation.md` § 4: a file at
+    `~/.local/bin/molbuilder` that is not molbuilder's command is said so
+    by `doctor`, with the line that writes it, and `bootstrap` says it
+    wrote over it."""
+    from molbuilder.envs import _cli
+    _every_env_there(monkeypatch, tmp_path)
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    command = home / ".local" / "bin" / "molbuilder"
+    command.parent.mkdir(parents=True)
+    command.write_text("#!/bin/sh\necho someone else's molbuilder\n")
+
+    doctor_said = _make_runner().invoke(_cli.envs_group,
+                                        ["doctor", "--no-verify"]).output
+    bootstrap_said = _make_runner().invoke(_cli.envs_group,
+                                           ["bootstrap", "--yes"]).output
+
+    assert f"{command} is not molbuilder's command" in doctor_said, \
+        doctor_said
+    assert "written over a file that was not molbuilder's command" in \
+        " ".join(bootstrap_said.split()), bootstrap_said

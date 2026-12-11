@@ -362,15 +362,13 @@ Two scripts divide the work, and the split is the design:
 | **the shell half** — `install-env.sh` once, every generated `.run.sh` per run | how to reach conda/mamba (the bootstrap finds it; the wrapper carries the hook line `prep` baked from this machine) | make the environment right, then hand over — activate and exec, nothing else ([`running-a-job.md § 2.2a`](?doc=execution/running-a-job.md)) |
 | **the Python half** — molbuilder before the run, the engine and the monitor (`mb_monitor.pyz`) during it | everything that computes | describe, resolve, render, arrange, watch |
 
-**And the spelling convention every document uses:** `molbuilder <verb>`
-means `"${CONDA_PREFIX:?}/bin/python" -m molbuilder <verb>` — the host env's own Python, by its path
-([`ops/installation.md`](?doc=ops/installation.md) M6) — run in any folder,
-the host env active (its path file finds the clone,
-[`ops/deployment.md`](?doc=ops/deployment.md) § 0). That is the **supported form** — molbuilder is deliberately *not*
-pip-installed into its env ([`ops/installation.md`](?doc=ops/installation.md);
-a console-script entry point exists in `pyproject.toml` but is not the
-supported invocation). An evaluation that goes looking for `molbuilder` on
-`PATH` is testing an assumption this design never makes.
+**And the spelling convention every document uses:** `molbuilder <verb>` —
+the command `bootstrap` puts in `~/.local/bin`, which runs molbuilder on the
+host env's own Python, in any folder, nothing activated
+([`ops/installation.md`](?doc=ops/installation.md) § 4; the host env's path
+file finds the clone, [`ops/deployment.md`](?doc=ops/deployment.md) § 0).
+molbuilder is deliberately *not* pip-installed into its env
+([`ops/installation.md`](?doc=ops/installation.md)).
 
 ### 6.2 Telling a verb which job you mean
 
