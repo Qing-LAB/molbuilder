@@ -276,47 +276,118 @@ one program: developers keep the checkout and `bootstrap`; a person `pip install
 - **The dependency lists checked against the recipes** (`pyproject.toml`'s lists, `envs/recipes.py`, `host-env.txt`),
   so the two cannot drift; the `pythonpath=["."]` convention and its guard test (`process/conventions.md`) kept for
   the checkout road.
+- **How it came up** (2026-12-10): round 2 of 2.105.0's review found `[project.scripts] molbuilder =
+  "molbuilder.cli:main"` serving nobody, molbuilder never being pip-installed; asked whether to remove it, the user
+  answered *"I want to prepare this project for PYPI so help me figure out the correct way to set up this project,
+  not only for an integrated GitHub project but also helped to develop into a PYPI project if there's a way to do
+  that if not, that's we can I could agree to remove it for now"* — there is a way, so the entry stays. What
+  `pyproject.toml`'s header already says is missing: `[project.urls]`, a release workflow, whether `tests/` ships
+  (`include = ["molbuilder*"]`), the dependency lists under a guard. The engine envs stay conda's (SIESTA, the GPU
+  PySCF, AmberTools): pip installs molbuilder and its host packages, `envs bootstrap` the rest.
 
 ### 8. Reading by key, a version a note — a larger plan, after the items above (the user, 2026-12-10)
 
-*(the user, 2026-12-10, on the Results tab refusing an optimization's export over its `job-set.json` of
-`job-set@1`: "is it really so significant that you can't even display what you have?"; "read/parse is
-different from prep and run … read/parse can safely just claim something is not present/missing and display
-what can be decoded with best effort unless a true error is detected, while prep and run must make sure
-everything are consistent, present and correct based on the correct version"; "when an api is looking for a
-matching key or value, the version is really just a warning sign … it is entirely the caller to decide";
-agreeing to the addition below: "this framework should be improved to include that and it should be put as a
-later step as a larger plan")*
+**How it came up.** On the Results tab, an optimization run (`1_4_BDET/optimization/AuBDETAu_optimization`,
+on the cluster) showed its output — trajectory and SCF history — but refused its Export: *"The Export could not
+be offered: …/job-set.json: job-set schema mismatch: it says 'molbuilder/job-set@1', this molbuilder reads
+molbuilder/job-set@2 — it belongs to a calculation described before molbuilder 2.101.0: describe the calculation
+again."* The user (2026-12-10): *"is it really so significant that you can't even display what you have? i just
+don't get it. on one hand you tried so hard to fucking patch old files, on the other you did not spend any effort
+to present a decent result. you should do less of the former but more on the latter."*; *"if prep already prepared
+all we need to know, even if the jobset version was old, why do we still need jobset? if something is missing, it
+is missing, why should we refuse the whole result?"*; *"i want a logic and objective analysis, not a panic move or
+a waste of my time or split-the-hair solution."*
 
-**Today**: one strictness at the bottom — `persist.check_schema` raises for any other major, a record's
-unknown key is refused (`RecordRefusals.refuse_unknown_keys`), `calculation.open` refuses a calculation when
-any of its four records fails, and the edges turn any `FileRefused` into a whole-answer refusal; gentleness
-exists door by door (`execution/job-contracts.md` § 6.1, "a door answers more gently only by design", its list
-of exceptions).
+**The analysis (read in the code, 2026-12-10).**
 
-**The design** (to be written into the contract first, for the person's yes):
+- *What each record is, and who needs it*:
 
-- **Retrieval reports, the caller decides.** A record or data file is read key by key; each retrieval answers
-  three facts: found or not (and the value); the version that wrote the file; whether this key's meaning is
-  known to be the same in that version.
-- **A table of the keys whose meaning changed** across majors — the one place a version is more than a note
-  (atom indices 0- to 1-based, `listed_by` engine to user order, the engine offset's frame, a share's or a
-  tolerance's definition): each with the version since which it means what the code assumes. Every other key's
-  version difference is a note.
-- **True errors stay errors, scoped to their item**: a file that is not what it says (not JSON, not one
-  object, another kind of file), a file that contradicts itself, a request naming something wrong.
-- **A missing key is said missing, never filled with the reader's default**; **writing stays strict** — never
-  into a file of another version.
-- **Callers' policy**: every reading door (the Results tab, the export, the pages, `postprocess`, a script's
-  readers) shows what it found, the notes beside it (`said`, `X-Molbuilder-Said`); every acting door (describe,
-  prep, launch, probe) requires the records it acts on present and current, refusing with the family's way on;
-  § 6.1's per-door exceptions go, and most of `jobset migrate`'s reason with them.
-- **Where it lands**: `persist.check_schema` returning a version note; the record readers' strict parse
-  (`from_dict`, unknown keys refused) given a reading form; `calculation.open` reading what each caller needs;
-  NetCDF data files already read variable by variable. The contract: `execution/job-contracts.md` § 6.1,
-  `model/datafiles.md` § 3a and § 5a, `web/results.md`.
-- **First test case**: the export of a calculation whose `job-set.json`, template and one result file are of
-  older versions — everything readable shown, each of the three said.
+  | record | holds | needed by |
+  |---|---|---|
+  | the run's own files — output, deck, `run.json`, `calcdir.json`, result files | the result, and what each run is | every reader of results |
+  | `task.json`, the description | the kind, the label, the stages | readers (which kind's results these are) and every verb |
+  | `<label>.template.toml`, `job-request.json` | the settings; how and where it runs | prep (to write decks), describe |
+  | `job-set.json`, the plan | how prep grouped the stages into jobs, each stage's folder and files' names, what is prepared | launch (what to send, in which group), status's *changed since prepared* |
+
+  A reader takes from the plan only where prep put a stage's folder and how its files are named — on disk already
+  (each folder's `calcdir.json`, each run's files carrying its label and stage) — and a stage prepared then removed
+  from the description, whose folder is on disk too. No result depends on the plan, nor on its version.
+- *Why it refuses anyway*: one door, `calculation.open`, reads the description, the template, the job request and
+  the plan together and refuses the whole calculation when any one does not read; it has a field for "said instead
+  of refused" (`Calculation.unread`), used only by launch and status (`as_prepared`). Every reader through it
+  inherits the all-or-nothing: the Export (its offer, the file, a chart's export), the transport pages,
+  `postprocess.list_runs`, a frame set's stage state. Readers that read a run's files directly — the file list,
+  the output's parse — work, which is why the trajectory showed and the Export did not.
+- *The bottom layer*: one strictness. `persist.check_schema` raises `SchemaMismatch` for any other major, another
+  schema, or none; a record's unknown key is refused (`persist.RecordRefusals.refuse_unknown_keys`: "an ignored
+  key is a record quietly different from the one written"); the edges turn any `FileRefused` into a whole-answer
+  refusal (`Error: …`, exit 1; a 400). Nothing at the bottom knows whether its caller shows a result or is about to
+  launch a job.
+- *Gentleness exists door by door*: `execution/job-contracts.md` § 6.1 — "a door answers more gently only by
+  design" — lists them: Task setup opens a folder; the Results tab lists a file and opens a calculation whose
+  ladder does not read; the transport report opens each rung *unreadable*; `jobset status` says a stage
+  *unreadable*; `molbuilder jobs status` keeps a job's file it cannot read; a frame set is written without the
+  record it cannot read; a transmission digest is read again. Each reinvented "say it, don't refuse"; the Export was
+  not among them. The default is strict and every reader has to opt out — that is the defect, not one door.
+- *Its history*: § 6.1's family table and the user's 2026-11-26/27 rulings ("Everything before 2026-11-04"; "generic
+  is the correct way - with only exceptions where we know some versions can be translated as needed") made refusal
+  of older versions the generic answer, with `jobset migrate` translating a few — the machinery the user now asks to
+  shrink: "do less of the former but more on the latter".
+
+**Two levels of decoding** (the user: *"read/parse is different from prep and run … read/parse can safely just
+claim something is not present/missing and display what can be decoded with best effort unless a true error is
+detected, while prep and run must make sure everything are consistent, present and correct based on the correct
+version"*):
+
+| | **read** — show, parse, export, a script's readers | **act** — describe, prep, launch, probe, migrate |
+|---|---|---|
+| a record it does not need | not opened | — |
+| a record it needs, missing or of another version | said in its place; everything else shown | refused, its family's way on |
+| a data file of an older major | what is known to mean the same, read; the rest said; the engine's own output (no molbuilder version) parsed and shown | refused |
+| a true error | refused, scoped to its item | refused |
+| the answer | partial, with what was not read | all present, current, consistent — or nothing |
+
+**The framework** (the user: *"when an api is looking for a matching key or value, the version is really just a
+warning sign: the caller would get a note that if version mismatch is true, but still can know if the retrieval of
+the key/value is successful with best effort. it is entirely the caller to decide"*; agreed with the addition below:
+*"this framework should be improved to include that and it should be put as a later step as a larger plan"*):
+
+- **Retrieval reports, the caller decides** — mechanism at the bottom, policy at the caller. Per key, not per
+  file: one changed field never costs the record, the record never the calculation.
+- **Three facts per retrieval, not two**: found or not, and the value; the version that wrote the file; **whether
+  this key's meaning is known to be the same in that version**. The addition's reason: a key can keep its name while
+  its meaning changes between majors — usually why the major moved — and "found, version differs" then leaves the
+  caller unable to decide; a warning on a silently misread value is worse than showing nothing or refusing. Cases
+  this project has had: atom indices 0-based then 1-based (`index_1based`); a list in engine order then user order
+  (`listed_by`); coordinates in another origin (the engine offset's frame); a share's or a tolerance's definition.
+- **A table of the keys whose meaning changed**, each with the version since which it means what the code assumes;
+  every other key's version difference is a note. The caller, told "meaning changed in version N", shows with that
+  note, skips, or translates where a translation exists.
+- **True errors stay errors, scoped to their item**: a file that is not what it says (not JSON, not one object,
+  another kind of file), a file that contradicts itself, a request naming something wrong (a path, a value).
+- **A missing key is said missing, never filled with the reader's default** — a default standing in for absent data
+  is the same class of error as a misread value. **Writing stays strict**: never into a file of another version.
+- **Callers' policy**: every reading door shows what it found, the notes beside it — the API's `said`, the export's
+  `X-Molbuilder-Said`, a script's `.said`, the page beside the result; every acting door requires the records it acts
+  on present and current. § 6.1's per-door exceptions go; most of `jobset migrate`'s reason with them ("describe
+  again" stays the honest answer where acting needs a current record).
+
+**Where it lands, as first seen** (to be read again before it is designed): `persist.check_schema` returning a
+version note, refusing only what is no file of its kind; the record readers' strict parse (`from_dict`, unknown keys
+refused) given a reading form — each field read where present and well typed, else absent with its words, an
+unknown key noted; `calculation.open` reading what each caller needs; the NetCDF data files, read variable by
+variable already. The contract: `execution/job-contracts.md` § 6.1 (the rule, the versions' words, the family
+table), `model/datafiles.md` § 3a and § 5a, `web/results.md` (how a note shows). Considered and set aside: two
+openers, a strict and a lenient `calculation.open` (per record, not per key; a second door beside the first).
+
+**To refine with the person before the contract**: how a note shows on each page (beside the value, or a line under
+the result); where the table of changed keys lives and how a release adds to it (a key's meaning changed = its row
+written in the same release); what a script's reader returns (the value and its notes, or the notes on the result
+object); whether an older data file's variables are read by the same table; what is left of `jobset migrate`; the
+order of the readers moved (the Results tab's first — the Export of an older calculation the first case).
+
+**First test case**: the Export of a calculation whose `job-set.json`, template and one result file are of older
+versions — everything readable shown, each of the three said.
 
 ## Open from shipped work — each read again in the code before it is worked
 
