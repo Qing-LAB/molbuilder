@@ -17,23 +17,29 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from molbuilder.structure import Structure
+from molbuilder.structure import FROZEN_LABEL, Structure
 from molbuilder.validation.sidecar import check_electrode_labels_are_frozen
+
+
+def _checked(s):
+    """The check as the gate asks it of a relaxation, its own kind's fact."""
+    return check_electrode_labels_are_frozen(s, calculation="optimization")
 
 
 def _junction(*, frozen):
     """Au | C | Au with both ends labeled as leads."""
     s = Structure(elements=["Au", "Au", "C", "Au", "Au"],
-                  positions=np.zeros((5, 3)))
-    s.regions = {"L-electrode": [0, 1], "bridge": [2], "R-electrode": [3, 4]}
-    s.frozen_atoms = list(frozen)
+                  positions=np.zeros((5, 3)),
+                  regions={"L-electrode": [0, 1], "bridge": [2],
+                           "R-electrode": [3, 4]})
+    s.set_label(FROZEN_LABEL, list(frozen))
     return s
 
 
 def test_an_unfrozen_lead_is_named_atom_by_atom():
     """The whole point is that a person can act on it: which atoms, and
     what happens if they do not."""
-    issues = check_electrode_labels_are_frozen(_junction(frozen=[0, 1]))
+    issues = _checked(_junction(frozen=[0, 1]))
     assert len(issues) == 1
     msg = issues[0].message
     assert "atom indices 3 (Au), 4 (Au)" in msg, (
@@ -44,25 +50,25 @@ def test_an_unfrozen_lead_is_named_atom_by_atom():
 def test_a_fully_frozen_junction_is_clean():
     """The half without which 'it warns' would be satisfied by warning
     always."""
-    assert check_electrode_labels_are_frozen(_junction(frozen=[0, 1, 3, 4])) == []
+    assert _checked(_junction(frozen=[0, 1, 3, 4])) == []
 
 
 def test_a_structure_with_no_leads_is_not_this_check_s_business():
     """An ordinary molecule carries no electrode label and must not be
     told about transport."""
-    s = Structure(elements=["C", "H"], positions=np.zeros((2, 3)))
-    s.regions = {"bridge": [0, 1]}
-    assert check_electrode_labels_are_frozen(s) == []
+    s = Structure(elements=["C", "H"], positions=np.zeros((2, 3)),
+                  regions={"bridge": [0, 1]})
+    assert _checked(s) == []
 
 
 def test_the_bridge_is_not_required_to_be_frozen():
     """THE DISCRIMINATING CASE.  A junction's whole purpose is that the
     bridge relaxes while the leads do not, so a check that demanded every
     labeled atom be frozen would refuse every correct junction."""
-    assert check_electrode_labels_are_frozen(_junction(frozen=[0, 1, 3, 4])) == []
+    assert _checked(_junction(frozen=[0, 1, 3, 4])) == []
     # ...and it is the LEADS it asks about, not the count of frozen atoms:
     partly = _junction(frozen=[0, 1, 2, 3])        # bridge frozen, one lead not
-    assert len(check_electrode_labels_are_frozen(partly)) == 1
+    assert len(_checked(partly)) == 1
 
 
 def test_it_warns_rather_than_refusing():
@@ -72,7 +78,7 @@ def test_it_warns_rather_than_refusing():
     (the user, 2026-11-18); a transport calculation citing the relaxation
     says it again (`wizard.extract_electrode_model`,
     tests/test_transport_wizard.py)."""
-    assert check_electrode_labels_are_frozen(_junction(frozen=[]))[0].severity \
+    assert _checked(_junction(frozen=[]))[0].severity \
         == "warn"
 
 

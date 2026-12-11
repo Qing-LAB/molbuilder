@@ -112,8 +112,8 @@ def _opened_as_built(case, got: Structure) -> None:
         assert got.atom_order.to_dict() == CO2_HELD_FIRST, got.atom_order
         got = got.restored()
     want = road_structure(CO2)
-    assert (got.elements, got.regions, got.atom_order) == (
-        want.elements, want.regions, None), got
+    assert (got.elements, got.labels(), got.atom_order) == (
+        want.elements, want.labels(), None), got
     assert np.allclose(got.positions, want.positions)
 
 
@@ -158,7 +158,7 @@ def _written_by_the_route(case, built: Structure, path: Path,
               {"notices": [{"where": n.where, "severity": n.severity,
                             "message": n.message} for n in said]})
         assert got.order_unstated is False, "a read of a file leaves it false"
-        assert (got.elements, got.regions) == (built.elements, built.regions)
+        assert (got.elements, got.labels()) == (built.elements, built.labels())
         return
     _opened_as_built(case, StructureCodec().load(path))
 
@@ -242,6 +242,6 @@ def test_the_pin_through_the_read_door(case, tmp_path, monkeypatch,
         _opened_as_built(case, got)
         return
     assert got.atom_order is None, got.atom_order
-    assert got.regions == ({} if case.get("plain") else
+    assert got.labels() == ({} if case.get("plain") else
                            dict(case.get("sidecar", {}).get(
-                               "regions", _PAIR["regions"]))), got.regions
+                               "regions", _PAIR["regions"]))), got.labels()

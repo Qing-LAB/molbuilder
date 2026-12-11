@@ -3,7 +3,8 @@
 **Role:** contract
 **Domain:** model
 **Sub-document of:** [`structure.md`](?doc=model/structure.md) (its master — `annotations`,
-`regions` is the `Structure` field; `frozen_atoms` is its reserved-label read). **Companions:**
+`regions` is the `Structure` field; the reserved labels `frozen_atoms` and
+`frozen_for_spectrum` are labels in it, their meaning one rule, `held_atoms`). **Companions:**
 `structure-molstruct.md` (the `.molstruct.json` envelope these persist in),
 `engines/siesta.md` + `engines/transport.md` (the engine input the channels
 are *translated* into — see § 4; the transport electrode-partition physics +
@@ -49,14 +50,32 @@ translation, § 4).
 `Structure.regions` IS the label store, and the **reserved** labels are in it
 with everything else — `frozen_atoms` is a label, not a kind of its own.
 
-`Structure.frozen_atoms` is the **one designated read** of that reserved label
-(`web/molview.md` § 6.6: a reserved meaning costs a name and one accessor). It is
-a cut of `regions`, so it cannot go stale, and it is the only place the name is
-spelled — callers ask it rather than reaching into the store for the name, which
-is how a second spelling gets into a second place. Assigning to it writes the
-label — any list of indices (a numpy array, a set), read as every label's are, a
-refused write changing nothing; assigning an empty list removes it, so "carries
-no label" and "carries an empty label" cannot both exist.
+**A reserved label is an ordinary label** (`web/molview.md` § 6.6: a reserved
+meaning costs a name, and nothing else). It is read and written through the label
+store's doors like every label (§ 3), its name spelled once, in its constant —
+`structure.FROZEN_LABEL` — so no caller spells it, and **what it means is one
+rule, the atoms a calculation holds**: `Structure.held_atoms(for_spectrum=…)`,
+`frozen_atoms`' atoms, and with `for_spectrum` — a vibration's, its kind's
+`holds_for_spectrum` in the kind table — `frozen_for_spectrum`'s too, ascending,
+an atom in both counted once. Every door that holds atoms asks it, handing it the
+kind's fact: both engines' decks, the progress log seeded before the run, the run
+script's banner, the checks before the run, the finish, the result, the data
+files.
+
+**A second reserved label, held by the vibration alone: `frozen_for_spectrum`**
+*(the user, 2026-12-09: "if we have vibration to honor both frozen_atoms and a
+special label for any additional constrain of fixed atoms, all the information
+is reserved throughout the process")*. It marks the atoms a vibration holds
+**beyond** `frozen_atoms` — the electrode's top layers left out of a partial
+Hessian ([`engines/vibration.md`](?doc=engines/vibration.md) § 2.3a) — so one
+structure, labelled once, serves the relaxation, the vibration and the
+transport. **Every other calculation holds `frozen_atoms` alone** — a relaxation
+holds its set; a transport calculation, relaxing nothing, asks its leads held
+by it ([`engines/overview.md`](?doc=engines/overview.md) § 3); neither sees
+`frozen_for_spectrum`. Its name is spelled once
+(`structure.FROZEN_FOR_SPECTRUM_LABEL`), in the structure model with
+`frozen_atoms`' — not in the kind table — because the vibration's finish reads
+it beside the job, where the table is not.
 
 > One store means one validator, one remap on every atom-count change, one key
 > in the saved file, and one answer on every route.
@@ -66,7 +85,9 @@ classDiagram
     class Structure {
         elements / positions / atom_names / ...
         regions : dict[str, list[int]]   ← THE label store (tag channels)
-        frozen_atoms  ← the reserved label's one designated read (a cut of regions)
+        label(name) / labels()  ← the store's reads, copies
+        set_label(name, indices)  ← the store's one writer
+        held_atoms(for_spectrum)  ← the reserved labels' meaning: the atoms held
         annotations : dict[str, AtomChannel]
         channels() dict[str, AtomChannel]
         get_channel(name) AtomChannel
@@ -106,9 +127,43 @@ struct.get_channel(name) -> AtomChannel | None
 struct.atom_annotations(i) -> dict       # everything on atom i (for the UI / filter)
 struct.set_channel(name, AtomChannel(...))  # set an EXTENSIBLE channel; a name a
                                             # label already has -> rejected
-struct.frozen_atoms                         # THE read for the reserved label (a cut
-                                            # of .regions); assigning writes the label
+struct.label(name)                          # THE read of a label: its atoms,
+                                            # ascending, a copy; [] when none
+struct.labels()                             # every label with its atoms, a copy
+struct.set_label(name, indices)             # THE one writer of a label, in place:
+                                            # read by the store's label reader;
+                                            # empty removes it
+struct.relabelled({old: new, ...})          # a copy, labels renamed at once
+struct.labels_apart_from(taken)             # the merge's rule: (copy, renames)
+struct.labels_only(names)                   # a copy carrying only those labels
+struct.held_atoms(for_spectrum=...)         # the reserved labels' meaning: the
+                                            # atoms a calculation holds,
+                                            # ascending (read only)
+struct.held_labels_words()                  # each held label's share in words:
+                                            # "1 frozen_atoms, 2 frozen_for_spectrum"
+Structure(..., regions={...})               # a whole store handed in at
+                                            # construction, read by the one reader
+labels_in(record)                           # a metadata dict's labels -- a
+held_atoms_in(record, for_spectrum=...)     # sidecar payload, a deck's record
 ```
+
+**The label store's doors are the only way to a label.** Outside the structure
+module a label is read with `label`/`labels`, handed in whole at construction
+(`Structure(..., regions=…)`, every list read by the store's one label reader,
+as `replace(regions=…)` is), written with `set_label` (its one
+writer: any list of indices, read as every label's are, a refused write changing
+nothing, an empty one removing the label so "carries no label" and "carries an
+empty label" cannot both exist), renamed with `relabelled` (a swap is two),
+kept apart for a merge with `labels_apart_from` (a name the other structure
+carries numbered after its `#` mark, the held labels kept as spelled), and cut
+to a calculation's own with `labels_only`; a metadata dict — a sidecar's
+payload, a deck's ATOM-METADATA record — is read with `labels_in` and
+`held_atoms_in`, never opened. No label, reserved or not, has a door of its
+own. Every write inside the module leaves each label sorted and deduplicated,
+so every read is; every read hands back a copy, so no reader edits the store
+through what it read or holds a list the store later changes
+(`structure.md`, *the one-object rule*). A test of the module itself may write
+its store directly, which is what it tests.
 
 Labels live in `.regions` and are *surfaced* as `tag` channels by `channels()`;
 extensible channels live in `.annotations`. There is no third place. Module helpers: `AtomChannel`, `annotations_to_json` /
@@ -208,12 +263,15 @@ stored.
 | Metadatum | Engine block | Why the engine needs it |
 |---|---|---|
 | `frozen_atoms` | SIESTA `%block Geometry.Constraints` | tells the relaxer which atoms not to move (electrode atoms fixed so the lead coupling is right) |
+| `frozen_atoms` and `frozen_for_spectrum` together (`held_atoms(for_spectrum=True)`) | a vibration's decks: SIESTA's held-first order, `FC.First … FC.Last` over the free tail and `Geometry.Constraints` in every call; PySCF's freeze file and the Hessian's frozen mask | the vibration holds the union through its whole run — its own relaxation included ([`engines/vibration.md`](?doc=engines/vibration.md) § 2.3) |
 | region tags | transport/electrode blocks (`TS.Elec`, …) | defines the device/lead partition the NEGF solver requires — see `engines/transport.md` |
 
 So the same `frozen_atoms` label plays two roles: *persisted* as data (§ 4a)
 **and** *translated* into `Geometry.Constraints` (§ 4b) — one source, two
 outputs. The translation is the point of use § 6.6 of `web/molview.md` describes,
-and it reads the label through `struct.frozen_atoms` rather than by name.
+and it asks what the labels mean rather than reading them by name — the atoms
+held, `struct.held_atoms(for_spectrum=…)`, handed the kind's
+`holds_for_spectrum` (a vibration's true).
 
 **Extension point (additive):** a channel may carry `fdf = "<strategy-id>"`; a
 registered strategy `(channel, struct) → engine lines` is invoked during
@@ -293,9 +351,11 @@ machine-written label stays told apart from a hand-written one, which is the
 thing a shared namespace otherwise loses.
 
 **It marks provenance, not reservation.** `frozen_atoms` is reserved — something
-downstream acts on it — and deliberately does **not** take the suffix. Nothing
-reads its name as a pattern: it is spelled once (`FROZEN_LABEL`), matched
-whole, and a person assigns it on purpose in the Molbuilder tab. The suffix is for
+downstream acts on it — and deliberately does **not** take the suffix; nor does
+`frozen_for_spectrum`, reserved for the same reason. Nothing
+reads either name as a pattern: each is spelled once (`FROZEN_LABEL`,
+`FROZEN_FOR_SPECTRUM_LABEL`), matched whole, and a person assigns it on
+purpose in the Molbuilder tab. The suffix is for
 the one place a free-text input names a region, and it stays there.
 *(User decision, 2026-09-07: "just for the electrodes … frozen_atoms is so
 clear we don't want to touch that.")*

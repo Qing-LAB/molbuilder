@@ -67,11 +67,14 @@ except ImportError:                         # beside a job, in a bundle
 
 #: The on-disk sidecar schema, READ STRICTLY (:data:`READABLE_VERSIONS`).
 #:
-#: ``frozen_atoms`` is an ORDINARY LABEL in ``regions``, like every other one.
-#: What makes it reserved is not storage: it is a special INTERPRETATION where the context calls
-#: for it (SIESTA's ``Geometry.Constraints``) plus one designated accessor to pull
-#: that group out (:func:`frozen_atoms` here, ``getFrozen()`` in the browser).  One
-#: store, one spelling of the name, interpreted at the end.
+#: The held labels -- ``frozen_atoms``, ``frozen_for_spectrum`` -- are ORDINARY
+#: LABELS in ``regions``, like every other one.  What makes them reserved is not
+#: storage, and not a door of their own: they are read and written as every
+#: label is, and what they mean -- the atoms a calculation holds -- is one
+#: rule of the structure module (``Structure.held_atoms``;
+#: ``structure.held_atoms_in`` for a payload), interpreted where the context
+#: calls for it (SIESTA's ``Geometry.Constraints``).  One store, one spelling
+#: of each name.
 #:
 #: A version gate that admits a version the code cannot honour is worse than
 #: no gate: it turns a loud failure into a quiet one.  What each version
@@ -344,27 +347,6 @@ def atom_columns_via_dataclass(n_atoms_total: int,
     }.items() if k in columns}
 
 
-def frozen_atoms(payload: Optional[Dict[str, Any]]) -> List[int]:
-    """The atoms carrying the reserved ``frozen`` label in a sidecar payload.
-
-    THE way to ask a sidecar dict, the same way :attr:`Structure.frozen_atoms`
-    is the way to ask a Structure -- one place spells the name, so no caller
-    has to.  It reads the label store, because that is the only place the fact
-    lives.
-    """
-    try:                                        # inside molbuilder
-        from ..structure import FROZEN_LABEL   # lazy: not at load
-    except ImportError:                         # beside a job, in a bundle
-        from structure import FROZEN_LABEL
-    if not isinstance(payload, dict):
-        return []
-    regions = payload.get("regions")
-    if not isinstance(regions, dict):
-        return []
-    return sorted({int(i) for i in (regions.get(FROZEN_LABEL) or ())
-                   if isinstance(i, int) and not isinstance(i, bool)})
-
-
 def to_dict(
     fields: Optional[Dict[str, Any]] = None,
     *,
@@ -543,8 +525,9 @@ def apply_to_structure(struct, sidecar_data: Dict[str, Any]) -> None:
         raise MolstructPairingError(
             f"sidecar n_atoms_total={sidecar_n} but structure has "
             f"{struct_n} atoms.  The sidecar's region / frozen-atom "
-            f"indices no longer point at the right atoms; re-export "
-            f"the sidecar from /modify after structural edits."
+            f"indices no longer point at the right atoms; save the "
+            f"structure again from the Molbuilder tab after structural "
+            f"edits."
         )
     # THE FRAME COUNT, beside the atom count and for the same reason: each
     # frame's `customized` rows are indexed by frame (`structure-molstruct.md`
@@ -683,7 +666,6 @@ __all__ = [
     "SCHEMA_VERSION",
     "unread_keys",
     "READABLE_VERSIONS",
-    "frozen_atoms",
     "dumps",
     "geometry_hash",
     "is_geometry_hash",

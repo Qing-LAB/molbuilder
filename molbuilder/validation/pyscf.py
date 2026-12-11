@@ -367,6 +367,7 @@ def validate_pyscf(struct: Structure, cfg,
                         "no relaxation)")
         issues += check_frozen_atoms_consumed(
             struct,
+            calculation=calculation,
             engine=words,
             honored=_relaxes,
             reason_when_dropped=_drop_reason,

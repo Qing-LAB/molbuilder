@@ -602,8 +602,8 @@ def validate_siesta(struct: Structure, cfg,
         issues += _check_siesta_vacuum_adequacy(struct,
                                                 state.net_charge.value)
 
-    # Frozen-atom carrier (three-stage contract).  SIESTA honors
-    # struct.frozen_atoms via %block Geometry.Constraints which is
+    # Frozen-atom carrier (three-stage contract).  SIESTA honors the
+    # atoms a calculation holds via %block Geometry.Constraints which is
     # only meaningful inside an MD/relax block.  When relax_type is
     # "none" the relaxer doesn't run, so the constraint is a no-op.
     #
@@ -614,6 +614,7 @@ def validate_siesta(struct: Structure, cfg,
         from ..template import inactive_settings
         issues += check_frozen_atoms_consumed(
             struct,
+            calculation=calculation,
             engine=words,
             honored="relax_steps" not in inactive_settings(cfg, engine="siesta"),
             reason_when_dropped=(

@@ -76,6 +76,7 @@ ROLE_OPENS = ("report",)
 
 _KIND_KEYS = ("noun", "topic", "roles", "results", "description",
               "charge", "no_benchmark", "handover", "relaxes",
+              "holds_for_spectrum",
               "root_opens", "validator", "export", "export_asks",
               "export_doc", "regions",
               "description_checks", "on")
@@ -381,6 +382,11 @@ class CalculationKind:
     #: Whether its deck relaxes the structure -- an optimization's -- which
     #: the progress log seeded for its run states as its targets.
     relaxes: bool = False
+    #: Whether it holds the spectrum's own label, ``frozen_for_spectrum``, with
+    #: ``frozen_atoms`` -- a vibration's: what shared code hands the structure's
+    #: one read of the atoms held (``Structure.held_atoms(for_spectrum=...)``,
+    #: `model/structure-annotations.md` § 2).
+    holds_for_spectrum: bool = False
     #: What its root opens where that is not one of its runs' results
     #: (:data:`ROOT_OPENS`), or ``None``.
     root_opens: Optional[str] = None
@@ -763,6 +769,8 @@ def _kind(name: str, body: object, engines: Tuple[str, ...]
             _refuse(where, f"{key} is {what}")
     if not isinstance(body.get("relaxes", False), bool):
         _refuse(where, "relaxes is true or false")
+    if not isinstance(body.get("holds_for_spectrum", False), bool):
+        _refuse(where, "holds_for_spectrum is true or false")
     if body.get("root_opens", ROOT_OPENS[0]) not in ROOT_OPENS:
         _refuse(where, f"root_opens is one of {', '.join(ROOT_OPENS)}")
     asks = body.get("export_asks") or {}
@@ -823,6 +831,8 @@ def _kind(name: str, body: object, engines: Tuple[str, ...]
                            no_benchmark=body.get("no_benchmark"),
                            handover=body.get("handover"),
                            relaxes=body.get("relaxes", False),
+                           holds_for_spectrum=body.get("holds_for_spectrum",
+                                                       False),
                            root_opens=body.get("root_opens"),
                            validator=body.get("validator"),
                            export=body.get("export"),

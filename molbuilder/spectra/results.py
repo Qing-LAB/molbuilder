@@ -1171,7 +1171,7 @@ class SpectraResults:
 
     #: THE STRUCTURE, WHOLE -- `Structure.to_dict(view=False)` of the
     #: equilibrium structure (engines/vibration.md § 6.10): the geometry the Hessian is
-    #: taken at, its box, its labels, the held atoms as `frozen_atoms`.
+    #: taken at, its box, its labels, the held atoms as its two held labels.
     #: ``None`` only while a PySCF run has no geometry yet.
     structure:                 Optional[Dict[str, Any]] = None
 
@@ -1336,11 +1336,11 @@ class SpectraResults:
                 raise ValueError(
                     f"SpectraResults: the structure holds {s.n_atoms} atoms "
                     f"and n_atoms_total says {self.n_atoms_total}")
-            held = sorted(s.frozen_atoms)
+            held = s.held_atoms(for_spectrum=True)
             if held != sorted(frozen_set):
                 raise ValueError(
-                    f"SpectraResults: the structure holds {held} as "
-                    f"frozen_atoms and the file states {sorted(frozen_set)}")
+                    f"SpectraResults: the structure holds {held} by its "
+                    f"held labels and the file states {sorted(frozen_set)}")
             pos = np.asarray(s.positions, dtype=float)
             if self.equilibrium_elements is None:
                 self.equilibrium_elements = list(s.elements)
@@ -1582,8 +1582,8 @@ class SpectraResults:
         t = (self.thermo or {}).get("temperature_K")
         temperature = None if t is None else float(t)
         labels = tuple(str(e) for e in structure.elements)
-        regions = {str(k): tuple(int(i) for i in v)
-                   for k, v in (structure.regions or {}).items()}
+        regions = {name: tuple(atoms)
+                   for name, atoms in structure.labels().items()}
         temperatures = tuple(self._mode_temperatures())
         # EACH PROBED MODE'S BLOCK WITH ITS DERIVED VALUES, by the one
         # derivation (`spectra.derived`), for its probe (`Mode.probe`).
@@ -1645,8 +1645,8 @@ class SpectraResults:
 
             "n_atoms_total":        int(self.n_atoms_total),
             "free_atom_idxs":       [int(i) for i in self.free_atom_idxs],
-            # THE HELD ATOMS, stated once: the structure's `frozen_atoms`
-            # label where the structure is stated; as their own list
+            # THE HELD ATOMS, stated once: the structure's two held labels
+            # (`Structure.held_atoms`) where the structure is stated; as their own list
             # in a file written before any geometry exists (§ 6.10, part 2) --
             # never derived from the count.
             **({"structure": structure} if structure is not None
@@ -1754,8 +1754,8 @@ class SpectraResults:
             if not isinstance(x, Mapping):
                 raise ValueError(f"{where} is a block of keys, not {x!r}")
             check_keys(where, x, sorted(DEGENERATE_SET_KEYS))
-        # THE HELD ATOMS: the file states them in its structure's
-        # `frozen_atoms` label, or -- written before any geometry exists
+        # THE HELD ATOMS: the file states them in its structure's two held
+        # labels (`Structure.held_atoms`), or -- written before any geometry exists
         # (§ 6.10, part 2) -- as `frozen_atom_idxs`.  Stated nowhere, the file
         # is refused: the held set is never derived from the count.
         structure = d.get("structure")
@@ -1764,9 +1764,7 @@ class SpectraResults:
         elif isinstance(structure, dict):
             # THROUGH THE STRUCTURE'S OWN DOOR (`model/structure.md` § 2.1:
             # outside the class nobody picks a structure dict apart).
-            frozen = sorted(int(i) for i in
-                            (_Structure.from_dict(structure).frozen_atoms
-                             or ()))
+            frozen = _Structure.from_dict(structure).held_atoms(for_spectrum=True)
         else:
             raise ValueError(
                 "SpectraResults: neither a structure nor frozen_atom_idxs "

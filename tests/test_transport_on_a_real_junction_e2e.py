@@ -65,6 +65,7 @@ from support.real_runs import (RealRun, Said, copy_of, makes_a_real_run,
                                typed)
 from support.road import (TYPED, all_written, molbuilder, one_rank,
                           set_by_the_person)
+from molbuilder.structure import FROZEN_FOR_SPECTRUM_LABEL, FROZEN_LABEL
 
 
 #: Nine hydrogens an electrode block, one ångström apart -- a lead cell
@@ -430,8 +431,9 @@ def junction(tmp_path_factory):
         from molbuilder.workingcopy_structure import StructureCodec
         one_free = "P/structure/relaxed-one-free.xyz"
         held_more = StructureCodec().load(tree / pair)
-        held_more.frozen_atoms = sorted(set(held_more.frozen_atoms)
-                                        | {_at(_LEAD + _WIRE // 2 - 1)})
+        held_more.set_label(FROZEN_LABEL,
+                            set(held_more.label(FROZEN_LABEL))
+                            | {_at(_LEAD + _WIRE // 2 - 1)})
         StructureCodec().write(held_more, tree / one_free)
         vib = RealRun(tree=tree, bundle=described(
             tree, "P/spectrum/V", structure=one_free, name="V",
@@ -1032,7 +1034,7 @@ def test_the_rename_is_the_calculations_own_copy_and_the_cited_run_untouched(
                                            REGION_RIGHT_ELECTRODE)
     out = compose_junction(junction.cite, tree_root=junction.tree,
                            engine="siesta", swap_electrodes=True)
-    regions = out.junction.regions
+    regions = out.junction.labels()
     zs = np.asarray(out.junction.positions)[:, 2]
     assert min(zs[regions[REGION_LEFT_ELECTRODE]]) > max(
         zs[regions[REGION_RIGHT_ELECTRODE]])
@@ -1442,9 +1444,12 @@ _FREED = _at(_LEAD + _WIRE)
 
 @pytest.mark.parametrize("change, severity, words, as_the_deck", [
     ("hold", "info", "holds 21: every atom it held, and 1 more", False),
+    ("label", "info", "holds 21: every atom it held, and 1 more", False),
     ("free", "warn", f"leaves atom index {_FREED} (H) of them free", False),
     ("free", "warn", f"leaves atom index {_FREED} (H) of them free", True),
-], ids=["holds-more-for-the-spectrum", "frees-an-atom-the-relaxation-held",
+], ids=["holds-more-for-the-spectrum",
+        "holds-more-by-the-spectrums-own-label",
+        "frees-an-atom-the-relaxation-held",
         "names-it-in-your-order-on-the-decks-sorted-copy"])
 def test_a_vibration_of_the_relaxed_pair_is_judged_by_what_it_held(
         junction, change, severity, words, as_the_deck):
@@ -1452,8 +1457,10 @@ def test_a_vibration_of_the_relaxed_pair_is_judged_by_what_it_held(
     junction relaxed with every atom held but the middle two, saved as a
     pair whose `info.relaxation` record names the atoms the relaxation held
     (`held_atom_keys`) -- history the labels do not change.  Holding one
-    middle atom more for the spectrum is the partial Hessian over fewer
-    atoms, every one balanced: information.  Freeing the right electrode's
+    middle atom more for the spectrum -- in `frozen_atoms`, or by the
+    spectrum's own label, `frozen_for_spectrum`, which the vibration holds
+    with it -- is the partial Hessian over fewer atoms, every one balanced:
+    information.  Freeing the right electrode's
     atom next to the bridge, which the relaxation held, is a warning naming
     it: its force was never balanced -- named in the user order also when the
     check is asked of the deck's held-first copy, as prep asks it, where that
@@ -1463,10 +1470,13 @@ def test_a_vibration_of_the_relaxed_pair_is_judged_by_what_it_held(
     from molbuilder.validation import validate
     from molbuilder.workingcopy_structure import StructureCodec
     s = StructureCodec().load(junction.tree / junction.pair)
-    held = set(s.frozen_atoms)
+    held = set(s.label(FROZEN_LABEL))
     assert len(held) == 20 and _FREED in held, sorted(held)
-    s.frozen_atoms = sorted(held | {_at(_LEAD + _WIRE // 2 - 1)}
-                            if change == "hold" else held - {_FREED})
+    if change == "label":
+        s.set_label(FROZEN_FOR_SPECTRUM_LABEL, [_at(_LEAD + _WIRE // 2 - 1)])
+    else:
+        s.set_label(FROZEN_LABEL, held | {_at(_LEAD + _WIRE // 2 - 1)}
+                    if change == "hold" else held - {_FREED})
     if as_the_deck:
         from molbuilder.kind_table import atom_order
         from molbuilder.transport.sort import sort_by
@@ -1502,13 +1512,13 @@ def test_a_pair_whose_relaxation_left_an_electrode_atom_free_is_said(
     from molbuilder.workingcopy_structure import StructureCodec
     s = StructureCodec().load(junction.tree / junction.pair)
     moved, beside = _at(_LEAD + 1), _at(_LEAD)
-    assert moved not in s.frozen_atoms and beside in s.frozen_atoms, (
-        sorted(s.frozen_atoms))
-    s.regions["L-electrode"] = sorted(
-        set(s.regions["L-electrode"]) | {beside, moved})
-    s.regions["bridge"] = [i for i in s.regions["bridge"]
-                           if i not in (beside, moved)]
-    s.frozen_atoms = sorted(set(s.frozen_atoms) | {moved})
+    assert moved not in s.label(FROZEN_LABEL) and beside in s.label(FROZEN_LABEL), (
+        sorted(s.label(FROZEN_LABEL)))
+    s.set_label("L-electrode",
+                set(s.label("L-electrode")) | {beside, moved})
+    s.set_label("bridge", [i for i in s.label("bridge")
+                           if i not in (beside, moved)])
+    s.set_label(FROZEN_LABEL, set(s.label(FROZEN_LABEL)) | {moved})
     where = junction.tree / "P" / "relabelled"
     try:
         StructureCodec().write(s, where / "relabelled.xyz")
@@ -1987,7 +1997,7 @@ def test_the_geometry_is_compared_where_siesta_places_it(junction, case):
     from molbuilder.calculation import open as open_calculation
     calc = open_calculation(base)
     composed = composed_junction(calc)
-    atom = composed.junction.regions[REGION_BRIDGE][0]
+    atom = composed.junction.label(REGION_BRIDGE)[0]
     positions = np.array(composed.junction.positions, dtype=float)
     positions[atom, 0] += case["moved_ang"]
     moved = dataclasses.replace(
@@ -3248,7 +3258,7 @@ def test_the_data_file_holds_every_point_beside_its_frames_definition(
     assert stated == unjson_attr(json_attr(composed.to_dict())), (
         "the structure is not the junction")
     assert [a for a, h in enumerate(J["held"]) if h == 1] == sorted(
-        composed.frozen_atoms or ()), J["held"]
+        composed.label(FROZEN_LABEL) or ()), J["held"]
     # EACH VALUE PLACED BY ITS OWN POINT, as the record states it: the
     # device's facts, the I-V, the averaged conductance.
     rec = _record(run)
@@ -4228,7 +4238,7 @@ def test_a_pdos_from_the_files_is_the_reports(junction, ask, tmp_path,
     point = ("" if ask["frame"] is None else f"f{ask['frame']:03d}/") + \
         bias_token(ask["bias"])
     # THE ATOMS THE SELECTION NAMES, by the composed junction's own labels.
-    regions = recorded_junction(run.bundle).structure.restored().regions
+    regions = recorded_junction(run.bundle).structure.restored().labels()
     union = set(ask.get("atoms", ()))
     for name in ask.get("labels", ()) + ask.get("regions", ()):
         union.update(int(a) for a in regions[name])
@@ -4289,7 +4299,7 @@ def test_a_pdos_of_a_point_that_shares_energies_is_the_reports(
                    "dos_per_orbital_files", {}).get("data") or ())]
     assert sharing, "no point of the fitted window names a shared digest"
     bridge = sorted(int(a) for a in recorded_junction(
-        copy.bundle).structure.restored().regions["bridge"])
+        copy.bundle).structure.restored().label("bridge"))
     for k in sharing:
         bias = float(groups[k]["variables"]["bias_v"]["data"])
         got = pdos(path, k[len("points/"):], regions=("bridge",))
@@ -6020,7 +6030,7 @@ def test_a_frame_set_of_the_same_junction_takes_over_frame_0(reused):
     # and O's newest device run gathered the leads alone, its first the
     # seed's density with them.
     ran = recorded_junction(once.bundle).structure.restored()
-    assert set(_the_set(junction).frozen_atoms) > set(ran.frozen_atoms)
+    assert set(_the_set(junction).label(FROZEN_LABEL)) > set(ran.label(FROZEN_LABEL))
     first, newest = _runs_of(once, "device")
     assert f"{label}.DM" in [fn for _r, fn in read_gathered_from(first)]
     assert f"{label}.DM" not in [fn for _r, fn in read_gathered_from(newest)]

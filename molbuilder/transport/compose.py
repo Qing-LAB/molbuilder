@@ -414,9 +414,8 @@ def frames_moving_the_leads(struct: Structure, path: Path) -> Optional[str]:
     which atoms are the leads is transport's to know, and a frame set's
     writer checks only its held atoms (`engines/vibration-frames.md` § 5)."""
     from .wizard import FROZEN_TOL_ANG
-    regions = struct.regions or {}
-    leads = sorted(set(regions.get(REGION_LEFT_ELECTRODE, ()))
-                   | set(regions.get(REGION_RIGHT_ELECTRODE, ())))
+    leads = sorted(set(struct.label(REGION_LEFT_ELECTRODE))
+                   | set(struct.label(REGION_RIGHT_ELECTRODE)))
     if struct.n_frames < FEWEST_FRAMES or not leads:
         return None
     frames = np.asarray(struct.frames, dtype=float)
@@ -633,11 +632,12 @@ def _run_geometry(cited: CitedRun, kinds):
         # would surface as a traceback.
         raise ComposeError(f"{Path(output).name} states a cell transport "
                            f"cannot use: {exc}") from exc
-    if not struct.regions:
+    if not struct.labels():
         from ..runs import declared
+        from ..structure import labels_in
         md = declared(cited.run).atom_metadata or {}
         why = (f"its deck's label block is for {md.get('n_atoms_total')} "
-               f"atoms" if md.get("regions") else "its deck declares none")
+               f"atoms" if labels_in(md) else "its deck declares none")
         raise ComposeError(
             f"the cited relaxation in {cited.path} carries no region labels "
             f"for its {struct.n_atoms} atoms: {why}.  "
@@ -720,17 +720,14 @@ def with_swapped_leads(struct, source_name: str):
     IS CONSULTED (user ruling, 2026-08-29): a swap is a rename, and whether
     the labels should be the other way round is the author's judgement;
     the only condition is that both labels exist."""
-    regions = dict(struct.regions or {})
     for lab in (REGION_LEFT_ELECTRODE, REGION_RIGHT_ELECTRODE):
-        if lab not in regions:
+        if not struct.label(lab):
             raise ComposeError(
                 f"{source_name} does not carry {lab}, so there is no pair "
                 f"to swap -- the description says swap_electrodes, and "
                 f"the cited junction has one lead label.")
-    regions[REGION_LEFT_ELECTRODE], regions[REGION_RIGHT_ELECTRODE] = (
-        list(regions[REGION_RIGHT_ELECTRODE]),
-        list(regions[REGION_LEFT_ELECTRODE]))
-    return struct.replace(regions=regions)
+    return struct.relabelled({REGION_LEFT_ELECTRODE: REGION_RIGHT_ELECTRODE,
+                              REGION_RIGHT_ELECTRODE: REGION_LEFT_ELECTRODE})
 
 
 #: THE TRANSPORT AXIS, lattice vector ``c`` -- z, as every junction states
@@ -1108,8 +1105,7 @@ def junction_difference(recorded: Structure,
     axes = [tuple(s.axis_kind) for s in (recorded, composed)]
     if axes[0] != axes[1]:
         return f"its axes are {axes[1]}, the record's {axes[0]}"
-    labels_r = {k: sorted(v) for k, v in (recorded.regions or {}).items()}
-    labels_c = {k: sorted(v) for k, v in (composed.regions or {}).items()}
+    labels_r, labels_c = recorded.labels(), composed.labels()
     if labels_r != labels_c:
         differ = sorted(k for k in set(labels_r) | set(labels_c)
                         if labels_r.get(k) != labels_c.get(k))

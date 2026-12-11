@@ -334,7 +334,8 @@ def write_optical_data(payload: Mapping[str, Any], path) -> Path:
         write_structure_group(ds, structure, atoms,
                               geometry="the geometry the optical calls "
                                        "displace",
-                              masses=payload.get("masses_amu"))
+                              masses=payload.get("masses_amu"),
+                              for_spectrum=True)
         g = ds.createGroup("frames")
         dims = {"frame": len(frames), "atom": atoms, "xyz": 3,
                 "photon_energy_ev": int(grid.size), "spin": len(spins)}

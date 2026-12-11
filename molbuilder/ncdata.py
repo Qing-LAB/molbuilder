@@ -1134,7 +1134,9 @@ def structure_vars(frames: bool = False) -> Tuple[Var, ...]:
             "states it; the fill value where neither does, or where the "
             "calculation uses none (a transport calculation)"),
         Var("held", (ATOM_AXIS,), "given", "1", "whether the atom was held",
-            "the structure's frozen_atoms label: 1 held, 0 free",
+            "1 for an atom held -- a vibration's file, both held labels, "
+            "frozen_atoms and frozen_for_spectrum; any other file, its "
+            "structure's frozen_atoms -- 0 for a free one",
             dtype="i1", flag=True),
         Var("cell_ang", ("cell_vector", "xyz"), "given", "angstrom",
             "the cell", "its three lattice vectors as rows; NaN for none"),
@@ -1147,14 +1149,18 @@ def structure_vars(frames: bool = False) -> Tuple[Var, ...]:
 
 def structure_values(structure: Optional[Mapping[str, Any]],
                      atoms: AtomIndexMap, *, masses=None, held=(),
-                     frames: Optional[int] = None) -> Dict[str, np.ndarray]:
+                     frames: Optional[int] = None,
+                     for_spectrum: bool = False) -> Dict[str, np.ndarray]:
     """:func:`structure_vars`' values from ``structure`` -- its
     ``Structure.to_dict()`` -- read through the structure's own door, never a
     hand-walk of the dict: ``masses`` each atom's number (``None`` where it
     states none), or ``None``; ``held`` the held atoms where no structure is
     stated (a result written before one existed); ``frames`` the file's
     frame count where its kind runs over frames -- a frame set's every
-    frame, one structure's own one."""
+    frame, one structure's own one; ``for_spectrum`` a vibration's file, whose
+    held atoms are both held labels, any other's ``frozen_atoms`` alone -- the
+    structure's one read (``Structure.held_atoms``,
+    `model/structure-annotations.md` § 2)."""
     s = Structure.from_dict(structure) if structure is not None else None
     dims = {ATOM_AXIS: atoms.n_atoms, "xyz": 3, "cell_vector": 3,
             **({"frame": frames} if frames is not None else {})}
@@ -1171,7 +1177,7 @@ def structure_values(structure: Optional[Mapping[str, Any]],
         values["position_ang"][:] = np.asarray(
             s.positions if frames is None
             else s.frames if frames > 1 else [s.positions], dtype=float)
-        held = [int(i) for i in (s.frozen_atoms or ())]
+        held = s.held_atoms(for_spectrum=for_spectrum)
         if s.cell is not None:
             values["cell_ang"][:] = np.asarray(s.cell, dtype=float)
         values["axis_kind"][:] = [str(k) for k in s.axis_kind]
@@ -1190,14 +1196,17 @@ def structure_attrs(structure: Optional[Mapping[str, Any]]) -> Dict[str, str]:
 
 
 def write_structure_group(ds, structure, atoms: AtomIndexMap, *,
-                          geometry: str, masses=None, held=()) -> None:
+                          geometry: str, masses=None, held=(),
+                          for_spectrum: bool = False) -> None:
     """``/structure`` written on ``ds`` (:func:`structure_vars`,
     :func:`structure_values`, :func:`structure_attrs`) for a file of one
-    geometry, its title saying which (``geometry``)."""
+    geometry, its title saying which (``geometry``); ``for_spectrum`` a
+    vibration's (:func:`structure_values`)."""
     g = ds.createGroup("structure")
     write_group(g, {ATOM_AXIS: atoms, "cell_vector": 3, "xyz": 3},
                 structure_vars(), structure_values(structure, atoms,
-                                                   masses=masses, held=held),
+                                                   masses=masses, held=held,
+                                                   for_spectrum=for_spectrum),
                 title=f"{geometry}: each atom's element, position, mass and "
                       f"whether it was held, and the cell")
     g.setncatts(structure_attrs(structure))

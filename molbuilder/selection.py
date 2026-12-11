@@ -292,12 +292,13 @@ def _evaluate(rule: Rule, struct, n: int) -> FrozenSet[int]:
         return frozenset(parse_index_list(rule.expression, count=n))
 
     if isinstance(rule, ByRegion):
-        if rule.name not in struct.regions:
+        known = struct.labels()
+        if rule.name not in known:
             raise SelectionError(
                 f"ByRegion: structure has no region labelled "
-                f"{rule.name!r} (known: {sorted(struct.regions)!r})"
+                f"{rule.name!r} (known: {sorted(known)!r})"
             )
-        return frozenset(struct.regions[rule.name])
+        return frozenset(struct.label(rule.name))
 
     if isinstance(rule, ByClick):
         # THE ONE BOUNDS CHECK (`atom_permutation.checked_indices`), said as

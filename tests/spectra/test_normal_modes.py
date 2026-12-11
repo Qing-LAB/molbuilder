@@ -17,6 +17,7 @@ import pytest
 
 from molbuilder.spectra.normal_modes import rigid_motions, vibrational_modes
 from support.model_vibration import each_first_as_large_is_positive
+from molbuilder.structure import FROZEN_FOR_SPECTRUM_LABEL, FROZEN_LABEL
 
 ISO = ("isolated",) * 3
 SLAB = ("periodic", "periodic", "isolated")
@@ -224,7 +225,7 @@ def test_both_routes_state_one_record_of_the_modes_in_the_user_order():
     user = Structure(elements=["N", "H", "H", "H"], positions=_NH3_ASKEW,
                      regions={FROZEN_LABEL: [2]})
     copy = sort_by(user, SORT_HELD_FIRST).structure
-    assert copy.elements[0] == "H" and copy.frozen_atoms == [0]
+    assert copy.elements[0] == "H" and copy.label(FROZEN_LABEL) == [0]
 
     def masses(structure):
         return [atomic_mass(e) for e in structure.elements]
@@ -260,7 +261,7 @@ def test_both_routes_state_one_record_of_the_modes_in_the_user_order():
     # -- and what the script reads after it: the eigenvalues its wavenumbers
     # are the signed square roots of, the canonical modes as one array.
     pyscf_route = result_modes(_springs_on(user), masses(user),
-                               user.positions, user.frozen_atoms, ISO,
+                               user.positions, user.held_atoms(for_spectrum=True), ISO,
                                species=user.elements)
     states_the_record(pyscf_route)
     # NO RECORD, NO REORDER (§ 4.5): each free atom's row where the one path
@@ -268,7 +269,8 @@ def test_both_routes_state_one_record_of_the_modes_in_the_user_order():
     # script's infrared and Raman derivatives, taken over the same free
     # atoms, meet atom for atom.
     _, path_rows, _ = vibrational_modes(_springs_on(user), masses(user),
-                                        user.positions, user.frozen_atoms,
+                                        user.positions,
+                                        user.held_atoms(for_spectrum=True),
                                         ISO)
     for stated, path in zip(pyscf_route.eigenvectors_canonical, path_rows):
         assert (np.array_equal(stated, path)
@@ -285,7 +287,8 @@ def test_both_routes_state_one_record_of_the_modes_in_the_user_order():
     # assembly removed.
     siesta_route = vibrational_analysis(
         _springs_on(copy), masses(copy), copy.positions, copy.elements,
-        copy.frozen_atoms, axis_kind=ISO, permutation=copy.atom_order,
+        copy.held_atoms(for_spectrum=True), axis_kind=ISO,
+        permutation=copy.atom_order,
         structure=user.to_dict(view=False), engine="siesta",
         geometry_note=GEOMETRY_NOTE, temperature_K=298.15)
     states_the_record(siesta_route)
@@ -405,10 +408,11 @@ def test_the_classes_at_a_share_take_the_files_mode_rows_and_name_what_else():
     from molbuilder.spectra.vibrational_analysis import vibrational_analysis
     from molbuilder.structure import Structure
     user = Structure(elements=["N", "H", "H", "H"], positions=_NH3_ASKEW,
-                     frozen_atoms=[2])
+                     regions={FROZEN_LABEL: [2]})
     r = vibrational_analysis(
         _springs_on(user), [atomic_mass(e) for e in user.elements],
-        user.positions, user.elements, user.frozen_atoms, axis_kind=ISO,
+        user.positions, user.elements, user.held_atoms(for_spectrum=True),
+        axis_kind=ISO,
         structure=user.to_dict(view=False), engine="siesta",
         geometry_note=GEOMETRY_NOTE, temperature_K=298.15)
     rows = r.to_dict()["modes"]
@@ -989,3 +993,67 @@ def test_the_data_files_sets_table_holds_sets_of_any_size(
                                                       "spred_cm1": 0.5}]},
                            tmp_path / "other.spectra.nc",
                            json_sha256="0" * 64, label="other")
+
+
+def test_a_vibrations_result_holds_both_held_labels_and_its_data_file_says_so(
+        isolated_projects_root, tmp_path):
+    """`engines/vibration.md` § 2.3a and § 6.10 (*the held atoms*),
+    `model/datafiles.md` (the `held` column): a vibration's result reads as
+    held every atom of both held labels, and its data file marks them held
+    -- the carried CO2, its carbon labelled `frozen_for_spectrum` where the
+    run labelled it `frozen_atoms`.
+
+    THE SILENT FAILURES: a result refused, or read with that atom free; a
+    data file saying an atom the Hessian held was free -- a reader then
+    expecting its rows in the modes."""
+    import json
+    from molbuilder.ncdata import read_file
+    from molbuilder.spectra.datafile import (READABLE_DATA_SCHEMAS,
+                                             write_spectra_data)
+    from molbuilder.spectra.results import SpectraResults
+    from molbuilder.structure import Structure
+    from support.real_runs import carried
+    d = json.loads((carried(isolated_projects_root, "CO2") / "01_freq"
+                    / "run-0" / "CO2.spectra.json").read_text())
+    # THE CARBON RELABELLED through the structure's own doors.
+    s = Structure.from_dict(d["structure"])
+    assert s.labels() == {FROZEN_LABEL: [2]}, s.labels()
+    s.set_label(FROZEN_LABEL, [])
+    s.set_label(FROZEN_FOR_SPECTRUM_LABEL, [2])
+    d["structure"] = s.to_dict(view=False)
+    path = write_spectra_data(d, tmp_path / "CO2.spectra.nc",
+                              json_sha256="0" * 64, label="CO2")
+    got = read_file(path, schemas=READABLE_DATA_SCHEMAS)
+    assert list(got["groups"]["structure"]["variables"]["held"]["data"]) \
+        == [0, 0, 1]
+    assert list(SpectraResults.from_dict(d).frozen_atom_idxs) == [2]
+
+
+def test_a_vibrations_optical_data_file_marks_both_held_labels_held(
+        isolated_projects_root, tmp_path):
+    """`model/datafiles.md` (the `held` column), `engines/vibration.md`
+    § 2.3a: the optical calls' data file marks held every atom of both held
+    labels, as the result's does -- the carried CO2's, its carbon labelled
+    `frozen_for_spectrum` where the run labelled it `frozen_atoms`.
+
+    THE SILENT FAILURE: the optical file saying an atom the Hessian held was
+    free, its Raman read as if that atom moved."""
+    import json
+    from molbuilder.ncdata import read_file
+    from molbuilder.spectra import optical_data
+    from molbuilder.structure import Structure
+    from support.real_runs import carried
+    run = carried(isolated_projects_root, "CO2") / "01_freq" / "run-0"
+    payload = {**optical_data.read_optical_data(run / "CO2.optical.nc"),
+               "engine": json.loads(
+                   (run / "CO2.spectra.json").read_text())["engine"]}
+    s = Structure.from_dict(payload["structure"])
+    assert s.labels() == {FROZEN_LABEL: [2]}, s.labels()
+    s.set_label(FROZEN_LABEL, [])
+    s.set_label(FROZEN_FOR_SPECTRUM_LABEL, [2])
+    path = optical_data.write_optical_data(
+        {**payload, "structure": s.to_dict(view=False)},
+        tmp_path / "CO2.optical.nc")
+    got = read_file(path, schemas=optical_data.READABLE_DATA_SCHEMAS)
+    assert list(got["groups"]["structure"]["variables"]["held"]["data"]) \
+        == [0, 0, 1]

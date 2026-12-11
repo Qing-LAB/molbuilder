@@ -28,6 +28,7 @@ import pytest
 from _road import env_bin
 from support.real_runs import makes_a_real_run, water_vibration
 from support.tooling import GPU, needs
+from molbuilder.structure import FROZEN_LABEL
 
 
 def _in_the_env(script) -> "subprocess.CompletedProcess":
@@ -562,7 +563,7 @@ def test_water_with_its_oxygen_held_reports_three_vibrations(real_water_held,
 
     # THE HELD ATOMS are the structure's own label (schema 9).
     from molbuilder.structure import Structure
-    assert Structure.from_dict(d["structure"]).frozen_atoms == [0]
+    assert Structure.from_dict(d["structure"]).label(FROZEN_LABEL) == [0]
     assert "frozen_atom_idxs" not in d and d["free_atom_idxs"] == [1, 2]
     freqs = sorted(m["frequency_cm1"] for m in d["modes"])
     assert len(freqs) == 3, freqs

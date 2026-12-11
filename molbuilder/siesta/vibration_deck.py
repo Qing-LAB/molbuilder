@@ -130,7 +130,8 @@ def fc_facts(struct: Structure, cfg) -> Optional[dict]:
     than nudging the wrong atoms.
     """
     n = struct.n_atoms
-    held = sorted(int(i) for i in (struct.frozen_atoms or []))
+    # THE VIBRATION'S HELD SET, both held labels (`Structure.held_atoms`).
+    held = struct.held_atoms(for_spectrum=True)
     # THE FREE ATOMS by the one rule (`atom_permutation.free_atoms`,
     # `engines/vibration.md` § 4.5): the held-first copy's tail, the atoms
     # the run nudges and the ones the finish diagonalises over.

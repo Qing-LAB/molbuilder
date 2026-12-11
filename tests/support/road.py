@@ -244,7 +244,7 @@ def structure_saved(tree: Path, structure=None, *, frames: int = 1,
         from molbuilder.transport.sort import REGION_BRIDGE
         moved = [s.positions.copy() for _ in range(frames)]
         for i, frame in enumerate(moved):
-            frame[s.regions[REGION_BRIDGE]] += 0.01 * i
+            frame[s.label(REGION_BRIDGE)] += 0.01 * i
         from molbuilder.frameset import equal_weights
         s = equal_weights(s.with_frames(moved))
     # THE ROAD'S PROJECT, MADE AS A PERSON MAKES ONE -- whole, by the
@@ -1143,10 +1143,10 @@ def _road_held_edited(held, bundle) -> None:
     from molbuilder.task import of as task_of
     from molbuilder.workingcopy_structure import StructureCodec
     src = bundle / Path(task_of(bundle).structure.source).name
+    from molbuilder.structure import FROZEN_LABEL
     mine = StructureCodec().load(src)
-    StructureCodec().write(
-        mine.replace(regions={**mine.regions, "frozen_atoms": list(held)}),
-        src)
+    mine.set_label(FROZEN_LABEL, held)
+    StructureCodec().write(mine, src)
 
 
 def _road_regrouped(case, bundle) -> bool:

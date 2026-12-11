@@ -2157,8 +2157,8 @@ the one [`overview.md`](?doc=engines/overview.md) § 3 already draws:
 
 | | what it is | where it lives |
 |---|---|---|
-| the held atoms — the reserved `frozen_atoms` label in the structure's regions | the structure's own label; the deck writer reads it at `prep` | with the structure, in the sidecar |
-| the held set, written | `%block Geometry.Constraints`, from the structure's own `frozen_atoms` region — the same fact, in SIESTA's 1-based numbering | `siesta/input.py`, from the structure; **no template item** — the held set is a structure fact for every engine ([`overview.md`](?doc=engines/overview.md) § 3) |
+| the held atoms — the reserved held labels in the structure's regions, `frozen_atoms` and a vibration's `frozen_for_spectrum` | the structure's own label; the deck writer reads it at `prep` | with the structure, in the sidecar |
+| the held set, written | `%block Geometry.Constraints`, from the atoms the structure holds for its kind (`Structure.held_atoms`, handed the kind's `holds_for_spectrum`) — the same fact, in SIESTA's 1-based numbering | `siesta/input.py`, from the structure; **no template item** — the held set is a structure fact for every engine ([`overview.md`](?doc=engines/overview.md) § 3) |
 
 Note that the two use different index bases in one file on purpose
 ([`job-contracts.md`](?doc=execution/job-contracts.md) § 3.4: the metadata block

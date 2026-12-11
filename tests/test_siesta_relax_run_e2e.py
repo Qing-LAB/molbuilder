@@ -31,6 +31,7 @@ import pytest
 
 from support.real_runs import makes_a_real_run
 from support.road import CO2, CO2_ENGINE_ELEMENTS, CO2_HELD_FIRST
+from molbuilder.structure import FROZEN_LABEL
 
 
 @pytest.fixture(scope="module")
@@ -136,7 +137,7 @@ def test_a_finished_relaxation_answers_its_record(relaxed):
     assert rec["n_steps"] == _moves(relaxed)
     deck = _as_its_deck_states(_run(relaxed))
     lines = deck.geometry_lines()
-    assert rec["held_atom_keys"] == [lines[i] for i in deck.frozen_atoms]
+    assert rec["held_atom_keys"] == [lines[i] for i in deck.label(FROZEN_LABEL)]
     # JUDGED ON THE ATOMS THE RUN MOVED: the held carbon still feels more than
     # the tolerance, and the run is converged all the same.
     assert rec["converged"] is True and rec["run_state"] == "ended"
@@ -544,7 +545,7 @@ _SAYS = {"restored": _says_restored, "engine order": _says_engine_order,
 def _in_the_engines_order(struct) -> None:
     """The run as the engine holds it: C O O, the carbon held first, its
     order record on it."""
-    assert (struct.elements, struct.frozen_atoms) == (CO2_ENGINE_ELEMENTS,
+    assert (struct.elements, struct.label(FROZEN_LABEL)) == (CO2_ENGINE_ELEMENTS,
                                                       [0]), struct
     assert struct.atom_order.to_dict() == CO2_HELD_FIRST
 
@@ -553,7 +554,7 @@ def _in_the_user_order(struct) -> None:
     """The road's CO2 as it was written: O O C, the carbon held, no order
     record -- and each atom in its own place, the first oxygen above the
     carbon and the second below it, as `support.road.CO2` put them."""
-    assert (struct.elements, struct.frozen_atoms, struct.atom_order) == (
+    assert (struct.elements, struct.label(FROZEN_LABEL), struct.atom_order) == (
         CO2["elements"], CO2["regions"]["frozen_atoms"], None), struct
     z = np.asarray(struct.positions, dtype=float)[:, 2]
     assert z[0] > z[2] > z[1], z

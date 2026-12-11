@@ -256,8 +256,7 @@ def api_build_molecule():
     # `.molstruct.json` pair and the deck's ATOM-METADATA block, whose lines
     # are already `#`-prefixed comments and whose readers strip a prefix rather
     # than splitting on the character.
-    struct.regions = dict(struct.regions or {},
-                          **{f"{text}#": list(range(struct.n_atoms))})
+    struct.set_label(f"{text}#", range(struct.n_atoms))
 
     # The structure in its one shape (``ok_structure_response``).
     # WHAT THE BUILD SAYS OF WHAT IT BUILT -- the structure's own findings

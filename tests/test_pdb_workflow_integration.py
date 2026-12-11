@@ -87,9 +87,10 @@ class TestPdbWorkflowEndToEnd:
         from molbuilder.structure import Structure
         struct = Structure.from_pdb(pdb_path.read_text())
         if regions:
-            # INSIDE the structure: labels ride with the atoms they describe.
-            struct.regions = dict(regions)
-            struct.__post_init__()
+            # INSIDE the structure: labels ride with the atoms they describe,
+            # each written by the store's one writer.
+            for name, atoms in regions.items():
+                struct.set_label(name, atoms)
         return struct.to_dict()
 
     def _path(self, pdb_path):
@@ -171,7 +172,7 @@ class TestPdbWorkflowEndToEnd:
         # sidecar beside it is the .xyz's, never its own.
         assert (StructureCodec().load(saved).residue_names
                 == Structure.from_pdb(pdb_was).residue_names)
-        assert not StructureCodec().load(pdb_path).regions, (
+        assert not StructureCodec().load(pdb_path).labels(), (
             "the .pdb took the .xyz's sidecar for its own")
 
         meta = web.post("/api/build/load", json={"path": self._path(saved)}

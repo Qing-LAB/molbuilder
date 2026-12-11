@@ -7,6 +7,7 @@ from molbuilder.structure import Structure, AtomChannel, annotations_to_json
 from molbuilder.sidecars import molstruct
 from molbuilder.workingcopy_structure import StructureCodec
 from molbuilder.structure_pair import MolstructJsonError
+from molbuilder.structure import FROZEN_LABEL
 
 
 def _hash():
@@ -53,7 +54,7 @@ def test_the_annotations_key_is_optional(tmp_path):
     assert back.annotations == {}                        # key absent -> empty
     # The reserved label sits in the one store with the others.
     assert back.regions == {"bridge": [1], "frozen_atoms": [0]}
-    assert back.frozen_atoms == [0]
+    assert back.label(FROZEN_LABEL) == [0]
 
 
 @pytest.mark.parametrize("channel, words", [

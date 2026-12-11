@@ -28,7 +28,7 @@ import { dialogActions, dialogField, dialogTitle, newDialog, openDialog,
          settleDialog } from "../dialog.js";
 import { render as renderFindings } from "../validation-findings.js";
 import { fromDisplay, toDisplay } from "./_atom.js";
-import { FROZEN_LABEL, offeredLabels }
+import { offeredLabels }
     from "./model-jobs.js";
 
 
@@ -52,8 +52,11 @@ const TONE_CLASS = {
     3:      "molviewer-label-predefined--3",
     4:      "molviewer-label-predefined--4",
     5:      "molviewer-label-predefined--5",
-    // The one that means something: `frozen_atoms` changes the calculation.
+    // The two that mean something: each held label holds atoms in a run --
+    // `frozen_atoms` in every calculation, `frozen_for_spectrum` in a
+    // vibration alone -- and each looks it, apart from the other.
     warn:   "molviewer-label-frozen",
+    "warn-spectrum": "molviewer-label-frozen-spectrum",
 };
 
 /**
@@ -63,8 +66,9 @@ const TONE_CLASS = {
  * calculation kind reads, served with the structure, and MolView's own
  * (`offeredLabels`, model-jobs.js). They are conveniences — spellings, so a
  * user does not retype `L-electrode` as `L-Electrode` — and MolView reads
- * meaning into none of them. The single exception is `frozen_atoms`, which the
- * calculation acts on, and it looks different for that reason.
+ * meaning into none of them. The exceptions are the two held labels,
+ * `frozen_atoms` and `frozen_for_spectrum`, which a calculation acts on, and
+ * they look different for that reason -- each its own.
  */
 /* The playback-speed bounds the contract fixes (§ 1.1): milliseconds per frame,
  * 20 to 3000, defaulting to 150.
@@ -2650,7 +2654,9 @@ function mountPanel(doc, card, model) {
             ? "molviewer-selection-tag " + tone
             : "molviewer-selection-tag molviewer-label-region");
         if (entry && entry.description) {
-            tag.title = name === FROZEN_LABEL
+            // A HELD LABEL, as the one list states it (`offeredLabels`):
+            // its sentence says what it does.
+            tag.title = entry.held
                 ? name + " — " + entry.description
                 : entry.served
                     ? name + " — a label a calculation reads: "

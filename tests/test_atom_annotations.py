@@ -37,7 +37,7 @@ def test_channel_remapped_tag_and_value():
 def test_channels_unify_every_label_and_the_extras():
     s = _struct()
     s.regions = {"L-electrode": [0, 1]}
-    s.frozen_atoms = [4]
+    s.set_label(FROZEN_LABEL, [4])
     s.set_channel("charge", AtomChannel("value", {0: -1.0, 1: 0.5}))
     ch = s.channels()
     assert ch["L-electrode"].kind == "tag" and ch["L-electrode"].data == [0, 1]
@@ -81,7 +81,7 @@ def test_a_refused_channel_leaves_the_one_it_would_have_replaced():
 def test_atom_annotations_per_atom_view():
     s = _struct()
     s.regions = {"bridge": [0]}
-    s.frozen_atoms = [0]
+    s.set_label(FROZEN_LABEL, [0])
     s.set_channel("charge", AtomChannel("value", {0: -1.0}))
     assert s.atom_annotations(0) == {"bridge": True, FROZEN_LABEL: True,
                                      "charge": -1.0}
@@ -94,7 +94,7 @@ def test_set_channel_rejects_a_name_a_label_already_has():
     rather than by a clause naming it."""
     s = _struct()
     s.regions = {"L": [0]}
-    s.frozen_atoms = [2]
+    s.set_label(FROZEN_LABEL, [2])
     with pytest.raises(ValueError, match="already a label"):
         s.set_channel(FROZEN_LABEL, AtomChannel("flag", [1]))
     with pytest.raises(ValueError, match="already a label"):

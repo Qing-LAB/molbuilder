@@ -28,7 +28,7 @@ import numpy as np
 import pytest
 
 from molbuilder.config.pyscf import PySCFConfig
-from molbuilder.structure import Structure
+from molbuilder.structure import FROZEN_LABEL, Structure
 from molbuilder.validation import validate
 
 
@@ -132,7 +132,7 @@ def test_a_periodic_vibration_preps_as_a_cluster_and_says_so(tmp_path,
         positions=np.array([[5.0, 5.0, 5.119], [5.0, 5.757, 4.523],
                             [5.0, 4.243, 4.523]]),
         cell=np.eye(3) * 10.0, axis_kind=("periodic",) * 3,
-        frozen_atoms=[0])
+        regions={FROZEN_LABEL: [0]})
     # THE RUN CARD STATES THE THREADS, as a described calculation does
     # (`architecture.md` § 5.2; the road's card, `support.road.described`);
     # how a shell enters an environment is the machine record's

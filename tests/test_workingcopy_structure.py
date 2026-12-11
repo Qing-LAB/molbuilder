@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from molbuilder.workingcopy_structure import StructureCodec
-from molbuilder.structure import Structure, AtomChannel
+from molbuilder.structure import AtomChannel, FROZEN_LABEL, Structure
 
 CODEC = StructureCodec()
 
@@ -46,12 +46,12 @@ def test_write_then_read_restores_structure_labels_and_annotations(project):
     """Out through the file door and back, with everything the sidecar carries
     still attached."""
     s = CODEC.load(project / "mol.xyz")
-    s.frozen_atoms = [4]
+    s.set_label(FROZEN_LABEL, [4])
     s.set_channel("spin", AtomChannel("value", {2: 0.5}))
     CODEC.write(s, project / "mol.xyz")
     s2 = CODEC.load(project / "mol.xyz")
     assert s2.n_atoms == 5
-    assert s2.frozen_atoms == [4]
+    assert s2.label(FROZEN_LABEL) == [4]
     assert s2.get_channel("spin").data == {2: 0.5}
 
 

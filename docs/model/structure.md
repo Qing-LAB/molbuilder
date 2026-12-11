@@ -75,8 +75,9 @@ class Structure:
     #     (NB: kgrid is NOT a structure field — it is a SiestaConfig DFT
     #      sampling knob; see engines/siesta.md)
     # regions (THE label store), annotations    → structure-annotations.md
-    #     (frozen_atoms is not a field: it is the reserved label's one
-    #      designated read, a cut of regions)
+    #     (frozen_atoms and frozen_for_spectrum are not fields: they are
+    #      labels in it, read and written as every label is; what they mean,
+    #      the atoms a calculation holds, is one rule, held_atoms(for_spectrum=...))
     # customized — the structure's rows and each frame's      → § 2.2d
     # atom_order — the order record of a structure in an engine's order → § 2.2
     # order_unstated — the view's mark                          → § 2.2
@@ -333,7 +334,7 @@ one is TAKEN FROM A STATED OWNER:
 |---|---|---|
 | `cell`, `engine_offset`, `offset_by` | the first input that **states a cell** | a lattice is the one thing an incoming fragment can supply that a cell-less canvas genuinely lacks. A slab's explicit 2.9 Å box is a real crystal; the molecule's derived vacuum box is not a competing statement, so there is nothing to override *(user, 2026-09-22)* |
 | `axis_kind`, `vacuum`, `info` | **the first input**, cell or no cell | these are facts OF THE CANVAS — what the person set in the Cell tab and the contract they recorded. They are equally true of a structure that states no lattice, so a fragment arriving with a box must not restate them |
-| everything atom-indexed | joined | `regions`, the annotation channels and the residue IDs are re-indexed and unioned — see `concat`. Residue re-indexing is conditional: `renumber_residues=True` (the default) renumbers, `False` concatenates the ids verbatim |
+| everything atom-indexed | joined | `regions`, the annotation channels and the residue IDs are re-indexed and unioned — see `concat`; before the join, the addition's labels are kept apart from the canvas's by the label store's own rule, `Structure.labels_apart_from` (a name the canvas carries numbered after its `#` mark, the two held labels kept as spelled — [`structure-annotations.md`](?doc=model/structure-annotations.md) § 2). Residue re-indexing is conditional: `renumber_residues=True` (the default) renumbers, `False` concatenates the ids verbatim |
 | `title` | **neither input** — the caller's `title=` argument (§ 2.2c) | a merged structure is not either input, so `concat` takes the name from whoever asked for the merge. `Structure.concat([a, b])` with no `title=` yields `''`; `append_structure` passes the canvas's, which is why the seam this section is about keeps its name |
 | `customized` | **the first input** — its rows and its frame's rows | named values about the canvas, as `info` is; the addition's rows are not joined, because a row about one structure is not true of the merge |
 | frames | — | a merge joins one-frame structures; a frame set is refused (§ 2.2e) |

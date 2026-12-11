@@ -50,8 +50,7 @@ import numpy as np
 from . import cell as _cell, data_dir
 from .atom_permutation import checked_indices
 from .persist import read_object
-from .structure import (AXIS_KIND_PERIODIC, AXIS_KIND_TRANSPORT, FROZEN_LABEL,
-                        Structure)
+from .structure import AXIS_KIND_PERIODIC, AXIS_KIND_TRANSPORT, Structure
 
 
 # --------------------------------------------------------------------- #
@@ -973,20 +972,6 @@ def add_slab(
 # --------------------------------------------------------------------- #
 
 
-def _unique_label(label: str, taken: "set") -> str:
-    """``"benzene#"`` beside an existing one becomes ``"benzene#2"``.
-
-    The number goes at the END, after molbuilder's own ``#`` provenance mark,
-    so the mark stays right after the text it signs.
-    """
-    if label not in taken:
-        return label
-    n = 2
-    while f"{label}{n}" in taken:
-        n += 1
-    return f"{label}{n}"
-
-
 def append_structure(
     struct: Structure,
     addition: Structure,
@@ -1025,12 +1010,16 @@ def append_structure(
     called ``benzene#`` stop being separately selectable, which is the whole
     use of the label -- so the incoming one is numbered (``benzene#2``).
 
-    :data:`FROZEN_LABEL` is the exception, and the reason is the NAME rather
-    than the atoms: it is reserved, meaning something downstream acts on that
-    exact spelling (the SIESTA ``%block Geometry.Constraints`` emitter, the
-    PySCF freeze list, and :attr:`Structure.frozen_atoms`, which is the one
-    designated read).  Numbering it to ``frozen_atoms2`` would leave the
-    incoming atoms carrying a label nothing recognises -- silently unfrozen.
+    The two held labels (:data:`structure.HELD_LABELS`, ``frozen_atoms`` and
+    ``frozen_for_spectrum``) are the exception, and the reason is the NAME
+    rather than the atoms: each is reserved, meaning something downstream acts
+    on that exact spelling (the SIESTA ``%block Geometry.Constraints``
+    emitter, the PySCF freeze list, and what they mean, one rule,
+    :meth:`Structure.held_atoms`).
+    Numbering one to ``frozen_atoms2`` would leave the incoming atoms carrying
+    a label nothing recognises -- silently unfrozen.  The rule and the rename
+    are the structure module's (:meth:`Structure.labels_apart_from`); this
+    door says what it renamed.
 
     **An engine's order** -- an addition whose atoms are in an engine's
     order (it carries its order record) is put back in the user order first, and said
@@ -1077,24 +1066,12 @@ def append_structure(
 
     # RENAMED BEFORE THE CONCAT, not after: `concat` unions by name, so a name
     # that is going to be distinct has to be distinct by the time it gets
-    # there.  Reserved names are skipped because their SPELLING is what
-    # downstream acts on -- see the docstring.
-    taken = set(struct.regions)
-    renamed: Dict[str, str] = {}
-    for label in incoming.regions:
-        if label == FROZEN_LABEL:
-            continue          # reserved spelling -- renaming it unfreezes them
-        fresh = _unique_label(label, taken)
-        if fresh != label:
-            renamed[label] = fresh
-            notes.append(
-                f"the incoming {label!r} was added as {fresh!r} -- this "
-                f"structure already had one")
-        taken.add(fresh)
-    if renamed:
-        incoming = incoming.copy()
-        incoming.regions = {renamed.get(k, k): list(v)
-                            for k, v in incoming.regions.items()}
+    # there -- by the structure module's rule, the held labels kept as they
+    # are spelled (`Structure.labels_apart_from`).
+    incoming, renamed = incoming.labels_apart_from(struct.labels())
+    for label, fresh in renamed.items():
+        notes.append(f"the incoming {label!r} was added as {fresh!r} -- this "
+                     f"structure already had one")
 
     if addition.cell is not None and struct.cell is not None:
         notes.append(

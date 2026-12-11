@@ -358,7 +358,6 @@ def test_a_narrower_cut_cannot_disagree_with_the_main_way_in(app_at, pairs):
             oneFrameAgrees: JSON.stringify(m.getFrameAllAtoms(1))
                             === JSON.stringify(whole.frames[1]),
             regions: m.getRegions(),
-            frozen: m.getFrozen(),
             infoCell: m.getUnitCellInfo().cell,
         }));
         """)
@@ -376,8 +375,8 @@ def test_a_narrower_cut_cannot_disagree_with_the_main_way_in(app_at, pairs):
     )
     assert out["regions"]["anchor"] == LABELLED["regions"]["anchor"], (
         "labels group into name -> atoms")
-    assert out["frozen"] == LABELLED["regions"]["frozen_atoms"], (
-        "the frozen cut reads the reserved label off the same one mechanism"
+    assert out["regions"]["frozen_atoms"] == LABELLED["regions"]["frozen_atoms"], (
+        "the reserved label reads through the same one mechanism as every label"
     )
     assert out["infoCell"] == np.diag(LABELLED["cell"]).tolist(), (
         "the cell as it will be used must agree with the raw cell when the "
@@ -600,7 +599,7 @@ def test_the_reads_answer_nothing_when_nothing_is_loaded_except_the_counts(
         const m = createModel({});
         const reads = {};
         for (const name of ["getStructure", "getAtoms", "getElements",
-                            "getCoordinates", "getRegions", "getFrozen",
+                            "getCoordinates", "getRegions",
                             "exportFile", "getUnitCell", "getUnitCellOrigin",
                             "getAxisKind", "getVacuum"]) {
             reads[name] = m[name]();

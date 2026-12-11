@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 
 from molbuilder.sidecars import molstruct as msj
-from molbuilder.structure import Structure
+from molbuilder.structure import FROZEN_LABEL, Structure, held_atoms_in
 from molbuilder.structure_pair import MolstructJsonError
 
 #: A geometry hash's FORM -- what the sidecar's builder and reader check.
@@ -154,7 +154,7 @@ class TestToDict:
             n_atoms_total=10, geometry_hash=_HASH,
         )
         assert d["regions"]["frozen_atoms"] == [0, 1, 5]
-        assert msj.frozen_atoms(d) == [0, 1, 5]
+        assert held_atoms_in(d, for_spectrum=False) == [0, 1, 5]
 
     def test_region_out_of_range_raises(self):
         """A label naming an atom the structure does not have is REFUSED at build time.
@@ -380,10 +380,10 @@ class TestApplyToStructure:
         read back from that same one store.
 
         `frozen_atoms` is a reserved LABEL, not a second field
-        (`structure-annotations.md` sections 2 and 5), and this asserts the two views
-        agree after apply. A `regions` that carried the label while `s.frozen_atoms`
-        stayed empty emits a deck with nothing held fixed -- the run relaxes atoms the
-        person pinned.
+        (`structure-annotations.md` sections 2 and 5), and this asserts it reads
+        back as every label does after apply. A `regions` that carried the label
+        while its read stayed empty emits a deck with nothing held fixed -- the
+        run relaxes atoms the person pinned.
         """
         s = self._struct(n=4)
         data = msj.to_dict(
@@ -394,7 +394,7 @@ class TestApplyToStructure:
         msj.apply_to_structure(s, data)
         assert s.regions == {"L-electrode": [0, 1], "R-electrode": [3],
                              "frozen_atoms": [0]}
-        assert s.frozen_atoms == [0]
+        assert s.label(FROZEN_LABEL) == [0]
 
     def test_atom_count_mismatch_raises(self, tmp_path):
         """Applying a sidecar to a structure with a different atom count REFUSES.
@@ -415,12 +415,12 @@ class TestApplyToStructure:
         labels should clear them (sidecar is the source of truth)."""
         s = Structure(
             elements=["C"] * 3, positions=np.zeros((3, 3)),
-            regions={"junk": [0]}, frozen_atoms=[2],
+            regions={"junk": [0], FROZEN_LABEL: [2]},
         )
         data = msj.to_dict(n_atoms_total=3, geometry_hash=_HASH)
         msj.apply_to_structure(s, data)
         assert s.regions == {}
-        assert s.frozen_atoms == []
+        assert s.label(FROZEN_LABEL) == []
 
 
 class TestSchemaVersioning:

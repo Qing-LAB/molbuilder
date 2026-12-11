@@ -16,6 +16,7 @@ from __future__ import annotations
 import pytest
 
 from molbuilder.sidecars import molstruct
+from molbuilder.structure import FROZEN_LABEL, held_atoms_in
 from molbuilder.web.blueprints._shared import struct_from_body
 from molbuilder.workingcopy_structure import StructureCodec
 
@@ -23,18 +24,11 @@ from molbuilder.workingcopy_structure import StructureCodec
 def _envelope(**metadata):
     """An envelope is the structure's own canonical dict -- `Structure.to_dict()`'s
     shape -- so these tests build it the way the codec does, not a shape invented
-    beside it.
-
-    `frozen_atoms=` is accepted here as a convenience and written where it
-    belongs -- into `regions`. The metadata dict itself has no such key; the
-    gate refuses one rather than dropping it.
+    beside it: the held label in `regions` with every other label.
     """
     columns = {k: metadata.pop(k) for k in
                ("atom_names", "residue_ids", "residue_names", "chain_ids", "title")
                if k in metadata}
-    frozen = metadata.pop("frozen_atoms", None)
-    if frozen:
-        metadata.setdefault("regions", {})["frozen_atoms"] = list(frozen)
     return {"structure": dict({
         "elements":  ["C", "O", "H"],
         "positions": [[0.0, 0.0, 0.0], [1.4, 0.0, 0.0], [0.0, 1.0, 0.0]],
@@ -111,17 +105,16 @@ def test_the_metadata_a_coordinate_file_cannot_hold_arrives_with_the_atoms():
     they cannot be one edit apart (§ 9.3, "the facts that leave together were
     read together")."""
     struct = struct_from_body(_envelope(
-        regions={"L-electrode": [0], "α-helix": [2]},
-        frozen_atoms=[1],
+        regions={"L-electrode": [0], "α-helix": [2], FROZEN_LABEL: [1]},
         cell=[[8.0, 0, 0], [0, 8.0, 0], [0, 0, 8.0]],
         residue_names=["ALA", "ALA", "ALA"],
         title="a junction",
     ))
 
     # The reserved label is IN the label store with the others -- one store --
-    # and the accessor is the way to ask which atoms carry it (§ 6.6).
-    assert struct.regions == {"L-electrode": [0], "α-helix": [2], "frozen_atoms": [1]}
-    assert list(struct.frozen_atoms) == [1]
+    # and read as every label is (§ 6.6).
+    assert struct.labels() == {"L-electrode": [0], "α-helix": [2],
+                               FROZEN_LABEL: [1]}
     assert struct.cell is not None
     assert list(struct.residue_names) == ["ALA", "ALA", "ALA"]
     assert struct.title == "a junction"
@@ -207,7 +200,7 @@ def test_export_returns_what_a_save_would_write(client, tmp_path):
     under a name a save would never have written.
     """
     import json as _json
-    body = _envelope(regions={"L-electrode": [0]}, frozen_atoms=[1],
+    body = _envelope(regions={"L-electrode": [0], FROZEN_LABEL: [1]},
                      cell=[[8.0, 0, 0], [0, 8.0, 0], [0, 0, 8.0]])
     body["name"] = "same"
     answer = client.post("/api/structure/export", json=body).get_json()
@@ -237,11 +230,11 @@ def test_export_returns_what_a_save_would_write(client, tmp_path):
                 f"{name}: the bytes handed over differ from the bytes written")
 
     # `regions` carries the reserved label, so there is no second key to compare
-    # -- and the designated read agrees with it on both sides.
+    # -- and the module's read of the atoms held agrees with it on both sides.
     handed_sidecar = _json.loads(handed["same.molstruct.json"])
     saved = molstruct.load(molstruct.sidecar_path_for(target))
-    assert molstruct.frozen_atoms(handed_sidecar) == [1]
-    assert molstruct.frozen_atoms(saved) == [1]
+    assert held_atoms_in(handed_sidecar, for_spectrum=False) == [1]
+    assert held_atoms_in(saved, for_spectrum=False) == [1]
     assert "frozen_atoms" not in handed_sidecar, (
         "a second key for a fact the label store already holds"
     )

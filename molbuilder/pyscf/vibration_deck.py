@@ -90,8 +90,10 @@ class VibrationConfigView:
 
     def __init__(self, cfg, struct: Structure):
         self._cfg = cfg
-        # THE HELD ATOMS, by the structure's one read of them.
-        self.frozen_indices = [int(i) for i in (struct.frozen_atoms or [])]
+        # THE HELD ATOMS, by the structure's one read of a vibration's: both
+        # held labels (`Structure.held_atoms`) -- the set its relaxation
+        # freezes, its Hessian's frozen mask and its log's header state.
+        self.frozen_indices = struct.held_atoms(for_spectrum=True)
         self._struct = struct
         self._state = None
 
@@ -322,9 +324,8 @@ def _vib_relax_block(cfg, names) -> List[str]:
             "    # set is excluded from the Hessian below",
             "    # (partial Hessian), so the geometry the frequencies are",
             "    # computed at is one where the fixed atoms never moved.",
-            # THE ONE WRITER both decks use (`input.emit_constraints_file`):
-            # the run wrapper reads the frozen set back off the deck by its
-            # comment line.
+            # THE ONE WRITER both decks use (`input.emit_constraints_file`),
+            # its comment line naming the read the set came from.
         ] + emit_constraints_file(_frozen, names, indent="    ")
         _opt_kw.append("        constraints=str(_FROZEN_CONSTRAINTS_PATH),")
     if getattr(cfg, "write_trajectory", False):

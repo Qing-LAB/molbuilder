@@ -1398,7 +1398,7 @@ labour is set out here with a third column — what molbuilder does.
 | question | PySCF | SIESTA / TranSIESTA | in molbuilder |
 |---|---|---|---|
 | the natural model | a molecule, or a finite metal–molecule cluster | a periodic surface or junction | the person picks the engine on the Spectrum tab; a structure that repeats along an axis switches it to SIESTA, saying why, unless the person already chose (`vibration.md` § 2.1) |
-| fixed atoms | selected nuclear coordinates left out of the active set | frozen substrate layers | one fact, `frozen_atoms` on the structure, read by both engines (§ 4b.4) |
+| fixed atoms | selected nuclear coordinates left out of the active set | frozen substrate layers | one fact on the structure, its two held labels — `frozen_atoms` and `frozen_for_spectrum` — read by both engines (§ 4b.4) |
 | fixed atoms electronically present | yes | yes | yes on both: every atom is in `gto.M` and in the SIESTA cell |
 | the Hessian | analytic, for supported methods | finite displacement of the forces | `hess_elec` + `hess_nuc` over the free atoms plus the dispersion block; `MD.TypeOfRun FC` over the free range |
 | the partial Hessian | the `atmlst` framework | displace the active atoms only | both ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.4, § 5.3) |
@@ -1457,7 +1457,7 @@ How each engine implements the idea, in this tool:
 
 | step | PySCF route | SIESTA route |
 |---|---|---|
-| where the held set comes from | `frozen_atoms` in the structure's own sidecar, set in the viewer — never a form field (`vibration.md` § 2.3) | the same fact, the same file |
+| where the held set comes from | the two held labels in the structure's own sidecar, `frozen_atoms` and `frozen_for_spectrum`, set in the viewer — never a form field (`vibration.md` § 2.3) | the same fact, the same file |
 | the constrained relaxation | Phase 0: geomeTRIC with a `$freeze` file naming the held atoms; the largest force **over the free atoms** judged (R5); `already_relaxed` skips the optimiser and still checks | unticked: the run's `relax` phase, holding the same set, then its `fc` phase at the geometry it left (`vibration.md` § 5.2a, § 5.11); ticked: the force constants at the geometry as given, the first step's forces read back and judged |
 | the partial Hessian | `hess_elec(atmlst = A) + hess_nuc(atmlst = A) + D3[A, A]` on a plain mean field: the block computed, never sliced from a full one (`vibration.md` § 4.4) | a copy sorted held atoms first, so the free atoms are one contiguous `FC.First..FC.Last` range; six whole-system SCFs per free atom; the order undone at read-back (`vibration.md` § 5.2–5.5) |
 | the cross terms | every free–free pair, in the block | every free–free pair: a displaced coordinate's column holds the force on *every* atom, and the free rows are kept |

@@ -188,8 +188,7 @@ def validate_transport_kind(struct: Structure, cfg, cell, *, engine: str,
         # THE LEAD: the electrode-labelled atoms of a junction, one list per
         # lead; an electrode rung's structure IS the lead and carries no
         # labels, so all of it.
-        leads = [list(idx) for label, idx in
-                 (getattr(struct, "regions", None) or {}).items()
+        leads = [idx for label, idx in struct.labels().items()
                  if label in ELECTRODE_LABELS and idx]
         if not leads:
             leads = [list(range(struct.n_atoms))]
@@ -199,8 +198,7 @@ def validate_transport_kind(struct: Structure, cfg, cell, *, engine: str,
         # warns of the same calculation; and two one-atom leads measure the
         # distance between the leads as a "bond".
         kinds = struct.axis_kind
-        named = ([label for label, idx in
-                  (getattr(struct, "regions", None) or {}).items()
+        named = ([label for label, idx in struct.labels().items()
                   if label in ELECTRODE_LABELS and idx]
                  or ["the lead"])
         for ax, name in ((ax, "abc"[ax]) for ax in range(3)

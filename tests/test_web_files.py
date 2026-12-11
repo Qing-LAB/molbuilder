@@ -1551,7 +1551,7 @@ class TestFilesRenameSidecarPairing:
         assert new_sidecar.exists()
         # The renamed pair opens through the one door, its labels with it.
         from molbuilder.workingcopy_structure import StructureCodec
-        assert StructureCodec().load(new_struct).regions == {
+        assert StructureCodec().load(new_struct).labels() == {
             "L-electrode": [0]}
 
     def test_a_pdb_is_renamed_alone(self, web, picker_root, data_dir):

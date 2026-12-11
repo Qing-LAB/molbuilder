@@ -67,8 +67,8 @@ def labelled_xyz(isolated_projects_root):
             [0.957, 0.000, 0.000],
             [-0.239, 0.927, 0.000],
         ]),
+        regions={"SOLVENT": [0, 1, 2]},
     )
-    struct.regions = {"SOLVENT": [0, 1, 2]}
     xyz = isolated_projects_root.resolve() / "water.xyz"
     # WRITTEN BY THE CODEC THAT OWNS THE PAIR, not hand-authored JSON.  A sidecar
     # assembled by hand is missing the schema fields the load door checks (it
@@ -191,8 +191,8 @@ def two_files(isolated_projects_root):
         struct = Structure(
             elements=elements,
             positions=np.array([[x, 0.0, 0.0] for x in xs]),
+            regions={"FRAG": list(range(len(elements)))},
         )
-        struct.regions = {"FRAG": list(range(len(elements)))}
         path = isolated_projects_root.resolve() / f"{name}.xyz"
         StructureCodec().write(struct, path)
         made.append(path)
@@ -431,8 +431,8 @@ def test_loading_a_project_file_shows_its_atoms_and_its_labels(
     order, then MolView's own (`offeredLabels`); then whatever the loaded
     structure carries that is not already among them; and a name appears
     once"* -- the kind's arriving with the structure (the answer's
-    ``labels``, `kind_table.labels`), MolView's own *"`interface` and
-    `frozen_atoms` ... offered after the kind's"*.  The Assign chooser and a
+    ``labels``, `kind_table.labels`), MolView's own *"`interface`,
+    `frozen_atoms` and `frozen_for_spectrum` ... offered after the kind's"*.  The Assign chooser and a
     `by label` row *"both read the one list"*, and *"until a person picks a
     name, the Assign chooser shows the first one offered"*.
 
@@ -448,7 +448,8 @@ def test_loading_a_project_file_shows_its_atoms_and_its_labels(
     from molbuilder.kind_table import labels
     want: list[str] = []
     for name in ([name for name, _about in labels()]
-                 + ["interface", "frozen_atoms", "SOLVENT"]):
+                 + ["interface", "frozen_atoms", "frozen_for_spectrum",
+                    "SOLVENT"]):
         if name not in want:
             want.append(name)
     chooser = f"{_CARD} .molviewer-selection-assign-select"
@@ -1421,7 +1422,7 @@ def test_saving_to_the_project_writes_the_pair_and_remembers_where(
         "the sidecar carries the labels; a lone .xyz silently loses them"
     # The saved pair opens through the one read door, its labels with it.
     from molbuilder.workingcopy_structure import StructureCodec
-    assert StructureCodec().load(where / "saved_by_test.xyz").regions == {
+    assert StructureCodec().load(where / "saved_by_test.xyz").labels() == {
         "SOLVENT": [0, 1, 2]}
     assert "saved_by_test.xyz" in page.locator("#save-readout").inner_text()
 

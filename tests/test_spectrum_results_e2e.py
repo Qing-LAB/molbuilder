@@ -81,11 +81,13 @@ def _column(modes, key):
 
 
 def _held(d) -> list:
-    """The held atoms where the file states them: its structure's label, or,
-    before any geometry exists, a list of their own (§ 6.10, part 2)."""
+    """The held atoms where the file states them: its structure's two held
+    labels (the structure's one rule), or, before any geometry exists, a list
+    of their own (§ 6.10, part 2)."""
     if "structure" in d:
         assert "frozen_atom_idxs" not in d, "the held atoms stated twice"
-        return Structure.from_dict(d["structure"]).frozen_atoms or []
+        return Structure.from_dict(d["structure"]).held_atoms(
+            for_spectrum=True)
     return d["frozen_atom_idxs"]
 
 

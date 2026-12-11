@@ -407,7 +407,8 @@ pairs"*.
 
 ## 5. Labels are the user's
 
-molbuilder reads the labels it **owns** — the reserved frozen label (SIESTA's
+molbuilder reads the labels it **owns** — the two held labels, `frozen_atoms` and
+`frozen_for_spectrum` (SIESTA's
 `Geometry.Constraints`, PySCF's geomeTRIC `$freeze`, the vibration's Hessian
 mask) and a transport calculation's partition (`L-electrode`, `R-electrode`,
 `bridge`, `buffer`, [`engines/transport.md`](?doc=engines/transport.md) § 4)

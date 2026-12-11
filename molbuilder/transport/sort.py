@@ -22,8 +22,9 @@ copy, carrying its order record (``atom_order``) -- no I/O, no engine
 knowledge.  The physics is invariant under the
 permutation (a similarity transformation — § 4.1a records the proof
 sketch); what this module must get right is bookkeeping, so every
-index-carrying field (``regions``, ``frozen_atoms``, ``annotations``,
-the per-atom parallel arrays) is remapped through one map, and the
+index-carrying field (``regions`` -- every label, the held ones among
+them -- ``annotations``, the per-atom parallel arrays) is remapped through
+one map, and the
 result is checked to be a bijection before it is returned.
 
 Refusals name atoms (user ruling Q3): an atom with no partition label,
@@ -137,9 +138,8 @@ def electrode_orientation(struct: Structure) -> Optional[str]:
     junction whose author biased the other end, and it is answered as
     its own word so every surface can say so without matching prose.
     """
-    regions = struct.regions or {}
-    left = list(regions.get(REGION_LEFT_ELECTRODE, ()))
-    right = list(regions.get(REGION_RIGHT_ELECTRODE, ()))
+    left = struct.label(REGION_LEFT_ELECTRODE)
+    right = struct.label(REGION_RIGHT_ELECTRODE)
     if not left or not right:
         return None
     z = np.asarray(struct.positions, dtype=float)[:, TRANSPORT_AXIS]
@@ -167,10 +167,9 @@ def inverted_note(struct: Structure) -> str:
     end carries +V/2 is the author's call about their own experiment
     (user ruling, 2026-08-29 — check z, warn, never refuse).
     """
-    regions = struct.regions or {}
     z = np.asarray(struct.positions, dtype=float)[:, TRANSPORT_AXIS]
-    zl = float(np.mean(z[list(regions.get(REGION_LEFT_ELECTRODE, ()))]))
-    zr = float(np.mean(z[list(regions.get(REGION_RIGHT_ELECTRODE, ()))]))
+    zl = float(np.mean(z[struct.label(REGION_LEFT_ELECTRODE)]))
+    zr = float(np.mean(z[struct.label(REGION_RIGHT_ELECTRODE)]))
     return (
         f"{REGION_LEFT_ELECTRODE} is the HIGH-z block (z centroids "
         f"{zl:.3f} vs {zr:.3f} A), the reverse of the usual convention "
@@ -215,7 +214,7 @@ def _partition_of(struct: Structure) -> List[str]:
     n = len(struct.elements)
     membership: List[List[str]] = [[] for _ in range(n)]
     for label in PARTITION_LABELS:
-        for i in struct.regions.get(label, ()):
+        for i in struct.label(label):
             membership[i].append(label)
 
     unlabeled = [i for i in range(n) if not membership[i]]
@@ -377,8 +376,9 @@ def _held_first_order(struct: Structure) -> List[int]:
     :func:`sort_by`.
 
     SIESTA's force-constant run nudges atoms *A through B* (`FC.First` /
-    `FC.Last`) and cannot take a scattered free set; molbuilder's held set
-    is whatever a person ticked.  So the copy the deck renders from puts
+    `FC.Last`) and cannot take a scattered free set; a vibration's held set
+    -- both held labels, ``Structure.held_atoms`` -- is whatever a
+    person labelled.  So the copy the deck renders from puts
     every held atom before every free one, and the free range is the
     tail: ``FC.First = n_held + 1``, ``FC.Last = n``.  Nothing held means
     the identity order, which the structure carries no record of
@@ -387,7 +387,7 @@ def _held_first_order(struct: Structure) -> List[int]:
     routes' results take them by too (`atom_permutation.free_atoms`,
     `engines/vibration.md` § 4.5).
     """
-    held = sorted(int(i) for i in (struct.frozen_atoms or []))
+    held = struct.held_atoms(for_spectrum=True)
     return held + free_atoms(len(struct.elements), held)
 
 

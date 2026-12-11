@@ -749,21 +749,25 @@ def _runtime_status_block(
     )
 
 
-def _held_words(deck_text: str) -> str:
+def _held_words(deck_text: str, calculation: str) -> str:
     """THE ATOMS THE DECK HOLDS, in words for the run script's banner -- as
     the deck's own record states them: its ATOM-METADATA block, read by its
     one reader (`deck_record.extract_atom_metadata`), the held atoms asked of
-    the sidecar's one door (`sidecars.molstruct.frozen_atoms`).  Every
+    the structure module's one read of a record (`structure.held_atoms_in`),
+    told its kind's fact (`holds_for_spectrum`: a vibration's both held
+    labels, every other kind's `frozen_atoms`).  Every
     engine's deck carries the block (`job-contracts.md` § 3.4), and it is
     written at prep: read here, at prep, from the deck the run script ships
     beside.  A record that does not read raises `DeckRecordUnreadable`, which
     the caller refuses."""
     from .deck_record import extract_atom_metadata
-    from .sidecars.molstruct import frozen_atoms
+    from .kind_table import kind
+    from .structure import held_atoms_in
     meta = extract_atom_metadata(deck_text)
     if meta is None:
         return "not stated -- the deck carries no atom record"
-    held = frozen_atoms(meta)
+    held = held_atoms_in(
+        meta, for_spectrum=kind(calculation).holds_for_spectrum)
     return (f"{len(held)} atom{'' if len(held) == 1 else 's'} held (the "
             f"deck's atom record)" if held else "none held -- every atom free")
 
@@ -2588,7 +2592,7 @@ def render_run_wrapper(script_path: Path, *,
     # words on the banner.
     from .deck_record import DeckRecordUnreadable
     try:
-        held = _held_words(deck_text)
+        held = _held_words(deck_text, calculation)
     except DeckRecordUnreadable as exc:
         raise WrapperError(
             f"`{script_path.name}`: its atom record does not read ({exc}) "

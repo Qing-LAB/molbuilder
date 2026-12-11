@@ -954,9 +954,8 @@ def device_regions(junction) -> Dict[str, List[int]]:
     from .sort import DEVICE_REGIONS
     if junction is None:
         return {}
-    regions = junction.regions or {}
-    return {label: [int(i) for i in regions.get(label, ())]
-            for label in DEVICE_REGIONS if regions.get(label)}
+    return {label: junction.label(label)
+            for label in DEVICE_REGIONS if junction.label(label)}
 
 
 def _chain(base: Path, stages: List[Dict]) -> List[Dict]:

@@ -1372,10 +1372,11 @@ def _apply_run_metadata(struct, xv_path: Path):
     told = sorted(view.info or {})
     if view.atom_metadata or (said.engine_offset or {}).get("axis_kind") \
             or told:
+        held_labels = struct.held_labels_words()
         return struct, (f"from the run's deck {said.deck.name} — axes "
                         f"{','.join(struct.axis_kind)}, "
-                        f"{len(struct.frozen_atoms)} held, "
-                        f"{len(struct.regions)} label(s) in the region store"
+                        f"{held_labels + ', ' if held_labels else ''}"
+                        f"{len(struct.labels())} label(s) in the region store"
                         + (f"; info: {', '.join(told)}" if told else "")), \
             restored
     where = (f"its deck {said.deck.name}" if said.deck is not None

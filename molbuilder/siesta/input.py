@@ -726,7 +726,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
     # actually read) -- the subject the settings gate judges.
     # ONE FIELD CHANGES -- the positions the deck will actually write --
     # so one field is stated.  Deriving through the door carries every
-    # field nobody named -- ``frozen_atoms``, ``regions``, the periodicity
+    # field nobody named -- ``regions`` with every label, the periodicity
     # -- including the ones added after today (`model/structure.md`
     # § 2.2a).
     #
@@ -1110,9 +1110,9 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
         v = cfg.verbose_comments
 
         # --- Frozen atoms (geometry constraints) ---
-        # Three-stage contract carrier: Structure.frozen_atoms is populated
-        # from the /modify sidecar (0-based indices) and flows through to
-        # SIESTA's %block Geometry.Constraints (1-based indices, native
+        # Three-stage contract carrier: the held labels, set on the
+        # Molbuilder tab and saved with the structure (0-based indices), flow
+        # through to SIESTA's %block Geometry.Constraints (1-based indices, native
         # keyword as of v5.4.2).  Without this block SIESTA's relaxer
         # moves every atom -- the user's "frozen" backbone silently drifts.
         #
@@ -1124,7 +1124,12 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
         # Range form (``position from N1 to N2``) is also supported; we
         # emit the explicit-list form so the user can grep / edit by
         # index without having to mentally expand a range.
-        frozen = list(getattr(struct, "frozen_atoms", []) or [])
+        # THE ATOMS THIS KIND HOLDS, by the structure's one read, told the
+        # kind's fact (`holds_for_spectrum`): a vibration's both held labels,
+        # its own relaxation included; every other kind's `frozen_atoms`
+        # alone (`model/structure-annotations.md` § 2).
+        frozen = struct.held_atoms(
+            for_spectrum=_kind(calculation).holds_for_spectrum)
         if frozen:
             if v: out += [
                 "# %block Geometry.Constraints holds the atoms SIESTA must",

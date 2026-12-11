@@ -167,11 +167,10 @@ def _find_electrode_regions(
     different blocks on a junction labeled the other way round, and the
     deck says so.
     """
-    regions = struct.regions or {}
-    labels = [label for label in ELECTRODE_LABELS if regions.get(label)]
+    labels = [label for label in ELECTRODE_LABELS if struct.label(label)]
     if electrode_orientation(struct) == ORDER_INVERTED:
         labels.reverse()
-    return [(label, _BLOCK_NAME[label], list(regions[label]))
+    return [(label, _BLOCK_NAME[label], struct.label(label))
             for label in labels]
 
 
@@ -368,7 +367,7 @@ def emit_electrode_declarations(struct: Structure, cfg, *,
     # (first electrode = first atoms, last = last atoms) no longer
     # holds, so each electrode's position is then stated EXPLICITLY
     # (``elec-pos``) from its region's own indices.
-    buffer_idx = sorted((struct.regions or {}).get(REGION_BUFFER, []))
+    buffer_idx = struct.label(REGION_BUFFER)
     n_total = struct.n_atoms
 
     # Per-electrode blocks -- and what their one fixed line says, in the

@@ -23,7 +23,7 @@ import pytest
 
 from molbuilder import cell as cellmod
 from molbuilder.deck_record import extract_engine_offset
-from molbuilder.structure import Structure
+from molbuilder.structure import FROZEN_LABEL, Structure
 
 #: A skewed cell, as the 2026-09-25 junction's was.
 _HEX = np.array([[8.651, 0.0, 0.0], [4.326, 7.492, 0.0], [0.0, 0.0, 14.0]])
@@ -44,7 +44,7 @@ def _slab():
     return Structure(elements=["Au", "Au", "S", "S"],
                      positions=np.column_stack([xy, z]), cell=_HEX.copy(),
                      axis_kind=("periodic", "periodic", "periodic"),
-                     frozen_atoms=[0, 1])
+                     regions={FROZEN_LABEL: [0, 1]})
 
 
 def _water():

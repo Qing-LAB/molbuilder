@@ -22,6 +22,7 @@ import pytest
 
 
 from tests.spectra._helpers import _spectra_cfg
+from molbuilder.structure import FROZEN_LABEL
 
 
 # --------------------------------------------------------------------- #
@@ -374,7 +375,7 @@ class TestRenderMethodsMdWithStruct:
         struct = Structure(
             elements=["Au", "Au", "Au", "Au", "C", "H", "H"],
             positions=np.array([[float(i), 0.0, 0.0] for i in range(7)]),
-            frozen_atoms=[0, 1, 2, 3])
+            regions={FROZEN_LABEL: [0, 1, 2, 3]})
         cfg = _spectra_cfg(struct=struct)
         md = render_methods_md(cfg, struct=struct)
         assert "3 free" in md
@@ -458,7 +459,7 @@ class TestRenderMethodsMdWithStruct:
                                   [2., 0., 0.],
                                   [4., 0., 0.],
                                   [5., 0., 0.]]),
-            frozen_atoms=[0, 1],
+            regions={FROZEN_LABEL: [0, 1]},
         )
         cfg = _spectra_cfg(struct=struct)
         md = render_methods_md(cfg, struct=struct)
@@ -509,7 +510,7 @@ def test_the_whole_body_projection_is_said_once_cited_where_atoms_are_held(
         water = _struct_water()
         struct = Structure(elements=list(water.elements),
                            positions=water.positions.copy(),
-                           frozen_atoms=held)
+                           regions={FROZEN_LABEL: held} if held else {})
         cfg = _spectra_cfg(struct=struct)
         md = render_methods_md(cfg, fragment_md=pyscf_methods_fragment(cfg),
                                struct=struct)

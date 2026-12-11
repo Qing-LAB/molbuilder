@@ -82,7 +82,7 @@ def test_a_frame_that_moves_a_lead_atom_is_said(moved, said):
     frames = [np.asarray(base.positions, dtype=float)] * 2
     if moved is not None:
         second = frames[0].copy()
-        second[base.regions[moved][0], 2] += 0.01
+        second[base.label(moved)[0], 2] += 0.01
         frames = [frames[0], second]
     s = base.replace(frames=np.stack(frames))
     sentence = frames_moving_the_leads(s, Path("set.xyz"))

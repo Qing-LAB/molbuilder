@@ -5,8 +5,9 @@
 **Sub-document of:** [`structure.md`](?doc=model/structure.md) (its master). **Companions:**
 `structure-annotations.md` + `structure-periodicity.md` (the metadata this file
 carries), [`engines/overview.md`](?doc=engines/overview.md) § 3 (the
-**boundary-condition contract** — how the `frozen_atoms` / `regions` this file
-stores are delivered to an engine's input script; see § 6).
+**boundary-condition contract** — how the labels this file stores in `regions`,
+the two held labels among them, are delivered to an engine's input script; see
+§ 6).
 
 When a structure is saved, its geometry goes in the `.xyz` and everything the
 `.xyz` has no room for — region labels, frozen atoms, the cell, per-atom
@@ -303,7 +304,7 @@ upgraded (since 2.87.0; v7–v16 were read until then).
 | v4 | adds the extensible annotation channels (`structure-annotations.md`) |
 | v5 | drops `kgrid` — a `SiestaConfig` sampling knob, not geometry |
 | v6 | `cell_origin` persisted |
-| v7 | the reserved `frozen_atoms` label moves **into** `regions` with every other label, and the top-level key is no longer written. One store, one designated accessor (`molstruct.frozen_atoms(payload)`), interpreted where it means something |
+| v7 | the reserved `frozen_atoms` label moves **into** `regions` with every other label, and the top-level key is no longer written. One store, interpreted where it means something |
 | v8 | the optional **identity columns** (`atom_names`, `residue_ids`, `residue_names`, `chain_ids` — `title` was a fifth until 2026-09-23 and is now a retired key, see *Retired keys* above), written only when real, applied **full-replace** on read (an absent column resets to the synthesized default, same as the metadata block) — so a PDB-born residue identity stops being erased by a save, and an xyz-born sidecar does not grow a byte |
 | v9 | *(2026-08-29)* the optional **`info` block** (`structure-info`): a free key→value store of what the caller knows about these atoms that is not the atoms. Applied **full-replace** like every other block, so a stale store cannot survive a pair that no longer carries one |
 | v10 | *(2026-09-25)* — `cell_origin` **retired** (never written; *Retired keys* above) and the optional stated **`engine_offset`** added (`null` = the rule) |
@@ -503,12 +504,21 @@ an engine's input script is the **boundary-condition contract**, which lives
 with the engines: [`engines/overview.md`](?doc=engines/overview.md) § 3. Its
 three stages: the labels are set where the structure is (the viewer writes
 them into this file's one `regions` store); every deck delivers the held set
-verbatim (SIESTA `frozen_atoms`→`Geometry.Constraints`, PySCF's geomeTRIC
-`$freeze`, TranSIESTA's electrode labels→its electrode blocks); and **labels
-are the user's** — molbuilder reads the labels it owns (the frozen label, a
-transport calculation's partition) and no other, which ride along untouched
-and are named by no preflight
+verbatim (the atoms its calculation holds → SIESTA's `Geometry.Constraints`,
+PySCF's geomeTRIC `$freeze`; TranSIESTA's electrode labels → its electrode
+blocks); and **labels are the user's** — molbuilder reads the labels it owns
+(the two held labels, `frozen_atoms` and `frozen_for_spectrum`; a transport
+calculation's partition) and no other, which ride along untouched and are
+named by no preflight
 ([`science/validation.md`](?doc=science/validation.md) § 5).
+
+**The labels are read through the structure module, never off this file's
+dict**: a structure's `Structure.held_atoms(for_spectrum=…)`, and for code that
+holds this file's payload — or a deck's ATOM-METADATA record, the same block —
+rather than the structure, `structure.held_atoms_in(payload, for_spectrum=…)`,
+the same read by the same rule
+([`structure-annotations.md`](?doc=model/structure-annotations.md) § 2). No
+reader outside the module looks into a payload's `regions` for a name.
 
 **Sidecar consumers** (which code reads a `.molstruct.json`): its one read
 door, `molstruct.load`, asked by the codec's read, `StructureCodec.load` —

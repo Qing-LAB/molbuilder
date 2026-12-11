@@ -17,16 +17,18 @@ from ..engine_table import engine_words
 from ..parse.contract import (held_atoms_of, relaxation_judged_force,
                               relaxation_record_words)
 from ..units import UNIT_ON_A_PAGE, force_words
-from ..structure import Structure
+from ..structure import FROZEN_LABEL, Structure
 
 
 def check_frozen_atoms_consumed(struct: Structure, *,
+                                   calculation: str,
                                    engine: str,
                                    honored: bool,
                                    reason_when_dropped: str = "",
                                    ) -> List[Issue]:
-    """Three-stage contract: warn when ``Structure.frozen_atoms`` is
-    populated (the user / sidecar asked SOMETHING be held fixed) but
+    """Three-stage contract: warn when the structure holds atoms for
+    ``calculation`` (its one read, ``Structure.held_atoms``, told the kind's
+    ``holds_for_spectrum``) -- the user asked SOMETHING be held fixed -- but
     the engine emission path is going to silently drop the constraint.
 
     Two callsites:
@@ -39,28 +41,31 @@ def check_frozen_atoms_consumed(struct: Structure, *,
     sees an explicit "N atoms held fixed during relaxation" line in
     the preflight panel, not just a silent emission.
     """
-    n = len(getattr(struct, "frozen_atoms", []) or [])
+    from ..kind_table import kind
+    n = len(struct.held_atoms(
+        for_spectrum=kind(calculation).holds_for_spectrum))
     if n == 0:
         return []
     if not honored:
         return [Issue(
             "warn",
-            (f"Structure has {n} frozen atom(s) from /modify "
-             f"(struct.frozen_atoms), but {engine} won't honor them: "
+            (f"Structure has {n} frozen atom(s) (the {FROZEN_LABEL} "
+             f"label), but {engine} won't honor them: "
              f"{reason_when_dropped}.  Either change the config to a "
-             f"mode that supports constraints, or clear the frozen "
-             f"atoms in /modify if you want a free relaxation."),
+             f"mode that supports constraints, or clear the label on the "
+             f"Molbuilder tab if you want a free relaxation."),
             "config.frozen_atoms",
         )]
     return [Issue(
         "info",
         (f"{n} atom(s) held fixed during {engine} relaxation "
-         f"(from struct.frozen_atoms / /modify sidecar)."),
+         f"(the {FROZEN_LABEL} label)."),
         "config.frozen_atoms",
     )]
 
 
-def check_electrode_labels_are_frozen(struct: Structure) -> List[Issue]:
+def check_electrode_labels_are_frozen(struct: Structure, *,
+                                      calculation: str) -> List[Issue]:
     """**The first validation of a junction** — are the labeled electrodes
     the fixed atoms?
 
@@ -87,16 +92,18 @@ def check_electrode_labels_are_frozen(struct: Structure) -> List[Issue]:
 
     **A warning, never a stop** (the user, 2026-11-18): a person may
     deliberately relax the whole junction once before freezing the leads for
-    the run that counts.
+    the run that counts.  ``calculation`` the relaxation's kind: what it
+    holds, its fact handed to the structure's one rule.
     """
     from ..transport.sort import ELECTRODE_LABELS
 
-    regions = getattr(struct, "regions", None) or {}
-    lead_idx = {i for name, idxs in regions.items()
-                if name in ELECTRODE_LABELS for i in (idxs or ())}
+    lead_idx = {i for name, idxs in struct.labels().items()
+                if name in ELECTRODE_LABELS for i in idxs}
     if not lead_idx:
         return []
-    frozen = set(getattr(struct, "frozen_atoms", None) or ())
+    from ..kind_table import kind
+    frozen = set(struct.held_atoms(
+        for_spectrum=kind(calculation).holds_for_spectrum))
     loose = sorted(lead_idx - frozen)
     if not loose:
         return []
@@ -108,7 +115,7 @@ def check_electrode_labels_are_frozen(struct: Structure) -> List[Issue]:
          f"this structure by that label as the bulk metal on each side, so "
          f"they should come through this relaxation unmoved -- and nothing "
          f"holds them here.  To keep them still, add them to the "
-         f"frozen_atoms region on the Molbuilder tab before running this; "
+         f"{FROZEN_LABEL} region on the Molbuilder tab before running this; "
          f"if they move, a transport calculation citing this relaxation "
          f"computes leads that are not the bulk, and says so."),
         "structure.electrode_frozen",
@@ -146,8 +153,7 @@ def check_junction_boundary(struct: Structure, cell=None, *,
     from ..cell import SEAM_VACUUM_FACTOR, transport_room
     from ..kmesh import TRANSPORT_AXIS
     from ..transport.sort import ELECTRODE_LABELS
-    regions = getattr(struct, "regions", None) or {}
-    leads = [list(idx) for label, idx in regions.items()
+    leads = [idx for label, idx in struct.labels().items()
              if label in ELECTRODE_LABELS and idx]
     n = getattr(struct, "n_atoms", 0)
     # A LEAD'S OWN STAGE: the structure is the lead, labelled nowhere.
@@ -211,10 +217,14 @@ def check_junction_boundary(struct: Structure, cell=None, *,
     return []
 
 
-def _held_sets_compared(struct: Structure, rec: Mapping[str, Any]
+def _held_sets_compared(struct: Structure, rec: Mapping[str, Any], *,
+                        calculation: str
                         ) -> Optional[Tuple[int, int, List[int]]]:
     """``(held then, held now, freed)`` when a relaxation record's held set
-    is not this structure's ``frozen_atoms`` -- compared by the atoms
+    is not the set ``calculation`` holds of this structure -- a vibration's
+    both held labels (``Structure.held_atoms``, handed the kind's fact,
+    `engines/vibration.md` § 2.3a) --
+    compared by the atoms
     themselves, the record's ``held_atom_keys``, never by an index, because a
     deck's copy may list them in another order; ``None`` when they are the
     same atoms or the record keeps no set.
@@ -230,8 +240,10 @@ def _held_sets_compared(struct: Structure, rec: Mapping[str, Any]
         return None
     keys_then = rec["held_atom_keys"]
     lines = struct.geometry_lines()
-    held_now = {int(i) for i in (struct.frozen_atoms or [])
-                if 0 <= int(i) < len(lines)}
+    from ..kind_table import kind
+    held_now = {i for i in struct.held_atoms(
+                    for_spectrum=kind(calculation).holds_for_spectrum)
+                if 0 <= i < len(lines)}
     if sorted(keys_then) == sorted(lines[i] for i in held_now):
         return None
     freed = [i for i in then if i not in held_now]
@@ -441,7 +453,7 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
                        f"level first.")),
                 where=where))
     # -- the held set: an atom the relaxation held, freed here -------------
-    held = _held_sets_compared(struct, rec)
+    held = _held_sets_compared(struct, rec, calculation=calculation)
     if held is not None:
         disagreed = disagreed or bool(held[2])
         issues.append(_held_set_finding(

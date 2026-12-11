@@ -1533,6 +1533,11 @@ def real_co2_vibration(tmp_path_factory):
     return _real_runs.vibration(tmp_path_factory)
 
 
+@_real_runs.makes_a_real_run("session", "molbuilder-siesta")
+def real_co2_held_twice(tmp_path_factory):
+    return _real_runs.co2_held_twice(tmp_path_factory)
+
+
 
 @_real_runs.makes_a_real_run("session", "molbuilder-siesta")
 def real_h2_sweep(tmp_path_factory):

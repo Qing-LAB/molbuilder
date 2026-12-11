@@ -8,8 +8,8 @@ WHERE THE INDEX IS FIRST DEFINED (the fact).
     (``elements[i]`` / ``positions[i]``).  It is established by the atom ORDER
     in the source file when it is parsed (``.xyz`` / ``.pdb`` / … → Structure);
     that order IS the identity.  Every layer references this identity, and all
-    per-atom metadata (``frozen_atoms``, ``regions``, ``annotations``) are
-    0-based indices into it.  See ``model/overview.md`` § 2 + § 2.1.
+    per-atom metadata (``regions`` -- every label, the held ones among them
+    -- and ``annotations``) are 0-based indices into it.  See ``model/overview.md`` § 2 + § 2.1.
 
 WHERE THE CONVERSION HAPPENS (this module).
     The engine-facing translators (``siesta/input.py``, ``pyscf/input.py``,

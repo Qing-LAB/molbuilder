@@ -232,6 +232,9 @@ def spec_for(struct: Structure,
     # refuses another naming the engines it runs on.
     from ..kind_table import kind as _kind
     _kind(calculation).on("pyscf")
+    # WHAT THIS KIND HOLDS, its fact, handed by each block below to the
+    # structure's one read of the atoms held (`Structure.held_atoms`).
+    holds_for_spectrum = _kind(calculation).holds_for_spectrum
     # THE ELECTRONIC STATE, resolved once (`science/chemistry-correctness.md`
     # § 2a): the charge, the count and the SCF class all come from it, each
     # written with where it came from.  What PySCF cannot run -- a floating
@@ -265,6 +268,7 @@ def spec_for(struct: Structure,
         settings sits between them in the deck too.
         """
         out: List[str] = []
+        held = struct.held_atoms(for_spectrum=holds_for_spectrum)
         method_class = _layout.scf_class(state)
         # ------------------------------------------------------------- header
         summary_line = (f"{struct.n_atoms} atoms, charge={charge:+d}, "
@@ -301,7 +305,7 @@ def spec_for(struct: Structure,
             optimized=cfg.save_optimized_xyz and cfg.optimize,
             trajectory=cfg.optimize and cfg.write_trajectory,
             progress_log=cfg.optimize and cfg.write_molwatch_log,
-            held=cfg.optimize and bool(getattr(struct, "frozen_atoms", None)))
+            held=cfg.optimize and bool(held))
         out.append("")
         out.append("Environment:")
         out.append("    The run script activates it; this is how it gets built.")
@@ -531,6 +535,7 @@ def spec_for(struct: Structure,
         settings sits between them in the deck too.
         """
         out: List[str] = []
+        held = struct.held_atoms(for_spectrum=holds_for_spectrum)
         if not cfg.level_shift:
             out += _layout.hard_scf_hint(state)
         if cfg.chkfile:
@@ -637,8 +642,7 @@ def spec_for(struct: Structure,
         if cfg.optimize and cfg.write_molwatch_log:
             out += _emit_molwatch_emitter(
                 v, cfg, names,
-                frozen_atoms=list(getattr(struct, "frozen_atoms", [])
-                                  or []))
+                frozen_atoms=held)
             out.append(_emit_molwatch_callback_wire("mf"))
         out.append("")
 
@@ -665,20 +669,21 @@ def spec_for(struct: Structure,
                 out.append("# targets are the stage's, below.  docs/engines/tuning.md")
                 out.append("# sect. 2.4 has the shipped stages and their citations.")
             # Frozen-atom constraints (three-stage contract carrier).  When
-            # Structure.frozen_atoms is non-empty, write a sibling
+            # the structure holds atoms for this kind (its one read,
+            # `Structure.held_atoms`, told the kind's fact), write a sibling
             # <JOB>.constraints.txt at run time and pass it to geomeTRIC via
             # the ``constraints=`` kwarg.  Its atoms are geomeTRIC's numbers,
             # from 1 (`engine_atom_index.geometric_numbering`).
             # See molbuilder/structure.py + pyscf/vibration_emitters.py for the
             # cross-engine carrier.
-            frozen = list(getattr(struct, "frozen_atoms", []) or [])
+            frozen = held
             emit_constraints = bool(frozen)
             _derived["emit_constraints"] = emit_constraints
             if emit_constraints:
                 if v:
                     out += [
-                        '# Frozen atoms from /modify sidecar (or '
-                        'Structure.frozen_atoms): hold these atom positions',
+                        '# The structure\'s held atoms '
+                        '(Structure.held_atoms): hold these atom positions',
                         '# fixed during the optimisation.  The file numbers '
                         'them as geomeTRIC does, from 1;',
                         '# the atom indices here count from 0.  Without this '
@@ -1623,11 +1628,12 @@ def emit_constraints_file(frozen, names, indent: str = "") -> List[str]:
     (``names``: `runfiles.RunNames`, through :func:`run_file_expr`) in
     geomeTRIC's own format -- ``$freeze`` / ``xyz <1-based>`` -- and bind
     its path for the relaxation: one writer for both decks.  Its comment
-    line is the frozen set's ONE SPELLING, which the run script reads back
-    off the deck to name the held atoms in its header."""
+    line names the read the set came from, the structure's one read of the
+    atoms held (``Structure.held_atoms``, `model/structure-annotations.md`
+    § 2)."""
     from ..engine_atom_index import geometric_numbering
     ids = ",".join(str(geometric_numbering(i)) for i in frozen)
-    return [f"{indent}# Source: Structure.frozen_atoms = {list(frozen)!r}  "
+    return [f"{indent}# Source: Structure.held_atoms = {list(frozen)!r}  "
             f"(0-based)",
             f'{indent}_FROZEN_CONSTRAINTS_PATH = _mb_outfile('
             f'{run_file_expr(names, ROLE_CONSTRAINTS)})',

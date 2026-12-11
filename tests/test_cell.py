@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from molbuilder import cell as cellmod
-from molbuilder.structure import Structure
+from molbuilder.structure import FROZEN_LABEL, Structure
 
 
 WATER = np.array([[0.0, 0.0, 0.0],          # flat: zero extent along z
@@ -597,7 +597,7 @@ def _junction_like(axis_kind=("periodic", "periodic", "transport")):
     return Structure(elements=["Au", "Au", "S", "S"],
                      positions=np.column_stack([xy, z]),
                      cell=_HEX.copy(), axis_kind=axis_kind,
-                     frozen_atoms=[0, 1])
+                     regions={FROZEN_LABEL: [0, 1]})
 
 
 def _fractional_of(frame):
@@ -625,7 +625,7 @@ def test_the_atoms_move_rigidly_so_a_device_is_never_cut():
     built, so the offset places a frozen atom in the cell exactly as it places
     every other (user, 2026-09-25)."""
     s = _junction_like()
-    assert s.frozen_atoms, "the fixture must freeze its leads"
+    assert s.label(FROZEN_LABEL), "the fixture must freeze its leads"
     moved = cellmod.to_engine(s).positions - s.positions
     np.testing.assert_allclose(moved, np.broadcast_to(moved[0], moved.shape),
                                atol=1e-12)

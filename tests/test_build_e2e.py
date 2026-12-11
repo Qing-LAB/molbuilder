@@ -35,7 +35,7 @@ import pytest
 
 
 from molbuilder.projects import ensure_structure_dir
-from molbuilder.structure import Structure
+from molbuilder.structure import FROZEN_LABEL, Structure
 from molbuilder.workingcopy_structure import StructureCodec
 from support.sidebar import WAIT_MS, committed, walk_to
 
@@ -823,8 +823,9 @@ class TestSendToTaskSetup:
         loaded_dir, dest = (
             ensure_structure_dir("proj", "optimization", calc).resolve()
             for calc in ("relaxed", "next-run"))
-        held = StructureCodec().write(_BOXED.replace(frozen_atoms=[0]),
-                                      loaded_dir / "water.xyz")
+        held = StructureCodec().write(
+            _BOXED.replace(regions={**_BOXED.labels(), FROZEN_LABEL: [0]}),
+            loaded_dir / "water.xyz")
         # THE FILE CLICKED LAST: the same atoms a little apart, nothing held.
         plain = StructureCodec().write(
             _BOXED.replace(positions=_BOXED.positions + [0.3, 0.0, 0.0]),
@@ -841,9 +842,9 @@ class TestSendToTaskSetup:
 
         self._send(page)
         sent = self._handed_over(dest)
-        assert sent.frozen_atoms == [0], (
+        assert sent.label(FROZEN_LABEL) == [0], (
             "the Send dropped the atoms the loaded pair holds still: "
-            f"{sent.frozen_atoms}")
+            f"{sent.label(FROZEN_LABEL)}")
         assert np.allclose(sent.positions, _BOXED.positions, atol=1e-5), (
             "the Send wrote another structure than the one loaded")
 

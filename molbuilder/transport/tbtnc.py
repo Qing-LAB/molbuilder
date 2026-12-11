@@ -572,10 +572,9 @@ def pdos_from_files(data_file, point, *, atoms=(), labels=(), regions=(),
         raise TbtError(str(exc)) from exc
     # THE JUNCTION'S LABELS, the structure's own (`structure_json`, read
     # through its door): matched as written, never read for meaning.
-    carried = Structure.from_dict(
-        structure["attrs"]["structure_json"]).regions or {}
+    carried = Structure.from_dict(structure["attrs"]["structure_json"])
     for label in labels:
-        members = [int(a) for a in carried.get(label, ())]
+        members = carried.label(label)
         if not members:
             raise TbtError(f"no atom of the junction carries the label "
                            f"{label!r}")

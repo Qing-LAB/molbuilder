@@ -139,9 +139,7 @@ def frame_set_refusal(junction, frame_set, *, name: str,
 
     def frame_0(struct):
         s = struct.restored().frame_at(0)
-        return s.replace(regions={k: list(v)
-                                  for k, v in (s.regions or {}).items()
-                                  if k in PARTITION_LABELS})
+        return s.labels_only(PARTITION_LABELS)
     differs = junction_difference(frame_0(junction), frame_0(frame_set))
     if differs is None:
         return None

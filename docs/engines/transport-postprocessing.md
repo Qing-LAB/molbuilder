@@ -268,7 +268,7 @@ p.dos_atom.sum()                    # how many atoms this point's DOS covers
 import json
 from molbuilder.structure import Structure
 junction = Structure.from_dict(json.loads(j.attrs["structure_json"]))
-junction.regions                    # every label and its atoms, yours among them
+junction.labels()                   # every label and its atoms, yours among them
 ```
 
 `/structure` is laid out as the framework lays out a structure

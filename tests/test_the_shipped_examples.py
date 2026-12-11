@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import pytest
 from click.testing import CliRunner
+from molbuilder.structure import FROZEN_LABEL
 
 
 def _shipped():
@@ -208,7 +209,7 @@ def test_the_carried_co2_is_the_run_the_raman_step_test_makes_again(
     assert _left_as_today(calc.template_text, today.template_text) == {}
     run = calc.base / "01_freq" / "run-0"
     molecule = vibration(run).structure
-    assert (list(molecule.elements), molecule.regions.get("frozen_atoms"),
+    assert (list(molecule.elements), molecule.label(FROZEN_LABEL),
             np.allclose(molecule.cell, np.diag(CO2["cell"]))) == (
         CO2["elements"], CO2["regions"]["frozen_atoms"], True)
     fixtures = Path(__file__).resolve().parent / "fixtures" / "psml"

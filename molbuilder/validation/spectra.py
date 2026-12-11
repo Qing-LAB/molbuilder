@@ -221,7 +221,7 @@ def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
     # not vibrations.  The deck projects them out before diagonalising, so
     # nothing here is a warning: it is the count the person will see missing
     # from 3 N_free, said before the run is paid for.
-    _frozen_idx = sorted(int(i) for i in (struct.frozen_atoms or []))
+    _frozen_idx = struct.held_atoms(for_spectrum=True)
     if _frozen_idx and getattr(struct, "positions", None) is not None:
         # ON THE AXES THE DECK COMPUTES ON -- PySCF's, a cluster's
         # (`cell.engine_axis_kinds`, plan § 5w K8).
@@ -281,8 +281,8 @@ def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
         issues.append(Issue(
             severity="info",
             message=(
-                f"{len(frozen_now)} atom(s) ({named}) are "
-                f"frozen: the deck's relaxation, when it runs, holds them "
+                f"{held_words(struct)}: {named}.  The deck's relaxation, "
+                f"when it runs, holds them "
                 f"fixed (geomeTRIC $freeze; with Structure is already "
                 f"relaxed on there is no relaxation), and the Hessian is taken over the free "
                 f"atoms only.  "
@@ -430,7 +430,7 @@ def siesta_vibration_checks(struct: Structure, cfg, *, state,
     """
     issues: List[Issue] = []
     n = int(struct.n_atoms)
-    held = sorted(int(i) for i in (struct.frozen_atoms or []))
+    held = struct.held_atoms(for_spectrum=True)
     refused = _held_outside(held, n) or _every_atom_held(held, n)
     if refused:
         return refused
@@ -440,8 +440,8 @@ def siesta_vibration_checks(struct: Structure, cfg, *, state,
         issues.append(Issue(
             severity="info",
             message=(
-                f"{len(held)} atom(s), {struct.atoms_named(held)}, are held: "
-                f"they sit "
+                f"{held_words(struct)}: {struct.atoms_named(held)}.  They "
+                f"sit "
                 f"in Geometry.Constraints outside the FC.First..FC.Last "
                 f"range, so no force constant is taken with respect to "
                 f"them and the run nudges the {n_free} free atom(s) only "
@@ -646,7 +646,7 @@ def _whole_body_note(struct: Structure, engine: str) -> List[Issue]:
     `science/normal-modes.md` R1, R7): ``[]`` when none is
     left, or when an index lies outside the structure, which
     :func:`_held_outside` says."""
-    held = struct.frozen_atoms or []
+    held = struct.held_atoms(for_spectrum=True)
     try:
         n_free, n_rigid, n_modes = modes_of(struct, engine)
     except ValueError:
@@ -667,8 +667,8 @@ def _whole_body_note(struct: Structure, engine: str) -> List[Issue]:
 
 def modes_of(struct: Structure, engine: str):
     """``(n_free, n_rigid, n_modes)`` of ``struct`` for ``engine``'s run --
-    its held atoms the structure's one read of them
-    (`Structure.frozen_atoms`), the whole-body motions on the axes the
+    its held atoms the structure's one read of a vibration's
+    (`Structure.held_atoms`), the whole-body motions on the axes the
     engine computes on (`cell.engine_axis_kinds`), the count the rank rule's
     (`normal_modes.mode_count`, `science/normal-modes.md` § 3.1): the one
     count prep's checks, its size line and the Methods text state -- on the
@@ -681,9 +681,17 @@ def modes_of(struct: Structure, engine: str):
     from ..spectra.normal_modes import mode_count
     from ..spectra.results import computed_on
     kinds, cell = computed_on(engine, struct)
-    return mode_count(struct.positions,
-                      sorted(int(i) for i in (struct.frozen_atoms or [])),
+    return mode_count(struct.positions, struct.held_atoms(for_spectrum=True),
                       kinds, cell=cell)
+
+
+def held_words(struct: Structure) -> str:
+    """WHAT A VIBRATION HOLDS, each held label's share
+    (`engines/vibration.md` § 2.3a): *N atom(s) held (M frozen_atoms, K
+    frozen_for_spectrum)* -- a label that holds none left out
+    (`Structure.held_labels_words`), an atom in both counted once in N."""
+    return (f"{len(struct.held_atoms(for_spectrum=True))} atom(s) held "
+            f"({struct.held_labels_words()})")
 
 
 # The render-time checks are the module's public door.

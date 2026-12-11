@@ -430,16 +430,19 @@ relaxation used 5×5×1 k-points at 400 Ry and whose vibration used 1×1×1 at
 
 ### 2.3 Held atoms travel with the structure, never as a form field
 
-Which atoms are held is a fact about the **structure**: the `frozen_atoms`
-region in its `.molstruct.json` half of the codec pair
-([`model/structure-annotations.md`](?doc=model/structure-annotations.md)). Set
-it in the viewer or load a structure that carries it; the Send button exports
-the model in one read, so what is drawn held is what the calculation holds.
+Which atoms are held is a fact about the **structure**: two labels in its
+`.molstruct.json` half of the codec pair
+([`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 2) —
+`frozen_atoms`, held by every calculation that holds atoms, and
+`frozen_for_spectrum`, held by the vibration alone. **A vibration holds both**:
+its held set is both (`Structure.held_atoms(for_spectrum=True)`). Set them in the
+viewer or load a structure that carries them; the Send button exports the model
+in one read, so what is drawn held is what the calculation holds.
 **Held means held through the whole run**: the PySCF
 relaxation holds the same set (geomeTRIC's `$freeze` file, the optimisation
 deck's own mechanism) and the Hessian is taken over the free atoms only; the
-SIESTA deck writes the set into `Geometry.Constraints` and nudges the free
-range only. No form field carries the held set: a form copy of a structure
+SIESTA decks list the held atoms first, write them into every call's
+`Geometry.Constraints`, and nudge the free range only. No form field carries the held set: a form copy of a structure
 fact could be edited into disagreement with the structure it describes. The
 set is never second-guessed: nothing warns you off a choice you made on
 purpose — the one finding about it is a fact the structure's own relaxation
@@ -447,24 +450,49 @@ record shows against it, an atom the relaxation held that this calculation
 frees (§ 2.3a). What the run **says** about the choice is the point — the regime, the
 motions removed, the Methods sentence (§ 4.10, § 6).
 
-### 2.3a Holding more for the spectrum than for the relaxation — the label, and the record
+### 2.3a Holding more for the spectrum than for the relaxation — the labels, and the record
 
-**The common road.** A junction is relaxed with its electrode blocks held and
-every atom between them free; its relaxed geometry is exported from the
-Results tab; and before the spectrum the person holds **more** — everything but
-the molecule in the gap and a few surface metal atoms — and describes the
-vibration with the box ticked. The Hessian is then taken over the smaller
+**The common road: one structure, labelled once** *(the user, 2026-12-09:
+"this allows me to create the structure from the start before relaxation
+without having to edit again after optimization … and then in the transport i
+would need to remember to cite the correct structure where this edit was not
+done because the frozen atoms would be different")*. A junction is built with
+its electrode blocks labelled `frozen_atoms` and, from the start, the atoms the
+spectrum holds **more** — everything but the molecule in the gap and a few
+surface metal atoms — labelled `frozen_for_spectrum`. Its relaxation holds
+`frozen_atoms` alone, every atom between the electrodes free; its relaxed
+geometry, exported from the Results tab, carries both labels; the vibration,
+described on it with the box ticked, holds both; and a transport calculation
+cites the same structure, reading `frozen_atoms` alone. Nothing is labelled
+again between the steps, and no second copy of the structure differs in what
+it holds. The vibration's Hessian is taken over the smaller
 region, with the rest fixed: a partial Hessian
 ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 1). Holding more
 is a choice with a cost the person weighs: the clamped neighbours stiffen the
 contact modes ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
 § 5.7.8).
 
+**Each atom keeps its labels through every sort.** The SIESTA decks list the
+held atoms — the union — first (the held-first order), and the result is put back
+in the user order (`Structure.restored()`): each label, the two held ones among
+them, rides its atoms both ways by the one remap
+([`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 2.1),
+so after the run every label is read back on the atoms it was set on — wherever
+those atoms stood, the extra held ones never assumed to come first.
+
+**Where the person sees them.** In the viewer, `frozen_for_spectrum` is offered
+beside `frozen_atoms` with what it does, its chip in a warning tone of its own
+([`web/molview.md`](?doc=web/molview.md) § 6.6); a vibration's checks before the
+run, Task setup's and the spectrum page's say the held set with each label's
+share — *N atom(s) held (M `frozen_atoms`, K `frozen_for_spectrum`)* — and the
+result's view says the same of what the run held: its *Free / frozen* row
+names each label's share beside the counts, from the result's structure.
+
 **Two stores, and neither is the other.**
 
 | | where | written by | changed by |
 |---|---|---|---|
-| **`frozen_atoms`** — the atoms **this calculation** holds | the structure's `regions`, the one label store ([`model/structure-annotations.md`](?doc=model/structure-annotations.md)); every label lives there, and nowhere else | the person, in the viewer | the person, any time — it is what each calculation reads |
+| **`frozen_atoms`** and **`frozen_for_spectrum`** — the atoms **this calculation** holds: a vibration both, every other calculation the first alone | the structure's `regions`, the one label store ([`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 2); every label lives there, and nowhere else | the person, in the viewer | the person, any time — they are what each calculation reads |
 | **`held_atom_keys`** — the atoms **the relaxation** held | the structure's `info.relaxation` record ([`model/parse.md`](?doc=model/parse.md) § 5b.1), beside the relaxation's steps, forces and verdict | the relaxation run, read back from its output when the structure is exported from it | nobody — a person may edit the record on MolView's Metadata page, which stamps it `edited_by_hand`, and the check then says whose word it is |
 
 The record is history, not a label: nothing is held because of it. It names
@@ -473,7 +501,8 @@ index, so a reordering does not break it; changing the labels does not change
 it; and its geometry fingerprint says whether the coordinates are still the
 ones it describes (§ 2.2).
 
-**The comparison** — in every vibration's checks before the run:
+**The comparison** — in every vibration's checks before the run, its held set
+the union of the two labels:
 
 | the held sets | the finding |
 |---|---|
@@ -490,7 +519,9 @@ over this calculation's fewer free atoms. A structure with no relaxation
 record has nothing to compare, and nothing is said.
 
 **The result states what this calculation held** (§ 6.10, part 1): its
-structure's `frozen_atoms` is the set the Hessian held. The record of what
+structure carries both labels on the atoms they were set on, and the set the
+Hessian held is their union — the result's held list, and the free atoms its
+complement (§ 6.7). The record of what
 the earlier relaxation held stays with the structure it came in on — the
 result's `info` keeps none of the input's run records — so the comparison is
 said in the checks before the run, above, and only there. A SIESTA run's own `relax` call
@@ -2630,7 +2661,6 @@ an *info* line:
 | the relaxation | box unticked | info | the run relaxes first, in its `relax` call, to this calculation's force tolerance, before the force constants |
 | the relaxation | box ticked | warning | the frequencies will be off if the structure is not relaxed at this level of theory; the job measures the forces at the force-constant run's undisplaced step against that tolerance (§ 5.5) |
 | the relaxation record | the structure carries one, or the box is ticked and it carries none | as § 2.2's table says | § 2.2's table |
-| a region label this kind does not read | always | info | the notice every kind gives for such a label |
 
 After the run, with the box unticked, the relaxation's outcome is the run's
 own: the job's last step judges the largest force on the free atoms at the
@@ -2660,15 +2690,15 @@ info | Holding 1 atom(s) leaves 2 whole-body motion(s) of the free atoms that
   cost no energy (a turn about the held atoms).  They are not vibrations: they
   are removed before diagonalising, so 4 modes will be reported, not 6, and the
   count removed is recorded with the results.
-info | 1 atom(s), atom index 2 (C), are held: they sit in Geometry.Constraints
-  outside the FC.First..FC.Last range, so no force constant is taken with
-  respect to them and the run nudges the 2 free atom(s) only (6 force
-  evaluations per free atom, each a whole-system SCF).  Frequencies are those
-  of the free atoms moving in the static field of the held ones;
-  thermochemistry is vibrational-only.  With Compute IR on, every atom's
-  Hirshfeld and Voronoi charge is recorded at every nudge, so the spectrum
-  viewer gives the free atoms' infrared; with Compute Raman on, Raman comes
-  from the optical calls at the modes Raman for picks.
+info | 1 atom(s) held (1 frozen_atoms): atom index 2 (C).  They sit in
+  Geometry.Constraints outside the FC.First..FC.Last range, so no force
+  constant is taken with respect to them and the run nudges the 2 free atom(s)
+  only (6 force evaluations per free atom, each a whole-system SCF).
+  Frequencies are those of the free atoms moving in the static field of the
+  held ones; thermochemistry is vibrational-only.  With Compute IR on, every
+  atom's Hirshfeld and Voronoi charge is recorded at every nudge, so the
+  spectrum viewer gives the free atoms' infrared; with Compute Raman on, Raman
+  comes from the optical calls at the modes Raman for picks.
 info | Structure is already relaxed is off, so the run relaxes the structure
   first: its relaxation phase runs before the force constants, to this
   calculation's own force tolerance (0.01 eV/Å, the relaxation settings on this form), and
@@ -5034,8 +5064,8 @@ molbuilder.sidecars.spectra.SpectraJsonSchemaError: methanol.spectra.json: the r
 | key | written by | meaning |
 |---|---|---|
 | `schema_version` · `engine` · `engine_version` · `molbuilder_version` · `timestamp` | both | provenance; `engine` is `pyscf` or `siesta`; `timestamp` by the clock every record of a run is stamped with (`runrecord.stamp`: UTC, to the second, `Z`) on both engines — the SIESTA finish's and the PySCF script's, which imports it from `mb_pyscf.pyz` — so it compares with its run's |
-| `structure` | both (§ 6.10, part 1) | the equilibrium structure whole, `Structure.to_dict(view=False)`: the geometry the Hessian is taken at, in the user order, its box, its labels — the held atoms as `frozen_atoms` — its identity columns and `info` |
-| `n_atoms_total` · `free_atom_idxs` · `frozen_atom_idxs` | both | 0-based, in the **user** order (SIESTA's mapped back through the deck's order record); the two lists partition `range(n_atoms_total)` and the reader refuses otherwise. `frozen_atom_idxs` is written only in a file that has no geometry yet, a PySCF result's first writes; once the structure is stated, the held list is its `frozen_atoms` label (§ 6.10, part 2) |
+| `structure` | both (§ 6.10, part 1) | the equilibrium structure whole, `Structure.to_dict(view=False)`: the geometry the Hessian is taken at, in the user order, its box, its labels — the held atoms as its two held labels, `frozen_atoms` and `frozen_for_spectrum` — its identity columns and `info` |
+| `n_atoms_total` · `free_atom_idxs` · `frozen_atom_idxs` | both | 0-based, in the **user** order (SIESTA's mapped back through the deck's order record); the two lists partition `range(n_atoms_total)` and the reader refuses otherwise. `frozen_atom_idxs` is written only in a file that has no geometry yet, a PySCF result's first writes; once the structure is stated, the held list is its two held labels together (`Structure.held_atoms(for_spectrum=True)`; § 6.10, part 2) |
 | `atom_index_map` | both | which index the result's atoms are listed by — `user_index` — and each atom's user and engine index (`model/overview.md` § 2.2b); the SIESTA finish from its deck's order record, the PySCF deck the identity |
 | `equilibrium.{scf_energy_eh, mo_energies_eh, homo_idx}` | PySCF | the reference SCF and its orbital ladder — the **energy subgroup** of the equilibrium block, which travels whole or not at all: **`null` in all three on SIESTA** (a periodic engine has a Fermi level, not a HOMO), and `null` in one slot only is a broken file. The masses below are separate, stated with the geometry |
 | `equilibrium.masses_amu` | both, wherever the geometry is | every atom's mass in amu, in the user order — the masses the analysis weighted by, as the deck states them (I3): one positive finite number per atom, refused otherwise (§ 6.7). What a vibration's frame set's `mass_amu` channel is copied from ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5) |
@@ -5764,7 +5794,7 @@ one loss-free serialiser, read back by `Structure.from_dict`
 | part | what it is |
 |---|---|
 | the coordinates | the geometry the Hessian is taken at (§ 4.2): on PySCF `COORDS_EQ_ANG` — the relaxed geometry when the deck relaxed, the input otherwise; on SIESTA the force-constant reference geometry, FC step 0 (§ 5.5) — **in the user order**, SIESTA's put back through its deck's order record (§ 5.2) |
-| the labels | as the run was given them: the reserved `frozen_atoms` — **the atoms this calculation held**, the partial Hessian's fixed set ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 1) — the transport partition, every other label |
+| the labels | as the run was given them: the two reserved held labels, `frozen_atoms` and `frozen_for_spectrum`, whose union is **the atoms this calculation held**, the partial Hessian's fixed set ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 1) — the transport partition, every other label |
 | the box | the cell, the axis kinds, the stated engine offset and whose it is, the vacuum — the run's |
 | the identity columns and channels | as the run was given them |
 | `info` | the structure's notes, as the run was given them, on both engines — **except the input's own run records, which are removed**: its `relaxation` and `calculation` describe the run the input came out of, at the input's coordinates, not these (the one filter both decks apply, `parse.dirs.run_info.info_without_run_records`) |
@@ -5793,8 +5823,8 @@ run's index (§ 5.11, part 3).
   through the recorded order (§ 5.2), and takes from the `vibration` block
   **only what no block carries** — the title, the identity columns and the
   notes. Nothing is stated twice in the deck. **Checked**: the atoms
-  outside `FC.First … FC.Last`, mapped back, are the structure's
-  `frozen_atoms` — a deck whose two statements of the held set disagree is
+  outside `FC.First … FC.Last`, mapped back, are the structure's two held
+  labels' union — a deck whose two statements of the held set disagree is
   refused by the job's last step.
 
 What each bundle carries for this is its member list, gathered by one rule
@@ -5807,8 +5837,8 @@ job*).
 | fact | where the result states it |
 |---|---|
 | the structure | `structure`, whole (part 1 above) — its elements, coordinates, labels and box |
-| the held atoms | the structure's `frozen_atoms` label, once the structure is stated; **`frozen_atom_idxs` until then** — a PySCF result written before any geometry exists (below) states its held atoms as this list. The held set is stated, never derived from a count |
-| `n_atoms_total` · `free_atom_idxs` · `n_atoms_in_hessian` · `hessian_scope` | **stated and checked** (§ 6.7): the structure's atom count; the complement of its held label in ascending order — the order of every mode's eigenvector rows; the count of free atoms on the reduced route; `free` when atoms are held. A file whose stated value disagrees with its structure is refused |
+| the held atoms | the structure's two held labels together (`Structure.held_atoms(for_spectrum=True)`), once the structure is stated; **`frozen_atom_idxs` until then** — a PySCF result written before any geometry exists (below) states its held atoms as this list. The held set is stated, never derived from a count |
+| `n_atoms_total` · `free_atom_idxs` · `n_atoms_in_hessian` · `hessian_scope` | **stated and checked** (§ 6.7): the structure's atom count; the complement of its held atoms (both held labels) in ascending order — the order of every mode's eigenvector rows; the count of free atoms on the reduced route; `free` when atoms are held. A file whose stated value disagrees with its structure is refused |
 | the masses | `equilibrium.masses_amu`, beside the structure (part 1 above) |
 
 A PySCF result's first writes come before any geometry exists (§ 4.9):
@@ -7303,8 +7333,9 @@ each in § 1.2.
   recorded beside the one over every atom.
   - *Holds in*: the PySCF script's gradient check (§ 4.3); the relaxation's callback.
   - *Pinned by*: the held-water run's `relaxation` block.
-- **I6 — The held set has one source**, the structure's `frozen_atoms`
-  region, and reaches every phase from it: the PySCF `$freeze` file, the
+- **I6 — The held set has one source**, the structure's two held labels
+  (`Structure.held_atoms(for_spectrum=True)`: `frozen_atoms` and `frozen_for_spectrum`),
+  and reaches every phase from it: the PySCF `$freeze` file, the
   free-atom Hessian, SIESTA's `Geometry.Constraints` and its range of
   nudged atoms.
   - *Holds in*: `VibrationConfigView.frozen_indices`; `fc_facts`.
@@ -7538,7 +7569,7 @@ The road of § 2.1 at the level of the modules that carry it:
 ```mermaid
 flowchart TB
   subgraph DESCRIBE["describe — the browser or the CLI"]
-    ST["the structure pair<br/>.xyz and .molstruct.json, its frozen_atoms"]
+    ST["the structure pair<br/>.xyz and .molstruct.json, its held labels"]
     CAT["the catalogue narrowed to the kind<br/>→ the form → &lt;label&gt;.template.toml"]
     TJ["task.json: calculation vibration,<br/>the engine, one stage, freq"]
   end
@@ -7664,6 +7695,20 @@ what is still to be validated is the plan's
 
 The Raman run's own tests are § 5.11, part 13, the order its calls run in
 § 5.12, and the record's § 6.11, part 7; this list maps the rest.
+
+- **The two held labels** (§ 2.3a): the decks hold both, every other kind
+  `frozen_atoms` alone, geomeTRIC's `$freeze` and the checks' shares
+  (`tests/test_siesta_vibration_deck.py::test_a_vibration_holds_both_held_labels_and_every_other_kind_the_first`);
+  an atom in both held once (`::test_an_atom_in_both_held_labels_is_held_once`);
+  the progress log before the run and the run script's banner
+  (`tests/data/held_atoms.toml`, its last three rows); each label back on
+  its atoms through a real SIESTA run
+  (`tests/test_siesta_vibration_e2e.py::test_a_vibration_holding_both_held_labels_gives_each_back_on_its_atoms`);
+  the result's reader and its two data files' `held` columns
+  (`tests/spectra/test_normal_modes.py::test_a_vibrations_result_holds_both_held_labels_and_its_data_file_says_so`,
+  `::test_a_vibrations_optical_data_file_marks_both_held_labels_held`); the
+  relaxation record compared by the spectrum's own label
+  (`tests/test_transport_on_a_real_junction_e2e.py::test_a_vibration_of_the_relaxed_pair_is_judged_by_what_it_held`).
 
 - **`tests/spectra/test_normal_modes.py`** — every row of the science
   chapter's acceptance table: the rank rule alone, no engine; and the modes'

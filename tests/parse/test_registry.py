@@ -180,7 +180,7 @@ def test_a_saved_pair_is_read_whole(tmp_path, made_by, frames, listed_by,
     StructureCodec().write(built, path, engine_record=order is not None)
     read = parse(path)
     got = read.structure
-    assert (got.n_frames, got.regions) == (frames, built.regions)
+    assert (got.n_frames, got.labels()) == (frames, built.labels())
     assert np.allclose([got.frame_at(i).positions for i in range(frames)],
                        [built.frame_at(i).positions for i in range(frames)],
                        atol=1e-6)

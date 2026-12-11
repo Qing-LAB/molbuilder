@@ -347,6 +347,13 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     # counts the reader's answer, never a rule of its own
     # (`SpectraResults.frozen_atom_idxs`, `engines/vibration.md` § 6.10).
     payload["frozen_atom_idxs"] = [int(i) for i in results.frozen_atom_idxs]
+    # AND EACH HELD LABEL'S SHARE of them, from the result's structure, which
+    # carries both (`engines/vibration.md` § 2.3a): words the page shows
+    # beside the counts, ``None`` where the file states no structure yet.
+    from molbuilder.structure import Structure
+    payload["held_said"] = (
+        Structure.from_dict(results.structure).held_labels_words() or None
+        if results.structure is not None else None)
 
     # THE METHODS PARAGRAPH GAINS THE ONE FACT IT COULD NOT CARRY.  It is
     # composed in the deck composer, before the job runs, and which

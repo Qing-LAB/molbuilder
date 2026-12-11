@@ -35,6 +35,9 @@
 # one, and why.  Its `no_benchmark`: why it takes no benchmark, where it
 # takes none.
 #
+# A kind's `holds_for_spectrum`: whether it holds the spectrum's own label,
+# `frozen_for_spectrum`, with `frozen_atoms` -- a vibration's; false unless
+# said (model/structure-annotations.md § 2).
 # A kind's `relaxes`: whether its deck relaxes the structure, which the
 # progress log seeded for its run states as its targets.  Its `root_opens`:
 # what its root opens where that is not one of its runs' results --
@@ -125,6 +128,9 @@ export_doc = "engines/optimization-postprocessing.md"
 noun = "vibration"
 topic = "spectrum"
 handover = "spectrum-calculation"
+# The atoms it holds: both held labels, frozen_atoms and
+# frozen_for_spectrum (model/structure-annotations.md § 2).
+holds_for_spectrum = true
 # Its science: the grid, the amplitude, the held atoms, the relaxation
 # record (engines/vibration.md § 3).
 validator = "molbuilder.validation.spectra:validate_vibration_kind"

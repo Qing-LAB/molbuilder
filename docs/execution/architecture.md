@@ -570,6 +570,7 @@ One line per fact; the detail is in the linked chapter.
 | a unit given in the table's spelling or as a page shows it, as the table spells it | `units.unit_spelled` (`Å` is `angstrom`) | 1 | [`model/datafiles.md`](?doc=model/datafiles.md) § 2c |
 | a size in bytes, in words — a file's, a folder's, free disk, a cap | `units.size_words` — the largest binary unit it reaches, one decimal (`776.4 KiB`, `49.2 GiB`); a memory request is the scheduler's quantity, said in its own terms (`scheduler/quantities`) | 1 | [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9 |
 | a length of time, in words | a run's own — its wall time, a loop, the time left, how long since it last wrote — `report_fields.span_words`, the page's `timeSpan` rule in Python (`12s`, `5m`, `6h`); a benchmark's measured times keep the second (`summarize._fmt_duration`, `4m05s`), a measurement compared across trials, not a run's length | 1 | [`model/parse.md`](?doc=model/parse.md) § 2a; [`web/ui-contract.md`](?doc=web/ui-contract.md) § 4 |
+| a structure's labels — every label's atoms, read and written; the atoms a calculation holds; each held label's share in words | the label store's doors (`Structure.label`, `labels`, `set_label`, `relabelled`, `labels_apart_from`, `labels_only`; a whole store at construction, `Structure(..., regions=…)`; of a metadata dict `structure.labels_in`); the held labels' meaning, `Structure.held_atoms(for_spectrum=kind(k).holds_for_spectrum)`, of a dict `structure.held_atoms_in`; their shares, `Structure.held_labels_words` — no label a door of its own | 1 | [`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 2–3 |
 | the order of a structure's atoms, and the way back | the structure's `atom_order`; `transport.sort.sort_by` into an engine's order, `Structure.restored()` back | 1 | [`model/overview.md`](?doc=model/overview.md) § 2.2a |
 | a run's order record | its deck's ATOM-METADATA block, through `runs.declared(run)` | 2 | [`model/overview.md`](?doc=model/overview.md) § 2.2a |
 | the code that reads a file of a role | `runfiles.reads_of(role, question)` — its catalogue row's `reads`, `module:NAME`, resolved by `runpoints.part` on the machine and beside a job | 1 | [`model/parse.md`](?doc=model/parse.md) § 5.5 |
@@ -642,6 +643,10 @@ loads, and a name with no record is refused naming the file and the key.
   ([`web/molview.md`](?doc=web/molview.md));
 - whether its deck relaxes the structure (`relaxes`), which the progress log
   seeded for its run reads as its targets;
+- whether it holds the spectrum's own label, `frozen_for_spectrum`, with
+  `frozen_atoms` (`holds_for_spectrum`, a vibration's) — the fact every door
+  that holds atoms hands the structure's one rule, `Structure.held_atoms`
+  ([`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 2);
 - the science checks its decks run before they are written, where it has its
   own (`validator`, a part);
 - the module that exports its results, where it has one (`export`, a

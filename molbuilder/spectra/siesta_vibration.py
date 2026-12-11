@@ -424,8 +424,9 @@ def equilibrium_structure(run: ForceConstantRun) -> dict:
     through the structure's one door (``Structure.apply_atom_metadata``),
     the title, the identity columns and the notes from the `vibration`
     block, then put back in the user order (``Structure.restored``).  **Checked**: the
-    atoms the run did not nudge are the structure's `frozen_atoms` -- a deck
-    whose two statements of the held set disagree is refused."""
+    atoms the run did not nudge are the structure's held set, both held labels
+    (``Structure.held_atoms``) -- a deck whose two statements of the
+    held set disagree is refused."""
     struct = Structure(
         elements=list(run.elements),
         positions=np.array(run.positions_ang, dtype=float),
@@ -436,7 +437,7 @@ def equilibrium_structure(run: ForceConstantRun) -> dict:
     box = box_of_run(run.engine_offset) or {}
     struct.apply_metadata_dict({**struct.metadata_to_dict(), **box})
     struct.apply_atom_metadata(run.atom_metadata or {})
-    held_label = sorted(int(i) for i in (struct.frozen_atoms or ()))
+    held_label = struct.held_atoms(for_spectrum=True)
     if held_label != sorted(run.held):
         raise FinishError(
             f"{run.deck.name} states two held sets: its labels hold "

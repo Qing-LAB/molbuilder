@@ -219,7 +219,7 @@ def make_run(example: Example, places: Dict[str, Path]) -> None:
     from molbuilder.calculation import open as open_calculation
     from molbuilder.engine_table import config_class
     from molbuilder.projects import populate_project_skeleton
-    from molbuilder.structure import Structure
+    from molbuilder.structure import FROZEN_LABEL, Structure
     from molbuilder.template import with_values_set
     from molbuilder.workingcopy_structure import StructureCodec
     tree = places["projects"]
@@ -236,9 +236,8 @@ def make_run(example: Example, places: Dict[str, Path]) -> None:
     s = Structure(elements=[e for e, _ in example.structure],
                   positions=np.array([p for _, p in example.structure]) + half,
                   cell=np.diag([example.box] * 3),
-                  axis_kind=("isolated",) * 3,
-                  regions=({"frozen_atoms": list(example.held)}
-                           if example.held else {}))
+                  axis_kind=("isolated",) * 3)
+    s.set_label(FROZEN_LABEL, example.held)
     at = f"{example.project}/structure/{example.name}.xyz"
     StructureCodec().write(s, tree / at)
     # ITS PSEUDOPOTENTIALS, from the suite's checked-in set into the tree's

@@ -82,7 +82,8 @@ def pairs(isolated_projects_root_module):
     return saved_by_name(root, {
         "H2": H2, "water": WATER, "CO2": CO2,
         "H2, the offered names": labelled(
-            H2, **{"L-electrode": [0], "bridge": [0], "my-notes": [0]}),
+            H2, **{"L-electrode": [0], "bridge": [0], "my-notes": [0],
+                   "frozen_for_spectrum": [1]}),
         "H2, bridged": labelled(H2, bridge=[0, 1]),
         "H2, a label of its own": labelled(H2, **{"custom-tag": [0]}),
         "peptide, labelled": peptide,
@@ -1246,8 +1247,8 @@ def test_the_structure_leaves_through_the_door_and_its_facts_go_with_it(
     assert (left.elements, left.positions.tolist()) == (
         made.elements, made.positions.tolist()), (
         "what leaves is not the atoms the viewer holds")
-    assert left.regions == dict(made.regions, **{"L-electrode": [0]}), (
-        f"the labels did not leave with the atoms: {left.regions}"
+    assert left.labels() == {**made.labels(), "L-electrode": [0]}, (
+        f"the labels did not leave with the atoms: {left.labels()}"
     )
     # ...AND EVERY OTHER FACT THE PAIR HOLDS (§ 11.3: "the atoms, their
     # positions, and the facts about them"): its box, and its residues.
@@ -1714,14 +1715,16 @@ def test_the_names_molview_offers_each_read_differently_and_frozen_stands_out(ap
     Each wears its own colour for one reason: so you can tell them apart on a
     crowded atom list.
 
-    `frozen_atoms` IS DIFFERENT, and looks it. The calculation acts on it — the
-    atoms wearing it are held still — so it is the one a user is owed a warning
-    about before tagging atoms with it by accident. "This changes your run" and
+    THE TWO HELD LABELS ARE DIFFERENT, and look it. A calculation acts on
+    them — the atoms wearing `frozen_atoms` are held still by every one,
+    those wearing `frozen_for_spectrum` by a vibration alone — so they are the
+    ones a user is owed a warning about before tagging atoms with one by
+    accident, each in a warning's tone of its own. "This changes your run" and
     "this is a name I picked" must not look the same.
 
     THE FOUR A KIND READS COME WITH THE STRUCTURE (decided 6, 2.65.0), never
     handed in at mount -- five pages would each have had to repeat them (the
-    user, 2026-08-03) -- and MolView keeps its own two.
+    user, 2026-08-03) -- and MolView keeps its own three.
     """
     out = _run(app_at, pairs,
         """
@@ -1736,13 +1739,15 @@ def test_the_names_molview_offers_each_read_differently_and_frozen_stands_out(ap
         """
     )
     chip = {c["name"]: c for c in out["chips"]}
-    assert set(chip) == {"frozen_atoms", "L-electrode", "bridge", "my-notes"}, (
+    assert set(chip) == {"frozen_atoms", "L-electrode", "bridge", "my-notes",
+                         "frozen_for_spectrum"}, (
         "every label the atom carries must show, offered by MolView or not"
     )
     assert "molviewer-label-region" in chip["my-notes"]["classes"], (
         "a name the user invented must read as an ordinary label"
     )
-    for name in ("L-electrode", "bridge", "frozen_atoms"):
+    for name in ("L-electrode", "bridge", "frozen_atoms",
+                 "frozen_for_spectrum"):
         assert "molviewer-label-region" not in chip[name]["classes"], (
             f"{name} is one of the names MolView offers and reads as an "
             f"ordinary label — which is what it looked like when nobody handed "
@@ -1760,9 +1765,23 @@ def test_the_names_molview_offers_each_read_differently_and_frozen_stands_out(ap
         "the chip must say what the name does, so a user can find out without "
         "leaving the panel"
     )
+    # THE SECOND HELD LABEL looks it too, and apart from the first: each holds
+    # different calculations' atoms (`web/molview.md` § 6.6; the user,
+    # 2026-12-10: "make sure UI support for the additional reserved label is
+    # built too").
+    assert "molviewer-label-frozen-spectrum" in \
+        chip["frozen_for_spectrum"]["classes"], chip["frozen_for_spectrum"]
+    assert chip["frozen_for_spectrum"]["classes"] != \
+        chip["frozen_atoms"]["classes"], chip
+    assert "a vibration alone" in (chip["frozen_for_spectrum"]["title"] or ""), \
+        chip["frozen_for_spectrum"]
 
 
-def test_typing_a_reserved_name_says_what_it_does(app_at, pairs):
+@pytest.mark.parametrize("held, does", [
+    ("frozen_atoms", "held still"),
+    ("frozen_for_spectrum", "held still by a vibration alone"),
+])
+def test_typing_a_reserved_name_says_what_it_does(app_at, pairs, held, does):
     """`web/molview.md`, *Typing a reserved name is allowed, and the viewer
     says so*: nothing refuses it, but the moment what is typed matches a
     reserved name, the line under the box says it is reserved and what it
@@ -1783,18 +1802,18 @@ def test_typing_a_reserved_name_says_what_it_does(app_at, pairs):
         chooser.value = chooser.children[chooser.children.length - 1].value;
         chooser.dispatch("change", { target: chooser });
         const before = said.hidden;
-        box.value = "frozen_atoms";
+        box.value = HELD;
         box.dispatch("input", { target: box });
         const reserved = { hidden: said.hidden, text: said.textContent };
         box.value = "my_group";
         box.dispatch("input", { target: box });
         console.log(JSON.stringify({ before, reserved, plain: said.hidden }));
-        """
+        """.replace("HELD", repr(held))
     )
     assert out["before"] is True
     assert out["reserved"]["hidden"] is False, out
-    assert "frozen_atoms is a reserved name" in out["reserved"]["text"], out
-    assert "held still" in out["reserved"]["text"], out
+    assert f"{held} is a reserved name" in out["reserved"]["text"], out
+    assert does in out["reserved"]["text"], out
     assert out["plain"] is True, out
 
 
@@ -1804,8 +1823,8 @@ def test_the_labels_in_play_are_offered_so_none_has_to_be_retyped(app_at, pairs)
     anything downstream is concerned.
 
     TWO SOURCES, ONE LIST. The offered names -- the labels a calculation kind
-    reads, served with the structure, then MolView's own two (`web/molview.md`,
-    2.65.0) -- come before anyone has used them, because nearly every device
+    reads, served with the structure, then MolView's own three
+    (`web/molview.md` § 6.6) -- come before anyone has used them, because nearly every device
     structure needs them and typing `L-electrode` by hand is where
     `L-Electrode` comes from. Everything the
     structure itself carries is offered beside them, read from `getRegions` and
@@ -1849,11 +1868,11 @@ def test_the_labels_in_play_are_offered_so_none_has_to_be_retyped(app_at, pairs)
         }));
         """
     )
-    assert out["offered"][:6] == ["L-electrode", "R-electrode", "bridge",
+    assert out["offered"][:7] == ["L-electrode", "R-electrode", "bridge",
                                   "buffer", "interface",
-                                  "frozen_atoms"], (
+                                  "frozen_atoms", "frozen_for_spectrum"], (
         "the kind's four come first, as the kind table lists them, then "
-        f"MolView's own two (web/molview.md): {out['offered']}"
+        f"MolView's own three (web/molview.md): {out['offered']}"
     )
     assert out["offered"][-1] == "", (
         f"the last entry is the way to name a new label: {out['offered']}"
@@ -1865,8 +1884,8 @@ def test_the_labels_in_play_are_offered_so_none_has_to_be_retyped(app_at, pairs)
         "the reserved label is offered like any other, and only once — it is an "
         f"ordinary label (§ 6.6): {out['offered']}"
     )
-    assert len(out["offered"]) == 7, (
-        f"six predefined + nothing else carried + a way to name a new one: {out['offered']}"
+    assert len(out["offered"]) == 8, (
+        f"seven predefined + nothing else carried + a way to name a new one: {out['offered']}"
     )
     assert out["boxHiddenForExisting"] is True, (
         "the typing box is in the way once an existing label is chosen"
@@ -2043,10 +2062,10 @@ def test_by_label_offers_the_defined_names_and_nothing_else(app_at, pairs):
         f"the leftover atom range was offered as though somebody had defined a "
         f"label called it: {out['offered']}"
     )
-    assert out["offered"][1:7] == ["L-electrode", "R-electrode", "bridge",
+    assert out["offered"][1:8] == ["L-electrode", "R-electrode", "bridge",
                                    "buffer", "interface",
-                                   "frozen_atoms"], (
-        f"the six names offered come first -- the kind's, then MolView's own: "
+                                   "frozen_atoms", "frozen_for_spectrum"], (
+        f"the seven names offered come first -- the kind's, then MolView's own: "
         f"{out['offered']}"
     )
     assert "custom-tag" in out["offered"], (
@@ -2651,7 +2670,8 @@ def test_both_choosers_follow_the_labels_a_structure_arrives_with(
         }));
         """, PICKED=picked
     )
-    assert out["before"] == ["interface", "frozen_atoms"], out
+    assert out["before"] == ["interface", "frozen_atoms",
+                             "frozen_for_spectrum"], out
     assert out["after"] == out["assignOffered"], out
     assert out["after"][:4] == ["L-electrode", "R-electrode", "bridge",
                                 "buffer"], out

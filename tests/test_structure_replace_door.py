@@ -1,21 +1,6 @@
-"""`Structure.replace` — deriving a copy without the frozen label coming back.
-
-The trap this closes
-====================
-
-``frozen_atoms`` is deliberately two things at once: an ``__init__`` field, so
-``Structure(..., frozen_atoms=[...])`` reaches the one place that spells the
-reserved label, and a derived READ of ``regions[FROZEN_LABEL]``, so "which
-atoms are held still" is answered in one place.
-
-``dataclasses.replace`` re-passes every field by reading it off the instance.
-Reading ``frozen_atoms`` goes through the property, which returns a list and
-never ``None`` — so the setter's documented "``None`` says nothing about it"
-can never be expressed, and an explicit new ``regions`` silently gets the OLD
-frozen set stamped into it.  Measured 2026-08-22:
-
-    dataclasses.replace(s, regions={"electrode_L": [1]})
-    -> {"electrode_L": [1], "frozen_atoms": [0]}
+"""`Structure.replace` — deriving a copy: a caller who states ``regions``
+states the WHOLE label store, the held labels included, and every field it
+does not name comes through, copied.
 """
 from __future__ import annotations
 
@@ -40,22 +25,17 @@ class TestStatingRegionsStatesTheWholeStore:
     def test_the_old_frozen_set_does_not_come_back(self, held):
         got = held.replace(regions={"electrode_L": [1]})
         assert got.regions == {"electrode_L": [1]}
-        assert got.frozen_atoms == []
+        assert got.label(FROZEN_LABEL) == []
 
     def test_unfreezing_by_rewriting_regions_actually_unfreezes(self, held):
-        """The failure the trap produces, stated as the user would meet it."""
-        assert held.frozen_atoms == [0]
-        assert held.replace(regions={}).frozen_atoms == []
-
-    def test_frozen_atoms_still_wins_when_it_is_stated(self, held):
-        """Not "regions always wins" — "the caller gets what they asked for"."""
-        got = held.replace(regions={"electrode_L": [1]}, frozen_atoms=[3])
-        assert got.regions == {"electrode_L": [1], FROZEN_LABEL: [3]}
+        """The same, stated as the user would meet it."""
+        assert held.label(FROZEN_LABEL) == [0]
+        assert held.replace(regions={}).label(FROZEN_LABEL) == []
 
     def test_replacing_something_else_leaves_regions_alone(self, held):
         got = held.replace(positions=np.ones((5, 3)))
         assert got.regions == held.regions
-        assert got.frozen_atoms == [0]
+        assert got.label(FROZEN_LABEL) == [0]
 
     def test_the_other_fields_survive_the_rebuild(self, held):
         """The regions path rebuilds from fields rather than delegating, so
@@ -166,4 +146,4 @@ def test_replace_carries_every_field_the_dataclass_declares():
                 f"dataclass but carried by neither the explicit list nor "
                 f"_carry_nonatom(), so every derived copy resets it")
     # And the reserved label rode along inside `regions`, as designed.
-    assert out.frozen_atoms == [1]
+    assert out.label(FROZEN_LABEL) == [1]

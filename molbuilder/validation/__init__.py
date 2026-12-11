@@ -273,7 +273,8 @@ def validate(struct: Structure, cfg, *,
     if kind.relaxes:
         from .sidecar import (check_electrode_labels_are_frozen,
                               check_junction_boundary)
-        issues += check_electrode_labels_are_frozen(struct)
+        issues += check_electrode_labels_are_frozen(struct,
+                                                    calculation=calculation)
         issues += check_junction_boundary(struct, cell, vacuum=False)
     # A SPECIES LABEL NAMES AN ELEMENT, whichever engine runs it -- a deck
     # writes the atomic number beside it.  Said here once, readably, rather

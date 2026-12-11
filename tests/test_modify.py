@@ -19,7 +19,7 @@ from molbuilder.modify import (
     orient_along_axis,
     rotate_around_axis,
 )
-from molbuilder.structure import FROZEN_LABEL, Structure
+from molbuilder.structure import HELD_LABELS, Structure
 
 
 @pytest.fixture
@@ -316,25 +316,27 @@ def test_append_numbers_a_label_the_open_structure_already_carries():
     base = _frag(["C"], [0.0], {"benzene#": [0]})
     add = _frag(["C"], [3.0], {"benzene#": [0]})
     out, notes = append_structure(base, add)
-    assert out.regions == {"benzene#": [0], "benzene#2": [1]}
+    assert out.labels() == {"benzene#": [0], "benzene#2": [1]}
     assert any("benzene#2" in n for n in notes), notes
     # And again: the next one is 3, not a second 2.
     out2, _ = append_structure(out, add)
-    assert sorted(out2.regions) == ["benzene#", "benzene#2", "benzene#3"]
+    assert sorted(out2.labels()) == ["benzene#", "benzene#2", "benzene#3"]
 
 
-def test_append_leaves_the_reserved_frozen_label_spelled_as_it_is():
+@pytest.mark.parametrize("held_label", HELD_LABELS)
+def test_append_leaves_the_reserved_frozen_label_spelled_as_it_is(held_label):
     """The exception is about the NAME, not the atoms: something downstream
-    acts on that exact spelling (`Structure.frozen_atoms`, the SIESTA
-    constraints emitter, the PySCF freeze list).  Numbered, the incoming atoms
-    would carry a label nothing recognises -- silently unfrozen.
+    acts on that exact spelling -- each held label's (`frozen_atoms`,
+    `frozen_for_spectrum`; the SIESTA constraints emitter, the PySCF freeze
+    list).  Numbered, the incoming atoms would carry a label nothing
+    recognises -- silently unfrozen.
     """
-    base = _frag(["C", "C"], [0.0, 1.0], {FROZEN_LABEL: [0]})
-    add = _frag(["N", "N"], [5.0, 6.0], {FROZEN_LABEL: [1]})
+    base = _frag(["C", "C"], [0.0, 1.0], {held_label: [0]})
+    add = _frag(["N", "N"], [5.0, 6.0], {held_label: [1]})
     out, _notes = append_structure(base, add)
-    assert FROZEN_LABEL + "2" not in out.regions
-    assert out.frozen_atoms == [0, 3], (
-        "the incoming frozen atom did not stay frozen after the merge")
+    assert out.labels() == {held_label: [0, 3]}, (
+        "the incoming held atom did not stay held after the merge",
+        out.labels())
 
 
 def test_append_keeps_the_open_structures_cell_and_record_and_says_so():
@@ -380,7 +382,7 @@ def test_append_of_nothing_says_nothing_and_changes_nothing():
     base = _frag(["C"], [0.0], {"a": [0]})
     out, notes = append_structure(base, Structure(elements=[],
                                                   positions=np.zeros((0, 3))))
-    assert out.n_atoms == 1 and out.regions == {"a": [0]}
+    assert out.n_atoms == 1 and out.labels() == {"a": [0]}
     assert notes == []
 
 
@@ -1264,7 +1266,7 @@ def test_delete_atoms_renumbers_surviving_members_to_their_new_index():
     s  = _struct_with_meta()
     s2 = delete_atoms(s, [2])
     assert s2.n_atoms == 4
-    assert s2.regions == {"electrode": [0, 3], "bridge": [1, 2]}
+    assert s2.labels() == {"electrode": [0, 3], "bridge": [1, 2]}
 
 
 def test_delete_atoms_drops_a_deleted_index_rather_than_shifting_it():
@@ -1274,7 +1276,7 @@ def test_delete_atoms_drops_a_deleted_index_rather_than_shifting_it():
     """
     s  = _struct_with_meta()
     s2 = delete_atoms(s, [0])
-    assert s2.regions["electrode"] == [3]   # old 4 -> new 3; old 0 gone
+    assert s2.label("electrode") == [3]   # old 4 -> new 3; old 0 gone
 
 
 def test_delete_atoms_drops_empty_region_after_delete():
@@ -1285,8 +1287,8 @@ def test_delete_atoms_drops_empty_region_after_delete():
         regions={"keep": [0, 1], "lose": [2]},
     )
     s2 = delete_atoms(s, [2])
-    assert "lose" not in s2.regions
-    assert s2.regions["keep"] == [0, 1]
+    assert "lose" not in s2.labels()
+    assert s2.label("keep") == [0, 1]
 
 
 # An op that does not change the index space returns the label store
@@ -1325,7 +1327,7 @@ def test_an_index_preserving_op_returns_the_label_store_unchanged(name):
     """
     s = _struct_with_meta()
     out = _INDEX_PRESERVING_OPS[name](s)
-    assert out.regions == s.regions, f"{name} did not carry the label store"
+    assert out.labels() == s.labels(), f"{name} did not carry the label store"
 
 
 def test_add_slab_leaves_existing_labels_on_their_atoms():
@@ -1346,7 +1348,7 @@ def test_add_slab_leaves_existing_labels_on_their_atoms():
     )
     assert s2.n_atoms > 1
     # The original S at index 0 keeps its label; no appended atom joined one.
-    assert s2.regions == {"anchor": [0]}
+    assert s2.labels() == {"anchor": [0]}
 
 
 def test_the_builds_default_constant_is_the_references_first():

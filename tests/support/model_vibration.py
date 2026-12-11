@@ -37,6 +37,7 @@ end-to-end tests ask of every mode they read.
 from __future__ import annotations
 
 import numpy as np
+from molbuilder.structure import FROZEN_LABEL
 
 
 def _bonded(elements, positions):
@@ -184,7 +185,7 @@ def model_springs(positions, springs, masses, held=(), elements=None,
     structure = Structure(elements=list(elements), positions=positions,
                           title="springs")
     if held:
-        structure.frozen_atoms = held
+        structure.set_label(FROZEN_LABEL, held)
     return V.Vibration(
         modes=tuple(V.Mode(index_1based=int(m.index_1based),
                            frequency_cm1=float(m.frequency_cm1),

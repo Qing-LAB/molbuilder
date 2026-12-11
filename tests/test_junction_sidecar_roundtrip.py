@@ -2,7 +2,7 @@
 
 WHY THIS FILE EXISTS.  On 2026-07-31 the reserved ``frozen_atoms`` list stopped
 being a field of its own and became an ordinary label in ``regions`` -- one
-store, one designated accessor, interpreted only where it means something.  The
+store, read as every label is, interpreted only where it means something.  The
 design is right.  What went wrong is that the change was verified entirely
 against data the NEW code had produced: round-tripping new->new proves the code
 is self-consistent, and cannot notice that it stopped understanding a file
@@ -33,7 +33,7 @@ import numpy as np
 import pytest
 
 from molbuilder.sidecars import molstruct
-from molbuilder.structure import Structure
+from molbuilder.structure import FROZEN_LABEL, Structure, held_atoms_in
 from molbuilder.workingcopy_structure import StructureCodec
 
 
@@ -150,18 +150,19 @@ def test_the_second_write_is_byte_identical_to_the_first(tmp_path, junction):
 
 def test_every_label_survives_the_round_trip_including_the_reserved_one(
         tmp_path, junction):
-    """One store: the reserved name travels with the others, and is asked for
-    through the one accessor rather than looked up by name at each call site."""
+    """One store: the reserved name travels with the others, and is read back
+    through the store's reads, as every label is."""
     target = tmp_path / "junction.xyz"
     StructureCodec().write(junction, target)
     back = StructureCodec().load(target)
 
     assert back.regions == junction.regions, (
         f"labels did not survive:\n  wrote {junction.regions}\n  read  {back.regions}")
-    # THE DESIGNATED ACCESSOR, on both the Structure and the sidecar payload.
-    assert list(back.frozen_atoms) == sorted(junction.regions["frozen_atoms"])
+    # THE LABEL READ on the Structure, and the module's one rule of the atoms
+    # held on the sidecar payload.
+    assert back.label(FROZEN_LABEL) == sorted(junction.regions["frozen_atoms"])
     payload = molstruct.load(molstruct.sidecar_path_for(target))
-    assert molstruct.frozen_atoms(payload) == sorted(
+    assert held_atoms_in(payload, for_spectrum=False) == sorted(
         junction.regions["frozen_atoms"])
     assert "frozen_atoms" not in payload, (
         "a second top-level store came back -- v7 keeps it in `regions`")

@@ -2472,10 +2472,13 @@
                                   + " " + (results.engine_version || "?")],
             ["Atoms (total)",     results.n_atoms_total],
             // THE HELD ATOMS AS THE READER READ THEM, served with the load
-            // (`frozen_atom_idxs`, engines/vibration.md § 6.10).
+            // (`frozen_atom_idxs`, engines/vibration.md § 6.10), and each
+            // held label's share, in the server's words (`held_said`, § 2.3a).
             ["Free / frozen",     (results.free_atom_idxs || []).length
                                     + " / "
-                                    + (results.frozen_atom_idxs || []).length],
+                                    + (results.frozen_atom_idxs || []).length
+                                    + (results.held_said
+                                       ? " (" + results.held_said + ")" : "")],
             // ABSENT IS NOT ZERO (engines/vibration.md § 6.5): a SIESTA
             // file carries no reference energy, and Number(null) is 0.
             ["Equilibrium E (Eh)", (results.equilibrium

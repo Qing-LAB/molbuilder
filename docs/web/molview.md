@@ -175,8 +175,8 @@ not change the selection:
 
 **Tagging atoms.** In an editable view the panel tags the selected atoms with a
 label — one a calculation reads (a transport calculation's `L-electrode`,
-`R-electrode`, `bridge`, `buffer`), MolView's own `interface` and
-`frozen_atoms`, or a name you type. They show as chips you can remove, each spelled as it is stored — case
+`R-electrode`, `bridge`, `buffer`), MolView's own `interface`, `frozen_atoms`
+and `frozen_for_spectrum`, or a name you type. They show as chips you can remove, each spelled as it is stored — case
 kept, never set in capitals. These are not decoration: they are
 written into the structure's sidecar file and into the generated input script, so
 the calculation and the results view both see what was set here.
@@ -184,7 +184,7 @@ the calculation and the results view both see what was set here.
 Some of those names are **reserved** — they are ordinary labels, but something
 downstream knows what they mean. Tagging atoms `frozen_atoms` is how you say
 "hold these still", and the calculation is generated with those atoms
-constrained. You do not tick a separate box; the label is the mechanism (§ 6.6).
+constrained; `frozen_for_spectrum` says it of a vibration alone. You do not tick a separate box; the label is the mechanism (§ 6.6).
 
 **Playing a trajectory.** When a structure has more than one frame, a playback
 bar appears under the viewer: `‹` / `›` step, `▶`/`⏸` play-pause, a **loop**
@@ -606,7 +606,7 @@ classDiagram
 | `customized` | `Row[]` — `{name, value, unit?, note?}`, the structure's named values (`model/structure.md` § 2.2d) | **Shared by every frame.** Part of the structure: written only through `data.customized` (§ 9.3), gated like any edit (§ 9.4) |
 | `otherMetadata` | every other key of the structure's metadata, as the server stated it — today `atom_order`, the order record (`model/overview.md` § 2.2a) | **Shared by every frame**, carried whole and never opened: in from the envelope's `metadata`, back out into it |
 | `orderSaid` | the order the atoms are in, in the server's words — *in the engine's order (held atoms first)* — or `null` in the user order | **Worked out by the server** from the order record, like the resolved box (`atom_order_said` on the answer); shown, never sent back (§ 6.8) |
-| `labelsOffered` | `{name, description}[]` — the labels a calculation kind reads, each with what it is for, `[]` when the answer carried none | **Served beside the structure** (the answer's `labels`, the kind table's): the palette offers them first (*The viewer does hold the SPELLINGS*); kept with the structure, so a state restored from the workspace offers the ones its last answer carried until the next answer brings the table's again (a state that carries none offers MolView's own two until then); never sent back |
+| `labelsOffered` | `{name, description}[]` — the labels a calculation kind reads, each with what it is for, `[]` when the answer carried none | **Served beside the structure** (the answer's `labels`, the kind table's): the palette offers them first (*The viewer does hold the SPELLINGS*); kept with the structure, so a state restored from the workspace offers the ones its last answer carried until the next answer brings the table's again (a state that carries none offers MolView's own three until then); never sent back |
 | `frames` | `Vec3[][]` | `frames[f]` = the coordinates of frame `f`. At least one. **Coordinates only** — no elements, no labels |
 | `forcesPerFrame` | `Vec3[][]` or `null` | `forcesPerFrame[f]` = the forces of frame `f` |
 | `rowsPerFrame` | `Row[][]` or `null` | `rowsPerFrame[f]` = frame `f`'s own `customized` rows; `null` when no frame has one, otherwise exactly one entry per frame. Folded in from the envelope's `metadata.customized.frames` and out again only by the two translators (§ 11.1), as the annotations are |
@@ -772,15 +772,17 @@ A label is just a name attached to a set of atoms. **Some names are reserved**:
 they are stored, filtered and displayed exactly like any other label, and the
 only difference is that something downstream knows what they mean.
 
-Today's set is `frozen_atoms` and the labels the transport kind reads —
+Today's set is the two held labels, `frozen_atoms` and `frozen_for_spectrum`,
+and the labels the transport kind reads —
 `L-electrode`, `R-electrode`, `bridge`, `buffer`. They are named here as
 examples, not as a list this document keeps: **what each one MEANS lives with the labels
 themselves** — a calculation kind's in the kind table, each beside the sentence
 its chip shows a user
 ([`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 5),
-and `frozen_atoms` in the structure model (§ 2 there). That is deliberate, so
+and the held labels in the structure model (§ 2 there). That is deliberate, so
 that adding a reserved MEANING touches that table and its translator and nothing
-else — not this document, and nothing in the viewer.
+else in the viewer — but a label that holds atoms, which is no kind's, is also
+one of MolView's own spellings, with a warning's tone of its own (below).
 
 The viewer offers them, and its own `interface`, as **spellings** (below). The two are
 different things and they are allowed to be in different places: a spelling costs
@@ -793,17 +795,18 @@ input or a freeze list for a geometry optimiser — is decided by the code that
 generates the input, not here. The viewer's job ends at "these atoms carry this
 name".
 
-**The viewer does hold the SPELLINGS, and only the spellings.** Six names are
+**The viewer does hold the SPELLINGS, and only the spellings.** Seven names are
 offered before anyone has used them. **Four are a calculation kind's, and come
 with the structure**: the labels a kind reads — a transport calculation's two
 leads, `L-electrode` and `R-electrode`, and its `bridge` and `buffer` — each
 with the sentence its chip shows on hover, arrive beside every structure the
 server hands MolView (the structure answer's `labels`, read from the kind
 table, [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3;
-*Decided* 6, 2.65.0), so a rename happens in the table, once. **Two are
-MolView's own**, `interface` and `frozen_atoms` — `PREDEFINED_LABELS` in
-`model-jobs.js`, the last built from `FROZEN_LABEL` rather than repeating it —
-offered after the kind's. **Each
+*Decided* 6, 2.65.0), so a rename happens in the table, once. **Three are
+MolView's own**, `interface`, `frozen_atoms` and `frozen_for_spectrum` —
+`PREDEFINED_LABELS` in `model-jobs.js`, the two held labels built from their
+constants (`FROZEN_LABEL`, `FROZEN_FOR_SPECTRUM_LABEL`) rather than repeating
+them — offered after the kind's. **Each
 entry carries the sentence its chip shows on hover** — a kind's label the
 sentence its record gives (`about`), MolView's own the sentence MolView keeps —
 **and the colour it wears by its place in the list** (`offeredLabels`).
@@ -814,19 +817,23 @@ sentence its record gives (`about`), MolView's own the sentence MolView keeps �
 > page that forgot it would draw every chip the same neutral colour.
 
 That is not the module acquiring a meaning. A predefined name is a **spelling**:
-it exists so that the six names nearly every device structure needs are picked
+it exists so that the seven names nearly every device structure needs are picked
 rather than typed, because a retyped name is how `L-electrode` and `L-Electrode`
 become two regions that look like one. MolView still assigns none of them,
 interprets none of them, and treats a user's own name identically.
 
-**What the colours say, and what they do not.** Five of the six —
+**What the colours say, and what they do not.** Five of the seven —
 `L-electrode`, `R-electrode`, `bridge`, `buffer`, `interface` — each wear a
 different tone, numbered by its place in the list, for one reason: so they can
 be told apart on a crowded atom list. That is a
-reading aid, not a meaning. **`frozen_atoms` is the exception and looks it**: the
-calculation acts on it, so it wears the tone a warning wears here, and a user is
-told what it does before tagging atoms with it by accident. *"This changes your
-run"* and *"this is a name I picked"* must not look the same. A name the user
+reading aid, not a meaning. **The two held labels are the exception and look
+it**: a calculation acts on them, so each wears a warning's tone here — and each
+its own, since they hold different calculations' atoms: `frozen_atoms` every
+calculation's, `frozen_for_spectrum` a vibration's alone
+([`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 2) —
+and a user is told what each does before tagging atoms with it by accident.
+*"This changes your run"* and *"this is a name I picked"* must not look the
+same, nor *"held in every run"* and *"held in the spectrum only"*. A name the user
 invented reads as an ordinary label, which is what it is.
 
 **Where a label can be chosen, the choice is the same list.** The offered
@@ -878,25 +885,24 @@ description to show a user and implementing a behaviour are different things, an
 only the first is a viewer's business.
 
 **Why it is worth being strict about this.** A reserved meaning costs a **name**
-and **one accessor** — nothing else. The alternative, which this design rejects,
-is to give each special meaning its own storage: its own field on the structure,
-its own kind of thing to filter by, its own key in the saved file, its own
-control in the panel, and a translation between the name the user sees and the
-name the field has. That is five places to keep in step for something a label
-already expresses.
+— nothing else. The alternative, which this design rejects, is to give each
+special meaning its own storage or its own door: its own field on the structure,
+its own read, its own kind of thing to filter by, its own key in the saved file,
+its own control in the panel, and a translation between the name the user sees
+and the name the field has. That is six places to keep in step for something a
+label already expresses.
 
-**The accessor is the only way in.** Because something downstream acts on a
-reserved name, that name gets exactly one designated read — `getFrozen()` for
-`frozen_atoms`. It is a **cut of the label store, not a second home**: it reads
-the same list `getRegions()` reads, so it cannot go stale, and it exists so that
-"which atoms carry this name" is answered in one place rather than at every point
-of use. What the rule forbids is the other way of getting there — a caller
-reaching into the label store for the reserved name itself. Two callers spelling
-that name in two places is how two spellings become three, and it is the same
-defect as a separate field, arrived at from the other side.
+**A reserved label is read and written as every label is.** It has no door of
+its own: the viewer reads it through the same read as any label (`getRegions()`),
+and the structure model the same (`model/structure-annotations.md` § 3, the label
+store's doors). Its name is spelled once — the constant beside the offered names
+in `model-jobs.js`, the structure model's in `structure.py` — and what it means,
+the atoms a calculation holds, is one rule at the structure model's end
+(`Structure.held_atoms`), never re-derived in the viewer.
 
-So adding a reserved meaning later is a name and one accessor. It changes neither
-what a viewer holds nor anything in this document.
+So adding a reserved meaning later is a name and its rule — and, for a label
+that holds atoms, its spelling and its tone in the offered list (above). It
+changes neither what a viewer holds nor how an atom is drawn.
 
 > **Both ends hold this.** `frozen_atoms` is a label in the one label store at
 > the structure model's end too
@@ -1984,18 +1990,12 @@ happen to be split. **One need, one main way in.** Where several names serve one
 need, exactly one is the main one and the rest are narrower cuts of it; a cut may
 disappear, but it must never grow into a rival.
 
-**One exception, and it is a strengthening.** The cut for a **reserved** label
-(§ 6.6) is not optional for its callers. Anything that wants the atoms carrying a
-reserved name calls that cut — `getFrozen()` — and never re-derives it from the
-main way in. The cut is where the name is spelled, so a caller that looks the
-name up itself has put a second spelling of it in a second place.
-
 The last column is the read-only rule (§ 9.4), read straight off this table
 rather than maintained separately.
 
 | The need | The main way in | Narrower cuts of it | Changes the master copy |
 |---|---|---|:--:|
-| Get the whole structure | `getStructure` — the master copy entire: the elements, the per-atom facts, the cell block, **every frame** and its forces (§ 6.3) | `getAtoms`, `getElements`, `getCoordinates`; `getRegions` — the atoms grouped by the label they carry; `getFrozen` — the atoms carrying the reserved `frozen_atoms` label (§ 6.6) | — |
+| Get the whole structure | `getStructure` — the master copy entire: the elements, the per-atom facts, the cell block, **every frame** and its forces (§ 6.3) | `getAtoms`, `getElements`, `getCoordinates`; `getRegions` — the atoms grouped by the label they carry, the reserved ones among them (§ 6.6) | — |
 | Get the cell | `getUnitCellInfo` — the cell as it will actually be used, with the defaults filled in for whatever the structure left unsaid, so it always has an answer. Those filled-in values are **the server's own**: it sends them beside the raw ones, and this reads them rather than working anything out (§ 6.2 — MolView interprets none of it) | `getUnitCell` (the raw 3×3 or `null`), `getUnitCellOrigin`, `getAxisKind`, `getVacuum` — **what the structure actually says**, `null` where it says nothing | — |
 | Get one frame's coordinates | `getFrameAllAtoms(i)` — **every** atom, original order, before isolate cuts anything down | | — |
 | Know / move / follow the displayed frame | `currentFrame()` · `frameCount()` · `setCurrentFrame(i)` · `onFrameChange(fn)` (§ 6.4) | | — |
@@ -2044,7 +2044,6 @@ read answers `null`** — "there is nothing here", which is a different answer f
 | `getAtoms()` | — | `[{index, element, labels, residue}]` |
 | `getElements()` · `getCoordinates()` | — | the elements; `{frames, forcesPerFrame}` |
 | `getRegions()` | — | `{label: [atom…]}` |
-| `getFrozen()` | — | the atoms carrying `frozen_atoms` (§ 6.6) |
 | `getLabelsOffered()` | — | the labels a calculation kind reads that the structure arrived with, `[{name, description}]` (*The viewer does hold the SPELLINGS*) — **`[]` with nothing loaded**, not `null`: a list the choosers read |
 | `getNotices()` | — | what the server said about the answer now showing, `[{severity, message, about}]`, or `null` (§ 6.8) |
 | `getFrameAllAtoms(i)` | `i` — frame index, 0-based | every atom of that frame, original order |
@@ -4838,9 +4837,10 @@ This table is the test plan. **A rule with no row here is a rule nothing guards.
 | § 11.3 — the draft and a saved point are separate files | a change rewrites the draft and never a point already laid, so Retract returns you to a point exactly as it was laid; and the badge answers only whether work is on the sequence |
 | § 6.7 — a viewer holds no file path | nothing a viewer answers, saves or restores names a file it was read from; a structure built with no file behaves exactly like one read from disk, and the only name kept is what an export gets called |
 | § 11.2 — a read waits for a write that has not finished | "put me back where I am", asked while a save is on its way, answers about the point that save creates and returns its bytes — not the point before it; and a write that failed ends the wait too, rather than leaving the read hanging |
-| § 6.6 — the predefined names are offered, not typed | the kind's four, which come with the structure the server hands over, then MolView's own two, appear in the label chooser and in a `by label` row before any atom carries them, in that order, once each however many sources name them, and a user's own name is offered beside them |
+| § 6.6 — the predefined names are offered, not typed | the kind's four, which come with the structure the server hands over, then MolView's own three, appear in the label chooser and in a `by label` row before any atom carries them, in that order, once each however many sources name them, and a user's own name is offered beside them |
 | § 9.5 — `by label` chooses from what is defined | the value control is a chooser for that rule and a text box for the other three, and re-kinding a row swaps it |
-| § 6.6 / § 9.3 — the accessor is the only way in | the designated read agrees with the label store because it is a cut of it, cannot be used to write, and is the one place the reserved name is spelled |
+| § 6.6 — what the colours say | every offered name a kind reads, and MolView's own `interface`, wears a tone by its place in the list; each held label a warning's tone of its own, `frozen_atoms`' apart from `frozen_for_spectrum`'s; a name the user invented the ordinary label's |
+| § 6.6 / § 9.3 — a reserved label is read as every label is | it arrives in the label store, reads through `getRegions()` like any label, and a read of it cannot be used to write |
 | § 11.1 — an edit reaches the route it names | the operation's arguments arrive where the route reads them, and the selection lands under the key its row gives; a request the route cannot act on is refused, not answered `ok` |
 | § 11.1, § 9.4 — one mutation in flight | a second edit started while one is running is not started — it answers `null` — and only one request leaves; no change the gate guards lands meanwhile, a save still does, and an edit's answer arriving after a load is not adopted |
 | § 11.7 — one path out, whole structure | every edit sends the whole structure and adopts the whole structure returned; moving part of it is an argument, never a smaller request |

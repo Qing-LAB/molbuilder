@@ -59,8 +59,9 @@ def load_record(data: bytes, *, source: str = "<sidecar>") -> Dict[str, Any]:
     indices and a key the version does not carry all raise
     :class:`MolstructJsonError`.
     Region overlap (one atom in two regions) is INTENTIONALLY permitted --
-    the model is multi-label freeform tagging.  ``regions`` / ``frozen_atoms``
-    are permissive (missing == empty); everything else is required.
+    the model is multi-label freeform tagging.  ``regions`` (every label, the
+    held ones among them) is permissive (missing == empty); everything else
+    is required.
     """
     try:
         data = object_of(data)

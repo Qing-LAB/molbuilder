@@ -22,13 +22,12 @@ script calls only ``from_xyz`` -- ASE, which the PySCF env carries.
 Transport-relevant attributes (see the three-stage contract in
 docs/design.md):
 
-  frozen_atoms : List[int]
-      0-based indices of atoms the geometry optimiser must NOT
-      move.  Not a field of its own: a designated read of
-      ``regions[FROZEN_LABEL]``, so there is one store and one
-      spelling.  Consumed by Spectra (``cfg.frozen_indices``) and
-      EMITTED as a real constraint -- SIESTA's ``%block
-      Geometry.Constraints``, PySCF's ``$freeze``.
+  the held labels (FROZEN_LABEL, FROZEN_FOR_SPECTRUM_LABEL)
+      Ordinary labels in ``regions``, read and written through the label
+      store's doors like every label.  What they mean -- the atoms a
+      calculation holds still -- is one rule, ``held_atoms(for_spectrum=...)``,
+      which every emitter asks: SIESTA's ``%block Geometry.Constraints``,
+      PySCF's ``$freeze``.
 
   regions : Dict[str, List[int]]
       Named groups of atom indices for transport-style partition
@@ -36,11 +35,11 @@ docs/design.md):
       ``"R-electrode"`` / ``"bridge"``; values are 0-based atom
       indices).  A DICT, not a list of lists.  Labels may overlap.
 
-These two attributes are the load-bearing carriers for the
-boundary-conditions axis of the three-stage contract.  Any emitter
-that drops them silently (rather than warning) violates the
-contract.  ``Structure.copy()`` / ``.translated()`` MUST carry
-them through (see the methods + their tests).
+``regions``, the held labels among it, is the load-bearing carrier for
+the boundary-conditions axis of the three-stage contract.  Any emitter
+that drops it silently (rather than warning) violates the contract.
+``Structure.copy()`` / ``.translated()`` MUST carry it through (see the
+methods + their tests).
 """
 
 from __future__ import annotations
@@ -104,7 +103,8 @@ _CHANNEL_KINDS = ("tag", "flag", "value")
 #: filtering, same panel row as ``L-electrode`` or anything a user types.  The
 #: only thing that makes it reserved is that something downstream ACTS on it --
 #: the SIESTA ``%block Geometry.Constraints`` emitter, the PySCF freeze list --
-#: and for that there is exactly one designated read, :attr:`Structure.frozen_atoms`.
+#: and what it means, "held still", is one rule, :meth:`Structure.held_atoms`,
+#: which the emitters ask.
 #:
 #: One constant because the name is the whole cost of a reserved meaning.  It
 #: is the name the label carries on the wire, on disk and in the browser.  A
@@ -112,6 +112,18 @@ _CHANNEL_KINDS = ("tag", "flag", "value")
 #: would be a SECOND spelling for one fact, and would need an alias at every
 #: boundary that touches both.
 FROZEN_LABEL = "frozen_atoms"
+
+#: THE SECOND RESERVED LABEL: the atoms a vibration holds BEYOND
+#: :data:`FROZEN_LABEL` (`model/structure-annotations.md` § 2,
+#: `engines/vibration.md` § 2.3a) -- held by a vibration through
+#: :meth:`Structure.held_atoms` ``(for_spectrum=True)``.  Here, in the
+#: structure model, not in the kind table: the vibration's finish reads it
+#: beside the job.
+FROZEN_FOR_SPECTRUM_LABEL = "frozen_for_spectrum"
+
+#: The reserved labels that hold atoms still: their SPELLING is what a
+#: calculation acts on, so nothing renames them (`Structure.labels_apart_from`).
+HELD_LABELS = (FROZEN_LABEL, FROZEN_FOR_SPECTRUM_LABEL)
 
 #: THE KINDS AN AXIS OF A STRUCTURE TAKES (`model/structure-periodicity.md`):
 #: repeating, standing in vacuum, and a junction's transport axis -- and
@@ -208,10 +220,63 @@ def _atom_indices(indices, n: int, said: str) -> List[int]:
 def _label_indices(name: str, indices, n: int) -> List[int]:
     """A label's atoms as the store keeps them: read by :func:`_atom_indices`,
     then sorted and deduped for stable equality and serialisation.  THE ONE
-    READER of a label's list, asked by the store's validator and the
-    held-atoms door."""
+    READER of a label's list, asked by the store's validator and its one
+    writer (:meth:`Structure.set_label`)."""
     return sorted(set(_atom_indices(indices, n,
                                     f"Structure.regions[{name!r}]")))
+
+
+def _unique_label(label: str, taken: "set") -> str:
+    """``"benzene#"`` beside an existing one becomes ``"benzene#2"``: the
+    number at the END, after molbuilder's own ``#`` provenance mark, so the
+    mark stays right after the text it signs (:meth:`Structure.
+    labels_apart_from`)."""
+    if label not in taken:
+        return label
+    n = 2
+    while f"{label}{n}" in taken:
+        n += 1
+    return f"{label}{n}"
+
+
+def _label_name(name) -> str:
+    """A label's NAME, checked: a non-empty string -- THE ONE CHECK, asked by
+    the store's validator and its one writer."""
+    if not isinstance(name, str) or not name:
+        raise ValueError(f"Structure.regions: region label must be a "
+                         f"non-empty string; got {name!r}")
+    return name
+
+
+def _held_in(regions: Mapping[str, Any], *, for_spectrum: bool) -> List[int]:
+    """THE HELD-ATOMS RULE, once (`model/structure-annotations.md` § 2): the
+    atoms a label store holds still for a calculation -- :data:`FROZEN_LABEL`'s,
+    and with ``for_spectrum`` :data:`FROZEN_FOR_SPECTRUM_LABEL`'s too --
+    ascending, an atom in both once.  Asked by :meth:`Structure.held_atoms` and
+    :func:`held_atoms_in`, never by a caller."""
+    names = HELD_LABELS if for_spectrum else (FROZEN_LABEL,)
+    return sorted({int(i) for name in names for i in (regions.get(name) or ())})
+
+
+def labels_in(metadata: Optional[Mapping[str, Any]]) -> Dict[str, List[int]]:
+    """THE LABELS A STRUCTURE'S METADATA STATES AS A DICT -- a sidecar's
+    payload, a deck's ATOM-METADATA record -- each with its atoms, a copy:
+    the same read as :meth:`Structure.labels`, for code that holds the record
+    rather than the structure.  A dict that states no label store -- or a
+    label anywhere but in it -- states none."""
+    regions = (metadata or {}).get("regions")
+    return ({str(name): [int(i) for i in atoms]
+             for name, atoms in regions.items()}
+            if isinstance(regions, Mapping) else {})
+
+
+def held_atoms_in(metadata: Optional[Mapping[str, Any]], *,
+                  for_spectrum: bool) -> List[int]:
+    """THE ATOMS A CALCULATION HOLDS, OF A STRUCTURE'S METADATA AS A DICT: the
+    same read as :meth:`Structure.held_atoms`, by the one rule, of the labels
+    the record states (:func:`labels_in`) -- for code that holds the record
+    rather than the structure (the run script's banner)."""
+    return _held_in(labels_in(metadata), for_spectrum=for_spectrum)
 
 
 def atom_metadata_has_something(payload: Optional[Mapping[str, Any]]) -> bool:
@@ -779,11 +844,10 @@ def _pdb_title_records(title: str) -> List[str]:
 
 
 #: The fields :meth:`Structure.replace` copies itself: per atom, or whole
-#: stores with a copy of their own.  ``frozen_atoms`` is a read of ``regions``.
+#: stores with a copy of their own.
 _PER_ATOM_FIELDS = frozenset({"elements", "positions", "atom_names",
                               "residue_ids", "residue_names", "chain_ids",
-                              "title", "regions", "annotations", "frames",
-                              "frozen_atoms"})
+                              "title", "regions", "annotations", "frames"})
 
 
 @dataclass
@@ -802,8 +866,7 @@ class Structure:
     they only matter for PDB (which uses them) and the various viewers
     / loaders that consume PDB.
 
-    Two transport-oriented attributes carry
-    information about which atoms are which in a molecular junction:
+    One attribute carries which atoms are which in a molecular junction:
 
         regions       atom-index lists keyed by region label
                       (e.g. ``{"L-electrode": [0..11],
@@ -815,24 +878,19 @@ class Structure:
                       Engines that need a disjoint partition (e.g.
                       TranSIESTA 2-terminal) enforce that as a
                       separate preflight at engine-load time.
-                      Empty by default; populated by the modify-tab
-                      "Mark region" workflow + by builders that
+                      Empty by default; populated on the Molbuilder
+                      tab (the selection panel's labels) + by builders that
                       assemble junctions with explicit electrode
                       regions.
 
     Some labels are RESERVED -- something downstream acts on the
-    name.  ``frozen_atoms`` (:data:`FROZEN_LABEL`) marks atoms whose
-    positions stay fixed during relaxations and Hessian builds;
-    it is consumed by the vibration deck (relax + Hessian), the
-    relaxation decks, and the transport lead gate (a lead's atoms must
-    be held -- `transport/wizard.py`).  A reserved label is stored,
-    validated, filtered and serialised exactly like any other; the
-    only thing it gets of its own is one designated read, the
-    :attr:`frozen_atoms` accessor.
-
-    ``regions`` is pure metadata -- nothing in this module reads it.
-    Downstream consumers (spectra, transport) decide what the names
-    mean.
+    name: :data:`HELD_LABELS`, ``frozen_atoms`` (atoms held still by every
+    calculation that holds atoms) and ``frozen_for_spectrum`` (held by a
+    vibration alone).  A reserved label is stored, validated, filtered,
+    serialised, read and written exactly like any other, through the label
+    store's doors below; the only thing it gets of its own is its meaning,
+    one rule: :meth:`held_atoms`.  Every other label's meaning is its
+    consumer's (a transport calculation's partition, a person's own name).
     """
 
     elements: List[str]
@@ -842,22 +900,15 @@ class Structure:
     residue_names: Optional[List[str]] = None
     chain_ids:     Optional[List[str]] = None
     title:         str = ""
-    # THE label store -- every label, including the reserved ones
-    # (FROZEN_LABEL).  There is no second store: a reserved meaning costs a
-    # NAME and one designated read (`frozen_atoms` below), and nothing else.
-    # Giving a reserved label its own field instead buys two of everything --
-    # two validators, two remaps on every atom-count change, two keys in the
-    # saved file, two spellings on the wire -- and lets the two disagree.
+    # THE label store -- every label, the reserved ones included
+    # (FROZEN_LABEL, FROZEN_FOR_SPECTRUM_LABEL).  There is no second store and
+    # no door of a label's own: a reserved meaning costs a NAME (its constant)
+    # and one rule (`held_atoms`), and every label is read and written through
+    # the store's doors (below).  Giving a reserved label its own field instead
+    # buys two of everything -- two validators, two remaps on every atom-count
+    # change, two keys in the saved file, two spellings on the wire -- and
+    # lets the two disagree.
     regions:       Dict[str, List[int]] = field(default_factory=dict)
-    # NOT A FIELD -- a constructor door onto the reserved label, replaced below
-    # the class by the `frozen_atoms` property.  Declared here so `Structure(...,
-    # frozen_atoms=[...])` still reaches the ONE place that spells the name,
-    # instead of every construction site writing `regions={FROZEN_LABEL: ...}`
-    # for itself.  `regions` is declared FIRST on purpose: the dataclass assigns
-    # in declaration order, so the store exists when the setter writes into it.
-    # Default None means "say nothing about it" -- a caller passing only
-    # `regions` (with the label already in it) must not have it cleared.
-    frozen_atoms:  Optional[List[int]] = None
     # ``cell`` is the (3, 3) matrix whose ROWS are the lattice vectors in
     # Angstrom (ASE convention), or None for a non-periodic molecule.
     # Per-axis periodicity is ``axis_kind`` below; the boolean view is
@@ -1593,11 +1644,7 @@ class Structure:
             return
         normalised: Dict[str, List[int]] = {}
         for region_name, idxs in self.regions.items():
-            if not isinstance(region_name, str) or not region_name:
-                raise ValueError(
-                    f"Structure.regions: region label must be a "
-                    f"non-empty string; got {region_name!r}"
-                )
+            _label_name(region_name)
             # A LIST of indices, checked to its depth.  A str is iterable and a
             # dict iterates its keys, so both would "work" here and produce
             # nonsense -- `{"x": "012"}` would become atoms 0, 1, 2.
@@ -1617,7 +1664,7 @@ class Structure:
             if name in self.regions:
                 raise ValueError(
                     f"Structure.annotations[{name!r}]: {name!r} is already a "
-                    f"label; edit .regions instead.")
+                    f"label; write it with set_label.")
             if not isinstance(ch, AtomChannel):
                 raise ValueError(
                     f"Structure.annotations[{name!r}] must be an "
@@ -1664,35 +1711,18 @@ class Structure:
 
     def set_channel(self, name: str, channel: AtomChannel) -> None:
         """Set an EXTENSIBLE channel (stored in ``annotations``).  A name that
-        is already a label belongs to the label store -- edit ``.regions``.
-        Validated against the current atom count before it is set, so a
-        refused channel leaves the one it would have replaced."""
-        if name in self.regions:
-            raise ValueError(
-                f"{name!r} is already a label; edit .regions instead.")
+        is already a label belongs to the label store -- write it with
+        :meth:`set_label`.
+        Validated -- by the one validator, which also refuses a name a label
+        has -- against the current atom count before it is set, so a refused
+        channel leaves the one it would have replaced."""
         self._validate_annotations(len(self.positions), {name: channel})
         self.annotations[name] = channel
 
     def replace(self, **changes) -> "Structure":
         """THE door for deriving a modified copy — use instead of
-        ``dataclasses.replace``.
-
-        Why this exists.  ``frozen_atoms`` is both an ``__init__`` field and a
-        derived READ of ``regions[FROZEN_LABEL]``, which is what makes
-        ``Structure(..., frozen_atoms=[...])`` reach the one place that spells
-        the label.  ``dataclasses.replace`` re-passes every field by reading it
-        off the instance — and reading ``frozen_atoms`` goes through the
-        property, which returns a list and never ``None``.  So the setter's
-        "``None`` says nothing about it" contract is unreachable from
-        ``replace``, and an explicit new ``regions`` silently gets the OLD
-        frozen set stamped back into it:
-
-            replace(s, regions={"electrode_L": [1]})
-            -> {"electrode_L": [1], "frozen_atoms": [0]}      # not asked for
-
-        Here, a caller who states ``regions`` states the WHOLE store, so the
-        frozen door is not re-passed. A caller who states ``frozen_atoms`` (with
-        or without ``regions``) gets exactly what they asked for.
+        ``dataclasses.replace``.  A caller who states ``regions`` states the
+        WHOLE label store.
 
         **``dataclasses.replace`` NEVER routes here, on any version.**
         `dataclasses.replace` ends `return obj.__class__(**changes)` and the
@@ -1700,8 +1730,8 @@ class Structure:
         3.13 added is `copy.replace`, a DIFFERENT helper, and that one does
         dispatch through the hook -- which is the only reason the alias below
         is worth keeping.  So `dataclasses.replace(struct, ...)` carries the
-        trap on every interpreter, and this method is the only correct door,
-        with no upgrade that changes it.
+        aliasing below on every interpreter, and this method is the only
+        correct door, with no upgrade that changes it.
 
         IT IS ``copy()`` PLUS THE CHANGES, and that is the second reason to
         use it.  ``dataclasses.replace`` re-passes the mutable fields BY
@@ -1711,10 +1741,6 @@ class Structure:
         enumerating fields to copy them is how fields come to be forgotten
         (§ 2.2a).  Deriving through here copies, so a caller states
         only what CHANGES and nothing it did not name can alias or vanish.
-
-        ``frozen_atoms`` is never re-passed at all: a copied ``regions`` is the
-        whole label store and already carries the reserved label, so the trap
-        above is gone by construction rather than by a special case.
 
         ON A FRAME SET the coordinates and the atoms change only together with
         the frames (``model/structure.md`` § 2.2e): ``positions`` or
@@ -1750,45 +1776,93 @@ class Structure:
     __replace__ = replace
 
     # ------------------------------------------------------------------ #
-    #  The reserved-label read (molview.md § 6.6)                        #
+    #  THE LABEL STORE'S DOORS -- every read and write of a label         #
+    #  (`model/structure-annotations.md` § 2-3)                           #
     # ------------------------------------------------------------------ #
+    # A label is a name on a set of atoms, kept in the one store
+    # (``regions``).  Outside this module a label is read and written only
+    # through these doors, the reserved ones (:data:`HELD_LABELS`) like any
+    # other: their names spelled once, in their constants, their meaning one
+    # rule (:meth:`held_atoms`).  Every write leaves each label sorted and
+    # deduplicated -- the store's one label reader (:func:`_label_indices`), or
+    # the validator a rebuild runs -- so every read is too, and every read
+    # hands back a copy, so no reader edits the store through what it read or
+    # holds a list the store later changes.
 
-    @property
-    def _frozen_atoms(self) -> List[int]:
-        """The atoms carrying the reserved :data:`FROZEN_LABEL` label.
+    def label(self, name: str) -> List[int]:
+        """THE ATOMS CARRYING THE LABEL ``name``, ascending -- none when the
+        structure carries no such label: the store's one read of a label."""
+        return list(self.regions.get(name, ()))
 
-        THE one way to ask.  A reserved label is an ordinary label -- it is in
-        ``regions`` with everything else and is stored, validated, filtered and
-        displayed identically -- but because something downstream ACTS on this
-        one (SIESTA's ``%block Geometry.Constraints``, PySCF's freeze list), it
-        gets a designated read so that "which atoms are held still" is answered
-        in one place instead of at every point of use.
+    def labels(self) -> Dict[str, List[int]]:
+        """EVERY LABEL WITH ITS ATOMS, in the order the store holds them: the
+        store's one read whole, for a reader that lists, counts, compares or
+        carries the labels."""
+        return {name: list(atoms) for name, atoms in self.regions.items()}
 
-        A cut of the label store, never a second home for the fact.  Callers use
-        this rather than reaching into ``regions`` for the name themselves:
-        every caller that spells the name is another place it can be spelled
-        differently, which is the same defect as a separate field reached from
-        the other side.
-        """
-        return list(self.regions.get(FROZEN_LABEL, ()))
+    def held_atoms(self, *, for_spectrum: bool) -> List[int]:
+        """THE ATOMS A CALCULATION HOLDS STILL -- what the reserved labels mean,
+        in one rule (:func:`_held_in`): :data:`FROZEN_LABEL`'s atoms, and with
+        ``for_spectrum`` -- a vibration's, its kind's ``holds_for_spectrum`` --
+        :data:`FROZEN_FOR_SPECTRUM_LABEL`'s too; ascending, an atom in both
+        once.  Every door that holds atoms asks it."""
+        return _held_in(self.regions, for_spectrum=for_spectrum)
 
-    @_frozen_atoms.setter
-    def _frozen_atoms(self, indices) -> None:
-        """Write the reserved label -- an ordinary label write: any list of
-        indices (a numpy array, a set), read by the store's one label reader
-        (:func:`_label_indices`) as every other label is
-        (`model/structure-annotations.md` § 2).  A refused write changes
-        nothing.  An empty one REMOVES the label rather than storing an empty
-        one, so "carries no label" and "carries an empty label" cannot both
-        exist.  ``None`` says nothing about it and leaves the store
-        untouched, which is what an omitted constructor argument means."""
-        if indices is None:
-            return
-        kept = _label_indices(FROZEN_LABEL, indices, self.n_atoms)
+    def held_labels_words(self) -> str:
+        """EACH HELD LABEL'S SHARE, in words -- *1 frozen_atoms, 1
+        frozen_for_spectrum* -- a label that holds none left out: the one
+        spelling every surface that names them asks (a vibration's checks,
+        the spectrum's run summary, `xv2xyz --from-run`)."""
+        return ", ".join(f"{len(self.label(name))} {name}"
+                         for name in HELD_LABELS if self.label(name))
+
+    def set_label(self, name: str, indices) -> None:
+        """THE ONE WRITER OF A LABEL, in place: ``name`` a non-empty string;
+        ``indices`` any list of indices (a numpy array, a set, a range), read
+        by the store's one label reader (:func:`_label_indices`).  A refused
+        write changes nothing.  An empty one REMOVES the label, so "carries no
+        label" and "carries an empty label" cannot both exist."""
+        kept = _label_indices(_label_name(name), list(indices), self.n_atoms)
         if kept:
-            self.regions[FROZEN_LABEL] = kept
+            self.regions[name] = kept
         else:
-            self.regions.pop(FROZEN_LABEL, None)
+            self.regions.pop(name, None)
+
+    def relabelled(self, renames: Mapping[str, str]) -> "Structure":
+        """A COPY WITH LABELS RENAMED, all at once: ``renames`` each name to
+        its new one, every atom keeping its labels -- a swap is two renames
+        (``{a: b, b: a}``).  The store's one rename, asked by the merge
+        (:meth:`labels_apart_from`) and the electrode swap."""
+        return self.replace(regions={renames.get(name, name): list(atoms)
+                                     for name, atoms in self.regions.items()})
+
+    def labels_apart_from(self, taken) -> Tuple["Structure", Dict[str, str]]:
+        """THIS STRUCTURE'S LABELS KEPT APART FROM ``taken``, the names the
+        structure it joins already carries (`model/structure.md` § 2.2b): each
+        label ``taken`` holds numbered after molbuilder's ``#`` mark --
+        ``benzene#`` beside one becomes ``benzene#2`` -- the held labels kept
+        as they are spelled (:data:`HELD_LABELS`: a calculation acts on that
+        spelling, so their atoms join the other's held ones).  The copy, and
+        the renames made, for the caller to say."""
+        taken = set(taken)
+        renames: Dict[str, str] = {}
+        for name in self.regions:
+            if name in HELD_LABELS:
+                continue
+            fresh = _unique_label(name, taken)
+            if fresh != name:
+                renames[name] = fresh
+            taken.add(fresh)
+        return (self.relabelled(renames) if renames else self.copy()), renames
+
+    def labels_only(self, names) -> "Structure":
+        """A COPY CARRYING ONLY THE LABELS ``names`` of this one's -- every
+        other label left out, as a comparison by a calculation's own labels
+        asks."""
+        names = set(names)
+        return self.replace(regions={name: list(atoms)
+                                     for name, atoms in self.regions.items()
+                                     if name in names})
 
     # ------------------------------------------------------------------ #
     #  Convenience accessors                                              #
@@ -2912,15 +2986,6 @@ class Structure:
             annotations   = annotations,
             **lattice,
         )
-
-
-# The reserved label's accessor, installed under its real name AFTER ``@dataclass``
-# has read the class body.  Defining it as ``frozen_atoms`` inside the body would
-# make the property object the field's default; defining it here means the
-# generated ``__init__`` executes ``self.frozen_atoms = <arg>`` straight into the
-# setter, so construction and later assignment go through the same one door.
-Structure.frozen_atoms = Structure._frozen_atoms
-del Structure._frozen_atoms
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it

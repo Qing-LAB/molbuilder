@@ -744,18 +744,28 @@ CO2_OPTICAL = {"compute_raman": True, "raman_modes": "range",
                "raman_freq_min_cm1": 1000.0, "optical_mesh": [1, 1, 1]}
 
 
+#: THE ROAD'S CO2 HELD TWICE (`engines/vibration.md` § 2.3a): its carbon
+#: `frozen_atoms`, as the road's, and its second oxygen `frozen_for_spectrum`
+#: -- one structure labelled once, one free atom for the spectrum.
+CO2_HELD_TWICE = {"frozen_atoms": [2], "frozen_for_spectrum": [1]}
+
+
 def co2_vibration(tree: Path, where: str = "P/spectrum/CO2", *,
-                  optical: bool = False, info=None, ranks: int = 1) -> Path:
+                  optical: bool = False, info=None, ranks: int = 1,
+                  regions=None) -> Path:
     """The road's CO2 (`support.road.CO2`) described as a SIESTA vibration
     in ``tree`` at ``where``: the kind's one stage, `freq`, ``ranks`` ranks
     of one thread (`support.road.described`), its template carrying
     :data:`CO2_SETTINGS` as the person's (`support.road.set_by_the_person`)
     -- and, ``optical``, :data:`CO2_OPTICAL`; ``info``, the notes its
-    structure is saved with -- THE ONE MAKER of it, for the shared run and
-    for a test's own calculation alike."""
+    structure is saved with; ``regions``, its labels where not the road's --
+    THE ONE MAKER of it, for the shared run and for a test's own calculation
+    alike."""
     from support.road import CO2, set_by_the_person
+    labelled = {**CO2, "info": info,
+                **({"regions": regions} if regions is not None else {})}
     bundle = described(tree, where,
-                       structure=structure_saved(tree, {**CO2, "info": info}),
+                       structure=structure_saved(tree, labelled),
                        name="CO2", calculation="vibration",
                        execution={"mpi_np": int(ranks), "omp_threads": 1})
     set_by_the_person(bundle, {**CO2_SETTINGS,
@@ -835,6 +845,23 @@ def vibration(tmp_path_factory, *, order: Optional[str] = None,
     status = stage_status(run.bundle, "freq")
     assert status.state == "finished", (status.state, status.detail)
     assert all(p["done"] for p in status.points), status.points
+    return run
+
+
+def co2_held_twice(tmp_path_factory) -> RealRun:
+    """The road's CO2 as a SIESTA vibration holding both held labels
+    (:data:`CO2_HELD_TWICE`): the one stage `freq`, no optical phase, one
+    rank, one thread, prepared and launched here, waited on -- its `relax`
+    call and its `fc` call over the one free atom."""
+    with on_the_road(tmp_path_factory, "held-twice") as tree:
+        run = RealRun(tree=tree, bundle=co2_vibration(
+            tree, regions=CO2_HELD_TWICE))
+        taken(run, "prep freq", "prep", "task", "--group", "1",
+              "--target", "this")
+        taken(run, "launch freq", "launch", "task", "--stage", "freq",
+              "--mode", "direct", "--foreground", "--yes")
+    status = stage_status(run.bundle, "freq")
+    assert status.state == "finished", (status.state, status.detail)
     return run
 
 

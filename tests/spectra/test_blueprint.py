@@ -317,8 +317,24 @@ def test_the_line_under_the_mode_box_is_served(
     # the third atom (O, O, C).
     co2 = carried(isolated_projects_root, "CO2") / "01_freq" / "run-0" \
         / "CO2.spectra.json"
-    assert spectra_served(web_client, monkeypatch, co2)[
-        "frozen_atom_idxs"] == [2]
+    served = spectra_served(web_client, monkeypatch, co2)
+    assert (served["frozen_atom_idxs"], served.get("held_said")) == (
+        [2], "1 frozen_atoms")
+    plain = spectra_served(web_client, monkeypatch, result)
+    assert ("held_said", None) in plain.items(), "no share said for none held"
+    # ...AND HELD BY THE SPECTRUM'S OWN LABEL (`engines/vibration.md`
+    # § 2.3a): the carbon relabelled through the structure's doors.
+    import json
+    from molbuilder.structure import (FROZEN_FOR_SPECTRUM_LABEL,
+                                      FROZEN_LABEL, Structure)
+    d = json.loads(co2.read_text())
+    s = Structure.from_dict(d["structure"])
+    s.set_label(FROZEN_LABEL, [])
+    s.set_label(FROZEN_FOR_SPECTRUM_LABEL, [2])
+    co2.write_text(json.dumps({**d, "structure": s.to_dict(view=False)}))
+    served = spectra_served(web_client, monkeypatch, co2)
+    assert (served["frozen_atom_idxs"], served.get("held_said")) == (
+        [2], "1 frozen_for_spectrum")
 
 
 def test_a_light_direction_and_a_partition_are_named_one_way(

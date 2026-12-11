@@ -1567,6 +1567,7 @@ def _seed_trajectory_log(struct, cfg, base: Path, *, engine: str,
     from ..template import inactive_settings
     from ..trajectory_log import keys as _K
     from ..runs import stage_atom_map
+    from ..kind_table import kind as _kind
     off = inactive_settings(cfg, engine=engine) if relaxes else {}
     leaf = {}
     for key, attr in (() if not relaxes else
@@ -1582,7 +1583,10 @@ def _seed_trajectory_log(struct, cfg, base: Path, *, engine: str,
         job=names.label, engine=engine,
         convergence_targets=(targets or None),
         frame=frame,
-        frozen_atoms=list(getattr(struct, "frozen_atoms", []) or []),
+        # THE ATOMS THE RUN HOLDS, by the structure's one read, told the
+        # kind's fact: a vibration's both held labels.
+        frozen_atoms=struct.held_atoms(
+            for_spectrum=_kind(kind).holds_for_spectrum),
         plan=plan, atom_index_map=stage_atom_map(
             struct.n_atoms, struct.atom_order, kind, names.stage).to_dict())
 

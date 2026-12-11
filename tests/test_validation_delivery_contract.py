@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from molbuilder.config.siesta import SiestaConfig
-from molbuilder.structure import Structure
+from molbuilder.structure import FROZEN_LABEL, Structure
 from molbuilder.validation import validate
 
 
@@ -131,8 +131,8 @@ class TestF2NoSecondSource:
                                         [-0.76, 0.59, 0]],
                           "metadata": {}},
         })
-        assert not s.frozen_atoms
-        assert not s.regions
+        assert not s.label(FROZEN_LABEL)
+        assert not s.labels()
 
 
 class TestF4DerivesOnlyABoxTheStructureAskedFor:

@@ -197,7 +197,7 @@ class TestTheCellWrapsAlongTransport:
         s = Structure(elements=list(junction.elements),
                       positions=junction.positions.copy(),
                       cell=np.array([[8.65, 0, 0], [0, 8.65, 0], [0, 0, c_ang]]),
-                      regions=dict(junction.regions))
+                      regions=dict(junction.labels()))
         return s
 
 

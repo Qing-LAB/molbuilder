@@ -16,6 +16,7 @@ second source off the request body is review's to refuse
 def test_labels_reach_the_structure_through_the_one_door():
     """Asserted directly rather than by checking that every route remembered
     a follow-up call."""
+    from molbuilder.structure import FROZEN_LABEL
     from molbuilder.web.blueprints._shared import struct_from_body
 
     struct = struct_from_body({"structure": {
@@ -23,7 +24,7 @@ def test_labels_reach_the_structure_through_the_one_door():
         "positions": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         "metadata":  {"regions": {"L-electrode": [0], "frozen_atoms": [1, 2]}},
     }})
-    assert struct.regions["L-electrode"] == [0]
-    # The reserved label is an ordinary member of the one store, reachable
-    # through its one designated accessor.
-    assert list(struct.frozen_atoms) == [1, 2]
+    assert struct.label("L-electrode") == [0]
+    # The reserved label is an ordinary member of the one store, read as every
+    # label is.
+    assert struct.label(FROZEN_LABEL) == [1, 2]

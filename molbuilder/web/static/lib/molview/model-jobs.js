@@ -37,14 +37,19 @@
  * ever in an engine's numbering, so there is nothing here to convert.
  */
 
-/* THE reserved label's ONE name, the same name the server stores it under.
+/* THE FIRST held label's ONE name, the same name the server stores it under.
  *
  * § 6.2 says an atom's facts are its labels and its residue — there is no frozen
- * field — and § 6.6 says a reserved label costs a NAME and one accessor and
- * nothing else. Both ends hold that: the label arrives in `regions` with
- * every other label, and `getFrozen` is the one designated read of it.
+ * field — and § 6.6 says a reserved label costs a NAME and nothing else. Both
+ * ends hold that: the label arrives in `regions` with every other label and is
+ * read as every label is (`getRegions`).
  */
-export const FROZEN_LABEL = "frozen_atoms";
+const FROZEN_LABEL = "frozen_atoms";
+
+/* THE SECOND reserved held label, the server's `structure.FROZEN_FOR_SPECTRUM_LABEL`:
+ * the atoms a vibration holds beyond `frozen_atoms` -- held by the vibration
+ * alone (`model/structure-annotations.md` § 2). One name, here and there. */
+const FROZEN_FOR_SPECTRUM_LABEL = "frozen_for_spectrum";
 
 
 /* THE NAMES OFFERED BEFORE ANYONE HAS USED THEM (`web/molview.md`, *The
@@ -58,15 +63,17 @@ export const FROZEN_LABEL = "frozen_atoms";
  * TWO SOURCES, EACH OWNING ITS OWN: the labels a calculation kind reads -- a
  * transport calculation's leads and regions, each with what it is for --
  * arrive beside every structure the server hands over (the structure answer's
- * `labels`, the kind table's), so a rename happens there, once; these two
+ * `labels`, the kind table's), so a rename happens there, once; these three
  * are MolView's own, offered after them.
  *
- * ONLY `frozen_atoms` IS DIFFERENT, and it is different because something
- * downstream acts on it: the atoms wearing it are held still by the
- * calculation. That is the one a user is owed a warning about before tagging
- * atoms with it by accident, and it is why `offeredLabels` tones it `warn`
- * while the others are told apart by their place in the list.
- * It appears here as the CONSTANT, never as a second literal.
+ * ONLY THE TWO HELD LABELS ARE DIFFERENT, and they are different because
+ * something downstream acts on them: the atoms wearing `frozen_atoms` are held
+ * still by every calculation, those wearing `frozen_for_spectrum` by a
+ * vibration alone. Those are the ones a user is owed a warning about before
+ * tagging atoms with one by accident, and why `offeredLabels` tones them
+ * `warn` and `warn-spectrum` -- each its own, since they hold different
+ * calculations' atoms -- while the others are told apart by their place in
+ * the list. They appear here as the CONSTANTS, never as second literals.
  *
  * NOTHING HERE ENDS IN `#`, AND THAT IS THE POINT. A trailing `#` marks a label
  * MOLBUILDER wrote rather than a person -- today, the signature a generated
@@ -81,16 +88,26 @@ export const PREDEFINED_LABELS = [
         + "contact atoms (e.g. the two S anchors) -- for a projected-DOS "
         + "analysis. No calculation reads it" },
     { name: FROZEN_LABEL,
-      description: "these atoms are held still by the calculation" },
+      description: "these atoms are held still by every calculation" },
+    { name: FROZEN_FOR_SPECTRUM_LABEL,
+      description: "these atoms are held still by a vibration alone, with "
+        + FROZEN_LABEL + "; a relaxation and a transport calculation leave "
+        + "them free" },
 ];
+
+/* EACH HELD LABEL'S OWN WARNING TONE (`web/molview.md` § 6.6) -- a word,
+ * where every other offered name's tone is its place in the list. */
+const HELD_TONES = { [FROZEN_LABEL]: "warn",
+                     [FROZEN_FOR_SPECTRUM_LABEL]: "warn-spectrum" };
 
 /* EVERY NAME OFFERED, in order -- the kind's labels the structure arrived
  * with (`served`, its `labelsOffered`), then MolView's own -- each `{name,
- * description, tone, served}`: `served` true for a calculation kind's, a
- * tone by its place in the list (1, 2, ...), and `warn` for `frozen_atoms`
- * whoever offers it -- it is the one label that changes a run.  A name
- * offered twice keeps its first place.  The one list the chooser, the
- * filter and the chips read. */
+ * description, tone, served, held}`: `served` true for a calculation kind's;
+ * `held` true for `frozen_atoms` and `frozen_for_spectrum`, the two labels
+ * that hold atoms in a run, whoever offers them, each with its own warning
+ * tone (`warn`, `warn-spectrum`); every other name a tone by its place in the
+ * list (1, 2, ...).  A name offered twice keeps its first place.  The one
+ * list the chooser, the filter and the chips read. */
 export function offeredLabels(served) {
     served = Array.isArray(served) ? served : [];
     const out = [];
@@ -99,10 +116,11 @@ export function offeredLabels(served) {
             .concat(PREDEFINED_LABELS.map((e) => ({ ...e, served: false })))) {
         if (seen.has(entry.name)) continue;
         seen.add(entry.name);
+        const held = entry.name in HELD_TONES;
         out.push({ name: entry.name, description: entry.description || "",
-                   served: entry.served,
-                   tone: entry.name === FROZEN_LABEL ? "warn"
-                       : out.filter((e) => e.tone !== "warn").length + 1 });
+                   served: entry.served, held,
+                   tone: held ? HELD_TONES[entry.name]
+                              : out.filter((e) => !e.held).length + 1 });
     }
     return out;
 }

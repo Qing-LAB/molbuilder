@@ -12,7 +12,7 @@ import pytest
 from molbuilder import deck_record as dr
 from molbuilder import script_emit as sc
 from molbuilder.siesta.input import bench_fields
-from molbuilder.structure import atom_metadata_has_something
+from molbuilder.structure import FROZEN_LABEL, atom_metadata_has_something
 from support.road import CO2, CO2_HELD_FIRST
 from molbuilder.structure_pair import MolstructPairingError
 
@@ -79,8 +79,7 @@ def test_emit_bench_marks_default_value_appears_per_field():
 def _atoms(n: int, **metadata):
     """``n`` hydrogens on a line, with ``metadata`` -- the structure a deck
     is written from, or one a block is read onto: a REAL Structure, whose
-    label store and its reserved label's accessor are the ones the reader
-    fills (§ 13.1)."""
+    label store is the one the reader fills (§ 13.1)."""
     from molbuilder.structure import Structure
     return Structure(elements=["H"] * n,
                      positions=[[float(i), 0.0, 0.0] for i in range(n)],
@@ -264,7 +263,7 @@ def test_the_block_carries_every_field_but_the_box(row):
         f: sent[f] for f in ATOM_METADATA_FIELDS}
     if row.get("sorted"):
         mine = back.restored()
-        assert (mine.elements, mine.frozen_atoms) == (
+        assert (mine.elements, mine.label(FROZEN_LABEL)) == (
             CO2["elements"], CO2["regions"]["frozen_atoms"])
 
 
@@ -416,16 +415,16 @@ def test_apply_atom_metadata_populates_the_label_store():
                             "frozen_atoms": [10, 12]}))
     text = "engine body\n" + emitted + "\nmore engine\n"
     assert struct.apply_atom_metadata(dr.extract_atom_metadata(text)) is True
-    assert struct.regions == {"R-electrode": [10, 11, 12],
+    assert struct.labels() == {"R-electrode": [10, 11, 12],
                               "frozen_atoms": [10, 12]}
-    assert struct.frozen_atoms == [10, 12]
+    assert struct.label(FROZEN_LABEL) == [10, 12]
 
 
 def test_apply_atom_metadata_returns_false_when_no_block():
     struct = _atoms(20)
     assert dr.extract_atom_metadata("SystemLabel siesta\n") is None
-    assert struct.regions == {}
-    assert struct.frozen_atoms == []
+    assert struct.labels() == {}
+    assert struct.label(FROZEN_LABEL) == []
 
 
 def test_merge_user_custom_round_trip_idempotent(tmp_path):
@@ -515,7 +514,7 @@ def test_a_block_written_for_a_different_structure_is_refused():
     back = _atoms(2)
     with pytest.raises(MolstructPairingError):
         back.apply_atom_metadata(dr.extract_atom_metadata(blk))
-    assert not back.regions, "labels were applied before the guard fired"
+    assert not back.labels(), "labels were applied before the guard fired"
 
 
 # ===================================================================== #

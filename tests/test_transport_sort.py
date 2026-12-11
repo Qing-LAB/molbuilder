@@ -24,7 +24,7 @@ import pytest
 from molbuilder.transport.sort import (REGION_BRIDGE, REGION_BUFFER,
                                          REGION_LEFT_ELECTRODE,
                                          REGION_RIGHT_ELECTRODE)
-from molbuilder.structure import AtomChannel, Structure
+from molbuilder.structure import AtomChannel, FROZEN_LABEL, Structure
 from molbuilder.transport.sort import SORT_TRANSPORT, SortError, sort_by
 
 
@@ -65,9 +65,9 @@ class TestCanonicalOrder:
         out = sort_by(struct, SORT_TRANSPORT)
         got = out.structure
         # blocks in canonical positions; electrodes layer-major by z
-        assert got.regions[REGION_LEFT_ELECTRODE] == [0, 1]
-        assert got.regions[REGION_BRIDGE] == [2, 3, 4, 5]
-        assert got.regions[REGION_RIGHT_ELECTRODE] == [6, 7]
+        assert got.label(REGION_LEFT_ELECTRODE) == [0, 1]
+        assert got.label(REGION_BRIDGE) == [2, 3, 4, 5]
+        assert got.label(REGION_RIGHT_ELECTRODE) == [6, 7]
         assert list(got.positions[:2, 2]) == [0.0, 2.0]
         assert list(got.positions[6:, 2]) == [9.0, 11.0]
         # the bridge is STABLE: it keeps the (shuffled) input's own
@@ -145,8 +145,8 @@ class TestBookkeepingCrossesTheSort:
     def test_frozen_and_annotations_and_names_travel(self):
         struct, rows = _junction(shuffle=True)
         # freeze the electrode atoms (by INPUT index), tag one bridge C
-        struct.frozen_atoms = [i for i, r in enumerate(rows)
-                               if r[2] != REGION_BRIDGE]
+        struct.set_label(FROZEN_LABEL, [i for i, r in enumerate(rows)
+                                        if r[2] != REGION_BRIDGE])
         c_in = next(i for i, r in enumerate(rows)
                     if r[0] == "C" and r[1] == 5.0)
         struct.annotations = {"charge": AtomChannel("value",
@@ -155,7 +155,7 @@ class TestBookkeepingCrossesTheSort:
         out = sort_by(struct, SORT_TRANSPORT)
         got = out.structure
         # frozen == the four electrode positions in the sorted frame
-        assert got.frozen_atoms == [0, 1, 6, 7]
+        assert got.label(FROZEN_LABEL) == [0, 1, 6, 7]
         # the tagged C is the z=5.0 carbon wherever it landed
         (tagged, val), = got.annotations["charge"].data.items()
         assert got.elements[tagged] == "C" and \
@@ -245,7 +245,7 @@ class TestRefusalsNameAtoms:
 
     def test_a_double_labeled_atom_is_refused_naming_both(self):
         struct, _ = _junction(shuffle=False)
-        struct.regions[REGION_BRIDGE] = struct.regions[REGION_BRIDGE] + [0]
+        struct.set_label(REGION_BRIDGE, struct.label(REGION_BRIDGE) + [0])
         with pytest.raises(SortError) as e:
             sort_by(struct, SORT_TRANSPORT)
         msg = str(e.value)
@@ -265,14 +265,15 @@ class TestRefusalsNameAtoms:
 
     def test_interface_rides_on_top_without_tripping_the_partition(self):
         struct, _ = _junction(shuffle=False)
-        struct.regions["interface"] = [2, 5]        # the two S anchors
+        struct.set_label("interface", [2, 5])       # the two S anchors
         out = sort_by(struct, SORT_TRANSPORT)              # must NOT refuse
-        assert out.structure.regions["interface"] == [2, 5]
+        assert out.structure.label("interface") == [2, 5]
 
     def test_a_missing_block_is_refused_by_name(self):
         struct, _ = _junction(shuffle=False)
-        del struct.regions[REGION_RIGHT_ELECTRODE]
-        struct.regions[REGION_BRIDGE] += [6, 7]     # relabel to keep all
+        struct.set_label(REGION_RIGHT_ELECTRODE, [])
+        struct.set_label(REGION_BRIDGE, struct.label(REGION_BRIDGE) + [6, 7])
+        # relabelled, to keep all
         with pytest.raises(SortError) as e:
             sort_by(struct, SORT_TRANSPORT)
         assert REGION_RIGHT_ELECTRODE in str(e.value)
@@ -285,16 +286,15 @@ class TestRefusalsNameAtoms:
         the -A3 lead; the upper one first would aim a self-energy into
         the bridge) -- and the junction says what it is (`junction_notes`)."""
         struct, _ = _junction(shuffle=False)
-        low = list(struct.regions[REGION_LEFT_ELECTRODE])
-        struct.regions[REGION_LEFT_ELECTRODE] = \
-            struct.regions[REGION_RIGHT_ELECTRODE]
-        struct.regions[REGION_RIGHT_ELECTRODE] = low
+        n_low = len(struct.label(REGION_LEFT_ELECTRODE))
+        struct = struct.relabelled({
+            REGION_LEFT_ELECTRODE: REGION_RIGHT_ELECTRODE,
+            REGION_RIGHT_ELECTRODE: REGION_LEFT_ELECTRODE})
 
         res = sort_by(struct, SORT_TRANSPORT)   # no refusal
         # The block that was lowest in z still leads the atom list --
         # now wearing the R-electrode name.
-        n_low = len(low)
-        assert sorted(res.structure.regions[REGION_RIGHT_ELECTRODE]) == \
+        assert sorted(res.structure.label(REGION_RIGHT_ELECTRODE)) == \
             list(range(n_low)), "the LOWER block must lead, whatever it is called"
         # ...AND THE JUNCTION SAYS WHAT IT SAW (`junction_notes`, the one
         # sentence the card and prep say).
@@ -319,10 +319,9 @@ class TestRefusalsNameAtoms:
         from molbuilder.transport.sort import inverted_note, junction_notes
         struct, _ = _junction(shuffle=False)
         if inverted:
-            low = list(struct.regions[REGION_LEFT_ELECTRODE])
-            struct.regions[REGION_LEFT_ELECTRODE] = \
-                struct.regions[REGION_RIGHT_ELECTRODE]
-            struct.regions[REGION_RIGHT_ELECTRODE] = low
+            struct = struct.relabelled({
+                REGION_LEFT_ELECTRODE: REGION_RIGHT_ELECTRODE,
+                REGION_RIGHT_ELECTRODE: REGION_LEFT_ELECTRODE})
         said = junction_notes(struct, extending=extending)
         assert said == ((inverted_note(struct),) if says else ()), said
 

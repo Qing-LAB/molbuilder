@@ -78,6 +78,7 @@ from support.real_runs import (RealRun, co2_vibration, copy_of,
 from support.model_vibration import M_D
 from support.road import set_by_the_person
 from support.road import CO2, CO2_HELD_FIRST, all_written, group_words
+from molbuilder.structure import FROZEN_FOR_SPECTRUM_LABEL, FROZEN_LABEL
 
 
 #: q0² · ν̃ for every mode: the zero-point amplitude in mass-weighted units is
@@ -3425,3 +3426,24 @@ def test_the_optical_calls_run_in_the_weights_order_and_read_back_the_same(
         assert got[m.index_1based].strength_laser_a4_amu == pytest.approx(
             m.strength_laser_a4_amu, rel=1e-6)
 
+
+
+def test_a_vibration_holding_both_held_labels_gives_each_back_on_its_atoms(
+        real_co2_held_twice):
+    """`engines/vibration.md` § 2.3a (the user, 2026-12-09: "all the
+    information is reserved throughout the process, we only need to make
+    sure during sorting/recovery of atom index during calculation is always
+    correct in handling the labels"): the road's CO2, its carbon
+    `frozen_atoms` and its second oxygen `frozen_for_spectrum`, run as a
+    SIESTA vibration -- both held first in its decks, its force constants
+    taken over the first oxygen alone -- and its result, read as a person's
+    script reads it (`postprocess.vibration`), states each label on the atom
+    it was set on, in the user order.  THE SILENT FAILURES: a spectrum taken
+    with the spectrum's atom free; a label landing on another atom after the
+    run, the next calculation holding the wrong one."""
+    from molbuilder.postprocess import vibration
+    got = vibration(real_co2_held_twice.attempt("freq"))
+    assert list(got.free_atom_idxs) == [0], got.free_atom_idxs
+    s = got.structure
+    assert s.elements == ["O", "O", "C"], s.elements
+    assert (s.label(FROZEN_LABEL), s.label(FROZEN_FOR_SPECTRUM_LABEL)) == ([2], [1]), s.labels()

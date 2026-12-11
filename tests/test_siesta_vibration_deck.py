@@ -467,3 +467,83 @@ def test_prep_writes_the_runs_finish_script_beside_each_calls_run_script(
                                      "export MB_NOTIFY_REPORT="))]
                   for s in (run_script, finish)]
         assert len(policy[0]) == 2 and policy[1] == policy[0], policy
+
+
+#: THE COMMON ROAD'S STRUCTURE, small: the road's CO2 -- O O C -- its carbon
+#: the electrode's atom (`frozen_atoms`), and the SECOND oxygen held for the
+#: spectrum alone (`frozen_for_spectrum`): the extra held atom is not the
+#: first one, so the held-first order moves it, and a restore in the wrong
+#: direction puts its label on another atom (`engines/vibration.md` § 2.3a).
+def _held_twice():
+    from support.road import CO2, road_structure
+    return road_structure({**CO2, "regions": {"frozen_atoms": [2],
+                                              "frozen_for_spectrum": [1]}})
+
+
+@pytest.mark.parametrize("engine", ["siesta", "pyscf"])
+def test_a_vibration_holds_both_held_labels_and_every_other_kind_the_first(
+        tmp_path, monkeypatch, engine):
+    """`model/structure-annotations.md` § 2, `engines/vibration.md` § 2.3a
+    (the user, 2026-12-09: "if we have vibration to honor both frozen_atoms
+    and a special label for any additional constrain of fixed atoms, all
+    the information is reserved throughout the process"): one structure,
+    labelled once -- a vibration holds `frozen_atoms` and
+    `frozen_for_spectrum` together, its own relaxation included, and its
+    checks say each label's share; an optimization of the same structure
+    holds `frozen_atoms` alone.
+
+    THE SILENT FAILURES: a spectrum taken with the extra atoms free; a
+    relaxation that froze atoms the person meant to relax."""
+    from support.road import described_and_prepared
+    calc, stage, vib, said = described_and_prepared(
+        tmp_path / "vib", monkeypatch, _held_twice(), engine,
+        calculation="vibration", said_too=True)
+    _calc, _stage, opt = described_and_prepared(
+        tmp_path / "opt", monkeypatch, _held_twice(), engine,
+        calculation="optimization")
+    if engine == "siesta":
+        relax = read_deck(next(calc.rglob(f"relax/*{stage}*.fdf")))
+        assert read_fdf(relax)[1].get(fdf_key("Geometry.Constraints")) == [
+            ["position", "1", "2"]]
+        scalars = read_fdf(vib)[0]
+        assert (scalars.get(fdf_key("FC.First")),
+                scalars.get(fdf_key("FC.Last"))) == (["3"], ["3"])
+        assert read_fdf(opt)[1].get(fdf_key("Geometry.Constraints")) == [
+            ["position", "3"]]
+    else:
+        # geomeTRIC's $freeze lines, by its own numbering (from 1).
+        assert "FROZEN_INDICES_USER        = [1, 2]" in vib
+        assert '_fh.write("xyz 2,3\\n")' in vib
+        assert '_fh.write("xyz 3\\n")' in opt
+        assert "# Source: Structure.held_atoms = [1, 2]" in vib
+        assert "# Source: Structure.held_atoms = [2]" in opt
+    assert ("2 atom(s) held (1 frozen_atoms, 1 frozen_for_spectrum)"
+            in " ".join(said.split())), said
+
+
+def test_an_atom_in_both_held_labels_is_held_once(tmp_path, monkeypatch):
+    """`model/structure-annotations.md` § 2 and `engines/vibration.md`
+    § 2.3a's own road -- everything but the molecule labelled
+    `frozen_for_spectrum`, the electrode's `frozen_atoms` among it: an atom in
+    both held labels is one held atom -- once in `Geometry.Constraints`, once
+    outside the nudged range, counted once in the held line, each label's
+    share said whole.  The road's CO2, its carbon in both labels and its
+    second oxygen in the spectrum's.
+
+    THE SILENT FAILURES: an atom constrained twice, the FC range shifted by a
+    count that counted it twice."""
+    from support.road import CO2, described_and_prepared, road_structure
+    overlapped = road_structure({**CO2, "regions": {
+        "frozen_atoms": [2], "frozen_for_spectrum": [1, 2]}})
+    calc, stage, vib, said = described_and_prepared(
+        tmp_path, monkeypatch, overlapped, "siesta",
+        calculation="vibration", said_too=True)
+    relax = read_deck(next(calc.rglob(f"relax/*{stage}*.fdf")))
+    assert read_fdf(relax)[1].get(fdf_key("Geometry.Constraints")) == [
+        ["position", "1", "2"]]
+    scalars = read_fdf(vib)[0]
+    assert (scalars.get(fdf_key("FC.First")),
+            scalars.get(fdf_key("FC.Last"))) == (["3"], ["3"])
+    assert ("2 atom(s) held (1 frozen_atoms, 2 frozen_for_spectrum)"
+            in " ".join(said.split())), said
+

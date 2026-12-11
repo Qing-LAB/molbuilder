@@ -94,7 +94,7 @@ the whole cell's (§ 3.1, § 3.4).
 | input | for | default |
 |---|---|---|
 | the relaxed junction — its structure, labels and held atoms | everything | — |
-| the free atoms — every atom not held, the person's choice when describing the vibration | the modes and the infrared dipole | the structure's held atoms (`frozen_atoms`) |
+| the free atoms — every atom not held, the person's choice when describing the vibration | the modes and the infrared dipole | the structure's held atoms (`frozen_atoms` and `frozen_for_spectrum`) |
 | the light's direction $\hat e$ | infrared and Raman | z, the gap's axis (below) |
 | the charge partition | infrared | Hirshfeld (§ 1a) |
 | the modes to compute Raman for — *Raman for*, fixed before the run | Raman | every mode; or those in a frequency range ([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1) |

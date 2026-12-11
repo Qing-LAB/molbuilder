@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from molbuilder import cell as cellmod
-from molbuilder.structure import Structure
+from molbuilder.structure import FROZEN_LABEL, Structure
 from molbuilder.periodicity_gate import apply_edit, validate_periodicity
 
 
@@ -1064,7 +1064,7 @@ class TestReadingDoesNotJudge:
         path = self._pair(tmp_path, [[7, 0, 0], [0, 7, 0], [0, 0, 0]])
         struct = StructureCodec().load(path)          # must not raise
         assert len(struct.elements) == 2
-        assert dict(struct.regions) == {"frozen_atoms": [0]}, (
+        assert struct.labels() == {FROZEN_LABEL: [0]}, (
             "the labels were lost on the way in, so 'open it and fix it' costs "
             "the user the work they had already done"
         )

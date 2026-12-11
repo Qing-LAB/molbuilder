@@ -105,8 +105,10 @@ issue**, never as silent absorption.
 > the script should give an explicit warning. No silent absorption of config."*
 
 **Reference instance.** The held set is a **structure fact for every engine**:
-the `frozen_atoms` region of the `.molstruct.json` half of the pair, assigned in
-the viewer and never copied into a form. The three stages:
+the held labels of the `.molstruct.json` half of the pair — `frozen_atoms`, held
+by every calculation, and `frozen_for_spectrum`, held with it by a vibration
+alone ([`model/structure-annotations.md`](?doc=model/structure-annotations.md)
+§ 2) — assigned in the viewer and never copied into a form. The three stages:
 
 ```mermaid
 flowchart LR
@@ -130,15 +132,18 @@ flowchart LR
   deck reads it through `VibrationConfigView.frozen_indices`
   (`pyscf/vibration_deck.py`) into `FROZEN_ATOM_IDXS` — geomeTRIC's `$freeze`
   file for the relaxation, the free-atom Hessian after it; the SIESTA decks
-  write `%block Geometry.Constraints` from `struct.frozen_atoms`, and the
-  vibration deck the FC range beside it; a transport calculation asks the
+  write `%block Geometry.Constraints` from the atoms their kind holds — the
+  structure's one read, `Structure.held_atoms(for_spectrum=…)`, handed the
+  kind's `holds_for_spectrum` (a vibration's both held labels, every other
+  kind's `frozen_atoms`) — and the vibration deck the FC range beside it; a transport calculation asks the
   leads held, and says of a citation whose lead atoms are not which ones — a
   warning, the run going as set. No
-  emitter unions, infers or drops an index, and no generated script reads the
+  emitter infers or drops an index — the one union, a vibration's two held
+  labels, is the structure's own read — and no generated script reads the
   sidecar at run time ([`engines/vibration.md`](?doc=engines/vibration.md)
   § 2.3, invariant I6).
 - **Stage 3 — labels are the user's.** molbuilder reads the labels it owns
-  (the frozen label; a transport calculation's partition) and no other: any
+  (the two held labels; a transport calculation's partition) and no other: any
   other label rides along untouched, and no preflight names it
   ([`science/validation.md`](?doc=science/validation.md) § 5). With one
   source — the region — there is nothing to diverge.
@@ -160,6 +165,7 @@ ATOM-METADATA block, read by nothing and named by no check:
 | Label | builders | siesta / pyscf opt | vibration (both engines) | transport |
 |---|---|---|---|---|
 | `frozen_atoms` | — (the viewer's selection panel sets it) | freezes in the relax (`Geometry.Constraints` / `$freeze`) | holds the relaxation and takes the Hessian over the free atoms only¹ | asks every lead atom held — a citation whose lead atoms are not in `frozen_atoms` is warned, naming them |
+| `frozen_for_spectrum` | — (the viewer's selection panel sets it) | round-tripped in metadata (not consumed) | held with `frozen_atoms` — `held_atoms(for_spectrum=True)` — through the whole run¹ | round-tripped in metadata (not consumed) |
 | `regions` (`L-electrode`/`bridge`/…) | — (the viewer's selection panel sets it) | round-tripped in metadata (not consumed) | round-tripped in metadata (not consumed) | **drives the whole derivation** |
 
 ¹ *partial Hessian* = second derivatives for the free atoms only, the block of
@@ -321,7 +327,7 @@ carrying its catalogue rows) and **rendered** through its seam's `spec_for` →
 `DeckSpec` → `prepare_deck`, floor 3's one writer. To satisfy the contracts
 above, a new engine must:
 
-1. **Read only the labels molbuilder owns** (Stage 3: the frozen label; a
+1. **Read only the labels molbuilder owns** (Stage 3: the two held labels; a
    transport calculation's partition) — every other label rides along
    untouched, read by nothing and named by no check.
 2. **Emit boundary conditions verbatim** from config (Stage 2) — no silent union, no

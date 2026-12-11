@@ -136,7 +136,7 @@ ending: the file alone cannot tell a slow run from one that died with no word
 ```python
 final = steps.last                        # a Structure: your order, labels, box
 final.positions, final.elements, final.cell
-sorted(final.regions), final.frozen_atoms
+final.labels(), final.held_atoms(for_spectrum=False)   # its labels; the atoms held
 start = steps.first                       # where it started, the same way
 ```
 

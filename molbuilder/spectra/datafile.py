@@ -714,7 +714,8 @@ def write_spectra_data(payload: Mapping[str, Any], path, *,
                               geometry="the geometry the vibration is "
                                        "about",
                               masses=eq.get("masses_amu"),
-                              held=payload.get("frozen_atom_idxs") or ())
+                              held=payload.get("frozen_atom_idxs") or (),
+                              for_spectrum=True)
         _write_equilibrium(ds, eq)
         g = _write_modes(ds, payload, modes)
         _write_thermal(g, payload.get(THERMAL_KEY) or {}, modes)

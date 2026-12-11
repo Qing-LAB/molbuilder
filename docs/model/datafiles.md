@@ -396,7 +396,7 @@ geometry it is (the vibration result, the optical calls), and read back by
 `read_structure_group`: in the group `/structure` (every variable and what
 it is: § 9.0.5), the atom axis listed by the file's atom index map; `xyz`, `cell_vector`; each atom's `element` (a
 label beside the atom axis), `mass_amu` (a value; the fill where the
-structure states none) and `held` (the `frozen_atoms` label, a flag);
+structure states none) and `held` (whether the atom was held — a vibration's file both held labels, any other file its structure's `frozen_atoms` — a flag);
 `position_ang` — over `atom`, `xyz` for one geometry, over `frame`, `atom`,
 `xyz` in a file whose kind runs over frames (the transport data file, one
 frame for one structure); `cell_ang` over `cell_vector`, `xyz`; `axis_kind`
@@ -981,7 +981,7 @@ file states it (9.6).
 | `element` | atom | given | — | **label**: the atom's chemical symbol, in the file's atom order |
 | `position_ang` | atom, xyz — in the transport file frame, atom, xyz | given | angstrom | each atom's position, in the file's atom order: the structure's coordinates — in the transport file every frame's |
 | `mass_amu` | atom | given | amu | the atom's mass, the one the calculation used, as its result or its structure states it; NaN where neither does, or where the calculation uses none — a transport calculation's, a frame set's masses being its structure's, in `structure_json` |
-| `held` | atom | given | 1 | **flag** (`1` or `0`): 1 for an atom the structure holds fixed — its `frozen_atoms` label — 0 for a free one |
+| `held` | atom | given | 1 | **flag** (`1` or `0`): 1 for an atom held — a vibration's file, both held labels, `frozen_atoms` and `frozen_for_spectrum`; any other file, its structure's `frozen_atoms` ([`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 2) — 0 for a free one |
 | `cell_ang` | cell_vector, xyz | given | angstrom | the cell: its three lattice vectors as rows; NaN where the structure has none |
 | `axis_kind` | cell_vector | given | — | each lattice vector's periodicity — `periodic`, `isolated` or `transport` — as the structure states it ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)) |
 
@@ -989,7 +989,7 @@ file states it (9.6).
 |---|---|
 | `title` | which geometry this is (the file's section names it) |
 | `atoms_listed_by` · `atom_index_base` · `atom_index_why` | 9.0.3 |
-| `structure_json` | **record**: the structure whole, `Structure.to_dict()` — its elements, positions, cell, its labels (the held atoms among them as `frozen_atoms`), its identity columns (each atom's name, residue and chain, as a PDB file states them) and `info` — read back by `Structure.from_dict`; a label is read from here, never encoded a second time |
+| `structure_json` | **record**: the structure whole, `Structure.to_dict()` — its elements, positions, cell, its labels (the held atoms among them as the two held labels, `frozen_atoms` and `frozen_for_spectrum`), its identity columns (each atom's name, residue and chain, as a PDB file states them) and `info` — read back by `Structure.from_dict`; a label is read from here, never encoded a second time |
 
 
 #### 9.0.6 An SCF history, one layout — `scf_cycles` and its engine's columns (§ 3a)

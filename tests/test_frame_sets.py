@@ -112,7 +112,7 @@ def _check(expect, got: Structure, built: Structure, *, written=None,
             assert got.n_frames == built.n_frames
             assert np.allclose(got.frames, built.frames)
             assert got.customized == built.customized
-            assert got.regions == built.regions
+            assert got.labels() == built.labels()
             assert np.allclose(got.cell, built.cell)
         elif key == "sidecar":
             from molbuilder.sidecars import molstruct
@@ -145,7 +145,7 @@ def _check(expect, got: Structure, built: Structure, *, written=None,
         elif key == "atom_z_per_frame":
             assert np.allclose(got.frames[:, :, 2].T, want)
         elif key == "regions":
-            assert got.regions == want
+            assert got.labels() == want
         elif key == "rows_unchanged":
             assert got.customized == built.customized
         elif key == "cell":

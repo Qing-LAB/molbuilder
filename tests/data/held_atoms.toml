@@ -95,4 +95,34 @@ name = "...and a PySCF run script by the same reader"
 engine = "pyscf"
 structure = { elements = ["H", "C", "N", "O", "F", "H"], positions = [[3.25, 7.0, 7.0], [4.75, 7.0, 7.0], [6.25, 7.0, 7.0], [7.75, 7.0, 7.0], [9.25, 7.0, 7.0], [10.75, 7.0, 7.0]], cell = [14.0, 14.0, 14.0], regions = { frozen_atoms = [1, 3] } }
 run_sh = ["_held=\"2 atoms held (the deck's atom record)\""]
-run_sh_lacks = ["Structure.frozen_atoms"]
+run_sh_lacks = ["Structure.held_atoms"]
+
+# A VIBRATION HOLDS BOTH HELD LABELS, every other kind `frozen_atoms` alone
+# (`model/structure-annotations.md` § 2; the kind table's `holds_for_spectrum`): what its
+# progress log states before the run starts, and its run script's banner,
+# count both labels' atoms -- the carbon `frozen_atoms`, the oxygen
+# `frozen_for_spectrum`.  A SIESTA vibration's log is in its engine's order,
+# the held atoms first (`model/parse.md` § 5.3): the two are its first rows.
+[[case]]
+name = "a SIESTA vibration's progress log states both held labels' atoms before its run starts, and its run script counts them"
+calculation = "vibration"
+stage = "freq"
+part = "fc"
+structure = { elements = ["H", "C", "N", "O", "F", "H"], positions = [[3.25, 7.0, 7.0], [4.75, 7.0, 7.0], [6.25, 7.0, 7.0], [7.75, 7.0, 7.0], [9.25, 7.0, 7.0], [10.75, 7.0, 7.0]], cell = [14.0, 14.0, 14.0], regions = { frozen_atoms = [1], frozen_for_spectrum = [3] } }
+progress_log_holds = [0, 1]
+run_sh = ["_held=\"2 atoms held (the deck's atom record)\""]
+
+[[case]]
+name = "...and a PySCF vibration's"
+engine = "pyscf"
+calculation = "vibration"
+stage = "freq"
+structure = { elements = ["H", "C", "N", "O", "F", "H"], positions = [[3.25, 7.0, 7.0], [4.75, 7.0, 7.0], [6.25, 7.0, 7.0], [7.75, 7.0, 7.0], [9.25, 7.0, 7.0], [10.75, 7.0, 7.0]], cell = [14.0, 14.0, 14.0], regions = { frozen_atoms = [1], frozen_for_spectrum = [3] } }
+progress_log_holds = [1, 3]
+run_sh = ["_held=\"2 atoms held (the deck's atom record)\""]
+
+[[case]]
+name = "...while an optimization of the same structure holds frozen_atoms' alone"
+structure = { elements = ["H", "C", "N", "O", "F", "H"], positions = [[3.25, 7.0, 7.0], [4.75, 7.0, 7.0], [6.25, 7.0, 7.0], [7.75, 7.0, 7.0], [9.25, 7.0, 7.0], [10.75, 7.0, 7.0]], cell = [14.0, 14.0, 14.0], regions = { frozen_atoms = [1], frozen_for_spectrum = [3] } }
+progress_log_holds = [1]
+run_sh = ["_held=\"1 atom held (the deck's atom record)\""]

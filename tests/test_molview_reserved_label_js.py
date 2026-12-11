@@ -1,14 +1,13 @@
-"""MolView's end of a reserved label — one mechanism, one designated read.
+"""MolView's end of a reserved label — one mechanism, read as every label is.
 
 Derived from `docs/web/molview.md` § 6.6 and § 9.3, never from the source (§ 13).
 
-> A reserved meaning costs a **name** and **one accessor** — nothing else.
+> A reserved meaning costs a **name** — nothing else.
 
-`frozen_atoms` is the first reserved label. Something downstream acts on it, so
-MolView offers `getFrozen()` — the one place that answers "which atoms carry this
-name". Everything else about it is an ordinary label: it arrives in the same
-list, groups through the same walk, filters through the same rule, and leaves in
-the same field.
+`frozen_atoms` is the first reserved label. Something downstream acts on it, but
+MolView holds no door of its own for it: it is an ordinary label -- it arrives in
+the same list, groups through the same walk, is read through the same read
+(`getRegions`), filters through the same rule, and leaves in the same field.
 
 WHAT THESE TESTS EXIST TO PREVENT: a translator at either boundary (an
 `is_frozen` flag turned into a label inbound, the label pulled out into a
@@ -77,41 +76,15 @@ def test_the_reserved_label_arrives_as_an_ordinary_label(app_at, pairs):
     )
 
 
-def test_the_designated_read_is_a_cut_of_the_same_list(app_at, pairs):
-    """§ 9.3: "exactly one is the main one and the rest are narrower cuts of it;
-    a cut may disappear, but it must never grow into a rival."
-
-    `getFrozen` is a cut of the labels — so it cannot disagree with `getRegions`,
-    because there is nothing for it to disagree with.
-    """
-    out = _run(app_at, pairs,
-        """
-        const m = await loaded("CO labelled");
-        console.log(JSON.stringify({
-            frozen:      m.getFrozen(),
-            fromRegions: m.getRegions()[FROZEN],
-            fromLabels:  m.getAtoms()
-                          .map((a, i) => a.labels.indexOf(FROZEN) >= 0 ? i : -1)
-                          .filter(i => i >= 0),
-        }));
-        """
-    )
-    assert out["frozen"] == out["fromRegions"] == out["fromLabels"] == [1], (
-        f"three ways of asking, three answers: {out}"
-    )
-
-
-def test_the_designated_read_cannot_be_used_to_write(app_at, pairs):
+def test_reading_the_reserved_label_cannot_write_it(app_at, pairs):
     """§ 9.4 / § 9.3: every read returns a copy, so changing what you were given
-    can never change the viewer. That holds for the reserved label's read like
-    any other — otherwise the one door that owns the name is also a way around
-    it."""
+    can never change the viewer. That holds for the reserved label like any
+    other -- otherwise a read would be a way around the label's one writer."""
     out = _run(app_at, pairs,
         """
         const m = await loaded("CO labelled");
-        m.getFrozen().push(0);
         m.getRegions()[FROZEN].push(0);
-        console.log(JSON.stringify({ frozen: m.getFrozen() }));
+        console.log(JSON.stringify({ frozen: m.getRegions()[FROZEN] }));
         """
     )
     assert out["frozen"] == [1], "a read wrote through to the master copy"
@@ -154,13 +127,12 @@ def test_a_structure_that_goes_out_and_comes_back_is_unchanged(app_at, pairs):
         await m.applyOp("translate", { dx: 1, dy: 0, dz: 0 });
 
         console.log(JSON.stringify({ before, after: m.getRegions(),
-                                     frozen: m.getFrozen(),
                                      moved: globalThis.__calls.length }));
         """
     )
     assert out["moved"] == 1, out
     assert out["before"] == out["after"], f"the round trip changed the labels: {out}"
-    assert out["frozen"] == [1]
+    assert out["after"][FROZEN] == [1]
 
 
 # ---------------------------------------------------------------------------

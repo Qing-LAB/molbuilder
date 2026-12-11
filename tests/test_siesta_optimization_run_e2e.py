@@ -31,6 +31,7 @@ import pytest
 from support.real_runs import makes_a_real_run, on_the_road
 from support.road import H2
 from support.road import molbuilder, set_by_the_person
+from molbuilder.structure import FROZEN_LABEL
 
 
 #: The structure both calculations hold: the road's H2 (`support.road.H2`),
@@ -276,8 +277,10 @@ def test_xv2xyz_from_run_takes_what_the_run_declared(opt, tmp_path):
                                        str(out), "--from-run"])
     assert res.exit_code == 0, res.output
     assert "H2_01_coarse.fdf" in res.output, res.output
+    # EACH HELD LABEL NAMED with its count (`Structure.held_labels_words`).
+    assert "1 frozen_atoms, " in res.output, res.output
     got = StructureCodec().load(out)
-    assert got.frozen_atoms == [0]
+    assert got.label(FROZEN_LABEL) == [0]
     assert got.axis_kind == ("isolated", "isolated", "isolated")
     np.testing.assert_allclose(np.asarray(got.cell), np.eye(3) * _BOX,
                                atol=1e-4)

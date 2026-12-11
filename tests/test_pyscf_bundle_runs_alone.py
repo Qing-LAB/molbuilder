@@ -127,7 +127,7 @@ def test_the_bundle_loads_alone_and_writes_a_pair_the_codec_reads(tmp_path):
     back = StructureCodec().load(tmp_path / "w_optimized.xyz")
     assert back.elements == ["O", "H", "H"]
     assert np.allclose(back.positions, relaxed, atol=1e-6)
-    assert back.frozen_atoms == [0]
+    assert back.label(FROZEN_LABEL) == [0]
     assert np.array_equal(back.engine_offset, np.zeros(3))
 
 

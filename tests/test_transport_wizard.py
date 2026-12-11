@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from molbuilder.structure import Structure
+from molbuilder.structure import FROZEN_LABEL, Structure
 from molbuilder.transport.wizard import extract_electrode_model
 
 
@@ -41,7 +41,7 @@ def _au_device():
     # The leads are frozen, as a junction's are (`engines/transport.md` § 4);
     # the bridge is deliberately left free, so a gate asking about every atom
     # rather than the leads would fail here.
-    s.frozen_atoms = left + right
+    s.set_label(FROZEN_LABEL, left + right)
     return s
 
 
@@ -81,7 +81,7 @@ def test_an_unfrozen_lead_is_said_and_told_to_freeze():
     """What a person acts on: WHICH atoms, and what to do -- the lead
     built all the same."""
     dev = _au_device()
-    dev.frozen_atoms = []
+    dev.set_label(FROZEN_LABEL, [])
     msg = _said(extract_electrode_model(dev, "L-electrode"))
     assert "NOT FROZEN" in msg
     assert "atom indices 0 (Au)" in msg, f"the atoms must be named: {msg}"
@@ -91,7 +91,7 @@ def test_an_unfrozen_lead_is_said_and_told_to_freeze():
 def test_one_unfrozen_atom_is_enough():
     """A lead is bulk or it is not; there is no mostly-frozen lead."""
     dev = _au_device()
-    dev.frozen_atoms = [0, 1, 2]          # the 4th Au of L is loose
+    dev.set_label(FROZEN_LABEL, [0, 1, 2])          # the 4th Au of L is loose
     msg = _said(extract_electrode_model(dev, "L-electrode"))
     assert "1 atom(s)" in msg and "atom index 3 (Au)" in msg
 
@@ -161,7 +161,7 @@ def test_frozen_is_asked_before_moved():
     move' is noise, and freezing is the fix for both.  A block that is
     neither frozen nor unmoved must be told the first thing."""
     dev = _au_device()
-    dev.frozen_atoms = []
+    dev.set_label(FROZEN_LABEL, [])
     prior = np.asarray(dev.positions, dtype=float).copy()
     prior[2, 2] -= 0.05
     msg = _said(extract_electrode_model(dev, "L-electrode",

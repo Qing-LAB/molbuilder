@@ -17,7 +17,7 @@
 "use strict";
 
 import {
-    createLoad, createWriteOut, createEdits, createCellEdit, FROZEN_LABEL,
+    createLoad, createWriteOut, createEdits, createCellEdit,
     structureForServer, groupByLabel, effectiveCell, customizedRow,
     resolveFilter as askServerToFilter, rowMade,
 } from "./model-jobs.js";
@@ -1018,14 +1018,6 @@ export function createModel(opts) {
                 }, false),
             };
         }()),
-
-        // The atoms carrying the reserved frozen label. A cut of the same one
-        // mechanism (§ 6.6), not a field of its own.
-        getFrozen() {
-            if (!structure) return null;
-            // A cut of the same grouping, not a second scan for the same fact.
-            return groupByLabel(structure.annotations)[FROZEN_LABEL] || [];
-        },
 
         /* ══ Get the cell ════════════════════════════════════════════════
          *

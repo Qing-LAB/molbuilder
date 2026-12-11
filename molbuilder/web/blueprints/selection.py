@@ -82,7 +82,7 @@ def _struct_from_atoms(atoms: list) -> Structure:
     return Structure(
         elements=elements,
         positions=positions,
-        regions={k: sorted(set(v)) for k, v in regions.items()},
+        regions=regions,
         residue_names=column("residueName", bare.residue_names),
         atom_names=column("atomName", bare.atom_names),
         chain_ids=column("chainId", bare.chain_ids),

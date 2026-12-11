@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from molbuilder.structure import Structure
+from molbuilder.structure import FROZEN_LABEL, Structure
 
 
 def test_to_pyscf_list_form(water_structure):
@@ -176,18 +176,18 @@ class TestStructureRegions:
                 regions={"": [0]}, vacuum=(12.0, 12.0, 12.0))
 
 
-class TestStructureFrozenAtoms:
+class TestTheFrozenLabel:
     def test_sorted_unique_normalisation(self):
         s = Structure(
             elements=["C"] * 4, positions=np.zeros((4, 3)),
-            frozen_atoms=[3, 1, 1, 0], vacuum=(12.0, 12.0, 12.0))
-        assert s.frozen_atoms == [0, 1, 3]
+            regions={FROZEN_LABEL: [3, 1, 1, 0]}, vacuum=(12.0, 12.0, 12.0))
+        assert s.label(FROZEN_LABEL) == [0, 1, 3]
 
     def test_out_of_range_raises(self):
         with pytest.raises(ValueError, match="is not one of the"):
             Structure(
                 elements=["C", "C"], positions=np.zeros((2, 3)),
-                frozen_atoms=[7], vacuum=(12.0, 12.0, 12.0))
+                regions={FROZEN_LABEL: [7]}, vacuum=(12.0, 12.0, 12.0))
 
     def test_can_overlap_a_region_atom(self):
         """A fixed atom MAY also be tagged as part of a region (typical
@@ -195,10 +195,10 @@ class TestStructureFrozenAtoms:
         The two lists are independent invariants."""
         s = Structure(
             elements=["C"] * 4, positions=np.zeros((4, 3)),
-            regions={"L-electrode": [0, 1]},
-            frozen_atoms=[0, 1], vacuum=(12.0, 12.0, 12.0))
+            regions={"L-electrode": [0, 1], FROZEN_LABEL: [0, 1]},
+            vacuum=(12.0, 12.0, 12.0))
         assert s.regions["L-electrode"] == [0, 1]
-        assert s.frozen_atoms == [0, 1]
+        assert s.label(FROZEN_LABEL) == [0, 1]
 
 
 # --------------------------------------------------------------------- #
@@ -268,7 +268,7 @@ class TestStructureTransportMetadataCarryThrough:
         s1 = Structure(elements=["C"], positions=np.zeros((1, 3)), vacuum=(12.0, 12.0, 12.0))
         s2 = Structure(elements=["O"], positions=np.ones((1, 3)), vacuum=(12.0, 12.0, 12.0))
         merged = Structure.concat([s1, s2])
-        assert merged.frozen_atoms == []
+        assert merged.label(FROZEN_LABEL) == []
         assert merged.regions == {}
 
 

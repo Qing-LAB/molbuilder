@@ -1666,8 +1666,9 @@ preference is a convenience, not the result.
 
 Frozen atoms are **structure-side facts**: they live in the model as a region
 and ride the structure's own files — the `.molstruct.json` half of the codec
-pair the hand-over writes — never a form field. They are the atoms labelled `frozen_atoms` on the **Molbuilder** tab
-and saved with the structure there — this tab's inspect card is read-only and
+pair the hand-over writes — never a form field. They are the atoms labelled `frozen_atoms` or
+`frozen_for_spectrum` on the **Molbuilder** tab — a vibration holds both, every other calculation the first
+alone ([`engines/vibration.md`](?doc=engines/vibration.md) § 2.3a) — and saved with the structure there — this tab's inspect card is read-only and
 changes no label ([`molview.md`](?doc=web/molview.md) § 9.4) — so a structure
 loaded here brings its frozen set with it; the Send button exports the model
 **in one read** (`exportFile()`), so what you see frozen is what the
@@ -1682,7 +1683,8 @@ the user's own call: the tab never second-guesses the set, and nothing warns
 you off a choice you made on purpose. What the calculation DOES say, out
 loud, is what the freeze means for the numbers: the deck states the regime
 (the free atoms' block of the true Hessian, *vibrational-only*
-thermochemistry), the preflight names the frozen count **and how many
+thermochemistry), the preflight names the held count, each label's share
+(*N atom(s) held (M `frozen_atoms`, K `frozen_for_spectrum`)*), **and how many
 whole-body motions survive it**, the result records what was removed
 (`removed_motions`, § 9b), and the Methods paragraph spells out that the
 reported frequencies are those of the free atoms moving in the field of the
@@ -1867,6 +1869,12 @@ the end-to-end runs on both engines — are mapped in
 the frame set's rules are the toolkit's rows, `tests/test_vibration_frames.py`
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 8).
 This tab's, by what each shows:
+
+**The run summary's held atoms** — `tests/test_the_run_summary_names_each_held_label_e2e.py`:
+the carried CO₂'s *Free / frozen 2 / 1 (1 frozen_atoms)*; and
+`tests/spectra/test_blueprint.py::test_the_line_under_the_mode_box_is_served`:
+the load serves each held label's share (`held_said`), the spectrum's own
+label too ([`engines/vibration.md`](?doc=engines/vibration.md) § 2.3a).
 
 **The layout and the views** (`tests/test_spectrum_results_e2e.py` unless
 named):

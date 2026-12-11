@@ -160,7 +160,7 @@ other, a point on the timeline — so a session is assembled piece by piece
 default ADD their results into the molview structure instead of clear the
 existing one")*. The merge's rules are `model/structure.md` § 2.2b: the
 incoming atoms centred on the origin, a label the canvas already has numbered
-(`frozen_atoms` excepted), the canvas's cell, axis kinds and `info` kept — and
+(the two held labels, `frozen_atoms` and `frozen_for_spectrum`, excepted), the canvas's cell, axis kinds and `info` kept — and
 each decision returned as a receipt. A generator's result is added without a
 question.
 

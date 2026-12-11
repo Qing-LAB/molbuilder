@@ -1195,11 +1195,12 @@
  * regions that look like one.  Each wears its own tone for one reason only:
  * so you can tell them apart at a glance on a crowded atom list.
  *
- * `frozen_atoms` IS THE ONE THAT CHANGES A RUN.  The atoms wearing it are
- * held still by the calculation, so it is the one a user is owed a warning
- * about before tagging atoms with it by accident.  It gets the amber a warning
- * wears here, unlike every numbered tone — "this changes your calculation"
- * and "this is a name on offer" should not look the same.
+ * THE TWO HELD LABELS ARE THE ONES THAT CHANGE A RUN.  The atoms wearing
+ * `frozen_atoms` are held still by every calculation, those wearing
+ * `frozen_for_spectrum` by a vibration alone, so they are the ones a user is
+ * owed a warning about before tagging atoms with one by accident.  Each gets
+ * a warning's tone of its own here, unlike every numbered tone — "this changes
+ * your calculation" and "this is a name on offer" should not look the same.
  *
  * Every offered name is deliberately unlike `.molviewer-label-region`'s
  * neutral fill: a chip of a name on offer should not weigh the same as one
@@ -1230,12 +1231,20 @@
     color:      #8ec6e0; /* exempt: predefined-label tone */
     border:     1px solid #396a85; /* exempt: predefined-label tone */
 }
-/* The one with a meaning: amber, the tone a warning wears. */
+/* The two with a meaning, each a warning's tone of its own: amber for
+ * `frozen_atoms` (held in every calculation), coral for `frozen_for_spectrum`
+ * (held in a vibration alone). */
 .molviewer-label-frozen {
     font-weight: var(--weight-bold);
     background: #4a3410; /* exempt: frozen-label tone */
     color:      #ffc247; /* exempt: frozen-label tone */
     border:     1px solid #8a6316; /* exempt: frozen-label tone */
+}
+.molviewer-label-frozen-spectrum {
+    font-weight: var(--weight-bold);
+    background: #4a2014; /* exempt: frozen-label tone */
+    color:      #ff9e7a; /* exempt: frozen-label tone */
+    border:     1px dashed #8a4230; /* exempt: frozen-label tone */
 }
 
 .molviewer-selection-tag-remove {

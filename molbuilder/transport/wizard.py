@@ -59,7 +59,7 @@ import numpy as np
 from ..cell import (LAYER_TOL_ANG, bulk_z_period, classify_seam,
                     detect_layers, uneven_layers)
 from ..issues import Issue
-from ..structure import AXIS_KIND_PERIODIC, Structure
+from ..structure import AXIS_KIND_PERIODIC, FROZEN_LABEL, Structure
 from ..kmesh import TRANSPORT_AXIS
 from .sort import ELECTRODE_LABELS
 from .transiesta import _find_electrode_regions
@@ -290,7 +290,9 @@ def _lead_findings(
     geometry of another atom count.
     """
     said: List[str] = []
-    frozen = set(getattr(device, "frozen_atoms", None) or ())
+    from ..kind_table import kind
+    frozen = set(device.held_atoms(
+        for_spectrum=kind("transport").holds_for_spectrum))
     loose = [i for i in idxs if i not in frozen]
     if loose:
         return [
@@ -298,7 +300,7 @@ def _lead_findings(
             f"{device.atoms_named(loose, limit=6)}.  The calculation takes "
             f"the lead as the bulk metal on its side, and these atoms were "
             f"free while the rest relaxed, so the lead it computes may not "
-            f"be the bulk.  Add them to the frozen_atoms region on the "
+            f"be the bulk.  Add them to the {FROZEN_LABEL} region on the "
             f"Molbuilder tab, then relax the junction again and cite that "
             f"relaxation -- freezing them now does not undo what the "
             f"earlier relaxation did to them."]

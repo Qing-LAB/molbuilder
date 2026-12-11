@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from molbuilder.peptide import build_peptide
-from molbuilder.structure import Structure
+from molbuilder.structure import FROZEN_LABEL, Structure
 
 
 # --------------------------------------------------------------------- #
@@ -163,7 +163,7 @@ def test_the_door_dispatches_by_extension_and_reads_the_pair(tmp_path):
     assert back.regions == {"frozen_atoms": [0], "L-electrode": [1, 2]}, (
         "the sidecar beside the geometry was not applied -- this is the "
         "defect that deleting molbuilder.load() closed")
-    assert back.frozen_atoms == [0]
+    assert back.label(FROZEN_LABEL) == [0]
 
 
 def test_the_door_refuses_an_extension_it_does_not_know(tmp_path):

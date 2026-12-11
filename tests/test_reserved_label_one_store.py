@@ -1,17 +1,19 @@
-"""A reserved label is an ordinary label, plus one designated read.
+"""A reserved label is an ordinary label, read and written through the label
+store's own doors; what it means is one rule.
 
 The contract (`web/molview.md` § 6.6, `model/structure-annotations.md` § 2):
 
-> A reserved meaning costs a **name** and **one accessor** — nothing else. The
-> alternative, which this design rejects, is to give each special meaning its own
-> field on the structure, its own kind of thing to filter by, its own key in the
-> saved file, its own control in the panel, and a translation between the name
-> the user sees and the name the field has.
+> A reserved meaning costs a **name** — nothing else. The alternative, which
+> this design rejects, is to give each special meaning its own field on the
+> structure, its own door, its own kind of thing to filter by, its own key in
+> the saved file, its own control in the panel, and a translation between the
+> name the user sees and the name the field has.
 
 `frozen_atoms` is the first reserved label: the atoms carrying it are held still by a
 later calculation, which is why something downstream needs to collect them. That
-is the ONLY thing it gets of its own — :attr:`Structure.frozen_atoms`, one place
-that answers "which atoms carry this name" so no caller spells the name itself.
+is the ONLY thing it gets of its own — its meaning, one rule, `Structure.held_atoms`;
+it is read (`label`) and written (`set_label`) as every label is, its name spelled
+once, in its constant.
 
 Until 2026-07-31 the backend had all five of the rejected things, and they had
 already drifted into a live defect: `_expose_frozen_as_region` copied the frozen
@@ -30,7 +32,8 @@ import json
 import pytest
 
 from molbuilder.sidecars import molstruct
-from molbuilder.structure import FROZEN_LABEL, Structure
+from molbuilder.structure import (FROZEN_FOR_SPECTRUM_LABEL, FROZEN_LABEL,
+                                  Structure, held_atoms_in)
 from molbuilder.workingcopy_structure import StructureCodec
 from molbuilder.structure_pair import MolstructJsonError
 
@@ -39,8 +42,8 @@ def _labelled() -> Structure:
     """Three atoms, one ordinary label and the reserved one, written the way
     every label is written."""
     s = Structure.from_xyz("3\n\nC 0 0 0\nO 1 0 0\nH 0 1 0\n")
-    s.regions = {"L-electrode": [0]}
-    s.frozen_atoms = [2, 1]
+    s.set_label("L-electrode", [0])
+    s.set_label(FROZEN_LABEL, [2, 1])
     return s
 
 
@@ -88,42 +91,54 @@ def test_there_is_no_second_place_the_fact_is_kept():
 
 
 # --------------------------------------------------------------------- #
-#  One designated read                                                  #
+#  The store's reads                                                    #
 # --------------------------------------------------------------------- #
 
-def test_the_accessor_is_a_cut_of_the_store_and_never_a_copy_of_it():
+def test_a_label_read_is_a_cut_of_the_store_and_never_stale():
     """"A cut of the label store, not a second home." So it cannot be stale:
-    edit the label through the ordinary door and the accessor already agrees,
+    write the label through the store's writer and the read already agrees,
     because there is nothing to keep in step.
     """
     s = _labelled()
-    assert s.frozen_atoms == [1, 2]
+    assert s.label(FROZEN_LABEL) == [1, 2]
 
-    s.regions[FROZEN_LABEL] = [0]           # an ordinary label write
-    assert s.frozen_atoms == [0], "the accessor answered from a copy"
+    s.set_label(FROZEN_LABEL, [0])
+    assert s.label(FROZEN_LABEL) == [0], "the read was stale"
 
-    del s.regions[FROZEN_LABEL]
-    assert s.frozen_atoms == []
+    s.set_label(FROZEN_LABEL, [])
+    assert s.label(FROZEN_LABEL) == []
 
 
-def test_the_accessor_hands_back_something_a_caller_cannot_edit_the_store_with():
-    """A read is a read. Handing back the live list would make every caller a
-    writer by accident — the same class of defect as a second store, since the
-    edit would land without going through the door that owns the name."""
+def test_every_label_is_read_through_the_store_s_reads_and_none_edits_it():
+    """`model/structure-annotations.md` § 2: a label's atoms are read through
+    the store's one read (`label`), the store whole through `labels`, and a
+    record's -- a sidecar's payload, a deck's ATOM-METADATA block -- through
+    `labels_in`, each the same answer, ascending, none for a label it does
+    not carry; and none of them hands back a list a caller can edit the store
+    with.  THE SILENT FAILURE: a reader outside the module editing the labels
+    through what it read, the structure and its saved record then
+    disagreeing about which atoms a label holds."""
+    from molbuilder.structure import labels_in
     s = _labelled()
+    record = s.metadata_to_dict()
 
-    got = s.frozen_atoms
-    got.append(0)
+    assert s.label("L-electrode") == [0] and s.label("bridge") == []
+    assert s.labels() == {"L-electrode": [0], FROZEN_LABEL: [1, 2]}
+    assert labels_in(record) == s.labels()
+    assert labels_in(None) == {} and labels_in({"frozen_atoms": [1]}) == {}
 
-    assert s.frozen_atoms == [1, 2], "a read mutated the structure"
+    s.label(FROZEN_LABEL).append(0)
+    s.labels()["L-electrode"].append(2)
+    assert s.labels() == {"L-electrode": [0], FROZEN_LABEL: [1, 2]}, (
+        "a read mutated the structure")
 
 
-def test_writing_through_the_accessor_writes_an_ordinary_label():
-    """The write side of the same door: the one place the name is spelled. What
-    it produces is indistinguishable from a label written any other way."""
+def test_the_one_writer_normalises_the_reserved_label_as_every_label():
+    """The write side: the store's one writer. What it produces for the
+    reserved label is indistinguishable from a label written any other way."""
     s = Structure.from_xyz("3\n\nC 0 0 0\nO 1 0 0\nH 0 1 0\n")
 
-    s.frozen_atoms = [2, 1, 1]              # unsorted, duplicated
+    s.set_label(FROZEN_LABEL, [2, 1, 1])              # unsorted, duplicated
 
     assert s.regions == {FROZEN_LABEL: [1, 2]}, "not normalised like other labels"
 
@@ -133,10 +148,10 @@ def test_clearing_the_label_removes_it_rather_than_storing_an_empty_one():
     every reader needs to know which one means what."""
     s = _labelled()
 
-    s.frozen_atoms = []
+    s.set_label(FROZEN_LABEL, [])
 
     assert FROZEN_LABEL not in s.regions
-    assert s.frozen_atoms == []
+    assert s.label(FROZEN_LABEL) == []
 
 
 def test_the_name_has_exactly_one_spelling():
@@ -161,27 +176,27 @@ def test_deleting_atoms_remaps_the_reserved_label_by_the_same_rule():
     someone's relaxation."""
     from molbuilder.modify import delete_atoms
     s = Structure.from_xyz("4\n\nC 0 0 0\nO 1 0 0\nH 0 1 0\nN 0 0 1\n")
-    s.regions = {"keep": [0, 3]}
-    s.frozen_atoms = [1, 3]
+    s.set_label("keep", [0, 3])
+    s.set_label(FROZEN_LABEL, [1, 3])
 
     after = delete_atoms(s, [0])            # everything shifts down by one
 
     assert after.regions["keep"] == [2]
-    assert after.frozen_atoms == [0, 2], (
+    assert after.label(FROZEN_LABEL) == [0, 2], (
         "the reserved label did not follow the atoms it was on"
     )
 
 
 def test_concatenating_offsets_the_reserved_label_by_the_same_rule():
     a = Structure.from_xyz("2\n\nC 0 0 0\nO 1 0 0\n")
-    a.frozen_atoms = [1]
+    a.set_label(FROZEN_LABEL, [1])
     b = Structure.from_xyz("2\n\nH 0 1 0\nN 0 0 1\n")
-    b.regions = {"second": [0]}
-    b.frozen_atoms = [0]
+    b.set_label("second", [0])
+    b.set_label(FROZEN_LABEL, [0])
 
     merged = Structure.concat([a, b])
 
-    assert merged.frozen_atoms == [1, 2]
+    assert merged.label(FROZEN_LABEL) == [1, 2]
     assert merged.regions["second"] == [2]
 
 
@@ -189,8 +204,8 @@ def test_copying_carries_it_without_being_told_about_it():
     """`copy()` names no field for it — it carries the label store, and the
     reserved label is in there."""
     s = _labelled()
-    assert s.copy().frozen_atoms == [1, 2]
-    assert s.translated([1.0, 0.0, 0.0]).frozen_atoms == [1, 2]
+    assert s.copy().label(FROZEN_LABEL) == [1, 2]
+    assert s.translated([1.0, 0.0, 0.0]).label(FROZEN_LABEL) == [1, 2]
 
 
 def test_it_is_validated_by_the_same_validator_as_every_other_label():
@@ -203,25 +218,25 @@ def test_it_is_validated_by_the_same_validator_as_every_other_label():
         s.__post_init__()
 
 
-def test_the_held_atoms_door_asks_the_one_index_rule_and_changes_nothing_refused():
-    """`model/structure-annotations.md` § 2: a write through ``frozen_atoms``
+def test_the_one_writer_asks_the_one_index_rule_and_changes_nothing_refused():
+    """`model/structure-annotations.md` § 2: a write of the reserved label
     is checked as every label is -- a text or an atom the structure does not
     have refused at the write -- takes any list of indices a script holds (a
     numpy array, a set), and a refused write leaves the label as it was.
     THE SILENT FAILURE: "1" stored as atom 1 and atom 99 stored unchecked
-    (a rule of the setter's own beside the store's), or a refusal that kept
+    (a rule of the writer's own beside the store's), or a refusal that kept
     the bad value."""
     import numpy as np
     s = Structure.from_xyz("3\n\nC 0 0 0\nO 1 0 0\nH 2 0 0\n")
-    s.frozen_atoms = {2, 0}
-    assert s.frozen_atoms == [0, 2]
-    s.frozen_atoms = np.where(np.array([1, 0, 1]) > 0)[0]
-    assert s.frozen_atoms == [0, 2]
+    s.set_label(FROZEN_LABEL, {2, 0})
+    assert s.label(FROZEN_LABEL) == [0, 2]
+    s.set_label(FROZEN_LABEL, np.where(np.array([1, 0, 1]) > 0)[0])
+    assert s.label(FROZEN_LABEL) == [0, 2]
     for bad, words in ((["1"], "is not a whole number"),
                        ([99], "is not one of the")):
         with pytest.raises(ValueError, match=words):
-            s.frozen_atoms = bad
-        assert s.frozen_atoms == [0, 2], "a refused write changed the label"
+            s.set_label(FROZEN_LABEL, bad)
+        assert s.label(FROZEN_LABEL) == [0, 2], "a refused write changed the label"
 
 
 def test_an_extra_channel_may_not_shadow_it_any_more_than_another_label():
@@ -258,19 +273,46 @@ def test_a_saved_structure_comes_back_the_same(tmp_path):
     back = StructureCodec().load(target)
 
     assert back.regions == {"L-electrode": [0], FROZEN_LABEL: [1, 2]}
-    assert back.frozen_atoms == [1, 2]
+    assert back.label(FROZEN_LABEL) == [1, 2]
 
 
-def test_the_designated_read_works_on_a_saved_payload_too():
+def test_a_saved_pair_keeps_both_held_labels_on_their_atoms(tmp_path):
+    """`model/structure-annotations.md` § 2, `model/structure-molstruct.md`:
+    the second held label is an ordinary label too -- written to the pair's
+    one label store and read back on the same atoms, as every label is; the
+    atoms held, the module's one rule, are `frozen_atoms`' for every
+    calculation and both labels' for a spectrum's, of the structure and of the
+    saved payload alike.  THE SILENT FAILURE: a structure saved for its
+    vibration coming back with the spectrum's atoms free."""
+    target = tmp_path / "held-twice.xyz"
+    s = _labelled()
+    s.set_label(FROZEN_FOR_SPECTRUM_LABEL, [0])
+    StructureCodec().write(s, target)
+
+    back = StructureCodec().load(target)
+    saved = molstruct.load(molstruct.sidecar_path_for(target))
+
+    assert back.regions == {"L-electrode": [0], FROZEN_LABEL: [1, 2],
+                            FROZEN_FOR_SPECTRUM_LABEL: [0]}, back.regions
+    for held in (back.held_atoms, lambda **asked: held_atoms_in(saved,
+                                                                **asked)):
+        assert held(for_spectrum=False) == [1, 2]
+        assert held(for_spectrum=True) == [0, 1, 2]
+
+
+def test_the_held_read_works_on_a_saved_payload_too():
     """The same "one place spells the name" rule, one level down: code holding a
-    sidecar dict rather than a Structure asks `molstruct.frozen_atoms` instead
-    of reaching into `regions` for the name."""
-    assert molstruct.frozen_atoms({"regions": {FROZEN_LABEL: [1, 2]}}) == [1, 2]
-    assert molstruct.frozen_atoms({"regions": {"L-electrode": [0]}}) == []
-    assert molstruct.frozen_atoms({"frozen_atoms": [1, 2]}) == [], (
+    sidecar dict rather than a Structure asks the structure module's read of
+    a record (`structure.held_atoms_in`) instead of reaching into `regions`
+    for the name."""
+    assert held_atoms_in({"regions": {FROZEN_LABEL: [1, 2]}},
+                         for_spectrum=False) == [1, 2]
+    assert held_atoms_in({"regions": {"L-electrode": [0]}},
+                         for_spectrum=False) == []
+    assert held_atoms_in({"frozen_atoms": [1, 2]}, for_spectrum=False) == [], (
         "a top-level key is not a place the fact lives"
     )
-    assert molstruct.frozen_atoms(None) == []
+    assert held_atoms_in(None, for_spectrum=True) == []
 
 
 # --------------------------------------------------------------------- #
