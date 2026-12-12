@@ -13,7 +13,7 @@ listed in [`archive/README.md`](?doc=archive/README.md); the plan as it stood at
 
 ## ▶ Where we are *(2026-12-11)*
 
-**2.106.0.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
+**2.107.0.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
 roads in the browser on real runs). Of the finish plan's five releases
 *(the user, 2026-11-19: "a consolidated plan to get things finished, not to
 drag things along")*, R1–R3 are done (2.77.13–2.98.4) and R4 is under way (the
@@ -26,7 +26,9 @@ evidence, every relaxation record naming its run (2.104.0), and the installer
 learning back from femkit — the `molbuilder` command, a machine pointed at its
 checkout, envs brought up to their recipes (2.105.0), and the vibration's
 second held label, `frozen_for_spectrum`, with the structure module made the
-one door to every label (2.106.0). What each release
+one door to every label (2.106.0) and then to all its data — the deck's records
+read through it, the box an engine places the atoms in one copying door, the
+wire read by the codec, the pages' reads through the translator (2.107.0). What each release
 built is its row in [`process/changelog.md`](?doc=process/changelog.md); how it
 was reviewed, its record in `archive/audits/`.
 
@@ -44,43 +46,7 @@ person's yes, the code, each new test seen failing on the last release at its
 assertion, the review rounds, the fixes, one e2e run, last (*How a release
 closes*). The order is the person's (2026-12-05, 2026-12-09, 2026-12-10, 2026-12-11).
 
-### 1. The structure module the one door to all its data — 2.107.0
-
-*(the user, 2026-12-11: "you should screen the code and detect the read and write or access of the structure, module,
-overall, and make sure we didn't miss any spots. I want unified API and disciplined access control to that module.
-We don't want handcrafted code."; its own release after 2.106.0, "Separate 2.107.0"; the box written through one
-door, "One box door")*. 2.106.0 made the structure module the one door to every label
-(`model/structure-annotations.md` § 3); the screen after it found the same rule broken for the rest of the
-structure's data — each predating 2.106.0:
-
-- **Records read or built by hand outside the module.** The deck's atom record: its atom count (`n_atoms_total`)
-  by key in `runs.py` (427, 544), `cli.py` (1362), `transport/compose.py` (639), `web/blueprints/transport.py`
-  (227); its order (`atom_order`) in `atom_permutation.order_record_of`; its `schema_version` in `script_emit.py`
-  (338) and `parse/sidecars/_helpers.py` (45). The deck's box record: `deck_record.box_of_run` builds a metadata
-  dict by key (`cell`, `axis_kind`, `engine_offset`, `offset_by`), read by key in `runs.py` (633–647),
-  `transport/compose.py` (564), `spectra/siesta_vibration.py` (364–402), `cli.py` (1373). The wire envelope,
-  checked by key in `web/blueprints/_shared.struct_from_body`. `periodicity_gate.py` reading `cell`, `axis_kind`,
-  `vacuum` from a payload by key (319–329). → the module's reads of a record's atom count and order; one door
-  applying the deck's box record to a structure; the envelope's checks the codec's own.
-- **Fields written directly, past the validator.** `periodicity_gate.py` (about 18 writes of `cell`,
-  `engine_offset`, `offset_by`, `axis_kind`, `vacuum`), `runs.py` (647, `order_unstated`),
-  `parse/coords/pyscf_geom.py` (33, `title`). → **one validated box door**, `Structure.set_box(cell=,
-  engine_offset=, offset_by=, axis_kind=, vacuum=)` (the person's choice), which the gate and every other writer
-  call; any other field through `replace`.
-- **Pages opening the server's structure dict outside the translator** (`model/structure.md`, *the one-object
-  rule*: `model-jobs.js` alone names a field): `lib/structure-card.js` (196), `lib/trajectory/core.js` (735),
-  `lib/spectra/core.js` (3755), `lib/vibrationview/index.js` (154, 234, 278, 403),
-  `modify/structure/panel-deps.js` (112), `modify/selection-bootstrap.js` (369). → each through
-  `structureFromServer`, reading the model.
-- **A second XYZ reader.** `parse/engines/xyz.read_frames` hand-parses frames beside the module's own reader
-  (`Structure.from_xyz`, the codec's frames) to drop a frame torn mid-write. → the module's frame reader drops a
-  torn last frame; the parser asks it.
-- Contract first: `model/structure.md` (*the one-object rule* extended to the records and the box),
-  `model/structure-periodicity.md` (the gate writing through the box door), `model/parse.md` § 4 (the XYZ frames),
-  the pages' chapters (the translator); then the code, each new test failing on 2.106.0 at its assertion, its own
-  review rounds.
-
-### 2. A structure's metadata history, and the record lost on the way — § 4b part 3
+### 1. A structure's metadata history, and the record lost on the way — § 4b part 3
 
 *(the person, 2026-12-09: "when a structure is brought to the vibrational
 calculation and the "already optimized" is checked, we should detect the
@@ -123,7 +89,7 @@ condition of the optimization from the meta data …"; its first part shipped as
     a discipline reader, a reader of the last fixes; tests of the outcome on the person's own roads (the AuBDTAu
     labels added, a cell edited, a pair made again), each seen failing on the release before.
 
-### 3. The jobs verbs named where a person looks — the user's request (2026-12-06), its own small release
+### 2. The jobs verbs named where a person looks — the user's request (2026-12-06), its own small release
 
 *(the person, 2026-12-06: "i think we should provide message in the returned jobset status or launch so that the user
 knows the jobs verbe for the other operation. i don't think we need another add to jobset which would be duplicated
@@ -143,7 +109,7 @@ is missing is the pointer from the calculation's own verbs:
   (R-L17). The step prints the `--cold` launch where the run would take nothing from its last run, asked by the walk's
   own test.
 
-### 4. R4 — one home per fact, the pages and the tests
+### 3. R4 — one home per fact, the pages and the tests
 
 In five releases by area, the user's order (2026-12-05): the describe pages
 (shipped, 2.99.3, 2.100.1–2.100.2), the Results and Transport result pages,
@@ -223,7 +189,7 @@ read again in the code before the item is worked.
   `test_task_setup_save_bar_js.py`; the third found at the release; the save
   door's page went with T1 in 2.100.2) — and the installer's repair audit.
 
-### 5. Raman in steps — § 4b part 2, after R4 (the person's choice, 2026-12-09)
+### 4. Raman in steps — § 4b part 2, after R4 (the person's choice, 2026-12-09)
 
 `engines/vibration.md` § 5.12 (its item 4 shipped as 2.100.0): the rest built by § 5.12's
 developer table, `status` naming the next point and its weight with it. Open beside it:
@@ -254,7 +220,7 @@ developer table, `status` naming the next point and its weight with it. Open bes
   line and its crossing placed at that mode's own half-step push (`co2[RAMAN_STEPS[1]][k]`), not δ, Figure 3-1's
   caption (0.0212 and 0.0040 Å) with them (the 2.101.1 readers).
 
-### 6. R5 — the documents and the proof
+### 5. R5 — the documents and the proof
 
 - **One docs pass, no version**: `TRIAGE-round1.md` § I's chapter sentences —
   70 of its 84 left (11 done, 3 refuted: B-U2, I-U7, MB-U3) — most with no
@@ -273,7 +239,7 @@ developer table, `status` naming the next point and its weight with it. Open bes
 
 ---
 
-### 7. molbuilder on PyPI — the user's (2026-12-10), its place in the order the person's to give
+### 6. molbuilder on PyPI — the user's (2026-12-10), its place in the order the person's to give
 
 *(the user, 2026-12-10: "I want to prepare this project for PYPI so help me figure out the correct way to set up this
 project, not only for an integrated GitHub project but also helped to develop into a PYPI project")* — two roads to
@@ -301,7 +267,7 @@ one program: developers keep the checkout and `bootstrap`; a person `pip install
   (`include = ["molbuilder*"]`), the dependency lists under a guard. The engine envs stay conda's (SIESTA, the GPU
   PySCF, AmberTools): pip installs molbuilder and its host packages, `envs bootstrap` the rest.
 
-### 8. Reading by key, a version a note — a larger plan, after the items above (the user, 2026-12-10)
+### 7. Reading by key, a version a note — a larger plan, after the items above (the user, 2026-12-10)
 
 **How it came up.** On the Results tab, an optimization run (`1_4_BDET/optimization/AuBDETAu_optimization`,
 on the cluster) showed its output — trajectory and SCF history — but refused its Export: *"The Export could not
@@ -406,6 +372,56 @@ order of the readers moved (the Results tab's first — the Export of an older c
 versions — everything readable shown, each of the three said.
 
 ## Open from shipped work — each read again in the code before it is worked
+
+**From 2.107.0** (the structure module the one door to all its data; its review, round 1):
+
+- **The rest of the codebase screened for names that look public and no standard caller needs** (the user,
+  2026-12-11: "api and module should not leave backdoor or exposure unnecessary for standard callers"): 2.107.0
+  screened the structure module, its records' modules and every page for test hooks; the other modules' public names
+  read the same way, by code alone (a comment is no caller; generated script text is) — no caller outside their file,
+  or a test's alone — each made its file's own or removed. Candidates round 2's reader found (unverified):
+  `script_emit` (`emit_atom_metadata`, `emit_engine_offset`, `decl_line`, `USER_ZONES`, `molbuilder_git_sha`,
+  `merge_user_custom`, `validation_report_text`), `transport/compose` (`PROVENANCE_SCHEMA`, `CITATION_KINDS`,
+  `record_files`, `RecordedJunction`), `siesta/input` (`BENCH_ITEMS`, `ORBITALS_PER_ATOM_EST`, `orbital_estimate`),
+  `pyscf/input` (`PYSCF_STDOUT_ROLE`, `emit_outfile_helper`, `run_settings_block_names`, `emit_bundle_path`),
+  `_shared` (`card_of_finding`, `control_for`, `checked_periodicity`). With it, the axis kind `"isolated"` written by
+  hand outside `structure.py` — `cell.py`, `kmesh.py`, `electronic_state.py`, `chemistry.py`, `validation/*`,
+  `vibration.py`, `spectra/normal_modes.py`, `spectra/results.py`, `web/blueprints/spectra.py` — each asking
+  `structure.AXIS_KIND_ISOLATED` (the bundled ones by their two-way import).
+- **Tests that lift a page's functions out of its source text** (round 2, notes-tests #6; the user, 2026-12-11: "if a
+  test needs a hack, it is the wrong test", and of low-level internal checks, "that's a justified method and we
+  should discuss those corner cases"): 64 lifts in 9 files — `test_the_viewers_follow_a_real_run_e2e.py` (23),
+  `test_spectra_transition_js.py` (20), `test_trajectory_transition_js.py` (8),
+  `test_spectra_no_spectrum_sentence_e2e.py` (5), `test_task_setup_save_bar_js.py`, `test_task_setup_notify_js.py`,
+  `test_slab_orthogonal_choice_js.py`, `test_bench_card_reads_the_metrics_python_writes.py`,
+  `support/molview_page.py` — each tied to the page's text by its markers. Waits: the person's word, case by case —
+  each rewritten to drive the page as a person does, or kept as a named low-level check.
+- **Names private to their file that another module imports** (the last fixes' reader): the round made five public —
+  `pyscf/input.emit_molwatch_emitter` and `emit_effective_parameters`, `structure.DEFAULT_ISOLATED_VACUUM` and
+  `OFFSET_BY_PERSON`, `periodicity_gate.receipt_notice`; the rest of the codebase read the same way (a `_` name
+  imported from another file), each made public or moved to its one user.
+- **Tests importing a module's own names** (the last fixes' reader): `modify._build_ase_slab` and `_get_fcc_lattice`
+  in `test_add_slab.py`, `test_cell.py`, `test_fcc_cell_shapes.py`, `test_modify.py`, `test_seam.py` — each read
+  against the test rule above: a low-level check the person keeps by name, or rewritten through `modify`'s doors.
+- **`resolved_from` in the trajectory answer has no reader** (the last fixes' reader): `web/blueprints/watch.py`
+  sends the folder a file path was resolved from; the page no longer reads it (2.107.0 removed its branch) — removed
+  from the answer, or a reader the person wants.
+- **`page-busy.js`'s `_canPaint`** (the last fixes' reader): the busy cover falls back to its state alone where the
+  document has no `createElement` or `body` — a path that exists for the node harnesses' partial documents; read with
+  the lifted-harness item above.
+- **Two layouts the transport example's Part III is run on by no test** (the last reader): a frame set at one
+  voltage (`04_device/run-0/f000/`, § 2a.11) and a calculation reusing a finished one (a point's `shared/`,
+  § 2a.16) — only a real calculation holds either, and the real-junction e2e's runs hold neither. Waits: a road
+  that makes one.
+- **PySCF's embedded structure record handled by key outside its owner** (one-home-A #2d): `pyscf/input.py` trims the
+  codec's payload by `MAP_KEY`, `pyscf/script_input.py` sets its `schema_version` aside when comparing — each asks a
+  door of the structure module's instead. Waits: its own small change, no fault today.
+- **A host missing Chromium's libraries** (correctness-D, the remaining gap): `doctor` and `bootstrap` print the
+  check's first lines where the notebook env's check still fails; the recipe's `system_preconditions` named there would
+  tell the person what the machine lacks. Waits: the person's word on it.
+- **An interactive `bootstrap` and a post-install download** (correctness-D, observation): without `--yes`, *Proceed?*
+  is asked only when packages are missing, so a failing check's steps (Chromium, ~115 MB) run unasked. Waits: the
+  person's word — asking means checking before the plan is shown.
 
 **From the installer** (2.105.0, `archive/audits/2026-12-10-installer-review.md`, *later*):
 
@@ -546,23 +562,12 @@ versions — everything readable shown, each of the three said.
   - the spectrum chart at 720–800 px tall windows: its two y-axis titles touch; a long refusal (*not given: a
     broadening of 0.001 eV …*) runs past a 640 px chart's plot and is clipped by the frame (the pages reader, there
     before the round);
-  - the transport example's cells that read a calculation you name: which points and frames they read is held by
-    `test_transport_notebook_reads_every_point.py`, on empty layouts; their reads of the files are run by nothing
-    with `B` set — a run of them on the real-junction engine test's hydrogen chain (the points found, 21.987
-    electrons) is a test to write after the SIESTA job; they read `run-0` alone and, on a polarized junction, the
-    spin-up density and no `.TBT_UP/DN.nc` (the notes-and-tests reader, there before the round). With that test:
-    every start read through `postprocess.list_runs` (each run's points, molbuilder's own answer — a relaunched
-    device's `run-1` is read by nothing now), the provenance notes of cell 28 from each start's run folder, and the
-    cell's `points_of` renamed off `jobset.points.points_of`'s name (the holistic reading's R-1, 2026-12-08; its
-    empty-layout test cannot hold a calculation `list_runs` opens).
   - the holistic reading's later items (2026-12-08), each there before the release unless said:
     - Task setup's presets menu that failed to load shows its reason as an option of a disabled select cut at
       6.5rem, with no title (P2);
     - after a Preview, a hand edit that does not parse leaves the Prep box as drawn: its write button stays enabled
       and a click is refused with the save-first sentence — enabled and refusing, against `_syncPrepButtons`' own
       rule; no wrong run (P3);
-    - the transport notebook's comment names `molbuilder atom-index` as typed by nobody (`as_typed`'s spelling, as
-      the release spells the others; L-3);
     - `vibration_frames` reads a stage's folder by the description (`naming.stage_home`): a stage removed from it is
       refused, naming a run works (R-7);
     - the vibration-frames notebook's first cell imports `is_imaginary`, `largest_move` and `projected_on_mode` from
