@@ -585,8 +585,8 @@ class TestInfoBlock:
         """
         from molbuilder.workingcopy_structure import StructureCodec
         s = self._struct()
-        s.info = {"a_subsystem": {"engine": "siesta",
-                                  "contract": {"basis_size": "DZP"}}}
+        s = s.replace(info={"a_subsystem": {"engine": "siesta",
+                                            "contract": {"basis_size": "DZP"}}})
         StructureCodec().write(s, tmp_path / "j.xyz")
         back = StructureCodec().load(tmp_path / "j.xyz")
         assert back.info == s.info
@@ -617,7 +617,7 @@ class TestInfoBlock:
         """
         from molbuilder.workingcopy_structure import StructureCodec
         a, b = self._struct(), self._struct()
-        b.info = {"note": "recording MORE about the same atoms"}
+        b = b.replace(info={"note": "recording MORE about the same atoms"})
         StructureCodec().write(a, tmp_path / "a.xyz")
         StructureCodec().write(b, tmp_path / "b.xyz")
         ha = msj.load(tmp_path / "a.molstruct.json")

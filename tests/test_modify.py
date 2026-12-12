@@ -19,7 +19,8 @@ from molbuilder.modify import (
     orient_along_axis,
     rotate_around_axis,
 )
-from molbuilder.structure import HELD_LABELS, Structure
+from molbuilder.structure import (FROZEN_FOR_SPECTRUM_LABEL, FROZEN_LABEL,
+                                  Structure)
 
 
 @pytest.fixture
@@ -323,7 +324,8 @@ def test_append_numbers_a_label_the_open_structure_already_carries():
     assert sorted(out2.labels()) == ["benzene#", "benzene#2", "benzene#3"]
 
 
-@pytest.mark.parametrize("held_label", HELD_LABELS)
+@pytest.mark.parametrize("held_label",
+                         [FROZEN_LABEL, FROZEN_FOR_SPECTRUM_LABEL])
 def test_append_leaves_the_reserved_frozen_label_spelled_as_it_is(held_label):
     """The exception is about the NAME, not the atoms: something downstream
     acts on that exact spelling -- each held label's (`frozen_atoms`,
@@ -350,14 +352,12 @@ def test_append_keeps_the_open_structures_cell_and_record_and_says_so():
     whose cell it keeps).
     """
     base = _frag(["C"], [0.0])
-    base.cell = np.diag([10.0, 10.0, 10.0])
-    base.engine_offset = np.array([1.0, 1.0, 1.0])
-    base.__post_init__()
+    base = base.replace(cell=np.diag([10.0, 10.0, 10.0]),
+                        engine_offset=np.array([1.0, 1.0, 1.0]))
     add = _frag(["N"], [3.0])
-    add.cell = np.diag([20.0, 20.0, 20.0])
-    add.engine_offset = np.array([9.0, 9.0, 9.0])
-    add.info = {"entry_a": {"x": 1}, "entry_b": {"y": 2}}
-    add.__post_init__()
+    add = add.replace(cell=np.diag([20.0, 20.0, 20.0]),
+                      engine_offset=np.array([9.0, 9.0, 9.0]),
+                      info={"entry_a": {"x": 1}, "entry_b": {"y": 2}})
     out, notes = append_structure(base, add)
     assert np.allclose(out.cell, np.diag([10.0, 10.0, 10.0]))
     assert np.allclose(out.engine_offset, [1.0, 1.0, 1.0]), out.engine_offset

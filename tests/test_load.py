@@ -156,8 +156,8 @@ def test_the_door_dispatches_by_extension_and_reads_the_pair(tmp_path):
     assert sx.n_atoms == 3 and sp.n_atoms == 3
 
     # ...and a sidecar beside the geometry comes back WITH it.
-    marked = water
-    marked.regions = {"frozen_atoms": [0], "L-electrode": [1, 2]}
+    marked = water.replace(regions={"frozen_atoms": [0],
+                                    "L-electrode": [1, 2]})
     StructureCodec().write(marked, tmp_path / "pair.xyz")
     back = StructureCodec().load(tmp_path / "pair.xyz")
     assert back.regions == {"frozen_atoms": [0], "L-electrode": [1, 2]}, (

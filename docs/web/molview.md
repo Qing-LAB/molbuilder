@@ -324,11 +324,15 @@ it.
 **One entry point, and nothing else is importable.**
 
 ```js
-import { mount, formula, toDisplay, fromDisplay } from "/static/lib/molview/index.js";
+import { mount, formula, toDisplay, fromDisplay, geometryOf } from "/static/lib/molview/index.js";
 ```
 
 That is the whole surface. `mount` makes a viewer; `formula` turns a list of
-elements into a Hill formula and needs no viewer; `toDisplay` / `fromDisplay`
+elements into a Hill formula and needs no viewer; `geometryOf(structure)` is the
+translator's read of a structure as the server states it — its elements and its
+frame-0 positions, `null` for none — for a page outside MolView that draws
+atoms without a viewer of its own (the Results tab's vibration view; [`model/structure.md`](?doc=model/structure.md) § 0.1),
+so no page names a field of the server's structure; `toDisplay` / `fromDisplay`
 are the browser's one translation between an index and the number a person
 reads (§ 11.5), for a page outside MolView that shows or asks one — the Modify
 tab's frame picker and its anchor text (`model/overview.md` § 2: *"one place a
@@ -1406,7 +1410,7 @@ anything else.
 ```mermaid
 flowchart TB
     DM["the central file<br/>holds the master copy"]
-    subgraph subs["Helpers — all internal, none reachable from outside"]
+    subgraph subs["Helpers — internal; the entry exports one translator read"]
       IN["load a structure in"]
       SE["write the structure out"]
       ST["undo / redo history"]
@@ -1880,8 +1884,9 @@ plus one rule (§ 9.4) that cuts across all of them.
 
 ### 9.1 The module entry point
 
-`mount`, `formula`, `toDisplay` and `fromDisplay` (§ 4). Nothing else in the
-module is importable, and this is the only import a consumer ever writes.
+`mount`, `formula`, `toDisplay`, `fromDisplay` and `geometryOf` (§ 4). Nothing
+else in the module is importable, and this is the only import a consumer ever
+writes.
 
 ### 9.2 The handle — for a tab that wants a viewer
 
@@ -4986,7 +4991,7 @@ below lives under `lib/molview/`.
 
 | File / directory | Owns |
 |---|---|
-| `index.js` | the entry point — `mount`, `formula`, `toDisplay`, `fromDisplay` (§ 4) |
+| `index.js` | the entry point — `mount`, `formula`, `toDisplay`, `fromDisplay`, `geometryOf` (§ 4) |
 | `mount.js` | assembling the card, the handle, the playback timer (§ 8, § 9.2) |
 | `model.js` | the model — the master copy and the data API (§ 6, § 9.3) |
 | `model-jobs.js` | the model's helpers (§ 7.3) — load in, write out, the geometry edits, the cell edit — and the one place the server's names become this module's (§ 11.1) |

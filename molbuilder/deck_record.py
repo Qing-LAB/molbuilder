@@ -4,11 +4,11 @@ MODULE  deck_record (L1, the job as described; beside a job the standard
         library and the progress log's words)
 ROLE    the grammar of every molbuilder block in a generated file -- the block
         names, the BEGIN/END fences (:func:`begin_marker`,
-        :func:`end_marker`, :data:`MARKER_RE`, a line read as one by
+        :func:`end_marker`, :data:`_MARKER_RE`, a line read as one by
         :func:`fence`, a block's lines by :func:`in_blocks`) -- and the ONE reader of a
         block's JSON payload (:func:`read_json_block`), with the readers of
         each block -- ATOM-METADATA (its order record read by
-        `atom_permutation.order_record_of`), ENGINE-OFFSET, VIBRATION, SHARED, PROVENANCE
+        `structure.order_record_in`), ENGINE-OFFSET, VIBRATION, SHARED, PROVENANCE
         and who wrote the file (:func:`written_by`), BENCH-MARKS, the
         effective-parameters rows
 USED-BY script_emit (writes every block through these),
@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 try:                                        # inside molbuilder
     from .trajectory_log.keys import WALL_TIME as _WALL_TIME
@@ -80,16 +80,16 @@ def end_marker(name: str) -> str:
 
 
 #: Either fence of any block.  Group 1: the block's name; group 2: BEGIN | END.
-MARKER_RE = re.compile(
+_MARKER_RE = re.compile(
     r"^#\s*===\s+molbuilder\s+([a-z-]+)\s+(BEGIN|END)\s+===\s*$")
 
 
 def fence(line: str) -> Optional[Tuple[str, str]]:
     """``(block, "BEGIN" | "END")`` when ``line`` is a fence -- a whole line
-    the one grammar reads as one (:data:`MARKER_RE`), its indentation aside
+    the one grammar reads as one (:data:`_MARKER_RE`), its indentation aside
     -- else ``None``.  Every reader of a block and the gate that counts its
     fences ask this, so a line is a fence to all of them or to none."""
-    m = MARKER_RE.match(line.strip())
+    m = _MARKER_RE.match(line.strip())
     return (m.group(1), m.group(2)) if m else None
 
 
@@ -199,7 +199,7 @@ def extract_atom_metadata(text: str) -> Optional[Dict[str, Any]]:
     """The ATOM-METADATA block's payload -- the structure's metadata but its
     box, the order record among it (`job-contracts.md` § 3.4) -- or ``None``
     for a deck that carries none.  Read by the run door (``runs.declared``)
-    and by the finish beside a job (`atom_permutation.order_record_of`)."""
+    and by the finish beside a job (`structure.order_record_in`)."""
     return read_json_block(text, BLOCK_ATOM_METADATA)
 
 
@@ -223,30 +223,38 @@ def extract_vibration_record(text: str) -> Optional[Dict[str, Any]]:
     return read_json_block(text, BLOCK_VIBRATION)
 
 
-def box_of_run(engine_offset: Optional[Dict[str, Any]],
-               lattice=None) -> Optional[Dict[str, Any]]:
-    """The box the engine had, for coordinates that came from it
-    (`model/structure-periodicity.md` § 6.0): the ``cell`` -- ``lattice``,
-    the output's own, else the one the deck placed the atoms in -- the
-    ``axis_kind`` the deck recorded (:func:`extract_engine_offset`'s
-    payload), and the engine's origin, an ``engine_offset`` of 0 whose
-    owner is the engine, once a cell is known.  ``None`` when nothing says.
-    Asked by the run door (``runs.RunView.frame``) and by the SIESTA
-    vibration finish for the structure its result states -- one rule."""
-    out: Dict[str, Any] = {}
-    if isinstance(lattice, list) and len(lattice) == 3:
-        out["cell"] = lattice
+class EngineBox(NamedTuple):
+    """The box a run's engine had, as its records state it: ``cell`` (or
+    ``None``, none stated), ``axis_kind`` (or ``None``, none recorded) and
+    ``applied_offset``, the translation prep applied to place the atoms in
+    it (or ``None``, none recorded)."""
+    cell: Optional[Any]
+    axis_kind: Optional[List[str]]
+    applied_offset: Optional[List[float]] = None
+
+
+def engine_box_in(engine_offset: Optional[Dict[str, Any]],
+                  lattice=None) -> Optional[EngineBox]:
+    """THE BOX A RUN'S ENGINE HAD, as its records state it: the cell --
+    ``lattice``, the output's own, else the one the deck placed the atoms in
+    (its ENGINE-OFFSET record, :func:`extract_engine_offset`) -- the axis
+    kinds the deck recorded, and the offset prep applied; ``None``
+    when none says anything.  This record's one reader; what the box means
+    for a structure -- the engine's origin, recorded as the engine's -- is
+    ``Structure.in_engine_box``'s (`model/structure.md` § 0.1,
+    `model/structure-periodicity.md` § 6.0).  Asked by the run door
+    (``runs.Declared.engine_box``) and by the SIESTA vibration's finish."""
     rec = engine_offset or {}
-    if rec.get("axis_kind"):
-        out["axis_kind"] = [str(k) for k in rec["axis_kind"]]
-    if "cell" not in out and rec.get("cell") is not None:
-        out["cell"] = rec["cell"]
-    if "cell" in out:
-        out["engine_offset"] = [0.0, 0.0, 0.0]
-        # ...THE ENGINE'S origin, recorded as such: kept, as every stated
-        # origin is (§ 6.0, *Every stated origin is kept*).
-        out["offset_by"] = "engine"
-    return out or None
+    cell = (lattice if isinstance(lattice, list) and len(lattice) == 3
+            else rec.get("cell"))
+    kinds = ([str(k) for k in rec["axis_kind"]] if rec.get("axis_kind")
+             else None)
+    applied = rec.get("applied_offset")
+    if cell is None and kinds is None and applied is None:
+        return None
+    return EngineBox(cell=cell, axis_kind=kinds,
+                     applied_offset=(None if applied is None
+                                     else [float(v) for v in applied]))
 
 
 def same_calculation(engine: str, a: str, b: str) -> List[str]:
@@ -277,7 +285,7 @@ _ROW_FIELDS = ("item", "default", "asked", "used")
 
 def in_blocks(lines: Sequence[str], name: str) -> Set[int]:
     """The indices of ``lines`` inside every block ``name``, its fences
-    included -- either fence found by the one grammar (:data:`MARKER_RE`),
+    included -- either fence found by the one grammar (:data:`_MARKER_RE`),
     every block of the name in turn, a BEGIN with no END running to the
     last line.  The scan every reader that takes a block's lines, or sets
     them aside, asks: the parameters record's rows
@@ -466,12 +474,11 @@ TRAVELS_WITH = ("molbuilder.trajectory_log.keys",
 __all__ = ["BUILD_NAME", "BLOCK_PROVENANCE", "BLOCK_BENCH_MARKS",
            "BLOCK_ATOM_METADATA", "BLOCK_ENGINE_OFFSET", "BLOCK_VIBRATION",
            "BLOCK_USER_CUSTOM", "BLOCK_USER_BEFORE_ENGINE",
-           "BLOCK_PARAMETERS", "BLOCK_RUN_SETTINGS",
-           "MARKER_RE", "fence", "in_blocks", "same_calculation",
+           "BLOCK_PARAMETERS", "BLOCK_RUN_SETTINGS", "fence", "in_blocks", "same_calculation",
            "begin_marker", "end_marker", "read_json_block",
            "DeckRecordUnreadable", "block_unreadable",
            "extract_atom_metadata",
            "extract_engine_offset", "extract_vibration_record",
            "PARAMETER_ROW_PREFIX", "PARAMETERS_KEY", "read_parameters_fence",
            "read_provenance_block", "read_bench_marks_block", "written_by",
-           "molbuilder_words", "box_of_run", "BLOCK_SHARED", "without_stamps"]
+           "molbuilder_words", "EngineBox", "engine_box_in", "BLOCK_SHARED", "without_stamps"]

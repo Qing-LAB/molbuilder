@@ -132,7 +132,7 @@ def test_an_unevenly_spaced_lead_is_said():
     dev = _au_device()
     pos = np.asarray(dev.positions, dtype=float)
     pos[3, 2] += 0.6                       # the 4th layer of L, pushed out
-    dev.positions = pos
+    dev = dev.replace(positions=pos)
     msg = _said(extract_electrode_model(dev, "L-electrode"))
     assert "not evenly spaced" in msg
     assert "L-electrode" in msg, (
@@ -150,7 +150,7 @@ def test_an_uneven_lead_is_built_on_its_bulk_side_spacing():
     dev = _au_device()
     pos = np.asarray(dev.positions, dtype=float)
     pos[6, 2] += 0.15                      # the right lead's layer by the bridge
-    dev.positions = pos
+    dev = dev.replace(positions=pos)
     m = extract_electrode_model(dev, "R-electrode")
     assert m.z_period == pytest.approx(3 * 2.35 - 0.15 + 2.35)
     assert "not evenly spaced" in _said(m)
@@ -275,8 +275,8 @@ def test_the_lead_states_the_DEVICE_s_transverse_periodicity():
         fixture, whose cell-less default is one of the two answers -- so a
         test reading only the other would pass on an accident."""
         dev = _au_device()
-        dev.cell = cell
-        dev.axis_kind = kinds
+        dev = dev.replace(cell=cell,
+                          axis_kind=kinds)
         return extract_electrode_model(dev, "L-electrode").as_structure()
 
     slab = _lead_of(np.array([[17.30, 0.0, 0.0],      # hexagonal Au(111)

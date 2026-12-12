@@ -14,7 +14,6 @@ import pytest
 
 from molbuilder.atom_permutation import LISTED_BY_ENGINE, LISTED_BY_USER
 from molbuilder.parse import UnknownFormatError, detect
-from molbuilder.parse.registry import _registered_file_parsers
 from support.road import (CO2_HELD_FIRST, H2, co2_in_engine_order,
                           road_structure)
 
@@ -26,15 +25,23 @@ def test_a_file_nothing_claims_is_told_every_format(tmp_path):
     """A file no parser claims is refused, and the refusal names every format
     molbuilder reads with its hint: it is how a person learns which file to
     pick up (`model/parse.md` § 3, `detect`).  THE SILENT FAILURE: the list
-    losing its labels or its hints, the refusal still raised."""
+    losing its labels or its hints, the refusal still raised.  Read as a
+    person reads it: each listed format a label and the hint after it, the
+    files a person most often picks up among them."""
     nonsense = tmp_path / "garbage.txt"
     nonsense.write_text("just some random text\n")
     with pytest.raises(UnknownFormatError) as ei:
         detect(nonsense)
-    msg = str(ei.value)
-    for parser in _registered_file_parsers():
-        assert parser.label in msg
-        assert getattr(parser, "hint", "") in msg
+    listed = [line[len("  * "):] for line in str(ei.value).splitlines()
+              if line.startswith("  * ")]
+    assert listed, str(ei.value)
+    said = [line.split(" -- ", 1) for line in listed]
+    assert all(len(s) == 2 and s[0].strip() and s[1].strip()
+               for s in said), listed
+    labels = {s[0] for s in said}
+    for common in ("XYZ geometry, one frame or many",
+                   "Structure pair (.xyz + .molstruct.json)", "SIESTA .out"):
+        assert common in labels, sorted(labels)
 
 
 def test_detect_refuses_a_directory_by_name(tmp_path, monkeypatch):

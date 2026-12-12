@@ -286,20 +286,14 @@
         };
     }
 
-    /** Snapshot of registered inspectors (for tests + debugging). */
+    /** The registered inspectors -- the Results tab's picker asks whether
+     *  any is there (`results/viewer.js`). */
     function list() {
         return _inspectors.map(i => ({
             name:        i.name,
             displayName: i.displayName,
             isResult:    !!i.isResult,
         }));
-    }
-
-    /** Drop ALL registrations.  Tests use this for isolation; do
-     *  NOT call from production code (the registry is process-wide
-     *  state). */
-    function _clear() {
-        _inspectors.length = 0;
     }
 
     // ---- internals -------------------------------------------------- //
@@ -334,7 +328,4 @@
     root.molbuilder.inspectors.mount                = mount;
     root.molbuilder.inspectors.list                 = list;
     root.molbuilder.inspectors.createDefaultContext = createDefaultContext;
-    // Test-only escape hatch; prefix-underscored to discourage
-    // production callers (the registry is process-wide state).
-    root.molbuilder.inspectors._clear               = _clear;
 })(typeof window !== "undefined" ? window : this);

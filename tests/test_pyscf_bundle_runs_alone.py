@@ -38,7 +38,7 @@ def test_the_bundle_loads_alone_and_writes_a_pair_the_codec_reads(tmp_path):
     compose`` at the top of `structure.py`, which fails in the bundle with
     *attempted relative import with no known parent package*."""
     from molbuilder.config.pyscf import PySCFConfig
-    from molbuilder.pyscf.input import (_sidecar_for, emit_bundle_imports,
+    from molbuilder.pyscf.input import (sidecar_for, emit_bundle_imports,
                                         emit_continuation_read,
                                         emit_run_settings_block,
                                         emit_script_head, run_file_expr)
@@ -89,7 +89,7 @@ def test_the_bundle_loads_alone_and_writes_a_pair_the_codec_reads(tmp_path):
         "JOB = 'w'",
         f"_mb_StructureCodec().write_moved(_mb_outfile("
         f"{run_file_expr(names, PYSCF_OPTIMIZED)}), "
-        f"['O', 'H', 'H'], {relaxed!r}, {_sidecar_for(water)!r}, "
+        f"['O', 'H', 'H'], {relaxed!r}, {sidecar_for(water)!r}, "
         f"comment='Optimized geometry (PySCF)')",
         # A RUN THAT CONTINUES reads that geometry back as the deck does,
         # through the bundle's codec alone, beside its own deck's labels --

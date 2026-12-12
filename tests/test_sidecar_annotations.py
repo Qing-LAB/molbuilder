@@ -3,7 +3,7 @@ import json
 import numpy as np
 import pytest
 
-from molbuilder.structure import Structure, AtomChannel, annotations_to_json
+from molbuilder.structure import Structure, AtomChannel
 from molbuilder.sidecars import molstruct
 from molbuilder.workingcopy_structure import StructureCodec
 from molbuilder.structure_pair import MolstructJsonError
@@ -17,10 +17,13 @@ def _hash():
 
 
 def test_to_dict_v4_dual_writes_annotations_and_builtins():
+    # The channel as the structure writes it (`metadata_to_dict`).
+    s = Structure(elements=["C"] * 5,
+                  positions=np.arange(15, dtype=float).reshape(5, 3))
+    s.set_channel("charge", AtomChannel("value", {0: -1.0, 1: 0.5}))
     d = molstruct.to_dict(
         {"regions": {"L-electrode": [0, 1], "frozen_atoms": [4]},
-         "annotations": annotations_to_json(
-             {"charge": AtomChannel("value", {0: -1.0, 1: 0.5})})},
+         "annotations": s.metadata_to_dict()["annotations"]},
         n_atoms_total=5, geometry_hash=_hash())
     assert d["schema_version"] == molstruct.SCHEMA_VERSION
     # ONE label store: the reserved label is in `regions` with the others, and

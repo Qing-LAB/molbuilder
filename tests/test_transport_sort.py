@@ -80,9 +80,10 @@ class TestCanonicalOrder:
         knows, whatever z says."""
         struct, _ = _junction(shuffle=False)
         # scramble the bridge's z so a z-sort WOULD reorder it
-        struct.positions[3, 2] = 6.5      # C above the next C
-        struct.positions[4, 2] = 5.5
-        out = sort_by(struct, SORT_TRANSPORT)
+        positions = struct.positions.copy()
+        positions[3, 2] = 6.5             # C above the next C
+        positions[4, 2] = 5.5
+        out = sort_by(struct.replace(positions=positions), SORT_TRANSPORT)
         assert out.structure.elements[2:6] == ["S", "C", "C", "S"], (
             "the bridge must keep input order -- it is the user's map")
 
@@ -121,8 +122,9 @@ class TestCanonicalOrder:
     def test_electrode_blocks_are_layer_major_along_transport(self):
         struct, _ = _junction(shuffle=False)
         # swap the two L-electrode layers in INPUT order; z must win
-        struct.positions[0, 2], struct.positions[1, 2] = 2.0, 0.0
-        out = sort_by(struct, SORT_TRANSPORT)
+        positions = struct.positions.copy()
+        positions[0, 2], positions[1, 2] = 2.0, 0.0
+        out = sort_by(struct.replace(positions=positions), SORT_TRANSPORT)
         assert list(out.structure.positions[:2, 2]) == [0.0, 2.0], (
             "electrode blocks sort by transport coordinate -- the "
             "extracted cell inherits this order, so it must be "
@@ -149,9 +151,9 @@ class TestBookkeepingCrossesTheSort:
                                         if r[2] != REGION_BRIDGE])
         c_in = next(i for i, r in enumerate(rows)
                     if r[0] == "C" and r[1] == 5.0)
-        struct.annotations = {"charge": AtomChannel("value",
-                                                    {c_in: -0.3}, None, None)}
-        struct.atom_names = [f"n{i}" for i in range(len(rows))]
+        struct = struct.replace(annotations={"charge": AtomChannel("value",
+                                                                   {c_in: -0.3}, None, None)},
+                                atom_names=[f"n{i}" for i in range(len(rows))])
         out = sort_by(struct, SORT_TRANSPORT)
         got = out.structure
         # frozen == the four electrode positions in the sorted frame
@@ -193,8 +195,7 @@ class TestBookkeepingCrossesTheSort:
     ])
     def test_rows_that_do_not_hold_the_maps_atoms_are_refused(
             self, shape, axis, says):
-        """`AtomIndexMap.map_rows_to_user_order`, `map_rows_to_engine_order`:
-        rows hold this map's atoms on their atom axis, and a stack says which
+        """`AtomIndexMap.map_rows_to_user_order`: rows hold this map's atoms on their atom axis, and a stack says which
         that is (``None`` in a shape is the atom count, a negative that many
         rows past it).  The silent failure: a ``(step, atom, xyz)`` stack of as
         many steps as atoms reordered by step, every atom on another's place,
@@ -205,10 +206,8 @@ class TestBookkeepingCrossesTheSort:
         atoms = AtomIndexMap.of_engine_record(got.atom_order, n)
         rows = np.zeros(tuple(n if d is None else (n - d if d < 0 else d)
                               for d in shape))
-        for door in (atoms.map_rows_to_user_order,
-                     atoms.map_rows_to_engine_order):
-            with pytest.raises(AtomIndexError, match=says):
-                door(rows, axis=axis)
+        with pytest.raises(AtomIndexError, match=says):
+            atoms.map_rows_to_user_order(rows, axis=axis)
 
     def test_a_stack_is_reordered_on_its_atom_axis(self):
         """``axis=1`` on ``(step, atom, xyz)`` is each step's rows reordered:
@@ -225,9 +224,9 @@ class TestBookkeepingCrossesTheSort:
 
     def test_cell_title_vacuum_are_untouched(self):
         struct, _ = _junction(shuffle=True)
-        struct.title = "shuffled junction"
-        struct.cell = np.eye(3) * 20.0
-        struct.vacuum = (5.0, 5.0, 0.0)
+        struct = struct.replace(title="shuffled junction",
+                                cell=np.eye(3) * 20.0,
+                                vacuum=(5.0, 5.0, 0.0))
         out = sort_by(struct, SORT_TRANSPORT)
         assert out.structure.title == "shuffled junction"
         assert np.allclose(out.structure.cell, struct.cell)

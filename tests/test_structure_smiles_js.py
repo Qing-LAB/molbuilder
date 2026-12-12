@@ -8,8 +8,11 @@ canvas-state gate.
 The panel runs under node (`_node_esm.run_node`), loaded after the shared
 wiring as the page loads it; its request is answered by the app's own
 `/api/build/molecule` (`_node_esm.served`) -- the real RDKit and 3DNA builds.
-The load door is a recorder handed in through ``configure``, so the state
-machine runs without a canvas.  The DOM wiring (``wirePanel`` against actual
+The page's load gate and findings renderer are registered where the page
+registers them (``window.molbuilder.structurePage``, ``validationFindings``),
+which the panel reads at each call: the gate a recorder of what it was handed,
+its answer the gate's (`web/tabs.md` § 2) -- the gate itself is pinned on the
+real page by `test_structure_page_js.py`.  The DOM wiring (``wirePanel`` against actual
 buttons + inputs) is exercised by an e2e test in test_molbuilder_e2e.py.
 
 The one panel skeleton and generate chain are `panel-deps.js`'s, tested here
@@ -74,8 +77,11 @@ class TestLazyResolve:
             const drawn = [];
             smiles.wirePanel({ doc: { getElementById: (id) =>
                 (id === "smiles-findings" ? { id } : null) } });
+            // The page's load gate, an empty canvas: it says the atoms it
+            // put there (tabs.md § 2).
             globalThis.molbuilder.structurePage = {
-                loadIntoCanvas: async () => ({ ok: true }) };
+                loadIntoCanvas: async (s) => ({ ok: true,
+                    added: s.structure.elements.length }) };
             globalThis.molbuilder.validationFindings = {
                 render: (rows) => drawn.push(rows) };
             const r = await smiles.generate("C");
@@ -113,17 +119,17 @@ class TestHappyPath:
             const list = { id: "smiles-findings" };
             smiles.wirePanel({ doc: { getElementById: (id) =>
                 (id === "smiles-findings" ? list : null) } });
-            smiles.configure({
-                findings: { render: (rows, opts) => drawn.push(
-                    { rows, under: opts.panel === list }) },
-                structurePage: {
+            globalThis.molbuilder.validationFindings = { render: (rows, opts) => drawn.push(
+                    { rows, under: opts.panel === list }) };
+            globalThis.molbuilder.structurePage = {
                     loadIntoCanvas: async (struct, src) => {
                         loadCalls++;
                         canvasArgs = {struct, src};
-                        return {ok: true};
+                        // The gate's answer, an empty canvas (tabs.md § 2).
+                        return {ok: true,
+                                added: struct.structure.elements.length};
                     },
-                },
-            });
+                };
             const r = await smiles.generate("CCO");
             console.log(JSON.stringify({
                 drawn,
@@ -159,11 +165,9 @@ class TestHappyPath:
         side rejects empty input, and a SMILES with surrounding
         space is the same molecule."""
         out = _run('''
-            smiles.configure({
-                structurePage: {
+            globalThis.molbuilder.structurePage = {
                     loadIntoCanvas: async () => ({ok: true}),
-                },
-            });
+                };
             await smiles.generate("  C  ");
             console.log(JSON.stringify(__calls[0].body));
         ''', app_at)
@@ -175,11 +179,9 @@ class TestErrorPaths:
     def test_http_error_surfaces_message(self, app_at):
         """A SMILES RDKit cannot read: the server's refusal, in its words."""
         out = _run('''
-            smiles.configure({
-                structurePage: {
+            globalThis.molbuilder.structurePage = {
                     loadIntoCanvas: async () => ({ok: true}),
-                },
-            });
+                };
             const r = await smiles.generate("not-a-real-smiles");
             console.log(JSON.stringify({r, answer: __answered[0]}));
         ''', app_at)
@@ -193,11 +195,9 @@ class TestErrorPaths:
             globalThis.fetch = async () => {
                 throw new TypeError("Failed to fetch");
             };
-            smiles.configure({
-                structurePage: {
+            globalThis.molbuilder.structurePage = {
                     loadIntoCanvas: async () => ({ok: true}),
-                },
-            });
+                };
             const r = await smiles.generate("CCO");
             const read = await globalThis.molbuilder.server.ask(
                 "/api/build/molecule", { method: "POST", body: {} });
@@ -219,14 +219,12 @@ class TestCanvasGate:
         five panels: this is its one test."""
         out = _run('''
             let loadCalls = 0;
-            smiles.configure({
-                structurePage: {
+            globalThis.molbuilder.structurePage = {
                     loadIntoCanvas: async () => {
                         loadCalls++;
                         return { ok: false, cancelled: true };
                     },
-                },
-            });
+                };
             const r = await smiles.generate("C");
             console.log(JSON.stringify({ r, loadCalls }));
         ''', app_at)
@@ -250,10 +248,8 @@ class TestCanvasGate:
                 },
             };
             let loads = 0;
-            smiles.configure({
-                structurePage: { loadIntoCanvas: async () => {
-                    loads += 1; return { ok: true }; } },
-            });
+            globalThis.molbuilder.structurePage = { loadIntoCanvas: async () => {
+                    loads += 1; return { ok: true }; } };
             const r = await smiles.generate("C");
             console.log(JSON.stringify({ claims, r, loads }));
         ''', app_at)
@@ -272,8 +268,8 @@ def test_the_minimize_box_reaches_the_request(app_at):
     runs.  THE SILENT FAILURE: the box ticked, the build sent unminimized."""
     out = _run("""
         globalThis.molbuilder.status = { set: () => {} };
-        rna.configure({ structurePage: {
-            loadIntoCanvas: async () => ({ ok: true }) } });
+        globalThis.molbuilder.structurePage = {
+            loadIntoCanvas: async () => ({ ok: true }) };
         const handlers = {};
         const els = {
             "rna-input": { value: "ACGU", addEventListener: () => {} },
@@ -303,14 +299,12 @@ def _ask_panel(panel: str, typed: str, opts: dict, app_at) -> dict:
     its request answered by the app serving at ``app_at``."""
     return _run(f"""
         let made = null;
-        {panel}.configure({{
-            structurePage: {{
-                loadIntoCanvas: async (s, g) => {{
-                    made = g;
-                    return {{ ok: true }};
-                }},
+        globalThis.molbuilder.structurePage = {{
+            loadIntoCanvas: async (s, g) => {{
+                made = g;
+                return {{ ok: true }};
             }},
-        }});
+        }};
         const said = await {panel}.generate({json.dumps(typed)},
                                             {json.dumps(opts)});
         const sent = __calls[0];

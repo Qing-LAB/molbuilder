@@ -559,7 +559,7 @@ def api_build_load():
         # `ok_structure_response`, which validates every structure it sends.
         from molbuilder.periodicity_gate import notices_for_report
         # WHAT THE READ SAID, each notice at its level (`workingcopy_structure
-        # .READ_NOTICES`): a lone file, a changed geometry, a run whose order
+        # ._READ_NOTICES`): a lone file, a changed geometry, a run whose order
         # nothing states, a structure put back in the user order.
         said = notices_for_report(read_said)
         return ok_structure_response(struct, extra={

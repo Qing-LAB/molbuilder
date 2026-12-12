@@ -164,7 +164,10 @@ incoming atoms centred on the origin, a label the canvas already has numbered
 each decision returned as a receipt. A generator's result is added without a
 question.
 
-**The gate answers one envelope, and never throws**: `{ok: true}`; `{ok: false,
+**The gate answers one envelope, and never throws**: `{ok: true, added}`,
+`added` the atoms it put on the canvas as the viewer counts them — the count
+a panel's `n_atoms` and the Load's status line say — so no panel names a field of the
+server's structure ([`model/structure.md`](?doc=model/structure.md) § 0.1); `{ok: false,
 cancelled: true}` when an add is not started — another edit is running
 ([`molview.md`](?doc=web/molview.md) § 11.1) — nothing put on the canvas and no
 error said; or `{ok: false, error}`, a refusal's or a lost connection's words,

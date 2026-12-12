@@ -91,9 +91,9 @@ carries ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
 
 **The example notebook**: `transport-junction-by-hand.ipynb`, in
 `notebooks/examples/`, computes the theory by hand on a model chain, then reads
-a transport calculation of yours from its engine files with sisl
-([`engines/transport.md`](?doc=engines/transport.md) § 1.3, *The script, and
-the notebook*).
+a transport calculation of yours: the engine's matrices with sisl, the results
+through `read_transport_data` ([`engines/transport.md`](?doc=engines/transport.md)
+§ 1.3, *The notebook*).
 
 ## 7. Any calculation
 

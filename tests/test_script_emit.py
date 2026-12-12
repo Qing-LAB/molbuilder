@@ -22,21 +22,26 @@ from molbuilder.structure_pair import MolstructPairingError
 # --------------------------------------------------------------------- #
 
 
-def test_marker_re_matches_begin_and_end():
-    m = dr.MARKER_RE.match("# === molbuilder provenance BEGIN ===")
-    assert m and m.group(1) == "provenance" and m.group(2) == "BEGIN"
-    m = dr.MARKER_RE.match("# === molbuilder bench-marks END ===")
-    assert m and m.group(1) == "bench-marks" and m.group(2) == "END"
+@pytest.mark.parametrize("name", ["provenance", "bench-marks"])
+def test_a_fence_opens_and_closes_its_block(name):
+    """A block's fences, by the one grammar (`deck_record.in_blocks`): the
+    BEGIN, the payload and the END are the block's lines, and a line after
+    the END is not."""
+    lines = [f"# === molbuilder {name} BEGIN ===", "payload",
+             f"# === molbuilder {name} END ===", "after"]
+    assert dr.in_blocks(lines, name) == {0, 1, 2}
 
 
-def test_marker_re_rejects_non_markers():
-    for line in [
-        "BlockSize 64",
-        "# Just a comment",
-        "# === something else BEGIN ===",
-        "# === molbuilder ===",
-    ]:
-        assert dr.MARKER_RE.match(line) is None, line
+@pytest.mark.parametrize("line", [
+    "BlockSize 64",
+    "# Just a comment",
+    "# === something else BEGIN ===",
+    "# === molbuilder ===",
+])
+def test_a_line_that_is_no_fence_opens_no_block(line):
+    """A comment that looks like a fence is no fence: nothing it opens."""
+    assert dr.in_blocks([line, "payload"], "something else") == set()
+    assert dr.in_blocks([line, "payload"], "provenance") == set()
 
 
 # --------------------------------------------------------------------- #
@@ -234,12 +239,11 @@ def test_a_pasted_note_reads_back_from_the_deck(text):
 def test_the_block_carries_every_field_but_the_box(row):
     """Written from the structure, read back by the block's one reader onto
     the atoms as the deck lists them: every field the block carries comes
-    back -- the order record through its own reader
-    (`atom_permutation.order_record_of`) -- and the box is the ENGINE-OFFSET
+    back -- the order record through the structure module's read of a record
+    (`structure.order_record_in`) -- and the box is the ENGINE-OFFSET
     block's, never this one's."""
-    from molbuilder.atom_permutation import order_record_of
-    from molbuilder.structure import (ATOM_METADATA_FIELDS, BOX_FIELDS,
-                                      AtomChannel, Structure)
+    from molbuilder.structure import (ATOM_METADATA_FIELDS,
+                                      AtomChannel, Structure, order_record_in)
     from support.road import co2_in_engine_order, road_structure
     struct = (co2_in_engine_order() if row.get("sorted")
               else road_structure(dict(CO2, regions={
@@ -252,10 +256,13 @@ def test_the_block_carries_every_field_but_the_box(row):
     payload = _atom_metadata_payload(block)
     for key, want in row["says"].items():
         assert payload[key] == want, (key, payload[key])
-    assert not set(BOX_FIELDS) & set(payload), payload
+    # The box is the ENGINE-OFFSET block's (`execution/job-contracts.md`
+    # § 3.4): none of its fields here.
+    assert not {"cell", "engine_offset", "offset_by", "axis_kind",
+                "vacuum"} & set(payload), payload
 
     read = dr.extract_atom_metadata(block)
-    assert order_record_of(read) == struct.atom_order
+    assert order_record_in(read) == struct.atom_order
     back = Structure(elements=struct.elements, positions=struct.positions)
     assert back.apply_atom_metadata(read) is True
     sent, got = struct.metadata_to_dict(), back.metadata_to_dict()
@@ -639,7 +646,7 @@ def test_the_check_gate_refuses_a_stray_marker_of_either_kind(tmp_path):
     mentioned = ["SystemLabel x", B, f"# keep {E} last", E, PB, "#  k v", PE]
     assert issues_for(mentioned) == [], "a marker's mere mention was refused"
 
-    # A FENCE IS WHAT THE ONE GRAMMAR READS AS ONE (`deck_record.MARKER_RE`),
+    # A FENCE IS WHAT THE ONE GRAMMAR READS AS ONE (`deck_record.in_blocks`),
     # spaced as a hand or an editor left it: the section's reader finds a
     # pasted marker spaced otherwise, so the gate counts it too.
     spaced = lambda marker: marker.replace("# === ", "#  ===  ")  # noqa: E731

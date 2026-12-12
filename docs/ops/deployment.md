@@ -76,7 +76,8 @@ cluster as well as here.
   `doctor` names the difference.
 - **A new release in the same checkout:** run `bootstrap`: it gives every
   env on the machine — an opt-in one you installed included — what its
-  audit finds missing, and nothing more
+  audit finds missing, then checks an env whose recipe has post-install
+  steps and runs those steps where its check fails
   ([`env-framework.md`](?doc=ops/env-framework.md) § 4.4); where the
   release's changelog row says a recipe's step changed, `bootstrap
   --every-step` runs every step again on the default stack, and

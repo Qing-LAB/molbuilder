@@ -58,6 +58,9 @@
      *                                    Results tab's pick);
      *             ``mountVibrationView`` the page's door to the mode
      *                                    viewer;
+     *             ``geometryOf``         MolView's read of a structure as
+     *                                    the server states it, the atoms the
+     *                                    mode viewer is handed;
      *             ``onFormsReady``       called when the forms are
      *                                    rendered (the chemistry card
      *                                    asks again).
@@ -3565,12 +3568,15 @@
         const r = state.results;
         if (!r || state.selectedMode == null) return nothing;
 
-        // THE STRUCTURE the result states: the equilibrium geometry's
-        // elements and positions are its own, stated with the modes
-        // (engines/vibration.md § 6.5) -- none before, and so nothing to draw.
-        const eq = r.structure;
-        if (!eq || !Array.isArray(eq.elements) || !Array.isArray(eq.positions)
-                || !eq.elements.length
+        // THE STRUCTURE the result states: the equilibrium geometry, stated
+        // with the modes (engines/vibration.md § 6.5) -- none before, and so
+        // nothing to draw -- its atoms as MolView's translator reads the
+        // server's structure (`geometryOf`, `model/structure.md` § 0.1):
+        // this page names no field of it.  The Results tab hands the reader
+        // in with the mode viewer.
+        const eq = (typeof opts.geometryOf === "function")
+            ? opts.geometryOf(r.structure) : null;
+        if (!eq || !eq.elements.length
                 || eq.positions.length !== eq.elements.length) {
             return nothing;
         }
@@ -3623,10 +3629,7 @@
                     ? "real size at " + thermalAt + " K"
                     : "real size, at absolute zero")
                 : "drawn exaggerated",
-            structure: {
-                elements:  eq.elements.slice(),
-                positions: eq.positions.map(row => row.slice()),
-            },
+            structure: eq,
             mode: {
                 index:         mode.index_1based,
                 displacements: usePhysical ? mode.eigenvector_canonical

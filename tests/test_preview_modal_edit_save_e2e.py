@@ -4,9 +4,10 @@ overwrite (task #302, 2026-06-09), through /api/files/write and its
 ``expected_mtime`` conflict detection.
 
 The editor is a single CodeMirror 5 instance.  The tests open a file as a
-person does -- its sidebar row's *View* -- and type into the editor; they READ
-it through the test handle exposed on ``elModal.__molbuilder_test_cm`` so they
-don't depend on CM's internal DOM.
+person does -- its sidebar row's *View* -- type into the editor, and read what
+it shows: its lines' text, its highlighting, its search marks and its cursor,
+the buttons and the status line -- and, for what a save did, the file on
+disk.  No page hands a test anything of its own.
 """
 from __future__ import annotations
 
@@ -41,23 +42,12 @@ def _view(page, target_path):
         "() => !document.getElementById('ps-preview-modal').hidden",
         timeout=WAIT_MS,
     )
-    # Wait for the CM test handle to attach — _ensureCmMounted
-    # sets it after the vendored bundle finishes loading.  Without
-    # this, downstream getValue() calls would race.
-    page.wait_for_function(
-        "() => document.getElementById('ps-preview-modal')"
-        "         .__molbuilder_test_cm !== undefined",
-        timeout=WAIT_MS,
-    )
+    # The editor drawn -- the vendored bundle loaded, its lines on screen.
+    page.wait_for_selector(_LINES, timeout=WAIT_MS)
 
 
 def _setup(page, base_url, target_path):
-    """Open /molbuilder and view ``target_path`` (:func:`_view`).
-
-    All E2E tests below read the editor through the CM test handle
-    ``modalEl.__molbuilder_test_cm`` once this returns; that's the contract
-    preview.js carries (set in ``_ensureCmMounted``).
-    """
+    """Open /molbuilder and view ``target_path`` (:func:`_view`)."""
     page.goto(f"{base_url}/molbuilder", wait_until="domcontentloaded")
     _view(page, target_path)
 
@@ -71,12 +61,28 @@ def _close(page):
             "() => document.getElementById('ps-preview-modal').hidden")
 
 
-def _cm_value(page):
-    """Read the editor's current text via the test handle."""
-    return page.evaluate(
-        "() => document.getElementById('ps-preview-modal')"
-        "         .__molbuilder_test_cm.getValue()"
-    )
+#: THE EDITOR'S LINES ON SCREEN -- CodeMirror draws each as a line element
+#: (an empty one holding a zero-width space).
+_LINES = "#ps-preview-modal .CodeMirror-code .CodeMirror-line"
+
+
+def _shows(page, text):
+    """Wait until the editor shows ``text`` -- its lines, as drawn."""
+    page.wait_for_function(
+        "([sel, want]) => Array.from(document.querySelectorAll(sel))"
+        "  .map((l) => l.textContent.replace(/\\u200b/g, '')).join('\\n')"
+        "  === want", arg=[_LINES, text], timeout=WAIT_MS)
+
+
+def _highlighting(page):
+    """The highlighting the editor shows -- the token classes CodeMirror's
+    mode put on the drawn text (``cm-keyword``, ``cm-string`` ...), each the
+    colour a person sees -- the search marks aside."""
+    return set(page.evaluate(
+        "(sel) => Array.from(document.querySelectorAll(sel + ' span'))"
+        "  .flatMap((s) => Array.from(s.classList))"
+        "  .filter((c) => c.startsWith('cm-') && c !== 'cm-searching'"
+        "                 && c !== 'cm-tab')", _LINES))
 
 
 def _cm_set_value(page, text):
@@ -104,24 +110,15 @@ def test_preview_modal_view_edit_save_round_trip(
     _setup(page, flask_server, str(target))
 
     # View mode: editor populated with the file content, Edit
-    # enabled (file under cap), Save disabled (no edits).  CM's
-    # getValue() preserves trailing newline verbatim.
-    page.wait_for_function(
-        "() => document.getElementById('ps-preview-modal')"
-        "         .__molbuilder_test_cm.getValue().length > 0",
-        timeout=WAIT_MS,
-    )
-    assert _cm_value(page) == original
+    # enabled (file under cap), Save disabled (no edits).
+    _shows(page, original)
     assert page.locator("#ps-preview-edit-btn").is_enabled()
     assert page.locator("#ps-preview-save-btn").is_disabled()
 
     # Click Edit → editor goes editable, button states flip.
     page.locator("#ps-preview-edit-btn").click()
     page.wait_for_function(
-        "() => !document.getElementById('ps-preview-modal')"
-        "          .__molbuilder_test_cm.getOption('readOnly')"
-    )
-    assert page.locator("#ps-preview-edit-btn").is_disabled()
+        "() => document.getElementById('ps-preview-edit-btn').disabled")
     # Save still disabled — no dirty edits yet.
     assert page.locator("#ps-preview-save-btn").is_disabled()
 
@@ -151,12 +148,7 @@ def test_preview_modal_view_edit_save_round_trip(
     # Close + re-open → the saved content is what the editor shows.
     _close(page)
     _view(page, target)
-    page.wait_for_function(
-        "() => document.getElementById('ps-preview-modal')"
-        "         .__molbuilder_test_cm.getValue()"
-        "         .includes('third line — edited from the modal')",
-        timeout=WAIT_MS,
-    )
+    _shows(page, new_content)
 
 
 def test_preview_modal_save_handles_mtime_conflict(
@@ -172,11 +164,7 @@ def test_preview_modal_save_handles_mtime_conflict(
     target.write_text("original\n")
 
     _setup(page, flask_server, str(target))
-    page.wait_for_function(
-        "() => document.getElementById('ps-preview-modal')"
-        "         .__molbuilder_test_cm.getValue().length > 0",
-        timeout=WAIT_MS,
-    )
+    _shows(page, "original\n")
     page.locator("#ps-preview-edit-btn").click()
     _cm_set_value(page, "edited in browser\n")
     page.wait_for_function(
@@ -231,6 +219,11 @@ def test_preview_modal_disables_edit_for_large_files(
     # the full size on stat.
     big.write_text("A" * (33 * 1024 * 1024))
 
+    # WHAT THE PAGE ASKS THE SERVER for this file: a paged read, never the
+    # whole file in one read.
+    asked = []
+    page.on("request", lambda r: asked.append(r.url)
+            if "/api/files/read" in r.url else None)
     _setup(page, flask_server, str(big))
 
     # Edit button must be DISABLED — file is past the cap.
@@ -252,34 +245,24 @@ def test_preview_modal_disables_edit_for_large_files(
         "feature is discoverable above the cap"
     )
 
-    # Wait for the first chunk to land in the editor doc.  The
-    # paginated path fires the first range read asynchronously
+    # The first page drawn -- the paged path fires its first range read
     # after setting the Edit-disabled state.
     page.wait_for_function(
-        "() => document.getElementById('ps-preview-modal')"
-        "         .__molbuilder_test_cm.getValue().length > 0",
-        timeout=WAIT_MS,
-    )
-    body_len = page.evaluate(
-        "() => document.getElementById('ps-preview-modal')"
-        "         .__molbuilder_test_cm.getValue().length"
-    )
-    # And it's nowhere near the full 33 MB — the modal loaded a
-    # range chunk, not the whole file.
-    assert body_len < 1024 * 1024, (
-        f"paginated load should render in chunks; got {body_len} bytes "
-        f"in first paint — looks like the bulk-read path ran"
-    )
+        "(sel) => (document.querySelector(sel) || {}).textContent"
+        "  ?.startsWith('AAAA')", arg=_LINES, timeout=WAIT_MS)
+    # Paged in: range reads, and the whole file never read in one.
+    assert [u for u in asked if "/api/files/read_range" in u], asked
+    assert not [u for u in asked if "/api/files/read?" in u], (
+        f"a file past the one-read ceiling was read whole: {asked}")
 
-    # Editor is read-only for above-cap files.
-    is_read_only = page.evaluate(
-        "() => document.getElementById('ps-preview-modal')"
-        "         .__molbuilder_test_cm.getOption('readOnly')"
-    )
-    assert is_read_only is True, (
-        "above-cap files must keep readOnly=true; CM has no save "
-        "path for chunk-replace-at-offset"
-    )
+    # Read-only: typing into it changes nothing it shows.
+    first = page.locator(_LINES).first.inner_text()
+    page.locator("#ps-preview-modal .CodeMirror").click()
+    page.keyboard.type("Z")
+    assert page.locator(_LINES).first.inner_text() == first, (
+        "a file above the edit cap took an edit -- there is no save path "
+        "for a page replaced at its offset")
+    assert page.locator("#ps-preview-save-btn").is_disabled()
 
 
 def test_a_file_that_is_not_text_says_so_in_the_status(
@@ -309,11 +292,7 @@ def test_preview_modal_close_prompts_when_dirty(
     target.write_text("hello\n")
 
     _setup(page, flask_server, str(target))
-    page.wait_for_function(
-        "() => document.getElementById('ps-preview-modal')"
-        "         .__molbuilder_test_cm.getValue().length > 0",
-        timeout=WAIT_MS,
-    )
+    _shows(page, "hello\n")
     page.locator("#ps-preview-edit-btn").click()
     _cm_set_value(page, "unsaved edit\n")
     page.wait_for_function(
@@ -353,23 +332,35 @@ def test_preview_modal_close_prompts_when_dirty(
     assert target.read_text() == "hello\n"
 
 
-#: `static/vendor/README.md`, *CodeMirror language modes*: each suffix and
-#: the mode it is highlighted with -- ``"null"``, plain text, for
-#: molbuilder's own formats, on purpose.  The `.md` row comes first: markdown
-#: needs xml loaded with it, and no row before it loads xml.
+#: `static/vendor/README.md`, *CodeMirror language modes*: each suffix, a
+#: text in its language, and the highlighting its mode draws on it -- the
+#: token classes a person sees as colour -- ``set()`` for plain text, on
+#: purpose for molbuilder's own formats.  The `.md` row comes first: markdown
+#: needs xml loaded with it, and no row before it loads xml -- its HTML tag
+#: drawn as a tag is that.  JSON is the javascript mode in its JSON setting:
+#: a key drawn as a property, which plain JavaScript's block never draws.
+_PLAIN = 'def name(): echo "x" # [y]\n'
 _HIGHLIGHTED = [
-    ("README.md", "markdown"), ("notes.markdown", "markdown"),
-    ("data.json", "javascript"), ("tool.js", "javascript"),
-    ("script.py", "python"), ("H2.template.toml", "toml"),
-    ("H2_01_coarse.run.sh", "shell"), ("job.bash", "shell"),
-    ("H2.sbatch", "shell"), ("data.xml", "xml"), ("style.css", "css"),
-    ("conf.yaml", "yaml"), ("conf.yml", "yaml"),
-    ("H2.fdf", "null"), ("H2.xyz", "null"), ("H2.out", "null"),
-    ("H2.log", "null"), ("H2.molwatch.log", "null"), ("H2.STRUCT_OUT", "null"),
+    ("README.md", "# README\n<b>bold</b>\n", {"cm-header", "cm-tag"}),
+    ("notes.markdown", "# notes\n", {"cm-header"}),
+    ("data.json", '{"name": 1}\n', {"cm-property"}),
+    ("tool.js", '{"name": 1}\nvar x;\n', {"cm-keyword"}),
+    ("script.py", "def name():\n    return 1\n", {"cm-keyword", "cm-def"}),
+    ("H2.template.toml", '[stage]\nname = "x"\n', {"cm-atom", "cm-property"}),
+    ("H2_01_coarse.run.sh", 'echo "name"\n', {"cm-builtin", "cm-string"}),
+    ("job.bash", 'echo "name"\n', {"cm-builtin", "cm-string"}),
+    ("H2.sbatch", 'echo "name"\n', {"cm-builtin", "cm-string"}),
+    ("data.xml", '<name a="b"/>\n', {"cm-tag", "cm-attribute"}),
+    ("style.css", "a { color: red; }\n", {"cm-tag", "cm-property"}),
+    ("conf.yaml", "name: value\n", {"cm-atom", "cm-meta"}),
+    ("conf.yml", "name: value\n", {"cm-atom", "cm-meta"}),
+    ("H2.fdf", _PLAIN, set()), ("H2.xyz", _PLAIN, set()),
+    ("H2.out", _PLAIN, set()), ("H2.log", _PLAIN, set()),
+    ("H2.molwatch.log", _PLAIN, set()), ("H2.STRUCT_OUT", _PLAIN, set()),
 ]
-#: JSON is the javascript mode in its JSON setting -- the mode a `.json` asks
-#: for, and the one a plain `.js` does not.
-_JSON = {"data.json": True, "tool.js": False}
+#: What a file must NOT be drawn with: plain JavaScript's block draws no key
+#: as a property, which a `.js` read as JSON would.
+_NOT_DRAWN = {"tool.js": {"cm-property"}}
 
 
 def test_the_editor_searches_jumps_and_highlights_what_it_says(
@@ -380,27 +371,21 @@ def test_the_editor_searches_jumps_and_highlights_what_it_says(
     editor shows plain text and ignores Ctrl-F.
 
     Opened as a person opens it, in the preview modal: Ctrl-F brings up the
-    search dialog, styled, and a word finds it in the file, and Alt-G and a
-    line number jump to that line; every suffix
-    the README's table names opens in its mode, molbuilder's own formats in
-    plain text -- a file large enough to be paged in included, opened right
-    after one that was highlighted -- and the first markdown file opened
-    highlights its HTML, through the xml mode it needs; no request for an
-    editor file fails.
+    search dialog, styled, and a word is found and marked in the file, and
+    Alt-G and a line number put the cursor on that line; every suffix the
+    README's table names is drawn in its mode's highlighting, molbuilder's
+    own formats in plain text -- a file large enough to be paged in
+    included, opened right after one that was highlighted -- and the first
+    markdown file opened draws its HTML as a tag, through the xml mode it
+    needs; no request for an editor file fails.
 
     MUTATIONS THIS MUST FAIL AGAINST: a mode file missing from the bundle;
     the search, its cursor, the jump addon or the dialog's stylesheet left
-    out of the loader; markdown
-    loaded without xml; JSON highlighted as plain JavaScript; a
-    paged file left in the last file's mode."""
+    out of the loader; markdown loaded without xml; JSON highlighted as
+    plain JavaScript; a paged file left in the last file's mode."""
     proj = isolated_projects_root.resolve() / "myproj"
     proj.mkdir()
-    # Each file's own name its first line; the markdown file an HTML tag
-    # after it, which markdown hands to the xml mode.
-    texts = {name: f"{name}\n" + ("<b>bold</b>\n" if name == "README.md"
-                                  else "")
-             for name, _ in _HIGHLIGHTED}
-    for name, text in texts.items():
+    for name, text, _drawn in _HIGHLIGHTED:
         (proj / name).write_text(text)
     failed = []
     page.on("response", lambda r: failed.append(f"{r.status} {r.url}")
@@ -408,10 +393,11 @@ def test_the_editor_searches_jumps_and_highlights_what_it_says(
             else None)
     page.on("requestfailed", lambda r: failed.append(f"failed {r.url}")
             if "/static/vendor/codemirror/" in r.url else None)
-    cm = "document.getElementById('ps-preview-modal').__molbuilder_test_cm"
     dialog = "#ps-preview-modal .CodeMirror-dialog"
 
-    _setup(page, flask_server, str(proj / _HIGHLIGHTED[0][0]))
+    first, first_text, _ = _HIGHLIGHTED[0]
+    _setup(page, flask_server, str(proj / first))
+    _shows(page, first_text)
     page.locator("#ps-preview-modal .CodeMirror").click()
     page.keyboard.press("Control+f")
     page.wait_for_selector(dialog, timeout=WAIT_MS)
@@ -421,50 +407,54 @@ def test_the_editor_searches_jumps_and_highlights_what_it_says(
         dialog) == "absolute", "the search dialog drawn without its styles"
     page.keyboard.type("README")
     page.keyboard.press("Enter")
-    page.wait_for_function(f"() => {cm}.getSelection() === 'README'",
-                           timeout=WAIT_MS)
+    # The word found, marked where it stands.
+    page.wait_for_function(
+        "(sel) => Array.from(document.querySelectorAll(sel + ' .cm-searching'))"
+        "  .map((s) => s.textContent).join('') === 'README'",
+        arg=_LINES, timeout=WAIT_MS)
     # Enter both searches and closes the dialog.
     page.wait_for_selector(dialog, state="detached", timeout=WAIT_MS)
     page.keyboard.press("Alt+g")
     page.wait_for_selector(dialog, timeout=WAIT_MS)
     page.keyboard.type("2")
     page.keyboard.press("Enter")
-    page.wait_for_function(f"() => {cm}.getCursor().line === 1",
-                           timeout=WAIT_MS)
+    # The cursor drawn on line 2.
+    page.wait_for_function(
+        "(sel) => { const c = document.querySelector("
+        "    '#ps-preview-modal .CodeMirror-cursor');"
+        "  const l = document.querySelectorAll(sel)[1];"
+        "  return !!(c && l) && Math.abs(c.getBoundingClientRect().top"
+        "      - l.getBoundingClientRect().top) < 3; }",
+        arg=_LINES, timeout=WAIT_MS)
 
-    shown = {}
-    for name, _ in _HIGHLIGHTED:
+    drawn = {}
+    for name, text, _ in _HIGHLIGHTED:
         _close(page)
         _view(page, proj / name)
-        page.wait_for_function(f"(t) => {cm}.getValue() === t",
-                               arg=texts[name], timeout=WAIT_MS)
-        if name == "README.md":
-            xml_with_markdown = page.evaluate(
-                f"() => String({cm}.getTokenTypeAt({{line: 1, ch: 1}}))"
-                "  .includes('tag')")
-        shown[name] = page.evaluate(f"() => {cm}.getMode().name")
-        if name in _JSON:
-            assert bool(page.evaluate(f"() => {cm}.getMode().jsonMode")) \
-                is _JSON[name], name
-    assert shown == dict(_HIGHLIGHTED), {
-        n: m for n, m in shown.items() if m != dict(_HIGHLIGHTED)[n]}
+        _shows(page, text)
+        drawn[name] = _highlighting(page)
+    wrong = {n: drawn[n] for n, _, want in _HIGHLIGHTED
+             if not want <= drawn[n] or (not want and drawn[n])
+             or drawn[n] & _NOT_DRAWN.get(n, set())}
+    assert not wrong, wrong
 
-    # A file past the one-read ceiling is paged in -- after a .py.
+    # A file past the one-read ceiling is paged in -- after a .py, its
+    # first line one Python would draw.
     big = proj / "big.out"
-    big.write_text("big\n" + ("x" * 99 + "\n") * (17 * 1024 * 1024 // 100))
+    big.write_text("def big(): pass\n"
+                   + ("x" * 99 + "\n") * (17 * 1024 * 1024 // 100))
     # The sidebar walked up and back down, so the new file has its row.
     _close(page)
     walk_to(page, proj.parent)
     _view(page, proj / "script.py")
-    page.wait_for_function(f"() => {cm}.getMode().name === 'python'",
-                           timeout=WAIT_MS)
+    page.wait_for_function(
+        "(sel) => !!document.querySelector(sel + ' .cm-keyword')",
+        arg=_LINES, timeout=WAIT_MS)
     _close(page)
     _view(page, big)
-    page.wait_for_function(f"() => {cm}.getValue().startsWith('big')",
-                           timeout=WAIT_MS)
-    assert page.evaluate(f"() => {cm}.getMode().name") == "null", (
+    page.wait_for_function(
+        "(sel) => (document.querySelector(sel) || {}).textContent"
+        "  ?.startsWith('def big')", arg=_LINES, timeout=WAIT_MS)
+    assert _highlighting(page) == set(), (
         "a paged-in file kept the last file's highlighting")
-    assert xml_with_markdown, (
-        "the first markdown file opened did not highlight its HTML -- "
-        "markdown set up without the xml mode it needs")
     assert not failed, failed

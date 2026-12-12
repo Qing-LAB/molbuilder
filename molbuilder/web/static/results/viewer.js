@@ -279,7 +279,7 @@
     }
 
     //: WHAT THE EMPTY STATE SAYS OF A FOLDER: the server's sentence for what
-    //: the folder is (`place.says`, `runs.PLACE_SAYS`), in the same response
+    //: the folder is (`place.says`, `runs._PLACE_SAYS`), in the same response
     //: the menu is built from.  No role is not "neither" -- it is *unknown*,
     //: and says so; unless the server says why none is known, a record of
     //: the folder's that does not read (`place.says`, its words).

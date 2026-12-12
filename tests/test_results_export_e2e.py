@@ -132,7 +132,7 @@ def test_a_siesta_trajectory_saves_the_box_its_output_states(
     writes ``mine.xyz``), with the frame it holds.
 
     MUTATIONS THIS MUST FAIL AGAINST: the one composer not stating the
-    engine's origin (`runs.Declared.frame`), or stating it as the person's;
+    engine's origin (`Structure.in_engine_box`), or stating it as the person's;
     the viewer naming its install after the parser's label, which offered
     " .log_frame6" and saved a hidden ``.log_frame6.xyz`` until 2026-09-27.
     """

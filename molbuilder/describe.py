@@ -134,7 +134,6 @@ def build_description(
     calculation: str,
     created: str = "",
     pseudo_species: Sequence[str] = (),
-    generators: Optional[Dict[str, Any]] = None,
     value_sources: Optional[Dict[str, str]] = None,
 ) -> Description:
     """Build and **check** a description. Nothing is written.
@@ -194,10 +193,10 @@ def build_description(
                                 sources=value_sources)
     desc = Description(task=task, template=text,
                        pseudo_species=tuple(pseudo_species))
-    return _dc.replace(desc, notes=tuple(_check(desc, generators=generators)))
+    return _dc.replace(desc, notes=tuple(_check(desc)))
 
 
-def _check(desc: Description, *, generators=None) -> List[Any]:
+def _check(desc: Description) -> List[Any]:
     """§ 6.6's schema-dependent half: every error refuses, named; the
     warnings are returned, for the road to say.
 
@@ -211,8 +210,7 @@ def _check(desc: Description, *, generators=None) -> List[Any]:
     """
     from .validation.task import preflight, refuse_on_error
     issues = preflight(desc.task, template_text=desc.template,
-                       request=desc.request,
-                       **({"generators": generators} if generators else {}))
+                       request=desc.request)
     try:
         return refuse_on_error(issues)
     except Exception as exc:

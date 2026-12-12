@@ -394,7 +394,7 @@ recipe gives (`AtomicCoordinatesOrigin 0 0 1.1773`: half its 2.3545 Å
 | **design coordinates** | the `.xyz`: the author's intent. No engine step rewrites them |
 | **engine coordinates** | design + `engine_offset`, the cell at `(0,0,0)` — what SIESTA, TranSIESTA and PySCF are all handed |
 | **where a viewer draws the box** | at `−engine_offset` **of the coordinates on screen**: for design coordinates, the structure's offset negated — the computed one, or the origin the person assigned; for engine coordinates, `(0,0,0)`. The viewer draws the coordinates it is given and moves no atom *(user, 2026-09-25: "the 3d viewer should just follow what coordinate is in the structure, and draw the cell box with the offset in mind (start from -offset). i don't believe the 3d viewer should do the job of translation")* |
-| **coordinates that came from an engine** | `engine_offset = 0`, **stated by the engine** and recorded as the engine's (`offset_by`): they are the engine's own frame, drawn verbatim (§ 6.1 clause 5), and kept in every calculation and at every step, as an origin the person assigned is (*Every stated origin is kept*, below): a ladder's next stage, a vibration's force-constant call after its `relax` call, a new calculation made from them, each continues the geometry in the frame it was computed in (`engines/vibration.md` § 5.11, part 3) |
+| **coordinates that came from an engine** | `engine_offset = 0`, **stated by the engine** and recorded as the engine's (`offset_by`): they are the engine's own frame, drawn verbatim (§ 6.1 clause 5) — the one rule, `Structure.in_engine_box(cell, axis_kind)` ([`model/structure.md`](?doc=model/structure.md) § 0.1), and kept in every calculation and at every step, as an origin the person assigned is (*Every stated origin is kept*, below): a ladder's next stage, a vibration's force-constant call after its `relax` call, a new calculation made from them, each continues the geometry in the frame it was computed in (`engines/vibration.md` § 5.11, part 3) |
 | **a structure saved from an engine's output** | carries the engine's coordinates **with the engine's origin**, `(0,0,0)`, set together and recorded as the engine's — so the saved pair draws its box where the engine had it, and a new calculation made from it keeps that frame (below). *Automatic* on the Cell page centres the pair itself |
 
 **Why fractional, and why never re-wrapped** — both measured on the junction
@@ -524,7 +524,7 @@ it is judged"*, and the one place atoms are placed: every emitter takes
 |---|---|---|
 | `engine_offset(struct)` | the rule: the offset the structure states when it states one, else the centring | `to_engine`, `resolve`, `Structure.to_wire`, `Structure.frame_at` (a later frame of a set states frame 0's, below), `Structure.to_ase` (the atoms where the engine puts them in the box ASE is given) |
 | `to_engine(struct) → EngineFrame` | the cell, the engine coordinates, the offset, and whether it was stated; a box the atoms cannot be placed in — a singular lattice, a periodic axis with no lattice — refused with the one checker's finding | every emitter — the SIESTA deck (its box too: the deck works out no box of its own), the TranSIESTA rungs, the PySCF script, the molwatch log's step 0, the validators' subject |
-| every door that builds a structure from an engine's output | states `engine_offset = 0` on it, set together with the coordinates and recorded as the engine's (`offset_by = engine`) — keywords, no API of their own | the `.XV` reader, a run's view (`runs.Declared.frame`: the transport citation, the Results door, `xv2xyz`), PySCF's own pairs, the vibration `freq` stage, the SIESTA validators' subject |
+| every door that builds a structure from an engine's output | states `engine_offset = 0` on it, set together with the coordinates and recorded as the engine's (`offset_by = engine`), by the one rule `Structure.in_engine_box(cell, axis_kind)` | the `.XV` reader, a run's view (`runs.RunView.onto`, the box its deck recorded read by `runs.Declared.engine_box`: the transport citation, the Results door, `xv2xyz`), PySCF's own pairs, the vibration `freq` stage and the SIESTA vibration's finish, the SIESTA validators' subject |
 | `Structure.to_wire` | `box_corner = −engine_offset`, the one place a viewer's corner is worked out | every payload that tells a viewer where to draw |
 | `require_placed(frame)` | refuses coordinates that were not placed: a computed frame whose atoms are not centred | the deck renderer, before it writes a line |
 | the periodicity door's `box_corner` op | assigns the box's origin on a typed cell (`offset_by = person`), or clears it back to the rule | the Cell page |
@@ -882,7 +882,10 @@ thin. On a typed box `cell.image_distance` is the check that means anything.
 `POST /api/structure/periodicity`, body `{structure, op, payload}` — serves every
 Cell-page button; one module (`molbuilder/periodicity_gate.py`) owns
 `apply_edit(struct, op, payload) → (struct′, notices)`, which refuses an edit
-whose result the one checker, `cell.check`, calls an error. Uniform response:
+whose result the one checker, `cell.check`, calls an error, and writes the box
+through the structure's derive door, `Structure.replace` — one write per edit,
+checked by the one validator; never a field by hand, never the validator called
+from outside the module ([`model/structure.md`](?doc=model/structure.md) § 0.1). Uniform response:
 the structure in the one shape every door answers with (`web/web-api.md` § 1)
 — its box in its `metadata`, the box resolved beside it (`resolved_box`), its
 `info` — and `notices[]`; the client reads it through the one translator a

@@ -15,8 +15,8 @@ there, its saved outputs cleared -- twice in one kernel as *Run All* twice
 does, its kernel's environment the Jupyter tab's door's
 (`jupyter.notebook_environment`) on a base cleared of molbuilder's
 settings, that tree its projects root; transport's with no run of the
-person's named, its last cells skipped (`engines/transport.md`, *The
-script, and the notebook*).  Saved outputs are not compared (§ 6.1: they
+person's named, its last cells skipped (`engines/transport.md` § 1.3, *The
+notebook*).  Saved outputs are not compared (§ 6.1: they
 hold the numpy of the run that saved them).
 
 Run where the opt-in `molbuilder-jupyternb` env is installed; skipped
@@ -113,10 +113,10 @@ def test_every_shipped_notebook_runs_whole_twice_in_one_kernel(name,
     assert files == written, sorted(str(p) for p in set(files) ^ set(written))
 
 
-#: THE TRANSPORT EXAMPLE'S MODEL CELLS, run with one number of its model cell
+#: THE TRANSPORT EXAMPLE'S MODEL CELLS, run with one number of its setup cell
 #: changed as a person changes it -- the new value set after the cell's own --
-#: every code cell up to its SIESTA part, on the notebook env's own Python; a
-#: cell that stops says which.
+#: every code cell up to its Part III, on the notebook env's own Python; a
+#: cell that stops at a check says which, and the check's line.
 _CHANGED = """
 import json, sys
 import matplotlib; matplotlib.use("Agg")
@@ -124,53 +124,79 @@ import matplotlib.pyplot as plt
 plt.show = lambda *a, **k: None
 cells = json.load(open(sys.argv[1]))["cells"]
 end = next(i for i, c in enumerate(cells) if c["cell_type"] == "markdown"
-           and "".join(c["source"]).startswith("# The same steps, run by SIESTA"))
+           and "".join(c["source"]).startswith("## Part III"))
 names = {}
 for i, c in enumerate(cells[:end]):
     if c["cell_type"] != "code":
         continue
     src = "".join(c["source"])
-    if src.startswith("import numpy as np") and "# THE MODEL" in src:
+    if "eps_lead, t_lead =" in src:
         src += "\\n" + sys.argv[2] + "\\n"
     try:
         exec(compile(src, f"cell {i}", "exec"), names)
     except AssertionError:
         import traceback
         traceback.print_exc()
-        sys.exit(f"cell {i} stopped at its check")
+        line = traceback.extract_tb(sys.exc_info()[2])[-1].lineno
+        sys.exit(f"cell {i} stopped at its check: "
+                 f"{src.splitlines()[line - 1].strip()}")
 """
 
-#: NUMBERS A PERSON CHANGES in the model cell, each within the conditions the
-#: example's first cell states: the contact as weak as the bond its resonance
-#: holds a molecule by; the bonding orbital 1.5 eV in from either edge of the
-#: lead's band; the antibonding one eleven widths away, `t_mol` -0.5; a
-#: broadening a thirtieth of its own, twenty times it, and the widest the
-#: first cell names, 0.1 eV, a broadening that smears the resonances; a
-#: narrower lead; no charging; 1000 K -- each running to its end -- and a
-#: charging its cycle does not settle at the shipped mix, `U` 6 eV, stopping
-#: in the words that say so.
-_CHANGES = {"t_c = -0.3": None, "eps_mol = -1.0": None, "eps_mol = 4.0": None,
-            "t_mol = -0.5": None, "eta = 3e-5": None, "eta = 2e-2": None,
-            "eta = 0.1": None, "t_lead = -1.0": None, "U = 0.0": None,
-            "kT = 0.086173": None,
-            "U = 6.0": ("no self-consistent density at 0.4 V",
-                        "a smaller mix settles it")}
+#: NUMBERS A PERSON CHANGES in the setup cell, each within the conditions the
+#: example's table *When the benchmarks apply* states: the contact as weak as
+#: the bond its resonance holds a molecule by; the bonding orbital 1.5 eV in
+#: from either edge of the lead's band; the antibonding one eleven widths
+#: away, `t_mol` -0.5; both broadenings a thirtieth of their own, twenty
+#: times them, and 0.1 eV, which smears the resonances; the lead's alone
+#: doubled, which skips the benchmarks that need the two equal and says so;
+#: a narrower
+#: lead; no charging; 1000 K -- each running to its end.  Then a charging its
+#: cycle does not settle at the shipped mix, `U` 6 eV, stopping in the words
+#: that say so and how to settle it; and the table's own examples where a
+#: benchmark fails, each stopping at the check it names: the antibonding
+#: level near enough to affect the resonance's fit (`t_mol` -0.3), the
+#: bonding level 0.5 eV from either edge -- each at the Breit-Wigner
+#: benchmark -- the broadenings at 0.15 eV at its peak's position, and a
+#: broadening so small that roundoff parts the lead's doubling from its
+#: closed form.
+#: Each row: whether the cells run to their end, and the words their output
+#: must hold.
+_CHANGES = {"t_c = -0.3": (True, ()), "eps_mol = -1.0": (True, ()),
+            "eps_mol = 4.0": (True, ()), "t_mol = -0.5": (True, ()),
+            "eta_lead = eta_device = 3e-5": (True, ()),
+            "eta_lead = eta_device = 2e-2": (True, ()),
+            "eta_lead = eta_device = 0.1": (True, ()),
+            "eta_lead = 2e-3": (True, ("Matched-broadening chain and "
+                                       "resonance benchmarks skipped.",)),
+            "t_lead = -1.0": (True, ()), "U = 0.0": (True, ()),
+            "kT = 0.086173": (True, ()),
+            "U = 6.0": (False, ("SCF did not converge at 0.4 V",
+                                "Try a smaller mixing weight")),
+            "t_mol = -0.3": (False, ("stopped at its check", "gamma_mo")),
+            "eps_mol = -2.0": (False, ("stopped at its check", "gamma_mo")),
+            "eps_mol = 5.0": (False, ("stopped at its check", "gamma_mo")),
+            "eta_lead = eta_device = 0.15": (False, ("stopped at its check",
+                                                     "abs(peak - level)")),
+            "eta_lead = eta_device = 1e-6": (False, ("stopped at its check",
+                                                     "gap < 1e-6"))}
 
 
 @pytest.mark.parametrize("change", list(_CHANGES))
 def test_the_transport_examples_checks_hold_for_a_number_a_person_changes(
         change, tmp_path):
-    """`engines/transport.md` § 1.3, the example's first cell: change a number
-    in its model cell and run it again -- its checks are written with the
-    model's own numbers, their tolerances scaling with them, under the four
-    conditions it states.  Each change here within them: every model cell,
-    up to the SIESTA part, runs to its end, every assert holding; a
+    """`engines/transport.md` § 1.3, *The notebook*: change a number in its
+    setup cell and run it again -- its checks are written with the model's
+    own numbers, their tolerances scaling with them, under the conditions its
+    table *When the benchmarks apply* states.  Each change within them: every
+    cell up to Part III runs to its end, every assert holding; a
     self-consistent cycle that does not settle stops saying so, and how to
-    settle it.  THE SILENT FAILURES: a check that stops on a number the
-    notebook's own text invites -- the contact `t_c` as weak as its
-    resonance's bond -- blaming the bias window for a margin of its own; a
-    cycle that does not settle handing on no density, the next cell dying of
-    a `TypeError`."""
+    settle it; each of the table's examples where a benchmark fails stops at
+    that benchmark's check.  THE SILENT FAILURES: a check that stops on a
+    number the notebook's own text invites -- the contact `t_c` as weak as
+    its resonance's bond -- blaming the bias window for a margin of its own;
+    a cycle that does not settle handing on no density, the next cell dying
+    of a `TypeError`; the table saying a change breaks a benchmark it no
+    longer breaks."""
     from _road import env_bin
     notebook = data_dir() / "examples" / "transport-junction-by-hand.ipynb"
     env = {k: v for k, v in os.environ.items()
@@ -180,10 +206,8 @@ def test_the_transport_examples_checks_hold_for_a_number_a_person_changes(
         [str(env_bin("molbuilder-jupyternb") / "python"), "-c", _CHANGED,
          str(notebook), change],
         env=env, capture_output=True, text=True, timeout=600, cwd=tmp_path)
-    said = (done.stdout + done.stderr)[-3000:]
-    if _CHANGES[change] is None:
-        assert done.returncode == 0, said
-        return
-    assert done.returncode != 0, said
-    for w in _CHANGES[change]:
-        assert w in said, (w, said)
+    said = done.stdout + done.stderr
+    ends, words = _CHANGES[change]
+    assert (done.returncode == 0) is ends, said[-3000:]
+    for w in words:
+        assert w in said, (w, said[-3000:])

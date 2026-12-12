@@ -92,12 +92,13 @@ def _junction() -> Structure:
     # the junction is bolted to.  This is the fact that has to survive.
     frozen = left[:_ATOMS_PER_LAYER] + right[-_ATOMS_PER_LAYER:]
 
-    struct.regions = {
+    # "frozen_atoms" is an ORDINARY label in the one store.
+    struct = struct.replace(regions={
         "L-electrode":  left,
         "bridge":       molecule,
         "R-electrode":  right,
-        "frozen_atoms": frozen,      # an ORDINARY label in the one store
-    }
+        "frozen_atoms": frozen,
+    })
     return struct
 
 

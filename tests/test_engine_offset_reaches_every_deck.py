@@ -317,7 +317,7 @@ def test_a_crystal_that_fills_its_cell_is_not_called_tight(
 
 def _engine_frame():
     """Water inside a typed 10 Å box, OFF its centre, stating the engine's
-    origin -- coordinates read back from a run (`runs.Declared.frame`): every
+    origin -- coordinates read back from a run (`Structure.in_engine_box`): every
     atom already inside, so the engine's frame is placeable as it stands, and
     the rule would centre it elsewhere."""
     return Structure(elements=["O", "H", "H"],
@@ -416,3 +416,50 @@ def test_a_junction_cited_in_an_engines_frame_is_kept_in_its_decks(
         assert record["stated"] is True, record
         np.testing.assert_allclose(record["applied_offset"], np.zeros(3),
                                    atol=1e-7)
+
+
+#: Two H2 molecules in a cell no bounding box would give, the road's.
+_IN_A_STATED_BOX = {"elements": ["H"] * 4,
+                    "positions": [[5.0, 5.0, 5.0], [5.0, 5.0, 5.74],
+                                  [8.0, 6.0, 5.0], [8.0, 6.0, 5.74]],
+                    "cell": [12.5, 13.5, 14.5]}
+
+
+def test_a_runs_view_states_the_box_its_engine_had(tmp_path, monkeypatch):
+    """Coordinates read back from a run are the engine's own frame: the run
+    door's view (`runs.view_of`) states the cell its deck placed the atoms
+    in, the axis kinds the deck recorded, and the engine's origin, `0`,
+    recorded as the engine's -- every door that builds from a run asks it
+    (the trajectory page's frame 0, the steps door, a transport citation,
+    `xv2xyz`).
+
+    CONTRACT: `model/structure-periodicity.md` § 6.0 (*coordinates that
+    came from an engine*); `model/structure.md` § 0.1, the one rule
+    `Structure.in_engine_box`.
+
+    MUTATION THIS MUST FAIL AGAINST: the run's view leaving the engine's
+    origin out, or recording it as the person's -- the Results tab would
+    then draw the box a whole offset away from the atoms the engine had in
+    it."""
+    from support.road import described, jobset, road_tree
+    from molbuilder.jobset.materialize import latest_attempt
+    from molbuilder.jobset.naming import stage_home
+    from molbuilder.runs import run_of, view_of
+    from molbuilder.task import of as task_of
+    bundle = described(road_tree(tmp_path, monkeypatch, _IN_A_STATED_BOX),
+                       name="H4")
+    r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
+               "--target", "this")
+    assert r.exit_code == 0, r.output
+    run = run_of(latest_attempt(
+        stage_home(bundle, task_of(bundle), "coarse").dir))
+    record = extract_engine_offset(stage_file(bundle, "coarse", ".fdf")
+                                   .read_text())
+    read = view_of(run).structure(_IN_A_STATED_BOX["elements"],
+                                  _IN_A_STATED_BOX["positions"])
+    np.testing.assert_allclose(read.cell, np.diag(_IN_A_STATED_BOX["cell"]),
+                               atol=1e-9)
+    assert list(read.axis_kind) == list(record["axis_kind"]), (
+        read.axis_kind, record)
+    np.testing.assert_allclose(read.engine_offset, np.zeros(3), atol=1e-12)
+    assert read.offset_by == "engine", read.offset_by

@@ -133,7 +133,7 @@ def test_loading_forgets_the_last_files_run():
 def _plottable(frames, in_progress):
     """Run the REAL `plottableFrames(data)` and return the indices it keeps."""
     fn = lifted(MODULE, "    function plottableFrames(data) {",
-                "\n    // Expose for tests")
+                "\n    // The trajectory inspector mounts")
     return run_node([], fn + "\nconsole.log(JSON.stringify(plottableFrames("
                     + json.dumps({"frames": frames, "in_progress": in_progress})
                     + ")));")

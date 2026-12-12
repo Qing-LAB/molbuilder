@@ -225,7 +225,7 @@ class CitedPair:
     sidecar: Path                 # its .molstruct.json
     structure: Structure          # every frame (`StructureCodec.load(frames=True)`)
     calculation: Dict[str, object]
-    #: WHAT ITS READ SAID (`workingcopy_structure.READ_NOTICES`): a pair that
+    #: WHAT ITS READ SAID (`workingcopy_structure._READ_NOTICES`): a pair that
     #: states no atom order, read as listed by user index (`model/overview.md`
     #: § 2.2b, F4); one in an engine's order, put back in the user order.
     said: Tuple = ()
@@ -561,7 +561,8 @@ def junction_axis_kind(cited: "CitedRun | CitedPair") -> Tuple[str, str, str]:
         said = declared(cited.run)
     except (DeckRecordUnreadable, PermutationError) as exc:
         raise ComposeFileUnreadable(str(exc)) from exc
-    recorded = (said.engine_offset or {}).get("axis_kind")
+    box = said.engine_box()
+    recorded = box.axis_kind if box is not None else None
     return _with_transport(recorded or (AXIS_KIND_PERIODIC,) * 3,
                            f"the cited deck {said.deck.name}"
                            if said.deck is not None else str(cited.path))
@@ -634,9 +635,9 @@ def _run_geometry(cited: CitedRun, kinds):
                            f"cannot use: {exc}") from exc
     if not struct.labels():
         from ..runs import declared
-        from ..structure import labels_in
-        md = declared(cited.run).atom_metadata or {}
-        why = (f"its deck's label block is for {md.get('n_atoms_total')} "
+        from ..structure import atom_count_in, labels_in
+        md = declared(cited.run).atom_metadata
+        why = (f"its deck's label block is for {atom_count_in(md)} "
                f"atoms" if labels_in(md) else "its deck declares none")
         raise ComposeError(
             f"the cited relaxation in {cited.path} carries no region labels "

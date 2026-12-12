@@ -1087,7 +1087,8 @@ what file … I would like to see an actual concrete matrix or data, and then
 see the workflow … then I can correlate that to the theory.")*
 
 **What this is, and what it is not.** A junction small enough to write every
-matrix out, computed by the 94-line script at the end of this section — the
+matrix out, computed by the example notebook at the end of this section
+(*The notebook*) — the
 **same steps and the same equations** the five rungs run (§ 1.1), on a
 **model Hamiltonian**. It is **not SIESTA**: it runs no SIESTA and reads no
 SIESTA file. Where the two differ:
@@ -1097,7 +1098,7 @@ SIESTA file. Where the two differ:
 | the Hamiltonian | a tight-binding model: one orbital per site, its numbers chosen | Kohn–Sham DFT: kinetic energy, pseudopotentials, Hartree and exchange–correlation, on a real-space grid (`MeshCutoff`), in atomic orbitals (`PAO.BasisSize`) |
 | how H follows the density | one term, U: a molecule site's level rises 1 eV per electron it gains — standing in for Hartree and exchange–correlation | H[ρ] rebuilt from ρ on the grid, every iteration |
 | the overlap S | 1 (orthogonal orbitals) | atomic orbitals overlap: S is a matrix, and stands beside E in every inverse, $z \cdot S - H$ — nothing else changes |
-| the 0 V density | the two-lead form, on the real axis, 24,000 energies: the equilibrium density less what $\eta$ absorbs, a level below the lead's band left empty | the equilibrium density itself, by Ozaki's continued-fraction expansion of the Fermi function — 123 poles above the real axis at 300 K and one point far up it (§ 6.1c) |
+| the 0 V density | the two-lead form, on the real axis, 24,000 energies: the equilibrium density less what the device's $\eta_{\mathrm{device}}$ absorbs, a level below the lead's band left empty | the equilibrium density itself, by Ozaki's continued-fraction expansion of the Fermi function — 123 poles above the real axis at 300 K and one point far up it (§ 6.1c) |
 | the mixing | linear, half old and half new | Pulay (`SCF.Mixer.*`) |
 | the lead's coupling | to the next cell along z only (one site a cell) | the same rule — a principal layer (I11) — on blocks hundreds of orbitals wide |
 
@@ -1118,7 +1119,7 @@ which file hands it on** — the thing this section is for.
 | the molecule | two sites, bare level +1.0 eV each, −1.5 eV between them | two orbitals: bonding near −0.5 eV, antibonding near +2.5 eV |
 | molecule ↔ electrode block | −1.0 eV | the contact |
 | U | 1.0 eV per electron, on the molecule's sites | how its levels follow its charge |
-| temperature, broadening | 300 K ($kT = 0.0259\ \mathrm{eV}$); one $\eta = 1\ \mathrm{meV}$, the leads' and the device's | `ElectronicTemperature`; the leads' `TS.Elecs.Eta` / `TBT.Elecs.Eta`, the device's `TS.Contours.nEq.Eta` / `TBT.Contours.Eta`, a tenth of the leads' unless set (§ 2a.13) |
+| temperature, broadening | 300 K ($kT = 0.0259\ \mathrm{eV}$); $\eta_{\mathrm{lead}} = \eta_{\mathrm{device}} = 1\ \mathrm{meV}$ by default, each set on its own | `ElectronicTemperature`; the leads' `TS.Elecs.Eta` / `TBT.Elecs.Eta`, the device's `TS.Contours.nEq.Eta` / `TBT.Contours.Eta`, a tenth of the leads' unless set (§ 2a.13) |
 
 #### Steps 2–3 · a lead's run → its `.TSHS`
 
@@ -1127,7 +1128,7 @@ is two numbers — the cell's own, **H₀₀**, and its coupling to the next cel
 **H₀₁** — with the overlap beside each. Its band is $E(k) = 0 + 2 \cdot (-2) \cdot \cos k$, filled with one
 electron a site, both spins: its Fermi level is the band's middle,
 **$E_F = 0.0\ \mathrm{eV}$**. A lead's run finds it by sampling its `electrode_kz` k-points along
-z (§ 0.2); this chain's is exact by symmetry, so the script states it.
+z (§ 0.2); this chain's is exact by symmetry, so the model states it.
 
 ```
 the lead's .TSHS holds:   H00 = [ 0.0 ]   H01 = [ -2.0 ]   S00 = [ 1.0 ]   S01 = [ 0.0 ]   E_F = 0.0 eV
@@ -1148,7 +1149,7 @@ fold is zero (`m_ts_electrode.F90`). At $E = 0$:
 |---|---|---|---|---|---|---|---|---|---|
 | coupling still to fold (eV) | 4.0 × 10³ | 2.0 × 10³ | 5.0 × 10² | 3.1 × 10¹ | 1.65 | 6.7 × 10⁻² | 1.1 × 10⁻³ | 3.1 × 10⁻⁷ | 2.4 × 10⁻¹⁴ — done |
 
-$g_s(0) = \boldsymbol{-0.500\,i}\ \mathrm{eV}^{-1}$ — the chain's closed form, $g_s(z) = \bigl(z - \sqrt{z^2 - 4t^2}\bigr)/(2t^2)$, which at $z = 0$ is $-i/\lvert t\rvert$; at the script's $z = i\eta$, $\eta$ = 1 meV, it is $-0.499875\,i$, matched to $10^{-10}$.
+$g_s(0) = \boldsymbol{-0.500\,i}\ \mathrm{eV}^{-1}$ — the chain's closed form, $g_s(z) = \bigl(z - \sqrt{z^2 - 4t^2}\bigr)/(2t^2)$, which at $z = 0$ is $-i/\lvert t\rvert$; at the notebook's $z = i\eta_{\mathrm{lead}}$, $\eta_{\mathrm{lead}}$ = 1 meV, it is $-0.499875\,i$, matched to $10^{-10}$.
 The self-energy on the electrode block is $\Sigma(E) = H_{10} \cdot g_s(E) \cdot H_{01}$, and its
 broadening $\Gamma = i(\Sigma - \Sigma^\dagger)$:
 
@@ -1316,7 +1317,8 @@ relaxing the middle two atoms, then the transport calculation citing it at
 0 V and 0.2 V, self-consistent — and lives in the projects tree at
 `claude-transport-by-hand/`: `opt/J` the relaxation, `transport/T` the
 transport calculation (17 MB in all), open on the Results tab. Every number
-below is read from its files with `sisl`, as the notebook's last cells do.
+below is read from its files — the engine's matrices with `sisl`, the results
+from the data file — as the notebook's last cells do.
 
 ```
 molbuilder describe --calculation optimization … --name J --psml-lib pseudopotential   # basis SZ, 150 Ry
@@ -1410,139 +1412,45 @@ channel — twice the 7.747 × 10⁻⁶ A TBtrans printed, its one spin channel'
 | T(E) | two resonances, −0.643 and +2.635 eV | one flat channel, $T = 0.9999$ |
 | G, I(V) | 0.58 G₀; 1.82 × 10⁻⁵ A at 0.4 V | 0.9999 G₀; 1.549 × 10⁻⁵ A at 0.2 V |
 
-#### The script, and the notebook
+#### The notebook
 
-The same steps, one cell each with the words above between them, are the
-notebook **`transport-junction-by-hand.ipynb`**, one of molbuilder's
-examples, saved with its outputs — its plots among them — in the projects
-tree's `notebooks/examples/` for the Jupyter tab
-([`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.6);
-change any number of the model's cell and run it again. **Between the steps,
-the theory each one stands on** *(the user, 2026-12-07: "theory enriched in
-the notebook")* — the open system folded onto its device by self-energies;
-the lead's band and its surface Green's function in closed form; the spectral
-identity the two-lead density meets; Caroli's transmission, one channel, a
-perfect chain and a Breit–Wigner resonance; the Landauer current, its linear
-response and the bias window — **each checked by an `assert` against its
-closed form**, the expectation computed in the cell from the model's own
-numbers and the SI's exact constants, so *Run All* is a check as well as a
-demonstration; the low-bias approximation (§ 1.1 step 5, § 2a.10), which has
-no closed form, measured. **Its last cells read
-a transport calculation you name** *(the user, 2026-11-27: "Read your own
-run")*: `B` set to its folder, a path from the notebook
-(`../../<project>/transport/<calculation>`), they read its files with `sisl`
-(in `molbuilder-jupyternb`), step by step, as the SIESTA column above was
-read from the hydrogen chain — its label from its description, its stages
-the transport ladder's (`02_electrode_L`, `04_device`, `05_transmission`),
-every point it holds — a folder each voltage, each frame or each frame's
-voltage, or the run itself where it has one (§ 2a.10, § 2a.11), never a
-point's `shared/` (§ 2a.16), and the bias in the Hamiltonian between two
-voltages of one frame — the Hamiltonian's rows they print named beside `B` (`ROWS`, `COLUMNS`: the
-hydrogen chain's bridge until changed). Until one is named they say how and
-are skipped, so *Run All* finishes anywhere. The script below is the same
-code in one piece — it runs as it is in `molbuilder-jupyternb` (numpy only),
-in about a minute, and prints the SCF steps, the density matrices, G and the
-currents above (the self-energy, broadening, Lopez Sancho and T(E) tables are
-its functions' values, not printed):
-
-```python
-import numpy as np
-np.set_printoptions(precision=4, suppress=True)
-
-# THE MODEL -- energies in eV; one orbital per site; an orthogonal basis (S = 1)
-eps_lead, t_lead = 0.0, -2.0         # the gold: on-site, hopping -> band -4 ... +4
-eps_mol, t_mol, t_c = 1.0, -1.5, -1.0 # the molecule: on-site, internal, to each lead
-U, n_ref = 1.0, 1.0                  # a site's level rises U per electron it gains
-kT, eta = 0.025852, 1e-3             # 300 K; one broadening, the leads' and the device's, 1 meV
-f = lambda E, mu: 1.0 / (1.0 + np.exp((E - mu) / kT))
-
-# STEPS 2-3 -- the lead run: what its .TSHS holds (H00, H01, S00, S01, E_F)
-H00, H01, S00, S01, E_F = eps_lead, t_lead, 1.0, 0.0, 0.0
-
-def surface_g(E, mu):
-    """Lopez Sancho: the endless lead summed by doubling (m_ts_electrode)."""
-    z, h00 = E + 1j * eta, H00 - (E_F - mu) * S00   # the lead's E_F placed at mu
-    a, b = H01 - z * S01, H01 - z * S01
-    es = e = z * S00 - h00
-    while abs(a) > 1e-12:
-        g = 1.0 / e
-        es, e = es - a * g * b, e - a * g * b - b * g * a
-        a, b = a * g * a, b * g * b
-    return 1.0 / es
-
-def sigma(E, mu):            # the self-energy on the electrode site: H10 g H01
-    return H01 * surface_g(E, mu) * H01
-
-# STEP 4 -- the device: [L-electrode site][molecule, 2 sites][R-electrode site]
-def H_of(n, V):
-    ramp = np.array([V / 2, V / 6, -V / 6, -V / 2])        # the bias, as a ramp
-    H = np.diag([eps_lead, eps_mol + U * (n[0] - n_ref),
-                 eps_mol + U * (n[1] - n_ref), eps_lead] + ramp)
-    for i, j, t in [(0, 1, t_c), (1, 2, t_mol), (2, 3, t_c)]:
-        H[i, j] = H[j, i] = t
-    return H
-
-E = np.arange(-6.0, 6.0, 0.0005)
-
-def lead_files(V):           # what tsgf/<label>.v<V>.TSGFL / .TSGFR hold
-    return (np.array([sigma(e, +V / 2) for e in E]),
-            np.array([sigma(e, -V / 2) for e in E]))
-
-def G_of(H, SL, SR, z):
-    A = np.zeros((len(z), 4, 4), complex); A[:] = -H
-    A[:, range(4), range(4)] += z[:, None]
-    A[:, 0, 0] -= SL; A[:, 3, 3] -= SR
-    return np.linalg.inv(A)
-
-def density(H, V, SL, SR):   # rho = (2/2pi) Int [G GL G+ f_L + G GR G+ f_R] dE
-    G = G_of(H, SL, SR, E + 1j * eta)
-    gL, gR = (1j * (SL - SL.conj())).real, (1j * (SR - SR.conj())).real
-    cL, cR = G[:, :, 0], G[:, :, 3]
-    rho = (np.einsum('ei,ej,e->ij', cL, cL.conj(), gL * f(E, V / 2))
-           + np.einsum('ei,ej,e->ij', cR, cR.conj(), gR * f(E, -V / 2)))
-    return (2 * rho * (E[1] - E[0]) / (2 * np.pi)).real
-
-def scf(V, n, leads, mix=0.5, tol=1e-4):
-    for it in range(1, 100):
-        rho = density(H_of(n, V), V, *leads)
-        n_out = np.diag(rho)[1:3]
-        print(f"  iteration {it}: molecule in {n}  out {n_out}")
-        if abs(n_out - n).max() < tol:
-            return n_out, H_of(n_out, V), rho
-        n = (1 - mix) * n + mix * n_out
-    raise RuntimeError(f"no self-consistent density at {V} V in 99 iterations: a large U moves the charge further "
-                       f"each step than mix = {mix} damps -- a smaller mix settles it (TranSIESTA's DM.MixingWeight)")
-
-def T(Es, H, V):             # T(E) = Tr[GL G GR G+], tbtrans's sum at each energy
-    SL = np.array([sigma(e, +V / 2) for e in Es]); SR = np.array([sigma(e, -V / 2) for e in Es])
-    G = G_of(H, SL, SR, Es + 1j * eta)
-    gL, gR = (1j * (SL - SL.conj())).real, (1j * (SR - SR.conj())).real
-    return gL * gR * np.abs(G[:, 0, 3]) ** 2
-
-# STEP 1 -- the seed: the 4-site cell repeated along z, filled to E_F -> .DM
-rho_seed = np.zeros((4, 4), complex)
-for k in np.linspace(-np.pi, np.pi, 200, endpoint=False):
-    Hk = H_of([n_ref, n_ref], 0.0).astype(complex)
-    Hk[3, 0] += t_lead * np.exp(1j * k); Hk[0, 3] += t_lead * np.exp(-1j * k)
-    w, v = np.linalg.eigh(Hk)
-    rho_seed += (v * 2 * f(w, E_F)) @ v.conj().T / 200
-print("seed .DM =\n", rho_seed.real)
-
-print("device at 0 V, from the seed:")
-n0, H0, rho0 = scf(0.0, np.diag(rho_seed.real)[1:3], lead_files(0.0))
-print("H(0 V) -> .TS.HSX =\n", H0, "\nrho(0 V) -> .TSDE =\n", rho0)
-print("device at 0.4 V, from the 0 V .TSDE:")
-n4, H4, rho4 = scf(0.4, n0, lead_files(0.4))
-
-mid = lambda lo, hi, d=0.01: lo + d * (np.arange(round((hi - lo) / d)) + 0.5)
-A, B = mid(-2, 2), mid(-3, 3)                       # the two windows, mid-rule
-TA, TB = T(A, H0, 0.0), T(B, H0, 0.0)
-print("shared energies agree to", abs(TB[100:500] - TA).max())
-G0 = 7.748091729e-5                                  # 2e^2/h, in siemens
-I = lambda Es, Ts, V: G0 * np.sum(Ts * (f(Es, V / 2) - f(Es, -V / 2))) * (Es[1] - Es[0])
-print("G =", T(np.array([0.0]), H0, 0.0)[0], "G0")
-print("I(0.4 V): low-bias", I(A, TA, 0.4), "A; self-consistent", I(A, T(A, H4, 0.4), 0.4), "A")
-```
+The same steps, with the theory each stands on, are the notebook
+**`transport-junction-by-hand.ipynb`**, one of molbuilder's examples, saved
+with its outputs — its plots among them — in the projects tree's
+`notebooks/examples/` for the Jupyter tab
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.6)
+*(the user, 2026-12-07: "theory enriched in the notebook"; its text the
+user's revision, 2026-12-11)*. **Part I** reads as one section: the open
+system folded onto its device by self-energies; the lead's band and its
+surface Green's function in closed form; the charge on the open device and
+the spectral identity it meets, the lead's broadening and the device's each
+its own ($\eta_{\mathrm{lead}}$, $\eta_{\mathrm{device}}$); Caroli's
+transmission, one channel, a perfect chain and a Breit–Wigner resonance; the
+Landauer current, its sign, its linear response and the bias window.
+**Part II** runs the model in five experiments — the leads, the charge at
+0 V, the bias, the transmission, the current — **each checked by an
+`assert` against its closed form**, the expectation computed in the cell
+from the model's own numbers and the SI's exact constants, so *Run All* is a
+check as well as a demonstration; the low-bias approximation (§ 1.1 step 5,
+§ 2a.10), which has no closed form, measured. Change any number of its setup
+cell and run it again: its table *When the benchmarks apply* says under
+which conditions each benchmark holds, and a change that breaks each.
+**Part III reads a transport calculation you name** *(the user, 2026-11-27:
+"Read your own run")*: `B` set to its folder, a path from the notebook
+(`../../<project>/transport/<calculation>`), its runs listed by
+`postprocess.list_runs` — every point a folder each voltage, each frame or
+each frame's voltage, or the run itself where it has one (§ 2a.10,
+§ 2a.11), never a point's `shared/` (§ 2a.16); the engine's matrices read
+with `sisl` (in `molbuilder-jupyternb`), as the SIESTA column above was read
+from the hydrogen chain — a lead's blocks, each device point's Hamiltonian
+rows (`ROWS`, `COLUMNS`, set beside `B`: the hydrogen chain's bridge until
+changed) and its Mulliken populations, and the bias in the Hamiltonian
+between two voltages of one frame; the runs' provenance notes; and the
+results from the data file through `postprocess.read_transport_data`
+([`transport-postprocessing.md`](?doc=engines/transport-postprocessing.md)
+§ 3) — each point's transmission, conductance and current, the I–V and the
+bias treatment. Until `B` names one its cells say so and are skipped, so
+*Run All* finishes anywhere.
 
 ---
 
@@ -6884,7 +6792,7 @@ sideways.
 | regions, annotations, `info`, identity | hops 2→6 | `replace()` names the per-atom fields and carries everything else, so the label store, the recorded contract and the identity columns all survive the sort; a cited pair states its identity, and a cited run has none to survive |
 | regions, annotations, `info`, identity | **hop 7 — NOT carried** | `as_structure()` states elements, positions, title, cell and `axis_kind`, and nothing else. A lead therefore renders with no region partition (correct — it has no partition to state), and also with no recorded contract and no identity columns |
 | `axis_kind` | **z stated at hop 2; x and y as the citation recorded them** | along z it is a fact of *being a transport calculation*: I8 settles it, z is open. Across z it is the person's declaration: a cited run's deck recorded it — its ENGINE-OFFSET block carries the structure's kinds — and a cited pair's sidecar states it: a slab junction is periodic across, a wire or chain junction isolated (§ 6.1c). A deck from before that record states none, and its junction is read periodic across. SIESTA's own output carries no kinds; it has no such concept |
-| `engine_offset` | **a cited run's: the engine's `0` read at hop 2 (`Declared.frame`), kept; a cited pair's: the one its sidecar states, kept, or none, so the rule centres it** | a run's output is SIESTA's own frame, the cell at the origin, and the Results tab's view of the run draws it there; every stated origin is kept in a new calculation (`structure-periodicity.md` § 6.0, *Every stated origin is kept*), and an atom it leaves outside along z is said at every prep (below). An authoring sidecar's offset belonged to *different* coordinates and is never carried |
+| `engine_offset` | **a cited run's: the engine's `0` stated at hop 2 (the run's view, `Structure.in_engine_box`), kept; a cited pair's: the one its sidecar states, kept, or none, so the rule centres it** | a run's output is SIESTA's own frame, the cell at the origin, and the Results tab's view of the run draws it there; every stated origin is kept in a new calculation (`structure-periodicity.md` § 6.0, *Every stated origin is kept*), and an atom it leaves outside along z is said at every prep (below). An authoring sidecar's offset belonged to *different* coordinates and is never carried |
 
 #### Where the box and the atoms come from
 

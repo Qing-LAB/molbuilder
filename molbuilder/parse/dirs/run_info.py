@@ -16,7 +16,7 @@ the exported ``.molstruct.json`` pair without another line changing.
 **And a run a structure enters leaves these behind**
 (:func:`info_without_run_records`): they describe the run the structure
 came out of.  The one filter both engines' decks apply -- PySCF's sidecar
-payload (`pyscf.input._sidecar_for`) and a SIESTA force-constant deck's
+payload (`pyscf.input.sidecar_for`) and a SIESTA force-constant deck's
 `vibration` block (`spectra.siesta_rung`) (`engines/vibration.md` § 6.10,
 part 1).
 

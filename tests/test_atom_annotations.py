@@ -3,8 +3,7 @@ all-channel remap."""
 import numpy as np
 import pytest
 
-from molbuilder.structure import (FROZEN_LABEL, Structure, AtomChannel,
-                                   remap_annotations)
+from molbuilder.structure import FROZEN_LABEL, Structure, AtomChannel
 from molbuilder import modify
 
 
@@ -23,20 +22,11 @@ def test_a_channel_of_an_unknown_kind_is_refused():
         AtomChannel("bogus")
 
 
-def test_channel_remapped_tag_and_value():
-    tag = AtomChannel("tag", [0, 2, 4])
-    r = tag.remapped({0: 0, 2: 1})          # 4 fell off
-    assert r.kind == "tag" and r.data == [0, 1]
-    val = AtomChannel("value", {0: 1.5, 2: -1.0, 4: 9.0})
-    rv = val.remapped({2: 0, 4: 1})
-    assert rv.data == {0: -1.0, 1: 9.0}
-
-
 # ---- Structure annotations ----------------------------------------- #
 
 def test_channels_unify_every_label_and_the_extras():
     s = _struct()
-    s.regions = {"L-electrode": [0, 1]}
+    s = s.replace(regions={"L-electrode": [0, 1]})
     s.set_label(FROZEN_LABEL, [4])
     s.set_channel("charge", AtomChannel("value", {0: -1.0, 1: 0.5}))
     ch = s.channels()
@@ -78,22 +68,12 @@ def test_a_refused_channel_leaves_the_one_it_would_have_replaced():
     assert s.copy().annotations["charge"].data == {0: -1.0}
 
 
-def test_atom_annotations_per_atom_view():
-    s = _struct()
-    s.regions = {"bridge": [0]}
-    s.set_label(FROZEN_LABEL, [0])
-    s.set_channel("charge", AtomChannel("value", {0: -1.0}))
-    assert s.atom_annotations(0) == {"bridge": True, FROZEN_LABEL: True,
-                                     "charge": -1.0}
-    assert s.atom_annotations(3) == {}
-
-
 def test_set_channel_rejects_a_name_a_label_already_has():
     """An extra channel sits BESIDE the labels, so it may not take a name a
     label already holds -- and the reserved label is covered by that one rule
     rather than by a clause naming it."""
     s = _struct()
-    s.regions = {"L": [0]}
+    s = s.replace(regions={"L": [0]})
     s.set_label(FROZEN_LABEL, [2])
     with pytest.raises(ValueError, match="already a label"):
         s.set_channel(FROZEN_LABEL, AtomChannel("flag", [1]))
@@ -123,16 +103,21 @@ def test_copy_and_translated_carry_annotations():
 
 # ---- remap helpers + modify integration ---------------------------- #
 
-def test_remap_annotations_drops_emptied_channels():
-    ann = {"a": AtomChannel("tag", [0, 1]), "b": AtomChannel("flag", [4])}
-    out = remap_annotations(ann, {0: 0, 1: 1})   # 4 gone -> channel "b" emptied
-    assert set(out) == {"a"} and out["a"].data == [0, 1]
+def test_a_channel_its_atoms_all_deleted_is_dropped():
+    """An edit that deletes every atom a channel names leaves no empty
+    channel behind (`model/structure-annotations.md` § 3)."""
+    s = _struct(5)
+    s.set_channel("a", AtomChannel("tag", [0, 1]))
+    s.set_channel("b", AtomChannel("flag", [4]))
+    out = modify.delete_atoms(s, [4])            # 4 gone -> "b" emptied
+    assert out.get_channel("b") is None
+    assert out.get_channel("a").data == [0, 1]
 
 
 def test_delete_atoms_remaps_annotations():
     s = _struct(5)
     s.set_channel("charge", AtomChannel("value", {2: -1.0, 4: 9.0}))
-    s.regions = {"tail": [4]}
+    s = s.replace(regions={"tail": [4]})
     out = modify.delete_atoms(s, [0, 1])         # keep 2,3,4 -> new idx 0,1,2
     assert out.get_channel("charge").data == {0: -1.0, 2: 9.0}
     assert out.get_channel("tail").data == [2]

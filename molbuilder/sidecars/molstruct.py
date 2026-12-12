@@ -30,9 +30,11 @@ Public surface here
   .json`` derivation.
 * :func:`geometry_hash`             — the pin: a geometry's atom lines and
   the cell the sidecar states for them (``structure-molstruct.md`` § 3).
-* :func:`to_dict`                   — THE ONE BUILDER of a payload, the
-  envelope and the metadata fields spread in, for a payload written and
-  one read alike.  Normalises + validates.
+* :func:`to_dict`                   — THE ONE BUILDER of a sidecar's
+  payload, the envelope and the metadata fields spread in, for a payload
+  written and one read alike.  Normalises + validates.
+* :func:`atom_metadata_record`      — a deck's ATOM-METADATA record, the
+  sidecar's shape (``execution/job-contracts.md`` § 3.4).
 * :func:`renewed`                   — a payload's envelope renewed for a
   geometry whose atoms moved (``StructureCodec.write_moved``).
 * :func:`dumps`                     — the one serialisation.
@@ -247,7 +249,7 @@ def geometry_hash(document: str, cell, axis_kind) -> str:
         "".join(r + "\n" for r in rows).encode("utf-8")).hexdigest()
 
 
-def is_geometry_hash(value) -> bool:
+def _is_geometry_hash(value) -> bool:
     """A geometry hash's form: 64 lowercase hexadecimal characters."""
     return (isinstance(value, str) and len(value) == 64
             and all(c in "0123456789abcdef" for c in value))
@@ -260,11 +262,11 @@ def is_geometry_hash(value) -> bool:
 
 # The metadata fields (cell / axis_kind / vacuum / engine_offset) are validated
 # in exactly ONE place, ``Structure.__post_init__`` (reached via
-# ``structure_fields_via_dataclass`` -> ``apply_metadata_dict``), so the write
+# ``_structure_fields_via_dataclass`` -> ``apply_metadata_dict``), so the write
 # and read paths cannot validate a field differently.
 
 
-def structure_fields_via_dataclass(
+def _structure_fields_via_dataclass(
     n_atoms_total: int, raw: Dict[str, Any],
     n_frames_total: int) -> Dict[str, Any]:
     """Validate + canonicalise the Structure metadata fields through the ONE
@@ -297,13 +299,13 @@ def structure_fields_via_dataclass(
             if k in FILE_FIELDS}
 
 
-def atom_columns_via_dataclass(n_atoms_total: int,
+def _atom_columns_via_dataclass(n_atoms_total: int,
                                columns: Optional[Dict[str, Any]]
                                ) -> Dict[str, Any]:
     """Validate + canonicalise the per-atom columns a sidecar carries beside
     the metadata fields (`structure.ATOM_COLUMNS`: the identity columns and
     the species labels) through the ONE dataclass authority, as
-    :func:`structure_fields_via_dataclass` does the fields: a scratch
+    :func:`_structure_fields_via_dataclass` does the fields: a scratch
     Structure of ``n_atoms_total`` atoms carrying them -- the labels as its
     ``elements`` -- re-runs ``__post_init__``'s own length and type checks,
     and what comes back is exactly what a reader will reconstruct.  Only
@@ -347,6 +349,31 @@ def atom_columns_via_dataclass(n_atoms_total: int,
     }.items() if k in columns}
 
 
+def atom_metadata_record(struct, *, created_by: str = "molbuilder",
+                         created_at: Optional[str] = None) -> Dict[str, Any]:
+    """A DECK'S ATOM-METADATA RECORD of ``struct``, the structure the deck is
+    written from -- this file's shape (`execution/job-contracts.md` § 3.4;
+    `model/structure.md` § 0.1): this schema's version, the atom count every
+    atom index map of its run is made from, and every metadata field but the
+    box (``structure.ATOM_METADATA_FIELDS``), as the structure's one
+    serialiser states them -- spread, never re-listed -- with who wrote it
+    and when."""
+    try:                                        # inside molbuilder
+        from ..structure import ATOM_METADATA_FIELDS
+    except ImportError:                         # beside a job, in a bundle
+        from structure import ATOM_METADATA_FIELDS
+    metadata = struct.metadata_to_dict()
+    record: Dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "n_atoms_total":  int(struct.n_atoms),
+        **{f: metadata[f] for f in ATOM_METADATA_FIELDS},
+        "created_by":     created_by,
+    }
+    if created_at:
+        record["created_at"] = created_at
+    return record
+
+
 def to_dict(
     fields: Optional[Dict[str, Any]] = None,
     *,
@@ -366,10 +393,10 @@ def to_dict(
     never check or assemble it differently.
 
     ``fields`` is the metadata field dict -- the SAME shape
-    :meth:`Structure.metadata_to_dict` produces (``METADATA_FIELDS``).
+    :meth:`Structure.metadata_to_dict` produces (``_METADATA_FIELDS``).
     STRICT type: ``annotations`` are JSON channel dicts, NOT
-    ``AtomChannel`` objects -- serialise a live map with
-    :func:`molbuilder.structure.annotations_to_json` first.  A subset is fine
+    ``AtomChannel`` objects -- pass :meth:`Structure.metadata_to_dict`'s
+    ``annotations``.  A subset is fine
     (an absent key -> the Structure default).  This ONE dict-shaped parameter
     matches ``apply_metadata_dict`` / ``apply_to_structure`` -- the whole
     metadata API set speaks the same format.
@@ -392,7 +419,7 @@ def to_dict(
             f"n_atoms_total must be a non-negative int; got "
             f"{n_atoms_total!r}"
         )
-    if not is_geometry_hash(geometry_hash):
+    if not _is_geometry_hash(geometry_hash):
         raise MolstructJsonError(
             f"geometry_hash must be a sha256 hex string (got "
             f"{geometry_hash!r})")
@@ -404,14 +431,14 @@ def to_dict(
     # The Structure FIELDS -> validated + canonicalised through the ONE dataclass
     # authority (a scratch N-atom Structure IS the schema), for a payload
     # written and one read alike, so no field can drift between them.
-    fields = structure_fields_via_dataclass(n_atoms_total, fields or {},
+    fields = _structure_fields_via_dataclass(n_atoms_total, fields or {},
                                             n_frames_total)
     # The OPTIONAL per-atom columns (identity, schema 8; species labels,
     # v16): validated the same way -- through the ONE dataclass authority.
     # Only REAL columns are handed in (Structure.identity_to_dict already
     # skipped the synthesized defaults); `title` is NOT rebuilt -- the
     # geometry file owns it (``model/structure.md`` § 2.2c).
-    identity = atom_columns_via_dataclass(n_atoms_total, identity)
+    identity = _atom_columns_via_dataclass(n_atoms_total, identity)
 
     out = {
         # Envelope -- the sidecar LAYER's own keys (not Structure fields).
@@ -421,8 +448,8 @@ def to_dict(
         "n_frames_total":  n_frames_total,
         "geometry_hash":   geometry_hash,
         # The Structure metadata block, VERBATIM from the ONE codec
-        # (metadata_to_dict, via structure_fields_via_dataclass): every field
-        # of METADATA_FIELDS -- and never a retired key.  Spread -- NOT re-listed -- so a field added to the
+        # (metadata_to_dict, via _structure_fields_via_dataclass): every field
+        # of _METADATA_FIELDS -- and never a retired key.  Spread -- NOT re-listed -- so a field added to the
         # dataclass rides onto the sidecar automatically and this layer can no
         # longer drop or drift one (`model/structure.md` § 2.2: the ONE
         # serialization authority; add a key there and nowhere else).
@@ -502,7 +529,7 @@ def dumps(payload: Dict[str, Any]) -> str:
 def apply_to_structure(struct, sidecar_data: Dict[str, Any]) -> None:
     """Apply a loaded sidecar payload's metadata onto ``struct`` IN PLACE.
 
-    Delegates the whole field set (``METADATA_FIELDS``) to
+    Delegates the whole field set (``_METADATA_FIELDS``) to
     :meth:`molbuilder.structure.Structure.apply_metadata_dict` -- the SINGLE
     dict->struct authority (`model/structure.md` § 2.2).  Because the writer
     (``Structure.metadata_to_dict``) and this reader share that one method, they
@@ -519,7 +546,14 @@ def apply_to_structure(struct, sidecar_data: Dict[str, Any]) -> None:
     structure metadata field nor an envelope key is REFUSED here rather than
     ignored -- a key nobody reads is metadata the writer thinks it saved.
     """
-    sidecar_n = sidecar_data.get("n_atoms_total")
+    try:                                        # inside molbuilder
+        from ..structure import (FILE_FIELDS, IDENTITY_FIELDS,
+                                 SPECIES_LABELS, atom_count_in,
+                                 split_species_label)
+    except ImportError:                         # beside a job, in a bundle
+        from structure import (FILE_FIELDS, IDENTITY_FIELDS, SPECIES_LABELS,
+                               atom_count_in, split_species_label)
+    sidecar_n = atom_count_in(sidecar_data)
     struct_n = len(struct.elements)
     if sidecar_n != struct_n:
         raise MolstructPairingError(
@@ -539,12 +573,6 @@ def apply_to_structure(struct, sidecar_data: Dict[str, Any]) -> None:
             f"{struct.n_frames} frame(s).  The sidecar's frame rows no longer "
             f"belong to these frames; write the pair again from the frame set "
             f"it describes.")
-    try:                                        # inside molbuilder
-        from ..structure import (FILE_FIELDS, IDENTITY_FIELDS,
-                                          SPECIES_LABELS, split_species_label)
-    except ImportError:                         # beside a job, in a bundle
-        from structure import (FILE_FIELDS, IDENTITY_FIELDS, SPECIES_LABELS,
-                               split_species_label)
     # A STRAY KEY, asked of one door (:func:`unread_keys`), so every gate
     # gives the same answer.
     #
@@ -668,13 +696,13 @@ __all__ = [
     "READABLE_VERSIONS",
     "dumps",
     "geometry_hash",
-    "is_geometry_hash",
     "GEOMETRY_SUFFIXES",
     "is_paired",
     "paired_sidecar",
     "geometry_for",
     "is_sidecar",
     "apply_to_structure",
+    "atom_metadata_record",
     "load",
     "renewed",
     "sidecar_path_for",

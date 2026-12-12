@@ -353,7 +353,9 @@ bash scripts/install-env.sh bootstrap --yes --include-source-builds
 
 # 3b. REBUILD every env from scratch (the exact-rebuild door).
 #     An ordinary `bootstrap --yes` gives every env already present --
-#     an opt-in one included -- only what doctor's audit finds missing;
+#     an opt-in one included -- what doctor's audit finds missing, then
+#     runs the post-install steps of one whose check fails
+#     (env-framework.md § 4.4);
 #     `bootstrap --every-step --yes` runs every install step again
 #     on each default env.  Use --clean when
 #     you want the solve a fresh machine would get.  Refused while a

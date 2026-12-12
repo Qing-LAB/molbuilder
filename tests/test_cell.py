@@ -334,18 +334,20 @@ class TestTwoVerdictsOneChecker:
         `about` is derived from `where` (one writer, `periodicity_gate._wire`),
         and this asserts the DERIVATION, for every subject -- not only `cell`.
         """
-        from molbuilder.periodicity_gate import _notice, notices_for_report
+        from molbuilder.issues import Issue
+        from molbuilder.periodicity_gate import notices_for_report
         _rc, issues = cellmod.resolve_and_check(_mol())
         wired = notices_for_report(issues)
         assert wired, "the fixture must produce a notice for this to mean anything"
         for n in wired:
             assert n["about"] == n["where"].split(".")[0]
 
-        # And for the subjects that are NOT cell.
+        # And for the subjects that are NOT cell, through the same door.
         for where, subject in (("append.merge", "append"),
                                ("slab.seam_ok", "slab"),
                                ("cell.no_volume", "cell")):
-            assert _notice("info", "m", where)["about"] == subject
+            said, = notices_for_report([Issue("info", "m", where)])
+            assert said["about"] == subject, said
 
 
 class TestNothingIsWrittenBack:

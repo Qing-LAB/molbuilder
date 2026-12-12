@@ -139,11 +139,3 @@ def parse(path: Path) -> ParseResult:
     class.  Equivalent to ``detect(path).parse(path)``.
     """
     return detect(path).parse(Path(path))
-
-
-# Test helpers --------------------------------------------------------- #
-
-
-def _registered_file_parsers() -> List[Type[FileParser]]:
-    """Snapshot of the registered FileParsers; for tests + audit."""
-    return list(_FILE_PARSERS)

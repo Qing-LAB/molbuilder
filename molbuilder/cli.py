@@ -576,7 +576,7 @@ def _agree_to_atom_indices(struct, indices, *, auto_yes: bool,
 def _struct_for_validate(path, *, editing: bool = False):
     """Read either XYZ or PDB through the codec; return ``(Structure,
     optional cell array, what the read said)`` -- its notices
-    (`workingcopy_structure.READ_NOTICES`), each printed on stderr.
+    (`workingcopy_structure._READ_NOTICES`), each printed on stderr.
 
     FRAME 0 OF A FRAME SET, SAID (``model/structure.md`` § 2.3, *Which
     frame*): the CLI's commands work on one structure, and a door that prints
@@ -1358,8 +1358,9 @@ def _apply_run_metadata(struct, xv_path: Path):
                                 for row in struct.cell])
     except DeckRecordUnreadable as exc:
         raise click.ClickException(f"--from-run: {exc}") from exc
+    from .structure import atom_count_in
     said = view.declared
-    stated = (said.atom_metadata or {}).get("n_atoms_total")
+    stated = atom_count_in(said.atom_metadata)
     if said.atom_metadata_for() is not None and stated != struct.n_atoms:
         raise click.ClickException(
             f"--from-run: {said.deck.name} declares labels for {stated} "
@@ -1370,8 +1371,8 @@ def _apply_run_metadata(struct, xv_path: Path):
     except OrderUnstated as exc:
         raise click.ClickException(f"--from-run: {exc}") from exc
     told = sorted(view.info or {})
-    if view.atom_metadata or (said.engine_offset or {}).get("axis_kind") \
-            or told:
+    box = view.engine_box
+    if view.atom_metadata or (box is not None and box.axis_kind) or told:
         held_labels = struct.held_labels_words()
         return struct, (f"from the run's deck {said.deck.name} — axes "
                         f"{','.join(struct.axis_kind)}, "
@@ -3813,9 +3814,7 @@ def cmd_watch_parse(input_path, frames_only, pretty):
 @click.argument("input_path", metavar="input")
 @click.option("--poll-ms", type=int, default=1000, show_default=True,
               help="poll interval in milliseconds")
-@click.option("--max-frames", type=int, default=None,
-              help="exit after emitting this many new frames (for tests)")
-def cmd_watch_tail(input_path, poll_ms, max_frames):
+def cmd_watch_tail(input_path, poll_ms):
     """Poll a still-growing trajectory; emit one JSON line per new
     frame as it lands.  The watch web UI does the same on a 15s
     timer; this is the shell-line surface of it (issue #81).
@@ -3827,9 +3826,8 @@ def cmd_watch_tail(input_path, poll_ms, max_frames):
         molbuilder watch tail run.out | head -5
 
     Loop ends when the run is over -- run_state one of 'ended',
-    'stopped' or 'out_of_memory' -- or
-    after --max-frames frames, whichever comes first.  'unknown' keeps
-    polling: no evidence either way is not evidence of ending.
+    'stopped' or 'out_of_memory'.  'unknown' keeps polling: no
+    evidence either way is not evidence of ending.
     Ctrl-C also exits cleanly.
     """
     import time
@@ -3853,7 +3851,6 @@ def cmd_watch_tail(input_path, poll_ms, max_frames):
 
     last_n = 0
     last_state = "running"
-    emitted = 0
     poll_s = poll_ms / 1000.0
     try:
         while True:
@@ -3883,9 +3880,6 @@ def cmd_watch_tail(input_path, poll_ms, max_frames):
                     "n_atoms":    len(payload["frames"][i]),
                 }
                 click.echo(json.dumps(line))
-                emitted += 1
-                if max_frames is not None and emitted >= max_frames:
-                    return
             last_n = n
             last_state = payload["run_state"]
             if last_state in CONCLUDED:

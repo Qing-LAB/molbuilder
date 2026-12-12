@@ -233,8 +233,12 @@ env's own Python. **`bootstrap`, in order** *(the user, 2026-12-10)*:
    absent is installed; one that exists is audited (`doctor`'s audit,
    [`env-framework.md`](?doc=ops/env-framework.md) § 6) and given only what the
    audit finds missing — nothing installed or fetched again where nothing is
-   missing — an opt-in env you installed (the notebook's, GPU SIESTA)
-   included, never installed again or wiped unasked. `--every-step` runs
+   missing — then, where its recipe has post-install steps (the notebook
+   env's Chromium and WebPDF page, GPU SIESTA's), checked as `doctor` checks
+   it, those steps run where the check fails
+   ([`env-framework.md`](?doc=ops/env-framework.md) § 4.4); an opt-in env you
+   installed (the notebook's, GPU SIESTA) included, never installed again or
+   wiped unasked. `--every-step` runs
    every step again on every env of the default stack;
    `--include-source-builds` adds the GPU SIESTA env (§ 6);
 3. **points this machine at this checkout** — the host env's path file and the
@@ -278,7 +282,11 @@ a run script is one file for every machine
 § 2; the user, 2026-11-22: "Full path here, words there", "Run script: words
 everywhere") (`install --yes` for a
 missing env — `bootstrap --yes` for the host env, the one the script runs its
-other verbs from — `repair` for missing packages, `repair --include-version-fix` when
+other verbs from — `repair` for missing packages, `install --yes` for a
+backend env whose check fails while its recipe has post-install steps (it runs
+them again and removes nothing; [`env-framework.md`](?doc=ops/env-framework.md)
+§ 4.4),
+`repair --include-version-fix` when
 only version/build pins differ — `install --clean --yes` for a source build,
 whose binaries a repair would not recompile — `repair --include-optional` to
 turn on gated features) — so the report is

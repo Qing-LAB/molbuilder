@@ -495,7 +495,7 @@ distinguished by the `# engine:` header; a SIESTA run's steps are in its
 `.out`). It's **additive**: `write_molwatch_log = false` only suppresses this
 file, nothing else changes. Written by
 `MolwatchEmitter` (`trajectory_log/emitter.py`), which the script imports from
-`mb_pyscf.pyz` (§ 3); `pyscf/input.py::_emit_molwatch_emitter` writes the lines
+`mb_pyscf.pyz` (§ 3); `pyscf/input.py::emit_molwatch_emitter` writes the lines
 that construct it and close the log. **The deck tells it its engine and its
 writer**: *pyscf* and the deck's own name, the one its spec records
 (`DeckSpec.created_by` — `input.CREATED_BY`, *molbuilder jobset prep*, for the

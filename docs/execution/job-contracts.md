@@ -950,7 +950,9 @@ uses it: a free string has no order to sweep.
 The region, frozen-atom and annotation metadata a `.molstruct.json` sidecar
 carries beside an `.xyz`, embedded so a deck copied into a run does not strand
 it. The payload is the sidecar's schema
-([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2):
+([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2), built
+by its owner, `molstruct.atom_metadata_record(struct, …)`, and read through the
+structure module ([`model/structure.md`](?doc=model/structure.md) § 0.1):
 
 ```
 # === molbuilder atom-metadata BEGIN ===
@@ -983,10 +985,11 @@ it. The payload is the sidecar's schema
   reordered copy — a SIESTA vibration's every stage, every transport rung but
   the electrodes — states its order here. The block carries every metadata
   field but the box (ENGINE-OFFSET's) and the view's
-  (`structure.BOX_FIELDS` / `ATOM_METADATA_FIELDS`, `structure.VIEW_FIELDS`;
+  (`structure._BOX_FIELDS` / `ATOM_METADATA_FIELDS`, `structure._VIEW_FIELDS`;
   the writer `script_emit.emit_atom_metadata`).
-- **One reader**, `deck_record.extract_atom_metadata` with the order record's
-  `atom_permutation.order_record_of`, used by `runs.declared`, the vibration finish
+- **One reader**, `deck_record.extract_atom_metadata` with the structure
+  module's read of the order record, `structure.order_record_in`, used by
+  `runs.declared`, the vibration finish
   beside the job and prep's run script,
   which states the atoms the deck holds on its banner (`runwrap._held_words`). **It applies no
   version gate**: a block is read as written, nothing retired is translated.

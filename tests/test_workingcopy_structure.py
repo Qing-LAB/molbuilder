@@ -36,7 +36,7 @@ def test_labels_roundtrip_through_load(project):
     """``files`` writes the pair; a fresh ``load`` reads the ``.xyz`` AND applies
     the companion ``.molstruct.json`` sidecar."""
     s = CODEC.load(project / "mol.xyz")
-    s.regions = {"L-electrode": [0, 1]}
+    s = s.replace(regions={"L-electrode": [0, 1]})
     _write(CODEC.files(s, project / "mol.xyz"))
     s2 = CODEC.load(project / "mol.xyz")           # re-reads .xyz + sidecar
     assert s2.regions == {"L-electrode": [0, 1]}
@@ -89,7 +89,7 @@ def test_it_writes_utf8_regardless_of_the_platform_locale(tmp_path):
     from molbuilder.workingcopy_structure import StructureCodec
 
     s = Structure.from_xyz("3\nwater\nO 0 0 0\nH 0.957 0 0\nH -0.239 0.927 0\n")
-    s.title = "wasser — Ångström"
+    s = s.replace(title="wasser — Ångström")
     path = tmp_path / "t.xyz"
     StructureCodec().write(s.with_frames([s.positions, s.positions]), path)
 

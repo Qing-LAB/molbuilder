@@ -5,7 +5,9 @@
  *           work to), § 11.1 (geometry edits go to the server), § 9.3.
  * Owns:     three jobs, each doing only its own — load, write out, edits — and
  *           the inbound/outbound translation they share.
- * Called by: model.js, and nothing else. Not reachable from outside the model.
+ * Called by: model.js -- and the entry (index.js), which exports `geometryOf`
+ *           alone: the translator's read of a structure, for a page outside
+ *           MolView (§ 4). Nothing else here is reachable from outside.
  *
  * THE RULE THAT MAKES THESE HELPERS (§ 7.3): "When the central file builds a
  * helper, it hands over exactly the functions that helper is allowed to call."
@@ -140,7 +142,7 @@ function clone(v) {
  * § 2.2a) -- rides whole in `otherMetadata`, carried and never opened, so a
  * key the server adds reaches every road with no edit here.  The one list
  * both translators read. */
-/* The box half of that list: Python's `structure.BOX_FIELDS`, the keys of the
+/* The box half of that list: Python's `structure._BOX_FIELDS`, the keys of the
  * structure's metadata that make its box.  A box key the server adds and this
  * list does not name is carried whole in `otherMetadata` -- never dropped --
  * and reaches the Cell page when it is named here. */
@@ -148,6 +150,21 @@ const BOX_METADATA_KEYS = ["cell", "engine_offset", "offset_by",
                            "axis_kind", "vacuum"];
 const SHAPED_METADATA_KEYS = ["regions", "annotations", "customized",
                               ...BOX_METADATA_KEYS];
+
+/* A STRUCTURE'S ATOMS AS THE SERVER STATES THEM -- `{elements, positions}`,
+ * its elements and its frame-0 positions, copies; `null` for none -- read by
+ * the translator's one read (`structureFromServer`), so frame 0 is the frame
+ * the viewer installs.  For a page outside MolView that draws atoms with no
+ * viewer of its own -- the Results tab's vibration view (`web/molview.md`
+ * § 4; `model/structure.md` § 0.1): no page names a field of the server's
+ * structure. */
+export function geometryOf(structure) {
+    const read = structureFromServer({ structure: structure });
+    if (!read) return null;
+    return { elements: read.structure.elements.slice(),
+             positions: read.coordinates.frames[0].map(
+                 (p) => [p[0], p[1], p[2]]) };
+}
 
 /**
  * The server's structure payload, in the shapes of § 6.2.
@@ -461,7 +478,7 @@ export function structureForServer(structure, coordinates) {
     /* THE CHANNELS, rebuilt from the two halves: defs (kind/color/fdf,
      * carried verbatim) + each atom's own membership/value.  A channel
      * every atom has dropped comes out empty and is omitted — the same
-     * rule the server's remap applies (structure.py remap_annotations:
+     * rule the server's remap applies (structure.py _remap_annotations:
      * "channels that end up empty are dropped"). */
     const defs = structure.channelDefs || null;
     let channelsOut = null;

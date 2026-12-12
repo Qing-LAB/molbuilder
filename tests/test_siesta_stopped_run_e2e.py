@@ -142,7 +142,7 @@ def test_a_step_siesta_stopped_inside_is_no_step(stopped):
     the run's final energy, about 1000 eV off on a real 52-atom relaxation
     stopped inside a move.  MUTATION THIS MUST FAIL AGAINST: a frame the run
     stopped inside counted among its steps (the ``cut_short`` clause of
-    `runs.steps_table`'s filter)."""
+    the steps door's filter, `runs.steps_at`)."""
     from molbuilder.parse import detect
     from molbuilder.postprocess import RunStepsError, read_steps
     from molbuilder.runs import run_of

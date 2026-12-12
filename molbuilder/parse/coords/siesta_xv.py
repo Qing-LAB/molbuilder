@@ -150,11 +150,11 @@ def read_xv_with_cell(path: Union[str, Path]):
     elements, positions_ang = _atoms_from(lines, p.name)
     # A `.XV` IS SIESTA'S OWN FRAME, the cell at the origin, so the structure
     # it reads STATES that origin -- an offset of 0, set together with its
-    # coordinates (`model/structure-periodicity.md` § 6.0): the next deck
-    # applies nothing, and a viewer draws it as the engine had it.
+    # coordinates (`model/structure-periodicity.md` § 6.0), by the one rule
+    # (`Structure.in_engine_box`): the next deck applies nothing, and a
+    # viewer draws it as the engine had it.
     return Structure(elements=elements, positions=positions_ang,
-                     cell=cell, title=p.stem,
-                     engine_offset=[0.0, 0.0, 0.0], offset_by="engine"), cell
+                     title=p.stem).in_engine_box(cell), cell
 
 
 def read_xv(path: Union[str, Path]) -> Structure:

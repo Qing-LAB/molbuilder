@@ -2808,7 +2808,7 @@ def fixed(level: Optional[str] = None,
 #: THE STRUCTURE PAIR A PERSON SAVES, in a storage topic -- `structure/` holds
 #: files, not calculations (`project-layout.md` § 2.6) -- so no row of the
 #: catalogue names it: its stem is the person's.  What the Results file card
-#: says of each half, read by `runs.saved_pair_row` (`web/results.md` § 3b).
+#: says of each half, read by `runs._saved_pair_row` (`web/results.md` § 3b).
 SAVED_PAIR_WRITER = ("Save on the Molbuilder tab, or Export on the Results "
                      "tab (`StructureCodec.write`)")
 SAVED_PAIR_WHAT = {

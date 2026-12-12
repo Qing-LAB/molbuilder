@@ -27,12 +27,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from molbuilder import calcdirs
 from molbuilder import runfiles as _rf
 from molbuilder.identity import stage_name
 from molbuilder.paths import trial_label
+
+if TYPE_CHECKING:                       # the box's type, for the notes alone
+    from molbuilder.deck_record import EngineBox
 
 
 # --------------------------------------------------------------------- #
@@ -252,7 +255,7 @@ class Run:
         return place.stage_dir
 
     @property
-    def stage_deck(self) -> Optional[Path]:
+    def _stage_deck(self) -> Optional[Path]:
         """The stage's own deck, the copy prep writes (`project-layout.md`
         § 5.2), in :attr:`prepared` -- the stage's folder, a bias point's
         within it, a trial's run's own."""
@@ -266,14 +269,14 @@ class Run:
         """WHETHER THIS RUN'S DECK IS STILL ITS STAGE'S -- the one answer
         the record's ``current`` and :attr:`report` give
         (`web/results.md` § 3a): the same calculation as the deck prep
-        wrote (:attr:`stage_deck`, `deck_record.same_calculation`).  The
+        wrote (:attr:`_stage_deck`, `deck_record.same_calculation`).  The
         stage's deck is read with the files beside THIS run's deck: what a
         deck reads from a file beside it -- a call's coordinates, which its
         job writes by design (`engines/vibration.md` § 5.11, parts 1 and 4) --
         is the run's, so only what prep fixes is compared.  ``None`` with
         nothing to compare: no deck, none prep wrote, or the run's deck is
         that one file (a benchmark trial's)."""
-        deck, prepared = self.deck, self.stage_deck
+        deck, prepared = self.deck, self._stage_deck
         if (deck is None or prepared is None or not prepared.is_file()
                 or prepared.resolve() == deck.resolve()):
             return None
@@ -420,22 +423,23 @@ class Declared:
         ``structure.atom_metadata_has_something``), or was written for
         another atom count: its labels are indices, and would name the
         wrong atoms."""
-        from molbuilder.structure import atom_metadata_has_something
+        from molbuilder.structure import (atom_count_in,
+                                          atom_metadata_has_something)
         md = self.atom_metadata
         if not atom_metadata_has_something(md):
             return None
-        if n_atoms is not None and md.get("n_atoms_total") != n_atoms:
+        if n_atoms is not None and atom_count_in(md) != n_atoms:
             return None
         return md
 
     @property
     def atom_order(self):
         """THE RUN'S ORDER RECORD (`model/overview.md` § 2.2a, I5): its
-        deck's, read through ``atom_permutation.order_record_of``, by the
-        record's one reader -- ``None`` for a run in the user order, or a
-        deck that states none."""
-        from molbuilder.atom_permutation import order_record_of
-        return order_record_of(self.atom_metadata)
+        deck's, read through the structure module (``structure.
+        order_record_in``) -- ``None`` for a run in the user order, or a deck
+        that states none."""
+        from molbuilder.structure import order_record_in
+        return order_record_in(self.atom_metadata)
 
     def require_order(self) -> "Declared":
         """This record, refused when nothing states the order its run's atoms
@@ -447,16 +451,17 @@ class Declared:
             raise OrderUnstated(self.order_unstated)
         return self
 
-    def frame(self, lattice=None) -> Optional[Dict[str, Any]]:
+    def engine_box(self, lattice=None):
         """The box the engine had, for coordinates that came from it
-        (`model/structure-periodicity.md` § 6.0): the ``cell`` -- the
-        output's own ``lattice``, else the one the deck placed the atoms
-        in -- the ``axis_kind`` the deck recorded, and the engine's
-        origin, an ``engine_offset`` of 0, once a cell is known.  ``None``
-        when nothing says.  Both records are this run's deck's, read in
-        one place, so the box and the labels never come from two decks."""
-        from .deck_record import box_of_run
-        return box_of_run(self.engine_offset, lattice)
+        (`model/structure-periodicity.md` § 6.0), as the records state it
+        (``deck_record.engine_box_in``): the cell -- the output's own
+        ``lattice``, else the one the deck placed the atoms in -- the axis
+        kinds the deck recorded, and the offset prep applied; ``None`` when
+        nothing says.  Both
+        records are this run's deck's, read in one place, so the box and the
+        labels never come from two decks."""
+        from .deck_record import engine_box_in
+        return engine_box_in(self.engine_offset, lattice)
 
 
 def declared(run: Run) -> Declared:
@@ -488,6 +493,7 @@ def declared_of_deck(deck: Optional[Path], task, stage: Optional[str], *,
         raise DeckRecordUnreadable(f"{deck}: does not read ({exc})") from exc
     from molbuilder.deck_record import (extract_atom_metadata,
                                         extract_engine_offset)
+    from molbuilder.structure import order_stated_in
     # A BLOCK THAT CANNOT BE READ IS REFUSED, naming the deck -- read as a
     # deck that records nothing, the run would be shown with no labels and
     # the engine's box guessed, and nothing said.
@@ -505,7 +511,7 @@ def declared_of_deck(deck: Optional[Path], task, stage: Optional[str], *,
     # the user order; a deck with no block wrote no label, so its sort had
     # nothing to move.
     block = said.atom_metadata
-    if (order is None and block is not None and "atom_order" not in block
+    if (order is None and block is not None and not order_stated_in(block)
             and _reorders(task, stage, kind)):
         # THE WAY ON, in the words a text read later says -- the run door
         # does not ask whether the stage was launched (`identity`).
@@ -539,9 +545,10 @@ def deck_atom_index_map(said: Declared, task, stage: Optional[str]):
     ``stage``: both columns from its order record, the identity where it
     states none; the engine column alone for a stage of a structure of its
     own.  Its run's files, and the deck itself wherever it lies."""
+    from molbuilder.structure import atom_count_in
     said = said.require_order()
     record = said.atom_order
-    n = (said.atom_metadata or {}).get("n_atoms_total")
+    n = atom_count_in(said.atom_metadata)
     if n is None and record is not None:
         n = record.n_atoms
     if n is None and said.deck is None:
@@ -582,12 +589,12 @@ class RunView:
     door that builds a structure from a run builds (`model/parse.md` § 5.3,
     § 5b): the Results tab's load, `xv2xyz --from-run`, the transport
     citation.  ``atom_metadata``, its deck's label block for these atoms
-    (:meth:`Declared.atom_metadata_for`); ``periodicity``, the box the engine
-    had (:meth:`Declared.frame`); ``info``, what the run says about itself
+    (:meth:`Declared.atom_metadata_for`); ``engine_box``, the box the engine
+    had (:meth:`Declared.engine_box`); ``info``, what the run says about itself
     (`parse.dirs.run_info`: ``calculation``, ``relaxation``).  Each ``None``
     when the run says nothing of it."""
     atom_metadata: Optional[Dict[str, Any]] = None
-    periodicity: Optional[Dict[str, Any]] = None
+    engine_box: Optional["EngineBox"] = None
     info: Optional[Dict[str, Any]] = None
     #: What the run's deck declared (:func:`declared`), read once for the
     #: view -- its records whole, its order record, and that nothing states
@@ -622,29 +629,25 @@ class RunView:
 
     def onto(self, struct):
         """``struct`` -- the run's atoms, in its engine's order, as a file
-        of the run states them -- with what the run says about it: the box,
-        under the structure's own field names (plan § 5q D15), when the run
-        says one; the labels and the rest of its deck's ATOM-METADATA block,
+        of the run states them -- with what the run says about it: the box
+        the engine had, through the structure's own door
+        (``Structure.in_engine_box``), when the run states a cell; the labels
+        and the rest of its deck's ATOM-METADATA block,
         the order record among them (`model/overview.md` § 2.2a, I5); the
         ``info`` record; and, for a run whose deck states no order (I9),
         the view's mark (``Structure.order_unstated``), so a file written
         from it says so (§ 2.2b, F4)."""
-        per = self.periodicity or {}
-        if per.get("cell") is not None:
-            # The axis kinds the deck recorded, else the cell's own default.
-            struct = struct.replace(
-                cell=per["cell"], engine_offset=per.get("engine_offset"),
-                offset_by=per.get("offset_by"),
-                axis_kind=(tuple(per["axis_kind"]) if per.get("axis_kind")
-                           else None))
-        else:
-            struct = struct.copy()
+        box = self.engine_box
+        # The axis kinds the deck recorded, else the cell's own default.
+        struct = (struct.in_engine_box(box.cell, box.axis_kind)
+                  if box is not None and box.cell is not None
+                  else struct.copy())
         if self.atom_metadata:
             struct.apply_atom_metadata(self.atom_metadata)
         if self.info:
             struct.apply_info_dict(self.info)
         if self.order_unstated:
-            struct.order_unstated = True
+            struct = struct.replace(order_unstated=True)
         return struct
 
 
@@ -665,7 +668,7 @@ def view_of(run: Optional[Run], *, output=None, traj: Any = None,
     said = said if said is not None else (
         declared(run) if run is not None else Declared())
     return RunView(atom_metadata=said.atom_metadata_for(n_atoms),
-                   periodicity=said.frame(lattice),
+                   engine_box=said.engine_box(lattice),
                    # A RECORD NAMES ITS RUN (`model/parse.md` § 5b.1): a
                    # run's file as :meth:`Run.record_name` names it, a file
                    # no run of ours holds by its place in the projects tree.
@@ -711,7 +714,7 @@ def steps_of(run: Run, output, *, traj: Any = None,
     record and box, the output's own lattice); each crossed back to the user
     order (``Structure.restored``).  Asked by the force-constant prep
     (`relax`'s geometry and its relaxation record), the transport citation
-    (the relaxed junction and where it started) and :func:`steps_table`.
+    (the relaxed junction and where it started) and :func:`_steps_table`.
     Raises :class:`RunStepsError` for an output with no geometry to give,
     :class:`OrderUnstated` for a run whose order nothing states, and
     `deck_record.DeckRecordUnreadable` for a deck block that cannot be read
@@ -749,7 +752,7 @@ def _steps_read(output: Path):
 
 @dataclass(frozen=True)
 class StepsTable:
-    """THE STEPS A RUN FINISHED, BY ATOM (:func:`steps_table`), each row the
+    """THE STEPS A RUN FINISHED, BY ATOM (:func:`_steps_table`), each row the
     atom ``atom_index_map`` says: **in the user order** -- its ``listed_by`` is
     ``user_index`` -- save a run of a structure of its own (an electrode cell),
     which has no user order and says so in ``said``.
@@ -814,7 +817,7 @@ _NOT_A_STEP = (("in_progress",
                 "the run stopped inside a step, which is not among these"))
 
 
-def steps_table(run: Run, output) -> StepsTable:
+def _steps_table(run: Run, output) -> StepsTable:
     """THE STEPS ``run`` FINISHED, IN THE USER ORDER (`model/overview.md`
     § 2.2b): every finished step of ``output``, a file the run writes its steps
     into (`runfiles.run_output_roles`), each row crossed by the run's one map
@@ -871,7 +874,8 @@ def steps_table(run: Run, output) -> StepsTable:
                        dtype=float)
     energy = np.array([fr.energy for fr in done], dtype=float)
     stated = energy[np.isfinite(energy)]
-    offset = (said.engine_offset or {}).get("applied_offset")
+    box = said.engine_box()
+    offset = box.applied_offset if box is not None else None
     return StepsTable(
         atom_index_map=listed,
         elements=tuple(geometry.last.chemical_symbols()),
@@ -901,7 +905,7 @@ def steps_at(path, *, named: Optional[str] = None) -> StepsTable:
     for a path that is not there or no run of ours holds, a run's folder
     holding none of its output files -- a run not started, or a copy that
     kept its results alone -- a file the run does not write its steps into,
-    a run whose result holds none, and what :func:`steps_table` refuses --
+    a run whose result holds none, and what :func:`_steps_table` refuses --
     each naming the path as ``named`` says, the way its asker names it (a
     steps file's run by its folder below the calculation), else as it was
     given."""
@@ -955,10 +959,10 @@ def steps_at(path, *, named: Optional[str] = None) -> StepsTable:
             if p.is_file() else
             f"{shown} holds no run's steps: what it holds to read is "
             f"{chosen.name}")
-    return steps_table(run, chosen)
+    return _steps_table(run, chosen)
 
 
-def saved_pair_row(path) -> Optional["tuple[str, str]"]:
+def _saved_pair_row(path) -> Optional["tuple[str, str]"]:
     """``(what, writer)`` for one half of a saved structure pair -- a
     structure file with its sidecar beside it, or that sidecar with its
     structure -- or ``None``.  The pairing is the pairing module's
@@ -1292,7 +1296,7 @@ def _row_about(path: Path, label: Optional[str], *,
                unread: Optional[str] = None) -> Dict[str, Any]:
     """:func:`about`'s answer for a file whose folder's label is known -- or,
     with no label, a folder no calculation claims, where a saved structure
-    pair is molbuilder's (:func:`saved_pair_row`).  ``unread``: the folder
+    pair is molbuilder's (:func:`_saved_pair_row`).  ``unread``: the folder
     IS a calculation's and its description does not read
     (`place_of`'s ``problem``) -- what the file is cannot be said, and the
     reader's words say why: ``{ours: None, unread}``, never ``ours: False``
@@ -1301,7 +1305,7 @@ def _row_about(path: Path, label: Optional[str], *,
         return {"ours": None, "unread": unread}
     row = _rf.row_for(path, label) if label else None
     if row is None:
-        saved = None if label else saved_pair_row(path)
+        saved = None if label else _saved_pair_row(path)
         if saved is None:
             return {"ours": False}
         return {"ours": True, "what": saved[0], "writer": saved[1],
@@ -1358,29 +1362,29 @@ def _opens_the_report(place: Place) -> bool:
 
 
 #: What a folder no calculation claims is said to be (:func:`openable`).
-NOT_MARKED = ("this folder is not marked as part of a calculation, so only "
+_NOT_MARKED = ("this folder is not marked as part of a calculation, so only "
               "what is in it is shown")
 
 #: What a folder stamped a run that lies in no stage's ``run-<n>/`` is
 #: said to be (:func:`openable`).
-NOT_IN_A_RUN = ("this folder says it is a run, but it lies in no run-<n>/ of "
+_NOT_IN_A_RUN = ("this folder says it is a run, but it lies in no run-<n>/ of "
                 "a stage: no run of molbuilder's, so only what is in it is "
                 "shown")
 
 #: What the engine's scratch of the run above opens -- nothing
 #: (`engines/transport.md` § 2a.11).
-SCRATCH_OPENS = ("the engine's scratch of the run above (its leads' surface "
+_SCRATCH_OPENS = ("the engine's scratch of the run above (its leads' surface "
                  "Green's function files, one voltage's pair at a time): "
                  "nothing in it opens")
 
 #: What the page says of a folder with nothing of its own to open, by what the
 #: folder is (`web/results.md` § 2).  ``None`` for a role that says nothing.
-PLACE_SAYS = {
+_PLACE_SAYS = {
     calcdirs.CONTAINER: ("This is a container, not a run \u2014 its results "
                          "are in the run directories below it."),
     calcdirs.RUN: ("This is a run directory, but nothing in it is this "
                    "calculation's result yet."),
-    calcdirs.SCRATCH: SCRATCH_OPENS,
+    calcdirs.SCRATCH: _SCRATCH_OPENS,
 }
 
 
@@ -1409,16 +1413,16 @@ def _opens(d: Path, place: Place) -> Tuple[Optional[str], List[str]]:
         # in it is claimed: none of its files is opened for the person, who
         # picks one (`model/parse.md` § 5.0) -- said in its description's
         # reader's words where it has one that does not read.
-        return None, [place.problem or NOT_MARKED]
+        return None, [place.problem or _NOT_MARKED]
     attempts: List[str] = [f"calculation: {place.task.calculation}"]
     if place.role == calcdirs.SCRATCH:
-        attempts.append(SCRATCH_OPENS)
+        attempts.append(_SCRATCH_OPENS)
         return None, attempts
     if place.role == calcdirs.RUN and place.where.run_folder is None:
         # A FOLDER STAMPED A RUN THAT LIES IN NO STAGE'S ``run-<n>/`` is no
         # run of ours (:func:`run_of`) -- said, and read alone
         # (`project-layout.md` § 1.4a: the missing relation is stated).
-        attempts.append(NOT_IN_A_RUN)
+        attempts.append(_NOT_IN_A_RUN)
         chosen, trail = openable_in(str(d))
         return chosen, attempts + trail
     label, stage, _trial = _position(place)
@@ -1617,7 +1621,7 @@ def folder_answer(directory) -> Dict[str, Any]:
                       # own record or its description does not read, that
                       # file's words (`place_of`'s ``problem``), never
                       # *not marked* (`job-contracts.md` § 6.1).
-                      "says": (PLACE_SAYS.get(place.role) if place.role
+                      "says": (_PLACE_SAYS.get(place.role) if place.role
                                else place.problem)},
             "engine": engine,
             "engine_words": engine_words,

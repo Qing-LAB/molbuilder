@@ -48,6 +48,37 @@ flowchart LR
     JSON -- "from_dict() / StructureCodec" --> PY
 ```
 
+### 0.1 The one door to a structure's data *(the user, 2026-12-11)*
+
+*"the .xyz+.json structure is a fully independent module and its api should be the
+single method to operate on meta data and real data"*; *"I want unified API and
+disciplined access control to that module. We don't want handcrafted code."* The
+structure module — `structure.py`, the pair's codec (`workingcopy_structure.py`,
+`structure_pair.py`) and the `.molstruct.json` schema (`sidecars/molstruct.py`,
+its bytes read by `parse.sidecars.molstruct.load_record`, § 4) — is the one way
+to every kind of a structure's data, read and written. Outside it,
+nothing names a field of a structure's dict or record, writes a field of a
+`Structure`, runs its validator, or parses its text:
+
+| the data | read | written |
+|---|---|---|
+| **the object's fields** | its attributes, and the doors below | construction; **`replace`**, a copy with the fields it names, every other carried and the whole checked by the one validator — the periodicity gate's every edit of the box ([`structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.2); the module's own operations. Never a field assigned, nor the validator run, outside the module |
+| **the labels** | `label`, `labels`; their meaning `held_atoms` ([`structure-annotations.md`](?doc=model/structure-annotations.md) § 2–3) | `set_label`, `relabelled`, `labels_apart_from`, `labels_only`; a whole store at construction |
+| **the box an engine had**, for coordinates in its frame | — | **`in_engine_box(cell, axis_kind)`**, the one place its rule is spelled: a copy in that cell, those axis kinds, the engine's origin `(0,0,0)` recorded as the engine's (§ 6.0 there) — asked by every door that makes such coordinates: the run door, the SIESTA finish, the `.XV` reader, the validators' subject and PySCF's own pairs. The deck's box record (ENGINE-OFFSET) is its owner's format, read by `deck_record.engine_box_in(record, lattice)` → the cell, the axis kinds and the offset prep applied |
+| **a record** — a sidecar's payload; a deck's ATOM-METADATA block, the same shape | the structure module's reads: `structure.labels_in`, `held_atoms_in`, `atom_count_in`, `order_record_in` (the order record, read by `atom_permutation.Permutation` over the record's own atom count) and `order_stated_in` (whether it states one at all, `null` included — the run door's I9 question) | built by `molstruct`: the sidecar by `to_dict`, a deck's block by `atom_metadata_record(struct, …)` ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.4) |
+| **the wire envelope** | **`Structure.from_wire(envelope)`**: its keys checked against the dict's own (`_DICT_KEYS`, beside the wire's own two, `_WIRE_ONLY_KEYS`) and its coordinates, then `from_dict` — the web's one door (`_shared.struct_from_body`) asks it | `to_dict`, `to_wire` |
+| **in the browser** | the translator, `lib/molview/model-jobs.js`; a page outside MolView through MolView's public `geometryOf(structure)` — a structure's elements and frame-0 positions as the server states them (the Results tab's vibration view, handed it with the viewer) — or its own viewer's reads (`getElements`, `getUnitCell`); the Modify canvas's load gate says how many atoms it put there (`added`) | `structureForServer` |
+
+**What is not the module's**: an engine's output — its trajectory XYZ, its
+`.ANI`, its log — is the parse layer's file, read by its reader and handed to
+the `Structure` constructor ([`parse.md`](?doc=model/parse.md) § 4); the
+module's XYZ reader is the pair's (§ 2.3). The version any sidecar states —
+the structure's, a spectrum's, a transport record's — is read by the parse
+layer's one envelope read across them (`parse/sidecars/_helpers`,
+[`parse.md`](?doc=model/parse.md) § 6). A request a page sends about a
+structure — the Cell page's edit, its `box_corner` — is that route's own
+format, read by its owner.
+
 ---
 
 ## 1. The object (L1 data model)
@@ -156,26 +187,24 @@ Structure.apply_metadata_dict(d)  -> None   # JSON metadata dict → struct (THE
 ```
 
 - **Scope** = the dataclass's own metadata fields, named once as
-  `METADATA_FIELDS`: `regions`, `cell`, `engine_offset`, `offset_by`,
+  `_METADATA_FIELDS`: `regions`, `cell`, `engine_offset`, `offset_by`,
   `axis_kind`, `vacuum`, `annotations`, `customized` (§ 2.2d), `atom_order`
   and `order_unstated` (below). **What a file states of them** is named
-  once too: `FILE_FIELDS`, every one but the view's (`VIEW_FIELDS`, below)
+  once too: `FILE_FIELDS`, every one but the view's (`_VIEW_FIELDS`, below)
   — the sidecar's spread — and of those the deck's ATOM-METADATA block
-  carries every one but the box (`ATOM_METADATA_FIELDS`, `BOX_FIELDS`). (`regions` is the
+  carries every one but the box (`ATOM_METADATA_FIELDS`, `_BOX_FIELDS`). (`regions` is the
   whole label store; a reserved label such as `frozen_atoms` is in it, so there
   is no field of its own to serialise — `structure-annotations.md` § 2.)
   `customized`'s frame row sets are indexed by frame, so the block is applied
   to a structure holding the frames it describes (§ 2.2e).
 - **Strict JSON** — the dict is lists/dicts/bools/floats. `annotations` are
-  JSON channel dicts (via `annotations_to_json`), **never** live `AtomChannel`
+  JSON channel dicts (via `_annotations_to_json`), **never** live `AtomChannel`
   objects (those live only in-memory; see `structure-annotations.md`).
 - `apply_metadata_dict` is **full-replace**: an absent key resets that field
   to its default (absent `cell` → non-periodic; absent `regions` → none). It
   re-runs `__post_init__`, so validation is single-sourced. A caller holding
-  only part of the block — the SIESTA vibration's finish applying its deck's
-  box (`spectra/siesta_vibration.equilibrium_structure`),
-  `Structure.apply_atom_metadata` for a deck's label block —
-  **completes the block before applying it**, never patches the result; there
+  only part of the block — `Structure.apply_atom_metadata` for a deck's label
+  block — **completes the block before applying it**, never patches the result; there
   is no partial door, and full-replace is what keeps *an absent key resets*
   legible.
 - **NOT in scope** (it sits *around* the contract): the sidecar **envelope**
@@ -184,7 +213,7 @@ Structure.apply_metadata_dict(d)  -> None   # JSON metadata dict → struct (THE
   `structure-molstruct.md`.
 
 **To add a metadata key:** (1) add the field to the dataclass with its
-`__post_init__` validation, and its name to `METADATA_FIELDS`; (2) add it to
+`__post_init__` validation, and its name to `_METADATA_FIELDS`; (2) add it to
 `metadata_to_dict()` + `apply_metadata_dict()` — nowhere else; (3) if it must
 survive the sidecar, bump `SCHEMA_VERSION` — whether the version before it
 stays readable (`READABLE_VERSIONS`) is `structure-molstruct.md` § 2,
@@ -197,10 +226,10 @@ save→load→apply round-trip test. You do **not** touch `to_dict`, the sidecar
 writer (`sidecars/molstruct.to_dict`), its reader
 (`parse/sidecars/molstruct.load_record`) or `apply_to_structure` — each SPREADS
 `FILE_FIELDS` through the two methods above, so it picks the field up for
-free; a field a file must not state is the view's, added to `VIEW_FIELDS`.
+free; a field a file must not state is the view's, added to `_VIEW_FIELDS`.
 
 **To remove one:** delete it from the dataclass + both methods, and add its
-name to `RETIRED_METADATA_KEYS` — only when ignoring it loses nothing, or by a
+name to `_RETIRED_METADATA_KEYS` — only when ignoring it loses nothing, or by a
 recorded decision. THREE gates REFUSE a key they do not know, and that line
 spares a run's deck's ATOM-METADATA block alone — written at its own prep and
 read at any version — where the key is ignored as the block is applied; a
@@ -218,7 +247,7 @@ browser's road whole (MolView carries it in `otherMetadata`, unopened), so a
 Save, a Download or a hand-over of that view reaches the codec still
 marked; **a file states it only as its map** — the codec writes
 `atoms_listed_by` `not_stated` — and the sidecar and the deck never carry
-it as a field (`VIEW_FIELDS`, left out of `FILE_FIELDS`; a result file's
+it as a field (`_VIEW_FIELDS`, left out of `FILE_FIELDS`; a result file's
 embedded structure, `to_dict(view=False)`, leaves it out too). A read of a
 file for a person sets it false: a `not_stated` pair is read as listed by
 user index, warned (`structure.order_not_stated`), and saved again records
@@ -287,7 +316,7 @@ part of the structure:
   lets the read-only Results viewer attach a recorded contract before
   export.
 
-Those three are why it sits **outside `METADATA_FIELDS`** (§ 2.2): that
+Those three are why it sits **outside `_METADATA_FIELDS`** (§ 2.2): that
 set is the strictly-enumerated STRUCTURAL block — hash input,
 gate-controlled, unknown keys refused. `info` is the open store beside
 it, with `to_dict` / `from_dict` as its door. Outside is a statement
@@ -476,7 +505,7 @@ is the structure's may not also be a frame's.
 
 Unlike `info` (§ 2.2a) it is **STRUCTURAL**: it describes what the structure is
 for a task — the mode a frame set samples (the structure's rows), each frame's
-displacement and its weight in an average (that frame's rows) — so it is in `METADATA_FIELDS`, carried by every derivation, gated
+displacement and its weight in an average (that frame's rows) — so it is in `_METADATA_FIELDS`, carried by every derivation, gated
 like any edit (`web/molview.md` § 9.4), and in the sidecar (schema 11,
 `structure-molstruct.md` § 2). It is never a free-form store: a
 calculation over the frames reads one row, each frame's `weight` (§ 2.2f,
@@ -489,8 +518,7 @@ toolkit its sets', [`engines/vibration-frames.md`](?doc=engines/vibration-frames
 | | the door |
 |---|---|
 | write a row | `Structure.set_customized(name, value, unit=None, note=None, frame=None)` — `frame=None` the structure's rows, an index that frame's; an index outside `0 … F−1` refused, naming `F` |
-| remove one | `Structure.remove_customized(name, frame=None)` |
-| read | `Structure.customized_value(name, frame=None)` — that set only, never a fall-back to the other; `Structure.customized_rows(frame=None)` |
+| read | `Structure.customized_rows(frame=None)` — that set only, never a fall-back to the other |
 | the browser | MolView's `data.customized.list(frame)` / `made(name, value, {unit, note})` / `set(name, value, {unit, note, frame})` / `remove(name, {frame})` (`web/molview.md` § 9.3) — `set` checks the row's shape; the unit rule is the server's, asked by `made` (`/api/structure/row`) at the Metadata page's Apply, which sets the row as answered |
 
 **On the wire and on disk** it is one block of the metadata dict, written by
@@ -787,7 +815,7 @@ than what is on disk — so the parse registry reads a `.xyz` with its sidecar
 through this door too (`parse/coords/pair.py`, [`model/parse.md`](?doc=model/parse.md)
 § 4; the user, 2026-11-10: *read the pair whole*), and its `xyz` reader keeps
 the XYZ files no sidecar is beside. **What the read says** to a person goes in `said_out`,
-each a notice by its name and level — one table, `READ_NOTICES`, made by
+each a notice by its name and level — one table, `_READ_NOTICES`, made by
 `read_notice`: `structure.lone_file` (info, below), `structure.geometry_changed`
 (warn, `structure-molstruct.md` § 3), `structure.order_unstated` (warn,
 `model/overview.md` § 2.2a, I9), `structure.restored` (info, I8) and
@@ -876,7 +904,7 @@ copy of any of them:
    (§ 2.3, *the comment line is never metadata*). **A `.pdb` is read, never
    written** *(the user, 2026-11-09: molbuilder's files are always `.xyz` +
    `.molstruct.json`; a `.pdb` is for import)*: the read door opens one by its
-   suffix (`format_named`), its atoms, coordinates and residue identity, a
+   suffix (`_format_named`), its atoms, coordinates and residue identity, a
    write to a `.pdb` is refused, and a `.pdb` brought in — uploaded, or loaded
    and saved — is written as `<stem>.xyz` with its sidecar, the residue
    identity riding the sidecar. A text is read in the format its name names,
@@ -1129,7 +1157,7 @@ in **one** place — the model's accessors (`getUnitCell`,
 `getUnitCellOrigin`, `getVacuum`, `getAxisKind`, …), the JS analogue of
 Structure's codec. The inbound translator composes `periodicity` from the
 box keys of the structure's metadata (`BOX_METADATA_KEYS`, Python's
-`BOX_FIELDS`) and the resolved box beside them; every other metadata key rides
+`_BOX_FIELDS`) and the resolved box beside them; every other metadata key rides
 whole in `otherMetadata`, so a server-added field survives persistence
 untouched — a box key the list does not name among them. The one
 periodicity writer, `commitPeriodicityOp`, posts the op to the server's door
@@ -1230,7 +1258,9 @@ every frame, and no frame chosen (the load route's put-back branch).
 
 **Where the sidecar schema lives** (server, one home):
 `sidecars/molstruct.py` — `apply_to_structure(struct, dict)`, `load(path)`,
-`to_dict(…)`, `dumps(payload)`, `sidecar_path_for(xyz)`, and its bytes' reader in `parse/`,
+`to_dict(…)`, a deck's ATOM-METADATA record `atom_metadata_record(struct, …)`
+(the sidecar's shape, [`execution/job-contracts.md`](?doc=execution/job-contracts.md)
+§ 3.4), `dumps(payload)`, `sidecar_path_for(xyz)`, and its bytes' reader in `parse/`,
 `parse.sidecars.molstruct.load_record`. The
 byte layer knows the pair only as "which bytes travel together"; interpreting
 it (parse + apply the schema) happens only inside the server seam. Clicking a

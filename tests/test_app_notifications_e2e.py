@@ -101,6 +101,37 @@ def _load_failing(page, base, xyz):
     return writes
 
 
+#: THE TWO ROWS, by their words: the save warning's and the ruler's.
+_SAVE_WORDS = "Couldn't save state to disk"
+_RULER_WORDS = "Measuring is on"
+
+#: The rows as drawn, each its words (`lib/app-notifications.js`).
+_ROWS = ("() => Array.from(document.querySelectorAll('.app-notification "
+         ".app-notification__msg')).map((e) => e.innerText)")
+
+
+def _rows(page) -> list:
+    """The bar's rows as a person reads them, newest first."""
+    return page.evaluate(_ROWS)
+
+
+def _rows_are(page, n: int) -> None:
+    """Wait until the bar shows ``n`` rows."""
+    page.wait_for_function(
+        "(n) => document.querySelectorAll('.app-notification').length === n",
+        arg=n, timeout=WAIT_MS)
+
+
+def _save_count(page) -> int:
+    """The save warning's count as its row shows it -- ``(×N)`` after its
+    words, one where it shows none, none without the row."""
+    said = [r for r in _rows(page) if _SAVE_WORDS in r]
+    if not said:
+        return 0
+    m = re.search(r"\(×(\d+)\)", said[0])
+    return int(m.group(1)) if m else 1
+
+
 def _failed(answered) -> list:
     """The answers the page takes for a failed save (`dispatcher.js`: a
     response not ``ok``)."""
@@ -120,10 +151,7 @@ def _counted(page, writes, dismissed: int = 0) -> int:
     seen = None
     for _ in range(WAIT_MS // 100):
         sent, answered = len(writes["sent"]), list(writes["answered"])
-        counted = page.evaluate(
-            "() => window.molbuilder.notify.list()"
-            "  .filter((r) => r.id === 'persist-error')"
-            "  .reduce((n, r) => n + r.count, 0)")
+        counted = _save_count(page)
         seen = (sent, answered, counted)
         if ((len(writes["sent"]), writes["answered"]) == (sent, answered)
                 and sent == len(answered)
@@ -153,9 +181,9 @@ def test_failed_saves_are_one_error_row_counting_each(
     rows = page.locator(".app-notification")
     assert rows.count() == 1
     assert "Couldn't save state to disk" in rows.first.inner_text()
-    lst = page.evaluate("() => window.molbuilder.notify.list()")
-    assert [(r["id"], r["level"], r["count"]) for r in lst] == [
-        ("persist-error", "error", n)], (lst, failed)
+    # One row, the error, counting each failed save.
+    assert page.locator(".app-notification--error").count() == 1
+    assert _save_count(page) == n, (_rows(page), failed)
     assert len(failed) >= 2, (
         f"a load sends more than one save; {len(failed)} failed")
     assert f"×{n}" in rows.first.inner_text()
@@ -174,27 +202,27 @@ def test_stack_of_two_and_individual_clearance(page, flask_server, unwritable):
     # The ruler turned on is the view's to save, and that save fails too.
     _ending_with(page, _VIEW_LANE,
                  page.locator("#optab-btn-transform").click)
-    page.wait_for_function("() => window.molbuilder.notify.list().length === 2")
+    _rows_are(page, 2)
     _counted(page, writes)
     assert page.locator(".app-notification").count() == 2
 
     # Dismiss ONLY the persist error via its × button; the info row remains.
     err = page.locator(".app-notification--error")
     err.locator(".app-notification__dismiss").click()
-    page.wait_for_function("() => window.molbuilder.notify.list().length === 1")
+    _rows_are(page, 1)
     dismissed = len(_failed(writes["answered"]))
-    remaining = page.evaluate("() => window.molbuilder.notify.list()")
-    assert remaining[0]["id"] == "ruler-on-transform-tab"
+    remaining = _rows(page)
+    assert len(remaining) == 1 and _RULER_WORDS in remaining[0], remaining
     assert page.locator(".app-notification--error").count() == 0
 
     # Another save, still refused, raises the warning again beside the
     # tab's message -- and the bar's *Clear all (2)* takes both: the bar
     # hides again.
     _ending_with(page, _DRAFT, page.locator("#save-state").click)
-    page.wait_for_function("() => window.molbuilder.notify.list().length === 2")
+    _rows_are(page, 2)
     _counted(page, writes, dismissed)
     page.locator(".app-notification__clear-all").click()
-    page.wait_for_function("() => window.molbuilder.notify.list().length === 0")
+    _rows_are(page, 0)
     assert page.locator("#app-notifications").is_hidden()
 
 
@@ -218,7 +246,7 @@ def test_a_save_that_lands_lowers_the_warning_and_only_it(
     _counted(page, writes)
     _ending_with(page, _VIEW_LANE,
                  page.locator("#optab-btn-transform").click)
-    page.wait_for_function("() => window.molbuilder.notify.list().length === 2")
+    _rows_are(page, 2)
 
     give_back()
     with page.expect_response(
@@ -227,10 +255,8 @@ def test_a_save_that_lands_lowers_the_warning_and_only_it(
         page.locator("#save-state").click()
 
     page.wait_for_function(
-        "() => !window.molbuilder.notify.list()"
-        "  .some(r => r.id === 'persist-error')", timeout=WAIT_MS)
-    assert page.locator(".app-notification--error").count() == 0, (
-        "the persist warning survived a successful write")
-    lst = page.evaluate("() => window.molbuilder.notify.list()")
-    assert [r["id"] for r in lst] == ["ruler-on-transform-tab"], (
-        f"recovery took an unrelated notification with it: {lst}")
+        "() => document.querySelectorAll('.app-notification--error')"
+        "  .length === 0", timeout=WAIT_MS)
+    rows = _rows(page)
+    assert len(rows) == 1 and _RULER_WORDS in rows[0], (
+        f"recovery took an unrelated notification with it: {rows}")

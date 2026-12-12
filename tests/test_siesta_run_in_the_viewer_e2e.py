@@ -94,9 +94,11 @@ def test_the_status_line_says_the_box_is_the_runs(
     THE SILENT FAILURE: the line read a copy of the box beside the
     envelope, and with the copy gone said nothing of a box drawn round the
     molecule that the person never set."""
+    from playwright.sync_api import expect
     _open(page, flask_server, finished, real_h2_layered.tree, monkeypatch)
-    status = page.locator("#trajectory-status").inner_text()
-    assert "Unit cell from the run" in status, status
+    # Said once the viewer holds frame 0, as a person sees it appear.
+    expect(page.locator("#trajectory-status")).to_contain_text(
+        "Unit cell from the run")
 
 
 def test_the_scf_plot_draws_both_tests_siesta_requires(

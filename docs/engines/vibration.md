@@ -2352,11 +2352,11 @@ works out on the host is guessed at on the compute node.
 | input | read from | through |
 |---|---|---|
 | `SystemLabel`; the species (atomic number per label); the atoms in the deck's order (held first, § 5.2); `FC.First` / `FC.Last`, the atoms the run nudged, read through the one function for engine numbering (`engine_atom_index`). The held atoms are the rest — in the held-first copy, exactly the set `Geometry.Constraints` names (§ 7's I6). A range that is not the trailing run of atoms is refused | the deck | the fdf reader, `parse/fdf.py` |
-| which axes of the box repeat — which whole-body turns survive (R3) — and the box the run had | the deck's engine-offset block | the block's one reader, `deck_record.extract_engine_offset`; the box through `deck_record.box_of_run`, the one rule the result's structure is built with |
+| which axes of the box repeat — which whole-body turns survive (R3) — and the box the run had | the deck's engine-offset block | the block's one reader, `deck_record.extract_engine_offset`; the box it states through `deck_record.engine_box_in`, and applied to the result's structure by the structure's one rule, `Structure.in_engine_box` |
 | the tolerance the reference geometry was relaxed to (*What the finish judges*, below); the person's statement, `already_relaxed`; the thermochemistry's temperature, `temperature_K`; the stage's name; the molbuilder that prepared the deck | the deck's `vibration` block, written by `prep` | its reader beside that one, `deck_record.extract_vibration_record` |
 | the force constants | `<label>.FC` | `parse/engines/siesta_fc.py` |
 | the reference geometry and its forces (FC step 0); SIESTA's version | the run's output | SIESTA's one reading pass, `siesta_reader` |
-| the order back to the user order | the deck's atom-metadata block, its `atom_order` — none for a deck in the user order ([`model/overview.md`](?doc=model/overview.md) § 2.2a) | the block's reader and the order record's, `deck_record.extract_atom_metadata` and `atom_permutation.order_record_of` |
+| the order back to the user order | the deck's atom-metadata block, its `atom_order` — none for a deck in the user order ([`model/overview.md`](?doc=model/overview.md) § 2.2a) | the block's reader and the structure module's read of its order record, `deck_record.extract_atom_metadata` and `structure.order_record_in` |
 | the masses: every atom's, as `prep` stated them — `chemistry.atomic_mass`, the isotope-averaged standard weights (§ 7's I3) | the deck's `vibration` block | `deck_record.extract_vibration_record`; written into the result as `equilibrium.masses_amu` (§ 6.2) |
 
 **When the finish fails**, the session log names the reason and the run
@@ -2452,7 +2452,7 @@ The modules this route runs, and what each answers, are § 8.1's file map.
 
 ```text
 fdf      = the deck, through parse/fdf.py; its molbuilder blocks through deck_record
-perm     = order_record_of(extract_atom_metadata(deck))            # held-first, stated by the deck
+perm     = order_record_in(extract_atom_metadata(deck))            # held-first, stated by the deck
 fc       = read_fc(<label>.FC)                                     # (n_free, 3, ±, N, 3), eV/Å²
 ref      = the first step of the output with forces (FC step 0)    # sorted order, as the deck
 H_AA     = mean over ± of fc[a, α, ·, b, β], a, b ∈ FREE           # the central difference
@@ -7552,7 +7552,7 @@ each in § 1.2.
 | `molbuilder/siesta/vibration_deck.py` · `siesta/input.py::spec_for` · `siesta/layout.py::FC_SECTION` · `siesta/warm-files.toml` | the SIESTA deck (§ 5.3) |
 | `molbuilder/config/pyscf.py` · `config/siesta.py` · `data/catalogue.template.toml` | the fields and the catalogue rows of § 3 |
 | `molbuilder/transport/sort.py` · `molbuilder/atom_permutation.py` | `sort_by`, `SORT_KEYS`, `apply_order` — `sort_by` sets the copy's `atom_order` and refuses a remapped input; the record itself — `Permutation`, the type of the structure's `atom_order`, read from a dict by its one reader (`Permutation.from_dict`), `map_to_user_index` and `map_to_engine_index` — and the free atoms, the held-first order's tail, which the path, both routes' results, the PySCF script's frozen mask and the SIESTA deck's force-constant range ask too (`free_atoms`, § 4.5) — in `atom_permutation`, which travels with the finish and the PySCF script (§ 5.2; `model/overview.md` § 2.2a) |
-| `molbuilder/deck_record.py` | the molbuilder blocks' grammar and their one JSON reader, with `extract_engine_offset`, `extract_vibration_record`, and `extract_atom_metadata`, the atom-metadata block, whose order record `atom_permutation.order_record_of` reads (`model/overview.md` § 2.2a) — below `script_emit`, which writes the blocks, so the finish can read the three beside the job (§ 5.3) |
+| `molbuilder/deck_record.py` | the molbuilder blocks' grammar and their one JSON reader, with `extract_engine_offset`, `extract_vibration_record`, and `extract_atom_metadata`, the atom-metadata block, whose order record the structure module reads (`structure.order_record_in`) (`model/overview.md` § 2.2a) — below `script_emit`, which writes the blocks, so the finish can read the three beside the job (§ 5.3) |
 | `molbuilder/validation/spectra.py` · `validation/__init__.py` | the two kinds' checks and the dispatch (§ 3.3): the count before the run on the axes the engine computes on (`modes_of`, through `results.computed_on`), held indices outside the structure and every atom held refused by one check each, both engines', the refusal said alone — every atom held in the vibration's one sentence of it (`results.every_atom_held_words`); the probe's listed modes the run does not have, named (§ 4.8) |
 | `molbuilder/spectra/siesta_rung.py` | a SIESTA vibration's rung, the kind's `rung` part prep asks (`siesta_vibration_rung_of`): the held-first copy (`transport/sort.sort_by`), its run of points in phases, and the force-constant deck's `vibration` block (§ 5.2, § 5.3, § 5.11) |
 | `molbuilder/jobset/prep.py` · `jobset/_cli.py` · `jobset/materialize.py` | prep's conductor, which asks the kind's rung for the structure the decks describe (`spectra/siesta_rung.py`, above), the phases' decks and the finish onto the stage's job; `describe`'s kind gate; the bundle brought into each attempt |

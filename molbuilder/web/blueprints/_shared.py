@@ -3,7 +3,8 @@
 This module is the SINGLE source of truth for:
 
 * the ``Issue`` -> JSON wire shape
-* JSON -> Structure body parsing (the structure envelope, ``to_dict``'s shape)
+* the body's structure envelope, handed to the structure module's reader
+  (``Structure.from_wire``)
 * Structure -> JSON response body construction (the structure sent once)
 * JSON -> dataclass coercion (used by Build for SiestaConfig /
   PySCFConfig form values)
@@ -136,55 +137,6 @@ def issues_to_json(issues, cfg=None, *, calculation: str = ""):
 # --------------------------------------------------------------------- #
 
 
-def _struct_from_envelope(env: Dict[str, Any]) -> Structure:
-    """The inverse, and the same rule: ``Structure.from_dict`` is the ONE
-    deserialiser, and it validates through the same ``__post_init__`` a freshly
-    built Structure runs -- so a malformed envelope is refused here rather than
-    becoming a half-built structure downstream.
-
-    ``source_index`` -- present when the envelope describes a SUBSET of a larger
-    structure -- is the CALLER's bookkeeping for mapping an answer back onto the
-    structure the subset came from.  The receiver answers about the atoms it was
-    given and has no use for it, so it is ignored rather than rejected.
-    """
-    if not isinstance(env, dict):
-        raise ValueError("'structure' must be an object")
-    # WHAT THE ENVELOPE IS, checked by membership.  A key outside this set is a
-    # fact the sender believes it transmitted -- refused rather than dropped.
-    known = {"title", "elements", "positions", "atom_names", "residue_ids",
-             "residue_names", "chain_ids", "metadata",
-             "frames",            # a frame set's coordinates, IN PLACE OF
-                                  # `positions` (model/structure.md § 2.1)
-             "info",              # the free-form NON-structural store
-                                  # (from_dict reads it)
-             "source_index",      # the CALLER's map back onto a larger structure
-             "document"}          # outbound only; a request's is ignored
-    from molbuilder.persist import unknown_keys
-    said = unknown_keys(env, known, note=".  Metadata belongs under 'metadata'")
-    if said:
-        raise ValueError(f"structure: {said}.")
-    # AN EMPTY STRUCTURE IS A STRUCTURE: the slab op places from ABSOLUTE
-    # coordinates -- dx, dy and start_z from the world origin -- so it needs
-    # no atoms to build onto.
-    #
-    # `elements` MISSING is still refused: that is a malformed envelope, and
-    # telling it apart from a deliberately empty one is the whole distinction.
-    if env.get("elements") is None:
-        raise ValueError("structure.elements is required (may be an empty list)")
-    if not isinstance(env["elements"], list):
-        raise ValueError("structure.elements must be a list")
-    # THE COORDINATES: `positions`, or for a frame set `frames` -- one or the
-    # other, as `to_dict` writes them (`Structure.from_dict` refuses both).
-    if env.get("frames") is not None:
-        if not isinstance(env["frames"], list):
-            raise ValueError("structure.frames must be a list of frames, each "
-                             "a list of [x, y, z]")
-    elif not isinstance(env.get("positions"), list):
-        raise ValueError("structure.positions must be a list of [x, y, z]")
-
-    return Structure.from_dict(env)
-
-
 def struct_from_body(body: Dict[str, Any], key: str = "structure") -> Structure:
     """Reconstruct a Structure from THE ENVELOPE, which is the only shape
     (`web-api.md` § 1, "The request envelope")::
@@ -199,7 +151,13 @@ def struct_from_body(body: Dict[str, Any], key: str = "structure") -> Structure:
     ``structureForServer`` emits, which is the only shape any caller sends.
 
     **A body carries ``structure``, or it is refused** -- by name, naming the
-    shape it wanted.
+    shape it wanted.  The envelope itself is the structure module's to read
+    -- its keys, its coordinates, then ``Structure.from_dict``, the ONE
+    deserialiser, validating through the same ``__post_init__`` a freshly
+    built Structure runs (``Structure.from_wire``, `model/structure.md`
+    § 0.1) -- so a malformed one is refused here rather than becoming a
+    half-built structure downstream, and no key of it is read in this
+    module.
 
     ``key`` names WHICH envelope in the body to read, and exists for the one
     route that takes two: ``/api/modify/append`` is handed the structure being
@@ -213,7 +171,7 @@ def struct_from_body(body: Dict[str, Any], key: str = "structure") -> Structure:
         raise ValueError(
             f"no {key!r} provided: a structure crosses in the envelope"
             " -- {elements, positions, metadata}")
-    return _struct_from_envelope(envelope)
+    return Structure.from_wire(envelope)
 
 
 def structure_answer(struct: Structure) -> Dict[str, Any]:

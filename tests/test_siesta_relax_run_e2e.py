@@ -337,7 +337,8 @@ def test_a_matching_record_answers_the_ticked_box_with_its_numbers(relaxed):
             in found[0].message), found[0].message
     assert (f"{_ev(rec['max_force_free_ev_ang'])} eV/Å, within this "
             f"calculation's tolerance of {tol:g}") in found[0].message
-    s.info["relaxation"] = dict(rec, edited_by_hand="2026-10-03T12:00:00Z")
+    s.set_info("relaxation",
+               dict(rec, edited_by_hand="2026-10-03T12:00:00Z"))
     edited = _record_findings(s, _cfg(already_relaxed=True,
                                       relax_force_tol=tol))
     assert [i.severity for i in edited] == ["info", "info"], edited

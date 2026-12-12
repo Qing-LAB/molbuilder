@@ -19,13 +19,11 @@ import pytest
 from molbuilder.envs import builds as B
 
 
-@pytest.fixture(autouse=True)
-def _forget_the_broken_manager():
-    """The fallback is remembered per PROCESS, so a test that provokes it would
-    otherwise decide the next test's dispatch."""
-    B.reset_manager_run_measurement()
-    yield
-    B.reset_manager_run_measurement()
+def _manager(tmp_path, name="mamba"):
+    """A manager binary of the test's own, by its path: the measurement of a
+    manager's `run` is kept per process for THAT manager, so a test that
+    finds one broken decides no other test's dispatch."""
+    return str(tmp_path / "bin" / name)
 
 
 def _prefix(tmp_path):
@@ -120,16 +118,14 @@ def test_a_broken_manager_run_falls_back_and_the_step_still_runs(
         return (126, "mamba-stub.sh: line 5: exec: --: invalid option")
 
     monkeypatch.setattr(B, "run_streaming", fake_stream)
-    argv = B.conda_run_argv("/m/mamba", "someenv", "python", "-V")
+    mamba = _manager(tmp_path)
+    argv = B.conda_run_argv(mamba, "someenv", "python", "-V")
 
     rc, out = B.dispatch_into_env(argv, _prefix(tmp_path))
 
     assert (rc, out) == (0, "the step ran")
-    assert attempts[0][:2] == ("/m/mamba", "run"), attempts
+    assert attempts[0][:2] == (mamba, "run"), attempts
     assert attempts[1][0] == "bash", "it did not fall back"
-    assert B.manager_run_unusable() is True, (
-        "measured but not remembered -- every later step pays the same "
-        "wasted launch")
     # M4: the switch is REPORTED, to whoever asked -- this dispatch passed no
     # sink, and until 2026-09-14 that meant silence (review A-1.3).
     err = capsys.readouterr().err
@@ -138,15 +134,22 @@ def test_a_broken_manager_run_falls_back_and_the_step_still_runs(
     # conftest's isolated config) holds it from now on
     # (`configuration.md` § 5 M-2, `manager_run`).
     assert "Saved in this machine's record" in err, err
+    # REMEMBERED: the next step goes straight through the fallback -- not
+    # the same wasted launch on every later step.
+    attempts.clear()
+    B.dispatch_into_env(argv, _prefix(tmp_path))
+    assert [a[0] for a in attempts] == ["bash"], attempts
 
     # and a step that fails for its OWN reasons is not retried: a pip install
-    # that ran and failed must not run a second time.
-    B.reset_manager_run_measurement()
+    # that ran and failed, through a manager whose `run` works, must not run
+    # a second time.
     attempts.clear()
     monkeypatch.setattr(B, "run_streaming",
                         lambda argv, **kw: (attempts.append(tuple(argv)),
                                             (1, "ERROR: no such package"))[1])
-    B.dispatch_into_env(argv, _prefix(tmp_path))
+    B.dispatch_into_env(
+        B.conda_run_argv(_manager(tmp_path, "conda"), "someenv", "pip"),
+        _prefix(tmp_path))
     assert len(attempts) == 1, attempts
 
 
@@ -171,12 +174,20 @@ def test_a_record_saying_run_is_broken_is_taken_without_a_try(
             return (0, "the step ran")
         return (126, "mamba-stub.sh: line 5: exec: --: invalid option")
 
+    # THIS MACHINE'S RECORD, as the probe writes it, about a manager this
+    # process has never measured -- the next process's view.
+    from molbuilder.scheduler import record as R
+    path = tmp_path / "environment.json"
+    mamba = _manager(tmp_path)
+    env = R.Environment(scheduler=R.Scheduler(kind="workstation"))
+    env.manager_run = {"manager": mamba, "run_works": False}
+    R.write_environment(env, path)
+    monkeypatch.setattr("molbuilder.scheduler.machine_scope_path",
+                        lambda: path)
     monkeypatch.setattr(B, "run_streaming", fake_stream)
-    monkeypatch.setattr(B, "recorded_manager_run",
-                        lambda: {"manager": "/m/mamba", "run_works": False})
 
     rc, out = B.dispatch_into_env(
-        B.conda_run_argv("/m/mamba", "someenv", "python", "-V"),
+        B.conda_run_argv(mamba, "someenv", "python", "-V"),
         _prefix(tmp_path))
 
     assert (rc, out) == (0, "the step ran")
@@ -194,14 +205,20 @@ def test_a_record_about_another_manager_decides_nothing(tmp_path,
     monkeypatch.setattr(B, "run_streaming",
                         lambda argv, **kw: (attempts.append(tuple(argv)),
                                             (0, "ran"))[1])
-    monkeypatch.setattr(B, "recorded_manager_run",
-                        lambda: {"manager": "/elsewhere/mamba",
-                                 "run_works": False})
+    from molbuilder.scheduler import record as R
+    path = tmp_path / "environment.json"
+    env = R.Environment(scheduler=R.Scheduler(kind="workstation"))
+    env.manager_run = {"manager": _manager(tmp_path, "elsewhere"),
+                       "run_works": False}
+    R.write_environment(env, path)
+    monkeypatch.setattr("molbuilder.scheduler.machine_scope_path",
+                        lambda: path)
+    mamba = _manager(tmp_path)
 
-    B.dispatch_into_env(B.conda_run_argv("/m/mamba", "someenv", "python"),
+    B.dispatch_into_env(B.conda_run_argv(mamba, "someenv", "python"),
                         _prefix(tmp_path))
 
-    assert attempts[0][:2] == ("/m/mamba", "run"), attempts
+    assert attempts[0][:2] == (mamba, "run"), attempts
 
 
 def test_the_measurement_is_saved_in_this_machine_s_record_as_it_is_made(
@@ -228,19 +245,14 @@ def test_the_measurement_is_saved_in_this_machine_s_record_as_it_is_made(
         return (126, "mamba-stub.sh: line 5: exec: --: invalid option")
 
     monkeypatch.setattr(B, "run_streaming", fake_stream)
-    argv = B.conda_run_argv("/m/mamba", "someenv", "python", "-V")
+    mamba = _manager(tmp_path)
+    argv = B.conda_run_argv(mamba, "someenv", "python", "-V")
 
     B.dispatch_into_env(argv, _prefix(tmp_path))
 
     saved = R.read_environment(path)
-    assert saved.manager_run == {"manager": "/m/mamba", "run_works": False}
+    assert saved.manager_run == {"manager": mamba, "run_works": False}
     assert "Saved in this machine's record" in capsys.readouterr().err
-    # THE NEXT PROCESS: the record's word, no try, nothing said.
-    B.reset_manager_run_measurement()
-    attempts.clear()
-    B.dispatch_into_env(argv, _prefix(tmp_path))
-    assert [a[0] for a in attempts] == ["bash"], attempts
-    assert capsys.readouterr().err == ""
 
 
 def test_no_record_here_means_nothing_is_created(tmp_path, monkeypatch,
@@ -251,13 +263,14 @@ def test_no_record_here_means_nothing_is_created(tmp_path, monkeypatch,
     path = tmp_path / "environment.json"
     monkeypatch.setattr("molbuilder.scheduler.machine_scope_path",
                         lambda: path)
-    assert B.remember_manager_run("/m/mamba", False) is None
+    mamba = _manager(tmp_path)
+    assert B.remember_manager_run(mamba, False) is None
     assert not path.exists()
     # ...AND THE NOTE SAYS SO, naming the probe that writes a record.
     monkeypatch.setattr(B, "run_streaming", lambda argv, **kw: (
         (0, "ran") if argv[0] == "bash"
         else (126, "mamba-stub.sh: line 5: exec: --: invalid option")))
-    B.dispatch_into_env(B.conda_run_argv("/m/mamba", "someenv", "python"),
+    B.dispatch_into_env(B.conda_run_argv(mamba, "someenv", "python"),
                         _prefix(tmp_path))
     err = capsys.readouterr().err
     assert "no record" in err and "jobset probe" in err, err
@@ -271,14 +284,11 @@ def test_the_record_is_read_through_its_door_once(config_root, monkeypatch):
     from molbuilder import scheduler
     from molbuilder.scheduler.record import (Environment, Scheduler,
                                              write_environment)
-    # THE RECORD, as the probe makes one, in this test's machine folder...
-    record = write_environment(
-        Environment(scheduler=Scheduler(kind="workstation")),
-        scheduler.machine_scope_path())
-    # ...the measurement saved into it by the door that saves it, then
-    # forgotten by this process, as a fresh one starts.
-    assert B.remember_manager_run("/m/mamba", False) == record
-    B.reset_manager_run_measurement()
+    # THE RECORD, as the probe makes one with its measurement, in this
+    # test's machine folder -- one this process has not read.
+    env = Environment(scheduler=Scheduler(kind="workstation"))
+    env.manager_run = {"manager": "/m/mamba", "run_works": False}
+    record = write_environment(env, scheduler.machine_scope_path())
     # Each read the door makes, counted -- the reader itself still reads.
     reads = []
     real_read = scheduler.read_environment

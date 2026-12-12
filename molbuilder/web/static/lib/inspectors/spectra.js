@@ -22,6 +22,7 @@
  * lib/inspectors/_partial_inspector_factory.js.
  */
 import { mount as mountVibrationView } from "/static/lib/vibrationview/index.js";
+import { geometryOf } from "/static/lib/molview/index.js";
 
 (function (root) {
     "use strict";
@@ -48,8 +49,11 @@ import { mount as mountVibrationView } from "/static/lib/vibrationview/index.js"
         match:          (file, meta) =>
             !!(meta && meta.parser === "spectra-json"),
         resultCategory: (_file) => "Vibrational spectrum",
-        // The one thing the core cannot reach for itself.
-        provide:        { mountVibrationView: mountVibrationView },
+        // What the core cannot reach for itself: the mode viewer, and the
+        // translator's read of the result's structure it is handed
+        // (`model/structure.md` § 0.1).
+        provide:        { mountVibrationView: mountVibrationView,
+                          geometryOf: geometryOf },
     });
 
     root.molbuilder.inspectors.spectraInspector = inspector;

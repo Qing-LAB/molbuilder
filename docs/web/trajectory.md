@@ -157,7 +157,8 @@ is quoted by the run's report and not drawn.
 
 **First, the panel's own status line** (`#trajectory-status`, above the
 badge). It carries what nothing else on the panel says: a load that was
-refused and why, a viewer that could not mount — and, on
+refused and why, a viewer that could not mount, a poll that failed (until the
+next poll is answered) — and, on
 an ordinary load, only where the unit cell came from when the run supplied
 it. It is otherwise empty. It does not repeat the file's modification time or a
 frame count — the badge below carries the run's time, and the frame bar its

@@ -173,34 +173,48 @@ def test_optional_only_names_the_enable_command_and_stays_ok(capsys):
     assert _fix_cmd("repair", NAME, "--include-optional") in out
 
 
-#: (which env failed its verify, its recipe, the rebuild doctor names): a
-#: backend's by `install --clean`; the host env's -- the install script runs
-#: its verbs from it, so its `--clean` is refused there -- by removing it from
-#: a shell where it is not active, then `bootstrap` (`installation.md` M5).
+#: A BACKEND WHOSE RECIPE HAS POST-INSTALL STEPS on a default run (GPU
+#: SIESTA's, the notebook env's Chromium and WebPDF page), by the property.
+_WITH_STEPS = next(r for r in RECIPES_WITH_STEPS if r.category is not None)
+
+#: (which env failed its verify, its recipe, the fix doctor names first, the
+#: rebuild it names after): a backend's by `repair`, then `install --clean`;
+#: one whose recipe has post-install steps by `install --yes`, which runs
+#: them again -- its check fails with every package there when its recipe
+#: gained a step after the env was built (`env-framework.md` § 4.4) -- then
+#: `install --clean`; the host env's -- the install script runs its verbs
+#: from it, so its `--clean` is refused there -- by removing it from a shell
+#: where it is not active, then `bootstrap` (`installation.md` M5).
 FAILED_VERIFY_ROWS = [
-    ("a backend env", RECIPE,
+    ("a backend env", RECIPE, _fix_cmd("repair", NAME),
      [_fix_cmd("install", NAME, "--clean", "--yes")]),
-    ("the host env", _HOST_RECIPE,
+    ("a backend env with post-install steps", _WITH_STEPS,
+     _fix_cmd("install", _WITH_STEPS.name, "--yes"),
+     [_fix_cmd("install", _WITH_STEPS.name, "--clean", "--yes")]),
+    ("the host env", _HOST_RECIPE, _fix_cmd("repair", _HOST_RECIPE.name),
      [f"/opt/mgr/bin/micromamba env remove -n {_HOST_RECIPE.name} -y",
       _fix_cmd("bootstrap", "--yes")]),
 ]
 
 
-@pytest.mark.parametrize("which, recipe, rebuild", FAILED_VERIFY_ROWS,
+@pytest.mark.parametrize("which, recipe, first, rebuild", FAILED_VERIFY_ROWS,
                          ids=[r[0] for r in FAILED_VERIFY_ROWS])
-def test_a_failed_verify_offers_repair_then_the_rebuild(capsys, which,
-                                                        recipe, rebuild):
+def test_a_failed_verify_offers_its_fix_then_the_rebuild(capsys, which,
+                                                         recipe, first,
+                                                         rebuild):
     """`ops/installation.md` § 2: every problem ends with its exact fix
     command -- one the install script runs.
 
-    THE SILENT FAILURE: a host env told `install molbuilder --clean --yes`,
-    which the install script refuses from inside that env."""
+    THE SILENT FAILURES: a host env told `install molbuilder --clean --yes`,
+    which the install script refuses from inside that env; the notebook env,
+    its WebPDF page never installed, told `repair`, which found nothing to
+    fix (a test machine, 2026-12-11)."""
     rep = _report(recipe=recipe, effective_name=recipe.name,
                   verify_ok=False, verify_output="boom",
                   manager="/opt/mgr/bin/micromamba")
     code, out = _render(capsys, rep)
     assert code == 1
-    assert "next:    " + _fix_cmd("repair", recipe.name) in out, out
+    assert "next:    " + first in out, out
     for line in rebuild:
         assert line in out, out
     if recipe.category is None:

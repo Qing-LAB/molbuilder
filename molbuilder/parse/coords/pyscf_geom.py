@@ -27,11 +27,9 @@ def _read_optimized_xyz(path: Union[str, Path]) -> Structure:
     cell its sidecar states (`model/structure.md` § 2.4)."""
     s = read_through_the_codec(path)
     # XYZ comment line typically reads "Optimized geometry (PySCF)";
-    # mirror the file stem onto Structure.title so downstream
-    # re-render can label it.
-    if not s.title:
-        s.title = Path(path).stem
-    return s
+    # the file stem names it where the line is empty -- through the
+    # structure's one derive door, never a field assigned here.
+    return s if s.title else s.replace(title=Path(path).stem)
 
 
 class PySCFGeomFileParser(FileParser):

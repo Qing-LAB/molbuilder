@@ -27,7 +27,6 @@
 import { mount } from "/static/lib/molview/index.js";
 import { molviewDoors } from "../projects/molview-doors.js";
 import { NO_VIEWER } from "../projects/parser.js";
-import { basename } from "../path-utils.js";
 import { ask } from "../server.js";
 import { outcome } from "../validation-findings.js";
 (function (root) {
@@ -426,8 +425,7 @@ import { outcome } from "../validation-findings.js";
              * `transition("LOADING")` set it and nothing else runs before
              * the answer lands, while a poll only ever fires from WATCHING
              * or LOADED.  So a load ADOPTS the server's name -- which is
-             * the authoritative one, and is what the `resolved_from`
-             * status message downstream exists to explain -- and a poll,
+             * the authoritative one -- and a poll,
              * comparing resolved against resolved, still cannot paint one
              * file's frames under another's name. */
             /* NO `path !== null` EXEMPTION: `transition("IDLE")` -- dispose
@@ -510,8 +508,6 @@ import { outcome } from "../validation-findings.js";
         }
         return out;
     }
-    // Expose for tests + future render-function migration.
-    state._plottableFrames = plottableFrames;                          // eslint-disable-line camelcase
 
     // The trajectory inspector mounts the FULL concealed MolView module
     // read-only (web/molview.md § 4, § 8) into the empty #viewer-host and becomes
@@ -558,9 +554,6 @@ import { outcome } from "../validation-findings.js";
             _withRunNotes("");
             return null;
         }
-        // Test hook: expose the mount handle so Playwright e2e can drive the
-        // read-only trajectory view.
-        host.__molview_results_handle = _mv;
         // NOTE: force arrows are NOT re-derived per frame.  The inspector hands the ENGINE
         // the filtered per-frame forces ONCE (buildForcesPerFrame) on a filter-knob change;
         // the engine bakes + styles the arrows into the native animation, so playback draws
@@ -729,13 +722,19 @@ import { outcome } from "../validation-findings.js";
      * (molview.md § 6.7: the viewer tracks contents, not where they came from).
      * Read by the status line after a load. */
     function _cellCameFromTheRun() {
-        // The box the run stated, in frame 0's envelope -- its metadata's
-        // `cell` (the run's view: its output's lattice, else its deck's
-        // record).
-        const meta = state.structure && state.structure.metadata;
-        return !!(meta && Array.isArray(meta.cell) && meta.cell.length === 3);
+        // The box the run stated -- its output's lattice, else its deck's
+        // record -- as the viewer holds frame 0 with it: the cell the
+        // structure states (`getUnitCell`, `null` where it states none).
+        const data = _mvdata();
+        const cell = data ? data.getUnitCell() : null;
+        return Array.isArray(cell) && cell.length === 3;
     }
 
+    /* THE VIEWER GIVEN THIS FILE'S FRAMES, frame 0 installed: `true`;
+     * `false` where it was refused, its reason said on the status line,
+     * which nothing after it may cover (`web/trajectory.md` § 4);
+     * `undefined` where there is no viewer or no frame to give it -- the
+     * line then says what it says without one. */
     async function rebuildModel(seekIdx) {
         await _mvReady;
         if (!_mv || !_mvdata() || !state.data
@@ -756,7 +755,7 @@ import { outcome } from "../validation-findings.js";
              * Say so rather than writing a document here. */
             setStatus("This run's geometry could not be assembled by the "
                 + "server; nothing to show in the viewer.", "error");
-            return;
+            return false;
         }
         const coordFrames = allFrames.map(function (frame) {
             return frame.map(function (atom) {
@@ -816,13 +815,14 @@ import { outcome } from "../validation-findings.js";
         } catch (e) {
             setStatus("Viewer failed to load the run: "
                 + (e && e.message ? e.message : String(e)), "error");
-            return;
+            return false;
         }
         if (typeof seekIdx === "number"
                 && seekIdx > 0 && seekIdx < coordFrames.length) {
             /* `setCurrentFrame` is the viewer's seek. */
             try { _mvdata().setCurrentFrame(seekIdx); } catch (_) {}
         }
+        return true;
     }
 
     // (No local showFrame(): seeking is `data.setCurrentFrame(i)`, which already range-checks
@@ -1400,6 +1400,9 @@ import { outcome } from "../validation-findings.js";
     /*  Polling                                                            */
     /* ------------------------------------------------------------------ */
 
+    /* Whether the last poll's fault is what the status line says. */
+    let _pollSaidAFault = false;
+
     async function pollOnce() {
         // In-flight guard: if the previous tick's request is still on
         // the wire, SKIP this tick rather than abort it -- an abort
@@ -1436,18 +1439,19 @@ import { outcome } from "../validation-findings.js";
             if (myPath !== state.fileState.path) return;
             if (!a.ok) {
                 setStatus(a.error, "error");
+                _pollSaidAFault = true;
                 return;
             }
             const r = a.body;
+            // A POLL ANSWERED AFTER ONE THAT FAILED: its fault has passed,
+            // so the line says again what it says on an ordinary load.
+            if (_pollSaidAFault) _sayTheBox();
             if (!r.changed) {
-                _withRunNotes(
-                    "Up to date \u2014 " + state.data.frames.length
-                    + " " + (state.label || "") + " frames "
-                    + "(checked " + new Date().toLocaleTimeString() + ").",
-                    "ok"
-                );
-                // Nothing new in the file: the news is how the run is
-                // doing, which the server sends on such a tick.
+                // Nothing new in the file: the status line keeps what it
+                // says -- a refusal and why, where the box came from -- and
+                // says no time or frame count (`web/trajectory.md` § 4); the
+                // news is how the run is doing, which the server sends on
+                // such a tick, and the badge carries it.
                 if (r.run !== undefined) {
                     transition("APPLY", { path: myPath, run: r.run });
                     _renderBadge();
@@ -1462,6 +1466,7 @@ import { outcome } from "../validation-findings.js";
             _settlePostLoad();
         } catch (e) {
             setStatus((e && e.message) ? e.message : String(e), "error");
+            _pollSaidAFault = true;
         } finally {
             // Always release the in-flight flag so the NEXT tick
             // (POLL_MS away) can fire.  Even on a failed answer the
@@ -2038,6 +2043,9 @@ import { outcome } from "../validation-findings.js";
         // (Per-frame XYZ export is MolView's Export knob, which is
         // current-frame-correct.  Frame count + slider are MolView's frame bar.)
 
+        // THE REBUILD THIS POLL STARTED, if any: the status line below speaks
+        // of the box the viewer holds, so it waits for frame 0 installed.
+        let rebuilt = null;
         if (canAppend) {
             // Strict tail-append: hand MolView ONLY the new frames (addFrames
             // appends without disturbing the current view or MolView's playback
@@ -2059,7 +2067,8 @@ import { outcome } from "../validation-findings.js";
                 appendedOk = _mvdata().frameCount() === newLen;
             } catch (_) { appendedOk = false; }
             if (!appendedOk) {
-                rebuildModel(wasAtEnd ? n - 1 : Math.min(prevFrame, n - 1));
+                rebuilt = rebuildModel(wasAtEnd ? n - 1
+                                                : Math.min(prevFrame, n - 1));
             } else {
                 // Re-hand the filtered per-frame forces (now including the appended tail).
                 // setForces re-bakes the arrow overlay IN PLACE (no movie reload), so ONE call
@@ -2080,7 +2089,8 @@ import { outcome } from "../validation-findings.js";
             // Structure changed / frames shrank: full rebuild.  Keep the
             // playhead near where it was (follow the tail if the user was at
             // the end), applied inside rebuildModel after the reload.
-            rebuildModel(wasAtEnd ? n - 1 : Math.min(prevFrame, n - 1));
+            rebuilt = rebuildModel(wasAtEnd ? n - 1
+                                            : Math.min(prevFrame, n - 1));
         }
         makePlots();
 
@@ -2111,11 +2121,28 @@ import { outcome } from "../validation-findings.js";
          * the Cell page deliberately answers "is this box mine?" and not
          * "where did it come from" (molview.md \u00a7 9.5), so the tab that did
          * the load is what says it.  The badge carries the run's state and
-         * the frame bar its frames; this line carries what neither does. */
+         * the frame bar its frames; this line carries what neither does.
+         * Said of the box the viewer holds, once this poll's rebuild has
+         * installed frame 0 -- and not at all where the rebuild was refused,
+         * its reason being the line's (§ 4), or where another file is shown
+         * by then (§ 5: a late answer never paints into the current view). */
+        const forPath = state.path;
+        Promise.resolve(rebuilt).then((installed) => {
+            if (installed === false || state.path !== forPath) return;
+            _sayTheBox();
+        });
+    }
+
+    /* THE STATUS LINE ON AN ORDINARY LOAD: where the unit cell came from,
+     * when the run supplied it, and nothing else (`web/trajectory.md` § 4)
+     * -- said once frame 0 is in, and again once a poll is answered after
+     * one that failed, whose fault has passed. */
+    function _sayTheBox() {
+        _pollSaidAFault = false;
         _withRunNotes(_cellCameFromTheRun()
-                  ? "Unit cell from the run (its output, or the box its deck"
-                    + " placed the atoms in), not set by you."
-                  : "", null);
+            ? "Unit cell from the run (its output, or the box its deck"
+              + " placed the atoms in), not set by you."
+            : "", null);
     }
 
     function startPolling() {
@@ -2209,19 +2236,6 @@ import { outcome } from "../validation-findings.js";
                 // What the load said of the run (I9) -- kept with the file.
                 notices:      Array.isArray(r.notices) ? r.notices : null,
             });
-            // Directory mode: show the user which file the loader
-            // picked, and update the input with the resolved path so
-            // the next poll / page-revisit reuses it directly.
-            if (r.resolved_from) {
-                const baseDir = r.resolved_from.replace(/\/+$/, "");
-                const fileNm  = basename(r.path) || r.path;
-                // A directory resolves to ONE file (watch.py's discovery
-                // chain): stages are separate runs, and the person picks one.
-                // No mtime: the badge carries the run's time.
-                const msg = "Loaded \u201c" + fileNm + "\u201d from " + baseDir
-                    + "/.";
-                _withRunNotes(msg, "ok");
-            }
             // Contract § 2: transition by the run's state.
             // _settlePostLoad starts the poll timer iff the run is live
             // (WATCHING) -- a run that is over doesn't get polled.

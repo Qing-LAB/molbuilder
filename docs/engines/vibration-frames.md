@@ -1653,8 +1653,9 @@ words. The set is written by `POST /api/spectra/frameset`, through steps
 ### 6.1 The example notebook
 
 `vibration-frames.ipynb` — **molbuilder's own, shipped with it** in
-`molbuilder/data/examples/`, saved with its outputs, titled *The vibration
-module, worked on two real runs* — runs the vibration module's calls on two
+`molbuilder/data/examples/`, saved with its outputs, titled *How does a
+vibration change a molecular property?* (the user's revision, 2026-12-11) —
+runs the vibration module's calls on two
 real vibrations: the record and its views
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6
 (*Reading it, and computing with it*); § 5.11, parts 9 and 10; § 6.6), and
@@ -1753,8 +1754,9 @@ as the user asked (2026-11-23):
   with it. Its words are plain, each term defined where it is first used;
   it imports from
   `molbuilder.postprocess`, of `molbuilder.vibration` only the names the
-  chapters show (`projected_on_mode`, `is_imaginary`, `largest_move`), and
-  `xarray` for a data file read as labelled arrays;
+  chapters show (`projected_on_mode`, `is_imaginary`, `largest_move`),
+  `molbuilder.data_dir` for the carried runs, and `xarray` for a data file
+  read as labelled arrays;
 - **the calls it does not show, and why** — it shows every public name of
   the record (§ 6.11, part 6, of [`engines/vibration.md`](?doc=engines/vibration.md))
   and of the guide
@@ -1800,8 +1802,20 @@ as the user asked (2026-11-23):
   checks, never the numbers;
 - **its sections**, a markdown cell each saying what it shows, its equation,
   the design choice and its consideration, then the calls on the carried
-  runs and their checks. **Part A — what a vibration run computed, and the
-  views of it**:
+  runs and their checks — numbered A1–A14 and B1–B10 as the two tables below
+  list them, and ordered for a reader: an opening (*From a vibration result
+  to a property average*, tried on the methanol's C–O stretch with three
+  frames; the framework in four steps; how the theory maps onto
+  molbuilder); **Part A**, *Which vibrations should we sample?* (A1–A5);
+  **Part B**, *How accurately can frames reproduce a known average?* (B1–B7,
+  B10), closed by *What the checks establish*; two supplements of the runs'
+  further results — **S1**, optical response, electronic probes and isotopes
+  (A6–A9), **S2**, the constrained CO₂ and SIESTA's own results (A10–A12,
+  A14); a **software appendix** holding each section's checks of files,
+  paths, mode numbers, selection steps and refusals, then the export (A13),
+  more frames later (B8) and a set read back (B9); each section's detailed
+  derivation and implementation notes; and its scientific readings.
+  **Part A — what a vibration run computed, and the views of it**:
 
   | section | what it shows, and the calls | what it checks | its figure |
   |---|---|---|---|
@@ -1850,14 +1864,13 @@ as the user asked (2026-11-23):
   | **B9** a set written and read back; sets at other masses and a frequency scale; a set of one's own | `read_frame_set`, `rows`, `written_positions_ang`; `read_structure(...).get_channel("mass_amu")`; a set from `v.with_frequency_scale`; the writer's second form, `write_frame_set(path, positions, weights, vibration=, rows=, frame_rows=)`, on a grid of `v.displaced` geometries (§ 3.4) | the set as written — frames, weights, rows, geometries within $10^{-6}$ Å; CH₃OD's O–D stretch's own set, its `mass_amu` channel and `mass_source` row, read back on the mode at its masses; CH₃OD's snapshots read back on their motion at them; a scaled set's `frequency_scale` row, read back on the scaled mode; the grid read back as a `FrameSet`, its weights as given and its geometries within $10^{-6}$ Å | the file's own geometries frame by frame |
   | **B10** a mode's own set, two states, each by its own rule, against one re-weighted | `d.frames(5)`, `weights_at(q, written=)`, `weights_for_set`, `outermost_move`, `d.outermost_move`; `outermost_move` of the stage's folder | each set's moments to degree 9 within one epsilon and its average within the rule's remainder; the re-weighting's share beyond said, and worse than the photon's own set; the outermost move by § 4's one formula before any set is written, both calls, an open start the record's temperature; a folder that is not a run's own refused by name, naming the run's folder to give (§ 1) | the two states' densities, each set's weights and the re-weighted ones |
 
-  It closes with *What was checked*, which points to these two tables for
-  what each section checks.
+  *What the checks establish*, after Part B, says what the checks show
+  together; what each section checks is these two tables.
 
 **Its test**, `tests/test_vibration_frames_notebook_e2e.py`, runs **every
 notebook molbuilder ships** — this one, and transport's by hand with no run
 of the person's named, its last cells skipped
-([`engines/transport.md`](?doc=engines/transport.md), *The script, and the
-notebook*) — as a person opens it: written into a projects tree of the
+([`engines/transport.md`](?doc=engines/transport.md) § 1.3, *The notebook*) — as a person opens it: written into a projects tree of the
 test's own as installation writes them (`projects.write_examples`), each
 run from its folder there by `nbclient` on `molbuilder-jupyternb`'s own
 Python named by its path (`nbclient` and `nbformat` declared in that env's

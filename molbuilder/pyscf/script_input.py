@@ -55,7 +55,7 @@ from ..deck_record import BLOCK_RUN_SETTINGS, in_blocks, without_stamps
 #: (`pyscf.input`, `pyscf.vibration_emitters`, `pyscf.vibration_deck`) and
 #: the same-calculation
 #: reading sets aside (:func:`script_lines`): the parameters record, a line
-#: per setting (`pyscf.input._emit_effective_parameters`); the runtime facts,
+#: per setting (`pyscf.input.emit_effective_parameters`); the runtime facts,
 #: filled for the record and the progress log; the convergence targets the
 #: progress log shows; and, for a vibration's result
 #: (`engines/vibration.md` § 6.2), its settings copy, Methods text,

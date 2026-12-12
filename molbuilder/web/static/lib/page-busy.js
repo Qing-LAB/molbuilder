@@ -182,7 +182,7 @@ function _ensureDom() {
     _els = { cover, panel, msg, cancel };
 }
 
-/** Run the registered cancelers (Cancel button / tests).  Does NOT
+/** Run the registered cancelers (the Cancel button).  Does NOT
  *  release — the operation's own ``finally`` does, after its abort
  *  path has unwound.  One bad canceler cannot break the rest. */
 function _runCancelers() {
@@ -288,9 +288,6 @@ export const pageBusy = {
 
     /** The current reason, or null — for refusal messages. */
     reason() { return _claim === null ? null : _claim.reason; },
-
-    /** Test seam: what the Cancel button runs. */
-    _runCancelers,
 };
 
 // Classic-script door: the modify/* panels are non-module scripts and

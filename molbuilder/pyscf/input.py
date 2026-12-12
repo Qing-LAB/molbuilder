@@ -392,7 +392,7 @@ def spec_for(struct: Structure,
         #      so the initial-geometry snapshot can be
         # captured *before* any optimization mutates `mol` ------------
         if cfg.save_initial_xyz or cfg.save_optimized_xyz:
-            out += emit_sidecar_constant(_sidecar_for(struct))
+            out += emit_sidecar_constant(sidecar_for(struct))
             out += emit_save_helper(v)
 
         # ------------------------------------------------------------- molecule
@@ -626,7 +626,7 @@ def spec_for(struct: Structure,
                    f"      f\"({{{RUNTIME_NAME}['scf_conv_tol_grad_source']}}); "
                    f"solver {{{RUNTIME_NAME}['scf_solver_class']}}.\")")
 
-        out += _emit_effective_parameters(cfg,
+        out += emit_effective_parameters(cfg,
                                           calculation=calculation,
                                           state=state)
         out += _emit_runtime_from_parameters()
@@ -640,7 +640,7 @@ def spec_for(struct: Structure,
         # So the rule is: _RUNTIME_INFO is populated FIRST, the emitter is
         # built AFTER.  Any future runtime fact belongs above this line.
         if cfg.optimize and cfg.write_molwatch_log:
-            out += _emit_molwatch_emitter(
+            out += emit_molwatch_emitter(
                 v, cfg, names,
                 frozen_atoms=held)
             out.append(_emit_molwatch_callback_wire("mf"))
@@ -809,7 +809,7 @@ def spec_for(struct: Structure,
     return spec
 
 
-def _emit_effective_parameters(cfg: PySCFConfig,
+def emit_effective_parameters(cfg: PySCFConfig,
                                calculation: Optional[str] = None, *,
                                state) -> List[str]:
     """Record, at run time, **every** parameter this run is set to.
@@ -1200,7 +1200,7 @@ def _emit_optimization(cfg: PySCFConfig,
     return out
 
 
-def _emit_molwatch_emitter(v: bool, cfg: "PySCFConfig", names,
+def emit_molwatch_emitter(v: bool, cfg: "PySCFConfig", names,
                            frozen_atoms=()) -> List[str]:
     """The lines that open this rung's ``.molwatch.log`` and close it: the
     writer, molbuilder's own :class:`~molbuilder.trajectory_log.emitter.
@@ -1332,7 +1332,7 @@ def _emit_molwatch_callback_wire(mf_var: str) -> str:
     return f"{mf_var}.callback = _molwatch.scf_cycle_hook"
 
 
-def _sidecar_for(struct: Structure) -> dict:
+def sidecar_for(struct: Structure) -> dict:
     """The sidecar a run's saved geometry carries, from the codec that owns it.
 
     ONE call, so the pair a run writes and the pair `Save to project` writes
@@ -1344,7 +1344,6 @@ def _sidecar_for(struct: Structure) -> dict:
     function because the codec pulls in the parse stack and this module is
     imported by the deck composer on every render.
     """
-    import numpy as np
     from ..parse.dirs.run_info import info_without_run_records
     from ..workingcopy_structure import StructureCodec
     # AND THE INPUT'S RUN RECORDS STAY BEHIND (`info_without_run_records`):
@@ -1352,9 +1351,11 @@ def _sidecar_for(struct: Structure) -> dict:
     # input snapshot in the engine's frame, whose coordinates the input
     # record's fingerprint does not describe (`engines/pyscf.md` § 2).
     info = info_without_run_records(struct.info)
+    # IN THE ENGINE'S FRAME, by the one rule (`Structure.in_engine_box`), in
+    # the box it has.
     sidecar = StructureCodec().pair(
-        struct.replace(engine_offset=np.zeros(3), offset_by="engine",
-                       info=info)).sidecar
+        struct.replace(info=info).in_engine_box(
+            struct.cell, struct.axis_kind)).sidecar
     # A DECK CARRIES NO ATOM INDEX MAP OF ITS OWN (`model/overview.md`
     # § 2.2b): its ATOM-METADATA block states its order; each pair the run
     # writes states its own map (`StructureCodec.write_moved`).
@@ -1707,7 +1708,7 @@ def emit_title_by_verdict(converged: str, indent: str = "") -> str:
 def emit_sidecar_constant(sidecar: dict) -> List[str]:
     """``_MB_SIDECAR`` -- the run's structure as its sidecar payload, what
     ``StructureCodec().pair(struct).sidecar`` produced at compose time
-    (:func:`_sidecar_for`): the labels, the held atoms, the cell and
+    (:func:`sidecar_for`): the labels, the held atoms, the cell and
     periodicity, the identity columns, as the run was given them -- never a
     second derivation at run time.  Every pair the run writes carries it
     (:func:`emit_save_helper`), and a vibration result states its structure

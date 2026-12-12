@@ -92,7 +92,6 @@ classDiagram
         channels() dict[str, AtomChannel]
         get_channel(name) AtomChannel
         set_channel(name, AtomChannel)
-        atom_annotations(i) dict
     }
     class AtomChannel {
         kind : "tag" | "flag" | "value"
@@ -109,7 +108,7 @@ atom) MUST remap every channel or metadata silently corrupts. A deletion and a
 reorder carry the remap in one place, `Structure._of_atoms` (`Structure.without`,
 `Structure.take`): the labels in ONE pass over the label store against the
 surviving atoms — reserved labels remap by the same rule because they are in
-it — and the extensible channels via `remap_annotations` — drop indices that
+it — and the extensible channels via `_remap_annotations` — drop indices that
 vanished, translate the rest; a label or a channel left with no atom goes;
 `value` channels remap their key set.
 This is a correctness requirement, not an add-on.
@@ -124,7 +123,6 @@ This is a correctness requirement, not an add-on.
 struct.annotations                       # {name: AtomChannel} — extensible extras
 struct.channels() -> {name: AtomChannel} # unified: every label (tag) + extras
 struct.get_channel(name) -> AtomChannel | None
-struct.atom_annotations(i) -> dict       # everything on atom i (for the UI / filter)
 struct.set_channel(name, AtomChannel(...))  # set an EXTENSIBLE channel; a name a
                                             # label already has -> rejected
 struct.label(name)                          # THE read of a label: its atoms,
@@ -166,10 +164,10 @@ through what it read or holds a list the store later changes
 its store directly, which is what it tests.
 
 Labels live in `.regions` and are *surfaced* as `tag` channels by `channels()`;
-extensible channels live in `.annotations`. There is no third place. Module helpers: `AtomChannel`, `annotations_to_json` /
-`annotations_from_json` (the JSON codec used by `metadata_to_dict` /
-`apply_metadata_dict` — see `structure.md § 2.2`), `copy_annotations`,
-`remap_annotations`.
+extensible channels live in `.annotations`. There is no third place. Module helpers: `AtomChannel`, `_annotations_to_json` /
+`_annotations_from_json` (the JSON codec used by `metadata_to_dict` /
+`apply_metadata_dict` — see `structure.md § 2.2`), `_copy_annotations`,
+`_remap_annotations`.
 
 ---
 
@@ -240,7 +238,7 @@ but the box** — the labels, the channels, the customized rows, the order
 record — and the deck's ENGINE-OFFSET block states where the atoms were
 placed (the resolved cell, which holds the vacuum; the offset applied; the
 axis kinds; whether the origin was stated), so no fact is stated twice in one
-deck; the split is named once (`structure.BOX_FIELDS` / `ATOM_METADATA_FIELDS`),
+deck; the split is named once (`structure._BOX_FIELDS` / `ATOM_METADATA_FIELDS`),
 and the writer takes the structure (`emit_atom_metadata(struct)`), spreading
 its serialiser's fields. **One predicate decides the block has something to
 say** (`structure.atom_metadata_has_something`), and one reader takes it —

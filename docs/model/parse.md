@@ -870,7 +870,7 @@ as a reader sees it — is floor 6's, served beside this answer by the route
 
 | field | the question | who reads it |
 |---|---|---|
-| `place` | what the folder is — a run, a container, a run's scratch, or not ours — its calculation, and where it sits: what it is, its stage, run, trial and point (`calcdirs.where`, `execution/project-layout.md` § 1.4a, *Where am I*); `of_points`, whether it is a run of points' root, read with its view; `says`, what the page says of a folder with nothing of its own to open (`runs.PLACE_SAYS`) | the Results page (the empty state, § 1.4a) |
+| `place` | what the folder is — a run, a container, a run's scratch, or not ours — its calculation, and where it sits: what it is, its stage, run, trial and point (`calcdirs.where`, `execution/project-layout.md` § 1.4a, *Where am I*); `of_points`, whether it is a run of points' root, read with its view; `says`, what the page says of a folder with nothing of its own to open (`runs._PLACE_SAYS`) | the Results page (the empty state, § 1.4a) |
 | `engine` · `openable` | which engine ran — the description's; which file the viewer loads | `/api/results/dir` → the Results viewer |
 | `engine_words` · `noun` | the engine's words and the calculation's noun, from the engine and kind tables — each `null` where the folder names none | the Results heading (`web/presenters.md` § 2) |
 | `status` | how it is doing (`running-a-job.md` § 4.2) — the run the folder speaks for, `null` for a container or a folder not ours | `/api/results/dir` — served, not yet shown for a run folder (`web/results.md` § 0.4) |
@@ -1849,7 +1849,7 @@ calculation it ran — the run settings aside, a re-prep for its job request
 keeping it so (`deck_record.same_calculation`, [`job-request.md`](?doc=execution/job-request.md) § 6) — against the deck prep wrote, in the folder
 prep wrote it in — the stage's, a bias point's within it, or a vibration
 call's phase folder (`runs.Run.prepared`), where the run door places
-it — `runs.Run.stage_deck`; a benchmark trial's record states none, its deck
+it; a benchmark trial's record states none, its deck
 rendered into its run. That deck is read with the files beside the run's own,
 so what a deck reads from a file beside it — a vibration call's coordinates,
 which its job writes by design ([`engines/vibration.md`](?doc=engines/vibration.md)

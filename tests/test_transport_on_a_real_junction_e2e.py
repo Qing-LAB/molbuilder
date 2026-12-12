@@ -49,8 +49,11 @@ the runs were made and off the folders and records they left.
 """
 from __future__ import annotations
 
+import ast
 import json
 import os
+import re
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -63,6 +66,7 @@ from support.real_runs import (RealRun, Said, copy_of, makes_a_real_run,
                                notified, on_the_road, point_row, road_at,
                                stage_status, stopped_by_its_line, taken, told,
                                typed)
+from support.tooling import needs
 from support.road import (TYPED, all_written, molbuilder, one_rank,
                           set_by_the_person)
 from molbuilder.structure import FROZEN_FOR_SPECTRUM_LABEL, FROZEN_LABEL
@@ -249,16 +253,12 @@ def _highest_mode(tree: Path, run: str) -> int:
 
 def _stripped_of_rows(built):
     """The same frames stating no rows and no mass channel -- no weight
-    among them, so a citation refuses them (`model/structure.md` § 2.2f)."""
+    among them, so a citation refuses them (`model/structure.md` § 2.2f) --
+    derived through the structure's door (`replace`)."""
     from molbuilder.vibration_frames import MASS_CHANNEL
-    bare = built.with_frames(np.asarray(built.frames, dtype=float))
-    for row in list(bare.customized_rows()):
-        bare.remove_customized(row["name"])
-    for f in range(bare.n_frames):
-        for row in list(bare.customized_rows(f)):
-            bare.remove_customized(row["name"], frame=f)
-    bare.annotations.pop(MASS_CHANNEL, None)
-    return bare
+    return built.replace(customized=None, annotations={
+        name: channel for name, channel in built.annotations.items()
+        if name != MASS_CHANNEL})
 
 
 #: WHAT THE DEVICE RAN, CHANGED SINCE -- each row a copy of the single
@@ -3439,9 +3439,8 @@ def test_a_frame_set_cited_without_its_weights_is_refused_and_assigned(
     from molbuilder.workingcopy_structure import StructureCodec
     frames = StructureCodec().load(junction.tree / "P/structure/frames.xyz",
                                    frames=True)
-    stripped = frames.copy()
-    for f in range(stripped.n_frames):
-        stripped.remove_customized("weight", frame=f)
+    # THE SAME FRAMES STATING NO ROWS: no frame states a weight.
+    stripped = frames.replace(customized=None)
     bare = StructureCodec().write(stripped, tmp_path / "bare.xyz")
     with pytest.raises(ComposeError, match=(
             "bare.xyz is a frame set whose weights break the rule: no frame "
@@ -6807,3 +6806,164 @@ def test_a_point_whose_shared_record_does_not_read_is_said_on_it_alone(
         r = jobset(*words, "--bundle", run.bundle)
         assert r.exception is None or isinstance(r.exception, SystemExit), (
             words, repr(r.exception), r.output)
+
+
+#: THE EXAMPLE NOTEBOOK RUN AS A PERSON RUNS IT, on `molbuilder-jupyternb`'s
+#: own Python: ``B`` set to a calculation's folder in its Part III cell -- the
+#: one line a person changes -- every cell run, and the notebook so run
+#: written for the test to read.
+_NOTEBOOK_RUNNER = """
+import sys
+import nbformat
+from nbclient import NotebookClient
+nb = nbformat.read(sys.argv[1], as_version=4)
+cell = next(c for c in nb.cells if c.cell_type == "code"
+            and "\\nB = None\\n" in c.source)
+cell.source = cell.source.replace("\\nB = None\\n",
+                                  f"\\nB = Path({sys.argv[3]!r})\\n")
+for c in nb.cells:
+    if c.cell_type == "code":
+        c.outputs, c.execution_count = [], None
+NotebookClient(nb, kernel_name="python3", timeout=900, record_timing=False,
+               resources={"metadata": {"path": sys.argv[4]}}).execute()
+nbformat.write(nb, sys.argv[2])
+"""
+
+
+def _the_notebook_on(calculation: Path, tree: Path, tmp_path: Path) -> list:
+    """The shipped transport notebook run whole with ``B`` the
+    ``calculation`` -- in the projects tree ``tree`` -- and, of its Part III
+    (the cells after its ``## Part III`` heading), each code cell's printed
+    lines and whether it drew."""
+    from _road import env_bin
+    from molbuilder import data_dir
+    from molbuilder.jupyter import notebook_environment
+    notebook = data_dir() / "examples" / "transport-junction-by-hand.ipynb"
+    base = {k: v for k, v in os.environ.items()
+            if not k.startswith("MOLBUILDER_")}
+    base.update(MOLBUILDER_PROJECTS=str(tree),
+                MOLBUILDER_CONFIG_DIR=str(tmp_path / "cfg"),
+                TMPDIR=str(tmp_path), MPLCONFIGDIR=str(tmp_path / "mpl"),
+                IPYTHONDIR=str(tmp_path / "ipython"),
+                JUPYTER_RUNTIME_DIR=str(tmp_path / "jupyter-runtime"),
+                JUPYTER_DATA_DIR=str(tmp_path / "jupyter-data"))
+    ran = tmp_path / "ran.ipynb"
+    done = subprocess.run(
+        [str(env_bin("molbuilder-jupyternb") / "python"), "-c",
+         _NOTEBOOK_RUNNER, str(notebook), str(ran), str(calculation),
+         str(tmp_path)],
+        env=notebook_environment("", base=base), capture_output=True,
+        text=True, timeout=1800)
+    assert done.returncode == 0, (done.stdout + done.stderr)[-6000:]
+    cells = json.loads(ran.read_text())["cells"]
+    start = next(i for i, c in enumerate(cells) if c["cell_type"] == "markdown"
+                 and "".join(c["source"]).startswith("## Part III"))
+    return [("".join("".join(o.get("text", "")) for o in c["outputs"]
+                     if o["output_type"] == "stream").splitlines(),
+             any("image/png" in o.get("data", {}) for o in c["outputs"]))
+            for c in cells[start:] if c["cell_type"] == "code"]
+
+
+def _device_points(base: Path) -> list:
+    """The device's points as its folders hold them (§ 2a.11): each
+    attempt's voltages, a frame set's each frame's voltages, or an attempt
+    itself where it has no point level."""
+    from molbuilder.task import bias_token
+    points = []
+    for attempt in sorted((base / "04_device").glob("run-*")):
+        inner = sorted(p for p in attempt.rglob("v*")
+                       if p.is_dir() and p.name in {bias_token(v)
+                                                    for v in _BIAS})
+        points += inner or [attempt]
+    return sorted(p.relative_to(base).as_posix() for p in points)
+
+
+def _comparisons(lines) -> set:
+    """Each bias comparison the device cell printed, ``(first, last)``."""
+    said = {re.fullmatch(r"Diagonal bias shift, H\((.+)\) − H\((.+)\) "
+                         r"\(eV\):", line) for line in lines}
+    return {(m[2], m[1]) for m in said if m}
+
+
+@needs("molbuilder-jupyternb")
+@pytest.mark.parametrize("which", ["sweep", "frames", "one voltage"])
+def test_the_example_notebook_reads_the_calculation_a_person_names(
+        junction, which, tmp_path):
+    """`engines/transport.md` § 1.3, *The notebook*: its Part III, ``B`` set
+    to a transport calculation, reads every point the calculation holds --
+    each attempt's voltages, each frame's voltages, or the run itself where
+    it has no point -- its lead's blocks, its runs' provenance notes, each
+    device point's Mulliken populations, the bias in the Hamiltonian between
+    two voltages of one frame of one attempt alone, and the results through
+    the data file's door: each point's transmission, G and current, the I-V
+    and the bias treatment -- and writes nothing into the calculation.  The
+    hydrogen chain is one perfect channel: G = G0, 22 electrons on the
+    device less its small dQ.
+
+    THE SILENT FAILURES: a point left unread, or a second attempt read as
+    more voltages of the first -- its Hamiltonian's difference printed as
+    the bias; two frames' Hamiltonians differenced as a voltage's; a
+    provenance note not shown; a calculation with no data file yet stopping
+    the cell rather than saying how to make one."""
+    run = {"sweep": junction, "frames": junction.from_pair,
+           "one voltage": junction.single}[which]
+    base = run.bundle
+    before = all_written(base)
+    (lead, notes, device, results) = _the_notebook_on(base, junction.tree,
+                                                      tmp_path)
+    assert all_written(base) == before, "the notebook wrote into the calculation"
+    label = json.loads((base / "task.json").read_text())["run"]["name"]
+
+    # STEP 1 -- the lead, and the device's points, every one.
+    assert any(line.startswith("left electrode 02_electrode_L/run-0 : 9 "
+                               "atoms, 9 orbitals") for line in lead[0]), lead
+    said_points = next(line for line in lead[0]
+                       if line.startswith("the device's points: "))
+    assert sorted(ast.literal_eval(
+        said_points[len("the device's points: "):])) == _device_points(base)
+
+    # STEP 2 -- every provenance note of the device's and the transmission's
+    # runs and points.
+    on_disk = sorted(p.relative_to(base).as_posix() for stage in
+                     ("04_device", "05_transmission")
+                     for p in (base / stage).rglob(".*-from")
+                     if p.name in (".gathered-from", ".continued-from")
+                     and "shared" not in p.relative_to(base).parts)
+    assert sorted(line.split(" → ")[0] for line in notes[0]
+                  if " → " in line) == on_disk
+
+    # STEP 3 -- each point's populations, and one bias comparison for each
+    # frame of each attempt, never across.
+    points = _device_points(base)
+    totals = [float(line.split("electrons in all")[0].rsplit(",", 1)[1])
+              for line in device[0] if "electrons in all" in line]
+    assert len(totals) == len(points), device
+    assert all(abs(q - 22) < 0.05 for q in totals), totals
+    voltages = {}
+    for p in points:
+        if Path(p).name.startswith("v"):
+            voltages.setdefault(str(Path(p).parent.relative_to("04_device")),
+                                []).append(Path(p).relative_to(
+                                    "04_device").as_posix())
+    expected = set()
+    for vs in voltages.values():
+        if len(vs) > 1:
+            ordered = sorted(vs, key=lambda n: float(Path(n).name[1:]))
+            expected.add((ordered[0], ordered[-1]))
+    assert _comparisons(device[0]) == expected, device
+
+    # STEP 4 -- the results, from the data file.
+    if which == "one voltage":
+        assert results[0] == [f"No {label}.transport.nc yet: `molbuilder "
+                              "jobset summarize task` writes it once the "
+                              "transmission has run."], results
+        return
+    assert results[0][0] == "bias treatment: self-consistent", results
+    frames = _N_FRAMES if which == "frames" else 1
+    lines = [line for line in results[0] if " G0, I = " in line]
+    assert len(lines) == frames * len(_BIAS), results
+    assert results[1], "the transmission was not drawn"
+    if which == "sweep":
+        g = [float(line.split("G = ")[1].split(" G0")[0]) for line in lines]
+        assert all(abs(x - 1) < 1e-3 for x in g), g
+    assert results[0][-1 - frames * len(_BIAS)] == "I–V, computed by tbtrans:"

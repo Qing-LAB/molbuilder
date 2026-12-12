@@ -174,7 +174,7 @@ def test_append_takes_the_record_from_the_structure_appended_to(recorded):
     base, _notices = apply_edit(recorded, "cell", None)
     assert base.cell is None
     other = _fragment()
-    other.cell = np.diag([9., 9., 9.])
+    other = other.replace(cell=np.diag([9., 9., 9.]))
     out, _notes = append_structure(base, other)
     assert out.info["calculation"]["contract"] == \
         recorded.info["calculation"]["contract"]

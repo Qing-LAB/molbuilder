@@ -569,10 +569,12 @@ second form, which takes positions and weights of your own, worked in
 cheapest from that mode's own two sets.
 
 The example notebook, `vibration-frames.ipynb` — molbuilder's own, in the
-projects tree's `notebooks/examples/`, *The vibration module, worked on two
-real runs* — works through this guide's calls on the same two runs, each
-with its equation, its design and a check against the science: Part A the
-record and its views, Part B the frames. Which calls each part runs, and
+projects tree's `notebooks/examples/`, *How does a vibration change a
+molecular property?* — works through this guide's calls on the same two
+runs, each with its equation, its design and a check against the science:
+Part A which vibrations to sample, Part B how well frames reproduce a known
+average, two supplements of the runs' further results, and a software
+appendix of the reader's own checks. Which calls each section runs, and
 what each checks, are
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6.1.
 

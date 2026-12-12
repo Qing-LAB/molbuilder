@@ -187,7 +187,7 @@ def test_the_pin_through_the_read_door(case, tmp_path, monkeypatch,
     else:
         built = _the_pair(case.get("plain", False))
     if case.get("marked"):
-        built.order_unstated = True
+        built = built.replace(order_unstated=True)
     name = "co.xyz"
     if case["door"].startswith("route_"):
         from conftest import point_the_one_door_at

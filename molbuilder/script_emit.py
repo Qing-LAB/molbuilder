@@ -314,28 +314,15 @@ def emit_atom_metadata(struct: Any,
     I5), ``null`` in the user order.  Atom indices are 0-based, as in the
     sidecar and the ``Structure``.
     """
-    from molbuilder.structure import ATOM_METADATA_FIELDS
-    metadata = struct.metadata_to_dict()
-    # THE VERSION THE SIDECAR STAMPS, from the one constant -- never a literal.
-    #
-    # A block that claims a version it is not written in is worse than one
-    # with no version at all, because a reader cannot refuse what it cannot
-    # recognise.
-    #
-    # It is the sidecar's constant because it is the sidecar's shape ("the same
-    # shape as the .molstruct.json sidecar", above); two numbers for one format
-    # is the drift this whole block exists to avoid.
-    from molbuilder.sidecars.molstruct import SCHEMA_VERSION as _SCHEMA_VERSION
-    payload: Dict[str, Any] = {
-        "schema_version": _SCHEMA_VERSION,
-        "n_atoms_total":  int(struct.n_atoms),
-        **{f: metadata[f] for f in ATOM_METADATA_FIELDS},
-    }
-    payload["created_by"] = created_by
-    if created_at:
-        payload["created_at"] = created_at
+    # THE RECORD, BUILT BY THE SIDECAR'S OWN MODULE -- the sidecar's shape and
+    # version, the structure's own serialiser spread (`model/structure.md`
+    # § 0.1): two builders of one format is the drift this block exists to
+    # avoid.
+    from molbuilder.sidecars import molstruct
+    payload = molstruct.atom_metadata_record(struct, created_by=created_by,
+                                             created_at=created_at)
     return _json_block(BLOCK_ATOM_METADATA,
-                       f"molstruct-json/v{payload['schema_version']}", payload)
+                       f"molstruct-json/v{molstruct.SCHEMA_VERSION}", payload)
 
 
 def emit_engine_offset(frame: Any, axis_kind: Any) -> str:

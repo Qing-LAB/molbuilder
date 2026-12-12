@@ -71,7 +71,8 @@ import numpy as np
 
 from .issues import Issue
 from .persist import unknown_keys
-from .structure import AXIS_KINDS, PERIODIC_NEEDS_A_CELL, Structure
+from .structure import (AXIS_KINDS, OFFSET_BY_PERSON, PERIODIC_NEEDS_A_CELL,
+                        Structure)
 
 
 #: The ops the unified door accepts (§ 6.2 v3).  ``box_corner`` assigns the
@@ -82,11 +83,11 @@ OPS = ("vacuum", "axis_kind", "cell", "box_corner", "block")
 #: The keys ``block`` accepts, which are exactly § 6.2's cell -- the vectors,
 #: the anchor, how each axis is treated, how much vacuum an isolated axis gets.
 #: Named once so the door and its refusal cannot disagree about the set.
-BLOCK_KEYS = ("cell", "box_corner", "axis_kind", "vacuum")
+_BLOCK_KEYS = ("cell", "box_corner", "axis_kind", "vacuum")
 
 #: THE ORIGIN'S PAIRING RULE in the one sentence every op that meets it says
 #: (the periodic axis's is the structure's, `PERIODIC_NEEDS_A_CELL`).
-ORIGIN_ON_A_TYPED_CELL = ("an origin is assigned on a typed cell only -- a "
+_ORIGIN_ON_A_TYPED_CELL = ("an origin is assigned on a typed cell only -- a "
                           "box sized from the vacuum keeps its vacuum a "
                           "per-side gap")
 
@@ -154,7 +155,8 @@ def _read_vacuum(raw: Any) -> Optional[List[float]]:
     return vac
 
 
-def _notice(level: str, message: str, where: str = "cell.edit") -> Dict[str, str]:
+def receipt_notice(level: str, message: str,
+                   where: str = "cell.edit") -> Dict[str, str]:
     """One RECEIPT -- what an edit, a merge or a seam check just did -- as a
     wire notice, through :func:`_wire`; ``where`` defaults to ``cell.edit``.
     Receipts are not findings: they have no verdict, and nothing should key
@@ -260,11 +262,13 @@ def validate_periodicity(struct: Structure, engine: Optional[str] = None
     return struct, [_wire(i) for i in issues]
 
 
-def _reset_to_derived(s: Structure, what: str,
-                      notices: List[dict]) -> None:
+def _derived_box(s: Structure, what: str,
+                 notices: List[dict]) -> Dict[str, Any]:
     """Shared § 6.2 v3 upstream-edit semantics: editing {vacuum,
     axis_kind} moves the box back to the DERIVED regime — explicit cell +
-    origin cleared, boundary recomputed from the structure + vacuum.
+    origin cleared, boundary recomputed from the structure + vacuum: the
+    box fields that clears, for the op's one write (``Structure.replace``),
+    and its receipt said.
 
     Judges nothing.  A derived box with no volume -- a vacuum of 0 SET on a
     flat isolated axis (the typed value is never overridden), or a transport
@@ -276,16 +280,15 @@ def _reset_to_derived(s: Structure, what: str,
     resulting box, which ``ok_structure_response`` reports for every
     hand-over rather than only for an edit -- a second producer here would
     deliver the same sentence twice."""
-    had_manual = s.cell is not None or s.engine_offset is not None
-    s.cell = None
-    s.engine_offset = None          # an assigned origin goes with the cell
-    if had_manual:
-        notices.append(_notice(
+    if s.cell is not None or s.engine_offset is not None:
+        notices.append(receipt_notice(
             "warn",
             f"{what} changed → the box is derived again: the "
             "explicit cell and any stated origin were reset, and the box is "
             "now the structure's size plus the per-direction vacuum, with "
             "the atoms centred in it."))
+    # An assigned origin goes with the cell.
+    return {"cell": None, "engine_offset": None}
 
 
 def _apply_block(s: Structure, payload: Any,
@@ -310,9 +313,9 @@ def _apply_block(s: Structure, payload: Any,
     if not isinstance(payload, dict):
         raise ValueError(
             f"op 'block' takes the whole cell as an object with "
-            f"{list(BLOCK_KEYS)} -- a partial block is what this op exists to "
+            f"{list(_BLOCK_KEYS)} -- a partial block is what this op exists to "
             f"replace")
-    said = unknown_keys(payload, BLOCK_KEYS)
+    said = unknown_keys(payload, _BLOCK_KEYS)
     if said:
         raise ValueError(f"op 'block': {said}")
 
@@ -325,36 +328,34 @@ def _apply_block(s: Structure, payload: Any,
         raise ValueError(PERIODIC_NEEDS_A_CELL)
     corner = _read_corner(payload.get("box_corner"))
     if corner is not None and cell is None:
-        raise ValueError(ORIGIN_ON_A_TYPED_CELL)
+        raise ValueError(_ORIGIN_ON_A_TYPED_CELL)
     vac = _read_vacuum(payload.get("vacuum"))
 
-    s.cell = cell
-    prev_offset, prev_by = s.engine_offset, s.offset_by
-    s.engine_offset = (None if cell is None or corner is None
-                       else -np.asarray(corner, dtype=float))
+    engine_offset = (None if cell is None or corner is None
+                     else -np.asarray(corner, dtype=float))
     # WHOSE IT IS: a corner the panel sends back unchanged keeps its record --
     # the Cell page fills its origin boxes from the stated offset, whoever
     # stated it -- and only a new or moved corner is the person's.
-    s.offset_by = (None if s.engine_offset is None
-                   else prev_by if prev_offset is not None and np.allclose(
-                       s.engine_offset, prev_offset, rtol=0.0, atol=1e-9)
-                   else "person")
-    s.axis_kind = kinds
-    s.vacuum = None if vac is None else tuple(vac)
-    s.__post_init__()
+    offset_by = (None if engine_offset is None
+                 else s.offset_by if s.engine_offset is not None
+                 and np.allclose(engine_offset, s.engine_offset,
+                                 rtol=0.0, atol=1e-9)
+                 else OFFSET_BY_PERSON)
+    s = s.replace(cell=cell, engine_offset=engine_offset, offset_by=offset_by,
+                  axis_kind=kinds, vacuum=None if vac is None else tuple(vac))
 
     # A RECEIPT: which regime the box is now in, because that is the fact the
     # panel's own switch is about and the one thing a user cannot read off the
     # numbers.
     if cell is None:
-        notices.append(_notice(
+        notices.append(receipt_notice(
             "info",
             "the box is derived: the structure's extent plus the vacuum on "
             "each side, centred on the structure. Vacuum is authoritative."))
     else:
         where = ("its corner at the stated origin" if corner is not None
                  else "the atoms centred in it (Automatic)")
-        notices.append(_notice(
+        notices.append(receipt_notice(
             "info",
             f"the box is the explicit cell, with {where}. Vacuum "
             f"values are reference-only from now on."))
@@ -372,9 +373,8 @@ def apply_edit(struct: Structure, op: str,
     if struct.n_atoms == 0:
         raise ValueError(
             "no atoms loaded — load a structure before editing its box")
-    s = struct.copy()
     notices: List[dict] = []
-    s = _edit(s, op, payload, notices)
+    s = _edit(struct, op, payload, notices)
     # ONE CHECK, ON THE RESULT, whatever the op: the box the person now has,
     # asked of the one checker -- the refusals the ops would raise about a
     # bad box are all its findings.  An edit that gave up a stated cell says
@@ -402,7 +402,7 @@ def apply_edit(struct: Structure, op: str,
 
 def _same_box(a: Structure, b: Structure) -> bool:
     """Whether ``a`` and ``b`` hold one box: the four facts the Cell page's
-    block sets (:data:`BLOCK_KEYS`) -- the cell, the stated origin
+    block sets (:data:`_BLOCK_KEYS`) -- the cell, the stated origin
     (``engine_offset``), each axis's kind and the vacuum -- each number
     within the hand-off's own tolerance (`cell.PLACED_TOL_ANG`), which the
     page's rounding at the 6th decimal stays inside: a box the page shows
@@ -423,9 +423,11 @@ def _same_box(a: Structure, b: Structure) -> bool:
 
 def _edit(s: Structure, op: str, payload: Any,
           notices: List[dict]) -> Structure:
-    """``op`` applied to ``s`` (a copy) -- its receipts added to
-    ``notices``, its payload's own refusals raised; the box it leaves is
-    judged by :func:`apply_edit`, once."""
+    """``op`` applied to ``s``: the copy it makes (``Structure.replace``,
+    the box written once and checked by the one validator) returned, ``s``
+    untouched -- its receipts added to ``notices``, its payload's own
+    refusals raised; the box it leaves is judged by :func:`apply_edit`,
+    once."""
     kinds = s.axis_kind
 
     if op == "block":
@@ -439,16 +441,14 @@ def _edit(s: Structure, op: str, payload: Any,
                 f"cannot re-derive the box while an axis is periodic: "
                 f"{PERIODIC_NEEDS_A_CELL}. Make the axis isolated first, or "
                 f"edit the cell explicitly")
-        s.vacuum = None if v is None else tuple(v)
         if v is None:
             # A RECEIPT, not an explanation: what the default now is, and what
             # it leaves between images, is a CONDITION of the resulting box,
             # and ``cell.check`` says it on this same response (the
             # door re-validates the result).
-            notices.append(_notice("info", "vacuum cleared."))
-        _reset_to_derived(s, "vacuum", notices)
-        s.__post_init__()
-        return s
+            notices.append(receipt_notice("info", "vacuum cleared."))
+        return s.replace(vacuum=None if v is None else tuple(v),
+                         **_derived_box(s, "vacuum", notices))
 
     if op == "axis_kind":
         new_kinds = _read_axis_kind(payload)
@@ -459,41 +459,36 @@ def _edit(s: Structure, op: str, payload: Any,
             if s.cell is None:
                 raise ValueError(f"{PERIODIC_NEEDS_A_CELL}. Set the cell "
                                  f"first, then the axis kind")
-            s.axis_kind = new_kinds
-            s.__post_init__()
-            notices.append(_notice(
+            s = s.replace(axis_kind=new_kinds)
+            notices.append(receipt_notice(
                 "info",
                 "axis kinds updated; the existing explicit cell is kept "
                 "(respected) and vacuum stays reference-only."))
             return s
-        s.axis_kind = new_kinds
-        _reset_to_derived(s, "periodicity", notices)
-        s.__post_init__()
-        return s
+        return s.replace(axis_kind=new_kinds,
+                         **_derived_box(s, "periodicity", notices))
 
     if op == "cell":
         if payload is None:
             if "periodic" in kinds:
                 raise ValueError(f"cannot clear the cell while an axis is "
                                  f"periodic: {PERIODIC_NEEDS_A_CELL}")
-            s.cell = None
-            s.engine_offset = None      # an assigned origin goes with the cell
-            s.__post_init__()
-            notices.append(_notice(
+            # An assigned origin goes with the cell.
+            s = s.replace(cell=None, engine_offset=None)
+            notices.append(receipt_notice(
                 "info",
                 "explicit cell cleared; the box is derived again "
                 "(structure size + 2·vacuum, molecule centred) and vacuum "
                 "is authoritative."))
             return s
-        s.cell = _read_cell(payload)
         # The cell is the person's: one the atoms do not fit, or a mirrored
         # one, is stored and said on the result (`cell.unfittable`,
         # `cell.left_handed`); only a box nothing can be placed in is refused
         # at the exit.  An origin the person assigned is kept: it is theirs,
         # and whether the atoms still fit is a CONDITION the door reports on
         # the result (molview.md § 6.8).
-        s.__post_init__()
-        notices.append(_notice(
+        s = s.replace(cell=_read_cell(payload))
+        notices.append(receipt_notice(
             "info",
             ("explicit cell set; the stated origin is kept. "
              if s.engine_offset is not None else
@@ -506,20 +501,19 @@ def _edit(s: Structure, op: str, payload: Any,
     # engine's stated 0 can sit on a box sized from the vacuum, and clearing
     # it needs no typed cell.
     if payload is None:
-        s.engine_offset = None
-        s.__post_init__()
-        notices.append(_notice(
+        s = s.replace(engine_offset=None)
+        notices.append(receipt_notice(
             "info",
             "origin set back to Automatic: the atoms are centred in the cell"
             "."))
         return s
     if s.cell is None:
-        raise ValueError(ORIGIN_ON_A_TYPED_CELL)
+        raise ValueError(_ORIGIN_ON_A_TYPED_CELL)
     corner = _read_corner(payload)
-    s.engine_offset = -np.asarray(corner, dtype=float)
-    s.offset_by = "person"          # the person's origin, kept by every door
-    s.__post_init__()
-    notices.append(_notice(
+    # The person's origin, kept by every door.
+    s = s.replace(engine_offset=-np.asarray(corner, dtype=float),
+                  offset_by=OFFSET_BY_PERSON)
+    notices.append(receipt_notice(
         "info",
         f"origin set: the box's corner is at "
         f"{np.round(np.asarray(corner), 4).tolist()} Å, and the engine is "

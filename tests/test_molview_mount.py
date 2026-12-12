@@ -159,12 +159,12 @@ def _run(app_at, pairs, snippet: str, **given):
 # § 4 — the module is self-contained
 # ---------------------------------------------------------------------------
 
-def test_the_entry_point_offers_its_four_names_and_no_others(app_at, pairs):
-    """§ 4, § 9.1: "`mount`, `formula`, `toDisplay` and `fromDisplay`. Nothing
-    else in the module is importable, and this is the only import a consumer
-    ever writes."  The two translations are the one place a number is made
-    from an index (`model/overview.md` § 2): frame index 0 reads as 1, and
-    back."""
+def test_the_entry_point_offers_its_five_names_and_no_others(app_at, pairs):
+    """§ 4, § 9.1: "`mount`, `formula`, `toDisplay`, `fromDisplay` and
+    `geometryOf`. Nothing else in the module is importable, and this is the
+    only import a consumer ever writes."  The two translations are the one
+    place a number is made from an index (`model/overview.md` § 2): frame
+    index 0 reads as 1, and back."""
     out = _run(app_at, pairs,
         """
         console.log(JSON.stringify({
@@ -176,12 +176,42 @@ def test_the_entry_point_offers_its_four_names_and_no_others(app_at, pairs):
         }));
         """
     )
-    assert out["exports"] == ["formula", "fromDisplay", "mount", "toDisplay"], (
+    assert out["exports"] == ["formula", "fromDisplay", "geometryOf", "mount",
+                              "toDisplay"], (
         f"the entry point exports other than the contract allows: {out['exports']}"
     )
     assert (out["shown"], out["back"]) == (1, 7)
     assert out["formula"] == "CH4", "C and H first, then the rest"
     assert out["empty"] == "—"
+
+
+def test_geometry_of_reads_a_structure_as_the_server_states_it(app_at, pairs):
+    """§ 4: `geometryOf` reads a structure as the server states it -- its
+    elements and frame-0 positions, a frame set's first frame -- and
+    nothing for what states no atoms (`model/structure.md` § 0.1).  Handed
+    the module's own dicts: a water, and a frame set of it."""
+    from molbuilder.structure import Structure
+    water = [[0.0, 0.0, 0.0], [0.96, 0.0, 0.0], [-0.24, 0.93, 0.0]]
+    stated = Structure(elements=["O", "H", "H"], positions=water).to_dict()
+    frames = [water, [[0.0, 0.0, 0.1], [0.97, 0.0, 0.0], [-0.25, 0.92, 0.0]]]
+    framed = Structure(elements=["O", "H", "H"], positions=water,
+                       frames=frames).to_dict()
+    assert "frames" in framed and "positions" not in framed, framed.keys()
+    out = _run(app_at, pairs,
+        """
+        console.log(JSON.stringify({
+            one: MV.geometryOf(STATED),
+            framed: MV.geometryOf(FRAMED),
+            none: [MV.geometryOf(null), MV.geometryOf({ metadata: {} })],
+        }));
+        """, STATED=stated, FRAMED=framed,
+    )
+    assert out["one"] == {"elements": ["O", "H", "H"],
+                          "positions": stated["positions"]}
+    assert out["framed"] == {"elements": ["O", "H", "H"],
+                             "positions": frames[0]}, (
+        "a frame set's atoms are not its first frame's")
+    assert out["none"] == [None, None]
 
 
 def test_mounting_needs_only_what_it_is_handed(app_at, pairs):

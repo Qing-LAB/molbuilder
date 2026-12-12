@@ -33,7 +33,7 @@ owner:
     ``atom-metadata``'s order record (the deck's atoms in held-first order,
     the way back to the user order; none for a deck the sort left in the
     user order -- `model/overview.md` § 2.2a, I5), ``engine-offset`` (the axis
-    kinds, R3, and the box the run had, `box_of_run`) and ``vibration`` (the stationarity criterion, the
+    kinds, R3, and the box the run had, `engine_box_in`) and ``vibration`` (the stationarity criterion, the
     thermochemistry's temperature, the person's statement, the stage,
     Raman for and the Raman step -- its rule, ``step_rule``, and the
     zero-point fraction -- the molbuilder that prepared it, and of the
@@ -65,7 +65,7 @@ import numpy as np
 # TWO WAYS, because this module travels beside the job (see the header).
 try:                                        # inside molbuilder
     from ..atom_permutation import (Permutation, map_rows_to_user_order,
-                                    map_to_user_index, order_record_of)
+                                    map_to_user_index)
     from ..parse.engines.siesta_epsimg_reader import CHANNELS, read_epsimg
     from ..parse.engines.siesta_grammar import (CHARGE_PARTITIONS,
                                                 FC_STEP_PATTERN, fc_step_count,
@@ -83,9 +83,9 @@ try:                                        # inside molbuilder
                              system_label)
     from ..units import UNIT_ON_A_PAGE
     from ..runfiles import compose
-    from ..structure import Structure
+    from ..structure import Structure, order_record_in
     from ..parse.contract import relaxation_judged_force, relaxation_of_output
-    from ..deck_record import (DeckRecordUnreadable, box_of_run,
+    from ..deck_record import (DeckRecordUnreadable, engine_box_in,
                                extract_atom_metadata,
                                extract_engine_offset,
                                extract_vibration_record)
@@ -131,8 +131,7 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
         CHARGE_PARTITIONS, FC_STEP_PATTERN, fc_step_count, fermi_levels)
     from optical_data import write_optical_data  # type: ignore[no-redef]
     from atom_permutation import (Permutation,  # type: ignore[no-redef]
-                                  map_rows_to_user_order, map_to_user_index,
-                                  order_record_of)
+                                  map_rows_to_user_order, map_to_user_index)
     from constants import BOHR_ANGSTROM, HARTREE_BOHR_EV_ANGSTROM_ASE
     from siesta_fc import (ForceConstantFile, fc_block_asymmetry,
                            hessian_from_fc, read_fc, reference_frame_of)
@@ -144,10 +143,10 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
                      read_deck, read_fdf, system_label)
     from units import UNIT_ON_A_PAGE  # type: ignore[no-redef]
     from runfiles import compose
-    from structure import Structure
+    from structure import Structure, order_record_in
     from contract import (relaxation_judged_force,  # type: ignore[no-redef]
                           relaxation_of_output)
-    from deck_record import (DeckRecordUnreadable, box_of_run,
+    from deck_record import (DeckRecordUnreadable, engine_box_in,
                              extract_atom_metadata,
                              extract_engine_offset, extract_vibration_record)
     from engine_atom_index import convert_from_engine_numbering, siesta_numbering
@@ -277,14 +276,13 @@ class ForceConstantRun:
     axis_kind: Tuple[str, str, str]
     #: the deck's order record -- ``None`` for a deck in the user order
     permutation: Optional[Permutation]
-    #: THE DECK'S STATEMENTS OF THE STRUCTURE but its atoms (`engines/
-    #: vibration.md` § 6.10, part 1): its ATOM-METADATA payload (the labels,
-    #: the channels, the named rows, the order record), its ENGINE-OFFSET
-    #: payload (the box), and from its `vibration` block what no block
-    #: carries -- the title, the identity columns and the structure's notes
-    #: (``info``).
+    #: THE DECK'S STATEMENTS OF THE STRUCTURE but its atoms and its box
+    #: (`engines/vibration.md` § 6.10, part 1): its ATOM-METADATA payload
+    #: (the labels, the channels, the named rows, the order record), and
+    #: from its `vibration` block what no block carries -- the title, the
+    #: identity columns and the structure's notes (``info``).  The box is
+    #: ``cell`` and ``axis_kind`` above, its ENGINE-OFFSET record read once.
     atom_metadata: Optional[dict]
-    engine_offset: Optional[dict]
     title: str
     identity: dict
     info: dict
@@ -358,10 +356,11 @@ def read_force_constant_run(deck, output) -> ForceConstantRun:
         offset = extract_engine_offset(text)
         record = extract_vibration_record(text)
         atom_metadata = extract_atom_metadata(text)
-        order = order_record_of(atom_metadata)
+        order = order_record_in(atom_metadata)
     except DeckRecordUnreadable as exc:
         raise FinishError(f"{deck.name}: {exc}") from exc
-    if not offset or len(offset.get("axis_kind") or ()) != 3:
+    box = engine_box_in(offset)
+    if box is None or len(box.axis_kind or ()) != 3:
         raise FinishError(
             f"{deck.name} carries no engine-offset block, so nothing says "
             f"which axes repeat: re-prep the stage")
@@ -370,10 +369,10 @@ def read_force_constant_run(deck, output) -> ForceConstantRun:
             f"{deck.name} carries no vibration block -- the stationarity "
             f"criterion and the run's Raman for are not recorded: "
             f"re-prep the stage")
-    # THE BOX THE RUN HAD -- the one rule the structure the result states is
-    # built with (`deck_record.box_of_run`, the ENGINE-OFFSET block), never
-    # a second read of the deck's lattice.
-    cell = (box_of_run(offset) or {}).get("cell")
+    # THE BOX THE RUN HAD -- the record's one read the structure the result
+    # states is built with (`deck_record.engine_box_in`, the ENGINE-OFFSET
+    # block), never a second read of the deck's lattice.
+    cell = box.cell
 
     # THE RUN'S OWN ACCOUNT: FC step 0, and the version SIESTA states.
     reading = read_output(output).finish()
@@ -399,9 +398,9 @@ def read_force_constant_run(deck, output) -> ForceConstantRun:
         reference_forces_ev_ang=np.asarray(step["forces"], dtype=float),
         displaced=displaced,
         cell=(np.asarray(cell, dtype=float) if cell is not None else None),
-        axis_kind=tuple(str(k) for k in offset["axis_kind"]),
+        axis_kind=tuple(box.axis_kind),
         permutation=order,
-        atom_metadata=atom_metadata, engine_offset=offset,
+        atom_metadata=atom_metadata,
         title=str(record.get("title") or ""),
         identity=dict(record.get("identity") or {}),
         info=dict(record.get("info") or {}),
@@ -419,8 +418,8 @@ def read_force_constant_run(deck, output) -> ForceConstantRun:
 def equilibrium_structure(run: ForceConstantRun) -> dict:
     """THE STRUCTURE THE RESULT STATES, whole and in the user order
     (`engines/vibration.md` § 6.10, part 1): the force-constant reference
-    geometry with the box the run had (`deck_record.box_of_run`, the run door's
-    rule), the deck's labels, channels, rows and order record applied
+    geometry with the box the run had (``Structure.in_engine_box``, the run
+    door's rule), the deck's labels, channels, rows and order record applied
     through the structure's one door (``Structure.apply_atom_metadata``),
     the title, the identity columns and the notes from the `vibration`
     block, then put back in the user order (``Structure.restored``).  **Checked**: the
@@ -434,8 +433,8 @@ def equilibrium_structure(run: ForceConstantRun) -> dict:
         info=dict(run.info),
         **{k: (list(v) if v is not None else None)
            for k, v in run.identity.items()})
-    box = box_of_run(run.engine_offset) or {}
-    struct.apply_metadata_dict({**struct.metadata_to_dict(), **box})
+    if run.cell is not None:
+        struct = struct.in_engine_box(run.cell, run.axis_kind)
     struct.apply_atom_metadata(run.atom_metadata or {})
     held_label = struct.held_atoms(for_spectrum=True)
     if held_label != sorted(run.held):

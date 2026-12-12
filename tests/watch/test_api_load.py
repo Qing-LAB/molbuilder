@@ -115,14 +115,13 @@ def test_load_directory_empty_returns_chain_error(client,
     """A directory no calculation claims returns a 404 whose error message
     says why nothing opens: it holds no run of ours, so none of its files is
     opened on its own (`model/parse.md` § 5.0)."""
-    from molbuilder.runs import NOT_MARKED
     r = client.post("/api/watch/load",
                     json={"path": str(isolated_projects_root)})
     body = r.get_json()
     assert r.status_code == 404
     assert body["ok"] is False
     # The trail says what it found: a folder no calculation claims.
-    assert NOT_MARKED in body["error"]
+    assert "not marked as part of a calculation" in body["error"], body
 
 
 # --------------------------------------------------------------------- #

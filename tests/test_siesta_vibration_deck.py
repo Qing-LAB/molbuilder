@@ -28,7 +28,8 @@ def test_the_force_constant_deck_nudges_the_free_range_only(tmp_path,
     force-constant deck prep writes for the `fc` phase names the free atoms
     as the trailing range, and nothing in that deck relaxes.  Read as the
     engine reads it, its coordinates block inlined from the file beside it
-    (`read_deck`), the order record by its one reader (`order_record_of`)."""
+    (`read_deck`), the order record by the structure module's read of a
+    record (`structure.order_record_in`)."""
     from support.road import CO2, described, group_words, jobset, road_tree
     bundle = described(road_tree(tmp_path, monkeypatch, CO2), name="CO2",
                        calculation="vibration")
@@ -45,9 +46,9 @@ def test_the_force_constant_deck_nudges_the_free_range_only(tmp_path,
     assert (said("FC.First"), said("FC.Last")) == (["2"], ["3"])
     assert said("FC.Displacement")[-1] == "Bohr", said("FC.Displacement")
     assert blocks.get(fdf_key("Geometry.Constraints")) == [["position", "1"]]
-    from molbuilder.atom_permutation import order_record_of
     from molbuilder.deck_record import extract_atom_metadata
-    order = order_record_of(extract_atom_metadata(text))
+    from molbuilder.structure import order_record_in
+    order = order_record_in(extract_atom_metadata(text))
     assert list(order.sorted_to_original) == [2, 0, 1]
     assert said("MD.Steps") is None and said("MD.MaxForceTol") is None
     # The start state is the kind's: the density is read, the geometry is

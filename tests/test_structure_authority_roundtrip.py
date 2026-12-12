@@ -210,8 +210,7 @@ def test_save_endpoint_gates_a_corrupted_blob_without_inventing_an_origin(
                   positions=np.array([[10.0, 10.0, 10.0],
                                       [12.0, 10.0, 10.0]]),
                   vacuum=(2.5, 2.5, 2.5))
-    s.cell = np.eye(3) * 7.0          # corrupted: no origin, atoms outside
-    s.__post_init__()
+    s = s.replace(cell=np.eye(3) * 7.0)  # corrupted: no origin, atoms outside
     # The save door takes the STRUCTURE, not a document the caller wrote
     # (molview.md § 11.7) -- `to_dict` is the shape every door speaks.
     from molbuilder.web.app import create_app
@@ -399,15 +398,6 @@ class TestInfoIsANamespaceOfClusters:
         assert s.info["a_subsystem"] == {"nested": {"a_value": 400}}
         assert s.info["provenance"] == {"built_by": "the slab wizard"}
 
-    def test_a_cluster_is_dropped_explicitly_and_alone(self):
-        """§ 2.2a: a strip is explicit. `drop_info` says it for one cluster,
-        `replace(info={})` for the whole store."""
-        s = self._clustered()
-        s.set_info("provenance", {"built_by": "x"})
-        assert s.drop_info("provenance") is True
-        assert sorted(s.info) == ["a_subsystem"]
-        assert s.drop_info("provenance") is False, "already gone is not an error"
-
     def test_a_cluster_must_survive_the_sidecar(self):
         """`info` is written to `.molstruct.json`, so a value that cannot be
         JSON is refused HERE — with the caller and the bad value both in
@@ -554,7 +544,7 @@ class TestTitleBelongsToTheGeometryFile:
         # structure file a person can obviously edit.  Written here THROUGH
         # the codec so a sidecar exists to be overridden.
         s = codec.load(self._pair(tmp_path, "src.xyz", "before"))
-        s.regions = {"L": [0]}                    # forces a real sidecar
+        s = s.replace(regions={"L": [0]})  # forces a real sidecar
         codec.write(s, tmp_path / "edited.xyz")
         assert molstruct.sidecar_path_for(tmp_path / "edited.xyz").exists()
         lines = (tmp_path / "edited.xyz").read_text().split("\n")
@@ -583,7 +573,7 @@ class TestTitleBelongsToTheGeometryFile:
         file load is the control row: it read the title so before."""
         from support.road import co2_in_engine_order
         built = co2_in_engine_order()
-        built.title = "carbon dioxide"
+        built = built.replace(title="carbon dioxide")
         record = tmp_path / "junction.xyz"
         StructureCodec().write(built, record, engine_record=True)
         assert door(record, web_client, isolated_projects_root) == (

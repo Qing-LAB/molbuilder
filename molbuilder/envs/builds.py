@@ -43,7 +43,7 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import (Any, Callable, Dict, List, Mapping, Optional, Sequence,
-                    TextIO, Tuple)
+                    Set, TextIO, Tuple)
 
 from .abi import (
     AbiContract,
@@ -503,29 +503,17 @@ OUTPUT_LIMIT = 4096
 #: retrying through the wrapper safe rather than a second half-install.
 MANAGER_RUN_STUB_SIGNATURE = "exec: --: invalid option"
 
-#: Measured once per process: this machine's manager cannot run `run`.  A fact
-#: about the machine, so it does not belong on a step (env-framework 4.2 is
-#: about situations a RECIPE describes) and it is not re-measured per step.
-_MANAGER_RUN_UNUSABLE = {"seen": False}
+#: THE MANAGERS WHOSE `run` CANNOT RUN, measured in this process -- each by
+#: its binary, a fact about that manager on this machine, so it does not
+#: belong on a step (env-framework 4.2 is about situations a RECIPE
+#: describes) and it is not re-measured per step.
+_MANAGER_RUN_UNUSABLE: Set[str] = set()
 
 
-#: What THIS MACHINE'S RECORD says about its manager's ``run`` -- read once
-#: per process through the record's own door (`configuration.md` § 5 M-4),
-#: never the file.  ``None`` until read, or when the record says nothing.
-_RECORDED_MANAGER_RUN = {"read": False, "fact": None}
-
-
-def manager_run_unusable() -> bool:
-    """Has this manager's ``run`` been measured as broken in this process?"""
-    return _MANAGER_RUN_UNUSABLE["seen"]
-
-
-def reset_manager_run_measurement() -> None:
-    """Forget the measurement, and the record's word.  For tests, and for
-    nothing else."""
-    _MANAGER_RUN_UNUSABLE["seen"] = False
-    _RECORDED_MANAGER_RUN["read"] = False
-    _RECORDED_MANAGER_RUN["fact"] = None
+#: What each machine record says about its manager's ``run`` -- each record
+#: read once per process through its own door (`configuration.md` § 5 M-4),
+#: never the file, by its path; ``None`` where it says nothing.
+_RECORDED_MANAGER_RUN: Dict[str, Optional[Dict[str, Any]]] = {}
 
 
 def recorded_manager_run() -> Optional[Dict[str, Any]]:
@@ -535,15 +523,15 @@ def recorded_manager_run() -> Optional[Dict[str, Any]]:
     user, 2026-10-18: *"remember the measurement in the machine record so it
     stops repeating"*; `configuration.md` § 5 M-2): `jobset probe` makes it
     with :func:`measure_manager_run` and writes it; this door reads it
-    before its first try.  Read once per process, as the measurement is
-    kept once per process."""
-    if not _RECORDED_MANAGER_RUN["read"]:
-        _RECORDED_MANAGER_RUN["read"] = True
-        from ..scheduler import machine_scope_path, read_environment
-        env = read_environment(machine_scope_path())
+    before its first try.  Each record read once per process, as the
+    measurement is kept once per process."""
+    from ..scheduler import machine_scope_path, read_environment
+    path = str(machine_scope_path())
+    if path not in _RECORDED_MANAGER_RUN:
+        env = read_environment(Path(path))
         fact = env.manager_run if env is not None else None
-        _RECORDED_MANAGER_RUN["fact"] = dict(fact) if fact else None
-    return _RECORDED_MANAGER_RUN["fact"]
+        _RECORDED_MANAGER_RUN[path] = dict(fact) if fact else None
+    return _RECORDED_MANAGER_RUN[path]
 
 
 def remember_manager_run(conda: str, works: bool) -> Optional[Path]:
@@ -565,8 +553,7 @@ def remember_manager_run(conda: str, works: bool) -> Optional[Path]:
     if env.manager_run == fact:
         return path
     env.manager_run = fact
-    _RECORDED_MANAGER_RUN["read"] = True
-    _RECORDED_MANAGER_RUN["fact"] = dict(fact)
+    _RECORDED_MANAGER_RUN[str(path)] = dict(fact)
     return write_environment(env, path)
 
 
@@ -933,7 +920,7 @@ def dispatch_into_env(argv: Sequence[str],
                              log_file=log_file, timeout=timeout,
                              inherit_stdio=inherit_stdio)
 
-    if not _MANAGER_RUN_UNUSABLE["seen"]:
+    if argv[0] not in _MANAGER_RUN_UNUSABLE:
         # THE RECORD'S WORD FIRST: a machine whose record says this manager's
         # `run` is broken is not tried again, and nothing is said -- the
         # measurement was made and recorded by `jobset probe`
@@ -942,14 +929,14 @@ def dispatch_into_env(argv: Sequence[str],
         fact = recorded_manager_run()
         if (fact and fact.get("manager") == argv[0]
                 and fact.get("run_works") is False):
-            _MANAGER_RUN_UNUSABLE["seen"] = True
-    if not _MANAGER_RUN_UNUSABLE["seen"]:
+            _MANAGER_RUN_UNUSABLE.add(argv[0])
+    if argv[0] not in _MANAGER_RUN_UNUSABLE:
         rc, out = run_streaming(argv, cwd=cwd, env=env, sink=sink,
                                 log_file=log_file, timeout=timeout,
                                 inherit_stdio=inherit_stdio)
         if MANAGER_RUN_STUB_SIGNATURE not in (out or ""):
             return rc, out
-        _MANAGER_RUN_UNUSABLE["seen"] = True
+        _MANAGER_RUN_UNUSABLE.add(argv[0])
         # ...AND SAVED IN THIS MACHINE'S RECORD, so no later command
         # measures it again (`remember_manager_run`).
         saved = remember_manager_run(argv[0], False)

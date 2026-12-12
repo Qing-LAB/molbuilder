@@ -45,7 +45,6 @@ from ..issues import Issue, ValidationError
 
 
 def preflight(task, *,
-              generators: Optional[Dict[str, Any]] = None,
               template_text: Optional[str] = None,
               request=None) -> List[Issue]:
     """§ 6.6's schema-dependent half, in the order the contract lists them.
@@ -54,10 +53,6 @@ def preflight(task, *,
     checks have already passed, or there would be no object.  The engine's
     config class is resolved from ``task.engine`` (the engine record's
     ``config``), and *that resolution failing is itself the first check*.
-
-    ``generators`` maps engine name → config class, and defaults to what this
-    backend actually ships. It is an argument so a test can ask "what happens
-    for an engine we do not have" without inventing one in the registry.
 
     ``template_text``, when the caller has it, adds the SEQUENCE findings —
     § 6.4's loosening ladder and § 6.6a's identical-and-clean recompute.
@@ -75,7 +70,7 @@ def preflight(task, *,
     file people edit by hand, so a refusal owes them the offending key, the
     stage it was in, and the bound it broke.
     """
-    known = dict(generators if generators is not None else _shipped())
+    known = dict(_shipped())
     out: List[Issue] = []
 
     # -- 1. the engine is one this backend has a generator for -------------

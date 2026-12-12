@@ -231,7 +231,7 @@ cases the current designs need, and the answer for each is part of the contract:
 
 | Case | How the envelope carries it |
 |---|---|
-| **a new kind of per-atom fact** | added to the **structure**, in the one place its codec lives (`to_dict` + the two metadata methods) — and it is then on the wire, in the sidecar and through every edit, with no door touched. What the envelope does *not* do is carry a field the structure does not model: `apply_metadata_dict` checks against `METADATA_FIELDS` and **REFUSES** an unrecognised key, naming it. A key dropped rather than refused is how frozen atoms vanish from a real run: a fact worth surviving a round trip is a fact worth the structure knowing about. |
+| **a new kind of per-atom fact** | added to the **structure**, in the one place its codec lives (`to_dict` + the two metadata methods) — and it is then on the wire, in the sidecar and through every edit, with no door touched. What the envelope does *not* do is carry a field the structure does not model: `apply_metadata_dict` checks against the structure's metadata fields (`model/structure.md` § 2.2) and **REFUSES** an unrecognised key, naming it. A key dropped rather than refused is how frozen atoms vanish from a real run: a fact worth surviving a round trip is a fact worth the structure knowing about. |
 | **part of a structure** — a partial translate or rotate, where the edit routes act on the whole structure they are given | an envelope may describe a **subset**, with `source_index` giving each atom's number in the structure it came from. The receiver answers about the subset; the caller maps the coordinates back. Without this the caller sends a bare document and re-checks element-by-element that nothing was reordered |
 | **one frame, or many** | ONE KEY OR THE OTHER, as `Structure.to_dict` writes it (`model/structure.md` § 2.1, § 2.2e): `positions` for one frame, `frames` for a frame set — every frame inside the envelope, each frame's rows in `metadata.customized.frames`, never a `frames` list beside it. `/api/build/load` answers frame 0 unless asked, one frame with `frame`, the whole set with `frames: true`, and always the file's `n_frames`; a structure put back (`{structure}`) is answered whole. An export carries the range the viewer asked for (`molview.md` § 11.7). A run's own trajectory is the one thing that arrives outside the envelope: its frames are parsed from a run file the tab owns (`/api/watch/*`) and handed to the viewer by that tab |
 | **where a structure lives** | **not in the envelope.** A path is an argument to the call — `save` takes one, `load` takes one — because the envelope describes a *structure*, never a location. A structure that carries its own path is one that can be saved to the wrong place by being copied |
@@ -255,8 +255,9 @@ running a calculation. Readers of wire-only blocks take the names they set and
 leave the rest.
 
 **The envelope reader is the case that shows why.** `document` and
-`source_index` (the caller's own bookkeeping) are both named
-in its `known` set, so they are **ignored on purpose** rather than refused.
+`source_index` (the caller's own bookkeeping) are both named among the keys it
+knows (`Structure.from_wire`: the dict's own, `_DICT_KEYS`, and the wire's,
+`_WIRE_ONLY_KEYS`), so they are **ignored on purpose** rather than refused.
 
 **The envelope is not versioned, and that is a decision.** The sidecar on disk
 carries `schema_version` because a file outlives the program that wrote it. The

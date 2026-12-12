@@ -27,7 +27,6 @@
  *   save()        -> Promise<{ok, path?, error?, cancelled?}>
  *   targetPath()  -> string | null   (where the LAST save went)
  *   useViewer(v)  -- the page hands over the viewer it mounted
- *   configure(o)  -- test seam: {projects, structurePage}
  *   wirePanel(o?) -- idempotent DOM wiring
  */
 
@@ -56,15 +55,9 @@
         _attach();
     }
 
-    function configure(opts) {
-        opts = opts || {};
-        if (opts.projects)      _projects      = opts.projects;
-        if (opts.structurePage) _structurePage = opts.structurePage;
-    }
-
     /* The projects sidebar mounts as a deferred ESM module, so it is not on
      * `window.molbuilder` when this IIFE runs.  Re-resolve whatever is still
-     * null at call time; a test's explicit fakes are left alone. */
+     * null at call time -- the one door to both, a test's as a page's. */
     function _lazyResolve() {
         if (typeof root === "undefined" || !root.molbuilder) return;
         if (!_projects && root.molbuilder.projects) {
@@ -312,7 +305,6 @@
     }
 
     var api = {
-        configure:  configure,
         useViewer:  useViewer,
         save:       save,
         targetPath: targetPath,
@@ -324,10 +316,6 @@
     } else {
         root.molbuilder = root.molbuilder || {};
         root.molbuilder.structureSave = api;
-        configure({
-            projects:      root.molbuilder.projects,
-            structurePage: root.molbuilder.structurePage,
-        });
         if (root.document) {
             if (root.document.readyState === "loading") {
                 root.document.addEventListener(

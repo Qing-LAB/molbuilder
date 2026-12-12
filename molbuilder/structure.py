@@ -123,7 +123,7 @@ FROZEN_FOR_SPECTRUM_LABEL = "frozen_for_spectrum"
 
 #: The reserved labels that hold atoms still: their SPELLING is what a
 #: calculation acts on, so nothing renames them (`Structure.labels_apart_from`).
-HELD_LABELS = (FROZEN_LABEL, FROZEN_FOR_SPECTRUM_LABEL)
+_HELD_LABELS = (FROZEN_LABEL, FROZEN_FOR_SPECTRUM_LABEL)
 
 #: THE KINDS AN AXIS OF A STRUCTURE TAKES (`model/structure-periodicity.md`):
 #: repeating, standing in vacuum, and a junction's transport axis -- and
@@ -145,13 +145,13 @@ PERIODIC_NEEDS_A_CELL = ("a periodic axis needs an explicit cell -- a "
 #: coordinate to -- the precision a geometry file keeps
 #: (``model/structure.md`` § 2.3), and what a frame set's checks allow for
 #: (``frameset``).
-XYZ_DECIMALS = 6
+_XYZ_DECIMALS = 6
 
 #: HOW FAR TWO PLACES MAY STAND APART AND STILL BE ONE, in Å -- the rule two
 #: geometries are compared by, each atom and each lattice vector
 #: (:func:`farthest_apart`): far below any physics, above the rounding of a
 #: geometry's text -- six decimals of an Å, at most sqrt(3) * 5e-7, about
-#: 8.7e-7 Å per atom (`XYZ_DECIMALS`).
+#: 8.7e-7 Å per atom (`_XYZ_DECIMALS`).
 #: Asked by a recorded junction checked against its composition, by two
 #: decks' engine input (`engines/transport.md` § 1.1, § 6.1), by the
 #: frame-set writer -- a person's first frame taken as frame 0, a held atom
@@ -182,7 +182,7 @@ def farthest_apart(a, b) -> Tuple[int, float]:
 #: than partly applied: a key this does not know is a fact the caller believes
 #: it stored, and silently dropping it is how a structure reaches a calculation
 #: missing labels nobody noticed were gone.
-METADATA_FIELDS = ("regions", "cell", "engine_offset", "offset_by",
+_METADATA_FIELDS = ("regions", "cell", "engine_offset", "offset_by",
                    "axis_kind", "vacuum", "annotations", "customized",
                    "atom_order", "order_unstated")
 
@@ -192,9 +192,9 @@ METADATA_FIELDS = ("regions", "cell", "engine_offset", "offset_by",
 #: hand-over of that view still knows it, and **a file states it only as
 #: its atom index map** (the codec's), never as a field: the sidecar and the
 #: deck leave it out (:data:`FILE_FIELDS`).
-VIEW_FIELDS = ("order_unstated",)
+_VIEW_FIELDS = ("order_unstated",)
 #: What a file states of the metadata -- the sidecar's spread.
-FILE_FIELDS = tuple(f for f in METADATA_FIELDS if f not in VIEW_FIELDS)
+FILE_FIELDS = tuple(f for f in _METADATA_FIELDS if f not in _VIEW_FIELDS)
 
 #: THE SPLIT A DECK MAKES, NAMED ONCE (`model/overview.md` § 2.2a;
 #: `execution/job-contracts.md` § 3.4): the box -- which the deck states as
@@ -202,9 +202,9 @@ FILE_FIELDS = tuple(f for f in METADATA_FIELDS if f not in VIEW_FIELDS)
 #: which holds the vacuum) -- and every other field a file states, which its
 #: ATOM-METADATA block carries: the labels, the channels, the named values,
 #: the order record.
-BOX_FIELDS = ("cell", "engine_offset", "offset_by", "axis_kind", "vacuum")
+_BOX_FIELDS = ("cell", "engine_offset", "offset_by", "axis_kind", "vacuum")
 ATOM_METADATA_FIELDS = tuple(f for f in FILE_FIELDS
-                             if f not in BOX_FIELDS)
+                             if f not in _BOX_FIELDS)
 
 
 def _atom_indices(indices, n: int, said: str) -> List[int]:
@@ -254,7 +254,7 @@ def _held_in(regions: Mapping[str, Any], *, for_spectrum: bool) -> List[int]:
     and with ``for_spectrum`` :data:`FROZEN_FOR_SPECTRUM_LABEL`'s too --
     ascending, an atom in both once.  Asked by :meth:`Structure.held_atoms` and
     :func:`held_atoms_in`, never by a caller."""
-    names = HELD_LABELS if for_spectrum else (FROZEN_LABEL,)
+    names = _HELD_LABELS if for_spectrum else (FROZEN_LABEL,)
     return sorted({int(i) for name in names for i in (regions.get(name) or ())})
 
 
@@ -268,6 +268,38 @@ def labels_in(metadata: Optional[Mapping[str, Any]]) -> Dict[str, List[int]]:
     return ({str(name): [int(i) for i in atoms]
              for name, atoms in regions.items()}
             if isinstance(regions, Mapping) else {})
+
+
+def atom_count_in(metadata: Optional[Mapping[str, Any]]) -> Optional[int]:
+    """THE ATOM COUNT A STRUCTURE'S METADATA STATES AS A DICT -- a sidecar's
+    payload, a deck's ATOM-METADATA record (`model/structure.md` § 0.1):
+    ``None`` where it states none.  The one read of it, the module's own
+    (:meth:`Structure.apply_atom_metadata`, :func:`order_record_in`, the
+    codec's) and every caller's."""
+    n = (metadata or {}).get("n_atoms_total")
+    return None if n is None else int(n)
+
+
+def order_stated_in(metadata: Optional[Mapping[str, Any]]) -> bool:
+    """WHETHER A STRUCTURE'S METADATA AS A DICT STATES ITS ATOM ORDER AT ALL
+    -- ``null``, the user order, counted as stated (`model/overview.md`
+    § 2.2a, I9): a record written before the rule states none, which only
+    the run door asks; :func:`order_record_in` answers both ``None``."""
+    return metadata is not None and "atom_order" in metadata
+
+
+def order_record_in(metadata: Optional[Mapping[str, Any]]):
+    """THE ORDER RECORD A STRUCTURE'S METADATA STATES AS A DICT -- a deck's
+    ATOM-METADATA block, a sidecar's payload (`model/overview.md` § 2.2a, I5;
+    `model/structure.md` § 0.1): its ``atom_order`` read by the record's one
+    reader (``atom_permutation.Permutation``) over the record's own atom count
+    (:func:`atom_count_in`) -- ``None`` in the user order, or for no record.
+    Asked by the run door and by the finish beside a job."""
+    record = (metadata or {}).get("atom_order")
+    if record is None:
+        return None
+    return _atom_permutation().Permutation.from_dict(
+        record, source="atom_order", n_atoms=atom_count_in(metadata))
 
 
 def held_atoms_in(metadata: Optional[Mapping[str, Any]], *,
@@ -293,14 +325,15 @@ def atom_metadata_has_something(payload: Optional[Mapping[str, Any]]) -> bool:
 #: origin the person assigned on the Cell page, or the engine's own origin of
 #: coordinates read back from a run.  Every calculation keeps either (§ 6.0,
 #: *Every stated origin is kept*); this records only whose it is.
-OFFSET_BY = ("person", "engine")
+OFFSET_BY_PERSON, _OFFSET_BY_ENGINE = "person", "engine"
+_OFFSET_BY = (OFFSET_BY_PERSON, _OFFSET_BY_ENGINE)
 
 #: What every door that would edit a frame set answers (``model/structure.md``
 #: § 2.2e).  A frame set is a data set made by scripts through the frame doors
 #: -- ``with_frames``, ``take``, ``set_customized`` -- and never edited: moving
 #: atoms in it, adding or removing them, would make its frames disagree.  One
 #: sentence, so every door says the same thing.
-FRAME_SET_NOT_EDITED = (
+_FRAME_SET_NOT_EDITED = (
     "a frame set is not edited -- take one frame with frame_at(i), or build "
     "the set again with with_frames")
 
@@ -317,7 +350,7 @@ REMAPPED_NOT_EDITED = (
 def restored_said(what: str, order) -> str:
     """What a door that restored a structure says of it (``model/overview.md``
     § 2.2a): ``what`` -- the file, the added structure -- and the order it
-    was in, in its words (``atom_permutation.SORT_KEY_WORDS``).  One
+    was in, in its words (``atom_permutation._SORT_KEY_WORDS``).  One
     sentence, so every door says the same thing."""
     return (f"{what} was in an engine's order ({order.words}); it is put "
             f"back in the user order")
@@ -479,7 +512,7 @@ def _unique_names(rows: List[Dict[str, Any]], where: str) -> None:
         seen.add(row["name"])
 
 
-def normalise_customized(raw: Any, n_frames: int,
+def _normalise_customized(raw: Any, n_frames: int,
                          where: str = "Structure.customized"
                          ) -> Optional[Dict[str, Any]]:
     """The ``customized`` section in its one form (``model/structure.md``
@@ -546,7 +579,7 @@ def normalise_customized(raw: Any, n_frames: int,
 #: is fine, and when files are saved, make sure no old retired key is written
 #: again"): placement is the engine offset, the rule's unless the structure
 #: states one (`model/structure-periodicity.md` § 6.0).
-RETIRED_METADATA_KEYS = ("pbc", "cell_origin")
+_RETIRED_METADATA_KEYS = ("pbc", "cell_origin")
 
 #: The structural keys an extended-XYZ comment line carries.  The title is the
 #: free text BEFORE the first of them (:meth:`Structure.from_xyz`).
@@ -562,6 +595,17 @@ _EXTXYZ_KEY = _re.compile(r"\b(?:Lattice|Properties|pbc)\s*=")
 #: (``model/structure.md`` § 2.2c).
 IDENTITY_FIELDS = ("atom_names", "residue_ids", "residue_names",
                    "chain_ids")
+
+#: THE KEYS OF A STRUCTURE'S DICT, as :meth:`Structure.to_dict` writes them
+#: -- ``positions``, or ``frames`` in its place for a frame set -- listed for
+#: the envelope's check (:meth:`Structure.from_wire`).
+_DICT_KEYS = ("title", "elements", "positions", "frames", *IDENTITY_FIELDS,
+             "metadata", "info")
+
+#: WHAT A BROWSER'S ENVELOPE CARRIES BESIDE THE DICT (`web/web-api.md` § 1),
+#: never read into a structure: ``source_index``, the caller's map back onto a
+#: larger structure; ``document``, an outbound one's.
+_WIRE_ONLY_KEYS = ("source_index", "document")
 
 #: THE SPECIES LABELS a geometry file has no room for (``model/chemistry.md``
 #: § 3; ``structure-molstruct.md`` § 1, v16): a file names each atom by its
@@ -617,7 +661,7 @@ def split_species_label(label: str) -> "tuple[str, Optional[int]]":
 #: converged isolated-molecule run wants far more, and the validator says so
 #: (``cell.vacuum_thin``, by ``cell.VACUUM_MIN_NEUTRAL_ANG`` per side
 #: neutral, ``cell.VACUUM_MIN_CHARGED_ANG`` charged).
-_DEFAULT_ISOLATED_VACUUM = 3.0
+DEFAULT_ISOLATED_VACUUM = 3.0
 
 
 def frame_words(frame: int, n_frames: Optional[int] = None) -> str:
@@ -697,7 +741,7 @@ class AtomChannel:
         if self.data is None:
             self.data = {} if self.kind == "value" else []
 
-    def remapped(self, old_to_new: "dict[int, int]") -> "AtomChannel":
+    def _remapped(self, old_to_new: "dict[int, int]") -> "AtomChannel":
         """Return a copy with atom indices translated through
         ``old_to_new`` (survivors only) -- for structure edits (§ 2.1)."""
         if self.kind == "value":
@@ -707,7 +751,7 @@ class AtomChannel:
             data = sorted(old_to_new[i] for i in self.data if i in old_to_new)
         return AtomChannel(self.kind, data, self.color, self.fdf)
 
-    def union(self, other: "AtomChannel") -> "AtomChannel":
+    def _union(self, other: "AtomChannel") -> "AtomChannel":
         """Merge another channel of the SAME kind, assuming DISJOINT atom
         indices (as when concatenating structures -- § 2.1).  ``self``'s
         colour/fdf win."""
@@ -740,7 +784,7 @@ class AtomChannel:
         return out
 
     @classmethod
-    def from_json(cls, obj: dict) -> "AtomChannel":
+    def _from_json(cls, obj: dict) -> "AtomChannel":
         """Inverse of :meth:`to_json` (value keys back to ints).  A channel
         that is not an object, or states no ``kind``, is refused as a wrong
         ``kind`` is -- a :class:`ValueError` the sidecar reader names its
@@ -758,12 +802,12 @@ class AtomChannel:
         return cls(kind, data, obj.get("color"), obj.get("fdf"))
 
 
-def annotations_to_json(ann: "dict[str, AtomChannel]") -> dict:
+def _annotations_to_json(ann: "dict[str, AtomChannel]") -> dict:
     """Serialize an annotations map for the sidecar (§ 3)."""
     return {name: ch.to_json() for name, ch in ann.items()}
 
 
-def annotations_from_json(obj: Optional[dict]) -> "dict[str, AtomChannel]":
+def _annotations_from_json(obj: Optional[dict]) -> "dict[str, AtomChannel]":
     """Deserialize an annotations map from the sidecar (§ 3).  STRICT: each
     value must be a JSON channel dict.  ``AtomChannel`` objects live only
     in-memory on a Structure; the metadata dict that crosses the API boundary
@@ -772,37 +816,37 @@ def annotations_from_json(obj: Optional[dict]) -> "dict[str, AtomChannel]":
     out: "dict[str, AtomChannel]" = {}
     for name, v in (obj or {}).items():
         try:
-            out[name] = AtomChannel.from_json(v)
+            out[name] = AtomChannel._from_json(v)
         except ValueError as exc:
             raise ValueError(f"annotation channel {name!r}: {exc}") from exc
     return out
 
 
-def copy_annotations(ann: "dict[str, AtomChannel]") -> "dict[str, AtomChannel]":
+def _copy_annotations(ann: "dict[str, AtomChannel]") -> "dict[str, AtomChannel]":
     """Deep-copy an annotations map (channels carried verbatim, § 2.1)."""
     return {name: ch.copy() for name, ch in ann.items()}
 
 
-def remap_annotations(ann: "dict[str, AtomChannel]",
+def _remap_annotations(ann: "dict[str, AtomChannel]",
                       old_to_new: "dict[int, int]") -> "dict[str, AtomChannel]":
     """Remap every channel's atom indices through ``old_to_new``
     (``model/structure-annotations.md`` § 2.1).  Channels that end up empty are dropped."""
     out: "dict[str, AtomChannel]" = {}
     for name, ch in ann.items():
-        remapped = ch.remapped(old_to_new)
+        remapped = ch._remapped(old_to_new)
         if remapped.data:                      # drop channels emptied by the edit
             out[name] = remapped
     return out
 
 
-def merge_annotations(base: "dict[str, AtomChannel]",
+def _merge_annotations(base: "dict[str, AtomChannel]",
                       add: "dict[str, AtomChannel]") -> "dict[str, AtomChannel]":
     """Union two annotation maps -- channels sharing a name are merged
     (assuming DISJOINT atom indices, as when concatenating structures,
     § 2.1).  Used by ``Structure.concat``."""
     out = {name: ch.copy() for name, ch in base.items()}
     for name, ch in add.items():
-        out[name] = out[name].union(ch) if name in out else ch.copy()
+        out[name] = out[name]._union(ch) if name in out else ch.copy()
     return out
 
 
@@ -884,7 +928,7 @@ class Structure:
                       regions.
 
     Some labels are RESERVED -- something downstream acts on the
-    name: :data:`HELD_LABELS`, ``frozen_atoms`` (atoms held still by every
+    name: :data:`_HELD_LABELS`, ``frozen_atoms`` (atoms held still by every
     calculation that holds atoms) and ``frozen_for_spectrum`` (held by a
     vibration alone).  A reserved label is stored, validated, filtered,
     serialised, read and written exactly like any other, through the label
@@ -941,7 +985,7 @@ class Structure:
     # applies it as it stands, and nothing derives it; the sidecar carries it
     # (``metadata_to_dict``), and ``None`` there means the rule.
     engine_offset: Optional[np.ndarray]            = None
-    # WHOSE THE STATED OFFSET IS -- one of ``OFFSET_BY``, or None: no offset
+    # WHOSE THE STATED OFFSET IS -- one of ``_OFFSET_BY``, or None: no offset
     # stated, or one whose kind nothing states, kept as the person's
     # (`model/structure-periodicity.md` § 6.0).
     offset_by:     Optional[str]                   = None
@@ -949,18 +993,16 @@ class Structure:
     # channels BEYOND the labels (regions -> tag channels, reserved ones
     # included), e.g. future per-atom value channels (charge / spin /
     # basis-override).  The unified read API is ``channels()`` /
-    # ``get_channel()`` / ``atom_annotations()``, which present the labels
-    # and these together.
+    # ``get_channel()``, which present the labels and these together.
     annotations:   Dict[str, AtomChannel] = field(default_factory=dict)
     #: Named values the structure carries (``model/structure.md`` § 2.2d):
     #: the structure's rows, and one row set per frame -- what a frame IS
     #: (a displacement's mode, its weight in an average).  STRUCTURAL, in
-    #: METADATA_FIELDS: the sidecar carries it and an edit of it is an edit.
+    #: _METADATA_FIELDS: the sidecar carries it and an edit of it is an edit.
     #: ``None`` when it holds no row, else ``{"rows": [...], "frames":
-    #: [...]}`` with one set per frame (:func:`normalise_customized`).
-    #: Written through :meth:`set_customized` / :meth:`remove_customized`
-    #: and read through :meth:`customized_value` / :meth:`customized_rows`;
-    #: nothing else names a key of it.
+    #: [...]}`` with one set per frame (:func:`_normalise_customized`).
+    #: Written through :meth:`set_customized` and read through
+    #: :meth:`customized_rows`; nothing else names a key of it.
     customized:    Optional[Dict[str, Any]] = None
     #: THE ORDER RECORD of a structure in an engine's order
     #: (``model/overview.md`` § 2.2a): ``None`` in the user order, an
@@ -970,7 +1012,7 @@ class Structure:
     #: :meth:`restored`; it rides every derived copy that keeps the atoms in
     #: place, and an edit that adds or removes atoms refuses it.
     atom_order:    Optional[Any] = None
-    #: A FIELD OF THE VIEW (:data:`VIEW_FIELDS`; ``model/overview.md``
+    #: A FIELD OF THE VIEW (:data:`_VIEW_FIELDS`; ``model/overview.md``
     #: § 2.2b, F4): ``True`` for a structure read from a run whose deck
     #: states no order (I9) -- its atoms may be in the engine's order and
     #: nothing says.  Set by the run's view (``runs.RunView.onto``), carried
@@ -982,7 +1024,7 @@ class Structure:
     #: pane shows -- that is NOT part of the structure: no emitter reads
     #: it, it never enters `geometry_hash`, and the read-only gate does
     #: not apply to it.  Those three are why it sits outside
-    #: METADATA_FIELDS, which is the strictly-enumerated STRUCTURAL block
+    #: _METADATA_FIELDS, which is the strictly-enumerated STRUCTURAL block
     #: (hash input, gate-controlled, unknown keys refused); `info` is the
     #: open store beside it, with to_dict/from_dict as its door, and it
     #: is in the sidecar from schema 9.
@@ -1001,8 +1043,8 @@ class Structure:
     #: rather than being flattened in with it.
     #:
     #: That shape is the browser's too, where `molview.data.info` offers
-    #: `set(key, value)` / `remove(key)`; :meth:`set_info`,
-    #: :meth:`drop_info` and :meth:`apply_info_dict` are the Python half.
+    #: `set(key, value)` / `remove(key)`; :meth:`set_info` and
+    #: :meth:`apply_info_dict` are the Python half.
     info:          Dict[str, Any] = field(default_factory=dict)
     #: THE FRAMES of a frame set (``model/structure.md`` § 2.2e): shape
     #: ``(F, N, 3)`` when ``F > 1``, and ``positions`` IS ``frames[0]`` -- one
@@ -1088,8 +1130,8 @@ class Structure:
         if self.axis_kind is None:
             # A stated cell means a lattice; no cell means a vacuum box.
             # `transport` is never guessed -- a builder says it.
-            self.axis_kind = (("periodic",) * 3 if self.cell is not None
-                              else ("isolated",) * 3)
+            self.axis_kind = ((AXIS_KIND_PERIODIC,) * 3 if self.cell is not None
+                              else (AXIS_KIND_ISOLATED,) * 3)
         else:
             ak = tuple(str(k) for k in self.axis_kind)
             if len(ak) != 3 or any(k not in AXIS_KINDS for k in ak):
@@ -1110,9 +1152,9 @@ class Structure:
         else:
             # No offset stated, so nobody stated one: the record goes with it.
             self.offset_by = None
-        if self.offset_by is not None and self.offset_by not in OFFSET_BY:
+        if self.offset_by is not None and self.offset_by not in _OFFSET_BY:
             raise ValueError(
-                f"Structure.offset_by is one of {', '.join(OFFSET_BY)}, or "
+                f"Structure.offset_by is one of {', '.join(_OFFSET_BY)}, or "
                 f"None; got {self.offset_by!r}")
         # Shape vacuum (per-side gap).  ``None`` MEANS THE STRUCTURE SAYS
         # NOTHING -- the same "unset" its siblings (cell, engine_offset,
@@ -1130,7 +1172,7 @@ class Structure:
         self._validate_regions(n)
         self._validate_annotations(n)
         # The named values, one row set per frame.
-        self.customized = normalise_customized(self.customized, self.n_frames)
+        self.customized = _normalise_customized(self.customized, self.n_frames)
         # The order record, read by its one reader: two lists that undo each
         # other over these atoms, a named key, never the identity (I2).  Its
         # refusal is a ValueError, as every field's here is.  A record CARRIED
@@ -1171,7 +1213,7 @@ class Structure:
         Not a stored field: ``axis_kind`` contains this and more, so storing
         the boolean view as well would be two spellings of one fact.
         """
-        return tuple(k != "isolated" for k in self.axis_kind)
+        return tuple(k != AXIS_KIND_ISOLATED for k in self.axis_kind)
 
     def resolve_cell(self) -> Optional[np.ndarray]:
         """The 3x3 lattice for this structure (structure-periodicity.md § 3).
@@ -1201,7 +1243,7 @@ class Structure:
         extent = self.positions.max(axis=0) - self.positions.min(axis=0)
         out = np.zeros((3, 3), dtype=float)
         for i, kind in enumerate(self.axis_kind):
-            if kind == "periodic":
+            if kind == AXIS_KIND_PERIODIC:
                 raise ValueError(
                     f"axis {'abc'[i]} is periodic and no cell is stated: "
                     f"{PERIODIC_NEEDS_A_CELL}.")
@@ -1210,7 +1252,8 @@ class Structure:
             # The EFFECTIVE vacuum supplies the § 6.1 default where the user
             # set nothing, so a flat or linear molecule can never produce a
             # zero-thickness box.
-            pad = 2.0 * self.effective_vacuum()[i] if kind == "isolated" else 0.0
+            pad = (2.0 * self.effective_vacuum()[i]
+                   if kind == AXIS_KIND_ISOLATED else 0.0)
             out[i, i] = float(extent[i]) + pad
         return out
 
@@ -1223,7 +1266,7 @@ class Structure:
             However small.  They dictate what they want; a thin gap is warned
             about (``cell.vacuum_thin``) and never overridden.
           * **The user set nothing** → each ISOLATED axis gets
-            ``_DEFAULT_ISOLATED_VACUUM`` per side.  It is a default GAP, not a
+            ``DEFAULT_ISOLATED_VACUUM`` per side.  It is a default GAP, not a
             floor on the box length: 3 Å of empty space is 3 Å whether the
             molecule is 2 Å across or 200 Å, so a large molecule gets it too.
 
@@ -1253,7 +1296,7 @@ class Structure:
         vacuum."""
         if self.vacuum is not None:
             return tuple(float(v) for v in self.vacuum)
-        vac = [(_DEFAULT_ISOLATED_VACUUM if k == "isolated" else 0.0)
+        vac = [(DEFAULT_ISOLATED_VACUUM if k == AXIS_KIND_ISOLATED else 0.0)
                for k in self.axis_kind]
         return (vac[0], vac[1], vac[2])
 
@@ -1296,7 +1339,7 @@ class Structure:
         """Serialize this structure's metadata to a JSON-friendly dict (the
         sidecar field set).  The fields are already validated by
         ``__post_init__``; this is a pure conversion to JSON types.  Without
-        ``view``, the view's fields are left out (:data:`VIEW_FIELDS`) -- what
+        ``view``, the view's fields are left out (:data:`_VIEW_FIELDS`) -- what
         a file that embeds a structure states of it."""
         out = {
             # Every label, reserved ones included -- ONE key, because there is
@@ -1314,7 +1357,7 @@ class Structure:
             "axis_kind":    list(self.axis_kind),
             "vacuum":       ([float(x) for x in self.vacuum]
                              if self.vacuum is not None else None),
-            "annotations":  annotations_to_json(self.annotations),
+            "annotations":  _annotations_to_json(self.annotations),
             # None when no row, else every row and one set per frame (§ 2.2d).
             "customized":   _copy.deepcopy(self.customized),
             # None in the user order, else the order record
@@ -1322,11 +1365,11 @@ class Structure:
             "atom_order":   (self.atom_order.to_dict()
                              if self.atom_order is not None else None),
             # The view's: read from a run whose deck states no order (I9) --
-            # a file states it only as its map (:data:`VIEW_FIELDS`).
+            # a file states it only as its map (:data:`_VIEW_FIELDS`).
             "order_unstated": bool(self.order_unstated),
         }
         return out if view else {k: v for k, v in out.items()
-                                 if k not in VIEW_FIELDS}
+                                 if k not in _VIEW_FIELDS}
 
     def chemical_symbols(self) -> List[str]:
         """Each atom as a geometry file names it: its species label's name,
@@ -1394,13 +1437,13 @@ class Structure:
         **An unknown key is REFUSED, a RETIRED one is ignored.**  An unknown
         key is a fact the person believes they stored and this build cannot
         honour, so saying nothing would be a silent loss -- it is named and
-        refused.  A retired key (:data:`RETIRED_METADATA_KEYS`) is one an
+        refused.  A retired key (:data:`_RETIRED_METADATA_KEYS`) is one an
         older release wrote into a run's deck, read at any version: nothing
         is lost by ignoring it."""
         data = data or {}
         said = _persist().unknown_keys(
-            [k for k in data if k not in RETIRED_METADATA_KEYS],
-            METADATA_FIELDS,
+            [k for k in data if k not in _RETIRED_METADATA_KEYS],
+            _METADATA_FIELDS,
             note=(".  A key this does not know is a fact you believe you "
                   "stored -- it is refused rather than dropped.  (The "
                   "reserved `frozen_atoms` label lives in `regions` with "
@@ -1419,7 +1462,7 @@ class Structure:
         self.axis_kind    = (tuple(str(k) for k in data["axis_kind"])
                              if data.get("axis_kind") is not None else None)
         self.vacuum       = _vacuum_from_stored(data.get("vacuum"))
-        self.annotations  = annotations_from_json(data.get("annotations"))
+        self.annotations  = _annotations_from_json(data.get("annotations"))
         self.customized   = data.get("customized")
         self.atom_order   = data.get("atom_order")
         self.order_unstated = data.get("order_unstated", False)
@@ -1456,7 +1499,7 @@ class Structure:
             from .structure_pair import MolstructPairingError
         except ImportError:                         # beside a job, in a bundle
             from structure_pair import MolstructPairingError
-        stated = payload.get("n_atoms_total")
+        stated = atom_count_in(payload)
         if stated is not None and self.n_atoms and stated != self.n_atoms:
             raise MolstructPairingError(
                 f"these atom labels were written for a structure of {stated} "
@@ -1515,6 +1558,42 @@ class Structure:
             "metadata":      self.metadata_to_dict(view=view),
             "info":          dict(self.info),
         }
+
+    @classmethod
+    def from_wire(cls, envelope: Any) -> "Structure":
+        """A STRUCTURE AS A BROWSER SENDS IT -- the envelope ``molview``'s
+        ``structureForServer`` writes: the dict :meth:`to_dict` writes, beside
+        :data:`_WIRE_ONLY_KEYS` (`web/web-api.md` § 1; `model/structure.md`
+        § 0.1).  Its keys and its coordinates checked here -- a key it does not
+        know refused rather than dropped (a fact the sender believes it sent),
+        ``elements`` required (an empty list a structure with no atoms),
+        ``positions`` or a frame set's ``frames`` -- then :meth:`from_dict`.
+        The web's one door asks it."""
+        if not isinstance(envelope, dict):
+            raise ValueError("'structure' must be an object")
+        said = _persist().unknown_keys(
+            envelope, frozenset(_DICT_KEYS + _WIRE_ONLY_KEYS),
+            note=".  Metadata belongs under 'metadata'")
+        if said:
+            raise ValueError(f"structure: {said}.")
+        # AN EMPTY STRUCTURE IS A STRUCTURE: the slab op places from ABSOLUTE
+        # coordinates, so it needs no atoms to build onto.  `elements` MISSING
+        # is a malformed envelope, and telling it apart from a deliberately
+        # empty one is the whole distinction.
+        if envelope.get("elements") is None:
+            raise ValueError(
+                "structure.elements is required (may be an empty list)")
+        if not isinstance(envelope["elements"], list):
+            raise ValueError("structure.elements must be a list")
+        if envelope.get("frames") is not None:
+            if not isinstance(envelope["frames"], list):
+                raise ValueError(
+                    "structure.frames must be a list of frames, each a list "
+                    "of [x, y, z]")
+        elif not isinstance(envelope.get("positions"), list):
+            raise ValueError(
+                "structure.positions must be a list of [x, y, z]")
+        return cls.from_dict(envelope)
 
     @classmethod
     def from_dict(cls, data: dict) -> "Structure":
@@ -1696,19 +1775,6 @@ class Structure:
         """One channel by name (built-in or extensible), or ``None``."""
         return self.channels().get(name)
 
-    def atom_annotations(self, index: int) -> Dict[str, Any]:
-        """Everything on atom ``index``: ``{channel_name: value}`` where a
-        tag/flag contributes ``True`` and a value channel its scalar.
-        The per-atom view the selection filter / UI reads."""
-        out: Dict[str, Any] = {}
-        for name, ch in self.channels().items():
-            if ch.kind == "value":
-                if index in ch.data:
-                    out[name] = ch.data[index]
-            elif index in ch.data:
-                out[name] = True
-        return out
-
     def set_channel(self, name: str, channel: AtomChannel) -> None:
         """Set an EXTENSIBLE channel (stored in ``annotations``).  A name that
         is already a label belongs to the label store -- write it with
@@ -1744,13 +1810,13 @@ class Structure:
 
         ON A FRAME SET the coordinates and the atoms change only together with
         the frames (``model/structure.md`` § 2.2e): ``positions`` or
-        ``elements`` without ``frames`` is refused, :data:`FRAME_SET_NOT_EDITED`.
+        ``elements`` without ``frames`` is refused, :data:`_FRAME_SET_NOT_EDITED`.
         The frame doors -- :meth:`frame_at`, :meth:`with_frames`, :meth:`take`
         -- pass ``frames``, and ``positions`` follows them as their frame 0.
         """
         if self.n_frames > 1 and "frames" not in changes \
                 and ("positions" in changes or "elements" in changes):
-            raise ValueError(FRAME_SET_NOT_EDITED)
+            raise ValueError(_FRAME_SET_NOT_EDITED)
         kw = {
             "elements":      list(self.elements),
             "positions":     self.positions.copy(),
@@ -1760,7 +1826,7 @@ class Structure:
             "chain_ids":     list(self.chain_ids),
             "title":         self.title,
             "regions":       {k: list(v) for k, v in self.regions.items()},
-            "annotations":   copy_annotations(self.annotations),
+            "annotations":   _copy_annotations(self.annotations),
             # Read-only, so shared rather than copied: nothing writes into it.
             "frames":        self.frames,
             **self._nonatom(),
@@ -1775,13 +1841,29 @@ class Structure:
     #: Inert on 3.12, which has no `copy.replace`.
     __replace__ = replace
 
+    def in_engine_box(self, cell, axis_kind=None) -> "Structure":
+        """THIS STRUCTURE IN THE BOX AN ENGINE HAD, for coordinates in the
+        engine's frame (`model/structure-periodicity.md` § 6.0): a copy with
+        ``cell`` -- an output's own lattice, the one the deck placed the atoms
+        in, or the structure's own -- ``axis_kind`` as stated, else the
+        cell's own default, and the engine's origin, an ``engine_offset`` of
+        ``(0, 0, 0)`` recorded as the engine's (`model/structure.md` § 0.1).
+        The one place that rule is spelled, asked by every door that makes
+        such coordinates: the run door, the SIESTA vibration's finish, the
+        ``.XV`` reader, the validators' subject and PySCF's own pairs."""
+        return self.replace(cell=cell,
+                            axis_kind=(tuple(str(k) for k in axis_kind)
+                                       if axis_kind else None),
+                            engine_offset=np.zeros(3),
+                            offset_by=_OFFSET_BY_ENGINE)
+
     # ------------------------------------------------------------------ #
     #  THE LABEL STORE'S DOORS -- every read and write of a label         #
     #  (`model/structure-annotations.md` § 2-3)                           #
     # ------------------------------------------------------------------ #
     # A label is a name on a set of atoms, kept in the one store
     # (``regions``).  Outside this module a label is read and written only
-    # through these doors, the reserved ones (:data:`HELD_LABELS`) like any
+    # through these doors, the reserved ones (:data:`_HELD_LABELS`) like any
     # other: their names spelled once, in their constants, their meaning one
     # rule (:meth:`held_atoms`).  Every write leaves each label sorted and
     # deduplicated -- the store's one label reader (:func:`_label_indices`), or
@@ -1814,7 +1896,7 @@ class Structure:
         spelling every surface that names them asks (a vibration's checks,
         the spectrum's run summary, `xv2xyz --from-run`)."""
         return ", ".join(f"{len(self.label(name))} {name}"
-                         for name in HELD_LABELS if self.label(name))
+                         for name in _HELD_LABELS if self.label(name))
 
     def set_label(self, name: str, indices) -> None:
         """THE ONE WRITER OF A LABEL, in place: ``name`` a non-empty string;
@@ -1841,13 +1923,13 @@ class Structure:
         structure it joins already carries (`model/structure.md` § 2.2b): each
         label ``taken`` holds numbered after molbuilder's ``#`` mark --
         ``benzene#`` beside one becomes ``benzene#2`` -- the held labels kept
-        as they are spelled (:data:`HELD_LABELS`: a calculation acts on that
+        as they are spelled (:data:`_HELD_LABELS`: a calculation acts on that
         spelling, so their atoms join the other's held ones).  The copy, and
         the renames made, for the caller to say."""
         taken = set(taken)
         renames: Dict[str, str] = {}
         for name in self.regions:
-            if name in HELD_LABELS:
+            if name in _HELD_LABELS:
                 continue
             fresh = _unique_label(name, taken)
             if fresh != name:
@@ -1913,7 +1995,7 @@ class Structure:
         the same one and no electrode atom moves between frames.  The rule's
         offset is the ENGINE'S origin -- the rule's placement of frame 0,
         nobody's choice -- so a frame taken out states ``offset_by:
-        "engine"`` as a run's box does (`deck_record.box_of_run`), never the
+        "engine"`` as a run's box does (`Structure.in_engine_box`), never the
         unnamed fourth state it stated until 2026-10-19.  Where the
         rule cannot place frame 0 -- no cell to place it in -- there is no
         offset to state, and the door that acts refuses the cell itself."""
@@ -1937,7 +2019,7 @@ class Structure:
                 offset = None
         return self.replace(frames=None, positions=self.frames[f].copy(),
                             customized=customized, engine_offset=offset,
-                            **({"offset_by": "engine"}
+                            **({"offset_by": _OFFSET_BY_ENGINE}
                                if f > 0 and offset is not None
                                and self.engine_offset is None else {}))
 
@@ -2084,7 +2166,7 @@ class Structure:
             residue_names=[self.residue_names[i] for i in idx],
             chain_ids=[self.chain_ids[i] for i in idx],
             regions={label: kept for label, kept in regions.items() if kept},
-            annotations=remap_annotations(self.annotations, old_to_new),
+            annotations=_remap_annotations(self.annotations, old_to_new),
         )
         if self.n_frames > 1:
             changes["frames"] = self.frames[:, idx, :]
@@ -2108,15 +2190,6 @@ class Structure:
                 else self.customized["frames"][f])
         return _copy.deepcopy(rows)
 
-    def customized_value(self, name: str, frame: Optional[int] = None) -> Any:
-        """The value of row ``name`` in that one set -- the structure's, or
-        frame ``frame``'s -- or ``None`` when the set has no such row.  Never
-        a fall-back from one set to the other."""
-        for row in self.customized_rows(frame):
-            if row["name"] == name:
-                return row["value"]
-        return None
-
     def set_customized(self, name: str, value: Any, unit: Optional[str] = None,
                        note: Optional[str] = None,
                        frame: Optional[int] = None) -> None:
@@ -2135,22 +2208,7 @@ class Structure:
                 break
         else:
             rows.append(row)
-        self.customized = normalise_customized(section, self.n_frames)
-
-    def remove_customized(self, name: str,
-                          frame: Optional[int] = None) -> bool:
-        """Remove one row, in place.  ``True`` if it was there."""
-        f = self._frame_index(frame)
-        if self.customized is None:
-            return False
-        section = _copy.deepcopy(self.customized)
-        rows = section["rows"] if f is None else section["frames"][f]
-        kept = [row for row in rows if row["name"] != name]
-        if len(kept) == len(rows):
-            return False
-        rows[:] = kept
-        self.customized = normalise_customized(section, self.n_frames)
-        return True
+        self.customized = _normalise_customized(section, self.n_frames)
 
     def geometry_lines(self) -> List[str]:
         """One canonical line per atom, in THIS structure's order: the
@@ -2168,7 +2226,7 @@ class Structure:
         because a deck's copy may reorder them.
         """
         pos = np.asarray(self.positions, dtype=float).reshape(-1, 3)
-        return [f"{str(el)} " + " ".join(f"{round(float(v), XYZ_DECIMALS) + 0.0:.{XYZ_DECIMALS}f}"
+        return [f"{str(el)} " + " ".join(f"{round(float(v), _XYZ_DECIMALS) + 0.0:.{_XYZ_DECIMALS}f}"
                                          for v in xyz)
                 for el, xyz in zip(self.chemical_symbols(), pos)]
 
@@ -2552,8 +2610,8 @@ class Structure:
             buf.write(f"{self.n_atoms}\n")
             buf.write(title + "\n")
             for el, (x, y, z) in zip(self.chemical_symbols(), frame):
-                buf.write(f"{el:<3s} {x: 12.{XYZ_DECIMALS}f} "
-                          f"{y: 12.{XYZ_DECIMALS}f} {z: 12.{XYZ_DECIMALS}f}\n")
+                buf.write(f"{el:<3s} {x: 12.{_XYZ_DECIMALS}f} "
+                          f"{y: 12.{_XYZ_DECIMALS}f} {z: 12.{_XYZ_DECIMALS}f}\n")
         return buf.getvalue()
 
     # ------------------------------------------------------------------ #
@@ -2701,12 +2759,12 @@ class Structure:
         return self._nonatom()
 
     def _refuse_atom_edit(self) -> None:
-        """A FRAME SET IS REFUSED (:data:`FRAME_SET_NOT_EDITED`), before an
+        """A FRAME SET IS REFUSED (:data:`_FRAME_SET_NOT_EDITED`), before an
         edit could keep frame 0 and drop the rest; A REMAPPED STRUCTURE TOO
         (:data:`REMAPPED_NOT_EDITED`): its order record holds only for the
         atom list as it stands."""
         if self.n_frames > 1:
-            raise ValueError(FRAME_SET_NOT_EDITED)
+            raise ValueError(_FRAME_SET_NOT_EDITED)
         if self.atom_order is not None:
             raise ValueError(REMAPPED_NOT_EDITED)
 
@@ -2760,19 +2818,6 @@ class Structure:
         safe = self._json_safe(value, f"Structure.set_info({key!r})")
         self.info = dict(self.info or {})
         self.info[key] = safe
-
-    def drop_info(self, key: str) -> bool:
-        """Remove ONE cluster.  ``True`` if it was there.
-
-        A STRIP IS EXPLICIT (§ 2.2a), and this is how one is said for a
-        single cluster -- as against `replace(info={})`, which says it for
-        the whole store.  Removing a cluster that is not there is not an
-        error: the caller asked for it to be gone and it is.
-        """
-        if not self.info or key not in self.info:
-            return False
-        self.info = {k: v for k, v in self.info.items() if k != key}
-        return True
 
     def apply_info_dict(self, data: Optional[dict]) -> None:
         """Replace the WHOLE ``info`` store, in place.
@@ -2904,7 +2949,7 @@ class Structure:
         # A MERGE JOINS ONE-FRAME STRUCTURES (`model/structure.md` § 2.2b):
         # the frames of a set have no counterpart in the other input.
         if any(s.n_frames > 1 for s in structures):
-            raise ValueError(FRAME_SET_NOT_EDITED)
+            raise ValueError(_FRAME_SET_NOT_EDITED)
         # ...AND STRUCTURES IN THE USER ORDER: an order record has no
         # counterpart in the other input (`model/overview.md` § 2.2a).
         if any(s.atom_order is not None for s in structures):
@@ -2945,8 +2990,8 @@ class Structure:
             # offset this input's atom indices, then union by channel name.
             if s.annotations:
                 off = {i: i + atom_offset for i in range(s.n_atoms)}
-                annotations = merge_annotations(
-                    annotations, remap_annotations(s.annotations, off))
+                annotations = _merge_annotations(
+                    annotations, _remap_annotations(s.annotations, off))
             atom_offset += s.n_atoms
         # WHO SUPPLIES EACH NON-ATOM FIELD -- `model/structure.md` § 2.2b.
         # The cell and a stated offset come from whoever STATES a cell, because a

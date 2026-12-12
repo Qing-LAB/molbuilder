@@ -23,7 +23,7 @@ import typing
 import pytest
 
 from molbuilder.config.siesta import SiestaConfig
-from molbuilder.deck_record import MARKER_RE
+from molbuilder.deck_record import in_blocks
 from molbuilder.template import items_of
 
 
@@ -117,8 +117,11 @@ def test_a_misspelled_kind_is_refused_by_name(table):
 ])
 def test_the_marker_rejects_what_is_not_a_block_marker(line):
     """A block's payload is copied verbatim, so a payload line that matched
-    the marker would silently truncate the block."""
-    assert MARKER_RE.match(line) is None
+    the marker would silently truncate the block: the block holds every
+    line to its own END (`deck_record.in_blocks`)."""
+    lines = ["# === molbuilder provenance BEGIN ===", line, "more",
+             "# === molbuilder provenance END ==="]
+    assert in_blocks(lines, "provenance") == {0, 1, 2, 3}
 
 
 # --------------------------------------------------------------------- #

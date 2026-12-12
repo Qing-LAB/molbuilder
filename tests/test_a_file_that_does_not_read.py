@@ -1221,13 +1221,12 @@ def test_a_folder_whose_record_does_not_read_is_said_so(
     FAILURE: *not marked as part of a calculation* said of a run whose
     record is there (2.86.0 and 2.87.0's first part both, the page's note
     among them)."""
-    from molbuilder.runs import NOT_MARKED
     sentences = _A_RUNS_FOLDER[door](
         tmp_path, monkeypatch,
         lambda run: _set_schema(run / "calcdir.json",
                                 "molbuilder/calcdir@2"))
     for said in sentences:
-        assert NOT_MARKED not in said, said
+        assert "not marked as part of a calculation" not in said, said
         for w in ("calcdir.json", "does not read",
                   "it says 'molbuilder/calcdir@2'"):
             assert w in said, (w, said)

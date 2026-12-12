@@ -66,8 +66,8 @@ class TestF4GateDerivesWhatChecksNeed:
         resolved says so as info."""
         s = Structure(elements=["H", "H"],
                       positions=np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 0.8]]))
-        s.axis_kind = ("periodic", "isolated", "isolated")   # no lattice
-        s.__post_init__()
+        # no lattice
+        s = s.replace(axis_kind=("periodic", "isolated", "isolated"))
         issues = validate(s, SiestaConfig(), calculation="optimization")
         assert any(i.where == "cell.unresolved" and i.severity == "info"
                    for i in issues), [i.where for i in issues]
@@ -169,8 +169,7 @@ class TestF4DerivesOnlyABoxTheStructureAskedFor:
     def test_an_explicit_cell_declares_a_box_even_with_no_vacuum(self):
         s = Structure(elements=["C"] * 2,
                       positions=np.array([[0.0, 0.0, 0.0], [1.4, 0.0, 0.0]]))
-        s.cell = np.eye(3) * 3.0
-        s.__post_init__()
+        s = s.replace(cell=np.eye(3) * 3.0)
         wheres = {i.where for i in validate(s, SiestaConfig(), calculation="optimization")}
         assert "cell.image_distance" in wheres
 

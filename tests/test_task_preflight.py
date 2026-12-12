@@ -86,12 +86,6 @@ def test_an_unknown_engine_stops_there_rather_than_cascading():
     assert len(issues) == 1
 
 
-def test_the_generator_table_is_an_argument_so_a_test_need_not_invent_one():
-    assert preflight(_task(engine="siesta"), generators={}) != []
-    assert preflight(_task(engine="siesta"),
-                     generators={"siesta": SiestaConfig}) == []
-
-
 # --------------------------------------------------------------------- #
 # --------------------------------------------------------------------- #
 

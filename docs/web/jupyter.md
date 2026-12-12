@@ -548,8 +548,7 @@ tab opens them there — Lab's file browser starts at the projects root, its
 worked on the two vibration runs molbuilder carries
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6.1),
 transport's by hand on a model chain and on a transport calculation of the
-person's ([`engines/transport.md`](?doc=engines/transport.md), *The script,
-and the notebook*).
+person's ([`engines/transport.md`](?doc=engines/transport.md) § 1.3, *The notebook*).
 
 **And the notebook saved as a PDF, as Lab shows it** *(the user, 2026-12-08:
 "add webpdf to the recipe")*: nbconvert's WebPDF export — Lab's *File ▸ Save

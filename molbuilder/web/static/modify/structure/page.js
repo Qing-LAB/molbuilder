@@ -9,7 +9,7 @@
  * Public surface (mounted on ``window.molbuilder.structurePage``):
  *
  *   loadIntoCanvas(structure, source, how?)
- *     -> Promise<{ok: true} | {ok: false, cancelled: true}
+ *     -> Promise<{ok: true, added} | {ok: false, cancelled: true}
  *                | {ok: false, error}>   -- never rejects
  *
  *     ``structure``: ``{structure: <envelope>}`` -- the loss-free
@@ -24,8 +24,10 @@
  *                    the person's answer to the Load button's question
  *                    (tabs.md § 2); absent, an open structure is added to.
  *
- *     Returns the gate's one envelope (above): ``{ok: true}`` when the
- *     canvas was updated, ``{ok: false, cancelled: true}`` when an add was
+ *     Returns the gate's one envelope (above): ``{ok: true, added}`` when
+ *     the canvas was updated -- ``added`` the atoms it put there, counted by
+ *     the viewer (`model/structure.md` § 0.1: no page names a field of the
+ *     server's structure) -- ``{ok: false, cancelled: true}`` when an add was
  *     not started, ``{ok: false, error}`` otherwise.
  *
  *   markSavedTo(path, structure)
@@ -71,18 +73,25 @@
     function _model()  { return (_viewer && _viewer.ok) ? _viewer.data : null; }
     function _mod() { return (root.molbuilder && root.molbuilder.warningModal) || null; }
 
+    /* THE ATOMS THE CANVAS HOLDS, as its viewer counts them. */
+    function _atomCount() {
+        return (_model().getElements() || []).length;
+    }
+
     /**
      * ADD `structure` INTO THE CANVAS, or install it when the canvas is empty
      * -- or over what is open, when ``how.replace`` says the person chose to
      * clear the view.
      *
-     * ITS ANSWER, ONE ENVELOPE FOR EVERY CALLER (tabs.md § 2): ``{ok: true}``;
-     * ``{ok: false, cancelled: true}`` when an add is not started -- another
-     * edit runs (molview.md § 11.1, one mutation in flight) -- nothing put
-     * on the canvas; ``{ok: false, error}``, a refusal's or a lost
-     * connection's words.  It never rejects.
+     * ITS ANSWER, ONE ENVELOPE FOR EVERY CALLER (tabs.md § 2):
+     * ``{ok: true, added}``, ``added`` the atoms it put on the canvas as the
+     * viewer counts them; ``{ok: false, cancelled: true}`` when an add is not
+     * started -- another edit runs (molview.md § 11.1, one mutation in
+     * flight) -- nothing put on the canvas; ``{ok: false, error}``, a
+     * refusal's or a lost connection's words.  It never rejects.
      *
-     * @returns {Promise<{ok: bool, cancelled?: bool, error?: string}>}
+     * @returns {Promise<{ok: bool, added?: number, cancelled?: bool,
+     *                    error?: string}>}
      */
     function loadIntoCanvas(structure, source, how) {
         if (!_model() || !_mod()) {
@@ -132,7 +141,7 @@
                  * where to write instead of silently offering to overwrite the
                  * first thing that was loaded. */
                 markLoadedFrom(null);
-                return { ok: true };
+                return { ok: true, added: _atomCount() - before };
             });
         }
 
@@ -150,7 +159,7 @@
                 // ONE FRAME OF A FILE OF SEVERAL IS NO FILE'S: the viewer
                 // keeps where it came from, the page's note names no file.
                 markLoadedFrom((source && source.frame) ? null : filename);
-                return { ok: true };
+                return { ok: true, added: _atomCount() };
             });
         }
         /* NOTHING OPEN IS A DIFFERENT ANSWER FROM AN EMPTY STRUCTURE, and the
@@ -158,6 +167,8 @@
          * there is nothing.  Appending into a viewer that holds no structure
          * has nothing to append TO -- and it would leave the timeline with no
          * point 0 to retract to -- so the first thing in is installed. */
+        // THE ATOMS THE CANVAS HELD, so the answer says how many it added.
+        var before = _atomCount();
         var done = (_model().getStructure() === null
                     || (how && how.replace === true)) ? _apply() : _append();
         return done.catch(function (e) {

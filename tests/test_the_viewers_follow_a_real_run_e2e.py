@@ -431,6 +431,8 @@ def _poll_once(answer, *, held, path):
         function _renderBadge() {{}}
         function setStatus() {{}}
         function _withRunNotes() {{}}
+        let _pollSaidAFault = false;
+        function _sayTheBox() {{}}
         function dispose() {{}}
         const state = {{
             machine: "WATCHING",
@@ -549,7 +551,7 @@ def _applied(answer, *, machine, path, held, movie=False):
         function drawForces() {{ _drawn.push("forces"); }}
         function _announceReady() {{}}
         function _withRunNotes() {{}}
-        function _cellCameFromTheRun() {{ return false; }}
+        function _sayTheBox() {{}}
         state.machine = {json.dumps(machine)};
         state.fileState.path = {json.dumps(path)};
         state.fileState.data = {json.dumps(held)};

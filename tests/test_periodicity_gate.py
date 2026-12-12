@@ -101,8 +101,7 @@ class TestTheStateTable:
         rule) + § 6.1 clause 1.
         """
         s = _mol()                                   # atoms near (10,10,10)
-        s.cell = np.eye(3) * 7.0
-        s.__post_init__()
+        s = s.replace(cell=np.eye(3) * 7.0)
         checked, notes = validate_periodicity(s)
         assert checked.engine_offset is None, "the rule's offset was stored"
         assert not _problems(notes), notes
@@ -128,8 +127,7 @@ class TestTheStateTable:
         Catches the box refused, and the note naming no axis or the wrong one.
         """
         s = _mol()
-        s.cell = np.eye(3) * 1.0                     # extent 2 Å can't fit
-        s.__post_init__()
+        s = s.replace(cell=np.eye(3) * 1.0)  # extent 2 Å can't fit
         kept, notes = validate_periodicity(s)
         assert np.allclose(kept.cell, np.eye(3))
         said = [n for n in notes if n["where"] == "cell.unfittable"]
@@ -153,8 +151,7 @@ class TestTheStateTable:
         advisory".
         """
         s = _mol()
-        s.cell = np.diag([7.0, 7.0, -7.0])
-        s.__post_init__()
+        s = s.replace(cell=np.diag([7.0, 7.0, -7.0]))
         kept, notes = validate_periodicity(s)
         assert np.allclose(kept.cell, np.diag([7.0, 7.0, -7.0]))
         assert [(n["where"], n["severity"]) for n in notes
@@ -209,9 +206,8 @@ class TestApplyEditV3:
         Contract: `model/structure-periodicity.md` § 6.2, the v3 regime model.
         """
         s = _mol(off=(1.0, 1.0, 1.0))
-        s.cell = np.eye(3) * 10.0
-        s.engine_offset = np.array([-0.5] * 3)       # an origin assigned
-        s.__post_init__()
+        s = s.replace(cell=np.eye(3) * 10.0,
+                      engine_offset=np.array([-0.5] * 3))  # an origin assigned
         out, notes = apply_edit(s, "vacuum", [3.0, 3.0, 3.0])
         assert out.cell is None and out.engine_offset is None
         assert out.vacuum == (3.0, 3.0, 3.0)
@@ -230,9 +226,8 @@ class TestApplyEditV3:
         + § 6.2 (which ops each kind accepts).
         """
         s = _mol()
-        s.cell = np.diag([10.0, 10.0, 4.0])
-        s.axis_kind = ("isolated", "isolated", "periodic")
-        s.__post_init__()
+        s = s.replace(cell=np.diag([10.0, 10.0, 4.0]),
+                      axis_kind=("isolated", "isolated", "periodic"))
         with pytest.raises(ValueError, match="periodic"):
             apply_edit(s, "vacuum", [3.0, 3.0, 3.0])
 
@@ -248,9 +243,8 @@ class TestApplyEditV3:
         downstream state, loudly).
         """
         s = _mol(off=(1.0, 1.0, 1.0))
-        s.cell = np.eye(3) * 10.0
-        s.engine_offset = np.array([-0.5] * 3)       # an origin assigned
-        s.__post_init__()
+        s = s.replace(cell=np.eye(3) * 10.0,
+                      engine_offset=np.array([-0.5] * 3))  # an origin assigned
         out, notes = apply_edit(
             s, "axis_kind", ["isolated", "isolated", "isolated"])
         assert out.cell is None and out.engine_offset is None
@@ -271,8 +265,7 @@ class TestApplyEditV3:
         Contract: `model/structure-periodicity.md` § 6.2.
         """
         s = _mol(off=(1.0, 1.0, 1.0))
-        s.cell = np.eye(3) * 10.0
-        s.__post_init__()
+        s = s.replace(cell=np.eye(3) * 10.0)
         out, notes = apply_edit(
             s, "axis_kind", ["isolated", "isolated", "periodic"])
         assert out.cell is not None                      # respected, kept
@@ -305,9 +298,8 @@ class TestApplyEditV3:
         (edits keep it).
         """
         s = _mol(off=(1.0, 1.0, 1.0))
-        s.cell = np.eye(3) * 10.0
-        s.engine_offset = np.array([-0.5] * 3)
-        s.__post_init__()
+        s = s.replace(cell=np.eye(3) * 10.0,
+                      engine_offset=np.array([-0.5] * 3))
         out, _ = apply_edit(s, "cell", (np.eye(3) * 12.0).tolist())
         np.testing.assert_allclose(out.engine_offset, [-0.5] * 3)
 
@@ -325,9 +317,8 @@ class TestApplyEditV3:
         on a typed cell only) + § 6.2.
         """
         s = _mol()
-        s.cell = np.eye(3) * 10.0
-        s.engine_offset = np.array([-1.0] * 3)
-        s.__post_init__()
+        s = s.replace(cell=np.eye(3) * 10.0,
+                      engine_offset=np.array([-1.0] * 3))
         out, _ = apply_edit(s, "cell", None)
         assert out.cell is None and out.engine_offset is None
 
@@ -345,8 +336,7 @@ class TestApplyEditV3:
         (*Automatic* clears it; an engine's output states 0).
         """
         s = _mol(off=(1.0, 1.0, 1.0))
-        s.engine_offset = np.zeros(3)
-        s.__post_init__()
+        s = s.replace(engine_offset=np.zeros(3))
         assert s.cell is None
         out, _ = apply_edit(s, "box_corner", None)
         assert out.engine_offset is None
@@ -419,10 +409,9 @@ class TestTheBlockOp:
     def test_going_back_to_a_derived_box_takes_one_request(self):
         """The other direction: back to a derived box in one request."""
         s = _mol()
-        s.cell = np.diag([10.0, 10.0, 20.0])
-        s.axis_kind = ("periodic", "periodic", "transport")
-        s.engine_offset = np.array([-1.0] * 3)       # an origin assigned
-        s.__post_init__()
+        s = s.replace(cell=np.diag([10.0, 10.0, 20.0]),
+                      axis_kind=("periodic", "periodic", "transport"),
+                      engine_offset=np.array([-1.0] * 3))  # an origin assigned
         out, notes = apply_edit(s, "block", {
             "cell": None, "box_corner": None,
             "axis_kind": ["isolated"] * 3, "vacuum": [4.0, 4.0, 4.0],
@@ -503,8 +492,7 @@ class TestTheBlockOp:
         default exists FOR.  Sending a number instead would stamp a value the
         user never chose and lose the (default) mark."""
         s = _mol()
-        s.vacuum = (7.0, 7.0, 7.0)
-        s.__post_init__()
+        s = s.replace(vacuum=(7.0, 7.0, 7.0))
         out, _notes = apply_edit(s, "block", {
             "cell": None, "box_corner": None,
             "axis_kind": ["isolated"] * 3, "vacuum": None,
@@ -548,9 +536,9 @@ class TestPeriodicityDoor:
         + `web/molview.md` § 9.3 (both halves travel together).
         """
         s = _mol(off=(1.0, 1.0, 1.0))
-        s.cell = np.eye(3) * 10.0                    # manual state...
-        s.engine_offset = np.array([-1.0] * 3)       # ...with an origin assigned
-        s.__post_init__()
+        # ...with an origin assigned
+        s = s.replace(cell=np.eye(3) * 10.0,  # manual state...
+                      engine_offset=np.array([-1.0] * 3))
         r = client.post("/api/structure/periodicity", json={
             "structure": self._envelope(s), "op": "vacuum",
             "payload": [3.0, 3.0, 3.0]})
@@ -578,10 +566,9 @@ class TestPeriodicityDoor:
         """
         s = Structure(elements=["H", "H", "H"],
                       positions=np.array([[0.0, 0, 0], [1.0, 0, 0], [2.0, 0, 0]]))
-        s.cell = np.eye(3) * 4.0
-        s.engine_offset = np.zeros(3)
-        s.axis_kind = ("isolated",) * 3
-        s.__post_init__()
+        s = s.replace(cell=np.eye(3) * 4.0,
+                      engine_offset=np.zeros(3),
+                      axis_kind=("isolated",) * 3)
         return s
 
     def test_moving_one_atom_out_of_an_explicit_box_is_reported(self, client):
@@ -616,9 +603,8 @@ class TestPeriodicityDoor:
         """
         s = Structure(elements=["H", "H", "H"],
                       positions=np.array([[0.0, 0, 0], [1.0, 0, 0], [2.0, 0, 0]]))
-        s.axis_kind = ("isolated",) * 3
-        s.vacuum = (5.0, 5.0, 5.0)
-        s.__post_init__()
+        s = s.replace(axis_kind=("isolated",) * 3,
+                      vacuum=(5.0, 5.0, 5.0))
         assert s.cell is None, "this structure has no cell of its own"
 
         before = client.post("/api/modify/translate", json={
@@ -677,10 +663,9 @@ class TestPeriodicityDoor:
         # from the atoms.
         s = Structure(elements=["H", "H"],
                       positions=np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]))
-        s.cell = np.eye(3) * 5.0
-        s.engine_offset = np.array([-50.0, -50.0, -50.0])
-        s.axis_kind = ("isolated",) * 3
-        s.__post_init__()
+        s = s.replace(cell=np.eye(3) * 5.0,
+                      engine_offset=np.array([-50.0, -50.0, -50.0]),
+                      axis_kind=("isolated",) * 3)
 
         broken = client.post("/api/structure/periodicity", json={
             "structure": self._envelope(s), "op": "box_corner",
@@ -716,10 +701,9 @@ class TestPeriodicityDoor:
         # The box runs 5..15 along x; an atom sits at x = 0.
         s = Structure(elements=["H", "H"],
                       positions=np.array([[0.0, 0.0, 0.0], [9.0, 0.0, 0.0]]))
-        s.cell = np.eye(3) * 10.0
-        s.engine_offset = np.array([-5.0, 0.0, 0.0])
-        s.axis_kind = ("isolated",) * 3
-        s.__post_init__()
+        s = s.replace(cell=np.eye(3) * 10.0,
+                      engine_offset=np.array([-5.0, 0.0, 0.0]),
+                      axis_kind=("isolated",) * 3)
 
         r = client.post("/api/structure/periodicity", json={
             "structure": self._envelope(s), "op": "cell",
@@ -800,8 +784,8 @@ class TestLoaderGate:
         Written through the codec, as a save writes it."""
         from molbuilder.workingcopy_structure import StructureCodec
         s = _mol()                          # atoms near (10,10,10), vac 2.5
-        s.cell = np.eye(3) * 7.0            # explicit cell, no origin,
-        s.__post_init__()                   # atoms far outside [0, cell)
+        # explicit cell, no origin, atoms far outside [0, cell)
+        s = s.replace(cell=np.eye(3) * 7.0)
         return StructureCodec().write(s, dirpath / "m.xyz")
 
     def test_the_read_seam_invents_no_corner(self, tmp_path):
@@ -970,8 +954,7 @@ class TestPeriodicAxesAreNeverContained:
         volume (see TestSiestaNeverReceivesAZeroVolumeCell).  A transport
         axis, where vacuum has no meaning, refuses either way."""
         s = _mol(vacuum=(2.5, 2.5, 0.0))              # extent 0 on y,z
-        s.cell = np.eye(3) * 10.0
-        s.__post_init__()
+        s = s.replace(cell=np.eye(3) * 10.0)
         out, notes = apply_edit(s, "vacuum", None)
         assert out.cell is None                        # reset went through
         assert float(np.linalg.det(out.resolve_cell())) > 0.0
@@ -1101,9 +1084,9 @@ class TestTheLoadAnswerIsNotSilent:
         sdir = isolated_projects_root / "P" / "structure"
         sdir.mkdir(parents=True)
         s = _mol()
-        s.cell = np.eye(3) * 7.0
-        s.engine_offset = np.array([-50.0, -50.0, -50.0])   # the corner at 50 Å
-        s.__post_init__()
+        # the corner at 50 Å
+        s = s.replace(cell=np.eye(3) * 7.0,
+                      engine_offset=np.array([-50.0, -50.0, -50.0]))
         StructureCodec().write(s, sdir / "m.xyz")
         from molbuilder.web.app import create_app
         client = create_app(config={}).test_client()
@@ -1200,9 +1183,8 @@ class TestDoorHygieneAndRemainingOps:
         verdicts).
         """
         s = _mol()
-        s.cell = np.diag([10.0, 10.0, 4.0])
-        s.axis_kind = ("isolated", "isolated", "periodic")
-        s.__post_init__()
+        s = s.replace(cell=np.diag([10.0, 10.0, 4.0]),
+                      axis_kind=("isolated", "isolated", "periodic"))
         r = client.post("/api/structure/periodicity", json={
             "structure": self._envelope(s), "op": "vacuum",
             "payload": [3, 3, 3]})
@@ -1221,8 +1203,7 @@ class TestDoorHygieneAndRemainingOps:
         Contract: `model/structure-periodicity.md` § 6.2.
         """
         s = _mol(off=(1.0, 1.0, 1.0))
-        s.cell = np.eye(3) * 10.0
-        s.__post_init__()
+        s = s.replace(cell=np.eye(3) * 10.0)
         r = client.post("/api/structure/periodicity", json={
             "structure": self._envelope(s), "op": "axis_kind",
             "payload": ["isolated"] * 3})
@@ -1244,9 +1225,8 @@ class TestDoorHygieneAndRemainingOps:
         required, and may be null).
         """
         s = _mol(off=(1.0, 1.0, 1.0))
-        s.cell = np.eye(3) * 10.0
-        s.engine_offset = np.array([-0.5] * 3)
-        s.__post_init__()
+        s = s.replace(cell=np.eye(3) * 10.0,
+                      engine_offset=np.array([-0.5] * 3))
         r = client.post("/api/structure/periodicity", json={
             "structure": self._envelope(s), "op": "box_corner",
             "payload": None})
@@ -1336,8 +1316,7 @@ class TestTheDefaultVacuumGap:
     def test_a_typed_vacuum_is_used_however_small(self):
         """You dictate what you want: a thin gap is warned about (cell.vacuum_thin), never overridden."""
         s = self._planar()
-        s.vacuum = (1.0, 1.0, 1.0)
-        s.__post_init__()
+        s = s.replace(vacuum=(1.0, 1.0, 1.0))
         assert s.effective_vacuum() == (1.0, 1.0, 1.0)
         assert s.defaulted_vacuum_axes() == [], "nothing was defaulted"
         assert np.diag(s.resolve_cell())[2] == pytest.approx(2.0)
@@ -1346,17 +1325,15 @@ class TestTheDefaultVacuumGap:
         """Vacuum is stored as a whole triple, so a zero on one axis is a
         DELIBERATE zero -- it does not fall back to the default there."""
         s = self._planar()
-        s.vacuum = (4.0, 4.0, 0.0)
-        s.__post_init__()
+        s = s.replace(vacuum=(4.0, 4.0, 0.0))
         assert s.effective_vacuum() == (4.0, 4.0, 0.0)
         assert s.defaulted_vacuum_axes() == []
 
     def test_a_periodic_or_transport_axis_never_gets_a_default(self):
         """Vacuum has no meaning there: the lattice / device length sets it."""
         s = self._planar()
-        s.cell = np.diag([5.0, 5.0, 5.0])
-        s.axis_kind = ("periodic", "transport", "isolated")
-        s.__post_init__()
+        s = s.replace(cell=np.diag([5.0, 5.0, 5.0]),
+                      axis_kind=("periodic", "transport", "isolated"))
         eff = s.effective_vacuum()
         assert eff[0] == 0.0 and eff[1] == 0.0
         assert eff[2] == 3.0
@@ -1404,8 +1381,7 @@ class TestTheDefaultVacuumGap:
         test that cannot see the thing it denies passes whatever the code does.
         """
         s = self._planar()
-        s.vacuum = (5.0, 5.0, 5.0)
-        s.__post_init__()
+        s = s.replace(vacuum=(5.0, 5.0, 5.0))
         _, notes = validate_periodicity(s)
         assert not [n for n in notes
                     if n["where"] == "cell.vacuum_defaulted"], (
@@ -1416,8 +1392,7 @@ class TestTheDefaultVacuumGap:
     def test_null_clears_the_vacuum(self):
         """A `null` payload clears the vacuum back to unset."""
         s = self._planar()
-        s.vacuum = (4.0, 4.0, 4.0)
-        s.__post_init__()
+        s = s.replace(vacuum=(4.0, 4.0, 4.0))
         out, notes = apply_edit(s, "vacuum", None)
         assert out.vacuum is None
         assert out.effective_vacuum() == (3.0, 3.0, 3.0)
@@ -1428,9 +1403,8 @@ class TestTheDefaultVacuumGap:
         box.  Clearing the vacuum is the way back -- the default gives z a thickness.
         """
         s = self._planar()
-        s.cell = np.diag([9.0, 9.0, 9.0])
-        s.axis_kind = ("isolated", "isolated", "isolated")
-        s.__post_init__()
+        s = s.replace(cell=np.diag([9.0, 9.0, 9.0]),
+                      axis_kind=("isolated", "isolated", "isolated"))
         out, _ = apply_edit(s, "vacuum", None)
         assert out.cell is None
         assert float(np.linalg.det(out.resolve_cell())) > 0.0
@@ -1529,9 +1503,8 @@ class TestSiestaNeverReceivesAZeroVolumeCell:
         this box in words of their own beside the checker's -- whose sentence
         told a transport axis to add vacuum, where vacuum does not apply."""
         typed = self._flat()
-        typed.cell = np.eye(3) * 9.0
-        typed.axis_kind = kinds
-        typed.__post_init__()
+        typed = typed.replace(cell=np.eye(3) * 9.0,
+                              axis_kind=kinds)
         with pytest.raises(ValueError) as edit:
             apply_edit(typed, op, payload)
         held = Structure(elements=list(typed.elements),
@@ -1634,10 +1607,9 @@ class TestEveryOpIsChecked:
         at the world origin -- so it stays there and the atoms are outside."""
         s = Structure(elements=["H", "H", "H"],
                       positions=np.array([[50.0, 0, 0], [51.0, 0, 0], [52.0, 0, 0]]))
-        s.cell = np.eye(3) * 4.0
-        s.engine_offset = np.zeros(3)
-        s.axis_kind = ("isolated",) * 3
-        s.__post_init__()
+        s = s.replace(cell=np.eye(3) * 4.0,
+                      engine_offset=np.zeros(3),
+                      axis_kind=("isolated",) * 3)
         return s
 
     def test_the_op_list_is_complete(self, client):
@@ -1754,8 +1726,7 @@ class TestARefusedCellIsA400:
         """The export door reads the cell off the ENVELOPE and runs the same
         wrapper (``checked_periodicity``)."""
         s = Structure(elements=["H"], positions=np.zeros((1, 3)))
-        s.cell = self.FLAT
-        s.__post_init__()
+        s = s.replace(cell=self.FLAT)
         self._assert_refused(client.post("/api/structure/export", json={
             "structure": s.to_dict(), "name": "refused"}),
             "/api/structure/export")
@@ -1775,7 +1746,7 @@ class TestTheCellPageCanRepairWhatItRefuses:
         from molbuilder.structure import Structure
         s = Structure(elements=["H", "H"],
                       positions=np.array([[0., 0., 0.], [0., 0., 1.]]))
-        s.cell = np.array([[10., 0, 0], [0, 10., 0], [0, 0, 0.]])
+        s = s.replace(cell=np.array([[10., 0, 0], [0, 10., 0], [0, 0, 0.]]))
         return s
 
     def test_setting_a_good_cell_over_a_flat_one_is_ACCEPTED(self):
@@ -1825,8 +1796,7 @@ def test_a_bad_value_is_refused_in_one_sentence_whichever_op_carries_it(
     ``--vacuum inf`` describing a calculation in an infinite box, said
     nowhere."""
     s = _mol()
-    s.cell = np.eye(3) * 20.0
-    s.__post_init__()
+    s = s.replace(cell=np.eye(3) * 20.0)
     block = {"cell": (np.eye(3) * 20.0).tolist(), "box_corner": None,
              "axis_kind": ["isolated"] * 3, "vacuum": None, field: bad}
     with pytest.raises(ValueError) as by_block:

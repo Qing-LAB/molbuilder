@@ -97,22 +97,3 @@ def from_xyz(text: str, **kw) -> dict:
     struct = Structure.from_xyz(text)
     return envelope(struct.elements, struct.positions,
                     title=struct.title or "", **kw)
-
-
-def from_file(path, **kw) -> dict:
-    """An envelope for a structure on disk (``.xyz`` or ``.pdb``), read through
-    the application's own parsers."""
-    from molbuilder.workingcopy_structure import StructureCodec
-    text = path.read_text() if hasattr(path, "read_text") else open(path).read()
-    if StructureCodec.format_named(path) == "pdb":
-        struct = Structure.from_pdb(text)
-    else:
-        struct = Structure.from_xyz(text)
-    out = envelope(struct.elements, struct.positions,
-                   title=struct.title or "", **kw)
-    # Identity columns a PDB carries and an XYZ does not.
-    for col in ("atom_names", "residue_ids", "residue_names", "chain_ids"):
-        val = getattr(struct, col, None)
-        if val:
-            out[col] = list(val)
-    return out

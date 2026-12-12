@@ -1,8 +1,8 @@
 /* MolView — the single ES-module entry, and the whole of what is importable.
  *
  * Contract: docs/web/molview.md § 4, § 9.1.
- * Owns:     the names a consumer may write — `mount`, `formula`, `toDisplay`
- *           and `fromDisplay`.
+ * Owns:     the names a consumer may write — `mount`, `formula`, `toDisplay`,
+ *           `fromDisplay` and `geometryOf`.
  * Called by: a page, once:
  *
  *     import { mount, formula } from "/static/lib/molview/index.js";
@@ -21,9 +21,14 @@
  * at all — a list of elements is enough (§ 4).  So are `toDisplay` and
  * `fromDisplay`, the browser's ONE translation between an index and the number
  * a person reads (§ 11.5; model/overview.md § 2), for a page that shows or asks
- * one outside a viewer — the Modify tab's frame picker and anchor text.
+ * one outside a viewer — the Modify tab's frame picker and anchor text.  And
+ * `geometryOf`, the translator's read of a structure as the server states it
+ * (its elements and frame-0 positions), for a page that draws atoms with no
+ * viewer of its own — the Results tab's vibration view — so no page names a
+ * field of the server's structure (model/structure.md § 0.1).
  */
 "use strict";
 
 export { mount } from "./mount.js";
 export { formula, fromDisplay, toDisplay } from "./_atom.js";
+export { geometryOf } from "./model-jobs.js";

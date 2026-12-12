@@ -193,7 +193,7 @@ export function attachStructureCard(opts) {
         shown = saved.loadedFrom || "";
         const name = shownName();
         landed(name, `Restored ${name} — `
-                     + `${saved.structure.elements.length} atoms.`);
+                     + `${(viewer.data.getElements() || []).length} atoms.`);
         return true;
     }
 

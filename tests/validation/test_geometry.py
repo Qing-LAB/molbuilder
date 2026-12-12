@@ -441,7 +441,7 @@ class TestImageDistanceOnlyCrossesVacuum:
                                           [1.44, 1.44, 0.00],
                                           [1.44, 0.00, 1.44],
                                           [0.00, 1.44, 1.44]]))
-        s.cell = np.diag([2.88, 2.88, 2.88])
+        s = s.replace(cell=np.diag([2.88, 2.88, 2.88]))
         return s
 
     def _wheres(self, s):
@@ -454,15 +454,13 @@ class TestImageDistanceOnlyCrossesVacuum:
         itself (contrast clause F4's "say so as info" in
         docs/science/validation.md § 4.1)."""
         s = self._au_bulk()
-        s.axis_kind = ("periodic", "periodic", "periodic")
-        s.__post_init__()
+        s = s.replace(axis_kind=("periodic", "periodic", "periodic"))
         assert "cell.image_distance" not in self._wheres(s)
 
     def test_a_transport_axis_is_not_reported_either(self):
         """The device tiles along the transport direction by design."""
         s = self._au_bulk()
-        s.axis_kind = ("periodic", "periodic", "transport")
-        s.__post_init__()
+        s = s.replace(axis_kind=("periodic", "periodic", "transport"))
         assert "cell.image_distance" not in self._wheres(s)
 
     def test_a_slab_is_measured_across_its_vacuum_axis_only(self):
@@ -471,9 +469,8 @@ class TestImageDistanceOnlyCrossesVacuum:
         s = Structure(elements=["Au", "Au"],
                       positions=np.array([[0.0, 0.0, 0.0], [1.44, 1.44, 0.0]]),
                       vacuum=(0.0, 0.0, 1.0))
-        s.cell = np.diag([2.88, 2.88, 2.0])
-        s.axis_kind = ("periodic", "periodic", "isolated")
-        s.__post_init__()
+        s = s.replace(cell=np.diag([2.88, 2.88, 2.0]),
+                      axis_kind=("periodic", "periodic", "isolated"))
         found = [i for i in validate_geometry(s, s.resolve_cell())
                  if i.where == "cell.image_distance"]
         assert found, "the slab's vacuum gap must still be checked"

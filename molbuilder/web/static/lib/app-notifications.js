@@ -6,7 +6,7 @@
  * § 5's `onPersistError` -- "never silent").  A STACK of notifications the user clears
  * INDIVIDUALLY (× per row); dedup by id; errors persist until dismissed.
  *
- * Public: window.molbuilder.notify = { show, clear, clearAll, list }.
+ * Public: window.molbuilder.notify = { show, clear, clearAll }.
  * Auto-source: listens for the ``molbuilder:persist-error`` DOM event.
  */
 (function (root) {
@@ -129,12 +129,6 @@
         if (_items.length) { _items = []; _render(); }
     }
 
-    function list() {
-        return _items.map(function (it) {
-            return { id: it.id, level: it.level, message: it.message, count: it.count };
-        });
-    }
-
     // ---- Source: workspace store failures (`notifications.md` § 3) ---- //
     // A burst of failures updates ONE row (stable id) instead of stacking.
     // A failed READ is a row of its own: the save warning is lowered by the
@@ -166,7 +160,7 @@
         });
     }
 
-    var api = { show: show, clear: clear, clearAll: clearAll, list: list };
+    var api = { show: show, clear: clear, clearAll: clearAll };
     root.molbuilder = root.molbuilder || {};
     root.molbuilder.notify = api;
     if (_runtime() && typeof _runtime().register === "function") {

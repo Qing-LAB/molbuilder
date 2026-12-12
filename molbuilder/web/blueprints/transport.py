@@ -224,7 +224,8 @@ def api_transport_describe_attempt() -> Any:
         from molbuilder.runs import declared, view_of
         said = declared(cited.run)
         record = (view_of(cited.run).info or {}).get("calculation")
-        n_atoms = (said.atom_metadata or {}).get("n_atoms_total")
+        from molbuilder.structure import atom_count_in
+        n_atoms = atom_count_in(said.atom_metadata)
         # HOW IT ENDED AND WHAT IT CONVERGED (`engines/transport.md` § 3.1):
         # said where a person chooses, so a geometry that did not converge
         # is cited knowingly -- what it hands over is then the last geometry

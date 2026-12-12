@@ -847,23 +847,6 @@ export function init(viewer) {
         setStatus("", null);
     }
 
-    // ----- Test hook ------------------------------------------------- //
-    // Exposes a small read-only surface for Playwright E2E tests.
-    // Production has zero behavior change -- this just attaches a
-    // few references to ``window`` that nothing else looks at.
-    // ``getSelected`` reads live from the selection store.
-    /* THERE IS NO WAY TO THE RAW 3Dmol VIEWER, and that is the contract, not a
-     * gap: MolView conceals the embed (molview.md § 4).
-     *
-     * What tests need is what the page shows -- atom count, selection,
-     * coordinates -- and those are read below through `molview.data`, the one
-     * route (§ 9.3). A test that needs to reach past it is testing the embed,
-     * which is 3Dmol's to test. */
-    window.__molbuilder_modify_test = {
-        getSelected: () => selectedIndices(),
-        getNAtoms:   () => _nAtoms(),
-    };
-
     window.molbuilder = window.molbuilder || {};
 
     /* HAND THE RESTORE BACK. Everything above is wired synchronously; the one

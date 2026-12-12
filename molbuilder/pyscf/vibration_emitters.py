@@ -687,8 +687,8 @@ def _emit_equilibrium_scf(cfg: "VibrationConfigView", names) -> List[str]:
     # every item this kind carries, what it was set to and what the live
     # objects hold -- the optimization deck's own emitter, so the two decks
     # cannot record differently.
-    from .input import _emit_effective_parameters
-    out.extend(_emit_effective_parameters(cfg,
+    from .input import emit_effective_parameters
+    out.extend(emit_effective_parameters(cfg,
                                           calculation="vibration",
                                           state=cfg.state))
     out.append("E_eq = mf.kernel()")

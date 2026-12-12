@@ -990,7 +990,10 @@ the mode's displacement vectors so you can see which bonds stretch or bend.
 This 3D box is **not** MolView — it is **VibrationView**
 ([`vibrationview.md`](?doc=web/vibrationview.md)), a viewer of its own built
 for this one job: it runs the oscillation and greys out the held atoms, and
-the page reaches it only through its published functions.
+the page reaches it only through its published functions — the result's
+structure handed to it as MolView's translator reads it (`geometryOf`,
+[`web/molview.md`](?doc=web/molview.md) § 4), never a field of the server's
+structure named on this page.
 
 > Two different 3D viewers, on two tabs: the Spectrum calculation tab's
 > inspect card is a read-only *MolView* showing the input structure (§ 5); the

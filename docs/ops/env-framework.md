@@ -554,9 +554,28 @@ only what § 6's audit finds missing: a conda package, a pip package or the
 from-git piece only when the audit finds it absent, through `repair`'s own
 sorting of the findings and mapping of each back to its recipe step (§ 7),
 optional packages and version pins left as `repair` leaves them. A satisfied
-env is left untouched: nothing installed, nothing fetched again.
+env whose check passes is left untouched: nothing installed, nothing
+fetched again.
 `--every-step` runs every step of every default recipe again, as
 `install` does.
+
+**Then its check, where its recipe has post-install steps** *(the user,
+2026-12-11)*. A recipe gains a post-install step after an env was built from
+it — the notebook env's WebPDF page, 2026-12-08 — and `repair` delivers
+packages only (§ 7), so that env kept a clean audit and a failing check. So,
+after its packages, an env whose recipe has post-install steps on a default
+run (`Recipe.extra_set`) — the notebook env's Chromium and WebPDF page, GPU
+SIESTA's — is checked as `doctor` checks it (§ 6); where the check fails,
+those steps run as `install` runs them, and, where every step went
+through, it is checked again. A step
+that fails is said as its own, its reason with it, and the others still run
+(the WebPDF page needs no network when Chromium's download fails). An env not
+done — a step failed, or its check still failing — is named with
+`install <env> --yes` first, as `doctor` names it: it runs the steps again,
+resumes a source build and removes nothing; then its rebuild line. A healthy
+env is still untouched: the check reads, it installs nothing. The host env's one
+default step, its path file naming this checkout, is `bootstrap`'s own
+([`deployment.md`](?doc=ops/deployment.md) § 0).
 
 **Absence only.** A version or build mismatch is `repair --include-version-fix`,
 deliberately: those rebuilds are destructive and opt-in. `install` closes

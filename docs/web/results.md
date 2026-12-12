@@ -876,7 +876,7 @@ the engine's order, and the viewer says so above its tabs — *The atoms are
 listed in the engine's order (held atoms first)*, or *(TranSIESTA's order)*,
 *; a save or a download writes them in the user order* — from the structure it
 holds, at every redraw, never a notice that a poll would clear: the server
-words it from the order record (`atom_permutation.SORT_KEY_WORDS`), as it
+words it from the order record (`atom_permutation._SORT_KEY_WORDS`), as it
 works out the resolved box. Saving or exporting from it writes the user
 order, restored, and says so (I1); the transport report draws its junction
 restored, said by the load's notice. **A run prepared before 2.10.0** states no order: the load
@@ -1010,7 +1010,7 @@ was.
 | the file is | the card says |
 |---|---|
 | **one molbuilder writes** — a row of the catalogue, read back with its run's label | what it holds, who writes it and when: *"the marker the wrapper writes when the job ends. Written by the run script, its last act; or its exit trap, when the script fails on its own before it."* |
-| **one half of a saved structure pair**, in a folder no calculation claims — a structure with its sidecar beside it, or that sidecar | what it holds and who saves it — Save on the Molbuilder tab, or Export on the Results tab (`runs.saved_pair_row`) |
+| **one half of a saved structure pair**, in a folder no calculation claims — a structure with its sidecar beside it, or that sidecar | what it holds and who saves it — Save on the Molbuilder tab, or Export on the Results tab (`runs._saved_pair_row`) |
 | **a file of a calculation whose description does not read** — its `task.json` refused by its reader, as one an older molbuilder wrote is — **or of a folder whose own record does not read** (its `calcdir.json`, `calcdirs.unread`) | *whose file this is cannot be said here*, then the reader's own words — the way out among them (*`molbuilder jobset migrate --bundle …` rewrites it*) — never *not written by molbuilder*: the folder is a calculation's, and what its files are waits on its description *(the user, 2026-10-13: every file of three spectrum calculations described before the stage groups read as not molbuilder's)* |
 | **anything else** — the engine's, SLURM's, a person's | *not written by molbuilder* |
 

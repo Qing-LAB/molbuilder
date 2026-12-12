@@ -150,10 +150,6 @@ function _setStatus(message, kind /* "ok" | "dirty" | null */) {
  * Create the editor instance on first need.  Mounted into
  * ``#ps-preview-cmview``.  Read-only by default; ``startEdit``
  * flips ``readOnly`` off.
- *
- * Test hook: ``elModal.__molbuilder_test_cm`` exposes the instance
- * so Playwright E2E tests can drive setValue / execCommand
- * without scraping CM-internal DOM.
  */
 // Cap the selection length so a long mouse-drag (or any
 // programmatic selection) on a multi-MB document can't trigger the
@@ -254,7 +250,6 @@ async function _ensureCmMounted() {
     _cm.on("change", _onCmChange);
     _cm.on("scroll", _onCmScroll);
     _cm.on("beforeSelectionChange", _capSelectionLines);
-    elModal.__molbuilder_test_cm = _cm;
     return _cm;
 }
 

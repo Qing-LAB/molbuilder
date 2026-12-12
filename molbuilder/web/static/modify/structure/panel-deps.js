@@ -1,15 +1,13 @@
 /* panel-deps.js — the builder panels' dependency wiring, once, for the five
  * panels (smiles · name · peptide · rna · dna).
  *
- *   * `configure()` is the test door.  A Node unit test drives the panel's
- *     state machine with a fake structure page, without a DOM; the request
- *     goes through the page's one reader (`lib/server.js`).
- *   * `resolve()` re-reads `window.molbuilder.*` on every call, so a
- *     template that loads a panel before `page.js` registers its globals
- *     still finds them: a later script-load cannot silently degrade the panel.
- *
- * Values a test injected are never overwritten by the production lookup —
- * that is what makes the two doors coexist.
+ *   * `resolve()` looks up each `window.molbuilder.*` slot on every call
+ *     until it is found, then keeps it, so a template that loads a panel
+ *     before `page.js` registers its globals still finds them: a later
+ *     script-load cannot silently degrade the panel.
+ *     It is the one door to the page's load gate and findings renderer, a
+ *     test's as a page's: what a test stands in for, it registers where the
+ *     page registers it.
  *
  * The slot also carries THE ONE GENERATE CHAIN the five panels share
  * (`generate`): its slots resolved and checked, the request, the page's load
@@ -106,10 +104,10 @@
                                 + "to be drawn -- the panel's findings list "
                                 + "or the renderer is missing" };
                         }
-                        // The count is the structure's own (`structure`,
-                        // `web-api.md` § 1), one shape for every answer.
+                        // The count is the canvas's, as the gate counted
+                        // what it put there (`model/structure.md` § 0.1).
                         return { ok: true,
-                                 n_atoms: body.structure.elements.length,
+                                 n_atoms: gate.added,
                                  backend_used: body.backend_used };
                     });
                 })
@@ -252,7 +250,7 @@
             });
         }
 
-        /** The production door: re-read every call. */
+        /** The production door: each slot looked up until found, then kept. */
         function resolve() {
             if (typeof host === "undefined" || !host || !host.molbuilder) {
                 return;
@@ -269,29 +267,23 @@
             generateText: generateText,
             generateNucleic: generateNucleic,
             wirePanel: wirePanel,
-            /** The test door: explicit fakes win, and keep winning. */
-            configure: function (opts) {
-                opts = opts || {};
-                if (opts.structurePage) deps.structurePage = opts.structurePage;
-                if (opts.findings) deps.findings = opts.findings;
-            },
         };
     }
 
     /** ONE BUILDER PANEL, its skeleton said once for all five: its slot
      *  (`make`), its ``generate`` made from the slot (``spec.generate``),
-     *  and its api -- ``configure`` (the test door), ``generate``,
-     *  and ``wirePanel`` (its page, by ``spec.kind``'s ids, its status
+     *  and its api -- ``generate`` and ``wirePanel`` (its page, by
+     *  ``spec.kind``'s ids, its status
      *  naming ``spec.label``).  Under node (``mod``, the panel
      *  file's own module) the api is the file's export; in the page it is
      *  ``molbuilder[spec.global]``, wired once the document has loaded and
      *  registered with the runtime as ``structure.<kind>``.  The slots are
-     *  read at each call (`resolve`), so nothing is configured at load. */
+     *  looked up until found, then kept (`resolve`), so nothing is
+     *  configured at load. */
     function panel(host, mod, spec) {
         var slot = make(host);
         var generate = spec.generate(slot);
         var api = {
-            configure: slot.configure,
             generate:  generate,
             wirePanel: function (opts) {
                 slot.wirePanel((opts || {}).doc || host.document, spec.kind,

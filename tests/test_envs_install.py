@@ -1796,6 +1796,119 @@ def test_bootstrap_installs_no_env_that_is_there(monkeypatch, isolated_projects_
     assert set(install_calls) == set(remaining)
 
 
+#: (what is asked, the notebook env's check before its post-install steps,
+#: after them, the step that fails -- (its number from 1, its exit code, or
+#: ``None`` where it never started) -- or none, whether they run, why
+#: bootstrap counts it not done, or ``None``): `env-framework.md` § 4.4 (the
+#: user, 2026-12-11).
+CHECK_ROWS = [
+    ("a healthy env is only read", True, True, None, False, None),
+    ("a step its recipe gained after it was built is run", False, True,
+     None, True, None),
+    ("a check still failing after its steps is the env not done", False,
+     False, None, True, "its check fails after its post-install steps"),
+    ("a step that fails is said as its own, the others still run", False,
+     True, (1, 7), True, "its post-install step 1 of 2 failed"),
+    ("a step that never started is said with its reason", False, True,
+     (1, None), True, "its post-install step 1 of 2 failed"),
+]
+
+#: WHY A STEP NEVER STARTED, as its runner records it (its output's first
+#: line, `install.unlaunched_reason`).
+_NEVER_STARTED = "playwright is not on the env's PATH"
+
+
+@pytest.mark.parametrize("asked, before, after, fails, steps_run, not_done",
+                         CHECK_ROWS, ids=[r[0] for r in CHECK_ROWS])
+def test_bootstrap_runs_the_post_install_steps_of_an_env_whose_check_fails(
+        monkeypatch, isolated_projects_root, asked, before, after, fails,
+        steps_run, not_done):
+    """An env that is there, its audit clean and its check failing -- a
+    post-install step its recipe gained after it was built, the notebook
+    env's WebPDF page on a test machine -- has its recipe's post-install
+    steps run as `install` runs them, and is checked again, as `doctor`
+    checks it; a healthy env is only read (`env-framework.md` § 4.4).
+
+    THE SILENT FAILURE: bootstrap gave the env what its audit found missing,
+    nothing; doctor then said its check failed and pointed at `repair`, which
+    found nothing to fix.  A step that fails -- Chromium's download, where
+    the WebPDF page needs no network -- is said as its own, the others run;
+    an env not done is named with `install --yes` first, which removes
+    nothing, as doctor names it, then the rebuild.
+
+    THE EDGES IT FAKES, and why: the env's check (`doctor._run_verify`) and
+    the step runner (`install.run_step`) -- a real check starts the env's
+    Python and Chromium, a real step installs into the env, and this suite
+    never changes an environment (`process/testing.md` § 2b); the audit and
+    the installs of the other envs the same.  What bootstrap does between
+    them -- which env it checks, which steps it runs, what it says -- is the
+    product's own."""
+    import dataclasses
+    from molbuilder.envs import _cli
+    from molbuilder.envs.doctor import PackageAudit
+    from molbuilder.envs.install import Outcome, extra_steps_for
+    from molbuilder.envs.recipes import recipe_by_name
+    notebook = recipe_by_name("molbuilder-jupyternb")
+    envs = {notebook.name: str(ENVS / notebook.name)}
+    _bind(conda_envs=envs, conda_binary="/c/bin")
+    from molbuilder import diagnostics as _diag_mod
+    monkeypatch.setattr(_diag_mod, "detect",
+                        lambda: Capabilities(runtime_config={},
+                                             conda_binary="/c/bin",
+                                             conda_envs=envs))
+    install_stub, _calls = _make_install_stub()
+    monkeypatch.setattr(_cli._install, "run_install", install_stub)
+    monkeypatch.setattr(_cli._doctor, "report_all", lambda caps, **kw: [])
+    monkeypatch.setattr(_cli._doctor, "write_built_with",
+                        lambda prefix, **kw: None)
+    # ITS AUDIT CLEAN: every declared package there.
+    monkeypatch.setattr(
+        _cli._doctor, "audit_packages",
+        lambda prefix, recipe: PackageAudit(
+            checked=True, n_conda_declared=len(recipe.conda_packages),
+            n_pip_declared=len(recipe.pip_packages), issues=()))
+    # ITS CHECK: as it stands before its steps run, and after.
+    its_steps = [st.argv for st in extra_steps_for(notebook, "/c/bin",
+                                                   notebook.name)]
+    ran = []
+    checks = []
+
+    def check(env_name, recipe, conda_binary, *, prefix):
+        assert prefix == envs[notebook.name], prefix
+        checks.append(env_name)
+        ok = after if ran == its_steps else before
+        return ok, ("jupyternb OK" if ok else "AssertionError: webpdf")
+
+    def run(step, *, prefix=None, sink=None, timeout=3600):
+        ran.append(step.argv)
+        if fails is not None and len(ran) == fails[0]:
+            return dataclasses.replace(
+                step, outcome=Outcome.FAILED, returncode=fails[1],
+                output=_NEVER_STARTED if fails[1] is None else "")
+        return dataclasses.replace(step, outcome=Outcome.OK, returncode=0)
+
+    monkeypatch.setattr(_cli._doctor, "_run_verify", check)
+    monkeypatch.setattr(_cli._install, "run_step", run)
+    out = _make_runner().invoke(_cli.envs_group, ["bootstrap", "--yes"],
+                                catch_exceptions=False).output
+    assert len(its_steps) == 2, its_steps        # Chromium, the WebPDF page
+    assert ran == (its_steps if steps_run else []), (asked, ran, out)
+    # Checked again only where every step went through.
+    rechecked = steps_run and fails is None
+    assert checks == [notebook.name] * (2 if rechecked else 1), (checks, out)
+    if fails is not None and fails[1] is None:
+        assert _NEVER_STARTED in out, out
+    if not_done is None:
+        # Not in the list of envs not done.
+        assert f"- {notebook.name}: " not in out, out
+    else:
+        assert (f"{notebook.name}: {not_done} -- "
+                f"{_cli_hint('install', notebook.name, '--yes')}; if that "
+                f"does not fix it, "
+                f"{_cli_hint('install', notebook.name, '--clean', '--yes')}"
+                ) in out, out
+
+
 def test_bootstrap_runs_doctor_at_end(monkeypatch, isolated_projects_root):
     """At the end of every bootstrap run (whether its envs were installed
     or brought up), doctor must run to verify env health.

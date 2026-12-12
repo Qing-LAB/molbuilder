@@ -84,7 +84,6 @@ def _answers(base, asks):
             answered: globalThis.__answered || [],
             sent: (globalThis.__calls || []).map((c) => ({{
                 headers: c.init.headers, body: c.init.body }})),
-            shown: molbuilder.notify.list(),
             actions: asked.map((o) => o.action || null) }}));
     """
     return run_node([BAR], snippet, globals_js=_PAGE + served(base))
@@ -196,7 +195,8 @@ def test_signed_out_is_said_once_for_the_page_with_a_way_back(signed_out_at):
         ("/partials/spectra-inspector", {"as": "text"})])
     assert [a.get("signedOut") for a in got["out"]] == [True, True], got["out"]
     assert [a["error"] for a in got["out"]] == ["you are signed out"] * 2
-    assert len(got["actions"]) == 1 and len(got["shown"]) == 1, got
+    # Told ONCE: the bar asked once, its one row.
+    assert len(got["actions"]) == 1, got
     assert {json.dumps(a, sort_keys=True) for a in got["actions"]} == {
         json.dumps({"label": "Sign in", "newTab": True,
                     "href": "/task-setup?x=1"}, sort_keys=True)}, got

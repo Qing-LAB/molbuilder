@@ -405,12 +405,12 @@ def api_modify_append():
     # rules are stated up front and nothing here went wrong -- but a renamed
     # label or a dropped cell is invisible in the result, which is exactly what
     # a receipt is for.
-    # THROUGH THE ONE DOOR (`periodicity_gate._notice`), like every other
+    # THROUGH THE ONE DOOR (`periodicity_gate.receipt_notice`), like every other
     # notice: `level` is validated by `issues.Issue` on the way and `about` is
     # derived from `where`.
-    from ...periodicity_gate import _notice
+    from ...periodicity_gate import receipt_notice
     return _ok_response(new_struct, extra={"notices": [
-        _notice("info", m, "append.merge") for m in notes
+        receipt_notice("info", m, "append.merge") for m in notes
     ]})
 
 
@@ -686,8 +686,8 @@ def _seam_notice(level: str, verdict: str, message: str):
     ``where`` is the STABLE ID, so a finding is identifiable without reading
     its prose -- the reason that field exists (periodicity_gate, 2026-08-03).
     """
-    from ...periodicity_gate import _notice
-    return _notice(level, message, f"slab.seam_{verdict}")
+    from ...periodicity_gate import receipt_notice
+    return receipt_notice(level, message, f"slab.seam_{verdict}")
 
 
 def _seam_notices(struct, element: str, plane: Optional[str]):

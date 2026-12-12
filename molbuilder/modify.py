@@ -1010,7 +1010,7 @@ def append_structure(
     called ``benzene#`` stop being separately selectable, which is the whole
     use of the label -- so the incoming one is numbered (``benzene#2``).
 
-    The two held labels (:data:`structure.HELD_LABELS`, ``frozen_atoms`` and
+    The two held labels (:data:`structure._HELD_LABELS`, ``frozen_atoms`` and
     ``frozen_for_spectrum``) are the exception, and the reason is the NAME
     rather than the atoms: each is reserved, meaning something downstream acts
     on that exact spelling (the SIESTA ``%block Geometry.Constraints``

@@ -700,14 +700,14 @@ def vibration_spec(struct: Structure, cfg, *, names) -> "_sc.DeckSpec":
         # The standalone-geometry writer
         # and the live-watch emitter ride the same homes the
         # optimization deck uses -- emit_save_helper and
-        # _emit_molwatch_emitter are input.py's own, imported, so the
+        # emit_molwatch_emitter are input.py's own, imported, so the
         # two decks cannot drift about either text; the code both call
         # is imported from mb_pyscf.pyz at the top (_vib_constants).
         # THE RUN'S STRUCTURE AS ITS SIDECAR, in every vibration deck: the
         # result states its structure from it (engines/vibration.md § 6.10,
         # part 1).
-        from .input import _sidecar_for, emit_sidecar_constant
-        out += emit_sidecar_constant(_sidecar_for(struct))
+        from .input import sidecar_for, emit_sidecar_constant
+        out += emit_sidecar_constant(sidecar_for(struct))
         if getattr(cfg, "save_initial_xyz", False) or getattr(
                 cfg, "save_optimized_xyz", False):
             from .input import emit_save_helper
@@ -719,7 +719,7 @@ def vibration_spec(struct: Structure, cfg, *, names) -> "_sc.DeckSpec":
         # the progress log states them as the optimization deck's does, and
         # the probe's record states the tolerances its noise is read
         # against (`engines/vibration.md` § 6.11, part 4).
-        from .input import _emit_molwatch_emitter, emit_scf_criteria_readback
+        from .input import emit_molwatch_emitter, emit_scf_criteria_readback
         # The solver asked is THIS run's class (`layout.scf_class`).
         from .layout import scf_module
         out.append(f"_mb_scf_probe = _mb_configure_scf("
@@ -731,7 +731,7 @@ def vibration_spec(struct: Structure, cfg, *, names) -> "_sc.DeckSpec":
             # (`_vib_relax_block`) -- go into its log's header, as the
             # optimization deck's do (`model/parse.md` § 5.3); its writer
             # named as this deck's spec names it, through its words.
-            out += _emit_molwatch_emitter(
+            out += emit_molwatch_emitter(
                 bool(getattr(cfg, "verbose_comments", True)), cfg, names,
                 frozen_atoms=list(view.frozen_indices))
         out += _emit_frozen_mask()

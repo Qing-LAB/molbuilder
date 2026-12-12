@@ -12,9 +12,10 @@ ROLE    the order record -- the class every reader crosses with, its one dict
         (`atom_index`, `postprocess`) and the transport record ask
 USED-BY structure.py (the type of ``Structure.atom_order``), transport/sort.py
         (the keys, the record it sorts by, and the held-first order's tail,
-        :func:`free_atoms`), a deck's record (its
-        ATOM-METADATA block, read by :func:`order_record_of`: the run door
-        and the vibration finish), transport/rung.py (its
+        :func:`free_atoms`), a record's order (its ATOM-METADATA block's
+        ``atom_order``, read by the structure module's
+        ``structure.order_record_in`` through :meth:`Permutation.from_dict`:
+        the run door and the vibration finish), transport/rung.py (its
         refusal), spectra/vibrational_analysis.py, spectra/results.py
         (`result_modes`, the modes' rows) and spectra/siesta_vibration.py
         (read it back, beside the job); the free atoms, :func:`free_atoms`,
@@ -76,7 +77,7 @@ SORT_KEY_NAMES = (SORT_TRANSPORT, SORT_HELD_FIRST)
 #: WHAT EACH ORDER IS CALLED where a person reads it -- the viewer's mark and
 #: every door that says it restored a structure (`model/overview.md`
 #: § 2.2a; `web/results.md` § 4): one table, beside the names.
-SORT_KEY_WORDS = {SORT_TRANSPORT: "TranSIESTA's order",
+_SORT_KEY_WORDS = {SORT_TRANSPORT: "TranSIESTA's order",
                   SORT_HELD_FIRST: "held atoms first"}
 
 
@@ -150,13 +151,13 @@ class Permutation:
         """What a structure in this order carries as its ``atom_order``:
         this record, or ``None`` for the identity, which is never recorded
         (`model/overview.md` § 2.2a, I2)."""
-        return None if self.is_identity else self
+        return None if self._is_identity else self
 
     @property
     def words(self) -> str:
         """What this order is called where a person reads it
-        (:data:`SORT_KEY_WORDS`)."""
-        return SORT_KEY_WORDS.get(self.key, self.key)
+        (:data:`_SORT_KEY_WORDS`)."""
+        return _SORT_KEY_WORDS.get(self.key, self.key)
 
     @property
     def said(self) -> str:
@@ -165,7 +166,7 @@ class Permutation:
         return f"in the engine's order ({self.words})"
 
     @property
-    def is_identity(self) -> bool:
+    def _is_identity(self) -> bool:
         """Nothing moved -- an order that is never recorded
         (`model/overview.md` § 2.2a, I2)."""
         return list(self.sorted_to_original) == list(range(self.n_atoms))
@@ -227,7 +228,7 @@ class Permutation:
             raise PermutationError(
                 f"{source}: the order record is over {n} atoms; the structure "
                 f"holds {n_atoms}")
-        if perm.is_identity:
+        if perm._is_identity:
             raise PermutationError(
                 f"{source}: the order record states the identity order, which "
                 f"is never recorded -- a structure in its own order carries "
@@ -256,7 +257,7 @@ class Permutation:
 LISTED_BY_USER = "user_index"
 LISTED_BY_ENGINE = "engine_index"
 LISTED_NOT_STATED = "not_stated"
-LISTED_BY = (LISTED_BY_USER, LISTED_BY_ENGINE, LISTED_NOT_STATED)
+_LISTED_BY = (LISTED_BY_USER, LISTED_BY_ENGINE, LISTED_NOT_STATED)
 
 #: Every atom index a file molbuilder writes counts from this (§ 2, F5).
 ATOM_INDEX_BASE = 0
@@ -363,7 +364,7 @@ def _column(values, n: int, what: str, source: str) -> Tuple[int, ...]:
 @dataclass(frozen=True)
 class AtomIndexMap:
     """WHICH INDEX A FILE'S ATOMS ARE LISTED BY, and both indices of each
-    (`model/overview.md` § 2.2b): ``listed_by`` (:data:`LISTED_BY`),
+    (`model/overview.md` § 2.2b): ``listed_by`` (:data:`_LISTED_BY`),
     ``n_atoms``, and per atom of the file ``user`` -- its user index -- and
     ``engine`` -- its engine index -- each ``None`` where it is not known;
     ``said`` is the reader's sentence: why a column is not known, or the
@@ -383,9 +384,9 @@ class AtomIndexMap:
     stated_by: str = ""
 
     def __post_init__(self):
-        if self.listed_by not in LISTED_BY:
+        if self.listed_by not in _LISTED_BY:
             raise AtomIndexError(f"atoms_listed_by {self.listed_by!r} is not "
-                                 f"one of {', '.join(LISTED_BY)}")
+                                 f"one of {', '.join(_LISTED_BY)}")
         for name, col in (("user", self.user), ("engine", self.engine)):
             if col is not None:
                 _column(list(col), self.n_atoms, f"the {name} column",
@@ -463,7 +464,7 @@ class AtomIndexMap:
                   said: str = "") -> "AtomIndexMap":
         """THE ONE READER of the fields -- a JSON record's block, a
         sidecar's, a NetCDF group's as ``ncdata`` reads them -- checked as
-        it is read: the listing one of :data:`LISTED_BY`, counting from 0,
+        it is read: the listing one of :data:`_LISTED_BY`, counting from 0,
         each column naming the file's ``n_atoms`` atoms once, the column it
         is listed by the identity.  A map ``not_stated`` reads as listed by
         user index (F4), ``said`` its warning."""
@@ -560,14 +561,6 @@ class AtomIndexMap:
         order, listed = self._relisted(LISTED_BY_USER)
         return self._reordered(rows, order, axis), listed
 
-    def map_rows_to_engine_order(self, rows, *, axis: Optional[int] = None):
-        """Per-atom rows listed as this map lists its atoms, reordered so row k
-        is engine atom k -- ``(rows, the map they are now listed by)``, ``axis``
-        as :meth:`map_rows_to_user_order`'s."""
-        self._needs(user=False, engine=True)
-        order, listed = self._relisted(LISTED_BY_ENGINE)
-        return self._reordered(rows, order, axis), listed
-
     def as_listed_by_user(self) -> "AtomIndexMap":
         """The same atoms' map, listed by user index -- a result for the
         user, written from the record its calculation ran on (F2)."""
@@ -595,26 +588,10 @@ __all__ = ["ATOM_INDEX_BASE", "AtomIndexError", "AtomIndexMap",
            "FIELD_BASE", "FIELD_ENGINE", "FIELD_LISTED_BY", "FIELD_USER",
            "FIELD_WHY", "checked_indices", "free_atoms",
            "map_rows_to_user_order",
-           "map_from_user_index", "map_to_user_index",
-           "LISTED_BY", "LISTED_BY_ENGINE", "LISTED_BY_USER",
+           "map_from_user_index", "map_to_user_index", "LISTED_BY_ENGINE", "LISTED_BY_USER",
            "LISTED_NOT_STATED", "MAP_KEY", "Permutation", "PermutationError",
-           "order_record_of",
-           "SORT_HELD_FIRST", "SORT_KEY_NAMES", "SORT_KEY_WORDS",
+           "SORT_HELD_FIRST", "SORT_KEY_NAMES",
            "SORT_TRANSPORT"]
-
-
-def order_record_of(block):
-    """THE DECK'S ORDER RECORD (`model/overview.md` § 2.2a, I5): an
-    ATOM-METADATA payload's ``atom_order`` (`deck_record.extract_atom_metadata`)
-    read by the record's one reader (:meth:`Permutation.from_dict`) over the
-    block's own atom count -- ``None`` for a deck in the user order, or one
-    that carries no block.  Asked by the run door (``runs.declared``) and by
-    the finish beside a job, which reads its own deck's record."""
-    record = (block or {}).get("atom_order")
-    if record is None:
-        return None
-    return Permutation.from_dict(record, source="atom_order",
-                                 n_atoms=(block or {}).get("n_atoms_total"))
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it

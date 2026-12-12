@@ -696,7 +696,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
     _eff = struct.effective_vacuum()
     _defaulted = struct.defaulted_vacuum_axes()
     # Named from the model rather than repeated as a literal here.
-    from molbuilder.structure import _DEFAULT_ISOLATED_VACUUM as _GAP
+    from molbuilder.structure import DEFAULT_ISOLATED_VACUUM as _GAP
     _DEFAULT_GAP_TEXT = f"{_GAP:g} A/side"
     # SAY WHICH BOX THIS IS, AND WHAT WAS ACTUALLY DONE TO THE ATOMS: a
     # stated cell or a derived one, the default vacuum only where it sized
@@ -735,10 +735,10 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
     # SIESTA's frame with the box at the world origin, and the subject STATES
     # that origin -- 0 -- with them.  Carrying the design structure's placement
     # over would put the validators a whole offset away from the atoms they
-    # judge, and nothing downstream may place them a second time (§ 6.0).
-    validation_struct = struct.replace(positions=positions,
-                                       engine_offset=np.zeros(3),
-                                       offset_by="engine")
+    # judge, and nothing downstream may place them a second time (§ 6.0) --
+    # by the one rule, `Structure.in_engine_box`, in the box it has.
+    validation_struct = struct.replace(positions=positions).in_engine_box(
+        struct.cell, struct.axis_kind)
 
     # The gate is NOT run here.  `render_deck` owns step 3.3 and applies it
     # to the subject this spec names -- the placed coordinates and the

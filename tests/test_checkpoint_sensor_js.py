@@ -171,6 +171,8 @@ globalThis.document = {
   }),
   documentElement: _mk("html"),
   head: _mk("head"),
+  // THE PAGE'S BODY, where the page's fence draws its cover and its Cancel.
+  body: _mk("body"),
   // THE PAGE HEADER every page has, carrying the server's rules
   // (`app._inject_tabs`): here the name rule in words, which the panel's
   // name field reads (`web/projects.md`, the helpers' `nameWords`).
@@ -680,11 +682,15 @@ def test_cancelling_a_deep_read_says_nothing_rather_than_HTTP_200(
     out = _drive(app_at, r"""
       const busy = (await import(new URL("../page-busy.js",
                                  process.env.PANEL_URL).href)).pageBusy;
+      // THE FENCE'S OWN CANCEL BUTTON, as it drew it.
+      const drawn = (el, cls) => !el ? null : el.className === cls ? el
+          : (el.children || []).map((c) => drawn(c, cls)).find(Boolean);
       const inner = globalThis.fetch;
       globalThis.fetch = async (url, opts = {}) => {
         const r = await inner(url, opts);
-        // THE HEADERS LANDED: Cancel, before the panel reads the body
-        if (url.includes("deep=1")) queueMicrotask(() => busy._runCancelers());
+        // THE HEADERS LANDED: Cancel pressed, before the panel reads the body
+        if (url.includes("deep=1")) queueMicrotask(
+            () => drawn(document.body, "page-busy-cancel").click());
         return r;
       };
       const m = await import(process.env.PANEL_URL);

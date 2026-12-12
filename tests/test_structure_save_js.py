@@ -134,10 +134,13 @@ async function pageHolding(name) {
     return { page, viewer, m: viewer.data };
 }
 
-/* The panel, handed the page and the projects door, and the viewer. */
+/* The panel, the page and the projects door registered where the page
+ * registers them (`window.molbuilder`), and the viewer handed over. */
 function panelOn(page, viewer) {
+    globalThis.molbuilder = globalThis.molbuilder || {};
+    globalThis.molbuilder.projects = projects;
+    globalThis.molbuilder.structurePage = page;
     const mod = fresh(SAVE_JS);
-    mod.configure({ projects: projects, structurePage: page });
     if (viewer) mod.useViewer(viewer);
     return mod;
 }

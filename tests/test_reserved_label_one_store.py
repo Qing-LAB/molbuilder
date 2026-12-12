@@ -67,16 +67,6 @@ def test_the_reserved_label_lives_in_the_label_store_with_every_other_label():
     )
 
 
-def test_a_walk_over_the_labels_needs_no_case_for_the_reserved_one():
-    """The payoff, stated as the thing a caller does: ask each atom what it
-    carries, and the reserved label is in the answer like any other name."""
-    s = _labelled()
-
-    assert s.atom_annotations(0) == {"L-electrode": True}
-    assert s.atom_annotations(1) == {FROZEN_LABEL: True}
-    assert s.atom_annotations(2) == {FROZEN_LABEL: True}
-
-
 def test_there_is_no_second_place_the_fact_is_kept():
     """The whole defect in one assertion: if a second store existed, the two
     could disagree — and the only way to be sure they cannot is for the second
@@ -214,8 +204,7 @@ def test_it_is_validated_by_the_same_validator_as_every_other_label():
     s = Structure.from_xyz("2\n\nC 0 0 0\nO 1 0 0\n")
 
     with pytest.raises(ValueError, match=r"is not one of the"):
-        s.regions = {FROZEN_LABEL: [5]}
-        s.__post_init__()
+        s.replace(regions={FROZEN_LABEL: [5]})
 
 
 def test_the_one_writer_asks_the_one_index_rule_and_changes_nothing_refused():
@@ -400,27 +389,25 @@ def test_the_metadata_dict_has_exactly_these_members():
     this set and `apply_metadata_dict` accepts it; naming it in one place is
     what stops a writer and a reader enumerating different sets, which is how
     `cell_origin` was dropped on reload."""
-    from molbuilder.structure import METADATA_FIELDS
-
     written = _labelled().metadata_to_dict()
 
-    assert set(written) == set(METADATA_FIELDS), (
-        f"the writer and the declared field set disagree: "
-        f"written={sorted(written)} declared={sorted(METADATA_FIELDS)}"
-    )
-    # STATED, not just compared to itself.  The assertion above checks the
-    # writer against the constant; this one pins what the constant IS, so
-    # adding a field to both at once still forces a conscious edit here.
-    # `model/structure.md` § 2.2: "`regions`, `cell`, `engine_offset`,
-    # `offset_by`, `axis_kind`, `vacuum`, `annotations`, `customized`
-    # (§ 2.2d), `atom_order` and `order_unstated`".
-    assert set(METADATA_FIELDS) == {"regions", "cell", "engine_offset",
-                                    "offset_by", "axis_kind", "vacuum",
-                                    "annotations", "customized",
-                                    "atom_order", "order_unstated"}
-    assert "frozen_atoms" not in METADATA_FIELDS, (
+    # STATED: `model/structure.md` § 2.2: "`regions`, `cell`,
+    # `engine_offset`, `offset_by`, `axis_kind`, `vacuum`, `annotations`,
+    # `customized` (§ 2.2d), `atom_order` and `order_unstated`" -- and the
+    # one reader takes back what the writer wrote.
+    assert set(written) == {"regions", "cell", "engine_offset", "offset_by",
+                            "axis_kind", "vacuum", "annotations",
+                            "customized", "atom_order", "order_unstated"}
+    assert "frozen_atoms" not in written, (
         "the reserved label is a member of `regions`, not a field beside it"
     )
+    # ...AND THE ONE READER TAKES IT BACK WHOLE: read into a fresh structure
+    # of the same atoms, the members written are the members it holds.
+    labelled = _labelled()
+    back = Structure(elements=labelled.elements, positions=labelled.positions)
+    back.apply_metadata_dict(written)
+    assert back.metadata_to_dict() == written, (
+        "a member the writer wrote did not come back through the reader")
 
 
 def test_the_gate_refuses_a_key_it_cannot_honour():

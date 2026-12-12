@@ -256,7 +256,7 @@ def test_the_status_line_says_a_load_was_added(
 
     _load(page, pair, answer="add")
     status = page.locator("#status").inner_text()
-    assert "Added" in status and "5 in total" in status, status
+    assert "Added" in status and "— 2 atoms, 5 in total" in status, status
 
 
 def test_a_file_loaded_is_the_saves_target(page, flask_server, two_files):
@@ -1518,7 +1518,7 @@ def test_a_runs_origin_in_a_box_sized_from_the_vacuum_is_checked_and_centred(
     import numpy as np
     from molbuilder.cell import to_engine
     from molbuilder.projects import populate_project_skeleton
-    from molbuilder.pyscf.input import _sidecar_for
+    from molbuilder.pyscf.input import sidecar_for
     from molbuilder.structure import Structure
     from molbuilder.workingcopy_structure import StructureCodec
     water = Structure(elements=["O", "H", "H"],
@@ -1533,7 +1533,7 @@ def test_a_runs_origin_in_a_box_sized_from_the_vacuum_is_checked_and_centred(
     pair = isolated_projects_root.resolve() / "water_optimized.xyz"
     StructureCodec().write_moved(pair, water.elements,
                                  to_engine(water).positions,
-                                 _sidecar_for(water), comment="optimized")
+                                 sidecar_for(water), comment="optimized")
     _open(page, flask_server)
     _load(page, pair)
     reminder = page.locator("#save-reminder")

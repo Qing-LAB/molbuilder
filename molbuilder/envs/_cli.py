@@ -248,8 +248,15 @@ def _render_doctor(reports: Iterable[_doctor.EnvReport]) -> int:
                     for ln in rep.verify_output.strip().splitlines()[:8]
                 )
                 click.echo(indented)
+            # A BACKEND WITH POST-INSTALL STEPS can fail its check with every
+            # package there -- a step its recipe gained after the env was
+            # built (`env-framework.md` § 4.4) -- and `install` runs them
+            # again, removing nothing; `repair` installs packages only.
+            again = (rep.recipe.category is not None
+                     and bool(rep.recipe.extra_set()))
             click.echo("    next:    "
-                       + _fix_cmd("repair", rep.recipe.name))
+                       + (_hints.install_cmd(rep.recipe.name) if again
+                          else _fix_cmd("repair", rep.recipe.name)))
             if rep.recipe.category is None:
                 # THE HOST ENV'S CHECK ALSO IMPORTS MOLBUILDER, found by the
                 # path file naming this checkout (`ops/deployment.md` § 0),
@@ -279,8 +286,10 @@ def _render_doctor(reports: Iterable[_doctor.EnvReport]) -> int:
                 click.echo("                " + _hints.install_again_cmd(rep.recipe)
                            + ")")
             else:
-                click.echo("             (if repair finds nothing to fix, "
-                           "rebuild from the recipe: "
+                click.echo("             (if "
+                           + ("that does not fix it" if again
+                              else "repair finds nothing to fix")
+                           + ", rebuild from the recipe: "
                            + _hints.rebuild_cmd(rep.recipe.name) + ")")
         # Package audit (real check, not just verify smoke test).
         # Required-missing -> FAILED + exits 1; optional-missing
@@ -530,6 +539,54 @@ class _Repaired:
     remaining: list
     skipped_optional: list
     skipped_version: list
+
+
+def _steps_where_the_check_fails(recipe, effective: str,
+                                 caps) -> Optional[str]:
+    """AN ENV THAT IS THERE, CHECKED, its recipe's post-install steps run
+    where the check fails, then checked again (`env-framework.md` § 4.4; the
+    user, 2026-12-11): a recipe gains a post-install step after an env was
+    built from it -- the notebook env's WebPDF page -- and `repair` delivers
+    packages only (§ 7).  The check is `doctor`'s (:func:`doctor._run_verify`),
+    the steps `install`'s (:func:`install.extra_steps_for`, dispatched by
+    :func:`install.run_step`); a healthy env is only read.  ``None`` when the
+    env passes its check, at once or after its steps; else why it is not
+    done -- a step that failed, said as its own, every step still run (one
+    needing no network goes on when a download fails), or its check failing
+    after them."""
+    prefix = (caps.env_prefix(effective)
+              or _install._env_prefix(effective, caps.conda_binary))
+    ok, _said = _doctor._run_verify(effective, recipe, caps.conda_binary,
+                                    prefix=prefix)
+    if ok is None or ok:
+        return None
+    click.echo(f"[bootstrap]   {effective}: its check fails -- running its "
+               f"post-install steps", err=True)
+    steps = _install.extra_steps_for(recipe, caps.conda_binary, effective)
+    failed = []
+    for n, step in enumerate(steps, 1):
+        done = _install.run_step(step, prefix=prefix, sink=sys.stderr)
+        if not done.outcome.is_success:
+            failed.append(n)
+            click.echo(f"[bootstrap]   post-install step {n} of "
+                       f"{len(steps)}: FAILED (rc={done.returncode})",
+                       err=True)
+            reason = _install.unlaunched_reason(done)
+            if reason:
+                click.echo(f"[bootstrap]     {reason}", err=True)
+    if failed:
+        return (f"its post-install step "
+                f"{', '.join(str(n) for n in failed)} of {len(steps)} "
+                f"failed")
+    ok, said = _doctor._run_verify(effective, recipe, caps.conda_binary,
+                                   prefix=prefix)
+    if ok:
+        return None
+    click.echo(f"[bootstrap]   {effective}: its check still fails:",
+               err=True)
+    for line in said.strip().splitlines()[:8]:
+        click.echo("        " + line, err=True)
+    return "its check fails after its post-install steps"
 
 
 def _repair_missing(recipe, effective: str, caps, *,
@@ -1935,7 +1992,9 @@ def cmd_bootstrap(dry_run: bool, every_step: bool, clean: bool,
     HPC / supercomputer cluster (or any fresh machine) where the user
     wants the full molbuilder env stack present in one command, and for
     every release after: an env that exists is given only what its audit
-    finds missing, so the command is safe to re-run
+    finds missing, then -- where its recipe has post-install steps -- checked
+    as ``doctor`` checks it, and those steps run where the check fails
+    (`env-framework.md` § 4.4); so the command is safe to re-run
     (`installation.md` § 2).
 
     Source-build recipes (e.g. ``molbuilder-siesta-gpu``) are NOT
@@ -2053,6 +2112,11 @@ def cmd_bootstrap(dry_run: bool, every_step: bool, clean: bool,
     if not dry_run:
         _warn_about_seeding_now(auto_yes, projects)
 
+    # THE ENVS CHECKED AFTER THEIR PACKAGES (§ 4.4): a backend whose recipe
+    # has post-install steps on a default run.  The host env's one step, its
+    # path file, is this command's own (step 3 below).
+    checked = [r for r, _m in to_bring_up
+               if r.category is not None and r.extra_set()]
     installs_something = bool(to_install) or any(m for _r, m in to_bring_up)
     click.echo("")
     click.echo("bootstrap, in order:")
@@ -2063,7 +2127,9 @@ def cmd_bootstrap(dry_run: bool, every_step: bool, clean: bool,
     for r, missing in to_bring_up:
         click.echo(f"  2. bring up  {r.name:<30}  "
                    + (f"install {' '.join(missing)}" if missing
-                      else "nothing to install"))
+                      else "nothing to install")
+                   + ("; its post-install steps where its check fails"
+                      if r in checked else ""))
     click.echo(f"  3. point this machine at this checkout, {repo_root()}: the "
                f"host env's path file ({SOURCE_PATH_FILE}) and the molbuilder "
                f"command ({_checkout.command_file()})")
@@ -2162,16 +2228,31 @@ def cmd_bootstrap(dry_run: bool, every_step: bool, clean: bool,
             prefix = caps.env_prefix(effective_name(recipe, caps))
             if prefix is not None:
                 _doctor.write_built_with(Path(prefix), only_where_none=True)
-            continue
-        click.echo("")
-        click.echo("=" * 70)
-        click.echo(f"[{i}/{steps}] {recipe.name}: what its audit finds missing")
-        click.echo("=" * 70)
-        # THE ONE REPAIR (`env-framework.md` § 7), what `repair` runs.
-        repaired = _repair_missing(recipe, effective_name(recipe, caps), caps)
-        if repaired is None or repaired.failures or repaired.remaining:
-            failures.append((recipe.name, "not brought up to its recipe",
-                             _fix_cmd("repair", recipe.name)))
+        else:
+            click.echo("")
+            click.echo("=" * 70)
+            click.echo(f"[{i}/{steps}] {recipe.name}: what its audit finds "
+                       f"missing")
+            click.echo("=" * 70)
+            # THE ONE REPAIR (`env-framework.md` § 7), what `repair` runs.
+            repaired = _repair_missing(recipe, effective_name(recipe, caps),
+                                       caps)
+            if repaired is None or repaired.failures or repaired.remaining:
+                failures.append((recipe.name, "not brought up to its recipe",
+                                 _fix_cmd("repair", recipe.name)))
+                continue
+        # THEN ITS CHECK, where its recipe has post-install steps (§ 4.4):
+        # not done, it is named with what removes nothing first -- `install`
+        # runs its steps again and resumes a source build -- as doctor
+        # names it, then the rebuild.
+        why = (_steps_where_the_check_fails(
+                   recipe, effective_name(recipe, caps), caps)
+               if recipe in checked else None)
+        if why is not None:
+            failures.append((recipe.name, why,
+                             f"{_hints.install_cmd(recipe.name)}; if that "
+                             f"does not fix it, "
+                             f"{_hints.rebuild_cmd(recipe.name)}"))
 
     click.echo("")
     click.echo("=" * 70)

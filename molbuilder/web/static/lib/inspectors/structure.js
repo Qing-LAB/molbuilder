@@ -222,12 +222,6 @@ import { basename, dirname } from "../path-utils.js";
                         ? "Loaded " + elems.length + " atoms."
                         : "Loaded.";
 
-                    // Test hook (no production reader): stash the handle on the host
-                    // so Playwright e2e can drive the read-only view.  The SELECTION +
-                    // structure are read off the global molview.data singleton
-                    // (molview conceals its internals; the owner has no store ref).
-                    molviewHost.__molview_results_handle = handle;
-
                     // Signal "first render visible" so the /results tab-level picker
                     // drops its "Parsing…" status.  Deferred via double-rAF so the
                     // browser paints the 3Dmol canvas before the picker meta clears

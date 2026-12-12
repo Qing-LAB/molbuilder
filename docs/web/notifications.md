@@ -29,7 +29,6 @@ h.dismiss();
 | `show({ level, message, id?, detail?, action? })` → `{ dismiss }` | Push (or update) a message; returns a handle to dismiss it. `action: {label, href, newTab?}` puts one link in the row — *Sign in*, from the one reader of an answer ([`ui-contract.md`](?doc=web/ui-contract.md) § 12), opening a new tab. |
 | `clear(id)` | Remove one message. |
 | `clearAll()` | Remove all. |
-| `list()` | A snapshot of the current messages (for tests / introspection). |
 
 - **Levels** are `error`, `warn`, `info` (an unknown level falls back to `info`).
 - **Dedup by id.** A repeated `id` **updates** its existing row (new message + a

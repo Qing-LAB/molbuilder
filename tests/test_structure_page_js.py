@@ -126,7 +126,10 @@ class TestLoadGateEmptyCanvas:
                 asked:    asked,
             }));
         ''')
-        assert out["envelope"] == {"ok": True}
+        # The gate says how many atoms it put on the canvas (tabs.md § 2):
+        # the whole of what it was handed, the canvas having held none.
+        assert out["envelope"] == {"ok": True,
+                                   "added": len(out["handed"]["elements"])}
         # Routed through the ONE atomic load door, carrying the envelope
         # itself.  The gate forwards what it was handed and adds nothing:
         # a document written in the browser is what web-api.md § 1 forbids.
@@ -176,7 +179,9 @@ class TestLoadGateNonEmptyCanvas:
                 elements: m.getStructure().elements,
             }));
         ''')
-        assert out["envelope"] == {"ok": True}
+        # The atoms it ADDED, not the canvas's whole count (tabs.md § 2).
+        assert out["envelope"] == {"ok": True,
+                                   "added": len(out["handed"]["elements"])}
         assert out["asked"] == [], (
             "the discard confirm was asked for a load that discards nothing")
         urls = [c["url"] for c in out["sent"]]
@@ -214,11 +219,36 @@ class TestLoadGateNonEmptyCanvas:
             }));
         ''', workspace=True)
         assert out["dirty"] is True, "the canvas held no unsaved work"
-        assert out["envelope"] == {"ok": True}
+        assert out["envelope"] == {"ok": True, "added": 3}, (
+            "the gate did not say the water's three atoms it added")
         assert out["asked"] == [], (
             "a dirty canvas still triggered the discard confirm, which would "
             "let a Cancel refuse a load that discards nothing")
         assert out["elements"] == out["expected"]
+
+    def test_a_canvas_cleared_by_the_person_answers_the_atoms_it_put_there(
+            self, app_at, pairs):
+        """The Load's question answered *Clear current view* installs the file
+        over what was open, and the gate says the atoms it put on the canvas
+        -- the file's, none of the cleared structure's (tabs.md § 2) -- so the
+        Load's line reads *Loaded water.xyz -- 3 atoms*, not the difference
+        between the two structures."""
+        out = _run(app_at, pairs, '''
+            const page = freshPage();
+            const m = viewerOf(page);
+            await page.loadIntoCanvas(await read("H2"), { file: PAIRS.H2 });
+            const water = await read("water");
+            const r = await page.loadIntoCanvas(water, { file: PAIRS.water },
+                                                { replace: true });
+            console.log(JSON.stringify({
+                envelope: r,
+                elements: m.getStructure().elements,
+            }));
+        ''')
+        assert out["elements"] == ["O", "H", "H"], out
+        assert out["envelope"] == {"ok": True, "added": 3}, (
+            "the gate did not say the three atoms it put on the cleared "
+            "canvas")
 
 
 # ----- modifier helpers ------------------------------------------ #

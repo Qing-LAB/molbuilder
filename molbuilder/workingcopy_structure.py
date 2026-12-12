@@ -55,7 +55,7 @@ from typing import List, NamedTuple, Optional, Sequence, Tuple
 # numpy; the rest of the codec reads through the package.
 try:                                        # inside molbuilder
     from .atom_permutation import LISTED_NOT_STATED, MAP_KEY, AtomIndexMap
-    from .structure import REMAPPED_NOT_EDITED, Structure
+    from .structure import REMAPPED_NOT_EDITED, Structure, atom_count_in
     from .sidecars import molstruct
     from .structure_pair import GeometryChangedError
     from .persist import sha256_of, stage_bytes, text_of
@@ -64,7 +64,8 @@ try:                                        # inside molbuilder
 except ImportError:                         # beside a job, in mb_pyscf.pyz
     from atom_permutation import (  # type: ignore[no-redef]
         LISTED_NOT_STATED, MAP_KEY, AtomIndexMap)
-    from structure import REMAPPED_NOT_EDITED, Structure
+    from structure import (  # type: ignore[no-redef]
+        REMAPPED_NOT_EDITED, Structure, atom_count_in)
     import molstruct
     from structure_pair import GeometryChangedError
     from persist import (  # type: ignore[no-redef]
@@ -113,7 +114,7 @@ def geometry_changed_fact(name: str) -> str:
             f"its labels and cell may sit on the wrong atoms")
 
 
-def geometry_changed_said(name: str) -> str:
+def _geometry_changed_said(name: str) -> str:
     """What the read says of such a pair (:func:`geometry_changed_fact`) --
     the refusal of a door that builds from it, and the notice of the
     browser's load door -- with the way on, one sentence."""
@@ -135,12 +136,12 @@ GEOMETRY_CHANGED = "structure.geometry_changed"
 ORDER_UNSTATED = "structure.order_unstated"
 RESTORED = "structure.restored"
 ORDER_NOT_STATED = "structure.order_not_stated"
-READ_NOTICES = {LONE_FILE: "info", GEOMETRY_CHANGED: "warn",
+_READ_NOTICES = {LONE_FILE: "info", GEOMETRY_CHANGED: "warn",
                 ORDER_UNSTATED: "warn", RESTORED: "info",
                 ORDER_NOT_STATED: "warn"}
 
 
-def order_not_stated_said(name: str, why: str) -> str:
+def _order_not_stated_said(name: str, why: str) -> str:
     """What a read says of a pair whose map states ``not_stated``, and
     ``why`` (`model/overview.md` § 2.2b, F4)."""
     known = (f"{name} states its atom order is not known -- {why}: read in "
@@ -152,7 +153,7 @@ def order_not_stated_said(name: str, why: str) -> str:
 
 #: WHY A PAIR SAVED FROM A VIEW OF A RUN WHOSE ORDER NOTHING STATES IS
 #: `not_stated` (`model/overview.md` § 2.2b, F4) -- its map's own sentence.
-VIEW_ORDER_UNSTATED_WHY = (
+_VIEW_ORDER_UNSTATED_WHY = (
     "saved from a view of a run whose order nothing states -- its deck "
     "written before 2026-10-14: its atoms may be listed by engine index")
 
@@ -164,7 +165,7 @@ def pair_atom_index_map(geometry: Path, payload: dict) -> AtomIndexMap:
     states ``not_stated`` read as listed by user index, F4's warning its
     words.  Refused by name: a sidecar stating none, as every pair this
     build reads states one."""
-    n = int(payload["n_atoms_total"])
+    n = atom_count_in(payload)
     if MAP_KEY not in payload:
         raise molstruct.MolstructUnreadable(
             f"{geometry.name}'s sidecar states no {MAP_KEY}, which every "
@@ -172,7 +173,7 @@ def pair_atom_index_map(geometry: Path, payload: dict) -> AtomIndexMap:
     atoms = AtomIndexMap.from_dict(payload[MAP_KEY], n_atoms=n)
     if atoms.listed_by == LISTED_NOT_STATED:
         atoms = AtomIndexMap.assumed_user(
-            n, order_not_stated_said(geometry.name, atoms.said))
+            n, _order_not_stated_said(geometry.name, atoms.said))
     return atoms
 
 
@@ -203,19 +204,19 @@ def pair_files_changed(path, pinned) -> List[str]:
 _ENGINE_RECORD_SAYS = " atoms listed by engine index ("
 
 
-def engine_record_comment(title: str, words: str, sidecar_name: str) -> str:
+def _engine_record_comment(title: str, words: str, sidecar_name: str) -> str:
     """An engine record's `.xyz` comment line: its ``title``, then which
     index its atoms are listed by, in ``words``, and where each atom's user
-    index is -- the one spelling :func:`title_of_comment` takes back off."""
+    index is -- the one spelling :func:`_title_of_comment` takes back off."""
     title = (title or "").strip()
     return ((title + " --") if title else "--") + (
         f"{_ENGINE_RECORD_SAYS}{words}); each atom's user index is in "
         f"{sidecar_name}")
 
 
-def title_of_comment(line: str) -> str:
+def _title_of_comment(line: str) -> str:
     """A `.xyz` comment line's title -- the line without an engine record's
-    words (:func:`engine_record_comment`)."""
+    words (:func:`_engine_record_comment`)."""
     at = (line or "").find(" --" + _ENGINE_RECORD_SAYS)
     if at < 0 and (line or "").startswith("--" + _ENGINE_RECORD_SAYS):
         at = 0
@@ -223,10 +224,10 @@ def title_of_comment(line: str) -> str:
 
 
 def read_notice(where: str, message: str):
-    """The notice ``where`` (one of :data:`READ_NOTICES`) saying
+    """The notice ``where`` (one of :data:`_READ_NOTICES`) saying
     ``message``, at its level -- an ``issues.Issue``."""
     from .issues import Issue
-    return Issue(READ_NOTICES[where], message, where)
+    return Issue(_READ_NOTICES[where], message, where)
 
 
 class StructureCodec:
@@ -236,7 +237,7 @@ class StructureCodec:
     #: (`runfiles.PAIRED_SUFFIX`).  One frame or four hundred, the file is
     #: plain XYZ under ``.xyz``, a block per frame; a ``.pdb`` is read,
     #: never written (`model/structure.md` § 2.4).
-    GEOMETRY_SUFFIX = PAIRED_SUFFIX
+    _GEOMETRY_SUFFIX = PAIRED_SUFFIX
 
     #: Extensions RECOGNISED on a target so they are replaced rather than
     #: appended to (:meth:`named`).  ``.extxyz`` and ``.pdb`` are here because
@@ -257,22 +258,22 @@ class StructureCodec:
         previous start kept, which takes its labels from its own deck and
         no decision on the pair (`engines/pyscf.md` § 3)."""
         p = Path(path)
-        return cls.read_document(text_of(p.read_bytes()), cls.format_named(p))
+        return cls.read_document(text_of(p.read_bytes()), cls._format_named(p))
 
     @staticmethod
     def read_document(text: str, fmt: str) -> Structure:
         """A GEOMETRY DOCUMENT READ, the one parse this door gives a text
-        (`model/structure.md` § 2.3): ``fmt`` -- :meth:`format_named` of a
+        (`model/structure.md` § 2.3): ``fmt`` -- :meth:`_format_named` of a
         file's name, :meth:`format_of_text` of a text -- picks the reader; every frame it holds; its title the comment line
         without an engine record's words about its order
-        (:func:`title_of_comment`, `model/overview.md` § 2.2b).  Atoms only:
+        (:func:`_title_of_comment`, `model/overview.md` § 2.2b).  Atoms only:
         what a sidecar states is :meth:`load`'s, which reads a file's text
         with this and applies its sidecar.  A text that does not read raises
         its reader's error."""
         if fmt == "pdb":
             return Structure.from_pdb(text)
         struct = Structure.from_xyz(text)
-        struct.title = title_of_comment(struct.title)
+        struct.title = _title_of_comment(struct.title)
         return struct
 
     def load(self, source_path, *,
@@ -344,7 +345,7 @@ class StructureCodec:
         # which mojibakes any non-ASCII in the XYZ comment line or PDB
         # residue names.
         text = text_of(src.read_bytes())
-        fmt = self.format_named(src)
+        fmt = self._format_named(src)
         struct = self.read_document(text, fmt)
         if opened and said_out is None:
             raise ValueError("a read that opens what it would refuse says "
@@ -361,9 +362,9 @@ class StructureCodec:
                     text, payload["cell"], payload["axis_kind"]):
                 if GEOMETRY_CHANGED not in opened:
                     raise GeometryChangedError(
-                        geometry_changed_said(src.name))
+                        _geometry_changed_said(src.name))
                 said_out.append(read_notice(GEOMETRY_CHANGED,
-                                            geometry_changed_said(src.name)))
+                                            _geometry_changed_said(src.name)))
             try:
                 molstruct.apply_to_structure(struct, payload)
             except molstruct.MolstructJsonError as exc:
@@ -507,7 +508,7 @@ class StructureCodec:
         # from a view of a run whose order nothing states, `not_stated`
         # (F4: nothing molbuilder writes claims what it does not know).
         atoms = (AtomIndexMap.assumed_user(struct.n_atoms,
-                                           VIEW_ORDER_UNSTATED_WHY)
+                                           _VIEW_ORDER_UNSTATED_WHY)
                  if struct.order_unstated
                  else AtomIndexMap.of_user_structure(struct.n_atoms))
         return self._pair(struct, atoms=atoms)
@@ -540,7 +541,7 @@ class StructureCodec:
         return StructurePair(document=document, sidecar=payload)
 
     @staticmethod
-    def format_named(target) -> str:
+    def _format_named(target) -> str:
         """The container a file's name names, which the read door reads it
         as: ``pdb`` for a ``.pdb``, ``xyz`` for every other name
         (``model/structure.md`` § 2.4, *the format choice*).  :meth:`write`
@@ -551,14 +552,14 @@ class StructureCodec:
     @classmethod
     def format_of_text(cls, text: str, name: str = "") -> str:
         """The container a text holds: the one its ``name`` names when it
-        names a structure file (:meth:`format_named`) -- a picked or uploaded
+        names a structure file (:meth:`_format_named`) -- a picked or uploaded
         file's; else, a text with no such name, pasted or piped in, by the
         format's own first-line rule: an XYZ's first non-blank line is its
         atom count, a positive integer; anything else is a PDB, whose header
         lines can push its first atom far into the file.  A text misjudged
         fails in its reader, which says it could not parse."""
         if molstruct.is_geometry(name):
-            return cls.format_named(name)
+            return cls._format_named(name)
         for line in text.splitlines():
             line = line.strip()
             if not line:
@@ -572,7 +573,7 @@ class StructureCodec:
     @classmethod
     def named(cls, target) -> Path:
         """THE NAME A STRUCTURE IS WRITTEN UNDER, for ``target`` -- the one
-        geometry molbuilder writes, ``<stem>.xyz`` (:data:`GEOMETRY_SUFFIX`):
+        geometry molbuilder writes, ``<stem>.xyz`` (:data:`_GEOMETRY_SUFFIX`):
         a sidecar's name, the geometry it pairs with (``x.molstruct.json``
         -> ``x.xyz``, `molstruct.is_sidecar`; the name read backwards by
         `runfiles.paired_geometry_of`); a recognised extension
@@ -583,8 +584,8 @@ class StructureCodec:
         if molstruct.is_sidecar(target):
             return target.with_name(paired_geometry_of(target.name))
         if target.suffix.lower() in cls._REPLACEABLE_SUFFIXES:
-            return target.with_suffix(cls.GEOMETRY_SUFFIX)
-        return target.with_name(target.name + cls.GEOMETRY_SUFFIX)
+            return target.with_suffix(cls._GEOMETRY_SUFFIX)
+        return target.with_name(target.name + cls._GEOMETRY_SUFFIX)
 
     @classmethod
     def refused_name(cls, target) -> Optional[str]:
@@ -699,7 +700,7 @@ class StructureCodec:
                 struct,
                 atoms=AtomIndexMap.of_engine_record(struct.atom_order,
                                                     struct.n_atoms),
-                comment=engine_record_comment(
+                comment=_engine_record_comment(
                     struct.title, words,
                     molstruct.sidecar_path_for(target).name))
         else:

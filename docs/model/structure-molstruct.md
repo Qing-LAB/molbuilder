@@ -103,11 +103,11 @@ unfolds along exactly those lines.
 
 The **metadata fields** (`regions`, `cell`, `engine_offset`, `offset_by`,
 `axis_kind`, `vacuum`, `annotations`, `customized`, `atom_order`) are exactly the set
-a file states of what `Structure`'s codec owns (`FILE_FIELDS`: `METADATA_FIELDS`
+a file states of what `Structure`'s codec owns (`FILE_FIELDS`: `_METADATA_FIELDS`
 but the view's `order_unstated`, which a pair states only as its
 `atom_index_map`, `model/structure.md` § 2.2) — they are **spread in, not
 re-listed**, by the writer and the reader alike
-(`structure_fields_via_dataclass` round-trips them through a scratch `Structure`
+(`_structure_fields_via_dataclass` round-trips them through a scratch `Structure`
 of `n_atoms_total` atoms and `n_frames_total` frames, so the sidecar can never
 carry a field the codec doesn't know, nor a frame row set for a frame the
 document does not hold; this is what closed the `cell_origin`-dropped-on-reload
@@ -238,7 +238,7 @@ writer had filled since 2026-07-05 and nothing read; the user, 2026-11-03)
 holding a key it does not carry (`sidecars.molstruct.unread_keys`). **What still holds
 one is a run's deck**, read at any version (*What "refused" means*, below):
 an older release's ATOM-METADATA block may state `pbc` or `cell_origin`,
-ignored where the block is applied (`structure.RETIRED_METADATA_KEYS`), and
+ignored where the block is applied (`structure._RETIRED_METADATA_KEYS`), and
 a launched PySCF deck's embedded payload the retired envelope keys, which
 its comparison sets aside (`sidecars.molstruct.RETIRED_ENVELOPE_KEYS`).
 
@@ -424,7 +424,8 @@ flowchart LR
 | Function | Role |
 |---|---|
 | `sidecar_path_for(xyz)` | derive `<stem>.molstruct.json` from a geometry path, by the one rule a pair's names are spelled by (`runfiles.sidecar_of`) |
-| `to_dict(fields, n_atoms_total, n_frames_total, geometry_hash, …)` | THE ONE BUILDER — the envelope + the validated metadata fields spread in, for a payload written and one read alike |
+| `to_dict(fields, n_atoms_total, n_frames_total, geometry_hash, …)` | THE ONE BUILDER of a sidecar's payload — the envelope + the validated metadata fields spread in, for a payload written and one read alike |
+| `atom_metadata_record(struct, *, created_by, created_at)` | a deck's ATOM-METADATA record, of the sidecar's shape: its envelope, its metadata fields but the box ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.4) |
 | `dumps(payload)` | the one serialisation — written with its geometry, both or neither, by `StructureCodec.write` |
 | `load(path)` — its bytes read by `parse.sidecars.molstruct.load_record(data)` | read + validate the version → the payload, through the one builder |
 | `renewed(sidecar, …)` | a payload renewed for its moved geometry; a sidecar's `created_at` the moment it is written, by the clock every record of a run is stamped with (`runrecord.stamp`) |
@@ -511,6 +512,11 @@ blocks); and **labels are the user's** — molbuilder reads the labels it owns
 calculation's partition) and no other, which ride along untouched and are
 named by no preflight
 ([`science/validation.md`](?doc=science/validation.md) § 5).
+
+**This file's payload, and a deck's ATOM-METADATA block of its shape, are built
+and read through the structure module** ([`model/structure.md`](?doc=model/structure.md) § 0.1): built by `to_dict` and
+`atom_metadata_record`; their atom count read by `structure.atom_count_in`,
+which this codec's own check asks too.
 
 **The labels are read through the structure module, never off this file's
 dict**: a structure's `Structure.held_atoms(for_spectrum=…)`, and for code that

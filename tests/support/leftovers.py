@@ -1,6 +1,8 @@
 """What a page holds after the thing that put it there is gone -- for a test
 that asks whether doing a thing again and again, a viewer opened and put
 away, leaves on the page what doing it once left (:func:`what_grew`)."""
+from support.sidebar import WAIT_MS
+
 
 #: A JavaScript expression: a spy put on the page.  It pairs every add of a
 #: listener with its remove on ``EventTarget`` itself, as the browser pairs
@@ -81,6 +83,17 @@ def what_grew(page, act, *, first=None, times: int = 5) -> list:
         once = page.evaluate("() => window.__spy.state()")
         for _ in range(times - 1):
             act()
+        # WHAT THE PAGE HOLDS ONCE ITS WORK IS DONE: a box still being built
+        # when its panel was put away holds its drawing window until the
+        # build lands and releases it -- so the reading waits, within the one
+        # bound, for the live windows to come back to one round's; one kept
+        # never comes back, and is counted.
+        try:
+            page.wait_for_function(
+                "(n) => window.__spy.state().contexts <= n",
+                arg=once["contexts"], timeout=WAIT_MS)
+        except Exception:                                   # noqa: BLE001
+            pass                                            # counted below
         again = page.evaluate("() => window.__spy.state()")
     finally:
         page.evaluate("() => window.__spy.restore()")
