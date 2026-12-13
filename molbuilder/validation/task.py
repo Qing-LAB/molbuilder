@@ -88,19 +88,17 @@ def preflight(task, *,
     from ..kind_table import pair
     _on = pair(task.calculation, task.engine)
     retired = _on.retired if _on is not None else None
-    if retired is not None:
-        from ..identity import stage_key
-        old = [s.name for s in task.stages
-               if stage_key(s.name) == stage_key(retired.stage)]
-        if old and len(task.stages) > 1:
-            out.append(Issue(
-                "error",
-                f"stage {old[0]!r}: since {retired.since}, {retired.why} -- "
-                f"and this description still holds the {retired.role} as a "
-                f"stage of its own.  Remove it on Task setup, its "
-                f"overrides set on the stages that hold it now, and Save.",
-                where=f"stages.{old[0]}"))
-            return out
+    old = (retired.held_beside_others(s.name for s in task.stages)
+           if retired is not None else None)
+    if old is not None:
+        out.append(Issue(
+            "error",
+            f"stage {old!r}: since {retired.since}, {retired.why} -- "
+            f"and this description still holds the {retired.role} as a "
+            f"stage of its own.  Remove it on Task setup, its "
+            f"overrides set on the stages that hold it now, and Save.",
+            where=f"stages.{old}"))
+        return out
 
     # -- 1b. § 6.8 -- only a SPEED knob may be swept -----------------------
     #

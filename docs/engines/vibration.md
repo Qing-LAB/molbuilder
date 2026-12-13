@@ -4462,7 +4462,11 @@ the carried CO₂ is
 - **Its files**, in a folder `<label>.vibration-netcdf/` (`<label>.vibration-csv/`
   as CSV; one zip from the Results tab):
   - `<label>.spectra.nc` and, on a SIESTA run with optical calls,
-    `<label>.optical.nc`, each copied as its writer wrote it;
+    `<label>.optical.nc`, each copied as its writer wrote it — an older
+    one too: what its reader works out on read (its degenerate sets, its
+    verdicts by today's rule, § 6.1) is the reader's of the copy, as of the
+    file, and is in none of the CSV's tables, which hold what the file
+    holds;
   - `<label>.steps.nc`, the steps of every run of the calculation,
     whichever run the export is of, and each step's SCF cycles — its
     relaxation's, its force constants', its optical calls' — composed now
@@ -5047,9 +5051,8 @@ modes has its activity verdicts worked out again by today's rule (before 15,
 every value a mode's row derives, and its modes' thermal block) and its
 Raman step read as the force-constant step, one before 19 its degenerate
 sets worked out from its modes and structure, a PySCF mode's probe before 16
-is said and not read; the modes' thermal block (15), the force constants
-(17) and a mode's polarizability change (19), where an older result states
-none, are said missing. A result a later molbuilder wrote is read for the
+is said and not read; the force constants (17) and a mode's polarizability
+change (19), where an older result states none, are said missing. A result a later molbuilder wrote is read for the
 keys this molbuilder knows, the rest said, not read.
 
 Its floor is its own version 9 (molbuilder 2.14.0, 2026-10-18), when it
@@ -5096,7 +5099,7 @@ way, by its own declaration and floor
 | `config` | both | how it was computed. PySCF: what the description held, as a dict. SIESTA: the engine, the kind (`calculation`), the stage, and `deck` — the force-constant call's deck: its `name` and the file's `sha256`; its `keywords` and `blocks`, every keyword and block it states, as written — the functional, the basis, the mesh, the k-points, the species — **all except the geometry** (the coordinates and the lattice, which the result states as its structure); and its `pseudopotentials`, each species' `<label>.psml` SIESTA opened beside the deck, by name and sha256 |
 | `methods_text` · `bibliography_keys` | both | the composed paragraph and the keys it cites (§ 4.10) — at load, a view shown adds its sentence (§ 5.10 ②, § 5.11, part 10), the Raman's with its citation among the keys |
 | `engine_metadata` | both | engine-specific facts; SIESTA: `fc_file`, `fc_displacement_ang`, `fc_range_engine_1based`, `fc_asymmetry_max_ev_ang2`, `reference_force_criterion_ev_ang` (§ 5.5). `fc_range_engine_1based` is `FC.First … FC.Last` in SIESTA's numbering — the deck's held-first order, 1-based — named as the engine's here and in `fc-sweep.json`'s stage rows: an engine fact, not an atom's identity ([`model/overview.md`](?doc=model/overview.md) § 2.2a) |
-| `optical` | SIESTA | the optical calls' citation (§ 5.11, part 8); `null` where no optical call was planned, and on PySCF: <br/>• `data_file` · `data_sha256` — the calls' data file at the run's root, and its bytes' sha256; <br/>• `direction` — the light's three components (`Optical.Vector`); <br/>• `displacement_ang` — $\delta$, the force-constant run's step; <br/>• `step` — the Raman step, `{rule, zero_point_fraction}`: `force_constant_step` with `null`, or `zero_point_fraction` with $f$ — the rule each mode's $\delta Q$ was taken by (§ 5.11, part 9); <br/>• `selection` — `{asked, applied}`; <br/>• `reference` — frame 0's state; <br/>• `modes[]` — `{mode, frequency_cm1, dq_amu12_ang, plus, minus}`, each side's state one of the five of `OPTICAL_STATES` — `finished`; `not done`, it ran to its end but does not count (its SCF not converged, or a file it must leave missing); `failed`; `not run`, the run stopped before reaching it; `pending`, no result yet. <br/>A key not one of these, or a state not one of the five, is refused |
+| `optical` | SIESTA | the optical calls' citation (§ 5.11, part 8); `null` where no optical call was planned, and on PySCF: <br/>• `data_file` · `data_sha256` — the calls' data file at the run's root, and its bytes' sha256; <br/>• `direction` — the light's three components (`Optical.Vector`); <br/>• `displacement_ang` — $\delta$, the force-constant run's step; <br/>• `step` — the Raman step, `{rule, zero_point_fraction}`: `force_constant_step` with `null`, or `zero_point_fraction` with $f$ — the rule each mode's $\delta Q$ was taken by (§ 5.11, part 9); <br/>• `selection` — `{asked, applied}`; <br/>• `reference` — frame 0's state; <br/>• `modes[]` — `{mode, frequency_cm1, dq_amu12_ang, plus, minus}`, each side's state one of the five of `OPTICAL_STATES` — `finished`; `not done`, it ran to its end but does not count (its SCF not converged, or a file it must leave missing); `failed`; `not run`, the run stopped before reaching it; `pending`, no result yet. <br/>A key not one of these is said and not read (§ 6.7); one missing, or a state not one of the five, is refused |
 | `partial_charges` | SIESTA | `{displacement_ang, steps, charges_e}` — the force-constant run's steps in SIESTA's order (§ 5.4): `steps[i]` is `{atom, axis, side}`, the displaced atom by user index, `x`/`y`/`z`, −1 or +1, step 0 the reference `{null, null, 0}`; `charges_e.hirshfeld[i]` and `charges_e.voronoi[i]` every atom's charge at step `i`, in e, positive where electrons left the atom, in the user order (§ 5.10 ②). `null` when the deck asked for none (*Compute IR* off), and on PySCF; a deck that asked and an output that printed none is the record step's error, the force-constant call then not done |
 | `runtime_info` | PySCF | CPU, threads, GPU — the run's set-up as it started (`runtime_info.runtime_facts`), never the machine's name: which machine a run ran on is the run's own records' — its session log, the run panel's *Host* ([`web/results.md`](?doc=web/results.md), *Computation*)  — not its result's, which is shared and kept |
 
@@ -5583,8 +5586,8 @@ The load door serves each ([`web/spectra.md`](?doc=web/spectra.md) § 3.2,
   `none` (`RAMAN_ROUTES`); a `hessian_scope` other than the one decider's
   word for the held set (`hessian_scope_of`) — the words the writers write,
   from one home;
-- **an `optical` citation not its own** — a key not its own or missing, a
-  mode row likewise, a `step` whose rule is not one of
+- **an `optical` citation not its own** — a key missing, in it or a mode
+  row (a key not its own is said, below), a `step` whose rule is not one of
   `vibration.RAMAN_STEPS` or whose zero-point fraction is not a number above
   0 under `zero_point_fraction` — the step's one check,
   `vibration.raman_step_fraction` — or is stated under the force-constant
@@ -5639,8 +5642,9 @@ The load door serves each ([`web/spectra.md`](?doc=web/spectra.md) § 3.2,
   first write (a route, a phase, a block, the atom index map, the modes'
   thermal block, a mode's frequency, display form, strengths, probe or
   dipole change, § 6.2, § 6.3), each read by its name and never as a
-  default, its refusal naming its block and, for a mode's, the mode —
-  *SpectraResults.modes, mode 3: no 'frequency_cm1'* — each mode's row
+  default, its refusal naming its file, its block and, for a mode's, the
+  mode — *P/spectrum/CO2/01_freq/run-0/CO2.spectra.json: mode 3: no
+  'frequency_cm1'* — each mode's row
   checked before its values are; all but the keys a writer states only where
   they are known (`result_keys.STATED_WHERE_KNOWN`: the held atoms, as the
   structure's label or their own list, and the equilibrium's masses and
@@ -5652,7 +5656,8 @@ The load door serves each ([`web/spectra.md`](?doc=web/spectra.md) § 3.2,
 
 **A key it does not know is said, not read** — at the top level and in every
 block it reads field by field: `equilibrium`, each mode and its probe, each
-degenerate set's row (*SpectraResults.degenerate_sets, set 1: …*),
+degenerate set's row (*P/spectrum/CO2/01_freq/run-0/CO2.spectra.json:
+degenerate set 1: …*),
 `partial_charges`, `optical` (`persist.check_keys`;
 [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b). Each
 is named, with the known key it is close to, so a misspelled

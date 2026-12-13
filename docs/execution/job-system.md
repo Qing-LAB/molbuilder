@@ -502,11 +502,11 @@ A group's row is the first of these that applies, read top to bottom:
 | a member not prepared, the group not preparable | **waits before it can be prepared**, and what for | — |
 | held by a sequence still going that has not launched it yet | **goes in job N** — after group K | `molbuilder jobs status` |
 | never launched, what each member takes there | **ready to launch** — and which molbuilder prepared it, when another did | `launch task --group N`, one line per mode the machine takes |
-| never launched, a member waiting | **waits for** the run it takes — its stage, its group, where it stands | —; a member prepared to continue from a stage removed, its group's prep, which takes what it continues from now |
+| never launched, a member waiting | **waits for** the run it takes — its stage, its group, where it stands | —; a member prepared to continue from a stage removed, its group's prep, which takes what it continues from now; one an older molbuilder prepared, its group's prep ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *Refused at acting*) |
 | launched, a run queued or running | **queued** or **running**, *let it finish* | `status` |
 | launched, a launch record that does not read | **unreadable**, naming the stage, in its reader's words | — |
-| launched, a run failed — ended with an error, or stopped before its end | **failed**, naming the stage | `launch task --stage S`, warm or `--cold`; or its way on first (below) |
-| launched, a pending run — a refused send's `run-N`, or a first run prepared again in a launched group | the stage, *opened by a launch whose send was refused* — or prep's words | the launch that fills it (`commands.launch_pending`) |
+| launched, a run failed — ended with an error, or stopped before its end | **failed**, naming the stage | `launch task --stage S`, warm or `--cold`; or its way on first (below) — a job an older molbuilder prepared, its group's prep ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *Refused at acting*) |
+| launched, a pending run — a refused send's `run-N`, or a first run prepared again in a launched group | the stage, *opened by a launch whose send was refused* — or prep's words | the launch that fills it (`commands.launch_pending`) — a job an older molbuilder prepared, its group's prep (§ 6.1b there) |
 | every member's newest run finished | **finished** | — |
 | any other state | that state, naming the stage | — |
 

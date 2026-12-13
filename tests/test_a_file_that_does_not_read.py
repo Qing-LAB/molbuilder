@@ -35,7 +35,8 @@ import pytest
 
 from support.road import (declare_bench, described, job_lines, jobset,
                           left_in_the_background, molbuilder, prep_groups,
-                          prepared_here, read_as, road_tree)
+                          prepared_here, read_as, road_tree, said_of, served,
+                          typed_here)
 
 
 def _set_schema(path: Path, schema: str) -> None:
@@ -65,13 +66,6 @@ def _set_sidecar_version(pair: Path, version: int) -> Path:
 def _said(r) -> str:
     """What a command said, its lines joined as one sentence."""
     return " ".join(r.output.split())
-
-
-def _served():
-    """The web server, on the tree the test set up -- made after it, as a
-    person starts it over their tree."""
-    from molbuilder.web.app import create_app
-    return create_app(config={"rate_limit": {"enabled": False}}).test_client()
 
 
 def _transport(tmp_path, monkeypatch) -> Path:
@@ -236,20 +230,11 @@ _VERSIONS = {
 def typed(capsys):
     """`molbuilder <words>` as typed, by the command line's own door
     (`cli.main`): its exit, what it printed -- its notes apart -- and the
-    notes it said after its answer, ``note: <words>`` (§ 6.1b)."""
+    notes it said after its answer, ``note: <words>`` (§ 6.1b;
+    `support.road.typed_here`)."""
     def door(*words):
-        from molbuilder.cli import main
-        capsys.readouterr()
-        try:
-            code = main([str(w) for w in words])
-        except SystemExit as exc:
-            code = exc.code
-        out, err = capsys.readouterr()
-        notes = [ln[len("note: "):] for ln in err.splitlines()
-                 if ln.startswith("note: ")]
-        printed = [ln for ln in (out + "\n" + err).splitlines()
-                   if not ln.startswith("note: ")]
-        return (code or 0), " ".join(" ".join(printed).split()), notes
+        got = typed_here(capsys, *words)
+        return got.code, got.printed, got.notes
     return door
 
 
@@ -275,9 +260,8 @@ def _asked(route: str):
     carries (``X-Molbuilder-Said``, a JSON list)."""
     def door(calc: Path, typed):
         from molbuilder.projects import address
-        got = _served().get(route.format(folder=calc, address=address(calc)))
-        notes = json.loads(got.headers.get("X-Molbuilder-Said") or "[]")
-        return got.status_code, json.dumps(got.get_json()), notes
+        got = served().get(route.format(folder=calc, address=address(calc)))
+        return got.status_code, json.dumps(got.get_json()), said_of(got)
     return door
 
 
@@ -291,14 +275,13 @@ def _held(calc: Path):
 def _saved(calc: Path, typed):
     """Task setup's Save of the records it holds (§ 8) -- an acting verb:
     its status, its answer, its notes."""
-    client = _served()
+    client = served()
     task, request = _held(calc)
     got = client.post("/api/task-setup/save", json={
         "dest": str(calc), "text": json.dumps(task),
         "request_text": json.dumps(request),
         "read_as": read_as(calc, client)})
-    notes = json.loads(got.headers.get("X-Molbuilder-Said") or "[]")
-    return got.status_code, json.dumps(got.get_json()), notes
+    return got.status_code, json.dumps(got.get_json()), said_of(got)
 
 
 #: WHERE A PERSON MEETS IT, a door each: the calculation it opens
@@ -372,7 +355,7 @@ def test_a_calculations_file_of_another_version_at_each_door(
     later molbuilder's file, which it cannot vouch for (its way on the
     molbuilder that wrote it), and acts on an older one by key: a template
     2.100.0 wrote is prepared and saved; a plan 2.100.0 prepared, whose
-    jobs lack what launch sends, is refused by launch naming `jobset prep`,
+    jobs lack what launch sends, is refused by launch naming prep,
     which reads it and writes it whole; a composition 2.9 recorded, its
     citation left out, is refused naming a new transport calculation.  The
     refused file is named, once at most, and nothing is written over it.
@@ -420,7 +403,8 @@ def test_a_calculations_file_of_another_version_at_each_door(
         return
     assert not _answered(status), (status, said)
     words = {"later": _LATER,
-             "plan": ("not stated before version 2", "jobset prep"),
+             "plan": ("not stated before version 2",
+                      "prepare it again (`molbuilder jobset prep`)"),
              "citation": ("citation", "describe a new transport calculation "
                           "of the same junction and run it")}[version]
     for w in words:
@@ -460,8 +444,44 @@ def test_a_prep_of_another_group_keeps_a_job_an_older_molbuilder_prepared(
                "--dry-run", "--bundle", calc)
     said = _said(r)
     assert r.exit_code != 0, said
-    for w in ("prepared before molbuilder 2.101.0",
-              "prepare it again (`jobset prep`)"):
+    for w in ("was prepared by a molbuilder before 2.101.0",
+              "prepare it again (`molbuilder jobset prep`)"):
+        assert w in said, (w, said)
+
+
+def test_a_launched_stage_an_older_molbuilder_prepared_waits_for_its_prep(
+        tmp_path, monkeypatch):
+    """§ 6.1b, *Refused at acting*: a job an older molbuilder prepared --
+    kept as it was by a prep of another group, ``beside_deck`` null -- at
+    its launch: its group prepared again.  A stage launched before is no
+    other: launched again, warm or ``--cold``, it is refused once, before
+    any run is opened, with its prep's line; and where its group's next
+    step is that launch, ``jobset status`` gives the prep instead.  The
+    road's H2: ``coarse`` prepared and launched here, its run stopped; its
+    plan then as molbuilder 2.100.0 prepared it, and ``medium``'s group
+    prepared now, which keeps ``coarse``'s row as it was.  THE SILENT
+    FAILURE (2.108.0): the launch again offered a cold launch, and the
+    cold launch offered itself again."""
+    calc, _run, _names = prepared_here(tmp_path, monkeypatch, "sleep 60;")
+    with left_in_the_background("task", "--stage", "coarse", "--bundle",
+                                calc):
+        pass
+    _plan_before_2_101(calc / "job-set.json")
+    r = jobset("prep", "task", "--group", "2", "--target", "this",
+               "--bundle", calc)
+    assert r.exit_code == 0, _said(r)
+    for cold in ((), ("--cold",)):
+        r = jobset("launch", "task", "--stage", "coarse", *cold, "--mode",
+                   "direct", "--dry-run", "--bundle", calc)
+        said = _said(r)
+        assert r.exit_code != 0, said
+        assert "launched again warm" not in said, said
+        for w in ("was prepared by a molbuilder before 2.101.0",
+                  "molbuilder jobset prep task --group 1"):
+            assert w in said, (w, said)
+    said = _said(jobset("status", "--bundle", calc))
+    for w in ("was prepared by a molbuilder before 2.101.0",
+              "molbuilder jobset prep task --group 1"):
         assert w in said, (w, said)
 
 
@@ -630,7 +650,7 @@ def test_a_results_file_that_does_not_read_is_listed_and_says_why(
     from molbuilder.postprocess import parse
     made, parser, words = _RESULTS_THAT_DO_NOT_READ[row]
     path = made(tmp_path, monkeypatch)
-    got = _served().get("/api/results/dir",
+    got = served().get("/api/results/dir",
                         query_string={"path": path.parent})
     assert got.status_code == 200, got.get_json()
     listed = {f["name"]: f for f in got.get_json()["files"]}
@@ -666,7 +686,7 @@ def test_a_results_file_a_later_molbuilder_wrote_opens_its_version_said(
     from molbuilder.postprocess import parse
     made, parser, schema = _RESULTS_OF_A_LATER_VERSION[row]
     path = made(tmp_path, monkeypatch)
-    got = _served().get("/api/results/dir",
+    got = served().get("/api/results/dir",
                         query_string={"path": path.parent})
     listed = {f["name"]: f for f in got.get_json()["files"]}
     assert listed[path.name]["parser"] == parser, listed[path.name]
@@ -676,6 +696,28 @@ def test_a_results_file_a_later_molbuilder_wrote_opens_its_version_said(
     said = " | ".join(str(w.message) for w in caught)
     for w in (schema, *_LATER_READ):
         assert w in said, (w, said)
+
+
+def test_a_later_record_handed_back_whole_says_so(tmp_path, monkeypatch):
+    """§ 6.1b, *Reading*: a record a parser hands back whole -- the
+    displacement sweep's, as a script's `postprocess.parse` gets it -- of a
+    later molbuilder holds what this molbuilder does not know as written,
+    and says so, never that it is not read.  THE SILENT FAILURE (2.108.0):
+    *the keys this molbuilder does not know are not read*, and the key in
+    the payload."""
+    import warnings
+    from molbuilder.postprocess import parse
+    path = _loose("V.fc-sweep.json", {
+        "schema": "molbuilder/fc-displacement-sweep@3",
+        "molbuilder_version": "2.200.0", "a_key_of_a_later_molbuilder": 1,
+    })(tmp_path, monkeypatch)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        got = parse(path)
+    said = " | ".join(str(w.message) for w in caught)
+    assert "handed back as written" in said, said
+    assert "are not read" not in said, said
+    assert got.payload["a_key_of_a_later_molbuilder"] == 1, got.payload
 
 
 def test_the_sweep_page_says_a_record_it_cannot_read_in_its_readers_words(
@@ -689,7 +731,7 @@ def test_the_sweep_page_says_a_record_it_cannot_read_in_its_readers_words(
     first part)."""
     path = _loose("V.fc-sweep.json",
                   {"schema": "molbuilder/run-points@1"})(tmp_path, monkeypatch)
-    got = _served().get("/api/spectra/sweep", query_string={"path": path})
+    got = served().get("/api/spectra/sweep", query_string={"path": path})
     body = got.get_json()
     assert got.status_code == 400, body
     for w in ("it says 'molbuilder/run-points@1', a file of another schema",
@@ -1029,7 +1071,7 @@ def test_a_page_opens_a_calculation_whatever_its_machine_copy(
     its machine's record, where 2.86.0 opened it (2.87.0's first part)."""
     from molbuilder.projects import address
     from molbuilder.scheduler.record import calculation_record
-    make, route, named_by, said_of = _CALCULATION_PAGES[page]
+    make, route, named_by, answered = _CALCULATION_PAGES[page]
     made, words, noted = _MACHINE_COPIES[copy]
     calc = make(tmp_path, monkeypatch)
     if made is None:
@@ -1038,16 +1080,15 @@ def test_a_page_opens_a_calculation_whatever_its_machine_copy(
         made(calculation_record(calc))
     query = ({"path": address(calc)} if named_by == "address"
              else {named_by: calc})
-    got = _served().get(route, query_string=query)
+    got = served().get(route, query_string=query)
     body = got.get_json()
     assert got.status_code == 200, body
-    said = " ".join(str(said_of(body) or "").split())
+    said = " ".join(str(answered(body) or "").split())
     for w in words:
         assert w in said, (w, said)
     if not words:
         assert "cannot be read" not in json.dumps(body), body
-    notes = " | ".join(json.loads(got.headers.get("X-Molbuilder-Said")
-                                  or "[]"))
+    notes = " | ".join(said_of(got))
     for w in noted:
         assert w in notes, (w, notes)
 
@@ -1117,7 +1158,7 @@ def _results_tab_said(tmp_path, monkeypatch, run_of_calc):
     prep_groups(calc, 1)
     run = calc / "01_coarse" / "run-0"
     run_of_calc(run)
-    got = _served().get("/api/results/dir", query_string={"path": run})
+    got = served().get("/api/results/dir", query_string={"path": run})
     body = got.get_json()
     assert got.status_code == 200, body
     return [" ".join(body["attempts"]), str(body["place"]["says"])]
@@ -1195,7 +1236,7 @@ def test_a_hand_over_that_does_not_read_is_said_with_its_way_on(
     from support.road import fresh_calc_dir, handed_over
     text, words, not_words = _HAND_OVERS[row]
     folder = fresh_calc_dir(isolated_projects_root, species=["H"])
-    client = _served()
+    client = served()
     handed_over(client, folder, dict(
         structure=envelope(["H", "H"], [[0, 0, 0], [0, 0, 0.74]]),
         engine="siesta", calculation="optimization", name="probe",
@@ -1239,7 +1280,7 @@ def test_a_report_card_layout_that_does_not_read_says_its_way_on(
     text, words, not_words = _REPORT_CARD_COPIES[copy]
     layout_path().parent.mkdir(parents=True, exist_ok=True)
     layout_path().write_text(text)
-    got = _served().get("/api/notify/reports")
+    got = served().get("/api/notify/reports")
     body = got.get_json()
     assert got.status_code == 400, body
     said = body["error"]
@@ -1277,7 +1318,7 @@ def test_a_vibration_result_that_does_not_read_is_named_once(
     assert r.exit_code == 1, r.output
     sentences.append(_said(r))
     # THE PAGE SENDS THE RESULT IT SHOWS, whose folder is its run's.
-    got = _served().post("/api/spectra/frameset", json={
+    got = served().post("/api/spectra/frameset", json={
         "path": str(result), "mode": 1, "temperature_k": 300,
         "out": str(out)})
     assert got.status_code == 400, got.get_json()
@@ -1311,14 +1352,14 @@ def test_the_bench_summary_says_a_plan_of_another_version_in_its_readers_words(
     assert r.exit_code == 0, r.output
     plan = calc / "01_coarse" / "bench" / "job-set.json"
     _set_schema(plan, "molbuilder/bench-result@1")
-    got = _served().get("/api/bench/summary", query_string={"path": plan})
+    got = served().get("/api/bench/summary", query_string={"path": plan})
     body = got.get_json()
     assert got.status_code == 400, body
     said = body["error"]
     for name in ("Error:", "ValueError", "SchemaMismatch",
                  "RecordUnreadable"):
         assert name not in said, (name, said)
-    for w in ("schema mismatch: it says 'molbuilder/bench-result@1'",
+    for w in ("it says 'molbuilder/bench-result@1'",
               "a file of another schema"):
         assert w in said, (w, said)
 
@@ -1343,7 +1384,7 @@ def test_a_run_deck_whose_record_block_does_not_read_is_refused_at_the_web_serve
     kept = [ln for ln in lines if fence(ln) != (BLOCK_ATOM_METADATA, "END")]
     assert len(kept) == len(lines) - 1, deck
     deck.write_text("\n".join(kept) + "\n")
-    got = _served().post("/api/watch/load", json={"path": str(run)})
+    got = served().post("/api/watch/load", json={"path": str(run)})
     body = got.get_json()
     assert got.status_code == 400, body
     for w in (deck.name, BLOCK_ATOM_METADATA, "no BEGIN/END pair",

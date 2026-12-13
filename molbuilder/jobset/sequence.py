@@ -12,14 +12,19 @@ sequence's request, `group.sequence_request`'s (floor 3); its plan,
 """
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from ..persist import FileRefused
+from ..persist import WRITTEN_BY, Family, FileRefused
 
-#: Every sequence's launch record, at one major (`persist.check_schema`).
+#: Every sequence's launch record, one version, read by key (:data:`FAMILY`).
 SEQUENCE_SCHEMA = "molbuilder/sequence-launch@1"
+#: WHAT THE RECORD'S READER DECLARES OF IT (`job-contracts.md` § 6.1b): one
+#: version, its writer stated since 2.108.0.
+FAMILY = Family.of(SEQUENCE_SCHEMA, written_by_key=WRITTEN_BY,
+                   written_by_since="2.108.0")
 
 
 class SequenceError(ValueError):
@@ -58,10 +63,11 @@ class Record:
     job_id: Optional[str] = None
 
     def to_dict(self) -> Dict:
-        # EVERY KEY, EVERY TIME, its null an answer (`job-contracts.md`).
+        # EVERY KEY, EVERY TIME, its null an answer (`job-contracts.md`) --
+        # each of its fields, the one list of them its reader checks a file
+        # against (:func:`read_record`).
         from ..persist import written_by
-        return {"schema": SEQUENCE_SCHEMA, **written_by(),
-                "groups": [{"number": int(g["number"]),
+        body = {"groups": [{"number": int(g["number"]),
                             "stages": list(g["stages"])} for g in self.groups],
                 "mode": self.mode, "command": list(self.command),
                 "placed_on": (dict(self.placed_on) if self.placed_on
@@ -69,6 +75,8 @@ class Record:
                 "scheduler": (dict(self.scheduler) if self.scheduler
                               else None),
                 "launched_at": self.launched_at, "job_id": self.job_id}
+        return {"schema": SEQUENCE_SCHEMA, **written_by(),
+                **{f.name: body[f.name] for f in dataclasses.fields(self)}}
 
     def run_said(self, *, job_id: Optional[str], run_dir, base) -> Dict:
         """What a run a group's launch inside this sequence sends records
@@ -104,12 +112,17 @@ def write_record(path, rec: Record, *, plan=None) -> Path:
 def read_record(path) -> Record:
     """The record at ``path``; :class:`SequenceError` naming it when it is
     not there or does not read."""
-    from ..persist import read_object
+    from ..persist import file_label, named_once
+    from ..persist import read_record as read_by_key
     path = Path(path)
     if not path.is_file():
         raise SequenceError(f"{path}: no sequence's launch record is there")
     try:
-        d = read_object(path, schema=SEQUENCE_SCHEMA)
+        # BY ITS FAMILY (:data:`FAMILY`), every key :meth:`Record.to_dict`
+        # writes -- its fields -- known.
+        d = read_by_key(path, FAMILY, needed=(), known=(
+            "schema", WRITTEN_BY, *(f.name for f in dataclasses.fields(
+                Record))))
         return Record(
             groups=[{"number": int(g["number"]),
                      "stages": [str(s) for s in g["stages"]]}
@@ -118,7 +131,9 @@ def read_record(path) -> Record:
             placed_on=d["placed_on"], scheduler=d["scheduler"],
             launched_at=d["launched_at"], job_id=d["job_id"])
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise SequenceRecordUnreadable(f"{path}: {exc}") from None
+        # THE FILE NAMED ONCE (`persist.named_once`).
+        raise SequenceRecordUnreadable(
+            named_once(file_label(path), exc)) from None
 
 
 def sent(path, *, job_id: Optional[str]) -> Path:

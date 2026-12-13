@@ -194,11 +194,10 @@ class Plan:
         is (`persist.text_of`: a byte-order mark read past)."""
         return text_of(self.read_bytes(path))
 
-    def read_object(self, path, *, schema: Optional[str] = None) -> dict:
+    def read_object(self, path) -> dict:
         """``path``'s record file as the plan will leave it -- one JSON
-        object, of ``schema`` when one is named -- read as the disk's is
-        (`persist.object_of`)."""
-        return object_of(self.read_bytes(path), schema=schema)
+        object -- read as the disk's is (`persist.object_of`)."""
+        return object_of(self.read_bytes(path))
 
     def source_of(self, path) -> Optional[Path]:
         """The file on disk that holds ``path``'s bytes now -- the path

@@ -314,8 +314,7 @@ engines     = ["siesta"]                # REQUIRED — which engines this
 > **`engines` is a list.** A template describes a calculation, and a
 > calculation may run on more than one engine, so the file lists them and each
 > item says which it applies to (§ 6.3). A template of any version is read
-> key by key, its version a note — a version-1 file's `engine` as `engines`,
-> a list of it — and an acting verb refuses one a later molbuilder wrote,
+> key by key, its version a note, and an acting verb refuses one a later molbuilder wrote,
 > naming the way on: open it with the molbuilder that wrote it
 > ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
 

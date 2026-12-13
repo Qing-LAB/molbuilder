@@ -16,10 +16,12 @@ def read_record(path, *, family, refused, what: str) -> Dict[str, Any]:
     """A record of ours, read for its parser by the one record reader
     (`persist.read_object`: one JSON object) and by key, its ``family``'s
     rows applied (`persist.by_key`, `execution/job-contracts.md` § 6.1b),
-    its notes and refusals naming it (`persist.file_label`) -- else
-    ``refused`` (the parser's error class): a file that is no JSON object
-    named here, ``what`` the record in words (*a transport record*); one
-    its family refuses in the family's own words, which name it."""
+    its notes and refusals naming it (`persist.file_label`) -- and handed
+    back whole: a later molbuilder's keys there as written, said so --
+    else ``refused`` (the parser's error class): a file that is no JSON
+    object named here, ``what`` the record in words (*a transport
+    record*); one its family refuses in the family's own words, which name
+    it."""
     from molbuilder.persist import by_key, file_label, read_object
     label = file_label(path)
     try:
@@ -27,7 +29,7 @@ def read_record(path, *, family, refused, what: str) -> Dict[str, Any]:
     except (OSError, ValueError) as exc:
         raise refused(f"{label} does not read as {what}: {exc}") from exc
     try:
-        got, _written = by_key(obj, family, label=label)
+        got = by_key(obj, family, label=label, whole=True)
     except ValueError as exc:
         raise refused(str(exc)) from exc
     return got
@@ -37,10 +39,11 @@ def build_sidecar_result(payload: Dict[str, Any], kind: str,
                          parser_name: str, source: Path) -> SidecarResult:
     """Wrap a loaded sidecar dict in the typed SidecarResult, its tag
     ``<kind>/v<version>`` (``"molstruct/v17"``, ``"transport/v19"``) -- the
-    discriminator consumers type-narrow by -- the version the record's own:
-    its ``molbuilder/<name>@<major>`` schema's major, or the integer
-    ``schema_version`` the structure and spectra sidecars state
-    (`model/parse.md` § 6).  Source path is resolved to an absolute path.
+    discriminator consumers type-narrow by -- the version of the payload
+    its reader hands over: its ``molbuilder/<name>@<major>`` schema's
+    major, or the integer ``schema_version`` the structure and spectra
+    sidecars state (`model/parse.md` § 6).  Source path is resolved to an
+    absolute path.
     """
     from molbuilder.persist import schema_major
     stated = payload.get("schema")

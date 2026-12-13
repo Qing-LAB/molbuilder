@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 from .. import calcdirs
-from ..identity import StageRef, parse_token
+from ..identity import StageRef, as_typed, parse_token
 from ..paths import (bench_container as _paths_bench_container,
                      trial_label as _paths_trial_label,
                      trial_name as _paths_trial_name)
@@ -213,8 +213,8 @@ def job_dir_names(jobset: JobSet) -> Dict[str, str]:
             f"job {j.name!r} ({j.script}): its deck names no stage -- not a "
             f"job prep wrote, so it has no folder to name.  A calculation "
             f"prepared before 2.17.0 names a lead's deck on its own label: "
-            f"prepare it again (`jobset prep`), which names its files on "
-            f"the lead's stem.")
+            f"prepare it again (`{as_typed('jobset', 'prep')}`), which names "
+            f"its files on the lead's stem.")
     return out
 
 

@@ -17,8 +17,8 @@
  * Reads the record through the server's reader (`/api/spectra/sweep`, the
  * registry's `fc-sweep-json`), as each presenter loads its own data through
  * its kind's route (`web/results.md` § 0.2): a record of any version read by
- * key, what the reader says of it among the page's notes; one below its
- * floor is its reader's refusal, shown in its words.
+ * key, what the reader says of it among the page's notes; one that does not
+ * read is its reader's refusal, shown in its words.
  */
 (function (root) {
     "use strict";

@@ -64,14 +64,16 @@ from .runfiles import (JOB_REQUEST_FILE, PSEUDO_FILE, ROLE_PYSCF_LOG,
 SCHEMA = "molbuilder/template@3"
 
 
-def _in_catalogue_unit(item: Mapping[str, Any], _file) -> Dict[str, Any]:
-    """AN ITEM'S NUMBERS IN THE UNIT ITS FILE STATES, read in the
+def _in_catalogue_unit(name: str, item: Mapping[str, Any],
+                       _file) -> Dict[str, Any]:
+    """ITEM ``name``'S NUMBERS IN THE UNIT ITS FILE STATES, read in the
     catalogue's (`execution/job-contracts.md` § 6.1b): a template written
     before 2.101.0 states its optical cutoff and broadening in Ry, each item
-    saying so in its ``unit``, and the catalogue reads them in eV."""
+    saying so in its ``unit``, and the catalogue reads them in eV -- the
+    name bound in its row (:func:`family`)."""
     from . import units
     try:
-        want = one(catalogue(), str(item.get("__name__", ""))).unit
+        want = one(catalogue(), name).unit
     except KeyError:
         want = None
     out = dict(item)
@@ -292,9 +294,8 @@ def family() -> "_persist.Family":
     """WHAT THE TEMPLATE'S READER DECLARES OF ITS FILE (`execution/
     job-contracts.md` § 6.1b), read by the one door, `persist.by_key`: its
     version and since when it states its writer; the items the item history
-    renamed and retired; a version-1 file's ``engine``; an item's catalogue
-    declarations no reader takes from the file; and the values whose
-    meaning changed."""
+    renamed and retired; an item's catalogue declarations no reader takes
+    from the file; and the values whose meaning changed."""
     return _persist.Family.of(
         SCHEMA, written_by_key=_persist.WRITTEN_BY, written_by_since="2.1.0",
         renamed=items_renamed(lambda n: f"item.{n}"),
@@ -307,16 +308,10 @@ def family() -> "_persist.Family":
             "item.*.at_least": "an item's limit, the catalogue's own since "
                                "2.77.6 -- nothing stops a value the person "
                                "set",
-            "item.*.section": "an item's section, its category's since "
-                              "version 2",
             "item.*.run_card": "an item's mark as a run card's row, the "
                                "catalogue's own (a template written before "
                                "2.28.0 copied it)"},
         changes=(
-            _persist.KeyChange(
-                path="engine", since=2,
-                held="the one engine, a word", read=_engines_listed,
-                read_words="read as engines, a list of it"),
             _persist.KeyChange(
                 path=f"item.{SIESTA_RAMAN_SELECTOR}", since=None,
                 when=_siesta_raman_said_by_its_selector,
@@ -337,7 +332,8 @@ def family() -> "_persist.Family":
             _persist.KeyChange(
                 path=f"item.{name}", since=3,
                 held="its numbers were in Ry, as its unit says",
-                read=_in_catalogue_unit, read_words="read in eV")
+                read=functools.partial(_in_catalogue_unit, name),
+                read_words="read in eV")
             for name in IN_RY_BEFORE_2_101)
         + tuple(
             _persist.KeyChange(
@@ -385,13 +381,6 @@ def in_electronvolts(value, _file):
 def zero_not_set(value, _file):
     """A 0 written before 2.1.0, read as not set (:data:`ZERO_NOT_SET_BEFORE_2_1`)."""
     return None if value == 0 else value
-
-
-def _engines_listed(value, file):
-    """A version-1 template's one ``engine``, a word, put where today's file
-    states it -- ``engines``, a list of it -- its own key taken out."""
-    file.setdefault("engines", [value])
-    return _persist.LEFT_OUT
 
 
 #: § 6 — closed. An unknown ``kind`` is refused, never skipped, because a reader
@@ -1781,13 +1770,7 @@ def _read_template(text: str, said_as: str,
     # ITS VERSION, READ BY KEY (`job-contracts.md` § 6.1b): an older
     # template's items renamed and retired, and its changed values read by
     # its rows (:func:`family`), each said.
-    for name, body in (raw.get("item") or {}).items():
-        if isinstance(body, dict):
-            body["__name__"] = name
-    raw, _written = _persist.by_key(raw, fam, label=said_as)
-    for body in (raw.get("item") or {}).values():
-        if isinstance(body, dict):
-            body.pop("__name__", None)
+    raw = _persist.by_key(raw, fam, label=said_as)
 
     # § 3: `engines` is a LIST -- a template describes a CALCULATION and a
     # calculation may run on more than one engine (§ 6.3).
@@ -3444,10 +3427,8 @@ def config_from_template(source: "Union[str, Template]", config_cls):
               f"{config_cls.__name__} schema; check the spelling against its "
               f"own names"))
     if said:
-        whose = getattr(source, "label", "") or "template"
-        if _persist.is_acting():
-            raise _persist.ActingRefused(f"{whose}: {said}.")
-        _persist.said(f"{whose}: {said} -- not read")
+        _persist.unknown_said(getattr(source, "label", "") or "template",
+                              said)
         vals = {k: v for k, v in vals.items() if k in known}
     # A VALUE IS OF THE CATALOGUE'S TYPE -- today's, not the one the file
     # declares beside it (§ 5.4: the item's type is the catalogue's).  The

@@ -29,7 +29,8 @@ import numpy as np
 from ..identity import JOBSET_PROG, TASK, as_typed, words_for
 from ..frameset import FEWEST_FRAMES
 from ..parse.fdf import read_deck
-from ..persist import FileRefused, sha256_of, written_by
+from ..persist import (LEFT_OUT, WRITTEN_BY, Family, FileRefused, KeyChange,
+                       sha256_of, written_by)
 from ..structure import (ACROSS_TRANSPORT, AXIS_KIND_PERIODIC,
                          AXIS_KIND_TRANSPORT, SAME_PLACE_ANG,
                          Structure, farthest_apart, frame_words)
@@ -84,27 +85,26 @@ PROVENANCE_SCHEMA = "molbuilder/slot-provenance@2"
 #: anew -- the way both older records are told.
 _DESCRIBED_ANEW = ("describe a new transport calculation of the same "
                    "junction and run it")
+#: WHAT A RECORD BEFORE @2 CITES (`job-contracts.md` § 6.1b, the
+#: composition record's row): said by its row, and by a reuse that asks it
+#: which junction it was composed from (:func:`load_compose_record`).
+_CITED_BEFORE_2 = ("the junction it cites was composed in TranSIESTA's "
+                   "order, its order stated only in atom-permutation.json")
 
-
-def _provenance_family():
-    """WHAT THE COMPOSITION RECORD'S READER DECLARES OF ITS FILE
-    (`execution/job-contracts.md` § 6.1b), read by the one door,
-    `persist.by_key`: a record before @2 describes a junction composed
-    before 2.10.0, in TranSIESTA's order, its order stated only in a file
-    nothing reads -- so the junction it cites is not one prep acts on; and
-    2.5.0's record states whether its copy was centred, a choice 2.6.0
-    retired with the description's."""
-    from ..persist import LEFT_OUT, WRITTEN_BY, Family, KeyChange
-    from ..task import CENTRE_JUNCTION_RETIRED
-    return Family.of(
-        PROVENANCE_SCHEMA, written_by_key=WRITTEN_BY,
-        written_by_since="2.108.0",
-        retired={"centre_junction": CENTRE_JUNCTION_RETIRED},
-        changes=(KeyChange(
-            path="citation", since=2,
-            held="the junction it cites was composed in TranSIESTA's order, "
-                 "its order stated only in atom-permutation.json",
-            read=LEFT_OUT, then=_DESCRIBED_ANEW),))
+#: WHAT THE COMPOSITION RECORD'S READER DECLARES OF ITS FILE
+#: (`execution/job-contracts.md` § 6.1b), read by the one door,
+#: `persist.by_key`: a record before @2 describes a junction composed
+#: before 2.10.0, in TranSIESTA's order, its order stated only in a file
+#: nothing reads -- so the junction it cites is not one prep acts on; and
+#: 2.5.0's record states whether its copy was centred, a choice 2.6.0
+#: retired with the description's.
+from ..task import CENTRE_JUNCTION_RETIRED  # noqa: E402
+FAMILY = Family.of(
+    PROVENANCE_SCHEMA, written_by_key=WRITTEN_BY,
+    written_by_since="2.108.0",
+    retired={"centre_junction": CENTRE_JUNCTION_RETIRED},
+    changes=(KeyChange(path="citation", since=2, held=_CITED_BEFORE_2,
+                       read=LEFT_OUT, then=_DESCRIBED_ANEW),))
 
 
 #: EVERY KEY A COMPOSITION RECORD STATES at @2 (:func:`write_compose_record`,
@@ -980,15 +980,15 @@ def read_provenance(base_dir, *, read=None) -> Optional[Dict]:
     check below, the transport record, and the frame count
     (`transport.rung.frames_had`).  ``read`` reads a path's text where the
     record is a prep's plan's, not yet on disk (`prepared_with.record`).
-    Read by key at any version (`persist.by_key`, :func:`_provenance_family`,
+    Read by key at any version (`persist.by_key`, :data:`FAMILY`,
     `job-contracts.md` § 6.1b): one composed before 2.10.0 has its citation
     left out, said -- prep, acting, refuses it with its way on, a new
     calculation of the same junction; a file of another schema, or naming
     none, or one that does not read, is refused in its reader's words -- a
     :class:`persist.SchemaMismatch` or :class:`persist.RecordUnreadable`,
     which every door says."""
-    from ..persist import (WRITTEN_BY, RecordUnreadable, by_key, check_keys,
-                           file_label, object_of, read_object)
+    from ..persist import (RecordUnreadable, by_key, check_keys, file_label,
+                           object_of, read_object)
     path = Path(base_dir) / PROVENANCE_FILE
     try:
         if read is not None:
@@ -1002,8 +1002,7 @@ def read_provenance(base_dir, *, read=None) -> Optional[Dict]:
         return None
     except ValueError as exc:
         raise RecordUnreadable(f"{path}: {exc}") from None
-    record, _written = by_key(record, _provenance_family(),
-                              label=file_label(path))
+    record = by_key(record, FAMILY, label=file_label(path))
     check_keys(file_label(path), record, (*_PROVENANCE_KEYS, WRITTEN_BY),
                needed=())
     return record
@@ -1158,6 +1157,11 @@ def load_compose_record(base_dir, *, citation: str,
     if provenance is None:
         return _no(f"there is no {PROVENANCE_FILE} beside it, so nothing "
                    f"here has been composed yet")
+    if "citation" not in provenance:
+        # LEFT OUT BY ITS ROW -- a record before @2, read reading: what it
+        # cites is not known here (:data:`FAMILY`).
+        return _no(f"the record beside it is older: {_CITED_BEFORE_2} -- "
+                   f"{_DESCRIBED_ANEW}")
     if provenance.get("citation") != citation:
         return _no(f"the record beside it was composed from "
                    f"{provenance.get('citation')!r}, and this task now "

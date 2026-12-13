@@ -2124,10 +2124,13 @@ name, chemical potential and temperature; TBtrans's own k-averaged
 transmission, eigenchannels, total DOS and the leads' DOS, each naming the
 text file it came from; and the data file's name, size, time and what it
 states of itself. Every variable and attribute, with what it is: [`model/datafiles.md`](?doc=model/datafiles.md) § 9.6. A digest is
-opened through the one door every data file is (`ncdata.checked`): one of
-an earlier schema, or one that does not open — damaged — is no kept
-reading, and the next reading writes it anew; any other error is an error,
-never a silent reading again. **Its atoms are listed by engine index** — TBtrans's geometry,
+opened by the one opener every data file is (`ncdata.opened`) and read at
+its own schema alone — a cache no family reads, the one schema compared by
+hand ([`execution/job-contracts.md`](?doc=execution/job-contracts.md)
+§ 6.1b): one of another schema, or one that does not open — damaged — is no
+kept reading, no version of it a note for the person, and the next reading
+writes it anew; any other error is an error, never a silent reading
+again. **Its atoms are listed by engine index** — TBtrans's geometry,
 TranSIESTA's order, the device run's — **and it carries its atom index map**
 ([`model/overview.md`](?doc=model/overview.md) § 2.2b):
 `atoms_listed_by` `engine_index`, `atom_index_base` `0`, and per atom
@@ -2241,11 +2244,12 @@ from pathlib import Path
 from molbuilder.parse.base import FileParser
 from molbuilder.parse.types import SidecarResult
 from molbuilder.runfiles import ROLE_MYKIND, role_of   # ".mykind.json", its row
-from molbuilder.mykind import family        # what its reader declares: version, floor, rows
+from molbuilder.mykind import FAMILY        # what its reader declares: version, floor, rows
 from ..errors import FileUnreadable          # a parser's refusal of its file, marked
 from ._helpers import build_sidecar_result   # fills the envelope: schema_version,
                                              # parsed_at, parser_name, source
-from ._helpers import read_record            # persist's one reader, read by key
+from ._helpers import read_record            # the record read by key (persist), its
+                                             # refusals the parser's own
 
 
 class MyKindError(FileUnreadable):
@@ -2263,7 +2267,7 @@ class MyKindSidecarFileParser(FileParser):
 
     @classmethod
     def parse(cls, path: Path) -> SidecarResult:
-        payload = read_record(path, family=family(), refused=MyKindError,
+        payload = read_record(path, family=FAMILY, refused=MyKindError,
                               what="a mykind record")
         return build_sidecar_result(payload=payload, kind="mykind",
                                     parser_name=cls.name, source=path)

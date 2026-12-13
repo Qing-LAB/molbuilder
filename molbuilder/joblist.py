@@ -25,11 +25,34 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from .config_dir import jobs_dir
-from .persist import FileRefused
+from .persist import WRITTEN_BY, Family, FileRefused, KeyChange
 from .runrecord import stamp
 
 #: Every job's file, at one major (`persist.check_schema`).
 JOB_SCHEMA = "molbuilder/job@1"
+
+
+#: WHAT A JOB'S FILE'S READER DECLARES OF IT (`job-contracts.md`
+#: § 6.1b): one version, its writer stated since 2.108.0 -- and a file
+#: written before sequences were recorded (2.26.0) states no ``sequence``:
+#: it was no sequence.  Every file since states it, so its absence dates
+#: the file whatever its writer states (none, before 2.108.0).
+FAMILY = Family.of(
+    JOB_SCHEMA, written_by_key=WRITTEN_BY, written_by_since="2.108.0",
+    changes=(KeyChange(
+        path="sequence", since=None, absent=True,
+        held="not stated -- no job was a sequence of groups before 2.26.0",
+        read=None, read_words="read as none"),))
+
+#: EVERY KEY A JOB'S FILE STATES after its schema and writer, in the order
+#: :meth:`Job.to_dict` writes them -- the one list of them: the writer
+#: writes these, a run here's or a queue job's, and the reader checks a
+#: file against them, a key it does not know said reading and refused
+#: acting (`job-contracts.md` § 6.1b).
+_JOB_BODY = ("id", "how", "host", "calculation", "members", "sequence",
+             "launched_at")
+_HERE_KEYS = ("background", "pid", "started")
+_QUEUE_KEYS = ("job_id", "cluster")
 
 #: Where a process's start is read: Linux's own account of its processes.
 _PROC = Path("/proc")
@@ -123,16 +146,19 @@ class Job:
 
     def to_dict(self) -> dict:
         from .persist import written_by
-        return {"schema": JOB_SCHEMA, **written_by(), "id": self.id,
-                "how": self.how,
-                "host": self.host, "calculation": self.calculation,
+        body = {"id": self.id, "how": self.how, "host": self.host,
+                "calculation": self.calculation,
                 "members": {k: dict(v) for k, v in self.members.items()},
                 "sequence": (dict(self.sequence) if self.sequence is not None
                              else None),
                 "launched_at": self.launched_at,
-                **({"background": self.background, "pid": self.pid,
-                    "started": self.started} if self.how == "here" else
-                   {"job_id": self.job_id, "cluster": self.cluster})}
+                "background": self.background, "pid": self.pid,
+                "started": self.started, "job_id": self.job_id,
+                "cluster": self.cluster}
+        keys = (*_JOB_BODY,
+                *(_HERE_KEYS if self.how == "here" else _QUEUE_KEYS))
+        return {"schema": JOB_SCHEMA, **written_by(),
+                **{key: body[key] for key in keys}}
 
 
 def this_host() -> str:
@@ -402,9 +428,10 @@ def write(job: Job) -> Path:
 
 def read(path: Path) -> Job:
     """One job's file, read; :class:`JobFileError` when it does not."""
-    from .persist import read_object
+    from .persist import read_record
     try:
-        d = read_object(path, schema=JOB_SCHEMA)
+        d = read_record(path, FAMILY, needed=(), known=(
+            "schema", WRITTEN_BY, *_JOB_BODY, *_HERE_KEYS, *_QUEUE_KEYS))
         here = d["how"] == "here"
         return Job(id=d["id"], how=d["how"], host=d["host"],
                    calculation=d["calculation"],
@@ -418,15 +445,17 @@ def read(path: Path) -> Job:
                    started=d.get("started") if here else None,
                    job_id=None if here else str(d["job_id"]),
                    cluster=None if here else d.get("cluster"),
-                   sequence=_sequence_of(d.get("sequence")), path=path)
+                   sequence=_sequence_of(d["sequence"]), path=path)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
-        raise JobFileUnreadable(f"{path}: {exc}", path=Path(path)) from None
+        # THE FILE NAMED ONCE (`persist.named_once`).
+        from .persist import file_label, named_once
+        raise JobFileUnreadable(named_once(file_label(path), exc),
+                                path=Path(path)) from None
 
 
 def _sequence_of(raw) -> Optional[dict]:
     """A job's ``sequence``, read: ``None`` -- not a sequence; else its name
-    and each group, its number and stages.  A file written before
-    sequences were recorded states none, and was no sequence."""
+    and each group, its number and stages."""
     if raw is None:
         return None
     return {"name": str(raw["name"]),

@@ -1175,6 +1175,9 @@ LEVEL_WHERE = {"calculation": "in the calculation's folder",
 #: B13, 2026-10-04).  Plain data, so this module stays stdlib and travels.
 TASK_FILE = "task.json"
 JOB_REQUEST_FILE = "job-request.json"
+#: THE PROJECTS TREE'S FOLDER, the name it is found by wherever it lies
+#: (`job-contracts.md` § 2.5, :func:`tree_above`).
+PROJECTS_ROOT_NAME = "projects"
 TASK_HANDOVER_FILE = "task.1st.json"
 WARM_FILES_FILE = "warm-files.toml"
 MACHINE_RECORD_FILE = "environment.json"
@@ -1207,6 +1210,18 @@ PYSCF_BUNDLE = "mb_pyscf.pyz"
 MAKOV_PAYNE_SCRIPT = "makov_payne_correction.py"
 BENCH_RESULT_FILE = "bench-result.json"
 LAUNCH_DIR = "launch"
+
+
+def tree_above(path) -> Optional[Path]:
+    """THE PROJECTS TREE ``path`` LIES IN -- the nearest folder above it
+    named :data:`PROJECTS_ROOT_NAME`, ``path`` resolved first -- or
+    ``None`` outside any: the one walk, asked where a calculation finds its
+    tree (`projects.find_projects_root`) and where a note names a file from
+    it (`persist.file_label`)."""
+    for above in Path(path).resolve().parents:
+        if above.name == PROJECTS_ROOT_NAME:
+            return above
+    return None
 
 
 def written_by(a: "Artifact", calculation: str, *, any_: bool = False) -> bool:

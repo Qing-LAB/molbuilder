@@ -116,7 +116,7 @@ def _stages_in(load, path: Path) -> Dict[str, Dict[str, Any]]:
                            check_keys, file_label, named_once)
     label = file_label(path)
     try:
-        d, _written = by_key(load(path), family(), label=label)
+        d = by_key(load(path), family(), label=label)
         stages = dict(d.get("stages") or {})
         bad = [name for name, entry in stages.items()
                if not isinstance(entry, dict)]
@@ -324,8 +324,8 @@ class Comparison:
     two cannot be compared now, in the words of the reader that refused --
     its record of what it was prepared with does not read or holds no entry
     for it (naming the file), or its description does not give its values
-    now (a template of another version, naming its way on; one that does
-    not resolve) -- else ``None``."""
+    now (a template that does not read, in its reader's words; one that
+    does not resolve) -- else ``None``."""
     differences: List[Difference]
     uncompared: Optional[str] = None
 
@@ -340,8 +340,8 @@ def changes(calc, stage: str) -> Comparison:
     -- the one comparison `status`, Task setup, the Results ladder, a
     launch's note and a prep's *nothing to write* ask.  Nothing it meets is
     raised: a record that does not read (:func:`read`), and a description
-    that does not give the values now (`values_of`: a template of another
-    version, `persist.FileRefused`, or one that does not resolve), are each
+    that does not give the values now (`values_of`: a template that does not
+    read, `persist.FileRefused`, or one that does not resolve), are each
     said in their reader's words as why nothing was compared -- never a
     change, never a refusal."""
     from ..identity import stage_key

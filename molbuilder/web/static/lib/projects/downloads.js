@@ -58,7 +58,7 @@ export async function downloadExport(url, body, opts) {
     const how = { as: "file", ownSaid: own };
     const a = await ask(url, body === undefined ? how
                                                 : Object.assign({ method: "POST", body }, how));
-    const said = own ? (a.said || []).join(" \u00b7 ") : "";
+    const said = own ? (a.said || []).join("; ") : "";
     if (!a.ok) return { ok: false, error: a.error, aborted: a.aborted, said };
     const name = _sentName(a.headers);
     if (!name) return { ok: false, error: url + " sent a file it did "
@@ -116,7 +116,7 @@ export async function exportBar(path, { asks, at } = {}) {
             "/api/export?" + new URLSearchParams(q).toString(), undefined,
             { ownSaid: true });
         buttons.forEach((b) => { b.disabled = false; });
-        say(got.ok ? got.said : [got.error, got.said].filter(Boolean).join(" \u00b7 "),
+        say(got.ok ? got.said : [got.error, got.said].filter(Boolean).join("; "),
             got.ok ? "muted" : "warn");
     };
     // EACH FORM'S BUTTON, the buttons of the flags that go with it beside it.

@@ -43,10 +43,18 @@ WRITTEN_AGAIN = f"{as_typed('jobset', 'summarize', 'task')} writes it again"
 #: own -- before 18 (2.76.1) its I-V's notes, printed currents and each
 #: point's device facts were laid out otherwise too; dated by its version,
 #: since a record states its writer only from 2.108.0.  `jobset summarize
-#: task` writes it again from the runs.
+#: task` writes it again from the runs.  A record of 2.81.0-2.86 states
+#: the report's words for a junction whose atom order was not recorded,
+#: retired at 2.87.0 with every such junction.
+_ORDER_WORDS_RETIRED = (
+    "the report's words for a composed junction whose atom order was not "
+    "recorded, retired at 2.87.0, when every junction molbuilder reads "
+    "states its order")
 FAMILY = Family.of(
     TRANSPORT_RESULT_SCHEMA, written_by_key=WRITTEN_BY,
-    written_by_since="2.108.0", oldest=19, oldest_way=WRITTEN_AGAIN)
+    written_by_since="2.108.0", oldest=19, oldest_way=WRITTEN_AGAIN,
+    retired={"order_unstated": _ORDER_WORDS_RETIRED,
+             "order_way": _ORDER_WORDS_RETIRED})
 
 
 def _load(path: Path) -> Dict[str, Any]:

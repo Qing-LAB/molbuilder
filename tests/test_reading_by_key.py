@@ -53,7 +53,8 @@ from typing import Any, Callable, Dict, List, Optional
 
 import pytest
 
-from support.road import described, jobset, prep_groups, road_tree
+from support.road import (described, jobset, prep_groups, road_tree,
+                          said_of, served, typed_here)
 
 #: THE RYDBERG ENERGY IN eV (CODATA 2018): an older template's optical
 #: values, written in Ry, as this molbuilder reads them (§ 6.1b's row).
@@ -86,40 +87,25 @@ class Met:
 
 
 def _typed(capsys, *words) -> Met:
-    """`molbuilder <words>` as a person types it, by the command line's own
-    door (`cli.main`): a refusal is its ``Error:`` line and exit 1; its notes
-    the ``note:`` lines it prints after its answer."""
-    from molbuilder.cli import main
-    capsys.readouterr()
-    try:
-        code = main([str(w) for w in words])
-    except SystemExit as exc:
-        code = exc.code
-    out, err = capsys.readouterr()
-    said = " ".join((out + "\n" + err).split())
-    notes = [ln[len("note: "):] for ln in err.splitlines()
-             if ln.startswith("note: ")]
+    """`molbuilder <words>` as a person types it (`support.road.typed_here`):
+    a refusal is its ``Error:`` line and exit 1; its notes the ``note:``
+    lines it prints after its answer."""
+    got = typed_here(capsys, *words)
     refused = ""
-    if code not in (0, None):
-        refused = " ".join(ln for ln in err.splitlines()
-                           if not ln.startswith("note: "))
-        refused = " ".join(refused.split()) or said
-    return Met(refused=refused, notes=notes, answer=out, said=said)
-
-
-def _served():
-    """The web server, on the tree the test set up."""
-    from molbuilder.web.app import create_app
-    return create_app(config={"rate_limit": {"enabled": False}}).test_client()
+    if got.code != 0:
+        refused = " ".join(" ".join(
+            ln for ln in got.err.splitlines()
+            if not ln.startswith("note: ")).split()) or got.said
+    return Met(refused=refused, notes=got.notes, answer=got.out,
+               said=got.said)
 
 
 def _asked(route: str, **query) -> Met:
     """A route a page asks: a refusal its ``error`` (a 4xx), its notes the
     answer's ``X-Molbuilder-Said``, a JSON list."""
-    got = _served().get(route, query_string=query)
+    got = served().get(route, query_string=query)
     body = got.get_json()
-    raw = got.headers.get("X-Molbuilder-Said")
-    notes = json.loads(raw) if raw else []
+    notes = said_of(got)
     refused = (str(body.get("error") or "")
                if got.status_code >= 400 and isinstance(body, dict) else "")
     return Met(refused=refused, notes=notes, answer=body,
@@ -544,12 +530,42 @@ def _set_json(**keys):
     return made
 
 
-def _task_2_26(case: Case) -> None:
-    """A description as a molbuilder before 2.27.0 wrote it (`task@1`): how
-    it runs inside it -- its allocation, run card, reports, each stage's
-    group and card -- and no `job-request.json` beside it."""
-    task = json.loads((case.calc / "task.json").read_text())
-    request = json.loads((case.calc / "job-request.json").read_text())
+def _before(release: Optional[str], than: str) -> bool:
+    """Whether ``release`` -- ``None``, one before 2.1.0 -- is before
+    ``than``."""
+    def parts(r):
+        return tuple(int(x) for x in r.split("."))
+    return release is None or parts(release) < parts(than)
+
+
+def _dated_by_its_template(calc: Path, release: Optional[str]) -> None:
+    """A description that states no writer, dated by its template (§ 6.1b,
+    ``dated_by``: the two written together at describe), the template as
+    ``release`` wrote it: its writer ``release`` -- ``None``, a template
+    written before 2.1.0, which states none -- and its version that
+    release's, @2 before 2.101.0."""
+    template = next(calc.glob("*.template.toml"))
+    if release is None:
+        text = template.read_text(encoding="utf-8")
+        template.write_text("".join(
+            ln for ln in text.splitlines(keepends=True)
+            if not re.match(r"written_by\s*=", ln)), encoding="utf-8")
+    else:
+        _toml_set(template, None, "written_by", f'"{release}"')
+    if _before(release, "2.101.0"):
+        _toml_set(template, None, "schema", '"molbuilder/template@2"')
+    _json_edit(calc / "task.json", lambda d: d.pop("written_by", None))
+
+
+def _as_before_2_27(calc: Path, release: Optional[str]) -> None:
+    """A description as a molbuilder ``release`` before 2.27.0 wrote it
+    (`task@1`): how it runs inside it -- its allocation, run card, reports,
+    each stage's group and card -- no writer of its own, dated by its
+    template (:func:`_dated_by_its_template`), and no `job-request.json`
+    beside it."""
+    _dated_by_its_template(calc, release)
+    task = json.loads((calc / "task.json").read_text())
+    request = json.loads((calc / "job-request.json").read_text())
     task["schema"] = "molbuilder/task@1"
     for key in ("allocation", "execution", "bench", "notify"):
         if request.get(key):
@@ -559,8 +575,26 @@ def _task_2_26(case: Case) -> None:
         st["group"] = row["group"]
         if row.get("execution"):
             st["execution"] = row["execution"]
-    (case.calc / "task.json").write_text(json.dumps(task, indent=2))
-    (case.calc / "job-request.json").unlink()
+    (calc / "task.json").write_text(json.dumps(task, indent=2))
+    (calc / "job-request.json").unlink()
+
+
+def _task_2_26(case: Case) -> None:
+    """A description as molbuilder 2.26.0 wrote it (:func:`_as_before_2_27`)."""
+    _as_before_2_27(case.calc, "2.26.0")
+
+
+def _described_by(release: Optional[str], edit: Callable[[dict], Any]):
+    """The description as ``release`` wrote it -- dated by its template, and
+    before 2.27.0 its job request in it (:func:`_as_before_2_27`) --
+    holding what ``edit`` gives it."""
+    def made(path: Path) -> None:
+        if _before(release, "2.27.0"):
+            _as_before_2_27(path.parent, release)
+        else:
+            _dated_by_its_template(path.parent, release)
+        _json_edit(path, edit)
+    return made
 
 
 def _co2_override_in_ry(case: Case) -> None:
@@ -990,6 +1024,20 @@ def _task_of(case: Case):
     return of(case.calc)
 
 
+def _compared_as_a_reuse(case: Case) -> List[str]:
+    """What a reuse comparing the calculation's junction with its record is
+    told (`transport.reuse`, the Transport tab's frame-set pick): the
+    composition's own words for why it serves none
+    (`compose.load_compose_record`'s ``why``)."""
+    from molbuilder.jobset.rung import citation_of
+    from molbuilder.task import of
+    from molbuilder.transport.compose import load_compose_record
+    task, why = of(case.calc), []
+    load_compose_record(case.calc, citation=citation_of(task), why=why,
+                        swap_electrodes=task.swap_electrodes)
+    return why
+
+
 def _probed(case: Case):
     """This machine's record as the probe reads it before it writes it
     again (an acting verb, `probe`)."""
@@ -1150,6 +1198,11 @@ _ROWS.update({
         _h2, lambda p: None, _STATUS,
         noted=("written as molbuilder/task@1", "execution is not read",
                "stages[].group is not read", "job-request.json")),
+    "run's folder record: a key it does not know, said by status, the file "
+    "named": Row(
+        _h2_prepared, _set_json(colour="red"), _STATUS,
+        file=lambda c: c.calc / "01_coarse" / "run-0" / "calcdir.json",
+        noted=("calcdir.json: unknown key 'colour'", "not read")),
     "description: a key it does not know, said by status": Row(
         _h2, _set_json(colour="red"), _STATUS,
         noted=("unknown key 'colour'", "not read")),
@@ -1162,26 +1215,39 @@ _ROWS.update({
     "description: a later molbuilder's, refused at prep": Row(
         _h2, _set_json(schema="molbuilder/task@3"), _PREP,
         refused=("molbuilder/task@3", *_LATER)),
-    "description: a stage's on/off, retired, said and prepared": Row(
-        _h2, lambda p: _json_edit(p, lambda d: [
-            st.update(enabled=True) for st in d["stages"]]), _PREP,
+    "description: a stage's on/off, retired, said by status": Row(
+        _h2, _described_by(None, lambda d: [
+            st.update(enabled=True) for st in d["stages"]]), _STATUS,
         noted=("stages[].enabled is not read",)),
     "description: a stage switched off before 2026-10-03, left out": Row(
-        _h2, lambda p: _json_edit(p, lambda d: d["stages"][-1].update(
+        _h2, _described_by(None, lambda d: d["stages"][-1].update(
             enabled=False)), _script(_task_of),
         noted=("a stage switched off (enabled: false)",
                "left out: it did not run"),
         read=((lambda met: len(met.answer.stages), 1),)),
     "description: one stating no kind before 2026-10-06, read as an "
     "optimization": Row(
-        _h2, _set_json(calculation=None), _STATUS,
-        noted=("calculation: not stated", "read as an optimization")),
+        _h2, _described_by(None, lambda d: d.pop("calculation")), _STATUS,
+        noted=("calculation: before molbuilder 2.1.0, not stated",
+               "read as an optimization")),
     "description: a transport one stating no voltages before 2.16.3, read "
     "as the single bias": Row(
-        _transport_described, _set_json(bias=None), _script(_task_of),
-        file=lambda c: c.calc / "task.json",
-        noted=("bias: no voltages", "read as [0.0]"),
+        _transport_described, _described_by("2.16.2",
+                                            lambda d: d.pop("bias")),
+        _script(_task_of), file=lambda c: c.calc / "task.json",
+        noted=("bias: before molbuilder 2.16.3, no voltages",
+               "read as [0.0]"),
         read=((lambda met: list(met.answer.bias), [0.0]),)),
+    "description: a SIESTA vibration's relax stage of 2.27-2.41, said when "
+    "read": Row(
+        _co2, _described_by("2.41.0", lambda d: d["stages"].insert(
+            0, {**d["stages"][0], "name": "relax", "overrides": {}})),
+        _script(_task_of), file=lambda c: c.calc / "task.json",
+        noted=("stages: before molbuilder 2.42.0",
+               "its relaxation a stage of its own, 'relax'",
+               "describe and prep refuse it"),
+        read=((lambda met: [st.name for st in met.answer.stages],
+               ["relax", "freq"]),)),
     "description: the bias's treatment of 2026-10-08, read as the low-bias "
     "switch": Row(
         _transport_described,
@@ -1269,7 +1335,7 @@ _ROWS.update({
     "plan: 2.100.0's, refused by launch naming prep": Row(
         _h2_prepared, _plan_2_100, _LAUNCH, file=_PLAN,
         refused=("not stated before version 2: jobs[].group",
-                 "prepare it again (`jobset prep`)")),
+                 "prepare it again (`molbuilder jobset prep`)")),
     "plan: 2.56's, the warm retry in its jobs, said and prepared on": Row(
         _h2_prepared, _plan_2_56, _PREP, file=_PLAN,
         noted=("jobs[].resources.continue_retries is not read",
@@ -1278,7 +1344,7 @@ _ROWS.update({
     "the calculation opened": Row(
         _h2_prepared, _jobs(beside_deck=None), _script(_opened), file=_PLAN,
         noted=("it states no jobs[].beside_deck, which every file since "
-               "version 2 states", "prepare it again (`jobset prep`)"),
+               "version 2 states", "prepare it again (`molbuilder jobset prep`)"),
         read=((lambda met: met.answer.jobset, None),)),
     "plan: 2.6's, its members its group and its program in its "
     "resources, read as 2.100.0 read them": Row(
@@ -1299,7 +1365,7 @@ _ROWS.update({
     "plan: 2.6's, refused by launch naming prep": Row(
         _h2_prepared, _plan_2_6, _LAUNCH, file=_PLAN,
         refused=("not stated before version 2",
-                 "prepare it again (`jobset prep`)")),
+                 "prepare it again (`molbuilder jobset prep`)")),
     "plan: a job's key it does not know, said by status": Row(
         _h2_prepared, _jobs(colour="red"), _STATUS, file=_PLAN,
         noted=("unknown key 'colour'", "not read")),
@@ -1316,7 +1382,7 @@ _ROWS.update({
     "the file and the job named once": Row(
         _h2_prepared, _job_resources_key, _LAUNCH, file=_PLAN,
         refused=("H2/job-set.json: job ", "'s resources: unknown key "
-                 "'memory'", "prepare it again (`jobset prep`)"),
+                 "'memory'", "prepare it again (`molbuilder jobset prep`)"),
         once=("job-set.json", "job '")),
 
     # ---- what each stage was prepared with --------------------------- #
@@ -1491,6 +1557,14 @@ _ROWS.update({
             noted=("citation: before version 2", "left out",
                    "describe a new transport calculation of the same "
                    "junction and run it")),
+    "composition record: 2.9's, a reuse told what it cites, never a "
+    "citation it does not state": Row(
+        _transport_device, _composed_2_9, _script(_compared_as_a_reuse),
+        read=((lambda met: "composed from None" in " ".join(met.answer),
+               False),
+              (lambda met: "the junction it cites was composed in "
+                           "TranSIESTA's order" in " ".join(met.answer),
+               True))),
     "composition record: 2.5.0's, its centring said, not read, by status":
         Row(_transport_device, _composed_2_5, _STATUS,
             noted=("centre_junction is not read",
@@ -1553,7 +1627,8 @@ _ROWS.update({
         noted=("atom_index_map: before version 10",),
         read=((lambda met: met.answer.listed_by, "user_index"),
               (lambda met: met.answer.said.startswith(
-                  "written before 2.32.0: its engine index is not known -- "),
+                  "written before 2.32.0: its engine index is its stages' "
+                  "deck's, which no run of ours answers here -- "),
                True))),
     "vibration result: 2.31.0's in a run that keeps its deck, atom-index "
     "taking its engine index from the deck": Row(
@@ -1611,6 +1686,12 @@ _ROWS.update({
     "vibration data: 2.70.0's, below the floor, refused": Row(
         _co2_written(by="2.70.0"), None,
         _script(_read_with("read_spectra_data")),
+        file=_run_file("CO2.spectra.nc"),
+        refused=("written by molbuilder 2.70.0", "2.72.3",
+                 "run the vibration again")),
+    "vibration data: 2.70.0's, below the floor, refused by atom-index as by "
+    "its reader": Row(
+        _co2_written(by="2.70.0"), None, _script(_atom_index_map),
         file=_run_file("CO2.spectra.nc"),
         refused=("written by molbuilder 2.70.0", "2.72.3",
                  "run the vibration again")),
@@ -1749,6 +1830,126 @@ def test_a_file_is_read_by_key_and_acted_on_by_what_it_holds(
         assert value(met) == want, (value(met), want)
 
 
+#: A DESCRIPTION WRITTEN TODAY, edited as Task setup's editor lets a
+#: person edit it into the shape an older release wrote -- the road that
+#: makes it, the edit, and the words of the refusal 2.107.0 gave it.
+_WRITTEN_TODAY_EDITED = {
+    "a second voltage, no low-bias switch": (
+        _transport_described,
+        lambda d: (d["bias"].update(voltages_v=[0.0, 0.2]),
+                   d["bias"].pop("low_bias_approximation", None)),
+        "Several voltages: choose yes or no"),
+    "no voltages": (
+        _transport_described, lambda d: d.pop("bias"),
+        "states its voltages -- [0.0] for a single bias"),
+    "no calculation": (
+        _h2, lambda d: d.pop("calculation"),
+        "missing required key 'calculation'"),
+    "a stage switched off": (
+        _h2, lambda d: d["stages"][-1].update(enabled=False),
+        "unknown key 'enabled'"),
+    "a run card in a stage": (
+        _h2, lambda d: d["stages"][0].update(execution={"mpi_np": 8}),
+        "unknown key 'execution'"),
+}
+
+
+@pytest.mark.parametrize("row", list(_WRITTEN_TODAY_EDITED))
+def test_a_description_written_today_is_never_read_as_an_older_one(
+        row, tmp_path, monkeypatch):
+    """§ 6.1b, *A file that states no writer is dated by its family's
+    declaration*, and each older reading's row dated by the release since
+    which no description holds that shape (the user, 2026-12-12: *"we
+    should not have changed new code behavior/default/values just because
+    we tried to accommodate old ones"*): a description written today -- its
+    writer stated, as Task setup's editor holds it -- edited by a person
+    into an older release's shape is refused at Save as it always was,
+    never read as an older file.  THE SILENT FAILURE (2.108.0): a second
+    voltage typed with no switch read as a self-consistent sweep, and said
+    to predate 2026-10-08."""
+    from molbuilder import persist
+    from molbuilder.task import from_text
+    make, edit, words = _WRITTEN_TODAY_EDITED[row]
+    case = make(tmp_path, monkeypatch)
+    held = json.loads((case.calc / "task.json").read_text())
+    assert held.get(persist.WRITTEN_BY), held
+    edit(held)
+    with persist.notes() as said, persist.acting("describe"):
+        with pytest.raises(ValueError) as refused:
+            from_text(json.dumps(held))
+    assert words in str(refused.value), str(refused.value)
+    assert not [n for n in said if " before " in n], said
+
+
+def test_a_job_file_written_before_sequences_is_read_as_no_sequence(tmp_path):
+    """§ 6.1b, *A key added*: a job's address as molbuilder 2.10-2.25 wrote
+    it (`git show 99f91c58d^:molbuilder/joblist.py`: no ``sequence``, no
+    writer) is read as no sequence of groups, said -- never a file that
+    does not read, which `molbuilder jobs status` would list and never
+    drop.  THE SILENT FAILURE (this release's first draft): the absence
+    dated by a release no such file can be dated before, the file
+    refused."""
+    from molbuilder import joblist, persist
+    path = tmp_path / "host-123.json"
+    path.write_text(json.dumps({
+        "schema": "molbuilder/job@1", "id": "host-123", "how": "here",
+        "host": "host", "calculation": str(tmp_path / "H2"),
+        "members": {"coarse": {"run": "01_coarse/run-0"}},
+        "launched_at": "2026-10-20T10:00:00Z", "background": True,
+        "pid": 123, "started": "1000"}))
+    with persist.notes() as said:
+        job = joblist.read(path)
+    assert job.sequence is None and job.members == {
+        "coarse": {"run": "01_coarse/run-0"}}, job
+    assert any("sequence: not stated" in n for n in said), said
+
+
+#: A RECORD THAT DOES NOT READ, at each reader the one door reads it by --
+#: what makes it (a file of another schema), and the reader's refusal as
+#: words.
+def _refused_words(read):
+    try:
+        got = read()
+    except ValueError as exc:
+        return str(exc)
+    return got
+
+
+_RECORDS_REFUSED = {
+    "a job's address": ("host-1.json", lambda p: _refused_words(
+        lambda: __import__("molbuilder.joblist", fromlist=["read"]).read(p))),
+    "a run's points index": ("H2.points.json", lambda p: _refused_words(
+        lambda: __import__("molbuilder.runpoints",
+                           fromlist=["read_index"]).read_index(p))),
+    "a sequence's launch record": ("seq.launch.json", lambda p: _refused_words(
+        lambda: __import__("molbuilder.jobset.sequence",
+                           fromlist=["read_record"]).read_record(p))),
+    "a run's notification record": ("notified.json", lambda p: _refused_words(
+        lambda: __import__("molbuilder.runrecord", fromlist=[
+            "read_notified_file"]).read_notified_file(p))),
+    "a run's launch record": ("run.json", lambda p: _refused_words(
+        lambda: __import__("molbuilder.runrecord", fromlist=[
+            "launch_record"]).launch_record(p.parent))),
+    "a folder's record": ("calcdir.json", lambda p: __import__(
+        "molbuilder.calcdirs", fromlist=["unread"]).unread(p.parent)),
+}
+
+
+@pytest.mark.parametrize("row", list(_RECORDS_REFUSED))
+def test_a_record_that_does_not_read_is_named_once(row, tmp_path):
+    """§ 6.1b, *Whose file a note is* (`persist.named_once`): a record that
+    does not read -- a file of another schema -- is refused naming it once,
+    its reader's words around its family's.  THE SILENT FAILURE (this
+    release's first draft): the file's path, then its label, in one
+    sentence."""
+    name, refusal = _RECORDS_REFUSED[row]
+    path = tmp_path / name
+    path.write_text(json.dumps({"schema": "molbuilder/task@2"}))
+    said = refusal(path)
+    assert isinstance(said, str) and "a file of another schema" in said, said
+    assert said.count(name) == 1, said
+
+
 def test_a_description_saved_on_task_setup_is_read_in_the_unit_it_was_saved_in(
         tmp_path, monkeypatch):
     """§ 6.1b, *Every file states the molbuilder that wrote it*: a stage's
@@ -1764,7 +1965,7 @@ def test_a_description_saved_on_task_setup_is_read_in_the_unit_it_was_saved_in(
     from molbuilder.task import of
     case = _co2(tmp_path, monkeypatch)
     _co2_override_in_ry(case)
-    client = _served()
+    client = served()
     answer = folder_answer(client, case.calc)
     held = answer["description"]["stages"][0]["overrides"]
     assert held["optical_energy_max"] == _approx(3.0 * RY_EV), held
@@ -1791,7 +1992,7 @@ def test_a_calculation_described_before_its_job_request_is_saved_and_prepared(
     from support.road import folder_answer
     case = _h2(tmp_path, monkeypatch)
     _task_2_26_beside_its_template(case)
-    client = _served()
+    client = served()
     answer = folder_answer(client, case.calc)
     proposed = answer["proposed"]["request"]
     got = client.post("/api/task-setup/save", json={
@@ -1858,8 +2059,10 @@ def _transport_data_2_80(path: Path) -> None:
     the set's rows as variables -- the junction's numbers of no dimension,
     each frame's along ``frame``, every row as written in ``frame_rows`` --
     a row the set states its value, the rest their fill; the set's words on
-    the root.  Only what the reader is asked here is laid: the file's own
-    facts, the junction's group."""
+    the root -- and the summary's group, into which that writer copied
+    every variable over ``frame`` (its `datafile._write_groups`).  Only what
+    the reader is asked here is laid: the file's own facts, the junction's
+    group and the summary's frame rows."""
     import netCDF4
     import numpy as np
     with netCDF4.Dataset(path, "w", format="NETCDF4") as ds:
@@ -1890,6 +2093,20 @@ def _transport_data_2_80(path: Path) -> None:
         rows.setncattr("content", "json")
         for f in range(3):
             rows[f] = json.dumps([{"name": "weight", "value": 1 / 3}])
+        summary = ds.createGroup("summary")
+        summary.setncattr("title", "across the points")
+        summary.createDimension("frame", 3)
+        summary.createVariable("frame", "i4", ("frame",))[:] = [0, 1, 2]
+        summary.createVariable("weight", "f8", ("frame",),
+                               fill_value=np.nan)[:] = [2 / 3, 1 / 6, 1 / 6]
+        for name in ("displacement_ang", "max_atom_displacement_ang",
+                     "q_amu12_ang", "node_sigma"):
+            summary.createVariable(name, "f8", ("frame",), fill_value=np.nan)
+        summary["q_amu12_ang"][:] = [0.0, 0.3, -0.3]
+        rows = summary.createVariable("frame_rows", str, ("frame",))
+        rows.setncattr("content", "json")
+        for f in range(3):
+            rows[f] = json.dumps([{"name": "weight", "value": 1 / 3}])
 
 
 #: WHAT 2.80.0 KEPT OF A FRAME SET BESIDE ITS FRAMES, which 2.81.0 left to
@@ -1909,9 +2126,11 @@ def test_a_transport_data_file_before_14_says_its_frame_rows_and_hands_none_back
     the junction's ``structure_json`` (`postprocess.frame_rows`).  Read
     back whole (`transport.datafile.read_data_file`), each row the set
     stated is said with what it held, one holding only its fill -- the set
-    stating none -- taken out unsaid, and none of them handed back; each
-    frame's weight, which the file still holds, read.  THE SILENT FAILURE:
-    the file handed back with the rows no reader reads, nothing said."""
+    stating none -- taken out unsaid, and none of them handed back, the
+    summary's copies as the junction's; each frame's weight, which the file
+    still holds, read.  THE SILENT FAILURE: the file handed back with the
+    rows no reader reads, nothing said -- the summary's copies so to
+    2.108.0."""
     from molbuilder import persist
     from molbuilder.transport.datafile import read_data_file
     path = tmp_path / "T.transport.nc"
@@ -1925,13 +2144,19 @@ def test_a_transport_data_file_before_14_says_its_frame_rows_and_hands_none_back
                   "/structure/frame_rows is not read",
                   "attribute sampling_rule is not read",
                   "attribute structure_rows is not read",
-                  "read there (postprocess.frame_rows)"):
+                  "read there (postprocess.frame_rows)",
+                  "/summary/q_amu12_ang is not read",
+                  "/summary/frame_rows is not read"):
         assert words in joined, (words, said)
     for unstated in ("frequency_cm1", "node_sigma", "displacement_ang"):
         assert f"/structure/{unstated} " not in joined, (unstated, said)
     junction = got["groups"]["structure"]["variables"]
     for name in _FRAME_ROWS_BEFORE_14:
         assert name not in junction, (name, sorted(junction))
+    across = got["groups"]["summary"]["variables"]
+    for name in ("displacement_ang", "max_atom_displacement_ang",
+                 "q_amu12_ang", "node_sigma", "frame_rows"):
+        assert name not in across, (name, sorted(across))
     for name in _FRAME_WORDS_BEFORE_14:
         assert name not in got["attrs"], (name, sorted(got["attrs"]))
     assert junction["weight"]["data"].tolist() == pytest.approx(
@@ -2013,10 +2238,12 @@ def test_a_pages_notes_are_on_its_answer_and_shown_once(
     noted = [n for n in got.get("first") or ()
              if "molbuilder/template@4" in n]
     assert noted and all(_LATER_READ[0] in n for n in noted), got
-    # WHOSE FILE IT IS, by its calculation's folder (`persist.file_label`):
-    # two calculations' notes differ, and each says whose it is.
-    assert all(n.startswith(f"{case.calc.name}/H2.template.toml")
-               for n in noted), got
+    # WHOSE FILE IT IS, by its path from the projects tree down
+    # (`persist.file_label`): two calculations' notes differ -- two
+    # projects' calculations of one name among them -- and each says whose
+    # it is.
+    whose = (case.calc / "H2.template.toml").relative_to(case.tree)
+    assert all(n.startswith(whose.as_posix()) for n in noted), got
     assert got.get("own") == got.get("first") == got.get("again"), got
     assert got["after_own"] == 0, got
     # A NOTE IS SHOWN ONCE FOR THE PAGE, wherever it is shown: those handed

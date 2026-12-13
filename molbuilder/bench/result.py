@@ -309,7 +309,7 @@ class BenchResult:
                   ) -> "BenchResult":
         from ..persist import by_key, check_keys
         # READ BY KEY (`job-contracts.md` § 6.1b, :data:`FAMILY`).
-        d, _written = by_key(d, FAMILY, label=label)
+        d = by_key(d, FAMILY, label=label)
         # A KEY THIS READER DOES NOT READ is refused, at the top and in each
         # trial, as the plan's readers refuse one (`jobset.model`).
         check_keys(label, d, tuple(cls().to_dict()), needed=())

@@ -549,7 +549,7 @@ GET, or POSTed `body` where one is given (a chart's drawn data, `POST
 /api/export/chart`, [`results.md`](?doc=web/results.md) § 1.2) — named in its
 Content-Disposition, handed to the person under that name through
 `projects.download` — resolves `{ok: true, said}`, `said` what the server
-says beside the file, the notes of its `X-Molbuilder-Said` joined by ` · `
+says beside the file, the notes of its `X-Molbuilder-Said` joined by `; `
 where the caller shows them itself (`ownSaid`, the Export bar), else `""`,
 the notes shown in the page's notifications
 ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a;

@@ -44,7 +44,8 @@ from functools import lru_cache
 from typing import Any, Dict, Mapping, Optional, Tuple
 
 from . import data_dir
-from .identity import COMPUTES_PRODUCT, COMPUTES_SCF, electrode_hs_stem
+from .identity import (COMPUTES_PRODUCT, COMPUTES_SCF, electrode_hs_stem,
+                       stage_key)
 from .persist import unknown_keys
 from .units import finite_number_in_text, given_words
 
@@ -194,6 +195,17 @@ class Retired:
     role: str
     since: str
     why: str
+
+    def held_beside_others(self, names) -> Optional[str]:
+        """THE NAME, among a description's stage ``names``, OF THIS STAGE
+        held beside others -- matched as every reader matches a stage's
+        name (`identity.stage_key`) -- or ``None``: what the description's
+        check refuses at acting and its reading says (`task.family`)."""
+        names = [str(n) for n in names]
+        if len(names) < 2:
+            return None
+        return next((n for n in names
+                     if stage_key(n) == stage_key(self.stage)), None)
 
 
 @dataclass(frozen=True)

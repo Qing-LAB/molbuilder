@@ -997,6 +997,16 @@ def _plan_member(calc, job, *, writes: Plan,
     names = run_names(jobset, job)
     member = functools.partial(_Member, base=base, names=names)
     container = job_folder(calc, job)
+    if job.an_older_prep:
+        # A JOB AN OLDER MOLBUILDER PREPARED (`Job.an_older_prep`), launched
+        # before or not: launch acts on what prep wrote, so its group is
+        # prepared again -- said once, before any run is opened, in the words
+        # `status` gives its group's step (`ready.readiness` for a stage never
+        # launched, `runstatus._steps` for one launched; `job-contracts.md`
+        # § 6.1b, *Refused at acting*).
+        from .commands import prep_of
+        raise SubmitError(f"{job.older_prep_words} --\n"
+                          + block(prep_of([job.name], calc=calc)))
     if latest_attempt(container) is None:
         raise _no_run_open(f"stage {job.name!r}", container, base,
                            _redo(calc, job))

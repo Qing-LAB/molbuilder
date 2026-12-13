@@ -1591,9 +1591,9 @@ What each version changed is the [changelog](?doc=process/changelog.md).
 
 **The schema-string convention: `molbuilder/<name>@<major>`.** A reader checks
 the **name** — another artifact's, or none, is a file of another schema,
-refused — and takes the major as a note (§ 6.1b), through the one helper
-`molbuilder/persist.py` (`schema_major`, `check_schema`, `read_object`,
-`write_json`). New persisted files use it. The two bare-integer versions,
+refused — and takes the major as a note (§ 6.1b), through the one reading
+framework, `molbuilder/persist.py` (its `Family`, read by `by_key`; a
+record file by `read_record`; written by `write_json`). New persisted files use it. The two bare-integer versions,
 `.molstruct.json` and `.spectra.json`, keep their current number in their
 module and never in a document.
 
@@ -1616,9 +1616,9 @@ character beyond ASCII written as itself (`Å`, a region label's `α`). Read by
 of what a file holds and an editor may add one to a file a person keeps
 (`molbuilder.json`, [`job-request.md`](?doc=execution/job-request.md)'s two
 records); text that is not UTF-8, or not JSON, does not read. A record is read
-as one JSON object of its schema (`persist.read_object(path, schema=…)`):
-any other value, or another
-artifact, is refused as not reading (a major is read by key, § 6.1b) — in words, never a reader's
+as one JSON object (`persist.read_object`), by key through its family
+(`persist.read_record`, § 6.1b): any other value, or another
+artifact, is refused as not reading (a major is read by key) — in words, never a reader's
 crash — and the reader that asked names the file and the way out. What a prep
 writes, and what launch writes at its send, goes through their plan: the one
 writer takes the plan (`write_json(…, plan=…)`, `write_bytes(…, plan=…)`),
@@ -1732,7 +1732,9 @@ roles, no more:
    again (`jobset summarize task`, the export) or, for the vibration's own
    files, the vibration run again. The calculation's own records, the
    structure pair and the machine record have no floor: every version is
-   read.
+   read — a description of another layout apart, which no version of the
+   reader reads (`shape: "flat"`, 2.0.0–2.53: [`engines/stages.md`](?doc=engines/stages.md)
+   § 6.7, its way on the calculation described again).
 
 **The words** *(the user, 2026-12-12: "clarify what said and read mean")* —
 what a reader does with a key it finds, in every sentence below and in every
@@ -1878,7 +1880,6 @@ meant:
 - a template item a release renamed — `spin` and `spin_total` as
   `unpaired_electrons`, `elecs_bulk` as `electrodes_bulk` — in the template,
   in a stage's overrides and in `varies` alike (*the item history*, below);
-  a template@1's `engine`, as `engines`, a list of it;
 - the description's `bias.treatment` as `bias.low_bias_approximation`
   (`"low-bias"`, yes; any other word, or a list stating none, no:
   2026-10-08); an absent `calculation` as an optimization (2026-10-06); a
@@ -1929,13 +1930,13 @@ meant:
 - a plan's `asked` and `written_at`, a job's `resources.continue_retries`; a
   run card's `continue_retries`;
 - a template item's catalogue declarations no reader takes from the file
-  (`at_least`, `section`, `run_card`);
+  (`at_least`, `run_card`);
 - a transport data file's frame-set rows before @14 (2.81.0) — `/structure`'s
   `mode_index_1based`, `frequency_cm1`, `temperature_k`, `mean_quanta`,
   `zero_point_amplitude_amu12_ang`, `max_displacement_ang`,
   `sigma_amu12_ang`, `sampling_nodes`, `displacement_ang`,
   `max_atom_displacement_ang`, `q_amu12_ang`, `node_sigma` and
-  `frame_rows`, the root's `sampling_rule`, `mass_source`, `vibration_run`,
+  `frame_rows` (the last five in `/summary` too), the root's `sampling_rule`, `mass_source`, `vibration_run`,
   `vibration_result_sha256` and `structure_rows`: every row is its set's
   maker's, read from the junction's `structure_json`
   (`postprocess.frame_rows`).
@@ -1996,7 +1997,9 @@ frames and weights mean what they meant (*Read*, above).
 **For developers — one reading framework, in `persist`.** `persist` (L1, the
 standard library, travelling with every job's bundle) owns the schema
 convention and is extended, not stood beside: every family's reader asks it,
-and nothing else compares a version.
+and nothing else compares a version — a cache no family reads apart, which
+is read at its own schema and made again at any other (TBtrans's digest,
+[`model/parse.md`](?doc=model/parse.md) § 5e).
 
 - **What a file's version is**: `persist.Written` — the version as the file
   states it (a `molbuilder/<name>@<major>` under `schema`, or a whole number
@@ -2005,16 +2008,20 @@ and nothing else compares a version.
   and the `Written` of each record saved with it (`given`). `before(v)` —
   whether it was written before a major or a release, by its writer, else by
   its family's `written_by_since` or `dated_by`. Answered by
-  `persist.check_schema(got, want, *, label, error, former)`, which refuses
-  only another schema or none — and, acting, a later version.
+  `persist.check_schema(got, want, *, label, error, former, version_said,
+  whole)`, ``want`` the one schema its reader writes, which refuses only
+  another schema or none — and, acting, a later version.
 - **Which reading**: reading is the default — and `persist.reading()`
   inside a verb, for a record it only compares; the acting verbs open
   `persist.acting(<verb>)` around what they do, by name — `describe` (the
   command, Task setup's Save, the Transport tab's Describe), `prep` (the
   command, the page's prep, its preview and its plan card, the prep's
-  process), `launch`, `probe` — and the same readers inside it refuse what
-  acting needs; a family names the verb that needs its added keys
-  (`acting_way`: a plan before @2 is read by prep and refused by launch).
+  process), `launch`, `probe` — and on the library doors under them that a
+  script or a test calls alone (`describe.write_description`,
+  `prep.prep_task`, `submit.plan_launch`, `submit.send_launch`) — and the
+  same readers inside it refuse what acting needs; a family names the verb
+  that needs its added keys (`acting_way`: a plan before @2 is read by prep
+  and refused by launch).
 - **What a reader declares** — its `persist.Family`, beside its schema in its
   own module, as data, built from its schema string, the one home of its
   name and version (`Family.of(SCHEMA, …)`): the current version, how the file states it and
@@ -2024,7 +2031,9 @@ and nothing else compares a version.
   stating none (`dated_by`); the schema names it was written under
   (`former_names`); keys renamed (a key's path to its name now); keys
   retired, each a `persist.Retired` — why, the values that run as before
-  (`runs`; a blank value decides nothing), a condition (`when`), the way on; the keys added since the first
+  (`runs`; a blank value decides nothing), a condition (`when`), the
+  version or release since which no file holds it (`since`: one written
+  since that holds it holds a key its reader does not know), the way on; the keys added since the first
   version, each with the version or release it was added at (`added`: needed
   from then, said missing before) and, per acting verb that needs them, its
   way on (`acting_way`); the floor (`oldest`), for a result or data file; and
@@ -2040,20 +2049,30 @@ and nothing else compares a version.
   lives in its data file (the item history), each family's rows derived from
   it.
 - **The one door**: `persist.by_key(obj, family, *, label, error, given,
-  version_said)` — ``version_said`` false for a payload mirroring a file
-  whose version was said already —
+  copy, version_said, whole)` → what it read — ``copy`` false for an
+  object built for the read alone, ``version_said`` false for a payload
+  mirroring a file whose version was said already, ``whole`` for a file
+  handed back whole —
   the renames applied, each row the file is before applied, each retired key
   taken out, the keys added checked — every one said: a key not read with the
   value it held, the keys added and missing in one note a file. The reader's
   own key checks, `check_keys` and `RecordRefusals.refuse_unknown_keys`,
-  then answer by the reading: an unknown key said (reading) or refused
-  (acting); a needed key missing refused. A data file is read the same way —
+  then answer by the reading, both through one answer (`unknown_said`): an
+  unknown key said (reading) or refused (acting); a needed key missing
+  refused. A record file is read by `persist.read_record(path, family, *,
+  known, needed, way)` — one JSON object, `by_key` under its file's label,
+  then `check_keys`. A data file is read the same way —
   `ncdata.checked(path, family=)` asks `by_key` over its root attributes and
-  variables' paths.
-- **Whose file a note is**: `persist.file_label(path)` — the folder it lies
-  in and the file's name (`CO2-freq/job-set.json`, `run-0/CO2.spectra.json`),
-  so the notes of two calculations differ and say whose they are; a data
-  file's place said as the file names it (`/runs/continued_from`).
+  variables' paths, a row there reading an attribute or a group;
+  `ncdata.read_file` over its values, a row there reading a variable's
+  values.
+- **Whose file a note is**: `persist.file_label(path)` — its path from the
+  projects tree down (`A/spectrum/CO2/01_freq/run-0/CO2.spectra.json`), so
+  the notes of two calculations differ and say whose they are, two
+  projects' calculations of one name among them (the user, 2026-12-13,
+  choosing it); a file outside the tree, the folder it lies in and its
+  name; a data file's place said as the file names it
+  (`/runs/continued_from`).
 - **The release that wrote a file**: `persist.release()` — the package the
   module was loaded from, never imported; beside a job, none — and
   `persist.written_by()`, the key every record's writer spreads in.

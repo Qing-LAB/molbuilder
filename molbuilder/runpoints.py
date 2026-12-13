@@ -111,11 +111,16 @@ def index_of(run_dir, names) -> Optional[Path]:
     return path if path.is_file() else None
 
 
-#: EVERY KEY AN INDEX STATES (:func:`empty_index`) -- what its reader
-#: checks a file against: a key it does not know, a later molbuilder's,
-#: said reading and refused acting (`job-contracts.md` § 6.1b).
-_INDEX_KEYS = ("schema", _persist.WRITTEN_BY, "stage", "unit", "finished",
-               "count", "outcome", "facts", "points", "finish")
+#: EVERY KEY AN INDEX STATES after its schema and writer, in the order
+#: :func:`empty_index` writes them -- the one list of them: the writer
+#: writes these, and the reader checks a file against them, a key it does
+#: not know, a later molbuilder's, said reading and refused acting
+#: (`job-contracts.md` § 6.1b).
+_INDEX_BODY = ("stage", "unit", "finished", "count", "outcome", "facts",
+               "points", "finish")
+#: WHAT THE INDEX'S READER DECLARES OF IT (`job-contracts.md` § 6.1b): one
+#: version, its writer stated where launch wrote it.
+_FAMILY = _persist.Family.of(SCHEMA, written_by_key=_persist.WRITTEN_BY)
 
 
 def read_index(path) -> Dict[str, Any]:
@@ -126,11 +131,15 @@ def read_index(path) -> Dict[str, Any]:
     refused acting."""
     p = Path(path)
     try:
-        d = _persist.read_object(p, schema=SCHEMA)
+        return _persist.read_record(
+            p, _FAMILY, known=("schema", _persist.WRITTEN_BY, *_INDEX_BODY),
+            needed=())
+    except _persist.ActingRefused:
+        raise
     except (OSError, ValueError) as exc:
-        raise LaunchRecordError(f"{p}: {exc}") from exc
-    _persist.check_keys(_persist.file_label(p), d, _INDEX_KEYS, needed=())
-    return d
+        # THE FILE NAMED ONCE (`persist.named_once`).
+        raise LaunchRecordError(
+            _persist.named_once(_persist.file_label(p), exc)) from exc
 
 
 def write_index(path, index: Dict[str, Any], *, plan=None) -> Path:
@@ -199,11 +208,12 @@ def empty_index(*, stage: str, record, facts=None) -> Dict[str, Any]:
     `kind_table.RunOfPoints`: what one point is called, when the run is
     finished, its words), copied since the job has no kind table, and the
     kind's facts about the run (`PointsOf.run_facts`)."""
-    return {"schema": SCHEMA, **_persist.written_by(), "stage": stage,
-            "unit": record.unit,
+    body = {"stage": stage, "unit": record.unit,
             "finished": record.finished, "count": record.count,
             "outcome": record.outcome, "facts": dict(facts or {}),
             "points": [], "finish": None}
+    return {"schema": SCHEMA, **_persist.written_by(),
+            **{key: body[key] for key in _INDEX_BODY}}
 
 
 def add_point(index: Dict[str, Any], *, rel: str, words: str, phase: str,

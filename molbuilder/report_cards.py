@@ -27,23 +27,24 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 try:                                        # inside molbuilder
     from . import data_dir as _data_dir, report_fields as _fields
     from .config_dir import config_dir as _config_dir
-    from .persist import (FileRefused, check_schema, object_of,
-                          read_shipped)
+    from .persist import FileRefused, Family, by_key, object_of, read_shipped
     _HERE = _data_dir()
 except ImportError:                         # beside the job
     import report_fields as _fields
     from config_dir import config_dir as _config_dir
     from persist import (FileRefused,  # type: ignore[no-redef]
-                         check_schema, object_of, read_shipped)
+                         Family, by_key, object_of, read_shipped)
     _HERE = Path(__file__).parent
 
 #: The file's name -- spelled here, in the module that owns it
 #: (`configuration.md` § 3.1), and nowhere else.
 FILENAME = "report-cards.json"
 #: The schema a file must declare -- its name; any version of it is read
-#: by key, an older or later one said (`persist.check_schema`,
-#: `job-contracts.md` § 6.1b).
+#: by key, an older or later one said (`job-contracts.md` § 6.1b).
 SCHEMA = "molbuilder/report-cards@1"
+#: WHAT THE LAYOUT'S READER DECLARES OF IT (`job-contracts.md` § 6.1b): one
+#: version, read by the one door, `persist.by_key`.
+FAMILY = Family.of(SCHEMA)
 #: The shipped file: the package's `data/` copy, or the bundle member.
 SHIPPED = _HERE / FILENAME
 #: THE WAY ON FOR A COPY THAT DOES NOT READ -- this machine's, which
@@ -184,11 +185,11 @@ def load(path: Optional[Path] = None) -> Layout:
 def parse(data: bytes, source: str, *, way: str = "") -> Layout:
     """A layout file's bytes as a :class:`Layout`: read as every record is
     (`persist.object_of` -- UTF-8, the byte-order mark an editor adds read
-    past, one JSON object of this schema), then every rule of
+    past, one JSON object), by key at any version, its version said
+    (:data:`FAMILY`, `job-contracts.md` § 6.1b), then every rule of
     `run-reports.md` § 4.1c checked; ``source`` names the file in a
     refusal, as the monitor says a copy that does not read, and ``way`` is
-    the way on said after the reason.  Read by key at any version, its
-    version said (`job-contracts.md` § 6.1b)."""
+    the way on said after the reason."""
     def refuse(why: str) -> LayoutUnreadable:
         return LayoutUnreadable(f"{source}: {why.rstrip('.')}"
                            + (f" -- {way}" if way else ""))
@@ -198,7 +199,7 @@ def parse(data: bytes, source: str, *, way: str = "") -> Layout:
     except ValueError as exc:
         raise refuse(str(exc)) from None
     try:
-        check_schema(str(doc.get("schema") or ""), SCHEMA, label=source)
+        doc = by_key(doc, FAMILY, label=source)
     except ValueError as exc:
         # ITS WORDS ALREADY NAME THE FILE (``label``), the way on after.
         raise LayoutUnreadable(str(exc).rstrip(".")

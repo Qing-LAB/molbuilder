@@ -889,20 +889,21 @@ def readiness(calc, stage: str) -> Readiness:
                      # launches in the job prep formed.
                      regrouped=regrouped(calc, stage))
         if launched:
+            # LAUNCHED, an older molbuilder's prep among them: its runs are
+            # what they are -- running, finished -- and where its group's
+            # next step is a launch, status gives its prep there instead
+            # (`runstatus._steps`).
             return Readiness(stage, group, prepared=True, launched=True,
                              job_members=members, **since)
         if job.an_older_prep:
             # PREPARED BY A MOLBUILDER BEFORE 2.101.0: launch refuses what
-            # that prep wrote (`materialize.prepare_attempt`), so the stage
-            # waits for its own prep, said with its line
-            # (`job-contracts.md` § 6.1b, *Refused at acting*).
+            # that prep wrote (`submit`), so the stage waits for its own
+            # prep, said with its line (`job-contracts.md` § 6.1b, *Refused
+            # at acting*).
             from .commands import block, prep_of
-            from .model import PREPARE_AGAIN
             return Readiness(
                 stage, group, prepared=True, blocked=PREPARED_BEFORE,
-                why=(f"`{stage}` was prepared by a molbuilder before "
-                     f"2.101.0, whose plan states no files beside its "
-                     f"deck: {PREPARE_AGAIN} --\n"
+                why=(f"{job.older_prep_words} --\n"
                      + block(prep_of([stage], calc=calc))),
                 job_members=members, **since)
         cont, gather, why = first_launch_takes(calc, stage)

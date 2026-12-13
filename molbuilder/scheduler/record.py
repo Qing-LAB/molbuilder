@@ -558,7 +558,7 @@ class Environment:
         from ..persist import by_key, check_keys
         # READ BY KEY (`job-contracts.md` § 6.1b, :data:`FAMILY`); ``label``
         # names it in what is said.
-        d, _written = by_key(d, FAMILY, label=label)
+        d = by_key(d, FAMILY, label=label)
         # A KEY THE RECORD DOES NOT HOLD, said -- and refused to an acting
         # verb (`job-contracts.md` § 6.1b).
         check_keys(label, d, RECORD_KEYS, needed=())

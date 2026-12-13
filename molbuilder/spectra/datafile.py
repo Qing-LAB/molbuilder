@@ -1210,10 +1210,10 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
     # FAMILY`): its rows applied and said, as the JSON's door reads its own
     # -- its version said once, the data file's own (`ncdata.checked`): the
     # payload is the file's mirror of it.
-    out, _written = by_key(out, RESULT_FAMILY,
-                           label=f"{file_label(path)}'s result",
-                           error=SpectraDataUnreadable, copy=False,
-                           version_said=False)
+    out = by_key(out, RESULT_FAMILY,
+                 label=f"{file_label(path)}'s result",
+                 error=SpectraDataUnreadable, copy=False,
+                 version_said=False)
     return out
 
 

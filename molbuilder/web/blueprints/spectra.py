@@ -723,11 +723,10 @@ def api_spectra_sweep():
     ``words``, the record's printed table's (`displacement_sweep.row_words`,
     `engines/vibration.md` § 5.9), which the page shows.  A record of any
     version is read by key, what its reader says of it on the answer
-    (`job-contracts.md` § 6.1b); one below its floor, or one that does not
-    read, is its reader's refusal, said at the edge as every file's is -- a
-    400 in its words, its way on among them (§ 6.1); a file that is no
-    sweep's record, 400; a path outside the tree, 400; nothing there,
-    404."""
+    (`job-contracts.md` § 6.1b); one that does not read is its reader's
+    refusal, said at the edge as every file's is -- a 400 in its words,
+    its way on among them (§ 6.1); a file that is no sweep's record, 400;
+    a path outside the tree, 400; nothing there, 404."""
     from molbuilder.parse.sidecars.fc_sweep import FcSweepRecordFileParser
     from molbuilder.spectra.displacement_sweep import row_words
     from .files import _existing, _resolve_within_roots

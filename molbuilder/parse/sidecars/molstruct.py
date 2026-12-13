@@ -63,8 +63,8 @@ def load_record(data: bytes, *, source: str = "<sidecar>") -> Dict[str, Any]:
     # READ BY KEY, every version (`job-contracts.md` § 6.1b): renamed and
     # retired keys and the rows of `sidecars.molstruct.FAMILY`, each said;
     # a version that is none, or no whole number, is no sidecar of ours.
-    data, _written = by_key(data, FAMILY, label=file_label(source),
-                            error=MolstructUnreadable)
+    data = by_key(data, FAMILY, label=file_label(source),
+                  error=MolstructUnreadable)
     # A KEY NO SIDECAR CARRIES, said where the payload is still whole --
     # this function reads the keys it NAMES, so a stray one would go
     # unsaid -- and refused to an acting verb.

@@ -992,13 +992,15 @@ These are the durable patterns — follow them and the e2e tests stay stable:
   file only to pin how it is read by key**
   ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b;
   the user, 2026-12-11: "all old calculation has nothing wrong and yet i
-  can't open neither can i parse"): written by today's writer and edited the
-  way that release wrote it — its version, the keys it held, its writer
-  stated or not, as the audit of 2026-12-11 records each
-  (`archive/audits/2026-12-11-version-audit/`) — never a shape no release
-  wrote (§ 6.1b there, *Declare, never handcraft*); its rows in
-  `tests/test_reading_by_key.py`, never a release's file kept as a
-  fixture.
+  can't open neither can i parse"), in one of two forms, never a shape no
+  release wrote (§ 6.1b there, *Declare, never handcraft*): **a file that
+  release's own writer wrote**, run from its code (`git archive <commit>`)
+  and never edited after, kept in `tests/data/older/` with a row of its
+  README saying which release wrote it and what it is; **else today's file
+  edited to exactly what that release held** — its version, the keys it
+  held, its writer stated or not, as the audit of 2026-12-11 records each
+  (`archive/audits/2026-12-11-version-audit/`). Its rows are in
+  `tests/test_reading_by_key.py`.
   One exception, the user's choice at 2.81.1's
   commit: `tests/test_row_units.py` hands today's doors a row an earlier
   molbuilder wrote — a count stating no unit, the one row no door makes now

@@ -143,18 +143,21 @@ def test_how_it_runs_is_said_naming_the_job_request(example, edit, said):
     """`execution/job-request.md` § 1: what is computed and how it runs are
     two records; `execution/job-contracts.md` § 6.1b, *read under a former
     name*: a job request's block in the description -- where a description
-    before 2.27.0 held it -- is said and not read, naming the file that
+    before 2.27.0 held it, dated by the template saved with it (§ 6.1b,
+    ``dated_by``), 2.26.0's -- is said and not read, naming the file that
     holds it, by a reader and an acting verb alike: read, it would be a
     second home for one fact.  THE SILENT FAILURE: the block dropped
     unsaid, a choice the person made lost on Save."""
     edit(example)
+    given = {"template": persist.Written(stated="molbuilder/template@2",
+                                         major=2, current=3, by="2.26.0")}
     whole = Task.from_dict(json.loads(EXAMPLE.read_text(encoding="utf-8")))
     with pytest.warns(UserWarning) as notes:
-        assert Task.from_dict(example) == whole
+        assert Task.from_dict(example, given=given) == whole
     assert any(said in str(n.message) and "job-request.json"
                in str(n.message) for n in notes), notes
     with persist.notes() as notes, persist.acting("prep"):
-        assert Task.from_dict(example) == whole
+        assert Task.from_dict(example, given=given) == whole
     assert any(said in n and "job-request.json" in n for n in notes), notes
 
 

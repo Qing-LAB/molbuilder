@@ -140,6 +140,41 @@ def _any_switched_off(file: Mapping[str, Any]) -> bool:
                for st in file.get("stages") or ())
 
 
+def _retired_stage_rows() -> "tuple[_persist.KeyChange, ...]":
+    """A STAGE OLDER RELEASES WROTE THAT ITS PAIR NO LONGER HOLDS beside its
+    others -- each pair's in the kind table (`kind_table.Retired`), one row
+    each, so reading says it: read as written, and refused at describe and
+    prep by the description's check, which says where it went
+    (`validation.task`, `execution/job-contracts.md` § 6.1b, *Refused at
+    acting*)."""
+    from .kind_table import kind, kinds, pair
+
+    def holds(file, calculation, engine, retired) -> bool:
+        names = [st.get("name") for st in file.get("stages") or ()
+                 if isinstance(st, dict)]
+        return (file.get("calculation") == calculation
+                and _engine_of(file) == [engine]
+                and retired.held_beside_others(names) is not None)
+    rows = []
+    for calculation in kinds():
+        for engine in kind(calculation).engines:
+            on = pair(calculation, engine)
+            retired = on.retired if on is not None else None
+            if retired is None:
+                continue
+            rows.append(_persist.KeyChange(
+                path="stages", since=retired.since,
+                when=functools.partial(holds, calculation=calculation,
+                                       engine=engine, retired=retired),
+                held=f"its {retired.role} a stage of its own, "
+                     f"{retired.stage!r}: {retired.why}",
+                read=_persist.KEPT,
+                read_words="read as written; describe and prep refuse it, "
+                           "its overrides set on the stages that hold it "
+                           "now, on Task setup"))
+    return tuple(rows)
+
+
 #: WHAT A STAGE'S RUN CARD SAID OF WHAT IS COMPUTED before 2.27.0 -- moved
 #: then into the stage's overrides, ``varies`` gaining them.
 CARD_SCIENCE = ("restart", "density_fit")
@@ -244,32 +279,37 @@ def family() -> "_persist.Family":
              f"({JOB_REQUEST_FILE}) since 2.27.0: Task setup proposes the "
              f"job request from what this description held, and its Save "
              f"writes it")
+    # EACH DATED by the release since which no description holds it (a
+    # description's writer, else its template's, `persist.Written.before`):
+    # one written since that holds it holds a key this reader does not know.
+    # 2.1.0 for what went before the first release a description can be
+    # dated by -- its template states its writer since then.
+    moved_out = _persist.Retired(moved, since="2.27.0")
     retired = {
         "centre_junction": CENTRE_JUNCTION_RETIRED,
-        "stages[].enabled": "a stage is in the description or not, since "
-                            "2026-10-03",
-        **{k: moved for k in job_request_keys()[0]},
-        **{f"stages[].{k}": moved for k in job_request_keys()[1]},
+        "stages[].enabled": _persist.Retired(
+            "a stage is in the description or not, since 2026-10-03",
+            since="2.1.0"),
+        **{k: moved_out for k in job_request_keys()[0]},
+        **{f"stages[].{k}": moved_out for k in job_request_keys()[1]},
         **items_retired(lambda n: f"stages[].overrides.{n}", _engine_of,
                         where=f"the stage's overrides in {FILENAME}"),
     }
     rows = (
         _persist.KeyChange(
-            path="calculation", since=None, absent=True,
+            path="calculation", since="2.1.0", absent=True,
             held="not stated -- a description left it out for an "
                  "optimization until 2026-10-06",
             read="optimization", read_words="read as an optimization"),
         _persist.KeyChange(
-            path="bias", since=None, absent=True, when=_carries_bias,
-            held="no voltages -- one written before 2.16.3 stated none for "
-                 "the single bias",
+            path="bias", since="2.16.3", absent=True, when=_carries_bias,
+            held="no voltages -- none stated for the single bias",
             read=lambda _none, _f: {"voltages_v": [0.0]},
             read_words="read as [0.0]"),
         _persist.KeyChange(
-            path="bias.voltages_v", since=None, absent=True,
+            path="bias.voltages_v", since="2.16.3", absent=True,
             when=_carries_bias,
-            held="no voltages -- one written before 2.16.3 stated none for "
-                 "the single bias",
+            held="no voltages -- none stated for the single bias",
             read=lambda _none, _f: [0.0], read_words="read as [0.0]"),
         _persist.KeyChange(
             path="bias.treatment", since=None,
@@ -279,20 +319,21 @@ def family() -> "_persist.Family":
             read_words="read as low_bias_approximation: yes for "
                        "'low-bias', no for any other"),
         _persist.KeyChange(
-            path="bias.low_bias_approximation", since=None, absent=True,
+            path="bias.low_bias_approximation", since="2.1.0", absent=True,
             when=lambda f: _several_voltages(f),
             held="not stated -- before 2026-10-08 a list of several "
                  "voltages stating no word ran the device at each",
             read=False, read_words="read as no"),
         _persist.KeyChange(
-            path="stages", since=None, when=_any_switched_off,
-            held="a stage switched off (enabled: false) before 2026-10-03",
+            path="stages", since="2.1.0", when=_any_switched_off,
+            held="a stage switched off (enabled: false), as one could be "
+                 "until 2026-10-03",
             read=_switched_off_left_out,
             read_words="left out: it did not run"),
         _persist.KeyChange(
-            path="stages", since=None, when=_card_holds_science,
+            path="stages", since="2.27.0", when=_card_holds_science,
             held="a run card's restart and density_fit said what is "
-                 "computed before 2.27.0",
+                 "computed",
             read=_card_science_into_overrides,
             read_words="read as the overrides of the stages that read "
                        "them, varies gaining them -- one no stage reads "
@@ -306,7 +347,7 @@ def family() -> "_persist.Family":
             read=lambda names, f: item_names_now(names, _engine_of(f)),
             read_words="read under their names now, a retired one taken "
                        "out"),
-    ) + tuple(
+    ) + _retired_stage_rows() + tuple(
         _persist.KeyChange(
             path=f"stages[].overrides.{name}", since="2.101.0",
             held="it was in Ry", read=in_electronvolts,
@@ -862,8 +903,8 @@ def _task_from_dict(obj: Mapping[str, Any], *,
     each said, then its content, refusing rather than guessing."""
     if not isinstance(obj, Mapping):
         _refuse(f"expected a JSON object, got {type(obj).__name__}")
-    obj, _written = _persist.by_key(obj, family(), label=label,
-                                    given=given)
+    obj = _persist.by_key(obj, family(), label=label,
+                          given=given)
     _refuse_unknown_keys(obj, _TOP_KEYS, where="")
 
     engine_obj = _as_object(_require(obj, "engine", where=""), where="engine")
@@ -881,9 +922,9 @@ def _task_from_dict(obj: Mapping[str, Any], *,
 
     # the calculation TYPE first this once: whether `structure` is
     # required depends on it (transport's structure IS its citation).  Every
-    # description states it -- one that left it out, read as its family's
-    # row says (:func:`family`).
-    calc = obj["calculation"]
+    # description states it -- one written before 2.1.0 that left it out,
+    # read as its family's row says (:func:`family`).
+    calc = _require(obj, "calculation", where="")
     try:
         check_calculation_kind(calc)
     except ValueError as exc:

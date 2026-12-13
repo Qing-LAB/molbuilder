@@ -42,6 +42,7 @@ if TYPE_CHECKING:
 try:                                        # inside molbuilder
     from ..persist import FileRefused
     from ..persist import json_text as _json_text
+    from ..persist import named_once as _named_once
     from ..persist import object_of as _object_of
     from ..persist import sha256_of_bytes as _sha256_of_bytes
     from ..persist import write_bytes as _write_bytes
@@ -53,6 +54,7 @@ try:                                        # inside molbuilder
 except ImportError:                         # beside a job, in a bundle
     from persist import FileRefused  # type: ignore[no-redef]
     from persist import json_text as _json_text  # type: ignore[no-redef]
+    from persist import named_once as _named_once  # type: ignore[no-redef]
     from persist import object_of as _object_of  # type: ignore[no-redef]
     from persist import sha256_of_bytes as _sha256_of_bytes  # type: ignore[no-redef]
     from persist import write_bytes as _write_bytes
@@ -196,9 +198,17 @@ def _validate_dict_to_results(d: Dict[str, Any], where: str, *,
             f"{where} is missing required field {e.args[0]!r}"
         ) from e
     except (TypeError, ValueError, AttributeError) as e:
-        raise SpectraJsonFieldError(
-            f"{where} has a malformed field: {e}"
-        ) from e
+        raise _malformed(where, label, e) from e
+
+
+def _malformed(where: str, label: str, exc: Exception
+               ) -> "SpectraJsonFieldError":
+    """A field the result's reader refused, THE FILE NAMED ONCE, by its
+    label (`persist.named_once`, `persist.file_label`) -- ``where`` naming
+    it for a payload read from no file (``label`` empty)."""
+    return SpectraJsonFieldError(
+        _named_once(label, exc) if label
+        else f"{where} has a malformed field: {exc}")
 
 
 def parse_spectra_json(
@@ -244,15 +254,17 @@ def parse_spectra_json(
 
     # READ BY KEY (`execution/job-contracts.md` § 6.1b), as the data file's
     # door reads its payload (`spectra.datafile.read_spectra_data`).
-    from ..persist import by_key, file_label
+    from ..persist import ActingRefused, by_key, file_label
     from ..spectra.results import FAMILY
+    label = file_label(p)
     try:
-        d, _written = by_key(d, FAMILY, label=file_label(p),
-                             error=SpectraJsonUnreadable)
+        d = by_key(d, FAMILY, label=label, error=SpectraJsonUnreadable)
+    except ActingRefused:
+        # AN ACTING VERB'S REFUSAL is said as it is, naming the file.
+        raise
     except (KeyError, TypeError, ValueError, AttributeError) as e:
-        raise SpectraJsonFieldError(f"{p!r} has a malformed field: {e}") \
-            from e
-    return _validate_dict_to_results(d, repr(p), label=file_label(p))
+        raise _malformed(repr(p), label, e) from e
+    return _validate_dict_to_results(d, repr(p), label=label)
 
 
 def result_role_of(path: Union[str, "os.PathLike[str]"]) -> Optional[str]:

@@ -466,9 +466,11 @@ file that does not open as NetCDF) in the reader's own kind — the atom index
 map's reader and a TBtrans digest asking it alone, every other reader through
 one of the two doors that read the file by its family, `ncdata.checked` (its
 outline: groups, attributes and the variables' names, the values the
-reader's to read) and `ncdata.read_file` (read whole, § 4); and the schema
-checked by `persist.check_schema`, the one door of the schema convention for
-every record and every data file: a file of another schema is refused by
+reader's to read — so a row there reads an attribute or a group) and
+`ncdata.read_file` (read whole, § 4 — a row there reads a variable's values:
+the Raman view's, whose share a view before version 6 states none of); and
+its version answered by `persist.check_schema`, the one check of the schema
+convention for every record and every data file: a file of another schema is refused by
 name, one written before its floor (§ 9.0.7) is refused with its way on, and
 **a file of any version since is read by key** — its root attributes, its
 groups' attributes and its variables' names, and where it is read whole

@@ -10,9 +10,9 @@ stage's ``bench/`` folder, and an ordinary calculation's stage ladder, at
 its root.  Where the file lies says which (`calcdirs.where`, the one answer
 to *where am I*, `project-layout.md` § 1.4a) -- never its content: a
 parser claims its file by its name and refuses on parse (`model/parse.md`
-§ 6), so a plan of a version this molbuilder does not read is listed as a
-benchmark's plan and, opened, refused in its reader's words, never hidden
-as no parser's.  A LADDER's `/api/bench/summary` answers 400; no ladder
+§ 6), so a plan of any version is listed as a benchmark's plan and,
+opened, read by key, its version said -- one that does not read refused in
+its reader's words, never hidden as no parser's.  A LADDER's `/api/bench/summary` answers 400; no ladder
 lies in a benchmark's folder.
 
 ON THE PLAN'S FLOOR (3), beside `jobset.model`, whose door it reads
@@ -31,6 +31,7 @@ from ..parse.base import FileParser
 from ..parse.errors import FileUnreadable
 from ..parse.sidecars._helpers import build_sidecar_result
 from ..parse.types import SidecarResult
+from ..persist import WRITTEN_BY
 from .model import FILENAME, KIND_SWEEP, JobSet
 
 
@@ -42,8 +43,9 @@ class JobSetReadError(FileUnreadable):
 
 def _load_sweep(path: Path) -> dict:
     """The payload, or :class:`JobSetReadError` saying why not: read
-    through the one door, `JobSet.of` (`persist`, the schema by name and
-    major -- `execution/architecture.md` § 3.2, A16), in its words."""
+    through the one door, `JobSet.of` (by key, `persist.by_key` --
+    `execution/architecture.md` § 3.2, A16), in its words -- today's shape,
+    so no writer of its own: the file's is not today's."""
     p = Path(path)
     try:
         js = JobSet.of(p.parent)
@@ -59,7 +61,9 @@ def _load_sweep(path: Path) -> dict:
             f"{p.name} says kind {js.kind!r}, not {KIND_SWEEP!r} -- "
             f"an ordinary calculation's stage ladder is also called "
             f"{FILENAME}, and its result is the runs below it, not this file")
-    return js.to_dict()
+    out = js.to_dict()
+    out.pop(WRITTEN_BY, None)
+    return out
 
 
 class JobSetSweepFileParser(FileParser):

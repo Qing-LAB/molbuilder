@@ -285,6 +285,14 @@ def _launch_family():
                              "own; a run is one start since 2.60.0"})
 
 
+def _notified_family():
+    """WHAT THE NOTIFICATION RECORD'S READER DECLARES OF ITS FILE
+    (`job-contracts.md` § 6.1b): one version, its writer stated where a
+    molbuilder wrote it (beside a job, none)."""
+    p = _persist()
+    return p.Family.of(NOTIFIED_SCHEMA, written_by_key=p.WRITTEN_BY)
+
+
 def stamp() -> str:
     """THE CLOCK every record of a run is stamped with -- UTC, to the
     second, ``Z``: the launch record's `launched_at`, the ending's
@@ -334,13 +342,17 @@ def read_notified_file(path) -> List[dict]:
     p = Path(path)
     persist = _persist()
     try:
-        body = persist.read_object(p, schema=NOTIFIED_SCHEMA)
+        body = persist.read_record(
+            p, _notified_family(),
+            known=(*_NOTIFIED_KEYS, persist.WRITTEN_BY), needed=())
+    except persist.ActingRefused:
+        raise
     except (OSError, ValueError) as e:
+        # THE FILE NAMED ONCE (`persist.named_once`).
         raise LaunchRecordError(
-            f"{p} does not read as the run's notification record ({e}): "
-            f"what the run has said cannot be told from it.") from e
-    persist.check_keys(persist.file_label(p), body,
-                       (*_NOTIFIED_KEYS, persist.WRITTEN_BY), needed=())
+            f"{persist.named_once(persist.file_label(p), e).rstrip('.')} "
+            f"-- it does not read as the run's notification record: what "
+            f"the run has said cannot be told from it.") from e
     return [dict(e) for e in body.get("sent") or []]
 
 
@@ -516,23 +528,22 @@ def launch_record(where) -> Optional[dict]:
     if not p.is_file():
         return None
     persist = _persist()
-    label = persist.file_label(p)
     try:
-        body, _written = persist.by_key(persist.read_object(p),
-                                        _launch_family(), label=label)
+        # A KEY NO RELEASE WROTE HERE -- a later molbuilder's: said
+        # reading, refused acting (`persist.check_keys`).
+        return persist.read_record(
+            p, _launch_family(), known=(*_LAUNCH_KEYS, persist.WRITTEN_BY),
+            needed=())
     except persist.ActingRefused:
         raise
     except (OSError, ValueError) as e:
+        # THE FILE NAMED ONCE (`persist.named_once`).
         raise LaunchRecordError(
-            f"{p} does not read as a launch record ({e}) -- whether this run "
-            f"was launched cannot be told from it.  It is written once, at "
+            f"{persist.named_once(persist.file_label(p), e).rstrip('.')} "
+            f"-- it does not read as a launch record: whether this run was "
+            f"launched cannot be told from it.  It is written once, at "
             f"launch, and the decision ledger's `launched` line holds what it "
             f"said.") from e
-    # A KEY NO RELEASE WROTE HERE -- a later molbuilder's: said reading,
-    # refused acting (`persist.check_keys`).
-    persist.check_keys(label, body, (*_LAUNCH_KEYS, persist.WRITTEN_BY),
-                       needed=())
-    return body
 
 
 def sent_wall_s(record: Optional[dict]) -> Optional[int]:

@@ -235,8 +235,9 @@ OLDEST_VERSION = 9
 #: and not read; the Raman step's rule, dated; the values a mode's row
 #: derives, worked out by today's rules where it holds modes; the modes of
 #: one frequency, worked out from its modes; the modes' thermal block
-#: (version 15), the force constants (17) and a mode's polarizability
-#: change (19), measured, said missing where an older result states none.
+#: (version 15), derived, worked out from its modes; the force constants
+#: (17) and a mode's polarizability change (19), measured, said missing
+#: where an older result states none.
 FAMILY = Family(
     name=".spectra.json", current=SCHEMA_VERSION, whole_number=True,
     written_by_key=RESULT_WRITTEN_BY, oldest=OLDEST_VERSION,
@@ -391,15 +392,17 @@ PARTITIONS = tuple(p.name for p in CHARGE_PARTITIONS)
 
 
 def checked_partial_charges(block: Mapping[str, Any], n_atoms: int,
-                            free_atom_idxs: Sequence[int]) -> Dict[str, Any]:
+                            free_atom_idxs: Sequence[int], *,
+                            where: str = "SpectraResults.partial_charges"
+                            ) -> Dict[str, Any]:
     """A result's ``partial_charges``, checked and in its one shape:
     ``{displacement_ang, steps, charges_e}`` -- the steps the force-constant
     run's own (the reference, then each free atom along x, y, z, side -1
     before +1, SIESTA's order, `siesta_grammar.FC_STEP_PATTERN`), every
     partition one
     of :data:`PARTITIONS` with one finite charge per atom at every step.
-    Refused by name otherwise (`engines/vibration.md` § 6.7)."""
-    where = "SpectraResults.partial_charges"
+    Refused by name otherwise (`engines/vibration.md` § 6.7) -- ``where``
+    naming the file where one was read (`persist.file_label`)."""
     check_keys(where, block, sorted(PARTIAL_CHARGES_KEYS))
     delta = float(block.get("displacement_ang", "nan"))
     if not (math.isfinite(delta) and delta > 0):
@@ -453,7 +456,8 @@ def checked_partial_charges(block: Mapping[str, Any], n_atoms: int,
             "charges_e": {p: out[p] for p in PARTITIONS if p in out}}
 
 
-def checked_optical(block: Mapping[str, Any]) -> Dict[str, Any]:
+def checked_optical(block: Mapping[str, Any], *,
+                    where: str = "SpectraResults.optical") -> Dict[str, Any]:
     """A result's ``optical`` citation, checked and in its one shape
     (`engines/vibration.md` § 6.2): ``data_file`` the optical calls' data
     file's name, ``data_sha256`` its bytes' (``None`` before it exists),
@@ -465,8 +469,8 @@ def checked_optical(block: Mapping[str, Any]) -> Dict[str, Any]:
     frequency_cm1, dq_amu12_ang, plus, minus}``, each side's state.  A key
     not here, or one missing -- in the block or a mode row -- a direction
     not three numbers, no ``δ`` or a state not one of
-    :data:`OPTICAL_STATES` is refused by name."""
-    where = "SpectraResults.optical"
+    :data:`OPTICAL_STATES` is refused by name -- ``where`` naming the file
+    where one was read (`persist.file_label`)."""
     check_keys(where, block, sorted(OPTICAL_KEYS))
     for m in block.get("modes") or ():
         check_keys(f"{where}.modes", m, sorted(OPTICAL_MODE_KEYS))
@@ -519,29 +523,36 @@ def checked_optical(block: Mapping[str, Any]) -> Dict[str, Any]:
                       for m in block.get("modes") or ()]}
 
 
-def _optical_read(d: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
-    """A file's ``optical`` as it states it: ``None`` where it states none;
-    a stated block for :func:`checked_optical` to judge."""
+def _optical_read(d: Mapping[str, Any], label: str) -> Optional[Dict[str, Any]]:
+    """A file's ``optical``: ``None`` where it states none; a stated block
+    judged by :func:`checked_optical`, what it says naming the file
+    (``label``)."""
+    where = f"{label}: optical"
     block = d.get("optical")
     if block is None:
         return None
     if not isinstance(block, Mapping):
-        raise ValueError(f"SpectraResults.optical is a block, not {block!r}")
-    return dict(block)
+        raise ValueError(f"{where} is a block, not {block!r}")
+    return checked_optical(block, where=where)
 
 
-def _partial_charges_read(d: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
-    """A file's ``partial_charges`` as it states it: ``None`` where it states
-    none; a stated block whatever it holds, for :func:`checked_partial_charges`
-    to judge -- never read as absent (`engines/vibration.md` § 6.2)."""
+def _partial_charges_read(d: Mapping[str, Any],
+                          label: str) -> Optional[Dict[str, Any]]:
+    """A file's ``partial_charges``: ``None`` where it states none; a stated
+    block whatever it holds judged by :func:`checked_partial_charges` --
+    never read as absent (`engines/vibration.md` § 6.2) -- what it says
+    naming the file (``label``)."""
+    where = f"{label}: partial_charges"
     block = d.get("partial_charges")
     if block is None:
         return None
     if not isinstance(block, Mapping):
-        raise ValueError(f"SpectraResults.partial_charges is a block "
+        raise ValueError(f"{where} is a block "
                          f"{{displacement_ang, steps, charges_e}}, not "
                          f"{block!r}")
-    return dict(block)
+    return checked_partial_charges(
+        block, int(d["n_atoms_total"]),
+        [int(i) for i in d["free_atom_idxs"]], where=where)
 
 
 def _node_row(row, what: str, n: Optional[int]):
@@ -1999,8 +2010,8 @@ class SpectraResults:
             engine_metadata      = dict(d["engine_metadata"]),
             runtime_info         = dict(d["runtime_info"]),
             atom_index_map       = dict(d[MAP_KEY]),
-            partial_charges      = _partial_charges_read(d),
-            optical              = _optical_read(d),
+            partial_charges      = _partial_charges_read(d, label),
+            optical              = _optical_read(d, label),
             mode_temperatures_k  = _stated_mode_temperatures(d),
             hessian_eh_per_bohr2 = (
                 None if d.get(FORCE_CONSTANTS_KEY) is None

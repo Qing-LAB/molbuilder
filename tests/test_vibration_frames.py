@@ -782,6 +782,53 @@ def test_a_recorded_state_that_does_not_bind_again_is_said(
     assert np.allclose(back.positions_ang, f.positions_ang, atol=1e-6)
 
 
+def test_a_snapshot_set_of_2_82_to_2_84_is_said_as_every_older_file(
+        tmp_path):
+    """`execution/job-contracts.md` § 6.1b, *Read, under a former name or at
+    its place now*: a snapshot set molbuilder 2.82-2.84 wrote -- its
+    motion's record of the old shape, as the version audit records it
+    (`archive/audits/2026-12-11-version-audit/structure.md`: no
+    ``background``; ``temperature_k``, ``temperature_from`` and
+    ``classical`` at its top; each state a `State`'s fields) -- is read as
+    a person's set, its frames and weights as written, and said as every
+    older file is: a warning under a script's cell (`persist.said`),
+    naming the file.  THE SILENT FAILURE (2.108.0): the note in the set's
+    own list alone, a notebook told nothing."""
+    import json
+    import warnings
+    from molbuilder.postprocess import read_frame_set, write_frame_set
+    from molbuilder.sidecars.molstruct import sidecar_path_for
+    v = _model()
+    f = v.motion(_WARM).sample(4, seed=7, antithetic=False)
+    path = write_frame_set(tmp_path / "set.xyz", f).path
+    side = sidecar_path_for(path)
+    payload = json.loads(side.read_text())
+    sampling = payload["info"]["sampling"]
+    background = sampling.pop("background")
+    sampling.update({k: background.get(k) for k in (
+        "temperature_k", "temperature_from", "classical")})
+    states = sampling.get("states") or {}
+    rows = states.items() if isinstance(states, dict) else enumerate(states)
+    old = {k: {"kind": "thermal", "zero_point_amplitude_amu12_ang": 0.1,
+               "thermal_quanta": 0.5, "quanta": None,
+               "classical_spread_amu12_ang": None,
+               "temperature_k": background.get("temperature_k"),
+               "temperature_from": background.get("temperature_from"),
+               "frequency_cm1": (st or {}).get("frequency_cm1")}
+           for k, st in rows}
+    sampling["states"] = (old if isinstance(states, dict)
+                          else [old[k] for k in sorted(old)])
+    side.write_text(json.dumps(payload))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        back = read_frame_set(path, vibration=v)
+    notes = [str(w.message) for w in caught
+             if w.category.__name__ == "ReadNote"]
+    older = [n for n in notes if "2.82-2.84" in n]
+    assert older and all("set.xyz" in n for n in older), notes
+    assert np.array_equal(back.weights, f.weights)
+
+
 def test_a_persons_frames_are_written_with_what_every_set_needs(tmp_path):
     """§ 3.4, § 5: a person's frames keep their first as frame 0 where it is
     the relaxed geometry (as a pair holds it), else get it prepended at

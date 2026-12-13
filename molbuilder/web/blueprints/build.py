@@ -793,12 +793,15 @@ def api_build_preflight():
 #: says what it is; ``check_schema`` refuses a wrong artifact BY NAME, so this
 #: cannot be mistaken for a description anywhere.
 TASK_HANDOVER_SCHEMA = "molbuilder/task-handover@1"
+#: WHAT THE HAND-OVER'S READER DECLARES OF IT (`execution/job-contracts.md`
+#: § 6.1b): one version, read by the one door (:func:`_handover_record`).
+from molbuilder.persist import Family as _Family  # noqa: E402
+HANDOVER_FAMILY = _Family.of(TASK_HANDOVER_SCHEMA)
 
 #: THE WAY ON FOR A HAND-OVER THAT DOES NOT READ, its family's
 #: (`execution/job-contracts.md` § 6.1b): the tab that made it sends it
 #: again, and the hand-over door replaces the one there whole
-#: (`web/handover-procedure.md` § 2).  A later molbuilder's is told its own
-#: way on alone, that molbuilder.
+#: (`web/handover-procedure.md` § 2).
 HANDOVER_WAY = ("hand it over again from the tab that made it, which "
                 "replaces it whole")
 
@@ -819,8 +822,7 @@ from molbuilder.task import path_of as _task_path_of  # noqa: E402
 
 #: WHAT A HAND-OVER'S PROPOSAL IS BUILT FROM beside the run and the
 #: structure it names -- the keys the hand-over route writes, each with its
-#: type.  A file without one is one an older molbuilder wrote: its reader
-#: says so.
+#: type: a file without one does not read, its reader naming it.
 _PROPOSAL_KEYS = (("calculation", str), ("engine", dict),
                   ("proposed_stages", list), ("proposed_varies", list),
                   ("proposed_groups", dict))
@@ -1188,20 +1190,30 @@ def api_task_setup_handover():
     })
 
 
+def _handover_record(folder: pathlib.Path) -> Optional[dict]:
+    """THE HAND-OVER IN ``folder``, read through its one reader -- by key,
+    by its family (one version), its notes naming it
+    (`persist.read_record`, `job-contracts.md` § 6.1b) -- ``None`` with
+    none; one that does not read refused in that reader's words."""
+    from molbuilder.persist import read_record
+    f = folder / TASK_HANDOVER_NAME
+    if not f.is_file():
+        return None
+    return read_record(f, HANDOVER_FAMILY)
+
+
 def _the_handover_files(folder: pathlib.Path) -> Tuple[pathlib.Path, ...]:
     """The files the hand-over in ``folder`` wrote beside its record, named
     from the record: the structure pair it names (``structure.source``, its
     sidecar by the pairing rule, `molstruct.paired_sidecar`) and the
     template of that pair's label (`runfiles.stem_before`,
     `template_file.template_path`) -- never another file there.  A record
-    that does not read names none."""
-    from molbuilder.persist import read_object
+    that does not read names none (:func:`_handover_record`)."""
     from molbuilder.runfiles import ROLE_SOURCE, stem_before
     from molbuilder.sidecars.molstruct import paired_sidecar
     from molbuilder.template_file import template_path
     try:
-        source = read_object(folder / TASK_HANDOVER_NAME,
-                             schema=TASK_HANDOVER_SCHEMA)["structure"]["source"]
+        source = _handover_record(folder)["structure"]["source"]
     except (OSError, ValueError, KeyError, TypeError):
         return ()
     label = stem_before(source, ROLE_SOURCE) if isinstance(source, str) else None
@@ -2378,28 +2390,24 @@ def api_task_setup_folder():
     folder = _existing(_resolve_within_roots(dir_raw), "dir")
 
     def _read_handover():
-        """The hand-over file through its one reader: `persist.read_object`,
-        of the schema this module writes it with (`TASK_HANDOVER_SCHEMA`),
-        and what it proposes (:func:`_proposal`) -- ``(hand-over,
-        description, {task, request})``, ``None`` each with none.  Read by
-        key at any version, its version said (`job-contracts.md` § 6.1b);
-        one that does not read, or whose proposal its readers refuse, is
-        said in the reader's words; the page refuses it as it opens."""
-        from molbuilder.persist import check_schema, read_object
-        f = folder / TASK_HANDOVER_NAME
-        if not f.is_file():
-            return None, None, None
+        """The hand-over file through its one reader
+        (:func:`_handover_record`) and what it proposes (:func:`_proposal`)
+        -- ``(hand-over, description, {task, request})``, ``None`` each with
+        none.  One that does not read, or whose proposal its readers refuse,
+        is said in the reader's words, the file named once; the page
+        refuses it as it opens."""
+        from molbuilder.persist import file_label, named_once
         try:
-            obj = read_object(f)
-            check_schema(str(obj.get("schema") or ""), TASK_HANDOVER_SCHEMA,
-                         label=TASK_HANDOVER_NAME)
+            obj = _handover_record(folder)
+            if obj is None:
+                return None, None, None
             return (obj, *_proposal(obj))
         except Exception as exc:                  # noqa: BLE001
             # ITS WORDS, then its family's way on (`job-contracts.md`
             # § 6.1b).
-            said = str(exc).rstrip(".")
-            return ({"error": f"{TASK_HANDOVER_NAME}: {said} -- "
-                              f"{HANDOVER_WAY}"}, None, None)
+            said = named_once(file_label(folder / TASK_HANDOVER_NAME),
+                              exc).rstrip(".")
+            return ({"error": f"{said} -- {HANDOVER_WAY}"}, None, None)
 
     def _described():
         """The description, through its one door (`task.of`,
@@ -2488,12 +2496,9 @@ def api_task_setup_folder():
         from molbuilder import job_request as _job_request
         from molbuilder.describe import new_request
         from molbuilder.persist import json_text, said
-        from molbuilder.template_file import of as template_of
-        try:
-            beside = template_of(folder, task.label)
-        except ValueError:
-            beside = None
-        beside_text = beside.text if beside is not None else None
+        # THE TEMPLATE THE CALCULATION WAS OPENED WITH, its text -- none
+        # where it does not read (said where it was opened).
+        beside_text = _calc.template_text if _calc is not None else None
         numbered = new_request(task, beside_text)
         try:
             carried = _job_request.before_its_own(

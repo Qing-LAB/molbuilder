@@ -31,6 +31,14 @@ Each call says whose atom order it answers in: **your order** — the index your
 structure gave each atom — or **the file's own**, with the map that turns it
 into yours (`atom_index_map`, § 7).
 
+**A file an older molbuilder wrote is read by key, and what is said of it is
+a warning under the cell** — `molbuilder.persist.ReadNote`, one line each,
+naming the file: its version, a key absent, a key whose meaning changed and
+how it was read, a key not read with what it held
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b). Every
+call that opens a file says them: a vibration and its views, `parse`, a
+structure, a map, the runs of a calculation, its export.
+
 ## 2. Finding a calculation
 
 | call | answers | shown in |

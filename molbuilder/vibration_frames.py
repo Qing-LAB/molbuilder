@@ -1938,11 +1938,14 @@ def read_frame_set(path, *, vibration=None):
     if kind == _SNAPSHOT_SET and "background" not in sampling:
         # A SNAPSHOT SET 2.82-2.84 WROTE records its motion the old way: its
         # frames and weights mean what they meant, its motion's record is
-        # not read (`execution/job-contracts.md` § 6.1b).
-        said.append(f"{name} is a snapshot set written by molbuilder "
-                    f"2.82-2.84, which records its motion the old way: its "
-                    f"frames and weights are read, its motion's record "
-                    f"(info.sampling) is not -- read as a person's set")
+        # not read -- said as every note of an older file is
+        # (`persist.said`, `execution/job-contracts.md` § 6.1b).
+        from .persist import file_label, said as say
+        say(f"{file_label(path)} is a snapshot set written by molbuilder "
+            f"2.82-2.84, "
+            f"which records its motion the old way: its frames and weights "
+            f"are read, its motion's record (info.sampling) is not -- read "
+            f"as a person's set")
         kind = None
     if kind == _MODE_SET:
         try:

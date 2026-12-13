@@ -42,10 +42,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from .persist import FileRefused, check_schema, unknown_keys
+from .persist import (FileRefused, Family, by_key, file_label, named_once,
+                      unknown_keys)
 from .runfiles import WARM_FILES_FILE as FILENAME  # the catalogue's name (B13)
 
 SCHEMA = "molbuilder/warm-files@1"
+#: WHAT THE VOCABULARY'S READER DECLARES OF IT (`job-contracts.md` § 6.1b):
+#: one version, read by the one door, `persist.by_key`.
+FAMILY = Family.of(SCHEMA)
 
 #: The row keys, closed by contract.  ``suffix`` identifies the row.
 _ROW_KEYS = ("suffix", "carry", "requires_same", "honoured_by")
@@ -290,10 +294,16 @@ def _load(engine: str, base_dir=None) -> WarmFilesDoc:
     # version, any, read and said (`job-contracts.md` § 6.1b).
     try:
         with open(path, "rb") as fh:
-            raw = tomllib.load(fh)
-        check_schema(str(raw.pop("schema", "")), SCHEMA)
-    except (tomllib.TOMLDecodeError, ValueError) as exc:
-        raise WarmFilesError(f"{path} does not read: {exc}") from None
+            parsed = tomllib.load(fh)
+    except tomllib.TOMLDecodeError as exc:
+        raise WarmFilesError(
+            f"{file_label(path)}: not valid TOML -- {exc}") from None
+    try:
+        raw = by_key(parsed, FAMILY, label=file_label(path))
+        raw.pop("schema")
+    except ValueError as exc:
+        # THE FILE NAMED ONCE (`persist.named_once`).
+        raise WarmFilesError(named_once(file_label(path), exc)) from None
     file_engine = raw.pop("engine", None)
     if file_engine != engine:
         raise WarmFilesError(

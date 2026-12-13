@@ -79,7 +79,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from .identity import MODULE
-from .persist import FileRefused
+from .persist import Family, FileRefused
 
 #: What the kernel is asked to send the shepherd when its parent dies.
 #: Linux-only, which matches this project's stated platform.
@@ -96,10 +96,13 @@ _PR_SET_PDEATHSIG = 1
 #: `_stop_own_group`.
 _STOP_GRACE_S = 4.0
 
-#: The schema this module's data file must stamp itself with.  Gated by
-#: `persist.check_schema`, the one enforcement point for the convention --
-#: the same posture `warm-files.toml` has.
+#: The schema this module's data file must stamp itself with, read by its
+#: family through the one door (`persist.by_key`) -- the same posture
+#: `warm-files.toml` has.
 SCHEMA = "molbuilder/jupyter@1"
+#: WHAT THE TABLE'S READER DECLARES OF IT (`job-contracts.md` § 6.1b): one
+#: version.
+FAMILY = Family.of(SCHEMA)
 
 
 #: WHERE THE NOTEBOOK IS, ON MOLBUILDER'S OWN ADDRESS (`jupyter.md` § 2):
@@ -464,7 +467,7 @@ def load_rules() -> JupyterRules:
     """
     import tomllib
 
-    from .persist import check_schema, unknown_keys
+    from .persist import by_key, unknown_keys
     path = rules_path()
     try:
         with open(path, "rb") as fh:
@@ -478,7 +481,9 @@ def load_rules() -> JupyterRules:
     except tomllib.TOMLDecodeError as exc:
         raise JupyterRulesError(f"{path}: not valid TOML -- {exc}") from exc
 
-    check_schema(str(raw.get("schema", "")), SCHEMA, label=str(path),
+    # ITS FAMILY (`job-contracts.md` § 6.1b): one version, read by the one
+    # door; a key it does not know is a table molbuilder ships wrong, refused.
+    raw = by_key(raw, FAMILY, label=str(path),
                  error=JupyterRulesError)
     said = unknown_keys(raw, _SECTIONS)
     if said:

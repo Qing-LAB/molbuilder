@@ -440,29 +440,30 @@ class TestSchemaVersioning:
     @staticmethod
     def _pair_of_version(tmp_path, version: int) -> Path:
         """A pair as its writer writes it, its sidecar then stating
-        ``version`` -- every key as this molbuilder wrote it."""
+        ``version`` -- every key as this molbuilder wrote it, its writer
+        stated only where a pair of that version states one: none before
+        the current version (`job-contracts.md` § 6.1b, a test row's
+        older file)."""
+        from molbuilder.persist import WRITTEN_BY
         from molbuilder.workingcopy_structure import StructureCodec
         pair = tmp_path / "pair.xyz"
         StructureCodec().write(Structure.from_xyz(_toy_xyz_text(3)), pair)
         side = msj.sidecar_path_for(pair)
         payload = _json.loads(side.read_text(encoding="utf-8"))
         payload["schema_version"] = version
+        if version < msj.SCHEMA_VERSION:
+            payload.pop(WRITTEN_BY, None)
         side.write_text(_json.dumps(payload), encoding="utf-8")
         return pair
 
     @staticmethod
     def _typed(capsys, *words):
-        """`molbuilder <words>` by the command line's own door: its exit and
-        what it said, its notes among it (``note: ...`` after its
-        answer)."""
-        from molbuilder.cli import main
-        capsys.readouterr()
-        try:
-            code = main([str(w) for w in words])
-        except SystemExit as exc:
-            code = exc.code
-        out, err = capsys.readouterr()
-        return code, " ".join((out + err).split())
+        """`molbuilder <words>` by the command line's own door
+        (`support.road.typed_here`): its exit and what it said, its notes
+        among it (``note: ...`` after its answer)."""
+        from support.road import typed_here
+        got = typed_here(capsys, *words)
+        return got.code, got.said
 
     @pytest.mark.parametrize("door", [
         "the codec's read", "molbuilder validate", "molbuilder modify"])

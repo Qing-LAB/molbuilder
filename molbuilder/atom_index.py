@@ -349,8 +349,9 @@ def _stated(p: Path) -> Optional[AtomIndexMap]:
     """What ``p`` states of itself, by its kind -- ``None`` where it states
     nothing (an engine's file, a file written before the rule, a file in a
     run folder its run's deck answers)."""
-    from .runfiles import ROLE_MOLWATCH, ROLE_SPECTRA, deck_roles, role_of
+    from .runfiles import ROLE_MOLWATCH, deck_roles, role_of
     from .sidecars import molstruct
+    from .sidecars.spectra import read_vibration_result, result_role_of
     name = p.name
     if molstruct.is_sidecar(p):
         geometry = molstruct.geometry_for(p)
@@ -359,29 +360,30 @@ def _stated(p: Path) -> Optional[AtomIndexMap]:
         # Its sidecar by the pairing rule -- none for a `.pdb`, which holds
         # none (`model/structure.md` § 2.4).
         return _of_pair(p, molstruct.paired_sidecar(p))
-    if p.suffix == ".nc":
-        return _of_nc(p)
-    if role_of(name) == ROLE_SPECTRA:
-        # A VIBRATION RESULT, through its one reader (`sidecars.spectra.
-        # parse_spectra_json`): read by key, its map an older result states
-        # none of worked out by its family's row, its notes said -- the
-        # answer every door gives (`job-contracts.md` § 6.1b).  One written
-        # before 2.32.0 states no engine index: its run's deck does (F3), as
-        # 2.32.0's reader read it -- listed by user index (its catalogue
-        # row); where no run of ours answers, the result's own map.
-        from .sidecars.spectra import parse_spectra_json
-        atoms = parse_spectra_json(p).atom_index_map_stated()
+    if result_role_of(p) is not None:
+        # A VIBRATION RESULT, either of its two files, through its one
+        # reader (`sidecars.spectra.read_vibration_result`): read by key,
+        # its map an older result states none of worked out by its family's
+        # row, its notes said -- the answer every door gives
+        # (`job-contracts.md` § 6.1b).  One written before 2.32.0 states no
+        # engine index: its run's deck does (F3), as 2.32.0's reader read it
+        # -- listed by user index (its catalogue row); where no run of ours
+        # answers, the result's own map.
+        atoms = read_vibration_result(p).atom_index_map_stated()
         if atoms.engine is None:
             try:
                 return _of_run(p, p.parent)
             except ValueError as exc:
                 # NO RUN OF OURS ANSWERS -- none holds it, or its deck states
                 # nothing of its atoms (a deck before 2.32.0 of a structure
-                # with no label): the result's own map, said why (F1).
+                # with no label): the result's own map, its row's words and
+                # why no run answers (F1).
                 return replace(atoms, stated_by=str(p), said=(
-                    f"written before 2.32.0: its engine index is not known "
-                    f"-- {exc}"))
+                    f"{atoms.said}, which no run of ours answers here -- "
+                    f"{exc}"))
         return replace(atoms, stated_by=str(p))
+    if p.suffix == ".nc":
+        return _of_nc(p)
     if p.suffix == ".json":
         d = read_json(p) if p.stat().st_size else None
         block = d.get(MAP_KEY) if isinstance(d, dict) else None
@@ -458,9 +460,10 @@ def _of_deck(deck: Path) -> Optional[AtomIndexMap]:
 
 
 def _of_nc(p: Path) -> Optional[AtomIndexMap]:
-    """A NetCDF file's map -- the group of it that states one (a vibration
-    result's and the transport data file's ``/structure``; a digest's
-    root); ``None`` where none does (an engine's ``.TBT.nc``).  A file
+    """A NetCDF file's map, a vibration result's apart (its reader's,
+    :func:`_stated`) -- the group of it that states one (the transport data
+    file's ``/structure``; a digest's root); ``None`` where none does (an
+    engine's ``.TBT.nc``).  A file
     that does not open as NetCDF is refused as every data file is, in the
     one opener's words (`ncdata.opened`): a file that does not read."""
     from .ncdata import groups, opened, read_atom_index_map

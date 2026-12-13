@@ -21,9 +21,10 @@ composed at its root -- the kind table's ``root_opens``, a transport
 calculation's.  The discriminator is the description's own ``calculation``,
 read as the file holds it -- never the file's place or name alone, and
 never its version: a parser claims its file by what it is and refuses on
-parse (`model/parse.md` § 6), so a description of a version this
-molbuilder does not read is listed as this parser's and, opened, refused in
-its one door's words (`task.of`), never hidden as no parser's.
+parse (`model/parse.md` § 6), so a description of any version is listed as
+this parser's and, opened, read by key by its one door (`task.of`), its
+version said -- one that does not read refused in that door's words, never
+hidden as no parser's.
 """
 from __future__ import annotations
 
@@ -33,6 +34,7 @@ from .parse.base import FileParser
 from .parse.errors import FileUnreadable
 from .parse.sidecars._helpers import build_sidecar_result
 from .parse.types import SidecarResult
+from .persist import WRITTEN_BY
 from .runfiles import TASK_FILE
 
 
@@ -51,13 +53,14 @@ def _load_transport_task(path: Path) -> dict:
         raise TaskReadError(f"{p.name} is not {TASK_FILE}")
     try:
         # THE DESCRIPTION'S ONE DOOR (`task.of`, A16): what every other
-        # door reads it with, a description written before a rule refused
-        # naming the command that rewrites it; its record is the
-        # description's own encoding (`Task.to_dict`).
+        # door reads it with, by key at any version; its record is the
+        # description's own encoding (`Task.to_dict`) -- today's shape, so
+        # no writer of its own: the file's is not today's.
         task = task_of(p.parent)
         if task is None:
             raise FileNotFoundError(p)
         obj = task.to_dict()
+        obj.pop(WRITTEN_BY, None)
     except Exception as exc:                                  # noqa: BLE001
         # THE READER'S OWN WORDS, never a Python class name before them.
         raise TaskReadError(

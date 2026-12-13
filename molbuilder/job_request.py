@@ -381,7 +381,7 @@ def from_dict(obj: Mapping[str, Any], description: "Task", *,
         _refuse(f"expected a JSON object, got {type(obj).__name__}")
     # READ BY KEY (`job-contracts.md` § 6.1b): its version said, a run
     # setting a release retired said and not read (:func:`family`).
-    obj, _written = by_key(obj, family(), label=label or _SOURCE.get())
+    obj = by_key(obj, family(), label=label or _SOURCE.get())
     _refuse_unknown_keys(obj, TOP_KEYS, where="", note=_DESCRIPTION_NOTE)
     engine, calc = str(description.engine), str(description.calculation)
     return JobRequest(

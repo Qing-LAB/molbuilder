@@ -75,7 +75,7 @@ builds geometry, or runs a job.
 | `selection.py` | L1 | atom-selection rule algebra (duck-typed on `struct`) | `Rule`, `evaluate`, `to_json` / `from_json` |
 | `config/` | L1 | the engine-knob **dataclasses** (the lingua franca): a field's name, type, default and validators — every other fact is the catalogue's (`engines/template.md` § 2.1a) | `SiestaConfig`, `PySCFConfig` (the two engine configs; `config/stages.py` the stage strategies both share) |
 | `trajectory_log/` | L1 | the molwatch progress-log format, its vocabulary + writer | `format`, `keys`, `emitter` |
-| `persist.py` | L1 | versioned-doc schema check + atomic JSON IO | `schema_major`, `check_schema`, `read_object`, `read_json`, `write_json` |
+| `persist.py` | L1 | the **reading framework** — every file read by key, its version a note — and atomic JSON IO | `Family`, `KeyChange`, `Retired`, `by_key`, `read_record`, `check_keys`, `said`/`notes`, `acting`/`reading`, `file_label`, `ActingRefused`, `write_json` ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) |
 | `parse/` | L2 | the single **read-side** stack: File → typed `ParseResult`; a folder is the run door's (`runs.folder_answer`, `model/parse.md` § 5) | `parse.{detect,parse}`; `parse.dirs.job.run_status` — see [`model/parse.md`](?doc=model/parse.md) |
 | `sidecars/` | L2 | write-side `.molstruct` / `.spectra` JSON | `molstruct.{to_dict,dumps,load,apply_to_structure}` |
 | `workingcopy_structure.py` | L2 | the paired `.xyz`+`.molstruct.json` file door — one generator, one adapter per destination | `StructureCodec.{pair,files,write,load}` — see [`model/structure.md`](?doc=model/structure.md) § 2.4 |
@@ -290,8 +290,9 @@ When adding backend code, place it by concern **and** layer:
   (`jobset/engines.engine_seam`, each engine's in its own package). Never parse a
   `.fdf` in the `jobset` core.
 - **A new data codec** routes through the `Structure` authority
-  (`to_dict` / `from_dict` / `to_wire`) and `persist.check_schema`; never
-  hand-list metadata fields or hand-roll a schema check.
+  (`to_dict` / `from_dict` / `to_wire`) and is read by key through its
+  family (`persist.Family`, `persist.by_key`); never hand-list metadata
+  fields or hand-roll a schema check.
 
 The import direction is review's (`process/code-audit.md` § 1c (e)). This
 document is the concern-level intent above it; keep it in sync when a concern

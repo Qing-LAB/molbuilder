@@ -71,7 +71,7 @@ from ..vibration import (DegenerateSet, degenerate_set_totals,
 #: The view's data file, written only by an export (`model/datafiles.md` § 1).
 RAMAN_SCHEMA = "molbuilder/raman-view@6"
 #: WHAT THE VIEW'S FILE'S READER DECLARES OF IT (`execution/job-contracts.md`
-#: § 6.1b), read by the one door (`ncdata.checked`): its own floor, version
+#: § 6.1b), read by the one door (`ncdata.read_file`): its own floor, version
 #: 5 (molbuilder 2.92.0) -- no layout change: before it a view held no
 #: verdict and no Raman step, both worked out from what it holds, and a
 #: view is an export, written again in a moment rather than worked out on
@@ -84,7 +84,9 @@ FAMILY = Family.of(
                "export writes in a moment",
     changes=(KeyChange(
         path=("groups", "verdict", "variables", "share"), since=6,
-        absent=True, read=DEFAULT_ACTIVITY_SHARE,
+        absent=True,
+        read=lambda _none, _file: {"dims": (), "attrs": {},
+                                   "data": DEFAULT_ACTIVITY_SHARE},
         held="its verdict was cut at the default share, the only one there "
              "was",
         read_words=f"read as {share_words(DEFAULT_ACTIVITY_SHARE)}"),))
@@ -956,47 +958,40 @@ def read_raman_data(path) -> Dict[str, Any]:
     frame 0's alpha and each mode's row, keyed as the view keys its modes
     (``index_1based``, :class:`RamanMode`); read by key (:data:`FAMILY`:
     another schema refused by name, one below its floor with the way back,
-    the view exported again)."""
-    from ..ncdata import (checked, key_of, put_at_key, read_variables,
-                          unflag, unjson_attr, unnumber_attr)
+    the view exported again) -- read whole (`ncdata.read_file`), each value
+    as the file states it or as its family's row supplies it."""
+    from ..ncdata import key_of, put_at_key, read_file, unflag, unnumber_attr
     from .optical_data import step_of
-    with checked(path, family=FAMILY,
-                 error=RamanDataUnreadable) as (ds, read):
-        attrs = read["attrs"]
-        out: Dict[str, Any] = {
-            "label": str(attrs.get("label", "")),
-            **{k: unjson_attr(attrs[k]) for k in RECORD_ATTRS},
-            **{k: str(attrs.get(k, "")) for k in (
-                "run", "engine_version", "molbuilder_version",
-                "step_words")}}
-        for at, vars_ in (("", _view_vars()),
-                          ("equilibrium", _equilibrium_vars()),
-                          ("verdict", _verdict_vars())):
-            held = read_variables(ds[at] if at else ds)
-            # EACH VALUE AS THE FILE STATES IT -- or, where it states none,
-            # as its family's row supplied it (:data:`FAMILY`: the outline
-            # holds a stated variable as ``None``, its value unread).
-            supplied = read["groups"][at]["variables"]
-            for v in vars_:
-                put_at_key(out, v, unnumber_attr(held[v.name]["data"])
-                           if supplied[v.name] is None
-                           else supplied[v.name])
-        va = {k: ds["verdict"].getncattr(k) for k in ds["verdict"].ncattrs()}
-        out["cut"]["words"] = str(va["words"])
-        out["band"] = ({"holds_a_band": bool(int(va["holds_a_band"])),
-                        "found": str(va["found"])} if "found" in va else None)
-        out["step"] = step_of(attrs, out["step"]["zero_point_fraction"])
-        mv = read_variables(ds["modes"])
-        rows: List[Dict[str, Any]] = []
-        for k in range(int(mv["mode"]["data"].shape[0])):
-            rows.append({
-                "index_1based": int(mv["mode"]["data"][k]),
-                **{key_of(v): unnumber_attr(mv[v.name]["data"][k])
-                   for v in _mode_numbers()},
-                "raman_active": unflag(mv["raman_active"]["data"][k]),
-                "state": str(mv["state"]["data"][k]),
-                "why": str(mv["why"]["data"][k])})
-        out["modes"] = rows
+    got = read_file(path, family=FAMILY, error=RamanDataUnreadable,
+                    records=RECORD_ATTRS, whole=False)
+    attrs, groups = got["attrs"], got["groups"]
+    out: Dict[str, Any] = {
+        "label": str(attrs.get("label", "")),
+        **{k: attrs[k] for k in RECORD_ATTRS},
+        **{k: str(attrs.get(k, "")) for k in (
+            "run", "engine_version", "molbuilder_version", "step_words")}}
+    for at, vars_ in (("", _view_vars()),
+                      ("equilibrium", _equilibrium_vars()),
+                      ("verdict", _verdict_vars())):
+        held = groups[at]["variables"]
+        for v in vars_:
+            put_at_key(out, v, unnumber_attr(held[v.name]["data"]))
+    va = groups["verdict"]["attrs"]
+    out["cut"]["words"] = str(va["words"])
+    out["band"] = ({"holds_a_band": bool(int(va["holds_a_band"])),
+                    "found": str(va["found"])} if "found" in va else None)
+    out["step"] = step_of(attrs, out["step"]["zero_point_fraction"])
+    mv = groups["modes"]["variables"]
+    rows: List[Dict[str, Any]] = []
+    for k in range(int(mv["mode"]["data"].shape[0])):
+        rows.append({
+            "index_1based": int(mv["mode"]["data"][k]),
+            **{key_of(v): unnumber_attr(mv[v.name]["data"][k])
+               for v in _mode_numbers()},
+            "raman_active": unflag(mv["raman_active"]["data"][k]),
+            "state": str(mv["state"]["data"][k]),
+            "why": str(mv["why"]["data"][k])})
+    out["modes"] = rows
     return out
 
 

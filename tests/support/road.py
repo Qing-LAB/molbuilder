@@ -34,13 +34,19 @@ from the road it imitates.  The steps live here once.
 * :func:`prepared_here` -- a stage prepared for this machine, its run
   script entering only what the record says (:data:`SHELL_CARRIED`);
 * :func:`left_in_the_background` -- a launch left in the background, its
-  run killed outright whatever the test met.
+  run killed outright whatever the test met;
+* :func:`typed_here` -- `molbuilder <words>` by the command line's own door
+  in the test's process, what it printed and the notes it said after its
+  answer apart (:class:`Typed`);
+* :func:`served` and :func:`said_of` -- the web server on the tree the test
+  set up, and the notes an answer of it carries.
 """
 from __future__ import annotations
 
 import os
 import shlex
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -548,6 +554,64 @@ def prepared_here(tmp_path, monkeypatch, activation: str,
     assert r.exit_code == 0, r.output
     home = stage_home(bundle, task_of(bundle), stage)
     return bundle, latest_attempt(home.dir), home.names
+
+
+@dataclass(frozen=True)
+class Typed:
+    """What `molbuilder <words>` answered in the test's process
+    (:func:`typed_here`): its exit -- 0 for an answer -- and what it
+    printed on each stream."""
+    code: int
+    out: str
+    err: str
+
+    @property
+    def notes(self) -> list:
+        """The notes it said after its answer, ``note: <words>`` each
+        (`execution/job-contracts.md` § 6.1b)."""
+        return [ln[len("note: "):] for ln in self.err.splitlines()
+                if ln.startswith("note: ")]
+
+    @property
+    def printed(self) -> str:
+        """Every line it printed but its notes, as one line of words."""
+        return " ".join(" ".join(
+            ln for ln in (self.out + "\n" + self.err).splitlines()
+            if not ln.startswith("note: ")).split())
+
+    @property
+    def said(self) -> str:
+        """Everything it printed, its notes among it, as one line of
+        words."""
+        return " ".join((self.out + "\n" + self.err).split())
+
+
+def typed_here(capsys, *words) -> Typed:
+    """`molbuilder <words>` as a person types it, by the command line's own
+    door (`cli.main`) in the test's process -- where a test's stand-ins
+    hold -- a refusal its ``Error:`` line and exit 1."""
+    from molbuilder.cli import main
+    capsys.readouterr()
+    try:
+        code = main([str(w) for w in words])
+    except SystemExit as exc:
+        code = exc.code
+    out, err = capsys.readouterr()
+    return Typed(code=code or 0, out=out, err=err)
+
+
+def served():
+    """The web server, on the tree the test set up -- made after it, as a
+    person starts it over their tree."""
+    from molbuilder.web.app import create_app
+    return create_app(config={"rate_limit": {"enabled": False}}).test_client()
+
+
+def said_of(answer) -> list:
+    """The notes a server's answer carries -- ``X-Molbuilder-Said``, a JSON
+    list (`execution/job-contracts.md` § 6.1b)."""
+    import json
+    return json.loads(answer.headers.get("X-Molbuilder-Said") or "[]")
 
 
 @contextmanager

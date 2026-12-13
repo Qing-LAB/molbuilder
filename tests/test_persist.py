@@ -74,12 +74,12 @@ def test_a_different_major_is_a_note_reading_and_a_later_one_refused_acting():
 
 def test_check_schema_rejects_missing_at():
     # a bare/garbage schema has no major and must never match.
-    with pytest.raises(ValueError, match="schema mismatch"):
+    with pytest.raises(ValueError, match="a file of another schema"):
         persist.check_schema("garbage", "molbuilder/x@1")
 
 
 def test_check_schema_label_prefixes_message():
-    with pytest.raises(ValueError, match="job-set schema mismatch"):
+    with pytest.raises(ValueError, match="^job-set: it says 'y@1'"):
         persist.check_schema("y@1", "x@1", label="job-set")
 
 
@@ -100,8 +100,7 @@ def test_a_file_of_another_schema_or_none_is_refused_saying_what_it_found(
     with pytest.raises(persist.SchemaMismatch) as refused:
         persist.check_schema(got, "molbuilder/task@2", label="task.json")
     said = str(refused.value)
-    assert said.startswith("task.json schema mismatch: ") and words in said, \
-        said
+    assert said.startswith("task.json: ") and words in said, said
     for way in ("describe", "again", persist.LATER_WAY):
         assert way not in said, said
 
@@ -143,8 +142,9 @@ def _saved_with_a_byte_order_mark(p):
 ], ids=["as describe wrote it", "saved by an editor", "read as another record"])
 def test_a_record_reads_as_one_object_of_its_schema(
         tmp_path, monkeypatch, road, edited, schema, reads):
-    """`job-contracts.md` § 6.1: a record is read as one JSON object of its
-    schema (`persist.read_object(path, schema=...)`), a byte-order mark an
+    """`job-contracts.md` § 6.1: a record is read as one JSON object
+    (`persist.read_object`), by key through its family (`persist.by_key`,
+    § 6.1b), a byte-order mark an
     editor put first read past (`persist.text_of`) -- the same from the disk,
     from a plan holding the file and through a plan to the disk where it
     holds none (`Plan.read_object`).  The record is the description
@@ -160,19 +160,20 @@ def test_a_record_reads_as_one_object_of_its_schema(
     as_written = json.loads(record.read_text(encoding="utf-8"))
     if edited is not None:
         edited(record)
-    asked = {"task": task.SCHEMA, "job-request": job_request.SCHEMA}[schema]
+    family = {"task": task.family(),
+              "job-request": job_request.family()}[schema]
     if road == "the disk":
         def read():
-            return persist.read_object(record, schema=asked)
+            return persist.by_key(persist.read_object(record), family)
     elif road == "a plan holding the file":
         held, at = Plan(), tmp_path / "held.json"
         held.bytes(at, record.read_bytes())
 
         def read():
-            return held.read_object(at, schema=asked)
+            return persist.by_key(held.read_object(at), family)
     else:
         def read():
-            return Plan().read_object(record, schema=asked)
+            return persist.by_key(Plan().read_object(record), family)
     if reads:
         assert read() == as_written
     else:
@@ -188,15 +189,14 @@ def test_a_prep_plan_holds_what_the_one_writer_writes(tmp_path, monkeypatch):
     FAILURES: a preview writing into the calculation (a plan's write reaching
     the disk before it is carried out), a prep writing other bytes than the
     disk's writer."""
-    from molbuilder import task
     from molbuilder.jobset.planned import Plan
     from support.road import described, road_tree
     obj = persist.read_object(described(road_tree(tmp_path, monkeypatch))
-                              / "task.json", schema=task.SCHEMA)
+                              / "task.json")
     plan = Plan()
     p = persist.write_json(tmp_path / "planned.json", obj, plan=plan)
     assert not p.exists(), "a plan writes nothing until it is carried out"
-    assert plan.read_object(p, schema=task.SCHEMA) == obj
+    assert plan.read_object(p) == obj
     plan.carry_out()
     disk = persist.write_json(tmp_path / "disk.json", obj)
     assert p.read_bytes() == disk.read_bytes()
@@ -216,7 +216,7 @@ def test_adopters_use_the_shared_check():
     from molbuilder.bench.result import BenchResult, SCHEMA as RES
 
     for cls, good in ((JobSet, JS), (Environment, ENV), (BenchResult, RES)):
-        with pytest.raises(ValueError, match="schema mismatch"):
+        with pytest.raises(ValueError, match="a file of another schema"):
             cls.from_dict({"schema": "molbuilder/another@1"})
         with persist.acting("prep"), pytest.raises(persist.ActingRefused,
                                              match="later molbuilder"):
@@ -323,9 +323,9 @@ def test_check_schema_rejects_the_wrong_artifact_at_the_same_major():
     Environment reader sailed through the gate and failed later, with a
     message naming the wrong thing.  The name half is what says WHICH
     artifact this is."""
-    with pytest.raises(ValueError, match="schema mismatch"):
+    with pytest.raises(ValueError, match="a file of another schema"):
         persist.check_schema("molbuilder/task@1", "molbuilder/environment@1")
-    with pytest.raises(ValueError, match="schema mismatch"):
+    with pytest.raises(ValueError, match="a file of another schema"):
         persist.check_schema("molbuilder/job-set@1",
                              "molbuilder/bench-result@1")
     # and the name helper itself

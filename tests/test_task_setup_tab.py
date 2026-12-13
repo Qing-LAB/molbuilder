@@ -1576,6 +1576,9 @@ def test_a_hand_over_its_readers_refuse_is_refused_as_it_opens(
     assert r.status_code == 200, r.get_json()
     said = _folder(web_client, d)
     refused = said["handover"]["error"]
-    assert refused.startswith("task.1st.json:") and "renamed" in refused, \
+    # THE FILE NAMED FIRST, by its path from the projects tree down
+    # (`persist.file_label`).
+    whose = f.relative_to(isolated_projects_root).as_posix()
+    assert refused.startswith(f"{whose}:") and "renamed" in refused, \
         refused
     assert said["proposed"] is None, said["proposed"]

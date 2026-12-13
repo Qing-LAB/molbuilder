@@ -362,7 +362,7 @@ calculation's `.source` pair — and `write_moved`, a run's saved geometry
 **Who checks it.** The one read door, `StructureCodec.load`, computes it over
 the file it read with the sidecar's cell and axis kinds and compares. A pair
 written before v13 states none: it opens unchecked, and the read says so —
-*x/x.molstruct.json: geometry_hash: before version 13, it was pinned by its
+*P/structure/x.molstruct.json: geometry_hash: before version 13, it was pinned by its
 file's bytes, not its geometry -- read as unpinned: its geometry is not
 checked against it*. When they differ:
 

@@ -908,9 +908,9 @@ def api_transport_schema() -> Any:
         # overrides.
         from molbuilder.transport.reuse import ReuseError, reused
         try:
+            # ITS TEMPLATE HELD AND READ by `reused` (`Calculation.held`).
             finished, rel = reused(reuses, tree_root=projects_root())
-            template = _T.read_template(
-                finished.held("template").template_text)
+            template = _T.read_template(finished.template_text)
         except (ReuseError, ValueError) as exc:
             return err(str(exc), 400)
         from molbuilder.transport.reuse import Extension

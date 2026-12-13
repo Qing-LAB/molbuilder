@@ -875,6 +875,15 @@ def _every_group_finished(steps: List[GroupStep]) -> bool:
     return bool(steps) and all(s.state == _DONE for s in steps)
 
 
+def _older_prep(calc, stage: str) -> Optional[str]:
+    """The one sentence for ``stage``'s job where an older molbuilder
+    prepared it (`model.Job.older_prep_words`), which launch refuses --
+    ``None`` for any other job."""
+    job = calc.job(stage)
+    return (job.older_prep_words if job is not None and job.an_older_prep
+            else None)
+
+
 def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
     """THE NEXT STEP (`job-system.md`, *The task*, *The next step*): every
     group of ``calc``, in its order, its state read off its members' rows
@@ -935,9 +944,10 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
             # PREPARED BY ANOTHER MOLBUILDER: said, the launch sending what
             # it wrote (`job-system.md` § 6.0).
             # A WAIT ONLY ITS OWN PREP CLEARS -- a member prepared to
-            # continue from a stage since removed -- carries that prep's
-            # line; any other wait is the run's it builds on, whose group's
-            # step moves it (`job-system.md`, *The next step*).
+            # continue from a stage since removed, or by a molbuilder before
+            # 2.101.0 -- carries that prep's line; any other wait is the
+            # run's it builds on, whose group's step moves it
+            # (`job-system.md`, *The next step*).
             step = (("ready",
                      ready_words(g.prepared_by),
                      launch_lines("task", base=base, groups=[n]))
@@ -956,6 +966,13 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
                 # A RECORD THAT DOES NOT READ, in its reader's words.
                 step = (bad.state, f"{bad.name}: " + reason_of(bad.detail),
                         [])
+            elif bad is not None and _older_prep(calc, bad.name):
+                # LAUNCHED AGAIN IS REFUSED for a job an older molbuilder
+                # prepared (`submit`): its prep is the step, with its line
+                # (`job-contracts.md` § 6.1b, *Refused at acting*).
+                step = (bad.state, f"{bad.state}: {bad.name} -- "
+                        f"{_older_prep(calc, bad.name)}",
+                        prep_of([bad.name], calc=calc))
             elif bad is not None:
                 # LAUNCHED AGAIN: a run of points takes over every point
                 # done in its latest run (`engines/transport.md` § 2a.11,
@@ -977,6 +994,12 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
                         launch_lines("task", bad.name, base=base)
                         + ([] if g.regrouped and back in g.regrouped
                            else said_lines(back)))
+            elif opened is not None and _older_prep(calc, opened.name):
+                # ITS SEND IS REFUSED for a job an older molbuilder
+                # prepared, as its launch again is.
+                step = ("pending", f"{opened.name}: "
+                        f"{_older_prep(calc, opened.name)}",
+                        prep_of([opened.name], calc=calc))
             elif opened is not None:
                 step = ("pending", f"{opened.name}: {opened.detail}",
                         launch_pending(opened.name, n,

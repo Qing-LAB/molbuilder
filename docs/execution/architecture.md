@@ -202,7 +202,7 @@ assumed is that reach.
   - `runtime_info` — a run's own set-up, and two of the things `nvidia-smi` says, read once (`gpu_models`, `gpu_reading`).
   - `kind_table` · `engine_table` — the two tables, each read once from its data file (`kind`, `CalculationKind.on`, `run_of_points`, `rung_label`, `engine`; § 3.3).
   - `scheduler/` — the machine record (`machine_for`, `calculation_environment`, `calculation_machine`, `resolve_environment`), the probe, the fit (`fit`), the queue a job names bound to the record (`place`), a queue job's cluster, listing and cancel (`queue.cluster`, `listed`, `cancel`).
-  - `persist` (`read_object`, `read_json`, `write_json`; a record's unknown keys, `unknown_keys`, `check_keys`; a record reader's refusals, `RecordRefusals`; the one mark of a file its reader cannot read, `FileRefused`, and the record's own, `RecordUnreadable`, `SchemaMismatch`) · `parse/` (`run_status`) · `wrapper_log` (a run's session log, `log_of_run`) · `monitor_log` (the words of the monitor's two files) · `pipeline_log` (prep's log, written by its two callers, [`script-preparation.md`](?doc=execution/script-preparation.md) § 4.5).
+  - `persist` — the reading framework ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b: what a reader declares, `Family`, `KeyChange`, `Retired`; the one door, `by_key`, and a record file through it, `read_record`; a record's unknown keys, `unknown_keys`, `unknown_said`, `check_keys`; a note, `said`, collected by `notes`; the acting verb, `acting`, `reading`; whose file a note is, `file_label`; acting's refusal, `ActingRefused`) and the IO (`read_object`, `read_json`, `write_json`, `written_by`); a record reader's refusals, `RecordRefusals`; the one mark of a file its reader cannot read, `FileRefused`, and the record's own, `RecordUnreadable`, `SchemaMismatch` · `parse/` (`run_status`) · `wrapper_log` (a run's session log, `log_of_run`) · `monitor_log` (the words of the monitor's two files) · `pipeline_log` (prep's log, written by its two callers, [`script-preparation.md`](?doc=execution/script-preparation.md) § 4.5).
   - `joblist` — each launch's address and whether that job is going (`write`, `every`, `going_here`, `signal_here`, `is_going`, `holding`, `inside`, `Asked`, `scheduler_of`; [`job-system.md`](?doc=execution/job-system.md) § 6.0a).
   - `jobset/ledger` (`record`, `read`; the one save-then-write step every writing verb takes, `save_then_carry_out`; a run folder named from the calculation, `rel_to`) · `jobset/errors` (`PrepError`) · `jobset/machine` (`machine_record`, `set_machine`, `require_activation`) · `jobset/planned` (a plan's writes as values, `Plan`) · `jobset/sequence` (a sequence of groups' launch record: `write_record`, `read_record`, `sent`).
 - **Floor 2 — description.** `task` (`of`, `from_text`, `write_task`) · `job_request` (`of`; a run card's names, `why_not_on_card`) · `template_file` (`of`) · `runs`, the run door (`run_of`, `place_of`, `state_of`, `concluded`, `engine_at`, `record_of`, `on_label_at`, `points_index_of`, `points_listed`, `about`, `catalogue_row`, `openable`, `declared`, `view_of`, `folder_answer`) · `task_reader` (the Results tab's reader of a transport calculation's description).
@@ -1360,8 +1360,8 @@ a boundary translates the kind of exception and never re-words it. The one
 second open of a verb is the launch's send, which plans again from the folder as
 it is ([`job-system.md`](?doc=execution/job-system.md) § 6.0). No raw read of
 a record exists: every reader asks its owner's door, which reads it by key
-(`persist.by_key`, [`job-contracts.md`](?doc=execution/job-contracts.md)
-§ 6.1b).
+(`persist.by_key` — a record file by `persist.read_record`,
+[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
 
 **How review checks A7, A8 and A12.**
 

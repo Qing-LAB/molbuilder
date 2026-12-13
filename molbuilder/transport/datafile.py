@@ -92,11 +92,17 @@ _FRAME_ROWS_BEFORE_14 = (
     "a frame set's rows, kept beside the frames before version 14 (2.81.0): "
     "every row is its set's maker's, in /structure's structure_json -- "
     "read there (postprocess.frame_rows)")
-_FRAME_ROW_VARIABLES_BEFORE_14 = (
+#: The junction's numbers, of no dimension, in ``/structure`` ...
+_SET_NUMBERS_BEFORE_14 = (
     "mode_index_1based", "frequency_cm1", "temperature_k", "mean_quanta",
     "zero_point_amplitude_amu12_ang", "max_displacement_ang",
-    "sigma_amu12_ang", "sampling_nodes", "displacement_ang",
-    "max_atom_displacement_ang", "q_amu12_ang", "node_sigma", "frame_rows")
+    "sigma_amu12_ang", "sampling_nodes")
+#: ... and each frame's, along ``frame`` -- in ``/summary`` too, every
+#: variable over the frames copied into each group running over them
+#: (:func:`_write_groups`).
+_FRAME_ROWS_EACH_BEFORE_14 = (
+    "displacement_ang", "max_atom_displacement_ang", "q_amu12_ang",
+    "node_sigma", "frame_rows")
 _FRAME_ROW_ATTRS_BEFORE_14 = (
     "sampling_rule", "mass_source", "vibration_run",
     "vibration_result_sha256", "structure_rows")
@@ -108,7 +114,8 @@ _FRAME_ROW_ATTRS_BEFORE_14 = (
 #: the floor; the point a point was taken over from, stated from version
 #: 15; the variables a version before 13 computed otherwise, each written
 #: again from the runs by `summarize task`; and the frame set's rows a
-#: version before 14 kept beside the frames, said and not read -- a
+#: version before 14 kept beside the frames -- in ``/structure`` and
+#: ``/summary`` -- said and not read -- a
 #: variable holding only its fill held nothing (`ncdata.values_stated`).
 FAMILY = Family.of(
     DATA_SCHEMA, stated_in="attrs", written_by_key=RESULT_WRITTEN_BY,
@@ -117,7 +124,10 @@ FAMILY = Family.of(
     retired={
         **{("groups", STRUCTURE_GROUP, "variables", name): Retired(
             _FRAME_ROWS_BEFORE_14, value_at=values_stated)
-           for name in _FRAME_ROW_VARIABLES_BEFORE_14},
+           for name in (*_SET_NUMBERS_BEFORE_14, *_FRAME_ROWS_EACH_BEFORE_14)},
+        **{("groups", SUMMARY_GROUP, "variables", name): Retired(
+            _FRAME_ROWS_BEFORE_14, value_at=values_stated)
+           for name in _FRAME_ROWS_EACH_BEFORE_14},
         **{("attrs", name): Retired(_FRAME_ROWS_BEFORE_14)
            for name in _FRAME_ROW_ATTRS_BEFORE_14}},
     changes=(

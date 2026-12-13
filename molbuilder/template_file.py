@@ -67,8 +67,6 @@ class TemplateFile(NamedTuple):
         try:
             return read_template(self.text, label=label)
         except ValueError as exc:
-            if str(exc).startswith(label):
-                raise
             raise type(exc)(named_once(label, exc)) from None
 
 

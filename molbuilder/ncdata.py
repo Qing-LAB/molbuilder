@@ -707,7 +707,7 @@ def state(ds, *, title: str, schema: str, molbuilder_version: str,
         ds.setncattr("engine_version", str(engine_version or ""))
     source = "; ".join(said)
     facts = {"title": title, "schema": schema,
-             "molbuilder_version": molbuilder_version, "source": source}
+             RESULT_WRITTEN_BY: molbuilder_version, "source": source}
     missing = [k for k, v in facts.items() if not str(v or "").strip()]
     if missing:
         raise ValueError(f"a data file states its {', '.join(missing)} "
@@ -842,9 +842,10 @@ def checked(path, *, family, error=SchemaMismatch,
     Hands ``(dataset, read)``: ``read`` the outline as `persist.by_key`
     read it, the root's attributes under ``"attrs"`` and each group's under
     its path; the variables' values are the reader's to read from the
-    dataset."""
+    dataset -- so a row on a checked file reads an attribute, or a group;
+    a row on a variable's values is a file read whole (:func:`read_file`)."""
     with opened(path, error=error, data=data) as ds:
-        read, _written = by_key(
+        read = by_key(
             _shaped(ds, _attrs_of, lambda g: dict.fromkeys(g.variables)),
             family, label=file_label(path), error=error, copy=False)
         yield ds, read
@@ -878,7 +879,8 @@ def _not_netcdf(exc: OSError) -> bool:
 
 
 def read_file(path, *, family, error=SchemaMismatch,
-              records: Sequence[str] = ()) -> Dict[str, Any]:
+              records: Sequence[str] = (), whole: bool = True
+              ) -> Dict[str, Any]:
     """A DATA FILE READ BACK WHOLE, by key (`execution/job-contracts.md`
     § 6.1b): opened (:func:`opened`, ``error`` for what is no data file),
     read whole, then read by its ``family`` through the one door,
@@ -889,14 +891,15 @@ def read_file(path, *, family, error=SchemaMismatch,
     :func:`read_variables` hands it (records decoded, flags as stored), and
     every attribute that holds a record -- the structure a ``/structure``
     states (``structure_json``), each of ``records`` (the file's own list,
-    as it wrote them, :func:`json_attrs`) -- as the block it holds."""
+    as it wrote them, :func:`json_attrs`) -- as the block it holds.
+    ``whole`` false: a reader that takes from it what it reads, and hands
+    back no more -- a later molbuilder's file said so (`persist.by_key`)."""
     held = (STRUCTURE_JSON, *records)
     with opened(path, error=error) as ds:
-        whole = _shaped(ds, lambda g: unjson_attrs(_attrs_of(g), held),
-                        read_variables)
-    whole, _written = by_key(whole, family, label=file_label(path),
-                             error=error, copy=False, whole=True)
-    return whole
+        got = _shaped(ds, lambda g: unjson_attrs(_attrs_of(g), held),
+                      read_variables)
+    return by_key(got, family, label=file_label(path), error=error,
+                  copy=False, whole=whole)
 
 
 def _check_stated(ds) -> None:

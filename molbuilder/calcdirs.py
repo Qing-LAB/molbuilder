@@ -46,13 +46,15 @@ from typing import Optional, Tuple
 try:                                       # inside molbuilder
     from .identity import parse_token
     from .paths import BENCH_DIRNAME, attempt_index, trial_point
-    from .persist import read_object, write_json
+    from .persist import (WRITTEN_BY, Family, file_label, named_once,
+                          read_record, write_json)
     from .persist import written_by as _persist_written_by
     from .runfiles import LAUNCH_DIR
 except ImportError:                        # beside a job
     from identity import parse_token
     from paths import BENCH_DIRNAME, attempt_index, trial_point
-    from persist import read_object, write_json
+    from persist import (WRITTEN_BY, Family, file_label,  # type: ignore[no-redef]
+                         named_once, read_record, write_json)
     from persist import written_by as _persist_written_by  # type: ignore[no-redef]
     from runfiles import LAUNCH_DIR
 
@@ -67,6 +69,15 @@ except ImportError:                        # beside a job
     from runfiles import CALCDIR_FILE as FILENAME  # noqa: E402
 
 SCHEMA = "molbuilder/calcdir@1"
+#: WHAT THE RECORD'S READER DECLARES OF IT (`job-contracts.md` § 6.1b): one
+#: version, its writer stated where prep or launch wrote it (beside a job,
+#: none).
+FAMILY = Family.of(SCHEMA, written_by_key=WRITTEN_BY)
+#: EVERY KEY THE RECORD STATES after its schema and writer -- the one list
+#: of them: :func:`record` writes these, and its reader checks a file
+#: against them.
+_BODY = ("role", "of")
+_KEYS = ("schema", WRITTEN_BY, *_BODY)
 
 
 #: § 1.4's own two words.  What a folder IS -- a stage's, an attempt, a
@@ -125,10 +136,11 @@ def record(directory, *, role: str, root, plan) -> Path:
             f"folder is (a stage's, an attempt, a point's, a trial...) is read "
             f"off its place, not a role")
     directory = Path(directory)
-    of = os.path.relpath(Path(root).resolve(), directory.resolve())
+    body = {"role": role,
+            "of": os.path.relpath(Path(root).resolve(), directory.resolve())}
     return write_json(directory / FILENAME,
-                      {"schema": SCHEMA, **_persist_written_by(), "role": role,
-                       "of": of}, plan=plan)
+                      {"schema": SCHEMA, **_persist_written_by(),
+                       **{key: body[key] for key in _BODY}}, plan=plan)
 
 
 def read(directory) -> Optional[Placement]:
@@ -139,7 +151,8 @@ def read(directory) -> Optional[Placement]:
     unreadable record answers the same way rather than raising into a viewer.
     """
     try:
-        said = read_object(Path(directory) / FILENAME, schema=SCHEMA)
+        said = read_record(Path(directory) / FILENAME, FAMILY, known=_KEYS,
+                           needed=())
     except (OSError, ValueError, TypeError):
         return None
     role, of = said.get("role"), said.get("of")
@@ -158,10 +171,11 @@ def unread(directory) -> Optional[str]:
     if not path.is_file() or read(directory) is not None:
         return None
     try:
-        said = read_object(path, schema=SCHEMA)
+        said = read_record(path, FAMILY, known=_KEYS, needed=())
     except (OSError, ValueError) as exc:
-        return f"its record, {path}, does not read: {exc}"
-    return (f"its record, {path}, does not read: its role "
+        # THE FILE NAMED ONCE (`persist.named_once`).
+        return f"its record does not read: {named_once(file_label(path), exc)}"
+    return (f"its record, {file_label(path)}, does not read: its role "
             f"{said.get('role')!r} is none of {', '.join(ROLES)}, or it "
             f"names no folder it lies in")
 

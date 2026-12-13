@@ -43,9 +43,10 @@ from ..template import item_history as _item_history  # noqa: E402
 
 #: THE WAY ON FOR A PLAN THAT DOES NOT SERVE A VERB -- one an older
 #: molbuilder prepared, lacking what launch sends, or one that does not read:
-#: prep, which writes it.
-PREPARE_AGAIN = ("prepare it again (`jobset prep`), which writes what "
-                 "launch sends")
+#: prep, which writes it, as a person types it (`identity.as_typed`).
+from ..identity import as_typed as _as_typed  # noqa: E402
+PREPARE_AGAIN = (f"prepare it again (`{_as_typed('jobset', 'prep')}`), "
+                 f"which writes what launch sends")
 
 def _jobs_as_now(jobs, _file):
     """Each job of a plan written before @2 under today's names, as 2.100.0's
@@ -390,12 +391,13 @@ class WarmFile:
         return d
 
     @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "WarmFile":
-        """A key this class does not know is refused, as
-        :meth:`Resources.from_dict` refuses one, and so is a file with no
-        ``name``."""
-        check_keys("warm file", d, ("name", "requires_same"),
-                    needed=("name",))
+    def from_dict(cls, d: Dict[str, Any], *,
+                  where: str = "warm file") -> "WarmFile":
+        """A key this class does not know is said, and refused acting, as
+        :meth:`Resources.from_dict` says one, and a file with no ``name``
+        does not read -- ``where`` naming the plan and the job."""
+        check_keys(where, d, ("name", "requires_same"), needed=("name",),
+                   way=PREPARE_AGAIN)
         return cls(name=d["name"], requires_same=d.get("requires_same"))
 
 
@@ -551,9 +553,19 @@ class Job:
         beside its deck, which every prep since 2.101.0 writes
         (:attr:`beside_deck`, ``null`` in a plan prep wrote since): a prep
         of another group keeps it as it was, and launch refuses to launch
-        it, naming :data:`PREPARE_AGAIN` (`job-contracts.md` § 6.1b,
+        it in :attr:`older_prep_words` (`job-contracts.md` § 6.1b,
         *Refused at acting*)."""
         return self.beside_deck is None
+
+    @property
+    def older_prep_words(self) -> str:
+        """THE ONE SENTENCE FOR A JOB AN OLDER MOLBUILDER PREPARED
+        (:attr:`an_older_prep`) -- said by launch's refusal and by status,
+        as a stage's wait never launched and as a launched group's failed or
+        pending step, each with its prep's line after it."""
+        return (f"`{self.name}` was prepared by a molbuilder before 2.101.0, "
+                f"whose plan states no files beside its deck: "
+                f"{PREPARE_AGAIN}")
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any], *, label: str = "") -> "Job":
@@ -582,7 +594,7 @@ class Job:
             name=d.get("name"),
             script=d.get("script"),
             resources=res,
-            warm=_warm_of(d),
+            warm=_warm_of(d, whose),
             traits=dict(d.get("traits") or {}),
             point=dict(d.get("point") or {}),
             finish=text("finish"),
@@ -699,12 +711,11 @@ _JOB_NEEDED = tuple(k for k in JOB_KEYS
                     if f"jobs[].{k}" not in FAMILY.added)
 
 
-def _warm_of(d: Dict[str, Any]) -> "List[WarmFile]":
-    """A job's warm files, read -- a refusal naming the job."""
-    try:
-        return [WarmFile.from_dict(w) for w in d.get("warm") or ()]
-    except ValueError as exc:
-        raise ValueError(f"job {d.get('name')!r}: {exc}") from None
+def _warm_of(d: Dict[str, Any], whose: str = "") -> "List[WarmFile]":
+    """A job's warm files, read -- each note and refusal naming the plan
+    (``whose``, its file's label and ``": "``) and the job."""
+    where = f"{whose}job {d.get('name', '?')!r}'s warm file"
+    return [WarmFile.from_dict(w, where=where) for w in d.get("warm") or ()]
 
 
 @dataclass
@@ -741,7 +752,7 @@ class JobSet:
         # an older plan does not state is said, its field unset -- what
         # launch, acting, refuses.  ``label`` names it in what is said.
         from ..persist import by_key
-        d, _written = by_key(d, FAMILY, label=label)
+        d = by_key(d, FAMILY, label=label)
         # THE RELEASE THAT WROTE IT is no key a plan needs: one written
         # before 2.108.0 states none (`job-contracts.md` § 6.1b).
         check_keys(label, d, JOBSET_KEYS,
@@ -778,14 +789,13 @@ class JobSet:
     def of(cls, folder, *, plan=None) -> "Optional[JobSet]":
         """THE PLAN'S DOOR (`architecture.md` § 3.2, A16): the folder's
         ``job-set.json`` -- the root's ladder, or a sweep's in its bench
-        container -- read back (schema checked by name and major,
-        `persist.check_schema` via ``from_dict``), or ``None`` when the
-        folder holds none.  As it lies on disk, or as ``plan``
+        container -- read back by key (:meth:`from_dict`), or ``None`` when
+        the folder holds none.  As it lies on disk, or as ``plan``
         (`jobset.planned.Plan`) leaves it: what a prep planned into it
-        before writing.  Read by key, its notes naming it
-        (`persist.file_label`); one that does not read -- another schema, a
-        job missing a key every plan since 2.42.0 states -- is refused
-        naming it and prep, which writes it (`persist.RecordUnreadable`)."""
+        before writing.  Its notes name it (`persist.file_label`); one that
+        does not read -- another schema, a job missing a key every plan
+        states -- is refused naming it and prep, which writes it
+        (`persist.RecordUnreadable`)."""
         from ..persist import (ActingRefused, RecordUnreadable, file_label,
                                named_once)
         from .planned import Plan

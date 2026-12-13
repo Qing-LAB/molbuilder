@@ -37,13 +37,10 @@ from pathlib import Path
 from typing import Callable, List, Mapping, NamedTuple, Optional, Tuple
 
 from . import kind_table
-from .runfiles import (NAME_CHARS, NAME_TOKEN, NAME_WORDS, PSEUDO_FILE,
-                       TASK_FILE, fixed_name)
+from .runfiles import (NAME_CHARS, NAME_TOKEN, NAME_WORDS, PROJECTS_ROOT_NAME,
+                       PSEUDO_FILE, TASK_FILE, fixed_name, tree_above)
 
 _log = logging.getLogger(__name__)
-
-
-PROJECTS_ROOT_NAME = "projects"
 
 # Canonical direct children of ``projects/<project>/``
 # (`job-contracts.md` § 2.5): the storage topics -- the structures a
@@ -347,10 +344,7 @@ def find_projects_root(start: Path) -> Optional[Path]:
     `job-contracts.md` § 2.5a; the resolver that applies it to a user-typed
     path is `pseudos.resolve_psml_lib`.
     """
-    for anc in Path(start).resolve().parents:
-        if anc.name == PROJECTS_ROOT_NAME:
-            return anc
-    return None
+    return tree_above(start)
 
 
 def at(address, root=None) -> Path:

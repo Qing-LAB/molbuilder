@@ -24,6 +24,10 @@ Public surface here
 
 * :data:`SCHEMA_VERSION`            — current on-disk schema.  The number
   lives ONLY on the constant below.
+* :data:`FAMILY`                    — what the pair's reader declares of
+  its file, read by the one door (`persist.by_key`).
+* :data:`ENVELOPE_KEYS`, :func:`carried_keys` — the keys a sidecar holds:
+  its envelope's, and every key it carries.
 * :exc:`MolstructJsonError`         — raised on malformed input or
   invariant violations; named in `structure_pair`, the pair's refusals.
 * :func:`sidecar_path_for`          — canonical ``<stem>.molstruct
@@ -193,8 +197,8 @@ FAMILY = Family(
         KeyChange(path="frozen_atoms", since=7,
                   held="the held atoms were a key of their own",
                   read=_into_regions,
-                  read_words="read as the frozen_atoms label -- an empty "
-                             "list, none"),
+                  read_words="read as the frozen_atoms label (an empty list "
+                             "as none)"),
         KeyChange(path="vacuum", since=5, when=_vacuum_stated,
                   held="the whole padding before 2026-07-15, the gap on "
                        "each side after -- a version-4 pair holds either",
@@ -819,6 +823,8 @@ __all__ = [
     "SCHEMA_VERSION",
     "unread_keys",
     "FAMILY",
+    "ENVELOPE_KEYS",
+    "carried_keys",
     "dumps",
     "geometry_hash",
     "GEOMETRY_SUFFIXES",
