@@ -11,9 +11,9 @@ listed in [`archive/README.md`](?doc=archive/README.md); the plan as it stood at
 
 ---
 
-## ▶ Where we are *(2026-12-12)*
+## ▶ Where we are *(2026-12-13)*
 
-**2.108.0.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
+**2.108.1.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
 roads in the browser on real runs). Of the finish plan's five releases
 *(the user, 2026-11-19: "a consolidated plan to get things finished, not to
 drag things along")*, R1–R3 are done (2.77.13–2.98.4) and R4 is under way (the
@@ -29,7 +29,8 @@ second held label, `frozen_for_spectrum`, with the structure module made the
 one door to every label (2.106.0) and then to all its data — the deck's records
 read through it, the box an engine places the atoms in one copying door, the
 wire read by the codec, the pages' reads through the translator (2.107.0); and
-every file read by key, its version a note, the versions frozen (2.108.0). What each release
+every file read by key, its version a note, the versions frozen (2.108.0), and
+the milestone review of it (2.108.1). What each release
 built is its row in [`process/changelog.md`](?doc=process/changelog.md); how it
 was reviewed, its record in `archive/audits/`.
 
