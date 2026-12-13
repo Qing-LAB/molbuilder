@@ -66,13 +66,14 @@ try:                                        # inside molbuilder
                           read_structure_group, read_variables,
                           state, stated, unflag, unjson_attrs, unnumber_attr,
                           write_group, write_structure_group)
-    from ..persist import FileRefused, unknown_keys, write_bytes
+    from ..persist import (FLOOR, RESULT_WRITTEN_BY, Family, FileRefused,
+                           by_key, file_label, unknown_keys, write_bytes)
     from .derived import THERMAL_KEY
     from .normal_modes import (DEGENERATE_SET_KEYS, THERMO_GRID_KEYS,
                                vibrational_only_thermo)
     from .result_keys import (FORCE_CONSTANTS_KEY,
                               REFUSED_WAY, WRITTEN_KEYS)
-    from .results import relaxation_block
+    from .results import FAMILY as RESULT_FAMILY, relaxation_block
     from ..vibration import THERMAL_ROW_KEYS, is_imaginary
 except ImportError:                         # beside a job, in a bundle
     from atom_permutation import MAP_KEY, AtomIndexMap  # type: ignore[no-redef]
@@ -82,14 +83,16 @@ except ImportError:                         # beside a job, in a bundle
                         read_structure_group, read_variables,
                         state, stated, unflag, unjson_attrs, unnumber_attr,
                         write_group, write_structure_group)
-    from persist import (FileRefused, unknown_keys,  # type: ignore[no-redef]
-                         write_bytes)
+    from persist import (FLOOR,  # type: ignore[no-redef]
+                         RESULT_WRITTEN_BY, Family, FileRefused, by_key,
+                         file_label, unknown_keys, write_bytes)
     from derived import THERMAL_KEY  # type: ignore[no-redef]
     from normal_modes import (  # type: ignore[no-redef]
         DEGENERATE_SET_KEYS, THERMO_GRID_KEYS, vibrational_only_thermo)
     from result_keys import (  # type: ignore[no-redef]
         FORCE_CONSTANTS_KEY, REFUSED_WAY, WRITTEN_KEYS)
-    from results import relaxation_block  # type: ignore[no-redef]
+    from results import (  # type: ignore[no-redef]
+        FAMILY as RESULT_FAMILY, relaxation_block)
     from vibration import (  # type: ignore[no-redef]
         THERMAL_ROW_KEYS, is_imaginary)
 
@@ -99,11 +102,14 @@ UNSTATED = (".  A key this data file does not know how to state is refused "
             "rather than dropped")
 
 DATA_SCHEMA = "molbuilder/spectra-data@15"
-#: THE ONE SCHEMA THE READER READS: the one this molbuilder writes, any
-#: other refused in the versions' words (`job-contracts.md` § 6.1) with its
-#: way on -- molbuilder is a development version, its results made again by
-#: the release that reads them (`engines/vibration.md` § 6.1).
-READABLE_DATA_SCHEMAS = (DATA_SCHEMA,)
+#: WHAT THE FILE'S READER DECLARES OF IT (`execution/job-contracts.md`
+#: § 6.1b), read by the one door (`ncdata.checked`): the result files'
+#: floor, its version and its writer stated in its root's attributes.  The
+#: rows of what it holds are the result's (`spectra.results.FAMILY`), read
+#: on the payload it gives back (:func:`read_spectra_data`).
+FAMILY = Family.of(DATA_SCHEMA, stated_in="attrs",
+                   written_by_key=RESULT_WRITTEN_BY, oldest=FLOOR,
+                   oldest_way=REFUSED_WAY)
 #: The fill of an integer attribute that can be not stated.
 _INT_FILL = -1
 
@@ -114,8 +120,8 @@ class SpectraDataError(ValueError):
 
 
 class SpectraDataUnreadable(SpectraDataError, FileRefused):
-    """A ``<label>.spectra.nc`` read back that is not this file at a
-    version this molbuilder reads: a file its reader cannot read, carrying
+    """A ``<label>.spectra.nc`` read back that is not this file, or one
+    below its floor (:data:`FAMILY`): a file its reader cannot read, carrying
     the mark the two edges say (`persist.FileRefused`,
     `execution/job-contracts.md` § 6.1).  The writer's checks carry
     none."""
@@ -1020,14 +1026,16 @@ def _write_charges(ds, charges: Optional[Mapping[str, Any]],
 # --------------------------------------------------------------------- #
 
 def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
-    """``<label>.spectra.nc`` back as the payload the JSON holds -- the
-    file's door (`runfiles.WRITTEN`); a schema it does not read
-    (:data:`READABLE_DATA_SCHEMAS`) refused by name, with the way on."""
+    """``<label>.spectra.nc`` back as the payload the JSON holds, read by
+    key -- the file's door (`runfiles.WRITTEN`): the file by its family
+    (:data:`FAMILY`: another schema refused by name, one below the floor
+    with its way on), the payload by the result's
+    (`spectra.results.FAMILY`), so what it hands on is read, each row said
+    (`execution/job-contracts.md` § 6.1b)."""
     out: Dict[str, Any] = {}
-    with checked(path, schemas=READABLE_DATA_SCHEMAS,
-                 error=SpectraDataUnreadable,
-                 way=REFUSED_WAY, data=data) as (ds, attrs):
-        attrs = unjson_attrs(attrs, RECORD_ATTRS)
+    with checked(path, family=FAMILY, error=SpectraDataUnreadable,
+                 data=data) as (ds, read):
+        attrs = unjson_attrs(read["attrs"], RECORD_ATTRS)
         out["schema_version"] = int(attrs["spectra_schema_version"])
         held = read_variables(ds)
         out.update(_block_back(attrs, held, _ROOT, ""))
@@ -1059,7 +1067,7 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
         # THE POLARIZABILITY, where the run computed one: the fill where it
         # computed none.
         tensor = _polarizability_vars()[2]
-        if np.isfinite(qv[tensor.name]["data"]).all():
+        if tensor.name in qv and np.isfinite(qv[tensor.name]["data"]).all():
             put_at_key(eq, tensor, np.asarray(qv[tensor.name]["data"],
                                               dtype=float).tolist())
         out["equilibrium"] = eq
@@ -1068,7 +1076,8 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
         mv = read_variables(g)
         out["free_atom_idxs"] = [int(i) for i in mv["free_atom"]["data"]]
         n_modes = int(mv["mode"]["data"].shape[0])
-        es_rows = _probe_rows(g["electronic_structure"])
+        es_rows = (_probe_rows(g["electronic_structure"])
+                   if "electronic_structure" in g.groups else {})
         modes = []
         for k in range(n_modes):
             idx = int(mv["mode"]["data"][k])
@@ -1096,31 +1105,41 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
                 "zero_point_displacement_ang": (
                     None if amplitude is None else
                     mv["zero_point_displacement_ang"]["data"][k].tolist()),
-                # THE MODE'S MECHANICS.
-                "motion_share": mv["motion_share"]["data"][k].tolist(),
-                **{name: unnumber_attr(mv[name]["data"][k])
-                   for name in ("largest_zero_point_move_ang",
-                                "reduced_mass_amu",
-                                "force_constant_mdyn_per_ang")},
             }
+            # THE MODE'S MECHANICS, each by its key where the file states
+            # it: a payload without them has them worked out by the
+            # result's rows (`spectra.results.FAMILY`).
+            if "motion_share" in mv:
+                m["motion_share"] = mv["motion_share"]["data"][k].tolist()
+            m.update({name: unnumber_attr(mv[name]["data"][k])
+                      for name in ("largest_zero_point_move_ang",
+                                   "reduced_mass_amu",
+                                   "force_constant_mdyn_per_ang")
+                      if name in mv})
             # THE DIPOLE CHANGE: the fill value says the engine kept none.
             v = np.asarray(mv["dipole_derivative_d_per_ang_amu12"]["data"][k],
                            dtype=float)
             m["dipole_derivative_d_per_ang_amu12"] = (
                 None if not np.all(np.isfinite(v)) else v.tolist())
-            # THE POLARIZABILITY CHANGE, the same way.
-            t = np.asarray(mv["polarizability_derivative_ang2_per_amu12"]
-                           ["data"][k], dtype=float)
-            m["polarizability_derivative_ang2_per_amu12"] = (
-                None if not np.all(np.isfinite(t)) else t.tolist())
+            # THE POLARIZABILITY CHANGE, the same way, where the file
+            # states it -- measured: one it does not is said missing
+            # (`spectra.results.FAMILY`'s keys added).
+            if "polarizability_derivative_ang2_per_amu12" in mv:
+                t = np.asarray(mv["polarizability_derivative_ang2_per_amu12"]
+                               ["data"][k], dtype=float)
+                m["polarizability_derivative_ang2_per_amu12"] = (
+                    None if not np.all(np.isfinite(t)) else t.tolist())
             modes.append(m)
         out["modes"] = modes
-        out["degenerate_sets"] = _sets_back(g["degenerate_sets"])
+        # THE MODES OF ONE FREQUENCY, where the file states them: a payload
+        # without them has them worked out by the result's rows.
+        if "degenerate_sets" in g.groups:
+            out["degenerate_sets"] = _sets_back(g["degenerate_sets"])
         # /modes/thermal: null with no mode on it, before the modes exist
         # (§ 6.5).
         if not n_modes:
             out[THERMAL_KEY] = None
-        else:
+        elif "thermal" in g.groups:
             tvars = _thermal_vars()
             _, temperature, spread, quanta = tvars
             tv = read_variables(g["thermal"])
@@ -1138,10 +1157,12 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
                 key_of(spread): rows[spread.name],
                 key_of(quanta): rows[quanta.name]}
         # THE FORCE CONSTANTS -- the fill before the modes exist null, as
-        # the JSON states it.
-        block = np.asarray(mv[FORCE_CONSTANTS_KEY]["data"], dtype=float)
-        put_at_key(out, MODE[FORCE_CONSTANTS_KEY],
-                   block.tolist() if np.isfinite(block).all() else None)
+        # the JSON states it -- where the file states them: measured, one it
+        # does not is said missing by the result's keys added.
+        if FORCE_CONSTANTS_KEY in mv:
+            block = np.asarray(mv[FORCE_CONSTANTS_KEY]["data"], dtype=float)
+            put_at_key(out, MODE[FORCE_CONSTANTS_KEY],
+                       block.tolist() if np.isfinite(block).all() else None)
         out["removed_motions"] = {}
         if "removed_motions_count" in attrs:
             out["removed_motions"]["count"] = int(
@@ -1185,45 +1206,72 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
             for v in _charge_vars(charge_attrs["partitions"]):
                 put_at_key(charges, v, pv[v.name]["data"].tolist())
             out["partial_charges"] = charges
+    # THE PAYLOAD READ BY KEY, by the result's family (`spectra.results.
+    # FAMILY`): its rows applied and said, as the JSON's door reads its own
+    # -- its version said once, the data file's own (`ncdata.checked`): the
+    # payload is the file's mirror of it.
+    out, _written = by_key(out, RESULT_FAMILY,
+                           label=f"{file_label(path)}'s result",
+                           error=SpectraDataUnreadable, copy=False,
+                           version_said=False)
     return out
+
+
+def _failed_nodes(held, k) -> List[bool]:
+    """Which nodes of probed mode ``k`` failed -- their SCF energy the
+    fill (``total_energy_eh``)."""
+    return [unnumber_attr(x) is None
+            for x in held["total_energy_eh"]["data"][k]]
+
+
+def _values(read):
+    """A per-node or per-mode list read back value by value."""
+    return lambda held, name, k: [read(x) for x in held[name]["data"][k]]
+
+
+def _by_node(read):
+    """A per-node row read back, null where the node failed."""
+    return lambda held, name, k: [
+        None if failed else [read(x) for x in row]
+        for failed, row in zip(_failed_nodes(held, k), held[name]["data"][k])]
+
+
+#: EACH VARIABLE OF THE PROBE'S TABLE READ BACK (:data:`_PROBE_STATED`, the
+#: writer's table the other way) -- its value at a probed mode, by its name.
+_PROBE_READ = {
+    "state": lambda held, name, k: held[name]["data"][k],
+    "q_amu12_ang": _values(float), "weights": _values(float),
+    "total_energy_eh": _values(unnumber_attr),
+    "mo_energy_eh": _by_node(unnumber_attr),
+    "orbital_match": _by_node(lambda x: None if int(x) < 0 else int(x)),
+    "homo_index_in_window": lambda held, name, k: int(held[name]["data"][k]),
+    "average_eh": _values(unnumber_attr), "shift_eh": _values(unnumber_attr),
+    "marks": _values(lambda x: str(x) or None),
+    "scf_conv_tol_eh": lambda held, name, k: float(held[name]["data"][k]),
+    "scf_conv_tol_grad_eh":
+        lambda held, name, k: float(held[name]["data"][k]),
+}
 
 
 def _probe_rows(group) -> Dict[int, Dict[str, Any]]:
     """``/modes/electronic_structure`` back as each probed mode's block, by
-    its mode's index -- a node whose SCF energy is the fill a failed node,
-    its rows null."""
+    its mode's index -- read by key: each variable the group holds by its
+    name, one of the writer's table (:data:`_PROBE_STATED`) at its record
+    key as :data:`_PROBE_READ` reads it, a node whose SCF energy is the
+    fill a failed node, its rows null; any other under its own name, as
+    the group holds it -- a probe an older molbuilder measured another way,
+    for the result's row of it (`spectra.results.FAMILY`) to say and not
+    read."""
     ev = read_variables(group)
     probed = [int(i) for i in ev["probed_mode"]["data"]]
-    # EACH VALUE BY ITS VARIABLE'S RECORD KEY (:data:`_PROBE_STATED`), the
-    # writer's table read the other way.
-    v = {var.name: var for var in _PROBE_STATED}
-    rows: Dict[int, Dict[str, Any]] = {}
-    for k, idx in enumerate(probed):
-        energies = [unnumber_attr(x) for x in ev["total_energy_eh"]["data"][k]]
-        rows[idx] = {
-            key_of(v["state"]): ev["state"]["data"][k],
-            **{key_of(v[name]): [float(x) for x in ev[name]["data"][k]]
-               for name in ("q_amu12_ang", "weights")},
-            key_of(v["total_energy_eh"]): energies,
-            key_of(v["mo_energy_eh"]): [
-                None if e is None else
-                [unnumber_attr(x) for x in ev["mo_energy_eh"]["data"][k, j]]
-                for j, e in enumerate(energies)],
-            key_of(v["orbital_match"]): [
-                None if e is None else
-                [None if int(x) < 0 else int(x)
-                 for x in ev["orbital_match"]["data"][k, j]]
-                for j, e in enumerate(energies)],
-            key_of(v["homo_index_in_window"]): int(
-                ev["homo_index_in_window"]["data"][k]),
-            **{key_of(v[name]): [unnumber_attr(x) for x in ev[name]["data"][k]]
-               for name in ("average_eh", "shift_eh")},
-            key_of(v["marks"]): [str(x) or None
-                                 for x in ev["marks"]["data"][k]],
-            **{key_of(v[name]): float(ev[name]["data"][k])
-               for name in ("scf_conv_tol_eh", "scf_conv_tol_grad_eh")},
-        }
-    return rows
+    table = {var.name: var for var in _PROBE_STATED}
+    held = {name: h for name, h in ev.items()
+            if h["dims"][:1] == ("probed_mode",) and name != "probed_mode"}
+    return {idx: {(key_of(table[name]) if name in table else name):
+                  (_PROBE_READ[name](held, name, k) if name in table
+                   else np.asarray(held[name]["data"][k]).tolist())
+                  for name in held}
+            for k, idx in enumerate(probed)}
 
 
 def json_sha256_of(path) -> str:
@@ -1231,12 +1279,12 @@ def json_sha256_of(path) -> str:
     with -- its root's ``json_sha256``, which ties the two
     (:func:`write_spectra_data`): the result's identity whichever of its two
     files a person reads (`engines/vibration-frames.md` § 1)."""
-    with checked(path, schemas=READABLE_DATA_SCHEMAS,
-                 error=SpectraDataUnreadable, way=REFUSED_WAY) as (_ds, attrs):
-        return str(attrs["json_sha256"])
+    with checked(path, family=FAMILY,
+                 error=SpectraDataUnreadable) as (_ds, read):
+        return str(read["attrs"]["json_sha256"])
 
 
-__all__ = ["DATA_SCHEMA", "READABLE_DATA_SCHEMAS", "FORCE_CONSTANT_VARS",
+__all__ = ["DATA_SCHEMA", "FAMILY", "FORCE_CONSTANT_VARS",
            "POLARIZABILITY_VARS", "GRID_VARS", "MODE",
            "MODE_VARS", "RECORD_ATTRS",
            "SpectraDataError", "UNSTATED",

@@ -38,7 +38,9 @@ h.dismiss();
   `whenReady("notify")` regardless of load order.
 
 The persist-error toast is *not* baked into the API — it's just one caller (§3)
-layered on top of this general surface.
+layered on top of this general surface. The one reader of a server's answer
+(`lib/server.js`) is another: beside *Sign in*, each note of what the server
+read, an `info` row (§ 3).
 
 ## 2. Where it shows — one host, always present
 
@@ -52,7 +54,12 @@ The host is a `role="region"` live region, `hidden` until there's something to
 show. Within it:
 
 - **newest on top**; each row has a **×** dismiss button; a **Clear all (N)**
-  button appears once there are 2 or more.
+  button appears once there are 2 or more, above the rows.
+- **A height it stops at** (`--notifications-max-h`, 30 % of the window):
+  past it the rows scroll within the bar, *Clear all* held in view above
+  them — the page body never scrolls, so a bar that grew without one would
+  squeeze the content pane to nothing ([`ui-contract.md`](?doc=web/ui-contract.md)
+  § 3.1).
 - **Accessibility:** an `error` row is `role="alert"` (assertive — announced at
   once); `warn`/`info` are `role="status"` with `aria-live="polite"`. Escape
   dismisses the focused row.
@@ -73,6 +80,14 @@ Retract — comes on the same event and is a row of its own: *"What this page
 saved earlier could not be read back (the server's reason), so it was not put
 back."* A save that lands later does not lower it: it does not put back what
 the read could not.
+
+**The other source of rows every page has — what the server read.** Not built
+into the module, but on every page: the one reader of a server's answer shows
+each note an answer carries in `X-Molbuilder-Said` — a file of another
+version, a key not read, a value read in today's meaning — as an `info` row,
+each note once a page, so a poll that reads the same older file says it once
+([`ui-contract.md`](?doc=web/ui-contract.md) § 12;
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
 
 ## 4. Where the module stands (current → target ESM)
 

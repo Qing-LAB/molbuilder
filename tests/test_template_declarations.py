@@ -34,7 +34,7 @@ def _cat(engine="siesta"):
     """Items as the CATALOGUE declares them — the master (§ 4.3)."""
     from molbuilder import template as _T
     return {i.name: i for i in _T.select(
-        _T.read_template(_T.load_catalogue()), engine=engine)}
+        _T.read_catalogue(_T.load_catalogue()), engine=engine)}
 
 
 # --------------------------------------------------------------------- #

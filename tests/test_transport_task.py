@@ -363,12 +363,14 @@ def test_extending_a_finished_calculation_says_what_it_computed():
     assert "computed 0 V, 0.2 V." in said, said
 
 
-#: THE COMPOSITION RECORD'S VERSIONS, a row each: what it says, and whether
-#: it reads -- else the words of a later molbuilder's file.
+#: THE COMPOSITION RECORD'S VERSIONS, a row each: what it says, what a
+#: reader says of it (``()``: nothing), and the words the device's prep
+#: refuses it in (``()``: it prepares).
 _COMPOSITION_RECORD_VERSIONS = {
-    "a same-major addition": ("molbuilder/slot-provenance@2.1", None),
+    "a same-major addition": ("molbuilder/slot-provenance@2.1", (), ()),
     "a later molbuilder's": (
         "molbuilder/slot-provenance@3",
+        ("written by a later molbuilder (molbuilder/slot-provenance@3)",),
         ("it says 'molbuilder/slot-provenance@3'",
          "written by a later molbuilder than this one",
          "open it with the molbuilder that wrote it")),
@@ -378,17 +380,19 @@ _COMPOSITION_RECORD_VERSIONS = {
 @pytest.mark.parametrize("version", list(_COMPOSITION_RECORD_VERSIONS))
 def test_a_composition_record_is_read_by_its_name_and_major(
         version, tmp_path, monkeypatch):
-    """`execution/job-contracts.md` § 6.1, the schema-string convention: the
-    composition record is read by its name and its major -- a same-major
-    addition reads, and a later major says a later molbuilder wrote it, to
-    be opened with that one, never the way of a calculation composed before
-    2.10.0.  The calculation is the road's, as above, `jobset status` the
-    door, the device's group prepared too: its points read the record
-    (`engines/transport.md` § 1.1).  THE SILENT FAILURES: a same-major
-    record refused (the string compared whole, in 2.87.0's first part;
-    2.86.0 read the record at any major); a later one told to be described
-    again."""
+    """`execution/job-contracts.md` § 6.1b: the composition record is read
+    by its name at any major -- a same-major addition as this molbuilder's
+    own, a later major read for the keys this one knows, said as a later
+    molbuilder's -- and the device's prep, which acts on it, refuses a
+    later one, to be opened with that molbuilder, never the way of a
+    calculation composed before 2.10.0.  The calculation is the road's, as
+    above, `jobset status` the reading door, the device's group prepared
+    too: its points read the record (`engines/transport.md` § 1.1).  THE
+    SILENT FAILURES: a same-major record refused (the string compared
+    whole, in 2.87.0's first part); a later one refused at `status`
+    (2.87.0 to 2.107.0), or told to be described again."""
     import json
+    import warnings
     from molbuilder.runfiles import SLOT_PROVENANCE_FILE
     from support.junction import bridged_chain
     from support.road import described, jobset, road_tree
@@ -399,19 +403,28 @@ def test_a_composition_record_is_read_by_its_name_and_major(
         prep = jobset("prep", "task", "--group", group, "--bundle",
                       transport, "--target", "this")
         assert prep.exit_code == 0, prep.output
-    schema, words = _COMPOSITION_RECORD_VERSIONS[version]
+    schema, noted, refused = _COMPOSITION_RECORD_VERSIONS[version]
     record = transport / SLOT_PROVENANCE_FILE
     record.write_text(json.dumps({**json.loads(record.read_text()),
                                   "schema": schema}))
-    r = jobset("status", "--bundle", transport)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        r = jobset("status", "--bundle", transport)
+    assert r.exit_code == 0, r.output
+    said = " ".join(str(w.message) for w in caught)
+    for w in noted:
+        assert w in said, (w, said)
+    if not noted:
+        assert "slot-provenance" not in said, said
+    r = jobset("prep", "task", "--group", "2", "--bundle", transport,
+               "--target", "this")
     said = " ".join(r.output.split())
-    if words is None:
+    if not refused:
         assert r.exit_code == 0, r.output
-        assert "schema" not in said, said
         return
     assert r.exit_code != 0, r.output
     assert isinstance(r.exception, SystemExit), repr(r.exception)
-    for w in words:
+    for w in refused:
         assert w in said, (w, said)
     assert "composed before 2.10.0" not in said, said
 
@@ -572,10 +585,11 @@ def test_status_reads_the_composition_record_only_where_points_ask_it(
         tmp_path, monkeypatch):
     """`engines/transport.md` § 1.1: `status` reads the junction's
     composition record once a rung of points is prepared -- its points ask
-    it the frames.  With the seed and the leads alone prepared, a record of
-    an older major leaves `status` as it is; the device's prep refuses it,
-    by its schema.  THE SILENT FAILURE: `status` refused on a calculation
-    whose prepared stages never read the record."""
+    it the frames.  With the seed and the leads alone prepared, a record
+    composed before 2.10.0 leaves `status` as it is; the device's prep
+    refuses it, its citation left out (`execution/job-contracts.md`
+    § 6.1b), naming its way on.  THE SILENT FAILURE: `status` refused on a
+    calculation whose prepared stages never read the record."""
     import json
     from molbuilder.runfiles import SLOT_PROVENANCE_FILE
     from support.junction import bridged_chain
@@ -594,7 +608,11 @@ def test_status_reads_the_composition_record_only_where_points_ask_it(
     pr = jobset("prep", "task", "--group", "2", "--bundle", bundle,
                 "--target", "this")
     assert pr.exit_code != 0, pr.output
-    assert "slot-provenance@1" in pr.output, pr.output
+    said = " ".join(pr.output.split())
+    for w in ("slot-provenance.json", "citation",
+              "describe a new transport calculation of the same junction "
+              "and run it"):
+        assert w in said, (w, said)
 
 
 @pytest.mark.parametrize("rung, answers", [

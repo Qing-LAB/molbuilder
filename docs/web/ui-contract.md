@@ -762,12 +762,27 @@ answer as data**: a refusal is not *"nothing is set up"*, an empty list, or a
 menu left empty.
 
 ```js
-const a = await ask(url, { method, body, signal, as });
-// {ok: true,  status, body, headers?}
-// {ok: false, status, error, body?, aborted?, signedOut?}
+const a = await ask(url, { method, body, signal, as, ownSaid });
+// {ok: true,  status, body, headers?, said}
+// {ok: false, status, error, body?, aborted?, signedOut?, said?}
 // as: "text" -- an answer that is not JSON (a partial); "file" -- a file,
-//     its bytes and the answer's headers (an export's name, what it said)
+//     its bytes and the answer's headers (an export's name)
+// said: the notes of what the server read, each a sentence ([] for none)
+// ownSaid: the caller shows the notes itself (the Export bar)
 ```
+
+**What the server read is shown once a page.** Every answer may carry the
+notes of what the server read — a file of another version, a key not read, a
+value read in today's meaning — in `X-Molbuilder-Said`, a JSON list
+([`web-api.md`](?doc=web/web-api.md) § 1;
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b): the
+reader puts them on the answer as `said`, and shows each in the page's
+notifications ([`notifications.md`](?doc=web/notifications.md)), once a
+page — an answer asked again, a poll, says nothing it has said — unless the
+caller passes `ownSaid` (the Export bar, whose line each answer
+replaces), when it is handed, unshown, the notes the notifications have not
+shown — its own sentences every time it asks — which the notifications then
+never show; an answer that does not read carries them too.
 
 | the server's answer | `ask` returns | `error`, said as it is |
 |---|---|---|

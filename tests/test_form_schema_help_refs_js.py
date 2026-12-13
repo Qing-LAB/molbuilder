@@ -57,7 +57,7 @@ def test_a_paper_links_its_doi_and_a_web_page_its_address(page, lib_server):
     paper, web_page = citation_for("Sun2020"), citation_for("SiestaOptical2021")
     # The cutoff's own help, long enough to be drawn as the expandable box
     # its sources are listed in.
-    cutoff = next(i for i in T.read_template(T.load_catalogue()).items
+    cutoff = next(i for i in T.read_catalogue(T.load_catalogue()).items
                   if i.name == "optical_energy_max")
     schema = {"sections": [{"id": "main", "title": "Main", "fields": [{
         "name": "optical_energy_max", "id": "f-cut", "kind": "number",

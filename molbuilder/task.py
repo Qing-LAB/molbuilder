@@ -15,7 +15,9 @@ stage that omits a varied field renders with the template's value (§ 4).  It
 **says nothing of how the calculation runs**: the queue, the run cards, the
 groups, a benchmark's plan and the reports are its job request's,
 ``job-request.json`` (``execution/job-request.md``), and a key of that record
-written here is refused, saying where it belongs.
+written here -- a description written before 2.27.0 held them -- is said, not
+read: Task setup proposes the job request from it, and its Save writes it
+(``job_request.before_its_own``, ``execution/job-contracts.md`` § 6.1b).
 
 LAYER.  L1: at load it imports only stdlib-only L1 modules (``persist``,
 ``identity``, ``runfiles``, ``units``) and the standard library, so this
@@ -32,7 +34,7 @@ engine into an L1 codec is the upward import the layer rule forbids
 (`architecture.md` § 3, kept by review).
 Those belong to resolution (P2 below), which already has the schema in hand:
 
-  here    the schema string's major · ``shape`` the one layout · stage names
+  here    the schema, read by key (:func:`family`) · ``shape`` the one layout · stage names
           of ``runfiles.STAGE_NAME_CHARS`` and unique case-insensitively · no ``overrides``
           key naming a stage field · ``overrides`` a SUBSET of ``varies`` ·
           unknown keys refused by name · ``run.id`` is what ``run.name`` and
@@ -59,25 +61,20 @@ what they probably meant.
 from __future__ import annotations
 
 import dataclasses as _dc
+import functools
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from .identity import migrate_as_typed, normalise_id, run_id, stage_key
+from .identity import normalise_id, run_id, stage_key
 from .units import volts_words
-from .persist import (RecordRefusals, RecordUnreadable, check_schema,
-                      object_of, read_object, write_json)
+from . import persist as _persist
+from .persist import (RecordRefusals, RecordUnreadable, object_of,
+                      read_object, write_json)
 
 
 SCHEMA = "molbuilder/task@2"
-#: THE DESCRIPTION'S SCHEMA BEFORE ITS JOB REQUEST WAS A RECORD OF ITS OWN
-#: (2.27.0): read by `jobset migrate`, which rewrites it.
-SCHEMA_BEFORE_SPLIT = "molbuilder/task@1"
-#: THE VERSIONS `jobset migrate` TRANSLATES (`execution/job-request.md`
-#: § 8): a description of any other is refused by both, its way on the
-#: calculation described again (`calcdirs.DESCRIBE_AGAIN`).
-MIGRATES = (SCHEMA_BEFORE_SPLIT, SCHEMA)
 #: Its name is the catalogue's (`runfiles.WRITTEN`, `job-contracts.md` § 2.2).
 from .runfiles import TASK_FILE as FILENAME  # noqa: E402
 from .runfiles import JOB_REQUEST_FILE  # noqa: E402
@@ -103,19 +100,228 @@ from .runfiles import STAGE_NAME_CHARS  # noqa: E402
 STAGE_NAME_RE = re.compile(f"^[{STAGE_NAME_CHARS}]+$")
 
 
-_TOP_KEYS = ("schema", "engine", "shape", "run",
+_TOP_KEYS = ("schema", _persist.WRITTEN_BY, "engine", "shape", "run",
              "structure", "varies", "stages", "calculation",
              "slots", "bias", "swap_electrodes", "reuses")
 
 
-def _job_request_keys(own: Tuple[str, ...], *, stage: bool) -> Tuple[str, ...]:
-    """The job request's keys (`execution/job-request.md` § 3; its own
-    tables, `job_request.TOP_KEYS` and ``STAGE_KEYS``) that a description
-    does not hold (``own``) -- refused here by name, saying where each
-    belongs: nothing in one record is read as the other (A17)."""
+def _carries_bias(file: Mapping[str, Any]) -> bool:
+    """Whether the kind ``file`` describes carries voltages (the kind
+    table's ``description.carries``)."""
+    from .kind_table import kind, kinds
+    calc = file.get("calculation")
+    return calc in kinds() and "bias" in kind(calc).description.carries
+
+
+def _several_voltages(file: Mapping[str, Any]) -> bool:
+    return len((file.get("bias") or {}).get("voltages_v") or ()) > 1
+
+
+def _treatment_as_switch(word, file):
+    """``bias.treatment``, a word before 2026-10-08, put where today's file
+    states it -- ``low_bias_approximation``, yes for ``"low-bias"`` and no
+    for any other -- where a list of several voltages asks it; its own key
+    taken out."""
+    bias = file.get("bias")
+    if isinstance(bias, dict) and _several_voltages(file):
+        bias.setdefault("low_bias_approximation", word == "low-bias")
+    return _persist.LEFT_OUT
+
+
+def _switched_off_left_out(stages, _file):
+    """The stages ``enabled: false`` switched off before 2026-10-03, left
+    out: they did not run."""
+    return [st for st in stages
+            if not (isinstance(st, dict) and st.get("enabled") is False)]
+
+
+def _any_switched_off(file: Mapping[str, Any]) -> bool:
+    return any(isinstance(st, dict) and st.get("enabled") is False
+               for st in file.get("stages") or ())
+
+
+#: WHAT A STAGE'S RUN CARD SAID OF WHAT IS COMPUTED before 2.27.0 -- moved
+#: then into the stage's overrides, ``varies`` gaining them.
+CARD_SCIENCE = ("restart", "density_fit")
+
+
+def _card_science_into_overrides(stages, file):
+    """Each run card's :data:`CARD_SCIENCE` put where today's description
+    states it -- a stage's overrides, ``varies`` gaining them: a stage
+    card's for its stage, the calculation's card's for every stage that
+    reads it (`template.reads`) and whose own card and overrides state
+    none, as a stage's card was read over the calculation's.  A value no
+    stage reads stays on its card, said with it and not read; a card left
+    empty is taken out; the rest of each card the job request's
+    (`execution/job-contracts.md` § 6.1b)."""
+    from .template import catalogue, one, reads
+    engines = _engine_of(file)
+    engine = engines[0] if engines else ""
+    kind = str(file.get("calculation") or "")
+
+    def read_by(name, stage):
+        try:
+            item = one(catalogue(), name, engine=engine or None)
+        except KeyError:
+            return False
+        return item is not None and reads(item, engine, kind, stage)
+    varies = list(file.get("varies") or ())
+    whole = file.get("execution")
+    every = ({k: whole[k] for k in CARD_SCIENCE if k in whole}
+             if isinstance(whole, dict) else {})
+    placed = set()
+    for st in stages:
+        if not isinstance(st, dict):
+            continue
+        card = st.get("execution")
+        moved = ({k: card.pop(k) for k in CARD_SCIENCE if k in card}
+                 if isinstance(card, dict) else {})
+        if isinstance(card, dict) and not card:
+            st.pop("execution")
+        held = st.get("overrides") or {}
+        for k, v in every.items():
+            if k not in moved and k not in held and read_by(k, st.get("name")):
+                moved[k] = v
+                placed.add(k)
+        if moved:
+            st["overrides"] = {**held, **moved}
+            varies += [k for k in moved if k not in varies]
+    if isinstance(whole, dict):
+        for k in placed:
+            whole.pop(k)
+        if not whole:
+            file.pop("execution")
+    if varies:
+        file["varies"] = varies
+    return stages
+
+
+def _card_holds_science(file: Mapping[str, Any]) -> bool:
+    cards = [st.get("execution") for st in file.get("stages") or ()
+             if isinstance(st, dict)] + [file.get("execution")]
+    return any(isinstance(c, dict) and any(k in c for k in CARD_SCIENCE)
+               for c in cards)
+
+
+def job_request_keys() -> "tuple[tuple[str, ...], tuple[str, ...]]":
+    """THE KEYS OF THE JOB REQUEST A DESCRIPTION HELD before 2.27.0 -- its
+    own keys and each stage's (`job_request.TOP_KEYS`, `STAGE_KEYS`) that
+    are no description's: the one list the description's reader says not
+    read and the job request's reads at its place then
+    (`job_request.before_its_own`, `execution/job-contracts.md` § 6.1b)."""
     from .job_request import STAGE_KEYS, TOP_KEYS
-    return tuple(k for k in (STAGE_KEYS if stage else TOP_KEYS)
-                 if k not in own)
+    return (tuple(k for k in TOP_KEYS if k not in _TOP_KEYS),
+            tuple(k for k in STAGE_KEYS if k not in STAGE_FIELDS))
+
+
+def _engine_of(file: Mapping[str, Any]) -> list:
+    engine = file.get("engine")
+    name = engine.get("name") if isinstance(engine, dict) else None
+    return [name] if name else []
+
+
+#: WHY ``centre_junction`` IS READ NO MORE -- the description's key until
+#: 2.6.0 and the composition record's (2.5.0) alike, said where either
+#: holds it (`job-contracts.md` § 6.1b, *Said, not read*).
+CENTRE_JUNCTION_RETIRED = ("a transport junction enters its calculation as "
+                           "cited, its stated origin kept, since 2.6.0")
+
+
+@functools.lru_cache(maxsize=1)
+def family() -> "_persist.Family":
+    """WHAT THE DESCRIPTION'S READER DECLARES OF ITS FILE
+    (`execution/job-contracts.md` § 6.1b), read by the one door,
+    `persist.by_key`: its version and its writer -- stated since 2.108.0,
+    else dated by its template -- the keys it no longer holds, what an older
+    description's absent or former keys meant, the template items the item
+    history renamed or retired in a stage's overrides and ``varies``, and a
+    stage's overrides whose meaning changed."""
+    from .template import (IN_RY_BEFORE_2_101, ZERO_NOT_SET_BEFORE_2_1,
+                           in_electronvolts, item_names_now, items_renamed,
+                           items_retired, zero_not_set)
+    moved = (f"how the calculation runs -- its allocation, run cards, "
+             f"groups, bench and reports -- is its job request's "
+             f"({JOB_REQUEST_FILE}) since 2.27.0: Task setup proposes the "
+             f"job request from what this description held, and its Save "
+             f"writes it")
+    retired = {
+        "centre_junction": CENTRE_JUNCTION_RETIRED,
+        "stages[].enabled": "a stage is in the description or not, since "
+                            "2026-10-03",
+        **{k: moved for k in job_request_keys()[0]},
+        **{f"stages[].{k}": moved for k in job_request_keys()[1]},
+        **items_retired(lambda n: f"stages[].overrides.{n}", _engine_of,
+                        where=f"the stage's overrides in {FILENAME}"),
+    }
+    rows = (
+        _persist.KeyChange(
+            path="calculation", since=None, absent=True,
+            held="not stated -- a description left it out for an "
+                 "optimization until 2026-10-06",
+            read="optimization", read_words="read as an optimization"),
+        _persist.KeyChange(
+            path="bias", since=None, absent=True, when=_carries_bias,
+            held="no voltages -- one written before 2.16.3 stated none for "
+                 "the single bias",
+            read=lambda _none, _f: {"voltages_v": [0.0]},
+            read_words="read as [0.0]"),
+        _persist.KeyChange(
+            path="bias.voltages_v", since=None, absent=True,
+            when=_carries_bias,
+            held="no voltages -- one written before 2.16.3 stated none for "
+                 "the single bias",
+            read=lambda _none, _f: [0.0], read_words="read as [0.0]"),
+        _persist.KeyChange(
+            path="bias.treatment", since=None,
+            held="the word for the low-bias approximation before "
+                 "2026-10-08",
+            read=_treatment_as_switch,
+            read_words="read as low_bias_approximation: yes for "
+                       "'low-bias', no for any other"),
+        _persist.KeyChange(
+            path="bias.low_bias_approximation", since=None, absent=True,
+            when=lambda f: _several_voltages(f),
+            held="not stated -- before 2026-10-08 a list of several "
+                 "voltages stating no word ran the device at each",
+            read=False, read_words="read as no"),
+        _persist.KeyChange(
+            path="stages", since=None, when=_any_switched_off,
+            held="a stage switched off (enabled: false) before 2026-10-03",
+            read=_switched_off_left_out,
+            read_words="left out: it did not run"),
+        _persist.KeyChange(
+            path="stages", since=None, when=_card_holds_science,
+            held="a run card's restart and density_fit said what is "
+                 "computed before 2.27.0",
+            read=_card_science_into_overrides,
+            read_words="read as the overrides of the stages that read "
+                       "them, varies gaining them -- one no stage reads "
+                       "left on its card, not read"),
+        _persist.KeyChange(
+            path="varies", since=None,
+            when=lambda f: (item_names_now(f.get("varies") or (),
+                                           _engine_of(f))
+                            != list(f.get("varies") or ())),
+            held="names of settings a release renamed or retired",
+            read=lambda names, f: item_names_now(names, _engine_of(f)),
+            read_words="read under their names now, a retired one taken "
+                       "out"),
+    ) + tuple(
+        _persist.KeyChange(
+            path=f"stages[].overrides.{name}", since="2.101.0",
+            held="it was in Ry", read=in_electronvolts,
+            read_words="read in eV")
+        for name in IN_RY_BEFORE_2_101) + tuple(
+        _persist.KeyChange(
+            path=f"stages[].overrides.{name}", since="2.1.0",
+            held="0 meant not set (the engine's rule)", read=zero_not_set,
+            read_words="read as not set")
+        for name in ZERO_NOT_SET_BEFORE_2_1)
+    return _persist.Family.of(
+        SCHEMA, written_by_key=_persist.WRITTEN_BY,
+        written_by_since="2.108.0", dated_by="template",
+        renamed=items_renamed(lambda n: f"stages[].overrides.{n}"),
+        retired=retired, changes=rows)
 
 
 _BIAS_KEYS = ("voltages_v", "low_bias_approximation")
@@ -420,9 +626,7 @@ class Task:
         if "bias" in desc.carries and not self.bias:
             raise DescriptionError(
                 f"{_kind(self.calculation).with_article}'s description "
-                f"states its voltages -- [0.0] for a single bias"
-                f"; one written before 2.16.3 "
-                f"states none: `{migrate_as_typed()}` writes it",
+                f"states its voltages -- [0.0] for a single bias",
                 where="bias")
         if self.bias:
             if any(not isinstance(v, (int, float)) or isinstance(v, bool)
@@ -580,9 +784,14 @@ class Task:
         return _task_to_dict(self)
 
     @staticmethod
-    def from_dict(obj: Mapping[str, Any]) -> "Task":
-        """Parse a description, refusing rather than guessing."""
-        return _task_from_dict(obj)
+    def from_dict(obj: Mapping[str, Any], *,
+                  given: Optional[Mapping[str, "_persist.Written"]] = None,
+                  label: str = FILENAME) -> "Task":
+        """Parse a description, by key (`job-contracts.md` § 6.1b) --
+        ``given``, what the template saved with it states, which dates a
+        description stating no writer (:func:`family`); ``label`` names it
+        in what is said."""
+        return _task_from_dict(obj, given=given, label=label)
 
 
 # --------------------------------------------------------------------- #
@@ -613,9 +822,8 @@ class DescriptionError(ValueError):
 def refuse_another_layout(obj) -> None:
     """A description stating a layout other than the one, refused by name
     with its way out (`engines/stages.md` § 6.7) -- asked first of every
-    description read, ``obj`` as it lies, before any rule a rewrite would
-    settle: by this module's reader and by `jobset migrate`'s, since a layout
-    is never rewritten.  One that states none is its reader's to refuse."""
+    description read, ``obj`` as it lies, by this module's reader.  One that
+    states none is its reader's to refuse."""
     if not (isinstance(obj, Mapping) and "shape" in obj):
         return
     shape = obj["shape"]
@@ -646,31 +854,16 @@ def _require(obj: Mapping[str, Any], key: str, *, where: str) -> Any:
 #  Reading                                                              #
 # --------------------------------------------------------------------- #
 
-def _task_from_dict(obj: Mapping[str, Any]) -> Task:
-    """Parse a description, refusing rather than guessing.
-
-    The order is § 6.6's: the schema string first, so a file from a future
-    major fails saying so instead of failing on whichever key moved."""
+def _task_from_dict(obj: Mapping[str, Any], *,
+                    given: Optional[Mapping[str, "_persist.Written"]] = None,
+                    label: str = FILENAME) -> Task:
+    """Parse a description, by key (`job-contracts.md` § 6.1b): its
+    version first, then its retired keys and its rows (:func:`family`),
+    each said, then its content, refusing rather than guessing."""
     if not isinstance(obj, Mapping):
         _refuse(f"expected a JSON object, got {type(obj).__name__}")
-
-    # ANOTHER VERSION, refused with the family's way on (`job-contracts.md`
-    # § 6.1): an older one belongs to a calculation described before the
-    # setup this molbuilder reads, a later one to a later molbuilder.
-    from .calcdirs import DESCRIBE_AGAIN
-    check_schema(str(obj.get("schema") or ""), SCHEMA, label=FILENAME,
-                 way=DESCRIBE_AGAIN)
-    # 2.5.0'S CENTRING CHOICE IS RETIRED: a transport junction enters its
-    # calculation as cited (`model/structure-periodicity.md` § 6.0).
-    if "centre_junction" in obj:
-        _refuse("centre_junction is retired (2.6.0): a transport junction "
-                "enters its calculation as cited, its stated origin kept.  "
-                f"`{migrate_as_typed()}` in the calculation's folder "
-                "removes the key", where="centre_junction")
-    for key in _job_request_keys(_TOP_KEYS, stage=False):
-        if key in obj:
-            _refuse(f"{key!r} says how the calculation runs, which is its job "
-                    f"request's, {JOB_REQUEST_FILE} -- not the description's", where=key)
+    obj, _written = _persist.by_key(obj, family(), label=label,
+                                    given=given)
     _refuse_unknown_keys(obj, _TOP_KEYS, where="")
 
     engine_obj = _as_object(_require(obj, "engine", where=""), where="engine")
@@ -687,10 +880,9 @@ def _task_from_dict(obj: Mapping[str, Any]) -> Task:
               created=str(run_obj.get("created", "")))
 
     # the calculation TYPE first this once: whether `structure` is
-    # required depends on it (transport's structure IS its citation).
-    if "calculation" not in obj:
-        _refuse("names no 'calculation' -- every description states its kind "
-                "(an optimization left it out until 2026-10-06)")
+    # required depends on it (transport's structure IS its citation).  Every
+    # description states it -- one that left it out, read as its family's
+    # row says (:func:`family`).
     calc = obj["calculation"]
     try:
         check_calculation_kind(calc)
@@ -803,21 +995,6 @@ def _stage_from_obj(obj: Mapping[str, Any], varies: Tuple[str, ...],
 
     name = str(obj.get("name", ""))
     where = f"stage {name!r}" if name else where
-    # NO ON/OFF (`engines/stages.md` § 2): a description written before
-    # 2026-10-03 carries `"enabled"` on every stage -- refused by name,
-    # naming `jobset migrate`, which removes it (one policy; a `true` was
-    # read and dropped on Save until 2026-10-19).
-    if "enabled" in obj:
-        _refuse("\"enabled\" -- a stage has no on/off switch since 2026-10-03: "
-                "it is in the description or it is not.  "
-                "A description written before carries the key: "
-                f"`{migrate_as_typed()}` removes it", where=where)
-    for key in _job_request_keys(STAGE_FIELDS, stage=True):
-        if key in obj:
-            _refuse(f"{key!r} says how the stage runs, which is the job "
-                    f"request's, {JOB_REQUEST_FILE} -- its entry under "
-                    f"'stages'",
-                    where=where)
     _refuse_unknown_keys(obj, STAGE_FIELDS, where=where)
     if "name" not in obj:
         _refuse("missing required key 'name'", where=where)
@@ -891,19 +1068,19 @@ def derive_run(name: str, formula: str = "", *, created: str = "",
 
 
 def path_of(base) -> Path:
-    """``<base>/task.json`` -- for its writer, and for `jobset migrate`,
-    which reads it raw (`architecture.md` A16): the ground floor's join of
-    the description's name to a folder (`calcdirs.description_path`)."""
+    """``<base>/task.json`` -- for its writer and its door (`architecture.md`
+    A16): the ground floor's join of the description's name to a folder
+    (`calcdirs.description_path`)."""
     from .calcdirs import description_path
     return description_path(base)
 
 
 def of(base) -> Optional[Task]:
     """THE DESCRIPTION'S DOOR (`architecture.md` § 3.2, A16): the folder's
-    ``task.json`` read and parsed, or ``None`` when the folder holds none.
-    One written before a rule its writer now keeps -- each that
-    :func:`_written_before` names -- is refused naming the command that
-    rewrites it, the calculation by its folder."""
+    ``task.json`` read by key and parsed, or ``None`` when the folder holds
+    none -- what the template saved with it states handed to its rows,
+    which date a description stating no writer (:func:`family`,
+    :func:`_saved_with`)."""
     path = path_of(base)
     if not path.is_file():
         return None
@@ -911,7 +1088,24 @@ def of(base) -> Optional[Task]:
         obj = read_object(path)
     except ValueError as exc:
         raise RecordUnreadable(f"{path}: {exc}") from None
-    return _from_obj(obj, said_as=str(path), base=Path(base))
+    # ITS REFUSALS AND NOTES NAME IT AS EVERY NOTE DOES (`persist.file_label`,
+    # `job-contracts.md` § 6.1b, *Whose file a note is*).
+    said_as = _persist.file_label(path)
+    token = _SOURCE.set(said_as)
+    try:
+        return _from_obj(obj, said_as=said_as, given=_saved_with(Path(base)))
+    finally:
+        _SOURCE.reset(token)
+
+
+def _saved_with(base: Path) -> Dict[str, "_persist.Written"]:
+    """WHAT THE TEMPLATE SAVED WITH A DESCRIPTION STATES -- the two written
+    together at describe -- through the template's door
+    (`template_file.written_of`): ``{"template": Written}``, or ``{}`` where
+    the folder holds no one template that reads as one."""
+    from .template_file import written_of
+    written = written_of(base)
+    return {"template": written} if written is not None else {}
 
 
 def from_text(text: str, said_as: str = FILENAME) -> Task:
@@ -925,69 +1119,16 @@ def from_text(text: str, said_as: str = FILENAME) -> Task:
             obj = object_of(text.encode("utf-8"))
         except ValueError as exc:
             raise RecordUnreadable(f"{said_as}: {exc}") from None
-        return _from_obj(obj, said_as=said_as, base=None)
+        return _from_obj(obj, said_as=said_as)
     finally:
         _SOURCE.reset(token)
 
 
-def _from_obj(obj, *, said_as: str, base: Optional[Path]) -> Task:
+def _from_obj(obj, *, said_as: str,
+              given: Optional[Mapping[str, "_persist.Written"]] = None
+              ) -> Task:
     refuse_another_layout(obj)
-    before = _written_before(obj) if isinstance(obj, Mapping) else []
-    if before:
-        raise RecordUnreadable(
-            f"{said_as} was written before every description stated "
-            f"{' and '.join(before)}: "
-            f"`{migrate_as_typed(base)}` rewrites it, "
-            f"every value kept and the old file beside the new.")
-    return Task.from_dict(obj)
-
-
-def never_as_zero(hours) -> bool:
-    """Whether a notify period is the spelling of *never* a description
-    used before 2026-10-06, ``0`` -- ``null`` since: a description written
-    then is `molbuilder/task@1`, refused by the reader
-    (:func:`_written_before`), and `jobset migrate` rewrites it."""
-    return (isinstance(hours, (int, float)) and not isinstance(hours, bool)
-            and hours == 0)
-
-
-def _written_before(obj: Mapping[str, Any]) -> List[str]:
-    """What a description written before a rule says otherwise, said as
-    :func:`of` says it, with the command for its folder -- how it runs in
-    its own record (`molbuilder/task@1`, 2.27.0; its notify block's and its
-    groups' older rules with it, which the same rewrite settles), no
-    `calculation` (2026-10-06), a stage's `enabled` (2026-10-03),
-    `centre_junction` (retired 2.6.0), a transport description stating no
-    voltages (2.16.3) -- or ``[]``.  A description of a version `jobset
-    migrate` does not translate (:data:`MIGRATES`) answers ``[]``: no rule
-    it was written before is migrate's to settle, and its reader refuses
-    it with its own way on."""
-    out: List[str] = []
-    try:
-        check_schema(str(obj.get("schema") or ""), MIGRATES)
-    except ValueError:
-        return out
-    if str(obj.get("schema") or "") == SCHEMA_BEFORE_SPLIT:
-        out.append(f"how it runs -- its queue, its run cards, its groups, a "
-                   f"benchmark's plan, its reports -- in its job request, "
-                   f"{JOB_REQUEST_FILE} (2.27.0)")
-    if "calculation" not in obj:
-        out.append("its `calculation` (2026-10-06)")
-    stages = obj.get("stages")
-    if isinstance(stages, (list, tuple)) and any(
-            isinstance(st, Mapping) and "enabled" in st for st in stages):
-        out.append("its stages with no on/off switch (2026-10-03)")
-    if "centre_junction" in obj:
-        out.append("its `centre_junction` removed (2.6.0)")
-    bias = obj.get("bias")
-    from .kind_table import carrying, kind as _kind
-    calc = obj.get("calculation")
-    if calc in carrying("bias") and (
-            bias is None
-            or (isinstance(bias, Mapping) and not bias.get("voltages_v"))):
-        out.append(f"{_kind(calc).with_article}'s voltages, [0.0] for a "
-                   f"single bias (2.16.3)")
-    return out
+    return Task.from_dict(obj, given=given, label=said_as)
 
 
 def _carriers(field: Optional[str]) -> str:
@@ -1011,6 +1152,7 @@ def _task_to_dict(task: Task) -> dict:
     example and a diff between two descriptions lines up."""
     out: dict[str, Any] = {
         "schema": SCHEMA,
+        **_persist.written_by(),
         "engine": {"name": task.engine},
         "shape": LAYOUT,
         "run": {"name": task.run.name, "id": task.run.id},

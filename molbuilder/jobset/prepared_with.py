@@ -29,6 +29,32 @@ from ..runfiles import PREPARED_WITH_FILE as FILENAME
 SCHEMA = "molbuilder/prepared-with@2"
 
 
+def family():
+    """WHAT THE RECORD'S READER DECLARES OF ITS FILE (`execution/
+    job-contracts.md` § 6.1b), read by the one door, `persist.by_key`: a
+    record before @2 held SIESTA's optical values in Ry, and each stage's
+    points by their folders, which its plan states now; a stage prepared
+    before 2.101.0 recorded no command-line values (:data:`FLAGS`) -- a
+    value stated where known, read as none, and kept so by a prep of
+    another stage."""
+    from ..persist import WRITTEN_BY, Family, KeyChange
+    from ..template import IN_RY_BEFORE_2_101, in_electronvolts
+    return Family.of(
+        SCHEMA, written_by_key=WRITTEN_BY, written_by_since="2.108.0",
+        retired={"stages.*.point_folders":
+                 "a stage's points by their folders are its plan's now"},
+        changes=tuple(
+            KeyChange(path=f"stages.*.settings.{name}", since=2,
+                      held="it was in Ry", read=in_electronvolts,
+                      read_words="read in eV")
+            for name in IN_RY_BEFORE_2_101) + (
+            KeyChange(path=f"stages.*.{FLAGS}", since=None, absent=True,
+                      held="a stage prepared before 2.101.0 recorded no "
+                           "command-line values",
+                      read=lambda _none, _file: {},
+                      read_words="read as none recorded"),))
+
+
 def _plain(value: Any) -> Any:
     """``value`` as JSON holds it -- a tuple a list, a dataclass a dict --
     so a value recorded and one read now compare as JSON does."""
@@ -84,30 +110,29 @@ def _stages_in(load, path: Path) -> Dict[str, Dict[str, Any]]:
     :class:`persist.RecordUnreadable` naming ``path`` when it does not read
     as this record: not text, not JSON, not one object, a stage's entry not
     an object or missing one of :data:`RECORDED_KEYS` -- with the way back;
-    one of another version in its words alone, with its own way on
-    (`job-contracts.md` § 6.1)."""
-    from ..calcdirs import PLAN_SINCE, described_before
-    from ..persist import (RecordUnreadable, SchemaMismatch, check_keys,
-                           check_schema)
+    read by key at any version, its notes naming it (`persist.file_label`,
+    `job-contracts.md` § 6.1b)."""
+    from ..persist import (RecordUnreadable, SchemaMismatch, by_key,
+                           check_keys, file_label, named_once)
+    label = file_label(path)
     try:
-        d = load(path)
-        check_schema(str(d.get("schema") or ""), SCHEMA,
-                     way=described_before(PLAN_SINCE))
+        d, _written = by_key(load(path), family(), label=label)
         stages = dict(d.get("stages") or {})
         bad = [name for name, entry in stages.items()
                if not isinstance(entry, dict)]
         if bad:
             raise ValueError(f"stage {bad[0]!r}'s entry is not an object")
         for name, entry in stages.items():
-            check_keys(f"stage {name!r}", entry, RECORDED_KEYS)
+            check_keys(f"{label}: stage {name!r}", entry,
+                       RECORDED_KEYS, needed=(SETTINGS, POINTS, RUN_CARD))
     except SchemaMismatch as exc:
-        raise RecordUnreadable(f"{path} does not read ({exc})") from None
+        raise RecordUnreadable(named_once(label, exc)) from None
     except ValueError as exc:
         from ..identity import checkpoint_words
         raise RecordUnreadable(
-            f"{path} does not read ({exc}) -- prep's record of what each "
-            f"stage was prepared with: give it back from the state saved "
-            f"before the last prep ({checkpoint_words(path.parent)}), or "
+            f"{named_once(label, exc).rstrip('.')} -- prep's record of "
+            f"what each stage was prepared with: give it back from the state "
+            f"saved before the last prep ({checkpoint_words(path.parent)}), or "
             f"remove it and prepare every group again") from None
     return stages
 
@@ -150,7 +175,9 @@ def record(calc, stages, *, plan, flags=None) -> Path:
         held = {k: v for k, v in held.items() if stage_key(k) != stage_key(st)}
         held[st] = {**values_of(calc, st, read=plan.read_text),
                     FLAGS: given}
-    return write_json(path, {"schema": SCHEMA, "stages": held}, plan=plan)
+    from ..persist import written_by
+    return write_json(path, {"schema": SCHEMA, **written_by(),
+                             "stages": held}, plan=plan)
 
 
 def _words(value: Any) -> str:
@@ -339,8 +366,27 @@ def changes(calc, stage: str) -> Comparison:
         moved = _points_moved(calc, stage, was, now)
     except ValueError as exc:
         return Comparison([], f"{UNCOMPARED_SAID}: {exc}")
-    return Comparison(differences(was, now) + moved
+    return Comparison(differences(_as_its_kind_reads(calc, was), now) + moved
                       + _continuation_moved(calc, stage))
+
+
+def _as_its_kind_reads(calc, was: Dict[str, Any]) -> Dict[str, Any]:
+    """``was``, a stage's record, without the optical values no template of
+    its calculation's kind holds (`template.IN_RY_BEFORE_2_101`): their
+    default moved at 2.101.0, from 3 Ry to 20 eV, and a record written
+    before holds the old one for every stage -- a value that stage's deck
+    never read, so no difference (`job-contracts.md` § 6.1b, the
+    prepared-with row).  For a calculation described today, both sides
+    hold today's default there: nothing it compares changes."""
+    from ..template import IN_RY_BEFORE_2_101, catalogue, select
+    task = calc.task
+    held = {it.name for it in select(catalogue(), engine=str(task.engine),
+                                     calculation=str(task.calculation))}
+    unread = {n for n in IN_RY_BEFORE_2_101 if n not in held}
+    if not unread:
+        return was
+    return {**was, SETTINGS: {k: v for k, v in (was.get(SETTINGS) or {}).items()
+                              if k not in unread}}
 
 
 def _points_moved(calc, stage: str, was: Dict[str, Any],

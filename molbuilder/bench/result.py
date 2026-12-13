@@ -27,7 +27,14 @@ import re
 from dataclasses import asdict, dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from ..persist import WRITTEN_BY as _WRITTEN_BY, Family as _Family
+from ..persist import written_by
+
 SCHEMA = "molbuilder/bench-result@1"
+#: WHAT THE BENCHMARK RESULT'S READER DECLARES OF ITS FILE (`execution/
+#: job-contracts.md` § 6.1b): one version so far, read by key.
+FAMILY = _Family.of(SCHEMA, written_by_key=_WRITTEN_BY,
+                    written_by_since="2.108.0")
 
 
 # --------------------------------------------------------------------- #
@@ -288,6 +295,7 @@ class BenchResult:
     def to_dict(self) -> dict:
         return {
             "schema": SCHEMA,
+            **written_by(),
             "generated_at": self.generated_at,
             "environment": self.environment,
             "system": self.system,
@@ -297,17 +305,20 @@ class BenchResult:
         }
 
     @classmethod
-    def from_dict(cls, d: dict) -> "BenchResult":
-        from ..persist import check_keys, check_schema
-        check_schema(str(d.get("schema", "")), SCHEMA,
-                           label="bench-result")
+    def from_dict(cls, d: dict, *, label: str = "bench-result"
+                  ) -> "BenchResult":
+        from ..persist import by_key, check_keys
+        # READ BY KEY (`job-contracts.md` § 6.1b, :data:`FAMILY`).
+        d, _written = by_key(d, FAMILY, label=label)
         # A KEY THIS READER DOES NOT READ is refused, at the top and in each
         # trial, as the plan's readers refuse one (`jobset.model`).
-        check_keys("bench-result", d, tuple(cls().to_dict()), needed=())
+        check_keys(label, d, tuple(cls().to_dict()), needed=())
         pt_fields = tuple(BenchPoint.__dataclass_fields__)
         for p in (d.get("points") or []):
-            check_keys("bench-result's trial", p, pt_fields, needed=())
-        points = [BenchPoint(**p) for p in (d.get("points") or [])]
+            check_keys(f"{label}'s trial", p, pt_fields, needed=())
+        points = [BenchPoint(**{k: v for k, v in p.items()
+                                if k in pt_fields})
+                  for p in (d.get("points") or [])]
         return cls(
             environment=d.get("environment") or {},
             system=d.get("system") or {},

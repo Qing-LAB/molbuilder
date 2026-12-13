@@ -1839,12 +1839,18 @@ computes no strengths it is undefined. The window is the
 cost control, and `all` is cheap where it matters (8 SCFs for a free CO₂'s
 four modes at three nodes).
 
-**Items the probe no longer has** — `es_top_n`, `es_threshold` and
+**The probe's retired items** — `es_top_n`, `es_threshold` and
 `displacement_amplitude_ang`, a fixed push length — are in no template this
-molbuilder reads: one written before molbuilder 2.101.0 is refused by its
-version, and a name that is no item is refused by name; a selection of
-`top_n` or `threshold` is no choice of `es_mode_selection`
-([`engines/template.md`](?doc=engines/template.md) § 3).
+molbuilder writes. A template written before 2.89.0 holding the push is read
+as the person decided *(2026-11-22)*: the push not read, at any value, and
+the probe at the nodes of each mode's thermal state at the
+thermochemistry's temperature — its `temperature_K`, else that item's
+default — stated as its `probe_temperature_K`, said. The two selectors, and
+the push in a stage's overrides, are said with their values and not read;
+where the selectors chose the modes, the selection held `top_n` or
+`threshold`, which is no choice of `es_mode_selection` and refused by name
+(the item history, [`execution/job-contracts.md`](?doc=execution/job-contracts.md)
+§ 6.1b; [`engines/template.md`](?doc=engines/template.md) § 3).
 
 A run probes every mode its selection
 names: it starts its `.spectra.json` afresh and takes nothing from an earlier
@@ -2828,8 +2834,10 @@ exist (§ 5.5). On a SIESTA vibration with two or more stages it
 reads each stage's newest attempt through the layout's doors, and each
 spectrum through the one typed reader. It writes
 **`<label>.fc-sweep.json`** at the calculation root (schema
-`molbuilder/fc-displacement-sweep@2`, `spectra/displacement_sweep.py`) and
-prints the same record as text; the Results tab opens the record at the
+`molbuilder/fc-displacement-sweep@2`, `spectra/displacement_sweep.py`; every
+version read by key, no floor — a version-1 record's `fc_range_1based` read
+as `fc_range_engine_1based`, the same numbers, its name said) and prints the
+same record as text; the Results tab opens the record at the
 calculation root (the `fc-sweep` presenter), which draws every key below. A
 stage without a result says why in its run's state, read over its calls
 (§ 5.11, part 7), or, with no run yet, in the words `jobset status` uses:
@@ -3908,7 +3916,7 @@ self-consistent states, with no local field (independent states) -- at the
 force-constant run's reference geometry and at +dQ and -dQ along each
 selected mode*, and the sections that say more. Under `/settings`
 it holds every SIESTA parameter the calls read, and the Raman step — its rule
-and $f$ beside $\delta$. Its schema is `molbuilder/optical-data@6`, the one its reader reads ([`model/datafiles.md`](?doc=model/datafiles.md) § 9.0.7), and every group,
+and $f$ beside $\delta$. Its schema is `molbuilder/optical-data@6`, every version from the floor, molbuilder 2.72.3, read by key ([`model/datafiles.md`](?doc=model/datafiles.md) § 9.0.7), and every group,
 variable and attribute it holds is § 9.3 there.
 
 - **Each frame's state**: `finished`; `not done`, `failed` or `not run`, in
@@ -4173,24 +4181,22 @@ prep prints:
 
 The time limit stays the person's: prep does not judge it.
 
-**Descriptions an older molbuilder wrote.** A SIESTA vibration that states
-no *Compute IR*, *Compute Raman* or *Raman for* — its Raman modes chosen by
-`es_mode_selection`, which SIESTA's form no longer offers — holds a template
-written before molbuilder 2.101.0, refused by its version: the calculation is
-described again ([`engines/template.md`](?doc=engines/template.md) § 3). Prep
-refuses one more shape of description, naming `jobset migrate`, which
-rewrites it before any verb writes (`prep`, or a Save from Task setup); a
-launched run is never prepared again, and runs already made stay as they
-are, read where they stand:
-
-- **a vibration described as two stages, `relax` then `freq`** — migrate
-  folds them into the one stage: the `relax` stage's overrides onto the
-  relaxation settings, `freq`'s onto the rest, a conflict refused by name.
-  The stage folded away — its name, its role and why — is recorded in the
-  kind table (`retired`), which both the refusal and the fold read
-  ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3).
-  `status` and the Results tab read such a calculation's two stages by
-  their folders.
+**Descriptions an older molbuilder wrote** are read by key
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b): a
+template written before 2.101.0 states its optical cutoff and broadening in
+Ry, each item saying so, and is read in eV. What prep cannot act on it
+refuses, by name, the way on Task setup: a setting a release retired, at a
+value that decided the run (the item history, § 6.1b there) — a SIESTA
+vibration's Raman modes chosen by `es_mode_selection`, which SIESTA's form
+no longer offers, among them — and
+a vibration described as two stages, `relax` then `freq`, whose relaxation
+is now the one stage's: the stage folded away, its role and why recorded in
+the kind table (`retired`,
+[`execution/architecture.md`](?doc=execution/architecture.md) § 3.3), its
+overrides set on the one stage and saved. A launched run is never prepared
+again, and runs already made stay as they are, read where they stand:
+`status` and the Results tab read such a calculation's two stages by their
+folders.
 
 #### 10. Raman, presented — at the laser and the width a person asks
 
@@ -4509,10 +4515,13 @@ the carried CO₂ is
 **`<label>.raman.nc`** is written only by an export; every group, variable
 and attribute it holds is [`model/datafiles.md`](?doc=model/datafiles.md)
 § 9.4. Its reader, `read_raman_data`, hands each mode's row back keyed as
-the view keys its modes, `index_1based`. A view file of an older schema than
-`raman-view@6` is refused by its reader with the way back: export the view
-again; a file of another schema is named so
-([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1).
+the view keys its modes, `index_1based`. A view file written before its
+floor, version 5 (molbuilder 2.92.0, when its verdict, its modes' verdicts
+and its Raman step were added), is refused by its reader with the way on:
+export the view again; one since is read key by key, its version said — a
+version 5 view, which states no share, cut at the default, the only share
+there was; a file of another schema is named so
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
 
 #### 11. Where each piece lives
 
@@ -4947,7 +4956,7 @@ its own `<label>.optical.nc`; the table is a view of them.
 | planning its optical calls | its own `fc` call's record step, in its job (§ 5.11, part 3, step 2), run by the walk (`jobset/submit._points_walk`) on the taken-over call | reads the stage's own prepared `fc` deck's `vibration` block — its prepared folder's, never the deck in the taken-over folder, which keeps the first stage's, the one its force constants were measured with (`vibration_phases.force_constants_call`) — on the taken-over force constants, and the finish reads the same; no planning at launch; the walk, which today passes over a call taken over (§ 5.11, part 6), runs a *Refine Raman* stage's taken-over `fc` call's record step, never its SCFs |
 | prep's count of the run's size | `siesta/vibration_phases.run_size_words` | the calls a *Refine Raman* stage takes over said as taken over, its optical calls counted — the cost it pays, never the force constants' it does not |
 | the model's and the light's notes | prep's checks, `validation/spectra.py`, through `parse.contract.contract_fields_of` | a note naming each level-of-theory setting, and the light's direction, that differs from the first stage's (item 3); on the first stage, that the switch takes nothing over |
-| its job | the default grouping, `jobset/group.may_join` (asked by `default_groups` and `migrate`; `job-request.md` § 3.3) | a *Refine Raman* stage joins no group above it — today a stage that builds on the first stage alone may join the group above it (1 2 2) |
+| its job | the default grouping, `jobset/group.may_join` (asked by `default_groups`; `job-request.md` § 3.3) | a *Refine Raman* stage joins no group above it — today a stage that builds on the first stage alone may join the group above it (1 2 2) |
 | no sweep stage | `spectra/displacement_sweep.sweep_stages`, the one place | leaves a *Refine Raman* stage out; `why_no_sweep` and `vibration(calc)` — the first stage's result — read it |
 | the order file *(built)* | `runfiles` | two names: the stage's `raman-order` (`RAMAN_ORDER_FILE`, read by `spectra.selection.read_order`) and the run's `optical/next-point` (`NEXT_POINT_FILE`) |
 | choosing the next point *(built)* | `siesta/vibration_phases.next_point` — the optical calls still to run, from the run's index, and the rule, `spectra.selection.next_optical`; written whole by `write_next_point` | asked by the `fc` record step after it plans, by each optical call's record step (`spectra/siesta_vibration._write_next`) and by launch for the first of a launch again (the declaration's `next_point`, `spectra/vibration_points.POINTS`); a line of `raman-order` read wrong said in the session log; a pick that fails is said there too, never the call's failure — the walk then takes the first still to run in name order |
@@ -5025,39 +5034,42 @@ A view the result cannot give is served as its refusal, in words, and the
 rest of the result loads as usual. Each field on the wire is
 [`web/web-api.md`](?doc=web/web-api.md)'s load row.
 
-### 6.1 The schema version — the one this molbuilder writes and reads
+### 6.1 The schema version — every version from the floor, read by key
 
-The reader reads **the version this molbuilder writes**
-(`spectra.results.SCHEMA_VERSION`, 19) and refuses every other by one rule
-(`readable_version`), in the words a person reads — the file, its version,
-the version this molbuilder reads, and the **way on**: an older file's run
-is made again, a later one is opened with the molbuilder that wrote it. No
-command rewrites a file, and no older one is translated: molbuilder is a
-development version, its results made again by the release that reads them.
+The result states its version (`schema_version`; this molbuilder writes 19,
+`spectra.results.SCHEMA_VERSION`) and the molbuilder that wrote it
+(`molbuilder_version`). The reader reads **every version from the floor key
+by key** (`spectra.results.FAMILY`, through `persist.by_key`;
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b): the
+version is a note said beside what was read, and a key whose meaning changed
+is read as its row in § 6.1b's table says — a result before 18 that holds
+modes has its activity verdicts worked out again by today's rule (before 15,
+every value a mode's row derives, and its modes' thermal block) and its
+Raman step read as the force-constant step, one before 19 its degenerate
+sets worked out from its modes and structure, a PySCF mode's probe before 16
+is said and not read; the modes' thermal block (15), the force constants
+(17) and a mode's polarizability change (19), where an older result states
+none, are said missing. A result a later molbuilder wrote is read for the
+keys this molbuilder knows, the rest said, not read.
 
-| written by | the result's `schema_version` | read |
-|---|---|---|
-| 2.95.0 and later | 19 | as written |
-| before 2.95.0 | 18 or older | refused: *run the vibration again* |
-| a later molbuilder | 20 or later | refused: *open it with the molbuilder that wrote it* |
+Its floor is its own version 9 (molbuilder 2.14.0, 2026-10-18), when it
+took its present layout: the structure stated whole, the atoms' elements and
+positions no longer the equilibrium's. Since, each change is a key added or
+a row: a result before version 10 states no atom index map, read as listed
+by user index as 2.32.0's reader made it; its charges (11), a mode's dipole
+change (12) and its optical calls (13), said missing where it states none;
+before version 14 an optical call's `failed` said any call that ended
+without its spectrum — failed, not done or not run — read as written, said.
+
+| written as | read |
+|---|---|
+| version 9 and later | key by key, its version said where it is not 19 |
+| before version 9, the floor | not read: *run the vibration again* |
 
 Each data file a vibration writes beside its result — `.spectra.nc`,
-`.optical.nc` — and the exported Raman view, `.raman.nc`, has its own
-version, each read at the one its writer writes
+`.optical.nc` — and the exported Raman view, `.raman.nc`, is read the same
+way, by its own declaration and floor
 ([`model/datafiles.md`](?doc=model/datafiles.md) § 9.0.7).
-
-```python
->>> import json, os
->>> from molbuilder.postprocess import vibration
->>> d = json.load(open("methanol/01_freq/run-0/methanol.spectra.json"))
->>> d["schema_version"] = 18                     # as 2.92.0 to 2.94.3 wrote it
->>> os.makedirs("older", exist_ok=True)
->>> json.dump(d, open("older/methanol.spectra.json", "w"))
->>> vibration("older/methanol.spectra.json")
-Traceback (most recent call last):
-  ...
-molbuilder.sidecars.spectra.SpectraJsonSchemaError: methanol.spectra.json: the result is schema 18, written by an earlier molbuilder: this molbuilder reads schema 19 -- run the vibration again
-```
 
 ### 6.2 The keys, and who writes each
 
@@ -5562,10 +5574,9 @@ The load door serves each ([`web/spectra.md`](?doc=web/spectra.md) § 3.2,
 
 `SpectraResults` is built at the boundary and refuses, by name:
 
-- **a version it does not read** — any but 19 (§ 6.1), or one written as
-  anything but a whole number
-  (`readable_version`, the reader's rule and the typed decoder's, in the
-  words § 6.1 gives);
+- **a version below the floor, or none** — a result written before
+  version 9 (§ 6.1), with its way on, or a `schema_version` that is
+  not a whole number (`spectra.results.FAMILY`, by `persist.by_key`);
 - **a word not its own** — a phase's state not one of its words; an
   `ir_route` not `analytic`, `finite-difference`, `charges` or `none`
   (`IR_ROUTES`); a `raman_route` not `finite-difference`, `optical` or
@@ -5624,7 +5635,7 @@ The load door serves each ([`web/spectra.md`](?doc=web/spectra.md) § 3.2,
   range of the claimed size, so a file claiming 10¹² atoms is refused rather
   than answered with a `MemoryError`; a mode whose eigenvector does not
   carry one row per free atom;
-- **a key missing or unknown** — a key every writer states from the run's
+- **a key missing** — a key every writer states from the run's
   first write (a route, a phase, a block, the atom index map, the modes'
   thermal block, a mode's frequency, display form, strengths, probe or
   dipole change, § 6.2, § 6.3), each read by its name and never as a
@@ -5637,14 +5648,17 @@ The load door serves each ([`web/spectra.md`](?doc=web/spectra.md) § 3.2,
   subgroup (`scf_energy_eh`, `mo_energies_eh`, `homo_idx`) with `null` in
   some slots and numbers in others; an `equilibrium.polarizability_ang3`
   that is not a 3×3 tensor of finite numbers, nor a mode's
-  `polarizability_derivative_ang2_per_amu12`; and a key it does not know,
-  at the top level and in every block it reads field by field —
-  `equilibrium`, each mode and its probe, each degenerate set's row
-  (*SpectraResults.degenerate_sets, set 1: …*), `partial_charges`,
-  `optical` —
-  because a misspelled `ir_intesity_km_mol` would otherwise be read as
-  absent: a chart titled *not computed* with every number present and
-  thrown away.
+  `polarizability_derivative_ang2_per_amu12`.
+
+**A key it does not know is said, not read** — at the top level and in every
+block it reads field by field: `equilibrium`, each mode and its probe, each
+degenerate set's row (*SpectraResults.degenerate_sets, set 1: …*),
+`partial_charges`, `optical` (`persist.check_keys`;
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b). Each
+is named, with the known key it is close to, so a misspelled
+`ir_intesity_km_mol` is told beside the answer rather than read as absent in
+silence; and a key every writer states, misspelled, is the key missing
+above.
 
 **Why $10^{-6}$.** It is far below any physical meaning, so a hand edit, a
 wrong formula or a wrong unit is refused. It is far above what a constant's
@@ -5663,8 +5677,11 @@ A derived value's refusal names its place: the mode and the temperature
 (`modes_thermal.thermal_spread_amu12_ang of mode 18 at 298.15 K is …, its
 derivation …`), or the first element that differs (`mode 1:
 motion_share[2] is …, its derivation …`). `/api/spectra/load` turns each
-refusal into a typed error (missing → 404, wrong version → 422, malformed →
-400) so the viewer reacts without parsing a message.
+refusal into a typed error (missing → 404, malformed or a field that does
+not read → 400) so the viewer reacts without parsing a message; a result of
+another version is read by key, its rows applied and its version said, one
+written before version 9 refused with its way on
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
 
 ### 6.8 Reading the file yourself
 
@@ -5897,9 +5914,10 @@ Every group states its title, and every number its unit
 ([`model/datafiles.md`](?doc=model/datafiles.md) § 2b–2c): the canonical
 eigenvector in `amu^-1/2`, the dipole change in `D/(angstrom amu^1/2)`.
 
-The data file's version is `molbuilder/spectra-data@15`, the one its reader
-reads; another is refused in the words
-[`model/datafiles.md`](?doc=model/datafiles.md) § 9.0.7 gives.
+The data file's version is `molbuilder/spectra-data@15`; its reader reads
+every version from the floor, molbuilder 2.72.3, key by key, and refuses one
+below it with its way on, *run the vibration again*
+([`model/datafiles.md`](?doc=model/datafiles.md) § 9.0.7).
 
 **The atoms are listed by user index, and the file says so**
 *([`model/overview.md`](?doc=model/overview.md) § 2.2b)*: `/structure`
@@ -7220,11 +7238,12 @@ change, or on a mutant of it:
 
 Six rules, cited by number from the code and the tests:
 
-1. **An older probe's item is no item.** A description that states
-   `displacement_amplitude_ang` — the fixed push an earlier probe took —
-   holds a template written before molbuilder 2.101.0, refused by its
-   version: the calculation is described again, its probe at the nodes of
-   `probe_temperature_K` (§ 4.8; [`engines/template.md`](?doc=engines/template.md)
+1. **An older probe's item is no item.** A template written before 2.89.0
+   that states `displacement_amplitude_ang` — the fixed push an earlier
+   probe took — is read without it, at any value, and its probe at the
+   nodes of each mode's thermal state at the thermochemistry's
+   `temperature_K`, stated as its `probe_temperature_K`, both said *(the
+   user, 2026-11-22)* (§ 4.8; [`engines/template.md`](?doc=engines/template.md)
    § 3).
 2. **A frame set states each frame's weight, and its maker's rows say what
    motion the weights stand for** ([`model/structure.md`](?doc=model/structure.md)
@@ -7519,17 +7538,17 @@ each in § 1.2.
 |---|---|
 | `molbuilder/spectra/normal_modes.py` | `rigid_motions`, `vibrational_modes`, the force constants' layout both ways, the path on a stored block — which the reader's check and `Vibration.with_masses` ask — and a stored frequency's eigenvalue (`free_block`, `over_atoms`, `modes_of_block`, `eigenvalues_of`, § 6.2, § 6.6, § 6.11, part 6), each mode's sign by one rule (`signs_fixed`, `SIGN_TIE_RTOL`, § 4.5), which the assembly and `modes_of_block` apply, the modes of one frequency by the structure's symmetry and the table a result states them in (`symmetry_operations`, `degenerate_sets`, `SYMMETRY_TOL_ANG`, `SET_MIXING`, `degenerate_set_rows` by `DEGENERATE_SET_KEYS`, § 4.5), two calculations' modes one by one (`aligned_modes`, § 6.11, part 6), `vibrational_thermo`, `thermo_grid` over `THERMO_GRID_KEYS` (each row by those names), `vibrational_thermo_grid`, `thermo_block`, `vibrational_only_thermo`, `LOW_MODES_CAVEAT`, `THERMO_GRID_K`, `MODE_TEMPERATURES_BELOW_GRID_K`, `mode_temperatures` — the one harmonic path, the thermo sums, the grid's one assembly both regimes' grids are built by, the vibrational-only block both routes write and the entropy's one caveat (§ 4.7), and the modes' temperatures' one door (§ 6.6); travels in both bundles, `mb_pyscf.pyz` and `mb_vibration.pyz` |
 | `molbuilder/spectra/pyscf_vibration.py` | `equilibrium_structure`, `homo_index`, `dipole_derivatives`, `mo_window`, `orbital_match`, `as_numpy` — the PySCF route's rules, which the vibration script calls inside its run, imported from `mb_pyscf.pyz` |
-| `molbuilder/spectra/results.py` | `equilibrium_block`, `finite_or_none`, `SpectraResults`, `ModeData`, `ModeElectronicStructure`: <br/>• the relaxation's block both routes write (`relaxation_block`), the one rule its forces are judged by (`judged_force` → `JudgedForce`, R5, § 4.3, § 5.5), the warning a geometry above its criterion carries (`not_stationary_words`, `NOT_STATIONARY_CONSEQUENCE`) and the one decider of what the Hessian covered (`hessian_scope_of`) — the SIESTA finish's analysis and the PySCF script, from `mb_pyscf.pyz`, ask them; the one sentence a vibration holding every atom is refused in (`every_atom_held_words`, § 3.3), prep's check's and the SIESTA finish's own guard's; <br/>• the modes' one assembly both routes call, `result_modes` → `ResultModes` — the one harmonic path and the steps after it: each mode's record, the removed motions, the force constants, every row in the user order, and the degenerate sets the structure's symmetry makes (§ 4.5); <br/>• the schema, the one version it writes and reads (`SCHEMA_VERSION`, `readable_version`, § 6.1); <br/>• the reader's gates, and its check run with the force constants (`hessian_eh_per_bohr2`) and the axes the engine computed on (`computed_on`, `cell.engine_axis_kinds`, the host's); <br/>• the activity classes at serialisation; <br/>• `atoms_weighted()`, each atom's element and mass as the modes weight it (the species label's name, `Structure.chemical_symbols`, no lookup; the mass the result states) — the one reading the load door's shares, the derived values' masses, the free atoms' infrared, a displacement sweep's mode matching and `vibration()` ask; <br/>• the modes' temperatures the file states (`mode_temperatures_k`); <br/>• `vibration()`, its modes as `vibration.Mode`s |
+| `molbuilder/spectra/results.py` | `equilibrium_block`, `finite_or_none`, `SpectraResults`, `ModeData`, `ModeElectronicStructure`: <br/>• the relaxation's block both routes write (`relaxation_block`), the one rule its forces are judged by (`judged_force` → `JudgedForce`, R5, § 4.3, § 5.5), the warning a geometry above its criterion carries (`not_stationary_words`, `NOT_STATIONARY_CONSEQUENCE`) and the one decider of what the Hessian covered (`hessian_scope_of`) — the SIESTA finish's analysis and the PySCF script, from `mb_pyscf.pyz`, ask them; the one sentence a vibration holding every atom is refused in (`every_atom_held_words`, § 3.3), prep's check's and the SIESTA finish's own guard's; <br/>• the modes' one assembly both routes call, `result_modes` → `ResultModes` — the one harmonic path and the steps after it: each mode's record, the removed motions, the force constants, every row in the user order, and the degenerate sets the structure's symmetry makes (§ 4.5); <br/>• the schema, the version it writes (`SCHEMA_VERSION`) and what its reader declares of every version from the floor, read by key (`FAMILY`, § 6.1); <br/>• the reader's gates, and its check run with the force constants (`hessian_eh_per_bohr2`) and the axes the engine computed on (`computed_on`, `cell.engine_axis_kinds`, the host's); <br/>• the activity classes at serialisation; <br/>• `atoms_weighted()`, each atom's element and mass as the modes weight it (the species label's name, `Structure.chemical_symbols`, no lookup; the mass the result states) — the one reading the load door's shares, the derived values' masses, the free atoms' infrared, a displacement sweep's mode matching and `vibration()` ask; <br/>• the modes' temperatures the file states (`mode_temperatures_k`); <br/>• `vibration()`, its modes as `vibration.Mode`s |
 | `molbuilder/oscillator.py`, `molbuilder/oscillator_state.py`, `molbuilder/distribution.py`, `molbuilder/sampling.py` | the generic tools ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1): one oscillator's mechanics and levels, a state built in steps, one coordinate's distribution, random streams and the statistics of arrays — all four in both bundles, beside `vibration.py` |
 | `molbuilder/vibration.py` | a harmonic mode's numbers (§ 6.11), on the oscillator's mechanics: <br/>• the zero-point amplitude from any frequency, the mean quanta and spread; a mode's row of spreads and quanta and its names (`thermal_row`, `THERMAL_ROW_KEYS`); <br/>• the mode's geometry (`mode_over_atoms`, `largest_move`, `most_moving_atom`, `outermost_move_ang` and `outer_nodes_words` — the outermost move's one formula and the probe's sentence of it — `q_for_largest_move`, `atom_moves`, `displaced`, `coordinate_of`); <br/>• each atom's share of the motion and its sums (`motion_shares_of`, `shares_by`); the zero-point displacement and the largest zero-point move (`zero_point_displacement_ang`, `largest_zero_point_move_ang`); the reduced mass and force constant (`reduced_mass_amu`, `force_constant_mdyn_per_ang`); <br/>• the imaginary flag and the projection of a derivative onto a mode (`is_imaginary`, `projected_on_mode`, § 6.11, part 2); <br/>• a chain or a distribution bound to a mode — its draws, its own frames and the weights of frames placed elsewhere (`Mode.bind`, `ModeDistribution`, `Frames`, `weights_of_frames`); <br/>• the probe's rule, its record's derived values and its views (`OFFERED_NODES`, `probe_rule`, `probe_average`, `probe_marks`, `Probe`, `Mode.probe`, § 6.11, part 4); <br/>• `Mode`, `Vibration` (`mode`, `displaced`, `with_frequency_scale`, `with_masses` — the modes at other masses through the one harmonic path, `result_masses_amu`, `masses_given_amu`, `mass_source` — the degenerate sets, `degenerate_sets` (`DegenerateSet`), `Mode.degenerate_partners`, a set turned, `with_set_turned`, and two calculations' modes aligned, `aligned_to` (`AlignedMode`), each set's total of a strength, `degenerate_set_totals` — `motion`); the molecule's motion and its snapshots (`Motion`, `ModeSelection`, `Snapshots`, `Estimate`, `Parts`); <br/>• the bond check over the bonds its reader hands it — each bond's first-order part and straight-line stretch, the bonds' zero-point widths (`bond_rates`, `bond_stretches_of`, `BondStretches`, `Vibration.bonds`, `bond_zero_point_widths_ang`, § 5.10 ①); <br/>• the Raman step — its two rules (`RAMAN_STEPS`), its shape checked (`raman_step_fraction`), each mode's δQ by the rule (`raman_step_q`), the picked modes the rule could not take (`modes_the_step_could_not_take`) and the step in words (`raman_step_words`, § 5.11, parts 3 and 9); <br/>• the words a node, a probe of an imaginary mode and a list of modes are said in (`node_words`, `imaginary_probe_words`, `modes_words`). <br/>Asked by the result's derived values (`spectra/derived.py`), the displacement sweep (`spectra/displacement_sweep.py`: `DegenerateSet.of_rows`), the views (`spectra/infrared.py`, `spectra/raman.py`: the sets and their totals), its keys (`spectra/result_keys.py`: the probe's derived keys) and its data file (`spectra/datafile.py`: a thermal row's keys, the imaginary flag), the modes' one assembly both routes call (`spectra/results.py`, `result_modes`: the imaginary flag) and the PySCF script (its probe's node and imaginary-mode lines among them), the node counts the `frameset from-mode` command offers (`cli.py`: `OFFERED_NODES`, `DEFAULT_NODES`), the free atoms' infrared (`spectra/infrared.py`), the frame-set maker, the SIESTA Raman phases, the Raman step's readers — prep's count line (`siesta/vibration_phases.py`), the Raman view (`spectra/raman.py`), the Methods paragraph (`spectra/methods.py`, which names modes by `modes_words`, as prep's probe list does, `validation/spectra.py`)  and the reader of a result's optical citation (`spectra/results.py`) — the load door, `SpectraResults.vibration` and `postprocess.vibration`. Travels in both bundles, `mb_pyscf.pyz` and `mb_vibration.pyz` |
 | `molbuilder/spectra/result_keys.py` | the result's keys, each block's, and what a writer states of each (`WRITTEN_KEYS`) — the reader's refusal and the data file's load check (§ 6.10, part 5) — and those a writer states only where known (`STATED_WHERE_KNOWN`, § 6.7); the force constants' key (`FORCE_CONSTANTS_KEY`); the way on a refused result names (`REFUSED_WAY`, the vibration's one wording of it: the reader's, the data file's and the optical calls' file's) |
 | `molbuilder/spectra/activity.py` | the active/inactive decision per channel (§ 6.6): `channel_cut`, the verdict's one door and what it did at the share asked — `ChannelCut`, its `share`, `holds_a_band`, `band` and the cut as a view states it (`stated`) — `channel_cuts`, each channel at its own floor, the classes' (`classify_modes`); a mode's two marks and the class they make, the one combining rule (`marks_and_class`, over `classify_mode`) — the stored classes' and the load door's for the marks a page shows; the share's default and its one reader (`DEFAULT_ACTIVITY_SHARE`, `read_share`); the widest gap's names (`FOUND_WORDS`); the cut in words (`cut_words`), a strength's (`value_words`) and a share's (`share_words`); travels in both bundles |
 | `molbuilder/spectra/derived.py` | the derived values a result states, stated once for both writers and the reader's check, each composed by `vibration` (§ 6.6, § 6.11, part 3): <br/>• each mode's imaginary flag (its frequency's sign, `vibration.is_imaginary`, which every derivation here reads), activity classes, zero-point amplitude and displacement, its share of the motion per free atom, largest zero-point move, reduced mass and force constant, and the `modes_thermal` block at the modes' temperatures; <br/>• a probed mode's nodes and weights, the levels' average and shift and the marks (`vibration.PROBE_DERIVED_KEYS`); <br/>• the modes against the force constants the result stores (`modes_disagreements`: the one harmonic path at the result's masses, § 6.6); <br/>• a block's stated list read one way (`stated_temperatures`), and a block that is not one, or states a key outside a mode's thermal row, refused (§ 6.7); <br/>• the masses the file states (`free_masses_of`); <br/>• the check's tolerance and its floor (`DERIVED_RTOL`, `DERIVED_FLOOR`, § 6.7); <br/>• the one rule of two frequencies (`eigenvalues_agree`, § 6.6), which a frame set read back at other masses asks too ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5); <br/>• the classes from a mode row's strengths at a share (`activity_classes`: the writers' and the reader's at the default, the load door's at the share asked); the degenerate sets checked against the structure and the modes (`sets_disagreements`, § 6.6), and each stored channel's band (`channel_bands`, the load door's). <br/>Travels in both bundles |
 | `molbuilder/vibration_frames.py` · `molbuilder/chemistry.py` | the motion toolkit's host module — a run's folder read as a `Vibration` (`vibration_of_run`, `vibration_of`), which form a path is (`result_file_of`), the frame-set writer and reader, a mode's outermost move by its number (`outermost_move_of`), the page's readout ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1); the bond rule — `bonds_of`, covalent radii × `BOND_RADII_FACTOR` (1.2), `covalent_radius` — and the masses every deck states, `atomic_mass` ([`model/chemistry.md`](?doc=model/chemistry.md) § 4) |
-| `molbuilder/spectra/selection.py` | the mode selectors and the window (§ 4.8); the order of a SIESTA vibration's optical calls — `read_order`, `next_optical` (§ 5.12) — and a motion's mode selection's window (`vibration.ModeSelection`); the modes an explicit list names of a run's count, and those it names that are none (`listed_modes`) — the one answer the run's selector, the PySCF script's word on the numbers it drops, prep's count and the Methods paragraph ask; a window in words, `frequency_range_words`, the one wording a selection's window step, the Methods paragraph, the PySCF deck and `jobset migrate` say a window in; travels as `mode_selection` |
+| `molbuilder/spectra/selection.py` | the mode selectors and the window (§ 4.8); the order of a SIESTA vibration's optical calls — `read_order`, `next_optical` (§ 5.12) — and a motion's mode selection's window (`vibration.ModeSelection`); the modes an explicit list names of a run's count, and those it names that are none (`listed_modes`) — the one answer the run's selector, the PySCF script's word on the numbers it drops, prep's count and the Methods paragraph ask; a window in words, `frequency_range_words`, the one wording a selection's window step, the Methods paragraph and the PySCF deck say a window in; travels as `mode_selection` |
 | `molbuilder/spectra/methods.py` | `render_methods_md`, `with_ir_route` and its sentence `ir_route_sentence` (§ 4.10), its keys read by `references.cited_keys`; `siesta_methods_text`, the force-constant route's paragraph (§ 5.5), and its Raman sentence, `siesta_raman_sentence`, `with_siesta_raman_route`; the views' sentences at load, `with_infrared_view` and `with_raman_view` (§ 5.10 ②, § 5.11, part 10); travels in `mb_vibration.pyz` |
 | `molbuilder/spectra/infrared.py` | the free atoms' infrared from the run's charges, or a PySCF result's from its dipole change, each mode marked at the share asked and the cut stated — `infrared_view_of`, the one door, over `infrared_view` and `dipole_view`; `read_ask` (§ 5.10 ②); a light's direction in words, the one way every view names it (`direction_words`), and the view's `partition_words` on the wire, the partition as every page names it, SIESTA's table's words (`siesta_grammar.CHARGE_PARTITIONS`) |
-| `molbuilder/spectra/datafile.py` · `molbuilder/ncdata.py` · `molbuilder/stepsdata.py` | the result's data file, `<label>.spectra.nc` — its variable table, the one version it reads (`READABLE_DATA_SCHEMAS`, § 6.10, part 5); the data-file framework every file is written and read through (`ncdata.Var`, `write_group`, `exported`, `as_tables`, [`model/datafiles.md`](?doc=model/datafiles.md)); the runs' steps an export composes, `<label>.steps.nc` (`stepsdata`, [`model/datafiles.md`](?doc=model/datafiles.md) § 9.5) |
+| `molbuilder/spectra/datafile.py` · `molbuilder/ncdata.py` · `molbuilder/stepsdata.py` | the result's data file, `<label>.spectra.nc` — its variable table, its schema and its reader's declaration (`FAMILY`), every version from the floor read by key (§ 6.10, part 5); the data-file framework every file is written and read through (`ncdata.Var`, `write_group`, `exported`, `as_tables`, [`model/datafiles.md`](?doc=model/datafiles.md)); the runs' steps an export composes, `<label>.steps.nc` (`stepsdata`, [`model/datafiles.md`](?doc=model/datafiles.md) § 9.5) |
 | `molbuilder/spectra/optical_data.py` | the optical calls' data file, `<label>.optical.nc` — its variable table, writer and reader, `read_optical_data` (§ 5.11, part 8); the Raman step's variable and attribute, the Raman view's file's too (`RAMAN_STEP_VARS`, `step_attrs`, `step_of`) |
 | `molbuilder/spectra/raman.py` | the Raman at a laser — `raman_view`, `raman_view_of`, `read_ask`; `<label>.raman.nc`'s variable table and `read_raman_data` (§ 5.11, part 10) |
 | `molbuilder/spectra/export.py` · `molbuilder/calculation_export.py` | a vibration calculation's export — `export`, `result_path`, `name_of` (§ 5.11, part 10); the one composition of an export — `asked_export` → `AskedExport` — which the command, `postprocess.export` and the Results tab's route all take; the one road to an export on disk, which the command and `postprocess.export` share — `export_into` → `WrittenExport`; the Results tab sends the composition as one attachment, writing nothing on disk |
@@ -7541,7 +7560,7 @@ each in § 1.2.
 | `molbuilder/parse/engines/siesta_frames.py` | a SIESTA reading made the parser's Frames — `trajectory_of`, `structure_of`, travelling: the `relax` call's record is of its trajectory, and the record step's geometry rows its structures (§ 5.11, part 3) |
 | `molbuilder/jobset/submit.py` · `jobset/materialize.py` · `monitor.py` | the one walk of a run of points (`_points_walk`, `_walk_script`, its loop step following a container's next-point, § 5.12); the run and its calls opened, a warm launch's take-over (`open_sweep_run`, `HandOver`); each call's member monitor, its report steps (`_point_main`) and the run's `notify` (§ 5.11, parts 3, 6 and 7a) |
 | `molbuilder/spectra/displacement_sweep.py` | a SIESTA displacement sweep's summary: `match_modes` (by shape), each mode's row `mode_rows` (a set's members rank for rank), `collect_sweep`, `sweep_path`, `write_sweep`, `sweep_table_text` — `<label>.fc-sweep.json` (§ 5.9); which stages take part is `sweep_stages` |
-| `molbuilder/parse/sidecars/fc_sweep.py` | the sweep record's one reader, the registry's parser of `<label>.fc-sweep.json`, claiming the file by its role (`runfiles.ROLE_FC_SWEEP`) and refusing a record of another schema in its words, its way on `jobset summarize task` writing it again (`FcSweepRecordFileParser`, `FcSweepRecordError`); the record's schema, which the summary writes (`SWEEP_SCHEMA`); `/api/spectra/sweep` reads the record through it for the Results tab's sweep page (§ 5.9) |
+| `molbuilder/parse/sidecars/fc_sweep.py` | the sweep record's one reader, the registry's parser of `<label>.fc-sweep.json`, claiming the file by its role (`runfiles.ROLE_FC_SWEEP`), reading every version by key (`FAMILY`) and refusing a record of another schema in its words, its way on `jobset summarize task` writing it again (`FcSweepRecordFileParser`, `FcSweepRecordError`); the record's schema, which the summary writes (`SWEEP_SCHEMA`); `/api/spectra/sweep` reads the record through it for the Results tab's sweep page (§ 5.9) |
 | `molbuilder/spectra/vibration_sum.py` | the summary `jobset summarize task` adds up for a vibration, the kind table's `sum` part (`SUM`): a SIESTA displacement sweep, from `displacement_sweep`'s reader and writer (§ 5.9) |
 | `molbuilder/parse/fdf.py` | the reader of decks: `read_deck` inlines `%block Label < Filename` as libfdf reads it, for every reader of a deck's file (§ 5.11, part 4) |
 | `molbuilder/parse/engines/siesta_fc.py` | `read_fc`, `hessian_from_fc` — the `.FC` reader (§ 5.4) |
@@ -7586,7 +7605,7 @@ flowchart TB
     W["sidecars.spectra.write_spectra_payload:<br/>.spectra.json and .spectra.nc<br/>optical_data: .optical.nc"]
   end
   subgraph READ["reading — on the host"]
-    RD["read_vibration_result → SpectraResults:<br/>its version this molbuilder's,<br/>every derived value checked"]
+    RD["read_vibration_result → SpectraResults:<br/>every version from the floor, by key,<br/>every derived value checked"]
     LOAD["POST /api/spectra/load:<br/>classes at the share, the numbers in words,<br/>each mode's swing, the probe's views,<br/>the infrared and Raman views"]
     VIEW["the Results tab"]
     PP["molbuilder.postprocess:<br/>vibration, infrared_view, raman_view"]
@@ -7945,10 +7964,12 @@ The Raman run's own tests are § 5.11, part 13, the order its calls run in
 - **`tests/test_spectrum_results_e2e.py`** — what a real run's file holds
   and the load door serves, on each state a run leaves:
   - the round trip; the free-atom invariant;
-  - a file of another version refused by that version, with the way on —
-    the result, older and later, through the load door; its data file and
-    the optical calls' file through the script's readers — each read at
-    the version its writer writes alone;
+  - a file of another version read key by key, its version said — the
+    result, a later molbuilder's and 2.92.0's (its degenerate sets worked
+    out from its modes and structure), through the load door, its notes the
+    answer's `X-Molbuilder-Said`, and a script's reader; its data file and
+    the optical calls' file, a later molbuilder's, through the script's
+    readers (`::test_a_file_of_another_version_is_read_its_version_said`);
   - the probe at the nodes on a real water (§ 6.11, part 7), its panel and
     table reading the served view;
   - the water's Raman cells, each its number in the door's words and its
@@ -8054,15 +8075,21 @@ The Raman run's own tests are § 5.11, part 13, the order its calls run in
   a chart's export, its numbers finite and its gaps the fill
   (`tests/test_chart_table.py::test_a_charts_export_takes_finite_numbers_and_gaps_alone`).
 - **The version words of a vibration's files**
-  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1,
-  *The versions' words*): a data file of another schema handed to each
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b):
+  a data file of another schema handed to each
   reader — the optical calls' file to the result's, the result's to the
   optical calls' and the Raman view's, a Raman view to the runs' steps' —
   named as what it is, no way on; a JSON handed to a data file's reader
   refused in its own kind, a run's folder said a folder
   (`tests/test_a_file_that_does_not_read.py::test_a_data_file_of_another_schema_is_named_as_what_it_is`,
-  the carried CO₂); the family's way on for an older version alone
-  (`tests/test_persist.py::test_the_versions_words_give_the_familys_way_on_to_an_older_version_alone`).
+  the carried CO₂); each file below its floor — the result before its
+  version 9, its data file and the optical calls' file before molbuilder
+  2.72.3, the Raman view before its version 5 — refused with the family's
+  way on, and each of them a
+  later molbuilder wrote read, its version said
+  (`tests/test_reading_by_key.py::test_a_file_is_read_by_key_and_acted_on_by_what_it_holds`,
+  its rows *vibration result*, *vibration data*, *optical calls*, *Raman
+  view*).
   The atom index asked of a data file cut short — said in the same
   opener's words (`ncdata.opened`) — is seen by no test: no run writes
   one.

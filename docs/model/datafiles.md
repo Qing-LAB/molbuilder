@@ -52,9 +52,9 @@ by a second reader: it is that composition on its grid, for analysis.
 | file | what it is | written by | schema | its chapter · its names |
 |---|---|---|---|---|
 | `<label>.transport.nc` | every result of a transport calculation, in groups: the junction, each stage, each point and its device run, and the summary across the points | `jobset summarize task`; an export composes the same file | `molbuilder/transport-data@15` | `engines/transport.md` § 2a.12 · § 9.1 |
-| `<label>.spectra.nc` | a vibration result, beside its JSON — the same payload, tied by the JSON's sha256 | the result's one writer, at every write on both engines | `molbuilder/spectra-data@15` — read at its own version alone, § 9.0.7 | `engines/vibration.md` § 6.10, *The data file* · § 9.2 |
+| `<label>.spectra.nc` | a vibration result, beside its JSON — the same payload, tied by the JSON's sha256 | the result's one writer, at every write on both engines | `molbuilder/spectra-data@15` — every version from the floor, molbuilder 2.72.3, read by key, § 9.0.7 | `engines/vibration.md` § 6.10, *The data file* · § 9.2 |
 | `<label>.TBT.digest.nc` (`.TBT_UP` / `.TBT_DN`) | a TBtrans data file's DOS per orbital, k-averaged once and kept | the reading of the `.TBT.nc` beside it | `molbuilder/tbt-digest@5` | `model/parse.md` § 5e · § 9.6 |
-| `<label>.optical.nc` | a SIESTA vibration's optical calls — each frame's ε₂ on the photon energies, its mode, side and geometry, the settings the calls read — the Raman step among them: what the Raman phase has done so far | the run's own steps around its SIESTA calls (§ 9.0.7) | `molbuilder/optical-data@6` — read at its own version alone, § 9.0.7 | `engines/vibration.md` § 5.11, part 8 · § 9.3 |
+| `<label>.optical.nc` | a SIESTA vibration's optical calls — each frame's ε₂ on the photon energies, its mode, side and geometry, the settings the calls read — the Raman step among them: what the Raman phase has done so far | the run's own steps around its SIESTA calls (§ 9.0.7) | `molbuilder/optical-data@6` — every version from the floor, molbuilder 2.72.3, read by key, § 9.0.7 | `engines/vibration.md` § 5.11, part 8 · § 9.3 |
 | `<label>.optimization.nc` · `<label>.steps.nc` | a calculation's runs and their steps (§ 9.5): every step its runs finished on one grid — each atom's position and force, its charges where the run printed them, the energy, the stress, the largest force — each step's SCF cycles, and each run's own record: whether it converged, how it ended; an optimization's data file, and a vibration's runs beside its own data files | an export alone (`stepsdata`, through `optimization.export` and `spectra.export`), never into the calculation | `molbuilder/run-steps@2` | `engines/optimization-postprocessing.md` § 6, `engines/vibration-postprocessing.md` § 7, § 9 · § 9.5 |
 | `<label>.<chart>.nc` | what one chart on the Results page draws, as drawn: each curve of each tag, the thresholds, what the person had chosen | an export alone (`chartdata`, `POST /api/export/chart`), never into the calculation | `molbuilder/chart-data@1` | `web/results.md` § 1.2 · § 9.7 |
 | `<label>.raman.nc` | a SIESTA vibration's Raman view at the laser, width and share a person named — per picked mode `∂α/∂Q` and the strength, at the laser and static, its push and its verdict, the cut, the share it is of and the Raman step, and the equilibrium `α`; what it was derived from by name and sha256 — the result, `<label>.spectra.json`, and the optical calls' data file | an export alone (`spectra.export`), never into the calculation | `molbuilder/raman-view@6` | `engines/vibration.md` § 5.11, part 10 · § 9.4 |
@@ -286,14 +286,13 @@ naming this section — in every file, every group, the root's included.
 4. **A new axis**: in the same change that first writes it, its row is added
    here and to `ncdata.AXES` — its name made by rule 2 and checked against
    every row for a concept already named. Until then the writer refuses it.
-5. **A row is never renamed in place.** Renaming an axis is a new `schema`
-   of every file that uses it, and every reader reads its own schema alone
-   (9.0.7): a file of another is refused by its version
-   (§ 3a), naming both and the way on, and its reader asks only for the names its schema writes. A file
-   refused is written again by its command — the vibration result's and the
-   optical calls', which a run wrote, by running the vibration again; a kept
-   reading is out of date at another version and made again from its source
-   (the digest, `model/parse.md` § 5e).
+5. **A row is never renamed in place.** A renamed axis is the same axis: its
+   former name is read as its own, listed in
+   [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b (*read under a
+   former name*), and the file's version does not move — a version moves only
+   when a name stays and its meaning changes (§ 6.1b there). A kept reading of
+   another version is out of date and made again from its source (the digest,
+   `model/parse.md` § 5e).
 
 | axis | its points | its coordinate's values | units (— labels) | files |
 |---|---|---|---|---|
@@ -337,8 +336,10 @@ naming this section — in every file, every group, the root's included.
 | `curve` | a chart's curves of one tag | from 0, in the order the chart drew them; each one's legend name beside it (`curve_name`) | 1 | chart |
 | `curve_point` | a curve's points | from 0, in the order the chart drew them; a curve of fewer points padded with the fill | 1 | chart |
 
-**Files written before these names** are refused by their version, as
-rule 5 says; a digest before `@5` is out of date, read again from its
+**Files written before these names** — before molbuilder 2.72.3, the floor
+(the runs' steps, 2.74.0) — are not read, each refused with its way on
+(§ 9.0.7); a name renamed since is read under its former name, as rule 5
+says; a digest of another version is out of date, read again from its
 `.TBT.nc`.
 
 ## 3. Writing — one writer
@@ -459,21 +460,26 @@ that states
 only what it was derived from (the steps file, a TBtrans digest)
 states none.
 
-**A file read back by one door.** Every reader opens a data file through
-`ncdata.checked` — the one door (§ 4) by the one opener of a data file,
-`ncdata.opened`, which refuses what is no data file (a folder, a file that
-does not open as NetCDF) in the reader's own kind, the atom index map's
-reader asking it too; and the schema checked by `persist.check_schema`, the
-one door of the schema convention for
-every record and every data file: a schema it does not read is refused by
-name, the schemas it reads listed, in the versions' words
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1, which owns
-them: an older version of its own — under its name, or one it was written
-under before — with its way on, a later molbuilder's, a file of another
-schema, what is no data file). For an older version the way on is where a
-command writes the file again (the transport file's `summarize task`, the
-steps file's and the Raman view's export) or a run does (the vibration
-result's data file and the optical calls', *run the vibration again*).
+**A file read back by one door.** Every data file is opened by the one
+opener, `ncdata.opened`, which refuses what is no data file (a folder, a
+file that does not open as NetCDF) in the reader's own kind — the atom index
+map's reader and a TBtrans digest asking it alone, every other reader through
+one of the two doors that read the file by its family, `ncdata.checked` (its
+outline: groups, attributes and the variables' names, the values the
+reader's to read) and `ncdata.read_file` (read whole, § 4); and the schema
+checked by `persist.check_schema`, the one door of the schema convention for
+every record and every data file: a file of another schema is refused by
+name, one written before its floor (§ 9.0.7) is refused with its way on, and
+**a file of any version since is read by key** — its root attributes, its
+groups' attributes and its variables' names, and where it is read whole
+their values (`ncdata.read_file(…, family=)`), asked of `persist.by_key` —
+a variable
+absent said missing, one
+whose meaning changed since the file's version taken by its row of
+[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b (converted,
+worked out again from the file, or left out and said, with the command that
+writes it again: the transport file's `summarize task`, an export, or the
+vibration run again), and the version, when not the current, one note.
 Each reader's refusal is its own type with one mark, `persist.FileRefused`,
 which the command line and the web server say at their edge
 ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1). A TBtrans digest is not refused: one of another
@@ -481,7 +487,7 @@ version is out of date and read again (`model/parse.md` § 5e). A file's
 groups are walked by one walk, `ncdata.groups`, a group after its parent —
 the tables (§ 5), the atom index door, the file's own statement. A file read
 back as variables alone — the transport data file, the steps file —
-is `ncdata.read_file(path, schemas=)`: `{attrs, groups: {path: {attrs,
+is `ncdata.read_file(path, family=)`: `{attrs, groups: {path: {attrs,
 variables}}}`, the root under `""`, its records decoded and its flags as the
 file stores them — `1` yes, `0` no, `-1` not stated (xarray masks the last
 as NaN, a table leaves its cell empty): **test `== 1`**, which means yes on
@@ -495,13 +501,10 @@ takes a group's attributes whole, as the vibration result's does;
 `ncdata.unjson_attr` name by name where it picks them, as the optical calls'
 and the Raman view's do).
 
-Each file moves its schema with this, and its reader reads that one schema
-alone (9.0.7): the vibration result's and the optical calls', which a run
-wrote, are refused by version and made again by running the vibration
-again; the
-transport and steps files and the Raman view, which an export or
-`summarize` writes, are refused by version, their writer's command writing
-them again.
+A file's version moves only when a variable keeps its name and changes what
+it means ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *the
+versions are frozen*); a variable added or removed never moves it, and every
+version of a file is read by its reader (above).
 
 ## 4. Reading — one door, one access, one handle
 
@@ -637,8 +640,9 @@ without is said**, a tuple of sentences, `()` when there is nothing to say
 named reads as a run it does not name (a vibration's, *read
 CO2/01_freq/run-0, the stage's newest run*; [`engines/vibration.md`](?doc=engines/vibration.md)
 § 5.11, part 10): the route's one attachment
-(`_shared.sent_export`) carries them on its one `X-Molbuilder-Said` header
-line, joined by `; `.
+(`_shared.sent_export`) says them as every answer's notes are said
+(`persist.said`), carried in its `X-Molbuilder-Said`, a JSON list of
+sentences ([`web/web-api.md`](?doc=web/web-api.md) § 1).
 
 **Written into a folder — one door for the command and a script**
 *(the user, 2026-11-30: "Add the script export")*. The `jobset export --to
@@ -913,8 +917,8 @@ the group that is their home; the coordinates more than one file shares are
 | attribute | on | what it says |
 |---|---|---|
 | `title` | the root, and every group | one sentence: what the file — the calculation and the result — or the group holds |
-| `schema` | the root | which file this is, at which version: `molbuilder/<file>@<n>`; a reader refuses a version it does not read, by name |
-| `molbuilder_version` | the root | the molbuilder that wrote the file — for a file a job writes (the vibration result, the optical calls), the one that ran the job |
+| `schema` | the root | which file this is, at which version: `molbuilder/<file>@<n>`; a reader refuses another schema by name and reads every version of its own from the floor, the version a note (§ 9.0.7) |
+| `molbuilder_version` | the root | the molbuilder that wrote the file — for a file a job writes (the vibration result, the optical calls), the one that ran the job; the release the floor and a row whose meaning changed are dated by (§ 9.0.7) |
 | `source` | the root | how its data were made, one sentence: *computed by* the engine, in the engine table's words (*SIESTA*, *PySCF*), and its version *in* where it ran; *derived from* the files it was read from; or both, for a view derived from files an engine computed. *Its version not stated by its output* where the engine's output states none |
 | `engine_version` | the root, where an engine computed the data; each run's group in the transport file | the engine's version, as its output's build header states it (`5.4.2` for SIESTA, `2.14.0` for PySCF); empty where its output states none. A file that states only what it was derived from (9.5, 9.6, 9.7) has none |
 | `Conventions` | the root | `CF-1.8` |
@@ -1112,24 +1116,37 @@ True
 [('CO2.spectra.json', True), ('CO2.optical.nc', True)]
 ```
 
-**Which versions are read.** Each reader reads the version its writer
-writes, and that one alone — molbuilder is a development version, a file
-made again by the release that reads it; any other is refused by the
-one check of a schema (`persist.check_schema`, § 3a), in the versions'
-words ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1) — an
-older version of the reader's own told its family's way on, the vibration
-run again (or, for an export, exported again):
+**Which versions are read.** Every version from each file's floor, key by
+key, by the rule every persisted file follows
+([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b): a variable
+absent said missing, one whose meaning changed taken by its row in § 6.1b's
+table — those rows' one home — and the version one note. A file written
+before its floor is not read: its reader refuses it, naming the molbuilder
+or the version that wrote it, the floor and the way on. Each file's floor is
+where its own layout and names took their present form — for the files whose
+variables were renamed by the one rule (§ 2a), molbuilder 2.72.3 (2026-11-16)
+— a transport data file stating no writer is one written before 2.47.0, the
+first to state it, so below it; for the steps file, molbuilder 2.74.0, when
+its variables moved out of the root into `/runs` and `/steps`. The Raman
+view's, its version 5 (2.92.0), is no layout change: before it a view held
+no verdict and no Raman step, both worked out from what it holds, and a view
+is an export written again in a moment, so it is exported again rather than
+worked out on read.
 
-| file | written and read | an older one |
-|---|---|---|
-| `.spectra.nc` | `molbuilder/spectra-data@15` | refused, its way on *run the vibration again* |
-| `.optical.nc` | `molbuilder/optical-data@6` | refused, its way on *run the vibration again* |
-| `.raman.nc` | `molbuilder/raman-view@6` | refused, its way on *export the view again* |
-| `.steps.nc` · `.optimization.nc` | `molbuilder/run-steps@2` | refused, its way on *its export writes it again* — an optimization's file of 2.67–2.73 too, under the name it was written under then, `molbuilder/optimization-data@1`–`@3` (`stepsdata.FORMER_SCHEMA_NAMES`) |
+| file | written | its floor | the way on |
+|---|---|---|---|
+| `.spectra.nc` | `molbuilder/spectra-data@15` | molbuilder 2.72.3 | run the vibration again |
+| `.optical.nc` | `molbuilder/optical-data@6` | molbuilder 2.72.3 | run the vibration again |
+| `.transport.nc` | `molbuilder/transport-data@15` | molbuilder 2.72.3 | `jobset summarize task` writes it again |
+| `.raman.nc` | `molbuilder/raman-view@6` | version 5 (molbuilder 2.92.0) | export the view again |
+| `.steps.nc` · `.optimization.nc` | `molbuilder/run-steps@2` | molbuilder 2.74.0 | its export writes it again |
+| `.<chart>.nc` | `molbuilder/chart-data@1` | none: every version read | — |
 
-**This table is the one home of which data-file versions are read**; the
-JSON result's own schema version is
-[`engines/vibration.md`](?doc=engines/vibration.md) § 6.1.
+The steps file's former schema name, `molbuilder/optimization-data`
+(`stepsdata.FORMER_SCHEMA_NAMES`), is read as its own; its files, of 2.69.0
+to 2.73, lie below that floor. The JSON result's own schema version and its
+floor, version 9, are [`engines/vibration.md`](?doc=engines/vibration.md)
+§ 6.1.
 
 ---
 
@@ -1139,7 +1156,8 @@ Every result of a transport calculation, in groups: the junction, each stage
 that runs once, each point and its device run, and a summary across the
 points. Written by `jobset summarize task` beside `<label>.transport.json`,
 and composed the same way by an export; schema `molbuilder/transport-data@15`
-— another is refused, `summarize task` writing it again. The science — the
+— every version from its floor, molbuilder 2.72.3, read by key, one before
+refused, `summarize task` writing it again (§ 9.0.7). The science — the
 ladder, the bias treatment, how each number is computed — is
 [`engines/transport.md`](?doc=engines/transport.md) § 2a.12; reading it in a
 notebook, [`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessing.md).
@@ -1687,7 +1705,7 @@ the photon energies, its mode, side and geometry, its state and SCF facts,
 and the settings the calls read. Who writes it, and when, is 9.0.7; it is
 cited by the result's `optical` key (9.2). **The push** δQ is how far each
 optical call moves along its mode, in amu½·Å (`dq_amu12_ang` below).
-Schema `molbuilder/optical-data@6`, the one its reader reads (9.0.7). The
+Schema `molbuilder/optical-data@6`, every version from the floor read by key (9.0.7). The
 science: [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part
 8, [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 3.
 

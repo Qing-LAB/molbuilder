@@ -12,16 +12,25 @@
  * NEVER: decide what a page shows for a refusal -- the page says it beside
  *        what asked; paint a failed answer as data.
  *
+ * Also: THE NOTES OF WHAT THE SERVER READ (docs/execution/job-contracts.md
+ *        § 6.1b) -- a file of another version, a key not read, a value read in
+ *        today's meaning -- which every answer carries in ``X-Molbuilder-Said``
+ *        as a JSON list: put on the answer (``said``) and shown once each in
+ *        the page's notifications -- or, where the asker shows them itself
+ *        (``ownSaid``, the Export bar), handed to it, those the notifications
+ *        have not shown, which the notifications then never show.
+ *
  * Public API (ES module; mirrored on window.molbuilder.server, and
  * registered with the page runtime as "server"):
- *   ask(url, {method, body, signal, cache, as}) -> Promise<answer>
+ *   ask(url, {method, body, signal, cache, as, ownSaid}) -> Promise<answer>
  *     body    an object (sent as JSON), or a FormData / Blob / string as is;
  *     as      "text" for a question whose yes is not JSON (a partial);
  *             "file" for one whose answer is a file -- its bytes as a Blob,
- *             and the answer's ``headers`` beside them (its name, what the
- *             server said); a refusal is read as any other;
- *     answer  {ok: true, status, body, headers?}
- *             | {ok: false, status, error, body?, aborted?, signedOut?}
+ *             and the answer's ``headers`` beside them (its name); a refusal
+ *             is read as any other;
+ *     answer  {ok: true, status, body, headers?, said}
+ *             | {ok: false, status, error, body?, aborted?, signedOut?, said?}
+ *     said    the notes of what the server read, each a sentence ([] for none)
  */
 
 let _signedOutSaid = false;
@@ -59,8 +68,44 @@ function _signedOut(status, body) {
              error: "you are signed out" };
 }
 
-function _unreadable(status) {
-    return { ok: false, status,
+/* THE NOTES AN ANSWER CARRIES -- ``X-Molbuilder-Said``, a JSON list of
+ * sentences, its one writer the server's (`web/app.py`) -- or []. */
+function _saidOf(headers) {
+    const raw = headers && headers.get("X-Molbuilder-Said");
+    if (!raw) return [];
+    const got = JSON.parse(raw);
+    return Array.isArray(got) ? got.map(String) : [];
+}
+
+/* EACH NOTE SHOWN ONCE for the page, in its notifications: an answer asked
+ * again -- a poll -- says nothing it has said, nor a note an asker that shows
+ * its own was handed (``_notesHanded``). */
+const _notesShown = new Set();
+const _notesHanded = new Set();
+function _showNotes(said) {
+    const notify = typeof window === "object" && window && window.molbuilder
+        && window.molbuilder.notify;
+    if (!notify || typeof notify.show !== "function") return;
+    for (const words of said) {
+        if (_notesShown.has(words) || _notesHanded.has(words)) continue;
+        _notesShown.add(words);
+        notify.show({ id: "read-note-" + _notesShown.size, level: "info",
+                      message: words });
+    }
+}
+
+/* THE NOTES HANDED TO AN ASKER THAT SHOWS THEM ITSELF (``ownSaid``, the
+ * Export bar, whose line each answer replaces): those the notifications have
+ * not shown -- its own sentences every time it asks -- which the
+ * notifications then never show. */
+function _handed(said) {
+    const fresh = said.filter((words) => !_notesShown.has(words));
+    for (const words of fresh) _notesHanded.add(words);
+    return fresh;
+}
+
+function _unreadable(status, said) {
+    return { ok: false, status, said,
              error: "the server's answer could not be read (HTTP " + status
                  + ") \u2014 its log says why" };
 }
@@ -91,16 +136,19 @@ export async function ask(url, opts) {
     }
     // ...SENT TO THE SIGN-IN PAGE: a question the gate answered as a page.
     if (r.redirected && _isSignIn(r.url)) return _signedOut(r.status, null);
+    const heard = _saidOf(r.headers);
+    const said = o.ownSaid ? _handed(heard) : heard;
+    if (heard.length && !o.ownSaid) _showNotes(heard);
     if (o.as === "file" && r.ok) {
         try {
             return { ok: true, status: r.status, body: await r.blob(),
-                     headers: r.headers };
+                     headers: r.headers, said };
         } catch (err) {
             if (_aborted(err, o.signal)) {
                 return { ok: false, status: r.status, aborted: true,
                          error: "cancelled" };
             }
-            return _unreadable(r.status);
+            return _unreadable(r.status, said);
         }
     }
     let text;
@@ -111,25 +159,27 @@ export async function ask(url, opts) {
             return { ok: false, status: r.status, aborted: true,
                      error: "cancelled" };
         }
-        return _unreadable(r.status);
+        return _unreadable(r.status, said);
     }
     // ...A PART OF A PAGE, asked as text: its yes is the text.  A refusal is
     // read as any other, below.
-    if (o.as === "text" && r.ok) return { ok: true, status: r.status, body: text };
+    if (o.as === "text" && r.ok) {
+        return { ok: true, status: r.status, body: text, said };
+    }
     let body = null;
     if (text) {
         try { body = JSON.parse(text); }
-        catch (_) { return _unreadable(r.status); }
+        catch (_) { return _unreadable(r.status, said); }
     }
     if (r.status === 401 && body && body.login_url) {
         return _signedOut(401, body);
     }
     if (!r.ok || (body && body.ok === false)) {
-        return { ok: false, status: r.status, body,
+        return { ok: false, status: r.status, body, said,
                  error: (body && body.error) ? String(body.error)
                      : "the server refused (HTTP " + r.status + ")" };
     }
-    return { ok: true, status: r.status, body };
+    return { ok: true, status: r.status, body, said };
 }
 
 // ...MIRRORED for a classic script, and REGISTERED with the page's runtime:

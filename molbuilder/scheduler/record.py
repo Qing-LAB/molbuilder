@@ -37,10 +37,51 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any, ClassVar, Dict, List, Mapping, Optional, Tuple
 
-from ..identity import JOBSET_PROG, checkpoint_words, migrate_as_typed
-from ..persist import FileRefused
+from ..identity import JOBSET_PROG, checkpoint_words
+from ..persist import WRITTEN_BY, Family, FileRefused, KeyChange
+from ..persist import written_by as _written_by
 
 SCHEMA = "molbuilder/environment@3"
+
+
+def _scheduler_block(value, _file):
+    """A SCHEDULER AS A RECORD BEFORE @3 STATES IT -- one word, its kind --
+    read as that kind's block, its commands where the kind keeps them
+    (`kinds.kind`); a word that names no kind is left as it is, and the
+    record's reader says so."""
+    if not isinstance(value, str):
+        return value
+    from .kinds import KindError, kind
+    try:
+        k = kind(value)
+    except KindError:
+        return value
+    return {"kind": k.name, **dict(k.commands)}
+
+
+#: THE KEYS A MACHINE RECORD HOLDS (:meth:`Environment.to_dict`; the
+#: optional ones written only where there is something to say).
+RECORD_KEYS = ("schema", "detected_at", "scheduler", "topology", "site",
+               "domains", "env_init", "conda_envs", "env_arch", "manager_run",
+               "source", WRITTEN_BY, "tool", "machine")
+
+
+#: WHAT THE MACHINE RECORD'S READER DECLARES OF ITS FILE
+#: (`execution/job-contracts.md` § 6.1b), read by the one door,
+#: `persist.by_key`: its queues stated since @2 -- an older record's said
+#: missing, never read as a machine with none, and refused to the verbs
+#: that place a job by them (prep and launch), the probe writing them;
+#: before @3 its scheduler was a word.
+_QUEUES_WAY = (f"`{JOBSET_PROG} probe --write` on that machine records its "
+               f"queues")
+FAMILY = Family.of(
+    SCHEMA, written_by_key=WRITTEN_BY, written_by_since="2.108.0",
+    renamed={"script_generation": "env_init"},
+    added={"domains": 2},
+    acting_way={"prep": _QUEUES_WAY, "launch": _QUEUES_WAY},
+    changes=(KeyChange(
+        path="scheduler", since=3, held="it was a word, the scheduler's kind",
+        read=_scheduler_block, read_words="read as that kind's block"),))
 
 #: The record's filename, at every scope.
 from ..runfiles import MACHINE_RECORD_FILE as FILENAME  # noqa: E402 -- the catalogue's name
@@ -507,16 +548,22 @@ class Environment:
             **({"manager_run": dict(self.manager_run)}
                if self.manager_run else {}),
             "source": dict(self.source),
+            **_written_by(),
             "tool": self.tool,
             "machine": self.machine,
         }
 
     @classmethod
-    def from_dict(cls, d: dict) -> "Environment":
-        from ..persist import check_schema
-        check_schema(str(d.get("schema", "")), SCHEMA,
-                           label="environment")
-        # Tolerant of unknown/extra keys; missing keys -> dataclass default.
+    def from_dict(cls, d: dict, *, label: str = FILENAME) -> "Environment":
+        from ..persist import by_key, check_keys
+        # READ BY KEY (`job-contracts.md` § 6.1b, :data:`FAMILY`); ``label``
+        # names it in what is said.
+        d, _written = by_key(d, FAMILY, label=label)
+        # A KEY THE RECORD DOES NOT HOLD, said -- and refused to an acting
+        # verb (`job-contracts.md` § 6.1b).
+        check_keys(label, d, RECORD_KEYS, needed=())
+        # A BLOCK'S KEYS, read by name: one missing, its dataclass default;
+        # one a block does not know, passed over.
         topo_fields = {f for f in Topology.__dataclass_fields__}
         site_fields = {f for f in Site.__dataclass_fields__}
         topo = Topology(**{k: v for k, v in (d.get("topology") or {}).items()
@@ -1281,13 +1328,13 @@ def read_environment(path) -> Optional["Environment"]:
     The narrowness of the second ``except`` is deliberate: a bad file earns
     tolerance; a bug does not.
     """
-    from ..persist import read_object
+    from ..persist import file_label, read_object
     try:
         raw = read_object(path)
     except (OSError, ValueError):
         return None
     try:
-        return Environment.from_dict(raw)
+        return Environment.from_dict(raw, label=file_label(path))
     except (ValueError, TypeError, KeyError):
         return None
 
@@ -1297,65 +1344,64 @@ def why_unread(path) -> Optional[str]:
     it reads, or when nothing is there.
 
     :func:`read_environment` answers absent and unreadable alike with
-    ``None``, so a caller has one thing to check; a REFUSAL says which, and
-    names an older molbuilder's record as that -- written before this one's
-    schema (`configuration.md` § 5) -- so its way out can be named.
+    ``None``, so a caller has one thing to check; a REFUSAL says which.  A
+    record of an older version reads (`job-contracts.md` § 6.1b).
     """
     return _unread(path)[0]
 
 
 def record_written_later(path) -> bool:
     """Whether the record at ``path`` is one a later molbuilder than this
-    one wrote (`persist.written_later`): its words already say its way on,
+    one wrote (`persist.Family.later`): its words already say its way on,
     that molbuilder, so a caller appends no way of its own -- never the
-    probe, a migration or a mend, which would write over what only a newer
-    molbuilder reads (`job-contracts.md` § 6.1, *The versions' words*)."""
-    return _unread(path)[2]
+    probe or a mend, which would write over what only a newer
+    molbuilder reads (`job-contracts.md` § 6.1b)."""
+    return _unread(path)[1]
 
 
-def _unread(path) -> Tuple[Optional[str], bool, bool]:
-    """``(why it does not read, whether an older molbuilder wrote it,
-    whether a later one did)`` -- :func:`why_unread`'s answer, and whether
-    its way out is `jobset migrate` or the molbuilder that wrote it, read
-    once."""
-    from ..persist import SchemaMismatch, read_object, written_later
+def written_current(path) -> bool:
+    """Whether the record at ``path`` is at this molbuilder's version -- the
+    one a mend may write over whole (`envs.builds.remember_manager_run`).
+    An older record read and written again would state today's keys as if
+    it had measured them (its absent ``domains`` an empty list), a later
+    one would lose the keys only its molbuilder reads (`job-contracts.md`
+    § 6.1b, *Writing stays strict*): neither is written over, and the
+    measurement is made again."""
+    from ..persist import read_object
+    try:
+        raw = read_object(path)
+    except (OSError, ValueError):
+        return False
+    written = FAMILY.written(raw, version_said=False)
+    return not (written.older or written.later)
+
+
+def _unread(path) -> Tuple[Optional[str], bool]:
+    """``(why it does not read, whether a later molbuilder wrote it)`` --
+    :func:`why_unread`'s answer, and whether its way out is the molbuilder
+    that wrote it, read once."""
+    from ..persist import (ActingRefused, SchemaMismatch, file_label,
+                           read_object)
     p = Path(path)
     if not p.exists():
-        return None, False, False
-    # NO SCHEMA ASKED OF THE READ: an older molbuilder's record is named as
-    # that below, with its way out.
+        return None, False
     try:
         raw = read_object(p)
     except OSError:
-        return "it cannot be read here (permissions)", False, False
+        return "it cannot be read here (permissions)", False
     except ValueError as exc:
-        return str(exc), False, False
-    got = str(raw.get("schema", ""))
-    if older_record(raw):
-        return (f"an older molbuilder wrote it ({got}; this one reads "
-                f"{SCHEMA})"), True, False
+        return str(exc), False
     try:
-        Environment.from_dict(raw)
-    except SchemaMismatch as exc:
-        # A FILE OF ANOTHER SCHEMA, OR A LATER MOLBUILDER'S: the versions'
-        # words -- what it says, what this molbuilder reads, a later one's
-        # way on (`persist.check_schema`, `job-contracts.md` § 6.1).
-        return str(exc).rstrip("."), False, written_later(got, SCHEMA)
+        Environment.from_dict(raw, label=file_label(p))
+    except (SchemaMismatch, ActingRefused) as exc:
+        # A FILE OF ANOTHER SCHEMA -- or, acting, a later molbuilder's, or one
+        # lacking what an acting verb needs: its words, and whether a later
+        # molbuilder wrote it, whose words already say its way on
+        # (`persist.check_schema`, `job-contracts.md` § 6.1b).
+        return str(exc).rstrip("."), FAMILY.later(raw)
     except (ValueError, TypeError, KeyError) as exc:
-        return str(exc), False, False
-    return None, False, False
-
-
-def older_record(raw) -> bool:
-    """Whether ``raw`` (a record's JSON) is a machine record an older
-    molbuilder wrote: its schema's name, at a lower major."""
-    from ..persist import schema_major, schema_name
-    got = str(raw.get("schema", "")) if isinstance(raw, dict) else ""
-    try:
-        return (schema_name(got) == schema_name(SCHEMA)
-                and int(schema_major(got)) < int(schema_major(SCHEMA)))
-    except (ValueError, TypeError):
-        return False
+        return str(exc), False
+    return None, False
 
 
 def write_environment(env: "Environment", path, *, plan=None) -> Path:
@@ -1397,7 +1443,7 @@ class UnknownTarget(Exception):
         """
         exc = MachineRecordUnreadable.__new__(MachineRecordUnreadable)
         exc.name, exc.known = name, []
-        why, _older, later = _unread(path)
+        why, later = _unread(path)
         # A LATER MOLBUILDER'S RECORD is told its way on by its words alone.
         way = ("" if later else
                f"\n  Re-write it with `{probe_command(name)}` "
@@ -1419,13 +1465,8 @@ class UnknownTarget(Exception):
         exc = MachineRecordUnreadable.__new__(MachineRecordUnreadable)
         exc.name, exc.known = None, []
         path = calculation_record(bundle_dir)
-        why, older, later = _unread(path)
-        if older:
-            # AN OLDER MOLBUILDER'S COPY is rewritten by the command that
-            # rewrites what an older molbuilder wrote (`jobset migrate`).
-            way = (f"`{migrate_as_typed(Path(bundle_dir).resolve())}` "
-                   f"rewrites it, the old file kept beside the new.")
-        elif later:
+        why, later = _unread(path)
+        if later:
             # A LATER MOLBUILDER'S COPY: its words say its way on, that
             # molbuilder (`job-contracts.md` § 6.1).
             way = ""
@@ -1746,8 +1787,8 @@ __all__ = [
     "record_and_renewal",
     "record_scopes",
     "topology_field_types",
-    "read_environment", "write_environment", "why_unread", "older_record",
-    "record_written_later",
+    "read_environment", "write_environment", "why_unread",
+    "record_written_later", "FAMILY",
     "machine_for", "UnknownTarget", "MachineRecordUnreadable",
     "AmbiguousTarget",
 ]

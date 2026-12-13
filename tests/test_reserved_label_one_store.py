@@ -35,7 +35,6 @@ from molbuilder.sidecars import molstruct
 from molbuilder.structure import (FROZEN_FOR_SPECTRUM_LABEL, FROZEN_LABEL,
                                   Structure, held_atoms_in)
 from molbuilder.workingcopy_structure import StructureCodec
-from molbuilder.structure_pair import MolstructJsonError
 
 
 def _labelled() -> Structure:
@@ -450,9 +449,10 @@ def test_the_gate_checks_the_label_store_to_its_depth():
 
 def test_the_sidecar_payload_has_exactly_these_members(tmp_path):
     """The shape on disk, pinned by membership: the structure's fields plus the
-    envelope the sidecar layer owns, and nothing else. A stray key is refused on
+    envelope the sidecar layer owns, and nothing else. A stray key is said on
     read rather than ignored -- a key nobody reads is metadata the writer thinks
-    it saved.  What a file states of the metadata is every field but the
+    it saved -- and refused to an acting verb (`execution/job-contracts.md`
+    § 6.1b).  What a file states of the metadata is every field but the
     view's (`model/structure.md` § 2.2, `FILE_FIELDS`)."""
     from molbuilder.structure import FILE_FIELDS
 
@@ -465,11 +465,16 @@ def test_the_sidecar_payload_has_exactly_these_members(tmp_path):
     )
     assert saved["regions"] == {"L-electrode": [0], FROZEN_LABEL: [1, 2]}
 
-    # A second frozen list, put in by hand: the read door refuses it rather than
-    # drop atoms the person believes are held.
+    # A second frozen list, put in by hand: the read door says it is not read
+    # -- the held atoms the label's -- rather than drop it unsaid; an acting
+    # verb refuses it.
     molstruct.sidecar_path_for(target).write_text(
         json.dumps(dict(saved, frozen_atoms=[0])), "utf-8")
-    with pytest.raises(MolstructJsonError, match=r"unknown key 'frozen_atoms'"):
+    with pytest.warns(UserWarning, match=r"unknown key 'frozen_atoms'"):
+        assert StructureCodec().load(target).label(FROZEN_LABEL) == [1, 2]
+    from molbuilder import persist
+    with persist.acting("prep"), pytest.raises(persist.ActingRefused,
+                                         match=r"unknown key 'frozen_atoms'"):
         StructureCodec().load(target)
 
 

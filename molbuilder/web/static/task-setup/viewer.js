@@ -1974,8 +1974,7 @@ async function readFolder(projects, dir, opts) {
     // an object, or `{error}` -- so the text is always JSON.
     const task = JSON.parse(taskText);
 
-    /* A DESCRIPTION ITS READER REFUSES -- one written before a rule, which
-     * names `jobset migrate`, or one that breaks a rule -- is the folder
+    /* A DESCRIPTION ITS READER REFUSES -- one that breaks a rule -- is the folder
      * answer's `{error}`, said in the reader's own words; the page edits
      * nothing it cannot read (`task.read_task`). */
     if (readerRefused(task)) {
@@ -1992,10 +1991,11 @@ async function readFolder(projects, dir, opts) {
                            + "refuses it", request.error);
         return;
     }
-    /* ...AND A CALCULATION ITS READERS REFUSE -- a template written before
-     * molbuilder 2.101.0 or holding a run setting, a plan written before a
-     * rule -- in their words: never shown as one not yet prepared, and Save
-     * refuses it with the same words (§ 8). */
+    /* ...AND A CALCULATION ITS READERS REFUSE -- a template that does not
+     * read, two templates -- in their words: never shown as one not yet
+     * prepared.  One that reads but holds a value an acting verb refuses (a
+     * value that decided the run and does no longer) opens, its words a
+     * note, and Save refuses with them (§ 8). */
     if (said.refused) {
         await refuseFolder("This calculation's files are refused by their "
                            + "readers", said.refused);

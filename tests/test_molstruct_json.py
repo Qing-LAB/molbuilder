@@ -44,6 +44,14 @@ def _toy_xyz_text(n: int = 4) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _as_listed(n: int) -> dict:
+    """The atom index map a pair's writer states of a person's structure,
+    ``n`` atoms listed by user index (`model/overview.md` § 2.2b) -- in
+    every pair since version 15 (`structure-molstruct.md` § 2)."""
+    from molbuilder.atom_permutation import AtomIndexMap
+    return AtomIndexMap.of_user_structure(n).to_dict()
+
+
 def _on_disk(side: Path, payload: dict) -> None:
     """A sidecar in the file, in the one serialisation (`dumps`)."""
     side.write_text(msj.dumps(payload), encoding="utf-8")
@@ -241,6 +249,7 @@ class TestWrittenThenLoaded:
                          "bridge": [2, 3], "frozen_atoms": [0, 5]}},
             n_atoms_total=6,
             geometry_hash=_HASH,
+            atom_index_map=_as_listed(6),
         )
         side = msj.sidecar_path_for(xyz)
         _on_disk(side, payload)
@@ -262,6 +271,7 @@ class TestWrittenThenLoaded:
             {"regions": {"L-electrode": [0, 1]}},
             n_atoms_total=4,
             geometry_hash=_HASH,
+            atom_index_map=_as_listed(4),
         )
         # Write the payload with a UTF-8 BOM prepended — simulates a
         # sidecar that was hand-edited in an editor that always emits
@@ -424,88 +434,96 @@ class TestApplyToStructure:
 
 
 class TestSchemaVersioning:
-    """``READABLE_VERSIONS`` is the single source of truth for which on-disk
-    schemas this build accepts (`structure-molstruct.md` § 2)."""
+    """Every version of a pair is read, key by key, its version said
+    (`structure-molstruct.md` § 2, `execution/job-contracts.md` § 6.1b)."""
+
+    @staticmethod
+    def _pair_of_version(tmp_path, version: int) -> Path:
+        """A pair as its writer writes it, its sidecar then stating
+        ``version`` -- every key as this molbuilder wrote it."""
+        from molbuilder.workingcopy_structure import StructureCodec
+        pair = tmp_path / "pair.xyz"
+        StructureCodec().write(Structure.from_xyz(_toy_xyz_text(3)), pair)
+        side = msj.sidecar_path_for(pair)
+        payload = _json.loads(side.read_text(encoding="utf-8"))
+        payload["schema_version"] = version
+        side.write_text(_json.dumps(payload), encoding="utf-8")
+        return pair
+
+    @staticmethod
+    def _typed(capsys, *words):
+        """`molbuilder <words>` by the command line's own door: its exit and
+        what it said, its notes among it (``note: ...`` after its
+        answer)."""
+        from molbuilder.cli import main
+        capsys.readouterr()
+        try:
+            code = main([str(w) for w in words])
+        except SystemExit as exc:
+            code = exc.code
+        out, err = capsys.readouterr()
+        return code, " ".join((out + err).split())
 
     @pytest.mark.parametrize("door", [
         "the codec's read", "molbuilder validate", "molbuilder modify"])
-    def test_a_version_this_build_does_not_read_is_refused(self, tmp_path,
-                                                           door):
-        """`structure-molstruct.md` § 2 (the user, 2026-11-26: "Drop all as
-        asked" -- told that every pair saved before 2026-11-04 stops opening,
-        with no rewrite command): a pair as the writer writes it, stating a
-        version other than the one this build reads -- the one before it --
-        is refused by name at each door a person opens it by: its version,
-        the date before which such pairs were saved, the one version read,
-        and the way on: the pair made again, or its geometry opened alone.
-        The silent failure: an older pair read as a v17 one, a field it keeps
-        elsewhere quietly missing; or a command dying of a Python error."""
-        from molbuilder.structure_pair import MolstructVersionError
+    def test_an_older_version_is_read_its_version_said(self, tmp_path,
+                                                         capsys, door):
+        """`structure-molstruct.md` § 2 (the user, 2026-12-11: *"i am just
+        tired of keep version incompatibility while nothing really impacts
+        calculation"*): a pair as the writer writes it, stating the version
+        before this one's, is read at each door a person opens it by -- its
+        labels and atoms as written -- its version said beside what was
+        read: a script's warning, the command line's note.  THE SILENT
+        FAILURE (2.87.0 to 2.107.0): every pair saved before 2026-11-04
+        refused whole, though no key of it changed meaning."""
         from molbuilder.workingcopy_structure import StructureCodec
-        from support.road import molbuilder
-        pair = tmp_path / "pair.xyz"
-        StructureCodec().write(Structure.from_xyz(_toy_xyz_text(3)), pair)
-        side = msj.sidecar_path_for(pair)
-        payload = _json.loads(side.read_text(encoding="utf-8"))
-        payload["schema_version"] = 16
-        side.write_text(_json.dumps(payload), encoding="utf-8")
-        words = ("schema_version is 16 -- a pair saved before 2026-11-04 -- "
-                 "and this molbuilder reads version 17 alone. Make the pair "
-                 "again: save the structure from the calculation it came "
-                 "from, or build it again; its .xyz opens alone with this "
-                 ".molstruct.json moved aside, its labels, cell and rows "
-                 "gone.")
+        pair = self._pair_of_version(tmp_path, msj.SCHEMA_VERSION - 1)
+        words = (f"written as version {msj.SCHEMA_VERSION - 1}; this "
+                 f"molbuilder writes version {msj.SCHEMA_VERSION}")
         if door == "the codec's read":
-            with pytest.raises(MolstructVersionError) as refused:
-                StructureCodec().load(pair)
-            said = str(refused.value)
+            with pytest.warns(UserWarning) as caught:
+                assert StructureCodec().load(pair).n_atoms == 3
+            said = " ".join(str(w.message) for w in caught)
         else:
-            r = molbuilder(*{
+            code, said = self._typed(capsys, *{
                 "molbuilder validate": ("validate", pair),
                 "molbuilder modify": ("modify", pair, tmp_path / "out.xyz",
-                                      "--delete", "0")}[door])
-            assert r.exit_code != 0, r.output
-            # A REFUSAL, never a Python error the command line dies of.
-            assert isinstance(r.exception, SystemExit), repr(r.exception)
-            said = r.output
-        assert words in " ".join(said.split()), said
-        # THE WAY ON, followed: the sidecar moved aside, the geometry opens.
-        side.rename(side.with_name("pair.molstruct.json.aside"))
-        assert StructureCodec().load(pair).n_atoms == 3
+                                      "--delete", "0", "--yes")}[door])
+            assert code in (0, None), said
+            assert (f"note: {pair.parent.name}/pair.molstruct.json: {words}"
+                    in said), said
+        assert words in said, said
 
     @pytest.mark.parametrize("door", [
         "the codec's read", "molbuilder validate"])
-    def test_a_version_a_later_molbuilder_wrote_is_refused_as_that(
-            self, tmp_path, door):
-        """`structure-molstruct.md` § 2, `execution/job-contracts.md` § 6.1
-        (*The versions' words*): a pair stating a version above the one this
-        build reads is refused by name as a later molbuilder's -- its
-        version, that a later molbuilder wrote it, the version read, and the
-        way on: the molbuilder that wrote it.  The silent failure: a later
+    def test_a_version_a_later_molbuilder_wrote_is_read_and_refused_acting(
+            self, tmp_path, capsys, door):
+        """`structure-molstruct.md` § 2, `execution/job-contracts.md`
+        § 6.1b: a pair stating a version above this build's is read for the
+        keys this molbuilder knows, said as a later molbuilder's; an acting
+        verb refuses it -- this molbuilder cannot vouch for its keys -- its
+        way on the molbuilder that wrote it.  The silent failure: a later
         pair called one saved before 2026-11-04, and told to be made
         again."""
-        from molbuilder.structure_pair import MolstructJsonError
+        from molbuilder import persist
         from molbuilder.workingcopy_structure import StructureCodec
-        from support.road import molbuilder
-        pair = tmp_path / "pair.xyz"
-        StructureCodec().write(Structure.from_xyz(_toy_xyz_text(3)), pair)
-        side = msj.sidecar_path_for(pair)
-        payload = _json.loads(side.read_text(encoding="utf-8"))
-        payload["schema_version"] = msj.SCHEMA_VERSION + 1
-        side.write_text(_json.dumps(payload), encoding="utf-8")
+        pair = self._pair_of_version(tmp_path, msj.SCHEMA_VERSION + 1)
         if door == "the codec's read":
-            with pytest.raises(MolstructJsonError) as refused:
-                StructureCodec().load(pair)
-            said = str(refused.value)
+            with pytest.warns(UserWarning) as caught:
+                assert StructureCodec().load(pair).n_atoms == 3
+            said = " ".join(str(w.message) for w in caught)
         else:
-            r = molbuilder("validate", pair)
-            assert r.exit_code != 0, r.output
-            assert isinstance(r.exception, SystemExit), repr(r.exception)
-            said = r.output
-        said = " ".join(said.split())
-        for words in (f"schema_version is {msj.SCHEMA_VERSION + 1}",
+            code, said = self._typed(capsys, "validate", pair)
+            assert code in (0, None), said
+        for words in (f"version {msj.SCHEMA_VERSION + 1}",
+                      "written by a later molbuilder",
+                      "the keys this molbuilder does not know are not read"):
+            assert words in said, (words, said)
+        with persist.acting("prep"), pytest.raises(persist.ActingRefused) as refused:
+            StructureCodec().load(pair)
+        said = " ".join(str(refused.value).split())
+        for words in (f"version {msj.SCHEMA_VERSION + 1}",
                       "written by a later molbuilder than this one",
-                      f"this molbuilder reads version {msj.SCHEMA_VERSION}",
                       "open it with the molbuilder that wrote it"):
             assert words in said, (words, said)
         for words in ("before 2026-11-04", "Make the pair again"):
@@ -643,7 +661,8 @@ class TestInfoBlock:
 
 
 class TestAnUnknownKeyIsRefused:
-    """A key this project never wrote is refused, not dropped.
+    """A key this project never wrote is said, never dropped unsaid -- and
+    refused to an acting verb (`execution/job-contracts.md` § 6.1b).
     """
 
     @staticmethod
@@ -658,13 +677,11 @@ class TestAnUnknownKeyIsRefused:
 
     def test_a_key_that_was_never_ours_is_still_refused(self, tmp_path):
         """A key this project never wrote is a fact the person believes
-        they stored and this build cannot honour -- named and refused, not
-        dropped.
-
-        Asserted at TWO gates in one test, because the property is that the
-        gates AGREE and a gate is not a call site: the door a user reaches
-        (`StructureCodec.load`, which answers at `load_record`) and the
-        structure-side authority underneath it.
+        they stored and this build cannot honour -- named, never dropped
+        unsaid: the structure-side authority refuses it in a metadata dict;
+        the door a user reaches (`StructureCodec.load`, which answers at
+        `load_record`) says it and reads the rest, and refuses it to an
+        acting verb (`execution/job-contracts.md` § 6.1b).
         """
         import json
         import numpy as np
@@ -681,5 +698,10 @@ class TestAnUnknownKeyIsRefused:
         payload = json.loads(side.read_text())
         payload["invented_by_nobody"] = [1, 2, 3]
         side.write_text(json.dumps(payload))
-        with pytest.raises(MolstructJsonError, match="invented_by_nobody"):
+        with pytest.warns(UserWarning, match="invented_by_nobody") as caught:
+            assert StructureCodec().load(xyz).n_atoms == 2
+        assert any("not read" in str(w.message) for w in caught), caught
+        from molbuilder import persist
+        with persist.acting("prep"), pytest.raises(persist.ActingRefused,
+                                             match="invented_by_nobody"):
             StructureCodec().load(xyz)

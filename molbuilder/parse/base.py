@@ -62,8 +62,8 @@ class FileParser(ABC):
         """Return True iff this parser reads the file at ``path`` -- a
         file of ours claimed by its name alone (its role in the catalogue;
         a benchmark's plan by its name and place, a description by its name
-        and kind), never by its version, which :meth:`parse` refuses in its
-        words (`model/parse.md` § 6); an engine's output by the content
+        and kind), never by its version, which :meth:`parse` reads by key
+        (`model/parse.md` § 6); an engine's output by the content
         markers of its first lines.  Must not raise; a buggy sniffer must
         not take down the dispatch loop.
         """

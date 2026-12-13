@@ -264,12 +264,7 @@ and `read_frame_set` reopens a set's vibration from the run its
   `info.calculation`, said with the way on: read the run's folder;
 - a PySCF run's deck, which records no relaxation settings, and a
   structure stated already relaxed that states none, write a set with its
-  `vibration_run` and no `info.calculation`, said so;
-- so does a structure stated already relaxed whose calculation's copy of
-  it, `<label>.source.xyz`, does not read — its `.molstruct.json` of a
-  version this molbuilder does not read
-  ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md)
-  § 2).
+  `vibration_run` and no `info.calculation`, said so.
 
 A transport calculation cannot cite such a set until its relaxation is
 recorded. The sentence each case prints is the writer's own (the second,
@@ -1367,8 +1362,10 @@ three kinds:
   `2.5` or a truth value makes it a person's set, read as written and said,
   never truncated to another mode's set;
 - **a `Snapshots`** — a sampled set, from its `info.sampling`, each mode's
-  recorded state bound again. A snapshot set an older molbuilder wrote,
-  its motion recorded with no `background`, is refused by name, not read;
+  recorded state bound again. A snapshot set molbuilder 2.82–2.84 wrote,
+  its motion recorded with no `background`, is read as a person's set (a
+  `FrameSet`, below), its frames and weights as written and its motion's
+  record (`info.sampling`) said, not read;
 - **a `FrameSet`** — any other: a set a person built otherwise, in the
   vocabulary's names or not, its positions, weights and rows as written;
   said only where it states a mode's or a snapshot set's rows not written

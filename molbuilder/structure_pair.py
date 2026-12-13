@@ -36,23 +36,6 @@ class MolstructUnreadable(MolstructJsonError, FileRefused):
     builder refuses carries none."""
 
 
-class MolstructVersionError(MolstructUnreadable):
-    """A SIDECAR OF A VERSION THIS BUILD DOES NOT READ -- a pair saved before
-    the one version it reads, or one a later molbuilder wrote
-    (`structure-molstruct.md` § 2): its own kind, carrying ``fact`` -- the
-    version found, when or by whom such a pair was written and the one
-    version read, without the pair's way on -- and ``later``, whether a
-    later molbuilder wrote it, so a door that holds such a pair for a
-    calculation says that calculation's way on instead, the later one's
-    way when it is later (`transport.compose.recorded_junction`,
-    `jobset.rung.structure_for`, `vibration_frames`)."""
-
-    def __init__(self, message: str, *, fact: str, later: bool = False):
-        super().__init__(message)
-        self.fact = fact
-        self.later = later
-
-
 class MolstructPairingError(MolstructUnreadable):
     """THIS METADATA IS NOT FOR THIS STRUCTURE -- the one condition above
     that no surface may answer leniently.
@@ -66,12 +49,10 @@ class MolstructPairingError(MolstructUnreadable):
     applying one.
 
     Separate TYPE, not a separate message, because the surfaces above differ
-    on everything else.  A block whose *form* this build cannot read (a
-    pre-v7 run's top-level `frozen_atoms`) is a version fact: the in-script
-    block's surface answers it by loading without the labels and saying why,
-    since refusing there would leave a finished run unopenable and so
-    unfixable.  A block for a *different structure* is not a version fact and
-    gets no such leniency anywhere.
+    on everything else.  A block is read by its keys whatever wrote it, a key
+    no field holds now passed over (`execution/job-contracts.md` § 3.6); a
+    block for a *different structure* is no version fact and is refused
+    everywhere.
     """
 
 
@@ -91,5 +72,4 @@ TRAVELS_WITH = ("molbuilder.persist",)
 
 
 __all__ = ["GeometryChangedError", "MolstructJsonError",
-           "MolstructPairingError", "MolstructUnreadable",
-           "MolstructVersionError"]
+           "MolstructPairingError", "MolstructUnreadable"]

@@ -71,12 +71,9 @@
         host.textContent = "";
         if (!_items.length) { host.hidden = true; return; }
         host.hidden = false;
-        // Newest on top.
-        _items.slice().reverse().forEach(function (item) {
-            item.el = _rowEl(item);
-            host.appendChild(item.el);
-        });
-        // "Clear all" affordance when 2+ are present.
+        // "Clear all" affordance when 2+ are present -- FIRST, and held in
+        // view while the rows scroll under it (§2): a bar past its height
+        // never scrolls its one way to empty itself out of sight.
         if (_items.length >= 2) {
             var clearAllBtn = root.document.createElement("button");
             clearAllBtn.type = "button";
@@ -85,6 +82,11 @@
             clearAllBtn.addEventListener("click", clearAll);
             host.appendChild(clearAllBtn);
         }
+        // Newest on top.
+        _items.slice().reverse().forEach(function (item) {
+            item.el = _rowEl(item);
+            host.appendChild(item.el);
+        });
     }
 
     // show({level, message, id?, detail?, action?}) -> {dismiss}.  Dedup by id: a

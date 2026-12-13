@@ -23,8 +23,10 @@ def test_schema_major_extracts_major_or_empty():
 
 
 def test_schema_major_ignores_a_minor_component():
-    """job-contracts.md § 6.1: 'checked major-only, TOLERATING same-major
-    minor bumps, rejecting a different major.'
+    """`job-contracts.md` § 6.1: the major is what precedes the first dot --
+    ``@1.4`` is a file of major 1, read as this molbuilder's own version, no
+    note; ``@2.0`` against ``@1`` is a later molbuilder's, said reading
+    (§ 6.1b) and refused acting.
 
     Until 2026-08-07 the whole post-@ token was compared, so ``@1.4`` was
     rejected against ``@1`` with a message claiming the major differed when
@@ -32,8 +34,12 @@ def test_schema_major_ignores_a_minor_component():
     """
     assert persist.schema_major("molbuilder/task@1.4") == "1"
     assert persist.schema_major("molbuilder/task@2.0.1") == "2"
-    persist.check_schema("molbuilder/task@1.4", "molbuilder/task@1")
-    with pytest.raises(ValueError):
+    with pytest.warns(UserWarning) as said:
+        persist.check_schema("molbuilder/task@1.4", "molbuilder/task@1")
+        persist.check_schema("molbuilder/task@2.0", "molbuilder/task@1")
+    said = [str(w.message) for w in said]
+    assert len(said) == 1 and "written by a later molbuilder" in said[0], said
+    with persist.acting("prep"), pytest.raises(persist.ActingRefused):
         persist.check_schema("molbuilder/task@2.0", "molbuilder/task@1")
 
 
@@ -44,9 +50,26 @@ def test_check_schema_accepts_same_major():
     persist.check_schema("molbuilder/x@1", "molbuilder/x@1")
 
 
-def test_check_schema_rejects_different_major():
-    with pytest.raises(ValueError, match="schema mismatch"):
-        persist.check_schema("molbuilder/x@2", "molbuilder/x@1")
+def test_a_different_major_is_a_note_reading_and_a_later_one_refused_acting():
+    """`job-contracts.md` § 6.1b: a version is a note, never a refusal, to a
+    reader -- an older major and a later one each read, said; an acting verb
+    refuses a later one, which this molbuilder cannot vouch for, and reads
+    an older one.  THE SILENT FAILURE: every file of another major refused
+    whole (2.87.0 to 2.107.0), a calculation whose keys meant what they
+    meant left unopened."""
+    with pytest.warns(UserWarning) as caught:
+        older = persist.check_schema("molbuilder/x@1", "molbuilder/x@2")
+        later = persist.check_schema("molbuilder/x@3", "molbuilder/x@2")
+    said = [str(w.message) for w in caught]
+    assert (older.older, later.later) == (True, True)
+    assert said == [
+        "written as molbuilder/x@1; this molbuilder writes version 2",
+        "written by a later molbuilder (molbuilder/x@3): the keys this "
+        "molbuilder does not know are not read"], said
+    with persist.acting("prep"):
+        persist.check_schema("molbuilder/x@1", "molbuilder/x@2")
+        with pytest.raises(persist.ActingRefused, match="later molbuilder"):
+            persist.check_schema("molbuilder/x@3", "molbuilder/x@2")
 
 
 def test_check_schema_rejects_missing_at():
@@ -57,40 +80,30 @@ def test_check_schema_rejects_missing_at():
 
 def test_check_schema_label_prefixes_message():
     with pytest.raises(ValueError, match="job-set schema mismatch"):
-        persist.check_schema("x@9", "x@1", label="job-set")
+        persist.check_schema("y@1", "x@1", label="job-set")
 
 
-@pytest.mark.parametrize("got, words, way_said", [
-    ("molbuilder/task@1",
-     "it says 'molbuilder/task@1', this molbuilder reads molbuilder/task@2",
-     True),
-    ("molbuilder/task@3", "it says 'molbuilder/task@3', written by a later "
-     "molbuilder than this one", False),
+@pytest.mark.parametrize("got, words", [
     ("molbuilder/job-request@1", "it says 'molbuilder/job-request@1', a "
-     "file of another schema -- this molbuilder reads molbuilder/task@2",
-     False),
-    ("", "it names no schema, this molbuilder reads molbuilder/task@2",
-     False),
-], ids=["an older version", "a later version", "another schema",
-        "no schema"])
-def test_the_versions_words_give_the_familys_way_on_to_an_older_version_alone(
-        got, words, way_said):
-    """`execution/job-contracts.md` § 6.1, *The versions' words*: each
-    refusal says what it found and what this molbuilder reads; the family's
-    way on follows an older major of the same artifact alone -- a later
-    one is told to open it with the molbuilder that wrote it, and a file of
-    another schema, or one naming no schema, no way on.  THE SILENT FAILURE
-    (to 2.94.1): another schema's file told the reader's family's way -- a
-    description handed the job request told to describe the calculation
-    again, the optical calls' data file told to run the vibration again."""
-    way = "describe the calculation again"
+     "file of another schema -- this molbuilder reads molbuilder/task@2"),
+    ("", "it names no schema, this molbuilder reads molbuilder/task@2"),
+], ids=["another schema", "no schema"])
+def test_a_file_of_another_schema_or_none_is_refused_saying_what_it_found(
+        got, words):
+    """`execution/job-contracts.md` § 6.1 and § 6.1b: the one refusal of a
+    schema left -- a file of another schema, or one naming none -- says what
+    it found and what this molbuilder reads, and no way on, which would send
+    a person to remake a file that was never this reader's.  THE SILENT
+    FAILURE (to 2.94.1): another schema's file told the reader's family's
+    way -- a description handed the job request told to describe the
+    calculation again."""
     with pytest.raises(persist.SchemaMismatch) as refused:
-        persist.check_schema(got, "molbuilder/task@2", label="task.json",
-                             way=way)
+        persist.check_schema(got, "molbuilder/task@2", label="task.json")
     said = str(refused.value)
     assert said.startswith("task.json schema mismatch: ") and words in said, \
         said
-    assert (way in said) is way_said, said
+    for way in ("describe", "again", persist.LATER_WAY):
+        assert way not in said, said
 
 
 # --------------------------------------------------------------------- #
@@ -194,15 +207,20 @@ def test_a_prep_plan_holds_what_the_one_writer_writes(tmp_path, monkeypatch):
 # --------------------------------------------------------------------- #
 
 def test_adopters_use_the_shared_check():
+    """`job-contracts.md` § 6.1b: the plan's, the machine record's and the
+    benchmark result's readers each ask the one check -- a file of another
+    schema refused in its words, and, acting, a later major refused in the
+    later words."""
     from molbuilder.jobset.model import JobSet, SCHEMA as JS
     from molbuilder.scheduler import Environment, SCHEMA as ENV
     from molbuilder.bench.result import BenchResult, SCHEMA as RES
 
     for cls, good in ((JobSet, JS), (Environment, ENV), (BenchResult, RES)):
-        # wrong major -> the unified "schema mismatch" error, every artifact.
-        bad = {"schema": good.rsplit("@", 1)[0] + "@99"}
         with pytest.raises(ValueError, match="schema mismatch"):
-            cls.from_dict(bad)
+            cls.from_dict({"schema": "molbuilder/another@1"})
+        with persist.acting("prep"), pytest.raises(persist.ActingRefused,
+                                             match="later molbuilder"):
+            cls.from_dict({"schema": good.rsplit("@", 1)[0] + "@99"})
 
 
 def test_write_json_is_atomic_no_tmp_left(tmp_path):

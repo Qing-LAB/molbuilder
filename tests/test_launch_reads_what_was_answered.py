@@ -48,17 +48,24 @@ class TestAStatedValueIsNeverLostQuietly:
     def test_an_unknown_resources_key_is_refused_not_dropped(self):
         """`"memory"` and `"walltime"` are both plausible and neither is a
         field name.  Filtering them silently gave the job the scheduler's
-        default and said nothing."""
-        with pytest.raises(ValueError) as e:
+        default and said nothing.  A launch, which acts on the plan, refuses
+        it (`execution/job-contracts.md` § 6.1b); a reader says it."""
+        from molbuilder import persist
+        with pytest.warns(UserWarning) as said:
+            Resources.from_dict({"memory": "256G", "mpi_np": 48})
+        assert any("memory" in str(n.message) and "not read"
+                   in str(n.message) for n in said), said
+        with persist.acting("launch"), pytest.raises(ValueError) as e:
             Resources.from_dict({"memory": "256G", "mpi_np": 48})
         assert "memory" in str(e.value) and "known keys" in str(e.value)
 
     def test_the_refusal_names_which_job(self):
         """A sweep holds six; a refusal you have to bisect a file to act on
         is most of the cost of the bug still being there."""
+        from molbuilder import persist
         written = Job(name="G0N48C1", script="x.fdf").to_dict()
         written["resources"]["walltime"] = "4h"
-        with pytest.raises(ValueError) as e:
+        with persist.acting("launch"), pytest.raises(ValueError) as e:
             Job.from_dict(written)
         assert "G0N48C1" in str(e.value) and "walltime" in str(e.value)
 

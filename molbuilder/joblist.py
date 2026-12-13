@@ -122,7 +122,9 @@ class Job:
     path: Optional[Path] = field(default=None, compare=False)
 
     def to_dict(self) -> dict:
-        return {"schema": JOB_SCHEMA, "id": self.id, "how": self.how,
+        from .persist import written_by
+        return {"schema": JOB_SCHEMA, **written_by(), "id": self.id,
+                "how": self.how,
                 "host": self.host, "calculation": self.calculation,
                 "members": {k: dict(v) for k, v in self.members.items()},
                 "sequence": (dict(self.sequence) if self.sequence is not None
@@ -259,8 +261,8 @@ def asked_here(job: "Job", here: "Asked") -> "Tuple[Optional[Any], str]":
     try:
         scheduler = scheduler_of(job)
     except UnknownTarget as exc:
-        # THERE AND NOT READ, or NAMING NO MACHINE, in the door's own words
-        # -- an older molbuilder's copy naming `jobset migrate`.
+        # THERE AND NOT READ, or NAMING NO MACHINE, in the door's own
+        # words.
         return None, " ".join(str(exc).split())
     if scheduler is None:
         return None, ("its calculation's record of its machine is not here, "

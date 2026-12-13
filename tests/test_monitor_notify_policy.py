@@ -251,8 +251,8 @@ def test_the_layouts_limit_cuts_the_grid_and_the_web_has_none(tmp_path, monkeypa
      "shows n_iters, energy"),
     (lambda d: d["receivers"]["web"]["order"].update(stop=["energy"]),
      "stop: not an event"),
-    (lambda d: d.update(schema="molbuilder/report-cards@2"),
-     "'molbuilder/report-cards@2'"),
+    (lambda d: d.update(schema="molbuilder/run-notified@1"),
+     "'molbuilder/run-notified@1', a file of another schema"),
     (lambda d: d["colors"].pop("other"), "naming 'other'"),
 ])
 def test_a_copy_that_does_not_read_is_refused_by_its_reason(

@@ -361,17 +361,29 @@ def _stated(p: Path) -> Optional[AtomIndexMap]:
         return _of_pair(p, molstruct.paired_sidecar(p))
     if p.suffix == ".nc":
         return _of_nc(p)
+    if role_of(name) == ROLE_SPECTRA:
+        # A VIBRATION RESULT, through its one reader (`sidecars.spectra.
+        # parse_spectra_json`): read by key, its map an older result states
+        # none of worked out by its family's row, its notes said -- the
+        # answer every door gives (`job-contracts.md` § 6.1b).  One written
+        # before 2.32.0 states no engine index: its run's deck does (F3), as
+        # 2.32.0's reader read it -- listed by user index (its catalogue
+        # row); where no run of ours answers, the result's own map.
+        from .sidecars.spectra import parse_spectra_json
+        atoms = parse_spectra_json(p).atom_index_map_stated()
+        if atoms.engine is None:
+            try:
+                return _of_run(p, p.parent)
+            except ValueError as exc:
+                # NO RUN OF OURS ANSWERS -- none holds it, or its deck states
+                # nothing of its atoms (a deck before 2.32.0 of a structure
+                # with no label): the result's own map, said why (F1).
+                return replace(atoms, stated_by=str(p), said=(
+                    f"written before 2.32.0: its engine index is not known "
+                    f"-- {exc}"))
+        return replace(atoms, stated_by=str(p))
     if p.suffix == ".json":
         d = read_json(p) if p.stat().st_size else None
-        if role_of(name) == ROLE_SPECTRA and isinstance(d, dict):
-            # A VIBRATION RESULT, of the version the result reader reads
-            # (`engines/vibration.md` § 6.1): another refused in the result
-            # reader's words, never answered by its run.
-            from .spectra.results import readable_version
-            try:
-                readable_version(d.get("schema_version"))
-            except ValueError as exc:
-                raise AtomIndexUnknown(f"{name}: {exc}") from None
         block = d.get(MAP_KEY) if isinstance(d, dict) else None
         if isinstance(block, dict):
             return replace(map_of_block(block, name), stated_by=str(p))

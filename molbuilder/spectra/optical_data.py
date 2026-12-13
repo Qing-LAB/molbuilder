@@ -53,13 +53,15 @@ try:                                        # inside molbuilder
                           json_attrs, read_variables,
                           scf_cycles_var, state, unjson_attr, unnumber_attr,
                           write_group)
-    from ..persist import FileRefused, unknown_keys, write_bytes
+    from ..persist import (FLOOR, RESULT_WRITTEN_BY, Family, FileRefused,
+                           unknown_keys, write_bytes)
     from ..runfiles import ROLE_SIESTA_OUT, SIESTA_EPSIMG, compose
     from ..structure import Structure as _Structure
     from ..ncdata import read_structure_group, write_structure_group
     from .datafile import UNSTATED
     from .result_keys import REFUSED_WAY
-    from .results import OPTICAL_FINISHED, OPTICAL_PENDING
+    from .results import (DATED_STEP, OPTICAL_FINISHED, OPTICAL_PENDING,
+                          dated_step_row)
     from ..runpoints import FAILED, NOT_DONE, NOT_RUN
 except ImportError:                         # beside a job, in mb_vibration.pyz
     from atom_permutation import AtomIndexMap  # type: ignore[no-redef]
@@ -68,8 +70,9 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
                         key_of, in_memory, json_attrs,
                         read_variables, scf_cycles_var, state,
                         unjson_attr, unnumber_attr, write_group)
-    from persist import (FileRefused, unknown_keys,  # type: ignore[no-redef]
-                         write_bytes)
+    from persist import (FLOOR,  # type: ignore[no-redef]
+                         RESULT_WRITTEN_BY, Family, FileRefused,
+                         unknown_keys, write_bytes)
     from runfiles import (  # type: ignore[no-redef]
         ROLE_SIESTA_OUT, SIESTA_EPSIMG, compose)
     from structure import Structure as _Structure  # type: ignore[no-redef]
@@ -77,16 +80,13 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
         read_structure_group, write_structure_group)
     from spectra_datafile import UNSTATED  # type: ignore[no-redef]
     from result_keys import REFUSED_WAY  # type: ignore[no-redef]
-    from results import (OPTICAL_FINISHED,  # type: ignore[no-redef]
-                         OPTICAL_PENDING)
+    from results import (DATED_STEP,  # type: ignore[no-redef]
+                         OPTICAL_FINISHED, OPTICAL_PENDING, dated_step_row)
     from runpoints import FAILED, NOT_DONE, NOT_RUN  # type: ignore[no-redef]
 
+#: The file's schema, stated in it (`model/datafiles.md` § 2b): every
+#: version read by key (:data:`FAMILY`).
 DATA_SCHEMA = "molbuilder/optical-data@6"
-#: THE ONE SCHEMA THE READER READS: the one this molbuilder writes, any
-#: other refused in the versions' words (`job-contracts.md` § 6.1) with its
-#: way on -- molbuilder is a development version (`engines/vibration.md`
-#: § 6.1).
-READABLE_DATA_SCHEMAS = (DATA_SCHEMA,)
 
 #: WHAT THE CALCULATION IS, in words -- the file's own title.
 WHAT = ("SIESTA's optical calculation: the imaginary part of the dielectric "
@@ -126,8 +126,8 @@ class OpticalDataError(ValueError):
 
 
 class OpticalDataUnreadable(OpticalDataError, FileRefused):
-    """A ``<label>.optical.nc`` read back that is not this file at a
-    version this molbuilder reads: a file its reader cannot read, carrying
+    """A ``<label>.optical.nc`` read back that is not this file, or one
+    below its floor (:data:`FAMILY`): a file its reader cannot read, carrying
     the mark the two edges say (`persist.FileRefused`,
     `execution/job-contracts.md` § 6.1).  The writer's checks carry
     none."""
@@ -167,6 +167,17 @@ RAMAN_STEP_VARS = (
 #: :func:`step_of`.
 STEP_RULE_ATTR = "step_rule"
 
+#: WHAT THE FILE'S READER DECLARES OF IT (`execution/job-contracts.md`
+#: § 6.1b), read by the one door (`ncdata.checked`): the result files'
+#: floor, its version and its writer stated in its root's attributes, and
+#: the Raman step of a file that states no rule -- dated, the vibration
+#: result's row (`spectra.results.dated_step_row`), read from version 6.
+FAMILY = Family.of(
+    DATA_SCHEMA, stated_in="attrs", written_by_key=RESULT_WRITTEN_BY,
+    oldest=FLOOR, oldest_way=REFUSED_WAY,
+    changes=(dated_step_row(("groups", "settings", "attrs", STEP_RULE_ATTR),
+                            6, DATED_STEP["rule"]),))
+
 
 def step_attrs(step: Mapping[str, Any]) -> Dict[str, str]:
     """The Raman step's rule as a file's attribute,
@@ -177,8 +188,8 @@ def step_attrs(step: Mapping[str, Any]) -> Dict[str, str]:
 def step_of(attrs: Mapping[str, Any],
             zero_point_fraction: Optional[float]) -> Dict[str, Any]:
     """The Raman step back from a file -- ``{rule, zero_point_fraction}``,
-    the rule from its attribute (:data:`STEP_RULE_ATTR`), the fraction as
-    :data:`RAMAN_STEP_VARS` read it."""
+    the rule from its attribute (:data:`STEP_RULE_ATTR`) as its family read
+    it, the fraction as :data:`RAMAN_STEP_VARS` read it."""
     return {"rule": str(attrs[STEP_RULE_ATTR]),
             "zero_point_fraction": zero_point_fraction}
 
@@ -380,21 +391,26 @@ def write_optical_data(payload: Mapping[str, Any], path) -> Path:
 def read_optical_data(path, *, data=None) -> Dict[str, Any]:
     """``<label>.optical.nc`` back as the payload it was written from, its
     engine apart (the file says it in its ``source``, in the engine table's
-    words) -- the file's door (`runfiles.WRITTEN`); a schema it does not
-    read refused by name, with the way on.  A frame not run reads its fills
-    as ``None``.  ``data``, the file's bytes already in hand, is read from
-    memory (`ncdata.reading`)."""
+    words) -- the file's door (`runfiles.WRITTEN`), read by key
+    (:data:`FAMILY`: another schema refused by name, one below the floor
+    with its way on, `execution/job-contracts.md` § 6.1b).  A frame not run
+    reads its fills as ``None``.  ``data``, the file's bytes already in
+    hand, is read from memory (`ncdata.reading`)."""
     out: Dict[str, Any] = {}
-    with checked(path, schemas=READABLE_DATA_SCHEMAS,
-                 error=OpticalDataUnreadable,
-                 way=REFUSED_WAY, data=data) as (ds, attrs):
+    with checked(path, family=FAMILY, error=OpticalDataUnreadable,
+                 data=data) as (ds, read):
+        attrs = read["attrs"]
         for key in ("label", "run", "engine_version", "molbuilder_version"):
             out[key] = str(attrs.get(key, ""))
         g = ds["settings"]
-        sa = {k: g.getncattr(k) for k in g.ncattrs()}
+        sa = read["groups"]["settings"]["attrs"]
         held = read_variables(g)
-        # THE RAMAN STEP the file states.
-        step = step_of(sa, unnumber_attr(held["zero_point_fraction"]["data"]))
+        # THE RAMAN STEP the file states, as its family read it -- its
+        # fraction where the file states its variable: none under the
+        # force-constant step.
+        fraction = held.get(SETTINGS["zero_point_fraction"].name)
+        step = step_of(sa, None if fraction is None
+                       else unnumber_attr(fraction["data"]))
         out["settings"] = {
             **{k: unjson_attr(sa[k]) for k in RECORD_ATTRS},
             "delta_ang": unnumber_attr(held["delta_ang"]["data"]),
@@ -446,8 +462,7 @@ def read_optical_data(path, *, data=None) -> Dict[str, Any]:
     return out
 
 
-__all__ = ["DATA_SCHEMA",
-           "READABLE_DATA_SCHEMAS", "RECORD_ATTRS",
+__all__ = ["DATA_SCHEMA", "FAMILY", "RECORD_ATTRS",
            "OpticalDataError", "WHAT", "write_optical_data",
            "read_optical_data"]
 

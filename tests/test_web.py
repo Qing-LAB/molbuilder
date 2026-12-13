@@ -968,7 +968,7 @@ def test_engine_key_marks_molbuilder_only_fields_with_paren_prefix():
     # of `wrapper` or `produce` IS the
     # statement "this never becomes an engine keyword" (template.md § 6),
     # so ask the catalogue and the list cannot go stale.
-    items = {i.name: i for i in T.read_template(T.load_catalogue()).items}
+    items = {i.name: i for i in T.read_catalogue(T.load_catalogue()).items}
     from molbuilder.engine_table import engine, engines
     for name in engines():
         sch = catalogue_to_form_schema(name, engine(name).form_prefix,

@@ -45,6 +45,8 @@ catalogue (`catalogue_to_form_schema`), and every deck renders through
 
 from __future__ import annotations
 
+from molbuilder.persist import acting as _acting  # an acting verb (`job-contracts.md` § 6.1b)
+
 import json
 from typing import Any, Dict
 
@@ -663,6 +665,7 @@ def api_transport_pdos() -> Any:
 
 
 @bp.route("/api/transport/describe", methods=["POST"])
+@_acting("describe")
 def api_transport_describe() -> Any:
     """Write the transport calculation's COMPLETE description -- the
     template, ``task.json`` and its job request -- into the folder the
@@ -906,7 +909,8 @@ def api_transport_schema() -> Any:
         from molbuilder.transport.reuse import ReuseError, reused
         try:
             finished, rel = reused(reuses, tree_root=projects_root())
-            template = _T.read_template(finished.template_text)
+            template = _T.read_template(
+                finished.held("template").template_text)
         except (ReuseError, ValueError) as exc:
             return err(str(exc), 400)
         from molbuilder.transport.reuse import Extension

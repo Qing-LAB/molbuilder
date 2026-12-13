@@ -777,7 +777,7 @@ run of points and a run of points as a whole are judged by
 | `finished` | it ended on its own with exit code 0, and its output states no stop (*What finished means*, below) |
 | `failed` | it ended on its own with another code, its output states a stop, or its job says it ended without concluding |
 | `not run` | a point of a run of points that its ended walk never started — never *failed*: it did not run ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.5) |
-| `unreadable` | its launch record does not read, or its files carry a try's number as an older molbuilder named them (`runs.older_run`, naming `jobset migrate`): its state cannot be told, the file is named, and nothing follows it |
+| `unreadable` | its launch record does not read, or its files carry a try's number as an older molbuilder named them (`runs.older_run`): its state cannot be told, the file is named, and nothing follows it |
 
 The set is closed (`job.RUN_STATES`). Each state's **detail** is one line for a person:
 

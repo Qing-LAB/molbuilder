@@ -368,6 +368,14 @@ def bring_files(calc, job, src_dir, run, plan) -> List[str]:
     # the bundles, a charged SIESTA deck's post-run script, the run script,
     # the header, a call's coordinates file, then the job's finish) -- a
     # folder holding none of one brings none.
+    if job.an_older_prep:
+        # A JOB PREPARED BEFORE 2.101.0 states none (`job-contracts.md`
+        # § 6.1b, the plan's added keys): launch acts on what prep wrote, so
+        # its group is prepared again.
+        from .model import PREPARE_AGAIN
+        raise ValueError(
+            f"{job.name}: its plan states no files beside its deck -- it was "
+            f"prepared before molbuilder 2.101.0: {PREPARE_AGAIN}")
     names_ = [job.script, *job.beside_deck]
     # THE ONE COPY STEP (`planned.bring`), in two, as a vibration call's
     # folder is filled (`spectra.siesta_vibration`): the deck and what

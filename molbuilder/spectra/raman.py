@@ -55,7 +55,7 @@ import numpy as np
 
 from ..constants import HC_EV_NM
 from ..units import UNIT_ON_A_PAGE, finite_number, given_words
-from ..persist import FileRefused
+from ..persist import RESULT_WRITTEN_BY, Family, FileRefused, KeyChange
 from ..runpoints import FAILED, NOT_DONE, NOT_ENDED, NOT_RUN
 from ..siesta.vibration_phases import SIDE_WORDS
 from .activity import (DEFAULT_ACTIVITY_SHARE,
@@ -70,7 +70,24 @@ from ..vibration import (DegenerateSet, degenerate_set_totals,
 
 #: The view's data file, written only by an export (`model/datafiles.md` § 1).
 RAMAN_SCHEMA = "molbuilder/raman-view@6"
-READABLE_RAMAN_SCHEMAS = (RAMAN_SCHEMA,)
+#: WHAT THE VIEW'S FILE'S READER DECLARES OF IT (`execution/job-contracts.md`
+#: § 6.1b), read by the one door (`ncdata.checked`): its own floor, version
+#: 5 (molbuilder 2.92.0) -- no layout change: before it a view held no
+#: verdict and no Raman step, both worked out from what it holds, and a
+#: view is an export, written again in a moment rather than worked out on
+#: read; and the share its verdict was cut at, which a view before
+#: version 6 states none of: the default, the only share there was.
+FAMILY = Family.of(
+    RAMAN_SCHEMA, stated_in="attrs", written_by_key=RESULT_WRITTEN_BY,
+    oldest=5, oldest_way="export the view again",
+    oldest_why="when its verdict and its Raman step were added, which an "
+               "export writes in a moment",
+    changes=(KeyChange(
+        path=("groups", "verdict", "variables", "share"), since=6,
+        absent=True, read=DEFAULT_ACTIVITY_SHARE,
+        held="its verdict was cut at the default share, the only one there "
+             "was",
+        read_words=f"read as {share_words(DEFAULT_ACTIVITY_SHARE)}"),))
 
 #: What a page or a script asks (:func:`read_ask`).
 ASK_KEYS = ("laser_nm", "broaden_ev")
@@ -123,9 +140,10 @@ class RamanError(ValueError):
 class RamanDataUnreadable(RamanError, FileRefused):
     """A DATA FILE THE VIEW READS THAT DOES NOT READ -- the optical data
     file's settings stating no width, its structure no cell volume, the one
-    a result cites not beside it, a Raman view of a version this molbuilder
-    does not read: a file its reader cannot read, carrying the mark the two
-    edges say (`persist.FileRefused`, `execution/job-contracts.md` § 6.1).
+    a result cites not beside it, a Raman view below its floor
+    (:data:`FAMILY`): a file its reader cannot read, carrying the mark the
+    two edges say (`persist.FileRefused`, `execution/job-contracts.md`
+    § 6.1).
     An ask the view refuses, or a result whose route has no optical part,
     carries none."""
 
@@ -936,26 +954,33 @@ def raman_data_bytes(view: RamanView, *, label: str) -> Tuple[str, bytes]:
 def read_raman_data(path) -> Dict[str, Any]:
     """``<label>.raman.nc`` back as data -- its attributes, its numbers,
     frame 0's alpha and each mode's row, keyed as the view keys its modes
-    (``index_1based``, :class:`RamanMode`); an older version refused by
-    name, with the way back: the view exported again."""
+    (``index_1based``, :class:`RamanMode`); read by key (:data:`FAMILY`:
+    another schema refused by name, one below its floor with the way back,
+    the view exported again)."""
     from ..ncdata import (checked, key_of, put_at_key, read_variables,
                           unflag, unjson_attr, unnumber_attr)
     from .optical_data import step_of
-    with checked(path, schemas=READABLE_RAMAN_SCHEMAS,
-                 error=RamanDataUnreadable,
-                 way="export the view again") as (ds, attrs):
+    with checked(path, family=FAMILY,
+                 error=RamanDataUnreadable) as (ds, read):
+        attrs = read["attrs"]
         out: Dict[str, Any] = {
             "label": str(attrs.get("label", "")),
             **{k: unjson_attr(attrs[k]) for k in RECORD_ATTRS},
             **{k: str(attrs.get(k, "")) for k in (
                 "run", "engine_version", "molbuilder_version",
                 "step_words")}}
-        for g, vars_ in ((ds, _view_vars()),
-                         (ds["equilibrium"], _equilibrium_vars()),
-                         (ds["verdict"], _verdict_vars())):
-            held = read_variables(g)
+        for at, vars_ in (("", _view_vars()),
+                          ("equilibrium", _equilibrium_vars()),
+                          ("verdict", _verdict_vars())):
+            held = read_variables(ds[at] if at else ds)
+            # EACH VALUE AS THE FILE STATES IT -- or, where it states none,
+            # as its family's row supplied it (:data:`FAMILY`: the outline
+            # holds a stated variable as ``None``, its value unread).
+            supplied = read["groups"][at]["variables"]
             for v in vars_:
-                put_at_key(out, v, unnumber_attr(held[v.name]["data"]))
+                put_at_key(out, v, unnumber_attr(held[v.name]["data"])
+                           if supplied[v.name] is None
+                           else supplied[v.name])
         va = {k: ds["verdict"].getncattr(k) for k in ds["verdict"].ncattrs()}
         out["cut"]["words"] = str(va["words"])
         out["band"] = ({"holds_a_band": bool(int(va["holds_a_band"])),
@@ -975,8 +1000,7 @@ def read_raman_data(path) -> Dict[str, Any]:
     return out
 
 
-__all__ = ["ASK_KEYS", "RAMAN_SCHEMA",
-           "READABLE_RAMAN_SCHEMAS", "RamanError",
+__all__ = ["ASK_KEYS", "FAMILY", "RAMAN_SCHEMA", "RamanError",
            "RAMAN_FILE", "RamanMode", "RamanView", "WHAT",
            "width_words",
            "eps1_minus_one", "eps2_at", "has_optical_route",

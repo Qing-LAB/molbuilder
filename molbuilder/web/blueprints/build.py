@@ -42,6 +42,8 @@ JSON shape:
 
 from __future__ import annotations
 
+from molbuilder.persist import acting as _acting  # an acting verb (`job-contracts.md` § 6.1b)
+
 import dataclasses
 
 import pathlib
@@ -793,10 +795,10 @@ def api_build_preflight():
 TASK_HANDOVER_SCHEMA = "molbuilder/task-handover@1"
 
 #: THE WAY ON FOR A HAND-OVER THAT DOES NOT READ, its family's
-#: (`execution/job-contracts.md` § 6.1): the tab that made it sends it
+#: (`execution/job-contracts.md` § 6.1b): the tab that made it sends it
 #: again, and the hand-over door replaces the one there whole
-#: (`web/handover-procedure.md` § 2).  A later molbuilder's is told the
-#: versions' words alone.
+#: (`web/handover-procedure.md` § 2).  A later molbuilder's is told its own
+#: way on alone, that molbuilder.
 HANDOVER_WAY = ("hand it over again from the tab that made it, which "
                 "replaces it whole")
 
@@ -848,8 +850,11 @@ def _proposal(over):
     if not missing and not over["engine"].get("name"):
         missing = ["engine.name"]
     if missing:
-        raise ValueError(f"it carries no {', '.join(missing)} -- an older "
-                         f"molbuilder wrote it: send it again from its tab.")
+        # A KEY EVERY PROPOSAL IS BUILT FROM, missing: the hand-over does not
+        # read -- its way on said where it is read (:data:`HANDOVER_WAY`,
+        # `job-contracts.md` § 6.1b: a needed key missing is refused).
+        raise ValueError(f"it carries no {', '.join(missing)}, which every "
+                         f"proposal is built from")
     kind(over["calculation"]).on(over["engine"]["name"])
     task = from_text(json_text({
         "schema": SCHEMA, "engine": over["engine"], "shape": LAYOUT,
@@ -1209,6 +1214,7 @@ def _the_handover_files(folder: pathlib.Path) -> Tuple[pathlib.Path, ...]:
 
 
 @bp.route("/api/task-setup/prep", methods=["POST"])
+@_acting("prep")
 def api_task_setup_prep():
     """Run `prep` for the groups picked -- the SAME function the terminal
     runs.
@@ -1335,6 +1341,7 @@ def api_task_setup_prep():
 
 
 @bp.route("/api/task-setup/save", methods=["POST"])
+@_acting("describe")
 def api_task_setup_save():
     """Write the description and its job request a person has been reading,
     and resolve a hand-over (`execution/job-request.md` § 7).
@@ -1390,8 +1397,8 @@ def api_task_setup_save():
     if stale:
         return err(
             f"{' and '.join(stale)} changed on disk since this "
-            f"page read it -- another tab's Save, a `jobset "
-            f"migrate`, a hand edit.  Nothing was saved or "
+            f"page read it -- another tab's Save, a hand edit.  "
+            f"Nothing was saved or "
             f"written.  Reload the page to read it as it is now; "
             f"the edits here are not kept, so copy any you want "
             f"from the editor first.",
@@ -1531,10 +1538,12 @@ def _save_judgement(dest, task, job_req) -> _SaveJudgement:
     from molbuilder.validation.task import (preflight as _task_preflight,
                                             config_class_for as _cfg_cls_for)
     # A TEMPLATE ITS DOOR OR ITS READER REFUSES -- two templates, one under
-    # another calculation's name, one holding a run setting, one written
-    # before molbuilder 2.101.0 -- is a calculation its readers refuse, never
-    # written over, 409 (`web/task-setup.md` § 8, `web/web-api.md`): its
-    # words, as the folder answer gives them.
+    # another calculation's name, one holding a value that decided the run
+    # and does no longer (`job-contracts.md` § 6.1b) -- is a calculation
+    # Save does not write over, 409 (`web/task-setup.md` § 8,
+    # `web/web-api.md`), in its reader's words: Task setup never writes the
+    # template, so the way on is the template's edit.  The folder answer,
+    # which only reads, says the same words as a note.
     try:
         _tpl_file = template_of(dest, task.label)
     except ValueError as exc:
@@ -1567,15 +1576,23 @@ def _save_judgement(dest, task, job_req) -> _SaveJudgement:
     # (`run-identity.md` § 2.0a).  Re-saving the SAME calculation is the
     # ordinary case and must stay free.
     from molbuilder.calculation import NotACalculation, open as open_calc
+    from molbuilder.persist import reading
     from molbuilder.task import of as task_of
     prior_calc = None
+    # THE RECORDS THIS SAVE REPLACES, READ AS A DOOR THAT READS
+    # (`persist.reading`): compared, never acted on -- an older
+    # description's or plan's refusal is never the Save that writes it again
+    # (`job-contracts.md` § 6.1b, *Acting*).
     try:
-        prior_calc = open_calc(dest)
+        with reading():
+            prior_calc = open_calc(dest)
         prior = prior_calc.task
     except NotACalculation:
-        # DESCRIBED, NO JOB REQUEST YET -- or nothing described, a hand-over
-        # (`None`): the door has read it already, so it reads.
-        prior = task_of(dest)
+        # NOTHING DESCRIBED, a hand-over (`None`) -- a description without
+        # its job request opens, read, above: the door has read it already,
+        # so it reads.
+        with reading():
+            prior = task_of(dest)
     except (OSError, ValueError) as exc:
         # A CALCULATION ITS READERS REFUSE is not written over: their words,
         # as the folder answer gives them (`refused`).
@@ -1791,11 +1808,10 @@ def _read_template_file(found):
     """The template file ``found`` through its reader
     (`template_file.TemplateFile.read`): ``(template, None)``, or
     ``(None, words)`` -- the reader's
-    refusal, the file named -- for a template it refuses: one of an older
-    major, written before molbuilder 2.101.0 (`engines/template.md` § 3),
-    or one that does not parse.  The folder answer opens a calculation whose
-    template is refused as refused, and Save refuses it
-    (`web/task-setup.md` § 8)."""
+    refusal, the file named -- for a template it refuses: one that does not
+    parse, or one an acting verb cannot act on (`job-contracts.md` § 6.1b).
+    The folder answer opens a calculation whose template is refused as
+    refused, and Save refuses it (`web/task-setup.md` § 8)."""
     try:
         return found.read(), None
     except ValueError as exc:
@@ -1947,7 +1963,7 @@ def api_task_setup_bench_grid():
     rows: list = []
     from molbuilder.calculation import NotACalculation, open as open_calc
     try:
-        calc = open_calc(dest)
+        calc = open_calc(dest).held("request")
     except (NotACalculation, OSError, ValueError) as exc:
         return err(str(exc), 400)
     try:
@@ -1995,6 +2011,7 @@ def _names_refused(text) -> Dict[str, str]:
 
 
 @bp.route("/api/task-setup/prep-plan", methods=["POST"])
+@_acting("prep")
 def api_task_setup_prep_plan():
     """What a `prep` would write, stage by stage — `task-setup.md` § 7.1.
 
@@ -2364,28 +2381,25 @@ def api_task_setup_folder():
         """The hand-over file through its one reader: `persist.read_object`,
         of the schema this module writes it with (`TASK_HANDOVER_SCHEMA`),
         and what it proposes (:func:`_proposal`) -- ``(hand-over,
-        description, {task, request})``, ``None`` each with none.  A file of
-        another major, one that does not read, or one whose proposal its
-        readers refuse is said in the reader's words, never read as this
-        one's; the page refuses it as it opens."""
-        from molbuilder.persist import check_schema, read_object, written_later
+        description, {task, request})``, ``None`` each with none.  Read by
+        key at any version, its version said (`job-contracts.md` § 6.1b);
+        one that does not read, or whose proposal its readers refuse, is
+        said in the reader's words; the page refuses it as it opens."""
+        from molbuilder.persist import check_schema, read_object
         f = folder / TASK_HANDOVER_NAME
         if not f.is_file():
             return None, None, None
-        later = False
         try:
             obj = read_object(f)
-            got = str(obj.get("schema") or "")
-            later = written_later(got, TASK_HANDOVER_SCHEMA)
-            check_schema(got, TASK_HANDOVER_SCHEMA)
+            check_schema(str(obj.get("schema") or ""), TASK_HANDOVER_SCHEMA,
+                         label=TASK_HANDOVER_NAME)
             return (obj, *_proposal(obj))
         except Exception as exc:                  # noqa: BLE001
-            # ITS WORDS, then its family's way on -- none after a later
-            # molbuilder's, whose words say it (`job-contracts.md` § 6.1).
+            # ITS WORDS, then its family's way on (`job-contracts.md`
+            # § 6.1b).
             said = str(exc).rstrip(".")
-            return ({"error": f"{TASK_HANDOVER_NAME}: {said}"
-                              + ("" if later else f" -- {HANDOVER_WAY}")},
-                    None, None)
+            return ({"error": f"{TASK_HANDOVER_NAME}: {said} -- "
+                              f"{HANDOVER_WAY}"}, None, None)
 
     def _described():
         """The description, through its one door (`task.of`,
@@ -2402,10 +2416,11 @@ def api_task_setup_folder():
     # (A16); a folder that is no calculation yet -- a hand-over, or
     # empty -- has none, and the description alone is asked for.
     from molbuilder.calculation import NotACalculation, open as open_calc
-    # A CALCULATION ITS READERS REFUSE -- a template written or a plan
-    # prepared before molbuilder 2.101.0 -- is answered with
-    # their words (`refused`), which the page shows and Save refuses with;
-    # it is never read as a calculation not yet prepared.
+    # A CALCULATION WHOSE RECORD DOES NOT READ -- a template that is no
+    # TOML, two templates -- is answered with its reader's words
+    # (`refused`), which the page shows and Save refuses with; a record of
+    # another version is read by key, its version said
+    # (`job-contracts.md` § 6.1b).
     _calc = refused = None
     try:
         _calc = open_calc(folder)
@@ -2415,6 +2430,15 @@ def api_task_setup_folder():
         refused = str(exc)
     if _calc is not None and _calc.template is not None:
         refused = _read_template_file(_calc.template)[1]
+    elif _calc is not None:
+        # A TEMPLATE THAT DID NOT READ -- the door that opened the
+        # calculation said it (`calculation.open`) -- is what Save would
+        # refuse with, in its reader's words.
+        from molbuilder.template_file import of as _template_of
+        try:
+            _template_of(folder, _calc.task.label)
+        except ValueError as exc:
+            refused = str(exc)
 
     # `task.json` and the hand-over are mutually exclusive by design: a save
     # writes the first and deletes the second (`task-setup.md` § 3), so the
@@ -2435,7 +2459,7 @@ def api_task_setup_folder():
         door (`job_request.of`, against that description, A16) -- its
         object, ``None`` with none, or the words its reader refused it
         with (`execution/job-request.md` § 7)."""
-        if _calc is not None:
+        if _calc is not None and _calc.request is not None:
             return _calc.request.to_dict()
         if task is None:
             return None
@@ -2453,21 +2477,33 @@ def api_task_setup_folder():
     # WHAT A SAVE WOULD WRITE that the folder does not hold yet, each in the
     # one JSON spelling its writer writes (`persist.json_text`): a
     # hand-over's description and job request (:func:`_proposal`); a
-    # description's job request when it has none, its stages numbered by the
-    # one rule a new calculation's are (`describe.new_request`, as
-    # `molbuilder describe` numbers them) -- `execution/job-request.md` § 7.
+    # description's job request when it has none -- the one a description
+    # written before 2.27.0 held (`job_request.before_its_own`), else its
+    # stages numbered by the one rule a new calculation's are
+    # (`describe.new_request`, as `molbuilder describe` numbers them) --
+    # `execution/job-request.md` § 7, § 8.
     if proposing is not None:
         proposed = offered
     elif task is not None and requested is None:
+        from molbuilder import job_request as _job_request
         from molbuilder.describe import new_request
-        from molbuilder.persist import json_text
+        from molbuilder.persist import json_text, said
         from molbuilder.template_file import of as template_of
         try:
             beside = template_of(folder, task.label)
         except ValueError:
             beside = None
-        proposed = {"task": None, "request": json_text(new_request(
-            task, beside.text if beside is not None else None).to_dict())}
+        beside_text = beside.text if beside is not None else None
+        numbered = new_request(task, beside_text)
+        try:
+            carried = _job_request.before_its_own(
+                folder, task, beside_text,
+                {n: st.group for n, st in numbered.stages.items()})
+        except ValueError as exc:
+            said(f"{exc} -- Task setup proposes a new one")
+            carried = None
+        proposed = {"task": None, "request": json_text(
+            (carried or numbered).to_dict())}
     else:
         proposed = None
     # THE STRUCTURE PAIR THE DESCRIPTION NAMES -- its geometry, and the

@@ -203,7 +203,9 @@ def _request(tmp_path, monkeypatch, stages_card=None, card=None):
     (`support.road.described`), in a folder of its own, its calculation's
     card ``card`` and its `coarse` stage's ``stages_card`` written in as a
     person writes them, read by its door beside the description
-    (`calculation.open`)."""
+    (`calculation.open`) as an acting verb reads it -- prep, which refuses
+    one that does not read (`execution/job-contracts.md` § 6.1b)."""
+    from molbuilder import persist
     from molbuilder.calculation import open as open_calculation
     from support.road import (a_new_folder, described, read_request,
                               road_tree, write_request)
@@ -214,7 +216,8 @@ def _request(tmp_path, monkeypatch, stages_card=None, card=None):
         request = read_request(calc)
         request["stages"]["coarse"]["execution"] = stages_card
         write_request(calc, request)
-    return open_calculation(calc).request
+    with persist.acting("prep"):
+        return open_calculation(calc).request
 
 
 def test_a_stages_unset_gpu_count_runs_that_stage_on_no_gpu(tmp_path,

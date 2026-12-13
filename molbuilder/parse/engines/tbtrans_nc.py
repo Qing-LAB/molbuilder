@@ -338,28 +338,32 @@ def _digest(path: Path, part: Tuple[str, ...], *, need_user: bool = False
     return _digest_at(digest, _version(path), part, need_user=need_user)
 
 
-class _AnotherLayout(ValueError):
-    """A digest of another schema -- an earlier molbuilder's, or one naming
-    none (`model/parse.md` § 5e)."""
+class _NoDigest(ValueError):
+    """A digest that does not open as a data file -- damaged, or cut short
+    (`ncdata.opened`)."""
 
 
 def _digest_at(digest: Path, version: Tuple[int, int], part: Tuple[str, ...],
                *, need_user: bool = False) -> Optional[Dict[str, Any]]:
     """The digest at ``digest`` when it is a reading of the data file at
     ``version`` -- its size and modification time -- (:func:`_digest`'s
-    answer), ``None`` otherwise: another version's, one stating no user
-    index where ``need_user``, and -- opened through the one door every
-    data file is (`ncdata.checked`) -- one of another schema or one that
-    does not open, damaged; any other error is an error, never a silent
-    reading again."""
+    answer), ``None`` otherwise: one whose ``schema`` is not
+    :data:`DIGEST_SCHEMA` exactly, another version's, one stating no user
+    index where ``need_user``, and one that does not open, damaged
+    (`ncdata.opened`, the one door every data file is opened through); any
+    other error is an error, never a silent reading again.  A digest is a
+    cache, its layout this molbuilder's alone: one of another schema is
+    read again, decided from its root before anything is read or said --
+    no version of it is a note for the person (`model/parse.md` § 5e)."""
     import numpy as np
     from molbuilder.atom_permutation import FIELD_USER
-    from molbuilder.ncdata import checked, read_atom_index_map
+    from molbuilder.ncdata import opened, read_atom_index_map
     try:
-        with checked(digest, schemas=(DIGEST_SCHEMA,),
-                     error=_AnotherLayout) as (ds, attrs):
-            if ((int(attrs["data_file_size"]),
-                 int(attrs["data_file_mtime_ns"])) != version
+        with opened(digest, error=_NoDigest) as ds:
+            attrs = {k: ds.getncattr(k) for k in ds.ncattrs()}
+            if (str(attrs.get("schema") or "") != DIGEST_SCHEMA
+                    or (int(attrs["data_file_size"]),
+                        int(attrs["data_file_mtime_ns"])) != version
                     or (need_user and FIELD_USER not in ds.variables)):
                 return None
             ds.set_auto_mask(False)
@@ -368,7 +372,7 @@ def _digest_at(digest: Path, version: Tuple[int, int], part: Tuple[str, ...],
                         ds, source=digest.name),
                     **{v: np.asarray(ds[v][...]) for v in part
                        if v in ds.variables}}
-    except (_AnotherLayout, OSError, RuntimeError):
+    except (_NoDigest, OSError, RuntimeError):
         return None
 
 

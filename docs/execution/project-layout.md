@@ -359,8 +359,6 @@ folder receives only these, and none changes what it computed:
 
 - its launch record's `ended`: the answer about its job, written once
   (`runrecord.record_ended`, § 1.6.3);
-- an older molbuilder's names for its files, named anew once by
-  `jobset migrate`, every byte kept (§ 1.6.1);
 - readings kept beside a file on a person's word: a data file's digest,
   `molbuilder runtime-info`'s sidecar, the parse log (§ 5.3);
 - an engine's scratch taken away on a person's word (`jobset scratch --empty`,
@@ -521,11 +519,9 @@ meets that refusal when it starts again, and ends without running. The script's
 gates are [`running-a-job.md`](?doc=execution/running-a-job.md) § 5.5.
 
 **A run whose files carry a try's number is not read.** Its files are named
-`<stem>-run<N><role>`, and the run door reads such a run *unreadable*,
-naming `jobset migrate` (`runs.older_run`). `jobset migrate` names a run that
-started once anew, every byte kept, and leaves one that started more than once
-as it is, said with its reason
-([`job-request.md`](?doc=execution/job-request.md) § 8).
+`<stem>-run<N><role>`, as molbuilder named them before 2.60.0, and the run
+door reads such a run *unreadable*, saying so (`runs.older_run`): its files
+are there to read by hand.
 
 #### 1.6.2 Who makes the run directory
 
@@ -778,7 +774,7 @@ a restore returns the whole folder to a saved state (row 16). In order:
 | 13 | the script ends on its own | the run script | ⑤ | `<base>.concluded` |
 | 14 | a job found gone with no marker | the first reader on its machine | ⑤ | `run.json`'s `ended` |
 | 15 | `jobset summarize` | `summarize` | ③, `bench/` | a transport or force-constant sweep's records; `bench-result.json` |
-| 16 | a person asks | `jobset migrate`, `molbuilder runtime-info`, the Results tab, `jobset scratch --empty`, `molbuilder checkpoint restore` | anywhere | files named anew, readings kept beside a file, scratch removed; with a restore, the whole folder returned to a saved state ([`checkpointing.md`](?doc=execution/checkpointing.md) § 7) |
+| 16 | a person asks | `molbuilder runtime-info`, the Results tab, `jobset scratch --empty`, `molbuilder checkpoint restore` | anywhere | readings kept beside a file, scratch removed; with a restore, the whole folder returned to a saved state ([`checkpointing.md`](?doc=execution/checkpointing.md) § 7) |
 | 17 | every verb, as it decides | the verb (`jobset.ledger.record`) | ③ | one line per decision in `jobset-decisions.log` |
 
 Notes on the rows:
@@ -1232,16 +1228,16 @@ pair's sidecar, never in a file of its own
 | `<label>.transport.nc` *(transport)* | the transport results as data on their grid -- every point's raw outputs beside what is derived from them, a frame set's definition beside every frame's values (NetCDF-4) | `jobset summarize task` | `transport.datafile.read_data_file` | result |
 | `<label>.fc-sweep.json` *(SIESTA, vibration)* — only: two or more force-constant stages | the force-constant stages compared, when the ladder has two or more (a displacement sweep), by `summarize task`: each stage and what it varied, every mode's frequency per stage, the force-constant changes, and where each stage's files are | `jobset summarize task` | `parse.sidecars.fc_sweep.FcSweepRecordFileParser` | result |
 | `<base>.<engine>.hierarchical.pipeline.log` | what each step of a prep received, decided and produced | every prep, from either door, beside its `STAGE-PLAN.md` | none | record |
-| `task.json` | the description: what varies, the stages, the layout, the structure | `molbuilder describe` and the Transport tab's Describe; Task setup's Save; `jobset migrate` | `task.of` | source |
-| `job-request.json` | the job request: the queue, time limit and memory asked, the run cards, each stage's group, a benchmark's plan, the reports | `molbuilder describe` and the Transport tab's Describe; Task setup's Save; `jobset migrate` | `job_request.of` | source |
-| `<kept>.pre-<rule>` — only: a calculation migrated | a record as it was before `jobset migrate` rewrote it | `jobset migrate`, beside the record it rewrote | none | record |
+| `task.json` | the description: what varies, the stages, the layout, the structure | `molbuilder describe` and the Transport tab's Describe; Task setup's Save | `task.of` | source |
+| `job-request.json` | the job request: the queue, time limit and memory asked, the run cards, each stage's group, a benchmark's plan, the reports | `molbuilder describe` and the Transport tab's Describe; Task setup's Save | `job_request.of` | source |
+| `<kept>.pre-<rule>` — only: a calculation migrated | a record as it was before an older molbuilder's `jobset migrate` rewrote it | an older molbuilder's `jobset migrate`, beside the record it rewrote | none | record |
 | `task.1st.json` | a hand-over waiting for its stages; Save removes it | the hand-over route | `web.blueprints.build.api_task_setup_folder` | record |
 | `warm-files.toml` — only: a person writes one | this calculation's own restart-file list | a person, from molbuilder's list for the engine | `warmfiles.warm_list` | source |
 | `environment.json` | the machine record this calculation is set to — its first prep's | the first prep | `scheduler.record.machine_for` | record |
 | `job-set.json` | the plan: one job per prepared stage, merged per stage — and a benchmark's own, in its container | prep | `jobset.model.JobSet.of` | derived |
 | `prepared-with.json` | what each prepared stage was prepared with — its settings, points and run card, merged per stage — which `status` compares with its records now | prep | `jobset.prepared_with.changes` | record |
 | `STAGE-PLAN.md` | the plan in reading order | prep, whole at each prep | none | derived |
-| `jobset-decisions.log` | one line per decision of every verb | prep, launch and `jobset migrate`, each decision as it is made, and a stop of a job | none | record |
+| `jobset-decisions.log` | one line per decision of every verb | prep and launch, each decision as it is made, and a stop of a job | none | record |
 | `<species>.psml` *(SIESTA)* | a pseudopotential: the calculation's one copy in `pseudos/`, and a real copy beside every deck — SIESTA opens only its working directory | `molbuilder describe --psml-lib`, loose at the calculation root; the first prep moves them into `pseudos/` -- a transport calculation's first prep copies those of the run it cites, or of the calculation it extends -- and prep copies one beside each deck | `pseudos.psml_sources` | input |
 | `junction.xyz` *(transport)* | the composed junction | the prep that composes the junction | `transport.compose.recorded_junction` | derived |
 | `junction.molstruct.json` *(transport)* | its cell, its region labels and the citation's record | the prep that composes the junction | `transport.compose.recorded_junction` | derived |
@@ -1553,7 +1549,7 @@ repeated.
 9. **The template, the description and its job request — and a restart-file
    list a person wrote there (`warm-files.toml`) — are the only sources at ③**;
    no prep, launch or run writes them — only the person's acts do: `describe`,
-   the browser's hand-over, Task setup's Save, `jobset migrate`, or the person's
+   the browser's hand-over, Task setup's Save, or the person's
    own edit ([`checkpointing.md`](?doc=execution/checkpointing.md) § 11, S4).
 
 **Composition**

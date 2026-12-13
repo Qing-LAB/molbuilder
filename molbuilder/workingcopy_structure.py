@@ -8,8 +8,9 @@ nothing else in the system may hold a second copy of:
   2. the FORMAT CHOICE -- plain ``.xyz``, a block per frame the structure holds,
      decided by the count and never asked as a separate question;
   3. the SIDECAR ENVELOPE -- ``schema_version``, the ``geometry_hash`` pinning
-     it to its geometry (made on every write, compared on every read --
-     structure-molstruct.md § 3), and the one serialisation
+     it to its geometry (made on every write, compared on every read of a
+     pair that states one -- structure-molstruct.md § 3), and the one
+     serialisation
      (``molstruct.dumps``);
   4. the INVARIANTS -- every pair it writes has its sidecar, both-or-neither
      atomicity on write, and is in the user order, an engine's record alone
@@ -55,10 +56,10 @@ from typing import List, NamedTuple, Optional, Sequence, Tuple
 # numpy; the rest of the codec reads through the package.
 try:                                        # inside molbuilder
     from .atom_permutation import LISTED_NOT_STATED, MAP_KEY, AtomIndexMap
-    from .structure import REMAPPED_NOT_EDITED, Structure, atom_count_in
+    from .structure import (REMAPPED_NOT_EDITED, Structure, atom_count_in)
     from .sidecars import molstruct
     from .structure_pair import GeometryChangedError
-    from .persist import sha256_of, stage_bytes, text_of
+    from .persist import release, sha256_of, stage_bytes, text_of
     from . import runrecord as _runrecord
     from .runfiles import PAIRED_SUFFIX, paired_geometry_of
 except ImportError:                         # beside a job, in mb_pyscf.pyz
@@ -69,7 +70,7 @@ except ImportError:                         # beside a job, in mb_pyscf.pyz
     import molstruct
     from structure_pair import GeometryChangedError
     from persist import (  # type: ignore[no-redef]
-        sha256_of, stage_bytes, text_of)
+        release, sha256_of, stage_bytes, text_of)
     import runrecord as _runrecord  # type: ignore[no-redef]
     from runfiles import (  # type: ignore[no-redef]
         PAIRED_SUFFIX, paired_geometry_of)
@@ -161,15 +162,11 @@ _VIEW_ORDER_UNSTATED_WHY = (
 def pair_atom_index_map(geometry: Path, payload: dict) -> AtomIndexMap:
     """WHAT A PAIR STATES OF ITS ATOMS' ORDER (`model/overview.md` § 2.2b,
     F4) -- the one answer for the codec's read, `atom_index` and prep: its
-    sidecar's own map, read and checked by the sidecar's reader; one that
-    states ``not_stated`` read as listed by user index, F4's warning its
-    words.  Refused by name: a sidecar stating none, as every pair this
-    build reads states one."""
+    sidecar's own map, read and checked by the sidecar's reader -- one
+    written before version 15 has it worked out there by its family's row
+    (`sidecars.molstruct.FAMILY`) -- and one that states ``not_stated``
+    read as listed by user index, F4's warning its words."""
     n = atom_count_in(payload)
-    if MAP_KEY not in payload:
-        raise molstruct.MolstructUnreadable(
-            f"{geometry.name}'s sidecar states no {MAP_KEY}, which every "
-            f"pair of version {molstruct.SCHEMA_VERSION} states")
     atoms = AtomIndexMap.from_dict(payload[MAP_KEY], n_atoms=n)
     if atoms.listed_by == LISTED_NOT_STATED:
         atoms = AtomIndexMap.assumed_user(
@@ -358,8 +355,13 @@ class StructureCodec:
         sidecar_path = molstruct.paired_sidecar(src)
         if sidecar_path is not None:
             payload = molstruct.load(sidecar_path)
-            if payload["geometry_hash"] != molstruct.geometry_hash(
-                    text, payload["cell"], payload["axis_kind"]):
+            # A PAIR WRITTEN BEFORE ITS GEOMETRY WAS PINNED (before version
+            # 13) states none and opens unchecked -- said once, by its
+            # family's row (`sidecars.molstruct.FAMILY`,
+            # `structure-molstruct.md` § 3).
+            if (payload["geometry_hash"] is not None
+                    and payload["geometry_hash"] != molstruct.geometry_hash(
+                        text, payload["cell"], payload["axis_kind"])):
                 if GEOMETRY_CHANGED not in opened:
                     raise GeometryChangedError(
                         _geometry_changed_said(src.name))
@@ -536,6 +538,7 @@ class StructureCodec:
                 document, meta["cell"], meta["axis_kind"]),
             info           = dict(struct.info) if struct.info else None,
             created_at     = _runrecord.stamp(),
+            written_by     = release(),
             atom_index_map = atoms.to_dict(),
         )
         return StructurePair(document=document, sidecar=payload)

@@ -1,0 +1,98 @@
+# THE ITEM HISTORY -- every template item a release renamed or retired
+# (docs/execution/job-contracts.md § 6.1b, *The item history*;
+# docs/engines/template.md § 3).  Read by one reader, `template.item_history`,
+# at every place an item is named: a template's items, a stage's overrides
+# and `varies` in the description, a run card in the job request -- each
+# family's rows derived from it, never written beside it.
+#
+# [renamed.<old>]  to: its name now; why: when and why, in words.  Read under
+#                  its name now, the same meaning, said.
+# [retired.<name>] why: when and why, in words.  Said, not read, with the
+#                  value it held.
+#                  runs: the values with which the run is the same without
+#                  it -- absent, every value; [], none; a blank one decides
+#                  nothing.  At a value outside it, an acting verb (prep,
+#                  describe) refuses: take it out of the file it is in, and
+#                  `way`.
+#                  engines: the engines whose schema retired it -- absent,
+#                  every engine.
+#                  way: what to state instead, said in the refusal.
+#
+# A new rename or retirement is one table here, in the change that makes it
+# (§ 6.1b, *Declare, never handcraft*).
+
+[renamed.spin]
+to = "unpaired_electrons"
+why = "PySCF's 2S, the electronic state's unpaired electrons since 2026-09-28"
+
+[renamed.spin_total]
+to = "unpaired_electrons"
+why = "SIESTA's Spin.Total, the electronic state's unpaired electrons since 2026-09-28"
+
+[renamed.elecs_bulk]
+to = "electrodes_bulk"
+why = "renamed 2026-09-29, and shared by the device and the transmission"
+
+# The probe's two selectors (before 2.0.0): where they chose the modes,
+# es_mode_selection held top_n or threshold, no choice of it now -- refused
+# there by its own value; with any other selection they decided nothing.
+[retired.es_top_n]
+why = "the probe's top-n selector, retired 2026-09-28"
+
+[retired.es_threshold]
+why = "the probe's threshold selector, retired 2026-09-28"
+
+[retired.optimizer]
+why = "geomeTRIC is the one PySCF optimizer; berny and with it the choice were retired 2026-09-29"
+runs = ["geometric"]
+way = "the run takes geomeTRIC"
+
+[retired.continue_retries]
+why = "the run script's warm retry, retired at 2.60.0: a run is one start, and to continue it is to launch the stage again"
+
+[retired.copy_psml]
+why = "the pseudopotential staging switch, retired at 2.10.0: nothing read it, and prep always copies the calculation's pseudopotentials beside its decks"
+
+[retired.md_initial_temperature]
+why = "SIESTA's molecular dynamics (its initial temperature) left the optimization kind at 2.40.2 with the Verlet and Nose run types: no calculation of molbuilder runs dynamics, and no relaxation's deck ever wrote it"
+
+[retired.md_target_temperature]
+why = "SIESTA's molecular dynamics (its thermostat's target) left the optimization kind at 2.40.2 with the Verlet and Nose run types: no calculation of molbuilder runs dynamics, and no relaxation's deck ever wrote it"
+
+[retired.md_length_timestep]
+why = "SIESTA's molecular dynamics (its time step) left the optimization kind at 2.40.2 with the Verlet and Nose run types: no calculation of molbuilder runs dynamics, and no relaxation's deck ever wrote it"
+
+[retired.charge_hirshfeld]
+why = "a SIESTA vibration's Hirshfeld charges, fixed by the kind until 2.45.0, when Compute IR became a setting of both engines and the force-constant block writes the charges when it is on"
+
+[retired.charge_voronoi]
+why = "a SIESTA vibration's Voronoi charges, fixed by the kind until 2.45.0, when Compute IR became a setting of both engines and the force-constant block writes the charges when it is on"
+
+# SIESTA's Raman selector (2.42.0-2.44.1): in a template, read as Compute IR
+# and Compute Raman and Raman for (`template.family`, as 2.100.0 read it) but
+# an `explicit` list of modes, which has no range to become; in a stage's
+# overrides, the stage's own Raman, restated there.  What is left decided the
+# run.  Its three companions chose within it.
+[retired.es_mode_selection]
+why = "SIESTA's Raman modes are Compute Raman and Raman for since 2.45.0; es_mode_selection is PySCF's orbital probe's alone"
+engines = ["siesta"]
+runs = []
+way = "state Compute Raman and Raman for on Task setup -- an explicit list of modes as a frequency range"
+
+[retired.es_explicit_indices]
+why = "SIESTA's Raman modes are Compute Raman and Raman for since 2.45.0; es_explicit_indices is PySCF's orbital probe's alone"
+engines = ["siesta"]
+
+[retired.freq_min_cm1]
+why = "SIESTA's Raman modes are Compute Raman and Raman for since 2.45.0; freq_min_cm1 is PySCF's orbital probe's alone"
+engines = ["siesta"]
+
+[retired.freq_max_cm1]
+why = "SIESTA's Raman modes are Compute Raman and Raman for since 2.45.0; freq_max_cm1 is PySCF's orbital probe's alone"
+engines = ["siesta"]
+
+# The probe's fixed push: in a template written before 2.89.0 it is read as
+# the probe at the thermochemistry's temperature (`template.family`, the
+# person's decision, 2026-11-22); anywhere else, said.
+[retired.displacement_amplitude_ang]
+why = "the orbital probe's fixed push, retired at 2.89.0: the probe computes at the nodes of each mode's thermal state at probe_temperature_K, probe_nodes of them"

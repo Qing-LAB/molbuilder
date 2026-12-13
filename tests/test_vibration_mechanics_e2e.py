@@ -323,51 +323,50 @@ def test_a_run_folder_reads_as_its_vibration_and_writes_its_set(
                           nodes=5) == v.mode(1).bind(two).outermost_move(5)
 
 
-def test_a_set_of_a_run_stated_relaxed_whose_calculation_keeps_an_older_pair_says_why(
+def test_a_set_of_a_run_stated_relaxed_whose_calculation_keeps_an_older_pair_reads_it(
         real_water_linear, tmp_path):
-    """`engines/vibration-frames.md` § 1, `engines/vibration.md` § 5.10 ③
-    (the user, 2026-11-26: "Everything before 2026-11-04"): a vibration
-    stated already relaxed takes the record of its relaxation from the copy
-    of its structure its calculation keeps; a calculation described before
-    2026-11-04 keeps a pair this molbuilder does not read, so its run, a
-    current result, is read with no record and its set written stating no
-    info.calculation, saying why -- the copy, its version, the one read.
-    THE SILENT FAILURE: the spectrum tab's frame set a server error, the
-    command line's and a script's a Python error, on a current result.  The
-    run is the road's water stated relaxed (`support.real_runs.water_linear`)
-    -- a copy of it, its structure copy's sidecar stating version 16 as an
-    older molbuilder wrote it."""
+    """`engines/vibration-frames.md` § 1, `engines/vibration.md` § 5.10 ③,
+    `model/structure-molstruct.md` § 2: a vibration stated already relaxed
+    takes the record of its relaxation from the copy of its structure its
+    calculation keeps; a calculation described before 2026-11-04 keeps a
+    pair of an older version, every key of which means what it meant, so
+    the copy is read as the current one is -- the same record, the same
+    words -- its version said.  THE SILENT FAILURE (2.87.0 to 2.107.0): the
+    copy refused for its number, its run's set written stating no
+    info.calculation.  The run is the road's water stated relaxed
+    (`support.real_runs.water_linear`) -- two copies of it, each its
+    structure copy's sidecar stating the record of a relaxation, one of them
+    stating version 16 as an older molbuilder wrote it."""
+    import warnings
     from pathlib import Path
-    from molbuilder.postprocess import states, vibration, write_frame_set
+    from molbuilder.postprocess import vibration
     from molbuilder.sidecars.molstruct import sidecar_path_for
     from molbuilder.task import of as task_of
-    from molbuilder.workingcopy_structure import StructureCodec
+    record = {"engine": "siesta", "label": "W", "stage": "relax"}
 
-    def described_before(copy):
-        side = sidecar_path_for(
-            copy.bundle / Path(task_of(copy.bundle).structure.source).name)
-        side.write_text(json.dumps({**json.loads(side.read_text()),
-                                    "schema_version": 16}))
+    def relaxed(version=None):
+        def edit(copy):
+            side = sidecar_path_for(
+                copy.bundle / Path(task_of(copy.bundle).structure.source).name)
+            d = json.loads(side.read_text())
+            d["info"] = {**(d.get("info") or {}), "calculation": record}
+            if version is not None:
+                d["schema_version"] = version
+            side.write_text(json.dumps(d))
+        return edit
 
+    current = vibration(_real_runs.copy_of(
+        real_water_linear, "relaxed-now", relaxed()).attempt("freq"))
     run = _real_runs.copy_of(real_water_linear, "described-before",
-                             described_before).attempt("freq")
-    v = vibration(run)
-    assert v.relaxation_calculation is None
-    for words in ("ran with Structure is already relaxed on",
-                  "cannot be read",
-                  "its .molstruct.json is version 16, saved before "
-                  "2026-11-04, and this molbuilder reads version 17 alone",
-                  "so a frame set made from it carries no relaxation "
-                  "settings, and a transport calculation, which takes its "
-                  "settings from that relaxation, cannot cite the set"):
-        assert words in v.relaxation_said, (words, v.relaxation_said)
-    # ITS SET, WRITTEN, saying why -- of its real stretch, the last mode.
-    written = write_frame_set(
-        tmp_path / "w.xyz", v.mode(v.modes[-1].index_1based).bind(
-            states.thermal(temperature_k=300.0)).frames(3))
-    assert "calculation" not in (
-        StructureCodec().load(written.path, frames=True).info or {})
-    assert v.relaxation_said in written.said
+                             relaxed(16)).attempt("freq")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        v = vibration(run)
+    assert current.relaxation_calculation == record, current
+    assert v.relaxation_calculation == current.relaxation_calculation
+    assert "cannot be read" not in (v.relaxation_said or ""), v.relaxation_said
+    said = " ".join(str(w.message) for w in caught)
+    assert "written as version 16" in said, said
 
 
 def test_a_set_of_a_run_stated_relaxed_with_no_record_says_why(

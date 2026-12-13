@@ -40,8 +40,9 @@ developer: § 2.2a *Which door to call*, § 7.
   its one conversion boundary are
   [`model/overview.md`](?doc=model/overview.md) § 2.
 - **Schema versions are checked, never guessed.** A persisted file carries
-  its schema; a reader handed a file of another schema or a newer major
-  refuses by name (§ 6.1).
+  its schema; a reader handed a file of another schema refuses by name
+  (§ 6.1). A version is a note: every file of the schema is read key by key,
+  and an acting verb refuses one a later molbuilder wrote (§ 6.1b).
 
 ---
 
@@ -563,13 +564,13 @@ would name a tree that may not exist there.
 
 | verb | option | address |
 |---|---|---|
-| `molbuilder describe`; `jobset status`, `prep`, `launch`, `summarize`, `migrate`, `export`, `scratch` | `--bundle` | tree address, fenced to the root |
+| `molbuilder describe`; `jobset status`, `prep`, `launch`, `summarize`, `export`, `scratch` | `--bundle` | tree address, fenced to the root |
 | `molbuilder describe` | `--structure` | tree address — a structure lives in `<project>/structure/` |
 | `molbuilder describe` | `--psml-lib` | § 2.5a's rule |
 | `jobset launch` | `--from NN_STAGE/run-N` | inside-calculation address |
 
 **Every verb names a calculation through one declaration**: `--bundle` is
-one `click` option shared by all eight verbs (`_cli._bundle_option`), so the
+one `click` option shared by all seven verbs (`_cli._bundle_option`), so the
 rule, the fence and the refusal text exist once. `describe` differs in one
 parameter of it — its calculation may not exist yet, because describing
 creates it. `describe` is not a `jobset` verb
@@ -997,7 +998,7 @@ structure module ([`model/structure.md`](?doc=model/structure.md) § 0.1):
   read (`DeckRecordUnreadable`), the order-record reader a record that is not
   one (`atom_permutation.PermutationError`), and `Structure.apply_atom_metadata` a block
   whose `n_atoms_total` disagrees with the structure (`MolstructPairingError`).
-  The `.molstruct.json` file keeps its own version gate.
+  The `.molstruct.json` file is read by key (§ 6.1b); the block is not.
 - **A block with nothing to say labels nothing.** The block is read through
   one predicate (`structure.atom_metadata_has_something`): a block with
   nothing to say — no label, channel, named value or order record — reads as
@@ -1078,13 +1079,15 @@ person's own engine text as an input of its own is
 
 ### 3.6 Versioning and what a tool may assume
 
-Each structured block versions on its own: BENCH-MARKS `version v1`,
+Each structured block states what wrote it: BENCH-MARKS `version v1`,
 ATOM-METADATA `format: molstruct-json/v<N>`, PROVENANCE additive keys with no
-tag, USER-CUSTOM none. There is **no autodetection and no silent upgrade**: a
-parser reads the version and handles it or refuses, pointing at *prepare it
-again with the current molbuilder*. For the `.molstruct.json` file that means
-refusal; for the in-deck ATOM-METADATA block it means a retired key is simply
-not read, and the run opens without it.
+tag, USER-CUSTOM none. A block is **prep's own record of what it wrote**, read
+as written by its keys (§ 3.4) — never refused for its version, never
+upgraded in place: a key no field holds now is passed over, unsaid, since
+the deck is prep's copy and no person's file, and a deck an older molbuilder
+wrote is prepared again by prep. The `.molstruct.json` file is not such a
+block: it is read by key at every version, each key's answer said
+(§ 6.1b).
 
 Given a conforming file, a tool may assume: PROVENANCE says what wrote it;
 BENCH-MARKS lists the overridable fields and their bounds; ATOM-METADATA
@@ -1435,15 +1438,13 @@ where it lies, its schema, the module that owns it, and where its fields are
 described.** Which files exist, by name and level, is the manifest
 ([`project-layout.md`](?doc=execution/project-layout.md) § 5).
 
-**A reader refusing a key it does not know** — an ignored key is a file
-quietly different from the one written — **names every unknown key at once**,
-each with the known key it is close to, then the keys the record holds: one
-sentence, `persist.unknown_keys`, for every such reader to say it in. A
-calculation's settings are too many to read in a refusal: a
-name that is not one is named with the setting it is close to when one is,
-and the settings are not listed, but for a run card's and a benchmark row's
-few (`template.why_not_items`, [`engines/template.md`](?doc=engines/template.md)
-§ 3).
+**A key a reader does not know is said and not read; an acting verb refuses
+it** (§ 6.1b): every unknown key named at once, each with the known key it is
+close to — one sentence, `persist.unknown_keys`, for every reader to say it
+in — and the file read for the keys it knows. A calculation's settings are too many to
+list in a note: a name that is not one is named with the setting it is close
+to when one is (`template.why_not_items`,
+[`engines/template.md`](?doc=engines/template.md) § 3).
 
 **Configuration and machine**
 
@@ -1534,121 +1535,67 @@ is none:
 
 None of these names another job as its dependency: `continues_from` names
 the stage, as its prep resolved it, and which of its runs is taken is decided
-at its launch. A job missing a key, or holding one its reader does not know,
-is a set that does not read, refused naming the file.
+at its launch. A job set is read by key as every file is (§ 6.1b): a key
+launch uses and the job lacks is refused by launch, naming the key and
+`prep`, which writes it; a key its reader does not know is said, and
+refused at acting.
 
-**A file a reader cannot read is refused by name, in one kind.** Each reader
-reads the versions it lists — its own, and an older one only where it
-translates it — and refuses every other file it cannot read, a version or a
-content: what it found, what this molbuilder reads, and the way on, **the
-family's** (below). The refusal carries one mark beside its own type,
-`persist.FileRefused` (`persist.SchemaMismatch` is `check_schema`'s), **on a
-file's refusal alone**: a reader's own error type carries it where every
-refusal of that type is a file's, and where a type is broader its file
-refusals are a marked type of their own — a parser's,
-`parse.errors.FileUnreadable` (the registry's *no parser claims it* and *two
-do* carry none); a checkpoint's, `checkpoint.ArchiveUnreadable`, an archive
-or a state's record of one that does not verify (git missing, a dirty tree, a
-tag's name keep their own answers); a machine record's,
-`scheduler.record.MachineRecordUnreadable` (an unknown `--target` carries
-none); the composition's, `transport.compose.ComposeFileUnreadable` — the
-composed junction, a cited pair or a cited run's own records (a citation it
-cannot honour carries none); the transport record's,
-`transport.record.RecordFileUnreadable` (a point or a frame that is not one
-carries none); a vibration result's, `sidecars.spectra.SpectraJsonUnreadable`
-(a result not written yet carries none); and alike a data file's read back
-(`stepsdata`, `transport.datafile`, `spectra.datafile`, `spectra.optical_data`:
-each `…Unreadable`, the Raman view's `spectra.raman.RamanDataUnreadable`), a
-structure pair's (`structure_pair.MolstructUnreadable`), the report cards'
-layout (`report_cards.LayoutUnreadable`), a job's address
+**A file that is not what it says is refused by name, in one kind** — with
+the floor, the refusals reading keeps (§ 6.1b): text that is not JSON or not
+one object, a file that does not open as NetCDF, a file of another schema
+(its name names another artifact, or none), a file that contradicts itself
+(an atom count its atoms do not have, a frame row set for a frame it does not
+hold); and a result or data file written before its floor, with its way on.
+The refusal
+carries one mark beside its own type, `persist.FileRefused`
+(`persist.SchemaMismatch` is `check_schema`'s), **on a file's refusal
+alone**: a reader's own error type carries it where every refusal of that
+type is a file's, and where a type is broader its file refusals are a marked
+type of their own — a parser's, `parse.errors.FileUnreadable` (the registry's
+*no parser claims it* and *two do* carry none); a checkpoint's,
+`checkpoint.ArchiveUnreadable`, an archive or a state's record of one that
+does not verify (git missing, a dirty tree, a tag's name keep their own
+answers); a machine record's, `scheduler.record.MachineRecordUnreadable` (an
+unknown `--target` carries none); the composition's,
+`transport.compose.ComposeFileUnreadable` — the composed junction, a cited
+pair or a cited run's own records (a citation it cannot honour carries none);
+the transport record's, `transport.record.RecordFileUnreadable` (a point or a
+frame that is not one carries none); a vibration result's,
+`sidecars.spectra.SpectraJsonUnreadable` (a result not written yet carries
+none); and alike a data file's read back (`stepsdata`, `transport.datafile`,
+`spectra.datafile`, `spectra.optical_data`: each `…Unreadable`, the Raman
+view's `spectra.raman.RamanDataUnreadable`), a structure pair's
+(`structure_pair.MolstructUnreadable`), the report cards' layout
+(`report_cards.LayoutUnreadable`), a job's address
 (`joblist.JobFileUnreadable`) and a sequence's launch record
 (`jobset.sequence.SequenceRecordUnreadable`) — a writer's check, a request
-the reader refuses and a file that is not there carry none. **The command line and the web server say it at their edge**:
-`Error: <the words>`, exit 1; a 400 `{ok: false, error}` — so no command and
-no page dies of a file it cannot read, a command or page added later
-included *(the user, 2026-11-27: "generic is the correct way - with only
-exceptions where we know some versions can be translated as needed")*. Two
-answers differ by design: `molbuilder.json` that does not read is
-`RuntimeConfigError`, exit 2 ([`configuration.md`](?doc=configuration.md)
-§ 4), and `/api/spectra/load` answers a result of another version 422, its
-two versions beside the words ([`engines/vibration.md`](?doc=engines/vibration.md)
-§ 6). A door answers more gently only by design, saying the refusal's words
-— among them: Task setup still opens a folder, the Results tab still lists a
-file and opens a calculation whose ladder does not read, its transport
-report opens with each rung *unreadable* in the file's words, the Transport tab's
-pick says the calculation is not citable or, where a record of it does not
-read, that record's words, `jobset status` says a stage *unreadable*,
-`molbuilder jobs status` lists a job's file that does not read and keeps it,
-a vibration's frame set is written without the record it cannot read, a
-transmission digest is read again, and a composed junction of an older
-version is composed again at the next prep while none of its stages is
-launched — which `jobset migrate` says, never calling the calculation
-current.
+the reader refuses and a file that is not there carry none. **The command
+line and the web server say it at their edge**: `Error: <the words>`, exit 1;
+a 400 `{ok: false, error}` — so no command and no page dies of a file it
+cannot read, a command or page added later included. `molbuilder.json` that
+does not read is `RuntimeConfigError`, exit 2
+([`configuration.md`](?doc=configuration.md) § 4).
 
-**The versions' words** (`persist.check_schema`, by the name and the major): an
-older major — *… it says 'molbuilder/X@1', this molbuilder reads
-molbuilder/X@2 -- <the family's way on>*; a later one — *… it says
-'molbuilder/X@3', written by a later molbuilder than this one -- this
-molbuilder reads molbuilder/X@2 -- open it with the molbuilder that wrote
-it* (`persist.LATER_WAY`), and no family's way on after it, which would send
-a person to remake what only a newer molbuilder reads
-(`persist.written_later`); **a file of another schema** — the one name for
-a file whose schema names something its reader does not read under any
-name (`persist.ANOTHER_SCHEMA`): *… it says 'molbuilder/Y@6', a file of
-another schema -- this molbuilder reads molbuilder/X@2* — and one naming no
-schema — *… it names no schema, this molbuilder reads molbuilder/X@2* — no
-way on either, which would send a person to remake a file the reader does
-not read; a same-major addition passes. **A file renamed is still the
-reader's own**: a reader whose file was written under another name before
-states that name (`check_schema`'s `former`; the runs' steps,
-`stepsdata.FORMER_SCHEMA_NAMES`, an optimization's
-`molbuilder/optimization-data@1`–`@3` of 2.67–2.73), and a file under it
-is an older version, told the family's way on. **What is no data file**
-is refused by its reader's own kind too, by the one opener
-(`ncdata.opened`): a folder named where a data file is asked — *CO2/01_freq/run-0
-is a folder, not a data file: name the data file in it*, the path as
-given — and a file that does not open as NetCDF at all — another format,
-or one cut short — in the NetCDF library's words: *… does not open as a
-NetCDF file (NetCDF: Unknown file format): it is no data file, or one cut
-short*. The two bare-integer versions say the same by their own readers
-(`parse.sidecars.molstruct.load_record`,
-`spectra/results.readable_version`): an older version with its way on, a
-later one with the later words, and one naming no version, or one that is
-no whole number, so — no way on.
-
-**Each family's way on for an older version** *(the user, 2026-11-26: "Drop
-all as asked"; "Everything before 2026-11-04"; 2026-11-27: "versions can be
-handled differently for structural, calculation setup etc.")*:
-
-| family | file | an older version | its way on |
-|---|---|---|---|
-| settings and machine | `molbuilder.json` | no version: a retired key refused, naming what to write instead | ([`configuration.md`](?doc=configuration.md) § 4) |
-| | this machine's record, a named target's | refused | written again by `jobset probe --write`, on that machine ([`configuration.md`](?doc=configuration.md) § 5) |
-| | a calculation's copy of its machine's record | translated | `jobset migrate --bundle <calc>`, the old file kept beside |
-| | this machine's `report-cards.json` | refused (any version but the one read) | put right, or moved aside and the shipped layout lays the cards out ([`configuration.md`](?doc=configuration.md) § 3.1) |
-| calculation setup | `task.json`, `job-request.json`, a calculation's own `warm-files.toml` | the shapes `jobset migrate` knows translated, on the person's word ([`job-request.md`](?doc=execution/job-request.md) § 8); any other older one belongs to a calculation described before 2026-11-04 | `jobset migrate --bundle <calc>`; else the calculation described again |
-| | `job-set.json`, `prepared-with.json` | refused (`@1`: prepared before molbuilder 2.101.0, when each job came to carry what its prep resolved — its group's number, what it continues from, what travels beside its deck, a transport rung's points) | the calculation described again |
-| | `<label>.template.toml` | refused (`@2` and before: written before molbuilder 2.101.0, when its optical settings' unit became the catalogue's — an older one's numbers would read otherwise than they were written) | the calculation described again |
-| | a hand-over, `task.1st.json`, beside where `task.json` will go | refused, in Task setup's folder | handed over again from its tab, which replaces it whole ([`handover-procedure.md`](?doc=web/handover-procedure.md) § 2) |
-| | `slot-provenance.json` | refused (`@1`, composed before 2.10.0) | a new transport calculation of the same junction, described and run ([`engines/transport.md`](?doc=engines/transport.md) § 1.1) |
-| | a calculation's `<label>.source.molstruct.json` | refused at its next prep (described before 2026-11-04) | the calculation described again from the structure it was made from ([`engines/stages.md`](?doc=engines/stages.md) § 6.3) |
-| | a transport calculation's composed `junction.molstruct.json` | no usable record | composed again at the next prep while none of its stages is launched; else a new calculation of the same junction ([`engines/transport.md`](?doc=engines/transport.md) § 1.1) |
-| prep and launch records | `prepared-with.json`, `calcdir.json`, `run.json`, a sequence's launch record, a job's address, `<stem>.points.json`, `notified.json` | none was written: each has had one version under its name (a run's index before 2.55.0 was `transport-points@1`, a file of another schema to its reader) | — |
-| results and data files | `<label>.transport.json`, `<label>.transport.nc`, `<label>.fc-sweep.json`, `bench-result.json`, an export's files | refused | written again by its command (`jobset summarize task`, `jobset summarize bench`, the export) ([`model/datafiles.md`](?doc=model/datafiles.md) § 3a) |
-| | `<label>.TBT.digest.nc` | no kept reading | the point's data file read again ([`model/parse.md`](?doc=model/parse.md) § 5e) |
-| | `<label>.spectra.json` (`spectra/results.SCHEMA_VERSION`), `<label>.spectra.nc`, `<label>.optical.nc` | refused: each read at the version its writer writes alone (written before 2026-12-03, 2.95.0; the optical calls' file before 2.92.0) — molbuilder is a development version | the vibration run again ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.1) |
-| structure files | `.molstruct.json` (`sidecars/molstruct.READABLE_VERSIONS`) | refused (saved before 2026-11-04) | the pair made again, or its `.xyz` opened alone ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2) |
-| | a vibration's frame set — a pair the motion toolkit wrote, read back by `read_frame_set` (`vibration_frames`) | by what it records, never by a version: a snapshot set 2.82.0–2.84 wrote, its motion recorded with no `background`, refused *(the user, 2026-11-26)* | the snapshots drawn again and written anew ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5) |
+**What is no data file** is refused by its reader's own kind too, by the one
+opener (`ncdata.opened`): a folder named where a data file is asked —
+*CO2/01_freq/run-0 is a folder, not a data file: name the data file in it*,
+the path as given — and a file that does not open as NetCDF at all — another
+format, or one cut short — in the NetCDF library's words: *… does not open as
+a NetCDF file (NetCDF: Unknown file format): it is no data file, or one cut
+short*. A file of another schema is said in the same words everywhere: *… it
+says 'molbuilder/Y@6', a file of another schema -- this molbuilder reads
+molbuilder/X* (`persist.ANOTHER_SCHEMA`), and one naming none, *… it names
+no schema*.
 
 What each version changed is the [changelog](?doc=process/changelog.md).
 
 **The schema-string convention: `molbuilder/<name>@<major>`.** A reader checks
-the **name and the major** — a same-major addition passes, a different major
-is refused, and so is the wrong artifact by name — through the one helper
+the **name** — another artifact's, or none, is a file of another schema,
+refused — and takes the major as a note (§ 6.1b), through the one helper
 `molbuilder/persist.py` (`schema_major`, `check_schema`, `read_object`,
 `write_json`). New persisted files use it. The two bare-integer versions,
-`.molstruct.json` and `.spectra.json`, keep their number in their module and
-never in a document.
+`.molstruct.json` and `.spectra.json`, keep their current number in their
+module and never in a document.
 
 **A JSON file is JSON a browser reads**: a number JSON cannot hold — NaN or
 an infinity, which a reader decodes from an engine's overflowed Fortran field
@@ -1671,7 +1618,7 @@ of what a file holds and an editor may add one to a file a person keeps
 records); text that is not UTF-8, or not JSON, does not read. A record is read
 as one JSON object of its schema (`persist.read_object(path, schema=…)`):
 any other value, or another
-artifact or major, is refused as not reading — in words, never a reader's
+artifact, is refused as not reading (a major is read by key, § 6.1b) — in words, never a reader's
 crash — and the reader that asked names the file and the way out. What a prep
 writes, and what launch writes at its send, goes through their plan: the one
 writer takes the plan (`write_json(…, plan=…)`, `write_bytes(…, plan=…)`),
@@ -1725,6 +1672,403 @@ Which file a machine fact belongs in — facts in `environment.json`,
 preferences in `molbuilder.json` — is
 [`configuration.md`](?doc=configuration.md) § 5, M-1 to M-6. Their registry
 rows are § 6.1.
+
+### 6.1b Versions — every access judged key by key, never by a version number
+
+*(The user, 2026-12-10: "when an api is looking for a matching key or value,
+the version is really just a warning sign: the caller would get a note that if
+version mismatch is true, but still can know if the retrieval of the key/value
+is successful with best effort. it is entirely the caller to decide"; "read/parse
+can safely just claim something is not present/missing and display what can be
+decoded with best effort unless a true error is detected, while prep and run
+must make sure everything are consistent, present and correct based on the
+correct version". 2026-12-11: "i am just tired of keep version incompatibility
+while nothing really impacts calculation. this is the basic idea of having meta
+data separated"; "make it strict that we don't change version unless the change
+is critical and incompatible with calculation or parser … if it is just an
+addition of information that is easily managed by the key/value reading
+function - and correctly presented either present or not present".)* This
+replaces the refusal of every other version — the rulings of 2026-11-26/27
+("Drop all as asked"; "generic is the correct way") and 2.101.0's refusal of a
+calculation described before it — which the audit of 2026-12-11 found to have
+refused, nearly everywhere, files whose keys mean what they meant: of about 112
+version steps across every family, 16 changed what a kept key means, and 7
+more such changes shipped with no step at all
+([`archive/audits/2026-12-11-version-audit/`](?doc=archive/audits/2026-12-11-version-audit/README.md)).
+
+**Every access is judged key by key** *(the user, 2026-12-11: "we judge at
+key/value/api level instead of version number level for all access")*: a
+reader asks each key what it is — present, absent, one it does not know, or
+one whose meaning changed since the file was written — and nothing is read or
+refused because of the number the file states. A version number keeps three
+roles, no more:
+
+1. **a note** — the file's version said beside what was read;
+2. **the date of a row** — since when a key means what it means: the release
+   that wrote the file, where it states it (`written_by`, the data files'
+   `molbuilder_version`), else its version;
+3. **the floor** — **a result or data file written before its own layout
+   and names took their present form is not read**: the vibration and
+   transport data files and the optical calls' file before molbuilder
+   2.72.3 (2026-11-16, `persist.FLOOR` — that day the transport data file
+   was split into its groups and every data file's variables and units were
+   named by the one rule — a transport data file states its writer from
+   2.47.0, one stating none written before); the vibration result before
+   its version 9 (2.14.0 — the structure stated whole, the atoms' elements
+   and positions no longer the equilibrium's); the transport record before
+   its version 19 (2.81.0 — its averaged frames' rows moved into its frame
+   set, its `assumptions` became transport's own; before 18, 2.76.1, its
+   I-V's notes, printed currents and each point's device facts were laid
+   out otherwise too); the runs' steps before 2.74.0 (its variables moved
+   out of the root into `/runs` and `/steps`); the Raman view before its
+   version 5 (2.92.0) — not a layout change: before it a view held no
+   verdict and no Raman step, both worked out from what it holds, and a
+   view is an export written again in a moment, so it is exported again
+   rather than worked out on read. The displacement sweep and a chart's
+   data have none: every version holds today's keys. Since each floor, each change is a key added,
+   removed or a row below. The refusal says it in one sentence — *written by
+   molbuilder 2.70.0, before molbuilder 2.72.3, when this file took its
+   present layout and names* — and the way on: the command that writes it
+   again (`jobset summarize task`, the export) or, for the vibration's own
+   files, the vibration run again. The calculation's own records, the
+   structure pair and the machine record have no floor: every version is
+   read.
+
+**The words** *(the user, 2026-12-12: "clarify what said and read mean")* —
+what a reader does with a key it finds, in every sentence below and in every
+note and refusal molbuilder says:
+
+| word | what it means |
+|---|---|
+| **read** | the value enters molbuilder's answer in today's meaning: shown on the page and by `postprocess`, compared, and — at an acting verb — written into what runs (the deck, the job script, the plan) |
+| **said** | one line tells the person, beside the answer, what was found and what was done with it: on the page, under its notifications; on the command line, after the answer (`note: …`); in a script or a notebook, as a warning under the cell. A note changes nothing else |
+| **not read** | the value does not enter the answer: not shown as a setting, not used, never written into a run. It is always said, with the value it held, so a person can state it again where it belongs — but a key that held nothing (a blank item, a `null`, a data file's variable holding only its fill), which loses nothing, is taken out unsaid |
+| **refused** | the verb stops and writes nothing, and says which file and key, why, and the way on — a command or a page the person can reach from where they are |
+
+**Reading** is showing, parsing, exporting, `postprocess`, a script's
+readers, `status`, every page. **Acting** is the four verbs that make or
+send a calculation — describe, prep, launch, probe.
+
+**The three answers for a key an older file holds** *(the user, 2026-12-12:
+"if name of parameters are different, incompatible, or missing for key run
+setup or scientific justification, then refusal is justified with
+reason")*. Each key's answer is declared in its family (*For developers*),
+never decided in a reader:
+
+| answer | for a key that | reading | acting |
+|---|---|---|---|
+| **read** | means what it meant, or whose old form the file itself makes exact — a unit it states beside the value, a name renamed, a one-to-one map of its values, an absence that meant one value | read, the translation said | read |
+| **said, not read** | decides nothing in the run — a declaration the file copied from the catalogue, a switch nothing read, a setting a release retired whose every value runs as before | not read, said | not read, said; it never stops a verb |
+| **refused at acting, with the reason** | decided the run or its science, and is renamed into something not one-to-one, holds a meaning the file cannot tell, or is missing | not read, said — or read as written where its row says so | refused, naming the reason and the way on |
+
+A key the reader does not know at all — a later molbuilder's, or a
+misspelling — is said and not read when reading, and refused at acting: this
+molbuilder cannot tell whether it decides the run. Each answer is checked
+against what the earlier releases themselves did with the key — the audit's
+list of what `jobset migrate` and the 2.100.0 readers translated — never
+against the version steps alone.
+
+**Reading** opens every file of its family at any version, key by key: a key
+present and the same is read; one absent is said missing, never filled with a
+default unless its row says what the absence meant; one whose meaning changed
+is answered as its row says. When the file's version is not the current one,
+one note says so: *written as molbuilder/X@1; this molbuilder writes version
+2* — or, for a later one, *written by a later molbuilder: the keys this
+molbuilder does not know are not read*; a data file read back whole
+(`ncdata.read_file` — a script's `postprocess` readers, an export) hands
+them back as written, and says so: *what this molbuilder does not know is
+handed back as written, read by none of its readers*. A record of a calculation that does
+not read at all — its template, its job request, its plan — leaves the rest
+open: that record is left out and its words said (`calculation.open`), and a
+door that needs it refuses with those words and the way on.
+
+**Acting** reads by key the same way and needs every key it uses present and
+read: a key missing, refused at acting by its declaration, or unknown, is
+refused, naming the file, the key, why and the way on. A key it does not use
+never stops it: a record the verb only compares or writes again is read as
+reading reads it (`persist.reading`) — Task setup's Save reads the
+description and plan already on disk to compare, and describe and prep
+leave out a plan that does not read, which prep writes again; launch,
+which acts on what prep wrote, refuses it. A file a later molbuilder wrote
+is refused for acting and read for reading.
+
+**Writing stays strict.** A writer writes the current version whole; a file of
+another version is never edited in place — it is read by key and written
+current (prep merging `job-set.json` per stage, Task setup's Save).
+
+**The versions are frozen** *(the user, 2026-12-11)*. Each family's number
+stands as the registry above states it on 2026-12-11. No file is renumbered —
+an older file's number keeps what it meant — and every past version of a
+family is read as one: the rows below are the only place a number matters.
+**A version moves only when a key keeps its name and changes what it means**
+— its unit, its index base, its atom order, its origin, the definition of a
+value computed into it — **and the file has no other way to say which meaning
+it holds** (a unit written beside the value says it; then nothing moves). That
+release adds the key's row below, in the same change. **Never a version for**
+a key added, a key removed (an older file's said, not read), a key renamed
+(its former name read under either, the list below), a stricter check, a
+reworded definition, or a file renamed (its former schema name read as its
+own).
+
+**Every file states the molbuilder that wrote it** *(the user, 2026-12-11)*
+— `written_by`, the release (`2.108.0`): every record a calculation keeps,
+`task.json` and `job-request.json` among them, and the structure pair; the
+vibration result and the data files under the name they already state it by,
+`molbuilder_version`. A row whose meaning held until a release names that
+release, never a version, so a meaning that changes is said by the file's own
+writer and the version need not move for it either. **A file that states no
+writer is dated by its family's declaration**: the release since which its
+files state one (`written_by_since` — the template's 2.1.0, the description's
+and the job request's 2.108.0), a file stating none written before it; else a
+record saved with it (`dated_by` — a description by its template, the two
+written together at describe).
+
+**A key added is declared as one of four kinds**, in the change that adds it
+*(the user, 2026-12-11: "justify if optional parameters is really optional
+… correctness and consistency must be respected")* — what an older file that
+lacks it gives:
+
+| kind | what it is | an older file without it |
+|---|---|---|
+| **measured** | a value the run states where it was taken, which today's format already lets be empty — *stated where known* (force constants, a polarizability, a citation of calls that ran) | read as that empty value — not measured, or not kept by that molbuilder — said; nothing else depends on it |
+| **derived** | a value worked out from what the file holds, by the one rule its reader checks it with (degenerate sets, activity verdicts, a mode's thermal spread) | worked out by that rule on read; never optional |
+| **dated** | a value fixed by when the file was written — the only rule there was (the Raman step before the share of zero-point motion was offered) | its row below, by the file's writer release |
+| **needed** | a value other keys cannot be read correctly without (the masses a mode's derived values are weighed by, the atoms' order) | read without the parts that need it, said — never filled with a guess |
+
+A key is **optional to a reader only if it is measured**: a reader's field
+may be empty exactly where today's format lets it be, and nowhere else.
+
+**The keys whose meaning changed** — every one the audit found, and how a
+reader takes it. Each row is read again in its reader's code when that reader
+is built; *before* names the first version or release with today's meaning.
+Rows before the floor of the result and data files are none of a reader's:
+those files are not read.
+
+| family | key | in a file before | what it held | read as |
+|---|---|---|---|---|
+| composition record | `citation` (`slot-provenance.json` @1) | @2 (2.10.0) | the junction it cites was composed in TranSIESTA's order, stated only in `atom-permutation.json`, which nothing reads | left out, said; prep refuses it — a new transport calculation of the same junction, described and run |
+| structure pair | `vacuum`, holding a padding | v5 (2026-07-15) | the whole padding before 2026-07-15, the gap on each side after — a version-4 file holds either; `null` (nobody chose one) and none on every axis mean one thing under both, and are read | said, not read; acting refuses it — the vacuum set on the Molbuilder tab's Cell page, the structure saved, the calculation described again from it |
+| structure pair | `pbc`, in a file whose `axis_kind` is absent or `null` | the axis kinds (2026-07-04) | the periodicity, before the axis kinds said it — no file then knew the transport axis | the axis kinds, one to one: periodic where it repeats, isolated where not — as molbuilder read it from 2026-07-04 to 2026-09-22 |
+| structure pair | `geometry_hash`, absent | v13 | none: the pair was pinned by its file's bytes (`structure_hash`) | unpinned — its geometry not checked against it, said |
+| structure pair | `atom_index_map`, absent | v15 | none stated | worked out by the one rule (`model/overview.md` F4): listed by engine index from its order record, else by user index |
+| template | `item.optical_energy_max`, `item.optical_broaden` | @3 (2.101.0) | Ry, the item's `unit` stating it | converted by the unit it states |
+| template | `item.es_mode_selection`, a SIESTA vibration's | — (a SIESTA template holding it: 2.42.0–2.44.1 wrote it) | its Raman modes chosen by the probe's selector (2.42.0–2.44.1) | Compute IR on, and Compute Raman and Raman for as it chose them — `skip`, or `explicit` with no mode listed, no Raman; `all`, every mode, or the window its `freq_min_cm1` / `freq_max_cm1` state — as 2.100.0 read it; an `explicit` list of modes, which has no range to become, refused at acting |
+| template | `item.displacement_amplitude_ang`, a PySCF vibration's | molbuilder 2.89.0 — the template's writer | the orbital probe's fixed push | the probe at the nodes of each mode's thermal state, its temperature the thermochemistry's — the template's `temperature_K`, else its default — stated as `probe_temperature_K`; the push not read *(the user, 2026-11-22)* |
+| description | `stages[].overrides.optical_energy_max`, `optical_broaden` | molbuilder 2.101.0 — the description's writer, else its template's (`task@2` unchanged) | Ry | read in eV |
+| prepared-with | `stages.<s>.settings.optical_energy_max`, `optical_broaden` | @2 (2.101.0) | Ry — and, where no stage of the kind reads them, the old default of every stage, 3 Ry, where today's is 20 eV | read in eV; on a stage whose kind holds no such item, not compared — its deck read none (for a calculation described today, both sides hold today's default there) |
+| template, description | a 0 for `negf_neq_eta_ev`, `tbt_contours_eta_ev` — an item's value, a stage's override | molbuilder 2.1.0 — the template's writer, a template stating none written before it; a stage's override by its description's, else its template's | not set: the engine's rule | not set |
+| machine record | `scheduler` | @3 | a word, its kind | that kind's block |
+| plan | `jobs[].group`, a list; `jobs[].resources.program` | @2 | a job's members (before 2.7.0); its program (before 2.27.0) | its `members`; its `program` |
+| plan | `jobs[].members`, `scratch_dir`, `phases`, `program`, absent | @2 | a job prepared alone (before 2026-10-07); no scratch folder (before 2.22.0); no run in phases (before 2.42.0); no program of its own (before 2.27.0) | none, each — as 2.100.0's migration read them |
+| prepared-with | `stages.<s>.flags`, absent | — | a stage prepared before 2.101.0 recorded no command-line values | none recorded |
+| vibration result | `atom_index_map`, absent | `.spectra.json` v10 (2.32.0) | none stated: the result was in the user order | listed by user index, its engine index its stages' deck's — as 2.32.0's reader made it |
+| vibration result | an optical call's `failed` | `.spectra.json` v14 (2.56.0) | any call that ended without its spectrum, not only one that ended in an error | read as written, said |
+| vibration result, vibration data | a PySCF mode's probe (`electronic_structure`), where a mode holds one | `.spectra.json` v16, `spectra-data@12` (2.89.0) | measured at a fixed push, not the nodes of the mode's thermal state | said, not read |
+| vibration result, vibration data | `ir_active`, `raman_active`, `activity_class` | `.spectra.json` v18, `spectra-data@14` (2.92.0) | the widest-gap rule | worked out again by today's rule from the file's own strengths |
+| vibration result, optical calls | the Raman step's rule, where the file holds optical calls | `.spectra.json` v18, `optical-data@6` (2.92.0) | the force-constant step, the only rule there was | the force-constant step |
+| runs' steps | `/runs/continued_from`, where the file holds point rows | @2 (2.102.0) | possibly where the point started | *continued from or started from*, said |
+| displacement sweep | a degenerate set's modes' `overlap` | molbuilder 2.95.0 (`@2` unchanged) | matched mode by mode | read, said; `jobset summarize task` writes it again |
+| transport data | a point's device facts; `d_change_from_0v_e` | @13 (2.76.1) | possibly another point's device run, a change taken against an unconverged 0 V point | read, said; `jobset summarize task` writes them again |
+| Raman view | `/verdict/share` | @6 (2.93.0) | none stated: the verdict cut at the default share, the only one there was | the default share |
+
+**Read, under a former name or at its place now** — each meaning what it
+meant:
+- the structure pair's `fixed_atoms` (v ≤ 2) and its top-level
+  `frozen_atoms` (v ≤ 6), as the `frozen_atoms` label in `regions`;
+- a template item a release renamed — `spin` and `spin_total` as
+  `unpaired_electrons`, `elecs_bulk` as `electrodes_bulk` — in the template,
+  in a stage's overrides and in `varies` alike (*the item history*, below);
+  a template@1's `engine`, as `engines`, a list of it;
+- the description's `bias.treatment` as `bias.low_bias_approximation`
+  (`"low-bias"`, yes; any other word, or a list stating none, no:
+  2026-10-08); an absent `calculation` as an optimization (2026-10-06); a
+  transport description stating no voltages as the single bias, `[0.0]`
+  (2.16.3); a stage switched off (`enabled: false`, before 2026-10-03), left
+  out — it did not run; `task@1`'s run cards' `restart` and `density_fit` as
+  the stages' overrides — a stage card's its stage's, the calculation's card's
+  every stage's that reads it and states none, one no stage reads said, not
+  read — `varies` gaining them (2.27.0);
+- **a description written before 2.27.0's job request**, at its place then:
+  its allocation, run cards, groups, benchmark and notification, as the job
+  request Task setup proposes (`job_request.before_its_own`), and on the
+  calculation's run card each run setting the template holds that the person
+  chose (one the template records as the catalogue's default, at today's
+  default, left out: a run takes it there still) — 2.100.0's migration's
+  reading; Task setup's Save writes it, and until then prep refuses the
+  calculation, naming Save;
+- the plan's keys in the table above, as 2.100.0's migration read them;
+- the displacement sweep's `stages[].fc_range_1based` (@1, before 2.10.0)
+  as `fc_range_engine_1based`, the same numbers (SIESTA's numbering);
+- a vibration's frame set of 2.82–2.84, which states no `background`: read
+  as a person's set, its motion's record of the old shape (`info.sampling`)
+  said, not read — the one reading of an older shape by a key's absence
+  outside a family, since the set's `info` has no family of its own
+  (`vibration_frames.read_frame_set`);
+- the machine record's `scheduler` word as its kind's block, and
+  `script_generation` as `env_init`;
+- a file under its former schema name: the steps file's
+  `optimization-data@1`–`@3` (2.69.0–2.73, below that file's floor, so refused by
+  it).
+
+**Said, not read** — each with the value it held:
+- `task@1`'s run cards, allocation, benchmark and notification, in the
+  description — read into the job request Task setup proposes (above);
+- a template's run settings (a template written before 2.28.0 holds them),
+  at any value — one the person chose is proposed on the calculation's run
+  card (above); the job request's run cards say how the run runs;
+- a template item a release retired whose every value runs as before (the
+  item history): the probe's top-n and threshold selectors — where they chose
+  the modes, `es_mode_selection` held `top_n` or `threshold`, no choice of it
+  now, refused by its own value; SIESTA's Raman selector's three companions;
+  the probe's fixed push where it is no template's (a stage's override);
+- the structure pair's `cell_origin`, `kgrid`, `title`, `structure_hash`,
+  `selection_rules`, and `pbc` where the file states its axis kinds;
+- `centre_junction`, the description's until 2.6.0 and the composition
+  record's (2.5.0): a junction enters its calculation as cited, its stated
+  origin kept;
+- a plan's `asked` and `written_at`, a job's `resources.continue_retries`; a
+  run card's `continue_retries`;
+- a template item's catalogue declarations no reader takes from the file
+  (`at_least`, `section`, `run_card`);
+- a transport data file's frame-set rows before @14 (2.81.0) — `/structure`'s
+  `mode_index_1based`, `frequency_cm1`, `temperature_k`, `mean_quanta`,
+  `zero_point_amplitude_amu12_ang`, `max_displacement_ang`,
+  `sigma_amu12_ang`, `sampling_nodes`, `displacement_ang`,
+  `max_atom_displacement_ang`, `q_amu12_ang`, `node_sigma` and
+  `frame_rows`, the root's `sampling_rule`, `mass_source`, `vibration_run`,
+  `vibration_result_sha256` and `structure_rows`: every row is its set's
+  maker's, read from the junction's `structure_json`
+  (`postprocess.frame_rows`).
+
+**Refused at acting, with the reason** — reading opens each and says it:
+- a template item a release retired, at a value that decided the run — the
+  item history's `runs`: an `optimizer` other than geomeTRIC; SIESTA's Raman
+  selector holding an explicit list of modes in a template, at any value in a
+  stage's overrides (the table above) — in the template or a stage's overrides, the
+  way on naming the file to take it out of (Task setup never writes the
+  template) and what to state instead; a blank one decides nothing;
+- a value outside today's choices of an electronic-state item
+  (`method = "RKS"`, written before the electronic state's items,
+  2026-09-28): the item chosen again;
+- a SIESTA vibration's `relax` stage (2.42.0): its overrides set on the
+  stages that hold it now, on Task setup;
+- a plan written before @2, at launch: prepared again; a job an older
+  molbuilder prepared (no `beside_deck`, 2.101.0) — kept as it was by a prep
+  of another group, `beside_deck` `null` — at its launch: its group prepared
+  again;
+- the rows above that say so: the structure pair's `vacuum` before v5
+  holding a padding; the composition record @1.
+
+**The item history** — `molbuilder/data/item_history.toml`: every template
+item a release renamed or retired, with when and why, the values that run as
+before without it (`runs`; none named, every value), the engines it was
+retired on, and the item to state instead. One table, read at every place an
+item is named: the template, a stage's overrides and `varies`, a run card.
+
+**Declare, never handcraft** *(the user, 2026-12-12: "later expansion we will
+not handcraft things but stay with the same unified api, data file driven
+approach")*. Each later change to a file's keys is one declaration, made in
+the change that makes it, and read by the one door, `persist.by_key`:
+
+| the change | its declaration |
+|---|---|
+| a key renamed, retired, added | its family's `renamed`, `retired` (with `runs` where some of its values decided the run), `added` |
+| a key whose meaning changed | a `KeyChange` row in its family, and its row in the table above |
+| a template item renamed or retired | a row of the item history |
+| a whole layout changed | the family's floor (`oldest`) |
+| a new record | `written_by` in its writer, `written_by_since` in its family |
+
+A reader never compares a version, tests a key's presence to guess an older
+layout, or carries its own words for an older file; a value it is handed is
+already read. A test row builds the older file as that release wrote it —
+its version, the keys it held, its writer stated or not — never a shape no
+release wrote ([`process/testing.md`](?doc=process/testing.md)).
+
+**What goes with this**: `jobset migrate`, which translated files of
+calculations whose template it refused first, so reached nothing
+([`job-request.md`](?doc=execution/job-request.md) § 8) — every translation
+it made is a declaration above, or a refusal with its reason; every door's
+own gentler answer, each now the rule; the one version read of the structure
+pair and of the vibration's three files; `/api/spectra/load`'s 422 for
+another version; the refusal of a vibration's frame set of 2.82–2.84, whose
+frames and weights mean what they meant (*Read*, above).
+
+**For developers — one reading framework, in `persist`.** `persist` (L1, the
+standard library, travelling with every job's bundle) owns the schema
+convention and is extended, not stood beside: every family's reader asks it,
+and nothing else compares a version.
+
+- **What a file's version is**: `persist.Written` — the version as the file
+  states it (a `molbuilder/<name>@<major>` under `schema`, or a whole number
+  under `schema_version` for the structure pair and the vibration result),
+  the current one, whether it is older or later, the release that wrote it,
+  and the `Written` of each record saved with it (`given`). `before(v)` —
+  whether it was written before a major or a release, by its writer, else by
+  its family's `written_by_since` or `dated_by`. Answered by
+  `persist.check_schema(got, want, *, label, error, former)`, which refuses
+  only another schema or none — and, acting, a later version.
+- **Which reading**: reading is the default — and `persist.reading()`
+  inside a verb, for a record it only compares; the acting verbs open
+  `persist.acting(<verb>)` around what they do, by name — `describe` (the
+  command, Task setup's Save, the Transport tab's Describe), `prep` (the
+  command, the page's prep, its preview and its plan card, the prep's
+  process), `launch`, `probe` — and the same readers inside it refuse what
+  acting needs; a family names the verb that needs its added keys
+  (`acting_way`: a plan before @2 is read by prep and refused by launch).
+- **What a reader declares** — its `persist.Family`, beside its schema in its
+  own module, as data, built from its schema string, the one home of its
+  name and version (`Family.of(SCHEMA, …)`): the current version, how the file states it and
+  where (`whole_number`, `stated_in`: a data file's root attributes), the key
+  it states its writer under (`written_by_key`), the release since which it
+  does (`written_by_since`) and the record saved with it that dates a file
+  stating none (`dated_by`); the schema names it was written under
+  (`former_names`); keys renamed (a key's path to its name now); keys
+  retired, each a `persist.Retired` — why, the values that run as before
+  (`runs`; a blank value decides nothing), a condition (`when`), the way on; the keys added since the first
+  version, each with the version or release it was added at (`added`: needed
+  from then, said missing before) and, per acting verb that needs them, its
+  way on (`acting_way`); the floor (`oldest`), for a result or data file; and
+  its rows of the table above, each a `persist.KeyChange` — the key's path
+  (`points[].current_a`, `item.optical_energy_max`, or a data file's parts,
+  whose group names may hold a dot), the version or release from which it
+  means what it means (`since`; none, every file), what it held in words, how
+  it is read (left out, kept, a value map, or a conversion the family's
+  module supplies — Ry to eV by `units`, the activity rule by
+  `spectra.derived`), its words, the command that writes it again, and a
+  condition where a row holds only for some files (`when`, of the file). The
+  declarations live there and nowhere else; a table several families share
+  lives in its data file (the item history), each family's rows derived from
+  it.
+- **The one door**: `persist.by_key(obj, family, *, label, error, given,
+  version_said)` — ``version_said`` false for a payload mirroring a file
+  whose version was said already —
+  the renames applied, each row the file is before applied, each retired key
+  taken out, the keys added checked — every one said: a key not read with the
+  value it held, the keys added and missing in one note a file. The reader's
+  own key checks, `check_keys` and `RecordRefusals.refuse_unknown_keys`,
+  then answer by the reading: an unknown key said (reading) or refused
+  (acting); a needed key missing refused. A data file is read the same way —
+  `ncdata.checked(path, family=)` asks `by_key` over its root attributes and
+  variables' paths.
+- **Whose file a note is**: `persist.file_label(path)` — the folder it lies
+  in and the file's name (`CO2-freq/job-set.json`, `run-0/CO2.spectra.json`),
+  so the notes of two calculations differ and say whose they are; a data
+  file's place said as the file names it (`/runs/continued_from`).
+- **The release that wrote a file**: `persist.release()` — the package the
+  module was loaded from, never imported; beside a job, none — and
+  `persist.written_by()`, the key every record's writer spreads in.
+- **One way to say a note**: `persist.said(words)`, collected by
+  `persist.notes()` where one is open — the web server's, one a request, its
+  answer carrying them in `X-Molbuilder-Said`, a JSON list of sentences, on
+  every answer, which `lib/server.js`, the one reader of a server's answer,
+  shows in the page's notifications; the command line's, one a command,
+  printed after its answer (`note: …`); anywhere else — a script, a
+  notebook — each a Python warning, `persist.ReadNote`, which a notebook shows
+  under its cell.
+- **Acting's refusal**: `persist.ActingRefused`, a `RecordUnreadable` — so the
+  edges say it as every file refusal — naming the file, the key and the way
+  on: a later version; a needed key missing; a key the reader does not know;
+  a retired key at a value that decided the run; a key a row leaves out.
 
 ### 6.2 The parameter vocabulary — config ↔ scheduler
 

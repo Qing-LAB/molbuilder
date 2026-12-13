@@ -12,8 +12,9 @@ structural, answerable from the file alone:
     * stage names match ``[A-Za-z0-9_]+`` and are unique case-insensitively
     * no ``overrides`` key names a stage field (§ 2)
     * every stage's ``overrides`` holds only keys in ``varies``
-    * unknown keys refused, naming the key
-    * how it runs -- a job request's block -- refused, naming
+    * unknown keys said, naming the key -- and refused to an acting verb
+      (`execution/job-contracts.md` § 6.1b, ``persist.acting``)
+    * how it runs -- a job request's block -- said and not read, naming
       ``job-request.json``
 
 The rows that need the engine's schema are not here: they would force
@@ -28,6 +29,7 @@ from pathlib import Path
 
 import pytest
 
+from molbuilder import persist
 from molbuilder.task import (
     FILENAME,
     Run,
@@ -65,9 +67,15 @@ def test_round_trip_is_byte_identical(example, tmp_path):
 # --------------------------------------------------------------------- #
 
 def test_unknown_top_level_key_is_refused_by_name(example):
-    """§ 6.1 rule 1."""
+    """§ 6.1 rule 1, by `execution/job-contracts.md` § 6.1b: said by name
+    and not read, and refused to an acting verb, which does not act past a
+    key it cannot read."""
     example["mesh_cutof"] = 300
-    with pytest.raises(ValueError) as e:
+    with pytest.warns(UserWarning) as said:
+        Task.from_dict(example)
+    assert any("mesh_cutof" in str(n.message) and "not read" in
+               str(n.message) for n in said), said
+    with persist.acting("prep"), pytest.raises(ValueError) as e:
         Task.from_dict(example)
     assert "mesh_cutof" in str(e.value)
 
@@ -76,7 +84,7 @@ def test_unknown_key_suggests_the_obvious_near_miss(example):
     """Decision 3 (2026-08-07): hand-editing is supported, so a typo one
     character away from a real key says so rather than only refusing."""
     example["structur"] = {}
-    with pytest.raises(ValueError) as e:
+    with persist.acting("prep"), pytest.raises(ValueError) as e:
         Task.from_dict(example)
     msg = str(e.value)
     assert "structur" in msg and "structure" in msg
@@ -84,13 +92,13 @@ def test_unknown_key_suggests_the_obvious_near_miss(example):
 
 def test_every_unknown_key_is_named_at_once(example):
     """`execution/job-contracts.md` § 6.1: a key its reader does not know is
-    refused, every unknown key at once, each with the known key it is close
-    to -- a hand edit with two keys the description does not hold names
-    both.  THE SILENT FAILURE: the first alone named, so a person fixed one
-    typo to be refused for the next."""
+    said -- refused to an acting verb (§ 6.1b) -- every unknown key at once,
+    each with the known key it is close to: a hand edit with two keys the
+    description does not hold names both.  THE SILENT FAILURE: the first
+    alone named, so a person fixed one typo to be refused for the next."""
     example["structur"] = {}
     example["mesh_cutof"] = 300
-    with pytest.raises(ValueError) as e:
+    with persist.acting("prep"), pytest.raises(ValueError) as e:
         Task.from_dict(example)
     msg = str(e.value)
     assert "'mesh_cutof'" in msg, msg
@@ -99,7 +107,7 @@ def test_every_unknown_key_is_named_at_once(example):
 
 def test_unknown_stage_key_is_refused_by_name(example):
     example["stages"][1]["enabledd"] = True
-    with pytest.raises(ValueError) as e:
+    with persist.acting("prep"), pytest.raises(ValueError) as e:
         Task.from_dict(example)
     assert "enabledd" in str(e.value)
     assert "tight" in str(e.value), "the message must name WHICH stage"
@@ -124,21 +132,30 @@ def test_stage_name_outside_the_set_is_refused(example, bad):
 
 
 @pytest.mark.parametrize("edit,said", [
-    (lambda d: d.update(bench={"mpi_np": [4, 8]}), "'bench' says how"),
-    (lambda d: d.update(allocation={"domain": "htc"}), "'allocation' says how"),
-    (lambda d: d["stages"][0].update(group=1), "'group' says how"),
+    (lambda d: d.update(bench={"mpi_np": [4, 8]}), "bench is not read"),
+    (lambda d: d.update(allocation={"domain": "htc"}),
+     "allocation is not read"),
+    (lambda d: d["stages"][0].update(group=1), "stages[].group is not read"),
     (lambda d: d["stages"][0].update(execution={"mpi_np": 8}),
-     "'execution' says how"),
+     "stages[].execution is not read"),
 ], ids=["bench", "allocation", "a-stage's-group", "a-stage's-card"])
-def test_how_it_runs_is_refused_naming_the_job_request(example, edit, said):
+def test_how_it_runs_is_said_naming_the_job_request(example, edit, said):
     """`execution/job-request.md` § 1: what is computed and how it runs are
-    two records.  A job request's block in the description is refused
-    naming the file that holds it -- read, it would be a second home for
-    one fact, and dropped, a choice the person made lost on Save."""
+    two records; `execution/job-contracts.md` § 6.1b, *read under a former
+    name*: a job request's block in the description -- where a description
+    before 2.27.0 held it -- is said and not read, naming the file that
+    holds it, by a reader and an acting verb alike: read, it would be a
+    second home for one fact.  THE SILENT FAILURE: the block dropped
+    unsaid, a choice the person made lost on Save."""
     edit(example)
-    with pytest.raises(ValueError) as e:
-        Task.from_dict(example)
-    assert said in str(e.value) and "job-request.json" in str(e.value)
+    whole = Task.from_dict(json.loads(EXAMPLE.read_text(encoding="utf-8")))
+    with pytest.warns(UserWarning) as notes:
+        assert Task.from_dict(example) == whole
+    assert any(said in str(n.message) and "job-request.json"
+               in str(n.message) for n in notes), notes
+    with persist.notes() as notes, persist.acting("prep"):
+        assert Task.from_dict(example) == whole
+    assert any(said in n and "job-request.json" in n for n in notes), notes
 
 
 def test_missing_shape_is_refused_saying_so(example):
@@ -149,9 +166,16 @@ def test_missing_shape_is_refused_saying_so(example):
     assert "shape" in str(e.value)
 
 
-def test_a_different_schema_major_is_refused(example):
+def test_a_later_major_is_read_said_and_refused_acting(example):
+    """`execution/job-contracts.md` § 6.1b: a description a later molbuilder
+    wrote is read for the keys this one knows, its version said; an acting
+    verb refuses it, naming what it says."""
     example["schema"] = "molbuilder/task@3"
-    with pytest.raises(ValueError) as e:
+    with pytest.warns(UserWarning) as said:
+        assert Task.from_dict(example).label
+    assert any("molbuilder/task@3" in str(n.message) and "later molbuilder"
+               in str(n.message) for n in said), said
+    with persist.acting("prep"), pytest.raises(ValueError) as e:
         Task.from_dict(example)
     assert "task@3" in str(e.value)
 
@@ -275,7 +299,7 @@ def test_structure_may_not_carry_coordinates(example):
     moved.'  The unknown-key rule is what enforces it; this pins the
     intent so a later widening cannot pass unnoticed."""
     example["structure"]["positions"] = [[0.0, 0.0, 0.0]]
-    with pytest.raises(ValueError) as e:
+    with persist.acting("prep"), pytest.raises(ValueError) as e:
         Task.from_dict(example)
     assert "positions" in str(e.value)
 

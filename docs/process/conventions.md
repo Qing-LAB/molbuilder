@@ -44,6 +44,23 @@ item says so:
   ':!:tests/data/*')` answers nothing. `.pre-commit-config.yaml` runs pyflakes and a
   `node -c` syntax check on every commit where a person installs the hook;
   nothing here depends on that.
+- **A file an older molbuilder wrote is read by declaration, never by hand**,
+  held by review *(the user, 2026-12-12: "later expansion we will not
+  handcraft things but stay with the same unified api, data file driven
+  approach")*. Each change to a file's keys is one declaration, made in the
+  change that makes it — its family's `persist.Family` (a key renamed,
+  retired, added; a `KeyChange` row for a meaning changed; the floor for a
+  layout changed), or the data file a table several families share lives in
+  (`data/item_history.toml`, the template items renamed or retired) — and
+  every reader reads through the one door, `persist.by_key`. Each key gets
+  one of three answers, declared: **read** (the same meaning, or a translation
+  the file itself makes exact), **said, not read** (it decides nothing in the
+  run), or **refused at acting, with the reason** (it decided the run or its
+  science, and its name, meaning or presence cannot be carried exactly). A
+  reader never compares a version, guesses an older layout from a key's
+  presence, or carries its own words for an older file
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b,
+  *The words*, *The three answers*, *Declare, never handcraft*).
 - **The tests a change touched gate its commit** — run through
   `tools/testrun.py`, chosen by what the change touched, e2e included; the whole
   suite only when that set cannot bound what could break
@@ -114,10 +131,10 @@ check that meets a file from another molbuilder names both versions instead
 of calling the file different (*"prepared by molbuilder 2.8.0; this is
 2.9.0"*), and the commit tells two builds of one version apart; a file written
 before 2.0.0 records only its git commit and reads as *before 2.0.0*. One
-place orders versions: `jobset migrate`, which keeps a rewritten file under
-the earliest rule it was written before (`migrate._kept_as`,
-`template.version_key`); every other check asks only whether two versions
-are the same.
+place orders releases: a row of a family's reading by key, dated by the
+release that wrote the file (`persist.Written.before`,
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b);
+every other check asks only whether two versions are the same.
 
 The changelog exists because downstream things — a user's run directory, a
 parser, the gather that compares a run's deck with the one prep writes now —
@@ -126,8 +143,8 @@ key off what a file says. `.out` → `.pyscf.log`
 worked example of a change nobody recorded: a one-line rename that silently
 broke a viewer's dispatch.
 
-A version once given is never renumbered: files record it, and `jobset
-migrate` and the 2.1.0 comparison key off it — so the versions numbered
+A version once given is never renumbered: files record it, and the rows of
+a family's reading by key date off it — so the versions numbered
 before the rule above stand as given *(the user, 2026-10-13: "we will
 discipline from now on")*.
 
@@ -159,7 +176,7 @@ them (`jobset`'s own verbs as `molbuilder/jobset/_cli.py` registers them):
 | `validate` | geometry (+ optional engine) checks → Issue JSON | ([`science/validation.md`](?doc=science/validation.md)) |
 | `atom-index` | which index a file's atoms are listed by, and both indices of each | |
 | `describe` | write a calculation's description and its job request — not a job verb ([`execution/job-request.md`](?doc=execution/job-request.md) § 9) | |
-| `jobset` | **every calculation, every engine** — prep / launch / status / summarize / migrate / export / scratch / machines / probe | ([`execution/job-system.md`](?doc=execution/job-system.md)) |
+| `jobset` | **every calculation, every engine** — prep / launch / status / summarize / export / scratch / machines / probe | ([`execution/job-system.md`](?doc=execution/job-system.md)) |
 | `jobs` | the jobs launched from this machine: what each is doing, and stop one | ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a) |
 | `frameset` | a vibration mode as one multi-frame structure pair a transport calculation cites | |
 | `examples` | molbuilder's example notebooks written into the projects tree's `notebooks/examples/`, as every installation writes them | ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.6) |

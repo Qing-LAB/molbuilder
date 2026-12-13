@@ -40,7 +40,6 @@ from __future__ import annotations
 import dataclasses
 from typing import Any, Dict, List, Optional
 
-from ..identity import migrate_as_typed
 from ..issues import Issue, ValidationError
 
 
@@ -84,8 +83,8 @@ def preflight(task, *,
 
     # -- 1a. a stage older versions wrote that the pair no longer holds
     # beside its others (the kind table's `retired`,
-    # `execution/architecture.md` § 3.3) -- refused, naming migrate, which
-    # folds it into the others, keeping its overrides.
+    # `execution/architecture.md` § 3.3) -- refused, saying where it went:
+    # its overrides set on the others, on Task setup.
     from ..kind_table import pair
     _on = pair(task.calculation, task.engine)
     retired = _on.retired if _on is not None else None
@@ -98,9 +97,8 @@ def preflight(task, *,
                 "error",
                 f"stage {old[0]!r}: since {retired.since}, {retired.why} -- "
                 f"and this description still holds the {retired.role} as a "
-                f"stage of its own.  "
-                f"`{migrate_as_typed()}` in this calculation's folder "
-                f"folds it into the others, keeping its overrides.",
+                f"stage of its own.  Remove it on Task setup, its "
+                f"overrides set on the stages that hold it now, and Save.",
                 where=f"stages.{old[0]}"))
             return out
 
@@ -242,10 +240,13 @@ def _run_cards_may_stand(request) -> List[Issue]:
                 continue
             it = items.get(name)
             if it is None:
-                # A NAME THAT IS NO SETTING, in the run card's one sentence.
-                out.append(Issue("error", f"{where}: " + why_not_on_card(
-                    {name: block[name]}, engine=engine, kind=kind) + ".",
-                    where=f"job_request.{where}.{name}"))
+                # A NAME THAT IS NO SETTING, in the run card's one sentence; a
+                # setting a release retired never reaches here -- the job
+                # request's reader takes it out, said (`job_request.family`).
+                why = why_not_on_card({name: block[name]}, engine=engine,
+                                      kind=kind)
+                out.append(Issue("error", f"{where}: {why}.",
+                                 where=f"job_request.{where}.{name}"))
                 continue
             clause = accepts(it, block[name], "run_card", engine=engine,
                              kind=kind, stage=stage)

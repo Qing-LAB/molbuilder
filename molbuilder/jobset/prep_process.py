@@ -60,6 +60,11 @@ def prepare_apart(request: Dict[str, Any]) -> Dict[str, Any]:
         input=json.dumps(request), capture_output=True, text=True, env=env)
     if done.returncode == 0 and done.stdout.strip():
         got = json.loads(done.stdout)
+        # WHAT THE PREP READ, SAID THERE, is said here, where the server's
+        # edge collects it (`job-contracts.md` § 6.1b).
+        from ..persist import said as _said
+        for words in got.get("read_notes") or ():
+            _said(str(words))
         if "wire" in got:
             return got["wire"]
         if "file_refused" in got:
@@ -78,7 +83,17 @@ def prepare_apart(request: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def answer(request: Dict[str, Any]) -> Dict[str, Any]:
-    """In the process of its own: run the entry and say its answer."""
+    """In the process of its own: run the entry -- an acting verb
+    (`persist.acting`, `job-contracts.md` § 6.1b) -- and say its answer,
+    with the notes of what it read (``read_notes``)."""
+    from ..persist import acting, notes
+    with acting("prep"), notes() as noted:
+        got = _answer(request)
+    return {**got, "read_notes": list(noted)}
+
+
+def _answer(request: Dict[str, Any]) -> Dict[str, Any]:
+    """:func:`answer`'s entry, run."""
     from ..calculation import NotACalculation, open as open_calc
     from ..persist import FileRefused
     from .errors import PrepError, PrepStopped

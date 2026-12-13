@@ -69,7 +69,7 @@ Every configuration file has exactly one kind of writer.
 | writer | means | files |
 |---|---|---|
 | **a person** | somebody decided it; molbuilder writes into it only what a person answered — `envs init-config` (the file, and an `env_init` it lacks) and `molbuilder auth-setup` (`auth.providers`; an existing list only with `--force`), each merged over what is there by `runtime_config.write_config_scope` | `molbuilder.json` |
-| **a probe** | a machine was asked, and answered — run on that machine; a calculation's first prep copies the record beside it, `jobset migrate` rewrites a copy an older molbuilder wrote, and a manager found broken is added to this machine's record (M-2) | `environment.json` |
+| **a probe** | a machine was asked, and answered — run on that machine; a calculation's first prep copies the record beside it, and a manager found broken is added to this machine's record (M-2) | `environment.json` |
 | **a producing verb** | `describe`, the hand-over or Task setup wrote down what a calculation *is* | `<label>.template.toml`, `task.json`, `job-request.json`, `task.1st.json` |
 | **the engine's package** | it ships with the code, as data | `catalogue.template.toml`, `<engine>/warm-files.toml` |
 
@@ -503,10 +503,9 @@ whole and is optional: put it right, or move it aside and the shipped layout
 lays the cards out* (`report_cards.COPY_WAY`) — the monitor at its start, a
 channel's Test button and the This machine tab's reports alike, a page's as a
 400 ([`run-reports.md`](?doc=execution/run-reports.md) § 4.1c,
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1). One a later
-molbuilder wrote is told the versions' words alone — what it says, what this
-molbuilder reads, and to open it with the molbuilder that wrote it — never
-this way on (`job-contracts.md` § 6.1, *The versions' words*).
+[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1). One of any
+version is read by key, its version said — a later molbuilder's among them
+(`job-contracts.md` § 6.1b).
 
 **The modes above are `molbuilder/placement.py`'s table**: one `Place` per
 entry it polices — the owner's resolver, the expected mode, why;
@@ -973,23 +972,24 @@ line is still said). These are rows of `tests/data/machine_record.toml`.
 ### The schema is `molbuilder/environment@3`
 
 Its `scheduler` is the block M-2 names, and the reachable
-`(name, partition, qos, max_time)` **domains** are the record's. A record an
-older molbuilder wrote is refused by name — *an older molbuilder wrote it* —
-with the probe that writes it again: this machine's here, a named target's on
-that machine. A file of another schema — the one name for a file whose schema
-is no machine record's (`persist.ANOTHER_SCHEMA`) — or a record a later
-molbuilder wrote, is said in the versions' words — what it says, what this
-molbuilder reads, and for a later one the molbuilder that wrote it
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1, which owns the
-name). A calculation's own copy, which no probe replaces (M-3), is
-rewritten by `jobset migrate`: its scheduler word becomes the kind, each command
-by the name the kind gives it; its `script_generation` is carried as `env_init`
-with the same values — a copy holding both with different values is refused,
-naming both; the old file is kept beside the new
-([`job-request.md`](?doc=execution/job-request.md) § 8).
+`(name, partition, qos, max_time)` **domains** are the record's. A record of
+any version is read by key
+([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b): before @3 its
+scheduler was a word, read as that kind's block, each command by the name the
+kind gives it; before @2 it states no domains — said, and refused to a verb
+that places a job by them, with the probe that writes it again: this
+machine's here, a named target's on that machine. A calculation's own copy,
+which no probe replaces (M-3), is read the same way; its `script_generation`
+is read as `env_init`, the same values. A file of another schema — the one
+name for a file whose schema is no machine record's
+(`persist.ANOTHER_SCHEMA`) — is refused saying so, and a record a later
+molbuilder wrote is read, said, and refused to an acting verb with the
+molbuilder that wrote it.
 
-**A major version moves whenever a field changes what it means**, so an older
-record says so instead of answering wrongly. **A field added moves nothing** —
+**The record's version moves only when a key keeps its name and changes
+what it means**, and the record has no other way to say which meaning it
+holds ([`execution/job-contracts.md`](?doc=execution/job-contracts.md)
+§ 6.1b, *The versions are frozen*). **A field added moves nothing** —
 `manager_run` reads as *not measured* in a record without it.
 
 **`Site.qos` stays `None`, on purpose.** A single QoS is which one a job uses —

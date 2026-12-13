@@ -33,11 +33,11 @@ from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 try:                                        # inside molbuilder
     from .trajectory_log.keys import WALL_TIME as _WALL_TIME
     from .identity import checkpoint_as_typed
-    from .persist import FileRefused
+    from .persist import WRITTEN_BY, FileRefused
 except ImportError:                         # beside a job, in a bundle
     from keys import WALL_TIME as _WALL_TIME
     from identity import checkpoint_as_typed
-    from persist import FileRefused  # type: ignore[no-redef]
+    from persist import WRITTEN_BY, FileRefused  # type: ignore[no-redef]
 
 
 BLOCK_PROVENANCE    = "provenance"
@@ -112,6 +112,14 @@ _STAMPS = re.compile(
     rb"|" + re.escape(_WALL_TIME.encode()) + rb" [0-9.]+", re.M)
 
 
+#: THE RELEASE THAT WROTE A RECORD (`persist.WRITTEN_BY`), its whole line --
+#: by which build, as ``generator-version`` is, and absent from a record an
+#: older release wrote, so two records of one thing compare the same whoever
+#: wrote them (`execution/job-contracts.md` § 6.1b).
+_WRITER = re.compile(rb'^[ \t]*"' + WRITTEN_BY.encode()
+                     + rb'":[ \t]*"[^"\n]*",?[ \t]*\r?\n', re.M)
+
+
 def without_stamps(data: bytes) -> bytes:
     """``data`` with its :data:`_STAMPS` masked -- what two files are
     compared on when the question is what they compute, not when they were
@@ -120,7 +128,7 @@ def without_stamps(data: bytes) -> bytes:
     (`jobset.planned.Plan.identity`).  Fields, never whole fences: the
     atom-metadata fence that holds ``created_at`` holds the region partition
     too."""
-    return _STAMPS.sub(b"<stamp>", data)
+    return _STAMPS.sub(b"<stamp>", _WRITER.sub(b"", data))
 
 
 class DeckRecordUnreadable(ValueError, FileRefused):

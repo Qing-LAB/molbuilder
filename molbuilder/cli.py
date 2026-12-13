@@ -3961,6 +3961,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     # (2026-09-29), and most commands never ask what the machine has.  The
     # first reader binds it for the rest of the invocation, so every
     # backend's ``is_available`` and every ``run_tool`` still read one view.
+    # THE NOTES OF WHAT THE COMMAND READ -- a file of another version, a key
+    # not read, a value read in today's meaning (`job-contracts.md` § 6.1b)
+    # -- said after its answer, on stderr, each once.
+    from .persist import notes as _read_notes
+    with _read_notes() as noted:
+        try:
+            return _main(args, asked_for_help)
+        finally:
+            for words in noted:
+                click.echo(f"note: {words}", err=True)
+
+
+def _main(args, asked_for_help: bool) -> int:
+    """:func:`main`'s command, run and its refusals said."""
     try:
         # THE PROGRAM AS TYPED in every `Usage:` line (`identity.PROG`):
         # click's own guess is "python -m molbuilder", a bare `python`.

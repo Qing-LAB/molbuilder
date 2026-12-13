@@ -23,6 +23,9 @@ shape is checked here.
 """
 from __future__ import annotations
 
+import functools
+import json
+
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Tuple
@@ -30,12 +33,31 @@ from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Tuple
 from . import report_fields as _report_fields
 from .config_dir import CHANNEL_NAME_RULE, is_channel_name
 from .identity import stage_key
-from .persist import (RecordRefusals, check_schema, object_of, read_object,
-                      write_json)
+from .persist import (WRITTEN_BY, Family, RecordRefusals, by_key, file_label,
+                      object_of, read_object, write_json, written_by)
 from .scheduler.quantities import canonical_mem, canonical_time
 
 if TYPE_CHECKING:
     from .task import Task
+
+
+@functools.lru_cache(maxsize=1)
+def family() -> Family:
+    """WHAT THE JOB REQUEST'S READER DECLARES OF ITS FILE (`execution/
+    job-contracts.md` § 6.1b), read by the one door, `persist.by_key`: one
+    version so far, stating its writer since 2.108.0, and the run settings
+    the item history retired, on a run card -- the calculation's and each
+    stage's.  A job request names no engine, so an item one engine retired
+    is no run card's."""
+    from .template import items_retired
+    no_engine = (lambda _f: ())
+    where = f"its run card in {FILENAME}"
+    return Family.of(
+        SCHEMA, written_by_key=WRITTEN_BY, written_by_since="2.108.0",
+        retired={**items_retired(lambda n: f"execution.{n}", no_engine,
+                                 where=where),
+                 **items_retired(lambda n: f"stages.*.execution.{n}",
+                                 no_engine, where=where)})
 
 
 SCHEMA = "molbuilder/job-request@1"
@@ -44,7 +66,8 @@ from .runfiles import JOB_REQUEST_FILE as FILENAME  # noqa: E402
 from .runfiles import TASK_FILE  # noqa: E402
 
 
-TOP_KEYS = ("schema", "allocation", "execution", "stages", "bench", "notify")
+TOP_KEYS = ("schema", WRITTEN_BY, "allocation", "execution", "stages",
+            "bench", "notify")
 STAGE_KEYS = ("group", "execution")
 #: The SCHEDULER asks of an `allocation` block (`job-request.md` § 3.1): the
 #: three SLURM spells as text, and the one it switches -- whether a GPU ask
@@ -71,10 +94,11 @@ LANE_ASKS = ("time", "domain")
 def why_not_on_card(given, *, engine: str, kind: str) -> Optional[str]:
     """THE ONE SENTENCE for a run card's names that are no setting of the
     engine -- asked by the description's check and, for a direct caller,
-    by prep (`resolve.card_values`), so the two say one thing: a retired
-    one told the migration takes it off the card, any other matched among
-    the run settings and :data:`LANE_ASKS`, which are listed, a card holding
-    few (`template.why_not_items`, `engines/template.md` § 3).  A setting
+    by prep (`resolve.card_values`), so the two say one thing: each matched
+    among the run settings and :data:`LANE_ASKS`, which are listed, a card
+    holding few (`template.why_not_items`, `engines/template.md` § 3) -- a
+    setting a release retired never reaches it, its reader having taken it
+    out, said (:func:`family`).  A setting
     of the engine that is no run setting is the setting door's to say
     (`template.accepts`)."""
     from .template import catalogue, select, settings_in, why_not_items
@@ -85,7 +109,7 @@ def why_not_on_card(given, *, engine: str, kind: str) -> Optional[str]:
     return why_not_items(
         given, [*(it.name for it in select(catalogue(), engine=engine)),
                 *LANE_ASKS],
-        among=card, list_known=True, card=True,
+        among=card, list_known=True,
         note=(".  It is not an execution setting: a run card says what the "
               "run uses -- ranks, threads, the device, the solver"))
 
@@ -296,7 +320,7 @@ class JobRequest:
         """This request as the JSON object § 3 specifies -- every optional
         block omitted when it says nothing, so *unstated* has one spelling
         on disk."""
-        out: Dict[str, Any] = {"schema": SCHEMA}
+        out: Dict[str, Any] = {"schema": SCHEMA, **written_by()}
         if self.allocation:
             a = self.allocation
             out["allocation"] = {k: v for k, v in (("domain", a.domain),
@@ -347,18 +371,17 @@ _DESCRIPTION_NOTE = (f". What is computed -- the stages' overrides, what "
 #  Reading                                                              #
 # --------------------------------------------------------------------- #
 
-def from_dict(obj: Mapping[str, Any], description: "Task") -> JobRequest:
+def from_dict(obj: Mapping[str, Any], description: "Task", *,
+              label: str = "") -> JobRequest:
     """Parse a job request against ``description``, refusing rather than
     guessing: the schema first, then every key by name, then its stages
     against the description's -- each stage held, by its name, and no
     other (`job-request.md` § 3)."""
     if not isinstance(obj, Mapping):
         _refuse(f"expected a JSON object, got {type(obj).__name__}")
-    # ANOTHER VERSION, refused with the family's way on (`job-contracts.md`
-    # § 6.1).
-    from .calcdirs import DESCRIBE_AGAIN
-    check_schema(str(obj.get("schema") or ""), SCHEMA, label=FILENAME,
-                 way=DESCRIBE_AGAIN)
+    # READ BY KEY (`job-contracts.md` § 6.1b): its version said, a run
+    # setting a release retired said and not read (:func:`family`).
+    obj, _written = by_key(obj, family(), label=label or _SOURCE.get())
     _refuse_unknown_keys(obj, TOP_KEYS, where="", note=_DESCRIPTION_NOTE)
     engine, calc = str(description.engine), str(description.calculation)
     return JobRequest(
@@ -628,9 +651,8 @@ def read_lane_ask(key: str, val: Any) -> str:
 
 
 def path_of(base) -> Path:
-    """``<base>/job-request.json`` -- for its writer, and for `jobset
-    migrate`, which writes it from an older description (`architecture.md`
-    A16)."""
+    """``<base>/job-request.json`` -- for its writer and its door
+    (`architecture.md` A16)."""
     return Path(base) / FILENAME
 
 
@@ -641,13 +663,13 @@ def of(base, description: "Task") -> Optional[JobRequest]:
     path = path_of(base)
     if not path.is_file():
         return None
-    token = _SOURCE.set(str(path))
+    token = _SOURCE.set(file_label(path))
     try:
         try:
             obj = read_object(path)
         except ValueError as exc:
             _refuse(str(exc))
-        return from_dict(obj, description)
+        return from_dict(obj, description, label=file_label(path))
     finally:
         _SOURCE.reset(token)
 
@@ -666,6 +688,101 @@ def from_text(text: str, description: "Task",
         return from_dict(obj, description)
     finally:
         _SOURCE.reset(token)
+
+
+def before_its_own(base, description: "Task", template_text: Optional[str],
+                   groups: Mapping[str, int]) -> Optional[JobRequest]:
+    """THE JOB REQUEST A DESCRIPTION WRITTEN BEFORE 2.27.0 HELD, read where
+    it was (`execution/job-request.md` § 8; `job-contracts.md` § 6.1b,
+    *Read, under a former name or at its place now*) as 2.100.0's migration
+    read it: the calculation's allocation, run card, bench and reports;
+    each stage's group -- ``groups``, the numbering rule's, where it states
+    none -- and run card, its ``restart`` and ``density_fit`` the stage's
+    overrides now (`task.CARD_SCIENCE`); and, onto the calculation's run
+    card where it states none, each run setting the template holds that the
+    person chose -- one the template records as the catalogue's default, at
+    today's default, left out: a run takes it there still.  Said; Task
+    setup proposes it and its Save writes it.  Read by its keys -- the job
+    request's keys the description holds (`task.job_request_keys`) --
+    never by the description's version: ``None`` for a folder holding no
+    description, or a description holding none of them beside a template
+    stating no run setting the person chose; ``ValueError`` in its reader's
+    words where what it held does not read."""
+    import tomllib
+    from .persist import said
+    from .task import CARD_SCIENCE, job_request_keys, path_of as description_path
+    from .template import catalogue, default_of, is_run_setting, one
+    path = description_path(base)
+    if not path.is_file():
+        return None
+    raw = read_object(path)
+    top_keys, stage_keys = job_request_keys()
+    held = {stage_key(st["name"]): st for st in raw.get("stages") or ()
+            if isinstance(st, dict) and isinstance(st.get("name"), str)}
+    card = {k: v for k, v in (raw.get("execution") or {}).items()
+            if k not in CARD_SCIENCE}
+    stages: Dict[str, Any] = {}
+    for st in description.stages or ():
+        was = held.get(stage_key(st.name)) or {}
+        own = {k: v for k, v in (was.get("execution") or {}).items()
+               if k not in CARD_SCIENCE}
+        group = was.get("group")
+        stages[st.name] = {
+            "group": group if isinstance(group, int)
+            and not isinstance(group, bool) else int(groups[st.name]),
+            **({"execution": own} if own else {})}
+    chosen = []
+    items = (tomllib.loads(template_text).get("item") or {}
+             if template_text else {})
+    engine, kind = str(description.engine), str(description.calculation)
+    for name, body in items.items():
+        if not isinstance(body, Mapping) or body.get("value") is None \
+                or name in card:
+            continue
+        try:
+            item = one(catalogue(), name, engine=engine)
+        except KeyError:
+            continue
+        if item is None or not is_run_setting(item):
+            continue
+        if (body.get("source") == "default"
+                and body["value"] == default_of(item, kind)):
+            continue
+        card[name] = body["value"]
+        chosen.append(f"{name} = {json.dumps(body['value'])}")
+    # NOTHING HELD THERE: a description holding none of the job request's
+    # keys -- one 2.0.0-2.6.x wrote may hold none -- and a template stating
+    # no run setting the person chose is a fresh job request's to number.
+    held_any = (any(k in raw for k in top_keys)
+                or any(k in st for st in held.values() for k in stage_keys))
+    if not (chosen or held_any):
+        return None
+    body = {"schema": SCHEMA,
+            **({"allocation": raw["allocation"]}
+               if raw.get("allocation") else {}),
+            **({"execution": card} if card else {}),
+            "stages": stages,
+            **({"bench": raw["bench"]} if raw.get("bench") else {}),
+            **({"notify": raw["notify"]} if raw.get("notify") else {})}
+    whose = f"{file_label(path)}'s job request"
+    token = _SOURCE.set(whose)
+    try:
+        request = from_dict(body, description, label=whose)
+    finally:
+        _SOURCE.reset(token)
+    # WHAT WAS FOUND, said as it was: the job request the description held,
+    # or none -- a description of 2.0.0-2.6.x, the template's run settings
+    # alone carried (`job-contracts.md` § 6.1b, *said*).
+    on_card = (f"the template's {', '.join(chosen)} on the calculation's "
+               f"run card" if chosen else "")
+    said(f"{file_label(path)}: "
+         + (f"its job request, held there before 2.27.0, proposed as "
+            f"{FILENAME}" + (f" -- {on_card}" if on_card else "")
+            if held_any else
+            f"no job request held there -- {FILENAME} proposed with "
+            f"{on_card}")
+         + "; Task setup's Save writes it")
+    return request
 
 
 def fresh(description: "Task", groups: Mapping[str, int]) -> JobRequest:

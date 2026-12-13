@@ -28,6 +28,8 @@ element's resources.
 
 from __future__ import annotations
 
+from ..persist import acting as _acting  # an acting verb (`job-contracts.md` § 6.1b)
+
 from .model import KIND_LADDER, KIND_SWEEP
 
 import contextlib
@@ -1463,6 +1465,9 @@ def _merge_run_jobset(old: Optional[JobSet], new: JobSet,
     fresh = {stage_key(j.name) for j in new.jobs}
     standing = (None if ladder is None
                 else {stage_key(n) for n in ladder})
+    # A ROW AN OLDER MOLBUILDER PREPARED is kept as it was -- its stage
+    # launched, or waiting for its own prep: launch refuses to launch it
+    # (`Job.an_older_prep`, `job-contracts.md` § 6.1b, *Refused at acting*).
     kept = [j for j in old.jobs if stage_key(j.name) not in fresh
             and (standing is None or stage_key(j.name) in standing)]
     # THE SHARED PACKAGE IS THE ENGINE'S ANSWER for the folder as this prep
@@ -2606,15 +2611,15 @@ def prep_bench(calc, stage: Optional[str], *, target: Optional[str] = None,
 
 def template_read_first(calc) -> None:
     """THE CALCULATION'S TEMPLATE, READ FIRST, the file named
-    (`job-contracts.md` § 6.1): one its reader refuses -- written before
-    molbuilder 2.101.0 among them (`engines/template.md` § 3) -- is said
-    once, as its version, before any group is asked about, never as each
-    stage's continuation that cannot be read.  Asked by `prep` alone: a
+    (`job-contracts.md` § 6.1b): one its reader refuses at an acting verb is
+    said once, before any group is asked about, never as each stage's
+    continuation that cannot be read.  Asked by `prep` alone: a
     launch reads no template (`job-system.md` § 3)."""
     if calc.template is not None:
         calc.template.read()
 
 
+@_acting("prep")
 def prep_task(calc, kind: str, *, groups: Sequence[int] = (),
               stage: Optional[str] = None,
               target: Optional[str] = None, allocation=None,

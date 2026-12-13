@@ -108,8 +108,8 @@
 # A pair's `sum`: what `summarize task` adds up for it, a part -- with none,
 # its stages each write their own result.  Its `retired`: a stage older
 # versions wrote that it no longer holds beside its others -- the stage, the
-# role it played, the version that retired it and why -- which the reader
-# refuses naming `jobset migrate`, and migrate folds into the others.
+# role it played, the version that retired it and why -- which the
+# description's check refuses, saying where it went.
 
 [optimization]
 noun = "optimization"

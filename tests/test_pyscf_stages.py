@@ -76,7 +76,7 @@ def test_every_field_the_shipped_ladder_varies_exists_in_the_schema():
 #: contract exists to give one.
 def _catalogue_item(name: str):
     from molbuilder import template as _T
-    return _T.one(_T.read_template(_T.load_catalogue()), name, engine="pyscf")
+    return _T.one(_T.read_catalogue(_T.load_catalogue()), name, engine="pyscf")
 
 
 _VARIED = ("scf_conv_tol", "geom_gmax", "geom_grms", "geom_dmax",

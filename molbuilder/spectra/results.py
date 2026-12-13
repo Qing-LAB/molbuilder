@@ -55,8 +55,8 @@ Hessian covered (:func:`hessian_scope_of`).  What each returns is handed to
 the route that called it, which writes it under the record's own keys
 (§ 6.2).
 
-Schema version: :data:`SCHEMA_VERSION`, the one the reader reads
-alone (:func:`readable_version`).
+Schema version: :data:`SCHEMA_VERSION`; every version from the floor read
+by key (:data:`FAMILY`, `execution/job-contracts.md` § 6.1b).
 """
 
 from __future__ import annotations
@@ -73,6 +73,7 @@ import numpy as np
 try:                                        # inside molbuilder
     from .derived import (DERIVED_MODE_KEYS, THERMAL_KEY, disagreements,
                           free_masses_of, modes_disagreements,
+                          payload_with_derived, sets_of,
                           sets_disagreements, stated_temperatures,
                           thermal_block, with_derived)
     from .normal_modes import (DEGENERATE_SET_KEYS, degenerate_set_rows,
@@ -85,11 +86,13 @@ try:                                        # inside molbuilder
                               OPTICAL_MODE_KEYS, OPTICAL_STEP_KEYS,
                               PARTIAL_CHARGES_KEYS, REFUSED_WAY, RESULT_KEYS,
                               STATED_WHERE_KNOWN)
-    from ..vibration import (PROBE_DERIVED_KEYS, DegenerateSet, Mode,
-                             Vibration, is_imaginary, raman_step_fraction)
+    from ..vibration import (PROBE_DERIVED_KEYS, RAMAN_STEP_FORCE_CONSTANT,
+                             DegenerateSet, Mode, Vibration, is_imaginary,
+                             raman_step_fraction)
     from ..atom_permutation import (MAP_KEY, AtomIndexMap, Permutation,
                                     free_atoms, map_rows_to_user_order)
-    from ..persist import LATER_WAY, check_keys
+    from ..persist import (KEPT, RESULT_WRITTEN_BY, Family, KeyChange,
+                           check_keys)
     from ..structure import Structure as _Structure
     from ..parse.engines.siesta_grammar import (CHARGE_PARTITIONS,
                                                 FC_STEP_PATTERN,
@@ -98,8 +101,9 @@ try:                                        # inside molbuilder
 except ImportError:                         # beside a job, in a bundle
     from derived import (  # type: ignore[no-redef]
         DERIVED_MODE_KEYS, THERMAL_KEY, disagreements, free_masses_of,
-        modes_disagreements, sets_disagreements, stated_temperatures,
-        thermal_block, with_derived)
+        modes_disagreements, payload_with_derived, sets_of,
+        sets_disagreements, stated_temperatures, thermal_block,
+        with_derived)
     from normal_modes import (  # type: ignore[no-redef]
         DEGENERATE_SET_KEYS, degenerate_set_rows, degenerate_sets,
         display_form, free_block,
@@ -110,12 +114,13 @@ except ImportError:                         # beside a job, in a bundle
         OPTICAL_STEP_KEYS, PARTIAL_CHARGES_KEYS, REFUSED_WAY, RESULT_KEYS,
         STATED_WHERE_KNOWN)
     from vibration import (  # type: ignore[no-redef]
-        PROBE_DERIVED_KEYS, DegenerateSet, Mode, Vibration, is_imaginary,
-        raman_step_fraction)
+        PROBE_DERIVED_KEYS, RAMAN_STEP_FORCE_CONSTANT, DegenerateSet, Mode,
+        Vibration, is_imaginary, raman_step_fraction)
     from atom_permutation import (  # type: ignore[no-redef]
         MAP_KEY, AtomIndexMap, Permutation, free_atoms,
         map_rows_to_user_order)
-    from persist import LATER_WAY, check_keys  # type: ignore[no-redef]
+    from persist import (KEPT,  # type: ignore[no-redef]
+                         RESULT_WRITTEN_BY, Family, KeyChange, check_keys)
     from structure import Structure as _Structure  # type: ignore[no-redef]
     from siesta_grammar import (  # type: ignore[no-redef]
         CHARGE_PARTITIONS, FC_STEP_PATTERN, fc_step_count)
@@ -123,36 +128,155 @@ except ImportError:                         # beside a job, in a bundle
         FAILED, NOT_DONE, NOT_RUN)
 
 
-#: THE ON-DISK JSON SHAPE'S VERSION, moved when the shape changes -- the one
-#: version the reader reads (`engines/vibration.md` § 6.1): molbuilder is a
-#: development version, its results made again by the release that reads
-#: them.  19: the modes of one frequency (`degenerate_sets`, § 4.5) and each
-#: mode's polarizability change (§ 6.3).
+#: THE ON-DISK JSON SHAPE'S VERSION (`engines/vibration.md` § 6.1): this
+#: molbuilder writes it, and reads every version from the floor by key
+#: (:data:`FAMILY`).  19: the modes of one frequency (`degenerate_sets`,
+#: § 4.5) and each mode's polarizability change (§ 6.3).
 SCHEMA_VERSION = 19
-#: WHAT THIS MOLBUILDER READS, in a refusal's words.
-_READS = f"this molbuilder reads schema {SCHEMA_VERSION}"
 
 
-def readable_version(actual: Any) -> int:
-    """THE RESULT FILE'S VERSION, if this build reads it -- the one rule,
-    asked by the sidecar reader and :meth:`SpectraResults.from_dict` alike:
-    the whole number :data:`SCHEMA_VERSION` (never a bool, which ``True ==
-    1`` would let past, nor a string or a float); else :class:`ValueError`
-    in a person's words, naming the version the file states, the one this
-    molbuilder reads and the way on (`engines/vibration.md` § 6.1,
-    § 6.7)."""
-    if actual is None:
-        raise ValueError(f"the result states no schema version: {_READS}")
-    if not isinstance(actual, int) or isinstance(actual, bool):
-        raise ValueError(f"the result's schema version {actual!r} is not a "
-                         f"whole number: {_READS}")
-    if actual < SCHEMA_VERSION:
-        raise ValueError(f"the result is schema {actual}, written by an "
-                         f"earlier molbuilder: {_READS} -- {REFUSED_WAY}")
-    if actual > SCHEMA_VERSION:
-        raise ValueError(f"the result is schema {actual}, written by a later "
-                         f"molbuilder than this one: {_READS} -- {LATER_WAY}")
-    return actual
+def _derived_again(modes, payload):
+    """EVERY VALUE A MODE'S ROW DERIVES, worked out again by the rule its
+    writer uses (`spectra.derived.payload_with_derived`) -- its
+    ``modes_thermal`` with them (`execution/job-contracts.md` § 6.1b: a
+    derived value is worked out, never optional)."""
+    got = payload_with_derived(payload)
+    payload[THERMAL_KEY] = got[THERMAL_KEY]
+    return got["modes"]
+
+
+def _sets_of_its_modes(_absent, payload):
+    """THE MODES OF ONE FREQUENCY of a result that states none, worked out
+    from its modes and its structure by the rule its reader checks them
+    with (`derived.sets_of`, at the axes its engine computed on,
+    :func:`computed_on`); none where it has no modes yet."""
+    if not payload.get("modes"):
+        return []
+    s = _Structure.from_dict(payload["structure"])
+    kinds, cell = computed_on(str(payload["engine"]), s)
+    return sets_of(payload, masses_amu=payload["equilibrium"]["masses_amu"],
+                   positions_ang=np.asarray(s.positions, dtype=float),
+                   species=list(s.elements), axis_kind=kinds, cell=cell)
+
+
+def _listed_by_user_index(_absent, payload):
+    """A RESULT WRITTEN BEFORE ITS ATOM INDEX MAP (version 10, 2.32.0), its
+    map as 2.32.0's reader made it: listed by user index -- the result was
+    in the user order -- its engine index its stages' deck's, which the file
+    alone does not state (`model/overview.md` § 2.2b, F3)."""
+    return AtomIndexMap.of_user_structure(
+        int(payload["n_atoms_total"]),
+        said=("written before 2.32.0: its engine index is its stages' "
+              "deck's")).to_dict()
+
+
+def _an_optical_call_failed(payload) -> bool:
+    """Whether a result's optical calls state a frame ``failed`` -- before
+    version 14 the word for every call that ended without its spectrum."""
+    block = payload.get("optical")
+    if not isinstance(block, Mapping):
+        return False
+    states = [block.get("reference")] + [
+        m.get(side) for m in block.get("modes") or ()
+        if isinstance(m, Mapping) for side in ("plus", "minus")]
+    return FAILED in states
+
+
+def _holds_modes(payload) -> bool:
+    """Whether the result holds a mode -- one written before its modes
+    were (a run's frequencies phase not done) holds none, so nothing of a
+    mode is worked out for it."""
+    return bool(payload.get("modes"))
+
+
+def _holds_a_probe(payload) -> bool:
+    """Whether a mode of the result holds a probe's block."""
+    return any(isinstance(m, Mapping)
+               and m.get("electronic_structure") is not None
+               for m in payload.get("modes") or ())
+
+
+#: THE RAMAN STEP OF A FILE WRITTEN BEFORE ITS RULE WAS A CHOICE -- a
+#: *dated* key (`execution/job-contracts.md` § 6.1b): the force-constant
+#: step, the only rule there was (:func:`dated_step_row`).
+DATED_STEP = {"rule": RAMAN_STEP_FORCE_CONSTANT, "zero_point_fraction": None}
+
+
+def dated_step_row(path, since, read) -> KeyChange:
+    """THE ROW OF A FILE THAT STATES NO RAMAN STEP -- written before its
+    rule was a choice, so the step it was taken by is :data:`DATED_STEP`
+    (`execution/job-contracts.md` § 6.1b, its row): the one row of the
+    vibration result's family (:data:`FAMILY`) and the optical calls' file's
+    (`spectra.optical_data.FAMILY`), its words here once.  ``path`` the
+    key the family states the step under, ``since`` its version that
+    states it, ``read`` what that key takes -- the step, or its rule."""
+    return KeyChange(path=path, since=since, absent=True, read=read,
+                     held="the Raman step was the force-constant step, the "
+                          "only rule there was",
+                     read_words="read as the force-constant step")
+
+
+#: THE RESULT'S FLOOR, its own version: 9 (molbuilder 2.14.0), when it took
+#: its present layout -- the structure stated whole (``structure``), the
+#: atoms' elements and positions no longer the equilibrium's
+#: (`execution/job-contracts.md` § 6.1b, the floors; the version audit's
+#: table).  Every key a version since changed is a row or a key added
+#: below.
+OLDEST_VERSION = 9
+
+#: WHAT THE RESULT'S READER DECLARES OF ITS FILE (`execution/
+#: job-contracts.md` § 6.1b), read by the one door, `persist.by_key`, at
+#: each of its file's doors (`sidecars.spectra.parse_spectra_json`,
+#: `spectra.datafile.read_spectra_data`): its floor
+#: (:data:`OLDEST_VERSION`); its atom index map (version 10), read as 2.32.0
+#: read one before it; an optical call's ``failed`` before 14, read as
+#: written; its charges (11), a mode's dipole change (12) and its optical
+#: calls (13), measured, said missing before; a PySCF probe measured at a fixed push, said
+#: and not read; the Raman step's rule, dated; the values a mode's row
+#: derives, worked out by today's rules where it holds modes; the modes of
+#: one frequency, worked out from its modes; the modes' thermal block
+#: (version 15), the force constants (17) and a mode's polarizability
+#: change (19), measured, said missing where an older result states none.
+FAMILY = Family(
+    name=".spectra.json", current=SCHEMA_VERSION, whole_number=True,
+    written_by_key=RESULT_WRITTEN_BY, oldest=OLDEST_VERSION,
+    oldest_way=REFUSED_WAY,
+    added={"partial_charges": 11,
+           "modes[].dipole_derivative_d_per_ang_amu12": 12,
+           "optical": 13, THERMAL_KEY: 15, FORCE_CONSTANTS_KEY: 17,
+           "modes[].polarizability_derivative_ang2_per_amu12": 19},
+    changes=(
+        KeyChange(path=MAP_KEY, since=10, absent=True,
+                  held="it stated no atom index map: it was in the user "
+                       "order",
+                  read=_listed_by_user_index,
+                  read_words="read as listed by user index, as 2.32.0's "
+                             "reader made it"),
+        KeyChange(path="optical", since=14, when=_an_optical_call_failed,
+                  held="an optical call's 'failed' said every call that "
+                       "ended without its spectrum, not only one that ended "
+                       "in an error",
+                  read=KEPT, read_words="read as written"),
+        KeyChange(path="modes[].electronic_structure", since=16,
+                  held="a PySCF mode's probe was measured at a fixed push, "
+                       "not at the nodes of its thermal state",
+                  read=lambda block, _p: None, read_words="said, not read",
+                  when=_holds_a_probe),
+        dated_step_row("optical.step", 18,
+                       lambda _absent, _p: dict(DATED_STEP)),
+        KeyChange(path="modes", since=18,
+                  held="its activity verdicts followed the widest-gap rule "
+                       "(and before version 15 it stated none of the values "
+                       "a mode's row derives)",
+                  read=_derived_again,
+                  read_words="every derived value worked out again by "
+                             "today's rule",
+                  when=_holds_modes),
+        KeyChange(path="degenerate_sets", since=19, absent=True,
+                  held="it stated no degenerate sets",
+                  read=_sets_of_its_modes,
+                  read_words="worked out from its modes and structure"),
+    ))
 
 
 #: THE KEYS A MODE'S ROW AND ITS PROBE'S BLOCK STATE, each read by its name
@@ -160,6 +284,10 @@ def readable_version(actual: Any) -> int:
 #: values, whose absence the derivation's check refuses in its own words
 #: (`derived.disagreements`: *mode 3: has_imag is not stated*).
 _MODE_STATED = sorted(MODE_KEYS - set(DERIVED_MODE_KEYS))
+#: WHAT EVERY MODE'S ROW STATES FROM THE FLOOR ON -- its stated keys but
+#: those added since (:data:`FAMILY`'s ``added``).
+_MODE_NEEDED = [k for k in _MODE_STATED
+                if f"modes[].{k}" not in FAMILY.added]
 _PROBE_STATED = sorted(ES_KEYS - set(PROBE_DERIVED_KEYS))
 
 
@@ -394,7 +522,7 @@ def checked_optical(block: Mapping[str, Any]) -> Dict[str, Any]:
 def _optical_read(d: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
     """A file's ``optical`` as it states it: ``None`` where it states none;
     a stated block for :func:`checked_optical` to judge."""
-    block = d["optical"]
+    block = d.get("optical")
     if block is None:
         return None
     if not isinstance(block, Mapping):
@@ -406,7 +534,7 @@ def _partial_charges_read(d: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
     """A file's ``partial_charges`` as it states it: ``None`` where it states
     none; a stated block whatever it holds, for :func:`checked_partial_charges`
     to judge -- never read as absent (`engines/vibration.md` § 6.2)."""
-    block = d["partial_charges"]
+    block = d.get("partial_charges")
     if block is None:
         return None
     if not isinstance(block, Mapping):
@@ -543,9 +671,8 @@ class ModeElectronicStructure:
     def from_dict(cls, d: Dict[str, Any]) -> "ModeElectronicStructure":
         """Inverse of :meth:`to_dict`; the derived keys a file states beside
         them (checked by the reader, `derived.disagreements`) are not held.
-        An unknown key is refused by name, never ignored."""
-        check_keys("ModeElectronicStructure", d, sorted(ES_KEYS),
-                   needed=_PROBE_STATED)
+        Its keys are checked by the result's reader, naming the file and
+        the mode (:meth:`SpectraResults.from_dict`)."""
         return cls(
             state                = d["state"],
             mo_energies_eh       = d["mo_energies_eh"],
@@ -718,7 +845,8 @@ class ModeData:
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ModeData":
-        check_keys("ModeData", d, sorted(MODE_KEYS), needed=_MODE_STATED)
+        # ITS KEYS checked by the result's reader, naming the file and the
+        # mode (:meth:`SpectraResults.from_dict`).
         es = d["electronic_structure"]
         return cls(
             index_1based          = int(d["index_1based"]),
@@ -734,10 +862,14 @@ class ModeData:
             has_imag              = bool(d["has_imag"]),
             electronic_structure  = (None if es is None
                                      else ModeElectronicStructure.from_dict(es)),
-            dipole_derivative_d_per_ang_amu12 = d[
-                "dipole_derivative_d_per_ang_amu12"],
-            polarizability_derivative_ang2_per_amu12 = d[
-                "polarizability_derivative_ang2_per_amu12"],
+            # MEASURED, empty where a result before version 12 states none
+            # (:data:`FAMILY`).
+            dipole_derivative_d_per_ang_amu12 = d.get(
+                "dipole_derivative_d_per_ang_amu12"),
+            # MEASURED, empty where a result before version 19 states none
+            # (:data:`FAMILY`).
+            polarizability_derivative_ang2_per_amu12 = d.get(
+                "polarizability_derivative_ang2_per_amu12"),
         )
 
 
@@ -1720,37 +1852,42 @@ class SpectraResults:
         }
 
     @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "SpectraResults":
-        # THE ONE VERSION RULE, the reader's too (:func:`readable_version`):
-        # a version missing or another than this molbuilder's raises, never
-        # reconstituted at whatever version the payload claims.
-        readable_version(d.get("schema_version"))
+    def from_dict(cls, d: Dict[str, Any], *,
+                  label: str = "the result") -> "SpectraResults":
+        # A PAYLOAD ALREADY READ BY KEY, by its file's door (:data:`FAMILY`,
+        # `execution/job-contracts.md` § 6.1b: a value a reader is handed is
+        # already read) -- the result's (`sidecars.spectra.
+        # parse_spectra_json`) or its data file's
+        # (`spectra.datafile.read_spectra_data`).
         # EVERY KEY A WRITER STATES FROM THE RUN'S FIRST WRITE is read by
         # its name below (§ 6.5, § 6.7): one missing is refused by the
         # reader, naming its block and itself, never read as a default --
         # all but those stated only where known.
-        check_keys("SpectraResults", d, sorted(RESULT_KEYS),
-                   needed=sorted(RESULT_KEYS - STATED_WHERE_KNOWN["result"]))
+        # ``label`` names the file as every note does (`persist.file_label`).
+        check_keys(label, d, sorted(RESULT_KEYS),
+                   needed=sorted(RESULT_KEYS - STATED_WHERE_KNOWN["result"]
+                                 - set(FAMILY.added)))
         eq = d["equilibrium"]
-        check_keys("SpectraResults.equilibrium", eq, sorted(EQUILIBRIUM_KEYS),
+        check_keys(f"{label}: equilibrium", eq, sorted(EQUILIBRIUM_KEYS),
                    needed=sorted(EQUILIBRIUM_KEYS
                                  - STATED_WHERE_KNOWN["equilibrium"]))
         # EACH MODE'S ROW, before its values are compared (§ 6.3, § 6.7): a
-        # key it states missing, or one not the format's, refused naming the
-        # mode, and its probe's block naming both; a derived value missing
-        # is the derivation's check's, which names the mode too.
+        # key it states missing refused naming the mode, and its probe's
+        # block naming both -- one not the format's said so, and refused at
+        # an acting verb (`persist.check_keys`); a derived value missing is
+        # the derivation's check's, which names the mode too.
         for k, m in enumerate(d["modes"], start=1):
-            where = f"SpectraResults.modes, mode {k}"
+            where = f"{label}: mode {k}"
             if not isinstance(m, Mapping):
                 raise ValueError(f"{where} is a block of keys, not {m!r}")
-            check_keys(where, m, sorted(MODE_KEYS), needed=_MODE_STATED)
+            check_keys(where, m, sorted(MODE_KEYS), needed=_MODE_NEEDED)
             if isinstance(m["electronic_structure"], Mapping):
                 check_keys(f"{where}, electronic_structure",
                            m["electronic_structure"], sorted(ES_KEYS),
                            needed=_PROBE_STATED)
         # EACH DEGENERATE SET'S ROW BY ITS KEYS (§ 6.7), as each mode's.
         for k, x in enumerate(d["degenerate_sets"], start=1):
-            where = f"SpectraResults.degenerate_sets, set {k}"
+            where = f"{label}: degenerate set {k}"
             if not isinstance(x, Mapping):
                 raise ValueError(f"{where} is a block of keys, not {x!r}")
             check_keys(where, x, sorted(DEGENERATE_SET_KEYS))
@@ -1866,13 +2003,13 @@ class SpectraResults:
             optical              = _optical_read(d),
             mode_temperatures_k  = _stated_mode_temperatures(d),
             hessian_eh_per_bohr2 = (
-                None if d[FORCE_CONSTANTS_KEY] is None
+                None if d.get(FORCE_CONSTANTS_KEY) is None
                 else np.asarray(d[FORCE_CONSTANTS_KEY], dtype=float)),
         )
 
 
 __all__ = [
-    "SCHEMA_VERSION", "readable_version", "computed_on", "OPTICAL_STATES",
+    "SCHEMA_VERSION", "FAMILY", "computed_on", "OPTICAL_STATES",
     "checked_optical", "equilibrium_block", "relaxation_block",
     "JudgedForce", "judged_force", "NOT_STATIONARY_CONSEQUENCE",
     "not_stationary_words", "hessian_scope_of", "every_atom_held_words",

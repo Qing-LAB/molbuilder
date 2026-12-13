@@ -91,28 +91,36 @@ def test_the_folder_wins_over_a_library_that_lacks_a_species(tmp_path,
 
 
 # --------------------------------------------------------------------- #
-#  What prep records, and what migrate then finds                        #
+#  What prep records                                                     #
 # --------------------------------------------------------------------- #
 
 def test_what_a_stage_was_prepared_with_leaves_run_settings_to_its_card(
         tmp_path, monkeypatch):
     """What prep records a stage was prepared with (`prepared-with.json`,
-    read through its door) holds the template's settings as resolved for
-    the stage; a run setting is its run card's (`template.run_settings`),
-    recorded there alone (`job-system.md`, *Changed since prepared*).
-    THE SILENT FAILURE: a run setting recorded at its default among the
-    settings -- a newer molbuilder's default then reads as the person's
-    change to what the stage computes, and a launched group is told to
-    start from the beginning."""
+    read through its door) holds every field of the stage's configuration
+    as resolved for it (`prepared_with.values_of`) -- those its template
+    holds and those it does not alike -- but a run setting, which is its run
+    card's (`template.run_settings`), recorded there alone (`job-system.md`,
+    *Changed since prepared*).  A record written today is what 2.107.0
+    wrote: reading an older record by key changes nothing a new one holds
+    (the user, 2026-12-12: "we should not have changed new code
+    behavior/default/values just because we tried to accommodate old
+    ones").  THE SILENT FAILURE: a run setting recorded at its default
+    among the settings -- a newer molbuilder's default then reads as the
+    person's change to what the stage computes, and a launched group is
+    told to start from the beginning; a field left out of the record, whose
+    change across a release is then never said."""
+    import dataclasses
+    from molbuilder.engine_table import config_class
     from molbuilder.jobset.prepared_with import read
     from molbuilder.template import run_settings
     calc = described(road_tree(tmp_path, monkeypatch))
     _prep(calc)
     (settings,) = [v["settings"] for k, v in read(calc).items()
                    if k == "coarse"]
-    assert "mesh_cutoff" in settings, sorted(settings)
-    assert not set(settings) & run_settings("siesta"), sorted(
-        set(settings) & run_settings("siesta"))
+    fields = {f.name for f in dataclasses.fields(config_class("siesta"))}
+    assert set(settings) == fields - set(run_settings("siesta")), sorted(
+        set(settings) ^ (fields - set(run_settings("siesta"))))
 
 
 def test_status_names_the_warm_files_a_run_left(tmp_path, monkeypatch):
@@ -144,44 +152,6 @@ def test_status_names_the_warm_files_a_run_left(tmp_path, monkeypatch):
               if ln.strip().startswith("warm files")]
     assert left in row, row
     assert compose(label, other[0]) not in row and "notes.txt" not in row, row
-
-
-def test_a_calculation_this_molbuilder_prepared_is_current_to_migrate(
-        tmp_path, monkeypatch):
-    """`jobset migrate` on a calculation this molbuilder described and
-    prepared says it is current and rewrites nothing (`migrate.CURRENT`).
-    The silent failure: a key a release retired still listed among those an
-    older plan lacks, so every current plan is "given" it, rewritten and
-    kept beside a copy, on every run."""
-    from molbuilder.jobset.migrate import CURRENT
-    calc = described(road_tree(tmp_path, monkeypatch))
-    _prep(calc)
-    before = sorted(p.relative_to(calc) for p in calc.rglob("*") if p.is_file())
-    r = jobset("migrate", "--bundle", calc)
-    assert r.exit_code == 0, r.output
-    assert CURRENT in r.output, r.output
-    after = sorted(p.relative_to(calc) for p in calc.rglob("*") if p.is_file())
-    assert after == before, set(after) ^ set(before)
-
-
-def test_a_template_that_does_not_read_is_refused_by_migrate(tmp_path,
-                                                             monkeypatch):
-    """`job-request.md` § 8: a template that does not read is refused by name
-    and nothing is written.  THE SILENT FAILURE: a Python traceback, its file
-    unchanged and no way on said, as a retired word left by hand in a template
-    of today's shape ended in."""
-    from molbuilder.calculation import open as open_calculation
-    calc = described(road_tree(tmp_path, monkeypatch))
-    template = open_calculation(calc).template.path
-    text = template.read_text()
-    item = "[item.spin_treatment]\n"
-    assert item in text
-    edited = text.replace(item, item + 'value = "polarized"\n')
-    template.write_text(edited)
-    r = jobset("migrate", "--bundle", calc)
-    assert r.exit_code != 0, r.output
-    assert "does not read, so nothing was" in r.output, r.output
-    assert template.read_text() == edited
 
 
 def test_a_prep_takes_away_a_bundle_no_deck_of_its_carries(tmp_path,

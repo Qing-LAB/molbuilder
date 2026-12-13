@@ -286,16 +286,12 @@ def _load(engine: str, base_dir=None) -> WarmFilesDoc:
             f".")
     # A FILE THAT DOES NOT READ is this module's refusal, naming it once --
     # the kind every door that reads the vocabulary says as the person's
-    # (a launch's among them), never a parser's own exception.  A
-    # calculation's own copy of another version takes its family's way on
-    # (`job-contracts.md` § 6.1); the engine's own is molbuilder's.
-    from .calcdirs import DESCRIBE_AGAIN
+    # (a launch's among them), never a parser's own exception.  Its
+    # version, any, read and said (`job-contracts.md` § 6.1b).
     try:
         with open(path, "rb") as fh:
             raw = tomllib.load(fh)
-        check_schema(str(raw.pop("schema", "")), SCHEMA,
-                     way=DESCRIBE_AGAIN if path != _rules_path(engine)
-                     else "")
+        check_schema(str(raw.pop("schema", "")), SCHEMA)
     except (tomllib.TOMLDecodeError, ValueError) as exc:
         raise WarmFilesError(f"{path} does not read: {exc}") from None
     file_engine = raw.pop("engine", None)

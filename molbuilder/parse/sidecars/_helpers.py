@@ -12,28 +12,31 @@ from typing import Any, Dict
 from molbuilder.parse.types import ParseResult, SidecarResult
 
 
-def read_record(path, *, schema: str, refused, what: str,
-                way: str = "") -> Dict[str, Any]:
+def read_record(path, *, family, refused, what: str) -> Dict[str, Any]:
     """A record of ours, read for its parser by the one record reader
-    (`persist.read_object`: one JSON object, of ``schema`` by its name and
-    major, `persist.check_schema`) -- else ``refused`` (the parser's error
-    class) naming the file; ``what`` is the record in words (*a transport
-    record*), ``way`` the way on for one of an older version, its family's
-    (`execution/job-contracts.md` § 6.1)."""
-    from molbuilder.persist import check_schema, read_object
+    (`persist.read_object`: one JSON object) and by key, its ``family``'s
+    rows applied (`persist.by_key`, `execution/job-contracts.md` § 6.1b),
+    its notes and refusals naming it (`persist.file_label`) -- else
+    ``refused`` (the parser's error class): a file that is no JSON object
+    named here, ``what`` the record in words (*a transport record*); one
+    its family refuses in the family's own words, which name it."""
+    from molbuilder.persist import by_key, file_label, read_object
+    label = file_label(path)
     try:
-        got = read_object(path)
-        check_schema(str(got.get("schema") or ""), schema, way=way)
-        return got
+        obj = read_object(path)
     except (OSError, ValueError) as exc:
-        raise refused(f"{Path(path).name} does not read as {what}: "
-                      f"{exc}") from exc
+        raise refused(f"{label} does not read as {what}: {exc}") from exc
+    try:
+        got, _written = by_key(obj, family, label=label)
+    except ValueError as exc:
+        raise refused(str(exc)) from exc
+    return got
 
 
 def build_sidecar_result(payload: Dict[str, Any], kind: str,
                          parser_name: str, source: Path) -> SidecarResult:
     """Wrap a loaded sidecar dict in the typed SidecarResult, its tag
-    ``<kind>/v<version>`` (``"molstruct/v17"``, ``"transport/v16"``) -- the
+    ``<kind>/v<version>`` (``"molstruct/v17"``, ``"transport/v19"``) -- the
     discriminator consumers type-narrow by -- the version the record's own:
     its ``molbuilder/<name>@<major>`` schema's major, or the integer
     ``schema_version`` the structure and spectra sidecars state

@@ -305,14 +305,15 @@ def test_a_hand_edit_that_does_not_parse_is_said_before_the_click(
 
 def test_a_calculation_its_readers_refuse_is_never_said_as_one_save_updates(
         page, flask_server, isolated_projects_root):
-    """`task-setup.md` § 8: a calculation described before molbuilder
-    2.101.0 opens refused, Save held -- and the files card says so of its
-    records, never *saving would update it*."""
+    """`task-setup.md` § 8: a calculation whose template its reader refuses
+    -- one of another schema, no template of any version (`execution/
+    job-contracts.md` § 6.1b) -- opens refused, Save held, and the files
+    card says so of its records, never *saving would update it*."""
     import re
     calc = _vibration(isolated_projects_root)
     template = next(calc.glob("*.template.toml"))
     template.write_text(re.sub(r'(?m)^schema\s*=\s*"[^"]*"',
-                               'schema = "molbuilder/template@2"',
+                               'schema = "molbuilder/job-set@2"',
                                template.read_text(), count=1))
     task_setup_on(page, flask_server, calc)
     page.wait_for_selector('#ts-state[data-state="refuse"]',

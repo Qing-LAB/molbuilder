@@ -29,9 +29,10 @@ that does not read as Python is compared line by line, as it is written
 aside.
 The run's structure line (:data:`SIDECAR_NAME`) is compared by what it
 holds: a field the structure reader retires
-(`sidecars.molstruct.RETIRED_ENVELOPE_KEYS`), which nothing reads, and the
+(`sidecars.molstruct.FAMILY.retired`), which nothing reads, the
 record's version number, which says which fields a record may hold and
-nothing of the structure, are no difference (`execution/job-request.md`
+nothing of the structure, and the release that wrote it, are no difference
+(`execution/job-request.md`
 § 5: *the test is the engine's input*).
 Every other statement is compared as Python reads it: one that would
 compute the same thing written another way is called different, which is
@@ -183,17 +184,19 @@ def _message_aside(node):
 
 
 def _by_what_it_holds(value):
-    """The structure line's value as compared: the record without the
-    envelope's retired keys and its version number; one that does not read
+    """The structure line's value as compared: the record without the keys
+    its family retired (`sidecars.molstruct.FAMILY`), its version number and
+    the release that wrote it (`persist.WRITTEN_BY`); one that does not read
     as the literal molbuilder writes, as it is."""
-    from ..sidecars.molstruct import RETIRED_ENVELOPE_KEYS
+    from ..persist import WRITTEN_BY
+    from ..sidecars.molstruct import FAMILY
     try:
         payload = ast.literal_eval(value)
     except (ValueError, TypeError, SyntaxError):
         return value
     if not isinstance(payload, dict):
         return value
-    aside = {*RETIRED_ENVELOPE_KEYS, "schema_version"}
+    aside = {*FAMILY.retired, "schema_version", WRITTEN_BY}
     return ast.parse(repr({k: v for k, v in payload.items()
                            if k not in aside}), mode="eval").body
 

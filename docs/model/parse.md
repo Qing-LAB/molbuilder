@@ -2241,11 +2241,11 @@ from pathlib import Path
 from molbuilder.parse.base import FileParser
 from molbuilder.parse.types import SidecarResult
 from molbuilder.runfiles import ROLE_MYKIND, role_of   # ".mykind.json", its row
-from molbuilder.mykind import MYKIND_SCHEMA, WRITTEN_AGAIN  # its schema, its family's way on
+from molbuilder.mykind import family        # what its reader declares: version, floor, rows
 from ..errors import FileUnreadable          # a parser's refusal of its file, marked
 from ._helpers import build_sidecar_result   # fills the envelope: schema_version,
                                              # parsed_at, parser_name, source
-from ._helpers import read_record            # persist's one reader, its schema checked
+from ._helpers import read_record            # persist's one reader, read by key
 
 
 class MyKindError(FileUnreadable):
@@ -2263,15 +2263,18 @@ class MyKindSidecarFileParser(FileParser):
 
     @classmethod
     def parse(cls, path: Path) -> SidecarResult:
-        payload = read_record(path, schema=MYKIND_SCHEMA, refused=MyKindError,
-                              what="a mykind record", way=WRITTEN_AGAIN)
+        payload = read_record(path, family=family(), refused=MyKindError,
+                              what="a mykind record")
         return build_sidecar_result(payload=payload, kind="mykind",
                                     parser_name=cls.name, source=path)
 ```
 
-**A result's tag is its format's name and the version of the record it was read from**
-(`build_sidecar_result` composes it from the record's own `schema`, or its integer
-`schema_version`) — never typed by hand, so it cannot fall behind the file.
+**A result's tag is its format's name and the version of the payload its reader hands
+over** (`build_sidecar_result` composes it from the payload's own `schema`, or its
+integer `schema_version`) — never typed by hand. A record is read by key at any
+version and its version said ([`execution/job-contracts.md`](?doc=execution/job-contracts.md)
+§ 6.1b); a reader that hands its record over in today's shape (the structure pair, a
+description, a plan) tags it today's version.
 
 **It claims by its role and refuses on parse.** `can_parse` asks the name
 alone, never the file's version — a benchmark's plan, `job-set.json` as a
@@ -2279,13 +2282,14 @@ ladder's is, by its name and its place, a benchmark's folder
 (`calcdirs.where`; `job-set-sweep`); a transport calculation's description,
 `task.json` as every calculation's is, by its name and its kind, its own
 `calculation` read as the file holds it (`transport-task`): a record of
-another version is listed as
-this parser's, and opened, `parse` refuses it in its reader's words — what it
-says, what this molbuilder reads and the way on, its family's
-(`read_record`'s `way`; [`job-contracts.md`](?doc=execution/job-contracts.md)
-§ 6.1): a transport calculation's `<label>.transport.json` and a displacement
-sweep's `<label>.fc-sweep.json`, *jobset summarize task writes it again*
-(the command as a person types it); a run of points' index, a run's
+another version is listed as this parser's, and opened, `parse` reads it by
+key, its version said (`read_record`, through `persist.by_key` and the
+family it is handed; [`job-contracts.md`](?doc=execution/job-contracts.md)
+§ 6.1b); one below its family's floor, or one that does not read, `parse`
+refuses in its reader's words — what it found and the way on, its family's
+(`Family.oldest_way`): a transport calculation's `<label>.transport.json`
+before version 19, *jobset summarize task writes it again* (the command as a
+person types it); a run of points' index, a run's
 `notified.json`, a benchmark's plan and a transport calculation's
 description, each with its reader's words. A
 `can_parse` that read the version would hide the file — listed as no

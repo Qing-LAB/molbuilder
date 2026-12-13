@@ -543,15 +543,18 @@ knowledge. `molviewFiles` hands its exports over through it, the spectra
 viewer its modes' CSV, and each chart's own Export its picture
 ([`results.md`](?doc=web/results.md) § 1.2).
 
-**An export a server composes — `projects.downloadExport(url, body)`**
-*(2026-10-26)*: a route answering the file itself — asked with GET, or
-POSTed `body` where one is given (a chart's drawn data, `POST
+**An export a server composes — `projects.downloadExport(url, body,
+{ownSaid})`** *(2026-10-26)*: a route answering the file itself — asked with
+GET, or POSTed `body` where one is given (a chart's drawn data, `POST
 /api/export/chart`, [`results.md`](?doc=web/results.md) § 1.2) — named in its
 Content-Disposition, handed to the person under that name through
 `projects.download` — resolves `{ok: true, said}`, `said` what the server
-says beside the file, its `X-Molbuilder-Said` line as sent
-([`model/datafiles.md`](?doc=model/datafiles.md) § 5a), or `""`; or `{ok:
-false, error}` with the route's own refusal, the HTTP status where it said none, or
+says beside the file, the notes of its `X-Molbuilder-Said` joined by ` · `
+where the caller shows them itself (`ownSaid`, the Export bar), else `""`,
+the notes shown in the page's notifications
+([`model/datafiles.md`](?doc=model/datafiles.md) § 5a;
+[`ui-contract.md`](?doc=web/ui-contract.md) § 12); or `{ok: false, error,
+said}` with the route's own refusal, the HTTP status where it said none, or
 why the request failed. A file the route did not name is refused, never
 named by the page. **The one Export bar — `projects.exportBar(path,
 {asks})`** asks it, drawn from the calculation's offer for `path` (`GET

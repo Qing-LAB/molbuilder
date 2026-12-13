@@ -565,22 +565,6 @@ def _normalise_customized(raw: Any, n_frames: int,
         return None
     return {"rows": rows, "frames": frames}
 
-#: Keys a stored payload may carry that this build no longer stores --
-#: ACCEPTED AND IGNORED where :meth:`Structure.apply_metadata_dict` applies
-#: one.  No sidecar this build reads holds one (it reads one version,
-#: `structure-molstruct.md` § 2); a run's deck does: its ATOM-METADATA block,
-#: written at its own prep and read at any version
-#: (`structure-molstruct.md` § 2, *What "refused" means*).
-#:
-#: RETIREMENT IS ONLY SAFE WHEN NOTHING IS LOST BY IGNORING THE KEY, and that
-#: is shown, not assumed.  `pbc` qualifies: the boolean was always recomputed
-#: from `axis_kind`, and `Structure.pbc()` reproduces it on demand.
-#: ``cell_origin`` qualifies BY DECISION (user, 2026-09-25: "your option (a)
-#: is fine, and when files are saved, make sure no old retired key is written
-#: again"): placement is the engine offset, the rule's unless the structure
-#: states one (`model/structure-periodicity.md` § 6.0).
-_RETIRED_METADATA_KEYS = ("pbc", "cell_origin")
-
 #: The structural keys an extended-XYZ comment line carries.  The title is the
 #: free text BEFORE the first of them (:meth:`Structure.from_xyz`).
 _EXTXYZ_KEY = _re.compile(r"\b(?:Lattice|Properties|pbc)\s*=")
@@ -1434,15 +1418,16 @@ class Structure:
         out-of-range index, ...), sourced from the same invariants a freshly
         constructed Structure enforces.
 
-        **An unknown key is REFUSED, a RETIRED one is ignored.**  An unknown
-        key is a fact the person believes they stored and this build cannot
-        honour, so saying nothing would be a silent loss -- it is named and
-        refused.  A retired key (:data:`_RETIRED_METADATA_KEYS`) is one an
-        older release wrote into a run's deck, read at any version: nothing
-        is lost by ignoring it."""
+        **An unknown key is REFUSED.**  An unknown key is a fact the person
+        believes they stored and this build cannot honour, so saying nothing
+        would be a silent loss -- it is named and refused.  A key an older
+        file holds that no file holds now is its file's family's, taken out
+        and said before this applies it (`sidecars.molstruct.FAMILY`,
+        `job-contracts.md` § 6.1b); a deck's block carries today's fields
+        alone (:meth:`apply_atom_metadata`)."""
         data = data or {}
         said = _persist().unknown_keys(
-            [k for k in data if k not in _RETIRED_METADATA_KEYS],
+            list(data),
             _METADATA_FIELDS,
             note=(".  A key this does not know is a fact you believe you "
                   "stored -- it is refused rather than dropped.  (The "

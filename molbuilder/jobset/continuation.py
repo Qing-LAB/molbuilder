@@ -1147,7 +1147,6 @@ def read_points(calc, stage: str, run, names=None) -> PointsReading:
     from ..runrecord import launch_record
     from ..runs import older_run
     from .errors import PrepError
-    base = Path(calc.base)
     try:
         if names is None:
             names = calc.home(stage).names
@@ -1155,7 +1154,7 @@ def read_points(calc, stage: str, run, names=None) -> PointsReading:
     except (LaunchRecordError, PrepError, OSError) as exc:
         return PointsReading("unreadable", str(exc))
     # AN OLDER MOLBUILDER'S RUN, its index named by its try: not read.
-    older = older_run(run, names.stage, base)
+    older = older_run(run, names.stage)
     if older is not None:
         return PointsReading("unreadable", older, launch=launch)
     try:

@@ -776,8 +776,10 @@ of that kind, so two records cannot disagree about SLURM.
 **Every step asks its kind through the record**: prep writing the header and
 reading it back; launch writing the line with the submit command as the
 calculation's copy of the record names it — a full path as the probe found it, a
-command as declared, or, in a copy `jobset migrate` rewrote, the kind's own name,
-run from PATH — never one molbuilder looks up itself; ask mode; the jobs list,
+command as declared, or, in a copy an older molbuilder wrote — its
+scheduler a word, read as that kind's block
+([`configuration.md`](?doc=configuration.md) § 5) — the kind's own name, run
+from PATH — never one molbuilder looks up itself; ask mode; the jobs list,
 asking the scheduler the job's calculation's copy names.
 
 **What stays code is discovery and the reading of a scheduler's answers, a reader

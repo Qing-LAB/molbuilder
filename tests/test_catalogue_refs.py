@@ -15,7 +15,7 @@ from molbuilder.references import bib_path, citation_for, known_keys
 
 
 def _all_items():
-    return T.read_template(T.load_catalogue()).items
+    return T.read_catalogue(T.load_catalogue()).items
 
 
 def test_every_catalogue_ref_resolves_in_the_bib():

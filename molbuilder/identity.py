@@ -310,22 +310,6 @@ def checkpoint_as_typed(folder=None) -> Tuple[str, str]:
             as_typed("checkpoint", "restore") + p)
 
 
-def migrate_as_typed(folder=None) -> str:
-    """The command that rewrites what an older molbuilder wrote in the
-    calculation at ``folder`` (`jobset migrate`), the calculation named by
-    its full path, which ``--bundle`` reads inside the projects tree -- the
-    spelling a layer below the command composer says (the machine record's
-    refusal of an older copy, `scheduler.record.UnknownTarget`; a
-    description written before a rule, `task.of`).  ``folder`` ``None`` is a
-    description read from its text, with no folder yet: the command is
-    typed in the calculation's folder."""
-    import shlex
-    from pathlib import Path
-    return (f"{JOBSET_PROG} migrate"
-            + ("" if folder is None
-               else f" --bundle {shlex.quote(str(Path(folder).resolve()))}"))
-
-
 #: The state a LAUNCHED stage goes back to (`job-system.md`, *How the
 #: checkpoint supports you*): it holds every run the group builds on, and
 #: the group as prepared, never launched.

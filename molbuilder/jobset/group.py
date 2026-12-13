@@ -85,8 +85,7 @@ def may_join(task, request, stage: str, members: Sequence[str],
     them (`ladder.upstream_of`), and its run card states what theirs do on
     what a job shares (:func:`card_shares`) -- else prep would refuse the
     group (`job-system.md` R-P13).  The one rule every writer of numbers
-    asks -- a new calculation's (:func:`default_groups`) and an older one's
-    (`migrate`)."""
+    asks (:func:`default_groups`)."""
     return bool(members) and why_not_join(task, request, stage, members,
                                           template_text) is None
 

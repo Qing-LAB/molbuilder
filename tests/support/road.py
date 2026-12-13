@@ -886,7 +886,9 @@ def calls_made(calls: Path):
 # continues"`, or a table naming one with its facts, `{decision = "launch
 # launched", time = "3h"}`);
 # a prep, refused or not, says nothing of `said_lacks`, and each of
-# `said_once` once.  `both_doors`: the page's prep door on the same folder as it
+# `said_once` once; each of `noted` is among the notes it says of the files
+# it read (`execution/job-contracts.md` § 6.1b: a version, a key not read --
+# the command line's `note:` lines).  `both_doors`: the page's prep door on the same folder as it
 # stood serves the lines the terminal printed (`_road_both_doors`:
 # `preview_said`, `preview_lacks`, `preview_group_header`, `page_found_once`,
 # `page_stage_found`).
@@ -1103,14 +1105,21 @@ def _road_source_edited(edit, bundle) -> None:
 def _road_source_sidecar_version(version, bundle) -> None:
     """The sidecar of the calculation's structure copy stating ``version``,
     the rest as its writer wrote it -- a calculation described by an older
-    molbuilder (`structure-molstruct.md` § 2)."""
+    molbuilder (`structure-molstruct.md` § 2), whose description records
+    the fingerprint of the pair it wrote (`engines/stages.md` § 6.3)."""
     import json
     from molbuilder.sidecars.molstruct import sidecar_path_for
+    from molbuilder.task import FILENAME
     from molbuilder.task import of as task_of
-    sidecar = sidecar_path_for(
-        bundle / Path(task_of(bundle).structure.source).name)
+    from molbuilder.workingcopy_structure import StructureCodec
+    source = bundle / Path(task_of(bundle).structure.source).name
+    sidecar = sidecar_path_for(source)
     sidecar.write_text(json.dumps({**json.loads(sidecar.read_text()),
                                    "schema_version": version}))
+    task = json.loads((bundle / FILENAME).read_text())
+    task["structure"]["fingerprint"] = StructureCodec.fingerprint_on_disk(
+        source)
+    (bundle / FILENAME).write_text(json.dumps(task, indent=2))
 
 
 def _road_shipped_before(version, bundle, stage) -> None:
@@ -1958,9 +1967,15 @@ def run_road_case(table, case, tmp_path, monkeypatch, *, ran=None) -> None:
         import shutil
         twin = bundle.with_name(bundle.name + "-page")
         shutil.copytree(bundle, twin)
-    with _unwritable(case, "unwritable", bundle):
+    # WHAT THE PREP SAID OF THE FILES IT READ -- a version, a key not read
+    # (`execution/job-contracts.md` § 6.1b): the notes the command line
+    # prints after its answer (`cli.main`), collected as its edge does.
+    from molbuilder.persist import notes as _read_notes
+    with _unwritable(case, "unwritable", bundle), _read_notes() as noted:
         r = jobset("prep", kind, *named, "--bundle", bundle,
                    "--target", target, *case.get("prep", []))
+    for words in case.get("noted", []):
+        assert any(words in n for n in noted), (words, noted)
     for where, was in kept.items():
         assert _as_written(bundle / where) == was, \
             f"{where} was written again by the row's prep"

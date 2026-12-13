@@ -542,12 +542,15 @@ def remember_manager_run(conda: str, works: bool) -> Optional[Path]:
     moment a dispatch measured it -- nothing for a person to run.  Returns
     the path written, or ``None`` where there is no record here to write
     into (none yet, or one that does not read): nothing is created, nothing
-    guessed, and the measurement is made again next time."""
+    guessed, and the measurement is made again next time -- nor into a
+    record of another version, which a mend never writes over
+    (`scheduler.record.written_current`)."""
     from ..scheduler import (machine_scope_path, read_environment,
                              write_environment)
+    from ..scheduler.record import written_current
     path = machine_scope_path()
     env = read_environment(path)
-    if env is None:
+    if env is None or not written_current(path):
         return None
     fact = {"manager": conda, "run_works": bool(works)}
     if env.manager_run == fact:

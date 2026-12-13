@@ -20,7 +20,7 @@ from ._helpers import build_sidecar_result
 
 
 class NotifiedRecordError(FileUnreadable):
-    """A ``notified.json`` that is not one, or is not this version."""
+    """A ``notified.json`` that does not read as one."""
 
 
 class NotifiedFileParser(FileParser):

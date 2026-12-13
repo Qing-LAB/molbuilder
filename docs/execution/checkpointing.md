@@ -820,7 +820,6 @@ one a redo restores.
 | a launch again — any launch of a group already launched, whatever its flags | no | — |
 | sending a sequence's job; a benchmark's launch | no | — |
 | a launch you decline, `--mode ask`, `--dry-run` | no | — |
-| `jobset migrate` | no — it keeps each file it rewrites | — |
 | between the stages of one group | **never** | — |
 | the run script, the monitor, a run's end | **never** | — |
 | after the last run | no — until you save, or the next act does | — |
@@ -849,9 +848,6 @@ one a redo restores.
   flags — opens a new run beside the old ones and saves nothing; the state
   before the group's first launch is still the way back. **A benchmark's
   launch** saves nothing; its `prep bench` saved.
-- **`jobset migrate`** rewrites the files an older molbuilder wrote and saves no
-  state: each file it rewrites is kept beside the new one as
-  `<name>.pre-<rule>` ([`job-request.md`](?doc=execution/job-request.md) § 8).
 - **Between the stages of one group** there is nothing to save: a group's stages
   take nothing from each other — they run one after another in one job with
   nothing handed between them, and prep refuses a group holding a stage and one
@@ -1586,9 +1582,7 @@ copies, and a copy says nothing about where it came from
 
 **S4 — the description is input; everything else is derived.** No prep, no
 launch and no run edits `task.json` or `job-request.json`. Task setup's Save
-writes them, after its save (§ 9); `jobset migrate` rewrites an older
-molbuilder's, keeping each old file beside its rewrite
-([`job-request.md`](?doc=execution/job-request.md) § 8).
+writes them, after its save (§ 9).
 
 - **Test (owed):** hash them before and after a prep, a launch and a run.
 
@@ -1613,9 +1607,7 @@ produced.
 **L8 — a run that ended never differs afterwards, but for what the layout lets
 it receive**: its launch record's `ended`, readings kept beside a file, an
 engine's scratch taken away
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3), and names an
-older molbuilder gave its files, renamed by `jobset migrate`
-([`job-request.md`](?doc=execution/job-request.md) § 8). This
+([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3). This
 is I2 pointed at a directory. A run saved while it still runs — another group's
 prep saves the whole folder — is saved mid-run, and the next save records what
 it wrote since.
@@ -1658,7 +1650,7 @@ are § 13.4's.
 | **S9** | two saves cannot corrupt each other | ✅ | ✅ |
 | **S2** | a run writes only inside its run folder | held | owed |
 | **S3** | a run records what it continued from | held | owed |
-| **S4** | the description is never modified but by Save and `jobset migrate` | held | owed |
+| **S4** | the description is never modified but by Save | held | owed |
 | **S5** | nothing about a run changes the id | ✅ | the half a save sees ✅ — the run layer's owed |
 | **S6** | a restored folder is consistent | held | owed |
 | **L8** | an ended run never differs afterwards | held | owed |

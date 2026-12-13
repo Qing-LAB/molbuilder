@@ -111,16 +111,25 @@ def index_of(run_dir, names) -> Optional[Path]:
     return path if path.is_file() else None
 
 
+#: EVERY KEY AN INDEX STATES (:func:`empty_index`) -- what its reader
+#: checks a file against: a key it does not know, a later molbuilder's,
+#: said reading and refused acting (`job-contracts.md` § 6.1b).
+_INDEX_KEYS = ("schema", _persist.WRITTEN_BY, "stage", "unit", "finished",
+               "count", "outcome", "facts", "points", "finish")
+
+
 def read_index(path) -> Dict[str, Any]:
     """The index at ``path``, refused by name when it does not read or is
     not one of this schema, as every record of a run is
     (`runrecord.LaunchRecordError`, a ``ValueError``): said where the run
-    is shown, never the whole status."""
+    is shown, never the whole status; a key it does not know said, and
+    refused acting."""
     p = Path(path)
     try:
         d = _persist.read_object(p, schema=SCHEMA)
     except (OSError, ValueError) as exc:
         raise LaunchRecordError(f"{p}: {exc}") from exc
+    _persist.check_keys(_persist.file_label(p), d, _INDEX_KEYS, needed=())
     return d
 
 
@@ -190,7 +199,8 @@ def empty_index(*, stage: str, record, facts=None) -> Dict[str, Any]:
     `kind_table.RunOfPoints`: what one point is called, when the run is
     finished, its words), copied since the job has no kind table, and the
     kind's facts about the run (`PointsOf.run_facts`)."""
-    return {"schema": SCHEMA, "stage": stage, "unit": record.unit,
+    return {"schema": SCHEMA, **_persist.written_by(), "stage": stage,
+            "unit": record.unit,
             "finished": record.finished, "count": record.count,
             "outcome": record.outcome, "facts": dict(facts or {}),
             "points": [], "finish": None}

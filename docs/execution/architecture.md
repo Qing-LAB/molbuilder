@@ -160,7 +160,7 @@ flowchart TB
     F5 -.-> F1
     F4 -.-> F1
     F3 -.-> F1
-    C["<b>the conductors</b> — prep's entries, launch's entry, migrate<br/><i>not floors: each walks the floors in its own order</i>"]
+    C["<b>the conductors</b> — prep's entries, launch's entry<br/><i>not floors: each walks the floors in its own order</i>"]
     F7 -->|"only a surface<br/>calls a conductor"| C
     C -.->|walks| F4
 ```
@@ -210,7 +210,7 @@ assumed is that reach.
 - **Floor 4 — layout.** `jobset/materialize` (`open_run`, `prepare_attempt`, `hand_over`, `gather_into`, `take_over`, `latest_attempt`, `newest_launched`, `runs_launched`, `ever_launched`, `job_folder`, `scratch_in`) · `jobset/continuation` (`source_stage`, `continuation_answer`, `usable`, `relaunch`, `point_rows`, `points_state`) · the transport calculation's gather (`transport/gather`: `gather_sources`, `prepared_deck`, `composed_for_prep`) and rung builder (`transport/rung`), on this floor by what they hold — the composed junction and a launched rung's records · `jobset/ready` (`task_state`, `readiness`, `first_launch_takes`, `formed_groups`, `listed_groups`, `left_the_description`, `launched_without`, `regrouped`, `held_by_sequence`) · the transport calculation's reuse of a finished one (`transport/reuse`: the doors `kind_table.REUSE_DOORS` lists, and the writer of an extension, `write_reusing`) and the one way it is described (`transport/describe`: the doors `kind_table.DESCRIBE_DOORS` lists) · `jobset/points` (`points_of`, `point_of`, `rung_points_of`) and each kind's declaration (`transport/points`, `spectra/vibration_points`) · `jobset/prepared_with` (what a stage was prepared with, and what changed since: `values_of`, `changes`, `changed_note`).
 - **Floor 5 — launch.** `jobset/submit` (the one sender, `_go`; launch's entry, `plan_launch` and `send_launch`, lives in this module and is a conductor, § 2.2) · `jobset/agreement` (`check_trial_starts_cold`) · `jobset/ask`.
 - **Floor 6 — observe.** `jobset/runstatus` (`jobset_status`, `every_run`, `points_view`, `views_of`, `run_answer`, `render_status`, `render_stage_status`, `job_members`, `run_folders`, `scratch_answer`) · `jobset/summarize` (`run_summarize_jobset`) · `jobset/memory` (`need`, `largest`) · each kind's sum (`transport/sum`, `spectra/vibration_sum`) · a calculation's export, the kind's export asked and nothing a run or a prep reads written (`calculation_export`: `asked_export`, the one composition `jobset export`, `postprocess.export` and `GET /api/export` take, A12; `export_into`, written into a folder outside the calculation, for the command and a script).
-- **Floor 7 — surfaces.** `cli` · `jobset/_cli` · `jobset/prep_process` (the page's prep in a process of its own, [`web/task-setup.md`](?doc=web/task-setup.md) § 11.2) · `jobs_cli` · `web` · `cli_edge` (the one `click.Group` the command line is made of, `cli`, inside whose edge every group added to it runs, which says a file a command cannot read as a refusal, `GroupSayingFileRefusals`; [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1). The verbs: `molbuilder describe`, `molbuilder jobset {prep, launch, status, summarize, scratch, export, probe, machines, migrate}`, `molbuilder jobs {status, stop}`, and the web blueprints. Each appends its verb's decisions to the ledger, but prep's, launch's and migrate's, whose entries append them.
+- **Floor 7 — surfaces.** `cli` · `jobset/_cli` · `jobset/prep_process` (the page's prep in a process of its own, [`web/task-setup.md`](?doc=web/task-setup.md) § 11.2) · `jobs_cli` · `web` · `cli_edge` (the one `click.Group` the command line is made of, `cli`, inside whose edge every group added to it runs, which says a file a command cannot read as a refusal, `GroupSayingFileRefusals`; [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1). The verbs: `molbuilder describe`, `molbuilder jobset {prep, launch, status, summarize, scratch, export, probe, machines}`, `molbuilder jobs {status, stop}`, and the web blueprints. Each appends its verb's decisions to the ledger, but prep's and launch's, whose entries append them.
 
 **What floor 2's run door must never do.** It answers the one folder it is
 handed, reading only that folder, the folder its run's launch record lies in,
@@ -280,11 +280,6 @@ and `submit.send_launch` carries it out
 module. **Launch re-decides nothing prep
 decided** and sends what prep wrote; its send makes its own plan again only to
 check that the folder is the one the plan was made from.
-
-**`migrate` is a conductor too** (`jobset/migrate.py`, `migrate_state`). It
-reads every record of an older calculation once and raw, decides each rewrite by
-asking the floors that own the rule, and writes nothing until every step has
-decided; its entry appends the verb's line to the ledger.
 
 **Only a surface imports a conductor or prep's assembly** (A7). What a lower
 floor needs from a conductor — the stage namer, the engine seam, the error type,
@@ -545,7 +540,7 @@ One line per fact; the detail is in the linked chapter.
 | the fact | its door | floor | detail |
 |---|---|---|---|
 | a record's unknown keys — every one at once, each with the known key it is close to, then the keys the record holds | `persist.unknown_keys`; the missing keys after the unknown ones, `persist.check_keys`. **The one near-miss rule in the code**: a *did you mean* is this door's, never composed again | 1 | [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1 |
-| a name that is not a calculation setting — in a template, `varies`, a stage's overrides, a run card | `template.why_not_items` — with the setting it is close to among what its place may hold (the row below), by `persist.unknown_keys` without the list; a run card's through `job_request.why_not_on_card` (floor 2), a run setting a release retired told so with the migration's way off the card (`template.RETIRED_ITEMS`), its few settings listed. A benchmark row's names and its pins are the row above's | 1 | [`engines/template.md`](?doc=engines/template.md) § 3 |
+| a name that is not a calculation setting — in a template, `varies`, a stage's overrides, a run card | `template.why_not_items` — with the setting it is close to among what its place may hold (the row below), by `persist.unknown_keys` without the list; a run card's through `job_request.why_not_on_card` (floor 2), its few settings listed; a name the item history renamed or retired (`data/item_history.toml`) is not this door's — `persist.by_key` reads it under its name now, or says it, not read, first ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *The item history*). A benchmark row's names and its pins are the row above's | 1 | [`engines/template.md`](?doc=engines/template.md) § 3 |
 | the settings a place may hold — what a misspelt name there is matched against, and the stage table's columns | a run card's, a benchmark row's, a stage's overrides': `template.items_in(home, engine=, kind=, stage=)`, the one membership rule, asked of the setting door; their names, `template.settings_in`; a template's: `template.template_settings(config_cls)` — its fields without the run settings | 1 | [`engines/template.md`](?doc=engines/template.md) § 2, § 5.4 |
 | what `nvidia-smi` says — the devices a job sees, a sampled field | `runtime_info.gpu_models` (the `-L` listing's models), `runtime_info.gpu_reading` (one field, ``None`` for one the card does not expose) — the monitor beside a job, the server's load widget and the machine probe (the run script counts the listing in its shell, before any python; the environment builder's driver, compute capability, name and CUDA readings are other questions) | 1 | [`execution/scheduler.md`](?doc=execution/scheduler.md) R12; [`run-reports.md`](?doc=execution/run-reports.md) |
 | what travels beside a job, and how it imports | each bundle one row of `runwrap.BUNDLES` — its name, starting modules, entry, verbs and the packages its environment carries for it — and its doors `runwrap.bundle`, `runwrap.members`, `runwrap.build`, `runwrap.verbs`; each started on the job's python isolated, `monitor.BUNDLE_PYTHON_FLAGS` (the run script's `runwrap._bundle_python`, a kind's steps' `monitor._kind_step`); each member's own `TRAVELS_WITH` (and `TRAVELS_AS`, a name of its own there), gathered from the row's starting modules, and for the monitor's the parts its records name, by one closure, `runwrap.bundle_members`; no member listed by hand (§ 3.3). The rule: each member imports both ways, molbuilder's path inside molbuilder and the bundle's beside a job, at load and in every function a job calls — measured 2026-11-13 over the three bundles a job carries, the monitor's too: of the 44 distinct imports of molbuilder's own inside functions, none lies on a path a job runs (the ledger, X-EXEC) | 3 | [`engines/vibration.md`](?doc=engines/vibration.md) I20, I23 |
@@ -598,9 +593,10 @@ through one door on floor 1:
 **A fact that has a home keeps it.** The two tables hold what nothing else
 declares, and copy nothing declared elsewhere: what a file is and its name —
 the file catalogue; which settings an engine offers a kind, each setting's
-choices, why one is not offered, the settings retired — the parameter catalogue
-(`template`: an item's `engines`, `calculations`, `offered`, `not_offered`,
-`RETIRED_ITEMS`); what a run hands on — the warm-file vocabularies. **The two
+choices, why one is not offered — the parameter catalogue
+(`template`: an item's `engines`, `calculations`, `offered`, `not_offered`),
+the settings a release renamed or retired its item history
+(`data/item_history.toml`); what a run hands on — the warm-file vocabularies. **The two
 tables are the lists of kinds and engines**: every other declaration that names
 one — a file catalogue row's engine, a shipped warm-file vocabulary's sections,
 the parameter catalogue's engines and each item's kinds (`calculations`,
@@ -770,8 +766,8 @@ loads, and a name with no record is refused naming the file and the key.
   part) — a transport calculation's current against voltage, a SIESTA
   vibration's displacement sweep with its `--tolerance-cm1`;
 - a stage older versions wrote that it no longer holds — the stage's name, the
-  role it played, the version that retired it and why: the reader refuses a
-  description still holding it, naming `jobset migrate`.
+  role it played, the version that retired it and why: the description's
+  check refuses a description still holding it, saying where it went.
 
 **The engines a kind runs on are its parts**: no second list says which engine
 runs which kind, and a kind asked on an engine it has no part for is refused by
@@ -904,8 +900,10 @@ row")*.
   reuse — on the floor of what it holds; `jobset/` holds none, and shared
   code reaches it through the record (the floor that resolves each part,
   above);
-- **`jobset migrate`'s rewrites of an older molbuilder's files** — each names
-  the version and the layout it rewrites.
+- **a family's declared reading of its older files** — its rows, retired and
+  renamed keys, the keys added and the floor (`persist.Family`,
+  [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b), each beside
+  its schema in its owner's module.
 
 Shared code — every other module — compares no kind's or engine's name (A18):
 it asks the record. **So a new kind is** a record in the kind table, its own
@@ -1360,11 +1358,10 @@ down; a function that takes a calculation's folder and reads a record its caller
 holds is the defect. A refusal is the door's, said once (`calculation.refusal`);
 a boundary translates the kind of exception and never re-words it. The one
 second open of a verb is the launch's send, which plans again from the folder as
-it is ([`job-system.md`](?doc=execution/job-system.md) § 6.0). Raw reads exist
-in `jobset/migrate` alone (`migrate._Records`); it writes through the
-owners' writers into one plan (`jobset.planned.Plan`), the template's text
-its own, and a write that fails is recorded in the ledger with how far the
-plan got (`planned.Plan.carry_out_or_say`, as prep's and launch's are).
+it is ([`job-system.md`](?doc=execution/job-system.md) § 6.0). No raw read of
+a record exists: every reader asks its owner's door, which reads it by key
+(`persist.by_key`, [`job-contracts.md`](?doc=execution/job-contracts.md)
+§ 6.1b).
 
 **How review checks A7, A8 and A12.**
 

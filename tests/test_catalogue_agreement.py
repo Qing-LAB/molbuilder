@@ -23,7 +23,7 @@ ENGINES = [("siesta", SiestaConfig), ("pyscf", PySCFConfig)]
 
 
 def _catalogue():
-    return {i.name: i for i in T.read_template(T.load_catalogue()).items}
+    return {i.name: i for i in T.read_catalogue(T.load_catalogue()).items}
 
 
 
@@ -46,7 +46,7 @@ def test_the_catalogue_carries_no_item_no_engine_can_hold():
     """
     fields = {e: {f.name for f in dataclasses.fields(c)} for e, c in ENGINES}
     orphans = []
-    for item in T.read_template(T.load_catalogue()).items:
+    for item in T.read_catalogue(T.load_catalogue()).items:
         engs = item.engines or tuple(fields)
         if not any(item.name in fields[e] for e in engs if e in fields):
             orphans.append(f"{item.name} (engines={list(engs)})")
@@ -70,7 +70,7 @@ def test_every_catalogue_item_declares_a_panel():
     rendered also carried no group. The new form renders every item, so the
     hole became visible all at once.
     """
-    missing = sorted(i.name for i in T.read_template(T.load_catalogue()).items
+    missing = sorted(i.name for i in T.read_catalogue(T.load_catalogue()).items
                      if not i.group)
     assert not missing, (
         f"catalogue item(s) with no panel: {missing}.\n"

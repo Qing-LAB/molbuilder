@@ -39,7 +39,7 @@ def test_every_item_this_engine_has_reaches_the_form(engine):
     decides it. Excluding every item that has a role at all would take a
     legitimate control off the Build form.
     """
-    items = [i for i in T.select(T.read_template(T.load_catalogue()),
+    items = [i for i in T.select(T.read_catalogue(T.load_catalogue()),
                                  engine=engine) if i.group != "staging"]
 
     # Membership is total PER KIND (template.md § 6.3): an item carrying `calculations` reaches the

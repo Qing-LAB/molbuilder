@@ -36,13 +36,18 @@ import numpy as np
 from . import data_dir
 from .ncdata import ExportError, Var, check_said
 from .units import finite_number, given_words
-from .persist import FileRefused
+from .persist import RESULT_WRITTEN_BY, Family, FileRefused
 
 #: The table every chart's drawn data is laid out by.
 TABLE_FILE = data_dir() / "chart_table.toml"
 
 #: Which layout this is, at which version (`model/datafiles.md` § 2b).
 DATA_SCHEMA = "molbuilder/chart-data@1"
+#: WHAT THE FILE'S READER DECLARES OF IT (`execution/job-contracts.md`
+#: § 6.1b), read by the one door (`ncdata.read_file`): its name and version,
+#: stated with its writer in its root's attributes.
+FAMILY = Family.of(DATA_SCHEMA, stated_in="attrs",
+                   written_by_key=RESULT_WRITTEN_BY)
 
 #: THE ROOT'S ATTRIBUTES THAT HOLD RECORDS -- what decided the chart's
 #: numbers -- written as JSON text and read back as the blocks they hold
@@ -399,13 +404,12 @@ def read_data_file(path) -> Dict[str, Any]:
     """The file back (`ncdata.read_file`): ``{"attrs", "groups"}`` -- the
     root's attributes, ``chosen`` the record it holds, and every group by its
     path, the root's thresholds under ``""``; another schema refused by
-    name."""
+    name; every version read by key (:data:`FAMILY`)."""
     from .ncdata import read_file
-    return read_file(path, schemas=(DATA_SCHEMA,), error=ChartDataError,
-                     way="its chart's Export writes it again",
+    return read_file(path, family=FAMILY, error=ChartDataError,
                      records=RECORD_ATTRS)
 
 
 __all__ = ["Chart", "ChartDataError", "ChartTableError", "DATA_SCHEMA",
-           "MAX_CELLS", "TABLE_FILE", "Table", "Tag", "data_file_bytes",
-           "export", "read_data_file", "table"]
+           "FAMILY", "MAX_CELLS", "TABLE_FILE", "Table", "Tag",
+           "data_file_bytes", "export", "read_data_file", "table"]

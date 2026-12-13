@@ -1,0 +1,203 @@
+# THE RUN-SETTING ITEMS OF A SIESTA OPTIMIZATION'S TEMPLATE, as molbuilder
+# 2.26.4's own writer wrote them (commit 8d7e2e620, `molbuilder describe`),
+# copied verbatim: a template written before 2.28.0 held them, a run card
+# read over each (`execution/job-contracts.md` § 6.1b).  Read by
+# `tests/test_reading_by_key.py` to build the template that release wrote.
+
+[item.continue_retries]
+kind = "wrapper"
+category = ["execution"]
+engine_key = "(molbuilder: baked into the run wrapper at install time; never an .fdf line and never an sbatch flag)"
+type = "int"
+value = 1
+source = "default"
+default = 1
+range = [0, 5]
+tier = "advanced"
+group = "staging"
+label = "Warm-retry budget"
+help = """
+When a relaxation hits its step cap without converging, the run wrapper can start another batch instead of giving up: it re-enters SIESTA with --continue from the current .XV. This is how many extra batches it may run.
+Total step budget = relax_steps x (1 + continue_retries).
+Set it low and a long relaxation gets cut off mid-descent; set it high and a run that was never going to converge burns the whole wall-clock allocation.
+"""
+
+[item.wall_slack]
+kind = "wrapper"
+category = ["execution"]
+engine_key = "(molbuilder: SIESTA takes it on its command line as MaxWalltime.Slack, a PySCF deck as the deadline it keeps; never an .fdf line and never an sbatch flag)"
+launch = { siesta = ["-fdf", "MaxWalltime={left}:s", "-fdf", "MaxWalltime.Slack={slack}:s"] }
+type = "int"
+value = 600
+source = "default"
+default = 600
+unit = "s"
+range = [30, 7200]
+tier = "advanced"
+group = "staging"
+label = "Wall-time slack"
+help = """
+How long before the job's wall the engine stops itself, with its restart state saved whole (running-a-job.md 3.6). The launch tells the job the wall it was sent with; the run script hands the engine what is left and this slack, and the engine stops once less than the slack is left -- SIESTA told on its command line, a PySCF deck by the deadline it computes.
+SIESTA checks the clock after every SCF iteration and every geometry step; a PySCF deck after every geometry step, and before every displaced SCF of a spectrum. Set it longer than the longest of those plus the write, or the kill is the scheduler's, mid-write. A step cut by the wall is then re-done from the state saved before it.
+"""
+
+[item.mpi_np]
+kind = "wrapper"
+category = ["execution"]
+engine_key = "(molbuilder: .run.sh ``mpirun -np N`` only; not in .fdf)"
+type = "int"
+optional = true
+allocation = true
+run_card = true
+range = [1, 1024]
+group = "staging"
+label = "MPI ranks (np)"
+null_label = "(not stated: prep refuses)"
+help = """
+How many MPI processes SIESTA runs on: the N in ``mpirun -np N siesta`` the run script launches.
+Every run states it -- on its run card, or with ``prep --np N`` -- and prep refuses a run that does not (architecture.md § 5.2): nothing fills one in, not the machine's cores and not the scheduler.  Typically N = physical cores; for memory-bound jobs N = sockets x cores_per_socket / 2 is a common rule of thumb.
+For a run by hand the run script takes ``bash <stem>.run.sh --run N -np M``, to try another count without a new prep.  That matters because SIESTA can crash with ``propor: ERROR: IMAX = 0`` for certain mpi_np / molecule combinations: propor is a proportionality check in matel_table's MPI-deduplication of radial tables, which is hard to predict from the rank count. If you hit propor, retry with a smaller -np (powers of 2 are usually safe). The run script prints a focused diagnostic on that crash with specific suggestions.
+"""
+
+[item.gpu_count]
+kind = "wrapper"
+category = ["execution"]
+engine_key = "(molbuilder: scheduler ``--gres=gpu:G``; not in the deck)"
+type = "int"
+optional = true
+allocation = true
+run_card = true
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+range = [1, 16]
+group = "staging"
+label = "GPUs (G)"
+null_label = "(none asked; a GPU run states one or prep refuses)"
+help = """
+How many GPUs a run -- or one benchmark trial -- asks the scheduler for: a count, and no card; which card a node carries is that machine's business.  A run that uses the GPU states it; there is no default, and prep refuses a GPU run without one.
+SIESTA: ranks per GPU follow as mpi_np / G; a benchmark trial is counted by its ranks per GPU, so a bench cell whose mpi_np does not divide by G is dropped by name at prep.  Declared in the bench block it is an axis: gpu_count = [1, 2, 4] measures exactly those counts.  Leave it out of the bench and prep proposes the divisors of each declared rank count.
+PySCF: one process, on the GPUs the job is given.
+"""
+
+[item.block_size]
+kind = "engine"
+category = ["execution"]
+anchor = "BlockSize"
+engine_key = "BlockSize"
+manual = "SIESTA 5.4.2 §6.27 'Parallel options'"
+type = "int"
+source = "default"
+optional = true
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+above = { value = 0, why = "it is a count of orbitals per rank; leave it unset for SIESTA's own automatic (tuning.md 2.11)" }
+group = "budget"
+label = "ScaLAPACK block size"
+null_label = "(auto)"
+not_set = "SIESTA works out its own block size from the ranks and the orbital count (initparallel.F, set_blocksizedefault)"
+help = """
+How many consecutive orbitals go to one MPI rank before the distribution moves to the next -- the ScaLAPACK block. It cannot change the answer, only how evenly the ranks are fed and therefore how long the run takes.
+It has two states. Left as (auto) the keyword is not written and SIESTA uses its own automatic, which is what its manual declares as the default. Set to a number, that number is written verbatim -- which is what you want after benchmarking, and a benchmark is the only thing that really answers this: the best block depends on the matrix size, the rank count, the interconnect and the node's memory layout at once.
+If you set one by hand: powers of two (16, 32, 64, 128); smaller for few orbitals, larger for thousands. Stay under n_orbitals / ranks or some rank gets no block at all.
+On GPU, SIESTA rounds the ELPA diagonaliser's block down to a power of two itself.
+It does not fix ``propor: ERROR: IMAX = 0``. BS = 1, 2 and 4 all crash at the same mpi_np; propor is a vector-proportionality check in matel_table's MPI-deduplication step. Lower the rank count to clear it.
+"""
+
+[item.parallel_over_k]
+kind = "engine"
+category = ["execution"]
+anchor = "Diag.ParallelOverK"
+engine_key = "Diag.ParallelOverK"
+manual = "SIESTA 5.4.2 §6.12.1 'Diagonalization options'"
+type = "bool"
+source = "default"
+optional = true
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+group = "budget"
+label = "ParallelOverK"
+not_set = "SIESTA's own default, false: the ranks split the orbitals, not the k-points (diag_option.F90); a blank one is chosen from the k-point grid and the solver before the deck is written"
+help = """
+How the MPI ranks split the diagonalisation: over k-points (on) or over orbitals (off).  Left blank it is chosen automatically from your k-point grid -- off for a Gamma-only run, on when the mesh holds more than one k-point, and off with an ELPA solver, which SIESTA's manual calls not compatible with it.
+Splitting over k-points when there is only one leaves the other ranks nothing to do.  On with ELPA is written as you set it, with a warning; SIESTA's output says which split it used.
+"""
+
+[item.omp_threads]
+kind = "wrapper"
+category = ["execution"]
+engine_key = "(molbuilder: .run.sh OMP_NUM_THREADS + .fdf runtime_info comment)"
+type = "int"
+optional = true
+allocation = true
+run_card = true
+group = "staging"
+label = "OMP threads per rank"
+null_label = "(not stated: prep refuses)"
+help = """
+How many OpenMP threads each MPI process gets -- the cores per rank.
+Every run states it -- on its run card, or with ``prep --cpus-per-task N`` -- and prep refuses a run that does not (architecture.md § 5.2): nothing fills one in.  The deck records it (``# runtime.omp_threads_requested``) and the run script exports it as OMP_NUM_THREADS; for a run by hand, ``bash run.sh -omp N`` overrides it.
+The run script pins BLAS to 1 thread per rank so OMP x BLAS doesn't oversubscribe the node.
+"""
+
+[item.max_memory_mb]
+kind = "wrapper"
+category = ["execution"]
+engine_key = "(molbuilder: memory cap for the run -- ulimit -v in .run.sh / mol.max_memory)"
+type = "int"
+optional = true
+allocation = true
+unit = "MB"
+range = [100, 1000000]
+tier = "advanced"
+group = "staging"
+label = "Max memory"
+null_label = "(no cap)"
+help = """
+How much memory this run may use.  Left blank -- the normal state -- there is no cap: nothing fills one in.  Set a number only when you need a ceiling.
+
+Each engine applies a number its own way: SIESTA's run script caps the run with `ulimit -v` (the deck records the number in a comment); PySCF's deck passes it to mol.max_memory, which PySCF consults to choose in-core versus out-of-core.  Blank, the PySCF deck writes `max_memory = None` and PySCF keeps its own setting (PYSCF_MAX_MEMORY, else 4000 MB).
+"""
+
+[item.use_gpu]
+kind = "deck"
+category = ["execution"]
+engine_key = "Diag.ELPA.GPU (SIESTA) | mf = mf.to_gpu() (PySCF)"
+manual = "SIESTA 5.4.2 §6.12.1 'Diagonalization options'; PySCF 2.13 pyscf.dft.rks.RKS 'to_gpu()'"
+expands = ["Diag.ELPA.GPU", "gpu4pyscf"]
+type = "bool"
+value = false
+source = "default"
+default = false
+run_card = true
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+group = "staging"
+label = "Use GPU (NVIDIA)"
+read_by = ["wrapper"]
+help = """
+OPTIONAL: move the heavy linear algebra onto an NVIDIA CUDA GPU.  It means something different for each engine.
+SIESTA: run the ELPA diagonalization on the GPU.  This does NOT turn ELPA on -- pick the solver in ``Diagonalizer`` (ELPA-1STAGE / -2STAGE); this toggle only moves that ELPA solve onto the GPU (GPU-only, no CPU fallback).  Requires an ELPA diagonalizer (GPU + ScaLAPACK is rejected) and an NVIDIA GPU on the run machine.  Off = the chosen ELPA solver runs on CPU (or ScaLAPACK if that's selected).  This toggle is the ONLY thing that needs the source-built ``molbuilder-siesta-gpu`` env: the packaged SIESTA runs ELPA on CPU perfectly well, but its ELPA is built without the GPU entry.  The wrapper refuses to emit if that env is missing.  Affinity hint: GPU favors 1STAGE.
+PySCF: run the SCF (and geom-opt forces) on an NVIDIA GPU via the gpu4pyscf extension.  The recipe for ``molbuilder-pySCF`` installs the matching ``cupy-cudaNx[ctk]`` + ``gpu4pyscf-cudaNx`` wheels for the project's pinned CUDA toolkit (see ``molbuilder envs doctor molbuilder-pySCF``).  The script probes gpu4pyscf at run start and STOPS with an actionable message if the package isn't importable or the GPU is missing / too old (compute capability < 7.0).  There is no silent CPU fallback: a run that changed where it executed would report a CPU time under a GPU label.
+"""
+
+[item.diag_algorithm]
+kind = "engine"
+category = ["execution"]
+anchor = "Diag.Algorithm"
+engine_key = "Diag.Algorithm"
+manual = "SIESTA 5.4.2 §6.12.1 'Diagonalization options'"
+type = "enum"
+choices = ["ScaLAPACK", "ELPA-1STAGE", "ELPA-2STAGE"]
+value = "ELPA-1STAGE"
+source = "default"
+default = "ELPA-1STAGE"
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+tier = "advanced"
+group = "budget"
+label = "Diagonalizer"
+help = """
+Which library performs the matrix diagonalization at the heart of every SCF step -- usually the single largest cost of the run.  ELPA works on CPU as well as GPU; it is not GPU-only.  The hardware affinity below is a performance hint, not a restriction.
+
+  - ScaLAPACK: SIESTA's built-in Divide-and-Conquer, no ELPA needed -- SIESTA's own default, written as nothing in the deck.
+  - ELPA-1STAGE: direct tridiagonalisation in one step.  molbuilder's default -- it works better in most of the runs we have made -- on CPU in the packaged env, and on the GPU with ``Use GPU``.  Faster on NVIDIA GPUs (arXiv:2502.02460 reports ~3x over 2-stage on A100).
+  - ELPA-2STAGE: tridiagonalise via a banded form; the band-reduction exposes more BLAS-3 work, so it is typically faster on CPU.  Best for CPU.
+
+The two ELPA entries are strategies, not versions -- one library ships both, and either runs on CPU in the packaged ``molbuilder-siesta`` env, so this choice needs no particular environment.  Turn ``Use GPU`` on to run that ELPA solve on the GPU (GPU-only, no CPU fallback) -- that is what needs the source-built ``molbuilder-siesta-gpu``.
+"""
+

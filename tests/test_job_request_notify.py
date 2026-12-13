@@ -134,10 +134,17 @@ def test_an_empty_block_is_refused_rather_than_read_as_off(h2):
 
 
 def test_a_misspelled_trigger_is_refused_with_the_near_miss(h2):
-    """§ 6.1 rule 1 -- an unknown key is refused, not ignored.  Ignored, a
-    typo is a calculation that silently reports nothing while its file
+    """§ 6.1 rule 1 -- an unknown key is never ignored: refused to an acting
+    verb, said to a reader (`execution/job-contracts.md` § 6.1b).  Ignored,
+    a typo is a calculation that silently reports nothing while its file
     appears to ask for reports."""
-    with pytest.raises(ValueError, match="on_scf_converged"):
+    from molbuilder import persist
+    with pytest.warns(UserWarning) as said:
+        request_with(h2, notify={**_block(), "on_scf_convrged": True})
+    assert any("on_scf_convrged" in str(n.message) and "on_scf_converged"
+               in str(n.message) for n in said), said
+    with persist.acting("prep"), pytest.raises(ValueError,
+                                         match="on_scf_converged"):
         request_with(h2, notify={**_block(), "on_scf_convrged": True})
 
 
@@ -195,17 +202,21 @@ def test_the_destination_is_not_a_field_here(h2):
     """The credential must have no home in this record.  A URL or a token
     key would be accepted-and-ignored without the allowlist, which is the
     worst outcome: it looks configured and sends nothing, and the secret
-    travels anyway."""
+    travels anyway.  An acting verb refuses it (`execution/job-contracts.md`
+    § 6.1b)."""
+    from molbuilder import persist
     for secret_ish in ("url", "webhook", "token", "notify_url"):
-        with pytest.raises(ValueError, match="unknown key"):
+        with persist.acting("prep"), pytest.raises(ValueError, match="unknown key"):
             request_with(h2, notify={**_block(on_scf_converged=True),
                                      secret_ish: "x"})
 
 
 def test_finish_is_not_settable(h2):
     """A run ending always reports.  Offering a switch for it would let
-    someone turn off the one message the hook exists to deliver."""
-    with pytest.raises(ValueError, match="unknown key"):
+    someone turn off the one message the hook exists to deliver.  An acting
+    verb refuses the key (`execution/job-contracts.md` § 6.1b)."""
+    from molbuilder import persist
+    with persist.acting("prep"), pytest.raises(ValueError, match="unknown key"):
         request_with(h2, notify={"on_finish": False})
 
 

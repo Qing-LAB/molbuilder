@@ -106,7 +106,7 @@ the engine seam, and for the same reason.)*
 | **one file, every reader** — `select` / `one` are the read API | ✅ wired. The prep, resolve, placement, validation and template readers call `select` / `one`; none parses the file a second way | § 8.0 |
 | **`prep` rebuilds a config and renders; it never splices** | ✅ wired | § 8.1 |
 | **the template is the master; nothing derives it from a config class** | ✅ wired — the catalogue is authored TOML and `template_with_values` fills it from a config; nothing writes a template from a class | § 2.1 |
-| **a run setting in a template is refused on read** | ✅ wired — the template file's door, `template_file.of`, saying it belongs on a run card | § 2, § 7 |
+| **a run setting in a template is not read** | ✅ wired — the template's family (`template.family`) says it with its value, never refusing; one the person chose Task setup proposes on the calculation's run card (`job_request.before_its_own`) | § 2, § 7 |
 | **`kind` lets a layer find its own items** | ⚠ **in part.** `resolve` asks `select(kind=("engine","deck"))` for the items a rung's deck is rendered from (its provenance rows), and the run script asks `select(kind="wrapper")` for the run settings every job must carry. `kind` also forces `anchor` on an engine item and `expands` on a deck one, and tells a reader who owns the item | § 6, § 8 |
 | **`read_by` tells the wrapper which items it depends on** | ⚠ **declared, and read by nothing.** The one value it names reaches the wrapper another way: it rides `Resources.use_gpu` — the allocation that already travels to the wrapper whole (A8) — and every reader asks the job's GPU request (`jobset.model.gpu_request`, `execution/architecture.md` § 3.2). The wrapper reads no deck keyword for it, which is what lets a PySCF GPU run route at all; no code reads the `read_by` declaration itself (§ 12.1 row 4) | § 6.1, § 11.3, `execution/gpu.md` G7 |
 
@@ -173,9 +173,14 @@ The template is a **floor 2 — description** object
   person, and the two drift apart: **a home that must stay empty is removed,
   never policed.** A surface asks the catalogue which questions a run has
   (`/api/task-setup/sweepable`), and the wrapper is handed their answers on
-  the job's `Resources` (§ 6.1). A template holding a run-setting item is
-  refused by its door, saying it belongs on a run card (§ 6.4;
-  [`job-request.md`](?doc=execution/job-request.md) § 2).
+  the job's `Resources` (§ 6.1). A template holding a run-setting item — one
+  written before 2.28.0 held them, a run card read over each — is read
+  without it: its family says each with its value, not read, and never
+  refuses; for a calculation described before 2.27.0, which held its job
+  request, Task setup proposes that job request with each run setting the
+  person chose on the calculation's run card, and its Save writes it (§ 6.4;
+  [`job-request.md`](?doc=execution/job-request.md) § 2, § 8;
+  [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
 - **But a parameter a person may set is still a parameter.**
   `BlockSize` is the case that makes the distinction sharp: a rank count's VALUE
   is a machine fact, while `BlockSize` is an ordinary SIESTA keyword
@@ -308,14 +313,15 @@ engines     = ["siesta"]                # REQUIRED — which engines this
 
 > **`engines` is a list.** A template describes a calculation, and a
 > calculation may run on more than one engine, so the file lists them and each
-> item says which it applies to (§ 6.3). A file whose schema names another
-> major is refused, which is what the `@major` convention is for: an earlier
-> major saying to describe the calculation again, a later one to open it with
-> the molbuilder that wrote it.
+> item says which it applies to (§ 6.3). A template of any version is read
+> key by key, its version a note — a version-1 file's `engine` as `engines`,
+> a list of it — and an acting verb refuses one a later molbuilder wrote,
+> naming the way on: open it with the molbuilder that wrote it
+> ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
 
 | top-level key | why it must be there |
 |---|---|
-| `schema` | the `@major` convention ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6): a higher major makes an old reader **refuse rather than guess** |
+| `schema` | the `@major` convention ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b): what the file is — another schema, or none, is refused; its version is a note and dates a value whose meaning changed, and an acting verb refuses a later one |
 | `engines` | which schemas the items belong to. Without it a reader cannot know which config class to rebuild, and would have to infer it from the item names. A reader given an engine not in this list refuses rather than returning an empty catalogue — *"this calculation does not run on that engine"* and *"no items matched"* are different answers |
 
 **And one written by molbuilder since 2.1.0: `written_by`** — the molbuilder
@@ -323,12 +329,19 @@ version that wrote the file (`written_by = "2.101.0"`;
 [`process/conventions.md`](?doc=process/conventions.md) § 2, *Versioning*).
 Not required; three whole numbers when present, refused otherwise.
 
-**A name that is no item is refused by name, never dropped** — a
-misspelling, a value written on a machine fact, or an item a release retired
-or renamed, which no template this molbuilder reads holds: a template written
-before molbuilder 2.101.0 is refused by its version (above), and the
-calculation described again. A blank one in a template asks nothing and is
-read as absent. Every door that reads a name — the template
+**A name that is no item is said, never dropped quietly — and refused by
+name to prep**, which acts on the template
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) — a
+misspelling, or a value written on a machine fact. **A name a release renamed
+or retired is the item history's** (`molbuilder/data/item_history.toml`;
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b,
+*The item history*), read at every place an item is named — the template, a
+stage's overrides and `varies`, a run card: a renamed item is read under its
+name now (`spin`, `spin_total` as `unpaired_electrons`), said; a retired one
+is said with the value it held, not read, and refused at an acting verb only
+at a value that decided the run, naming the item to state instead. A template of any version is read by key, its
+optical cutoff and broadening of before 2.101.0 in the unit each states. A
+blank one in a template asks nothing and is read as absent. Every door that reads a name — the template
 reader, the description's `varies` and a stage's overrides, a run card (the
 description's check and prep's alike, `job_request.why_not_on_card`) — says
 it in one sentence (`template.why_not_items`): the name, with the setting it
@@ -341,16 +354,10 @@ card's few *(the user, 2026-11-13: "suggest the closest")*. A benchmark
 row's names and its pins are refused in the one sentence for unknown keys
 ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1),
 named with the setting a benchmark row may sweep that they are close to.
-**On a run card, a run setting a release retired is told so**, with why and
-the way on (`template.RETIRED_ITEMS`): `continue_retries`, the run script's
-count of starts, retired at 2.60.0 — a run is one start, and to continue is
-to launch again
-([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1;
-[`execution/job-request.md`](?doc=execution/job-request.md) § 2) *(the user,
-2026-10-31)*; `molbuilder jobset migrate` takes it off the job request's run
-cards, the calculation's and each stage's, and out of each job's resources
-in `job-set.json`
-([`execution/job-request.md`](?doc=execution/job-request.md) § 8).
+**On a run card, a run setting a release retired is said and not read**,
+with why — the item history's row (`continue_retries`, *the user,
+2026-10-31*; [`execution/job-request.md`](?doc=execution/job-request.md)
+§ 2, § 8).
 
 **On every item — four required keys**, and each earns *required* by a goal:
 
@@ -893,7 +900,7 @@ vocabularies.
 |---|---|---|
 | **may this value stand here?** | `accepts(item, value, home, *, engine, kind, stage=None)` → the one refusal clause, or none | in order, the first that holds: whether `home` may hold this item at all (`home_of`, below); `null` — *unset* — taken on a run card or an override only by an item whose unset is an answer (`optional`: the launch shape, `block_size`, `parallel_over_k`, an optional parameter of the description) and refused for any other, and **never a benchmark row's point** — a point is a value to try, and a setting left off the row runs at its own; the item's `type`, the **catalogue's** — the config class's annotation judges nothing; then § 5.3's door: a component the kind fixes, a choice the kind does not offer (`offered`), a limit (`above`) |
 | **what is it, spelled?** | `spell(item, value)` → the value in its declared type | lossless only — a whole float for a count is the count, a list of three a triple (`as_declared`); **what a page sends** — a cell's or a card row's text, a form's value — is read by the same door, `read_text(item, text)` → `(value, refusal)`, its type judged, so no page keeps a reader of its own: a number as JSON writes one — decimal, with an exponent if any (`1e3` is 1000), never `0x10` or `1_000` — `true` / `false`, an enum's member by its spelling, a grid as `4,4,1`, `4x4x1`, `4 4 1` or the list `[4, 4, 1]`, a list by commas or spaces; and a refusal quotes a value through `shown(value)` — `null` for unset, `true` / `false`, a triple as the list it is written as |
-| **what does nobody's statement mean?** | `default_of(item, kind)` → the value, or none | the kind's `recommended`, else the item's `default` — **the one default**: `resolve` lays it for a run setting no card states, every door that writes a template from what was stated writes it for a value nobody stated (`stated_config`, § 6.3a) — and `molbuilder validate` judges a kind on that config, nothing stated — a form and Task setup show it beside a blank field or row, a run's record of its parameters states it as each setting's catalogue default ([`model/parse.md`](?doc=model/parse.md) § 5d.3a), migrate asks it whether a value was the default; for an item with neither, its `not_set` line says what applies (§ 6.6, obligation 4). A run setting states no `value` in the catalogue — no template starts from one — which the catalogue's reader checks |
+| **what does nobody's statement mean?** | `default_of(item, kind)` → the value, or none | the kind's `recommended`, else the item's `default` — **the one default**: `resolve` lays it for a run setting no card states, every door that writes a template from what was stated writes it for a value nobody stated (`stated_config`, § 6.3a) — and `molbuilder validate` judges a kind on that config, nothing stated — a form and Task setup show it beside a blank field or row, a run's record of its parameters states it as each setting's catalogue default ([`model/parse.md`](?doc=model/parse.md) § 5d.3a); for an item with neither, its `not_set` line says what applies (§ 6.6, obligation 4). A run setting states no `value` in the catalogue — no template starts from one — which the catalogue's reader checks |
 | **where may a value of it live?** | `home_of(item, kind)` → its homes; `why_not_in(item, home, *, engine, kind, stage=None)` → the clause for a home that may not hold it — `accepts`' first question, and asked alone where a name stands without a value (a `varies` column, a benchmark row's name) | read off the item's own markers: **a stage's overrides** — what is computed (not a run setting, not `role`, not `shared`), on a rung that reads it (`stages`); **a run card** — a run setting (`execution`); **a benchmark row** — a run setting a trial may vary (what every trial fixes, `TRIAL_PINS` — capped SCFs, no geometry step, a clean start, [`job-request.md`](?doc=execution/job-request.md) § 3.4 — says what is computed, so it is no run setting and that clause keeps it off a row), and of the launch shape only the grid's axes (`GRID_AXES` — ranks, cores per rank, devices; [`generator.md`](?doc=execution/generator.md) § 4.3a), a memory cap being no axis it sweeps; **a prep flag** — the launch shape (`allocation = true`). The scheduler's asks — `allocation`'s `domain`, `time`, `mem`, `gpu_binding`, a card's `time` and `domain` — are not catalogue items; the job request's reader judges and spells them, the allocation's and a card's alike ([`job-request.md`](?doc=execution/job-request.md) § 3.1, § 3.2a) |
 | **who set it?** | `SAID` — one vocabulary, **declared in decision order**, the order a rung's rows are listed in (`pipeline_log.config_rows`): *a pin*, *a sweep point*, *this stage's override*, *the stage's run card*, *the calculation's run card*, *a prep flag*, *the run card* (the launch fold's, which records a card as one — the placement line), *the stage's role*, *the job request's allocation*, *the template* with its own source words (*from the junction you cited · you set this · not chosen · not recorded*, § 6.6), *the catalogue's default · not chosen* (*not chosen* alone, beside who answers it, for an item with no default) — composed once by `resolve` for every value of a rung (`ResolvedConfig.said`, the deck's table its own items' rows) and read by the deck's PROVENANCE rows, the pipeline log, prep's printed lines and its placement, and the page; none words its own |
 
@@ -903,12 +910,11 @@ its own:
 
 | home | who asks | when |
 |---|---|---|
-| the template | `read_template` / `config_from_template` — the item's type, as the door reads it (`as_declared`), the catalogue's of today and not the one the file declares beside it, which a hand edit or an older file can make another; a run setting is refused by the file's own door (`template_file.of`, § 2), a rung's answer stated otherwise by `resolve` (§ 6.4); the file names no kind, so the kind's rules — a component it fixes, a choice it does not offer, a limit — are `resolve`'s to ask when the template meets its kind (§ 5.3, `why_not`) | every read — prep, migrate, the folder answer |
+| the template | `read_template` / `config_from_template` — the item's type, as the door reads it (`as_declared`), the catalogue's of today and not the one the file declares beside it, which a hand edit or an older file can make another; a run setting is said, not read, by the template's family, never refused (`template.family`, § 2), a rung's answer stated otherwise by `resolve` (§ 6.4); the file names no kind, so the kind's rules — a component it fixes, a choice it does not offer, a limit — are `resolve`'s to ask when the template meets its kind (§ 5.3, `why_not`) | every read — prep, the folder answer |
 | a stage's overrides | the description's preflight (`validation.task`) and `resolve` | every describe and prep, and Task setup's Save |
 | a run card, a benchmark row | the job request's check (`validation.task.request_checks`), and prep's read of the cards and the bench (`prep_inputs`), whose values `resolve` lays | every prep, and Task setup's Save |
 | a prep flag | `jobset prep`'s flags (`--np`, `--cpus-per-task`, `--gpus`, `--max-memory-mb`) | as they are typed |
 | a page | Task setup's cells and cards — through one server door, `POST /api/task-setup/value` (`{engine, calculation, item, text, home, stage}` → `{value, refusal}`); a parameter form's values at Send (`stated_params`, `read_text`, then `stated_config`); the hand-over and Save through the readers above | as a value is typed; at Send; at Save |
-| migrate | the readers above, of every file it writes | before it writes |
 
 **And the deck says what it was given.** A deck writer, a run script and the
 scheduler's header write the value the job holds — a run setting's card value
@@ -1561,7 +1567,7 @@ run answers, since the marker names kinds (§ 8.0).
 
 | marker | who answers | when | what the template holds |
 |---|---|---|---|
-| `allocation` | the job request's run card or a `prep` flag — the launch shape and the memory cap, the machine's answers; stated nowhere, the shape is refused and the cap is none ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2) | at `prep`, on the machine that runs it | **no item** — a run setting is not a template item (§ 2); one found here is refused, saying it belongs on a run card |
+| `allocation` | the job request's run card or a `prep` flag — the launch shape and the memory cap, the machine's answers; stated nowhere, the shape is refused and the cap is none ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2) | at `prep`, on the machine that runs it | **no item** — a run setting is not a template item (§ 2); one an older template holds is said, not read (§ 2) |
 | the `execution` category's other items, the speed settings | the job request's run card, else the catalogue's default (`default_of`, § 5.4; [`execution/job-request.md`](?doc=execution/job-request.md) § 2, § 4) | at `prep` | **no item**, as above |
 | `citation` | the citation's recorded contract — a cited run's deck, or a cited pair's `info.calculation` (`engines/transport.md` § 3.1) | at **`molbuilder describe`**, once | **a value**, which the person may then change |
 | `role` | the rung — the catalogue's `value`, or the rung's own `role_values` answer, or the bias point it renders | at `resolve`, for each rung | nothing — declared, valueless; no door may set it (the third answerer, below) |
@@ -1917,12 +1923,12 @@ Three things are **not** items, each excluded by a rule that already exists:
 
 | not an item | why | where it lives instead |
 |---|---|---|
-| **a run setting** — how many ranks, which solver, the GPU; and a machine fact's value, which queue, what wall time | this file must never *assert* a machine (§ 2, G1), and how a calculation runs is not what it computes | the job request: a run card states each run setting, the allocation the queue's asks, checked at `prep` against the target's record (`execution/architecture.md` § 5.2). The catalogue declares the item; a template holding one is **refused**, saying it belongs on a run card (§ 2) |
+| **a run setting** — how many ranks, which solver, the GPU; and a machine fact's value, which queue, what wall time | this file must never *assert* a machine (§ 2, G1), and how a calculation runs is not what it computes | the job request: a run card states each run setting, the allocation the queue's asks, checked at `prep` against the target's record (`execution/architecture.md` § 5.2). The catalogue declares the item; a template holding one is **not read** — said with its value (§ 2) |
 | **the ladder** — the list of stages | an item is a parameter; a list of stages is the mission | `task.json` ([`stages.md`](?doc=engines/stages.md) § 1.1) |
 | **the structure** — which atoms exist, and their labels | an input to the calculation, never edited by the generator, and it travels as its own file (§ 9.1) | the data files ([`project-layout.md`](?doc=execution/project-layout.md) § 2.1) |
 
-> **This rule is the TEMPLATE's, and it stays absolute.** The template's door (`template_file.of`) refuses a template
-> holding `mpi_np`, or any run setting, and always will: this file is what a
+> **This rule is the TEMPLATE's, and it stays absolute.** The template's reader never reads `mpi_np`,
+> or any run setting, from a template — it says it (`template.family`): this file is what a
 > calculation's parameters ARE, shared by
 > every stage and every machine, and a rank count is true of neither.
 >
@@ -1933,7 +1939,7 @@ Three things are **not** items, each excluded by a rule that already exists:
 > is NOT that channel: `mpi_np: [8]` is *measure eight*, one trial, and the
 > run never reads it ([`generator.md § 4.3a`](?doc=execution/generator.md)).
 > Nothing about this section changes: the item is not here, and one written
-> here is refused. The two files simply are not one rule.
+> here is not read. The two files simply are not one rule.
 
 **A parameter that cannot be given a `kind` is a gap in this vocabulary**, and
 the loud version of that is the only one that gets fixed: whatever writes a
@@ -2258,7 +2264,7 @@ flowchart TD
 
     subgraph F1T["floor 1 · the catalogue and the template format (template.py) — names no machine"]
       LOAD["template.load_catalogue()"]
-      READ["template.read_template(text)<br/><i>→ Template(items)</i>"]
+      READ["template.read_catalogue(text) · template.read_template(text)<br/><i>→ Template(items)</i>"]
       SEL["template.select(t, engine=, category=, kind=, …)<br/>template.one(t, name, engine=)<br/><b>§ 8.0 — THE ONE READ API</b>"]
       TWV["template.template_with_values(config, engine=, calculation=, sources=)<br/><i>the catalogue, narrowed, with the answers</i>"]
       CFT["template.config_from_template(text, cls)<br/><i>narrow to the engine, rebuild the config</i>"]
@@ -2303,7 +2309,7 @@ flowchart TD
 | # | call | floor | what it does | why it cannot be folded into its neighbour |
 |---|---|---|---|---|
 | 1 | `load_catalogue()` | 1 | reads the master file | — |
-| 2 | `read_template(text)` | 1 | parses and **refuses** a file that breaks § 3 | parsing is where a hand edit is caught; a reader that guessed would produce a different calculation silently |
+| 2 | `read_catalogue(text)` · `read_template(text)` | 1 | parses and **refuses** a file that breaks § 3 — the catalogue by its version alone, a calculation's template by key, an older one's items as its family declares them ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) | parsing is where a hand edit is caught; a reader that guessed would produce a different calculation silently |
 | 3 | `select` / `one` | 1 | the **only** read API (§ 8.0) | every other reader is a caller of these; a second reader is a second answer |
 | 4 | `template_with_values` | 1 | the catalogue → **this calculation's** template | § 4.3: the surface fills in answers to questions the catalogue already asked |
 | 5 | `config_from_template` | 1 (called at prep, floor 3) | narrows to one engine, rebuilds the config | the deck writer takes an ordinary config, not a template (D4: `prep` **rebuilds and renders**, it never splices) |

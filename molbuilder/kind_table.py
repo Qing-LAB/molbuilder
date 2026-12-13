@@ -188,8 +188,8 @@ class Region:
 class Retired:
     """A stage older versions wrote that a pair no longer holds beside its
     others: its name, the role it played, the version that retired it, and
-    why -- the reader refuses a description still holding it, naming
-    ``jobset migrate``, which folds it into the others."""
+    why -- the description's check refuses one still holding it, saying
+    where it went: its overrides set on the others, on Task setup."""
     stage: str
     role: str
     since: str

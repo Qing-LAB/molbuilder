@@ -92,44 +92,41 @@ def test_a_frame_that_moves_a_lead_atom_is_said(moved, said):
 
 
 #: THE COMPOSED JUNCTION'S SIDECAR OF ANOTHER VERSION, a row each: the
-#: version it states, by who wrote it, and the words it is refused in.
+#: version it states, by who wrote it, the words a reader says it in, and
+#: the words an acting verb refuses it in (``()``: it acts on it).
 _JUNCTION_VERSIONS = {
-    "composed before 2026-11-04": (
-        lambda current: 16,
-        ("was composed before 2026-11-04: its .molstruct.json is version 16, "
-         "saved before 2026-11-04, and this molbuilder reads version 17 alone.",
-         "Describe a new transport calculation of the same junction and run "
-         "it"),
-        ("written by a later molbuilder",)),
+    "an older molbuilder's": (
+        lambda current: current - 1,
+        ("written as version",),
+        ()),
     "a later molbuilder's": (
         lambda current: current + 1,
-        ("does not read: its .molstruct.json is version",
-         "written by a later molbuilder than this one",
-         "open it with the molbuilder that wrote it"),
-        ("Describe a new transport calculation", "composed before")),
+        ("written by a later molbuilder",
+         "the keys this molbuilder does not know are not read"),
+        ("written by a later molbuilder than this one",
+         "open it with the molbuilder that wrote it")),
 }
 
 
 @pytest.mark.parametrize("version", list(_JUNCTION_VERSIONS))
-def test_a_calculation_composed_before_the_one_pair_version_is_refused(
+def test_a_composed_junction_of_another_version_is_read_a_later_one_refused_acting(
         version, tmp_path):
-    """`engines/transport.md` § 1.1, `structure-molstruct.md` § 2 (the user,
-    2026-11-26: "Everything before 2026-11-04"), `job-contracts.md` § 6.1
-    (*The versions' words*): a transport calculation's composed junction
-    whose sidecar states a version this build does not read is refused by
-    name -- one composed before 2026-11-04 with the calculation's way on, a
-    new calculation described and run, never a pair's; one a later
-    molbuilder wrote with the later words alone.  The silent failures: such
-    a junction read as a v17 one, or the person told to save a pair the
-    calculation composed; a later molbuilder's junction told to be
-    described again by this one."""
+    """`engines/transport.md` § 1.1, `structure-molstruct.md` § 2,
+    `job-contracts.md` § 6.1b: a transport calculation's composed junction
+    whose sidecar states another version is read, its version said; an
+    acting verb (prep) refuses one a later molbuilder wrote -- this
+    molbuilder cannot vouch for its keys -- and acts on an older one.  The
+    silent failures: every junction composed before 2026-11-04 refused
+    whole (2.87.0 to 2.107.0); a later molbuilder's junction composed
+    again over by this one."""
     import json
+    from molbuilder import persist
     from molbuilder.sidecars.molstruct import SCHEMA_VERSION, sidecar_path_for
     from molbuilder.structure import Structure
-    from molbuilder.transport.compose import (JUNCTION_GEOMETRY, ComposeError,
+    from molbuilder.transport.compose import (JUNCTION_GEOMETRY,
                                               recorded_junction)
     from molbuilder.workingcopy_structure import StructureCodec
-    stated, words, not_words = _JUNCTION_VERSIONS[version]
+    stated, said_words, refused_words = _JUNCTION_VERSIONS[version]
     path = StructureCodec().write(
         Structure.from_xyz("2\nH2\nH 0 0 0\nH 0 0 0.74\n"),
         tmp_path / JUNCTION_GEOMETRY)
@@ -137,26 +134,24 @@ def test_a_calculation_composed_before_the_one_pair_version_is_refused(
     payload = json.loads(side.read_text())
     payload["schema_version"] = stated(SCHEMA_VERSION)
     side.write_text(json.dumps(payload))
-    with pytest.raises(ComposeError) as refused:
-        recorded_junction(tmp_path)
-    said = str(refused.value)
-    assert said.startswith(f"the composed junction, {JUNCTION_GEOMETRY}, "), (
-        said)
-    for w in words:
-        assert w in said, (w, said)
-    for w in not_words:
-        assert w not in said, (w, said)
+    with pytest.warns(UserWarning) as said:
+        assert recorded_junction(tmp_path).structure.n_atoms == 2
+    said = [str(n.message) for n in said]
+    for w in said_words:
+        assert any(w in n for n in said), (w, said)
+    with persist.acting("prep"):
+        if not refused_words:
+            assert recorded_junction(tmp_path).structure.n_atoms == 2
+            return
+        with pytest.raises(persist.ActingRefused) as refused:
+            recorded_junction(tmp_path)
+    for w in refused_words:
+        assert w in str(refused.value), (w, str(refused.value))
 
 
-#: EACH ROW: a composition record's schema, and what its refusal says --
-#: the versions' words (`execution/job-contracts.md` § 6.1).
+#: EACH ROW: a composition record's schema, and what its refusal says
+#: (`execution/job-contracts.md` § 6.1b).
 _PROVENANCE_REFUSED = {
-    "an older record, composed before 2.10.0, told its way on": (
-        "molbuilder/slot-provenance@1",
-        "it says 'molbuilder/slot-provenance@1', this molbuilder reads "
-        "molbuilder/slot-provenance@2 -- a transport calculation composed "
-        "before 2.10.0: describe a new transport calculation of the same "
-        "junction and run it."),
     "a task description put where the record goes, no way on": (
         "molbuilder/task@2",
         "it says 'molbuilder/task@2', a file of another schema -- this "
@@ -170,13 +165,11 @@ _PROVENANCE_REFUSED = {
 
 @pytest.mark.parametrize("case", list(_PROVENANCE_REFUSED))
 def test_a_composition_record_of_another_format_is_refused(case, tmp_path):
-    """`execution/job-contracts.md` § 6.1, `engines/transport.md` § 1.1: the
-    composition record reads its current format alone, in the versions'
-    words -- its own older one, a calculation composed before 2.10.0,
-    refused with its family's way on; a file of another schema, or one
-    naming none, refused saying so, with none.  THE SILENT FAILURES: an older record's absent
-    fields read as defaults; another file told to be remade as a new
-    calculation, which would not read it either."""
+    """`execution/job-contracts.md` § 6.1, `engines/transport.md` § 1.1: a
+    file of another schema where the composition record goes, or one
+    naming none, is refused saying so, with no way on.  THE SILENT FAILURE:
+    another file told to be remade as a new calculation, which would not
+    read it either."""
     import json
     from molbuilder.runfiles import SLOT_PROVENANCE_FILE
     from molbuilder.transport.compose import read_provenance
@@ -185,3 +178,32 @@ def test_a_composition_record_of_another_format_is_refused(case, tmp_path):
         {"citation": "P/s/R", **({"schema": schema} if schema else {})}))
     with pytest.raises(ValueError, match=re.escape(said)):
         read_provenance(tmp_path)
+
+
+def test_a_composition_record_before_2_10_0_is_read_without_its_citation(
+        tmp_path):
+    """`execution/job-contracts.md` § 6.1b, its row of the composition
+    record: one composed before 2.10.0 (`slot-provenance@1`) is read, its
+    citation left out and said -- the junction it cites was composed in
+    TranSIESTA's order, stated only in a file nothing reads -- and an acting
+    verb refuses it, naming its way on: a new transport calculation of the
+    same junction.  THE SILENT FAILURES: the whole calculation refused for
+    its record's number (2.87.0 to 2.107.0); its citation acted on, the
+    junction's atoms taken in an order nothing states."""
+    import json
+    from molbuilder import persist
+    from molbuilder.runfiles import SLOT_PROVENANCE_FILE
+    from molbuilder.transport.compose import read_provenance
+    (tmp_path / SLOT_PROVENANCE_FILE).write_text(json.dumps(
+        {"citation": "P/s/R", "schema": "molbuilder/slot-provenance@1"}))
+    with pytest.warns(UserWarning) as said:
+        assert "citation" not in read_provenance(tmp_path)
+    said = [str(n.message) for n in said]
+    assert any("citation: before version 2" in n
+               and "describe a new transport calculation of the same "
+                   "junction and run it" in n for n in said), said
+    with persist.acting("prep"), pytest.raises(persist.ActingRefused) as refused:
+        read_provenance(tmp_path)
+    for w in ("citation", "describe a new transport calculation of the same "
+              "junction and run it"):
+        assert w in str(refused.value), (w, str(refused.value))

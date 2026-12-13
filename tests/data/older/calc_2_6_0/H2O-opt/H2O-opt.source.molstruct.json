@@ -1,0 +1,25 @@
+{
+  "schema_version": 12,
+  "n_atoms_total": 3,
+  "n_frames_total": 1,
+  "structure_hash": "cd89d7aa69abf6293af575c500bc43fd4ae228e8ded19a3c16bc2b37c19a22df",
+  "regions": {},
+  "cell": null,
+  "engine_offset": null,
+  "offset_by": null,
+  "axis_kind": [
+    "isolated",
+    "isolated",
+    "isolated"
+  ],
+  "vacuum": [
+    5.0,
+    5.0,
+    5.0
+  ],
+  "annotations": {},
+  "customized": null,
+  "selection_rules": {},
+  "created_by": "molbuilder",
+  "created_at": "2026-12-13T04:17:21Z"
+}

@@ -10,9 +10,12 @@ template format -- is `template`'s, floor 1.
 from __future__ import annotations
 
 from pathlib import Path as _Path
-from typing import NamedTuple, Optional
+from typing import TYPE_CHECKING, NamedTuple, Optional
 
-from .runfiles import JOB_REQUEST_FILE, ROLE_TEMPLATE, compose, find_by_role
+from .runfiles import ROLE_TEMPLATE, compose, find_by_role
+
+if TYPE_CHECKING:
+    from .persist import Written
 
 
 def template_filename(label: str) -> str:
@@ -34,21 +37,39 @@ def template_path(base, label: str) -> "_Path":
     return _Path(base) / template_filename(label)
 
 
+class TemplateText(str):
+    """A CALCULATION'S TEMPLATE TEXT, carrying whose file it is
+    (:attr:`label`, `persist.file_label`) to every reader handed it --
+    `template.read_template` names its notes by it (`job-contracts.md`
+    § 6.1b, *Whose file a note is*)."""
+    label: str
+
+    def __new__(cls, text: str, label: str) -> "TemplateText":
+        out = super().__new__(cls, text)
+        out.label = label
+        return out
+
+
 class TemplateFile(NamedTuple):
-    """The calculation's template as read: where it lies, and its text."""
+    """The calculation's template as read: where it lies, and its text --
+    a :class:`TemplateText`, naming it."""
     path: "_Path"
     text: str
 
     def read(self):
-        """This template through its reader (`template.read_template`) --
-        or the reader's refusal, THE FILE NAMED (`job-contracts.md` § 6.1):
-        one of another major, written before molbuilder 2.101.0 among them
-        (`engines/template.md` § 3), or one that does not read."""
+        """This template through its reader (`template.read_template`),
+        read by key at any version, its notes naming it
+        (`persist.file_label`) -- or the reader's refusal, THE FILE NAMED
+        once (`job-contracts.md` § 6.1b)."""
+        from .persist import file_label, named_once
         from .template import read_template
+        label = file_label(self.path)
         try:
-            return read_template(self.text)
+            return read_template(self.text, label=label)
         except ValueError as exc:
-            raise type(exc)(f"{self.path.name}: {exc}") from None
+            if str(exc).startswith(label):
+                raise
+            raise type(exc)(named_once(label, exc)) from None
 
 
 def of(base, label: str) -> Optional[TemplateFile]:
@@ -63,9 +84,11 @@ def of(base, label: str) -> Optional[TemplateFile]:
     folder molbuilder did not leave, and it is refused by name rather than
     read (W38 M1).  *Nothing here* is ``None``, an answer.
 
-    **A template holds no run setting, valueless or not**
-    (`engines/template.md` § 2; `execution/job-request.md` § 2): it is the
-    job request's, so a template holding one is refused by name.
+    **A template holds no run setting** (`engines/template.md` § 2;
+    `execution/job-request.md` § 2): it is the job request's, so a run
+    setting a template written before 2.28.0 holds is said with its value
+    and not read, never refused (`template.family`; `job-contracts.md`
+    § 6.1b).
     """
     # `.template.toml` IS a role `runfiles.WRITTEN` declares -- the answers
     # file, written once at the bundle root -- so the search is the
@@ -85,32 +108,30 @@ def of(base, label: str) -> Optional[TemplateFile]:
             f"{found[0]} is not this calculation's template: a calculation "
             f"labelled {label!r} keeps its parameters in "
             f"{template_filename(label)}, the name it was described with.")
-    text = found[0].read_text(encoding="utf-8")
-    _refuse_run_settings(found[0], text)
+    from .persist import file_label
+    text = TemplateText(found[0].read_text(encoding="utf-8"),
+                        file_label(found[0]))
     return TemplateFile(found[0], text)
 
 
-def _refuse_run_settings(path, text: str) -> None:
-    """A run setting in the template, refused by name, and where it belongs
-    (`engines/template.md` § 2; `execution/job-request.md` § 2)."""
-    from .template import read_template, run_settings
+def written_of(base) -> Optional["Written"]:
+    """WHAT THE FOLDER'S TEMPLATE STATES OF ITS VERSION AND ITS WRITER
+    (`template.written_of`) -- the folder's one template, found by its role
+    as :func:`of` finds it, before its description names its label: what a
+    description saved with it is dated by where it states no writer
+    (`task.family`'s ``dated_by``) -- or ``None`` where the folder holds no
+    one template that reads as one."""
+    from .persist import file_label
+    from .template import written_of as _written_of
+    found = find_by_role(base, ROLE_TEMPLATE)
+    if len(found) != 1:
+        return None
     try:
-        parsed = read_template(text)
-    except ValueError:
-        # A TEMPLATE THAT DOES NOT READ is refused by its readers, in their
-        # words, where each reads it -- prep's resolve; status, in its table
-        # (`job-system.md` § 5.3).  This door asks what one that reads holds.
-        return
-    # A RUN SETTING BY THE CATALOGUE'S WORD (`template.run_settings`).
-    ours = {n for e in parsed.engines for n in run_settings(e)}
-    held = [it.name for it in parsed.items if it.name in ours]
-    if not held:
-        return
-    raise ValueError(
-        f"{path.name} holds {', '.join(held)}: a run setting is the job "
-        f"request's, never the template's -- take "
-        f"{'it' if len(held) == 1 else 'them'} out of {path.name}, a value "
-        f"onto a run card in {JOB_REQUEST_FILE}.")
+        text = found[0].read_text(encoding="utf-8")
+    except OSError:
+        return None
+    return _written_of(text, label=file_label(found[0]))
 
 
-__all__ = ["TemplateFile", "of", "template_filename", "template_path"]
+__all__ = ["TemplateFile", "TemplateText", "of", "template_filename",
+           "template_path", "written_of"]

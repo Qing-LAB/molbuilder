@@ -988,19 +988,17 @@ These are the durable patterns — follow them and the e2e tests stay stable:
   test that fakes output is kept only with its reason stated to the user
   first** *(user, 2026-10-04: "any
   fucking faking tests should be retired"; "if you find any such tests, need
-  to carefuly justify why we need them")*. **No test builds an older
-  release's files** — a calculation, deck, template or sidecar as an older
-  molbuilder left it *(user, 2026-10-16: "you keep
-  working with old files … very soon we won't have anything to migrate.
-  Having it or not doesn't impact our work. This is design")*: `jobset
-  migrate` and the readers of an older release's records stay as they are,
-  and no work goes into them — save the files the user dropped at 2.87.0
-  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1, the
-  one list), each refused by name, which a test holds by stating the version
-  it is refused at; a vibration's files are read at the version their writer
-  writes alone, an older one refused by version (`tests/test_spectrum_results_e2e.py`,
-  `test_a_file_of_another_version_is_refused_by_that_version`) — molbuilder is
-  a development version (the user, 2026-12-03).
+  to carefuly justify why we need them")*. **A test builds an older release's
+  file only to pin how it is read by key**
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b;
+  the user, 2026-12-11: "all old calculation has nothing wrong and yet i
+  can't open neither can i parse"): written by today's writer and edited the
+  way that release wrote it — its version, the keys it held, its writer
+  stated or not, as the audit of 2026-12-11 records each
+  (`archive/audits/2026-12-11-version-audit/`) — never a shape no release
+  wrote (§ 6.1b there, *Declare, never handcraft*); its rows in
+  `tests/test_reading_by_key.py`, never a release's file kept as a
+  fixture.
   One exception, the user's choice at 2.81.1's
   commit: `tests/test_row_units.py` hands today's doors a row an earlier
   molbuilder wrote — a count stating no unit, the one row no door makes now

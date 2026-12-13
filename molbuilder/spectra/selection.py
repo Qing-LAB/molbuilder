@@ -8,7 +8,7 @@ the run's selector, the PySCF script's word on the numbers it drops,
 prep's count and the Methods paragraph ask; and one
 says a window in words, :func:`frequency_range_words` -- the wording every
 place that states a window uses: a mode selection's steps, the Methods
-paragraph, the PySCF deck and `jobset migrate`'s account; and the order a
+paragraph and the PySCF deck; and the order a
 SIESTA vibration's optical calls run in, :func:`read_order` (a stage's
 ``raman-order``) and :func:`next_optical` (the rule;
 ``engines/vibration.md`` § 5.12).  The jobs import them: this
@@ -94,7 +94,7 @@ def frequency_range_words(freq_min_cm1, freq_max_cm1) -> str:
     no window, which each caller says in its own words.  The one wording of
     the window :func:`select_modes` takes: a mode selection's window step
     (`vibration.ModeSelection.window`), the Methods paragraph and *Raman
-    for*'s range in the PySCF deck and in `jobset migrate`'s account."""
+    for*'s range in the PySCF deck."""
     if freq_min_cm1 is None and freq_max_cm1 is None:
         return ""
     if freq_max_cm1 is None:

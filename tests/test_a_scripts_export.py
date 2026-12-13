@@ -223,7 +223,7 @@ def test_a_path_inside_a_run_exports_that_run(row, co2, tmp_path,
         view_file = tmp_path / "CO2.raman.nc"
         view_file.write_bytes(zipfile.ZipFile(io.BytesIO(got.data)).read(
             "CO2.vibration-netcdf/CO2.raman.nc"))
-        said = got.headers["X-Molbuilder-Said"].split("; ")
+        said = json.loads(got.headers["X-Molbuilder-Said"])
     if which is None:
         assert not any(s.startswith("read ") for s in said), said
     else:
@@ -491,9 +491,10 @@ def test_the_results_tabs_export_says_its_sentences_in_the_pages_words(
         co2, tmp_path, web_client):
     """`model/datafiles.md` § 5a, `web/projects.md` § 5: the Results tab's
     Export -- the one route, `GET /api/export`, asked at the result the
-    viewer shows -- says what the export holds without on the one line a
-    response header is, ``X-Molbuilder-Said``: the export's sentences in
-    order, ``; `` between them, each ask named as the page names it -- the
+    viewer shows -- says what the export holds without in the notes every
+    answer carries, ``X-Molbuilder-Said``, a JSON list (`execution/
+    job-contracts.md` § 6.1b): the export's sentences in order, each ask
+    named as the page names it -- the
     laser by the words its box shows on the page as served
     (`/partials/spectra-inspector`), never by the request's key; and a
     key no export asks is refused, a 400, in the request's own terms: the
@@ -512,7 +513,7 @@ def test_the_results_tabs_export_says_its_sentences_in_the_pages_words(
         "path": shown, "format": "netcdf"})
     assert got.status_code == 200, got.get_json()
     # THE RESULT SHOWN IS ITS RUN'S OWN: nothing read in its place to say.
-    view, steps = got.headers["X-Molbuilder-Said"].split("; ")
+    view, steps = json.loads(got.headers["X-Molbuilder-Said"])
     assert view == written.said[1].replace("(laser_nm)",
                                            f"(the {laser_box} box)"), view
     assert steps == written.said[2], steps

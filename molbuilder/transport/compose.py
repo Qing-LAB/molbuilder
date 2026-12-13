@@ -29,7 +29,7 @@ import numpy as np
 from ..identity import JOBSET_PROG, TASK, as_typed, words_for
 from ..frameset import FEWEST_FRAMES
 from ..parse.fdf import read_deck
-from ..persist import FileRefused, sha256_of
+from ..persist import FileRefused, sha256_of, written_by
 from ..structure import (ACROSS_TRANSPORT, AXIS_KIND_PERIODIC,
                          AXIS_KIND_TRANSPORT, SAME_PLACE_ANG,
                          Structure, farthest_apart, frame_words)
@@ -58,28 +58,11 @@ class ComposeFileUnreadable(ComposeError, FileRefused):
     honour -- a run not finished, a geometry that relaxed nothing, labels
     that make no lead -- carries none.  ``fact`` is what is wrong with the
     file alone, without a way on: a door that answers the composed junction
-    by the calculation's state says its own way on beside it (`jobset
-    migrate`)."""
+    by the calculation's state says its own way on beside it."""
 
     def __init__(self, message: str, *, fact: Optional[str] = None):
         super().__init__(message)
         self.fact = fact if fact is not None else message
-
-
-class JunctionOfAnotherVersion(ComposeFileUnreadable):
-    """THE COMPOSED JUNCTION'S SIDECAR OF A VERSION THIS MOLBUILDER DOES NOT
-    READ (:func:`recorded_junction`), in the calculation's words: one
-    composed before the one version read -- no usable record, composed
-    again at the next prep while none of its stages is launched -- or one a
-    later molbuilder wrote (``later``), refused wherever it is read, never
-    composed again over it (`execution/job-contracts.md` § 6.1, the family
-    table's composed junction)."""
-
-    def __init__(self, message: str, *, later: bool, fact: str):
-        # ``fact``: the version's alone (`structure_pair.
-        # MolstructVersionError.fact`).
-        super().__init__(message, fact=fact)
-        self.later = later
 
 
 #: The composed record's on-disk names, beside the transport
@@ -96,13 +79,40 @@ from ..runfiles import SLOT_PROVENANCE_FILE as PROVENANCE_FILE  # noqa: E402
 #: order record, and no file of it lies beside (`model/overview.md` § 2.2a,
 #: I7).
 PROVENANCE_SCHEMA = "molbuilder/slot-provenance@2"
-#: AN OLDER TRANSPORT CALCULATION'S WAY ON (`job-contracts.md` § 6.1, the
-#: composition record's and the composed junction's rows): it is described
+#: AN OLDER TRANSPORT CALCULATION'S WAY ON (`job-contracts.md` § 6.1b, the
+#: composition record's row): it is described
 #: anew -- the way both older records are told.
 _DESCRIBED_ANEW = ("describe a new transport calculation of the same "
                    "junction and run it")
-_OLDER_PROVENANCE_WAY = ("a transport calculation composed before 2.10.0: "
-                         + _DESCRIBED_ANEW)
+
+
+def _provenance_family():
+    """WHAT THE COMPOSITION RECORD'S READER DECLARES OF ITS FILE
+    (`execution/job-contracts.md` § 6.1b), read by the one door,
+    `persist.by_key`: a record before @2 describes a junction composed
+    before 2.10.0, in TranSIESTA's order, its order stated only in a file
+    nothing reads -- so the junction it cites is not one prep acts on; and
+    2.5.0's record states whether its copy was centred, a choice 2.6.0
+    retired with the description's."""
+    from ..persist import LEFT_OUT, WRITTEN_BY, Family, KeyChange
+    from ..task import CENTRE_JUNCTION_RETIRED
+    return Family.of(
+        PROVENANCE_SCHEMA, written_by_key=WRITTEN_BY,
+        written_by_since="2.108.0",
+        retired={"centre_junction": CENTRE_JUNCTION_RETIRED},
+        changes=(KeyChange(
+            path="citation", since=2,
+            held="the junction it cites was composed in TranSIESTA's order, "
+                 "its order stated only in atom-permutation.json",
+            read=LEFT_OUT, then=_DESCRIBED_ANEW),))
+
+
+#: EVERY KEY A COMPOSITION RECORD STATES at @2 (:func:`write_compose_record`,
+#: the provenance `compose` builds) -- what its reader checks a file
+#: against: a key it does not know, a later molbuilder's, said reading and
+#: refused by prep (`engines/transport.md` § 1.1; `job-contracts.md` § 6.1b).
+_PROVENANCE_KEYS = ("schema", "kind", "swap_electrodes", "slot", "citation",
+                    "files", "warnings", "evidence", "relaxation", "frames")
 
 
 def record_files(kind: str) -> Tuple[str, ...]:
@@ -910,7 +920,8 @@ def write_compose_record(base_dir, composed: ComposedJunction) -> List[str]:
     # junction, taken from its finished calculation) holds what this
     # molbuilder writes.
     write_json(base_dir / PROVENANCE_FILE,
-               {**composed.provenance, "schema": PROVENANCE_SCHEMA})
+               {**composed.provenance, **written_by(),
+                "schema": PROVENANCE_SCHEMA})
 
     expected = record_files(composed.provenance["kind"])
     missing = [n for n in expected if not (base_dir / n).is_file()]
@@ -969,18 +980,15 @@ def read_provenance(base_dir, *, read=None) -> Optional[Dict]:
     check below, the transport record, and the frame count
     (`transport.rung.frames_had`).  ``read`` reads a path's text where the
     record is a prep's plan's, not yet on disk (`prepared_with.record`).
-    Read by :data:`PROVENANCE_SCHEMA`'s name and major, as every record is,
-    in the versions' words (`persist.check_schema`, `job-contracts.md`
-    § 6.1): a same-major addition reads; an older one -- a calculation
-    composed before 2.10.0 -- is refused with its family's way on, a new
-    calculation of the same junction (the user, 2026-11-26: "Drop all as
-    asked"); a later one says a later molbuilder wrote it; a file of
-    another schema, or naming none, is refused saying so, with no way on;
-    one that does not read is refused in its reader's words -- each a
+    Read by key at any version (`persist.by_key`, :func:`_provenance_family`,
+    `job-contracts.md` § 6.1b): one composed before 2.10.0 has its citation
+    left out, said -- prep, acting, refuses it with its way on, a new
+    calculation of the same junction; a file of another schema, or naming
+    none, or one that does not read, is refused in its reader's words -- a
     :class:`persist.SchemaMismatch` or :class:`persist.RecordUnreadable`,
     which every door says."""
-    from ..persist import (RecordUnreadable, check_schema, object_of,
-                           read_object)
+    from ..persist import (WRITTEN_BY, RecordUnreadable, by_key, check_keys,
+                           file_label, object_of, read_object)
     path = Path(base_dir) / PROVENANCE_FILE
     try:
         if read is not None:
@@ -994,8 +1002,10 @@ def read_provenance(base_dir, *, read=None) -> Optional[Dict]:
         return None
     except ValueError as exc:
         raise RecordUnreadable(f"{path}: {exc}") from None
-    check_schema(str(record.get("schema") or ""), PROVENANCE_SCHEMA,
-                 label=str(path), way=_OLDER_PROVENANCE_WAY)
+    record, _written = by_key(record, _provenance_family(),
+                              label=file_label(path))
+    check_keys(file_label(path), record, (*_PROVENANCE_KEYS, WRITTEN_BY),
+               needed=())
     return record
 
 
@@ -1011,14 +1021,13 @@ def recorded_junction(base_dir) -> Optional[RecordedJunction]:
     """THE ONE READ OF THE COMPOSED JUNCTION beside ``task.json``, through the
     codec (every frame, its order record from its sidecar).  ``None`` before
     anything was composed; a pair that does not read is refused in its
-    reader's words, :class:`ComposeError` -- a sidecar of a version this
-    molbuilder does not read, saved before 2026-11-04 or by a later
-    molbuilder (`structure-molstruct.md` § 2), its own kind,
-    :class:`JunctionOfAnotherVersion`.  Asked by every reader of the
+    reader's words, :class:`ComposeError`; to an acting verb, a junction a
+    later molbuilder composed is `persist.ActingRefused`, never composed
+    again over (`job-contracts.md` § 6.1b).  Asked by every reader of the
     composed junction, each catching `rung.compose_refusals`."""
     from ..identity import checkpoint_words
-    from ..sidecars.molstruct import SCHEMA_SINCE
-    from ..structure_pair import GeometryChangedError, MolstructVersionError
+    from ..persist import ActingRefused
+    from ..structure_pair import GeometryChangedError
     from ..workingcopy_structure import (StructureCodec,
                                          geometry_changed_fact)
     path = Path(base_dir) / JUNCTION_GEOMETRY
@@ -1026,22 +1035,8 @@ def recorded_junction(base_dir) -> Optional[RecordedJunction]:
         return None
     try:
         struct = StructureCodec().load(path, frames=True)
-    except MolstructVersionError as exc:
-        if exc.later:
-            # A LATER MOLBUILDER'S JUNCTION: that molbuilder is the way on
-            # (`job-contracts.md` § 6.1).
-            from ..persist import LATER_WAY
-            raise JunctionOfAnotherVersion(
-                f"the composed junction, {path.name}, does not read: "
-                f"{exc.fact} -- {LATER_WAY}", later=True,
-                fact=exc.fact) from exc
-        # COMPOSED BEFORE THE ONE VERSION READ: the version's fact and the
-        # calculation's way on, never the pair's (the user, 2026-11-26:
-        # "Everything before 2026-11-04").
-        raise JunctionOfAnotherVersion(
-            f"the composed junction, {path.name}, was composed before "
-            f"{SCHEMA_SINCE}: {exc.fact}.  {_DESCRIBED_ANEW.capitalize()}",
-            later=False, fact=exc.fact) from exc
+    except ActingRefused:
+        raise
     except GeometryChangedError as exc:
         # EDITED SINCE PREP COMPOSED IT: the codec's fact, and THIS RECORD'S
         # WAY BACK -- the junction is the record prep composed from the
@@ -1145,9 +1140,9 @@ def load_compose_record(base_dir, *, citation: str,
     *tree_root* holds a cited PAIR to the bytes it was composed from
     (§ 3.1): one edited since is refused by name, because the seed and the
     leads already ran on what it said then.  So is a junction a later
-    molbuilder composed (:class:`JunctionOfAnotherVersion`): its record is
-    there, and only that molbuilder reads it -- never *no record*, composed
-    again over it.
+    molbuilder composed (`persist.ActingRefused`): its record is there, and
+    only that molbuilder acts on it -- never *no record*, composed again
+    over it.
     """
     base_dir = Path(base_dir)
     # WHICH FORM decides which files the record needs, and the form is
@@ -1191,13 +1186,6 @@ def load_compose_record(base_dir, *, citation: str,
     # left as it was.
     try:
         recorded = recorded_junction(base_dir)
-    except JunctionOfAnotherVersion as exc:
-        if exc.later:
-            # A LATER MOLBUILDER'S JUNCTION is refused in its words, never
-            # taken as no record and composed again over it
-            # (`job-contracts.md` § 6.1, the family table).
-            raise
-        return _no(str(exc))
     except ComposeError as exc:
         return _no(str(exc))
     dev = recorded.structure

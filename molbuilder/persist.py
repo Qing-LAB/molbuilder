@@ -1,8 +1,10 @@
 """Versioned-document helpers — the shared ``molbuilder/<name>@<major>``
 schema convention + JSON IO (`execution/job-contracts.md` § 6).
 
-The one place the major-version check lives, for every persisted artifact,
-and the one mark every reader's refusal of a file carries
+The one place a file's version is read, for every persisted artifact -- and
+the reading by key every reader asks, a version a note
+(`job-contracts.md` § 6.1b: :class:`Family`, :func:`by_key`, :func:`said`,
+:func:`acting`) -- and the one mark every reader's refusal of a file carries
 (:class:`FileRefused`), which the command line and the web server say at
 their edge (`job-contracts.md` § 6.1).
 
@@ -13,14 +15,19 @@ lowest floor), so any layer may use it; it travels beside a job with
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
+import dataclasses
 import difflib
 import json
 import math
 import numbers
 import os
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping, NoReturn, Optional, Sequence
+from typing import (Any, Callable, Mapping, NoReturn, Optional, Sequence,
+                    Tuple, Union)
 
 
 #: What travels beside a job with this module (`execution/architecture.md`
@@ -45,9 +52,8 @@ def schema_major(schema: str) -> str:
     major).
 
     A dotted version keeps only what precedes the first dot, so ``@1.4``
-    has major ``1``.  ``job-contracts.md`` § 6.1 states the rule the whole
-    convention rests on -- *"checked major-only, tolerating same-major minor
-    bumps, rejecting a different major"*.
+    has major ``1`` -- a major names a version of the file's keys, each read
+    by key at any major (`job-contracts.md` § 6.1b).
     """
     s = str(schema or "")
     if "@" not in s:
@@ -67,9 +73,9 @@ def schema_name(schema: str) -> str:
 
 class FileRefused(Exception):
     """THE ONE MARK OF A FILE MOLBUILDER KEEPS THAT ITS READER CANNOT READ
-    -- a version it does not read, or a content -- refused in words: what it
-    found, what this molbuilder reads, and the way on, its family's
-    (`execution/job-contracts.md` § 6.1).  Every reader's own refusal type
+    -- not what it says, or, to an acting verb, not holding what it needs --
+    refused in words: what it found, and the way on
+    (`execution/job-contracts.md` § 6.1, § 6.1b).  Every reader's own refusal type
     carries it beside its own base, and the two edges say it -- the command
     line as ``Error: <the words>``, exit 1; the web server as a 400 -- so no
     command and no page dies of a file it cannot read, one added later
@@ -90,76 +96,467 @@ class RecordUnreadable(ValueError, FileRefused):
 
 
 class SchemaMismatch(RecordUnreadable):
-    """A file of another schema, or of a major its reader does not read
-    (:func:`check_schema`)."""
+    """A file of another schema, or naming none -- and, acting, one a later
+    molbuilder wrote (:func:`check_schema`)."""
 
 
-#: THE WAY ON FOR A FILE A LATER MOLBUILDER WROTE, every family's
-#: (`job-contracts.md` § 6.1, *The versions' words*) -- said by
-#: :func:`check_schema` and by the two bare-integer versions' readers.
+#: THE WAY ON FOR A FILE A LATER MOLBUILDER WROTE, refused at an acting
+#: verb (`job-contracts.md` § 6.1b) -- every family's, said by
+#: :func:`check_schema` and :meth:`Family.written`.
 LATER_WAY = "open it with the molbuilder that wrote it"
 
 #: WHAT A FILE NAMING A SCHEMA ITS READER DOES NOT READ, UNDER ANY NAME, IS
-#: called (`job-contracts.md` § 6.1, *The versions' words*): the one name
-#: :func:`check_schema` says it by -- never a "kind", which is a
-#: calculation's, nor a "family", which is the way on's.
+#: called (`job-contracts.md` § 6.1b): the one name :func:`check_schema`
+#: says it by -- never a "kind", which is a calculation's, nor a "family",
+#: which is the way on's.
 ANOTHER_SCHEMA = "a file of another schema"
 
+#: THE DATA FILES' FLOOR (`job-contracts.md` § 6.1b, *the floor*): one
+#: written before this release is not read -- on 2026-11-16 every data
+#: file's layout and names took their present form.  A file whose own layout
+#: changed at another time declares its own (`Family.oldest`).
+FLOOR = "2.72.3"
 
-def written_later(got: str, want) -> bool:
-    """Whether ``got`` names an artifact of ``want`` -- one schema, or every
-    one its reader reads -- at a major numerically greater than every major
-    its reader reads of it: a file a later molbuilder than this one wrote,
-    whose way on is that molbuilder (:func:`check_schema`)."""
-    wants = [want] if isinstance(want, str) else list(want)
-    majors = [schema_major(w) for w in wants
-              if schema_name(w) == schema_name(got)]
+
+class ReadNote(UserWarning):
+    """A NOTE A READER SAYS OF A FILE IT READ -- its version, a key it does
+    not know, a key absent, a key whose meaning changed since
+    (`execution/job-contracts.md` § 6.1b): the warning a script or a
+    notebook sees where no edge collects the notes (:func:`said`)."""
+
+
+class ActingRefused(RecordUnreadable):
+    """WHAT AN ACTING VERB NEEDS OF A FILE, AND THE FILE DOES NOT HOLD --
+    a version a later molbuilder wrote, a needed key missing, a key not
+    retired that its reader does not know, a key a row leaves out
+    (`execution/job-contracts.md` § 6.1b) -- naming the file, the key and
+    the way on.  A :class:`RecordUnreadable`, so the edges say it as every
+    file refusal."""
+
+
+#: THE NOTES OF WHAT IS BEING READ, where an edge collects them
+#: (:func:`notes`): one list a request, one a command.
+_NOTES: "contextvars.ContextVar[Optional[list]]" = contextvars.ContextVar(
+    "molbuilder_read_notes", default=None)
+#: THE ACTING VERB READING, BY ITS NAME (:func:`acting`): ``describe``,
+#: ``prep``, ``launch``, ``probe`` -- ``""`` where none is: reading, the
+#: default.
+_ACTING: "contextvars.ContextVar[str]" = contextvars.ContextVar(
+    "molbuilder_acting", default="")
+
+
+def said(words: str) -> None:
+    """SAY ONE NOTE OF A FILE READ -- the one way a reader says one
+    (`job-contracts.md` § 6.1b): into the notes an edge collects
+    (:func:`notes`) -- each once -- or, with none open, as a
+    :class:`ReadNote` warning, which a notebook shows under its cell."""
+    got = _NOTES.get()
+    if got is None:
+        import warnings
+        warnings.warn(words, ReadNote, stacklevel=2)
+    elif words not in got:
+        got.append(words)
+
+
+@contextlib.contextmanager
+def notes():
+    """COLLECT THE NOTES SAID WHILE IT IS OPEN -- an edge's: the web
+    server's, one a request; the command line's, one a command.  Opened
+    inside one already open, the same list: the outer edge says them."""
+    got = _NOTES.get()
+    if got is not None:
+        yield got
+        return
+    token = _NOTES.set([])
     try:
-        return bool(majors) and all(int(schema_major(got)) > int(m)
-                                    for m in majors)
-    except ValueError:
-        return False
+        yield _NOTES.get()
+    finally:
+        _NOTES.reset(token)
+
+
+@contextlib.contextmanager
+def acting(verb: str):
+    """THE READING OF AN ACTING VERB, by its name -- ``describe``, ``prep``,
+    ``launch``, ``probe`` (`job-contracts.md` § 6.1b): inside it every
+    reader refuses what acting needs and the file does not hold
+    (:class:`ActingRefused`); outside, reading never refuses over a
+    version."""
+    token = _ACTING.set(str(verb))
+    try:
+        yield
+    finally:
+        _ACTING.reset(token)
+
+
+@contextlib.contextmanager
+def reading():
+    """READING INSIDE AN ACTING VERB -- a record the verb only compares or
+    replaces (Task setup's Save, the description and plan already on disk):
+    read as every door that reads reads it, said, never refused
+    (`job-contracts.md` § 6.1b, *Acting*: a key a verb does not use never
+    stops it)."""
+    with acting(""):
+        yield
+
+
+def is_acting() -> bool:
+    """Whether an acting verb is reading (:func:`acting`)."""
+    return bool(_ACTING.get())
+
+
+def acting_verb() -> str:
+    """The acting verb reading -- ``""`` where none is (:func:`acting`)."""
+    return _ACTING.get()
+
+
+@dataclass(frozen=True)
+class Written:
+    """THE VERSION A FILE STATES, against its reader's family
+    (`job-contracts.md` § 6.1b): as stated -- ``molbuilder/x@1``, or a
+    whole number -- its major, the family's current one."""
+    stated: str
+    major: Optional[int]
+    current: int
+    #: The molbuilder that wrote the file, where the family names the key
+    #: that states it (:attr:`Family.written_by_key`), else ``None``.
+    by: Optional[str] = None
+    #: The release since which every file of its family states its writer
+    #: (:attr:`Family.written_by_since`): a file stating none was written
+    #: before it.
+    written_by_since: Optional[str] = None
+    #: The record saved with it whose date stands for its own where it
+    #: states none (:attr:`Family.dated_by`), a key of :attr:`given`.
+    dated_by: Optional[str] = None
+    #: What each record saved with it states (:func:`by_key`'s ``given``):
+    #: a description's template, as its own :class:`Written`.
+    given: Mapping[str, "Written"] = dataclasses.field(default_factory=dict)
+
+    @property
+    def older(self) -> bool:
+        return self.major is not None and self.major < self.current
+
+    @property
+    def later(self) -> bool:
+        return self.major is not None and self.major > self.current
+
+    def before(self, version) -> bool:
+        """Whether the file was written before ``version`` -- a major, or a
+        molbuilder release (``"2.1.0"``) -- dated by its writer; a file
+        stating none, by its family's declaration (`job-contracts.md`
+        § 6.1b): written before :attr:`written_by_since`, so before every
+        release from it on; else as the record saved with it was
+        (:attr:`dated_by`).  A file nothing dates is not known to be before
+        a release."""
+        if not isinstance(version, str):
+            return self.major is not None and self.major < version
+        if self.by is not None:
+            return _release(self.by) < _release(version)
+        if (self.written_by_since is not None
+                and _release(version) >= _release(self.written_by_since)):
+            return True
+        record = self.given.get(self.dated_by) if self.dated_by else None
+        return record is not None and record.before(version)
+
+
+#: THE KEY EVERY FILE STATES THE MOLBUILDER THAT WROTE IT UNDER
+#: (`job-contracts.md` § 6.1b) -- the vibration result and the data files
+#: under the name they already state it by (:data:`RESULT_WRITTEN_BY`).
+WRITTEN_BY = "written_by"
+#: The key the vibration result and every data file state their writer
+#: under, the name they already stated it by.
+RESULT_WRITTEN_BY = "molbuilder_version"
+
+
+def release() -> Optional[str]:
+    """THE MOLBUILDER RELEASE WRITING NOW (``"2.108.0"``) -- the package this
+    module was loaded from, never imported here (beside a job this module
+    travels alone, `TRAVELS_WITH`) -- or ``None`` beside a job, where it
+    was loaded from no package: a record written there states none
+    (`job-contracts.md` § 6.1b)."""
+    import sys
+    package = sys.modules.get(__package__) if __package__ else None
+    got = getattr(package, "__version__", None)
+    return str(got) if got else None
+
+
+def written_by() -> dict:
+    """``{"written_by": <release>}`` for a record's writer to spread in --
+    ``{}`` beside a job (:func:`release`)."""
+    got = release()
+    return {WRITTEN_BY: got} if got else {}
+
+
+def _release(version: str) -> tuple:
+    """``"2.101.0"`` as ``(2, 101, 0)``, to compare releases."""
+    return tuple(int(p) for p in str(version).split(".") if p.isdigit())
+
+
+#: HOW A ROW'S KEY IS READ (:class:`KeyChange`): left out -- said, not
+#: read, and refused at an acting verb -- or kept, said.  A value map, or a
+#: conversion the family's module supplies, stands in their place.
+LEFT_OUT = "left out"
+KEPT = "read as it is"
+
+
+def file_label(path) -> str:
+    """WHOSE FILE A NOTE IS (`job-contracts.md` § 6.1b): the folder it lies
+    in and its name -- a calculation's (``CO2-freq/job-set.json``) -- so the
+    notes of two calculations differ and say whose they are."""
+    p = Path(path)
+    return f"{p.parent.name}/{p.name}" if p.parent.name else p.name
+
+
+def named_once(label: str, exc: Exception) -> str:
+    """A reader's refusal of the file ``label`` names (:func:`file_label`),
+    THE FILE NAMED once (`job-contracts.md` § 6.1b): its words as they are
+    where they name it -- a key check's, a note's prefix -- else after its
+    name."""
+    words = str(exc)
+    return words if words.startswith(label) else f"{label}: {words}"
+
+
+def _held(value) -> str:
+    """A value a file held, as a note says it: JSON's spelling where it has
+    one, else its own."""
+    try:
+        return json.dumps(value, ensure_ascii=False, sort_keys=True)
+    except (TypeError, ValueError):
+        return repr(value)
+
+
+def _held_by(found, value=lambda held: held) -> str:
+    """What each place found held (:func:`_places`), for a note on a key
+    not read: ``it held …`` for one, each place by where it is for
+    several; ``value`` the value a place's holding stands for."""
+    if len(found) == 1:
+        holder, key, _where = found[0]
+        return f"it held {_held(value(holder[key]))}"
+    return "; ".join(f"{where} held {_held(value(holder[key]))}"
+                     for holder, key, where in found)
+
+
+@dataclass(frozen=True)
+class Retired:
+    """A KEY NO LONGER READ, and what its values decided (`job-contracts.md`
+    § 6.1b, *The three answers*): said, not read, with the value it held --
+    and, where the value decided the run (one outside :attr:`runs`),
+    refused at an acting verb with :attr:`way`."""
+    #: Why it went, when, and where that is recorded.
+    why: str
+    #: The values with which the run is the same without it; ``None``:
+    #: every value.
+    runs: Optional[Tuple[Any, ...]] = None
+    #: Where it holds only for some files: a function of the file.
+    when: Optional[Callable[[Mapping[str, Any]], bool]] = None
+    #: The way on an acting verb's refusal names: what to state instead.
+    way: str = ""
+    #: Where the key holds a table, the key of it its value is under (a
+    #: template's item, ``value``), or what reads its value from what it
+    #: holds (a data file's variable, `ncdata.values_stated`); empty, the
+    #: key's own value.
+    value_at: Union[str, Callable[[Any], Any]] = ""
+
+    def value(self, held):
+        """The value ``held`` -- the key's, or its table's (:attr:`value_at`)."""
+        if callable(self.value_at):
+            return self.value_at(held)
+        if self.value_at and isinstance(held, Mapping):
+            return held.get(self.value_at)
+        return held
+
+    def decided(self, held) -> bool:
+        """Whether the value ``held`` decided the run (:attr:`runs`) -- a
+        blank one asks nothing, read as absent (a template's item,
+        `engines/template.md` § 3), and decides nothing."""
+        value = self.value(held)
+        return (self.runs is not None and not _blank(value)
+                and value not in self.runs)
+
+
+def _blank(value) -> bool:
+    """A value that holds nothing -- ``null``, or a blank item's ``""``
+    (`engines/template.md` § 3: read as absent): a key holding it loses
+    nothing when it is not read (`job-contracts.md` § 6.1b, *The words*)."""
+    return value is None or (isinstance(value, str) and value == "")
+
+
+@dataclass(frozen=True)
+class KeyChange:
+    """ONE KEY WHOSE MEANING CHANGED -- a row of `job-contracts.md`
+    § 6.1b's table, declared by its family's module beside its schema, and
+    nowhere else."""
+    #: Where it is: keys by ``.``; ``[]`` after a key, each item of its
+    #: list; ``*``, each value of an object.
+    path: str
+    #: The version from which it means what it means now: a major, or a
+    #: molbuilder release (``"2.1.0"``) by the key its family names
+    #: (:meth:`Written.before`); ``None``, every file -- a name no file of
+    #: today holds.
+    since: Any
+    #: What it held before, in words.
+    held: str
+    #: How it is read: :data:`LEFT_OUT`, :data:`KEPT`, a value map
+    #: (``{"failed": "not finished"}``), or a function of the value and
+    #: the whole file, supplied by the family's module.
+    read: Any
+    #: How it is read, in words, where :attr:`read` is a map or a function.
+    read_words: str = ""
+    #: The command that writes it again, said with it.
+    then: str = ""
+    #: Where the row holds only for some files: a function of the file.
+    when: Optional[Callable[[Mapping[str, Any]], bool]] = None
+    #: A row of the key's ABSENCE -- a key an older file left out, its
+    #: absence meaning one value (`job-contracts.md` § 6.1b, the four
+    #: kinds, *dated*): where its object lacks it, :attr:`read` gives that
+    #: value -- the value itself, or a function of ``None`` and the file.
+    absent: bool = False
+
+
+@dataclass(frozen=True)
+class Family:
+    """WHAT A READER DECLARES OF ITS FILE (`job-contracts.md` § 6.1b): its
+    name and current version and how the file states it, the names it was
+    written under, its keys renamed and retired, its rows."""
+    #: ``molbuilder/<name>`` for a ``schema`` string, or the file's own
+    #: name for a whole-number ``schema_version`` (``.molstruct.json``).
+    name: str
+    current: int
+    #: Whether the file states a whole number under ``schema_version``.
+    whole_number: bool = False
+    former_names: Tuple[str, ...] = ()
+    #: A key's path as an older file holds it, to its name now -- the same
+    #: meaning, in the same place (``{"modes[].fixed_atom_idxs":
+    #: "frozen_atom_idxs"}``).
+    renamed: Mapping[str, str] = dataclasses.field(default_factory=dict)
+    #: KEYS NO LONGER READ -- a key's path to why, or to a :class:`Retired`
+    #: where some of its values decided the run -- said where a file holds
+    #: one, with the value it held.
+    retired: Mapping[str, Any] = dataclasses.field(default_factory=dict)
+    changes: Tuple[KeyChange, ...] = ()
+    #: KEYS ADDED SINCE THE FIRST VERSION -- a key's path to the version it
+    #: was added at: needed in every file from then on (one missing is a
+    #: file that does not read), said missing in an older one.
+    added: Mapping[str, Any] = dataclasses.field(default_factory=dict)
+    #: WHICH ACTING VERB NEEDS THE KEYS ADDED, and the way on it says when an
+    #: older file lacks one -- a verb's name to its words (``{"launch":
+    #: "prepare it again"}``); a verb not named acts on an older file without
+    #: them.
+    acting_way: Mapping[str, str] = dataclasses.field(default_factory=dict)
+    #: The key a file states the molbuilder that wrote it under.
+    written_by_key: Optional[str] = None
+    #: THE RELEASE SINCE WHICH EVERY FILE OF IT STATES ITS WRITER -- a file
+    #: stating none was written before it (:meth:`Written.before`).  Never
+    #: for a family a job writes beside it, where no release is known.
+    written_by_since: Optional[str] = None
+    #: THE RECORD SAVED WITH IT whose date stands for a file stating no
+    #: writer -- a key of :func:`by_key`'s ``given`` (a description's
+    #: ``"template"``).
+    dated_by: Optional[str] = None
+    #: WHERE THE FILE STATES ITS VERSION AND ITS WRITER: at its top, or in
+    #: the object a path names -- a data file's root attributes, ``attrs``.
+    stated_in: str = ""
+    #: THE FLOOR -- a result or data file written before it is not read
+    #: (`job-contracts.md` § 6.1b, *the floor*): a release, where the
+    #: file states its writer, else a version; ``None`` for no floor.
+    oldest: Any = None
+    #: The way on for a file below the floor: the command that writes it
+    #: again, or the run again.
+    oldest_way: str = ""
+    #: WHY THE FLOOR IS WHERE IT IS, as the refusal says it -- the file's
+    #: layout and names took their present form there, unless its family
+    #: says another reason (the Raman view's, a key added that an export
+    #: writes again in a moment).
+    oldest_why: str = "when this file took its present layout and names"
+
+    @classmethod
+    def of(cls, schema: str, **declared) -> "Family":
+        """The family of ``schema`` (``molbuilder/<name>@<major>``), its
+        name and current version read off it -- the one home of both --
+        with what its reader declares."""
+        return cls(name=schema_name(schema), current=int(schema_major(schema)),
+                   **declared)
+
+    @property
+    def schema(self) -> str:
+        """What this molbuilder writes: ``molbuilder/<name>@<current>``,
+        or the whole number."""
+        return (str(self.current) if self.whole_number
+                else f"{self.name}@{self.current}")
+
+    def written(self, obj: Mapping[str, Any], *, label: str = "",
+                error=SchemaMismatch, version_said: bool = True,
+                whole: bool = False) -> Written:
+        """The version ``obj`` states (:class:`Written`), by
+        :func:`check_schema` -- refused only for another schema or none,
+        and, acting, for a later version; an older one said unless
+        ``version_said`` is false (a payload that mirrors a file whose
+        version was said already); a later one said as :func:`by_key`'s
+        ``whole`` says it."""
+        if self.stated_in:
+            obj = obj.get(self.stated_in) or {}
+        if self.whole_number:
+            got = obj.get("schema_version")
+            if isinstance(got, bool) or not isinstance(got, int):
+                prefix = f"{label} " if label else ""
+                raise error(
+                    f"{prefix}"
+                    + ("names no schema_version" if got is None else
+                       f"its schema_version {got!r} is not a whole number")
+                    + f", this molbuilder writes version {self.current}.")
+            written = Written(stated=f"version {got}", major=got,
+                              current=self.current)
+            _say_version(written, label, error, version_said, whole)
+        else:
+            written = check_schema(str(obj.get("schema") or ""), self.schema,
+                                   label=label, error=error,
+                                   former=self.former_names,
+                                   version_said=version_said, whole=whole)
+        return dataclasses.replace(
+            written, by=self._by(obj),
+            written_by_since=self.written_by_since, dated_by=self.dated_by)
+
+    def _by(self, obj) -> Optional[str]:
+        got = obj.get(self.written_by_key) if self.written_by_key else None
+        return got if isinstance(got, str) and got else None
+
+    def later(self, obj: Mapping[str, Any]) -> bool:
+        """Whether a later molbuilder than this one wrote ``obj`` -- asked
+        quietly, nothing said or refused, for the words of a way on: a
+        later molbuilder's file is that molbuilder's to open."""
+        if self.stated_in:
+            obj = obj.get(self.stated_in) or {}
+        if self.whole_number:
+            got = obj.get("schema_version")
+            return (isinstance(got, int) and not isinstance(got, bool)
+                    and got > self.current)
+        got = str(obj.get("schema") or "")
+        major = schema_major(got)
+        return (schema_name(got) == self.name and major.isdigit()
+                and int(major) > self.current)
 
 
 def check_schema(got: str, want, *, label: str = "", error=SchemaMismatch,
-                 way: str = "", former: Sequence[str] = ()) -> None:
-    """Raise ``error`` (:class:`SchemaMismatch`) unless ``got`` names the
-    SAME artifact at the same major as ``want`` -- one schema, or every one
-    its reader reads (a data file's reader reads its own version, and an
-    older one only where it translates it, `model/datafiles.md` § 3a) -- tolerating same-major minor bumps,
-    rejecting a different major.  ``label`` prefixes the message so the
-    artifact is obvious; ``way`` is the way on, its family's, said after it
-    (a data file written again by its command); ``former``, the names the
-    reader's own artifact was written under before it was renamed (a
-    data file's reader states them, `stepsdata.FORMER_SCHEMA_NAMES`), each
-    of them an older version of the reader's own.  A caller that passes
-    ``error`` passes a class carrying :class:`FileRefused`.
+                 former: Sequence[str] = (),
+                 version_said: bool = True, whole: bool = False) -> Written:
+    """THE VERSION A FILE STATES, and the one check of the schema
+    convention for every record and every data file
+    (`job-contracts.md` § 6.1b): ``got`` must name the SAME artifact as
+    ``want`` -- one schema, or every one its reader reads -- or one of the
+    names it was written under before (``former``); at any major it is
+    answered (:class:`Written`), its version said when it is not the
+    current one (:func:`said`).  Refused, as ``error`` (a class carrying
+    :class:`FileRefused`): a file of another schema
+    (:data:`ANOTHER_SCHEMA`) and one naming none; acting (:func:`acting`),
+    one a later molbuilder wrote is :class:`ActingRefused`
+    (:data:`LATER_WAY`).
+    ``label`` names the file in what is said.
 
-    THE VERSIONS' WORDS (`job-contracts.md` § 6.1): each says what it found
-    and what this molbuilder reads.  An OLDER major of the same artifact,
-    or a file under one of its former names, then says the way on, its
-    family's; a LATER major (:func:`written_later`) says a later molbuilder
-    than this one wrote it, to be opened with that one; a file of another
-    schema (:data:`ANOTHER_SCHEMA`) is named so, and a file naming no
-    schema says so -- neither told a way on, which would send a person to
-    remake a file the reader does not read, or a newer molbuilder's with an
-    older one.
-
-    The single enforcement point for the schema convention, every record's
-    and every data file's.  The NAME half is what says which artifact this
-    is: comparing majors alone, any ``@1`` artifact would parse as any
-    other, and ``task.json`` handed to the Environment reader would sail
-    through the gate and fail later."""
+    The NAME half says which artifact this is: comparing majors alone, any
+    ``@1`` artifact would parse as any other, and ``task.json`` handed to
+    the Environment reader would sail through and fail later."""
     wants = [want] if isinstance(want, str) else list(want)
-    if any(schema_name(got) == schema_name(w)
-           and schema_major(got) == schema_major(w) for w in wants):
-        return
     prefix = f"{label} " if label else ""
     reads = ", ".join(f"{schema_name(w)}@{schema_major(w)}" for w in wants)
-    if written_later(got, wants):
-        raise error(f"{prefix}schema mismatch: it says {got!r}, written by a "
-                    f"later molbuilder than this one -- this molbuilder "
-                    f"reads {reads} -- {LATER_WAY}.")
     if not got:
         raise error(f"{prefix}schema mismatch: it names no schema, this "
                     f"molbuilder reads {reads}.")
@@ -167,13 +564,275 @@ def check_schema(got: str, want, *, label: str = "", error=SchemaMismatch,
     if schema_name(got) not in own:
         raise error(f"{prefix}schema mismatch: it says {got!r}, "
                     f"{ANOTHER_SCHEMA} -- this molbuilder reads {reads}.")
-    # AN OLDER MAJOR: the artifact's own name -- or a name it was written
-    # under before -- at a major a molbuilder wrote: a number, neither one
-    # read nor a later one (both answered above).
-    older = schema_major(got).isdigit()
-    raise error(f"{prefix}schema mismatch: it says {got!r}, this molbuilder "
-                f"reads {reads}"
-                + (f" -- {way}" if way and older else "") + ".")
+    current = max(int(schema_major(w)) for w in wants
+                  if schema_major(w).isdigit())
+    major_text = schema_major(got)
+    if schema_name(got) in former:
+        major = 0   # a name it was written under before: older than all
+    else:
+        major = int(major_text) if major_text.isdigit() else None
+    written = Written(stated=got, major=major, current=current)
+    _say_version(written, label, error, version_said, whole)
+    return written
+
+
+def _say_version(written: Written, label: str, error,
+                 version_said: bool = True, whole: bool = False) -> None:
+    """A version that is not the current one: said -- and, acting, a later
+    one refused (`job-contracts.md` § 6.1b); an older one not said again
+    where ``version_said`` is false.  A later one's keys this molbuilder
+    does not know are not read -- and, in a file handed back ``whole`` (a
+    data file, `ncdata.read_file`), are there as written, said so."""
+    prefix = f"{label}: " if label else ""
+    if written.later:
+        if is_acting():
+            raise ActingRefused(
+                f"{prefix}it says {written.stated!r}, written by a later "
+                f"molbuilder than this one -- this molbuilder writes version "
+                f"{written.current} and cannot act on keys it does not know "
+                f"-- {LATER_WAY}.")
+        said(f"{prefix}written by a later molbuilder ({written.stated}): "
+             + ("what this molbuilder does not know is handed back as "
+                "written, read by none of its readers" if whole else
+                "the keys this molbuilder does not know are not read"))
+    elif version_said and (written.major is None or written.older):
+        said(f"{prefix}written as {written.stated}; this molbuilder writes "
+             f"version {written.current}")
+
+
+def by_key(obj: Mapping[str, Any], family: Family, *, label: str = "",
+           error=SchemaMismatch,
+           given: Optional[Mapping[str, Written]] = None,
+           copy: bool = True,
+           version_said: bool = True,
+           whole: bool = False) -> Tuple[dict, Written]:
+    """THE ONE DOOR OF READING A FILE BY KEY (`job-contracts.md` § 6.1b):
+    its version (:meth:`Family.written`) -- ``given``, what each record
+    saved with it states, which a row may be dated by -- then a copy with
+    every renamed key under its name, each row the file is before read as
+    it says, each retired key taken out, and the keys added checked --
+    every one said, a key not read with the value it held.  At an acting
+    verb, a row left out and a retired key at a value that decided the run
+    are refused, naming the way on.  The reader's own key checks
+    (:func:`check_keys`, :meth:`RecordRefusals.refuse_unknown_keys`) then
+    read what is left.  ``whole``: the file is handed back whole (a data
+    file, `ncdata.read_file`) -- a later molbuilder's keys there as written,
+    said so."""
+    import copy as _copy
+    written = dataclasses.replace(
+        family.written(obj, label=label, error=error,
+                       version_said=version_said, whole=whole),
+        given=dict(given or {}))
+    if family.oldest is not None and written.before(family.oldest):
+        # BELOW THE FLOOR: every key laid out or named otherwise.
+        wrote = (f"written by molbuilder {written.by}" if written.by
+                 else f"written as {written.stated}")
+        raise error(f"{label + ': ' if label else ''}{wrote}, before "
+                    f"{_since_words(family.oldest)}, {family.oldest_why} -- "
+                    f"it is not read"
+                    + (f"; {family.oldest_way}" if family.oldest_way else ""))
+    # A COPY, unless the caller hands an object it built for this read alone
+    # (``copy=False``: a data file read whole, `ncdata.read_file`).
+    out = _copy.deepcopy(dict(obj)) if copy else obj
+    prefix = f"{label}: " if label else ""
+    for old, new in family.renamed.items():
+        moved = [(h, k, w) for h, k, w in _places(out, old) if new not in h]
+        for holder, key, _where in moved:
+            holder[new] = holder.pop(key)
+        if moved:
+            said(f"{prefix}{', '.join(w for _h, _k, w in moved)}: read as "
+                 f"{new}, its name now")
+    for row in family.changes:
+        if row.since is not None and not written.before(row.since):
+            continue
+        if row.when is not None and not row.when(out):
+            continue
+        places = (_absent_places(out, row.path) if row.absent
+                  else list(_places(out, row.path)))
+        if not places:
+            continue
+        when = (f"before {_since_words(row.since)}, "
+                if row.since is not None else "")
+        how = row.read_words or (row.read if isinstance(row.read, str)
+                                 else "")
+        if row.read == LEFT_OUT:
+            how = f"{how} ({_held_by(places)})"
+            if is_acting():
+                raise ActingRefused(
+                    f"{prefix}{_path_words(row.path)}: {when}{row.held} -- "
+                    f"what it holds is not known here ({_held_by(places)})"
+                    + (f"; {row.then}" if row.then else ""))
+        for holder, key, _where in places:
+            if row.absent:
+                holder[key] = (row.read(None, out) if callable(row.read)
+                               else row.read)
+            elif row.read == LEFT_OUT:
+                holder.pop(key)
+            elif isinstance(row.read, Mapping):
+                value = holder[key]
+                if isinstance(value, str):
+                    holder[key] = row.read.get(value, value)
+            elif callable(row.read):
+                got = row.read(holder[key], out)
+                if got is LEFT_OUT:
+                    # A CONVERSION THAT PUT THE VALUE ELSEWHERE (a key
+                    # moved into another), its own key taken out.
+                    holder.pop(key)
+                else:
+                    holder[key] = got
+        said(f"{prefix}{_path_words(row.path)}: {when}{row.held} -- {how}"
+             + (f"; {row.then}" if row.then else ""))
+    for key, retired in family.retired.items():
+        retired = (retired if isinstance(retired, Retired)
+                   else Retired(str(retired)))
+        if retired.when is not None and not retired.when(out):
+            continue
+        found = list(_places(out, key))
+        if not found:
+            continue
+        # A KEY THAT HELD NOTHING loses nothing: taken out, not said
+        # (`job-contracts.md` § 6.1b, *The words*).
+        valued = [(h, k, w) for h, k, w in found
+                  if not _blank(retired.value(h[k]))]
+        held = _held_by(valued, retired.value) if valued else ""
+        if is_acting() and any(retired.decided(h[k]) for h, k, _w in valued):
+            raise ActingRefused(
+                f"{prefix}{_path_words(key)} is not read: {retired.why} -- "
+                f"{held}, which decided the run"
+                + (f"; {retired.way}" if retired.way else ""))
+        for holder, name, _where in found:
+            holder.pop(name)
+        if valued:
+            said(f"{prefix}{_path_words(key)} is not read: {retired.why} -- "
+                 f"{held}")
+    missing_since: dict = {}
+    for path, since in family.added.items():
+        parts = _parts(path)
+        if not any(parts[-1] not in h
+                   for h, _where in _containers(out, parts[:-1])):
+            continue
+        if not written.before(since):
+            raise error(f"{prefix}it states no {_path_words(path)}, which "
+                        f"every file since {_since_words(since)} states")
+        missing_since.setdefault(_since_words(since), []).append(
+            _path_words(path))
+    if missing_since:
+        words = (prefix + "; ".join(
+            f"not stated before {since}: {', '.join(paths)}"
+            for since, paths in missing_since.items()))
+        way = family.acting_way.get(acting_verb())
+        if way:
+            raise ActingRefused(f"{words} -- {way}")
+        said(words)
+    return out, written
+
+
+#: THE THREE KEYS OF A DATA FILE'S OUTLINE (`ncdata._shaped`), a tuple
+#: path's walk -- named in no note.
+_DATA_GROUPS, _DATA_ATTRS, _DATA_VARIABLES = "groups", "attrs", "variables"
+_PATTERN = frozenset("*?[")
+
+
+def _place_words(group: str) -> str:
+    """A data file's group as its file names it, ``/points/v0.2`` -- a
+    pattern's part ``*``."""
+    return "/" + "/".join("*" if _PATTERN & set(seg) else seg
+                          for seg in str(group).strip("/").split("/") if seg)
+
+
+def _path_words(path) -> str:
+    """A row's path as a person reads it: a data file's -- a tuple through
+    its outline (``groups``, ``attrs``, ``variables``) -- as the file names
+    the place, ``/runs/continued_from``, ``/settings attribute step_rule``,
+    ``attribute schema`` at its root, a pattern's part ``*``
+    (``/points/*/taken_from``); else as written."""
+    if not isinstance(path, tuple):
+        return str(path)
+    parts = list(path)
+    if parts[:1] == [_DATA_ATTRS]:
+        return f"attribute {parts[1]}" if len(parts) > 1 else "/"
+    if parts[:1] != [_DATA_GROUPS] or len(parts) < 2:
+        return "/".join(p.strip("/") for p in parts)
+    where, rest = _place_words(parts[1]), parts[2:]
+    if len(rest) < 2:
+        return where
+    if rest[0] == _DATA_ATTRS:
+        return f"{where} attribute {rest[1]}"
+    return f"{where.rstrip('/')}/{rest[1]}"
+
+
+def _since_words(since) -> str:
+    return (f"molbuilder {since}" if isinstance(since, str)
+            else f"version {since}")
+
+
+def _parts(path) -> Tuple[str, ...]:
+    """A path's parts: a string split at ``.``, or the parts as given -- a
+    data file's group, whose name may hold a dot (``/points/f0/v0.10``)."""
+    if isinstance(path, tuple):
+        return path
+    return tuple(path.split(".")) if path else ()
+
+
+def _matching(h: Mapping[str, Any], part: str):
+    """The keys of ``h`` a path's ``part`` names: itself, or, holding ``*``,
+    every key it matches (``fnmatch``)."""
+    if "*" not in part:
+        return [part] if part in h else []
+    import fnmatch
+    return [k for k in h if fnmatch.fnmatchcase(str(k), part)]
+
+
+def _containers(obj, path):
+    """The objects at ``path`` in ``obj`` (:func:`_parts`), each with where
+    it is as a person reads it -- ``[]`` after a key each item of its list,
+    named by its ``name`` where it has one, else by its place; ``*`` in a
+    part any keys it matches; an empty path the file itself."""
+    sep = "/" if isinstance(path, tuple) else "."
+    holders = [(obj, "")]
+    for part in _parts(path):
+        nxt = []
+        many = part.endswith("[]")
+        name = part[:-2] if many else part
+        for h, where in holders:
+            for k in _matching(h, name):
+                value = h[k]
+                at = f"{where}{sep}{k}" if where else str(k).strip("/")
+                if many and isinstance(value, list):
+                    for i, v in enumerate(value):
+                        if isinstance(v, dict):
+                            who = v.get("name")
+                            nxt.append((v, f"{at}[{who!r}]"
+                                        if isinstance(who, str)
+                                        else f"{at}[{i}]"))
+                elif isinstance(value, dict):
+                    nxt.append((value, at))
+        holders = nxt
+    return holders
+
+
+def _absent_places(obj, path):
+    """Every ``(holder, key, where)`` where ``path``'s object lacks its
+    last key (:attr:`KeyChange.absent`)."""
+    parts = _parts(path)
+    sep = "/" if isinstance(path, tuple) else "."
+    return [(h, parts[-1], f"{where}{sep}{parts[-1]}" if where
+             else parts[-1])
+            for h, where in _containers(obj, parts[:-1])
+            if parts[-1] not in h]
+
+
+def _places(obj, path):
+    """Every ``(holder, key, where)`` at ``path`` in ``obj``
+    (:class:`KeyChange`'s path, :func:`_parts`): a key not there, none."""
+    parts = _parts(path)
+    if not parts:
+        return
+    sep = "/" if isinstance(path, tuple) else "."
+    for h, where in _containers(obj, parts[:-1]):
+        for k in _matching(h, parts[-1]):
+            yield h, k, (f"{where}{sep}{k}" if where
+                         else str(k).strip("/"))
 
 
 class RecordRefusals:
@@ -203,20 +862,27 @@ class RecordRefusals:
 
     def refuse_unknown_keys(self, obj: Mapping[str, Any], allowed, *,
                             where: str, note: str = "") -> None:
-        """An unknown key refused, not ignored (:func:`unknown_keys`): an
-        ignored key is a record quietly different from the one written.
-        ``note`` says where it belongs when it is close to no known key --
-        *unknown* is true but useless when the name is a real setting that
-        belongs in a different block."""
-        said = unknown_keys(obj, allowed, note)
-        if said:
-            self.refuse(said, where=where)
+        """A key the reader does not know (:func:`unknown_keys`), said and
+        not read -- and, acting (:func:`acting`), refused: a verb that acts
+        on a record does not act past a key it cannot read
+        (`job-contracts.md` § 6.1b).  ``note`` says where it belongs when
+        it is close to no known key -- *unknown* is true but useless when
+        the name is a real setting that belongs in a different block."""
+        words = unknown_keys(obj, allowed, note)
+        if not words:
+            return
+        if is_acting():
+            raise ActingRefused(
+                f"{self.source.get()}{': ' + where if where else ''}: "
+                f"{words}")
+        said(f"{self.source.get()}{': ' + where if where else ''}: "
+             f"{words} -- not read")
 
 
 def unknown_keys(obj, allowed, note: str = "", *,
                  list_known: bool = True) -> Optional[str]:
-    """THE ONE REFUSAL OF A RECORD'S UNKNOWN KEYS, in words
-    (`execution/job-contracts.md` § 6.1) -- every key of ``obj`` not in
+    """THE ONE SENTENCE FOR A RECORD'S UNKNOWN KEYS -- said reading,
+    refused acting (`execution/job-contracts.md` § 6.1b) -- every key of ``obj`` not in
     ``allowed``, as the file holds them, each with the known key it is close
     to, then the keys it may hold -- an unordered set of them sorted, so the
     words are the same each run -- and, when one is close to none, where it
@@ -244,16 +910,25 @@ def unknown_keys(obj, allowed, note: str = "", *,
             + (note if any(n is None for _, n in said) else ""))
 
 
-def check_keys(what: str, d, known, *, needed=None) -> None:
-    """A record's keys against ``known``, the keys its reader reads: one
-    not there is refused naming the known ones, and one of ``needed``
-    (every known key, unless said) left out is refused -- a
-    :class:`RecordUnreadable` prefixed ``what``: a record that does not
-    read, never read past.  Asked by the readers that hold every key they
-    read (`jobset.model`, `bench.result`, `spectra.results`)."""
-    said = unknown_keys(d, known)
-    if said:
-        raise RecordUnreadable(f"{what}: {said}")
+def check_keys(what: str, d, known, *, needed=None, way: str = "") -> None:
+    """A record's keys against ``known``, the keys its reader reads, and
+    ``needed`` (every known key, unless said), prefixed ``what``
+    (`job-contracts.md` § 6.1b): a key not known is said and not read --
+    and, acting (:func:`acting`), refused (:class:`ActingRefused`), naming
+    ``way``, the way on, where the record has one; a key
+    needed and left out is a record that does not read
+    (:class:`RecordUnreadable`).  A key added since the first version is
+    no ``needed`` key: its family declares when it was added
+    (:attr:`Family.added`), and :func:`by_key` says it missing in an older
+    file.  Asked by the readers that hold every key they read
+    (`jobset.model`, `jobset.prepared_with`, `bench.result`,
+    `spectra.results`, `scheduler.record`, `structure`'s pair)."""
+    words = unknown_keys(d, known)
+    if words:
+        if is_acting():
+            raise ActingRefused(f"{what}: {words}"
+                                + (f" -- {way}" if way else ""))
+        said(f"{what}: {words} -- not read")
     gaps = [k for k in (known if needed is None else needed) if k not in d]
     if gaps:
         raise RecordUnreadable(
@@ -330,8 +1005,8 @@ def object_of(data: bytes, *, schema: Optional[str] = None,
               refuse_non_finite: bool = False) -> dict:
     """A RECORD's bytes: one JSON object (:func:`json_of`) -- any other
     value refused, never a reader's crash on the value it did not expect --
-    and, given ``schema``, the artifact it names at that major
-    (:func:`check_schema`).  Every way it does not read is a
+    and, given ``schema``, the artifact it names (:func:`check_schema`: at
+    any major, its version said).  Every way it does not read is a
     :class:`RecordUnreadable` in words -- text that is not UTF-8 or not
     JSON as :func:`unread_words` says it, its schema a
     :class:`SchemaMismatch`; the reader that asked names the file and the
@@ -582,9 +1257,13 @@ def sha256_of_bytes(data: bytes) -> str:
 
 
 __all__ = ["schema_major", "schema_name", "check_schema", "check_keys",
-           "LATER_WAY", "ANOTHER_SCHEMA", "written_later", "FileRefused",
-           "RecordUnreadable",
+           "LATER_WAY", "ANOTHER_SCHEMA", "FLOOR", "FileRefused",
+           "RecordUnreadable", "ActingRefused", "ReadNote",
            "SchemaMismatch", "RecordRefusals",
+           "said", "notes", "acting", "reading", "is_acting", "acting_verb",
+           "WRITTEN_BY", "RESULT_WRITTEN_BY", "release", "written_by",
+           "Written", "Family", "KeyChange", "Retired", "LEFT_OUT", "KEPT",
+           "by_key", "file_label", "named_once",
            "read_json", "object_of", "read_object", "unread_words",
            "unknown_keys",
            "json_text", "write_json", "stage_bytes", "write_bytes",

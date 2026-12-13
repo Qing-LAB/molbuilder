@@ -37,6 +37,10 @@ from .jobset.model import JobSet
 from .task import Task
 from .template_file import TemplateFile
 
+#: THE WAY ON FOR A CALCULATION WITHOUT ITS JOB REQUEST -- described before
+#: 2.27.0, or its file gone (`execution/job-request.md` § 8).
+REQUEST_WAY = "Task setup's Save writes the job request"
+
 if TYPE_CHECKING:
     from .jobset.naming import StageHome
 
@@ -51,24 +55,23 @@ class Calculation:
     """The calculation as its verb read it, once."""
     base: Path
     task: Task
-    #: Always there for a calculation :func:`open` read; ``None`` only in
-    #: `jobset migrate`'s own composition from raw records, of a folder
-    #: whose template an older molbuilder never wrote.
+    #: ``None`` where it is missing or did not read, said
+    #: (:attr:`unread`) -- to a door that reads, and to `launch` and
+    #: `status` in a prepared calculation (:func:`open`).
     template: Optional[TemplateFile]
     #: The plan, when a prep has written one -- as the given ``plan``
     #: leaves it (`jobset.planned`).
     jobset: Optional[JobSet]
     #: HOW AND WHERE IT RUNS (`execution/job-request.md`), read against the
-    #: description -- always there for a calculation :func:`open` read;
-    #: ``None`` only in `jobset migrate`'s own composition from raw records,
-    #: before it has written one.
+    #: description -- ``None`` where it is missing or did not read, as the
+    #: template.
     request: Optional[JobRequest] = None
-    #: WHAT OF THE DESCRIPTION DID NOT READ, in a prepared calculation
-    #: opened as prepared (:func:`open`): the template or the job request
-    #: missing, or refused, each in its reader's words -- then ``None``
-    #: above.  Its stages launch and are shown as prep wrote them; what
-    #: compares them with the description says this instead
-    #: (`prepared_with.changes`).  ``()`` otherwise.
+    #: WHAT OF THE DESCRIPTION DID NOT READ (:func:`open`): the template
+    #: or the job request missing, or refused, each in its reader's words
+    #: -- then ``None`` above -- to a door that reads, and to `launch` and
+    #: `status` in a prepared calculation.  Its stages are shown as prep
+    #: wrote them; what compares them with the description says this
+    #: instead (`prepared_with.changes`).  ``()`` otherwise.
     unread: Tuple[str, ...] = ()
 
     @property
@@ -78,6 +81,22 @@ class Calculation:
     @property
     def template_text(self) -> Optional[str]:
         return self.template.text if self.template is not None else None
+
+    def held(self, *records: str) -> "Calculation":
+        """THE RECORDS A DOOR NEEDS -- ``"template"``, ``"request"`` --
+        held, or refused in what was said of each (:attr:`unread`) and the
+        way on (`job-contracts.md` § 6.1b, *Reading*): a door that reads
+        opens a calculation whatever its records, and one that needs a
+        record asks here, never meets ``None`` (export and summarize's
+        data file, the Measure card, a reused calculation's surfaces)."""
+        missing = [r for r in records if getattr(self, r) is None]
+        if not missing:
+            return self
+        from .persist import RecordUnreadable
+        words = "; ".join(self.unread) or refusal(self.base)
+        raise RecordUnreadable(
+            words.rstrip(".")
+            + (f" -- {REQUEST_WAY}" if "request" in missing else ""))
 
     def job(self, stage: str):
         """The job ``stage`` is prepared as -- its row in the plan
@@ -164,12 +183,14 @@ def open(base, *, as_prepared: bool = False) -> Calculation:
     verbs work on the calculation and `molbuilder describe` there would
     describe a new one inside an attempt (W52).  A record that does not read
     is refused in its reader's own words (`ValueError`): those name the file
-    and, for a record written before a rule, `jobset migrate`.
+    and, read by key, every version of them (`job-contracts.md` § 6.1b).
 
-    ``as_prepared`` -- `launch task` and `status`, which read what prep
-    wrote (`job-system.md` § 3): with a plan on disk, a template or job
-    request missing or refused is no refusal -- its words are kept
-    (:attr:`Calculation.unread`), the record ``None``.
+    A door that reads (`job-contracts.md` § 6.1b) -- every caller outside
+    an acting verb (`persist.acting`) -- opens the calculation whatever its
+    template and job request: one missing or refused is said and kept
+    (:attr:`Calculation.unread`), the record ``None``; so does
+    ``as_prepared`` -- `launch task` and `status`, which act on what prep
+    wrote (`job-system.md` § 3) -- with a plan on disk.
     """
     calc = _open(base, as_prepared=as_prepared)
     if calc is None:
@@ -202,39 +223,57 @@ def _open(base, *, as_prepared: bool = False) -> Optional[Calculation]:
     template or no job request -- one look at each record; opened
     ``as_prepared`` with a plan on disk, those two missing or refused are
     said instead (:func:`open`)."""
+    from .persist import acting_verb, is_acting, said
     base = Path(base).resolve()
     task = _task.of(base)
     if task is None:
         return None
-    prepared = as_prepared and JobSet.of(base) is not None
-    unread = []
+    # A RECORD OF THE DESCRIPTION MISSING OR NOT READING is said, never a
+    # refusal, to every door that reads (`job-contracts.md` § 6.1b) -- and
+    # to `launch` and `status` in a prepared calculation, which act on
+    # what prep wrote; an acting verb otherwise needs both.
+    lenient = (not is_acting()
+               or (as_prepared and JobSet.of(base) is not None))
+    unread: list = []
 
     def _record(read, absent: str):
-        # A RECORD OF THE DESCRIPTION, by its door: in a prepared
-        # calculation opened as prepared, one missing or refused is said.
         try:
             got = read()
         except ValueError as exc:
-            if not prepared:
+            if not lenient:
                 raise
             unread.append(str(exc))
+            said(str(exc))
             return None
-        if got is None and prepared:
-            unread.append(f"{base} holds no {absent} beside "
-                          f"{_task.FILENAME}")
+        if got is None and lenient:
+            words = f"{base.name} holds no {absent} beside {_task.FILENAME}"
+            unread.append(words)
+            said(words)
         return got
 
     template = _record(lambda: _template_file.of(base, task.label),
                        _template_file.template_filename(task.label))
-    if template is None and not prepared:
+    if template is None and not lenient:
         return None
     request = _record(lambda: _job_request.of(base, task),
                       _job_request.FILENAME)
-    if request is None and not prepared:
+    if request is None and not lenient:
         return None
+    # A PLAN THAT DOES NOT READ is left out and said as the two records
+    # above are -- to a door that reads, and to describe and prep, which
+    # write it again (`job-contracts.md` § 6.1b); launch, which acts on
+    # what prep wrote, refuses it naming prep.  None there is a calculation
+    # not yet prepared, which is no note.
+    try:
+        jobset = JobSet.of(base)
+    except ValueError as exc:
+        if acting_verb() == "launch":
+            raise
+        unread.append(str(exc))
+        said(str(exc))
+        jobset = None
     return Calculation(base=base, task=task, template=template,
-                       jobset=JobSet.of(base), request=request,
-                       unread=tuple(unread))
+                       jobset=jobset, request=request, unread=tuple(unread))
 
 
 def refusal(base, *, named=None) -> str:
@@ -260,8 +299,7 @@ def refusal(base, *, named=None) -> str:
         if _job_request.of(base, _task.of(base)) is None:
             return (f"{base} holds {_task.FILENAME} but no "
                     f"{_job_request.FILENAME} beside it -- a calculation is "
-                    f"described by both; "
-                    f"Task setup's Save writes them together.")
+                    f"described by both; {REQUEST_WAY}.")
         return (f"{base} holds {_task.FILENAME} but no template beside it "
                 f"-- a described calculation is the two together"
                 f"; run `{as_typed('describe')}` "

@@ -22,6 +22,8 @@ one stage**, so every verb that acts on a stage is given the stage's name.
 
 from __future__ import annotations
 
+from ..persist import acting as _acting  # the acting verbs (`job-contracts.md` § 6.1b)
+
 from .model import KIND_SWEEP
 from ..identity import JOBSET_PROG, as_typed
 from ..envs import hints as _hints
@@ -288,8 +290,8 @@ def _resolve_bundle(ctx, param, value, *, must_exist: bool = True):
 
 #: ONE declaration for every verb.
 #:
-#: ``must_exist`` is the ONLY axis on which the verbs differ: seven of them
-#: -- status, prep, launch, summarize, migrate, export, scratch -- act on a
+#: ``must_exist`` is the ONLY axis on which the verbs differ: six of them
+#: -- status, prep, launch, summarize, export, scratch -- act on a
 #: calculation that is already there, and `molbuilder describe` creates one.
 #: That is a parameter of the one option, never a second option with its own
 #: semantics -- the fence, the anchor rule and the refusal text stay single.
@@ -530,6 +532,7 @@ def _bias_of(bias_opt: str) -> tuple:
                    "junction and pseudopotentials and copies in every group "
                    "the finished one already computed"
                    ".")
+@_acting("describe")
 def describe_cmd(structure, bundle: str,
                  stage_strategy, name, engine: str, psml_lib, vacuum,
                  calculation: str, slots_opt, bias_opt,
@@ -1083,6 +1086,7 @@ def _resolve_stage_name(js, stage: str) -> str:
                    "that is launched already is read as prepared.  Then "
                    "`launch task` with the same --group lines sends it"
                    ".")
+@_acting("prep")
 def prep_cmd(kind: str, words, groups, bundle: str, env,
              mpi_np, cpus_per_task, gres, time_, mem, max_memory_mb,
              domain, target, emit_sbatch: bool, one_job: bool) -> None:
@@ -1720,6 +1724,7 @@ def _show_and_ask(plan, *, dry_run: bool, auto_yes: bool,
                    "spans CPU and GPU trials.  The "
                    "other side stays pending; a later `launch bench` sends "
                    "it.")
+@_acting("launch")
 def submit_cmd(kind: str, words, groups, stages, bundle: str, mode: str,
                dry_run: bool, time_text, auto_yes, cold, from_attempt,
                gather, foreground, trial_timeout_min, in_sequence, in_job,
@@ -2390,53 +2395,6 @@ def _probe_consent_merge(before, probed, *, yes: bool):
     return probed
 
 
-@jobset_group.command("migrate",
-                      short_help="rewrite what an older molbuilder wrote in "
-                                 "a calculation, each change said")
-@_bundle_option()
-def migrate_cmd(bundle: str) -> None:
-    """Rewrite what an older molbuilder wrote in a calculation -- the road
-    every reader names when it refuses such a file: the description, the job
-    request and the plans, the copy of the machine's record -- a retired run
-    setting taken off the run cards and out of each job's resources too, and
-    a plan that held one named with its groups' prep, since an older
-    molbuilder wrote its run scripts.  The template it reads and never
-    rewrites: one its door or its reader refuses -- one written before
-    molbuilder 2.101.0 among them -- is refused by name, nothing written.  A run's files an older molbuilder named with its try's number
-    are named once, every byte kept; a run it cannot name so -- one that
-    started more than once among them -- is left as it is, said with its
-    reason.
-
-    What the calculation was is KEPT: every value carried, every blank left
-    blank, each change printed with the rule it follows; a change that would
-    alter the calculation is refused by name, writing nothing.  Each old file
-    rewritten stays beside its new one as ``<name>.pre-<rule>``, the earliest
-    rule it was written before."""
-    from ..calcdirs import described as _described
-    from .migrate import (CURRENT, MigrateError, MigrationStopped,
-                          migrate_state)
-    try:
-        said = migrate_state(bundle)
-    except MigrateError as exc:
-        # A REFUSAL IS WRITTEN DOWN, in a described calculation's own ledger
-        # (`architecture.md` § 2.1, floor 7) -- a migration stopped partway
-        # wrote its own, with what it had done.
-        if _described(bundle) and not isinstance(exc, MigrationStopped):
-            _ledger(bundle, "migrate", "refused", reason=str(exc))
-        raise click.ClickException(str(exc)) from None
-    if not said:
-        # CURRENT: said, written down, and no failure.
-        if _described(bundle):
-            _ledger(bundle, "migrate", "current", reason=CURRENT)
-        click.echo(f"{bundle} is current -- {CURRENT}.")
-        return
-    # WHAT WAS DONE, AND WHAT WAS LEFT -- a run an older molbuilder named
-    # may be left as it is while nothing else changes (`migrate_state`).
-    click.echo(f"{bundle}:")
-    for line in said:
-        click.echo(f"  {line}")
-
-
 def _export_option(name: str) -> str:
     """AN EXPORT'S ASK AS ITS OPTION IS TYPED -- the row's name with dashes
     (``laser_nm`` -> ``--laser-nm``, `model/datafiles.md` § 5a): the option
@@ -2660,6 +2618,7 @@ def cmd_machines() -> None:
               help="name the scheduler's kind instead of detecting it "
                    "(source 'flag'); its commands are still looked for on "
                    "PATH (scheduler/kinds.toml).")
+@_acting("probe")
 def cmd_probe(do_write: bool, name, yes: bool,
                         sets, scheduler_flag) -> None:
     """Record what a machine IS -- cores, GPUs, scheduler, and on a cluster

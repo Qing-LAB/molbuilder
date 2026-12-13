@@ -1,0 +1,24 @@
+{
+  "schema": "molbuilder/task@1",
+  "engine": {
+    "name": "siesta"
+  },
+  "shape": "hierarchical",
+  "run": {
+    "name": "H2O-opt",
+    "id": "H2O-opt_H2O"
+  },
+  "calculation": "optimization",
+  "structure": {
+    "source": "H2O-opt.source.xyz",
+    "formula": "H2O",
+    "atoms": 3
+  },
+  "varies": [],
+  "stages": [
+    {
+      "name": "coarse",
+      "overrides": {}
+    }
+  ]
+}

@@ -147,8 +147,11 @@ tool itself).
   or reported about what they write there.
 - "The person could change X by hand" is no defect; foreign input gets a
   warning, not a refusal.
-- No work goes into reading files older releases wrote beyond saying they are
-  not read.
+- A file an older release wrote is read by declaration, never by hand
+  (`execution/job-contracts.md` § 6.1b): a finding about an older file is one
+  when the release it names wrote that file — its version, the keys it held,
+  its writer stated or not — and checked against what the earlier releases
+  themselves did with the key; a shape no release wrote is no finding.
 - A calculation is run as a jobset run (`init → prep → launch`), never by a
   hand-written script; a test or review never starts one any other way.
 

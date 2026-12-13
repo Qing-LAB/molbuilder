@@ -590,8 +590,8 @@ def test_only_execution_category_parameters_may_be_swept(web_client):
     j = web_client.get("/api/task-setup/sweepable?engine=siesta"
                        "&calculation=optimization").get_json()
     assert j["ok"] and j["items"]
-    from molbuilder.template import load_catalogue, read_template, one
-    t = read_template(load_catalogue())
+    from molbuilder.template import load_catalogue, read_catalogue, one
+    t = read_catalogue(load_catalogue())
     for item in j["items"]:
         it = one(t, item["name"])
         assert "execution" in it.category, (
@@ -1297,21 +1297,23 @@ class TestTheFolderDoor:
     def test_a_description_its_reader_refuses_is_said_on_the_page(self,
                                                                   described):
         """A `task.json` its reader refuses -- the road's own record, stating
-        a major this build does not read: the reader's words reach the page,
-        where one part of the answer forgot the description might not read and
-        answered a bare 500 with nothing said."""
+        another record's schema, a file that is not a description
+        (`execution/job-contracts.md` § 6.1): the reader's words reach the
+        page, where one part of the answer forgot the description might not
+        read and answered a bare 500 with nothing said."""
         from molbuilder.task import FILENAME as TASK_FILENAME
         dest, client = described
         path = dest / TASK_FILENAME
         record = _json.loads(path.read_text(encoding="utf-8"))
-        record["schema"] = "molbuilder/task@3"
+        record["schema"] = "molbuilder/job-request@1"
         path.write_text(_json.dumps(record), encoding="utf-8")
         r = client.get("/api/task-setup/folder",
                        query_string={"dir": str(dest)})
         assert r.status_code == 200, r.get_data(as_text=True)[:300]
         said = r.get_json()
         assert said["mode"] == "description"
-        assert "molbuilder/task@3" in said["refused"]
+        assert "molbuilder/job-request@1" in said["refused"], said
+        assert "a file of another schema" in said["refused"], said
 
     def test_the_answer_names_the_folder_it_is_about(self, described):
         """The half a reset list cannot cover.

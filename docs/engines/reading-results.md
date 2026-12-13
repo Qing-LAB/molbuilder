@@ -111,5 +111,5 @@ Each refusal names the file and says why, in one sentence.
 |---|---|---|
 | `RunStepsError` | `read_steps` | a path that is not there, a file that holds no steps, a run that finished none |
 | `AtomIndexUnknown` | `atom_index_map` | nothing states which index the file's atoms are listed by — the sentence says where it is stated |
-| `molbuilder.persist.FileRefused` | every data file's reader | a file it does not read: another schema, a later molbuilder's, what is no data file, or an older version of its own, with where that file is written again ([`model/datafiles.md`](?doc=model/datafiles.md) § 3a) |
+| `molbuilder.persist.FileRefused` | every data file's reader | a file it does not read: another schema, what is no data file, or one written before its floor, with where that file is written again ([`model/datafiles.md`](?doc=model/datafiles.md) § 3a); a file of another version since is read, its version a `persist.ReadNote` warning |
 | `molbuilder.parse.errors`: `ParseError`, `FileUnreadable`, `UnknownFormatError`, `AmbiguousFormatError` | `parse` | a file its parser refuses; a file no parser, or more than one, claims ([`model/parse.md`](?doc=model/parse.md) § 3, *Errors*) |

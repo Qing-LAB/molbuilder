@@ -629,16 +629,15 @@ def test_a_launch_copies_the_files_prep_listed_beside_the_deck(tmp_path,
 
 def test_a_job_request_that_does_not_read_after_prep_is_said_not_refused(
         tmp_path, monkeypatch):
-    """`job-request.json` replaced, after prep, by one of another version:
-    `status` lists the prepared stage, *not compared*, in the reader's
-    words; `launch task --group 1` sends it, saying the same.  THE SILENT
-    FAILURE: a prepared folder that no longer launches, or shows nothing,
-    because a file it does not need does not read."""
+    """`job-request.json` cut short after prep -- a hand edit that left it
+    no JSON: `status` lists the prepared stage, *not compared*, in the
+    reader's words; `launch task --group 1` sends it, saying the same.  THE
+    SILENT FAILURE: a prepared folder that no longer launches, or shows
+    nothing, because a file it does not need does not read."""
     bundle = described(road_tree(tmp_path, monkeypatch))
     _prep(bundle, 1)
-    request = read_request(bundle)
-    request["schema"] = "molbuilder/job-request@2"
-    (bundle / "job-request.json").write_text(json.dumps(request))
+    text = (bundle / "job-request.json").read_text()
+    (bundle / "job-request.json").write_text(text[:len(text) // 2])
 
     st = jobset("status", "--bundle", bundle)
     assert st.exit_code == 0, st.output

@@ -74,7 +74,8 @@ class TransportTaskFileParser(FileParser):
     """A transport calculation's ``task.json`` -- the handle of its report,
     composed on read (`engines/transport.md` § 2a.12).  Returns a
     :class:`SidecarResult` with ``schema = "transport-task/v<N>"``, ``N`` the
-    major of the description's own ``schema`` (`model/parse.md` § 6)."""
+    major of the description as its reader hands it over -- read by key,
+    in today's shape (`model/parse.md` § 6)."""
 
     name   = "transport-task"
     label  = "a transport calculation's description (its report's handle)"
@@ -86,7 +87,7 @@ class TransportTaskFileParser(FileParser):
     def can_parse(cls, path: Path) -> bool:
         # BY ITS NAME AND ITS KIND, the description's own ``calculation`` as
         # the file holds it (`persist.read_object`, no schema asked): the
-        # version is the parse's to refuse.
+        # version is the parse's to read.
         from .kind_table import ROOT_OPENS, kind
         from .persist import read_object
         p = Path(path)

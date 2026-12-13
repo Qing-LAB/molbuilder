@@ -42,7 +42,15 @@ def test_a_described_calculation_opens_once_with_its_records(
 ])
 def test_a_folder_that_is_not_a_calculation_is_refused_as_one_thing(
         tmp_path, monkeypatch, state, words, way):
+    """`execution/job-contracts.md` § 6.1b: an acting verb opens a
+    calculation with every record it acts on -- a folder holding none, or
+    a description without its template or job request, is refused as one
+    thing, its way out named; a door that reads opens a description
+    whatever its template and job request, the one missing said, its record
+    ``None``.  THE SILENT FAILURE: a calculation's results unreadable for a
+    record the reading never asks (2.101.0 to 2.107.0)."""
     from molbuilder import job_request as JR
+    from molbuilder import persist
     bundle = described(road_tree(tmp_path, monkeypatch))
     folder = bundle
     if state == "empty":
@@ -52,7 +60,17 @@ def test_a_folder_that_is_not_a_calculation_is_refused_as_one_thing(
         TP.template_path(bundle, T.of(bundle).label).unlink()
     else:
         JR.path_of(bundle).unlink()
-    with pytest.raises(C.NotACalculation) as err:
+    if state != "empty":
+        with pytest.warns(UserWarning) as said:
+            calc = C.open(folder)
+        said = [str(w.message) for w in said]
+        gone = "template" if state == "no template" else "request"
+        assert getattr(calc, gone) is None, calc
+        missing = {"template": "H2.template.toml",
+                   "request": "job-request.json"}[gone]
+        assert any(missing in n for n in calc.unread), calc.unread
+        assert all(u in said for u in calc.unread), (calc.unread, said)
+    with persist.acting("prep"), pytest.raises(C.NotACalculation) as err:
         C.open(folder)
     assert words in str(err.value), str(err.value)
     assert way in str(err.value), str(err.value)
@@ -66,16 +84,30 @@ def test_a_folder_that_is_not_a_calculation_is_refused_as_one_thing(
 def test_a_record_a_person_broke_is_refused_naming_it(
         tmp_path, monkeypatch, record, ending, encoding, says):
     """`execution/job-request.md` § 7: *"A person may edit either file; a
-    reader refuses what does not read, naming the file."*  THE SILENT FAILURE:
-    a slip of the hand in one of them answered as `Expecting value: line 1
-    column 12`, with no word of which file to open; a file an editor saved in
-    its own code page was called *not JSON*, sending the person to look for a
-    comma, with no word of the way out."""
+    reader refuses what does not read, naming the file."*  An acting verb
+    refuses the calculation for it; a door that reads opens it on its
+    description, the job request's words said (`execution/job-contracts.md`
+    § 6.1b) -- a description that does not read is no calculation to open.
+    THE SILENT FAILURE: a slip of the hand in one of them answered as
+    `Expecting value: line 1 column 12`, with no word of which file to
+    open; a file an editor saved in its own code page was called *not
+    JSON*, sending the person to look for a comma, with no word of the way
+    out."""
+    from molbuilder import persist
     bundle = described(road_tree(tmp_path, monkeypatch))
     broken = bundle / record
     kept = broken.read_text(encoding="utf-8").rstrip().rstrip("}")
     broken.write_bytes((kept + ending).encode(encoding))
-    with pytest.raises(ValueError) as err:
+    if record == "job-request.json":
+        with pytest.warns(UserWarning):
+            calc = C.open(bundle)
+        assert calc.request is None
+        assert any(record in n and says in n for n in calc.unread), \
+            calc.unread
+    else:
+        with pytest.raises(ValueError):
+            C.open(bundle)
+    with persist.acting("prep"), pytest.raises(ValueError) as err:
         C.open(bundle)
     assert record in str(err.value), str(err.value)
     assert says in str(err.value), str(err.value)

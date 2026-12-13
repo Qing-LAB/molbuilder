@@ -1348,19 +1348,31 @@ read — `read_as: {task, request}`, each the SHA-256 of the file's bytes as the
 folder answer served them, `null` for a file that was not there — and Save
 compares each with the file on disk before anything else: one that differs is
 refused, `409`, **no state saved and nothing written**, naming the file —
-another tab's Save, a `jobset migrate`, a hand edit — and saying to reload the
+another tab's Save, a hand edit — and saying to reload the
 page to read it as it is now, the edits here copied first if they are wanted. A Save that names no `read_as` is refused too:
 the door takes no write that cannot say what it is writing over. The page's
 own edits are what it sends; another writer's stay in the file until the page
 has read them.
 
 **A calculation its readers refuse is not written over** — a template its
-reader refuses, one written before molbuilder 2.101.0 among them
-([`engines/template.md`](?doc=engines/template.md) § 3; its words name the
-file), a template holding a run setting, a plan written before a rule. The
-folder answer carries their words (`refused`); the page shows the folder
-refused in them, every card hidden and Save held, and a Save sent anyway is
-refused, `409`, in the same words, **no state saved and nothing written**.
+reader refuses ([`engines/template.md`](?doc=engines/template.md) § 3; its
+words name the file). The folder answer carries a refusal's words
+(`refused`); the page shows the folder refused in them, every card hidden and
+Save held, and a Save sent anyway is refused, `409`, in the same words, **no
+state saved and nothing written**. A record of another version is read by
+key, its version said
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b); what
+Save, an acting verb, cannot write past in the template — one a later
+molbuilder wrote, a retired item at a value that decided the run — the folder
+says, and Save refuses, `409`, naming the way on: the template's edit, which
+Task setup never writes. The description and plan already on disk Save only
+compares, read as every page reads them (`persist.reading`), so an older
+one's words never stop the Save that writes it again. **A calculation
+described before 2.27.0** held its job request in its description: the
+folder answer proposes that job request — its allocation, run cards, groups,
+benchmark and reports, and each run setting its template holds that the
+person chose, on the calculation's run card (`job_request.before_its_own`) —
+and Save writes it; a template's run setting is said, never refused.
 
 **Save writes what you describe, and says what it means for what has run**
 *(the user, 2026-12-08: "what can/cannot be allowed should be logically
@@ -1902,9 +1914,9 @@ code as each other and as the files on disk.
 | step | where | what |
 |---|---|---|
 | the request | `prepare_apart(request)`, in the server | `{dest, kind, groups, stage, target, preview, plan_id}`, JSON on the child's stdin. The child is `sys.executable -m molbuilder.jobset.prep_process`: the server's Python and environment, with the server's own code folder first on its `PYTHONPATH` (`molbuilder.source_first`, the notebook's rule too) — the tree the server runs, never another copy an environment's path names |
-| the entry | `answer(request)`, in the child | opens the calculation and asks `prep_task`; whatever the entry prints goes to stderr, so stdout carries the answer alone |
-| the answer | the child's stdout | one JSON object: `wire` (`PrepSaid.to_wire`), or `refused` with `findings` and `notes`, or `stopped` (a write that failed), or `file_refused` (a file it cannot read) |
-| read back | `prepare_apart` | the wire returned; `refused` raised as `PrepRefusedApart` with status 400 and the findings and notes, `stopped` as `PrepRefusedApart` with 500, `file_refused` as `persist.FileRefused` for the edge's one 400; a child that ends without an answer raises `PrepProcessFailed`, a 500 with the last line it wrote |
+| the entry | `answer(request)`, in the child | opens the calculation and asks `prep_task`, as the acting verb `prep` (`persist.acting`, [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b), collecting the notes of what it read; whatever the entry prints goes to stderr, so stdout carries the answer alone |
+| the answer | the child's stdout | one JSON object: `wire` (`PrepSaid.to_wire`), or `refused` with `findings` and `notes`, or `stopped` (a write that failed), or `file_refused` (a file it cannot read) — and beside each, `read_notes`, the notes of what it read |
+| read back | `prepare_apart` | each of `read_notes` said again in the server (`persist.said`), so the answer carries it in `X-Molbuilder-Said`; the wire returned; `refused` raised as `PrepRefusedApart` with status 400 and the findings and notes, `stopped` as `PrepRefusedApart` with 500, `file_refused` as `persist.FileRefused` for the edge's one 400; a child that ends without an answer raises `PrepProcessFailed`, a 500 with the last line it wrote |
 
 The answer's words are written and read in that one module; the route
 (`web/blueprints/build.py`, `api_task_setup_prep`) sees the wire and the

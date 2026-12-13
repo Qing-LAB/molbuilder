@@ -1,0 +1,1047 @@
+schema      = "molbuilder/template@2"
+engines     = ["siesta"]
+written_by  = "2.6.0"
+
+[item.system_label]
+kind = "engine"
+category = ["system", "procedure"]
+anchor = "SystemLabel"
+engine_key = "SystemLabel"
+manual = "SIESTA 5.4.2 §6.1 'General system descriptors'"
+type = "str"
+value = "H2O-opt"
+source = "person"
+default = "siesta"
+shared = ["optimization", "vibration", "transport"]
+pattern = "^[A-Za-z0-9_\\-]+$"
+group = "setup"
+label = "System label (output prefix)"
+help = """
+The FDF SystemLabel: every file SIESTA writes takes this as its prefix, so it is what tells one run's output from another's.  Must match [A-Za-z0-9_-]+ (job-layout v1; no dots).
+"""
+
+[item.electronic_temperature]
+kind = "engine"
+category = ["system", "accuracy"]
+anchor = "ElectronicTemperature"
+engine_key = "ElectronicTemperature"
+manual = "SIESTA 5.4.2 §6.12.3 'Occupation of electronic states and Fermi level'"
+type = "float"
+value = 300.0
+source = "default"
+default = 300.0
+citation = ["transport"]
+shared = ["transport"]
+unit = "K"
+range = [0.0, 5000.0]
+tier = "advanced"
+group = "profile"
+label = "Electronic temperature (smearing)"
+help = """
+How sharply the electronic states fill at the Fermi level -- the width of the Fermi-Dirac smearing.
+This is not the temperature of your simulation. It is a property of the electrons and it applies to every run type, including a 0 K geometry relaxation with no atomic motion at all. Do not confuse it with 'Initial temperature' / 'Target temperature', which are about how fast the atoms move and are read only by Verlet / Nose molecular dynamics. The two are independent: a metal needs smearing whether or not its atoms are moving.
+Why it exists: in a metal, states sit right at the Fermi level and swap occupancy between SCF cycles, so the density oscillates and never settles. Smearing lets states be partially occupied, which damps that. A molecule with a clear HOMO-LUMO gap does not need it, and for such a system the value barely matters.
+Raise it to 1000-2000 K for a metal or a metal-molecule junction whose SCF will not converge -- after lowering the mixing weight, which is the first thing to try. Lower it toward 0 only for an insulator where you want strictly integer occupations.
+A raised smearing temperature adds an entropy term to the free energy (F = E - TS), which is what makes the free-energy convergence criterion worth turning on for exactly these systems -- see 'Also require the free energy to settle'. 300 K is SIESTA's own default.
+In a transport calculation TranSIESTA stops below 10 K before it starts (`m_ts_options.F90`), and the device's contour takes fewer poles the hotter it is, so the pole energy may need raising too.
+"""
+
+[item.species_order]
+kind = "produce"
+category = ["system"]
+engine_key = "(molbuilder: ChemicalSpeciesLabel block ordering)"
+type = "strlist"
+source = "default"
+optional = true
+shared = ["optimization", "vibration", "transport"]
+group = "profile"
+label = "Species order"
+help = """
+The order the species are listed in, comma-separated (e.g. 'C,H,S,Au').  It fixes which species index each element gets in the deck's ChemicalSpeciesLabel block, so runs you want to compare use the same numbering.  Leave it blank to let the builder choose the order.
+"""
+
+[item.net_charge]
+kind = "deck"
+category = ["system"]
+engine_key = "NetCharge (SIESTA) | gto.M(charge=...) (PySCF)"
+manual = "SIESTA 5.4.2 §6.23 'Systems with net charge or dipole, and electric fields'; PySCF 2.13 pyscf.gto.mole.MoleBase 'charge'"
+expands = ["NetCharge", "gto.M"]
+type = "int"
+source = "default"
+optional = true
+shared = ["optimization", "vibration"]
+range = [-10, 10]
+tier = "basic"
+group = "profile"
+label = "Net charge"
+null_label = "(auto)"
+not_set = "the engine's own default is a neutral system -- SIESTA's NetCharge 0, PySCF's charge 0; a blank one is resolved by the electronic state before any deck is written"
+help = """
+Net charge of the system, in units of |e|.  Sign convention: -1 = one extra electron; +1 = one missing electron.
+
+Left blank it is worked out from the phosphate groups -- one negative charge per deprotonated backbone phosphate, which is right for DNA/RNA from tleap -- and the chemistry card says what it came to and why.  For everything else (peptide, SMILES, PDB load) that comes to 0, so state the charge of a charged species: carboxylates (Asp/Glu), protonated amines (Lys/Arg/His+), sulfonates.  The spin is then worked out at this charge.
+
+Get it wrong and the run solves for the wrong number of electrons, which is a different molecule from the one you meant.
+"""
+
+[item.spin_treatment]
+kind = "deck"
+category = ["system"]
+engine_key = "Spin (SIESTA) | the SCF class's R / RO / U (PySCF)"
+manual = "SIESTA 5.4.2 §6.7 'Spin polarization'; PySCF 2.13 pyscf.scf 'RHF / ROHF / UHF'"
+expands = ["Spin"]
+type = "enum"
+choices = ["restricted", "restricted-open", "unrestricted", "non-collinear", "spin-orbit"]
+source = "default"
+optional = true
+citation = ["transport"]
+shared = ["optimization", "vibration", "transport"]
+group = "profile"
+label = "Spin treatment"
+null_label = "(auto)"
+not_set = "the engine's own default is no spin polarisation -- SIESTA's Spin non-polarized, PySCF's restricted SCF; a blank one is resolved by the electronic state before any deck is written"
+help = """
+How the two spin channels are solved.
+  restricted       every electron paired: one set of orbitals for both spins.  Closed-shell molecules, and metals that carry no moment (Cu, Ag, Au).
+  restricted-open  one set of spatial orbitals, the unpaired electrons in their own -- spin-pure.  PySCF only, and not for a vibration: PySCF has no analytic ROHF/ROKS Hessian.
+  unrestricted     the two spin channels solved separately.  Radicals, open-d transition metals (Fe, Co, Ni, Mn, ...), triplets.  Not for a PySCF vibration yet: its spectrum record carries one spin channel.
+  non-collinear    moments may point in any direction.  SIESTA only, and not for transport: TranSIESTA runs two spin components at most.
+  spin-orbit       couples spin to orbital motion -- heavy elements (Au, Bi, Pt).  SIESTA only, not for transport, and it needs fully-relativistic pseudopotentials.
+Left blank it is worked out from the structure: unrestricted for an open-d metal or an odd electron count in a molecule, restricted otherwise -- and a repeating cell is never made open-shell by its electron count.  The chemistry card says what it came to and why.
+"""
+
+[item.unpaired_electrons]
+kind = "deck"
+category = ["system"]
+engine_key = "Spin.Fix + Spin.Total (SIESTA) | gto.M(spin=...) (PySCF)"
+manual = "SIESTA 5.4.2 §6.7 'Spin polarization' (Spin.Fix, Spin.Total); PySCF 2.13 pyscf.gto.mole.MoleBase 'spin'"
+expands = ["Spin.Fix", "Spin.Total", "gto.M"]
+type = "enum"
+choices = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, "free"]
+source = "default"
+optional = true
+citation = ["transport"]
+shared = ["optimization", "vibration", "transport"]
+group = "profile"
+label = "Unpaired electrons (2S)"
+null_label = "(auto)"
+not_set = "the engine's own default fixes no count -- SIESTA's Spin.Fix is false, PySCF's spin is 0; a blank one is resolved by the electronic state before any deck is written"
+help = """
+The number of unpaired electrons, 2S -- NOT the multiplicity 2S+1.  So 0 = closed shell, 1 = doublet, 2 = triplet, and so on.  Enter a multiplicity here by mistake and you ask for a different electronic state.
+free lets the moment float to whatever the SCF finds -- SIESTA only, and the only value under non-collinear and spin-orbit, and under unrestricted on a transport calculation: TranSIESTA cannot hold a fixed total spin.  PySCF always fixes the count.
+Left blank it is worked out from the structure at the resolved charge: 0 for a closed shell, 1 for an odd count in a molecule, an open-d metal's usual count (Fe 2, Mn 5, Co 3, ...) -- which the prep report warns about until you state it, because the right count depends on the coordination, not on the element -- and free for a magnetic metal in a repeating cell, or under unrestricted on a transport calculation.
+SIESTA writes a count as Spin.Fix + Spin.Total beside Spin polarized, and nothing at all for free.
+"""
+
+[item.basis_size]
+kind = "engine"
+category = ["method", "accuracy"]
+anchor = "PAO.BasisSize"
+engine_key = "PAO.BasisSize"
+manual = "SIESTA 5.4.2 §6.3.3 'Size of the basis set'"
+type = "enum"
+choices = ["SZ", "SZP", "DZ", "DZP", "DZDP", "TZ", "TZP", "TZDP", "TZTP"]
+value = "DZP"
+source = "default"
+default = "DZP"
+citation = ["transport"]
+shared = ["transport"]
+group = "stage"
+label = "Basis size"
+help = """
+The number of numerical orbitals SIESTA puts on each atom, roughest to tightest. S/D/T = single / double / triple zeta, the count of radial functions per valence orbital; P/DP/TP = one / two / three polarisation shells on top.
+What to pick:
+  DZP -- the production default, and what most published SIESTA work uses.
+  SZ, SZP -- screening-grade only.
+  TZP or beyond -- vibrational frequencies, weak interactions, and anything where basis-set superposition error matters.
+Cost grows steeply: each step up roughly multiplies the orbital count, and diagonalisation scales as its cube.
+All nine choices are accepted by SIESTA 5.4.2 (basis_specs.f::size_name), though the manual's option list names only four.
+"""
+
+[item.pao_energy_shift]
+kind = "engine"
+category = ["method", "accuracy"]
+anchor = "PAO.EnergyShift"
+engine_key = "PAO.EnergyShift"
+manual = "SIESTA 5.4.2 §6.3.4 'Range of the orbitals'"
+type = "float"
+value = 0.01
+source = "default"
+default = 0.01
+citation = ["transport"]
+shared = ["transport"]
+unit = "Ry"
+range = [0.001, 0.05]
+tier = "advanced"
+group = "stage"
+label = "Orbital confinement (energy shift)"
+help = """
+How diffuse SIESTA's pseudo-atomic orbitals (PAOs) are, in Ry: each orbital is cut off at the radius where confining it raises its energy by this much. Smaller = more diffuse = more accurate = slower.
+Per-tier (Ry):
+  0.05    fast screening only
+  0.01    production (this project's default)
+  0.005   accuracy-critical: band gaps, weak interactions, vdW
+SIESTA's own default is 0.02 Ry. This catalogue starts at 0.01 because its targets are molecules and metal-molecule junctions, where the more diffuse tails are what set adsorption geometry and level alignment.
+"""
+
+[item.xc_functional]
+kind = "engine"
+category = ["method"]
+anchor = "XC.functional"
+engine_key = "XC.functional"
+manual = "SIESTA 5.4.2 §6.6 'Exchange-correlation functionals'"
+type = "enum"
+choices = ["LDA", "GGA", "VDW"]
+value = "GGA"
+source = "default"
+default = "GGA"
+citation = ["transport"]
+shared = ["transport"]
+group = "profile"
+label = "XC functional family"
+help = """
+Which broad family of approximation is used for the exchange-correlation (XC) energy -- the part of DFT that is approximated rather than solved.
+
+  - GGA (default) -- the safe production choice for organic / biomolecule work + metals.
+  - LDA -- over-binds: bond lengths ~2-3% too short, energies ~10 kcal/mol off.
+  - VDW -- adds a non-local dispersion kernel; matters for non-covalent / vdW-stacked systems (DNA bases, MOFs).
+
+The pseudopotential MUST match the functional family: a PBE pseudo on an LDA calculation, or the reverse, silently gives wrong bond lengths.  PseudoDojo ships separate families for PBE / PBEsol / LDA -- pick the matching set.
+
+SIESTA's own default is LDA; this catalogue starts at GGA.  The reason is the over-binding above -- LDA's systematic error is large enough that essentially no current published work on molecules or biomolecules uses it for production geometries.  GGA/PBE has been the baseline since Perdew, Burke & Ernzerhof, Phys. Rev. Lett. 77, 3865 (1996).  LDA remains here because it is cheap and legitimate for screening.
+"""
+
+[item.xc_authors]
+kind = "engine"
+category = ["method"]
+anchor = "XC.authors"
+engine_key = "XC.authors"
+manual = "SIESTA 5.4.2 §6.6 'Exchange-correlation functionals'"
+type = "enum"
+choices = ["PBE", "PBEsol", "revPBE", "RPBE", "BLYP", "CA", "PZ", "PW", "DRSLL", "LMKLL"]
+value = "PBE"
+source = "default"
+default = "PBE"
+citation = ["transport"]
+shared = ["transport"]
+group = "profile"
+label = "XC parameterisation"
+help = """
+Which published parameterisation is used inside the functional family you picked -- the family sets the form, this sets whose numbers go into it.
+
+  - GGA: PBE (ships here, all-purpose), PBEsol (better lattice constants for solids), revPBE / RPBE (better thermochemistry, slightly different binding), BLYP (rare but accepted)
+  - VDW: DRSLL (vdW-DF1) / LMKLL (vdW-DF2-C09)
+  - LDA: CA (Ceperley-Alder, the usual LDA choice), PZ (SIESTA's own default), PW
+
+This name MUST match what your pseudopotential was generated for -- a mismatched XC + pseudo gives silently-wrong bond lengths.  PseudoDojo organises downloads by this name.
+
+SIESTA's own default is PZ, the LDA parameterisation that goes with its LDA default family.  This catalogue starts at PBE because it ships GGA -- the two move together, and a family and a parameterisation that do not belong to each other is not a configuration SIESTA implements.  Change one and check the other.
+"""
+
+[item.solution_method]
+kind = "engine"
+category = ["method", "convergence"]
+anchor = "SolutionMethod"
+engine_key = "SolutionMethod"
+manual = "SIESTA 5.4.2 §6.12 'Calculation of the electronic structure'"
+type = "enum"
+choices = ["diagon", "OMM", "transiesta"]
+value = "diagon"
+source = "default"
+default = "diagon"
+role = ["transport"]
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+group = "profile"
+label = "Solution method"
+help = """
+Which solver produces the density matrix each SCF step.
+
+  diagon      standard diagonalisation, O(N^3) -- the default, and right for almost everything this project runs
+  OMM         order-N; worth it only for systems beyond ~500 atoms
+              (spin-polarized only with the spin held: restricted, or unrestricted with a stated count)
+  transiesta  non-equilibrium transport; requires the TranSIESTA build
+"""
+
+[item.psml_lib]
+kind = "produce"
+category = ["method"]
+engine_key = "(molbuilder: stages .psml files next to .fdf; SIESTA reads them by element basename)"
+type = "str"
+source = "default"
+optional = true
+required = ["optimization", "vibration"]
+shared = ["optimization", "vibration", "transport"]
+group = "setup"
+label = "Pseudopotential directory (.psml)"
+null_label = "(none)"
+help = """
+Path to a directory of .psml pseudopotential files, one per element.  A pseudopotential stands in for an atom's core electrons, and SIESTA needs one for every element in your structure.
+ONE SOURCE, ONE SET, NO CONFLICTS.  Every file in this directory should come from the SAME download -- same functional, same relativistic level, same standard/stringent tier -- and be named for its element (``Au.psml``), one file per element.  That is the name SIESTA opens, and it has no search path.  Mixing sets, or keeping variants side by side, is the one mistake here that cannot be caught downstream: the run converges and gives you a plausible number computed with something other than what you asked for.  prep copies this set into the calculation for you, so this directory is the only place the set is curated -- get it right once, here.
+Give a path INSIDE the projects tree, measured from the tree root: the convention is ``pseudopotential``.  Do NOT write the ``projects/`` prefix -- paths are measured from the tree root already.  An absolute path is accepted if it lies inside the tree; a ``./`` spelling is not, and pseudos already sitting beside the calculation are used without this field -- except by a transport calculation that cites a structure pair, which takes them from this directory alone (engines/transport.md 3.1).  Tip: where a file-picker sits beside this field, use it rather than typing the path by hand.
+SIESTA pseudos are NOT bundled with molbuilder -- you have to download them.  RECOMMENDED SOURCE: PseudoDojo (http://www.pseudo-dojo.org) -- well-tested, peer-reviewed, free.  WHICH SET TO PICK from PseudoDojo:
+ * Format = PSML (NOT PSP8 -- that's for ABINIT only; PSML is SIESTA's native format).
+ * Functional MUST match cfg.xc_authors -- pick the SAME family (PBE-SR for PBE / GGA, PBEsol-SR for PBEsol, PW for LDA, etc.).
+ * Relativistic level: SR (scalar-relativistic) for almost everything.  FR (fully-relativistic, with spin-orbit) only when you actually need spin-orbit coupling (heavy-element spectroscopy, topological insulators).  SR is the safe default.
+ * NC vs PAW: PseudoDojo only ships NC (norm-conserving), which is right for SIESTA; PAW is for ABINIT / VASP / Quantum ESPRESSO.
+ * Standard vs Stringent: 'standard' is production-quality and takes a smaller mesh cutoff (300-400 Ry); 'stringent' is for benchmarking / publication and needs MeshCutoff >= 500 Ry.
+Download recipe for hemeC-like systems: grab the 'PBE-SR / standard / PSML' set for {C, H, N, O, S, Fe}, unzip into one directory, point this field at it.
+"""
+
+[item.mesh_cutoff]
+kind = "engine"
+category = ["accuracy"]
+anchor = "MeshCutoff"
+engine_key = "MeshCutoff"
+manual = "SIESTA 5.4.2 §6.10 'The real-space grid and the eggbox-effect'"
+type = "float"
+value = 300.0
+source = "default"
+default = 300.0
+citation = ["transport"]
+shared = ["transport"]
+unit = "Ry"
+range = [100.0, 1000.0]
+tightens = "up"
+tier = "basic"
+group = "stage"
+label = "Real-space grid cutoff"
+help = """
+Real-space integration grid (Ry).  Sets the spacing of the 3D mesh SIESTA uses for Hartree + XC potentials, via the plane-wave-equivalent kinetic-energy cutoff -- a higher number means a finer mesh.
+
+Per-tier (Ry):
+  150      screening (sanity-check only)
+  200-250  loose preopt
+  300      general-purpose -- SIESTA's own default, and what ships here
+  350      publishable -- forces stable to < 0.01 eV/Ang on organic + Au
+  500+     tight / vibrational -- egg-box noise below 0.001 eV/Ang
+           (600 for first-row elements)
+
+Below 150 Ry the forces and energies are noticeably wrong on organic / biomolecule systems, and the validator warns below that floor.  Egg-box noise -- the energy wobbling as an atom moves across the grid -- sets the floor for vibrational work; test by varying +/- 50 Ry and watching whether the answer moves.
+"""
+
+[item.dm_tolerance]
+kind = "engine"
+category = ["accuracy"]
+anchor = "DM.Tolerance"
+engine_key = "DM.Tolerance"
+manual = "SIESTA 5.4.2 §6.9.8 'Convergence criteria'"
+type = "float"
+value = 1e-05
+source = "default"
+default = 1e-05
+citation = ["transport"]
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+range = [1e-08, 0.001]
+tightens = "down"
+tier = "advanced"
+group = "stage"
+label = "Density-matrix tolerance"
+help = """
+How little the density-matrix elements may change from one cycle to the next before SIESTA calls the inner SCF loop converged.
+Per-tier (dimensionless):
+  1e-3   screening (sanity-check only)
+  1e-4   loose preopt; publishable for ENERGIES -- SIESTA's own default
+  1e-5   tight -- relaxations, vibrations, IR, accurate forces (ships here)
+  1e-6   very-tight (band structure, phonons)
+Forces are derived from the converged density, so a sloppy SCF gives noisy forces and the optimizer thrashes chasing them.
+Rule of thumb: keep the SCF tolerance ~10x tighter than the force-precision target you want at convergence.
+SIESTA's own default is 1e-4; this catalogue starts at 1e-5, one decade tighter.  The work this project is built for is relaxations and vibrational analysis, where the forces come out of the converged density and a loose SCF shows up as force noise the optimiser then chases -- which costs more geometry steps than the extra SCF cycles cost.  For a single-point energy, 1e-4 is the engine's own answer and is enough; it is the forces that want the extra decade.
+"""
+
+[item.dm_energy_tolerance]
+kind = "engine"
+category = ["accuracy"]
+anchor = "DM.EnergyTolerance"
+engine_key = "DM.EnergyTolerance"
+manual = "SIESTA 5.4.2 §6.9.8 'Convergence criteria'"
+type = "float"
+value = 0.0001
+source = "default"
+default = 0.0001
+citation = ["transport"]
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+unit = "eV"
+range = [1e-08, 0.1]
+tier = "advanced"
+group = "stage"
+label = "SCF free-energy tolerance"
+help = """
+How little the total FREE energy may change between SCF cycles before that cycle counts as settled.
+It only has an effect when the switch 'Also require the free energy to settle' is on.  SIESTA reads this value either way and then ignores it: read_options.F90 loads it into tolerance_FreeE, and siesta_forces.F90 installs it as a criterion only `if (converge_FreeE)`.
+1e-4 eV is SIESTA's own default, and pairs sensibly with a 1e-5 density-matrix tolerance -- the intent is that the energy test is not the thing that stops you first.
+"""
+
+[item.scf_energy_converge]
+kind = "engine"
+category = ["accuracy"]
+anchor = "SCF.FreeE.Converge"
+engine_key = "SCF.FreeE.Converge"
+manual = "SIESTA 5.4.2 §6.9.8 'Convergence criteria'"
+type = "bool"
+value = false
+source = "default"
+default = false
+citation = ["transport"]
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+tier = "advanced"
+group = "stage"
+label = "Also require the free energy to settle"
+help = """
+Whether the SCF must also see the free energy settle, not just the density matrix. Off by default, as in SIESTA.
+How SIESTA decides an SCF is converged: it checks several things each cycle and requires all the enabled ones to pass -- a plain AND (scfconvergence_test.F). Density-matrix change, Hamiltonian change and energy-density-matrix change are on by default; free-energy and Harris-energy convergence are off. So turning this on can only make the SCF stop later. It never makes a result wrong; it refuses to accept one early.
+When it earns its cost: systems with many electronic states near the Fermi level -- metals, metal-molecule junctions, and large periodic cells where the spectrum is dense -- especially at a raised electronic temperature (the ElectronicTemperature smearing, not the MD temperature). There the free energy carries an entropy term (F = E - TS) large enough that the density-matrix criterion can go quiet while the energy is still drifting. For a molecule with a clear HOMO-LUMO gap this changes nothing but the runtime.
+The cost lands where the benefit does: those are the same systems with the most expensive SCF cycles, so budget for more of them and check max_scf_iter before turning this on.
+The AND-combination, the per-criterion defaults and the gating are from SIESTA 5.4.2's source and manual. The F = E - TS argument and the dense-spectrum reasoning are standard DFT, not statements the manual makes; the manual says only that the smearing temperature is "useful specially for metals".
+"""
+
+[item.kgrid]
+kind = "engine"
+category = ["accuracy"]
+anchor = "%block kgrid_Monkhorst_Pack"
+engine_key = "%block kgrid_Monkhorst_Pack"
+manual = "SIESTA 5.4.2 §6.5 'k-point sampling'"
+type = "int3"
+value = [1, 1, 1]
+source = "default"
+default = [1, 1, 1]
+citation = ["transport"]
+shared = ["transport"]
+range = [1, 64]
+above = { value = 0, why = "each is a k-point count along its axis, and 0 samples nothing (SIESTA's kgrid.F counts the points as the grid's determinant)" }
+tier = "basic"
+group = "stage"
+label = "k-point mesh"
+help = """
+How many sample points the calculation takes along each repeating direction of the cell -- one count per axis (x, y, z).
+A crystal or a slab repeats, and its electrons' waves repeat with it, shifted a little from one copy of the cell to the next.  The calculation cannot follow every shift, so it samples a few and averages them.  More points: more accurate, and slower -- the cost grows with the three counts multiplied together.
+  1 1 1      an isolated molecule -- nothing repeats, so one point is exact
+  4 4 1      a slab or a surface -- sampled across it, 1 along the vacuum
+  6 6 6      a 3D crystal
+A small cell needs more points than a big one: a cell twice as wide needs about half the count along that axis.  To check it, raise the counts about 1.5x per axis; when the total energy moves by less than 1 meV per atom, the grid is fine enough.
+IN A TRANSPORT CALCULATION (the shared panel): this is the grid IN THE PLANE OF THE ELECTRODES (x and y), perpendicular to the transport direction, for the seed, both leads and the device -- the electrodes are infinite surfaces, so the cell repeats sideways, one molecule in each copy; one grid for all four, one grid for all four, because each lead is attached to the device point by point and both must be sampled at the same points.  Its third count, along the transport direction (z), is always 1 there: that direction is open, not repeated.  Two more grids sit on the rungs' tabs: each lead's own count along the transport direction ("Lead k-points along the transport direction (z)"), and the transmission's grid in the electrode plane ("Transmission k-points in the electrode plane (x, y)"), which may be finer than this one.
+  Example, a gold junction three gold atoms wide (about 8.7 A side to side): 4 4 1 here, 100 on each lead's tab, and the transmission's grid starts at 12 12 1 -- three times this one along each direction it samples.  One point along a direction the electrodes repeat in is warned (engines/transport.md 0.3b).
+"""
+
+[item.kgrid_displacement]
+kind = "engine"
+category = ["accuracy"]
+anchor = "%block kgrid_Monkhorst_Pack"
+engine_key = "%block kgrid_Monkhorst_Pack  (displ column)"
+manual = "SIESTA 5.4.2 §6.5 'k-point sampling'"
+type = "float3"
+value = [0.0, 0.0, 0.0]
+source = "default"
+default = [0.0, 0.0, 0.0]
+citation = ["transport"]
+shared = ["transport"]
+range = [0.0, 1.0]
+group = "stage"
+label = "k-grid displacement"
+help = """
+Shifts the k-point mesh off Gamma, one value per axis, in units of the mesh spacing. [0,0,0] is Gamma-centred.
+  0.0    Gamma-centred. Required for a 1x1x1 mesh (an isolated molecule), and the safe choice for odd meshes, which already contain Gamma.
+  0.5    The classic Monkhorst-Pack shift. Use on even meshes -- it samples better than a Gamma-centred grid of the same size, and matters most for metals.
+Axes are independent: [0.5, 0.5, 0.0] shifts two and leaves the third on Gamma, which is what a slab wants when the third axis is vacuum.
+On a hexagonal cell -- an Au(111) surface -- keep it Gamma-centred: 0.5 does not respect the six-fold symmetry.  SIESTA folds only k with -k, so nothing is computed wrong; the sampling is lopsided and converges more slowly.
+In a transport calculation the transport direction is sampled with no offset on every rung -- one point on the seed, the device and the transmission, electrode_kz points on the leads -- so that component is fixed at 0 and shown locked.  Across it the offset is one value for every rung, cited from the relaxation: TranSIESTA refuses a lead whose offset differs from the device's (engines/siesta.md 6.1).
+"""
+
+[item.relax_force_tol]
+kind = "engine"
+category = ["accuracy"]
+anchor = "MD.MaxForceTol"
+engine_key = "MD.MaxForceTol"
+manual = "SIESTA 5.4.2 §7.2 'Structural relaxation'"
+type = "float"
+value = 0.02
+source = "default"
+default = 0.02
+stages = ["relaxation"]
+unit = "eV/Å"
+range = [0.001, 0.5]
+tightens = "down"
+tier = "advanced"
+group = "stage"
+label = "Force convergence threshold"
+help = """
+The relaxation declares success when the largest force on any unconstrained atom falls below this, in eV/Å. Ignored by Verlet/Nose, which are MD, not relax.
+Per-tier (eV/Å): screening 0.10, loose preopt 0.05, publishable 0.04 (SIESTA's own default), tight (vib/IR) 0.01, very-tight (NEB barrier) 0.001.
+SIESTA's own default is 0.04 eV/Å -- the 'publishable' row above. This catalogue starts at 0.02, twice as tight, because a relaxation that stops at the loose end leaves residual forces big enough to contaminate a frequency calculation run on top of it, and re-relaxing afterwards costs more than the extra steps did. For a single-point or a screening pass, 0.04 is the engine's own answer.
+SIESTA checks max force only, unlike the 5-criteria geomeTRIC/Gaussian convention.
+"""
+
+[item.mixing_weight]
+kind = "engine"
+category = ["convergence"]
+anchor = "SCF.Mixer.Weight"
+engine_key = "SCF.Mixer.Weight"
+manual = "SIESTA 5.4.2 §6.9.2 'Mixing options'"
+type = "float"
+value = 0.02
+source = "default"
+default = 0.02
+citation = ["transport"]
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+range = [0.001, 0.5]
+tier = "advanced"
+group = "profile"
+label = "SCF mixing weight"
+help = """
+How much of each new SCF solution is mixed into the density that starts the next cycle.
+FIRST THING TO TRY when the SCF oscillates -- lower this before touching anything else (manual: "experimentation with the mixing weight is preferred as a first resort").
+SIESTA's own default is 0.25; this catalogue starts at 0.02, deliberately, because the systems it targets (metal junctions, open-shell metals) leave the convergence basin at high weights.  The manual backs the direction: "a low value ... is more likely to converge", at the cost of more SCF steps, and the value is "heavily system dependent".
+Organic molecules with no metal converge happily at 0.1-0.25 and will run in far fewer steps; raise it if your system is well-behaved.
+"""
+
+[item.pulay_history]
+kind = "engine"
+category = ["convergence"]
+anchor = "SCF.Mixer.History"
+engine_key = "SCF.Mixer.History"
+manual = "SIESTA 5.4.2 §6.9.2 'Mixing options'"
+type = "int"
+value = 8
+source = "default"
+default = 8
+citation = ["transport"]
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+range = [0, 20]
+tier = "advanced"
+group = "profile"
+label = "Pulay history depth"
+help = """
+How many previous SCF steps the mixer uses to predict the next one.  Higher is steadier convergence, at a few vectors of memory.
+Raise it to 12-20 if the SCF still oscillates AFTER you have lowered the mixing weight -- the weight is the first thing to try (manual: "experimentation with the mixing weight is preferred as a first resort").
+SIESTA's own default is 2.  This catalogue starts at 8 because the manual puts 2-6 in a band where "a too low value (say 2-6) might change the convergence properties a lot", advises "around 6 or above", and notes that two different high values barely differ -- so 8 buys the manual's advice with margin, at a cost the manual says is negligible.
+"""
+
+[item.max_scf_iter]
+kind = "engine"
+category = ["convergence"]
+anchor = "MaxSCFIterations"
+engine_key = "MaxSCFIterations"
+manual = "SIESTA 5.4.2 §6.9 'The self-consistent-field loop'"
+type = "int"
+value = 1000
+source = "default"
+default = 1000
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+range = [10, 5000]
+tier = "advanced"
+group = "budget"
+label = "Max SCF cycles per geometry step"
+help = """
+Inner loop: the most self-consistency cycles SIESTA will run inside one geometry step. A relaxation runs at most relax_steps outer steps, and each of those runs at most this many inner cycles, or until DM.Tolerance is met.
+1000 is SIESTA's own default, and it is the right guard here because this catalogue ships mixing_weight 0.02 against SIESTA's 0.25: the manual says a low weight "may result in high number of SCF steps but is more likely to converge", so a run that is converging normally needs more cycles than a stock one.
+This is a runaway guard, not a budget -- the budget is wall time and continue_retries. The two failure modes are not symmetric: too high wastes some CPU on a run that was going to fail anyway, while too low kills a converging run at the cap and throws away that whole geometry step, which compounds over 200 outer steps. With a 0.02 mixing weight, several hundred cycles is normal for a metal junction, so do not read this number as a target.
+"""
+
+[item.scf_must_converge]
+kind = "engine"
+category = ["convergence"]
+anchor = "SCF.MustConverge"
+engine_key = "SCF.MustConverge"
+manual = "SIESTA 5.4.2 §6.9 'The self-consistent-field loop'"
+type = "bool"
+source = "default"
+optional = true
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+tier = "advanced"
+group = "budget"
+label = "Abort if the SCF hits its cycle cap"
+null_label = "(SIESTA default: abort)"
+not_set = "SIESTA stops the run when an SCF loop ends unconverged -- its own default, true (read_options.F90)"
+help = """
+What SIESTA does when a geometry step's SCF loop hits max_scf_iter without meeting its tolerances: abort the run (true, SIESTA's own default), or accept the unconverged density and continue with a warning (false).
+
+Leave it unset for ordinary work.  An unconverged density means the forces are noise, and a relaxation that keeps walking on noise wastes every step after the first bad one -- the abort is protecting your budget, not enforcing bureaucracy.
+
+The one ordinary reason to set false is a run that is a measurement rather than a result.  A benchmark trial deliberately caps the SCF at a few cycles to time an iteration; with the abort left on, every properly-capped trial ends in ABNORMAL_TERMINATION and the timing machinery has to read a 'failed' run.  The bench pins set this false so a capped trial ends cleanly as the single-point measurement it is.
+"""
+
+[item.restart]
+kind = "deck"
+category = ["convergence", "execution"]
+engine_key = "(molbuilder: one field, one mechanism per engine -- SIESTA expands it to DM.UseSaveDM / MD.UseSaveXV / MD.UseSaveCG; PySCF emits control flow that reads <JOB>.chk and <JOB>_optimized.xyz.  Not a single engine key on either)"
+manual = "SIESTA 5.4.2 §6.9.5 'Initialization of the density-matrix' + §6.4.4 'Input of structural information from external files' + §7.2.1 'Conjugate-gradients optimization'"
+expands = ["DM.UseSaveDM", "MD.UseSaveXV", "MD.UseSaveCG"]
+type = "enum"
+choices = ["clean", "continue"]
+value = "continue"
+source = "default"
+default = "continue"
+tier = "advanced"
+group = "staging"
+label = "Start from"
+help = """
+Whether this run starts from what is already in the folder.
+  continue  -- read it (the default). Nothing there is not an error: the engine starts from the deck's own coordinates.
+  clean     -- ignore it and start over, overwriting what is there as the run proceeds.
+Which files that means is the engine's own: SIESTA reads .XV / .DM / .CG, PySCF reads <JOB>_optimized.xyz and <JOB>.chk.
+Continuing is the default because a run you start in a folder that already holds a result is a run you started after looking at that result. To keep the old state, save it first with `molbuilder checkpoint save` -- the launcher warns before a clean run overwrites anything and stops unless you pass --force.
+"""
+
+[item.relax_type]
+kind = "engine"
+category = ["procedure"]
+anchor = "MD.TypeOfRun"
+engine_key = "MD.TypeOfRun"
+manual = "SIESTA 5.4.2 §7 'STRUCTURAL RELAXATION, PHONONS, AND MOLECULAR DYNAMICS'"
+type = "enum"
+choices = ["CG", "Broyden", "FIRE", "Verlet", "Nose", "none"]
+value = "CG"
+source = "default"
+default = "CG"
+stages = ["relaxation"]
+group = "stage"
+label = "Relaxation / MD algorithm"
+help = """
+How the atoms are moved between steps: either an optimiser walking downhill to a minimum, or a molecular-dynamics integrator following the atoms in time.
+
+  - CG       -- robust for loose warm-up stages (far from minimum, large forces).  No memory cost.  Oscillates near a minimum on stiff / coupled systems (metals, interfaces, vdW stacks).
+  - Broyden  -- quasi-Newton; best for publishable / tight stages on organic-on-metal interfaces, surfaces, anything where CG oscillates.
+  - FIRE     -- MD-inspired; robust on rough landscapes (random builder guesses).
+  - Verlet / Nose -- not geometry relax; finite-T MD only.
+  - none     -- single-point (skip MD block entirely).
+
+Recommended workflow: stage 1 CG (warm-up), then stage 2 Broyden (refine).
+"""
+
+[item.relax_steps]
+kind = "deck"
+category = ["procedure"]
+engine_key = "MD.Steps (CG / Broyden / FIRE) | MD.FinalTimeStep (Verlet / Nose)"
+manual = "SIESTA 5.4.2 §7.2 'Structural relaxation' + §7.4 'Molecular dynamics'"
+expands = ["MD.Steps", "MD.FinalTimeStep"]
+type = "int"
+value = 200
+source = "default"
+default = 200
+stages = ["relaxation"]
+range = [1, 10000]
+tier = "advanced"
+group = "budget"
+label = "Max geometry-optimisation steps"
+help = """
+Outer loop: the most geometry steps the optimiser is allowed, each step being a full SCF plus forces plus one move of the atoms.
+Which keyword carries it is decided by MD.TypeOfRun: CG / Broyden / FIRE relax and bound the loop with ``MD.Steps``; Verlet / Nose integrate and bound it with ``MD.FinalTimeStep`` instead (SIESTA 5.4.2, siesta_init.F -- idyn 0 uses MD.Steps, idyn 1-5 use MD.InitialTimeStep..MD.FinalTimeStep).
+The shipped ladder: coarse 600, medium 200, tight 100 -- a small displacement cap is slow per step but needs few steps from a publishable-converged starting geometry.
+A well-behaved relaxation converges in 30-150 steps, so 200 is a safety cap, not a target. For molecular dynamics it is a duration instead: steps x timestep is the timescale you sample, so pick it from the physics you want to see.
+"""
+
+[item.relax_max_displ]
+kind = "engine"
+category = ["procedure", "convergence"]
+anchor = "MD.MaxDispl"
+engine_key = "MD.MaxDispl (CG / Broyden / FIRE)"
+manual = "SIESTA 5.4.2 §7.2 'Structural relaxation'"
+type = "float"
+value = 0.05
+source = "default"
+default = 0.05
+stages = ["relaxation"]
+unit = "Å"
+range = [0.001, 0.5]
+tightens = "down"
+tier = "advanced"
+group = "stage"
+label = "Max displacement per step"
+help = """
+A hard ceiling on how far any atom may move in one optimiser step, in Å -- it catches line-search over-shoot. Applies across CG, Broyden AND FIRE, as ``MD.MaxDispl`` (SIESTA 5.4.2; its own default is 0.2 Bohr).
+Per-tier (Å): screening 0.30, loose preopt 0.20, publishable 0.05, tight (vib/IR) 0.02.
+That engine default of 0.2 Bohr is 0.106 Å; this catalogue starts at 0.05 Å, about half. The cap only ever limits a step, so a smaller one costs steps and never accuracy. Raise it toward the loose-preopt 0.20 Å for a cheap first pass on a structure that starts far from its minimum.
+Symptom of a cap set too large: max force oscillates rather than descends (e.g. 0.09 -> 0.44 -> 0.13 -> 0.31 -> ...). Halve the cap.
+"""
+
+[item.md_initial_temperature]
+kind = "engine"
+category = ["procedure"]
+anchor = "MD.InitialTemperature"
+engine_key = "MD.InitialTemperature"
+manual = "SIESTA 5.4.2 §7.4 'Molecular dynamics'"
+type = "float"
+value = 300.0
+source = "default"
+default = 300.0
+unit = "K"
+range = [0.0, 5000.0]
+tier = "advanced"
+group = "profile"
+label = "Initial temperature"
+help = """
+The temperature the initial atomic velocities are drawn for, in Verlet and Nose molecular dynamics.  CG, Broyden and FIRE geometry relaxation ignore it -- they have no velocities to seed.
+This is about the ATOMS, not the electrons.  It is a different quantity from 'Electronic temperature (smearing)', which shares the word and the unit and nothing else: that one sets how sharply electronic states fill at the Fermi level and applies to every run type, including this one.  Setting them to match means nothing -- an MD at 0 K still needs electronic smearing if the system is metallic.
+SIESTA's own default is 0 K, a start from rest.  This catalogue starts at 300 K because a run seeded at 0 K spends its opening picoseconds simply acquiring thermal motion, and 300 K is both room temperature and the condition most reported simulations are run at.  Set it to 0 deliberately if you want the cold start.
+"""
+
+[item.md_target_temperature]
+kind = "engine"
+category = ["procedure"]
+anchor = "MD.TargetTemperature"
+engine_key = "MD.TargetTemperature"
+manual = "SIESTA 5.4.2 §7.4 'Molecular dynamics'"
+type = "float"
+source = "default"
+optional = true
+unit = "K"
+range = [0.0, 5000.0]
+tier = "advanced"
+group = "profile"
+label = "Target temperature (NVT)"
+null_label = "(use MD.InitialTemperature)"
+not_set = "SIESTA's own default is 0 K (read_options.F90); a Nose run never meets it, because a blank target is written as the initial temperature"
+help = """
+The temperature a Nose-Hoover thermostat holds the system at during NVT dynamics (K).
+
+Only Nose dynamics reads it; CG, Broyden, FIRE and Verlet ignore it.  Left unset it falls back to md_initial_temperature.
+
+Set it for any thermostatted run: without a target SIESTA aims at 0 K and the run quenches instead of equilibrating.
+"""
+
+[item.md_length_timestep]
+kind = "engine"
+category = ["procedure"]
+anchor = "MD.LengthTimeStep"
+engine_key = "MD.LengthTimeStep"
+manual = "SIESTA 5.4.2 §7.4 'Molecular dynamics'"
+type = "float"
+value = 1.0
+source = "default"
+default = 1.0
+unit = "fs"
+range = [0.1, 5.0]
+tier = "advanced"
+group = "profile"
+label = "MD timestep"
+help = """
+How much simulated time one step of Verlet/Nose dynamics advances, in fs.
+1.0 fs is SIESTA's default and works for systems without H; bonded H vibrates fast enough that it typically needs 0.5 fs for stable energy conservation. Too long a step and the total energy drifts instead of being conserved.
+Ignored by CG / Broyden / FIRE geometry relaxation, which do not integrate time.
+"""
+
+[item.verbose_comments]
+kind = "produce"
+category = ["procedure"]
+engine_key = "(molbuilder: comment-block control in the generated input)"
+type = "bool"
+value = true
+source = "default"
+default = true
+group = "output"
+label = "Verbose inline comments"
+help = """
+Emit inline tuning hints and a Troubleshooting block in the generated script, in whatever comment syntax that engine uses.  Turn it off for a bare deck -- only the comments go, nothing the engine reads.
+"""
+
+[item.write_forces]
+kind = "engine"
+category = ["procedure"]
+anchor = "WriteForces"
+engine_key = "WriteForces"
+manual = "SIESTA 5.4.2 §7.5 'Output options for dynamics'"
+type = "bool"
+default = true
+role = ["optimization", "vibration", "transport"]
+group = "output"
+label = "Write forces each step"
+help = """
+The atomic forces in the main .out at every step -- on for every SIESTA run, and not a setting: molbuilder reads them back.  The relaxation record takes its judged force from them, the per-step trajectory carries them, and a vibration's finish reads the reference step's -- without them the finish fails after the whole force-constant run.
+SIESTA prints them only under LongOutput (`Write.Forces` defaults to it, read_options.F90), so every deck writes this line.  They also answer "did it descend or oscillate?", the first question about any relaxation that did not converge.
+It does NOT control the .FA file.  The last step's forces reach the .FA file whatever this is set to.
+"""
+
+[item.write_coor_step]
+kind = "engine"
+category = ["procedure"]
+anchor = "WriteCoorStep"
+engine_key = "WriteCoorStep"
+manual = "SIESTA 5.4.2 §7.5 'Output options for dynamics'"
+type = "bool"
+default = true
+role = ["optimization", "vibration", "transport"]
+group = "output"
+label = "Write coordinates each step"
+help = """
+The atomic coordinates in the main .out at every step -- on for every SIESTA run, and not a setting: molbuilder reads the trajectory back from the .out, the one file every run leaves, and a vibration's finish reads the reference step's geometry there.
+SIESTA prints them only under LongOutput (`WriteCoorStep` defaults to it, read_options.F90), so every deck writes this line.
+ITS SIDE EFFECT ON ANOTHER KEYWORD: WriteMDXmol (the .ANI animation file) defaults to `.not. WriteCoorStep` (read_options.F90), so with this on, the .ANI is written only when WriteMDXmol says so.  An optimization deck states it, in both states; the other kinds' decks do not, so they write no .ANI.
+"""
+
+[item.write_coor_xmol]
+kind = "engine"
+category = ["procedure"]
+anchor = "WriteCoorXmol"
+engine_key = "WriteCoorXmol"
+manual = "SIESTA 5.4.2 §6.4.3 'Output of structural information'"
+type = "bool"
+value = true
+source = "default"
+default = true
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+group = "output"
+label = "Write XMOL .xyz"
+help = """
+Write an extra <label>.xyz holding the FINAL atomic coordinates, in Angstrom whatever input format was used, readable by XMol / JMol / Molden.
+ONE STRUCTURE, NOT A MOVIE.  The per-step animation is a different file (.ANI) from a different keyword, WriteMDXmol.
+SIESTA ships this off; we ship it on, because a finished relaxation whose result is only inside the .out has to be re-extracted before anything else can open it.
+"""
+
+[item.write_md_history]
+kind = "engine"
+category = ["procedure"]
+anchor = "WriteMDhistory"
+engine_key = "WriteMDhistory"
+manual = "SIESTA 5.4.2 §7.5 'Output options for dynamics'"
+type = "bool"
+value = true
+source = "default"
+default = true
+group = "output"
+label = "Write MD history (.MD/.MDE)"
+help = """
+Accumulate the trajectory into <label>.MD -- positions and velocities (and cell, for a variable cell) at every step -- plus <label>.MDE, a short per-step line of energy, temperature and the like.  Both are appended across runs, so a restarted job extends them rather than replacing them.
+
+SIESTA ships this off; we ship it on, because it is the only complete record of what the trajectory did.
+
+It does not write .ANI.  That file comes from the separate WriteMDXmol keyword, not this one.  And <label>.MD is written UNFORMATTED -- meant for post-processing, not for a viewer to open directly.
+"""
+
+[item.write_md_xmol]
+kind = "engine"
+category = ["procedure"]
+anchor = "WriteMDXmol"
+engine_key = "WriteMDXmol"
+manual = "SIESTA 5.4.2 §6.4.3 'Output of structural information'"
+type = "bool"
+value = true
+source = "default"
+default = true
+group = "output"
+label = "Write XMOL animation (.ANI)"
+help = """
+Accumulate every step's coordinates into <label>.ANI, a plain-text multi-frame .xyz in Angstrom that xcrysden, VMD and OVITO open directly as an animation.  Appended across runs, so a restart extends it.
+WHY THIS IS A SWITCH AND NOT JUST ON: SIESTA defaults it to `.not. WriteCoorStep` (read_options.F90), so the two keywords are coupled.  This project ships WriteCoorStep on, which resolves that default to OFF -- setting this explicitly is the only way to stop one keyword silently deciding another.
+MOLBUILDER DOES NOT READ THIS FILE.  Trajectory coordinates come from <label>.MD.nc, which carries full double precision rather than text; .ANI is listed among a run's files but never parsed.  So it is purely for opening the trajectory in an external viewer -- turn it off if disk matters and you do not need that, and nothing inside molbuilder changes.
+"""
+
+[item.write_hs]
+kind = "engine"
+category = ["procedure"]
+anchor = "SaveHS"
+engine_key = "SaveHS"
+manual = "SIESTA 5.4.2 §6.11 'Matrix elements of the Hamiltonian and overlap'"
+type = "bool"
+value = true
+source = "default"
+default = true
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+group = "output"
+label = "Write H+S matrices"
+help = """
+Write the Hamiltonian and overlap matrices to <label>.HSX.  The manual: it "contains all relevant information to construct the Brillouin zone Hamiltonian and can thus be used for subsequent density of states calculations" -- and it is what TranSIESTA / TBtrans read for transport.
+
+On by default, matching SIESTA's own.  Without it a finished relaxation has no .HSX, so bands, DOS or transport afterwards mean re-running the SCF.  The cost of having it is disk; the cost of not having it is a repeat run.
+"""
+
+[item.write_molwatch_log]
+kind = "produce"
+category = ["procedure"]
+engine_key = "(molbuilder: writes <basename>.molwatch.log for the live viewer)"
+type = "bool"
+value = true
+source = "default"
+default = true
+group = "output"
+label = "Write the molwatch trajectory log"
+help = """
+Write <job>.molwatch.log alongside the run: per-step coordinates, energy and forces, in one additive file the Watch tab reads.  It exists so a trajectory can be followed while the engine is still running; with it off, nothing can be seen until the job finishes.
+"""
+
+[item.copy_psml]
+kind = "produce"
+category = ["procedure"]
+engine_key = "(molbuilder: triggers .psml staging step)"
+type = "bool"
+value = true
+source = "default"
+default = true
+group = "output"
+label = "Stage pseudopotential files"
+help = """
+Copy the psml pseudopotential files into the output directory, alongside the generated FDF.  SIESTA needs one pseudopotential per species at run time, so without them the deck is not self-contained -- turn this off only when the run will pick them up from somewhere else.
+"""
+
+[item.continue_retries]
+kind = "wrapper"
+category = ["execution"]
+engine_key = "(molbuilder: baked into the run wrapper at install time; never an .fdf line and never an sbatch flag)"
+type = "int"
+value = 1
+source = "default"
+default = 1
+range = [0, 5]
+tier = "advanced"
+group = "staging"
+label = "Warm-retry budget"
+help = """
+When a relaxation hits its step cap without converging, the run wrapper can start another batch instead of giving up: it re-enters SIESTA with --continue from the current .XV. This is how many extra batches it may run.
+Total step budget = relax_steps x (1 + continue_retries).
+Set it low and a long relaxation gets cut off mid-descent; set it high and a run that was never going to converge burns the whole wall-clock allocation.
+"""
+
+[item.mpi_np]
+kind = "wrapper"
+category = ["execution"]
+engine_key = "(molbuilder: .run.sh ``mpirun -np N`` only; not in .fdf)"
+type = "int"
+optional = true
+allocation = true
+run_card = true
+range = [1, 1024]
+group = "staging"
+label = "MPI ranks (np)"
+null_label = "(not stated: prep refuses)"
+help = """
+How many MPI processes SIESTA runs on: the N in ``mpirun -np N siesta`` the run script launches.
+Every run states it -- on its run card, or with ``prep --np N`` -- and prep refuses a run that does not (architecture.md § 5.2): nothing fills one in, not the machine's cores and not the scheduler.  Typically N = physical cores; for memory-bound jobs N = sockets x cores_per_socket / 2 is a common rule of thumb.
+For a run by hand the run script takes ``bash <stem>.run.sh --run N -np M``, to try another count without a new prep.  That matters because SIESTA can crash with ``propor: ERROR: IMAX = 0`` for certain mpi_np / molecule combinations: propor is a proportionality check in matel_table's MPI-deduplication of radial tables, which is hard to predict from the rank count. If you hit propor, retry with a smaller -np (powers of 2 are usually safe). The run script prints a focused diagnostic on that crash with specific suggestions.
+"""
+
+[item.gpu_count]
+kind = "wrapper"
+category = ["execution"]
+engine_key = "(molbuilder: scheduler ``--gres=gpu:G``; not in the deck)"
+type = "int"
+allocation = true
+run_card = true
+range = [1, 16]
+group = "staging"
+label = "GPUs (G)"
+help = """
+How many GPUs a run -- or one benchmark trial -- asks the scheduler for: a count, and no card; which card a node carries is that machine's business.  A run that uses the GPU states it; there is no default, and prep refuses a GPU run without one.
+SIESTA: ranks per GPU follow as mpi_np / G, and the split must be even -- ELPA's own rule is the same rank count on every device -- so a bench cell whose mpi_np does not divide by G is dropped by name at prep.  Declared in the bench block it is an axis: gpu_count = [1, 2, 4] measures exactly those counts.  Leave it out of the bench and prep proposes the divisors of each declared rank count.
+PySCF: one process, on the GPUs the job is given.
+"""
+
+[item.block_size]
+kind = "engine"
+category = ["execution"]
+anchor = "BlockSize"
+engine_key = "BlockSize"
+manual = "SIESTA 5.4.2 §6.27 'Parallel options'"
+type = "int"
+source = "default"
+optional = true
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+above = { value = 0, why = "it is a count of orbitals per rank; leave it unset for SIESTA's own automatic (tuning.md 2.11)" }
+group = "budget"
+label = "ScaLAPACK block size"
+null_label = "(auto)"
+not_set = "SIESTA works out its own block size from the ranks and the orbital count (initparallel.F, set_blocksizedefault)"
+help = """
+How many consecutive orbitals go to one MPI rank before the distribution moves to the next -- the ScaLAPACK block. It cannot change the answer, only how evenly the ranks are fed and therefore how long the run takes.
+It has two states. Left as (auto) the keyword is not written and SIESTA uses its own automatic, which is what its manual declares as the default. Set to a number, that number is written verbatim -- which is what you want after benchmarking, and a benchmark is the only thing that really answers this: the best block depends on the matrix size, the rank count, the interconnect and the node's memory layout at once.
+If you set one by hand: powers of two (16, 32, 64, 128); smaller for few orbitals, larger for thousands. Stay under n_orbitals / ranks or some rank gets no block at all.
+On GPU, SIESTA rounds the ELPA diagonaliser's block down to a power of two itself.
+It does not fix ``propor: ERROR: IMAX = 0``. BS = 1, 2 and 4 all crash at the same mpi_np; propor is a vector-proportionality check in matel_table's MPI-deduplication step. Lower the rank count to clear it.
+"""
+
+[item.parallel_over_k]
+kind = "engine"
+category = ["execution"]
+anchor = "Diag.ParallelOverK"
+engine_key = "Diag.ParallelOverK"
+manual = "SIESTA 5.4.2 §6.12.1 'Diagonalization options'"
+type = "bool"
+source = "default"
+optional = true
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+group = "budget"
+label = "ParallelOverK"
+not_set = "SIESTA's own default, false: the ranks split the orbitals, not the k-points (diag_option.F90); a blank one is chosen from the k-point mesh before the deck is written"
+help = """
+How the MPI ranks split the diagonalisation: over k-points (on) or over orbitals (off).  Left blank it is chosen automatically from your k-point mesh -- off for a Gamma-only run, on when the mesh holds more than one k-point.
+Splitting over k-points when there is only one leaves the other ranks nothing to do.
+"""
+
+[item.omp_threads]
+kind = "wrapper"
+category = ["execution"]
+engine_key = "(molbuilder: .run.sh OMP_NUM_THREADS + .fdf runtime_info comment)"
+type = "int"
+optional = true
+allocation = true
+run_card = true
+group = "staging"
+label = "OMP threads per rank"
+null_label = "(not stated: prep refuses)"
+help = """
+How many OpenMP threads each MPI process gets -- the cores per rank.
+Every run states it -- on its run card, or with ``prep --cpus-per-task N`` -- and prep refuses a run that does not (architecture.md § 5.2): nothing fills one in.  The deck records it (``# runtime.omp_threads_requested``) and the run script exports it as OMP_NUM_THREADS; for a run by hand, ``bash run.sh -omp N`` overrides it.
+The run script pins BLAS to 1 thread per rank so OMP x BLAS doesn't oversubscribe the node.
+"""
+
+[item.max_memory_mb]
+kind = "wrapper"
+category = ["execution"]
+engine_key = "(molbuilder: memory cap for the run -- ulimit -v in .run.sh / mol.max_memory)"
+type = "int"
+optional = true
+allocation = true
+unit = "MB"
+range = [100, 1000000]
+tier = "advanced"
+group = "staging"
+label = "Max memory"
+null_label = "(no cap)"
+help = """
+How much memory this run may use.  Left blank -- the normal state -- there is no cap: nothing fills one in.  Set a number only when you need a ceiling.
+
+Each engine applies a number its own way: SIESTA's run script caps the run with `ulimit -v` (the deck records the number in a comment); PySCF's deck passes it to mol.max_memory, which PySCF consults to choose in-core versus out-of-core.  Blank, the PySCF deck writes `max_memory = None` and PySCF keeps its own setting (PYSCF_MAX_MEMORY, else 4000 MB).
+"""
+
+[item.use_gpu]
+kind = "deck"
+category = ["execution"]
+engine_key = "Diag.ELPA.GPU (SIESTA) | mf = mf.to_gpu() (PySCF)"
+manual = "SIESTA 5.4.2 §6.12.1 'Diagonalization options'; PySCF 2.13 pyscf.dft.rks.RKS 'to_gpu()'"
+expands = ["Diag.ELPA.GPU", "gpu4pyscf"]
+type = "bool"
+value = false
+source = "default"
+default = false
+run_card = true
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+group = "staging"
+label = "Use GPU (NVIDIA)"
+read_by = ["wrapper"]
+help = """
+OPTIONAL: move the heavy linear algebra onto an NVIDIA CUDA GPU.  It means something different for each engine.
+SIESTA: run the ELPA diagonalization on the GPU.  This does NOT turn ELPA on -- pick the solver in ``Diagonalizer`` (ELPA-1STAGE / -2STAGE); this toggle only moves that ELPA solve onto the GPU (GPU-only, no CPU fallback).  Requires an ELPA diagonalizer (GPU + ScaLAPACK is rejected) and an NVIDIA GPU on the run machine.  Off = the chosen ELPA solver runs on CPU (or ScaLAPACK if that's selected).  This toggle is the ONLY thing that needs the source-built ``molbuilder-siesta-gpu`` env: the packaged SIESTA runs ELPA on CPU perfectly well, but its ELPA is built without the GPU entry.  The wrapper refuses to emit if that env is missing.  Affinity hint: GPU favors 1STAGE.
+PySCF: run the SCF (and geom-opt forces) on an NVIDIA GPU via the gpu4pyscf extension.  The recipe for ``molbuilder-pySCF`` installs the matching ``cupy-cudaNx[ctk]`` + ``gpu4pyscf-cudaNx`` wheels for the project's pinned CUDA toolkit (see ``molbuilder envs doctor molbuilder-pySCF``).  The script probes gpu4pyscf at run start and STOPS with an actionable message if the package isn't importable or the GPU is missing / too old (compute capability < 7.0).  There is no silent CPU fallback: a run that changed where it executed would report a CPU time under a GPU label.
+"""
+
+[item.diag_algorithm]
+kind = "engine"
+category = ["execution"]
+anchor = "Diag.Algorithm"
+engine_key = "Diag.Algorithm"
+manual = "SIESTA 5.4.2 §6.12.1 'Diagonalization options'"
+type = "enum"
+choices = ["ScaLAPACK", "ELPA-1STAGE", "ELPA-2STAGE"]
+value = "ScaLAPACK"
+source = "default"
+default = "ScaLAPACK"
+stages = ["seed", "electrode_L", "electrode_R", "device", "relaxation", "force_constants"]
+tier = "advanced"
+group = "budget"
+label = "Diagonalizer"
+help = """
+Which library performs the matrix diagonalization at the heart of every SCF step -- usually the single largest cost of the run.  ELPA works on CPU as well as GPU; it is not GPU-only.  The hardware affinity below is a performance hint, not a restriction.
+
+  - ScaLAPACK: SIESTA's built-in Divide-and-Conquer, no ELPA needed.  The safe default.
+  - ELPA-1STAGE: direct tridiagonalisation in one step.  Faster on NVIDIA GPUs (arXiv:2502.02460 reports ~3x over 2-stage on A100).  Best for GPU.
+  - ELPA-2STAGE: tridiagonalise via a banded form; the band-reduction exposes more BLAS-3 work, so it is typically faster on CPU.  Best for CPU.
+
+The two ELPA entries are strategies, not versions -- one library ships both, and either runs on CPU in the packaged ``molbuilder-siesta`` env, so this choice needs no particular environment.  Turn ``Use GPU`` on to run that ELPA solve on the GPU (GPU-only, no CPU fallback) -- that is what needs the source-built ``molbuilder-siesta-gpu``.
+"""

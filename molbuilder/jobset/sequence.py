@@ -59,7 +59,8 @@ class Record:
 
     def to_dict(self) -> Dict:
         # EVERY KEY, EVERY TIME, its null an answer (`job-contracts.md`).
-        return {"schema": SEQUENCE_SCHEMA,
+        from ..persist import written_by
+        return {"schema": SEQUENCE_SCHEMA, **written_by(),
                 "groups": [{"number": int(g["number"]),
                             "stages": list(g["stages"])} for g in self.groups],
                 "mode": self.mode, "command": list(self.command),

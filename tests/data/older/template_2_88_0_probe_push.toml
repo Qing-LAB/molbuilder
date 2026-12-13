@@ -1,0 +1,30 @@
+# THE ORBITAL PROBE'S FIXED PUSH OF A PySCF VIBRATION'S TEMPLATE, as molbuilder
+# 2.88.0's own writer wrote it (`git archive v2.88.0`, `molbuilder
+# describe`), copied verbatim: retired at 2.89.0, read as the probe at the
+# thermochemistry's temperature (`execution/job-contracts.md` § 6.1b).
+
+[item.displacement_amplitude_ang]
+kind = "deck"
+category = ["accuracy"]
+engine_key = "(molbuilder: finite-difference step amplitude)"
+expands = ["mode displacement step"]
+type = "float"
+value = 0.02
+source = "default"
+default = 0.02
+stages = ["force_constants"]
+unit = "Å"
+range = [0.02, 0.2]
+tier = "advanced"
+group = "stage"
+label = "Displacement amplitude"
+help = """
+How far atoms are pushed along each mode eigenvector when probing how the orbitals shift.  Only the per-mode electronic-structure step uses it.
+
+The two ends of the allowed window (0.02-0.20 A) are the two ways this goes wrong, which is why it is narrow:
+
+  too small -- the orbital-energy difference shrinks toward the SCF noise floor and the slope you measure is numerical noise.  0.02 A is the smallest amplitude the default scf_conv_tol=1e-9 resolves cleanly (FD noise on the HOMO shift is ~1e-8 Ha there, well under the signal); below it you must tighten scf_conv_tol as well, and the preflight says so.
+  too large -- the response stops being linear.  Anharmonic mixing becomes noticeable near 0.10 A ([Mills1972] section 2.4), and by 0.20 A the linear-response assumption has broken, so the slope describes the amplitude you chose rather than the mode.
+
+The default sits at the BOTTOM of the window on purpose: inside it, smaller is more linear, so the only reason to raise it is an SCF you cannot tighten.  Treat anything between 0.10 and 0.20 A as contaminated rather than clean.
+"""

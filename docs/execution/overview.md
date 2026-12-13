@@ -103,7 +103,7 @@ The same calculation, walked from start to end with real commands and output, is
 | chapter | role | owns |
 |---|---|---|
 | [`job-system.md`](?doc=execution/job-system.md) | contract | the jobset protocol: the words, groups, stage states, prep, the verbs, what a stage takes, launch, sequences, refusals |
-| [`job-request.md`](?doc=execution/job-request.md) | contract | `job-request.json`: run settings, the keys, groups and what they share, a launched stage's request, `jobset migrate` |
+| [`job-request.md`](?doc=execution/job-request.md) | contract | `job-request.json`: run settings, the keys, groups and what they share, a launched stage's request, a record of another version |
 | [`project-layout.md`](?doc=execution/project-layout.md) | contract | the calculation folder on disk: levels, who creates each folder, record files, the file list, invariants |
 | [`job-contracts.md`](?doc=execution/job-contracts.md) | contract | file formats and names: the catalogue, the name grammar, run-script blocks, deck blocks, warm files, the schema registry |
 | [`run-identity.md`](?doc=execution/run-identity.md) | contract | the label, the run id, and the restart group |

@@ -39,7 +39,6 @@ from molbuilder.sidecars.spectra import (
     SpectraJsonFieldError,
     SpectraJsonMalformedError,
     SpectraJsonNotFoundError,
-    SpectraJsonSchemaError,
     parse_spectra_json,
 )
 from ...spectra.methods import with_ir_route
@@ -546,11 +545,12 @@ def api_spectra_load():
     decide how to react:
 
       * SpectraJsonNotFoundError  -> 404
-      * SpectraJsonSchemaError    -> 422 with ``expected`` / ``actual``,
-                                     the page printing the reader's words
       * SpectraJsonMalformedError -> 400
       * SpectraJsonFieldError     -> 400, ``kind`` ``field``, as is a
                                      result whose modes do not read
+      * SpectraJsonUnreadable     -> 400, ``kind`` ``parse_error`` -- a
+                                     result below its floor, or stating
+                                     no version, in its reader's words
 
     and what the tab asks that a door refuses -- a temperature, a view's
     ask, a share, the frame-set dialog's state -- 400, ``kind`` ``ask``,
@@ -721,11 +721,13 @@ def api_spectra_sweep():
     draws (`web/results.md` § 0.2): ``{ok, record}``, each row of a stage
     without a result -- ``pending``, ``failed`` -- served with its
     ``words``, the record's printed table's (`displacement_sweep.row_words`,
-    `engines/vibration.md` § 5.9), which the page shows.  A record of another
-    version, or one that does not read, is its reader's refusal, said at the
-    edge as every file's is -- a 400 in its words, its way on among them
-    (`job-contracts.md` § 6.1); a file that is no sweep's record, 400; a
-    path outside the tree, 400; nothing there, 404."""
+    `engines/vibration.md` § 5.9), which the page shows.  A record of any
+    version is read by key, what its reader says of it on the answer
+    (`job-contracts.md` § 6.1b); one below its floor, or one that does not
+    read, is its reader's refusal, said at the edge as every file's is -- a
+    400 in its words, its way on among them (§ 6.1); a file that is no
+    sweep's record, 400; a path outside the tree, 400; nothing there,
+    404."""
     from molbuilder.parse.sidecars.fc_sweep import FcSweepRecordFileParser
     from molbuilder.spectra.displacement_sweep import row_words
     from .files import _existing, _resolve_within_roots
@@ -749,19 +751,13 @@ def _err_load(exc: SpectraJsonError):
 
     Returns (Flask response, status_code) -- the dispatcher decides
     HTTP code based on exception type so the UI can decide how to
-    react without parsing the message string.  Schema mismatches carry
-    their numeric versions beside the reader's own words, which the page
-    prints.
+    react without parsing the message string.  A result of another
+    version is read by key (`execution/job-contracts.md` § 6.1b); one below
+    the floor, or stating no version, is its reader's refusal in its words,
+    its way on among them -- the catch-all's 400.
     """
     if isinstance(exc, SpectraJsonNotFoundError):
         return err(str(exc), 404, kind="not_found")
-    if isinstance(exc, SpectraJsonSchemaError):
-        return err(
-            str(exc),
-            422,
-            kind="schema_mismatch",
-            expected_version=exc.expected,
-            actual_version=exc.actual)
     if isinstance(exc, SpectraJsonMalformedError):
         return err(str(exc), 400, kind="malformed")
     if isinstance(exc, SpectraJsonFieldError):

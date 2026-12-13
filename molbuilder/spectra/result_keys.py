@@ -12,22 +12,26 @@ ROLE    the keys of each block the reader reads key by key
         citation's Raman step's :data:`OPTICAL_STEP_KEYS`,
         :data:`OPTICAL_MODE_KEYS`), the four the data file lays out key
         by key (:data:`WRITTEN_KEYS`) and those of them a writer states only
-        where known (:data:`STATED_WHERE_KNOWN`); the words a refused result
-        names -- the way on (:data:`REFUSED_WAY`).  The `relaxation`,
-        `thermo`, `modes_thermal` and `degenerate_sets` blocks are their
+        where known (:data:`STATED_WHERE_KNOWN`); the way on for a
+        vibration's file below its floor (:data:`REFUSED_WAY`).  The
+        `relaxation`, `thermo`, `modes_thermal` and `degenerate_sets`
+        blocks are their
         builders' (`results.relaxation_block`, `normal_modes.thermo_block`
         and `thermo_grid`, `derived.thermal_block` by
         `vibration.THERMAL_ROW_KEYS`, `normal_modes.degenerate_set_rows` by
         its `DEGENERATE_SET_KEYS`), which the data file's tables state and
         check, as it loads, against what each builder writes
-USED-BY the result's reader (`spectra.results`), which refuses a key
-        outside them BY NAME; the data file (`spectra.datafile`), which
-        states each key a writer states and checks so as it loads; the check
-        of a result's modes against its force constants
+USED-BY the result's reader (`spectra.results`), which says a key
+        outside them by name and does not read it -- refused at an acting
+        verb (`persist.check_keys`); the data file (`spectra.datafile`),
+        which states each key a writer states and checks so as it loads;
+        the check of a result's modes against its force constants
         (`derived.modes_disagreements`) and the PySCF deck's line that writes
         them (`pyscf.vibration_emitters`), which ask
-        :data:`FORCE_CONSTANTS_KEY`; the optical calls' data file
-        (`spectra.optical_data`), which names :data:`REFUSED_WAY`
+        :data:`FORCE_CONSTANTS_KEY`; the families of the result, its data
+        file and the optical calls' file (`spectra.results.FAMILY`,
+        `spectra.datafile.FAMILY`, `spectra.optical_data.FAMILY`), which
+        name :data:`REFUSED_WAY`
 
 A format of ours keeps its words in one module (`model/parse.md` § 4a): a key
 that starts being written is a row in § 6.2-6.4 first, then here -- and then a
@@ -120,9 +124,9 @@ OPTICAL_STEP_KEYS = frozenset({"rule", "zero_point_fraction"})
 OPTICAL_MODE_KEYS = frozenset({"mode", "frequency_cm1", "dq_amu12_ang",
                                "plus", "minus"})
 
-#: THE WAY ON a refused result's words name -- the reader's
-#: (`spectra.results.readable_version`), its data file's and the optical
-#: calls' file's (`persist.check_schema`): the vibration's one wording of it.
+#: THE WAY ON for a vibration's file below its floor -- the result's, its
+#: data file's and the optical calls' (their families, `execution/
+#: job-contracts.md` § 6.1b): the vibration's one wording of it.
 REFUSED_WAY = "run the vibration again"
 
 #: WHAT A WRITER STATES OF EACH BLOCK -- every key the reader takes.  The

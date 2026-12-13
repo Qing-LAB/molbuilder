@@ -65,7 +65,8 @@ def _load_sweep(path: Path) -> dict:
 class JobSetSweepFileParser(FileParser):
     """``job-set.json`` in a benchmark's folder -- a benchmark's plan.
     Returns a :class:`SidecarResult` with ``schema = "job-set/v<N>"``,
-    ``N`` the major of the plan's own ``schema`` (`model/parse.md` § 6)."""
+    ``N`` the major of the plan as its reader hands it over -- read by key,
+    in today's shape (`model/parse.md` § 6)."""
 
     name = "job-set-sweep"
     label = "molbuilder benchmark sweep plan"
@@ -75,7 +76,7 @@ class JobSetSweepFileParser(FileParser):
 
     @classmethod
     def can_parse(cls, path: Path) -> bool:
-        # BY ITS NAME AND ITS PLACE: the version is the parse's to refuse.
+        # BY ITS NAME AND ITS PLACE: the version is the parse's to read.
         p = Path(path)
         return (p.name == FILENAME and p.is_file()
                 and calcdirs.where(p.parent).what == calcdirs.BENCHMARK)

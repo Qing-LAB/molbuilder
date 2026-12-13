@@ -201,9 +201,9 @@ each refusal names the way on:
   `--target` name or `this`. A person holding a copied calculation reads there
   what it was prepared for.
 - **The calculation's own copy is refused when it cannot answer**: unreadable
-  (`UnknownTarget.unreadable_copy` — `jobset migrate` rewrites an older
-  molbuilder's copy; otherwise fix it, or go back to the state saved before the
-  first prep), or naming no machine (`UnknownTarget.unnamed_copy` — go back to
+  (`UnknownTarget.unreadable_copy` — fix it, or go back to the state saved
+  before the first prep; a copy of an older version reads), or naming no
+  machine (`UnknownTarget.unnamed_copy` — go back to
   that state and prep again, naming the machine).
 
 ## 5. What the browser may offer

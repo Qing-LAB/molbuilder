@@ -170,7 +170,7 @@ def _form_fields(engine, prefix, calculation) -> dict:
     """Every catalogue item the form renders a control for -- save one the
     calculation's kind answers itself (`role`): a person sets nothing there,
     its template holding no value of it (`engines/template.md` § 6.4)."""
-    items = {i.name: i for i in T.select(T.read_template(T.load_catalogue()),
+    items = {i.name: i for i in T.select(T.read_catalogue(T.load_catalogue()),
                                          engine=engine)}
     out = {}
     for section in catalogue_to_form_schema(engine, prefix,

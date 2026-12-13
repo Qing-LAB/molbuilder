@@ -10,8 +10,8 @@ MODULE  vibration_frames (L2, the host's; no floor of `execution/
         mechanics (`vibration`; the generic tools `oscillator`,
         `oscillator_state`, `distribution`; the result's own
         `spectra.derived`, `spectra.normal_modes`), the structure, its pair
-        and its codec (`structure`, `structure_pair`,
-        `workingcopy_structure`, `sidecars.molstruct`), `frameset`, the
+        and its codec (`structure`, `workingcopy_structure`,
+        `sidecars.molstruct`), `frameset`, the
         units table and how a refusal quotes a value (`units`), the
         result's reader (`sidecars.spectra`) and
         its files' roles (`runfiles`), the one refusal of an unknown key
@@ -701,7 +701,6 @@ def _relaxation_record(relaxed_by, run, res
     from .identity import as_typed
     from .jobset.rung import structure_path
     from .runs import view_of
-    from .structure_pair import MolstructVersionError
     from .workingcopy_structure import StructureCodec
     if not (res.relaxation or {}).get("already_relaxed"):
         own = ((view_of(relaxed_by).info or {}).get("calculation")
@@ -713,21 +712,8 @@ def _relaxation_record(relaxed_by, run, res
                      f"none, and "
                      f"{TRANSPORT_CANNOT_CITE}")
     path = structure_path(run.place.task, run.place.root)
-    try:
-        stated = (StructureCodec().load(path).info or {}).get(
-            "calculation") if path is not None else None
-    except MolstructVersionError as exc:
-        # A CALCULATION DESCRIBED BEFORE THE ONE VERSION READ, or by a later
-        # molbuilder, keeps a copy this molbuilder does not read
-        # (`structure-molstruct.md` § 2): its run is current, so no record,
-        # and why -- the version's fact, which says which.
-        return None, (
-            f"{run.label} ran with Structure is already relaxed on, so its "
-            f"relaxation settings are the ones saved with its structure -- "
-            f"but the copy of that structure the calculation keeps, "
-            f"{path.name}, cannot be read: "
-            f"{exc.fact}; so a frame set made from it carries no relaxation "
-            f"settings, and {TRANSPORT_CANNOT_CITE}")
+    stated = (StructureCodec().load(path).info or {}).get(
+        "calculation") if path is not None else None
     if stated is None:
         return None, (
             f"{run.label} ran with Structure is already relaxed on, and its "
@@ -1880,9 +1866,10 @@ def read_frame_set(path, *, vibration=None):
     one structure, a set whose weights break the rule -- a frame stating
     none, one that is no number, a sum off 1 (`frameset.weights_of`,
     `model/structure.md` § 2.2f) -- a vibration given that is no vibration
-    or not the set's (its result's sha256 not the set's), a snapshot set
+    or not the set's (its result's sha256 not the set's).  A snapshot set
     written by 2.82-2.84 -- its motion recorded the old way, no
-    ``background`` (the user's choice, 2026-11-26)."""
+    ``background`` -- is read as a person's set, said
+    (`execution/job-contracts.md` § 6.1b)."""
     import numpy as np
     from .distribution import rule_degree
     from .frameset import FrameWeightsError, read, weights_of
@@ -1949,12 +1936,14 @@ def read_frame_set(path, *, vibration=None):
                     "a person's set")
         kind = None
     if kind == _SNAPSHOT_SET and "background" not in sampling:
-        # A SNAPSHOT SET 2.82-2.84 WROTE records its motion the old way:
-        # not read (the user's choice, 2026-11-26).
-        raise FrameSetError(
-            f"{name} is a snapshot set written by molbuilder 2.82-2.84, which "
-            f"records its motion the old way: it is not read -- draw the "
-            f"snapshots again with this molbuilder and write them anew")
+        # A SNAPSHOT SET 2.82-2.84 WROTE records its motion the old way: its
+        # frames and weights mean what they meant, its motion's record is
+        # not read (`execution/job-contracts.md` § 6.1b).
+        said.append(f"{name} is a snapshot set written by molbuilder "
+                    f"2.82-2.84, which records its motion the old way: its "
+                    f"frames and weights are read, its motion's record "
+                    f"(info.sampling) is not -- read as a person's set")
+        kind = None
     if kind == _MODE_SET:
         try:
             nu, _q_zp = _mode_set_of(rows)

@@ -330,7 +330,7 @@ FIELDS: "dict[str, Field]" = {
     # "engine": the catalogue's own engines, set once its rows are declared
     # (below WRITTEN) -- never a second list typed here.
     "kept": Field(
-        what="the name of a record `jobset migrate` rewrote",
+        what="the name of a record an older molbuilder's `jobset migrate` rewrote",
         shape=r"[A-Za-z0-9_.-]+",
         example="task.json"),
     "rule": Field(
@@ -354,8 +354,8 @@ RANK_LAUNCHER = ".mb-rank-launch-{pid}.sh"
 
 #: A SIESTA pseudopotential, named for its species label (`fixed_name`).
 PSEUDO_FILE = "{species}.psml"
-#: A record `jobset migrate` rewrote, kept beside its rewrite under the
-#: earliest rule it was written before (`migrate._kept_as`).
+#: A record an older molbuilder's `jobset migrate` rewrote, kept beside its
+#: rewrite under the earliest rule it was written before.
 KEPT_FILE = "{kept}.pre-{rule}"
 #: A LAUNCH GROUP'S FILES, in its `launch/` folder (:class:`GroupNames`):
 #: its sequencer, its queue header, its log, a sequence's launch record.
@@ -862,9 +862,8 @@ def older_named(directory, stage: str) -> "list[OlderName]":
     start stamped with the clock (``<label>_<stage>.runwrap-<YYYYMMDD-
     HHMMSS>.log``) -- each also kept beside a rewrite by an earlier
     migration (:data:`KEPT_FILE`) -- sorted by name; ``[]`` for a folder
-    that cannot be listed.  Read by `jobset migrate`, which names them once,
-    and by the run door, which says a run holding them is not read until
-    then."""
+    that cannot be listed.  Read by the run door, which says a run holding
+    them is not read."""
     label = NAME_TOKEN.pattern
     tried = re.compile(rf"^(?P<label>{label})_" + re.escape(stage)
                        + r"-run(?P<n>[0-9]+)(?P<role>\..+)$")
@@ -1603,19 +1602,19 @@ WRITTEN: "tuple[Artifact, ...]" = (
     Artifact(name=TASK_FILE, what="the description: what varies, the stages, "
                                   "the layout, the structure",
              when="setup", level="calculation", kind="source",
-             writer="`molbuilder describe` and the Transport tab's Describe; Task setup's Save; `jobset migrate`",
+             writer="`molbuilder describe` and the Transport tab's Describe; Task setup's Save",
              door="task.of"),
     Artifact(name=JOB_REQUEST_FILE,
              what="the job request: the queue, time limit and memory asked, the "
                   "run cards, each stage's group, a benchmark's plan, the "
                   "reports",
              when="setup", level="calculation", kind="source",
-             writer="`molbuilder describe` and the Transport tab's Describe; Task setup's Save; `jobset migrate`",
+             writer="`molbuilder describe` and the Transport tab's Describe; Task setup's Save",
              door="job_request.of"),
     Artifact(name=KEPT_FILE,
-             what="a record as it was before `jobset migrate` rewrote it",
+             what="a record as it was before an older molbuilder's `jobset migrate` rewrote it",
              when="setup", level="calculation", kind="record",
-             writer="`jobset migrate`, beside the record it rewrote",
+             writer="an older molbuilder's `jobset migrate`, beside the record it rewrote",
              only="a calculation migrated"),
     Artifact(name=TASK_HANDOVER_FILE,
              what="a hand-over waiting for its stages; Save removes it",
@@ -1651,7 +1650,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
              writer='prep, whole at each prep'),
     Artifact(name=LEDGER_FILE, what="one line per decision of every verb",
              when="prep", level="calculation", kind="record",
-             writer='prep, launch and `jobset migrate`, each decision as it is made, and a stop of a job'),
+             writer='prep and launch, each decision as it is made, and a stop of a job'),
     Artifact(name=PSEUDO_FILE,
              what="a pseudopotential: the calculation's one copy in "
                   "`pseudos/`, and a real copy beside every deck — SIESTA "

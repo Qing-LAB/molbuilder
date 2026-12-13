@@ -78,15 +78,16 @@ except ImportError:                         # beside a job: it travels too
 
 # TWO WAYS, because this module travels beside the job.
 try:                                        # inside molbuilder
-    from .persist import SchemaMismatch, check_schema
+    from .persist import (RESULT_WRITTEN_BY, SchemaMismatch, by_key,
+                          file_label)
     from .structure import Structure
     from .atom_permutation import (ATOM_INDEX_BASE, FIELD_BASE, FIELD_ENGINE,
                                    FIELD_LISTED_BY, FIELD_USER, FIELD_WHY,
                                    AtomIndexMap)
     from .persist import json_safe
 except ImportError:                         # beside a job, in a bundle
-    from persist import (SchemaMismatch,  # type: ignore[no-redef]
-                         check_schema)
+    from persist import (RESULT_WRITTEN_BY,  # type: ignore[no-redef]
+                         SchemaMismatch, by_key, file_label)
     from structure import Structure  # type: ignore[no-redef]
     from atom_permutation import (  # type: ignore[no-redef]
         ATOM_INDEX_BASE, FIELD_BASE, FIELD_ENGINE, FIELD_LISTED_BY,
@@ -678,7 +679,7 @@ CONVENTIONS = "CF-1.8"
 
 #: WHAT A FILE'S ROOT STATES OF ITSELF, beside its title (§ 2b): which file it
 #: is, the molbuilder that wrote it, and how its data were made.
-ROOT_FACTS = ("schema", "molbuilder_version", "source")
+ROOT_FACTS = ("schema", RESULT_WRITTEN_BY, "source")
 
 
 def state(ds, *, title: str, schema: str, molbuilder_version: str,
@@ -808,8 +809,10 @@ def opened(path, *, error, data: Optional[bytes] = None):
     NetCDF -- another format, or one cut short -- naming what the NetCDF
     library found (:func:`_not_netcdf`).  A file that is not there stays
     the system's own error.  The one opener every reader of a data file
-    asks, through :func:`checked` where it reads one schema's file, and
-    alone where any file may state what it asks (`atom_index`)."""
+    asks, through :func:`checked` and :func:`read_file` where it reads one
+    family's file, and alone where any file may state what it asks
+    (`atom_index`) or a cache keeps only its own layout (a TBtrans data
+    file's digest, `parse.engines.tbtrans_nc`)."""
     if data is None and Path(path).is_dir():
         raise error(f"{path} is a folder, not a data file: name the data "
                     f"file in it")
@@ -826,22 +829,43 @@ def opened(path, *, error, data: Optional[bytes] = None):
 
 
 @contextlib.contextmanager
-def checked(path, *, schemas: Sequence[str], error=SchemaMismatch,
-            way: str = "", former: Sequence[str] = (),
+def checked(path, *, family, error=SchemaMismatch,
             data: Optional[bytes] = None):
-    """A DATA FILE OPENED TO BE READ (:func:`opened`, which refuses what is
-    no data file as ``error``), its schema one of ``schemas`` -- else
-    ``error`` by `persist.check_schema`, the one check of every record's
-    and file's schema, with the way on (``way``) where the file is an
-    older version of the reader's own, under its name or one of its
-    ``former`` names -- handing ``(dataset, the root's attributes)``
-    (`model/datafiles.md` § 3a)."""
+    """A DATA FILE OPENED TO BE READ BY KEY (`model/datafiles.md` § 3a,
+    `execution/job-contracts.md` § 6.1b) -- opened (:func:`opened`, which
+    refuses what is no data file as ``error``) and read by its ``family``
+    through the one door, `persist.by_key`, over its outline
+    (:func:`_shaped`): its schema the family's, under its name or one it
+    was written under before -- another, or none, ``error`` -- its version
+    said where it is not the current one, a file below the family's floor
+    refused with its way on, each row it is before read as the row says.
+    Hands ``(dataset, read)``: ``read`` the outline as `persist.by_key`
+    read it, the root's attributes under ``"attrs"`` and each group's under
+    its path; the variables' values are the reader's to read from the
+    dataset."""
     with opened(path, error=error, data=data) as ds:
-        attrs = {k: ds.getncattr(k) for k in ds.ncattrs()}
-        check_schema(str(attrs.get("schema") or ""), schemas,
-                     label=Path(path).name, error=error, way=way,
-                     former=former)
-        yield ds, attrs
+        read, _written = by_key(
+            _shaped(ds, _attrs_of, lambda g: dict.fromkeys(g.variables)),
+            family, label=file_label(path), error=error, copy=False)
+        yield ds, read
+
+
+def _attrs_of(group) -> Dict[str, Any]:
+    """A group's attributes, as written."""
+    return {k: group.getncattr(k) for k in group.ncattrs()}
+
+
+def _shaped(ds, attrs_of, variables_of) -> Dict[str, Any]:
+    """WHAT A FAMILY READS A FILE BY (:func:`checked`, :func:`read_file`)
+    -- the one shape, ``{"attrs": the root's, "groups": {path: {"attrs",
+    "variables"}}}``: every group by its path (:func:`groups`), the root's
+    under ``""``, its attributes as ``attrs_of`` reads them, its variables
+    as ``variables_of`` does -- by name alone, their values not read, for
+    :func:`checked`; read whole, for :func:`read_file`."""
+    return {"attrs": attrs_of(ds),
+            "groups": {where: {"attrs": attrs_of(g),
+                               "variables": variables_of(g)}
+                       for where, g in groups(ds)}}
 
 
 def _not_netcdf(exc: OSError) -> bool:
@@ -853,29 +877,26 @@ def _not_netcdf(exc: OSError) -> bool:
     return isinstance(exc.errno, int) and exc.errno < 0
 
 
-def read_file(path, *, schemas: Sequence[str], error=SchemaMismatch,
-              way: str = "", former: Sequence[str] = (),
+def read_file(path, *, family, error=SchemaMismatch,
               records: Sequence[str] = ()) -> Dict[str, Any]:
-    """A DATA FILE READ BACK WHOLE (:func:`checked`, its ``schemas``,
-    ``error``, ``way`` and ``former``): ``{"attrs": the
-    root's, "groups": {path: {"attrs", "variables"}}}`` -- every group by
-    its path (:func:`groups`), the root's under ``""``, each variable as
+    """A DATA FILE READ BACK WHOLE, by key (`execution/job-contracts.md`
+    § 6.1b): opened (:func:`opened`, ``error`` for what is no data file),
+    read whole, then read by its ``family`` through the one door,
+    `persist.by_key`, as :func:`checked` reads a file -- its schema, its
+    version said, its floor, its rows, its keys added -- once: ``{"attrs":
+    the root's, "groups": {path: {"attrs", "variables"}}}`` -- every group
+    by its path (:func:`groups`), the root's under ``""``, each variable as
     :func:`read_variables` hands it (records decoded, flags as stored), and
     every attribute that holds a record -- the structure a ``/structure``
     states (``structure_json``), each of ``records`` (the file's own list,
     as it wrote them, :func:`json_attrs`) -- as the block it holds."""
     held = (STRUCTURE_JSON, *records)
-
-    def decoded(at: Dict[str, Any]) -> Dict[str, Any]:
-        return unjson_attrs(at, held)
-    with checked(path, schemas=schemas, error=error, way=way,
-                 former=former) as (ds, attrs):
-        out = {}
-        for where, g in groups(ds):
-            out[where] = {"attrs": decoded({k: g.getncattr(k)
-                                            for k in g.ncattrs()}),
-                          "variables": read_variables(g)}
-    return {"attrs": decoded(attrs), "groups": out}
+    with opened(path, error=error) as ds:
+        whole = _shaped(ds, lambda g: unjson_attrs(_attrs_of(g), held),
+                        read_variables)
+    whole, _written = by_key(whole, family, label=file_label(path),
+                             error=error, copy=False, whole=True)
+    return whole
 
 
 def _check_stated(ds) -> None:
@@ -958,6 +979,19 @@ def read_variables(group) -> Dict[str, Dict[str, Any]]:
         out[name] = {"dims": tuple(v.dimensions), "data": data,
                      "attrs": attrs}
     return out
+
+
+def values_stated(variable: Mapping[str, Any]) -> Any:
+    """What a variable read back (:func:`read_variables`) states -- its
+    values as plain numbers, text or records, in its shape -- or ``None``
+    where every value is its fill (a number's NaN, a text's empty string, a
+    record's ``None``, § 3a): a variable that stated nothing, as a retired
+    one a file held is said (`persist.Retired.value_at`)."""
+    data = np.asarray(variable["data"])
+    for v in data.ravel().tolist():
+        if not (v is None or v == "" or (isinstance(v, float) and v != v)):
+            return data.tolist()
+    return None
 
 
 def _records(texts: np.ndarray) -> Any:
@@ -1348,7 +1382,7 @@ __all__ = ["Var", "Axis", "AXES", "CONVENTIONS", "ROOT_FACTS",
            "reading", "opened", "OpenedTwice",
            "unnumber_attr", "json_attr", "unjson_attr", "write_group",
            "in_memory",
-           "as_bytes", "read_variables", "EXPORT_FORMATS", "ExportError",
+           "as_bytes", "read_variables", "values_stated", "EXPORT_FORMATS", "ExportError",
            "coordinate", "axis_values", "scf_cycles_var", "scf_history_vars",
            "scf_history_values", "groups", "checked", "read_file",
            "key_of", "stated", "put_at_key", "copy_stated", "json_attrs",

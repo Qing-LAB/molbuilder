@@ -878,9 +878,10 @@ def test_a_results_atom_map_and_its_sets_are_read_from_the_file(
     its atoms' map through the atom index door, by the result's one version
     rule; and a copy whose degenerate sets are not its structure's -- none,
     another set, another spread -- is refused, naming what the structure's
-    symmetry makes them.  THE SILENT FAILURES: the atom map of a result file
-    a traceback; a file's sets taken as stated where its own structure and
-    modes say otherwise."""
+    symmetry makes them; a set's key the reader does not know is said, not
+    read (`execution/job-contracts.md` § 6.1b).  THE SILENT FAILURES: the
+    atom map of a result file a traceback; a file's sets taken as stated
+    where its own structure and modes say otherwise."""
     import json
     from molbuilder.postprocess import atom_index_map
     from molbuilder.spectra.results import SpectraResults
@@ -894,11 +895,13 @@ def test_a_results_atom_map_and_its_sets_are_read_from_the_file(
                         ([{**d["degenerate_sets"][0], "modes": [3, 4]}],
                          "the structure's symmetry makes them"),
                         ([{**d["degenerate_sets"][0], "spread_cm1": 1.0}],
-                         "spread_cm1 is 1.0"),
-                        ([{**d["degenerate_sets"][0], "spred_cm1": 1.0}],
-                         "spred_cm1")):
+                         "spread_cm1 is 1.0")):
         with pytest.raises(ValueError, match=said):
             SpectraResults.from_dict({**d, "degenerate_sets": wrong})
+    with pytest.warns(UserWarning, match="spred_cm1"):
+        got = SpectraResults.from_dict({**d, "degenerate_sets": [
+            {**d["degenerate_sets"][0], "spred_cm1": 1.0}]})
+    assert [list(x["modes"]) for x in got.degenerate_sets] == [[1, 2]]
 
 
 def test_the_sweep_matches_a_turned_pair_as_one_set(isolated_projects_root):
@@ -1008,8 +1011,8 @@ def test_a_vibrations_result_holds_both_held_labels_and_its_data_file_says_so(
     expecting its rows in the modes."""
     import json
     from molbuilder.ncdata import read_file
-    from molbuilder.spectra.datafile import (READABLE_DATA_SCHEMAS,
-                                             write_spectra_data)
+    from molbuilder.spectra import datafile
+    from molbuilder.spectra.datafile import write_spectra_data
     from molbuilder.spectra.results import SpectraResults
     from molbuilder.structure import Structure
     from support.real_runs import carried
@@ -1023,7 +1026,7 @@ def test_a_vibrations_result_holds_both_held_labels_and_its_data_file_says_so(
     d["structure"] = s.to_dict(view=False)
     path = write_spectra_data(d, tmp_path / "CO2.spectra.nc",
                               json_sha256="0" * 64, label="CO2")
-    got = read_file(path, schemas=READABLE_DATA_SCHEMAS)
+    got = read_file(path, family=datafile.FAMILY)
     assert list(got["groups"]["structure"]["variables"]["held"]["data"]) \
         == [0, 0, 1]
     assert list(SpectraResults.from_dict(d).frozen_atom_idxs) == [2]
@@ -1054,6 +1057,6 @@ def test_a_vibrations_optical_data_file_marks_both_held_labels_held(
     path = optical_data.write_optical_data(
         {**payload, "structure": s.to_dict(view=False)},
         tmp_path / "CO2.optical.nc")
-    got = read_file(path, schemas=optical_data.READABLE_DATA_SCHEMAS)
+    got = read_file(path, family=optical_data.FAMILY)
     assert list(got["groups"]["structure"]["variables"]["held"]["data"]) \
         == [0, 0, 1]

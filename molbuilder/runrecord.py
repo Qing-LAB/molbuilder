@@ -262,6 +262,28 @@ def launch_record_path(where) -> Path:
 #: The run's notification record's schema (`runfiles.NOTIFIED_RECORD_FILE`).
 NOTIFIED_SCHEMA = "molbuilder/run-notified@1"
 
+#: EVERY KEY A LAUNCH RECORD STATES (:func:`write_launch`,
+#: :func:`record_ended`) and a notification record (:func:`note_notified`)
+#: -- what their readers check a file against, with the writer's key
+#: (`persist.WRITTEN_BY`): a key neither knows, a later molbuilder's, said
+#: reading and refused acting (`job-contracts.md` § 6.1b).
+_LAUNCH_KEYS = ("schema", "mode", "command", "job_id", "launched_at",
+                "continued_from", "placed_on", "scheduler", "sequence",
+                "ended")
+_NOTIFIED_KEYS = ("schema", "sent")
+
+
+def _launch_family():
+    """WHAT THE LAUNCH RECORD'S READER DECLARES OF ITS FILE
+    (`job-contracts.md` § 6.1b): one version, and the key a run launched
+    before 2.54.0 states, when a run could start more than once."""
+    p = _persist()
+    return p.Family.of(
+        RUN_LAUNCH_SCHEMA, written_by_key=p.WRITTEN_BY,
+        retired={"retry_of": "the start it tried again, retired at 2.54.0, "
+                             "when a retry stopped writing a record of its "
+                             "own; a run is one start since 2.60.0"})
+
 
 def stamp() -> str:
     """THE CLOCK every record of a run is stamped with -- UTC, to the
@@ -310,13 +332,16 @@ def read_notified_file(path) -> List[dict]:
     the file; `run-reports.md` § 2.5); refused as :class:`LaunchRecordError`
     when it does not read as one."""
     p = Path(path)
+    persist = _persist()
     try:
-        body = _persist().read_object(p, schema=NOTIFIED_SCHEMA)
-        return [dict(e) for e in body.get("sent") or []]
+        body = persist.read_object(p, schema=NOTIFIED_SCHEMA)
     except (OSError, ValueError) as e:
         raise LaunchRecordError(
             f"{p} does not read as the run's notification record ({e}): "
             f"what the run has said cannot be told from it.") from e
+    persist.check_keys(persist.file_label(p), body,
+                       (*_NOTIFIED_KEYS, persist.WRITTEN_BY), needed=())
+    return [dict(e) for e in body.get("sent") or []]
 
 
 def note_notified(where, event: str, at: float,
@@ -346,7 +371,8 @@ def note_notified(where, event: str, at: float,
         if reason is not None:
             entry["reason"] = str(reason)
         sent.append(entry)
-        _persist().write_json(p, {"schema": NOTIFIED_SCHEMA, "sent": sent})
+        _persist().write_json(p, {"schema": NOTIFIED_SCHEMA,
+                                  **_persist().written_by(), "sent": sent})
     finally:
         os.close(fd)
     return p
@@ -410,6 +436,7 @@ def write_launch(where: Path, *, mode: str, command: List[str],
     p = launch_record_path(where)
     body = {
         "schema": RUN_LAUNCH_SCHEMA,
+        **_persist().written_by(),
         "mode": mode,
         "command": list(command),
         "job_id": job_id,
@@ -488,14 +515,23 @@ def launch_record(where) -> Optional[dict]:
     p = launch_record_path(where)
     if not p.is_file():
         return None
+    persist = _persist()
+    label = persist.file_label(p)
     try:
-        body = _persist().read_object(p, schema=RUN_LAUNCH_SCHEMA)
+        body, _written = persist.by_key(persist.read_object(p),
+                                        _launch_family(), label=label)
+    except persist.ActingRefused:
+        raise
     except (OSError, ValueError) as e:
         raise LaunchRecordError(
             f"{p} does not read as a launch record ({e}) -- whether this run "
             f"was launched cannot be told from it.  It is written once, at "
             f"launch, and the decision ledger's `launched` line holds what it "
             f"said.") from e
+    # A KEY NO RELEASE WROTE HERE -- a later molbuilder's: said reading,
+    # refused acting (`persist.check_keys`).
+    persist.check_keys(label, body, (*_LAUNCH_KEYS, persist.WRITTEN_BY),
+                       needed=())
     return body
 
 

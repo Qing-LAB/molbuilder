@@ -282,10 +282,9 @@ class Plan:
         far it got -- each operation carried out before it, and the one that
         failed -- and ``stopped(message)``, the verb's own error, is raised:
         the file the system refused, how many changes were made before it,
-        and ``way_back``, the verb's own way back -- the state prep saved, the
-        files `jobset migrate` keeps beside those it rewrites.  The one way
-        prep, launch and `jobset migrate` carry a plan out (`job-system.md`
-        § 5.0, checkpoint 6, and § 6.0, step 4; `job-request.md` § 8)."""
+        and ``way_back``, the verb's own way back -- the state prep saved.
+        The one way prep and launch carry a plan out (`job-system.md`
+        § 5.0, checkpoint 6, and § 6.0, step 4)."""
         try:
             self.carry_out()
         except CutShort as exc:

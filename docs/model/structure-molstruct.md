@@ -37,6 +37,7 @@ plus the structure's **metadata fields** spread in alongside them.
   "geometry_hash": "3b7e…(sha256 hex)",
   "created_by": "molbuilder",
   "created_at": "2026-07-26T12:00:00Z",
+  "written_by": "2.108.0",
 
   "regions": {"L-electrode": [0], "frozen_atoms": [1]},
   "cell": [[10,0,0],[0,10,0],[0,0,10]],
@@ -59,8 +60,8 @@ plus the structure's **metadata fields** spread in alongside them.
 }
 ```
 
-`<SCHEMA_VERSION>` is the integer `sidecars.molstruct.SCHEMA_VERSION`, the one
-version the reader reads (§ 2).
+`<SCHEMA_VERSION>` is the integer `sidecars.molstruct.SCHEMA_VERSION`, the
+version this molbuilder writes; a pair of every version is read (§ 2).
 
 The identity block (schema 8, 2026-08-20) is **optional and real-only**: a
 column appears only when it says something the server would not have
@@ -87,6 +88,7 @@ atom; a sidecar that states none leaves the file's symbols as the labels.
 | `n_frames_total` | *(v11)* frame count of the paired document — what `customized.frames` is indexed against; a mismatch on load is refused like the atom count's (§ 3) |
 | `geometry_hash` | *(v13)* sha256 of the paired geometry's atom lines and the cell they sit in (hex) — the integrity pin (§ 3) |
 | `created_by` / `created_at` | provenance stamp (`created_at` is ISO-8601 UTC, `…Z`) |
+| `written_by` | the molbuilder release that wrote the pair ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b); a pair written before 2.108.0 states none |
 | `atom_index_map` | *(v15)* which index the atoms are listed by and each atom's indices (`model/overview.md` § 2.2b) — written by the codec from the door that writes the pair, never a `Structure` field and never edited; read, it is checked against `atom_order` |
 
 **Three kinds of information, one contract** *(user, 2026-08-20; the third
@@ -182,83 +184,76 @@ is `structure.md § 2.2`.
 
 ---
 
-## 2. Schema versioning — one version read, strict about shape
+## 2. Schema versioning — every version read, key by key
 
-**The current schema is `sidecars.molstruct.SCHEMA_VERSION`, and the reader
-reads it alone (`READABLE_VERSIONS`)** *(the user, 2026-11-26: "Drop all as
-asked" — told that every pair saved before 2026-11-04 — cited junctions,
-saved relaxations, frame sets — stops opening, with no rewrite command; and,
-of the composed junction every transport calculation keeps, "Everything
-before 2026-11-04")*.
+**The current schema is `sidecars.molstruct.SCHEMA_VERSION`, and a pair of any
+version is read, key by key**, by the rule every persisted file follows
+([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) *(the user,
+2026-12-11: "i am just tired of keep version incompatibility while nothing
+really impacts calculation. this is the basic idea of having meta data
+separated")*. Of its seventeen versions, one changed what a kept key means —
+a composed transport junction before v14, its atoms in TranSIESTA's order with
+nothing in the pair stating it, its row the composition record's — and
+before v5 `vacuum` may be the whole padding rather than the gap on each side
+(rows of § 6.1b's table); every
+other difference between versions is a key added, removed or renamed. So a
+pair's sidecar is read:
 
-**A file of an older version is refused by name**
-(`structure_pair.MolstructVersionError`): its version, the date before
-which such pairs were saved (`sidecars.molstruct.SCHEMA_SINCE`,
-2026-11-04), the one version read, and the way on — the pair made again,
-saved from the calculation it came from or built again; its `.xyz` opens
-alone with its `.molstruct.json` moved aside, its labels, cell and rows gone
-(*metadata is never required*, below). **The error also carries the fact
-alone** (`MolstructVersionError.fact`: *its .molstruct.json is version N,
-saved before 2026-11-04, and this molbuilder reads version M alone* -- N the file's
-version, M `SCHEMA_VERSION`), so a door
-that holds such a pair for a calculation says that calculation's way on
-instead of the pair's. **A version above the one read was written by a later
-molbuilder** and says so, never *saved before 2026-11-04*: *schema_version is
-N, written by a later molbuilder than this one -- this molbuilder reads
-version M -- open it with the molbuilder that wrote it*, its fact the same
-without the way (*its .molstruct.json is version N, written by a later
-molbuilder than this one, and this molbuilder reads version M*) and `later` set, so a
-calculation's door says that way on too, never *described before*
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1, *The versions'
-words*). **A sidecar naming no version, or one that is no whole number** —
-no molbuilder wrote one; its first writer stated version 3 — is no older
-pair: it does not read (`structure_pair.MolstructUnreadable`), saying so
-and the one version read — *it names no schema_version, this molbuilder
-reads version M*, *its schema_version '17' is not a whole number, …* — with
-no date and no way on. A transport calculation's composed junction of another
-version is no usable record: while none of the calculation's stages is
-launched, its next prep composes the junction again from its citation; with
-one launched, the prep is refused with the calculation's own way on — a new
-calculation described and run
-([`engines/transport.md`](?doc=engines/transport.md) § 1.1). A calculation's
-copy of its structure of another version is refused at its next prep, the
-calculation described again from the structure it was made from
-([`engines/stages.md`](?doc=engines/stages.md) § 6.3); a frame set of a
-vibration whose structure was stated already relaxed, its calculation's copy
-of another version, is written stating no `info.calculation`
-([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1). What each
-version changed is the *Version history* below.
+- **a metadata field present**, as it is; **one absent** leaves its field
+  unset — *metadata is never required* (below);
+- **an envelope key added since** — `n_frames_total` (v11), `geometry_hash`
+  (v13), `atom_index_map` (v15) — needed in every pair from its version on:
+  one that lacks it does not read (`sidecars.molstruct.FAMILY`, its
+  `added`). In an older pair, `n_frames_total` is said missing; the other
+  two are read by their rows, each said: a pair with no `geometry_hash`,
+  pinned then by its file's bytes, is read as unpinned — its geometry not
+  checked (§ 3); one with no atom index map has it worked out by the one
+  rule — listed by engine index from its order record, else by user index;
+- **a former name**, as its key: `fixed_atoms` (v ≤ 2) and the top-level
+  `frozen_atoms` (v ≤ 6) as the `frozen_atoms` label in `regions`;
+- **a key a release retired** — `cell_origin`, `kgrid`, `title`,
+  `structure_hash`, `selection_rules`, and `pbc` where the pair states its
+  axis kinds — said with why and the value it held, not read:
+  *x.molstruct.json: cell_origin is not read: an origin stated by a person
+  is the engine offset since version 10 -- it held …*; the pair saved again
+  is written without it;
+- **a key no pair carries** — a later molbuilder's, a misspelling — said by
+  name, not read (`persist.check_keys` over
+  `sidecars.molstruct.carried_keys()`), and refused to an acting verb;
+- **its version**, when not the current, one note beside the read: *x.molstruct.json:
+  written as version 10; this molbuilder writes version 17*.
 
-**Retired keys.** A key the schema once wrote and no longer does — `pbc`
-and `cell_origin` (metadata; the second by decision, v10), `title`
-(identity, 2026-09-23), `structure_hash` (the envelope's, v13) and
-`selection_rules` (the envelope's, v17: how a region was selected, which no
-writer had filled since 2026-07-05 and nothing read; the user, 2026-11-03)
-— is in no file of the version read: a sidecar holding one is refused as
-holding a key it does not carry (`sidecars.molstruct.unread_keys`). **What still holds
-one is a run's deck**, read at any version (*What "refused" means*, below):
-an older release's ATOM-METADATA block may state `pbc` or `cell_origin`,
-ignored where the block is applied (`structure._RETIRED_METADATA_KEYS`), and
-a launched PySCF deck's embedded payload the retired envelope keys, which
-its comparison sets aside (`sidecars.molstruct.RETIRED_ENVELOPE_KEYS`).
+Every door reads a pair this way — the browser's load, `molbuilder describe`,
+prep reading a calculation's copy of its structure, a transport citation, the
+parse registry. A pair's `pbc` in a pair whose `axis_kind` is absent or
+`null` — written before the axis kinds, 2026-07-04 — is read as its axis
+kinds, one to one: periodic where it repeats, isolated where not, as
+molbuilder read it from that day to 2026-09-22 (no file then knew the
+transport axis); a v3–v6 pair's empty `frozen_atoms` is no label. **For
+acting** (§ 6.1b) — `molbuilder describe`, prep — a pair's `vacuum` before
+v5 holding a padding (the whole of it before 2026-07-15, the gap on each
+side after: a version-4 pair holds either), said and not read when reading,
+is refused with the way on: the vacuum set on the Molbuilder tab's Cell
+page and the structure saved, the calculation described again from it; so
+is a key no pair carries. A `vacuum` of `null` or none on every axis means
+one thing under both rules and is read.
+A composed junction before v14 — one composed before 2.10.0 — is refused by
+every prep through its composition record, whose citation is left out, with
+the way on: a new transport calculation of the same junction
+(`engines/transport.md` § 1.1). **What every door refuses** is what is no
+sidecar of a pair: text that is not one JSON object, a version that is not a
+whole number or none (no molbuilder wrote it — *it names no schema_version*),
+an envelope key added since missing from a pair of that version or later, a
+count its geometry does not have (§ 3's pairing guard), a payload that
+contradicts itself (an order record that is not two inverse bijections).
 
-**One version is read today because the user dropped every pair saved
-before 2026-11-04** (above), and for no more general reason: the next change
-of the schema keeps or refuses the version before it by *Changing the schema*
-(below) — an additive change keeps it readable.
-
-**A version gate that admits a version the code cannot honour is worse than no
-gate**, because it converts a loud failure into a quiet one.
-
-### What "refused" means at each surface
-
-| Surface | On a payload of a version it does not read (outside `READABLE_VERSIONS`) |
-|---|---|
-| `molstruct.load` / `parse.sidecars.molstruct.load_record` (the `.molstruct.json` sidecar) | raises `MolstructVersionError` — a `MolstructJsonError`, carrying the fact alone for a calculation's door (§ 2, above); nothing is read. No surface forgives it: the browser's load route answers 400 |
-| the in-script `ATOM-METADATA` block, wherever it arrives from — a run directory, the transport composite, or `/api/build/load` — | **one reader**, `Structure.apply_atom_metadata`. The block is read as written today: a retired layout is not translated, so whatever it spells the current way applies and the rest simply is not there. The run still opens. The one refusal is a block whose `n_atoms_total` disagrees with the structure — `MolstructPairingError`, the same name the sidecar's identical guard uses |
-
-The sidecar file's message names its version and says what to do: make the
-pair again, or open its geometry alone (above).
+The in-script `ATOM-METADATA` block, wherever it arrives from — a run
+directory, the transport composite, `/api/build/load` — is not read by key:
+it is read as written, nothing retired translated, by its one reader,
+`deck_record.extract_atom_metadata`, and applied by
+`Structure.apply_atom_metadata`, which refuses a block whose `n_atoms_total`
+disagrees with the structure (`MolstructPairingError`;
+[`job-contracts.md`](?doc=execution/job-contracts.md) § 3.4).
 
 ### Metadata is never required; only what is PRESENT can be wrong
 
@@ -278,24 +273,23 @@ did not read, reported as copied-through or unused, so the person knows we saw
 it and did nothing with it. That is a statement about something in the file,
 not about something missing from it.
 
-So: a run whose markings this build does not read opens quietly with
-whatever it does read. It is not a degraded run; it is a run with less
+So: a run whose markings this build does not read opens with whatever it
+does read, the rest said. It is not a degraded run; it is a run with less
 metadata, which is a thing a run is allowed to be.
 
-### Unknown keys in a SIDECAR FILE are refused, not ignored
+### A key the reader does not know is said, not read
 
-A key that is neither a structure metadata field nor an envelope key is an
-**error**, at the point the payload is still whole. *A key nobody reads is
-metadata the writer thinks it saved.*
-
-The guard stands where the payload arrives whole (`load_record`, `unread_keys`),
-never downstream of a normaliser that would already have dropped the key.
+A key that is neither a structure metadata field nor an envelope key is named
+where the payload is still whole (`load_record`, by `persist.check_keys` over
+`sidecars.molstruct.carried_keys()`), never downstream of a normaliser that
+would already have dropped it, and the rest of the pair read — and an acting
+verb refuses it (§ 6.1b). The person is told, and nothing else is lost.
 
 ### Version history
 
-Kept as a record of what the numbers meant. **Only `SCHEMA_VERSION` is
-readable** (`READABLE_VERSIONS`); a file at any other is refused, not
-upgraded (since 2.87.0; v7–v16 were read until then).
+Kept as a record of what each number meant. **Every version is read** (above);
+a file of an older one is read key by key, never upgraded in place — saved again,
+it is written current.
 
 | Version | What it was |
 |---|---|
@@ -305,31 +299,24 @@ upgraded (since 2.87.0; v7–v16 were read until then).
 | v5 | drops `kgrid` — a `SiestaConfig` sampling knob, not geometry |
 | v6 | `cell_origin` persisted |
 | v7 | the reserved `frozen_atoms` label moves **into** `regions` with every other label, and the top-level key is no longer written. One store, interpreted where it means something |
-| v8 | the optional **identity columns** (`atom_names`, `residue_ids`, `residue_names`, `chain_ids` — `title` was a fifth until 2026-09-23 and is now a retired key, see *Retired keys* above), written only when real, applied **full-replace** on read (an absent column resets to the synthesized default, same as the metadata block) — so a PDB-born residue identity stops being erased by a save, and an xyz-born sidecar does not grow a byte |
+| v8 | the optional **identity columns** (`atom_names`, `residue_ids`, `residue_names`, `chain_ids` — `title` was a fifth until 2026-09-23 and is now a retired key, said and not read, § 2), written only when real, applied **full-replace** on read (an absent column resets to the synthesized default, same as the metadata block) — so a PDB-born residue identity stops being erased by a save, and an xyz-born sidecar does not grow a byte |
 | v9 | *(2026-08-29)* the optional **`info` block** (`structure-info`): a free key→value store of what the caller knows about these atoms that is not the atoms. Applied **full-replace** like every other block, so a stale store cannot survive a pair that no longer carries one |
-| v10 | *(2026-09-25)* — `cell_origin` **retired** (never written; *Retired keys* above) and the optional stated **`engine_offset`** added (`null` = the rule) |
+| v10 | *(2026-09-25)* — `cell_origin` **retired** (never written; said and not read, § 2) and the optional stated **`engine_offset`** added (`null` = the rule) |
 | v11 | *(2026-10-09)* — the optional **`customized`** block (the structure's rows and each frame's) and the envelope's **`n_frames_total`** |
 | v12 | *(2026-10-11)* — the optional **`offset_by`**: whose the stated `engine_offset` is, `person` or `engine` |
 | v13 | *(2026-10-14)* — **`geometry_hash`**, the pin over the atom lines and the cell (§ 3), in place of `structure_hash`, which is retired |
 | v14 | *(2026-10-14)* — the optional **`atom_order`**, the order record of a structure in an engine's order (§ 1; `model/overview.md` § 2.2a) |
 | v15 | *(2026-10-23)* — **`atom_index_map`**, which index the atoms are listed by and each atom's indices (§ 1; `model/overview.md` § 2.2b), written into every pair |
 | v16 | *(2026-10-31)* — the optional **`species_labels`**, each atom's species label where one is not the name the geometry file holds (§ 1; `model/chemistry.md` § 3) |
-| **v17** | **current** *(2026-11-04)* — **`selection_rules` retired**: never written (*Retired keys* above) — **the one version read** since 2.87.0 |
+| **v17** | **current** *(2026-11-04)* — **`selection_rules` retired**: never written, said where an older pair holds it (above). 2.87.0 to 2.107.0 read this version alone; every version is read again since the versions were frozen (§ 2) |
 
 ### Changing the schema
 
-Bump `SCHEMA_VERSION`, then decide which kind of change it was — the
-decision the reader enforces:
-
-- **Additive** (new optional fields; every old fact stays where it was):
-  add the old version to `READABLE_VERSIONS` — old files read whole, and
-  refusing them would invalidate data for no protection.
-- **Shape-changing** (a fact moves or changes meaning): do **not** extend
-  the set — the old version is refused with a message naming the move, and
-  the data is regenerated (re-save structures, re-generate scripts). A reader
-  that took it would hand back a payload that looks complete and quietly is
-  not: v3's top-level `frozen_atoms`, never looked for, would leave the held
-  electrode atoms out of the SIESTA input's `Geometry.Constraints` block.
+**The version is frozen** ([`job-contracts.md`](?doc=execution/job-contracts.md)
+§ 6.1b, *the versions are frozen*): it moves only when a key keeps its name and
+changes what it means, with no other way in the file to say which meaning a pair
+holds — and that release adds the key's row to § 6.1b's table. A key added, a key
+retired, a key renamed (its former name read as above) never moves it.
 
 ---
 
@@ -337,7 +324,7 @@ decision the reader enforces:
 
 *(v13.)* The pin leaves the comment line out, so a title a person edits
 (`model/structure.md` § 2.2c) never breaks it; `structure_hash`, a hash of the
-file's bytes, is a retired key, refused in a sidecar (§ 2, *Retired keys*).
+file's bytes, is a retired key, said and not read (§ 2).
 
 The sidecar's labels are indexed by atom, and its cell is the box these atoms
 sit in. Applied to a geometry that changed after it was written, they land on
@@ -373,8 +360,11 @@ calculation's `.source` pair — and `write_moved`, a run's saved geometry
 (`model/structure.md` § 2.4). Nothing else computes one to store.
 
 **Who checks it.** The one read door, `StructureCodec.load`, computes it over
-the file it read with the sidecar's cell and axis kinds and compares. When they
-differ:
+the file it read with the sidecar's cell and axis kinds and compares. A pair
+written before v13 states none: it opens unchecked, and the read says so —
+*x/x.molstruct.json: geometry_hash: before version 13, it was pinned by its
+file's bytes, not its geometry -- read as unpinned: its geometry is not
+checked against it*. When they differ:
 
 - **refused** — `GeometryChangedError`, naming the file and the way out — by
   every door that builds something from the structure: prep reading a
@@ -427,10 +417,10 @@ flowchart LR
 | `to_dict(fields, n_atoms_total, n_frames_total, geometry_hash, …)` | THE ONE BUILDER of a sidecar's payload — the envelope + the validated metadata fields spread in, for a payload written and one read alike |
 | `atom_metadata_record(struct, *, created_by, created_at)` | a deck's ATOM-METADATA record, of the sidecar's shape: its envelope, its metadata fields but the box ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.4) |
 | `dumps(payload)` | the one serialisation — written with its geometry, both or neither, by `StructureCodec.write` |
-| `load(path)` — its bytes read by `parse.sidecars.molstruct.load_record(data)` | read + validate the version → the payload, through the one builder |
+| `load(path)` — its bytes read by `parse.sidecars.molstruct.load_record(data)` | read by key, every version (§ 2) → the payload, through the one builder |
 | `renewed(sidecar, …)` | a payload renewed for its moved geometry; a sidecar's `created_at` the moment it is written, by the clock every record of a run is stamped with (`runrecord.stamp`) |
 | `apply_to_structure(struct, dict)` | apply the metadata onto a `Structure` (via `apply_metadata_dict`); guards `n_atoms_total` and `n_frames_total` |
-| `MolstructJsonError` / `MolstructVersionError` / `MolstructPairingError` / `GeometryChangedError` — named once in `structure_pair` (L1, standard library, travelling with the codec and the structure), raised by the codec and, for a deck's block, by the structure | the payload is unreadable / the sidecar is of a **version this build does not read** — a `MolstructJsonError`, carrying the fact alone (`fact`) for a calculation's door (§ 2) / the payload is for a **different structure** (its atom or frame count) / the payload is for **these atoms at other coordinates** (§ 3's geometry hash). Separate types because each gets its own answer: no surface forgives a sidecar's *version* — the browser's load route answers 400, and only a deck's block is read at any age (§ 2, *What "refused" means*) — a door that holds the pair for a calculation says that calculation's way on, none may forgive a wrong *pairing*, and the browser's load door opens a *changed geometry*, saying so, so it can be saved anew |
+| `MolstructJsonError` / `MolstructPairingError` / `GeometryChangedError` — named once in `structure_pair` (L1, standard library, travelling with the codec and the structure), raised by the codec and, for a deck's block, by the structure | the payload is no sidecar (§ 2: not one JSON object, a version that is none or no whole number, a payload that contradicts itself) / the payload is for a **different structure** (its atom or frame count) / the payload is for **these atoms at other coordinates** (§ 3's geometry hash). Separate types because each gets its own answer: none may forgive a wrong *pairing*, and the browser's load door opens a *changed geometry*, saying so, so it can be saved anew. A pair of another version is no error: it is read (§ 2) |
 
 Callers do not touch the field list — `Structure`'s two metadata methods are the
 sole namers (`structure.md § 2.2`). The higher-level paired-file door

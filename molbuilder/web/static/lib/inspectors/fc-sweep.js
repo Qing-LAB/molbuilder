@@ -16,8 +16,9 @@
  *
  * Reads the record through the server's reader (`/api/spectra/sweep`, the
  * registry's `fc-sweep-json`), as each presenter loads its own data through
- * its kind's route (`web/results.md` § 0.2): a record of another version is
- * its reader's refusal, shown in its words.
+ * its kind's route (`web/results.md` § 0.2): a record of any version read by
+ * key, what the reader says of it among the page's notes; one below its
+ * floor is its reader's refusal, shown in its words.
  */
 (function (root) {
     "use strict";
@@ -204,9 +205,9 @@
             let disposed = false;
             (async function () {
                 // THE RECORD THROUGH ITS READER (`/api/spectra/sweep`, the
-                // registry's `fc-sweep-json`): one of another version is
-                // its reader's refusal, said here in its words -- never
-                // the file's text drawn as if current.
+                // registry's `fc-sweep-json`): read by key, never the
+                // file's text drawn as it stands; one its reader refuses
+                // said here in its words.
                 const answer = await root.molbuilder.server.ask(
                     "/api/spectra/sweep?path=" + encodeURIComponent(file));
                 if (disposed) return;

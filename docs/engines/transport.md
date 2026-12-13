@@ -690,50 +690,31 @@ a record beside `task.json`, and **every later prep reads that record** while
 it is for the cited junction. **No usable record** is one of three: none yet
 (before the first prep); one composed for another citation or with the
 leads named the other way round (`swap_electrodes`); or one whose composed
-junction does not read — **a calculation composed before 2026-11-04**, its
-junction's sidecar of a version this molbuilder does not read
-([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2)
-*(the user, 2026-11-26: "Everything before 2026-11-04")*
-(`compose.load_compose_record`). A prep composes afresh — and writes the
-record again — only when there is no usable one and no stage is launched
-(`gather.composed_for_prep`): such a calculation's next prep, while none of
-its stages is launched, composes its junction again from its citation, since
-nothing ran on the old one; with one launched, the prep is refused (below),
-in the junction's words — *the composed junction, junction.xyz, was composed
-before 2026-11-04: its .molstruct.json is version N, … reads version M alone.
-Describe a new transport calculation of the same junction and run it* (N the
-file's version, M `sidecars/molstruct.SCHEMA_VERSION`)
-(`compose.recorded_junction`) — and R-P21's way back. The gather reads the
-same record, by the same one read (`transport.rung.junction_record`),
-writing nothing; the Results tab's report and card say the junction does
-not read, in those words (`junction_unread`, § 2a.12); a junction a later
-molbuilder wrote says so instead — *…, does not read: its .molstruct.json is
-version N, written by a later molbuilder than this one … -- open it with the
-molbuilder that wrote it* — and is **never taken as no usable record**: its
-record is there and only that molbuilder reads it, so every prep refuses it
-in those words, launched or not, and nothing composes again over it
-(`compose.JunctionOfAnotherVersion`). **The composition record is read by its name and
-its major** (`persist.check_schema`,
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1): a same-major
-addition (`@2.1`) reads. **A record that does not read** — an older one,
-`slot-provenance@1`, a calculation composed before 2.10.0, another schema's,
-or a later molbuilder's — is refused by name wherever it is read — prep, `status` and `launch` once a rung of points is
-prepared (its points ask it: the frames they are taken over), `summarize`, the Results tab's record, its readings list and PDOS, and
-extending it (`molbuilder describe --reuses`, the Transport tab's pick:
-`reuse.reused`, the one door a reuse opens a finished calculation through);
-Task setup opens its folder, its frames saying why — in
-`compose.read_provenance`'s words, the versions' (`persist.check_schema`):
-*… schema mismatch: it says 'molbuilder/slot-provenance@1', this molbuilder
-reads molbuilder/slot-provenance@2 -- a transport calculation composed before
-2.10.0: describe a new transport calculation of the same junction and run
-it.*; a file of another schema — a task description put where the record
-goes, *… it says 'molbuilder/task@2', a file of another schema -- this
-molbuilder reads molbuilder/slot-provenance@2.* — with no way on; a record a later molbuilder wrote, in the
-versions' words — *… written by a later molbuilder than this one -- this
-molbuilder reads molbuilder/slot-provenance@2 -- open it with the molbuilder
-that wrote it*. The refusal is said at the command line's and the web
-server's edge, a verb and a route that never ask for it included
-(`persist.FileRefused`).
+junction does not read (`compose.load_compose_record`). A prep composes
+afresh — and writes the record again — only when there is no usable one and
+no stage is launched (`gather.composed_for_prep`): such a calculation's next
+prep, while none of its stages is launched, composes its junction again from
+its citation, since nothing ran on the old one; with one launched, the prep
+is refused (below), in the junction's words (`compose.recorded_junction`) —
+and R-P21's way back. The gather reads the same record, by the same one read
+(`transport.rung.junction_record`), writing nothing; the Results tab's report
+and card say the junction does not read, in those words (`junction_unread`,
+§ 2a.12). **The record and its junction are read by key at any version**
+([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b): a junction's
+pair of an older version reads
+([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2); a
+composition record before @2 — a calculation composed before 2.10.0, its
+junction in TranSIESTA's order stated only in a file nothing reads — has its
+citation left out, said, and every prep refuses it with its way on: *describe
+a new transport calculation of the same junction and run it*. A record or a
+junction a later molbuilder wrote is read where it is shown, and refused by
+every prep, launched or not — this molbuilder cannot act on keys it does not
+know — and nothing composes again over it (`persist.ActingRefused`). A file
+of another schema put where the record goes — a task description, *… it says
+'molbuilder/task@2', a file of another schema -- this molbuilder reads
+molbuilder/slot-provenance@2.* — is refused wherever it is read. Each refusal
+is said at the command line's and the web server's edge, a verb and a route
+that never ask for it included (`persist.FileRefused`).
 **A calculation that reuses a finished one**
 takes, at its first prep, the junction that one ran — or the frame set cited in
 its place — instead of composing its citation again, and writes it here by the
@@ -2174,8 +2155,10 @@ computes is by TBtrans's own rule**, one function (`record.landauer_current`)
 for the low-bias I–V and for a point that shares energies (§ 2a.16): each
 energy's transmission, times the spacing of the grid its deck states (the
 mid-rule's weight, `energies.spacing`), times the two leads' Fermi functions'
-difference, G₀ times the sum. `jobset migrate` writes the switch for a description that
-states the older `bias.treatment` word.
+difference, G₀ times the sum. A description that states the older
+`bias.treatment` word (before 2026-10-08) is read as the switch — yes for
+`"low-bias"`, no for any other word — and said
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
 
 #### Where bias sits in the map
 
@@ -3750,10 +3733,9 @@ is a different calculation: no broadening on the device, which TranSIESTA and
 tbtrans both take. So **blank means not set** — the item has no value, the
 deck writes no line, and its not-set comment says which rule applies
 (`script_emit.not_set_line`) — and **a number, 0 included, is written as that
-number**. A calculation described before 2.1.0, which meant *not set* by
-a 0 here, holds a template written before molbuilder 2.101.0, refused by its
-version: it is described again
-([`template.md`](?doc=engines/template.md) § 3;
+number**. A template written before 2.1.0, which meant *not set* by a 0
+here, is read so: its 0 read as not set
+([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, its row;
 [`process/changelog.md`](?doc=process/changelog.md) 2.1.0).
 
 #### Class E — Machine · per stage · changes no answer
@@ -4103,11 +4085,12 @@ calculation's, as below; `--slot junction=` names a frame set of the same
 junction or is refused by name
 (*A frame set of the same junction*, below). **A finished calculation whose
 template its reader refuses is refused, in the reader's words, before
-anything is written** — one described before molbuilder 2.101.0 among them
-(`template@3`, [`engines/template.md`](?doc=engines/template.md) § 3): the
-new template is written from it, and would hold what this release refuses
-to read (`reuse.reused`, the one door `--reuses`, the Transport tab's pick
-and its Describe open the finished calculation through). You then change what the new
+anything is written** (`reuse.reused`, the one door `--reuses`, the
+Transport tab's pick and its Describe open the finished calculation
+through); one described before 2.101.0 is read by key, its optical values in
+the unit each states
+([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b), and the new
+template is written current from it. You then change what the new
 question asks, on the Transport tab before Describe or on Task setup after,
 as for any calculation. The describe copies no run.
 

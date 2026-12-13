@@ -97,7 +97,7 @@ def test_a_yes_is_its_body_handed_over(app_at, isolated_projects_root_module):
     got = _answers(app_at, [
         (f"/api/files/list?path={isolated_projects_root_module}", {})])
     assert got["out"][0] == {"ok": True, "status": 200,
-                             "body": got["answered"][0]}, got
+                             "body": got["answered"][0], "said": []}, got
 
 
 def test_a_refusal_is_said_in_the_servers_own_words(
@@ -114,7 +114,7 @@ def test_an_error_page_is_never_called_a_network_error(app_at):
     """The app's own page for a route it has not -- an HTML page, read as an
     answer that could not be read, its status kept."""
     got = _answers(app_at, [("/api/nothing-here", {})])
-    assert got["out"][0] == {"ok": False, "status": 404,
+    assert got["out"][0] == {"ok": False, "status": 404, "said": [],
                              "error": _UNREADABLE.format(404)}, got
 
 
@@ -161,7 +161,7 @@ def test_a_page_where_data_was_asked_is_never_handed_over_as_data(app_at):
     that could not be read.  MUTATION: a yes's body parsed without the guard
     a refusal's has, the parser's own words handed to the person."""
     got = _answers(app_at, [("/partials/spectra-inspector", {})])
-    assert got["out"][0] == {"ok": False, "status": 200,
+    assert got["out"][0] == {"ok": False, "status": 200, "said": [],
                              "error": _UNREADABLE.format(200)}, got
 
 
@@ -171,9 +171,10 @@ def test_a_text_question_is_answered_as_text(app_at):
     got = _answers(app_at, [("/partials/spectra-inspector", {"as": "text"}),
                             ("/partials/nothing-here", {"as": "text"})])
     yes, page = got["out"]
-    assert yes == {"ok": True, "status": 200, "body": got["answered"][0]}
+    assert yes == {"ok": True, "status": 200, "body": got["answered"][0],
+                   "said": []}
     assert yes["body"].lstrip().startswith("<"), yes
-    assert page == {"ok": False, "status": 404,
+    assert page == {"ok": False, "status": 404, "said": [],
                     "error": _UNREADABLE.format(404)}, page
 
 

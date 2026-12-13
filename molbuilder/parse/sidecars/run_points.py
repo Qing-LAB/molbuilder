@@ -6,7 +6,7 @@ it (`execution/runs-of-points.md` § 2.3).  `/api/results/dir` asks the
 registry what reads each file and offers only what something reads, so
 without this reader the index would sit in the run unoffered.  It claims a
 file by its role in the catalogue and refuses on parse (`model/parse.md`
-§ 6) -- an index of another version listed as this parser's and, opened,
+§ 6) -- an index that does not read listed as this parser's and, opened,
 refused in its reader's words -- one reader for every kind's run of points.
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ from ._helpers import build_sidecar_result
 
 
 class RunPointsError(FileUnreadable):
-    """A ``.points.json`` that is not one, or is not this version."""
+    """A ``.points.json`` that does not read as one."""
 
 
 class RunPointsFileParser(FileParser):
@@ -39,7 +39,7 @@ class RunPointsFileParser(FileParser):
 
     @classmethod
     def can_parse(cls, path: Path) -> bool:
-        # BY ITS ROLE: the version is the parse's to refuse.
+        # BY ITS ROLE: the version is read by key by the parse.
         return role_of(Path(path).name) == ROLE_POINTS and Path(path).is_file()
 
     @classmethod

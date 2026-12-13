@@ -47,6 +47,8 @@ browser's doors — and both write on the server through the one transaction,
 """
 from __future__ import annotations
 
+from .persist import acting as _acting  # an acting verb (`job-contracts.md` § 6.1b)
+
 import os
 import shutil
 import tempfile
@@ -320,6 +322,7 @@ def refuse_described(dest) -> None:
         f"it.")
 
 
+@_acting("describe")
 def write_description(desc: Description, dest, *,
                       psml_lib=None, struct=None) -> List[Path]:
     """Write *desc* into *dest*, publishing every file or none.

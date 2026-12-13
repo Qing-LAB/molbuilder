@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple
 
 from ..calcdirs import RunPlace
 from ..constants import BOLTZMANN_EV_K, CONDUCTANCE_QUANTUM_S
-from ..persist import FileRefused, json_safe
+from ..persist import FileRefused, json_safe, written_by
 from ..runpoints import FAILED, NOT_ENDED, NOT_RUN
 from ..runrecord import copied_in_said
 from ..identity import COMPUTES_PRODUCT
@@ -1362,6 +1362,7 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
     polarized = any(p.get("spin") == SPIN_POLARIZED for p in points_out)
     record: Dict = {
         "schema": TRANSPORT_RESULT_SCHEMA,
+        **written_by(),
         "label": task.label,
         "energies_relative_to_ef": True,
         # THE LADDER IS THE RESULT'S STRUCTURE, so the record carries it.

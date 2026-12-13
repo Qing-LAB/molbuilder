@@ -55,19 +55,22 @@ from typing import Any, Dict, List, Optional, Union
 # travels beside a job with the map's module.
 try:                                        # inside molbuilder
     from ..atom_permutation import MAP_KEY
-    from ..persist import json_text, unknown_keys
+    from ..persist import (LEFT_OUT, WRITTEN_BY, Family, KeyChange,
+                           json_text, unknown_keys)
     from .. import runrecord as _runrecord
     from ..runfiles import (PAIRED_SUFFIX, SIDECAR_SUFFIX,
                             paired_geometry_of, sidecar_of)
 except ImportError:                         # beside a job, in a bundle
     from atom_permutation import MAP_KEY  # type: ignore[no-redef]
-    from persist import json_text, unknown_keys  # type: ignore[no-redef]
+    from persist import (  # type: ignore[no-redef]
+        LEFT_OUT, WRITTEN_BY, Family, KeyChange, json_text, unknown_keys)
     import runrecord as _runrecord  # type: ignore[no-redef]
     from runfiles import (PAIRED_SUFFIX,  # type: ignore[no-redef]
                           SIDECAR_SUFFIX, paired_geometry_of, sidecar_of)
 
 
-#: The on-disk sidecar schema, READ STRICTLY (:data:`READABLE_VERSIONS`).
+#: The on-disk sidecar schema -- every version READ BY KEY (:data:`FAMILY`,
+#: `execution/job-contracts.md` § 6.1b).
 #:
 #: The held labels -- ``frozen_atoms``, ``frozen_for_spectrum`` -- are ORDINARY
 #: LABELS in ``regions``, like every other one.  What makes them reserved is not
@@ -78,56 +81,166 @@ except ImportError:                         # beside a job, in a bundle
 #: calls for it (SIESTA's ``Geometry.Constraints``).  One store, one spelling
 #: of each name.
 #:
-#: A version gate that admits a version the code cannot honour is worse than
-#: no gate: it turns a loud failure into a quiet one.  What each version
-#: changed is `structure-molstruct.md` § 2's history.
+#: The version moves only when a key keeps its name and changes what it
+#: means (`job-contracts.md` § 6.1b, *the versions are frozen*); what each
+#: version changed is `structure-molstruct.md` § 2's history.
 SCHEMA_VERSION = 17
 
-#: The versions THIS build reads: its own alone (the user, 2026-11-26,
-#: "Drop all as asked" -- told that every pair saved before 2026-11-04 stops
-#: opening, with no rewrite command).  A file of any other version is
-#: refused by name (`parse.sidecars.molstruct.load_record`), its way on said.
-READABLE_VERSIONS = frozenset({SCHEMA_VERSION})
 
-#: WHEN THE ONE READABLE VERSION BEGAN -- every pair saved before it states
-#: another (2.65.8), said in its refusal.
-SCHEMA_SINCE = "2026-11-04"
+def _into_regions(held, sidecar):
+    """THE HELD ATOMS AS A PAIR BEFORE v7 STATES THEM -- a key of their own
+    -- read as the frozen label in ``regions``, where every label is
+    (`structure-molstruct.md` § 2), named by its owner
+    (`structure.FROZEN_LABEL`)."""
+    try:                                        # inside molbuilder
+        from ..structure import FROZEN_LABEL
+    except ImportError:                         # beside a job, in a bundle
+        from structure import FROZEN_LABEL  # type: ignore[no-redef]
+    # NONE HELD IS NO LABEL: a writer before v7 stated an empty list for a
+    # structure holding no atom (`structure-annotations.md` § 3).
+    if not held:
+        return LEFT_OUT
+    regions = sidecar.setdefault("regions", {})
+    if isinstance(regions, dict) and FROZEN_LABEL not in regions:
+        regions[FROZEN_LABEL] = held
+    return LEFT_OUT
+
+
+def _pbc_as_axis_kinds(pbc, sidecar):
+    """THE AXES' PERIODICITY AS A PAIR STATED IT BEFORE ITS AXIS KINDS
+    (2026-07-04): read as molbuilder read it from that day to 2026-09-22 --
+    an axis that repeats periodic, one that does not isolated; no file
+    then knew the transport axis, which came with the axis kinds
+    (`structure-periodicity.md`)."""
+    try:                                        # inside molbuilder
+        from ..structure import AXIS_KIND_ISOLATED, AXIS_KIND_PERIODIC
+    except ImportError:                         # beside a job, in a bundle
+        from structure import (  # type: ignore[no-redef]
+            AXIS_KIND_ISOLATED, AXIS_KIND_PERIODIC)
+    sidecar["axis_kind"] = [AXIS_KIND_PERIODIC if repeats
+                            else AXIS_KIND_ISOLATED for repeats in pbc]
+    return LEFT_OUT
+
+
+def _pbc_without_axis_kinds(sidecar) -> bool:
+    pbc = sidecar.get("pbc")
+    return (sidecar.get("axis_kind") is None and isinstance(pbc, list)
+            and len(pbc) == 3 and all(isinstance(b, bool) for b in pbc))
+
+
+def _atom_map_worked_out(_absent, sidecar):
+    """A PAIR WRITTEN BEFORE ITS ATOM INDEX MAP (version 15), its map worked
+    out by the one rule the map is checked against
+    (`structure-molstruct.md` § 1): listed by engine index from the order
+    record it states, or, with none, listed by user index, as every pair
+    saved for a person was (`model/overview.md` F4)."""
+    try:                                        # inside molbuilder
+        from ..atom_permutation import AtomIndexMap
+        from ..structure import atom_count_in, order_record_in
+    except ImportError:                         # beside a job, in a bundle
+        from atom_permutation import AtomIndexMap  # type: ignore[no-redef]
+        from structure import (  # type: ignore[no-redef]
+            atom_count_in, order_record_in)
+    n = atom_count_in(sidecar)
+    if sidecar.get("atom_order") is not None:
+        return AtomIndexMap.of_engine_record(order_record_in(sidecar),
+                                             n).to_dict()
+    return AtomIndexMap.of_user_structure(
+        n, said="written before version 15, which stated it: listed by user "
+                "index, as every pair saved for a person was").to_dict()
+
+
+def _vacuum_stated(sidecar) -> bool:
+    """Whether a pair's ``vacuum`` holds a padding -- null, nobody chose
+    one, and none on every axis mean one thing under either rule."""
+    vac = sidecar.get("vacuum")
+    return isinstance(vac, list) and any(
+        isinstance(v, (int, float)) and not isinstance(v, bool) and v != 0
+        for v in vac)
+
+
+#: WHAT THE SIDECAR'S READER DECLARES OF ITS FILE
+#: (`execution/job-contracts.md` § 6.1b), read by the one door,
+#: `persist.by_key`: its keys renamed, retired, and those whose meaning
+#: changed.
+FAMILY = Family(
+    name=SIDECAR_SUFFIX, current=SCHEMA_VERSION, whole_number=True,
+    written_by_key=WRITTEN_BY,
+    added={"n_frames_total": 11, "geometry_hash": 13, MAP_KEY: 15},
+    renamed={"fixed_atoms": "frozen_atoms"},
+    retired={
+        "pbc": "the axes' periodicity is their axis kinds' since 2026-09-22",
+        "cell_origin": "an origin stated by a person is the engine offset "
+                       "since version 10",
+        "kgrid": "the k-point grid is a calculation's setting since "
+                 "version 5",
+        "title": "the title is the geometry file's comment line",
+        "structure_hash": "the pin is the geometry hash since version 13",
+        "selection_rules": "how a region was selected was never read",
+    },
+    changes=(
+        KeyChange(path=MAP_KEY, since=15, absent=True,
+                  held="it stated no atom index map",
+                  read=_atom_map_worked_out,
+                  read_words="worked out by the one rule: listed by engine "
+                             "index from its order record, else by user "
+                             "index"),
+        KeyChange(path="geometry_hash", since=13, absent=True,
+                  held="it was pinned by its file's bytes, not its geometry",
+                  read=None,
+                  read_words="read as unpinned: its geometry is not checked "
+                             "against it"),
+        KeyChange(path="frozen_atoms", since=7,
+                  held="the held atoms were a key of their own",
+                  read=_into_regions,
+                  read_words="read as the frozen_atoms label -- an empty "
+                             "list, none"),
+        KeyChange(path="vacuum", since=5, when=_vacuum_stated,
+                  held="the whole padding before 2026-07-15, the gap on "
+                       "each side after -- a version-4 pair holds either",
+                  read=LEFT_OUT,
+                  then="set the vacuum on the Molbuilder tab's Cell page "
+                       "and save the structure, then describe the "
+                       "calculation again from it"),
+        KeyChange(path="pbc", since=None, when=_pbc_without_axis_kinds,
+                  held="the axes' periodicity, before the axis kinds said "
+                       "it (2026-07-04)",
+                  read=_pbc_as_axis_kinds,
+                  read_words="read as the axis kinds -- periodic where it "
+                             "repeats, isolated where not, as molbuilder "
+                             "read it from 2026-07-04 to 2026-09-22"),
+    ))
 
 #: The sidecar LAYER's own keys -- everything in a payload that is not a
 #: Structure metadata field.  Named so :func:`apply_to_structure` can hand the
 #: gate exactly the fields it owns and REFUSE anything that is neither, instead
 #: of passing the whole payload and letting unknown keys fall on the floor.
 ENVELOPE_KEYS = ("schema_version", "n_atoms_total", "n_frames_total",
-                 "geometry_hash", "created_by", "created_at", MAP_KEY)
+                 "geometry_hash", "created_by", "created_at", WRITTEN_BY,
+                 MAP_KEY)
 
-#: An envelope key the schema once wrote and no longer does: `structure_hash`,
-#: the sha256 of the geometry file's bytes, until v13; `selection_rules`, how
-#: each region was selected, which nothing filled and nothing read (the
-#: user, 2026-11-03: "retire selection_rules").  No sidecar file this build
-#: reads holds one; a launched PySCF deck's embedded payload, written at its
-#: own prep, may -- what its comparison sets aside (`pyscf.script_input`).
-RETIRED_ENVELOPE_KEYS = ("structure_hash", "selection_rules")
-
-
-def unread_keys(data) -> Optional[str]:
-    """Every key of a sidecar's ``data`` no sidecar carries, in the one
-    sentence (`persist.unknown_keys`) -- or ``None``.  A sidecar carries the
-    structure's metadata fields and per-atom columns
-    (`structure.ATOM_COLUMNS`), the envelope and the free-form ``info``
-    block -- and nothing else: a retired key is no key of the version this
-    build reads.  Asked by each gate that reads a sidecar, the read door's
-    (`parse.sidecars.molstruct.load_record`) and
-    :func:`apply_to_structure`'s.  A key nobody reads is metadata the writer
-    thinks it saved."""
+def carried_keys() -> frozenset:
+    """EVERY KEY A SIDECAR CARRIES -- the structure's metadata fields and
+    per-atom columns (`structure.ATOM_COLUMNS`), the envelope and the
+    free-form ``info`` block -- the one set its readers check a payload
+    against: the read door's (`parse.sidecars.molstruct.load_record`, by
+    key) and :func:`apply_to_structure`'s (:func:`unread_keys`)."""
     try:                                        # inside molbuilder
         from ..structure import ATOM_COLUMNS, FILE_FIELDS
     except ImportError:                         # beside a job, in a bundle
         from structure import ATOM_COLUMNS, FILE_FIELDS  # type: ignore
-    return unknown_keys(list(data),
-                        frozenset({*FILE_FIELDS, *ATOM_COLUMNS,
-                                   *ENVELOPE_KEYS, "info"}),
-                        note=(".  Refused rather than ignored -- a key nobody "
-                              "reads is metadata the writer thinks it saved"))
+    return frozenset({*FILE_FIELDS, *ATOM_COLUMNS, *ENVELOPE_KEYS, "info"})
+
+
+def unread_keys(data) -> Optional[str]:
+    """Every key of a sidecar's ``data`` no sidecar carries
+    (:func:`carried_keys`), in the one sentence (`persist.unknown_keys`) --
+    or ``None``: what :func:`apply_to_structure` refuses of a payload a
+    writer hands it, read keys and all.  A key nobody reads is metadata the
+    writer thinks it saved."""
+    return unknown_keys(list(data), carried_keys(),
+                        note=(".  A key nobody reads is metadata the writer "
+                              "thinks it saved"))
 
 
 #: THE STRUCTURE FILES molbuilder READS -- the two formats the one read door
@@ -379,11 +492,12 @@ def to_dict(
     *,
     identity: Optional[Dict[str, Any]] = None,
     n_atoms_total: int,
-    n_frames_total: int = 1,
-    geometry_hash: str,
+    n_frames_total: Optional[int] = 1,
+    geometry_hash: Optional[str],
     info: Optional[Dict[str, Any]] = None,
     created_by: str = "molbuilder",
     created_at: Optional[str] = None,
+    written_by: Optional[str] = None,
     atom_index_map: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """THE ONE BUILDER of a sidecar payload -- the envelope, and the
@@ -403,12 +517,16 @@ def to_dict(
 
     The envelope (``schema_version`` / ``n_atoms_total`` / ``n_frames_total``
     / ``geometry_hash`` / ``created_*``) is layered on, the version the one
-    this build reads and writes (:data:`SCHEMA_VERSION`), whole: the frame
-    count and the geometry hash required (`structure-molstruct.md` § 2).
+    this build writes (:data:`SCHEMA_VERSION`): the frame count and the
+    geometry hash ``None`` only for a file read that states none -- one
+    written before version 11 and 13 -- said where it is read, never filled
+    in (`structure-molstruct.md` § 2, § 3); every writer states both.
     ``created_at`` is the moment the payload was made, as given: its
     writer's stamp for a payload written (``StructureCodec.pair``), the
     file's own for one read -- ``None`` where a file states none, never the
-    moment it is read.
+    moment it is read.  ``written_by`` the release that wrote it -- its
+    writer's (`persist.release`), or the file's own; a pair written before
+    2.108.0 states none.
     ``atom_index_map`` -- which index the atoms are listed by, and each
     atom's indices (`model/overview.md` § 2.2b) -- the codec's, from the door
     that writes the pair, or the file's; read by the map's one reader.
@@ -419,20 +537,23 @@ def to_dict(
             f"n_atoms_total must be a non-negative int; got "
             f"{n_atoms_total!r}"
         )
-    if not _is_geometry_hash(geometry_hash):
+    if geometry_hash is not None and not _is_geometry_hash(geometry_hash):
         raise MolstructJsonError(
             f"geometry_hash must be a sha256 hex string (got "
             f"{geometry_hash!r})")
-    if (isinstance(n_frames_total, bool)
+    if n_frames_total is not None and (
+            isinstance(n_frames_total, bool)
             or not isinstance(n_frames_total, int) or n_frames_total < 1):
         raise MolstructJsonError(
             f"n_frames_total must be a positive int; got {n_frames_total!r}")
 
     # The Structure FIELDS -> validated + canonicalised through the ONE dataclass
     # authority (a scratch N-atom Structure IS the schema), for a payload
-    # written and one read alike, so no field can drift between them.
+    # written and one read alike, so no field can drift between them.  A file
+    # that states no frame count holds nothing indexed by frame: its fields
+    # are checked on one.
     fields = _structure_fields_via_dataclass(n_atoms_total, fields or {},
-                                            n_frames_total)
+                                            n_frames_total or 1)
     # The OPTIONAL per-atom columns (identity, schema 8; species labels,
     # v16): validated the same way -- through the ONE dataclass authority.
     # Only REAL columns are handed in (Structure.identity_to_dict already
@@ -460,6 +581,9 @@ def to_dict(
         **identity,
         "created_by":      str(created_by),
         "created_at":      created_at,
+        # THE RELEASE THAT WROTE IT (`job-contracts.md` § 6.1b) -- a pair
+        # written before 2.108.0 states none.
+        **({WRITTEN_BY: str(written_by)} if written_by else {}),
     }
     if atom_index_map is not None:
         try:                                    # inside molbuilder
@@ -539,7 +663,7 @@ def apply_to_structure(struct, sidecar_data: Dict[str, Any]) -> None:
     count -- a mismatch usually means the XYZ was edited separately and the
     sidecar's indices no longer point at the right atoms.  That one raises
     :class:`MolstructPairingError` rather than the base error, so a lenient
-    surface can keep this guard while forgiving the version failures below
+    surface can keep this guard while forgiving the other refusals below
     (see that class for why the two must not share an answer).  The sidecar's
     ``geometry_hash`` is NOT verified here: the read door compares it with the
     file it read (`StructureCodec.load`).  A key that is neither a
@@ -567,7 +691,7 @@ def apply_to_structure(struct, sidecar_data: Dict[str, Any]) -> None:
     # frame's `customized` rows are indexed by frame (`structure-molstruct.md`
     # § 3).
     sidecar_f = sidecar_data.get("n_frames_total")
-    if sidecar_f != struct.n_frames:
+    if sidecar_f is not None and sidecar_f != struct.n_frames:
         raise MolstructPairingError(
             f"sidecar n_frames_total={sidecar_f} but the structure holds "
             f"{struct.n_frames} frame(s).  The sidecar's frame rows no longer "
@@ -674,8 +798,9 @@ def _map_agrees(block, struct) -> None:
 
 def load(sidecar_path: Union[str, Path]) -> Dict[str, Any]:
     """THE READ DOOR of a sidecar file: its bytes read, then its one reader
-    (``parse.sidecars.molstruct.load_record`` -- the version gate, the
-    stray-key gate, then :func:`to_dict`), the normalised payload back.  An
+    (``parse.sidecars.molstruct.load_record`` -- read by key at any
+    version, its keys checked, then :func:`to_dict`), the normalised payload
+    back.  An
     unreadable file raises :class:`MolstructJsonError` naming it.  The
     reader is imported here, not at load: it imports this module.
     """
@@ -693,7 +818,7 @@ def load(sidecar_path: Union[str, Path]) -> Dict[str, Any]:
 __all__ = [
     "SCHEMA_VERSION",
     "unread_keys",
-    "READABLE_VERSIONS",
+    "FAMILY",
     "dumps",
     "geometry_hash",
     "GEOMETRY_SUFFIXES",

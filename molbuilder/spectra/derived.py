@@ -27,13 +27,16 @@ ROLE    from what a mode STATES -- its frequency, its canonical eigenvector
         there; this module states them -- and, where a result stores its
         force constants, the modes themselves checked against them by
         the one harmonic path (:func:`modes_disagreements`, § 6.6); the
-        degenerate sets a result states checked against its structure's
-        symmetry and its modes (:func:`sets_disagreements`, § 4.5, § 6.6)
+        degenerate sets its modes make (:func:`sets_of`), and those a
+        result states checked against them (:func:`sets_disagreements`,
+        § 4.5, § 6.6)
 USED-BY the one writer of a result file, every engine's
         (`sidecars.spectra.write_spectra_payload`); `SpectraResults.to_dict`;
         the reader's check (`SpectraResults.from_dict`) -- the derived values,
         the modes against the force constants and the degenerate sets
-        against the structure (:func:`sets_disagreements`); the classes at
+        against the structure (:func:`sets_disagreements`); the result's
+        reading of a file that states no sets (`results.FAMILY`,
+        :func:`sets_of`); the classes at
         the share a person asks (:func:`activity_classes`) -- the load
         door's and a script's (`postprocess.activity_classes`) -- and the
         load door's band of each stored channel (`web.blueprints.spectra`,
@@ -466,27 +469,42 @@ def modes_disagreements(payload: Mapping[str, Any], *, masses_amu,
     return out
 
 
+def sets_of(payload: Mapping[str, Any], *, masses_amu, positions_ang,
+            species, axis_kind: Sequence[str],
+            cell=None) -> List[Dict[str, Any]]:
+    """THE MODES OF ONE FREQUENCY a result's stored modes make
+    (`engines/vibration.md` § 4.5) -- their sets by the structure's
+    symmetry (`normal_modes.degenerate_sets`) at ``masses_amu``,
+    ``positions_ang`` and ``species`` (every atom's, the file's), its held
+    atoms -- those not among its ``free_atom_idxs`` -- and the axes the
+    engine computed on (``axis_kind``, with ``cell`` where one repeats),
+    each set's mean frequency and spread from the stored frequencies, as
+    the result states them (`normal_modes.degenerate_set_rows`): what the
+    check on read compares a file's sets with (:func:`sets_disagreements`),
+    and what a result that states none is read with
+    (`spectra.results.FAMILY`)."""
+    modes = payload["modes"]
+    free = {int(i) for i in payload["free_atom_idxs"]}
+    held = [i for i in range(len(species)) if i not in free]
+    rows = [m["eigenvector_canonical"] for m in modes]
+    return degenerate_set_rows(
+        degenerate_sets(rows, masses_amu, positions_ang, held,
+                        tuple(axis_kind), cell=cell, species=species)
+        if rows else [],
+        [m["frequency_cm1"] for m in modes])
+
+
 def sets_disagreements(payload: Mapping[str, Any], *, masses_amu,
                        positions_ang, species, axis_kind: Sequence[str],
                        cell=None) -> List[str]:
     """WHAT A FILE'S DEGENERATE SETS SAY THAT ITS STRUCTURE AND MODES DO NOT
     (`engines/vibration.md` § 4.5, § 6.6): the sets read again from the
-    stored modes (`normal_modes.degenerate_sets`) at ``masses_amu``,
-    ``positions_ang`` and ``species`` (every atom's, the file's), its held
-    atoms and the axes the engine computed on (``axis_kind``, with ``cell``
-    where one repeats), each set's mean frequency and spread from the
-    stored frequencies -- one sentence where they differ, ``[]`` where they
-    are the file's."""
-    modes = payload["modes"]
+    stored modes (:func:`sets_of`, at the same arguments) -- one sentence
+    where they differ, ``[]`` where they are the file's."""
     stated = payload["degenerate_sets"]
-    free = {int(i) for i in payload["free_atom_idxs"]}
-    held = [i for i in range(len(species)) if i not in free]
-    rows = [m["eigenvector_canonical"] for m in modes]
-    derived = degenerate_set_rows(
-        degenerate_sets(rows, masses_amu, positions_ang, held,
-                        tuple(axis_kind), cell=cell, species=species)
-        if rows else [],
-        [m["frequency_cm1"] for m in modes])
+    derived = sets_of(payload, masses_amu=masses_amu,
+                      positions_ang=positions_ang, species=species,
+                      axis_kind=axis_kind, cell=cell)
     if [list(x["modes"]) for x in stated] != [x["modes"] for x in derived]:
         return [f"degenerate_sets are the modes "
                 f"{[x['modes'] for x in stated]}, the structure's "

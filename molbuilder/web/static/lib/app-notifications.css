@@ -7,7 +7,12 @@
     flex-direction: column;
     gap: var(--space-sm);
     padding: var(--space-sm) var(--space-md);
-    /* Sits directly under the tab nav, spanning the app width. */
+    /* Sits directly under the tab nav, spanning the app width.  Its rows
+       scroll within it past a height: the page body never scrolls, so a
+       bar that grew without one would squeeze the content pane to nothing
+       (ui-contract.md § 3.1). */
+    max-height: var(--notifications-max-h);
+    overflow-y: auto;
 }
 .app-notifications[hidden] { display: none; }
 
@@ -61,8 +66,12 @@
 
 .app-notification__clear-all {
     align-self: flex-end;
+    /* Held at the top of the bar while its rows scroll under it. */
+    position: sticky;
+    top: 0;
+    z-index: 1;
     appearance: none;
-    background: transparent;
+    background: var(--bg-card);
     border: 1px solid var(--border-soft);
     color: var(--text-secondary);
     font-size: var(--text-xs);

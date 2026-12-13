@@ -28,21 +28,21 @@ try:                                        # inside molbuilder
     from . import data_dir as _data_dir, report_fields as _fields
     from .config_dir import config_dir as _config_dir
     from .persist import (FileRefused, check_schema, object_of,
-                          read_shipped, written_later)
+                          read_shipped)
     _HERE = _data_dir()
 except ImportError:                         # beside the job
     import report_fields as _fields
     from config_dir import config_dir as _config_dir
     from persist import (FileRefused,  # type: ignore[no-redef]
-                         check_schema, object_of, read_shipped,
-                         written_later)
+                         check_schema, object_of, read_shipped)
     _HERE = Path(__file__).parent
 
 #: The file's name -- spelled here, in the module that owns it
 #: (`configuration.md` § 3.1), and nowhere else.
 FILENAME = "report-cards.json"
-#: The schema a file must declare -- its name and major, a same-major
-#: addition passing (`persist.check_schema`, `job-contracts.md` § 6.1).
+#: The schema a file must declare -- its name; any version of it is read
+#: by key, an older or later one said (`persist.check_schema`,
+#: `job-contracts.md` § 6.1b).
 SCHEMA = "molbuilder/report-cards@1"
 #: The shipped file: the package's `data/` copy, or the bundle member.
 SHIPPED = _HERE / FILENAME
@@ -187,9 +187,8 @@ def parse(data: bytes, source: str, *, way: str = "") -> Layout:
     past, one JSON object of this schema), then every rule of
     `run-reports.md` § 4.1c checked; ``source`` names the file in a
     refusal, as the monitor says a copy that does not read, and ``way`` is
-    the way on said after the reason -- never after a layout a later
-    molbuilder wrote, whose words say its way on, that molbuilder
-    (`job-contracts.md` § 6.1)."""
+    the way on said after the reason.  Read by key at any version, its
+    version said (`job-contracts.md` § 6.1b)."""
     def refuse(why: str) -> LayoutUnreadable:
         return LayoutUnreadable(f"{source}: {why.rstrip('.')}"
                            + (f" -- {way}" if way else ""))
@@ -198,13 +197,12 @@ def parse(data: bytes, source: str, *, way: str = "") -> Layout:
         doc = object_of(data)
     except ValueError as exc:
         raise refuse(str(exc)) from None
-    got = str(doc.get("schema") or "")
     try:
-        check_schema(got, SCHEMA)
+        check_schema(str(doc.get("schema") or ""), SCHEMA, label=source)
     except ValueError as exc:
-        if written_later(got, SCHEMA):
-            raise LayoutUnreadable(f"{source}: {str(exc).rstrip('.')}") from None
-        raise refuse(str(exc)) from None
+        # ITS WORDS ALREADY NAME THE FILE (``label``), the way on after.
+        raise LayoutUnreadable(str(exc).rstrip(".")
+                               + (f" -- {way}" if way else "")) from None
 
     colors_in = doc.get("colors")
     if not isinstance(colors_in, dict) or OTHER not in colors_in:

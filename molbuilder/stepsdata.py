@@ -21,16 +21,49 @@ import numpy as np
 
 from .ncdata import (Var, axis_values, coordinate, scf_history_values,
                      scf_history_vars)
-from .persist import FileRefused
+from .persist import KEPT, RESULT_WRITTEN_BY, Family, FileRefused, KeyChange
 from .spectra.results import PARTITIONS
 
 #: Which layout this is, at which version (`model/datafiles.md` § 2b).
 DATA_SCHEMA = "molbuilder/run-steps@2"
-#: THE NAME AN OPTIMIZATION'S EXPORT WROTE THIS FILE UNDER BEFORE --
-#: ``<label>.optimization.nc`` at ``@1``-``@3``, 2.67 to 2.73 -- an older
-#: version of this file, so its refusal says this file's way on
-#: (`persist.check_schema`'s ``former``; `job-contracts.md` § 6.1).
+#: THE NAME AN OPTIMIZATION'S EXPORT WROTE THIS FILE UNDER --
+#: ``<label>.optimization.nc``, ``@1``-``@3`` -- read as this file's own
+#: (:data:`FAMILY`'s ``former_names``), so such a file meets this file's
+#: floor and its way on, never a refusal as another schema
+#: (`execution/job-contracts.md` § 6.1b).
 FORMER_SCHEMA_NAMES = ("molbuilder/optimization-data",)
+
+
+def _holds_point_rows(file) -> bool:
+    """Whether a steps file read back holds a point's row -- a name on its
+    run axis below its run's folder (`paths.run_folder_of`), as the writer
+    names a point (:func:`_runs_read`)."""
+    from .paths import run_folder_of
+    runs = (file["groups"].get("runs") or {}).get("variables") or {}
+    names = (runs.get("run") or {}).get("data")
+    return any(run_folder_of(str(n)) not in (None, Path(str(n)))
+               for n in (() if names is None else names))
+
+
+#: WHAT THE FILE'S READER DECLARES OF IT (`execution/job-contracts.md`
+#: § 6.1b), read by the one door (`ncdata.read_file`): its own floor,
+#: molbuilder 2.74.0, when its variables moved out of the root into
+#: ``/runs`` and ``/steps`` -- the name it was written under before among
+#: its own, so such a file meets it; a point row's ``continued_from`` that
+#: may name where the point started; and where a run came from, stated from
+#: version 2.
+FAMILY = Family.of(
+    DATA_SCHEMA, former_names=FORMER_SCHEMA_NAMES, stated_in="attrs",
+    written_by_key=RESULT_WRITTEN_BY, oldest="2.74.0",
+    oldest_way="its export writes it again",
+    added={("groups", "runs", "variables", "started_from"): 2,
+           ("groups", "runs", "variables", "taken_from"): 2},
+    changes=(KeyChange(
+        path=("groups", "runs", "variables", "continued_from"),
+        since=2, read=KEPT, when=_holds_point_rows,
+        held="a point's row may name where the point started",
+        read_words="read as where it continued or started from"),))
+
 
 #: The stress's components, in SIESTA's order: its ``Voigt[x,y,z,yz,xz,xy]``.
 VOIGT = ("xx", "yy", "zz", "yz", "xz", "xy")
@@ -185,9 +218,9 @@ class DataFileError(ValueError):
 
 
 class DataFileUnreadable(DataFileError, FileRefused):
-    """A file read back that is not this one at a version this molbuilder
-    reads (:func:`read_data_file`): a file its reader cannot read, carrying
-    the mark the two edges say (`persist.FileRefused`,
+    """A file read back that is not this one, or one below its floor
+    (:func:`read_data_file`, :data:`FAMILY`): a file its reader cannot
+    read, carrying the mark the two edges say (`persist.FileRefused`,
     `execution/job-contracts.md` § 6.1).  The writer's checks carry none."""
 
 
@@ -371,17 +404,14 @@ def read_data_file(path) -> Dict[str, Any]:
     -1 not stated; xarray masks both as NaN), a record as the record
     (`model/datafiles.md` § 3a), with its units, long name, definition and
     source -- the framework's one read of a file (`ncdata.read_file`).
-    Refuses another schema by name; an older version, under this name or
-    the one it was written under before (:data:`FORMER_SCHEMA_NAMES`), with
-    the way on, the export again."""
+    Refuses another schema by name; reads every version by key
+    (:data:`FAMILY`, `execution/job-contracts.md` § 6.1b)."""
     from .ncdata import read_file
-    got = read_file(path, schemas=(DATA_SCHEMA,), error=DataFileUnreadable,
-                    way="its export writes it again",
-                    former=FORMER_SCHEMA_NAMES)
+    got = read_file(path, family=FAMILY, error=DataFileUnreadable)
     return {"attrs": got["attrs"],
             "groups": {k: v for k, v in got["groups"].items() if k}}
 
 
-__all__ = ["DATA_SCHEMA", "FORMER_SCHEMA_NAMES", "DataFileError",
+__all__ = ["DATA_SCHEMA", "FAMILY", "FORMER_SCHEMA_NAMES", "DataFileError",
            "RUN_VARS", "STEP_VARS",
            "VOIGT", "data_file_bytes", "read_data_file"]

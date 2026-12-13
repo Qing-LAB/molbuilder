@@ -50,9 +50,9 @@ file.
 (`structure.py`) and serialize through the one metadata codec
 (`metadata_to_dict`/`apply_metadata_dict`, see `structure.md § 2.2`).
 
-> **`cell_origin` is a retired key** (sidecar v10): no writer emits it, and no
-> pair this build reads holds one (`structure-molstruct.md` § 2). Placement is
-> `engine_offset`'s (§ 6.0).
+> **`cell_origin` is a retired key** (sidecar v10): no writer emits it, and a
+> pair that holds one has it said and not read (`structure-molstruct.md` § 2).
+> Placement is `engine_offset`'s (§ 6.0).
 
 ### 2.0a One periodicity field, and a boolean accessor *(user, 2026-09-22)*
 
@@ -73,10 +73,13 @@ is treated asks `axis_kind`, which says which of the three it is. Reading the
 boolean instead would label a `transport` axis `periodic`.
 
 **On disk:** a sidecar carries `axis_kind` and no `pbc`: `pbc` is a retired
-key, which no pair this build reads holds — a sidecar holding one is refused
-as holding a key it does not carry
-([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2,
-*Retired keys*).
+key. A pair that states its axis kinds and holds one has it said and not
+read; one that states none — written before them, its `axis_kind` absent or
+`null` — has it read as its axis kinds, one to one (periodic where it
+repeats, isolated where not), as molbuilder read it from 2026-07-04 to
+2026-09-22, said
+([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2;
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
 
 ---
 

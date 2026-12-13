@@ -165,18 +165,28 @@ def test_an_unknown_kind_is_refused_not_skipped():
 
 def test_an_unknown_item_key_is_refused_not_ignored():
     """An ignored key is a calculation quietly different from the one asked
-    for — the same rule ``task.json`` holds itself to."""
+    for — the same rule ``task.json`` holds itself to: an acting verb
+    refuses it (`execution/job-contracts.md` § 6.1b), a reader says it."""
+    from molbuilder import persist
     text = (f'schema = "{T.SCHEMA}"\nengines = ["siesta"]\n\n'
             '[item.x]\nkind = "wrapper"\ntype = "int"\nhelp = "x"\n'
             'trailing_semicolon = true\n')
-    with pytest.raises(ValueError, match=r"unknown key"):
+    with persist.acting("prep"), pytest.raises(ValueError, match=r"unknown key"):
         T.read_template(text)
 
 
-def test_a_future_major_refuses_rather_than_guessing():
+def test_a_future_major_is_read_said_and_refused_acting():
+    """`execution/job-contracts.md` § 6.1b: a template a later molbuilder
+    wrote is read for what this one knows, its version said -- and refused
+    to an acting verb rather than guessing at keys it cannot vouch for."""
+    from molbuilder import persist
     text = ('schema = "molbuilder/template@9"\nengines = ["siesta"]\n'
             )
-    with pytest.raises(ValueError, match="template@9"):
+    with pytest.warns(UserWarning) as said:
+        assert T.read_template(text).engines == ("siesta",)
+    assert any("template@9" in str(n.message) and "later molbuilder"
+               in str(n.message) for n in said), said
+    with persist.acting("prep"), pytest.raises(ValueError, match="template@9"):
         T.read_template(text)
 
 
@@ -274,16 +284,27 @@ def test_an_unknown_item_name_is_refused_not_dropped():
     """E4: this is a file people edit by hand; a typo'd item silently
     ignored renders a deck missing what the person believes they set.
     Until U16 config_from_template filtered on `k in known` -- the drop.
-    And the refusal names the setting the typo is close to, as every door
-    that reads a name says it (`engines/template.md` § 3, *suggest the
-    closest*): a refusal that names the typo alone leaves the person to
-    find the right one among 89 settings."""
+    Said where the template is read, refused at an acting verb, which
+    renders the deck (`execution/job-contracts.md` § 6.1b) -- naming the
+    setting the typo is close to, as every door that reads a name says it
+    (`engines/template.md` § 3, *suggest the closest*): a refusal that names
+    the typo alone leaves the person to find the right one among 89
+    settings."""
+    import warnings
+    from molbuilder import persist
     text = T.template_with_values(SiestaConfig(system_label="JOB"), calculation="optimization")
     assert "[item.mesh_cutoff]" in text
     broken = text.replace("[item.mesh_cutoff]", "[item.mesh_cutof]")
-    with pytest.raises(ValueError, match=r"unknown key 'mesh_cutof' "
-                                         r"\(did you mean 'mesh_cutoff'\?\)"):
+    words = r"unknown key 'mesh_cutof' \(did you mean 'mesh_cutoff'\?\)"
+    with pytest.raises(persist.ActingRefused, match=words):
+        with persist.acting("prep"):
+            T.config_from_template(broken, SiestaConfig)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
         T.config_from_template(broken, SiestaConfig)
+    import re
+    assert any(re.search(words, str(w.message)) for w in caught), \
+        [str(w.message) for w in caught]
 
 
 def test_a_hand_edited_value_of_the_wrong_type_is_refused_by_name():

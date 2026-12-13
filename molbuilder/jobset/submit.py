@@ -45,6 +45,8 @@ handed one job per invocation -- a grouped bench one per shelf.
 
 from __future__ import annotations
 
+from ..persist import acting as _acting  # an acting verb (`job-contracts.md` § 6.1b)
+
 import dataclasses
 import os
 import subprocess
@@ -1280,6 +1282,7 @@ def _record(base: Path, told, decision: str, **facts) -> None:
     record(base, "launch", decision, **{**dict(told or {}), **facts})
 
 
+@_acting("launch")
 def plan_launch(calc, *, mode: str,
                 bench: "Optional[Tuple[JobSet, Path]]" = None,
                 only: Optional[str] = None,
@@ -1663,6 +1666,7 @@ def ask_launch(plan: LaunchPlan) -> List[JobResult]:
     return out
 
 
+@_acting("launch")
 def send_launch(plan: LaunchPlan, *, said) -> List[JobResult]:
     """STEPS 4 and 5 of `job-system.md` § 6.0 -- the plan, sent as it was
     shown, and written down; nothing is decided here.

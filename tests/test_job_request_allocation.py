@@ -81,15 +81,22 @@ def test_a_launch_shape_here_is_sent_to_the_block_that_owns_it(h2):
 
     The refusal has to say that, because it is not a typo: `mpi_np` is a real
     setting in the wrong block, and "unknown key" alone sends a person
-    looking for a spelling mistake they did not make."""
+    looking for a spelling mistake they did not make.  Refused to an acting
+    verb, said to a reader (`execution/job-contracts.md` § 6.1b) -- in the
+    same words."""
+    from molbuilder import persist
     for value in ([4, 8], 8):
-        with pytest.raises(Exception) as e:
+        with pytest.warns(UserWarning) as notes:
+            request_with(h2, allocation={"mpi_np": value})
+        assert any("run card" in str(n.message) and "`execution`"
+                   in str(n.message) for n in notes), notes
+        with persist.acting("prep"), pytest.raises(Exception) as e:
             request_with(h2, allocation={"mpi_np": value})
         said = str(e.value)
         assert "run card" in said and "`execution`" in said, said
 
     # and a real typo still gets the near-miss, not the lecture
-    with pytest.raises(Exception) as e:
+    with persist.acting("prep"), pytest.raises(Exception) as e:
         request_with(h2, allocation={"tyme": "4h"})
     assert "did you mean 'time'" in str(e.value) and "bench" not in str(e.value)
 

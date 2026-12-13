@@ -1052,20 +1052,19 @@ def _copy_of_its_machine(base):
         return None
 
 
-def older_run(folder, stage: str, base) -> Optional[str]:
+def older_run(folder, stage: str) -> Optional[str]:
     """Why a run's folder an older molbuilder named is not read -- its
-    files carry the try's number (`runfiles.older_named`) -- in words
-    naming the migration that names them anew; ``None`` for a run this
-    molbuilder names.  ``stage`` is the run's stage token, ``base`` its
-    calculation's folder."""
-    from molbuilder.identity import migrate_as_typed
+    files carry the try's number (`runfiles.older_named`) -- in words;
+    ``None`` for a run this molbuilder names.  ``stage`` is the run's stage
+    token."""
     from molbuilder.runfiles import ONE_START_SINCE, older_named
     older = older_named(folder, stage)
     if not older:
         return None
     return (f"{older[0].path.name}: its files carry the try's number, as "
-            f"molbuilder named them before {ONE_START_SINCE} -- "
-            f"`{migrate_as_typed(base)}` names a run that started once anew")
+            f"molbuilder named them before {ONE_START_SINCE} -- this "
+            f"molbuilder reads the files of a run it names; its files are "
+            f"there to read by hand")
 
 
 def concluded(folder, names, *, base, launched_in=None):
@@ -1087,7 +1086,7 @@ def concluded(folder, names, *, base, launched_in=None):
     `run_state_of` takes it, the folder the record lies in settled once
     here for both."""
     from molbuilder.parse.dirs.job import LIVE_STATES, RunStatus
-    older = older_run(folder, names.stage, base)
+    older = older_run(folder, names.stage)
     if older is not None:
         return RunStatus(state="unreadable", detail=older)
     from molbuilder.parse.dirs.rundir import run_state_of

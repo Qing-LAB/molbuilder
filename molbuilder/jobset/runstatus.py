@@ -45,7 +45,7 @@ from .commands import (block, command, launch_lines, launch_pending,
 from .continuation import (PointsReading, gathered_lines, pending_words,
                            read_points, resumed_in, stage_run_state)
 from .plan import resources_text
-from .ready import SOURCE_REMOVED, ready_words
+from .ready import ITS_PREP_CLEARS, ready_words
 
 # Engine-native warm-restart files keyed by the project id (system label),
 # DERIVED from the one rules file (job-contracts § 4.2a; U3/W2).  The carry rows are status's
@@ -944,7 +944,7 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
                     if g.launchable else
                     ("waiting", "waits for: " + reason_of(g.why or ""),
                      said_lines(g.why)[1:]
-                     if any(a.blocked == SOURCE_REMOVED for a in g.answers)
+                     if any(a.blocked in ITS_PREP_CLEARS for a in g.answers)
                      else []))
         else:
             opened = next((r for r in members if r.state == "pending"), None)

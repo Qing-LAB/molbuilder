@@ -8,13 +8,13 @@ of :data:`_PYSCF` or :data:`_SIESTA` -- a run's own file once it ended, and,
 while it went, the version of it kept as the run wrote it
 (`RealRun.versions`).
 
-The reader's refusals of a file edited by hand are asked of two rules
-alone (`process/testing.md` § 3b, § 6): a file of another version -- the
-result, its data file and the optical calls' file -- what the writer wrote
-with its version set
-(:func:`test_a_file_of_another_version_is_refused_by_that_version`); and a
-probed mode's stored average its own node energies contradict, the run's
-file edited at one number, since no writer states one
+A file of another version -- the result, its data file and the optical
+calls' file, what the writer wrote with its version set -- is read by key,
+its version said (:func:`test_a_file_of_another_version_is_read_its_version_said`);
+the reader's one refusal of a file edited by hand asked here
+(`process/testing.md` § 3b, § 6) is a probed mode's stored average its own
+node energies contradict, the run's file edited at one number, since no
+writer states one
 (:func:`test_a_stored_probe_average_its_node_energies_contradict_is_refused`).
 What the rest of `engines/vibration.md` § 6.7 refuses is asked from the
 other side: what the writers write is what those rules call correct.  WHAT
@@ -44,11 +44,10 @@ from molbuilder.postprocess import states as chains
 from molbuilder.runfiles import (ROLE_OPTICAL, ROLE_SPECTRA,
                                  ROLE_SPECTRA_DATA, compose, stem_before)
 from molbuilder.runs import on_label_at
-from molbuilder.sidecars.spectra import (SpectraJsonSchemaError,
-                                         dump_spectra_json, parse_spectra_json,
+from molbuilder.sidecars.spectra import (dump_spectra_json,
+                                         parse_spectra_json,
                                          write_spectra_payload)
 from molbuilder.spectra.datafile import read_spectra_data
-from molbuilder.spectra.results import SCHEMA_VERSION
 from molbuilder.structure import Structure
 from support.pages import spectra_served
 
@@ -493,7 +492,7 @@ def test_each_elements_share_is_its_part_of_the_mass_weighted_motion(
 
 
 # --------------------------------------------------------------------- #
-#  A file of another version -- the one refusal shown                    #
+#  A file of another version -- read by key, its version said            #
 # --------------------------------------------------------------------- #
 
 
@@ -962,110 +961,106 @@ def test_a_raman_spectrums_bands_are_each_modes_activity(real_water_vibration,
 
 
 #: A FILE OF ANOTHER VERSION, a row each (`engines/vibration.md` § 6.1,
-#: § 6.10, part 5, § 5.11, part 8): which run's file -- the SIESTA CO2's, or
-#: the PySCF water's whose modes the probe ran on -- which of its files, the
-#: version it is given -- what the run wrote, written again by the file's one
-#: writer with its version set -- and the words its refusal says it in: the
-#: version it states, the one this molbuilder reads, and the way on.  The
-#: JSON's own rows by the version number it states, a data file's by its
+#: § 6.10, part 5, § 5.11, part 8; `execution/job-contracts.md` § 6.1b):
+#: which run's file -- the SIESTA CO2's, or the PySCF water's whose modes the
+#: probe ran on -- which of its files, the version it is given -- what the
+#: run wrote, written again by the file's one writer with its version set,
+#: and for a result of 2.92.0 without what 2.95.0 added (its degenerate
+#: sets, a PySCF mode's polarizability change) -- and the words it is said
+#: in.  The JSON's version by the number it states, a data file's by its
 #: schema.
 _ANOTHER_VERSION = {
     "a result a later molbuilder wrote": (
         "co2", ROLE_SPECTRA, 20,
-        ("is schema 20", "written by a later molbuilder", "reads schema 19",
-         "open it with the molbuilder that wrote it")),
-    "a result an earlier molbuilder wrote": (
+        ("version 20", "written by a later molbuilder",
+         "the keys this molbuilder does not know are not read")),
+    "a result 2.92.0 wrote": (
         "probed", ROLE_SPECTRA, 18,
-        ("is schema 18", "written by an earlier molbuilder",
-         "reads schema 19", "run the vibration again")),
-    "its data file, an earlier molbuilder's": (
-        "co2", ROLE_SPECTRA_DATA, "molbuilder/spectra-data@14",
-        ("molbuilder/spectra-data@14", "molbuilder/spectra-data@15",
-         "run the vibration again")),
-    "its optical calls' file, an earlier molbuilder's": (
-        "co2", ROLE_OPTICAL, "molbuilder/optical-data@5",
-        ("molbuilder/optical-data@5", "reads molbuilder/optical-data@6",
-         "run the vibration again")),
+        ("written as version 18", "this molbuilder writes version 19",
+         "it stated no degenerate sets",
+         "not stated before version 19: "
+         "modes[].polarizability_derivative_ang2_per_amu12")),
+    "its data file, a later molbuilder's": (
+        "co2", ROLE_SPECTRA_DATA, "molbuilder/spectra-data@16",
+        ("molbuilder/spectra-data@16", "written by a later molbuilder")),
+    "its optical calls' file, a later molbuilder's": (
+        "co2", ROLE_OPTICAL, "molbuilder/optical-data@7",
+        ("molbuilder/optical-data@7", "written by a later molbuilder")),
 }
 
 
 @pytest.mark.parametrize("row", list(_ANOTHER_VERSION))
-def test_a_file_of_another_version_is_refused_by_that_version(
+def test_a_file_of_another_version_is_read_its_version_said(
         row, real_co2_vibration, real_water_probed, web_client, tmp_path,
         monkeypatch):
-    """`engines/vibration.md` § 6.1, § 6.7, § 6.10, part 5, § 5.11, part 8:
-    each of a vibration's files reads its own version alone -- molbuilder is
-    a development version, its results made again by the release that reads
-    them.  What the run's writer wrote, its version set, is refused by
-    name, in words naming its version, the one this molbuilder reads and the
-    way on -- the result through the load door, a 422 `schema_mismatch`
-    carrying the two versions and the sentence the page prints, and through
-    the atom index door (`postprocess.atom_index_map`, `molbuilder
-    atom-index`); its data file and the optical calls' file through the
-    readers a person's script takes (`postprocess.read_spectra_data`,
-    `read_optical_data`).  A data file's version is set where its one writer
-    states it (`DATA_SCHEMA`), the payload the run's own: a file the writer
-    builds in memory does not open again to be edited.  THE SILENT FAILURE:
-    a file an older molbuilder
-    wrote read as if it were this one's -- its numbers taken, a block it
-    lacks read as not computed -- or refused without saying what to do; and
-    a result only a newer molbuilder reads refused as a malformed field
-    (400 `field`), the reader's own gate gone.  One rule, a row per file and
-    direction (`process/testing.md` § 3b, § 6)."""
+    """`engines/vibration.md` § 6.1, § 6.7, § 6.10, part 5, § 5.11, part 8;
+    `execution/job-contracts.md` § 6.1b: each of a vibration's files is read
+    at any version from the floor, key by key, its version said beside what
+    was read -- the result through the load door (its notes the answer's
+    ``X-Molbuilder-Said``), the atom index door and a script's reader (a
+    warning under the cell), a result of 2.92.0 its degenerate sets worked
+    out from its modes and structure; its data file and the optical calls'
+    file through the readers a person's script takes
+    (`postprocess.read_spectra_data`, `read_optical_data`).  A data file's
+    version is set where its one writer states it (`DATA_SCHEMA`), the
+    payload the run's own: a file the writer builds in memory does not open
+    again to be edited.  THE SILENT FAILURE: a vibration whose keys mean
+    what they meant refused whole for its number (2.87.0 to 2.107.0), or a
+    file read with its version unsaid."""
+    import warnings
     from conftest import point_the_one_door_at
-    from molbuilder.postprocess import read_optical_data
+    from molbuilder.postprocess import atom_index_map, read_optical_data
     from molbuilder.postprocess import read_spectra_data as script_reads
     from molbuilder.spectra import datafile, optical_data
-    from molbuilder.spectra.datafile import SpectraDataError
-    from molbuilder.spectra.optical_data import OpticalDataError
     which, role, version, words = _ANOTHER_VERSION[row]
     final = _final({"co2": real_co2_vibration,
                     "probed": real_water_probed}[which])
     written = {ROLE_SPECTRA: final, ROLE_SPECTRA_DATA: _data_file(final),
                ROLE_OPTICAL: on_label_at(final.parent, ROLE_OPTICAL)}[role]
     path = point_the_one_door_at(tmp_path, monkeypatch.setenv) / written.name
+    notes = []
     if role == ROLE_SPECTRA:
-        path.write_text(json.dumps({**_read(written),
-                                    "schema_version": version}),
-                        encoding="utf-8")
-        with pytest.raises(SpectraJsonSchemaError) as refused:
-            parse_spectra_json(path)
-        assert (refused.value.expected, refused.value.actual) == (
-            SCHEMA_VERSION, version)
-        r = web_client.post("/api/spectra/load", json={"path": str(path)})
-        said = r.get_json()
-        assert r.status_code == 422, said
-        assert (said["ok"], said["kind"]) == (False, "schema_mismatch"), said
-        assert (said["expected_version"], said["actual_version"]) == (
-            SCHEMA_VERSION, version), said
-        # THE ATOM INDEX DOOR reads it by the same version, in the same
-        # words (`model/overview.md` § 2.2b).
-        from molbuilder.postprocess import atom_index_map
-        with pytest.raises(ValueError) as by_index:
+        payload = {**_read(written), "schema_version": version}
+        if version == 18:
+            # AS 2.92.0 WROTE IT: no degenerate sets, no mode's
+            # polarizability change (`archive/audits/2026-12-11-version-
+            # audit/vibration.md`, 18 -> 19).
+            payload["molbuilder_version"] = "2.92.0"
+            payload.pop("degenerate_sets")
+            for m in payload["modes"]:
+                m.pop("polarizability_derivative_ang2_per_amu12")
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            got = parse_spectra_json(path)
             atom_index_map(path)
-        for word in words:
-            assert word in str(by_index.value), (word, str(by_index.value))
-        sentence = said["error"]
-    elif role == ROLE_SPECTRA_DATA:
-        monkeypatch.setattr(datafile, "DATA_SCHEMA", version)
-        write_spectra_payload(_read(final), path.with_name(final.name))
+        assert len(got.modes) == len(payload["modes"]), got
+        notes += [str(w.message) for w in caught]
+        r = web_client.post("/api/spectra/load", json={"path": str(path)})
+        assert r.status_code == 200, r.get_json()
+        notes += json.loads(r.headers.get("X-Molbuilder-Said") or "[]")
     else:
-        # THE OPTICAL CALLS' PAYLOAD, as its reader gives it back, and the
-        # engine the run's result states (the file says it in its source).
-        payload = {**optical_data.read_optical_data(written),
-                   "engine": _read(final)["engine"]}
-        monkeypatch.setattr(optical_data, "DATA_SCHEMA", version)
-        optical_data.write_optical_data(payload, path)
-    if role != ROLE_SPECTRA:
-        reader, error = {ROLE_SPECTRA_DATA: (script_reads, SpectraDataError),
-                         ROLE_OPTICAL: (read_optical_data, OpticalDataError)
-                         }[role]
-        with pytest.raises(error) as refused:
-            reader(path)
-        sentence = str(refused.value)
-    assert path.name in sentence, sentence
+        if role == ROLE_SPECTRA_DATA:
+            monkeypatch.setattr(datafile, "DATA_SCHEMA", version)
+            write_spectra_payload(_read(final), path.with_name(final.name))
+        else:
+            # THE OPTICAL CALLS' PAYLOAD, as its reader gives it back, and
+            # the engine the run's result states (the file says it in its
+            # source).
+            payload = {**optical_data.read_optical_data(written),
+                       "engine": _read(final)["engine"]}
+            monkeypatch.setattr(optical_data, "DATA_SCHEMA", version)
+            optical_data.write_optical_data(payload, path)
+        reader = {ROLE_SPECTRA_DATA: script_reads,
+                  ROLE_OPTICAL: read_optical_data}[role]
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            assert reader(path)
+        notes += [str(w.message) for w in caught]
+    said = " | ".join(notes)
+    assert path.name in said, said
     for word in words:
-        assert word in sentence, (word, sentence)
+        assert word in said, (word, said)
 
 
 def test_a_results_modes_read_whatever_sign_or_turn_its_solver_gave(

@@ -47,11 +47,13 @@ try:                                       # inside molbuilder
     from .identity import parse_token
     from .paths import BENCH_DIRNAME, attempt_index, trial_point
     from .persist import read_object, write_json
+    from .persist import written_by as _persist_written_by
     from .runfiles import LAUNCH_DIR
 except ImportError:                        # beside a job
     from identity import parse_token
     from paths import BENCH_DIRNAME, attempt_index, trial_point
     from persist import read_object, write_json
+    from persist import written_by as _persist_written_by  # type: ignore[no-redef]
     from runfiles import LAUNCH_DIR
 
 #: The record's filename.  VISIBLE, not dotted: it sits beside `task.json`,
@@ -66,39 +68,6 @@ except ImportError:                        # beside a job
 
 SCHEMA = "molbuilder/calcdir@1"
 
-#: WHEN THE CALCULATION SETUP THIS MOLBUILDER READS BEGAN: a description, a
-#: job request, a plan or a calculation's own warm-file list of an older
-#: version than `jobset migrate` translates belongs to a calculation
-#: described before it (`execution/job-contracts.md` § 6.1, the family table;
-#: the user, 2026-11-26: "Everything before 2026-11-04").  A template and a
-#: plan each have their own cut, :data:`TEMPLATE_SINCE`, :data:`PLAN_SINCE`.
-SETUP_SINCE = "2026-11-04"
-
-
-def described_before(since: str) -> str:
-    """The setup family's way on for a file of an older version: the
-    calculation it belongs to was described before ``since``, and is
-    described again."""
-    return (f"it belongs to a calculation described before {since}: "
-            f"describe the calculation again")
-
-
-#: ...AND ITS WAY ON, said after its reader's refusal of an older version
-#: (`persist.check_schema`'s ``way``) and by `jobset migrate`, which does not
-#: translate it.
-DESCRIBE_AGAIN = described_before(SETUP_SINCE)
-#: A TEMPLATE'S OWN CUT: its major moved when SIESTA's optical cutoff and
-#: broadening moved from Ry to eV, so a template written before holds numbers
-#: this release would read otherwise than they were written
-#: (`execution/job-contracts.md` § 6.1, the family table; `engines/template.md`
-#: § 3).
-TEMPLATE_SINCE = "molbuilder 2.101.0"
-#: A PLAN'S OWN CUT: its major moved when each job came to carry what its
-#: prep resolved -- its group's number, the stage it continues from, what
-#: travels beside its deck, a transport rung's points -- so a plan written
-#: before holds jobs that say none of it, and no reader takes it from
-#: elsewhere (`execution/job-contracts.md` § 6.1, the family table).
-PLAN_SINCE = "molbuilder 2.101.0"
 
 #: § 1.4's own two words.  What a folder IS -- a stage's, an attempt, a
 #: point's, a benchmark's, a trial's, support -- is READ OFF ITS PLACE
@@ -158,7 +127,8 @@ def record(directory, *, role: str, root, plan) -> Path:
     directory = Path(directory)
     of = os.path.relpath(Path(root).resolve(), directory.resolve())
     return write_json(directory / FILENAME,
-                      {"schema": SCHEMA, "role": role, "of": of}, plan=plan)
+                      {"schema": SCHEMA, **_persist_written_by(), "role": role,
+                       "of": of}, plan=plan)
 
 
 def read(directory) -> Optional[Placement]:
@@ -201,7 +171,7 @@ def description_path(directory) -> Path:
     catalogue's (`runfiles.TASK_FILE`), is joined to a folder: the ground
     floor's, so *is this a calculation's folder* is answered here
     (:func:`described`) without reading the description; its writer and
-    `jobset migrate` reach it through its owner (`task.path_of`)."""
+    its door reach it through its owner (`task.path_of`)."""
     try:                                    # inside molbuilder
         from .runfiles import TASK_FILE
     except ImportError:                     # beside a job
@@ -254,8 +224,8 @@ def plan_path(folder) -> Path:
     catalogue's (`runfiles.JOBSET_FILE`), is joined to a folder: a
     calculation's root, or a benchmark's container (`project-layout.md`
     § 5.1, § 5.5).  The ground floor's, so the run door asks it without
-    reaching the plan's floor; the plan's writer, its door and `jobset
-    migrate` reach it through its owner (`JobSet.path_of`)."""
+    reaching the plan's floor; the plan's writer and its door reach it
+    through its owner (`JobSet.path_of`)."""
     try:                                    # inside molbuilder
         from .runfiles import JOBSET_FILE
     except ImportError:                     # beside a job

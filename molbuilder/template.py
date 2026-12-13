@@ -49,18 +49,350 @@ import functools
 import re
 import tomllib
 from dataclasses import dataclass, field
-from typing import (Any, Dict, List, Mapping, NamedTuple,
+from typing import (Any, Callable, Dict, List, Mapping, NamedTuple,
                     Optional, Sequence, Tuple, Union)
 
 from .engine_table import engine_of_config
-from .identity import migrate_as_typed, stage_key
+from .identity import stage_key
 from . import data_dir, kind_table as _kinds
-from .persist import RecordRefusals, check_schema, unknown_keys
+from . import persist as _persist
+from .persist import RecordRefusals, unknown_keys
 from .runfiles import (JOB_REQUEST_FILE, PSEUDO_FILE, ROLE_PYSCF_LOG,
                        SIESTA_XV, TASK_FILE, deck_role, fixed_name)
 
 
 SCHEMA = "molbuilder/template@3"
+
+
+def _in_catalogue_unit(item: Mapping[str, Any], _file) -> Dict[str, Any]:
+    """AN ITEM'S NUMBERS IN THE UNIT ITS FILE STATES, read in the
+    catalogue's (`execution/job-contracts.md` § 6.1b): a template written
+    before 2.101.0 states its optical cutoff and broadening in Ry, each item
+    saying so in its ``unit``, and the catalogue reads them in eV."""
+    from . import units
+    try:
+        want = one(catalogue(), str(item.get("__name__", ""))).unit
+    except KeyError:
+        want = None
+    out = dict(item)
+    stated = out.get("unit")
+    if not stated or not want or stated == want:
+        return out
+
+    def ev(v):
+        return (units.energy_ev(v, stated, what="a template's value",
+                                source="the template")
+                if isinstance(v, (int, float)) and not isinstance(v, bool)
+                else v)
+    for key in ("value", "default"):
+        out[key] = ev(out.get(key))
+    if isinstance(out.get("range"), list):
+        out["range"] = [ev(v) for v in out["range"]]
+    out["unit"] = want
+    return out
+
+
+#: THE ITEM HISTORY (`execution/job-contracts.md` § 6.1b, *The item
+#: history*): every item a release renamed or retired, one data file, read
+#: at every place an item is named -- a template's items, a stage's
+#: overrides and ``varies``, a run card.
+ITEM_HISTORY = data_dir() / "item_history.toml"
+
+
+class ItemHistory(NamedTuple):
+    """The item history (:data:`ITEM_HISTORY`), read."""
+    #: An old name to ``(its name now, why)``.
+    renamed: Mapping[str, Tuple[str, str]]
+    #: A retired name to its row: ``why``; ``runs``, the values the run is
+    #: the same without it at (absent, every value); ``engines``, those
+    #: whose schema retired it (absent, every engine); ``way``.
+    retired: Mapping[str, Mapping[str, Any]]
+
+
+@functools.lru_cache(maxsize=1)
+def item_history() -> ItemHistory:
+    """THE ONE READER OF THE ITEM HISTORY (:data:`ITEM_HISTORY`)."""
+    raw = tomllib.loads(ITEM_HISTORY.read_text(encoding="utf-8"))
+    return ItemHistory(
+        renamed={old: (str(row["to"]), str(row["why"]))
+                 for old, row in (raw.get("renamed") or {}).items()},
+        retired={name: dict(row)
+                 for name, row in (raw.get("retired") or {}).items()})
+
+
+def items_renamed(path_of: Callable[[str], str]) -> Dict[str, str]:
+    """The item history's renames as a family declares them at one place
+    an item is named (:attr:`persist.Family.renamed`): ``path_of(name)``,
+    the path of an item there, to its name now."""
+    return {path_of(old): new
+            for old, (new, _why) in item_history().renamed.items()}
+
+
+def retired_on(row: Mapping[str, Any], engines: Sequence[str]) -> bool:
+    """Whether the item history's retired ``row`` holds for a file of
+    ``engines``: an item every engine retired, or one some engines retired
+    on a file of those alone -- a file naming no engine keeps it."""
+    mine = frozenset(row.get("engines") or ())
+    return not mine or (bool(engines) and set(engines) <= mine)
+
+
+def items_retired(path_of: Callable[[str], str],
+                  engines_of: Callable[[Mapping[str, Any]], Sequence[str]],
+                  *, where: str,
+                  value_at: str = "") -> Dict[str, "_persist.Retired"]:
+    """The item history's retired items as a family declares them at one
+    place an item is named (:attr:`persist.Family.retired`):
+    ``path_of(name)`` its path there; ``engines_of(file)`` the engines the
+    file is for, an item one engine retired held only where every one of
+    them did; ``where`` the file and place it is taken out of, which a
+    refusal's way on names -- a template is edited by hand, Task setup never
+    writes it; ``value_at`` where an item there holds its value as a table
+    (a template's, ``value``)."""
+    out: Dict[str, _persist.Retired] = {}
+    for name, row in item_history().retired.items():
+        runs = row.get("runs")
+        instead = str(row.get("way") or "")
+        out[path_of(name)] = _persist.Retired(
+            why=str(row["why"]),
+            runs=None if runs is None else tuple(runs),
+            when=(None if not row.get("engines") else
+                  (lambda f, r=row: retired_on(r, engines_of(f)))),
+            way=f"take it out of {where}" + (f"; {instead}" if instead
+                                             else ""),
+            value_at=value_at)
+    return out
+
+
+def item_names_now(names, engines: Sequence[str]) -> list:
+    """``names`` -- a description's ``varies`` -- each under its name now,
+    a retired one on ``engines`` taken out (:func:`item_history`)."""
+    history = item_history()
+    out = []
+    for n in names:
+        row = history.retired.get(n)
+        if row is not None and retired_on(row, engines):
+            continue
+        new = history.renamed.get(n, (n, ""))[0]
+        if new not in out:
+            out.append(new)
+    return out
+
+
+#: A TEMPLATE'S RUN SETTING -- one written before 2.28.0 held each, and a
+#: run card overrode it (`execution/job-request.md` § 8): said with the
+#: value it held, never read.  Where one decides a run still -- a
+#: description before 2.27.0, which held its job request -- Task setup's
+#: proposal carries it and says so (`job_request.before_its_own`).
+RUN_SETTING_IN_A_TEMPLATE = (
+    "a run setting is the job request's since 2.27.0 (a template written "
+    "before 2.28.0 holds it): the run takes its run card's")
+
+
+def _run_setting_names() -> frozenset:
+    """Every run setting by the catalogue's word (:func:`is_run_setting`),
+    of every engine."""
+    return frozenset(it.name for it in catalogue().items
+                     if is_run_setting(it))
+
+
+#: THE PySCF PROBE'S FIXED PUSH before 2.89.0 (the item history).
+PROBE_PUSH = "displacement_amplitude_ang"
+#: The probe's temperature since 2.89.0, and the thermochemistry's.
+PROBE_TEMPERATURE, THERMO_TEMPERATURE = "probe_temperature_K", "temperature_K"
+
+
+def _probe_at_its_temperature(_push: Mapping[str, Any],
+                              file: Mapping[str, Any]):
+    """A PySCF VIBRATION DESCRIBED BEFORE 2.89.0, ITS PROBE AS THE PERSON
+    DECIDED (2026-11-22; `engines/vibration.md` § 6.11, part 9, item 1): the
+    fixed push not read at any value, the probe at the nodes of each mode's
+    thermal state at the thermochemistry's temperature -- the template's
+    ``temperature_K``, else that item's default -- stated as the
+    template's ``probe_temperature_K`` where it states none."""
+    items = file.get("item")
+    if isinstance(items, dict) and PROBE_TEMPERATURE not in items:
+        probe = one(catalogue(), PROBE_TEMPERATURE)
+        thermo = items.get(THERMO_TEMPERATURE)
+        stated = thermo.get("value") if isinstance(thermo, Mapping) else None
+        table = _item_payload(probe)
+        table["value"] = (stated if stated is not None
+                          else one(catalogue(), THERMO_TEMPERATURE).default)
+        table["source"] = (thermo.get("source") if isinstance(thermo, Mapping)
+                           and thermo.get("source") else "default")
+        items[PROBE_TEMPERATURE] = table
+    return _persist.LEFT_OUT
+
+
+#: SIESTA'S RAMAN SELECTOR, 2.42.0–2.44.1 (2026-10-26 to 10-27): the PySCF
+#: probe's selector and its window, which chose a SIESTA vibration's Raman
+#: modes until Compute Raman and Raman for said it (2.45.0).
+SIESTA_RAMAN_SELECTOR = "es_mode_selection"
+
+
+def _listed_modes(file: Mapping[str, Any]) -> str:
+    items = file.get("item") or {}
+    listed = items.get("es_explicit_indices")
+    return str((listed.get("value") if isinstance(listed, Mapping)
+                else None) or "").strip()
+
+
+def _siesta_raman_said_by_its_selector(file: Mapping[str, Any]) -> bool:
+    """Whether ``file`` is a SIESTA template whose Raman its selector says
+    in today's items -- every value but an ``explicit`` list of modes,
+    which has no range to become (refused, the item history)."""
+    if list(_engines_of_template(file)) != ["siesta"]:
+        return False
+    sel = (file.get("item") or {}).get(SIESTA_RAMAN_SELECTOR)
+    value = sel.get("value") if isinstance(sel, Mapping) else None
+    return not (value == "explicit" and _listed_modes(file))
+
+
+def _raman_as_its_selector_said(selector: Mapping[str, Any],
+                                file: Mapping[str, Any]):
+    """A SIESTA VIBRATION DESCRIBED 2.42.0–2.44.1, ITS RAMAN AND INFRARED IN
+    TODAY'S ITEMS, as 2.100.0 read them (`engines/vibration.md` § 5.11,
+    part 9): its charges were always written, so Compute IR on; its
+    selector ``skip``, or ``explicit`` with no mode listed, no Raman; ``all``,
+    Compute Raman on, for every mode, or for the window ``freq_min_cm1`` /
+    ``freq_max_cm1`` state.  Each stated in the template where it states
+    none; the selector taken out."""
+    items = file.get("item")
+    if not isinstance(items, dict):
+        return _persist.LEFT_OUT
+
+    def stated(name):
+        got = items.get(name)
+        return got.get("value") if isinstance(got, Mapping) else None
+    lo, hi = stated("freq_min_cm1"), stated("freq_max_cm1")
+    raman = selector.get("value") == "all"
+    values = {"compute_ir": True, "compute_raman": raman}
+    if raman:
+        values.update(raman_modes=("range" if lo is not None
+                                   or hi is not None else "all"),
+                      raman_freq_min_cm1=lo, raman_freq_max_cm1=hi)
+    for name, value in values.items():
+        if name in items:
+            continue
+        table = _item_payload(one(catalogue(), name, engine="siesta"))
+        if value is None:
+            table.pop("value", None)
+        else:
+            table["value"] = value
+        table["source"] = selector.get("source") or "default"
+        items[name] = table
+    return _persist.LEFT_OUT
+
+
+def _engines_of_template(file: Mapping[str, Any]) -> Sequence[str]:
+    return list(file.get("engines") or ())
+
+
+@functools.lru_cache(maxsize=1)
+def family() -> "_persist.Family":
+    """WHAT THE TEMPLATE'S READER DECLARES OF ITS FILE (`execution/
+    job-contracts.md` § 6.1b), read by the one door, `persist.by_key`: its
+    version and since when it states its writer; the items the item history
+    renamed and retired; a version-1 file's ``engine``; an item's catalogue
+    declarations no reader takes from the file; and the values whose
+    meaning changed."""
+    return _persist.Family.of(
+        SCHEMA, written_by_key=_persist.WRITTEN_BY, written_by_since="2.1.0",
+        renamed=items_renamed(lambda n: f"item.{n}"),
+        retired={
+            **items_retired(lambda n: f"item.{n}", _engines_of_template,
+                            where="the template", value_at="value"),
+            **{f"item.{name}": _persist.Retired(RUN_SETTING_IN_A_TEMPLATE,
+                                                 value_at="value")
+               for name in _run_setting_names()},
+            "item.*.at_least": "an item's limit, the catalogue's own since "
+                               "2.77.6 -- nothing stops a value the person "
+                               "set",
+            "item.*.section": "an item's section, its category's since "
+                              "version 2",
+            "item.*.run_card": "an item's mark as a run card's row, the "
+                               "catalogue's own (a template written before "
+                               "2.28.0 copied it)"},
+        changes=(
+            _persist.KeyChange(
+                path="engine", since=2,
+                held="the one engine, a word", read=_engines_listed,
+                read_words="read as engines, a list of it"),
+            _persist.KeyChange(
+                path=f"item.{SIESTA_RAMAN_SELECTOR}", since=None,
+                when=_siesta_raman_said_by_its_selector,
+                held="a SIESTA vibration's Raman modes chosen by the probe's "
+                     "selector (2.42.0-2.44.1)",
+                read=_raman_as_its_selector_said,
+                read_words="read as Compute IR on and Compute Raman and "
+                           "Raman for as it chose them, as 2.100.0 read it"),
+            _persist.KeyChange(
+                path=f"item.{PROBE_PUSH}", since="2.89.0",
+                held="the orbital probe pushed each mode a fixed length",
+                read=_probe_at_its_temperature,
+                read_words="read as the probe at the nodes of each mode's "
+                           "thermal state at the thermochemistry's "
+                           "temperature_K, its push not read (the person's "
+                           "decision, 2026-11-22)"),)
+        + tuple(
+            _persist.KeyChange(
+                path=f"item.{name}", since=3,
+                held="its numbers were in Ry, as its unit says",
+                read=_in_catalogue_unit, read_words="read in eV")
+            for name in IN_RY_BEFORE_2_101)
+        + tuple(
+            _persist.KeyChange(
+                path=f"item.{name}.value", since="2.1.0",
+                held="0 meant not set (the engine's rule)",
+                read=zero_not_set, read_words="read as not set")
+            for name in ZERO_NOT_SET_BEFORE_2_1))
+
+
+def written_of(text: str, *, label: str = "template"
+               ) -> Optional["_persist.Written"]:
+    """WHAT A CALCULATION'S TEMPLATE TEXT STATES OF ITS VERSION AND ITS
+    WRITER (`execution/job-contracts.md` § 6.1b) -- for a record saved with
+    it and dated by it where it states no writer (a description, its
+    family's ``dated_by``) -- or ``None`` for one that is no TOML of this
+    schema.  The file's is `template_file.written_of`'s to read."""
+    try:
+        return family().written(tomllib.loads(text), label=label)
+    except ValueError:
+        return None
+
+
+#: THE TWO ITEMS WHOSE 0 MEANT *NOT SET* BEFORE 2.1.0 -- the engine's rule,
+#: a tenth of the leads' broadening -- and since means none on the device
+#: (`execution/job-contracts.md` § 6.1b): read as not set in a template, or
+#: a stage's override, written before.
+ZERO_NOT_SET_BEFORE_2_1 = ("negf_neq_eta_ev", "tbt_contours_eta_ev")
+
+#: THE ITEMS A FILE WRITTEN BEFORE 2.101.0 HELD IN Ry -- SIESTA's optical
+#: cutoff and broadening, in eV since (`execution/job-contracts.md`
+#: § 6.1b): a template's by the unit each item states, a stage's override
+#: and a prep's record by the release (:func:`in_electronvolts`).
+IN_RY_BEFORE_2_101 = ("optical_energy_max", "optical_broaden")
+
+
+def in_electronvolts(value, _file):
+    """A value of :data:`IN_RY_BEFORE_2_101` held in Ry, read in eV."""
+    from .units import energy_ev
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return energy_ev(value, "Ry", what="a value held in Ry",
+                         source="an older file")
+    return value
+
+
+def zero_not_set(value, _file):
+    """A 0 written before 2.1.0, read as not set (:data:`ZERO_NOT_SET_BEFORE_2_1`)."""
+    return None if value == 0 else value
+
+
+def _engines_listed(value, file):
+    """A version-1 template's one ``engine``, a word, put where today's file
+    states it -- ``engines``, a list of it -- its own key taken out."""
+    file.setdefault("engines", [value])
+    return _persist.LEFT_OUT
+
 
 #: § 6 — closed. An unknown ``kind`` is refused, never skipped, because a reader
 #: that quietly dropped an item it did not understand would emit a deck missing
@@ -830,6 +1162,10 @@ class Template:
     #: THE MOLBUILDER VERSION THAT WROTE THE FILE (§ 3) -- ``None`` where
     #: the file says none.
     written_by: Optional[str] = None
+    #: WHAT IT WAS READ AS -- its file's label (`persist.file_label`), which
+    #: every later word on its items names (:func:`config_from_template`);
+    #: never compared.
+    label: str = field(default="", compare=False)
 
     # Read the items through ``select(t, ...)``; ask for one through
     # ``one(t, name, engine=...)`` (`engines/template.md` § 2.2, § 8.0).
@@ -1018,6 +1354,19 @@ def _item_payload(it: Item) -> Dict[str, Any]:
 CATALOGUE = data_dir() / "catalogue.template.toml"
 
 
+def read_catalogue(text: str) -> "Template":
+    """A CATALOGUE'S TEXT, READ -- the shipped one (:func:`catalogue`) or a
+    caller's: today's file, read by its version alone.  It declares every
+    item, the run settings among them, which a calculation's template holds
+    none of; the template's family, whose rows read a template an older
+    molbuilder wrote (:func:`family`, which asks the catalogue which items
+    are run settings), is no catalogue's (`execution/job-contracts.md`
+    § 6.1b)."""
+    return _read_as(text, CATALOGUE.name,
+                    _persist.Family.of(SCHEMA,
+                                       written_by_key=_persist.WRITTEN_BY))
+
+
 def load_catalogue() -> str:
     """The catalogue's text (§ 4.3).
 
@@ -1036,10 +1385,10 @@ def catalogue() -> "Template":
 
     Cached because the catalogue ships with the package and does not change
     inside a process.  A caller holding a DIFFERENT catalogue text -- a test
-    fixture, a calculation's own template -- calls :func:`read_template` on it
-    directly; that is a different file and not this one.
+    fixture -- calls :func:`read_catalogue` on it; a calculation's own
+    template, :func:`read_template`.
     """
-    parsed = read_template(load_catalogue())
+    parsed = read_catalogue(load_catalogue())
     # THE CATALOGUE'S ENGINES AND KINDS ARE THE TABLES' (`execution/
     # architecture.md` § 3.3): the file serves every engine the engine
     # table holds and no other, and every kind an item names is one the
@@ -1198,7 +1547,7 @@ def template_with_values(config, *, engine: str = "", catalogue: str = "",
     Raises ``ValueError`` if the emitted text does not parse back to what it
     meant to write — § 4.1 asks for exactly this.
     """
-    parsed = read_template(catalogue or load_catalogue())
+    parsed = read_catalogue(catalogue or load_catalogue())
     told = dict(sources or {})
     bad = sorted({v for v in told.values() if v is not None} - set(SOURCES))
     if bad:
@@ -1280,14 +1629,13 @@ def _emit(items, *, engines, title: str = "") -> str:
     standing between a quoting bug and a file that parses cleanly and says
     something else.
     """
-    from . import __version__
     payload = {
         "schema": SCHEMA,
         "engines": list(engines),
         # WHICH MOLBUILDER WROTE IT (§ 3): a later reader names a file by it
         # when an item's meaning changed since (`process/conventions.md`
         # § 2, *Versioning*).
-        "written_by": __version__,
+        **_persist.written_by(),
         "item": {it.name: _item_payload(it) for it in items},
     }
 
@@ -1297,7 +1645,9 @@ def _emit(items, *, engines, title: str = "") -> str:
             lines.append(f"# {ln}".rstrip())
     lines.append(f"schema      = {_toml_value(SCHEMA)}")
     lines.append(f"engines     = {_toml_value(list(engines))}")
-    lines.append(f"written_by  = {_toml_value(payload['written_by'])}")
+    if _persist.WRITTEN_BY in payload:
+        lines.append(f"{_persist.WRITTEN_BY}  = "
+                     f"{_toml_value(payload[_persist.WRITTEN_BY])}")
     for it in items:
         body = _item_payload(it)
         lines.append("")
@@ -1392,7 +1742,7 @@ def _source_from(name: str, raw) -> Optional[str]:
     return str(raw)
 
 
-def read_template(text: str) -> Template:
+def read_template(text: str, *, label: str = "") -> Template:
     """Parse a template, refusing rather than guessing.
 
     The order is § 3's: the schema string first, so a file from a future major
@@ -1401,17 +1751,43 @@ def read_template(text: str) -> Template:
     Every refusal names the item it is about, because a template is a file a
     person is invited to edit (§ 4.1: *"hand-editable — yes"*), and *"missing
     required key 'kind'"* with no item name sends them to read the whole file.
+    ``label`` names the file in what is said -- by default the name a
+    calculation's template text carries (`template_file.TemplateText`),
+    else ``template`` -- and every refusal and note of the read, an item's
+    among them (`job-contracts.md` § 6.1b, *Whose file a note is*).
     """
+    return _read_as(text, label or getattr(text, "label", "template"),
+                    family())
+
+
+def _read_as(text: str, said_as: str, fam: "_persist.Family") -> Template:
+    """A template read by key by ``fam``, its refusals and notes naming
+    ``said_as``."""
+    token = _REFUSALS.source.set(said_as)
+    try:
+        return _read_template(text, said_as, fam)
+    finally:
+        _REFUSALS.source.reset(token)
+
+
+def _read_template(text: str, said_as: str,
+                   fam: "_persist.Family") -> Template:
+    """:func:`read_template`'s reading, its refusals naming ``said_as``."""
     try:
         raw = tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
         _refuse(f"not valid TOML -- {exc}")
 
-    # ANOTHER VERSION, refused with the family's way on (`job-contracts.md`
-    # § 6.1): a template's own cut (`calcdirs.TEMPLATE_SINCE`).
-    from .calcdirs import TEMPLATE_SINCE, described_before
-    check_schema(str(raw.get("schema") or ""), SCHEMA, label="template",
-                 way=described_before(TEMPLATE_SINCE))
+    # ITS VERSION, READ BY KEY (`job-contracts.md` § 6.1b): an older
+    # template's items renamed and retired, and its changed values read by
+    # its rows (:func:`family`), each said.
+    for name, body in (raw.get("item") or {}).items():
+        if isinstance(body, dict):
+            body["__name__"] = name
+    raw, _written = _persist.by_key(raw, fam, label=said_as)
+    for body in (raw.get("item") or {}).values():
+        if isinstance(body, dict):
+            body.pop("__name__", None)
 
     # § 3: `engines` is a LIST -- a template describes a CALCULATION and a
     # calculation may run on more than one engine (§ 6.3).
@@ -1442,12 +1818,13 @@ def read_template(text: str) -> Template:
                 f"declares engines {_stray} that the template does not list "
                 f"(engines = {list(engines_t)}). An item's `engines` narrows "
                 f"the file's list; it cannot widen it", where=_it.name)
-    written_by = raw.get("written_by")
+    written_by = raw.get(_persist.WRITTEN_BY)
     if written_by is not None and not (
             isinstance(written_by, str) and _VERSION.fullmatch(written_by)):
-        _refuse(f"'written_by' is the molbuilder version that wrote the "
+        _refuse(f"'{_persist.WRITTEN_BY}' is the molbuilder version that wrote the "
                 f"file, three numbers like \"2.1.0\" -- not {written_by!r}")
-    return Template(engines=engines_t, items=items, written_by=written_by)
+    return Template(engines=engines_t, items=items, written_by=written_by,
+                    label=said_as)
 
 
 def _is_int(v) -> bool:
@@ -1927,9 +2304,7 @@ def _shape(v: Any, type_: str) -> Any:
 def _item_from(name: str, body: Any) -> Item:
     if not isinstance(body, Mapping):
         _refuse(f"expected a table, got {type(body).__name__}", where=name)
-    said = unknown_keys(body, _ITEM_KEY_ORDER)
-    if said:
-        _refuse(said, where=name)
+    _REFUSALS.refuse_unknown_keys(body, _ITEM_KEY_ORDER, where=name)
     for key in _REQUIRED_ITEM_KEYS:
         if key not in body:
             _refuse(f"missing required key {key!r}", where=name)
@@ -3020,12 +3395,6 @@ def one(t: "Template", name: str, *, engine: str = None) -> Optional[Item]:
 _VERSION = re.compile(r"\d+\.\d+\.\d+")
 
 
-def version_key(version: Optional[str]) -> Tuple[int, ...]:
-    """A version as numbers to compare -- ``None``, a file written before
-    versions were recorded, as the earliest of all."""
-    return tuple(int(x) for x in version.split(".")) if version else (0,)
-
-
 def config_from_template(source: "Union[str, Template]", config_cls):
     """An ordinary instance of *config_cls*, rebuilt from a template --
     its text, or the file as :func:`read_template` read it, for a caller
@@ -3063,17 +3432,23 @@ def config_from_template(source: "Union[str, Template]", config_cls):
     # because ONE value shared by every stage cannot disagree with itself,
     # and the value need not come from the cited run -- a template answering
     # `basis_size` for a transport calculation is the ordinary state.
-    # AN ITEM THE SCHEMA DOES NOT KNOW is refused, never dropped (U16):
-    # this is a file people edit by hand, and silently ignoring a misspelt
-    # name renders a deck missing what the person believes they set -- in
-    # the one sentence every door says (:func:`why_not_items`).
+    # AN ITEM THE SCHEMA DOES NOT KNOW is never dropped unsaid (U16): this is
+    # a file people edit by hand, and silently ignoring a misspelt name
+    # renders a deck missing what the person believes they set -- in the
+    # one sentence every door says (:func:`why_not_items`), naming the
+    # file.  Said and not read where the template is read; refused at an
+    # acting verb, which renders the deck (`job-contracts.md` § 6.1b).
     said = why_not_items(
         vals, known, among=template_settings(config_cls),
         note=(f".  A template item is a field of the "
               f"{config_cls.__name__} schema; check the spelling against its "
               f"own names"))
     if said:
-        raise ValueError(f"{_REFUSALS.source.get()}: {said}.")
+        whose = getattr(source, "label", "") or "template"
+        if _persist.is_acting():
+            raise _persist.ActingRefused(f"{whose}: {said}.")
+        _persist.said(f"{whose}: {said} -- not read")
+        vals = {k: v for k, v in vals.items() if k in known}
     # A VALUE IS OF THE CATALOGUE'S TYPE -- today's, not the one the file
     # declares beside it (§ 5.4: the item's type is the catalogue's).  The
     # file's own declaration is what a hand edited, so a value it holds
@@ -3094,37 +3469,8 @@ def config_from_template(source: "Union[str, Template]", config_cls):
     return config_cls(**vals)
 
 
-class Retired(NamedTuple):
-    """A run setting a release retired (:data:`RETIRED_ITEMS`)."""
-    #: Why it went, and where the retirement is recorded.
-    why: str
-    #: The release that retired it: a file `jobset migrate` rewrites
-    #: without it is kept as ``<name>.pre-<at>``.
-    at: str
-
-
-def retired(name: str) -> Optional[Retired]:
-    """THE ONE DOOR to *did a release retire this run setting*: its row in
-    :data:`RETIRED_ITEMS`, or ``None``."""
-    return RETIRED_ITEMS.get(name)
-
-
-#: RUN SETTINGS A RELEASE RETIRED -- read where a run setting is written:
-#: a run card, which `jobset migrate` takes it off, saying why
-#: (:func:`why_not_items`).  A template
-#: item a release retired or renamed is no item of a template this
-#: molbuilder reads (`engines/template.md` § 3).
-RETIRED_ITEMS: Dict[str, Retired] = {
-    "continue_retries": Retired(
-        "the run script's warm retry, retired at 2.60.0: a run is one "
-        "start, and to continue it is to launch the stage again",
-        "2.60.0"),
-}
-
-
 def why_not_items(given, fields, *, among=None, note: str = "",
-                  list_known: bool = False,
-                  card: bool = False) -> Optional[str]:
+                  list_known: bool = False) -> Optional[str]:
     """THE ONE SENTENCE FOR NAMES THAT ARE NOT SETTINGS (§ 3), which every
     door that reads a setting's name says -- the template reader, the
     description's `varies` and a stage's overrides, a run card
@@ -3132,23 +3478,17 @@ def why_not_items(given, fields, *, among=None, note: str = "",
     ``fields`` in the one sentence for unknown keys (`persist.unknown_keys`),
     with the setting it is close to when one is -- among ``among``, the
     settings its place may hold, never one it may not (``fields`` when not
-    given) -- and ``note`` where none is.  On a run card (``card``) a run
-    setting a release retired is told so, with the way on: `jobset
-    migrate` takes it off (:data:`RETIRED_ITEMS`).  The settings are not
+    given) -- and ``note`` where none is.  A name the item history renamed
+    or retired is its reader's to say (:func:`item_history`, read by
+    `persist.by_key` before this asks).  The settings are not
     listed, too many to read in a refusal, unless ``list_known`` -- a place
     that holds few, a run card.  ``given``: the names, or a mapping of
     them; ``None`` when every one is in ``fields``."""
     names = [k for k in given if k not in fields]
     if not names:
         return None
-    gone = {k: (f"{k} was retired from the schema ({RETIRED_ITEMS[k].why}) -- "
-                f"`{migrate_as_typed()}` in this calculation's folder takes "
-                f"it off the run card")
-            for k in names if card and k in RETIRED_ITEMS}
     near = fields if among is None else [a for a in among if a in fields]
-    misspelt = unknown_keys([k for k in names if k not in gone], near,
-                            note=note, list_known=list_known)
-    return "; ".join([*gone.values(), *([misspelt] if misspelt else [])])
+    return unknown_keys(names, near, note=note, list_known=list_known)
 
 
 #: The module's public surface.
@@ -3165,7 +3505,10 @@ __all__ = ["SCHEMA", "KINDS", "TYPES", "CATEGORIES",
            "fixed_by_role", "role_answers",
            "fixed_answers", "fixed_on_every_rung", "why_role", "offered", "why_not_offered",
            "as_declared", "why_not", "why_not_items",
-           "template_settings", "retired",
+           "template_settings", "ITEM_HISTORY", "ItemHistory",
+           "item_history", "items_renamed", "items_retired",
+           "item_names_now", "family", "written_of",
+           "ZERO_NOT_SET_BEFORE_2_1", "zero_not_set",
            "HOMES", "SAID", "TRIAL_PINS", "GRID_AXES", "is_run_setting",
            "home_of", "items_in", "settings_in", "why_not_in",
            "accepts", "spell", "shown", "read_text", "default_of"]

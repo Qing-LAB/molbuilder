@@ -47,7 +47,7 @@ import numpy as np
 
 from ..ncdata import (Var, coordinate, copy_stated, json_attrs,
                       scf_history_values, scf_history_vars, structure_attrs,
-                      structure_values, structure_vars)
+                      structure_values, structure_vars, values_stated)
 from ..runfiles import (CHANNEL_UNPOLARIZED, ROLE_TBT_DIGEST,
                         SPIN_POLARIZED, TBT_CHANNEL_TAGS, TBT_SPIN_CHANNELS,
                         TBTRANS_AVADOS, TBTRANS_AVBDOS, TBTRANS_AVDOS,
@@ -58,14 +58,16 @@ _TBT = TBT_CHANNEL_TAGS[CHANNEL_UNPOLARIZED]
 from ..engine_table import engine as _engine
 from ..frameset import FEWEST_FRAMES
 from ..kind_table import kind as _kind
-from ..persist import FileRefused
+from ..parse.sidecars.transport import WRITTEN_AGAIN
+from ..persist import (FLOOR, KEPT, RESULT_WRITTEN_BY, Family, FileRefused,
+                       KeyChange, Retired)
 from ..units import volts_words
 from .sort import DEVICE_REGIONS
 from .stages import DEVICE_RUNG, ENGINE, same_volts, voltages_once
 from .window import window_rung
 
-#: The file's schema, stated in it: an older file is refused by its
-#: version, and `summarize task` writes it again.
+#: The file's schema, stated in it (`model/datafiles.md` § 2b): every
+#: version read by key (:data:`FAMILY`).
 DATA_SCHEMA = "molbuilder/transport-data@15"
 
 
@@ -75,6 +77,61 @@ DATA_SCHEMA = "molbuilder/transport-data@15"
 #: and the summary across them; read by name by every reader of the file.
 STRUCTURE_GROUP, STAGES_GROUP, POINTS_GROUP, SUMMARY_GROUP, DEVICE_GROUP = (
     "structure", "stages", "points", "summary", "device")
+
+#: EVERY POINT'S GROUP, as a path of the file's groups matches it
+#: (`persist.KeyChange`'s ``*``): below ``points``, named as its folders
+#: are, its bias's token last (`task.bias_token`, ``v<volts>``, a digit at
+#: its end) -- never a frame's group of points, nor a point's device run.
+_POINT_GROUP = f"{POINTS_GROUP}/*v*[0-9]"
+
+#: A FRAME SET'S ROWS A FILE BEFORE VERSION 14 (2.81.0) HELD -- the
+#: junction's numbers and each frame's, as variables, and its words as the
+#: root's attributes: every row is its set's maker's since, carried whole in
+#: the junction's ``structure_json`` and read there (`postprocess.frame_rows`).
+_FRAME_ROWS_BEFORE_14 = (
+    "a frame set's rows, kept beside the frames before version 14 (2.81.0): "
+    "every row is its set's maker's, in /structure's structure_json -- "
+    "read there (postprocess.frame_rows)")
+_FRAME_ROW_VARIABLES_BEFORE_14 = (
+    "mode_index_1based", "frequency_cm1", "temperature_k", "mean_quanta",
+    "zero_point_amplitude_amu12_ang", "max_displacement_ang",
+    "sigma_amu12_ang", "sampling_nodes", "displacement_ang",
+    "max_atom_displacement_ang", "q_amu12_ang", "node_sigma", "frame_rows")
+_FRAME_ROW_ATTRS_BEFORE_14 = (
+    "sampling_rule", "mass_source", "vibration_run",
+    "vibration_result_sha256", "structure_rows")
+
+#: WHAT THE FILE'S READER DECLARES OF IT (`execution/job-contracts.md`
+#: § 6.1b), read by the one door (`ncdata.read_file`): the data files'
+#: floor, its groups and names as they are -- a file stating no writer
+#: written before 2.47.0, the first to state it (`ncdata.state`), so below
+#: the floor; the point a point was taken over from, stated from version
+#: 15; the variables a version before 13 computed otherwise, each written
+#: again from the runs by `summarize task`; and the frame set's rows a
+#: version before 14 kept beside the frames, said and not read -- a
+#: variable holding only its fill held nothing (`ncdata.values_stated`).
+FAMILY = Family.of(
+    DATA_SCHEMA, stated_in="attrs", written_by_key=RESULT_WRITTEN_BY,
+    written_by_since="2.47.0", oldest=FLOOR, oldest_way=WRITTEN_AGAIN,
+    added={("groups", _POINT_GROUP, "variables", "taken_from"): 15},
+    retired={
+        **{("groups", STRUCTURE_GROUP, "variables", name): Retired(
+            _FRAME_ROWS_BEFORE_14, value_at=values_stated)
+           for name in _FRAME_ROW_VARIABLES_BEFORE_14},
+        **{("attrs", name): Retired(_FRAME_ROWS_BEFORE_14)
+           for name in _FRAME_ROW_ATTRS_BEFORE_14}},
+    changes=(
+        KeyChange(path=("groups", f"{POINTS_GROUP}/*/{DEVICE_GROUP}",
+                        "variables"), since=13,
+                  held="a point's device facts may be another point's "
+                       "device run, its change from 0 V taken against an "
+                       "unconverged 0 V point",
+                  read=KEPT, then=WRITTEN_AGAIN),
+        KeyChange(path=("groups", SUMMARY_GROUP, "variables",
+                        "device_d_change_from_0v_e"), since=13,
+                  held="it may be taken against an unconverged 0 V point",
+                  read=KEPT, then=WRITTEN_AGAIN),
+    ))
 
 #: Where every DOS variable is read from, and WHAT ITS SPIN IS: TBtrans's DOS
 #: carries no spin factor (``m_tbt_tri_scat.F90``), so a non-polarized
@@ -103,8 +160,8 @@ class DataFileError(ValueError):
 
 
 class DataFileUnreadable(DataFileError, FileRefused):
-    """A ``<label>.transport.nc`` read back that is not this file at a
-    version this molbuilder reads (:func:`read_data_file`): a file its
+    """A ``<label>.transport.nc`` read back that is not this file, or one
+    below its floor (:func:`read_data_file`, :data:`FAMILY`): a file its
     reader cannot read, carrying the mark the two edges say
     (`persist.FileRefused`, `execution/job-contracts.md` § 6.1).  The
     writer's checks and a voltage the file does not hold carry none."""
@@ -1112,6 +1169,7 @@ def _records_of(calc) -> Dict[str, str]:
     `task.write_task` and `job_request.write` write them), so a hand edit's
     spacing is not kept; its template's text."""
     from ..persist import json_text
+    calc.held("template", "request")
     return {"description": json_text(calc.task.to_dict()),
             "template": calc.template.text,
             "job_request": json_text(calc.request.to_dict())}
@@ -1175,18 +1233,19 @@ def read_data_file(path) -> Dict[str, Any]:
     ``/structure``'s structure) as the block each holds, where the file holds it -- the root among the
     groups under ``""``, its attributes and no variable
     (`ncdata.read_file`).  The file's door (`runfiles.WRITTEN`); refuses
-    another schema by name."""
+    another schema by name; every version read by key (:data:`FAMILY`)."""
     from ..ncdata import read_file
-    from ..parse.sidecars.transport import WRITTEN_AGAIN
-    return read_file(path, schemas=(DATA_SCHEMA,), error=DataFileUnreadable,
-                     way=WRITTEN_AGAIN, records=RECORD_ATTRS)
+    return read_file(path, family=FAMILY, error=DataFileUnreadable,
+                     records=RECORD_ATTRS)
 
 
 def point_groups(groups: Dict[str, Any]) -> Dict[str, Any]:
     """THE POINTS of a data file read back (:func:`read_data_file`'s
     ``groups``), each by its folder below the run (``v0.2``, ``f001/v0.2``):
-    a group below ``points`` that says whether it is done -- not a frame's
-    group of points, nor a point's device run."""
+    a group :data:`_POINT_GROUP` names -- the one rule its family's keys
+    added match by too -- never a frame's group of points, nor a point's
+    device run."""
+    import fnmatch
     below = f"{POINTS_GROUP}/"
     return {k[len(below):]: g for k, g in groups.items()
-            if k.startswith(below) and "done" in g["variables"]}
+            if fnmatch.fnmatchcase(k, _POINT_GROUP)}

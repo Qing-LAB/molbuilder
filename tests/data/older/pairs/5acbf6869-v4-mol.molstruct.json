@@ -1,0 +1,28 @@
+{
+  "schema_version": 4,
+  "n_atoms_total": 3,
+  "structure_hash": "5e77a77a379f6979aee1d25eb363305a2141270175dba027cf80988264708120",
+  "regions": {
+    "bridge": [
+      0,
+      1,
+      2
+    ]
+  },
+  "frozen_atoms": [
+    0
+  ],
+  "selection_rules": {},
+  "cell": null,
+  "pbc": [
+    false,
+    false,
+    false
+  ],
+  "axis_kind": null,
+  "vacuum": null,
+  "kgrid": null,
+  "annotations": {},
+  "created_by": "molbuilder",
+  "created_at": "2026-12-12T20:05:57Z"
+}

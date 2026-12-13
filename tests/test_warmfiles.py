@@ -170,10 +170,22 @@ def test_the_engine_key_must_match_the_package(tmp_path, monkeypatch):
         W.warm_list("x")
 
 
-def test_a_wrong_schema_major_is_refused(tmp_path, monkeypatch):
+def test_another_schema_is_refused_and_a_later_major_read_by_key(
+        tmp_path, monkeypatch):
+    """`execution/job-contracts.md` § 6.1b: a list of another schema is
+    refused; a later major of its own is read, said, and refused to an
+    acting verb -- prep and launch carry what it names."""
+    from molbuilder import persist
+    _write_rules(tmp_path, monkeypatch,
+                 'schema = "molbuilder/job-set@2"\nengine = "x"\n[base]\n')
+    with pytest.raises(ValueError, match="a file of another schema"):
+        W.warm_list("x")
     _write_rules(tmp_path, monkeypatch,
                  'schema = "molbuilder/warm-files@2"\nengine = "x"\n[base]\n')
-    with pytest.raises(ValueError):
+    with pytest.warns(UserWarning, match="later molbuilder"):
+        W.warm_list("x")
+    with persist.acting("prep"), pytest.raises(ValueError,
+                                         match="later molbuilder"):
         W.warm_list("x")
 
 

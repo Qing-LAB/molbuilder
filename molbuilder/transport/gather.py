@@ -412,7 +412,7 @@ def no_usable_record(calc, why, *, root, afresh: bool) -> "str | None":
                 f"cited junction -- the record then travels with the folder"
                 f".")
     if not afresh:
-        numbers = calc.request.numbers
+        numbers = calc.held("request").request.numbers
         return (f"this calculation's junction is not composed again here: "
                 f"{reason}.  It is composed by a prep of the calculation's "
                 f"groups --\n" + block(prep_group_lines(numbers, base=base)))

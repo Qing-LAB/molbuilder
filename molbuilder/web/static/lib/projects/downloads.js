@@ -45,20 +45,26 @@ function _sentName(headers) {
 /* AN EXPORT THE SERVER COMPOSES, handed to the person
  * (`projects.downloadExport`): ``url`` a route answering the file itself,
  * named -- asked with GET, or POSTed ``body`` where one is given (a chart's
- * drawn data, `POST /api/export/chart`).  Resolves ``{ok: true, said}`` -- ``said`` what the server
- * said beside it (``X-Molbuilder-Said``), or "" -- once the download is
- * handed to the browser; ``{ok: false, error}`` in the words of the one
- * reader of an answer (ui-contract.md § 12) -- the route's own refusal, or
- * why it could not be read.  Never throws. */
-export async function downloadExport(url, body) {
-    const a = await ask(url, body === undefined ? { as: "file" }
-                                                : { as: "file", method: "POST", body });
-    if (!a.ok) return { ok: false, error: a.error, aborted: a.aborted };
+ * drawn data, `POST /api/export/chart`).  The answer's notes
+ * (`lib/server.js`) are the page's notifications', unless ``ownSaid`` --
+ * the Export bar, which says them on its own line -- when those the page's
+ * notifications have not shown come back as ``said``, joined: the export's
+ * own sentences every time, and a note no answer before it gave.  Resolves ``{ok: true, said}`` once the download is
+ * handed to the browser; ``{ok: false, error, said}`` in the words of the
+ * one reader of an answer (ui-contract.md § 12) -- the route's own refusal,
+ * or why it could not be read.  Never throws. */
+export async function downloadExport(url, body, opts) {
+    const own = !!(opts && opts.ownSaid);
+    const how = { as: "file", ownSaid: own };
+    const a = await ask(url, body === undefined ? how
+                                                : Object.assign({ method: "POST", body }, how));
+    const said = own ? (a.said || []).join(" \u00b7 ") : "";
+    if (!a.ok) return { ok: false, error: a.error, aborted: a.aborted, said };
     const name = _sentName(a.headers);
     if (!name) return { ok: false, error: url + " sent a file it did "
-                                          + "not name" };
+                                          + "not name", said };
     download(name, a.body);
-    return { ok: true, said: a.headers.get("X-Molbuilder-Said") || "" };
+    return { ok: true, said };
 }
 
 /* THE CALCULATION'S ONE EXPORT BAR (`projects.exportBar`, projects.md § 5;
@@ -107,9 +113,11 @@ export async function exportBar(path, { asks, at } = {}) {
         buttons.forEach((b) => { b.disabled = true; });
         say("Composing the export.", "muted");
         const got = await downloadExport(
-            "/api/export?" + new URLSearchParams(q).toString());
+            "/api/export?" + new URLSearchParams(q).toString(), undefined,
+            { ownSaid: true });
         buttons.forEach((b) => { b.disabled = false; });
-        say(got.ok ? got.said : got.error, got.ok ? "muted" : "warn");
+        say(got.ok ? got.said : [got.error, got.said].filter(Boolean).join(" \u00b7 "),
+            got.ok ? "muted" : "warn");
     };
     // EACH FORM'S BUTTON, the buttons of the flags that go with it beside it.
     const flags = offer.asks.filter((r) => r.type === "flag");

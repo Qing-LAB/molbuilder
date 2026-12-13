@@ -72,9 +72,10 @@ class SpectraJsonError(Exception):
 
 
 class SpectraJsonUnreadable(SpectraJsonError, FileRefused):
-    """A RESULT FILE THAT IS THERE AND DOES NOT READ -- not JSON, of a
-    version this molbuilder does not read, a field that does not read: a
-    file its reader cannot read, carrying the mark the two edges say
+    """A RESULT FILE THAT IS THERE AND DOES NOT READ -- not JSON, below its
+    floor or of no version (`spectra.results.FAMILY`), a field that does
+    not read: a file its reader cannot read, carrying the mark the two edges
+    say
     (`persist.FileRefused`, `execution/job-contracts.md` § 6.1).  A file
     not there yet (:class:`SpectraJsonNotFoundError`) is no file's refusal
     and carries none."""
@@ -92,20 +93,6 @@ class SpectraJsonMalformedError(SpectraJsonUnreadable):
     """The file exists but isn't valid JSON, isn't a JSON object at
     the top level, contains a non-standard token (``NaN`` /
     ``Infinity``), or can't be decoded as UTF-8."""
-
-
-class SpectraJsonSchemaError(SpectraJsonUnreadable):
-    """``schema_version`` is missing, the wrong type, or not the version
-    this molbuilder reads (:data:`molbuilder.spectra.results.
-    SCHEMA_VERSION`) -- ``said`` the reader's words for it, which
-    name both versions and the way on (`spectra.results.readable_version`);
-    ``expected`` and ``actual`` the two versions, for a caller that reacts
-    without reading words (the load route's 422)."""
-
-    def __init__(self, expected: int, actual: Any, said: str):
-        super().__init__(said)
-        self.expected = expected
-        self.actual   = actual
 
 
 class SpectraJsonFieldError(SpectraJsonUnreadable):
@@ -194,27 +181,16 @@ def dump_spectra_json(results: "SpectraResults",
 # --------------------------------------------------------------------- #
 
 
-def _refused_unless_this_version(d: Dict[str, Any], where: str) -> None:
-    """A result of another version than this molbuilder writes and reads,
-    refused by the one rule (`spectra.results.readable_version`, which
-    `SpectraResults.from_dict` asks too) in this reader's own error, its
-    words the rule's, naming the file (``where``)."""
-    from ..spectra.results import SCHEMA_VERSION, readable_version
-    try:
-        readable_version(d.get("schema_version"))
-    except ValueError as exc:
-        raise SpectraJsonSchemaError(SCHEMA_VERSION, d.get("schema_version"),
-                                     f"{where}: {exc}") from None
-
-
-def _validate_dict_to_results(d: Dict[str, Any],
-                              where: str) -> "SpectraResults":
-    """Shared reconstitution + error-wrapping logic.  ``where`` is a
+def _validate_dict_to_results(d: Dict[str, Any], where: str, *,
+                              label: str = "") -> "SpectraResults":
+    """Shared reconstitution + error-wrapping logic -- ``d`` a payload its
+    file's door has read by key (`spectra.results.FAMILY`).  ``where`` is a
     short label (path or ``"input dict"``) interpolated into the
-    FieldError message so callers can tell which input failed."""
+    FieldError message so callers can tell which input failed; ``label``
+    the file as every note names it (`persist.file_label`)."""
     from ..spectra.results import SpectraResults
     try:
-        return SpectraResults.from_dict(d)
+        return SpectraResults.from_dict(d, label=label)
     except KeyError as e:
         raise SpectraJsonFieldError(
             f"{where} is missing required field {e.args[0]!r}"
@@ -232,9 +208,13 @@ def parse_spectra_json(
     :class:`SpectraResults` -- the file's one reader.  ``data`` the file's
     bytes where the caller has read them already -- an export, which cites
     the bytes it read by their sha256 -- read instead of the file, ``path``
-    naming it in what is said.  Raises
+    naming it in what is said.  Read by key, every version from the floor
+    (`spectra.results.FAMILY`, `execution/job-contracts.md` § 6.1b): its
+    rows applied and said; one below the floor, or stating no version,
+    refused in the family's words, naming the file
+    (:class:`SpectraJsonUnreadable`).  Raises
     :class:`SpectraJsonNotFoundError` / :class:`SpectraJsonMalformedError`
-    / :class:`SpectraJsonSchemaError` / :class:`SpectraJsonFieldError`
+    / :class:`SpectraJsonFieldError`
     on the corresponding failure modes."""
     p = os.fspath(path)
 
@@ -262,9 +242,17 @@ def parse_spectra_json(
     except ValueError as e:
         raise SpectraJsonMalformedError(f"{p!r}: {e}") from e
 
-    _refused_unless_this_version(d, Path(p).name)
-
-    return _validate_dict_to_results(d, repr(p))
+    # READ BY KEY (`execution/job-contracts.md` § 6.1b), as the data file's
+    # door reads its payload (`spectra.datafile.read_spectra_data`).
+    from ..persist import by_key, file_label
+    from ..spectra.results import FAMILY
+    try:
+        d, _written = by_key(d, FAMILY, label=file_label(p),
+                             error=SpectraJsonUnreadable)
+    except (KeyError, TypeError, ValueError, AttributeError) as e:
+        raise SpectraJsonFieldError(f"{p!r} has a malformed field: {e}") \
+            from e
+    return _validate_dict_to_results(d, repr(p), label=file_label(p))
 
 
 def result_role_of(path: Union[str, "os.PathLike[str]"]) -> Optional[str]:
@@ -306,7 +294,9 @@ def read_vibration_result(path: Union[str, "os.PathLike[str]"]
         from ..spectra.datafile import read_spectra_data
         if not p.is_file():
             raise SpectraJsonNotFoundError(f"no data file at {str(p)!r}")
-        return _validate_dict_to_results(read_spectra_data(p), repr(str(p)))
+        from ..persist import file_label
+        return _validate_dict_to_results(read_spectra_data(p), repr(str(p)),
+                                         label=f"{file_label(p)}'s result")
     raise _not_a_result(p)
 
 
@@ -343,7 +333,6 @@ __all__ = [
     "SpectraJsonUnreadable",
     "SpectraJsonNotFoundError",
     "SpectraJsonMalformedError",
-    "SpectraJsonSchemaError",
     "SpectraJsonFieldError",
 ]
 

@@ -80,12 +80,10 @@ def reused(raw, *, tree_root):
     described calculation, in the door's words; one whose description does
     not read, in its reader's; another kind of calculation, in its
     description's words (`engines/transport.md` § 2a.16); one whose template
-    its reader refuses -- one written before molbuilder 2.101.0 among them --
-    in its reader's, since the new calculation is described from that
-    template; one whose
-    composition record does not read -- an older one (composed before
-    2.10.0), another schema's, a later one's -- in its reader's
-    (`compose.read_provenance`, `engines/transport.md` § 1.1).
+    its door or reader refuses, or that has none, in their words, since the
+    new calculation is described from that template; one whose composition
+    record does not read -- another schema's, a later one's -- in its
+    reader's (`compose.read_provenance`, `engines/transport.md` § 1.1).
     THE ONE DOOR every reuse opens a finished calculation through:
     `molbuilder describe --reuses`, the Transport tab's pick and its
     describe."""
@@ -110,11 +108,12 @@ def reused(raw, *, tree_root):
             f"description says {calc.task.calculation!r}) -- a calculation "
             f"reuses a finished transport calculation"
             f".")
-    if calc.template is not None:
-        try:
-            calc.template.read()
-        except ValueError as exc:
-            raise ReuseError(f"{raw}: {exc}") from exc
+    # ITS TEMPLATE HELD AND READ: the new calculation is described from it
+    # (`Calculation.held`).
+    try:
+        calc.held("template").template.read()
+    except ValueError as exc:
+        raise ReuseError(f"{raw}: {exc}") from exc
     try:
         read_provenance(calc.base)
     except ValueError as exc:
@@ -929,7 +928,7 @@ def _decided(calc, numbers: Sequence[int]) -> Reuse:
         return t
     out: List[Decision] = []
     asked = set(numbers)
-    for n in calc.request.numbers:
+    for n in calc.held("request").request.numbers:
         if n > max(asked):
             break
         members = tuple(calc.request.members(n))

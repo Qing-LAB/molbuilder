@@ -1124,10 +1124,12 @@ def card_values(request, stage=None):
     for name, it, val, why in _card_read(request, stage):
         if it is None and name not in LANE_ASKS:
             # A NAME THAT IS NO SETTING, in the run card's one sentence --
-            # the description's check says the same.
+            # the description's check says the same.  A setting a release
+            # retired never reaches here: the job request's reader takes it
+            # out, said (`job_request.family`).
             from .job_request import why_not_on_card
-            raise PrepError("the run card: " + why_not_on_card(
-                {name: val}, engine=engine, kind=kind) + ".")
+            raise PrepError(f"the run card: "
+                            f"{why_not_on_card({name: val}, engine=engine, kind=kind)}.")
         if why:
             raise PrepError(f"the run card sets {name} = "
                             f"{_T.shown(val)}{why}.")

@@ -501,8 +501,9 @@ def create_app(*, config=None) -> Flask:
     def _outside_the_fence(exc):
         return err(exc.message, exc.status)
 
-    # A FILE MOLBUILDER KEEPS THAT ITS READER CANNOT READ -- a version it
-    # does not read, or a content: a record, a data file, a run's deck whose
+    # A FILE MOLBUILDER KEEPS THAT ITS READER CANNOT READ -- a file of
+    # another schema, one below its floor, or a content: a record, a data
+    # file, a run's deck whose
     # molbuilder block does not read (`runs.declared`) -- is refused in its
     # reader's words, naming the file and the way on, and every reader's
     # refusal carries one mark (`persist.FileRefused`).  It leaves every
@@ -514,6 +515,33 @@ def create_app(*, config=None) -> Flask:
     @app.errorhandler(FileRefused)
     def _file_refused(exc):
         return err(str(exc), 400)
+
+    # THE NOTES OF WHAT A REQUEST READ -- a file of another version, a key
+    # not read, a value read in today's meaning (`job-contracts.md`
+    # § 6.1b): collected for the request, and carried by its answer in
+    # ``X-Molbuilder-Said`` as a JSON list (ASCII, a header's alphabet),
+    # which the one reader of an answer, `lib/server.js`, shows on the page.
+    import json as _json
+    from flask import g as _g
+    from molbuilder.persist import notes as _read_notes
+
+    @app.before_request
+    def _collect_read_notes():
+        _g.read_notes_open = _read_notes()
+        _g.read_notes = _g.read_notes_open.__enter__()
+
+    @app.after_request
+    def _say_read_notes(response):
+        noted = getattr(_g, "read_notes", None)
+        if noted:
+            response.headers["X-Molbuilder-Said"] = _json.dumps(noted)
+        return response
+
+    @app.teardown_request
+    def _close_read_notes(_exc):
+        opened = getattr(_g, "read_notes_open", None)
+        if opened is not None:
+            opened.__exit__(None, None, None)
 
     # --- Security headers ----------------------------------------- #
     #

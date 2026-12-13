@@ -214,10 +214,11 @@ Structure.apply_metadata_dict(d)  -> None   # JSON metadata dict → struct (THE
 
 **To add a metadata key:** (1) add the field to the dataclass with its
 `__post_init__` validation, and its name to `_METADATA_FIELDS`; (2) add it to
-`metadata_to_dict()` + `apply_metadata_dict()` — nowhere else; (3) if it must
-survive the sidecar, bump `SCHEMA_VERSION` — whether the version before it
-stays readable (`READABLE_VERSIONS`) is `structure-molstruct.md` § 2,
-*Changing the schema*; (4) nothing in the browser:
+`metadata_to_dict()` + `apply_metadata_dict()` — nowhere else; (3) the
+sidecar's version does not move: a key added is absent from an older pair,
+which leaves the field unset (`structure-molstruct.md` § 2; the versions are
+frozen, [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b); (4)
+nothing in the browser:
 MolView carries every metadata key it does not shape whole, in
 `otherMetadata`, through its two translators (`web/molview.md` § 6.2) — only a
 key MolView must show or edit in a shape of its own joins
@@ -228,15 +229,17 @@ writer (`sidecars/molstruct.to_dict`), its reader
 `FILE_FIELDS` through the two methods above, so it picks the field up for
 free; a field a file must not state is the view's, added to `_VIEW_FIELDS`.
 
-**To remove one:** delete it from the dataclass + both methods, and add its
-name to `_RETIRED_METADATA_KEYS` — only when ignoring it loses nothing, or by a
-recorded decision. THREE gates REFUSE a key they do not know, and that line
-spares a run's deck's ATOM-METADATA block alone — written at its own prep and
-read at any version — where the key is ignored as the block is applied; a
-sidecar holding it is refused as holding a key it does not carry, and no
-writer emits it again (`structure-molstruct.md` § 2, *Retired keys*). Never
-leave a "read-but-never-write" half-migration — that is the drift this contract
-exists to prevent.
+**To remove one:** delete it from the dataclass + both methods, and
+declare it retired in the pair's family, with why (`sidecars.molstruct.FAMILY`;
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b,
+*Declare, never handcraft*) — only when ignoring it loses nothing, or by a
+recorded decision. A pair that still holds it is read for every other key,
+the retired one said by name and not read; a deck's ATOM-METADATA block,
+read as written ([`execution/job-contracts.md`](?doc=execution/job-contracts.md)
+§ 3.4), passes over it; no writer emits it again
+(`structure-molstruct.md` § 2). Never leave a
+"read-but-never-write" half-migration — that is the drift this contract exists
+to prevent.
 
 **A field of the view, `order_unstated`** *(2.32.0 —
 [`model/overview.md`](?doc=model/overview.md) § 2.2b, F4; the user,
@@ -447,8 +450,8 @@ Nothing is refused, and the structure in hand keeps its title as given.
 comment line is never something the sidecar says; `apply_to_structure` leaves
 it alone — it neither applies a stored copy over the comment line nor resets
 it to `""` when the sidecar names none — so a comment line edited by hand is
-never overridden. `title` is a retired identity key: no sidecar this build
-reads carries it (`structure-molstruct.md` § 2, *Retired keys*).
+never overridden. `title` is a retired identity key: a sidecar that holds
+one has it said and not read (`structure-molstruct.md` § 2).
 
 **Pinned by**
 `tests/test_structure_authority_roundtrip.py::TestTitleBelongsToTheGeometryFile`.
@@ -490,7 +493,7 @@ refused by name, saying the fix: the ending it read and the rename (*the
 name ends in _a, which says its unit is 'A' (ampere) … (lattice_a_ang)*), or
 a unit stated, any spelling, `1` for a count. **A row in a record already
 written is read as it is** — a run's deck, a result, a data file, a pair an
-earlier molbuilder saved, of a version this build reads, and every
+earlier molbuilder saved, of any version, and every
 copy carries it as read — the save, the download and the hand-over from any
 tab, the motion toolkit's frame sets, a command's write, `molbuilder describe`, a deck
 compared for the same calculation. Read anywhere, the same unit beside a name

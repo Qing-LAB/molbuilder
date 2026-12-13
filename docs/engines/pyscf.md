@@ -244,10 +244,11 @@ target with the catalogue's unit for it (`grms=3.0e-04 Ha/Bohr`,
 `gradientmax` / `gradientrms` / `stepmax` / `steprms`, with no energy
 criterion), nor a constraints file, nor a trajectory prefix, and `pyberny` is
 not in `molbuilder-pySCF` — so geomeTRIC is the one optimizer and no item
-chooses it. No template this molbuilder reads names the retired
-`optimizer` item: one written before molbuilder 2.101.0 is refused by its
-version, and a name that is no item is refused by name
-(`engines/template.md` § 3).*
+chooses it. No template this molbuilder writes names the retired
+`optimizer` item: an older template holding it is read without it, said
+with its value, and prep refuses one naming another optimizer than
+geomeTRIC, the way on to take it out (the item history,
+`execution/job-contracts.md` § 6.1b; `engines/template.md` § 3).*
 
 **molbuilder's own code travels beside the script, in one file — `mb_pyscf.pyz`**.
 The script runs under `molbuilder-pySCF`, where molbuilder
@@ -962,16 +963,19 @@ earlier release's runs ran. 2.89.0's changes, said precisely:
   computes at the nodes of each mode's state (§ 4.8 there), the fixed push's
   constant gone. So a vibration stage launched under 2.88.0 or before and
   prepared again is refused as not the calculation its runs ran. A finished run is
-  unaffected; its result reads where no mode holds a probe (§ 6.1 there).
+  unaffected; its result reads, a mode's probe of before 2.89.0 said and not
+  read (§ 6.1 there).
 - **A PySCF vibration that probes, prepared under 2.88.0 and not yet run**:
-  a launch runs the deck it was prepared with, which writes the fixed push's
-  record — a result this molbuilder refuses (§ 6.1 there). The launch says
-  first that the stage is *changed since prepared* (its template states the
-  retired push) and runs it as asked.
+  launch refuses its job, which an older molbuilder prepared, naming its
+  group to prepare again; and prep refuses its template's retired fixed
+  push (`displacement_amplitude_ang`), naming what to state instead,
+  `probe_temperature_K`
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b,
+  *Refused at acting, with the reason*).
 
-Each of these calculations was described before molbuilder 2.101.0, so every
-door now refuses it by its template's version first; the way on is to
-describe the calculation again (`engines/template.md` § 3).
+Each of these calculations was described before molbuilder 2.101.0, and is
+read by key, its template's version said
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
 
 **Tests:** the PySCF rows of `tests/data/the_deck.toml`, run by
 `tests/test_the_deck.py` — assertions over the deck `prep` writes (*"a PySCF

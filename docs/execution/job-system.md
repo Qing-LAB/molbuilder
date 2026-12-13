@@ -260,10 +260,10 @@ writes nothing — and name each that differs: `mesh_cutoff: 300 → 400`.
   read — not JSON, another file's schema, or an entry missing a value — in
   its reader's words, naming the file and the way back (the state saved
   before the last prep, or the file removed and every group prepared again),
-  and a prep refuses over it in the same words; one of another version, its
-  version and its way on; one holding no entry for a prepared stage, naming
-  the file; a description that does not give the stage's values now —
-  a template of another version, naming its way on, or one that does not
+  and a prep refuses over it in the same words; one of another version read
+  by key, its version said ([`job-contracts.md`](?doc=execution/job-contracts.md)
+  § 6.1b); one holding no entry for a prepared stage, naming the file; a
+  description that does not give the stage's values now — one that does not
   resolve — in its reader's words; and in a calculation `launch task` and
   `status` open as prepared (§ 3), a template or job request missing or not
   reading (`Calculation.unread`). Each is said beside the stage as *not
@@ -422,7 +422,10 @@ offer and its refusals (R-L6, R-L7, R-L9, R-L10), the command line's question, `
 next step and Task setup's boxes all read it — **none decides a group's state,
 or words its way on, itself**. `prep task` offers every group that may be
 prepared now and needs a prep — not prepared as described, a member's run not
-on disk, or never launched and changed since its prep (`GroupAnswer.needs_prep`);
+on disk, never launched and changed since its prep, or waiting on its own prep:
+prepared by an older molbuilder, whose prep launch refuses, or to continue from
+a stage the description no longer holds (`GroupAnswer.needs_prep`,
+`ready.ITS_PREP_CLEARS`);
 `launch task` offers every group prepared as described, never launched,
 each member's run on disk and its upstream finished — changed since its prep
 or not, the change said (*Changed since prepared*).
@@ -583,8 +586,8 @@ name no refusal.
 
 | | when | the way on | decided in |
 |---|---|---|---|
-| **R-P1** | the folder is not a described calculation, or is one of its stage or run folders; or it has no job request | `molbuilder describe`; the calculation's own folder; no job request: Task setup's Save; an older description (`task@1`): `jobset migrate` | `calculation.open` (`calculation.refusal`) |
-| **R-P2** | `task.json`, its template or `job-request.json` does not read, or a stage states no group | its reader's words and its family's way on ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1): an older description or job request, `jobset migrate`; a template written before molbuilder 2.101.0, the calculation described again | `task.of`, `job_request.of` |
+| **R-P1** | the folder is not a described calculation, or is one of its stage or run folders; or it has no job request | `molbuilder describe`; the calculation's own folder; no job request — a description before 2.27.0 among them: Task setup's Save | `calculation.open` (`calculation.refusal`) |
+| **R-P2** | `task.json`, its template or `job-request.json` does not read, or a stage states no group; or a key prep uses is not stated, or not known in the version it was written by ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) | its reader's words and the way on: the record put right, or saved again on Task setup | `task.of`, `job_request.of` |
 | **R-P3** | no group named and nobody to ask; or none to offer | the line that picks the groups offered (`ready.prep_offer`); none offered: `status` | `_cli._ask_which_groups`, `prep._prep_groups` |
 | **R-P4** | a group the job request does not hold | the groups it holds | `prep._prep_groups` |
 | **R-P5** | a launched member's deck, rendered now, is not the same calculation as its runs ran, or its points are not — a launched rung of points now run once among them, every point taken away ([`job-request.md`](?doc=execution/job-request.md) § 6), each difference named; or a stage put beside a launched group, or taken out of one | another stage with these values, or an extension for more voltages (*Changed since prepared*); the state saved before the group's first launch, its description going back with it; a stage put in: a group of its own; one taken out: put back | `prep._prep_groups` (`ready.launched_without`, `deck_record.same_calculation`) |
@@ -596,11 +599,11 @@ name no refusal.
 | **R-P13** | a job walking several members — a group, a benchmark's shelf — whose members do not ask the same of what they share | the same values for each, or groups of their own | a group, `prep.group_header` (`group.envelope`); a benchmark, `prep.prep_jobset` (`shelves.shelf_request`) |
 | **R-P14** | a Prep whose plan differs from the one previewed | preview again | `prep._prep_groups` |
 | **R-P15** | the folder's state cannot be saved | the save's words | `checkpoint.save_before`, said by `jobset/ledger.save_then_carry_out` |
-| **R-P16** | the structure is missing, or not the one described; or the copy of it the calculation keeps does not read — a calculation described before 2026-11-04 ([`engines/stages.md`](?doc=engines/stages.md) § 6.3) | the structure put back, or the calculation described anew — from the structure it was made from | `rung.structure_for` |
+| **R-P16** | the structure is missing, or not the one described; or the copy of it the calculation keeps does not read — not one pair, or one a later molbuilder wrote ([`engines/stages.md`](?doc=engines/stages.md) § 6.3; a copy of an older version reads, [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) | the structure put back, or the calculation described anew — from the structure it was made from | `rung.structure_for` |
 | **R-P17** | a run's GPU request disagrees with itself: GPUs used and none counted, or counted and not used | the count stated, or no GPU | `prep.plan_stage` (`model.gpu_request`) |
 | **R-P19** | a description stating a layout other than the one, `"shape": "flat"` among them ([`project-layout.md`](?doc=execution/project-layout.md) § 1) | the calculation described again | `task.of` — at describe, at Save and at every read |
 | **R-P20** | a stage the description no longer holds has a launch record that does not read | the record's own words | `prep.prep_calculation` (`materialize.ever_launched`) |
-| **R-P21** | a transport junction record that is not usable while a stage is launched — one of another citation, or one whose composed junction does not read, a calculation composed before 2026-11-04 among them; with none launched, prep composes the junction again from its citation ([`engines/transport.md`](?doc=engines/transport.md) § 1.1) | why, in its reader's words — for a junction composed before 2026-11-04, a new transport calculation of the same junction described and run — and the state saved before the launched group's first launch; none launched: a prep of its groups | `gather.no_usable_record` |
+| **R-P21** | a transport junction record that is not usable while a stage is launched — one of another citation, or one whose composed junction does not read; with none launched, prep composes the junction again from its citation ([`engines/transport.md`](?doc=engines/transport.md) § 1.1); a calculation composed before 2.10.0 is refused at every prep ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, its row) | why, in its reader's words — for a calculation composed before 2.10.0, a new transport calculation of the same junction described and run — and the state saved before the launched group's first launch; none launched: a prep of its groups | `gather.no_usable_record` |
 | **R-P22** | `--one-job` that cannot make one job (below) | the groups' run cards alike on what differs, or each group sent alone | `prep.sequence_header` (`group.sequence_request`), `prep._prep_groups`, `_cli.prep_cmd` |
 | **R-P23** | a group a sequence still going holds (§ 6.0): its job is about to launch the files it was prepared with | the prep once that job has ended, or `molbuilder jobs stop` of the job first | `prep._prep_groups` (`ready.held_by_sequence`) |
 | **R-P24** | another prep of the calculation is writing, or a preview is reading it — a second click, a second tab, the terminal and the page at once: one prep of a calculation at a time ([`web/task-setup.md`](?doc=web/task-setup.md) § 11.2) | the prep again once it has ended | `prep._one_prep_at_a_time` (`config_dir.prep_lock`) |
@@ -1588,7 +1591,6 @@ molbuilder jobset <verb> bench <stage> [<trial>]  [options]
 | `jobset summarize bench <stage>` | the trials' measurements, the winner, and the report — printed | — | `bench/bench-result.json` | § 7.1 |
 | `jobset status [<stage>]` | every stage, where it stands, and each group's next step; with a stage, that stage in full | — | only a run's ending, once, in its launch record, when it finds the run ended (§ 6.0a) | below |
 | `jobset scratch` | an engine's scratch the runs hold, listed; with `--empty`, the files no run still going keeps, removed after one question | `--empty`, `--yes` | the ledger, when it removes | below |
-| `jobset migrate` | what an older molbuilder wrote in the calculation, rewritten, each change said — the road every reader names when it refuses such a file | — | the new files, each old one kept beside it | [`job-request.md`](?doc=execution/job-request.md) § 8 |
 | `jobset export` | a transport calculation's every result, as NetCDF or as CSV tables, from what is already there; a vibration calculation's data files and, with `--laser-nm`, its Raman view, its verdicts at `--activity-share`; an optimization's every finished step | `--format netcdf\|csv`, `--to`, and what the calculation's kind asks, an option each from the kind table's rows ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) | into the folder `--to` names, never inside the calculation | [`engines/transport.md`](?doc=engines/transport.md) § 2a.12; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10 |
 | `jobset probe` | this machine's record, measured — `--name` for a cluster you prepare for; `--set` and `--scheduler` declare what the probe cannot see | `--write`, `--name`, `--set`, `--scheduler`, `--yes` | `environment.json`, or `environments/<name>.json` | § 7; [`configuration.md`](?doc=configuration.md) § 5 |
 | `jobset machines` | the machine records prep can target, each with where it lives | — | nothing | [`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md) |
@@ -2733,7 +2735,8 @@ use)*.
 | a point's and a run of points' states, *not run*, the walk | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, § 4 |
 | when molbuilder saves the folder's state, and the note | [`checkpointing.md`](?doc=execution/checkpointing.md) § 9 |
 | using the checkpoint, and branching | [`checkpointing.md`](?doc=execution/checkpointing.md) § 5, § 7.1 |
-| the request's keys; what a group's members share; a launched stage's request change; `jobset migrate` | [`job-request.md`](?doc=execution/job-request.md) § 3.3, § 5, § 8 |
+| the request's keys; what a group's members share; a launched stage's request change | [`job-request.md`](?doc=execution/job-request.md) § 3.3, § 5 |
+| a record of another version: read by key, its version a note | [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b |
 | placement, fit, the header lines and the send line | [`scheduler.md`](?doc=execution/scheduler.md) R6, § 6a |
 | nothing goes out unseen; one job at a time | [`submission.md`](?doc=execution/submission.md) S4 |
 | file formats and schema strings; file and folder names; warm files | [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1, § 6.3, § 4.2a |

@@ -463,10 +463,9 @@ them untouched and keeps its number taken
 ([`project-layout.md`](?doc=execution/project-layout.md) § 4.2); a transport
 ladder keeps every rung, its seed among them — the leads and the device start
 from its density (user, 2026-10-12; the kind table's `stages`, [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3). A description written before carries
-`"enabled"` on every stage — refused by name, naming `jobset migrate`, which
-removes a `true`; a stage switched off it refuses by name, since whether that
-stage now runs or leaves the description is the person's (one policy for a state against the design: an explicit error,
-never a silent rewrite). A shipped ladder's
+`"enabled"` on every stage — a key retired, said and not read; a stage it
+switched off (`enabled: false`) did not run, and is left out, said
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b). A shipped ladder's
 strategy writes the stages it runs; a tier it leaves out is added later from
 the tier presets, its values filled in ([`web/task-setup.md`](?doc=web/task-setup.md)
 § 9).
@@ -723,11 +722,15 @@ because each of its trials is rendered at its own point.
 {
   "schema": "molbuilder/task@2",
 
+  // The molbuilder that wrote it (job-contracts.md § 6.1b) -- left out by
+  // one written before 2.108.0, which its template dates.
+  "written_by": "2.108.0",
+
   "engine": { "name": "siesta" },
 
   // What kind of calculation this is -- stated by every description,
-  // "optimization" included (a description without it is refused, naming
-  // `jobset migrate`, which writes it).
+  // "optimization" included (a description without it -- one written
+  // before 2026-10-06 -- is read as an optimization, said).
   "calculation": "optimization",        // or "vibration", "transport"
 
   // How the calculation's files are kept apart on disk (§ 6.7).
@@ -825,12 +828,12 @@ whatever keys the JSON happened to carry would throw away validation, defaulting
 and the `engine_key` mapping, and re-implement all three badly.
 
 **It carries the shipped schema convention.** `job-contracts.md § 6.1` fixes it:
-`molbuilder/<name>@<major>`, checked **name + major** through the one shared
-helper `molbuilder/persist.py` (`check_schema`), and *"New persisted artifacts
-must use it."* That check is not a promise that somebody writes migrations — it
-is *"refuses with a clear message rather than mis-parsing"*, which is the
-behaviour this file wants. The artifact registry carries its row
-(`job-contracts.md § 6.1`).
+`molbuilder/<name>@<major>`, checked through the one shared helper
+`molbuilder/persist.py` (`check_schema`), which refuses another schema or
+none. A description of any version is read key by key (`persist.by_key`,
+`task.family`), its version a note, and an acting verb refuses one a later
+molbuilder wrote (`job-contracts.md` § 6.1b). The artifact registry carries
+its row (`job-contracts.md § 6.1`).
 
 ### 6.2 `varies` declares the columns; `overrides` fills the cells it chooses to
 
@@ -921,18 +924,12 @@ calculation is of the one structure it was described with, and describing
 again is the way to build on an edit *(user, 2026-10-14: a person who edits
 a calculation's structure between its stages breaks the agreement)*. A
 description written before the fingerprint was recorded states none, and is
-checked by `formula` and `atoms` alone. **A calculation described before
-2026-11-04 is refused at its next prep the same way**: the copy of its
-structure it keeps is a pair of a version this molbuilder does not read
-([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2),
-said as *this calculation was described before 2026-11-04: the copy of its
-structure it keeps, X.source.xyz, does not read -- its .molstruct.json is
-version N, saved before 2026-11-04, and this molbuilder reads version M alone.
-Describe it again from the structure it was made from* (N the file's
-version, M `sidecars/molstruct.SCHEMA_VERSION`)
-(`jobset.rung.structure_for`; [`execution/job-system.md`](?doc=execution/job-system.md)
-R-P16) *(the user, 2026-11-26: "Everything
-before 2026-11-04")*.
+checked by `formula` and `atoms` alone. **The copy of its structure a
+calculation keeps is read at any version**
+([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2):
+one a later molbuilder wrote is refused at prep, which cannot vouch for
+keys it does not know (`jobset.rung.structure_for`;
+[`execution/job-system.md`](?doc=execution/job-system.md) R-P16).
 
 **The structure FILE is copied into the calculation at `describe`, exactly
 like the pseudopotentials**. What
@@ -1040,9 +1037,9 @@ In order, and all of it before anything is written:
 
 | Check | On failure |
 |---|---|
-| the schema string is `molbuilder/task@<known major>` | refuse — not a description, or not one this reader knows |
+| the schema string is `molbuilder/task@<major>` | refuse — not a description, or one a later molbuilder wrote (an acting verb's refusal, [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) |
 | the engine is one this backend has a generator for | refuse, naming what it has |
-| no stage is one the calculation's kind has retired | refuse, naming `jobset migrate`, which folds it into the others |
+| no stage is one the calculation's kind has retired | refuse, saying where it went: its overrides set on the stages that hold it now, on Task setup |
 | every named field exists in the shared schema | refuse, naming the field |
 | no `overrides` key names a stage field (§ 2) | refuse, naming the field |
 | no `overrides` key names an item bound to the whole calculation (`shared` for the kind — the electronic state for every kind, ES1; the calculation's label, species order and pseudopotentials for every SIESTA kind) | refuse at resolve, naming the item and why it is the calculation's |
@@ -1050,7 +1047,7 @@ In order, and all of it before anything is written:
 | every stage `name` matches `[A-Za-z0-9_]+` | refuse, naming the stage and the rule |
 | **stage names are unique**, compared case-insensitively | refuse, naming the repeat |
 | no `overrides` key names a run setting — the catalogue's `execution` items, the job request's ([`execution/job-request.md`](?doc=execution/job-request.md) § 2) | refuse, naming the item and its card |
-| the job request beside it: every stage with its entry and its group, no stage in a group with one it builds on — the job request's own check ([`execution/job-request.md`](?doc=execution/job-request.md) § 3, § 3.3), asked here with the template read, since the ladder's links need it (`group.check_groups`; [`job-system.md`](?doc=execution/job-system.md) § 5.0, checkpoint 3) | refuse, in its reader's words — a description written before 2.27.0 (`task@1`) names `jobset migrate`; one at `task@2` holding a job key is refused, naming `job-request.json` |
+| the job request beside it: every stage with its entry and its group, no stage in a group with one it builds on — the job request's own check ([`execution/job-request.md`](?doc=execution/job-request.md) § 3, § 3.3), asked here with the template read, since the ladder's links need it (`group.check_groups`; [`job-system.md`](?doc=execution/job-system.md) § 5.0, checkpoint 3) | refuse, in its reader's words — a description with no job request beside it names Task setup's Save, which writes it; a job key a description holds (`task@1`'s run cards, allocation, benchmark and notification) is said with its value, not read ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) |
 | every value is one its item's declared type can hold — the catalogue's `type`, asked of the setting door in the value's home (`template.accepts`, [`template.md`](?doc=engines/template.md) § 5.4), never a config class's annotation | refuse, naming the field, the value and what the item declares |
 | every value may stand for its item on this kind — not a component the kind fixes, a choice the kind offers (`offered`, § 6.3a — a vibration's relaxation a relaxer), above its hard limit — one door, `template.why_not` ([`template.md`](?doc=engines/template.md) § 5.3) | refuse, naming the stage, the value and the one reason, the first that holds |
 | a rung that relaxes takes at least one step | **warn**, naming the stage — the run goes as set |
