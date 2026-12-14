@@ -13,7 +13,7 @@ listed in [`archive/README.md`](?doc=archive/README.md); the plan as it stood at
 
 ## ▶ Where we are *(2026-12-14)*
 
-**2.108.2.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
+**2.109.0.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
 roads in the browser on real runs). Of the finish plan's five releases
 *(the user, 2026-11-19: "a consolidated plan to get things finished, not to
 drag things along")*, R1–R3 are done (2.77.13–2.98.4) and R4 is under way (the
@@ -32,7 +32,10 @@ wire read by the codec, the pages' reads through the translator (2.107.0); and
 every file read by key, its version a note, the versions frozen (2.108.0), and
 the milestone review of it (2.108.1), and solid ground under it — the
 configuration, the reading framework, the run folder and the doors reviewed,
-residue cleared, one API for each question (2.108.2). What each release
+residue cleared, one API for each question (2.108.2); and a structure's record
+history — the run records a structure carried into a run kept as it follows
+its calculations, the person told when an edit first outdates a record and
+which records a pair written for them carries (2.109.0). What each release
 built is its row in [`process/changelog.md`](?doc=process/changelog.md); how it
 was reviewed, its record in `archive/audits/`.
 
@@ -50,59 +53,7 @@ person's yes, the code, each new test seen failing on the last release at its
 assertion, the review rounds, the fixes, one e2e run, last (*How a release
 closes*). The order is the person's (2026-12-05, 2026-12-09, 2026-12-10, 2026-12-11).
 
-### 1. A structure's metadata history, and the record lost on the way — § 4b part 3
-
-*(the person, 2026-12-09: "when a structure is brought to the vibrational
-calculation and the "already optimized" is checked, we should detect the
-condition of the optimization from the meta data …"; its first part shipped as
-2.104.0, `archive/audits/2026-12-10-relaxed-check-review.md`)*
-
-- **The record lost on the way.** The person's AuBDTAu: the relaxed pair `AuBDTAu_fine_optimized` carries the record
-  (3×3×1 k-points, `PAO.EnergyShift` 0.005 Ry), and so does its labelled copy of 2026-10-04 (`…_vibonly`, more atoms
-  held: the label edit kept it, as `model/structure.md` § 2.2a requires). The pair sent,
-  `…_vibonly_updated` (2026-12-05, schema 17, the same coordinates), carries none, so the check fell to the no-record
-  line and named no setting: the October pairs are schema 10, which 2.87.0 refuses, and a pair made again from the
-  `.xyz` has no record to carry. To read (the person, 2026-12-09: "we should investigate the contract/rule when meta
-  data, especially when it is a carried over meta data that indicates history of the structure, should be
-  reserved/cleared. and the user should be notified"): what the older-pair refusal's way on says of the record and how
-  to get it back; what the Molbuilder's edit mode tells a person when a record is marked outdated, or when a structure
-  is saved without one. **Since 2.108.0** the October pairs read again, their records with them (a record's keys
-  kept their meaning, the audit), so the way back is opening the pair; what is left is what the edit mode says.
-- **The draft of 2026-12-11** (in the conversation, the person's three choices pending): the history kept inside
-  `info`, the structure module's own entry, **no version** *(the user, 2026-12-11: "why do we need to pump up version
-  when this is just a new meta key that is record but not realted to calculation?")* — so every road that carries
-  `info` carries it, and the one filter that keeps a run's records out of a deck leaves it out; an entry whenever a
-  record is removed, a run's record first changed by hand, or replaced by another run's; Restore and Clear on the
-  Metadata page through the structure module, the page's record edits a server call; the person told when an edit
-  outdates a record and at the Save. The choices: records only or every metadata group; whether a run's result
-  carries its input's history; the AuBDTAu pair's recovery (settled by 2.108.0).
-- **A historical record of metadata an edit wipes or updates — the person's request, fundamental design** (2026-12-09:
-  "we consider reserve a "historical record" when meta data is wiped or updated. we can save some snapshot/record of
-  old group of meta data when they are deleted/updated and only remove that when user confirms or only let user handle
-  it by hand? they will not enter the fingerprint calculation of the meta data/structure so reserving them should not
-  impact the logic of how the files would be used? make sure this is all handled through the unified module/api. this
-  part is touch the fundamental design again so i want absolute discipline in how this is designed/implemented and
-  should have vigorous review/validation"):
-  - **what it is**: when an edit removes or replaces a group of a structure's metadata (a relaxation or calculation
-    record, a label, a channel, a box field), the old group is kept as a dated snapshot in the structure's history,
-    beside what replaced it; it leaves only when the person confirms, or by their own hand;
-  - **what it never does**: enter a fingerprint (`Structure.geometry_fingerprint()`, the sidecar's `structure_hash` —
-    read first which fields each covers), a deck, a calculation's reading of the structure, or a check's verdict —
-    history informs the person, it decides nothing;
-  - **one door**: every edit's metadata change goes through one owner of the structure's metadata (`structure.py`'s
-    metadata fields, the codec, MolView's Metadata page and the command line on the same call) — no road that writes
-    a structure keeps or drops history on its own;
-  - **the contract first, for the person's yes before any code**: `model/structure.md` (§ 2.2a's "an edit is meant to
-    OUTDATE the record … a record that is gone cannot carry a mark", which this extends), the sidecar's schema
-    (`structure-molstruct.md`), `web/molview.md` § 8.4a — settling there: which changes make a snapshot; how each road
-    that copies a structure (`replace`, `copy`, `frame_at`, `concat`, a run's read-back, an export) carries the
-    history; how the person sees it, restores from it and clears it; how the person is told when an edit outdates or
-    removes a record;
-  - **the review**: the full program of *How a release closes* — round 1, round 2 by new readers, the full-text pair,
-    a discipline reader, a reader of the last fixes; tests of the outcome on the person's own roads (the AuBDTAu
-    labels added, a cell edited, a pair made again), each seen failing on the release before.
-
-### 2. The jobs verbs named where a person looks — the user's request (2026-12-06), its own small release
+### 1. The jobs verbs named where a person looks — the user's request (2026-12-06), its own small release
 
 *(the person, 2026-12-06: "i think we should provide message in the returned jobset status or launch so that the user
 knows the jobs verbe for the other operation. i don't think we need another add to jobset which would be duplicated
@@ -122,7 +73,7 @@ is missing is the pointer from the calculation's own verbs:
   (R-L17). The step prints the `--cold` launch where the run would take nothing from its last run, asked by the walk's
   own test.
 
-### 3. R4 — one home per fact, the pages and the tests
+### 2. R4 — one home per fact, the pages and the tests
 
 In five releases by area, the user's order (2026-12-05): the describe pages
 (shipped, 2.99.3, 2.100.1–2.100.2), the Results and Transport result pages,
@@ -202,7 +153,7 @@ read again in the code before the item is worked.
   `test_task_setup_save_bar_js.py`; the third found at the release; the save
   door's page went with T1 in 2.100.2) — and the installer's repair audit.
 
-### 4. Raman in steps — § 4b part 2, after R4 (the person's choice, 2026-12-09)
+### 3. Raman in steps — § 4b part 2, after R4 (the person's choice, 2026-12-09)
 
 `engines/vibration.md` § 5.12 (its item 4 shipped as 2.100.0): the rest built by § 5.12's
 developer table, `status` naming the next point and its weight with it. Open beside it:
@@ -233,7 +184,7 @@ developer table, `status` naming the next point and its weight with it. Open bes
   line and its crossing placed at that mode's own half-step push (`co2[RAMAN_STEPS[1]][k]`), not δ, Figure 3-1's
   caption (0.0212 and 0.0040 Å) with them (the 2.101.1 readers).
 
-### 5. R5 — the documents and the proof
+### 4. R5 — the documents and the proof
 
 - **One docs pass, no version**: `TRIAGE-round1.md` § I's chapter sentences —
   70 of its 84 left (11 done, 3 refuted: B-U2, I-U7, MB-U3) — most with no
@@ -253,7 +204,7 @@ developer table, `status` naming the next point and its weight with it. Open bes
 
 ---
 
-### 6. molbuilder on PyPI — the user's (2026-12-10), its place in the order the person's to give
+### 5. molbuilder on PyPI — the user's (2026-12-10), its place in the order the person's to give
 
 *(the user, 2026-12-10: "I want to prepare this project for PYPI so help me figure out the correct way to set up this
 project, not only for an integrated GitHub project but also helped to develop into a PYPI project")* — two roads to
