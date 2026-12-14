@@ -202,6 +202,19 @@ probe = [["--scheduler", "workstation"]]
 run_sh = ["source activate"]
 run_sh_lacks = ["module load mamba/latest"]
 
+# A BAKED PREAMBLE SOURCING A FILE the run's machine lacks stops the run
+# before it (exit 78), naming the record it was baked from and the way on --
+# that machine's molbuilder.json, probed again, the calculation prepared
+# anew -- never an edit of the record a probe writes (`running-a-job.md`
+# § 2.0a, `configuration.md` M-5).
+[[case]]
+name = "a preamble sourcing a file the machine lacks stops the run, naming its record and the way on"
+machine = "workstation"
+machine_config = { env_init = { activation = "source activate", preamble = "source /no/such/conda/etc/profile.d/conda.sh" } }
+probe = [["--scheduler", "workstation"]]
+run_sh = ["if [ ! -r \"/no/such/conda/etc/profile.d/conda.sh\" ]", "(environment.json beside task.json)", "probe it again", "prep the calculation anew", "exit 78"]
+run_sh_lacks = ["edit its env_init", "edit environment.json"]
+
 # ===================================================================== #
 #  2 · WHAT IS PRODUCED -- the stated values, and nothing else          #
 # ===================================================================== #

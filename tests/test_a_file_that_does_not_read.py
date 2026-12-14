@@ -92,7 +92,7 @@ _LATER_READ = ("written by a later molbuilder",
 #: THE WAYS ON A FAMILY'S OLDER FILE WAS ONCE TOLD -- none of which a file a
 #: later molbuilder wrote, or of another schema, is told.
 _OLDER_WAYS = ("describe the calculation again", "writes it again",
-               "probe --write", "jobset migrate", "Fix it by hand",
+               "probe --write", "jobset migrate", "prep anew",
                "give it back", "move it aside", "run the vibration again",
                "export the view again")
 
@@ -964,15 +964,16 @@ _RECORDS = {
         _the_calculations("environment.json", _as_2_10_wrote_it), False,
         ("ready to launch",),
         ("scheduler: before version 3, it was a word",),
-        ("cannot be read", "Fix it by hand")),
+        ("cannot be read", "prep anew")),
     "the calculation's copy, a later molbuilder's": (
         _the_calculations("environment.json", _later_machine), False,
         ("ready to launch",), ("molbuilder/environment@4", *_LATER_READ),
-        ("cannot be read", "Fix it by hand")),
+        ("cannot be read", "prep anew")),
     "the calculation's copy, not JSON": (
         _the_calculations("environment.json", None), True,
         ("this calculation's record of its machine cannot be read",
-         "invalid JSON", "Fix it by hand"), (),
+         "invalid JSON", "Go back to the state saved before the "
+         "calculation's first prep"), (),
         ("ready to launch",)),
     "prep's record of each stage, a later molbuilder's": (
         _the_calculations("prepared-with.json",

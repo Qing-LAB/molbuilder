@@ -151,7 +151,7 @@ def port_clash(serve_port: int) -> Optional[str]:
     2. is anything at all listening there?  A bind test -- generic, and the
        answer is only *"something"*.
 
-    **NOT a change to the derivation** (`plan.md` § 5n, J15).  ``p + 1`` is
+    **NOT a change to the derivation** (`web/jupyter.md`).  ``p + 1`` is
     one number to remember and the pairing has one home in both directions;
     ``p + 1000`` moves the collision without removing it, and letting Jupyter
     choose freely makes the runtime file authoritative for a port that four
@@ -467,8 +467,9 @@ def load_rules() -> JupyterRules:
     """
     import tomllib
 
-    from .persist import by_key, unknown_keys
+    from .persist import by_key, file_label, unknown_keys
     path = rules_path()
+    label = file_label(path)
     try:
         with open(path, "rb") as fh:
             raw = tomllib.load(fh)
@@ -479,36 +480,35 @@ def load_rules() -> JupyterRules:
             f"installed copy missing it was built by an older setuptools."
         ) from exc
     except tomllib.TOMLDecodeError as exc:
-        raise JupyterRulesError(f"{path}: not valid TOML -- {exc}") from exc
+        raise JupyterRulesError(f"{label}: not valid TOML -- {exc}") from exc
 
     # ITS FAMILY (`job-contracts.md` § 6.1b): one version, read by the one
     # door; a key it does not know is a table molbuilder ships wrong, refused.
-    raw = by_key(raw, FAMILY, label=str(path),
-                 error=JupyterRulesError)
+    raw = by_key(raw, FAMILY, label=label, error=JupyterRulesError)
     said = unknown_keys(raw, _SECTIONS)
     if said:
-        raise JupyterRulesError(f"{path}: {said}.")
+        raise JupyterRulesError(f"{label}: {said}.")
     lab = raw.get("lab") or {}
     if not isinstance(lab, dict):
-        raise JupyterRulesError(f"{path}: [lab] must be a table.")
+        raise JupyterRulesError(f"{label}: [lab] must be a table.")
     said = unknown_keys(lab, _LAB_SECTIONS)
     if said:
-        raise JupyterRulesError(f"{path}: [lab]: {said}.")
+        raise JupyterRulesError(f"{label}: [lab]: {said}.")
 
     def _flat(section: str, body: object) -> Dict[str, object]:
         if body is None:
             return {}
         if not isinstance(body, dict):
-            raise JupyterRulesError(f"{path}: [{section}] must be a table.")
+            raise JupyterRulesError(f"{label}: [{section}] must be a table.")
         for key, val in body.items():
             if "." not in key:
                 raise JupyterRulesError(
-                    f"{path}: [{section}] key {key!r} is not a traitlets "
+                    f"{label}: [{section}] key {key!r} is not a traitlets "
                     f"option -- every row here is `Class.trait`, because the "
                     f"key IS what reaches the command line.")
             if isinstance(val, (dict, list)):
                 raise JupyterRulesError(
-                    f"{path}: [{section}] {key} holds a {type(val).__name__}; "
+                    f"{label}: [{section}] {key} holds a {type(val).__name__}; "
                     f"a command-line option carries one scalar.")
         return dict(body)
 
@@ -516,7 +516,7 @@ def load_rules() -> JupyterRules:
     if not isinstance(overrides, dict) or not all(
             isinstance(v, dict) for v in overrides.values()):
         raise JupyterRulesError(
-            f"{path}: [lab.overrides] is one table per PLUGIN ID, each "
+            f"{label}: [lab.overrides] is one table per PLUGIN ID, each "
             f"holding that plugin's settings.")
     return JupyterRules(
         server=_flat("server", raw.get("server")),
@@ -558,8 +558,8 @@ def _workspace_dir(serve_port: int) -> Optional[Path]:
     """Where Lab saves THIS server's workspace, or ``None`` if none declared.
 
     **PER SERVER, under a Lab home that is otherwise shared.**  The saved
-    workspace is per-server SESSION state, emptied at every notebook start
-    (J13).  Shared, two molbuilders fail in both directions: starting B's
+    workspace is per-server SESSION state, emptied at every notebook start.
+    Shared, two molbuilders fail in both directions: starting B's
     notebook wipes A's layout, so A's next tab switch loses the notebook
     whose kernel is still running; and B's saved workspace makes A's first
     framing report `workspace_saved` true, so A opens at the projects root
@@ -580,7 +580,7 @@ def workspace_saved(serve_port: int) -> bool:
     """Has the framed Lab saved a workspace since THIS server started?
 
     **This is what makes a tab switch keep your notebook open** without any
-    browser state at all (`plan.md` § 5n, J13, the user's own ask).  Leaving
+    browser state at all (`web/jupyter.md`, the user's own ask).  Leaving
     `/jupyternb` destroys the iframe, so coming back always re-points it --
     that is a page navigation and cannot be avoided in the tab.  What decides
     whether Lab comes back where you left it is its WORKSPACE, and the tab

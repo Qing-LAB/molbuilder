@@ -147,6 +147,7 @@ def transport_inputs(calc, stage: str, *, point=None,
         # launched; a prepared one is launched, or let finish, or -- to run
         # it as it is described now -- redone from the state saved before
         # its group's first launch (§ 5.0).
+        from ..identity import TASK
         from ..jobset.commands import (block, launch_lines, launch_pending,
                                        redo_launched,
                                        run_first as _run_first)
@@ -207,7 +208,7 @@ def transport_inputs(calc, stage: str, *, point=None,
                         f"Launch "
                         f"it again: the next run takes the done points over "
                         f"and runs the rest --\n"
-                        + block(launch_lines("task", upstream, base=base))
+                        + block(launch_lines(TASK, upstream, base=base))
                         + q2)
         else:
             c, st, _v, d = (read_run(calc, upstream, newest)
@@ -223,7 +224,7 @@ def transport_inputs(calc, stage: str, *, point=None,
                         newest,
                         base=base)
                         if st == "pending"
-                        else launch_lines("task", upstream, base=base)),
+                        else launch_lines(TASK, upstream, base=base)),
                     detail=d)
                 raise PrepError(
                     f"the {stage} stage consumes {filename} from "

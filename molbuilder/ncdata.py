@@ -945,8 +945,7 @@ def as_bytes(ds: "netCDF4.Dataset") -> bytes:
     return bytes(ds.close())
 
 
-def read_atom_index_map(group, *, source: str,
-                        said: str = "") -> Optional[AtomIndexMap]:
+def read_atom_index_map(group, *, source: str) -> Optional[AtomIndexMap]:
     """The atom index map ``group`` states of its atom axis
     (`model/overview.md` § 2.2b) -- its attributes and columns, read by the
     map's one reader, checked -- or ``None`` where it states none: a file
@@ -962,7 +961,7 @@ def read_atom_index_map(group, *, source: str,
         if name in group.variables:
             d[name] = [int(i) for i in np.asarray(group.variables[name][...])]
     return AtomIndexMap.from_dict(d, n_atoms=len(group.dimensions[ATOM_AXIS]),
-                                  source=source, said=said)
+                                  source=source)
 
 
 def read_variables(group) -> Dict[str, Dict[str, Any]]:

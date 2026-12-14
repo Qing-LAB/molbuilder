@@ -162,3 +162,29 @@ def test_a_nucleic_panel_offers_minimize_by_the_backends_that_do(web, kind):
     offered = ", ".join(BACKENDS[name] for name in minimizing_backends())
     assert f"offered by {offered}" in box.group(1)
 
+
+
+@pytest.mark.parametrize("path, kind", [
+    ("/structure-optimization", "optimization"),
+    ("/spectrum-calculation", "vibration"),
+])
+def test_an_engine_strip_is_drawn_from_the_tables(web, path, kind):
+    """`execution/architecture.md` § 3.3, `web/spectra.md` § 5: a kind's
+    engine strip is the tables' -- one tab per engine that runs the kind, in
+    its word for the kind (`kind_table.engine_tabs`) -- and the Spectrum
+    page selects the engine that computes in free space, a molecule's.
+    THE SILENT FAILURE: a page's own hand-placed tabs and words, drifting
+    from the engine and kind tables."""
+    from molbuilder.engine_table import engine, engines
+    from molbuilder.kind_table import kind as kind_of
+    body = web.get(path).data.decode()
+    tabs = re.findall(r'<button class="tab-btn"[^>]*aria-selected="(\w+)"'
+                      r'[^>]*data-tab="(\w+)"[^>]*>([^<]*)</button>', body)
+    rec = kind_of(kind)
+    running = [e for e in engines() if e in rec.engines]
+    assert [(name, label) for _, name, label in tabs] == [
+        (e, rec.engine_label(e)) for e in running], tabs
+    selected = [name for sel, name, _ in tabs if sel == "true"]
+    want = (next(e for e in running if engine(e).free_space)
+            if kind == "vibration" else running[0])
+    assert selected == [want], tabs

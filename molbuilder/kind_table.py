@@ -41,7 +41,7 @@ import importlib
 import tomllib
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any, Dict, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from . import data_dir
 from .identity import (COMPUTES_PRODUCT, COMPUTES_SCF, electrode_hs_stem,
@@ -883,6 +883,22 @@ def _table() -> Dict[str, CalculationKind]:
     return table
 
 
+def engine_tabs(name: str) -> List[Dict[str, Any]]:
+    """A KIND'S ENGINE STRIP, one entry per engine molbuilder knows
+    (`engine_table.engines`), those that run the kind first: its name, its
+    word for this kind (:meth:`CalculationKind.engine_label`), whether it
+    runs it, and, for one that does not, why -- a disabled tab's title --
+    and whether it computes in free space (its record's ``free_space``,
+    the door `cell.computes_in_cell` asks too): what every
+    tab that describes a kind draws its strip from (`engines/transport.md`
+    § 3.8.8, `web/spectra.md` § 5)."""
+    from .engine_table import engine as _engine, engines
+    rec = kind(name)
+    return [{"name": e, "label": rec.engine_label(e), "runs": e in rec.engines,
+             "why": rec.why_not_on(e), "free_space": _engine(e).free_space}
+            for e in sorted(engines(), key=lambda e: e not in rec.engines)]
+
+
 def kinds() -> Tuple[str, ...]:
     """Every kind, in the table's order."""
     return tuple(_table())
@@ -1186,7 +1202,7 @@ def part(ref: str, *, record: str, key: str) -> Any:
 
 __all__ = ["ExportAsk", "EXPORT_ASK_TYPES", "EXPORT_KEYWORDS",
            "EXPORT_ROUTE_KEYS", "EXPORT_ASK_RESERVED",
-           "export_asks", "export_asks_of",
+           "export_asks", "export_asks_of", "engine_tabs",
            "TABLE_FILE", "COMPUTES", "DESCRIPTION_FIELDS", "ROOT_OPENS",
            "ROLE_OPENS", "PART_REFS", "WALL_ONE", "WALL_EACH", "WALLS", "STEP_MOMENTS",
            "RunOfPoints", "run_of_points", "Description", "FixedCharge", "carrying", "KindTableError", "Role", "Result",

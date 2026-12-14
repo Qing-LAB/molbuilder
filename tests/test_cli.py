@@ -617,6 +617,27 @@ def test_modify_electrode_bad_spec_raises(tmp_path):
                   "--electrode", "garbage_no_colons"])
 
 
+@pytest.mark.parametrize("typed, words", [
+    (["--delete", "1,a"], "--delete: atom indices, from 0, comma-separated"),
+    (["--orient-axis", "3"], "--orient-axis: two atom indices"),
+    (["--electrode", "Au:111:3x3x2@contact=2.4:+z="],
+     "one or more atom indices after the side"),
+], ids=["not a whole number", "one anchor", "an electrode's empty list"])
+def test_atom_indices_typed_are_read_by_one_rule(tmp_path, capsys, typed,
+                                                 words):
+    """One reader of atom indices typed (`_atom_indices`): whole numbers from
+    0, comma-separated, refused in its words, naming what was typed --
+    before anything is written."""
+    inp  = tmp_path / "in.xyz"
+    outp = tmp_path / "out.xyz"
+    inp.write_text(_bdt_stub_xyz())
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["modify", str(inp), str(outp), *typed])
+    assert exc.value.code == 2
+    assert words in capsys.readouterr().err
+    assert not outp.exists()
+
+
 def test_modify_stdin_stdout_pipe(tmp_path, monkeypatch, capsys):
     """`-` for input/output enables piping.  Verify that writing to '-'
     produces XYZ on stdout, and reading from '-' parses it back."""

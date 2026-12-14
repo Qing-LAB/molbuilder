@@ -134,7 +134,6 @@ def build_description(
     name: str,
     source: str,
     calculation: str,
-    created: str = "",
     pseudo_species: Sequence[str] = (),
     value_sources: Optional[Dict[str, str]] = None,
 ) -> Description:
@@ -168,8 +167,7 @@ def build_description(
 
     task = Task(
         engine=engine,
-        run=derive_run(name, struct.formula, created=created,
-                       stage_names=stage_names),
+        run=derive_run(name, struct.formula, stage_names=stage_names),
         structure=StructureRef(source=source,
                                formula=struct.formula,
                                atoms=struct.n_atoms),

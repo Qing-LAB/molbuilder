@@ -90,7 +90,6 @@
     /* ---- Layout ---- */
     --radius:        7px;
     --radius-sm:     4px;
-    --gap:           var(--space-md);  /* legacy alias — follows the grid */
     /* The rail beside a page's main column (`.page-aside`,
      * form-components.css) -- Task setup's and the Transport tab's. */
     --page-aside-w:  clamp(20rem, 30vw, 25rem);
@@ -98,14 +97,11 @@
     /* ---- Spacing scale — A 4px GRID ------------------------------
      * Every step is a whole number of 4px units, so any two spacings in
      * the app are commensurable and a rhythm is either kept or visibly
-     * broken.  Use these for ALL padding/margin/gap.
-     *
-     * ``--gap`` is an alias of --space-md; new code should prefer the
-     * explicit name. */
+     * broken.  Use these for ALL padding/margin/gap. */
     --space-xs:      4px;      /* 1 unit — inline, chip insets */
     --space-sm:      8px;      /* 2 — control padding, tight rows */
     --space-sm2:     12px;     /* 3 — the step 6/10/12 reached for */
-    --space-md:      16px;     /* 4 — card and row rhythm.  = legacy --gap */
+    --space-md:      16px;     /* 4 — card and row rhythm */
     --space-lg:      20px;     /* 5 — card padding, section inset */
     --space-lg2:     24px;     /* 6 — the step 22/24/26 reached for */
     --space-xl:      28px;     /* 7 — section break */
@@ -273,7 +269,7 @@
     --text-tertiary:     #7c7c7c;
     --radius-md:         8px;
     --font-sans:         system-ui, -apple-system, "Segoe UI", sans-serif;
-    --card-row-gap:      var(--gap);
+    --card-row-gap:      var(--space-md);
     /* Embed severity — aliases of the canonical palette (one vocabulary). */
     --ok:                var(--success);
     --warn:              var(--warning);

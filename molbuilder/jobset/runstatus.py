@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from ..calcdirs import where
-from ..identity import StageRef, jobs_as_typed, stage_key
+from ..identity import BENCH, TASK, StageRef, jobs_as_typed, stage_key
 from ..parse.dirs.job import FINAL_STATES, LIVE_STATES, NOT_ENDED_STATES
 from ..paths import attempt_index, attempts_in
 from .materialize import latest_attempt, launched_run
@@ -44,7 +44,7 @@ from .commands import (block, command, launch_lines, launch_pending,
                        prep_group_lines, prep_of)
 from .continuation import (PointsReading, gathered_lines, pending_words,
                            read_points, resumed_in, stage_run_state)
-from .plan import resources_text
+from .plan import resources_text, table_lines
 from .ready import ITS_PREP_CLEARS, ready_words
 
 # Engine-native warm-restart files keyed by the project id (system label),
@@ -331,21 +331,18 @@ def _run_opens(run: Path, at_opens: Optional[str]) -> Optional[str]:
     return own if own is not None else at_opens
 
 
-def points_view(calc, run, reading: Optional[PointsReading] = None
-                ) -> Dict[str, Any]:
+def points_view(calc, run) -> Dict[str, Any]:
     """A RUN OF POINTS, AS A READER SEES IT (`architecture.md` § 3.2,
     `web/results.md` § 3a) -- ``{state, detail, at_work, opens}``: its
     state and its count in the kind's words; **the point at work**
     (:func:`_at_work`) -- its point in its one wire form, its folder, its
     record (the run door's `record_of`) and the row of the file its folder
     opens; and **what the run opens** (:func:`_run_opens`).  Every path
-    whole.  ``reading`` is the run's one reading where the caller holds it
-    (`continuation.read_points`)."""
+    whole; the run read once (`continuation.read_points`)."""
     from ..identity import stage_name
     from ..runs import file_row, openable, record_of, run_of
     run = Path(run)
-    if reading is None:
-        reading = read_points(calc, stage_name(where(run).stage), run)
+    reading = read_points(calc, stage_name(where(run).stage), run)
     row, folder = _at_work(reading, run)
     at_work, at_opens = None, None
     if row is not None:
@@ -894,7 +891,8 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
     (:func:`_noted`).  The first group not finished is the next step; with
     every group finished, the last names `summarize task` where the task's
     result gathers its stages (`summarize.task_summary`)."""
-    from .commands import reason_of, relaunch_words, said_lines, way_back
+    from .commands import reason_of, relaunch_words, said_lines
+    from .ready import way_back
     from .summarize import task_summary
     base, task = Path(calc.base), calc.task
     from ..identity import stage_key
@@ -950,7 +948,7 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
             # (`job-system.md`, *The next step*).
             step = (("ready",
                      ready_words(g.prepared_by),
-                     launch_lines("task", base=base, groups=[n]))
+                     launch_lines(TASK, base=base, groups=[n]))
                     if g.launchable else
                     ("waiting", "waits for: " + reason_of(g.why or ""),
                      said_lines(g.why)[1:]
@@ -985,13 +983,13 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
                     resumes=resumed_in(calc, bad.name, launched_run(
                         calc, calc.job(bad.name))) if bad.points else ())
                 # ...OR CHANGED FIRST, its way on the one composer's, whole
-                # (`commands.way_back`) -- said once: a regrouped note after
+                # (`ready.way_back`) -- said once: a regrouped note after
                 # the step that holds it says it (:func:`_noted`).
                 back = way_back(bad.name, calc=calc, launched=True)
                 step = (bad.state,
                         f"{bad.state}: {bad.name} -- launch it again -- "
                         f"{again}; or, to change it first, as below",
-                        launch_lines("task", bad.name, base=base)
+                        launch_lines(TASK, bad.name, base=base)
                         + ([] if g.regrouped and back in g.regrouped
                            else said_lines(back)))
             elif opened is not None and _older_prep(calc, opened.name):
@@ -1024,7 +1022,7 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
         out[-1] = dataclasses.replace(
             out[-1], next=True,
             words="finished -- every group has; gather the results",
-            lines=[command("summarize", "task", base=base)])
+            lines=[command("summarize", TASK, base=base)])
     # EACH JOB PREP FORMED, ITS NOTES AFTER ITS STEP -- the last group's
     # *gather the results* too: never in its step's place (`job-system.md`,
     # *The next step*).
@@ -1115,13 +1113,7 @@ def render_status(status: JobSetStatus) -> str:
                                    s.copied_from
                                    and copied_in_said(s.copied_from)) if part))
             for s in status.stages]
-    # Widths and the rule are both driven off `hdr`, never off a literal count.
-    w = [max(len(r[k]) for r in rows + [hdr]) for k in range(len(hdr))]
-    def fmt(r):
-        return "  ".join(s.ljust(w[k]) for k, s in enumerate(r))
-    lines.append("  " + fmt(hdr))
-    lines.append("  " + "  ".join("-" * n for n in w))
-    lines += ["  " + fmt(r) for r in rows]
+    lines += table_lines(hdr, rows)
     lines.append("")
     if status.bench_of is not None:
         lines.append(_sweep_next(status))
@@ -1138,7 +1130,7 @@ def _sweep_next(status: JobSetStatus) -> str:
     ones already launched passed over, and what they measured is read back
     once they have run."""
     stage, base = status.bench_of, status.base
-    read = block([command("summarize", "bench", stage, base=base)])
+    read = block([command("summarize", BENCH, stage, base=base)])
     states = {s.state for s in status.stages}
     # A TRIAL WHOSE RUN DOES NOT READ, said by name in its own words --
     # before any launch; never *ended*.
@@ -1150,7 +1142,7 @@ def _sweep_next(status: JobSetStatus) -> str:
     if "pending" in states:
         return ("Trials not launched yet -- launch the sweep (the ones "
                 "launched are passed over):\n"
-                + block(launch_lines("bench", stage, base=base))
+                + block(launch_lines(BENCH, stage, base=base))
                 + "\nthen, once they have run, read what they measured:\n"
                 + read)
     if states & set(LIVE_STATES):
@@ -1185,7 +1177,7 @@ def render_stage_status(status: JobSetStatus, stage_name: str, *,
                "Prep its group:\n"
                + block(prep_of([s.name], calc=calc)
                        if s.group is not None else
-                       [command("prep", "task", base=status.base)])
+                       [command("prep", TASK, base=status.base)])
                + "".join(f"\n      # {t}" for t in s.takes))
         return "\n".join([f"STAGE {s.ref.label} -- {s.state}", "",
                           f"  {s.detail}", "", how])

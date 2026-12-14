@@ -29,6 +29,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from ..identity import TASK
+from ..runrecord import RunRef
+
 
 #: The wait of a stage prepared to continue from a stage the description no
 #: longer holds (:attr:`Readiness.blocked`): its prep is its way on, said
@@ -487,7 +490,7 @@ def joined_launched(calc, number: int, launched: str,
     return ("; ".join(what) + " -- a launched group's members are fixed: "
             + " and ".join(ways) + "; or launch "
             f"`{launched}` again alone --\n"
-            + block(launch_lines("task", launched, base=calc.base))
+            + block(launch_lines(TASK, launched, base=calc.base))
             + "\n  or, to form the group anew, "
             + redo_launched(launched, calc=calc))
 
@@ -750,18 +753,18 @@ def first_launch_takes(calc, stage: str, *,
                 base, calc.home(cont.stage).dir,
                 base / cont.source,
                 lambda a: bool(carried_points(calc, stage, dataclasses.replace(
-                    cont, source=str(a.relative_to(base))))))
+                    cont, source=str(RunRef.at(base, a))))))
             words = ", ".join(pt.words() for pt in carried_of(calc, stage))
             return None, None, (
                 f"`{stage}` takes {words} over from the run it continues "
                 f"from, and {cont.source} holds none of it done -- "
                 + (f"take it from a run of `{cont.stage}` that has --\n"
-                   + block(launch_lines("task", stage, base=base,
+                   + block(launch_lines(TASK, stage, base=base,
                                         typed=(("--from", other),)))
                    + "\nor " if other else "")
                 + f"start `{stage}` from the calculation's structure, "
                 f"computing it itself --\n"
-                + block(launch_lines("task", stage, base=base,
+                + block(launch_lines(TASK, stage, base=base,
                                      typed=(("--cold", True),)))
                 + "\n")
         # WHAT IT WOULD TAKE OVER, in the points' own words
@@ -1135,10 +1138,10 @@ def left_the_description(calc, number: int,
            for j in (calc.job(m) for m in members)):
         return (said + "; launch each other member again alone --\n"
                 + block([ln for m in kept
-                         for ln in launch_lines("task", m, base=calc.base)]))
+                         for ln in launch_lines(TASK, m, base=calc.base)]))
     return (said + "; its prep forms the job without it --\n"
             + block(prep_of(kept, calc=calc)
-                    or [command("prep", "task", base=calc.base)]))
+                    or [command("prep", TASK, base=calc.base)]))
 
 
 def listed_groups(calc, answers: List[Readiness],
@@ -1217,7 +1220,35 @@ def groups_text(gs: List[GroupAnswer]) -> str:
     return "\n".join(out)
 
 
-__all__ = ["SOURCE_REMOVED", "PREPARED_BEFORE", "ITS_PREP_CLEARS", "Readiness", "GroupAnswer", "TaskState", "task_state",
+def way_back(stage: str, *, calc, launched: bool) -> str:
+    """How a prepared stage is made as its records give it now
+    (`job-system.md`, *The task*) -- the one composer of a stage's way back:
+    never launched, its group prepared again; launched, its group prepared
+    again as long as what it computes is unchanged, else
+    `commands.redo_launched` (`execution/job-request.md` § 5) -- and a
+    launched group whose members changed, which prep does not prepare
+    again (R-P5), the group rule's way on (:func:`joined_launched`).
+    ``launched`` is the caller's answer from the one rule
+    (`materialize.ever_launched`)."""
+    request = calc.request
+    g = request.group_of(stage) if request is not None else None
+    from .commands import block, prep_of, redo_launched
+    if g is not None and not launched:
+        return ("prepare its group again -- it was never launched:\n"
+                + block(prep_of([stage], calc=calc)))
+    if g is not None:
+        hit = launched_without(calc, g)
+        if hit:
+            return joined_launched(calc, g, *hit)
+        return ("prepare its group again -- a launched stage is prepared "
+                "again for its job request, each deck the same calculation "
+                "as its runs ran:\n" + block(prep_of([stage], calc=calc))
+                + "\n  For a change of what it computes, "
+                + redo_launched(stage, calc=calc))
+    return redo_launched(stage, calc=calc)
+
+
+__all__ = ["way_back", "SOURCE_REMOVED", "PREPARED_BEFORE", "ITS_PREP_CLEARS", "Readiness", "GroupAnswer", "TaskState", "task_state",
            "readiness", "launched_without", "held_by_sequence", "held_why",
            "sequence_sent",
            "joined_launched", "changed_after_run", "ran_in_group",

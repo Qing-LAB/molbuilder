@@ -34,8 +34,10 @@ from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Sequence, Tupl
 
 from .diagnostics import get_capabilities
 from .envs import hints as _hints
-from .runfiles import (RANK_LAUNCHER, ROLE_CONCLUDED, ROLE_SESSION_LOG,
-                       deck_role, stderr_apart as _stderr_apart, tail)
+from .runfiles import (MACHINE_RECORD_FILE, TASK_FILE,
+                       RANK_LAUNCHER, ROLE_CONCLUDED, ROLE_MONITOR_LOG,
+                       ROLE_SESSION_LOG, ROLE_UTIL_CSV, deck_role,
+                       stderr_apart as _stderr_apart, tail)
 # The channel-name rule, from the module that owns the file those names
 # have to match.  It cannot import upward -- it ships to a compute node
 # alone -- so it is the end of the exchange that gets to own the rule.
@@ -316,7 +318,7 @@ def _monitor_block(names, notify_on_scf: bool,
         f'    _log INFO "monitor: pid=$_monitor_pid (nice 19, interval '
         f'${{MB_MONITOR_INTERVAL:-10}}s, util-sampling; '
         f'reads the run through the framework shipped beside it) -> the '
-        f'run\'s .monitor.log + .util.csv"\n'
+        f'run\'s {ROLE_MONITOR_LOG} + {ROLE_UTIL_CSV}"\n'
         f'else\n'
         f'    _log INFO "monitor: not started (set MB_MONITOR=1; needs '
         f'nice + {MONITOR_BUNDLE} beside the job)"\n'
@@ -1704,16 +1706,19 @@ def env_entry(machine_record, env_name: str) -> Tuple[str, str]:
                     f'    _log ERROR "    {_pth}"',
                     # SINGLE-quoted: bash runs backticks inside a
                     # double-quoted string.
-                    "    _log ERROR 'It was baked verbatim from the "
-                    "preamble of the record prep read, and this machine "
-                    "is not the one that record describes.'",
-                    "    _log ERROR 'Fix: environment.json beside task.json, "
-                    "the record this calculation was prepared with, carries "
-                    "this preamble -- edit its env_init.preamble (for "
-                    "example: module load mamba), or correct the record of "
-                    "that machine and prep the calculation anew, from the "
-                    "state saved before its first prep; or edit the source "
-                    "line below.'",
+                    # NAMING THE RECORD it was baked from
+                    # (`running-a-job.md` § 2.0a).
+                    "    _log ERROR 'It was baked verbatim from "
+                    "env_init.preamble of the record prep read "
+                    f"({MACHINE_RECORD_FILE} beside {TASK_FILE}).'",
+                    # NO PERSON EDITS A MACHINE RECORD (`configuration.md`
+                    # M-5): the preamble is declared, probed, and prepped.
+                    "    _log ERROR 'Fix: on the machine that record "
+                    "describes, correct env_init.preamble in its "
+                    "molbuilder.json (for example: module load mamba), probe "
+                    "it again, and prep the calculation anew from the state "
+                    "saved before its first prep; on another machine, run "
+                    "the job on that one; or edit the source line below.'",
                     '    exit 78',           # EX_CONFIG
                     "fi",
                 ]

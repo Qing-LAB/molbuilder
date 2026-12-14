@@ -103,7 +103,7 @@ def _parse_molwatch_log_impl(path: str, _scan_log) -> TrajectoryResult:
             # The emitter stamps its own time.time(), so this log DOES carry
             # a time of day (parse.md § 2a).  ``elapsed_s`` is left unset:
             # deriving it from the epoch series has exactly one home, and it
-            # is not here (P-T3 -- trajectory_result_to_legacy_dict does).
+            # is not here (P-T3 -- trajectory_payload does).
             wall_clock_s = block["wall_clock_s"],
             preview      = block["kind"] == _MG.PREVIEW_KIND,
         ))

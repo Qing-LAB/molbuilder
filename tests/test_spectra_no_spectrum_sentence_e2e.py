@@ -160,7 +160,7 @@ def test_the_sentence_names_the_case_and_the_viewer_waits_for_infrared(
     # why a result carries none -- the page reads these.
     assert [f["infrared_asked"] for f in files] == [
         False, False, True, True, False], files
-    assert "Compute IR was off" in files[1]["infrared_absent"]
+    assert "Compute IR intensities was off" in files[1]["infrared_absent"]
     assert "not computed its infrared yet" in files[2]["infrared_absent"]
     (siesta_off, off, mid_sweep, before_sweep, kept_none) = _judge(files)
     # the run asked for none, whichever engine: the same words

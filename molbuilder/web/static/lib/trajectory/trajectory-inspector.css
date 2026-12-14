@@ -178,7 +178,7 @@
      * docs/web/ui-contract.md for the responsive-grid
      * pattern. */
     grid-template-columns: repeat(auto-fit, minmax(min(var(--traj-plot-min), 100%), 1fr));
-    gap: var(--gap);
+    gap: var(--space-md);
 }
 /* A chart's box (lib/plot-box.css): its height, and its frame. */
 .trajectory-plot {

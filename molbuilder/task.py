@@ -19,9 +19,9 @@ written here -- a description written before 2.27.0 held them -- is said, not
 read: Task setup proposes the job request from it, and its Save writes it
 (``job_request.before_its_own``, ``execution/job-contracts.md`` § 6.1b).
 
-LAYER.  L1: at load it imports only stdlib-only L1 modules (``persist``,
-``identity``, ``runfiles``, ``units``) and the standard library, so this
-stays a leaf.
+LAYER.  L1: at load it imports only L1 modules (``persist``, ``identity``,
+``runfiles``, ``units``, and ``kind_table`` for the fields a kind's
+description carries) and the standard library, so this stays a leaf.
 That is deliberate rather than incidental — see *the split preflight* below.
 ``identity`` is here because ``run.id`` is something this module DERIVES and
 checks; it is the same normaliser the CLI and the browser call, which is what
@@ -70,6 +70,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 from .identity import normalise_id, run_id, stage_key
 from .units import volts_words
 from . import persist as _persist
+from .kind_table import DESCRIPTION_FIELDS as _CARRIED
 from .persist import (RecordRefusals, RecordUnreadable, object_of,
                       read_object, write_json)
 
@@ -100,9 +101,12 @@ from .runfiles import STAGE_NAME_CHARS  # noqa: E402
 STAGE_NAME_RE = re.compile(f"^[{STAGE_NAME_CHARS}]+$")
 
 
+#: Every key a description holds -- every kind's, then the fields a kind
+#: carries beyond them, the kind table's one list (`kind_table.
+#: DESCRIPTION_FIELDS`).
 _TOP_KEYS = ("schema", _persist.WRITTEN_BY, "engine", "shape", "run",
-             "structure", "varies", "stages", "calculation",
-             "slots", "bias", "swap_electrodes", "reuses")
+             "structure", "varies", "stages", "calculation", "slots",
+             *_CARRIED)
 
 
 def _carries_bias(file: Mapping[str, Any]) -> bool:
@@ -646,8 +650,7 @@ class Task:
                     f"'structure' is required for "
                     f"{_kind(self.calculation).with_article}; only a kind "
                     f"that cites carries none ({_carriers(None)})")
-        from .kind_table import DESCRIPTION_FIELDS
-        for key in DESCRIPTION_FIELDS:
+        for key in _CARRIED:
             if getattr(self, key) and key not in desc.carries:
                 raise ValueError(
                     f"{key!r} belongs to {_carriers(key)} alone (this "
@@ -817,7 +820,7 @@ class Task:
     # ``to_dict`` / ``from_dict`` are the house names for a dataclass<->JSON
     # pair (26 of them under ``molbuilder/``); ``jobset/model.py::JobSet`` is
     # the closest analogue -- also a persisted plan for a multi-directory
-    # unit of work, also major-checked through ``persist``.  The bodies live
+    # unit of work, also read by key through ``persist``.  The bodies live
     # at the foot of the module beside the refusals they use.
 
     def to_dict(self) -> dict:
@@ -978,25 +981,16 @@ def _task_from_dict(obj: Mapping[str, Any], *,
 
     has_stages = "stages" in obj
 
-    # THIS REFUSAL COMES FIRST, and that ordering is the whole point.  Until
-    # 2026-08-16 a ``'varies' without 'stages'`` check sat above it and fired
-    # instead on every real description -- `varies` travels with `stages`, so
-    # deleting `stages` by hand always tripped the pairing check, which
-    # answered with the RETIRED rule ("a description with no stages is one
-    # parameter set") and never said to add a stage.  A refusal that states
-    # the opposite of the contract is worse than no refusal.  The pairing
-    # check is gone because this one subsumes it: `stages` is never absent,
-    # so `varies` can never be the lone survivor.
+    # THIS REFUSAL COMES FIRST: `varies` travels with `stages`, so a
+    # description with no `stages` is told to add a stage, the one thing that
+    # mends it, before anything is said of `varies`.
     if not has_stages:
-        # § 6.5 (2026-08-16): A JOB ALWAYS HAS AT LEAST ONE STAGE.  One stage
-        # is the ordinary starting point, not a special shape -- it is named,
-        # it gets the ordinal token, its artifacts are named like any other
-        # stage's.  So there is no stage-less form to accept.
-        #
-        # The rule replaced one that let ``stages`` be absent, and the reason
-        # is a transition nobody had specified: a stage-less run wrote
-        # artifacts with NO token, and adding a second stage then left that
-        # run belonging to no token at all.
+        # § 6.5: A JOB ALWAYS HAS AT LEAST ONE STAGE.  One stage is the
+        # ordinary starting point, not a special shape -- it is named, it gets
+        # the ordinal token, its artifacts are named like any other stage's.
+        # So there is no stage-less form to accept: a stage-less run would
+        # write artifacts with no token, and adding a second stage would leave
+        # that run belonging to no token at all.
         _refuse("no 'stages'. A job has at least one stage -- one is the "
                 "ordinary case, not a special shape. "
                 "Give it a single entry: "
@@ -1013,8 +1007,7 @@ def _task_from_dict(obj: Mapping[str, Any], *,
 
     # ``varies`` stays a tuple here even when empty: it travels WITH
     # ``stages``, and an empty one is a real state -- several stages that
-    # differ in nothing but their name.  (``None`` is reserved for the
-    # no-stages case above, which § 6.5 spells by omitting both keys.)
+    # differ in nothing but their name.
     # THE LADDER'S RULES ARE THE CONSTRUCTOR'S (an empty ladder, a name two
     # stages share), said as this file's.
     try:
@@ -1125,13 +1118,13 @@ def of(base) -> Optional[Task]:
     path = path_of(base)
     if not path.is_file():
         return None
-    try:
-        obj = read_object(path)
-    except ValueError as exc:
-        raise RecordUnreadable(f"{path}: {exc}") from None
     # ITS REFUSALS AND NOTES NAME IT AS EVERY NOTE DOES (`persist.file_label`,
     # `job-contracts.md` § 6.1b, *Whose file a note is*).
     said_as = _persist.file_label(path)
+    try:
+        obj = read_object(path)
+    except ValueError as exc:
+        raise RecordUnreadable(f"{said_as}: {exc}") from None
     token = _SOURCE.set(said_as)
     try:
         return _from_obj(obj, said_as=said_as, given=_saved_with(Path(base)))

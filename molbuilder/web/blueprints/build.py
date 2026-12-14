@@ -25,9 +25,10 @@ JSON shape:
   /api/build/molecule -- body: {"kind": "peptide|dna|rna|smiles|name",
                                 "input": "<sequence-or-smiles-or-name>",
                                 ...optional kind-specific knobs}
-                         returns: {"ok": True, "text": "...", "pdb": "...",
-                                   "n_atoms": N, "summary": "...",
-                                   "title": "...", "structure": {...}}
+                         returns the structure answer
+                         (`_shared.ok_structure_response`): {"ok": True,
+                         "structure": {...}, ..., "backend_used": "...",
+                         "notices": [...]}
 
       DNA / RNA take add_hydrogens "auto" (default), "on" or "off" --
       `engines/builders.md` § 7, the builder's to read.
@@ -43,6 +44,7 @@ JSON shape:
 from __future__ import annotations
 
 from molbuilder.persist import acting as _acting  # an acting verb (`job-contracts.md` § 6.1b)
+from molbuilder.identity import BENCH, TASK, WORK_KINDS
 
 import dataclasses
 
@@ -76,6 +78,7 @@ from molbuilder.scheduler.record import machine_name
 from molbuilder.structure import Structure
 from molbuilder.template import stated_config
 from molbuilder.validation import validate
+from molbuilder.validation.task import PreflightRefused, refuse_on_error
 from .files import _existing, _resolve_within_roots
 
 
@@ -109,12 +112,6 @@ def api_structure_analyze():
     answered with every item blank.
     """
     body = request.get_json(silent=True) or {}
-    if not isinstance(body.get("structure"), dict):
-        return err(
-            "no structure given: send the one the page "
-            "holds, in the envelope -- {\"structure\": "
-            "{elements, positions, metadata}}",
-            400)
     from ._shared import struct_from_body
     try:
         struct = struct_from_body(body)
@@ -312,11 +309,6 @@ def api_periodicity():
     op = body.get("op")
     if op not in OPS:
         return err(f"'op' must be one of {list(OPS)}", 400)
-    if not isinstance(body.get("structure"), dict):
-        return err(
-            "missing or invalid 'structure' envelope "
-            "(need {elements, positions, metadata})",
-            400)
     if op in ("cell", "box_corner") and "payload" not in body:
         # For these ops a null payload is a DESTRUCTIVE action (clear /
         # reset) -- a dropped key must not be indistinguishable from an
@@ -426,11 +418,6 @@ def api_structure_export():
     sidecar (`model/structure.md` § 2.4)."""
     from molbuilder.workingcopy_structure import StructureCodec
     body = request.get_json(silent=True) or {}
-    if not isinstance(body.get("structure"), dict):
-        return err(
-            "missing or invalid 'structure' envelope "
-            "(need {geometry: {elements, positions}, metadata})",
-            400)
     try:
         struct = _struct_from_body(body)
     except (ValueError, TypeError) as exc:
@@ -814,7 +801,8 @@ HANDOVER_WAY = ("hand it over again from the tab that made it, which "
 #: writing a premature one would make the folder claim to be a calculation root
 #: before it is one (`checkpointing.md` L1).
 from molbuilder.runfiles import TASK_HANDOVER_FILE as TASK_HANDOVER_NAME  # noqa: E402 -- the catalogue's name
-from molbuilder.runfiles import ROLE_TEMPLATE  # noqa: E402
+from molbuilder.runfiles import (ROLE_TEMPLATE, PAIRED_SUFFIX,  # noqa: E402
+                                 SIDECAR_SUFFIX)
 from molbuilder.job_request import FILENAME as _JOB_REQUEST_FILENAME  # noqa: E402
 from molbuilder.job_request import path_of as _job_request_path_of  # noqa: E402
 from molbuilder.task import FILENAME as TASK_FILENAME  # noqa: E402
@@ -1104,9 +1092,9 @@ def api_task_setup_handover():
                      f"on a successful save writes the real {TASK_FILENAME} "
                      "and deletes this file. Nothing runs from it. The structure it is OF is the "
                      "file `structure.source` names in this same folder, written "
-                     "by the server's one codec: the .xyz, "
+                     f"by the server's one codec: the {PAIRED_SUFFIX}, "
                      "which carries the coordinates and the cell, and the "
-                     ".molstruct.json beside it carries the region labels and frozen "
+                     f"{SIDECAR_SUFFIX} beside it carries the region labels and frozen "
                      "atoms.",
         "engine":    {"name": engine},
         # THE ID THROUGH THE CODEC (`task.derive_run`, the one place an id is
@@ -1275,10 +1263,10 @@ def api_task_setup_prep():
     dest_raw = body.get("dest")
     kind = str(body.get("kind") or "").strip()
     target = (body.get("target") or "").strip() or None
-    if kind not in ("task", "bench"):
-        return err("kind must be 'task' or 'bench'", 400)
+    if kind not in WORK_KINDS:
+        return err(f"kind must be {' or '.join(map(repr, WORK_KINDS))}", 400)
     groups, stages = body.get("groups"), body.get("stages")
-    if kind == "task" and (
+    if kind == TASK and (
             not isinstance(groups, list) or not groups
             or not all(isinstance(g, int) and not isinstance(g, bool)
                        for g in groups)):
@@ -1286,7 +1274,7 @@ def api_task_setup_prep():
             "`groups` is a list of the group numbers "
             "picked",
             400)
-    if kind == "bench" and (
+    if kind == BENCH and (
             not isinstance(stages, list) or len(stages) != 1
             or not isinstance(stages[0], str) or not stages[0].strip()):
         return err(
@@ -1324,7 +1312,7 @@ def api_task_setup_prep():
     try:
         wire = prepare_apart({"dest": str(dest), "kind": kind,
                    "groups": list(groups or ()),
-                   "stage": (stages[0].strip() if kind == "bench" else None),
+                   "stage": (stages[0].strip() if kind == BENCH else None),
                    "target": target, "preview": preview,
                    "plan_id": plan_id})
     except PrepProcessFailed as exc:
@@ -1437,13 +1425,10 @@ def api_task_setup_save():
     # Save's order: the template the door or its reader refuses, the
     # preflight's errors, then the first of the folder's own checks.
     judged = _save_judgement(dest, task, job_req)
-    _pf_errs = [i for i in judged.issues if i.severity == "error"]
-    if _pf_errs:
-        return err(
-            "the description or its job request fails its own "
-            "preflight:\n  - "
-            + "\n  - ".join(i.message for i in _pf_errs),
-            400, findings=judged.findings)
+    try:
+        refuse_on_error(judged.issues)
+    except PreflightRefused as exc:
+        return err(str(exc), 400, findings=judged.findings)
     if judged.refusal is not None:
         words, status, carried = judged.refusal
         return err(words, status,
@@ -2915,18 +2900,18 @@ def api_task_setup_commands():
                       for g in groups))
     one_stage = (isinstance(stages, list) and len(stages) == 1
                  and isinstance(stages[0], str) and stages[0])
-    if (not dest_raw or kind not in ("task", "bench")
+    if (not dest_raw or kind not in WORK_KINDS
             or not (picked or one_stage)
-            or (kind == "bench" and not one_stage)):
+            or (kind == BENCH and not one_stage)):
         return err(
-            "dest, kind (task|bench) and groups (group "
+            f"dest, kind ({'|'.join(WORK_KINDS)}) and groups (group "
             "numbers) or stages (one name) are "
             "required",
             400)
     dest = _existing(_resolve_within_roots(dest_raw), "dir")
     target = machine_name(body.get("target") or None)
     prepared = False
-    if picked and kind == "task":
+    if picked and kind == TASK:
         from molbuilder.calculation import open as open_calc
         from molbuilder.jobset.ready import task_state
         from molbuilder.jobset.runstatus import jobset_status
@@ -2967,7 +2952,7 @@ def api_task_setup_commands():
         # ...AND A PREP NAMES EVERY GROUP IT FORMS (`GroupAnswer.prep_with`).
         if not prepared:
             groups = sorted({n for g in gs for n in g.prep_with})
-    elif one_stage and kind == "bench":
+    elif one_stage and kind == BENCH:
         from molbuilder.calculation import open as open_calc
         try:
             calc = open_calc(dest)

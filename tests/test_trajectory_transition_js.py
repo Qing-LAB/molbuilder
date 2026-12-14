@@ -152,7 +152,7 @@ def test_a_mid_write_frame_is_kept_out_of_the_plots():
 
 def test_an_empty_flag_array_means_every_frame_plots():
     """`[]` is the adapter's *nothing is partial*
-    (`trajectory_result_to_legacy_dict`'s own convention, which no test asks
+    (`trajectory_payload`'s own convention, which no test asks
     of a real run: the viewers' e2e asks only that no frame is flagged), not
     *nothing plots*.
 

@@ -2081,7 +2081,7 @@ def test_bootstrap_points_the_host_env_at_this_checkout(
 #  of "you can't run `molbuilder envs ...` until the host env
 #  exists" and forwards ``"$@"`` verbatim to ``molbuilder envs``.
 #  Every recipe-shape concern (recipe lookup, --rebuild component
-#  validation, elsi→siesta alias, --check / --dry-run semantics)
+#  validation, --check / --dry-run semantics)
 #  lives in the Python ``_cli.py`` cmd_install handler.
 #
 #  These tests pin the shim's contract:
@@ -2549,45 +2549,6 @@ def test_unknown_subcommand_forwards_to_python(tmp_path):
     # forward.  Stub returns 0 here so we can verify forwarding.
     assert r.returncode == 0
     assert "envs some-future-subcommand --with-flag" in r.stdout
-
-
-# --------------------------------------------------------------------- #
-#  Python-side: elsi → siesta alias for --rebuild on siesta-gpu          #
-# --------------------------------------------------------------------- #
-
-
-def test_rebuild_elsi_remaps_to_siesta_in_python():
-    """The elsi→siesta alias for ``--rebuild`` on the GPU recipe lives in
-    ``_cli.cmd_install``, so the recipe-shape knowledge lives next to the
-    recipe (single source of truth).  This test pins the alias behavior."""
-    from click.testing import CliRunner
-    from molbuilder.envs import _cli
-    from molbuilder import diagnostics
-    # Provide a minimal Capabilities so cmd_install can run far enough
-    # to hit the rebuild validation block (before any subprocess work).
-    diagnostics.set_capabilities(diagnostics.Capabilities(
-        runtime_config={}, conda_binary=None,
-        conda_envs=frozenset(),
-    ))
-    runner = CliRunner()
-    # --dry-run short-circuits before any real install; we only want
-    # to confirm the alias surfaces the "ELSI is a SIESTA submodule"
-    # note and doesn't error with "unknown choice".
-    result = runner.invoke(
-        _cli.envs_group,
-        ["install", "molbuilder-siesta-gpu",
-         "--rebuild=elsi", "--dry-run"],
-        catch_exceptions=False,
-    )
-    # The note is emitted to stderr; CliRunner mixes them by default
-    # unless mix_stderr=False.  Either output captures it.
-    assert ("ELSI is a SIESTA submodule" in result.output
-            or "ELSI is a SIESTA submodule" in (result.stderr_bytes or b"")
-                .decode()), (
-        f"expected the elsi→siesta alias note; got:\n{result.output}")
-    # Must NOT report "unknown choice" -- the alias must remap before
-    # the unknown-choice validator runs.
-    assert "unknown" not in result.output.lower(), result.output
 
 
 def test_activation_wrapper_survives_a_command_containing_shell_metacharacters():

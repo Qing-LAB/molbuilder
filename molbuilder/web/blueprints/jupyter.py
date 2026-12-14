@@ -13,7 +13,7 @@ direction.  So it follows the same rule, and for the same reason:
   (§ 3.4), so without one there is nobody to start or stop it, and a button
   that cannot work is worse than an absent one.
 
-  **ONE GATE, ASKED PER REQUEST** (`plan.md` § 5n, J3).  The routes are
+  **ONE GATE, ASKED PER REQUEST** (`web/jupyter.md`).  The routes are
   always registered, and `_refuse()` answers **404** when `_supervised()`
   says no -- with a sentence saying which run mode this is, instead of
   Flask's bare HTML page.
@@ -104,7 +104,7 @@ def _may_control() -> bool:
     which only runs when providers are configured, and rule 2 only runs when
     there are NONE.  So the two cannot coexist -- but the reason is the
     condition, not the absence of the middleware
-    (`plan.md` § 5n.8).
+    (`web/jupyter.md`).
 
     The one deployment this misreads is a reverse proxy on the same host in
     front of an UNAUTHENTICATED molbuilder -- where every file endpoint is

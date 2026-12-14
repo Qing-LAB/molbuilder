@@ -1446,8 +1446,12 @@ On `/spectrum-calculation` the page is a short vertical workflow:
    the settings gate says so.
 4. **Pick the engine, set its own parameters.** An engine strip — the same
    widget the Structure-optimization tab mounts, `lib/tab-strip.js` over
-   the shared sheet, two buttons over two mounted forms — offers **PySCF**
-   and **SIESTA**. Both forms are **built from the
+   the shared sheet, one button per engine over its mounted form — offers
+   **SIESTA** and **PySCF**, drawn from the tables as every kind's strip is
+   (`kind_table.engine_tabs("vibration")`: the engine table's order, each
+   engine's word for the kind), the engine that computes in free space
+   selected (the route's answer, which the page reads off the strip).
+   Both forms are **built from the
    catalogue**, narrowed to (engine, vibration)
    (`GET /api/build/schema/<engine>?calculation=vibration&surface=own`), through the
    same route and the same renderer as the Structure optimization tab, so a parameter is
@@ -1457,7 +1461,8 @@ On `/spectrum-calculation` the page is a short vertical workflow:
    § 3.1). The strip's choice is the **description's engine** — what the
    live checks validate against and what the hand-over sends — and never a
    parameter of the deck. **The structure decides the default**: a structure that
-   repeats or continues along an axis switches the strip to SIESTA and says
+   repeats or continues along an axis switches the strip to the engine whose
+   record says it computes in the cell (SIESTA) and says
    why, because PySCF computes a repeating structure as an isolated cluster
    — a note, not a refusal (`engines/vibration.md` § 3.3); a click on the
    strip beats the default. The chemistry card answers for both forms.

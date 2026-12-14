@@ -46,17 +46,17 @@ from typing import Optional, Tuple
 try:                                       # inside molbuilder
     from .identity import parse_token
     from .paths import BENCH_DIRNAME, attempt_index, trial_point
-    from .persist import (WRITTEN_BY, Family, file_label, named_once,
-                          read_record, write_json)
+    from .persist import (WRITTEN_BY, ActingRefused, Family, file_label,
+                          named_once, read_record, write_json)
     from .persist import written_by as _persist_written_by
-    from .runfiles import LAUNCH_DIR
+    from .runfiles import LAUNCH_DIR, tree_above
 except ImportError:                        # beside a job
     from identity import parse_token
     from paths import BENCH_DIRNAME, attempt_index, trial_point
-    from persist import (WRITTEN_BY, Family, file_label,  # type: ignore[no-redef]
-                         named_once, read_record, write_json)
+    from persist import (WRITTEN_BY, ActingRefused, Family,  # type: ignore[no-redef]
+                         file_label, named_once, read_record, write_json)
     from persist import written_by as _persist_written_by  # type: ignore[no-redef]
-    from runfiles import LAUNCH_DIR
+    from runfiles import LAUNCH_DIR, tree_above  # type: ignore[no-redef]
 
 #: The record's filename.  VISIBLE, not dotted: it sits beside `task.json`,
 #: `job-set.json`, `run.json` and `environment.json`, and a person listing a
@@ -148,11 +148,15 @@ def read(directory) -> Optional[Placement]:
 
     ``None`` is an ANSWER (§ 1.4a): the directory is read alone.  It is not an
     error, and every caller has a sane branch for it, so a malformed or
-    unreadable record answers the same way rather than raising into a viewer.
+    unreadable record answers the same way rather than raising into a viewer
+    -- but an acting verb's refusal of it (a key this molbuilder does not
+    know) is raised as it is (`job-contracts.md` § 6.1b).
     """
     try:
         said = read_record(Path(directory) / FILENAME, FAMILY, known=_KEYS,
                            needed=())
+    except ActingRefused:
+        raise
     except (OSError, ValueError, TypeError):
         return None
     role, of = said.get("role"), said.get("of")
@@ -205,11 +209,10 @@ def calculation_above(folder) -> Optional[Path]:
     that is :func:`described` -- or ``None`` (`project-layout.md` § 1.4a,
     § 7 invariant 2a).  The walk stops at the projects tree's root when
     ``folder`` is under it, so a stray `task.json` above the tree never
-    counts -- the tree it lives in (`projects.find_projects_root`), wherever
-    it is asked.  It places nothing: asked only by describe and a history's
-    first state, each to refuse -- inside molbuilder, never beside a job."""
-    from .projects import find_projects_root
-    tree = find_projects_root(folder)
+    counts -- the tree it lives in (`runfiles.tree_above`), wherever it is
+    asked.  It places nothing: asked only by describe and a history's first
+    state, each to refuse -- inside molbuilder, never beside a job."""
+    tree = tree_above(folder)
     for up in Path(folder).resolve().parents:
         if up == tree:
             return None

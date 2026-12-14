@@ -59,8 +59,7 @@ FAMILY = Family.of(
 
 def _load(path: Path) -> Dict[str, Any]:
     """The record as a dict, or raise — the one reader of this file."""
-    return read_record(path, family=FAMILY, refused=TransportRecordError,
-                       what="a transport record")
+    return read_record(path, family=FAMILY, refused=TransportRecordError)
 
 
 class TransportRecordFileParser(FileParser):

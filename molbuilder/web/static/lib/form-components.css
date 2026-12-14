@@ -13,8 +13,8 @@
 .app-grid {
     display: flex;
     flex-direction: column;
-    gap: var(--gap);
-    margin: var(--gap) auto;
+    gap: var(--space-md);
+    margin: var(--space-md) auto;
     /* Cap width so ultrawide monitors don't stretch forms/viewer edge to
      * edge; auto margins centre it; the calc keeps inside breathing room
      * on smaller windows. */
@@ -41,7 +41,7 @@
 .page-main {
     display: flex;
     flex-direction: column;
-    gap: var(--gap);
+    gap: var(--space-md);
     min-width: 0;
 }
 .page-main > .card { margin: 0; }
@@ -346,12 +346,5 @@
     color: var(--accent);
     border-bottom-color: var(--accent);
     background: transparent;
-}
-.tab-btn code {
-    font-family: var(--font-mono);
-    font-size: var(--text-sm);
-    color: inherit;
-    background: transparent;
-    padding: 0;
 }
 .tab-panel[hidden] { display: none; }

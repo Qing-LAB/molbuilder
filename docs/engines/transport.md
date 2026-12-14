@@ -5727,7 +5727,7 @@ person sees it.
 | **a known engine with no backend is a DISABLED tab** | *(the user's choice, against hiding it and against live fields)* — drawn from the known engines, disabled, its title saying what would make it live: *no PySCF transport backend is built yet; transport ships on TranSIESTA* — the tab named by the engine's part's own name for the kind where it has a part, else by the engine's. A disabled button cannot be chosen, so nothing can be described on it and no field of its can travel; what it buys is that the separation is visible on the page, and the tab goes live the day a backend registers |
 | **what does not change** | the citation, the region labels, the five derived stages, the bias and the shared panel are the **composite's**, not an engine's (§§ 3.1, 4, 5). Only the per-rung form is per-engine, because that is the only part of the surface whose vocabulary an engine owns |
 
-The strip is drawn by the page from `transport.stages.engine_tabs()` — one tab per engine
+The strip is drawn by the page from `kind_table.engine_tabs("transport")` — one tab per engine
 molbuilder knows (the engine table), live where the engine runs a
 transport calculation (a part of the kind's in the kind table,
 [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3), else

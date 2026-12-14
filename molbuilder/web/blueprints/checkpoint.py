@@ -47,6 +47,7 @@ from molbuilder.checkpoint import (
     DirtyWorkingTreeError,
     InputError,
     NestedRepoRefusedError,
+    NotACheckpointFolder,
     NoSuchRefError,
 )
 
@@ -102,10 +103,12 @@ def _refused(exc: CheckpointError, where: str = "") -> tuple:
     """A checkpoint refusal answered as the command line answers it, by the
     owner's class (`checkpointing.md` § 5, *Exit codes*): the person's own
     input (`checkpoint.InputError`) an advisory pointing where it lies -- a
-    state that does not exist a 404 -- and anything else the machine's, a
-    500."""
+    state that does not exist a 404, a folder with no history a 409 -- and
+    anything else the machine's, a 500."""
     if isinstance(exc, NoSuchRefError):
         return err(str(exc), code=404)
+    if isinstance(exc, NotACheckpointFolder):
+        return err(str(exc), code=409)
     if isinstance(exc, InputError):
         return _advisory(str(exc), where={
             NestedRepoRefusedError: "path",
@@ -225,9 +228,6 @@ def api_checkpoint_list():
             return err(
                 f"invalid limit: {limit} (a count cannot be negative)")
     repo = Repo(str(path))
-    if not repo.initialized:
-        return err(
-            "not a checkpoint folder; run init first", code=409)
     try:
         here = repo.standing_at()
         return jsonify({
@@ -307,9 +307,6 @@ def api_checkpoint_save():
     except ValueError as exc:
         return err(str(exc))
     repo = Repo(str(path))
-    if not repo.initialized:
-        return err(
-            "not a checkpoint folder; run init first", code=409)
     try:
         # A blank note is the owner's refusal (`Repo.save`), the person's.
         state = repo.save(body.get("note") or "")
@@ -341,9 +338,6 @@ def api_checkpoint_tag():
     except ValueError as exc:
         return err(str(exc))
     repo = Repo(str(path))
-    if not repo.initialized:
-        return err(
-            "not a checkpoint folder; run init first", code=409)
     try:
         # A blank name or note is the owner's refusal (`Repo.tag`).
         tag = repo.tag((body.get("name") or "").strip(),
@@ -380,18 +374,10 @@ def api_checkpoint_restore():
         path = _resolve_path(body.get("path"))
     except ValueError as exc:
         return err(str(exc))
-    # `state`, and only `state`.
     state = (body.get("state") or "").strip()
     if not state:
         return err("missing required parameter: state")
-    if "include_binaries" in body:
-        return err(
-            "include_binaries is not accepted: a restore returns the whole "
-            "folder or it does not happen")
     repo = Repo(str(path))
-    if not repo.initialized:
-        return err(
-            "not a checkpoint folder; run init first", code=409)
     try:
         target = repo.restore(state, force=bool(body.get("force")))
     except FileRefused:

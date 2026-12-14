@@ -5,8 +5,8 @@
  *           gif.js encoder, worker-backed) or a `.webm` (MediaRecorder over
  *           a scratch canvas).
  * Called by: MolView's Export menu.  (VibrationView keeps its own private
- *           encoder for now — its migration onto this module is a recorded
- *           deferral, not an accident: docs/archive/2026-09-01-roadmap.md, task #104's note.)
+ *           encoder: it reaches no module of the app by name,
+ *           docs/web/vibrationview.md § 4.)
  *
  * THE CALLER OWNS THE FRAMES; this module owns the file.  Frames arrive as
  * PNG Blobs — whatever produced them (a sealed 3D window, a chart, a test's

@@ -2829,23 +2829,19 @@ class Structure:
                 f"strings; got {bad!r}")
         self.info = self._json_safe(dict(data), "Structure.apply_info_dict")
 
-    def mark_contract_outdated(self, what: str = "structure") -> None:
-        """An edit OUTDATES the recorded contract; it does not erase it.
-
-        The Python half of `molview/model.js`'s ``markContractOutdated``,
-        with the same three rules so the two languages cannot disagree
-        about one record (`model/structure.md` § 2.2a):
+    def mark_contract_outdated(self) -> None:
+        """An edit of the geometry or the cell OUTDATES the recorded
+        contract; it does not erase it (`model/structure.md` § 2.2a):
 
         * **Never invented.** No ``info.calculation`` means nothing was
           recorded, so there is nothing to outdate and no block is created.
         * **Never cleared.** Un-editing is what a retract/restore is for;
-          both flags ride the pair like everything else in the store.
-        * **Two flags, because they void different things.**
-          ``labels_modified`` says the electrode/device partition was
-          renamed — the settings still stand, but what they were sorted on
-          may not.  ``structure_modified`` says the geometry or the cell
-          moved, so the mesh cutoff and transverse k-mesh were converged
-          for something that is no longer there.
+          the flag rides the pair like everything else in the store.
+        * ``structure_modified`` says the geometry or the cell moved, so the
+          mesh cutoff and transverse k-mesh were converged for something
+          that is no longer there.  A label's rename, ``labels_modified``,
+          is the browser's to set (`web/molview.md` § 8.4a): labels are
+          edited there.
 
         Called at the places that ARE edits, not inside `replace()`:
         `transport.sort.sort_by` reorders atoms through the same
@@ -2853,11 +2849,8 @@ class Structure:
         composed junction.
         """
         block = self.info.get("calculation") if self.info else None
-        if not isinstance(block, dict):
-            return
-        key = "labels_modified" if what == "labels" else "structure_modified"
-        if not block.get(key):
-            block[key] = True
+        if isinstance(block, dict) and not block.get("structure_modified"):
+            block["structure_modified"] = True
 
     def copy(self) -> "Structure":
         """Return a deep-ish copy: all metadata lists are duplicated;

@@ -1,6 +1,6 @@
 # The framed notebook's settings, as DATA.
 #
-# Contract: `docs/web/jupyter.md` § 4 and `docs/plans/plan.md` § 5n.
+# Contract: `docs/web/jupyter.md` § 4.
 # Read by `molbuilder.jupyter.load_rules()`, which is the ONE reader.
 #
 # THE ADMISSION RULE -- what keeps this file from becoming a dumping ground:

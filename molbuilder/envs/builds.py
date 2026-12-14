@@ -1430,72 +1430,10 @@ class PreflightReport:
     info
         Purely informational lines for the report (detected GPU name,
         detected CUDA version, disk free, etc.).  Always shown.
-    findings
-        The same conditions as structured :class:`~molbuilder.envs.abi.Finding`
-        objects, each carrying a stable ``code``.  ``errors`` /
-        ``warnings`` / ``info`` remain the rendered prose the CLI
-        prints; this is what tests and future programmatic callers
-        should match on, so wording stays free to change.  Only checks
-        that have been migrated to the Finding shape appear here --
-        it is a superset-in-progress, not a mirror of the three lists.
     """
     errors: Tuple[str, ...]
     warnings: Tuple[str, ...]
     info: Tuple[str, ...]
-    findings: Tuple[Finding, ...] = ()
-
-
-#: Everything that legitimately lives directly under the artifact root,
-#: besides one directory per component.  ONE list, so the creator and the
-#: auditor cannot disagree: the three scratch dirs are created by
-#: `_run_build_phase`'s wrapper (which pins TMPDIR / CCACHE_DIR /
-#: XDG_CACHE_HOME under the artifact root so a single `conda env remove`
-#: cleans everything up).  Reported as "stale entries from a prior failed
-#: install", they would draw the remedy that warning prints, `--rebuild=all`,
-#: which deletes the ccache that makes a rebuild cheap.
-_ARTIFACT_ROOT_ENTRIES = frozenset({
-    "src", "build", "logs", ".sentinels",
-    # written by every install before 2026-09-13 and read by nothing since
-    # 2026-06-15; an old tree still has one, and it is not stale
-    ".toolchain-fingerprint",
-    # created by the build wrapper -- see `_run_build_phase`
-    ".tmp", ".ccache", ".cache",
-})
-
-
-def detect_stale_artifact_dirs(spec: BuildSpec, env_prefix: str) -> List[str]:
-    """Return names of artifact dirs that are not in the current spec.
-
-    A user re-running ``molbuilder envs install`` after an earlier
-    failed install, an old recipe version (e.g. the pre-2026-06-15
-    three-component shape), or hand-edited state, may have stale
-    directories under ``$CONDA_PREFIX/opt/<artifact_subdir>/``.
-    Concrete cases this catches:
-
-    - An ``elsi/`` install dir left over from the deprecated 3-component
-      recipe.  Harmless but signals the user is on outdated state.
-    - Half-cloned ``src/<comp>/`` from an interrupted install (handled
-      by the clone-wipe rule, but worth surfacing).
-    - ``logs/`` or ``.sentinels/`` are never stale: an old tree's
-      sentinels are honoured by a resume and swept by ``--rebuild``.
-
-    Returns a list of unexpected entries (relative names); empty list
-    means clean.
-    """
-    paths = resolve_paths(spec, env_prefix)
-    if not paths.root.exists():
-        return []
-    expected = {c.name for c in spec.components} | _ARTIFACT_ROOT_ENTRIES
-    stale: List[str] = []
-    try:
-        for entry in sorted(paths.root.iterdir()):
-            if entry.name not in expected:
-                stale.append(entry.name)
-    except OSError:
-        # Unreadable dir -- preflight elsewhere will catch the actual
-        # filesystem error; here we just say "no stale".
-        return []
-    return stale
 
 
 def preflight(spec: BuildSpec, probe: ToolchainProbe,
@@ -1513,16 +1451,9 @@ def preflight(spec: BuildSpec, probe: ToolchainProbe,
     errors: List[str] = []
     warnings: List[str] = []
     info: List[str] = []
-    findings: List[Finding] = []
 
     def emit(finding: Finding) -> None:
-        """Record a structured finding AND render it into the legacy list.
-
-        Keeping both means the report reads in check order (the prose
-        lists stay positional) while callers that want to branch on a
-        condition can match ``finding.code`` instead of grepping text.
-        """
-        findings.append(finding)
+        """Render a contract finding into its severity's list, in check order."""
         if finding.severity is Severity.ERROR:
             errors.append(finding.render())
         elif finding.severity is Severity.WARNING:
@@ -1575,7 +1506,7 @@ def preflight(spec: BuildSpec, probe: ToolchainProbe,
     )
     if probe.cuda_home:
         ver = probe.cuda_version or "(version unknown)"
-        where = "env" if in_env else "host (legacy)"
+        where = "env" if in_env else "host"
         info.append(f"CUDA toolkit       {ver:<10s}  in {where} at {probe.cuda_home}")
     elif spec.cuda_required:
         info.append("CUDA toolkit       not in env (will install via conda)")
@@ -1682,24 +1613,6 @@ def preflight(spec: BuildSpec, probe: ToolchainProbe,
         f"(MOLBUILDER_BUILD_JOBS to override)"
     )
 
-    # Stale artifact directories from a prior failed / outdated install.
-    # See `detect_stale_artifact_dirs` docstring for the failure modes.
-    if env_prefix:
-        stale = detect_stale_artifact_dirs(spec, env_prefix)
-        if stale:
-            paths = resolve_paths(spec, env_prefix)
-            warnings.append(
-                f"Artifact directory at {paths.root} contains "
-                f"{len(stale)} entry/entries that are NOT part of the "
-                f"current build ({', '.join(stale)}).  These may be "
-                f"leftovers from a prior failed install or an older "
-                f"recipe version.  The current install will resume from "
-                f"valid sentinels and ignore these dirs, but they will "
-                f"continue to consume disk.  Pass `--rebuild=all` to "
-                f"wipe everything (including these stale dirs) and "
-                f"start clean."
-            )
-
     # Network: verify each component's upstream is reachable.  Cheap
     # (HEAD / ls-remote, no actual clone or download) but catches
     # firewalls, DNS, dead mirrors.  Tarball-based components use
@@ -1728,7 +1641,6 @@ def preflight(spec: BuildSpec, probe: ToolchainProbe,
         errors=tuple(errors),
         warnings=tuple(warnings),
         info=tuple(info),
-        findings=tuple(findings),
     )
 
 
@@ -2294,17 +2206,6 @@ def run_build_spec(spec: BuildSpec,
     # short-circuit when the ref hasn't moved.
     for comp_name in _components_to_wipe(spec, rebuild):
         _wipe_component(paths, comp_name)
-
-    # --rebuild=all also wipes any stale artifact dirs left over from a
-    # prior recipe version (e.g. an `elsi/` install dir from the
-    # pre-2026-06-15 three-component recipe).  Without this, a user
-    # passing --rebuild=all to "start fresh" would still have those
-    # stale dirs surviving on disk.
-    if rebuild == "all":
-        for stale_name in detect_stale_artifact_dirs(spec, env_prefix):
-            stale_path = paths.root / stale_name
-            if stale_path.exists():
-                shutil.rmtree(stale_path, ignore_errors=True)
 
     plan = plan_build_spec(spec, paths, probe)
 

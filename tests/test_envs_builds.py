@@ -137,9 +137,6 @@ def test_downstream_components_walks_chain(siesta_gpu_spec):
     assert B.downstream_components(siesta_gpu_spec, names[0]) == names
     assert B.downstream_components(siesta_gpu_spec, "siesta") \
         == ("siesta",)
-    # Unknown component -> empty tuple, not exception.
-    assert B.downstream_components(siesta_gpu_spec, "ghost") == ()
-    assert B.downstream_components(siesta_gpu_spec, "elsi") == ()
 
 
 # --------------------------------------------------------------------- #
@@ -601,9 +598,8 @@ def test_format_preflight_report_includes_all_sections(tmp_path):
 # --------------------------------------------------------------------- #
 #
 # The unit-level rules live in tests/test_envs_abi.py.  What is tested
-# here is only the WIRING: does preflight read the contract, does it put
-# a violation in the right bucket, and does the structured `findings`
-# list survive the trip out.
+# here is only the WIRING: does preflight read the contract, and does it
+# put a violation in the right bucket.
 
 
 def _abi_probe(tmp_path):
@@ -645,9 +641,7 @@ def test_preflight_errors_when_the_sysroot_outranks_the_host_glibc(
     _write_sysroot(tmp_path, "2.39")
     report = B.preflight(recipe.build_spec, _abi_probe(tmp_path),
                          str(tmp_path), check_network=False, recipe=_SOURCE_BUILT)
-    codes = {f.code for f in report.findings}
-    assert "abi.sysroot-exceeds-host-glibc" in codes
-    # ...and it must land in errors, not warnings: the build cannot
+    # It must land in errors, not warnings: the build cannot
     # succeed, so confirming past it would waste the user's time.
     assert any("2.39" in e and "2.28" in e for e in report.errors), report.errors
 
@@ -660,68 +654,16 @@ def test_preflight_is_silent_on_the_pinned_default(tmp_path, monkeypatch):
     _write_sysroot(tmp_path, "2.17")
     report = B.preflight(recipe.build_spec, _abi_probe(tmp_path),
                          str(tmp_path), check_network=False, recipe=_SOURCE_BUILT)
-    assert [f for f in report.findings if f.code.startswith("abi.")] == []
+    # THE HOST'S glibc NAMED is what a violation says (the sibling test's
+    # numbers); the prose around it is free to change (`abi.Finding`).
+    named = [line for line in report.errors + report.warnings
+             if "2.28" in line]
+    assert named == [], named
 
 
 # --------------------------------------------------------------------- #
 #  run_build_spec: preflight short-circuit                               #
 # --------------------------------------------------------------------- #
-
-
-def test_detect_stale_artifact_dirs_finds_old_component_dirs(tmp_path):
-    """detect_stale_artifact_dirs catches leftover directories from
-    a prior recipe version -- specifically an ``elsi/`` install dir
-    from the deprecated 3-component layout."""
-    spec = recipe_by_name("molbuilder-siesta-gpu").build_spec
-    env_prefix = str(tmp_path / "env")
-    paths = B.resolve_paths(spec, env_prefix)
-    # Simulate a prior 3-component install
-    (paths.root / "elsi" / "lib").mkdir(parents=True)
-    (paths.root / "elpa" / "lib").mkdir(parents=True)  # known, NOT stale
-    (paths.root / "leftover_garbage").mkdir()
-    stale = B.detect_stale_artifact_dirs(spec, env_prefix)
-    assert "elsi" in stale
-    assert "leftover_garbage" in stale
-    assert "elpa" not in stale          # known component
-    assert ".sentinels" not in stale    # known infra dir (doesn't exist here but expected)
-
-
-def test_detect_stale_artifact_dirs_empty_when_clean(tmp_path):
-    """No stale dirs reported on a clean install."""
-    spec = recipe_by_name("molbuilder-siesta-gpu").build_spec
-    env_prefix = str(tmp_path / "fresh-env")
-    # Root doesn't exist at all -- definitely clean.
-    assert B.detect_stale_artifact_dirs(spec, env_prefix) == []
-    # Root exists with only expected entries -- still clean.
-    paths = B.resolve_paths(spec, env_prefix)
-    paths.root.mkdir(parents=True)
-    (paths.root / "src").mkdir()
-    (paths.root / "build").mkdir()
-    (paths.root / "logs").mkdir()
-    (paths.root / ".sentinels").mkdir()
-    (paths.root / "elpa").mkdir()
-    (paths.root / "siesta").mkdir()
-    assert B.detect_stale_artifact_dirs(spec, env_prefix) == []
-
-
-def test_preflight_surfaces_stale_dirs_as_warning(tmp_path, monkeypatch):
-    """When stale dirs are detected, preflight returns a warning
-    (not an error), and the message tells the user how to clean up."""
-    spec = recipe_by_name("molbuilder-siesta-gpu").build_spec
-    env_prefix = str(tmp_path / "env")
-    paths = B.resolve_paths(spec, env_prefix)
-    (paths.root / "elsi").mkdir(parents=True)
-    # Probe doesn't matter for this test -- we just check the warning
-    # surfaces.  Skip CUDA + network checks to keep the test focused.
-    probe = B.ToolchainProbe(
-        env_prefix=env_prefix, cuda_home=env_prefix,
-        cuda_version="13.0", cuda_compute_cap="8.0",
-        gcc_version="14.2", openmpi_version="5.0.5", jobs=8,
-    )
-    report = B.preflight(spec, probe, env_prefix, check_network=False, recipe=_SOURCE_BUILT)
-    warn_text = " ".join(report.warnings)
-    assert "elsi" in warn_text or "stale" in warn_text.lower()
-    assert "--rebuild=all" in warn_text
 
 
 def test_run_build_short_circuits_on_preflight_error(tmp_path, monkeypatch):

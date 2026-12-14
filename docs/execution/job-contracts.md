@@ -1854,7 +1854,7 @@ those files are not read.
 | structure pair | `geometry_hash`, absent | v13 | none: the pair was pinned by its file's bytes (`structure_hash`) | unpinned — its geometry not checked against it, said |
 | structure pair | `atom_index_map`, absent | v15 | none stated | worked out by the one rule (`model/overview.md` F4): listed by engine index from its order record, else by user index |
 | template | `item.optical_energy_max`, `item.optical_broaden` | @3 (2.101.0) | Ry, the item's `unit` stating it | converted by the unit it states |
-| template | `item.es_mode_selection`, a SIESTA vibration's | — (a SIESTA template holding it: 2.42.0–2.44.1 wrote it) | its Raman modes chosen by the probe's selector (2.42.0–2.44.1) | Compute IR on, and Compute Raman and Raman for as it chose them — `skip`, or `explicit` with no mode listed, no Raman; `all`, every mode, or the window its `freq_min_cm1` / `freq_max_cm1` state — as 2.100.0 read it; an `explicit` list of modes, which has no range to become, refused at acting |
+| template | `item.es_mode_selection`, a SIESTA vibration's | — (a SIESTA template holding it: 2.42.0–2.44.1 wrote it) | its Raman modes chosen by the probe's selector (2.42.0–2.44.1) | Compute IR intensities on, and Compute Raman intensities and Raman for as it chose them — `skip`, or `explicit` with no mode listed, no Raman; `all`, every mode, or the window its `freq_min_cm1` / `freq_max_cm1` state — as 2.100.0 read it; an `explicit` list of modes, which has no range to become, refused at acting |
 | template | `item.displacement_amplitude_ang`, a PySCF vibration's | molbuilder 2.89.0 — the template's writer | the orbital probe's fixed push | the probe at the nodes of each mode's thermal state, its temperature the thermochemistry's — the template's `temperature_K`, else its default — stated as `probe_temperature_K`; the push not read *(the user, 2026-11-22)* |
 | description | `stages[].overrides.optical_energy_max`, `optical_broaden` | molbuilder 2.101.0 — the description's writer, else its template's (`task@2` unchanged) | Ry | read in eV |
 | prepared-with | `stages.<s>.settings.optical_energy_max`, `optical_broaden` | @2 (2.101.0) | Ry — and, where no stage of the kind reads them, the old default of every stage, 3 Ry, where today's is 20 eV | read in eV; on a stage whose kind holds no such item, not compared — its deck read none (for a calculation described today, both sides hold today's default there) |
@@ -1893,8 +1893,9 @@ meant:
   its allocation, run cards, groups, benchmark and notification, as the job
   request Task setup proposes (`job_request.before_its_own`), and on the
   calculation's run card each run setting the template holds that the person
-  chose (one the template records as the catalogue's default, at today's
-  default, left out: a run takes it there still) — 2.100.0's migration's
+  chose (`template.run_settings_chosen`: one the template records as the
+  catalogue's default, at today's default, left out — a run takes it there
+  still) — 2.100.0's migration's
   reading; Task setup's Save writes it, and until then prep refuses the
   calculation, naming Save;
 - the plan's keys in the table above, as 2.100.0's migration read them;
@@ -2019,7 +2020,9 @@ is read at its own schema and made again at any other (TBtrans's digest,
   process), `launch`, `probe` — and on the library doors under them that a
   script or a test calls alone (`describe.write_description`,
   `prep.prep_task`, `submit.plan_launch`, `submit.send_launch`) — and the
-  same readers inside it refuse what acting needs; a family names the verb
+  same readers inside it refuse what acting needs. A record read before the
+  door is as it was read: a script opens the calculation it hands a door
+  inside `persist.acting` too, as the command does. A family names the verb
   that needs its added keys (`acting_way`: a plan before @2 is read by prep
   and refused by launch).
 - **What a reader declares** — its `persist.Family`, beside its schema in its
@@ -2060,8 +2063,9 @@ is read at its own schema and made again at any other (TBtrans's digest,
   then answer by the reading, both through one answer (`unknown_said`): an
   unknown key said (reading) or refused (acting); a needed key missing
   refused. A record file is read by `persist.read_record(path, family, *,
-  known, needed, way)` — one JSON object, `by_key` under its file's label,
-  then `check_keys`. A data file is read the same way —
+  known, needed, way, error, whole)` — one JSON object, `by_key` under its
+  file's label (`whole`, every key handed back), then `check_keys`; every
+  refusal names the file. A data file is read the same way —
   `ncdata.checked(path, family=)` asks `by_key` over its root attributes and
   variables' paths, a row there reading an attribute or a group;
   `ncdata.read_file` over its values, a row there reading a variable's
@@ -2285,7 +2289,8 @@ start ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1).
 A saved state's message is your note followed by its trailers
 (`Calculation: <folder>`, `Manifest-SHA256: <sha256>`) —
 [`checkpointing.md`](?doc=execution/checkpointing.md) **L3**. Schema strings
-are `molbuilder/<name>@<major>`, checked name and major (§ 6.1).
+are `molbuilder/<name>@<major>`, checked by name, the major a note (§ 6.1,
+§ 6.1b).
 
 ---
 

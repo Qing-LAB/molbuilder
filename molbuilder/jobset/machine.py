@@ -163,8 +163,7 @@ def require_activation(target: Optional[str], environment,
         f"  or \"source activate\" after \"module load mamba\" where a "
         f"module gives the toolchain -- then probe {probe_steps(target)}:\n"
         f"      {probe_command(target)}\n"
-        f"  and prep again.  A copied record that is wrong for its machine "
-        f"is edited by hand.")
+        f"  and prep again.")
 
 
 __all__ = ["set_machine", "machine_record", "require_activation"]

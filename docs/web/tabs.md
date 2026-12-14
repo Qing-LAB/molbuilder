@@ -133,7 +133,7 @@ below. The controller code is deliberately thin glue:
   element and plane menus, the lattice references
   ([`science/junction-cell.md`](?doc=science/junction-cell.md) § 2.2) and the
   growth and stacking choices (`modify.SLAB_GROWS`, `SLAB_SEQUENCES`), so the
-  closed list of supported metals, the references and the slab's choices have
+  supported metals (the lattice table's, `modify.fcc_elements`), the references and the slab's choices have
   one home rather than a copy in the page. **The lattice constant is the number in its
   box** *(the user, 2026-09-07: "the box is never blank: the panel shows the
   number it will build with")*: picking a reference fills it, typing makes it

@@ -157,7 +157,7 @@
         // The describe half's state -- no result's, so in no bucket.
         schemas:        { state: null, common: null, pyscf: null,
                           siesta: null },   // the catalogue's parts for the vibration
-        engine:         "pyscf",                          // the strip's choice: the description's engine
+        engine:         null,                             // the strip's choice once mounted: the description's engine
         engineChosenByUser: false,                         // a click beats the structure's default
         strip:              null,                          // the shared strip's handle (lib/tab-strip.js)
         lastJobName:    null,
@@ -878,12 +878,20 @@
     // the way the Structure-optimization tab chooses it -- a strip over two
     // mounted forms -- and carried by the hand-over.  It is not a parameter
     // of the deck (engines/vibration.md § 3.1).
+    // THE STRIP'S ENGINES, as the server drew them from the tables
+    // (`kind_table.engine_tabs`): each tab's name and where it computes.
+    function _engineTabs() {
+        return els.engineStrip
+            ? Array.from(els.engineStrip.querySelectorAll("[data-tab]"))
+            : [];
+    }
+
     function _activeEngine() {
-        return state.engine === "siesta" ? "siesta" : "pyscf";
+        return state.engine;
     }
 
     function setEngine(name, opts) {
-        const engine = name === "siesta" ? "siesta" : "pyscf";
+        const engine = name;
         const o = opts || {};
         // The strip owns the buttons and the panels (lib/tab-strip.js); its
         // onChange records the choice here.  The note and the checks are
@@ -903,7 +911,7 @@
         state.strip = mb.tabStrip.mount(els.engineStrip, {
             listeners: _listeners,
             onChange: (name, meta) => {
-                state.engine = name === "siesta" ? "siesta" : "pyscf";
+                state.engine = name;
                 if (meta && meta.byUser) {
                     // A click beats the structure's default, and retires the
                     // note that explained the default.
@@ -916,14 +924,20 @@
                 }
             },
         });
+        // THE DEFAULT IS THE SERVER'S, the tab the markup arrives with
+        // selected (`blueprints/spectra.py`: the engine that computes in free
+        // space) -- read off the strip, never a second copy here.
+        state.engine = state.strip.active();
     }
 
     /* THE STRUCTURE DECIDES THE DEFAULT.  A structure that repeats or
-     * continues along an axis is what SIESTA is for; PySCF computes it as
-     * an isolated cluster and the cell is not respected -- a note, not a
-     * refusal (`engines/vibration.md` § 3.3) -- so a periodic load switches
-     * the strip to SIESTA and says why, unless the person already chose.
-     * The page calls this after every successful load. */
+     * continues along an axis is for the engine that computes in the cell;
+     * one computing in free space computes it as an isolated cluster and
+     * the cell is not respected -- a note, not a refusal
+     * (`engines/vibration.md` § 3.3) -- so a periodic load switches the
+     * strip to the engine whose record says it computes in the cell (its
+     * tab's `data-free-space`, the record's answer) and says why, unless the person already
+     * chose.  The page calls this after every successful load. */
     function structureLoaded() {
         // THE MODEL'S OWN DOOR for the axis kinds (molview.md § 9.3) -- never
         // the wire envelope, whose metadata is nested where no caller should
@@ -931,12 +945,20 @@
         const d = _viewer && _viewer.data;
         const ak = (d && typeof d.getAxisKind === "function") ? d.getAxisKind() : null;
         const periodic = Array.isArray(ak) && ak.some((k) => k && k !== "isolated");
-        if (periodic && !state.engineChosenByUser && _activeEngine() !== "siesta") {
-            setEngine("siesta", {
+        const tabs = _engineTabs();
+        const inCell = tabs.find((b) => b.dataset.freeSpace === "no");
+        if (periodic && inCell && !state.engineChosenByUser
+                && _activeEngine() !== inCell.dataset.tab) {
+            const free = tabs.filter((b) => b.dataset.freeSpace === "yes")
+                             .map((b) => b.textContent.trim()).join(" or ");
+            setEngine(inCell.dataset.tab, {
                 reason: "This structure repeats or continues along an axis: "
-                      + "SIESTA is the engine for a periodic system.  PySCF "
-                      + "would compute it as an isolated cluster, the cell "
-                      + "not respected.  Switch back if you meant a cluster.",
+                      + inCell.textContent.trim() + " computes in the cell, "
+                      + "the engine for a periodic system."
+                      + (free ? "  " + free + " would compute it as an "
+                              + "isolated cluster, the cell not respected."
+                              : "")
+                      + "  Switch back if you meant a cluster.",
             });
             return;
         }
@@ -3544,9 +3566,9 @@
 
     /* THE ONE CUT (vibrationview.md § 11).
      *
-     * A spectra result carries far more than an animation needs, and the three
-     * things it does need used to be read from four places scattered through this
-     * file.  This is the only function that knows both the shape of a
+     * A spectra result carries far more than an animation needs; this cut takes
+     * the three things it does need.  This is the only function that knows both
+     * the shape of a
      * `.spectra.json` and the shape of a mode, which is what keeps VibrationView
      * from ever naming spectra and the server from ever naming VibrationView.
      *

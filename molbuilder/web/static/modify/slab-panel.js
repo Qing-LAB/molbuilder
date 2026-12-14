@@ -1,4 +1,4 @@
-/* Modify tab -- the Slab op-tab (archive/2026-09-01-modify-redesign-plan.md § 3).
+/* Modify tab -- the Slab op-tab (docs/web/tabs.md, the Modify tab).
  *
  * Contract: docs/web/molview.md § 11.1 (the op table -- `slab` sends no
  *           selection), docs/web/web-api.md (`/api/modify/slab`,

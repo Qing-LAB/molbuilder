@@ -89,18 +89,18 @@
        (engines/vibration.md § 3.1, web/spectra.md § 5).  The wrapper keeps
        one id, so the form is one thing to the tests and the checks
        panel. #}
+    {#- THE ENGINE STRIP from the tables (`kind_table.engine_tabs`): one tab
+        per engine that runs a vibration, in its word, saying where it
+        computes -- which the page's periodic default reads. -#}
     <div class="tabs" id="spectra-engine-strip" role="tablist"
          aria-label="Calculation engine">
+      {%- for e in engines if e.runs %}
       <button class="tab-btn" role="tab" type="button"
-              aria-controls="spectra-tab-pyscf"
-              aria-selected="true" data-tab="pyscf">
-        PySCF
-      </button>
-      <button class="tab-btn" role="tab" type="button"
-              aria-controls="spectra-tab-siesta"
-              aria-selected="false" data-tab="siesta">
-        SIESTA <code>.fdf</code>
-      </button>
+              aria-controls="spectra-tab-{{ e.name }}"
+              aria-selected="{{ 'true' if e.name == live else 'false' }}"
+              data-tab="{{ e.name }}"
+              data-free-space="{{ 'yes' if e.free_space else 'no' }}">{{ e.label }}</button>
+      {%- endfor %}
     </div>
     <p class="hint" id="spectra-engine-note" hidden></p>
     <div id="spectra-form-container">

@@ -1382,8 +1382,8 @@ its own header documents the three and its error text names all three.
   generated **and** executed against a fake conda. It exists because two bugs
   shipped in one day where each piece was tested and the whole was not.
 - `test_envs_builds.py` — the source-build executor around the build itself:
-  spec validation, sentinel resume, toolchain-fingerprint determinism, template
-  substitution, preflight, `--rebuild`, the `activate.d` hook. Never runs a real
+  spec validation, sentinel resume, template substitution, preflight,
+  `--rebuild`, the `activate.d` hook. Never runs a real
   35-45 min CUDA build.
 - `test_envs_doctor.py` — the verify accept rule, `repair` running the step the
   installer would, and the audit telling which tree of a package is installed.

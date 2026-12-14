@@ -104,6 +104,7 @@ from ..deck_record import BUILD_NAME
 from .script_input import (BIBLIOGRAPHY_NAME, CONFIG_NAME, METHODS_NAME,
                            RESULT_VERSION_NAME, RUNTIME_NAME, WORDS_NAME)
 from ..runfiles import PYSCF_BUNDLE
+from ..template import setting_label
 from ..spectra.result_keys import FORCE_CONSTANTS_KEY
 from ..spectra.results import (PHASE_COMPLETE, PHASE_EMPTY,
                                PHASE_NOT_REQUESTED, PHASE_RUNNING,
@@ -1463,7 +1464,7 @@ def pyscf_methods_fragment(cfg: "VibrationConfigView") -> str:
         _held_by = ("the geometry relaxation constrained them (geomeTRIC "
                     "`$freeze`) and"
                     if not bool(getattr(cfg, "already_relaxed", False))
-                    else "no relaxation ran (Structure is already relaxed "
+                    else f"no relaxation ran ({setting_label('already_relaxed')} "
                          "was on) and")
         # HOW MANY is the composer's count clause's; which, here.
         parts.append(

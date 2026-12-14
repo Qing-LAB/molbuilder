@@ -208,6 +208,7 @@ def collect_sweep(calc, *,
     from .. import __version__ as _mb_version
     from ..runrecord import stamp
     from ..engine_atom_index import convert_from_engine_numbering
+    from ..identity import TASK
     from ..jobset.commands import block, launch_lines, rollback
     from ..jobset.materialize import newest_on_label
     from ..jobset.continuation import stage_run_state
@@ -219,7 +220,7 @@ def collect_sweep(calc, *,
     from ..runs import on_label_at
     from ..siesta.vibration_phases import FC, force_constants_call, phase
     from ..sidecars.spectra import SpectraJsonError, parse_spectra_json
-    from ..template import catalogue, one
+    from ..template import catalogue, setting_label, one
 
     base, task = Path(calc.base), calc.task
     why = why_no_sweep(task)
@@ -370,9 +371,10 @@ def collect_sweep(calc, *,
                 # 5.9).
                 raise SweepError(
                     lead + f"{name!r} takes no relaxation from {ref_name!r}: "
-                    f"one of them ran with Structure is already relaxed on "
-                    f"and the other relaxed.  Set Structure is already "
-                    f"relaxed alike on every stage, from the state saved "
+                    f"one of them ran with {setting_label('already_relaxed')} on "
+                    f"and the other relaxed.  Set "
+                    f"{setting_label('already_relaxed')} alike on every stage, "
+                    f"from the state saved "
                     f"before their groups' first launch: " + rollback("their groups' first launch",
                                            base=base))
             raise SweepError(
@@ -383,7 +385,7 @@ def collect_sweep(calc, *,
                 f"relaxed again holds the older one.  To measure {name!r} "
                 f"at the geometry {ref_name!r} was measured at, launch it "
                 f"again taking that relaxation --\n"
-                + block(launch_lines("task", name, base=base,
+                + block(launch_lines(TASK, name, base=base,
                                      typed=(("--from",
                                              attempt_of[ref_name]),))))
 

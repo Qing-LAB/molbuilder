@@ -38,7 +38,7 @@
 #   built.  It is -- see "THE SHIM'S OWN FLAGS ARE PARSED FIRST".
 #
 #   Everything else -- recipe-name validation, --rebuild component
-#   lookup, --check / --dry-run semantics, the elsi→siesta alias,
+#   lookup, --check / --dry-run semantics,
 #   per-component preflight, doctor reports -- lives in Python where
 #   the Recipe / BuildSpec data lives.  See docs/design.md
 #   (2026-06-24 decision-log: thin-shim rewrite) for the architectural

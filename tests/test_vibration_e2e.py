@@ -80,7 +80,7 @@ def test_a_result_whose_run_asked_no_infrared_says_so_at_the_one_door(
     run had Compute IR off carries no infrared, and the one door every
     reader asks (`spectra.infrared.infrared_view_of`, through
     `postprocess.infrared_view` and the load route alike) refuses it by
-    name, in the result's own facts -- "Compute IR was off" -- from the
+    name, in the result's own facts -- "Compute IR intensities was off" -- from the
     result, the run's folder or the result's data file alike.  The water
     run above asked Raman and not infrared.  THE SILENT FAILURE: the
     refusal blaming the charges the run never printed, or a route of its
@@ -102,12 +102,12 @@ def test_a_result_whose_run_asked_no_infrared_says_so_at_the_one_door(
     for form in (path, attempt, on_label_at(attempt, ROLE_SPECTRA_DATA)):
         with pytest.raises(InfraredError) as e:
             infrared_view(form)
-        assert "Compute IR was off" in str(e.value), (form, str(e.value))
+        assert "Compute IR intensities was off" in str(e.value), (form, str(e.value))
     # ...and the load route: the result loads, its infrared said absent in
     # the same words, no view (`web/spectra.md` § 3.2).
     got = spectra_served(web_client, monkeypatch, path,
                          infrared={"direction": "z"})
-    assert "Compute IR was off" in got.get("infrared_absent", ""), got
+    assert "Compute IR intensities was off" in got.get("infrared_absent", ""), got
     assert "infrared" not in got, sorted(got)
     # ...and whether it was asked, read once for every surface of the page
     # (`infrared.asked`, `web/spectra.md` § 3): not.

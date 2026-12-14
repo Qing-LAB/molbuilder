@@ -75,7 +75,9 @@ class ResolveError(Exception):
 #: legitimately reaches both the deck and the wrapper without being two facts.
 #: ``notify_*`` ride ``Resources`` to reach the wrapper and name no machine;
 #: they come from the JOB REQUEST's own `notify` block, so nothing resolves
-#: them and nobody sweeps them.
+#: them and nobody sweeps them.  ``max_memory_mb`` becomes no scheduler flag
+#: either (`job-contracts.md` § 6.2) and is still an allocation axis: a fact
+#: of the machine, which a sweep may vary.
 _RIDERS: Tuple[str, ...] = tuple(
     f.name for f in dataclasses.fields(Resources)
     if f.metadata.get("axis") == "rider")

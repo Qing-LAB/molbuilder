@@ -24,7 +24,7 @@ For trajectory / spectra / preview LOADING the page reuses the other
 tabs' endpoints -- ``/api/watch/*`` and ``/api/spectra/*`` for trajectory
 and spectra, ``/api/files/*`` for the source / structure previews -- so
 those are not re-exposed here.  ``/api/results/*`` is reserved for
-results-only operations (``contract``, ``dir``), which stay
+results-only operations (``dir``), which stay
 in this blueprint without touching the other tabs' blueprints.
 
 Spec: ``docs/web/results.md``.

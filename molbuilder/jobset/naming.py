@@ -61,7 +61,7 @@ class StageHome:
 
 def ladder_homes(base, task) -> Tuple[StageHome, ...]:
     """Every described stage's home, numbered by the ONE rule
-    (`project-layout.md` § 4.2; W38 F4, W55 B8):
+    (`project-layout.md` § 4.2):
 
     * a stage that has files keeps the number its directory carries
       (`paths.stages_in`);
@@ -115,7 +115,7 @@ def bench_dir(base, token: str) -> Path:
 
 def stage_home(base, task, stage: Optional[str]) -> StageHome:
     """This stage's number, token and folder as the description and the disk
-    number it (`execution/architecture.md` § 3.2; W55 B8): :func:`ladder_homes`'
+    number it (`execution/architecture.md` § 3.2): :func:`ladder_homes`'
     answer for it.  A reader holding the calculation asks its door instead
     (`Calculation.home`), which answers a prepared stage from its plan.
 
@@ -185,7 +185,7 @@ def job_dir_names(jobset: JobSet) -> Dict[str, str]:
     The split is read off each deck's own name.
 
     **The seq is read back off the deck, not counted here.** ``job.script`` is
-    ``<label>_<NN>_<name>.fdf`` (decision 27), so the token the directory is
+    ``<label>_<NN>_<name>.fdf`` (`identity.stage_token`), so the token the directory is
     named for is the one the deck already carries — which is what makes
     ``<NN>_<name>/<label>_<NN>_<name>.fdf`` a self-check rather than a
     repetition (§ 4.1). Counting positions here instead would reintroduce
@@ -235,8 +235,8 @@ def _trial_stage_token(jobset: JobSet, job) -> Optional[str]:
 def stage_refs(jobset: JobSet) -> Dict[str, StageRef]:
     """``{job name: StageRef}`` for **every** job — *which stage is this?*
 
-    This is the after-produce half of the resolver (§ 8f) and **the only place
-    the two kinds are told apart**. ``seq`` is recovered from each deck's own
+    This is the after-produce half of the resolver. ``seq`` is recovered from
+    each deck's own
     token, which is where `project-layout.md` § 4.1 says it lives: *"read off
     the directory name and stored nowhere else"*. Nothing here counts
     positions, so a stage removed after its prep leaves a gap rather than
@@ -296,7 +296,9 @@ def run_names(jobset: JobSet, job) -> "RunNames":
 def open_container(base, folder, plan) -> Path:
     """Make ``folder`` -- one that holds files and never a run: a
     submission's ``launch/``, the calculation's ``pseudos/``, a point's
-    folder below its stage, which prep renders the point's deck into -- and
+    folder below its stage, which prep renders the point's deck into, a
+    run's folder of the points its job plans (`materialize.open_sweep_run`)
+    -- and
     say it is a container, with every directory above it (§ 1.4a).  Returns
     ``folder``."""
     base, folder = Path(base), Path(folder)

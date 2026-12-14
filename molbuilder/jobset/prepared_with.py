@@ -111,20 +111,26 @@ def _stages_in(load, path: Path) -> Dict[str, Dict[str, Any]]:
     as this record: not text, not JSON, not one object, a stage's entry not
     an object or missing one of :data:`RECORDED_KEYS` -- with the way back;
     read by key at any version, its notes naming it (`persist.file_label`,
-    `job-contracts.md` § 6.1b)."""
-    from ..persist import (RecordUnreadable, SchemaMismatch, by_key,
-                           check_keys, file_label, named_once)
+    `job-contracts.md` § 6.1b).  READ AS READING READS IT, inside an acting
+    verb too: prep and launch only compare this record, and prep writes it
+    again (§ 6.1b, *Acting*), so a key it does not know is said and never
+    stops them."""
+    from ..persist import (WRITTEN_BY, RecordUnreadable, SchemaMismatch,
+                           by_key, check_keys, file_label, named_once,
+                           reading)
     label = file_label(path)
     try:
-        d = by_key(load(path), family(), label=label)
-        stages = dict(d.get("stages") or {})
-        bad = [name for name, entry in stages.items()
-               if not isinstance(entry, dict)]
-        if bad:
-            raise ValueError(f"stage {bad[0]!r}'s entry is not an object")
-        for name, entry in stages.items():
-            check_keys(f"{label}: stage {name!r}", entry,
-                       RECORDED_KEYS, needed=(SETTINGS, POINTS, RUN_CARD))
+        with reading():
+            d = by_key(load(path), family(), label=label)
+            check_keys(label, d, ("schema", WRITTEN_BY, "stages"), needed=())
+            stages = dict(d.get("stages") or {})
+            bad = [name for name, entry in stages.items()
+                   if not isinstance(entry, dict)]
+            if bad:
+                raise ValueError(f"stage {bad[0]!r}'s entry is not an object")
+            for name, entry in stages.items():
+                check_keys(f"{label}: stage {name!r}", entry,
+                           RECORDED_KEYS, needed=(SETTINGS, POINTS, RUN_CARD))
     except SchemaMismatch as exc:
         raise RecordUnreadable(named_once(label, exc)) from None
     except ValueError as exc:

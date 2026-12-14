@@ -14,7 +14,8 @@ import pytest
 
 from conftest import write_machine_record
 from molbuilder.config_dir import ensure_private_dir
-from molbuilder.runtime_config import get_routing
+from molbuilder.scheduler import machine_for
+from molbuilder.scheduler.record import queues_of
 from molbuilder.scheduler import (Domain, Environment, Topology,
                                   environments_dir, known_machines,
                                   machine_scope_path, named_environment_path,
@@ -22,6 +23,13 @@ from molbuilder.scheduler import (Domain, Environment, Topology,
 from molbuilder.scheduler.quantities import parse_walltime
 from support.machines import SLURM
 from support.road import described, jobset, road_tree
+
+
+def _queues(project_dir=None):
+    """The queues of the record the one door answers for ``project_dir``
+    (`scheduler.machine_for`, `record.queues_of`)."""
+    return queues_of(machine_for(project_dir))
+
 
 pytestmark = pytest.mark.usefixtures("in_a_folder_of_its_own")
 
@@ -83,21 +91,21 @@ def test_the_calculations_record_wins_over_the_machines(carried):
     A folder carried to a cluster reads the record `prep` snapshotted beside
     it, not this machine's -- which answers a question that names no folder.
     """
-    out = get_routing(project_dir=carried)
+    out = _queues(carried)
     assert [d.name for d in out] == ["debug", "htc", "public"]
     assert out[1].partition == "htc" and out[1].qos == "public"
     assert out[0].max_time == "0-00:15:00"
-    assert [d.name for d in get_routing()] == ["elsewhere"]
+    assert [d.name for d in _queues()] == ["elsewhere"]
 
 
-def test_get_routing_is_empty_where_no_queue_can_be_named(tmp_path):
+def test_the_queues_are_none_where_no_queue_can_be_named(tmp_path):
     """M-2: one shape for both machines.  A workstation record -- the one
     this suite's machine holds -- is a valid record that simply has no
     domains, not a missing file and not an error; and with no record at all
     the menu is empty too."""
-    assert get_routing(project_dir=tmp_path) == []
+    assert _queues(tmp_path) == []
     machine_scope_path().unlink()
-    assert get_routing(project_dir=tmp_path) == []
+    assert _queues(tmp_path) == []
 
 
 def test_an_unknown_column_survives_the_type():
@@ -110,7 +118,7 @@ def test_an_unknown_column_survives_the_type():
     """
     row = {"name": "x", "partition": "p", "qos": "q", "invented_by_hand": 7}
     _this_machine_lists([Domain.from_row(row)])
-    got = get_routing()[0]
+    got = _queues()[0]
     assert got.extra["invented_by_hand"] == 7
     # ...and it is in `extra`, NOT promoted to a field: a drafted
     # column must stay distinguishable from a declared one, which is

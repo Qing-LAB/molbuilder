@@ -44,7 +44,7 @@ it.** The view runs no measurement and no arithmetic of its own:
 | what each trial asked for, ran, and measured | `summarize.parse_point` → `BenchPoint` |
 | whether a trial is queued / running / finished / failed | `runstatus.jobset_status` → `StageStatus` |
 | the sweep's verdict — the winning trial and why, or why none wins | the bench record's `choice`, `bench.result.choose_winner`'s, read by `summarize.sweep_view` |
-| the per-trial plot (not built, § 3) | would come through `parse.registry.parse` → `trajectory_result_to_legacy_dict` — the same reader a single file already goes through |
+| the per-trial plot (not built, § 3) | would come through `parse.registry.parse` → `trajectory_payload` — the same reader a single file already goes through |
 
 **B2 — a second path that computes the same figure is the defect, not the
 feature.** A summary that computes its own total a second way can show
@@ -79,7 +79,7 @@ freezes it on an error.
 > **The plot's door is the PARSER, not `/api/watch/*`.** The watch blueprint
 > keeps one current file (`watch.py`, `_state`), so loading six trials would
 > evict five of them and clobber what the trajectory viewer has open.
-> `parse.registry.parse` and `trajectory_result_to_legacy_dict` are ordinary
+> `parse.registry.parse` and `trajectory_payload` are ordinary
 > functions a route can call per trial, server-side — B1 names the *reader*,
 > never an endpoint that holds one answer at a time.
 

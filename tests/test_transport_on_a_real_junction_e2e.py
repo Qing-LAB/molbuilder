@@ -2177,11 +2177,10 @@ def test_a_walk_of_points_is_written_at_prep_as_the_one_header_launch_sends(
     summed wall, the queue it names -- and prints every value of it, so
     launch sends it as it is (`submission.md` S4); and it is the run's one
     header: no point carries one of its own, which nothing sends."""
-    from molbuilder.scheduler.emit import Directives
     from molbuilder.scheduler.kinds import kind
     r = junction.walk.said["prep on long"]
     assert r.exit_code == 0, r.output
-    lines = Directives.lines_of(junction.walk.header or "", kind("slurm"))
+    lines = kind("slurm").directive_lines_of(junction.walk.header or "")
     assert "#SBATCH -t 0-01:20:00" in lines, lines
     assert "#SBATCH -p cpu" in lines and "#SBATCH -q long" in lines, lines
     assert "header: " in r.output and "-t 0-01:20:00" in r.output, r.output

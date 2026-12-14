@@ -325,10 +325,12 @@ LEVEL_DIFFERENCE_DOES = (
 #: The unit a force is shown in, the units door's spelling.
 _FORCE_UNIT = UNIT_ON_A_PAGE["eV/angstrom"]
 
-#: THE PERSON'S STATEMENT, standing alone -- said once, wherever nothing
-#: vouches for it: no record, or one about other coordinates.
-_ON_YOUR_WORD = ("Structure is already relaxed stands on your word, and the "
-                 "run measures the forces at the starting geometry.")
+def _on_your_word() -> str:
+    """THE PERSON'S STATEMENT, standing alone -- said once, wherever nothing
+    vouches for it: no record, or one about other coordinates."""
+    from ..template import setting_label
+    return (f"{setting_label('already_relaxed')} stands on your word, and the run "
+            f"measures the forces at the starting geometry.")
 
 
 def check_relaxation_record(struct: Structure, *, calculation: str,
@@ -353,6 +355,7 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
     because the ladder relaxes regardless.  Holding every atom the
     relaxation held, and more, is no disagreement: an info line says so.
     """
+    from ..template import setting_label
     # THE one remedy for a structure stated relaxed that is not stationary
     # here -- the text the finish and the PySCF deck write too
     # (`vibrational_analysis.nonstationary_remedy`).
@@ -375,7 +378,7 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
                 message=(
                     "No relaxation record travels with this structure, so "
                     "nothing shows it was relaxed at this calculation's "
-                    "level of theory: " + _ON_YOUR_WORD + "  A structure "
+                    "level of theory: " + _on_your_word() + "  A structure "
                     "saved from a finished relaxation on the Results tab "
                     "carries its record."),
                 where=where))
@@ -406,7 +409,7 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
                 f"{relaxation_record_words(rec)} -- but for a different "
                 f"geometry: another frame of that run, or edited since, so it "
                 f"does not vouch for these coordinates."
-                + ("  " + _ON_YOUR_WORD if already_relaxed else "")),
+                + ("  " + _on_your_word() if already_relaxed else "")),
             where=where))
         return issues
     # -- the level of theory: the engine, then the recorded contract ------
@@ -487,7 +490,7 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
                      f"{float(force_tolerance_ev_ang):g} {_FORCE_UNIT}."
                      + ("" if (already_relaxed or disagreed) else
                         "  The record already meets this calculation's "
-                        "criterion: Structure is already relaxed may be "
+                        f"criterion: {setting_label('already_relaxed')} may be "
                         "ticked and the relaxation "
                         "skipped."))))
     else:

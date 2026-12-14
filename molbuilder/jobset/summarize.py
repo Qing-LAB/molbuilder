@@ -97,8 +97,7 @@ def parse_point(label: str, run, device: str,
     # THE TRIAL'S STATE IS THE RUN DOOR'S (`runs.state_of`, the one
     # rule every surface says): `finished` only when the job exited 0 after
     # its output ended, never "completed" read off the output alone -- a
-    # trial that failed after `>> End of run` was ranked, and could win,
-    # until 2026-10-18.
+    # trial that failed after `>> End of run` would be ranked, and could win.
     state = "unknown"
     if run is not None:
         from ..runs import state_of
@@ -143,7 +142,7 @@ def parse_point(label: str, run, device: str,
 def _read_environment(bundle: Path) -> Dict:
     """The machine a result was measured on, as data for ``bench-result.json``.
 
-    Through the one door (N1): it reads the object and asks it for its own
+    Through the one door: it reads the object and asks it for its own
     dict, so the shape a result records is the shape the record has.  A
     copy that does not read or names no machine is refused by that door,
     naming it
@@ -326,7 +325,7 @@ def recommendation_text(res: BenchResult, *, kind: str,
            ""]
     # The rationale already reads as a sentence ("G1N4C6 fastest (2.3
     # s/iter); vs ..."), so it is not labelled again.
-    rationale = choice.get("rationale") or choice.get("label")
+    rationale = choice["rationale"]
     if rationale:
         out += [f"  {rationale}", ""]
 

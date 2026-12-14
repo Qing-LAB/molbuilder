@@ -367,7 +367,6 @@ def test_extending_a_finished_calculation_says_what_it_computed():
 #: reader says of it (``()``: nothing), and the words the device's prep
 #: refuses it in (``()``: it prepares).
 _COMPOSITION_RECORD_VERSIONS = {
-    "a same-major addition": ("molbuilder/slot-provenance@2.1", (), ()),
     "a later molbuilder's": (
         "molbuilder/slot-provenance@3",
         ("written by a later molbuilder (molbuilder/slot-provenance@3)",),

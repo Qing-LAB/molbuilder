@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from molbuilder.modify import (
-    SUPPORTED_FCC_ELEMENTS,
+    fcc_elements,
     load_fcc_lattice_full,
 )
 
@@ -57,7 +57,7 @@ def test_meta_endpoint_exposes_lattice_table(web_client):
     assert j.get("ok") is True
     assert "lattice_table" in j
     table = j["lattice_table"]
-    for sym in SUPPORTED_FCC_ELEMENTS:
+    for sym in fcc_elements():
         assert sym in table
         e = table[sym]
         assert "a_experimental" in e

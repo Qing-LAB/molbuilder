@@ -1,15 +1,9 @@
 """Helpers shared across engine wrappers.
 
-:func:`trajectory_result_to_legacy_dict` is the ONE adapter between a
-:class:`TrajectoryResult` and the molwatch v1 JSON dict the 3Dmol.js
-frontend consumes. "Legacy" names the WIRE SHAPE, not this code.
-
-Public surface:
-
-* :func:`trajectory_result_to_legacy_dict` — typed
-  :class:`TrajectoryResult` → 3Dmol.js JSON dict.  Used by the web
-  layer (the trajectory route) and the command line's ``watch`` verbs,
-  each handed a registered parser's result.
+:func:`trajectory_payload` is the ONE adapter between a
+:class:`TrajectoryResult` and the JSON the trajectory page reads.  Used by
+the web layer (the trajectory route) and the command line's ``watch``
+verbs, each handed a registered parser's result.
 """
 
 from __future__ import annotations
@@ -21,13 +15,13 @@ from molbuilder.persist import json_safe
 
 
 # --------------------------------------------------------------------- #
-#  Legacy-dict adapter (web layer + 3Dmol.js consumer)                   #
+#  The trajectory page's payload (web layer + the watch verbs)           #
 # --------------------------------------------------------------------- #
 
 
-def trajectory_result_to_legacy_dict(
+def trajectory_payload(
         result: TrajectoryResult) -> Dict[str, Any]:
-    """Adapter: build the molwatch v1 JSON dict from a
+    """Adapter: build the trajectory page's JSON from a
     :class:`TrajectoryResult`.
 
     The trajectory route and the command line's ``watch`` verbs call
@@ -219,5 +213,5 @@ def trajectory_result_to_legacy_dict(
 
 
 __all__ = [
-    "trajectory_result_to_legacy_dict",
+    "trajectory_payload",
 ]

@@ -46,7 +46,7 @@ class Unplaceable(Exception):
     record's queues (R6)."""
 
 
-def place(routing, request: Request, *,
+def place(queues, request: Request, *,
           named: Optional[str]) -> Optional[Placement]:
     """Bind ``request`` to the queue the job NAMES, with its fit.
 
@@ -55,8 +55,8 @@ def place(routing, request: Request, *,
     :class:`Unplaceable` when the job names no queue on a machine that has
     them (a job names its own -- `architecture.md` § 5.2), when the named
     queue is not on the menu, or when a queue is named on a machine with no
-    menu (W52)."""
-    rows = list(routing or [])
+    menu."""
+    rows = list(queues or [])
     offered = ", ".join(d.name for d in rows)
     if not named:
         if not rows:

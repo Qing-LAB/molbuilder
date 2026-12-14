@@ -40,18 +40,9 @@ class Directives:
     exclusive:     bool = False
 
     @staticmethod
-    def lines_of(header_text: str, kind) -> List[str]:
-        """A rendered header's directive lines, as it carries them -- what
-        a surface shows for what a job will be launched with (A13,
-        `execution/architecture.md` § 5.2), read back by the writer's side
-        and never worked out again.  ``kind`` is the header's
-        (`kinds.Kind`)."""
-        return kind.directive_lines_of(header_text)
-
-    @staticmethod
     def said(lines: List[str]) -> str:
         """A header's request in one line, as its directive ``lines`` carry
-        it (:meth:`lines_of`) -- every value of what a launch sends, each
+        it (`kinds.Kind.directive_lines_of`) -- every value of what a launch sends, each
         line's directive after its kind's prefix -- the line both doors show
         where a person approves it (`submission.md` S4)."""
         return "header: " + "  ".join(ln.split(None, 1)[1] for ln in lines)

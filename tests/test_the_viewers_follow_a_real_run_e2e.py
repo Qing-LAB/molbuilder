@@ -38,7 +38,7 @@ folder's listing the Results tab's picker is asked of.
 Beside them, the relaxation of the shared CO2 vibration
 (``real_co2_vibration``), replayed as its output stood inside a move's SCF
 (`support.replay`) and read through the registry into the answer the
-trajectory routes send (`trajectory_result_to_legacy_dict`, which the
+trajectory routes send (`trajectory_payload`, which the
 routes add nothing to the flags of): the step still being computed, which
 no follow here is sure to catch at a poll.
 
@@ -1308,7 +1308,7 @@ def test_the_step_still_being_computed_is_listed_and_flagged(
     kept out of the plots, the parser flagging the step still being
     computed (`frames[-1].in_progress`,
     `engines/optimization-postprocessing.md` § 5), and the viewer's answer
-    (`/api/watch/*`'s ``data``, `trajectory_result_to_legacy_dict`) saying
+    (`/api/watch/*`'s ``data``, `trajectory_payload`) saying
     which of its frames that is.  The run is the road's -- the relaxation
     of the shared CO2 vibration, made by the real SIESTA in this pass --
     replayed as its output stood inside a move's SCF (`support.replay`):
@@ -1316,7 +1316,7 @@ def test_the_step_still_being_computed_is_listed_and_flagged(
     own -- flagged, alone."""
     from molbuilder.parse import parse
     from molbuilder.parse.engines._helpers import (
-        trajectory_result_to_legacy_dict)
+        trajectory_payload)
     from molbuilder.runs import run_of
     from molbuilder.siesta.vibration_phases import RELAX
     from support.replay import Output, replay
@@ -1325,9 +1325,9 @@ def test_the_step_still_being_computed_is_listed_and_flagged(
     assert len(o.moves) >= 2, "the relaxation made fewer than two moves"
     there, _watched, _grow = replay(run, tmp_path,
                                     o.through(o.rows_of(move)[1]))
-    said = trajectory_result_to_legacy_dict(
+    said = trajectory_payload(
         parse(there / run_of(run).stdout.name))
-    whole = trajectory_result_to_legacy_dict(parse(run_of(run).stdout))
+    whole = trajectory_payload(parse(run_of(run).stdout))
     flagged = [i for i, f in enumerate(said["in_progress"]) if f]
     assert said["frames"] == whole["frames"][:move + 1], (
         cut, said["frames"], whole["frames"][:move + 1])

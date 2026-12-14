@@ -477,19 +477,6 @@ def warm_declaration(stage: str, task_label: str, base_dir=None):
     return warm_declaration(ENGINE, task_label, "transport", base_dir)
 
 
-def engine_tabs() -> List[Dict[str, object]]:
-    """The transport tab's engine strip, one entry per engine molbuilder
-    knows (`engine_table.engines`), those that run a transport calculation
-    first (its parts in the kind table): its name, its word here,
-    whether it runs one, and, for one that does not, why -- the disabled
-    tab's title (§ 3.8.8)."""
-    from ..engine_table import engines
-    rec = _kind("transport")
-    return [{"name": e, "label": rec.engine_label(e), "runs": e in rec.engines,
-             "why": rec.why_not_on(e)}
-            for e in sorted(engines(), key=lambda e: e not in rec.engines)]
-
-
 def rung_notes() -> Dict[str, str]:
     """What each rung computes and hands on -- the ONE-LINE NOTE a surface
     puts beside the rung's name (`engines/transport.md` § 2a.3 "the results

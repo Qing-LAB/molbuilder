@@ -91,8 +91,8 @@ html, body { height: 100%; }
 .modify-main {
     display: flex;
     flex-direction: column;
-    gap: var(--gap);
-    padding: var(--gap);
+    gap: var(--space-md);
+    padding: var(--space-md);
     /* ONE GUTTER PER TAB (ui-contract.md § 4).  The cap and the centring live
        here, on the container every top-level block sits in -- not on the
        workspace row alone. */
@@ -224,7 +224,7 @@ html, body { height: 100%; }
 
 /* ---- Init structure card ----
  * Sits at the top of ``.modify-main`` flex column and inherits the
- * parent's ``gap: var(--gap)`` + ``padding: var(--gap)`` so it aligns
+ * parent's ``gap: var(--space-md)`` + ``padding: var(--space-md)`` so it aligns
  * flush with the Viewer + Modify cards below it. */
 .modify-init-card {
     margin: 0;

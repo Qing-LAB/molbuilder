@@ -73,9 +73,7 @@ carry  = "when-continuing"      # WHAT A RUNG HANDS THE NEXT ONE.  Under one
 # relaxes and computes its Hessian from the start (vibration.md
 # § 3.1).  So nothing a stopped run left is a state to continue from,
 # and a stage of it is not launched again -- its redo is the rollback
-# (job-system.md § 5.4).  *(This section was empty until 2026-10-05, so
-# a stopped PySCF vibration was "continued" -- its .chk copied, the run
-# recomputed from scratch; the unit 11 review.)*
+# (job-system.md § 5.4).
 
 [vibration]
 resumes = false                 # A RE-RUN DOES NOT CONTINUE: the deck

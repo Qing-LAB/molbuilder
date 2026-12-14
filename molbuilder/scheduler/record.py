@@ -35,7 +35,8 @@ import shutil
 import subprocess
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
-from typing import Any, ClassVar, Dict, List, Mapping, Optional, Tuple
+from typing import (Any, ClassVar, Dict, List, Mapping, NamedTuple, Optional,
+                    Tuple)
 
 from ..identity import JOBSET_PROG, checkpoint_words
 from ..persist import WRITTEN_BY, Family, FileRefused, KeyChange
@@ -1020,7 +1021,7 @@ _DISCOVERY = {"slurm": {"node": _slurm_node, "site": _slurm_site,
 
 
 # --------------------------------------------------------------------- #
-#  The door (N1) -- configuration.md § 5, M-4                            #
+#  The door -- configuration.md § 5, M-4                                 #
 # --------------------------------------------------------------------- #
 
 
@@ -1047,6 +1048,15 @@ def calculation_record(bundle_dir) -> Path:
     so the spelling has one home.
     """
     return Path(bundle_dir) / FILENAME
+
+
+def queues_of(env: Optional["Environment"]) -> List["Domain"]:
+    """THE QUEUES OF A MACHINE RECORD in hand -- its probed domains, in the
+    record's order -- or none where there is no record; a workstation's
+    record states none (`configuration.md` § 5, M-1, M-2).  Nothing here
+    chooses among them: a job names its own (`execution/architecture.md`
+    § 5.2)."""
+    return list(env.domains) if env is not None else []
 
 
 def calculation_environment(bundle_dir) -> Optional["Environment"]:
@@ -1325,18 +1335,10 @@ def read_environment(path) -> Optional["Environment"]:
     not an exception**: a hand-edited file earns a fall-through to the next
     scope, and the caller has one thing to check instead of four.
 
-    The narrowness of the second ``except`` is deliberate: a bad file earns
-    tolerance; a bug does not.
+    The narrowness of :func:`_read`'s ``except`` is deliberate: a bad file
+    earns tolerance; a bug does not.
     """
-    from ..persist import file_label, read_object
-    try:
-        raw = read_object(path)
-    except (OSError, ValueError):
-        return None
-    try:
-        return Environment.from_dict(raw, label=file_label(path))
-    except (ValueError, TypeError, KeyError):
-        return None
+    return _read(path).env
 
 
 def why_unread(path) -> Optional[str]:
@@ -1347,7 +1349,7 @@ def why_unread(path) -> Optional[str]:
     ``None``, so a caller has one thing to check; a REFUSAL says which.  A
     record of an older version reads (`job-contracts.md` § 6.1b).
     """
-    return _unread(path)[0]
+    return _read(path).why
 
 
 def record_written_later(path) -> bool:
@@ -1356,52 +1358,61 @@ def record_written_later(path) -> bool:
     that molbuilder, so a caller appends no way of its own -- never the
     probe or a mend, which would write over what only a newer
     molbuilder reads (`job-contracts.md` § 6.1b)."""
-    return _unread(path)[1]
+    return _read(path).later
 
 
 def written_current(path) -> bool:
-    """Whether the record at ``path`` is at this molbuilder's version -- the
+    """Whether the record at ``path`` reads and is at this molbuilder's
+    version -- the
     one a mend may write over whole (`envs.builds.remember_manager_run`).
     An older record read and written again would state today's keys as if
     it had measured them (its absent ``domains`` an empty list), a later
     one would lose the keys only its molbuilder reads (`job-contracts.md`
     § 6.1b, *Writing stays strict*): neither is written over, and the
     measurement is made again."""
-    from ..persist import read_object
-    try:
-        raw = read_object(path)
-    except (OSError, ValueError):
-        return False
-    written = FAMILY.written(raw, version_said=False)
-    return not (written.older or written.later)
+    return _read(path).current
 
 
-def _unread(path) -> Tuple[Optional[str], bool]:
-    """``(why it does not read, whether a later molbuilder wrote it)`` --
-    :func:`why_unread`'s answer, and whether its way out is the molbuilder
-    that wrote it, read once."""
+class _Read(NamedTuple):
+    """The record at one path, read once (:func:`_read`): the record or
+    ``None``; why it does not read, ``None`` when it reads or nothing is
+    there; whether a later molbuilder wrote it; whether it is at this
+    molbuilder's version."""
+    env: Optional["Environment"]
+    why: Optional[str]
+    later: bool
+    current: bool
+
+
+def _read(path) -> _Read:
+    """THE RECORD AT ONE PATH, READ ONCE -- the one walk the four views ask
+    (:func:`read_environment`, :func:`why_unread`, :func:`record_written_later`,
+    :func:`written_current`), through the record's own door
+    (:meth:`Environment.from_dict`, by key)."""
     from ..persist import (ActingRefused, SchemaMismatch, file_label,
                            read_object)
     p = Path(path)
     if not p.exists():
-        return None, False
+        return _Read(None, None, False, False)
     try:
         raw = read_object(p)
     except OSError:
-        return "it cannot be read here (permissions)", False
+        return _Read(None, "it cannot be read here (permissions)", False,
+                     False)
     except ValueError as exc:
-        return str(exc), False
+        return _Read(None, str(exc), False, False)
     try:
-        Environment.from_dict(raw, label=file_label(p))
+        env = Environment.from_dict(raw, label=file_label(p))
     except (SchemaMismatch, ActingRefused) as exc:
         # A FILE OF ANOTHER SCHEMA -- or, acting, a later molbuilder's, or one
         # lacking what an acting verb needs: its words, and whether a later
         # molbuilder wrote it, whose words already say its way on
         # (`persist.check_schema`, `job-contracts.md` § 6.1b).
-        return str(exc).rstrip("."), FAMILY.later(raw)
+        return _Read(None, str(exc).rstrip("."), FAMILY.later(raw), False)
     except (ValueError, TypeError, KeyError) as exc:
-        return str(exc), False
-    return None, False
+        return _Read(None, str(exc), False, False)
+    written = FAMILY.written(raw, version_said=False)
+    return _Read(env, None, False, not (written.older or written.later))
 
 
 def write_environment(env: "Environment", path, *, plan=None) -> Path:
@@ -1443,7 +1454,8 @@ class UnknownTarget(Exception):
         """
         exc = MachineRecordUnreadable.__new__(MachineRecordUnreadable)
         exc.name, exc.known = name, []
-        why, later = _unread(path)
+        read = _read(path)
+        why, later = read.why, read.later
         # A LATER MOLBUILDER'S RECORD is told its way on by its words alone.
         way = ("" if later else
                f"\n  Re-write it with `{probe_command(name)}` "
@@ -1465,13 +1477,14 @@ class UnknownTarget(Exception):
         exc = MachineRecordUnreadable.__new__(MachineRecordUnreadable)
         exc.name, exc.known = None, []
         path = calculation_record(bundle_dir)
-        why, later = _unread(path)
+        read = _read(path)
+        why, later = read.why, read.later
         if later:
             # A LATER MOLBUILDER'S COPY: its words say its way on, that
             # molbuilder (`job-contracts.md` § 6.1).
             way = ""
         else:
-            way = (f"Fix it by hand -- or go back to the state saved before "
+            way = (f"Go back to the state saved before "
                    f"the calculation's first prep "
                    f"({checkpoint_words(bundle_dir)}) and prep anew.")
         Exception.__init__(exc, (
@@ -1779,6 +1792,7 @@ def machine_for(bundle_dir=None, *, target: Optional[str] = None
 
 __all__ = [
     "SCHEMA", "FILENAME", "calculation_record", "calculation_machine",
+    "queues_of",
     "Topology", "Site", "Domain", "Scheduler", "Environment",
     "detect_scheduler", "detect_topology", "detect_site",
     "resolve_environment",

@@ -52,7 +52,7 @@ def parse_walltime(s) -> int:
     """SLURM walltime string -> seconds.  Accepts the forms SLURM accepts:
     ``MM``, ``MM:SS``, ``HH:MM:SS``, ``D-HH``, ``D-HH:MM``, ``D-HH:MM:SS``
     (`scheduler.md` § 6a).  Empty -> 0.  Raises ValueError on garbage
-    so a malformed config max_time fails loudly, not silently as 0.
+    so a malformed max_time fails loudly, not silently as 0.
 
     **This reads what a MACHINE wrote** -- a queue's ``max_time`` off
     ``sinfo``.  For what a PERSON wrote, use :func:`parse_duration`; the

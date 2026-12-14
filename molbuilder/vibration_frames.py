@@ -715,8 +715,9 @@ def _relaxation_record(relaxed_by, run, res
     stated = (StructureCodec().load(path).info or {}).get(
         "calculation") if path is not None else None
     if stated is None:
+        from .template import setting_label
         return None, (
-            f"{run.label} ran with Structure is already relaxed on, and its "
+            f"{run.label} ran with {setting_label('already_relaxed')} on, and its "
             f"structure carries no record of the relaxation it came from, so a "
             f"frame set made from it carries none, and "
             f"{TRANSPORT_CANNOT_CITE} -- save the "

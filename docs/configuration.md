@@ -509,8 +509,10 @@ version is read by key, its version said — a later molbuilder's among them
 
 **The modes above are `molbuilder/placement.py`'s table**: one `Place` per
 entry it polices — the owner's resolver, the expected mode, why;
-`report-cards.json`, `environments/README` and the four entries inside
-`jupyter-lab/` have no row and are not policed — with
+`report-cards.json`, `environments/README`, `environments/<name>.json`,
+`serve-<port>.checkout`, the four entries inside `jupyter-lab/` and the
+`molbuilder` command (its `0755` the mode `bootstrap` writes) have no row and
+are not policed — with
 `config_dir.ensure_private_dir` the one creator and `placement.findings()` the
 audit that `envs doctor` prints and `machine_config_warnings` returns. The
 table is the authority and this tree cites it. A row with no mode requirement

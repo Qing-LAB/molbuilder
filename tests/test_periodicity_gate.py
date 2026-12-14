@@ -1645,17 +1645,18 @@ class TestEveryOpIsChecked:
         validator on its way out.
         """
         from molbuilder.web.blueprints import _shared
-        # SPIES ON THE CHECKER, not on the gate: ``validate_periodicity``
+        # SPIES ON THE FINDINGS, not on the gate: ``validate_periodicity``
         # RAISES, and a modify door reports rather than refuses (§ 8.2), so the
-        # doors ask ``cell.resolve_and_check``.  Whatever these routes return
+        # doors ask the structure's own findings, the checker's among them
+        # (``validation.box_and_geometry``).  Whatever these routes return
         # went past the checker.
-        real, seen = _shared.resolve_and_check, []
+        real, seen = _shared.box_and_geometry, []
 
         def spy(struct):
             seen.append(struct.n_atoms)
             return real(struct)
 
-        monkeypatch.setattr(_shared, "resolve_and_check", spy)
+        monkeypatch.setattr(_shared, "box_and_geometry", spy)
         body = dict(self.OPS[route])
         body["structure"] = self._stranded().to_dict()
         r = client.post(route, json=body)

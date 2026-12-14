@@ -25,7 +25,7 @@ from __future__ import annotations
 from ..persist import acting as _acting  # the acting verbs (`job-contracts.md` § 6.1b)
 
 from .model import KIND_SWEEP
-from ..identity import JOBSET_PROG, as_typed
+from ..identity import BENCH, JOBSET_PROG, TASK, WORK_KINDS, as_typed
 from ..envs import hints as _hints
 
 from pathlib import Path
@@ -93,7 +93,7 @@ def _nothing_prepared(calc) -> str:
     return (f"{what}: this calculation is described "
             f"but no run is prepared yet.  `prep` derives the set from the "
             f"description:\n"
-            f"    {command('prep', *words_for('task', groups=first), base=base)}"
+            f"    {command('prep', *words_for(TASK, groups=first), base=base)}"
             + bench)
 
 
@@ -242,10 +242,7 @@ def _resolve_bundle(ctx, param, value, *, must_exist: bool = True):
       * anything else        -> read from the projects root, uniformly
       * either way           -> it must be INSIDE the projects root
 
-    **Uniform, with no escape hatch.**  `psml_lib`
-    points at a LIBRARY OF DATA that legitimately lives anywhere -- a
-    shared pseudopotential collection, ``/opt``, a home directory -- so its
-    spellings must be able to leave the tree.  ``--bundle`` points at a
+    **Uniform, with no escape hatch.**  ``--bundle`` points at a
     CALCULATION, and a calculation outside the projects tree is not a
     calculation molbuilder manages.  One anchor, therefore, and a fence.
 
@@ -829,15 +826,13 @@ def status_cmd(stage, bundle: str) -> None:
 #  (project-layout.md § 2.3.1a).                                         #
 # --------------------------------------------------------------------- #
 
-_KINDS = ("task", "bench")
-
 
 def _stage_words(kind: str, words, stages, verb: str, *, groups=()):
     """``(stage, trial, stages)`` from what a verb was given: a benchmark's
     stage and trial by position; a task's groups by ``--group`` and its one
     stage by ``--stage``, no positional -- each refused by name where it
     does not belong (`job-system.md` § 5.3)."""
-    if kind == "bench":
+    if kind == BENCH:
         if stages or groups:
             raise click.ClickException(
                 f"--{'stage' if stages else 'group'} names what a task "
@@ -869,7 +864,7 @@ def _check_kind(kind: str, js=None) -> None:
     """
     if js is None:
         return
-    actual = "bench" if js.kind == KIND_SWEEP else "task"
+    actual = BENCH if js.kind == KIND_SWEEP else TASK
     if kind != actual:
         raise click.ClickException(
             f"this calculation's job set is a {js.kind}, which the grammar calls "
@@ -939,10 +934,10 @@ def _stage_bench_dir(calc, stage, verb: str = "launch"):
         if not benched:
             raise click.ClickException(
                 "no stage has a prepared benchmark yet -- prep one first:\n"
-                "    " + command("prep", "bench", refs[0].name, base=base))
+                "    " + command("prep", BENCH, refs[0].name, base=base))
         raise click.ClickException(
             "which stage's benchmark? "
-            + name_a_stage(verb, "bench", benched, base=base))
+            + name_a_stage(verb, BENCH, benched, base=base))
     return bench_dir(base, stage_home(base, task, stage).token)
 
 
@@ -975,7 +970,7 @@ def _load_bench_set(calc, stage, verb: str = "launch"):
         raise click.ClickException(
             f"no plan in {container.relative_to(base)}/ -- this stage has no "
             f"prepared benchmark.  Prep it first:\n    "
-            + command("prep", "bench", stage, base=base))
+            + command("prep", BENCH, stage, base=base))
     return js, container
 
 
@@ -1010,7 +1005,7 @@ def _duration(text):
 
 
 def _resolve_stage_name(js, stage: str) -> str:
-    """The job ``stage`` names, through the ONE resolver (§ 8f) -- the
+    """The job ``stage`` names, through the ONE resolver -- the
     question every verb that takes a STAGE asks."""
     from ..identity import resolve_stage_ref
     from .naming import stage_refs
@@ -1023,7 +1018,7 @@ def _resolve_stage_name(js, stage: str) -> str:
 
 @jobset_group.command("prep", short_help="prepare the task's groups, "
                                           "or a benchmark")
-@click.argument("kind", type=click.Choice(_KINDS))
+@click.argument("kind", type=click.Choice(WORK_KINDS))
 @click.argument("words", nargs=-1)
 @click.option("--group", "groups", multiple=True, type=int, metavar="N",
               help="task: a group to prepare, by its number in "
@@ -1115,7 +1110,7 @@ def prep_cmd(kind: str, words, groups, bundle: str, env,
     try:
         bench_stage, _trial, _stages = _stage_words(kind, words, (), "prep",
                                                     groups=groups)
-        if one_job and kind != "task":
+        if one_job and kind != TASK:
             raise click.ClickException(
                 "--one-job sends a task's groups as one job; a benchmark's "
                 "trials are sent by their shelves.")
@@ -1153,7 +1148,7 @@ def prep_cmd(kind: str, words, groups, bundle: str, env,
                 groups=list(groups) or None, reason=e.format_message())
         raise
     asked = None
-    if kind == "task":
+    if kind == TASK:
         # THE TASK'S QUESTION (`job-system.md` § 5.0): the groups,
         # each prepared, launched or waiting, then which to prepare --
         # answered here, or by --group.
@@ -1226,7 +1221,7 @@ def _launch_unit(calc, *, told: dict, dry_run: bool = False):
         offered = [str(n) for n in ready]
         question = "which group to launch?"
         lines_for = [ln for n in ready
-                     for ln in launch_lines("task", base=base, groups=[n])]
+                     for ln in launch_lines(TASK, base=base, groups=[n])]
     else:
         again = [a.stage for g in gs for a in g.answers
                  if a.launched and a.stage not in in_held]
@@ -1241,7 +1236,7 @@ def _launch_unit(calc, *, told: dict, dry_run: bool = False):
         offered = again
         question = "which stage to launch again?"
         lines_for = [ln for st in again
-                     for ln in launch_lines("task", st, base=base)]
+                     for ln in launch_lines(TASK, st, base=base)]
     picked = choose(text, offered[:1] if ready else [], question=question)
     # THE QUESTION AND ITS ANSWER, written down as prep's are -- by the
     # launch, after its save (`submit.LaunchPlan.held`); a dry run writes
@@ -1285,7 +1280,7 @@ def _ask_which_groups(calc, named) -> tuple:
 
     def _refuse(why: str) -> click.ClickException:
         # EVERY REFUSAL IS WRITTEN DOWN (`job-system.md` § 5.0, rule 3).
-        record(base, "prep", "refused", kind="task",
+        record(base, "prep", "refused", kind=TASK,
                groups=list(named) or None, reason=why)
         return click.ClickException(why)
 
@@ -1345,21 +1340,21 @@ def _echo_next_step(ans, base, *, ladder_next: bool) -> None:
     nothing named.  The page's card lists these itself (`task-setup.md`
     § 11)."""
     from .commands import block, command, launch_lines
-    if ans.kind == "bench":
+    if ans.kind == BENCH:
         # The report's `execution` block is the person's to copy into
         # job-request.json (job-system.md § 7).
         click.echo("next -- launch the sweep (to the queue it goes as one "
                    "job per resource shelf):\n"
-                   + block(launch_lines("bench", ans.stage, base=base)))
+                   + block(launch_lines(BENCH, ans.stage, base=base)))
         click.echo("then -- a report to read; its `execution` block is "
                    f"yours to copy onto a run card in {JOB_REQUEST_FILE}:\n"
-                   + block([command("summarize", "bench", ans.stage,
+                   + block([command("summarize", BENCH, ans.stage,
                                     base=base)]))
         return
     seq = ans.sequence
     if seq is not None:
         click.echo("next -- send them as one job:\n"
-                   + block(launch_lines("task", base=base,
+                   + block(launch_lines(TASK, base=base,
                                         groups=seq["numbers"])))
         return
     if ladder_next:
@@ -1367,14 +1362,14 @@ def _echo_next_step(ans, base, *, ladder_next: bool) -> None:
         click.echo(render_steps(jobset_status(_calc_of(base))))
         return
     click.echo("next -- launch the group that can go, each group one job:\n"
-               + block(launch_lines("task", base=base)))
+               + block(launch_lines(TASK, base=base)))
 
 
 @jobset_group.command("summarize",
                       short_help="summarize results that exist: a sweep's "
                                  "trials, a transport's bias points, a "
                                  "vibration's displacement sweep")
-@click.argument("kind", type=click.Choice(_KINDS))
+@click.argument("kind", type=click.Choice(WORK_KINDS))
 @click.argument("words", nargs=-1)
 @_bundle_option()
 @click.option("--tolerance-cm1", "tolerance_cm1", type=float, default=None,
@@ -1408,7 +1403,7 @@ def summarize_cmd(kind: str, words, bundle: str,
     """
     # A TASK'S SUMMARY reads the whole calculation, and names no stage
     # (`job-system.md` § 5.3); a benchmark's, its stage.
-    if kind == "task" and words:
+    if kind == TASK and words:
         raise click.ClickException(
             "`summarize task` reads the whole calculation -- it names no "
             "stage.")
@@ -1429,7 +1424,7 @@ def summarize_cmd(kind: str, words, bundle: str,
         # Composed when said: the words import every pair's summary.
         return (f"--tolerance-cm1 is read by the summary of "
                 f"{_summing('tolerance_cm1')} alone -- drop it here")
-    if kind != "bench":
+    if kind != BENCH:
         # WHAT THE CALCULATION ADDS UP: the summary its kind's record names
         # on its engine (`summarize.TaskSum`, `execution/architecture.md`
         # § 3.3) -- a transport calculation's transmission points into
@@ -1626,7 +1621,7 @@ def _show_and_ask(plan, *, dry_run: bool, auto_yes: bool,
 
 
 @jobset_group.command("launch", short_help="launch what is prepared")
-@click.argument("kind", type=click.Choice(_KINDS))
+@click.argument("kind", type=click.Choice(WORK_KINDS))
 @click.argument("words", nargs=-1)
 @click.option("--group", "groups", multiple=True, type=int, metavar="N",
               help="task: the group to launch, by its number in "
@@ -1761,22 +1756,22 @@ def submit_cmd(kind: str, words, groups, stages, bundle: str, mode: str,
             kind, words, stages, "launch", groups=groups)
         if (in_sequence is None) != (in_job is None) or (
                 in_sequence is not None
-                and (kind != "task" or group is None or mode != "direct"
+                and (kind != TASK or group is None or mode != "direct"
                      or not foreground or not auto_yes or stages)):
             raise click.ClickException(
                 "--in-sequence and --in-job are typed by a sequence of "
                 "groups' walk alone: both, with one --group, --mode direct "
                 "--foreground --yes.")
-        if kind == "task" and len(stages) > 1:
+        if kind == TASK and len(stages) > 1:
             raise click.ClickException(
                 "--stage names ONE stage -- a member launched again alone; "
                 "stages launched together are a group, by its number: "
                 "--group N.")
-        if kind == "task" and stages and groups:
+        if kind == TASK and stages and groups:
             raise click.ClickException(
                 "--group and --stage are two answers to one question: the "
                 "group to launch, or one stage.")
-        if kind == "task" and stages:
+        if kind == TASK and stages:
             stage = stages[0]
         told.update(stage=stage, trial=trial)
         # A GROUP'S LAUNCH INSIDE A SEQUENCE'S JOB reads, from its plan to
@@ -1905,9 +1900,9 @@ def _launch(told: dict, kind: str, stage, trial, bundle: str, mode: str,
     # THE CALCULATION, OPENED ONCE for the whole launch (A16): the plan
     # sent, every gate, the send and what it says after read this one --
     # as prepared: what prep wrote is what it sends.
-    calc = _calc_of(bundle, as_prepared=kind != "bench")
+    calc = _calc_of(bundle, as_prepared=kind != BENCH)
     bench = None
-    if kind == "bench":
+    if kind == BENCH:
         # the stage's own sweep record, from its bench container (§ 6.3) --
         # with the folder it lies in, which the send reads it again from
         stage = told["stage"] = _described_stage(stage, calc)
@@ -1960,12 +1955,12 @@ def _launch(told: dict, kind: str, stage, trial, bundle: str, mode: str,
     _refuse_flags_without_effect(kind=kind, mode=mode, trial=trial,
                                  typed=typed, each_mode=each_mode)
     time_s = _duration(time_text)
-    if kind == "bench":
+    if kind == BENCH:
         only = _pick_trial(js, trial)            # None: every trial
     else:
         # The description's spelling from here on -- what the ledger
-        # records and every line prints (plan § 5w K12) -- and a stage it
-        # holds that is not prepared, said so (W55 D4).
+        # records and every line prints -- and a stage it holds that is not
+        # prepared, said so.
         if several:
             # SEVERAL GROUPS, one job launching each in turn: the entry
             # plans it (`submit._plan_sequence`).
@@ -1989,7 +1984,7 @@ def _launch(told: dict, kind: str, stage, trial, bundle: str, mode: str,
     # group by its number (``groups``).
     words = tuple(w for w in (stage, trial) if w is not None)
     groups = list(several) or ([group] if group is not None else [])
-    grouped = kind == "bench" and trial is None
+    grouped = kind == BENCH and trial is None
 
     # THE QUEUE is the one the work's prep recorded (`submit.plan_launch`;
     # floor 7 never works out a launch, `architecture.md` § 2.1).
@@ -2072,7 +2067,7 @@ def _launch(told: dict, kind: str, stage, trial, bundle: str, mode: str,
             click.echo("\n  nothing left to ask about here.")
             if ran:
                 click.echo("  read what they measured:\n    "
-                           + command("summarize", "bench", stage, base=base))
+                           + command("summarize", BENCH, stage, base=base))
             return
         click.echo("")
         # "nothing to wait for" followed by an sbatch preview reads as a
@@ -2131,7 +2126,7 @@ def _launch(told: dict, kind: str, stage, trial, bundle: str, mode: str,
     # *Changed since prepared*): the launch sends what prep wrote, and the
     # person reads first, in the words `status` says it, that this is not
     # the description as it stands now.
-    if kind == "task":
+    if kind == TASK:
         footer = _changed_since_prepared(calc, plan) + footer
     if dry_run:
         _show_and_ask(shown, dry_run=True, auto_yes=auto_yes, footer=footer)
@@ -2161,7 +2156,7 @@ def _launch(told: dict, kind: str, stage, trial, bundle: str, mode: str,
             return
         if not plan.background:
             results = _how_runs_ended(results, plan, calc,
-                                      js if kind == "bench" else None)
+                                      js if kind == BENCH else None)
 
     verb = (("WOULD start in the background" if plan.background
              else "WOULD run") if dry_run
@@ -2206,10 +2201,10 @@ def _launch(told: dict, kind: str, stage, trial, bundle: str, mode: str,
                 click.echo(f"      {_l}")
         click.echo("  Re-run this launch after fixing the ask; the groups "
                    "already queued are skipped.")
-    if not dry_run and kind == "bench":
+    if not dry_run and kind == BENCH:
         # ONE COMMAND A LINE, the sentence above it (`commands`).
         click.echo("next -- read the measurements once they have run:\n    "
-                   + command("summarize", "bench", stage, base=base))
+                   + command("summarize", BENCH, stage, base=base))
     elif not dry_run:
         # THE NEXT STEP, read after what was sent (`job-system.md`, *The
         # task*, *The next step*): every group, and the line that moves it
@@ -2274,7 +2269,7 @@ def _domains_shown(before, probed):
 
 
 def _probe_consent_merge(before, probed, *, yes: bool):
-    """N3+ (roadmap § 0.2): a probe over an EXISTING record asks per
+    """`configuration.md` M-6: a probe over an EXISTING record asks per
     difference which value survives -- consent, never a clobber.
 
     ``--yes`` takes every probed value (scripts).  Otherwise each

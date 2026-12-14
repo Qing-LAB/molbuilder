@@ -1,5 +1,5 @@
 """A GROUP: the stages that run as one job, by the number each states in
-the job request (`execution/job-request.md` § 3.3; plan § 5aa).
+the job request (`execution/job-request.md` § 3.3).
 
 Stages that do not build on one another -- a transport ladder's seed and its
 two leads -- wait in the queue once instead of once each.  Each member is
@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional, Sequence, Set, Tuple
 
 from ..runfiles import GROUP_HEADER, GroupNames
+from .placement import LAUNCH_FIELDS
 
 if TYPE_CHECKING:
     from .model import Resources
@@ -53,9 +54,9 @@ class GroupError(ValueError):
 #: `threads` are `cpus_per_task`, `gpu_count` the count in `gres`); the GPU
 #: binding is the calculation's (`allocation.gpu_binding`).  The wall is
 #: the members' summed and the memory the largest, so neither is here.
-SHARED = {"domain": "queue", "mpi_np": "ranks",
-          "cpus_per_task": "cores per rank", "gres": "GPUs",
-          "use_gpu": "GPU use", "gpu_binding": "GPU binding"}
+SHARED = {k: (LAUNCH_FIELDS[k].words if k in LAUNCH_FIELDS else "GPU use")
+          for k in ("domain", "mpi_np", "cpus_per_task", "gres", "use_gpu",
+                    "gpu_binding")}
 
 
 

@@ -457,16 +457,28 @@ def _values_in_range(task, cls, fields, *, refused=frozenset(),
     return out
 
 
+class PreflightRefused(ValidationError):
+    """The preflight's errors, said as every door refuses them -- describe,
+    prep and Task setup's Save: one sentence, then each error on its line."""
+
+    def __str__(self) -> str:
+        return ("the description or its job request fails its own preflight:"
+                "\n  - " + "\n  - ".join(i.message for i in self.issues
+                                         if i.severity == "error"))
+
+
 def refuse_on_error(issues: List[Issue]) -> List[Issue]:
-    """Raise if any finding is an ``error``; return the rest.
+    """Raise :class:`PreflightRefused` if any finding is an ``error``;
+    return the rest.
 
     § 6.6's *"all of it before anything is written"* is the caller's to honour
     — this is the one line that makes honouring it hard to forget.
     """
     errors = [i for i in issues if i.severity == "error"]
     if errors:
-        raise ValidationError(errors)
+        raise PreflightRefused(errors)
     return issues
 
 
-__all__ = ["bench_points_fit_their_items", "preflight", "refuse_on_error"]
+__all__ = ["PreflightRefused", "bench_points_fit_their_items", "preflight",
+           "refuse_on_error"]

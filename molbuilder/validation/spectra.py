@@ -35,6 +35,7 @@ def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
     Called from ``validation/__init__.py``'s vibration arm, over the
     deck's config view -- an ADAPTER over PySCFConfig, so ``cfg`` is
     duck-typed to the spectra vocabulary."""
+    from ..template import setting_label
     issues: List[Issue] = []
 
     # A RUN THAT CANNOT BE IS REFUSED ALONE (`engines/vibration.md` § 3.3),
@@ -131,7 +132,8 @@ def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
                     f"at small pushes of each free atom: "
                     f"{6 * n_free_estimate} extra SCFs (6 per free atom), "
                     f"each covering the whole system, beside the Hessian.  "
-                    f"Turn Compute IR off for the frequencies alone."),
+                    f"Turn {setting_label('compute_ir')} off for the "
+                    f"frequencies alone."),
                 where="config.compute_ir",
             ))
         # WHAT RAMAN AND THE ORBITAL PROBE COST, said when they are asked
@@ -283,8 +285,9 @@ def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
             message=(
                 f"{held_words(struct)}: {named}.  The deck's relaxation, "
                 f"when it runs, holds them "
-                f"fixed (geomeTRIC $freeze; with Structure is already "
-                f"relaxed on there is no relaxation), and the Hessian is taken over the free "
+                f"fixed (geomeTRIC $freeze; with "
+                f"{setting_label('already_relaxed')} on there is no "
+                f"relaxation), and the Hessian is taken over the free "
                 f"atoms only.  "
                 f"Frequencies will be those of the free atoms moving in "
                 f"the static field of the fixed ones; thermochemistry "
@@ -428,6 +431,7 @@ def siesta_vibration_checks(struct: Structure, cfg, *, state,
     and the job's finish measures it (`engines/vibration.md` § 2.2, § 5.8,
     § 5.11).
     """
+    from ..template import setting_label
     issues: List[Issue] = []
     n = int(struct.n_atoms)
     held = struct.held_atoms(for_spectrum=True)
@@ -448,11 +452,13 @@ def siesta_vibration_checks(struct: Structure, cfg, *, state,
                 f"(6 force evaluations per free atom, each a whole-system "
                 f"SCF).  Frequencies are those of the free atoms moving in "
                 f"the static field of the held ones; thermochemistry is "
-                f"vibrational-only.  With Compute IR on, every atom's "
+                f"vibrational-only.  With {setting_label('compute_ir')} on, "
+                f"every atom's "
                 f"Hirshfeld and Voronoi charge is recorded at every nudge, "
                 f"so the spectrum viewer gives the free atoms' infrared; "
-                f"with Compute Raman on, Raman comes from the "
-                f"optical calls at the modes Raman for picks."),
+                f"with {setting_label('compute_raman')} on, Raman comes "
+                f"from the optical calls at the modes "
+                f"{setting_label('raman_modes')} picks."),
             where="structure.regions"))
     # THE RELAXATION IS THE PERSON'S EXPLICIT CHOICE (`engines/vibration.md`
     # § 2.2, § 5.8), made with one box.  Unticked, the run relaxes first --
@@ -465,11 +471,12 @@ def siesta_vibration_checks(struct: Structure, cfg, *, state,
     _tol = getattr(cfg, "relax_force_tol", None)
     _tol_text = (f"{float(_tol):g} {_FORCE_UNIT}" if _tol is not None
                  else "the template's relax_force_tol")
+    relaxed = setting_label("already_relaxed")
     if not bool(getattr(cfg, "already_relaxed", False)):
         issues.append(Issue(
             severity="info",
             message=(
-                f"Structure is already relaxed is off, so the run "
+                f"{relaxed} is off, so the run "
                 f"relaxes the structure first: its relaxation phase runs before the "
                 f"force constants, to this calculation's own force "
                 f"tolerance ({_tol_text}, the relaxation settings on this "
@@ -480,7 +487,7 @@ def siesta_vibration_checks(struct: Structure, cfg, *, state,
         issues.append(Issue(
             severity="warn",
             message=(
-                f"Structure is already relaxed is on, so nothing here "
+                f"{relaxed} is on, so nothing here "
                 f"relaxes the structure: the force constants are taken at "
                 f"the geometry as given.  If it is not relaxed "
                 f"at this level of theory -- another code, another basis, a "
@@ -523,6 +530,7 @@ def selector_issues(cfg, *, none_means: str) -> List[Issue]:
     said now, not after the wall time -- ``none_means`` what the run then
     does not compute.  A window outside ``all`` is the generic check's,
     from the items' ``active_when`` (`metadata.check_inactive`)."""
+    from ..template import setting_label
     issues: List[Issue] = []
     selector = str(getattr(cfg, "es_mode_selection", ""))
     if selector == "all":
@@ -533,8 +541,9 @@ def selector_issues(cfg, *, none_means: str) -> List[Issue]:
         if lo is not None and hi is not None and float(lo) > float(hi):
             issues.append(Issue(
                 severity="error",
-                message=(f"Probe modes from, {float(lo):g} "
-                         f"{_WAVENUMBER_UNIT}, is above Probe modes up to, "
+                message=(f"{setting_label('freq_min_cm1')}, {float(lo):g} "
+                         f"{_WAVENUMBER_UNIT}, is above "
+                         f"{setting_label('freq_max_cm1')}, "
                          f"{float(hi):g} {_WAVENUMBER_UNIT}: the "
                          f"window's two ends conflict -- swap them, or "
                          f"clear one."),
@@ -558,7 +567,8 @@ def selector_issues(cfg, *, none_means: str) -> List[Issue]:
         issues.append(Issue(
             severity="warn",
             message=(
-                f"Mode selection is set to \"explicit\" but no mode "
+                f"{setting_label('es_mode_selection')} is set to \"explicit\" "
+                f"but no mode "
                 f"indices were entered.  {none_means}  Either add at least "
                 f"one mode index, or switch the selector to \"skip\" or "
                 f"\"all\"."),
@@ -578,13 +588,14 @@ def raman_issues(cfg, *, engine: str) -> List[Issue]:
         return []
     lo = getattr(cfg, "raman_freq_min_cm1", None)
     hi = getattr(cfg, "raman_freq_max_cm1", None)
-    from ..template import catalogue, choice_words, one
+    from ..template import catalogue, choice_words, setting_label, one
     modes = one(catalogue(), "raman_modes")
     if lo is None and hi is None:
         return [Issue(
             severity="error",
-            message=(f"Raman for is {choice_words(modes, 'range')} and "
-                     f"neither Raman from nor Raman up to is given: give "
+            message=(f"{modes.label} is {choice_words(modes, 'range')} and "
+                     f"neither {setting_label('raman_freq_min_cm1')} nor "
+                     f"{setting_label('raman_freq_max_cm1')} is given: give "
                      f"one or both ends of the range in "
                      f"{_WAVENUMBER_UNIT}, or choose "
                      f"{choice_words(modes, 'all')} for every mode."),
@@ -592,8 +603,10 @@ def raman_issues(cfg, *, engine: str) -> List[Issue]:
     if lo is not None and hi is not None and float(lo) > float(hi):
         return [Issue(
             severity="error",
-            message=(f"Raman from, {float(lo):g} {_WAVENUMBER_UNIT}, is "
-                     f"above Raman up to, {float(hi):g} {_WAVENUMBER_UNIT}: "
+            message=(f"{setting_label('raman_freq_min_cm1')}, {float(lo):g} "
+                     f"{_WAVENUMBER_UNIT}, is "
+                     f"above {setting_label('raman_freq_max_cm1')}, {float(hi):g} "
+                     f"{_WAVENUMBER_UNIT}: "
                      f"the range's two ends "
                      f"conflict -- swap them, or clear one."),
             where="config.raman_freq_min_cm1")]

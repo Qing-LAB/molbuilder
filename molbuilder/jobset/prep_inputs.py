@@ -102,15 +102,15 @@ def _declared_execution_pins(request, bench_override=None):
     return pins, axes, value_axes
 
 
-def _cells_on_the_queue(plan, *, routing, local_cores=None,
+def _cells_on_the_queue(plan, *, queues, local_cores=None,
                         local_gpus=None):
     """Every bench cell with its fit on the benchmark's queue --
     ``[(fam, (g, n, c), fits)]`` in order: ``fits`` the cell's fit on each
-    queue of ``routing``, as ``{queue, holds, line}`` (`scheduler.fit`, the
+    queue of ``queues``, as ``{queue, holds, line}`` (`scheduler.fit`, the
     one `place` itself asks, so a cell and a run get one reading).  Said,
     never a veto (`generator.md` § 4.3a).
 
-    ``routing`` is the benchmark's ONE queue (:func:`bench_inputs`): a
+    ``queues`` is the benchmark's ONE queue (:func:`bench_inputs`): a
     benchmark measures on the queue its prep names (the user, 2026-10-17);
     the Task setup card, before one is named, asks every queue of the
     record, so the person sees each one's fit while choosing.  A machine
@@ -120,7 +120,7 @@ def _cells_on_the_queue(plan, *, routing, local_cores=None,
     there, ``queue`` ``None``, and none where it holds.
     """
     from ..scheduler.fit import Request, fit
-    if not routing:
+    if not queues:
         out = []
         for fam, cell in plan:
             over = _local_over(cell, fam, local_cores, local_gpus)
@@ -133,7 +133,7 @@ def _cells_on_the_queue(plan, *, routing, local_cores=None,
         want_gpu = bool(fam and g)
         req = Request(ranks=n, cpus_per_task=c,
                       gpus=g if want_gpu else None)
-        fits = [fit(row, req) for row in routing]
+        fits = [fit(row, req) for row in queues]
         out.append((fam, (g, n, c),
                     tuple({"queue": f.domain, "holds": f.holds,
                            "line": f.line} for f in fits)))
@@ -439,18 +439,18 @@ def bench_inputs(calc, target, *, bench_override=None, report=None,
     # one fold every caller's ask is (`fold_allocation`).
     ask = fold_allocation(flags, request.allocation)[0]
     # The cells are fit on the TARGET's queues, not on whatever box you happen
-    # to be typing on (P2, 2026-08-17).
+    # to be typing on.
     # READ, NOT SNAPSHOTTED: the bench card asks this on every edit, and
     # `prep bench` writes its snapshot at step 1 of the five, after the
-    # under-way question (W52).
+    # under-way question.
     if environment is None:
         environment = machine_record(base, target)
     # THE TARGET'S MENU, from the record in hand -- its probed queues -- for
-    # every check below (`runtime_config.routing_of`): a calculation not
+    # every check below (`scheduler.record.queues_of`): a calculation not
     # yet prepared cannot name the folder's menu when several machines are on
     # file.
-    from ..runtime_config import routing_of
-    menu = routing_of(environment)
+    from ..scheduler.record import queues_of
+    menu = queues_of(environment)
     # A SCHEDULER WHOSE RECORD LISTS NO QUEUES has none to measure on --
     # prep's own refusal, in its words (`placement.no_queues_said`), so the
     # card says what prep will.
@@ -524,13 +524,12 @@ def bench_inputs(calc, target, *, bench_override=None, report=None,
     cores_total = (sockets * cps) if (sockets and cps) else None
     # A BENCHMARK STATES ITS GRID (the user, 2026-11-04: "Refuse, you state
     # it"): its ranks and cores per rank, on the GPU its device counts too.
-    cat = _T.catalogue()
     from .model import AS_RESOURCE
     unstated = [name for name in _T.GRID_AXES
                 if (any(families) or AS_RESOURCE.get(name) != "gres")
                 and not declared.get(name)]
     if unstated:
-        said = [f'"{_T.one(cat, name, engine=str(task.engine)).label}" ({name})'
+        said = [f'"{_T.setting_label(name)}" ({name})'
                 for name in unstated]
         named_rows = " and ".join(filter(None, (", ".join(said[:-1]),
                                                 said[-1])))
@@ -577,7 +576,7 @@ def bench_inputs(calc, target, *, bench_override=None, report=None,
     plan = [(fam, cell) for fam in families for cell in _family_cells(fam)]
     checked = [(fam, cell, lines, _past_the_ask(fam, cell, ask))
                for fam, cell, lines in _cells_on_the_queue(
-                   plan, routing=menu, local_cores=cores_total,
+                   plan, queues=menu, local_cores=cores_total,
                    local_gpus=node_gpus)]
 
     kept    = [(f, cell, lines) for f, cell, lines, why in checked if not why]

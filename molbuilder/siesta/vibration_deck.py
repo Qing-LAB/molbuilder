@@ -29,6 +29,7 @@ from __future__ import annotations
 from typing import List, Optional
 
 from .. import script_emit as _sc
+from ..template import setting_label
 from ..atom_permutation import SORT_HELD_FIRST, free_atoms
 from ..engine_atom_index import siesta_numbering
 from ..runfiles import ROLE_SPECTRA, SIESTA_EPSIMG, SIESTA_FC, compose
@@ -184,7 +185,7 @@ def fc_block(struct: Structure, cfg, derived: dict) -> str:
             "§ 5.4).  No atom is",
             "# relaxed here: the coordinates are taken as the stationary point",
             "# -- the ones the run's relax call reached, or the input's when the",
-            "# form's Structure is already relaxed was on -- and the record",
+            f"# form's {setting_label('already_relaxed')} was on -- and the record",
             "# step after this call judges them with the forces of FC step 0,",
             f"# then writes {compose(cfg.system_label, ROLE_SPECTRA)} at the "
             "run's root",
@@ -202,12 +203,14 @@ def fc_block(struct: Structure, cfg, derived: dict) -> str:
     ]
     if bool(cfg.compute_ir):
         if v:
-            out.append("# Compute IR: every atom's charge at every step, by "
-                       "both partitions (engines/vibration.md 5.10)")
+            out.append(f"# {setting_label('compute_ir')}: every atom's "
+                       f"charge at every step, by both partitions "
+                       f"(engines/vibration.md 5.10)")
         out += [f"{p.keyword:<18}{p.value}" for p in CHARGE_PARTITIONS]
     else:
         out.append(f"# {', '.join(p.keyword for p in CHARGE_PARTITIONS)} not "
-                   f"written: Compute IR is off -- SIESTA computes no "
+                   f"written: {setting_label('compute_ir')} is off -- SIESTA "
+                   f"computes no "
                    f"{' or '.join(p.method for p in CHARGE_PARTITIONS)} "
                    f"population, and the result's "
                    f"infrared is not requested")

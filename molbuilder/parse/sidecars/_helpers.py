@@ -12,27 +12,21 @@ from typing import Any, Dict
 from molbuilder.parse.types import ParseResult, SidecarResult
 
 
-def read_record(path, *, family, refused, what: str) -> Dict[str, Any]:
-    """A record of ours, read for its parser by the one record reader
-    (`persist.read_object`: one JSON object) and by key, its ``family``'s
-    rows applied (`persist.by_key`, `execution/job-contracts.md` § 6.1b),
-    its notes and refusals naming it (`persist.file_label`) -- and handed
-    back whole: a later molbuilder's keys there as written, said so --
-    else ``refused`` (the parser's error class): a file that is no JSON
-    object named here, ``what`` the record in words (*a transport
-    record*); one its family refuses in the family's own words, which name
-    it."""
-    from molbuilder.persist import by_key, file_label, read_object
-    label = file_label(path)
+def read_record(path, *, family, refused) -> Dict[str, Any]:
+    """A record of ours, read for its parser by the one door
+    (`persist.read_record`: one JSON object, by key, its ``family``'s rows
+    applied, its notes and refusals naming it -- `execution/job-contracts.md`
+    § 6.1b) and handed back whole: a later molbuilder's keys there as
+    written, said so -- else ``refused`` (the parser's error class), in the
+    door's words."""
+    from molbuilder.persist import file_label, named_once
+    from molbuilder.persist import read_record as read_by_key
     try:
-        obj = read_object(path)
-    except (OSError, ValueError) as exc:
-        raise refused(f"{label} does not read as {what}: {exc}") from exc
-    try:
-        got = by_key(obj, family, label=label, whole=True)
+        return read_by_key(path, family, whole=True)
+    except OSError as exc:
+        raise refused(named_once(file_label(path), exc)) from exc
     except ValueError as exc:
         raise refused(str(exc)) from exc
-    return got
 
 
 def build_sidecar_result(payload: Dict[str, Any], kind: str,

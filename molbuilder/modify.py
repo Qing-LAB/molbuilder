@@ -567,14 +567,12 @@ def _load_fcc_lattice() -> dict:
     return {sym: entry[column] for sym, entry in full.items()}
 
 
-# Closed list of supported FCC electrode metals.  Hardcoded (rather
-# than derived from ``fcc_lattice.json``) so the table is read only where
-# a lattice constant is needed, never at module import (SP-C).  The JSON file holds the lattice CONSTANTS for these
-# elements; membership in the closed list is a design decision
-# (Au / Ag / Cu / Ni / Pt / Pd are the typical molecular-electronics
-# choices) and lives here.  Adding a new metal is a two-step change:
-# update this tuple AND extend the JSON.
-SUPPORTED_FCC_ELEMENTS: Tuple[str, ...] = ("Au", "Ag", "Cu", "Ni", "Pt", "Pd")
+def fcc_elements() -> Tuple[str, ...]:
+    """THE FCC ELECTRODE METALS the slab builder makes -- the lattice
+    table's (``fcc_lattice.json``), read when asked, never at module import
+    (SP-C): a metal is supported by having its constants there, so the
+    page's list, the builder and the spacing route ask one table."""
+    return tuple(load_fcc_lattice_full())
 
 #: THE FCC SURFACES the slab builder makes: the planes the stacking table
 #: knows, in its order (`cell.STACKING_PERIOD`, the one plane table;
@@ -595,8 +593,7 @@ SUPPORTED_FCC_PLANES: Tuple[str, ...] = tuple(_cell.STACKING_PERIOD)
 #: passed through to ASE and surfaced verbatim (`_build_ase_slab`) instead of
 #: being restated -- one door per fact.
 #:
-#: Hardcoded for the same reason ``SUPPORTED_FCC_ELEMENTS`` is, and with a
-#: guard the elements list does not have:
+#: Hardcoded, with a guard:
 #: ``tests/test_fcc_cell_shapes.py`` builds every combination and asserts ASE
 #: agrees, so this cannot drift from the library it describes.
 FCC_ORTHOGONAL_CHOICES: Dict[str, Tuple[bool, ...]] = {
@@ -623,15 +620,15 @@ def _get_fcc_lattice() -> dict:
 
 
 def _check_fcc_element(element: str) -> None:
-    """Raise ``ValueError`` if the requested element isn't on the
-    supported list.  The list is closed (see ``SUPPORTED_FCC_ELEMENTS``)
-    so the UI dropdown and the Python API stay in lockstep.
+    """Raise ``ValueError`` if the requested element is not one the lattice
+    table holds (:func:`fcc_elements`), which the page's list shows too.
     """
-    if element not in SUPPORTED_FCC_ELEMENTS:
+    supported = fcc_elements()
+    if element not in supported:
         raise ValueError(
             f"unsupported electrode element {element!r}; "
             f"supported FCC metals are: "
-            f"{', '.join(SUPPORTED_FCC_ELEMENTS)}.  "
+            f"{', '.join(supported)}.  "
             f"The builder is fcc-only: a bcc or hcp metal has a different "
             f"stacking period and registry, so it is a second set of seam "
             f"rules rather than a table entry"
@@ -1107,7 +1104,7 @@ __all__ = [
     "add_atom",
     "orient_along_axis",
     "rotate_around_axis",
-    "SUPPORTED_FCC_ELEMENTS",
+    "fcc_elements",
     "SUPPORTED_FCC_PLANES",
     "FCC_ORTHOGONAL_CHOICES",
 ]

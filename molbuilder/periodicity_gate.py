@@ -238,10 +238,10 @@ def validate_periodicity(struct: Structure, engine: Optional[str] = None
     volume or a periodic axis with no lattice -- a box nothing can be placed
     in.
 
-    It does what every other consumer does: ``cell.resolve_and_check(struct)``,
-    once, and hands the findings on -- the row-by-row reasoning is
-    ``cell.check``'s, stated once, so this cannot disagree with the validator
-    about the same box.
+    It asks the one checker, ``cell.resolve_and_check(struct)``, once, and
+    hands the findings on -- the row-by-row reasoning is ``cell.check``'s,
+    stated once, so this cannot disagree with the validator about the same
+    box.
     """
     from .cell import resolve_and_check
 
@@ -249,9 +249,10 @@ def validate_periodicity(struct: Structure, engine: Optional[str] = None
     # ERRORS STILL RAISE HERE, because this door's callers are about to act
     # on the box -- a job emitted from it (`_shared.checked_periodicity`) --
     # and a state that cannot be computed in has to become an HTTP 400 rather
-    # than a calculation (§ 8.2).  The LOADING doors call ``cell.check``
-    # directly and report the same Issues instead -- one checker, two
-    # verdicts, exactly as the contract says.
+    # than a calculation (§ 8.2).  The LOADING doors report the same checker's
+    # Issues instead, through the structure's own findings
+    # (`validation.box_and_geometry`) -- one checker, two verdicts, exactly as
+    # the contract says.
     _refuse_first_error(issues)
     # ...AND WHAT THE ENGINE HEARS, where one is named -- a calculation's
     # structure: an engine in free space is told only what binds every

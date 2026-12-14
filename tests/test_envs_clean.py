@@ -11,8 +11,8 @@ Pins the contract that the user can run after a successful install:
   * confirmation prompt defaults to NO (so a bare ``clean`` exits without
     deleting anything)
   * --yes skips the prompt
-  * load-bearing dirs (component install dirs, logs/, .sentinels/,
-    .toolchain-fingerprint) are NEVER in the deletion set
+  * load-bearing dirs (component install dirs, logs/, .sentinels/) are
+    NEVER in the deletion set
   * --keep-src drops src/ from the deletion set
   * a missing artifact-root is a clean no-op, not a crash
 """
@@ -93,7 +93,6 @@ def fake_artifact_root(tmp_path):
         d = root / label.rstrip("/")
         d.mkdir(parents=True, exist_ok=True)
         (d / "blob.bin").write_bytes(b"x" * n)
-    (root / ".toolchain-fingerprint").write_bytes(b"abc123")
     return env_prefix, root, sizes
 
 
@@ -161,7 +160,6 @@ def test_yes_flag_proceeds_without_prompt(fake_artifact_root):
     assert (root / "siesta" / "blob.bin").exists()
     assert (root / "logs").exists()
     assert (root / ".sentinels").exists()
-    assert (root / ".toolchain-fingerprint").exists()
     assert "freed" in r.output
 
 

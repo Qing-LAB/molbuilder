@@ -214,11 +214,11 @@ def placed(resources, environment, *, one_process: bool, what: str,
     only when a statement is missing -- ``what`` names no queue the record
     lists (`job-system.md` § 5.0, checkpoint 4; § 6.0).  Launch sends what
     this placed and asks nothing again (`scheduler.md` R9)."""
-    from ..runtime_config import routing_of
+    from ..scheduler.record import queues_of
     from ..scheduler.place import Unplaceable, place
     named = getattr(resources, "domain", None)
     try:
-        bound = place(routing_of(environment),
+        bound = place(queues_of(environment),
                       request_of(resources, one_process=one_process),
                       named=named)
     except Unplaceable as exc:

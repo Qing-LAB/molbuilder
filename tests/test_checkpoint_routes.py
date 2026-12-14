@@ -74,25 +74,6 @@ def test_there_is_no_route_that_edits_the_classification(client, started):
 
 
 # ------------------------------------------------------------------ #
-#  A4 — no partial restore on this surface either                     #
-# ------------------------------------------------------------------ #
-
-
-def test_include_binaries_is_refused_rather_than_ignored(client, started):
-    """It rewound the text and left every big file — a folder no save ever
-    held — and skipped the archive verification on the way.
-
-    Refused, not silently dropped: a caller that still sends it believes it is
-    getting a text-only restore, and quietly giving them a full one is a
-    different operation than the one they asked for.
-    """
-    state = _get(client, "list", started).get_json()["states"][0]["id"]
-    r = _post(client, "restore", started, state=state, include_binaries=False)
-    assert r.status_code == 400
-    assert "A4" in r.get_json()["error"] or "whole folder" in r.get_json()["error"]
-
-
-# ------------------------------------------------------------------ #
 #  state — where you stand, and what is unsaved                       #
 # ------------------------------------------------------------------ #
 
@@ -211,8 +192,21 @@ def test_list_carries_tags_and_where_you_stand(client, started, calc):
     assert "stage1-good" in [t for s in body["states"] for t in s["tags"]]
 
 
-def test_list_on_a_plain_folder_is_a_protocol_error(client, calc):
-    assert _get(client, "list", calc).status_code == 409
+def test_the_command_line_and_the_page_refuse_a_folder_with_no_history_alike(
+        client, calc):
+    """`checkpoint list` in a folder with no history (ui-contract § 12.1:
+    one sentence for both surfaces): the command exits 2 naming the folder
+    and the command that gives it a history, and the route answers 409 in
+    the same words."""
+    from click.testing import CliRunner
+    from molbuilder.cli import cli
+    r = CliRunner().invoke(cli, ["checkpoint", "list", "-p", str(calc)])
+    assert r.exit_code == 2, r.output
+    assert "molbuilder checkpoint init" in r.output, r.output
+    page = _get(client, "list", calc)
+    assert page.status_code == 409, page.get_json()
+    assert f"Error: {page.get_json()['error']}" in r.output, (page.get_json(),
+                                                              r.output)
 
 
 # ------------------------------------------------------------------ #

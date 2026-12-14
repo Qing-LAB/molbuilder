@@ -1756,6 +1756,21 @@ def read_channels_file() -> Dict[str, Any]:
     return _persist.read_object(default_notify_path())
 
 
+def channels_shape_problem(obj: Dict[str, Any]) -> str:
+    """What is wrong with the channels file's SHAPE, in words, or ``""`` --
+    the monitor's line and the This machine tab's note alike.  The
+    single-destination file is NAMED: ``{"url": ...}`` is a valid JSON
+    object, so a silent skip would be indistinguishable from never having
+    set anything up -- the failure `run-reports.md` 3.1 exists to stop."""
+    if isinstance(obj.get("channels"), dict):
+        return ""
+    if isinstance(obj.get("url"), str):
+        return ("this is the old single-destination file. It is now a map of "
+                "named channels -- re-save it on the This machine tab, or "
+                'wrap it as {"channels": {"<name>": {...}}}')
+    return "needs a 'channels' object"
+
+
 def load_channels(log: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
     """The named webhook channels, or ``{}`` when none are set up.
 
@@ -1820,20 +1835,11 @@ def load_channels(log: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
     except ValueError as exc:
         _say(f"{p}: {exc}; not notifying")
         return {}
-    chans = obj.get("channels")
-    if not isinstance(chans, dict):
-        # NAMED: the single-destination file is not read.  Saying which is the whole point: `{"url": ...}` is a valid
-        # JSON object, so a silent skip here is indistinguishable from never
-        # having set anything up -- the exact failure `run-reports.md` 3.1
-        # exists to stop.
-        if isinstance(obj.get("url"), str):
-            _say(f"{p}: this is the old single-destination file. It is now a "
-                 f"map of named channels -- re-save it on the This machine "
-                 f"tab, or wrap it as "
-                 f'{{"channels": {{"<name>": {{...}}}}}}. Not notifying')
-        else:
-            _say(f"{p}: needs a 'channels' object; not notifying")
+    problem = channels_shape_problem(obj)
+    if problem:
+        _say(f"{p}: {problem}; not notifying")
         return {}
+    chans = obj["channels"]
     out: Dict[str, Dict[str, Any]] = {}
     for name, spec in chans.items():
         name = str(name)
@@ -3237,6 +3243,7 @@ __all__ = [
     "make_webhook_notifier",
     "make_log_notifier",
     "load_channels",
+    "channels_shape_problem",
     "channels_for",
     "NotifyPolicy",
     "webhook_request",

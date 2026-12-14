@@ -2701,10 +2701,11 @@ info | 1 atom(s) held (1 frozen_atoms): atom index 2 (C).  They sit in
   constant is taken with respect to them and the run nudges the 2 free atom(s)
   only (6 force evaluations per free atom, each a whole-system SCF).
   Frequencies are those of the free atoms moving in the static field of the
-  held ones; thermochemistry is vibrational-only.  With Compute IR on, every
-  atom's Hirshfeld and Voronoi charge is recorded at every nudge, so the
-  spectrum viewer gives the free atoms' infrared; with Compute Raman on, Raman
-  comes from the optical calls at the modes Raman for picks.
+  held ones; thermochemistry is vibrational-only.  With Compute IR
+  intensities on, every atom's Hirshfeld and Voronoi charge is recorded at
+  every nudge, so the spectrum viewer gives the free atoms' infrared; with
+  Compute Raman intensities on, Raman comes from the optical calls at the
+  modes Raman for picks.
 info | Structure is already relaxed is off, so the run relaxes the structure
   first: its relaxation phase runs before the force constants, to this
   calculation's own force tolerance (0.01 eV/Å, the relaxation settings on this form), and

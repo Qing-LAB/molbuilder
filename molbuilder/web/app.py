@@ -1,8 +1,8 @@
 """Flask app factory for the molbuilder UI.
 
 The full route table + the cross-tab workflow model lives in
-``docs/web/tabs.md``.  Pre-1.0 cleanup: there are NO
-legacy-path redirects; renames break the old URL by design.
+``docs/web/tabs.md``.  There are no redirects from an old path: a
+renamed route breaks the old URL by design.
 
 Plus the file-picker + project mutations under
 ``web/blueprints/files.py``, the inspector partial endpoints under
@@ -80,11 +80,10 @@ def _install_rate_limit(app, cfg) -> None:
 
     Unlike auth, this is on by default — see
     ``docs/ops/deployment.md`` for the threat model.  The
-    ``rate_limit`` config block tunes thresholds + allowlist; an
-    empty block uses defaults (20 4xx/30s, 60 req/60s, 1 h
-    cooldown, signature match → immediate block, allowlist=[],
-    trust_proxy=False).  Operators who want to disable entirely
-    set ``rate_limit.enabled = false``.
+    ``rate_limit`` config block tunes thresholds + allowlist; a key
+    it leaves out takes its row's default
+    (``runtime_config.rate_limit_defaults``).  Operators who want to
+    disable entirely set ``rate_limit.enabled = false``.
     """
     from ..runtime_config import get_rate_limit
     from .rate_limit import init_rate_limit
@@ -111,7 +110,7 @@ _MAX_UPLOAD_MB = 50
 
 
 # --------------------------------------------------------------------- #
-#  K1 client-disconnect SSL log filter (round-3 R3-C audit follow-up)   #
+#  The client-disconnect SSL log filter                                  #
 # --------------------------------------------------------------------- #
 
 
@@ -288,7 +287,7 @@ def create_app(*, config=None) -> Flask:
     # legitimate trajectory poll cancellation (60 s cadence,
     # large files).
     #
-    # Per round-3 R3-C security audit: a blanket-demote would
+    # A blanket demote would
     # silence real TLS-downgrade probes + cipher-fingerprinting
     # attempts.  The filter below is narrowed to ONE specific
     # message pattern (``UNEXPECTED_EOF_WHILE_READING``) so
@@ -661,9 +660,11 @@ def create_app(*, config=None) -> Flask:
 
     @app.route("/structure-optimization")
     def structure_optimization_page():
-        # Structure-optimization tab: SIESTA / PySCF script
-        # generator (index.html template).
-        return render_template("index.html")
+        # Structure-optimization tab (index.html template): its ENGINE STRIP
+        # from the tables, one tab per engine (`kind_table.engine_tabs`).
+        from molbuilder.kind_table import engine_tabs
+        return render_template("index.html",
+                               engines=engine_tabs("optimization"))
 
     @app.route("/task-setup")
     def task_setup_page():
@@ -704,9 +705,9 @@ def create_app(*, config=None) -> Flask:
     def transport_calculation_page():
         # THE ENGINE STRIP, one tab per engine (`engines/transport.md`
         # § 3.8.8): the first that runs transport is the panel described on.
+        from molbuilder.kind_table import engine_tabs
         from molbuilder.transport.sort import ELECTRODE_LABELS
-        from molbuilder.transport.stages import engine_tabs
-        engines = engine_tabs()
+        engines = engine_tabs("transport")
         live = next(i for i, e in enumerate(engines) if e["runs"])
         # ITS LEADS, low z first, as the sort places them (the kind table's
         # names) -- the page spells none.

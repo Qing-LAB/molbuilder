@@ -937,6 +937,15 @@ def _job_resources_key(path: Path) -> None:
     _json_edit(path, edit)
 
 
+def _placed_while_launching(case: Case):
+    """What a run's folder is, asked while launching (`calcdirs.read`
+    inside `persist.acting`)."""
+    from molbuilder import calcdirs
+    from molbuilder.persist import acting
+    with acting("launch"):
+        return calcdirs.read(case.file.parent)
+
+
 def _stage_record_key(path: Path) -> None:
     """A prep record whose first stage holds a key this molbuilder does not
     know."""
@@ -1128,7 +1137,8 @@ _ROWS: Dict[str, Row] = {
         _co2_described, _template_2_44("all"), _script(_read_template),
         noted=("item.es_mode_selection: a SIESTA vibration's Raman modes "
                "chosen by the probe's selector",
-               "read as Compute IR on and Compute Raman and Raman for"),
+               "read as Compute IR intensities on and Compute Raman "
+               "intensities and Raman for"),
         not_noted=("es_explicit_indices",),
         read=((lambda met: _one(met, "compute_raman").value, True),
               (lambda met: _one(met, "raman_modes").value, "all"),
@@ -1174,6 +1184,16 @@ _ROWS: Dict[str, Row] = {
     "template: an item's key it does not know, refused at prep": Row(
         _h2, _set_toml("colour", '"red"', "mesh_cutoff"), _PREP,
         file=_H2_TEMPLATE, refused=("unknown key 'colour'",)),
+    # A KEY AT THE TEMPLATE'S TOP is said as an item's is, and refused at
+    # prep: with the versions frozen, the key check is what tells a later
+    # molbuilder's template (§ 6.1b).
+    "template: a key it does not know at its top, said at Task setup": Row(
+        _h2, _set_toml("colour", '"red"'),
+        _route("/api/task-setup/folder", dir="{calc}"), file=_H2_TEMPLATE,
+        noted=("H2.template.toml", "unknown key 'colour'", "not read")),
+    "template: a key it does not know at its top, refused at prep": Row(
+        _h2, _set_toml("colour", '"red"'), _PREP,
+        file=_H2_TEMPLATE, refused=("unknown key 'colour'",)),
     "template: a later molbuilder's, read": Row(
         _h2, _set_toml("schema", '"molbuilder/template@4"'),
         _script(_read_template), file=_H2_TEMPLATE,
@@ -1203,6 +1223,13 @@ _ROWS.update({
         _h2_prepared, _set_json(colour="red"), _STATUS,
         file=lambda c: c.calc / "01_coarse" / "run-0" / "calcdir.json",
         noted=("calcdir.json: unknown key 'colour'", "not read")),
+    # REFUSED ACTING, never an unclaimed folder: the acting refusal goes
+    # through the reader's None for a record that does not read.
+    "run's folder record: a key it does not know, refused by its reader "
+    "inside launch's acting": Row(
+        _h2_prepared, _set_json(colour="red"), _script(_placed_while_launching),
+        file=lambda c: c.calc / "01_coarse" / "run-0" / "calcdir.json",
+        refused=("calcdir.json", "unknown key 'colour'")),
     "description: a key it does not know, said by status": Row(
         _h2, _set_json(colour="red"), _STATUS,
         noted=("unknown key 'colour'", "not read")),
@@ -1418,12 +1445,24 @@ _ROWS.update({
         noted=("read as none recorded",),
         read=((lambda met: [e.get("flags") for e in met.answer.values()],
                [{}]),)),
-    "prepared-with: a key it does not know, refused by prep, the file named "
-    "once": Row(
+    # A RECORD PREP ONLY COMPARES AND WRITES AGAIN is read as reading reads
+    # it (§ 6.1b, *Acting*): its stage's key said, the prep made.
+    "prepared-with: a stage's key it does not know, said by prep, prepared "
+    "on": Row(
         _h2_prepared, _stage_record_key, _PREP,
         file=lambda c: c.calc / "prepared-with.json",
-        refused=("H2/prepared-with.json: stage ", "unknown key 'colour'"),
-        once=("prepared-with.json",)),
+        noted=("H2/prepared-with.json: stage 'coarse': unknown key 'colour'",
+               "not read")),
+    "prepared-with: a key it does not know at its top, said by launch, "
+    "compared": Row(
+        _h2_prepared, _set_json(colour="red"), _LAUNCH,
+        file=lambda c: c.calc / "prepared-with.json",
+        noted=("H2/prepared-with.json: unknown key 'colour'",),
+        read=((lambda met: "not compared" in met.said, False),)),
+    "prepared-with: a key it does not know at its top, said by status": Row(
+        _h2_prepared, _set_json(colour="red"), _STATUS,
+        file=lambda c: c.calc / "prepared-with.json",
+        noted=("H2/prepared-with.json: unknown key 'colour'", "not read")),
     "prepared-with: a later molbuilder's, read by status": Row(
         _h2_prepared, _set_json(schema="molbuilder/prepared-with@3"),
         _STATUS, file=lambda c: c.calc / "prepared-with.json",

@@ -240,7 +240,7 @@ home:
 
 | derivation | the one place it happens |
 |---|---|
-| `elapsed_s` from a frame's epoch series | `parse/engines/_helpers.py::trajectory_result_to_legacy_dict` |
+| `elapsed_s` from a frame's epoch series | `parse/engines/_helpers.py::trajectory_payload` |
 
 No other layer computes either field.
 
@@ -1547,7 +1547,7 @@ window from its own input:
 | field | window it measures | its ONE source | the API | who reads it |
 |---|---|---|---|---|
 | `wall_clock_s` | an absolute instant | the molwatch emitter's epoch | `MolwatchLogFileParser` | the Finished badge's timestamp |
-| `elapsed_s` | since the **run** began | the frame epoch series, `t[i] − t[0]` | `parse/engines/_helpers.py::trajectory_result_to_legacy_dict` — the one home P-T3 allows | the badge's *total* while a run is going, and a file of no run's (`web/trajectory.md` § 4); `molbuilder watch parse` / `watch tail` |
+| `elapsed_s` | since the **run** began | the frame epoch series, `t[i] − t[0]` | `parse/engines/_helpers.py::trajectory_payload` — the one home P-T3 allows | the badge's *total* while a run is going, and a file of no run's (`web/trajectory.md` § 4); `molbuilder watch parse` / `watch tail` |
 | `engine_elapsed_s` | the **engine**, launch to exit | the wrapper's `benchmark: <program> wall <s>s` line | `wrapper_log.read_wrapper_log` | the run record (§ 5d.2): the Run panel's wall, and the badge's *total* once a run has ended (`runstatus.run_answer`) |
 | `monitored_elapsed_s` | since the **monitor** started | `util.csv` rows, `epochs[-1] − epochs[0]` | `util_csv_metrics` | the bench table's `monitored` column |
 | `JobStatus.elapsed_s` | since the run began, **so far** | the live process clock, `now − start` — for a point of a run of points, since the run's first computed call (`monitor._run_clock`) | `monitor.py::run_monitor` | the notification card, `[MONITOR]` log lines |
@@ -2267,8 +2267,7 @@ class MyKindSidecarFileParser(FileParser):
 
     @classmethod
     def parse(cls, path: Path) -> SidecarResult:
-        payload = read_record(path, family=FAMILY, refused=MyKindError,
-                              what="a mykind record")
+        payload = read_record(path, family=FAMILY, refused=MyKindError)
         return build_sidecar_result(payload=payload, kind="mykind",
                                     parser_name=cls.name, source=path)
 ```

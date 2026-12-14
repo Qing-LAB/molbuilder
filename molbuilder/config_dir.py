@@ -62,7 +62,7 @@ PRIVATE_FILE_MODE = 0o600
 DIRNAME = "molbuilder"
 
 #: Name this and it IS the root, exactly as given
-#: (`archive/2026-09-01-config-access-plan.md` § 3.1).
+#: (`configuration.md` § 2.1c).
 #:
 #: Spelled like ``MOLBUILDER_PROJECTS``, the convention for "the program's
 #: own <thing> directory".
@@ -123,7 +123,7 @@ def state_dir() -> Path:
     """Where operational state lives -- logs and reports.
 
     ``$XDG_STATE_HOME/molbuilder``, else ``~/.local/state/molbuilder``
-    (`archive/2026-09-01-config-access-plan.md` § 3.2).
+    (`configuration.md` § 2.1d).
 
     ``XDG_STATE_HOME`` entered the Base Directory spec in 0.8 for state that
     persists across restarts but is not portable or important enough for
@@ -384,7 +384,7 @@ def ports_with_pidfile(family: str = SERVE_PIDFILES) -> List[int]:
     name apart drifts the day the name changes.
 
     **This is what lets `serve status` answer without being told a port**:
-    the port is on disk (`plan.md` § 5n, J14).
+    the port is on disk (`ops/deployment.md` § 1.0c).
 
     It lists only what has a FILE.  A `serve foreground` writes none, so it
     cannot appear here, and a caller that means *"what is running"* has to

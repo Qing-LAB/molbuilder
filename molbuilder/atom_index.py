@@ -30,7 +30,6 @@ from .atom_permutation import (FIELD_ENGINE, FIELD_LISTED_BY, FIELD_USER,
 # THE FOLDER A FILE IS READ WITH -- a point's `shared/` folder, at any depth,
 # the point's (F3).
 from .calcdirs import read_with
-from .persist import read_json
 
 
 class AtomIndexUnknown(ValueError):
@@ -385,11 +384,7 @@ def _stated(p: Path) -> Optional[AtomIndexMap]:
     if p.suffix == ".nc":
         return _of_nc(p)
     if p.suffix == ".json":
-        d = read_json(p) if p.stat().st_size else None
-        block = d.get(MAP_KEY) if isinstance(d, dict) else None
-        if isinstance(block, dict):
-            return replace(map_of_block(block, name), stated_by=str(p))
-        return None
+        return _of_json(p)
     if role_of(name) == ROLE_MOLWATCH:
         return _of_log(p)
     if role_of(name) in deck_roles():
@@ -476,6 +471,23 @@ def _of_nc(p: Path) -> Optional[AtomIndexMap]:
                 return replace(read_atom_index_map(g, source=p.name),
                                stated_by=str(p))
     return None
+
+
+def _of_json(p: Path) -> Optional[AtomIndexMap]:
+    """The map a JSON record that holds atoms states of itself -- its
+    ``atom_index_map`` block (`model/overview.md` § 2.2b, F1:
+    `molbuilder runtime-info`'s file, under its catalogue name or an
+    ``--out`` one, a kept `watch parse` answer) -- read as every record is
+    (`persist.read_object`); ``None`` where it states none, and a file or a
+    stated map that does not read refused."""
+    from .persist import read_object
+    try:
+        block = read_object(p).get(MAP_KEY)
+    except ValueError as exc:
+        raise AtomIndexError(f"{p.name}: {exc}") from exc
+    if block is None:
+        return None
+    return replace(map_of_block(block, p.name), stated_by=str(p))
 
 
 def _of_log(p: Path) -> Optional[AtomIndexMap]:

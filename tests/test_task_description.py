@@ -183,12 +183,6 @@ def test_a_later_major_is_read_said_and_refused_acting(example):
     assert "task@3" in str(e.value)
 
 
-def test_a_same_major_minor_bump_is_tolerated(example):
-    """job-contracts § 6.1: check the MAJOR only."""
-    example["schema"] = "molbuilder/task@2.4"
-    Task.from_dict(example)
-
-
 def test_overrides_may_not_name_a_stage_field(example):
     """§ 6.6.  An override naming a stage field (§ 2) would be a stage
     trying to redefine what a stage is."""

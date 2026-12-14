@@ -448,8 +448,8 @@ def test_saving_over_the_old_file_CLEARS_the_retired_top_level_keys(client):
     """The single-destination file kept `url` / `key` / `headers` at the top
     level. Once the file has a `channels` map nothing reads them, so leaving
     them behind leaves a live credential in a file whose whole purpose is
-    holding one deliberately — and makes the page's own message ("save a
-    channel below and it becomes a named one") false.
+    holding one deliberately — and makes the page's own message ("re-save
+    it on the This machine tab") false.
 
     Narrow on purpose: the merge rule says a field added LATER survives a
     page that predates it, and it still does. These three are not unknown

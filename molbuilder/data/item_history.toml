@@ -69,26 +69,26 @@ why = "a SIESTA vibration's Hirshfeld charges, fixed by the kind until 2.45.0, w
 why = "a SIESTA vibration's Voronoi charges, fixed by the kind until 2.45.0, when Compute IR became a setting of both engines and the force-constant block writes the charges when it is on"
 
 # SIESTA's Raman selector (2.42.0-2.44.1): in a template, read as Compute IR
-# and Compute Raman and Raman for (`template.family`, as 2.100.0 read it) but
+# and Compute Raman intensities and Raman for (`template.family`, as 2.100.0 read it) but
 # an `explicit` list of modes, which has no range to become; in a stage's
 # overrides, the stage's own Raman, restated there.  What is left decided the
 # run.  Its three companions chose within it.
 [retired.es_mode_selection]
-why = "SIESTA's Raman modes are Compute Raman and Raman for since 2.45.0; es_mode_selection is PySCF's orbital probe's alone"
+why = "SIESTA's Raman modes are Compute Raman intensities and Raman for since 2.45.0; es_mode_selection is PySCF's orbital probe's alone"
 engines = ["siesta"]
 runs = []
-way = "state Compute Raman and Raman for on Task setup -- an explicit list of modes as a frequency range"
+way = "state Compute Raman intensities and Raman for on Task setup -- an explicit list of modes as a frequency range"
 
 [retired.es_explicit_indices]
-why = "SIESTA's Raman modes are Compute Raman and Raman for since 2.45.0; es_explicit_indices is PySCF's orbital probe's alone"
+why = "SIESTA's Raman modes are Compute Raman intensities and Raman for since 2.45.0; es_explicit_indices is PySCF's orbital probe's alone"
 engines = ["siesta"]
 
 [retired.freq_min_cm1]
-why = "SIESTA's Raman modes are Compute Raman and Raman for since 2.45.0; freq_min_cm1 is PySCF's orbital probe's alone"
+why = "SIESTA's Raman modes are Compute Raman intensities and Raman for since 2.45.0; freq_min_cm1 is PySCF's orbital probe's alone"
 engines = ["siesta"]
 
 [retired.freq_max_cm1]
-why = "SIESTA's Raman modes are Compute Raman and Raman for since 2.45.0; freq_max_cm1 is PySCF's orbital probe's alone"
+why = "SIESTA's Raman modes are Compute Raman intensities and Raman for since 2.45.0; freq_max_cm1 is PySCF's orbital probe's alone"
 engines = ["siesta"]
 
 # The probe's fixed push: in a template written before 2.89.0 it is read as

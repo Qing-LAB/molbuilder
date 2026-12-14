@@ -1809,7 +1809,7 @@ def test_a_raman_view_of_a_run_with_compute_raman_off_names_the_setting(
     with pytest.raises(RamanError) as refused:
         raman_view(_the_run(ticked)[1], laser_nm=633.0)
     said = " ".join(str(refused.value).split())
-    assert ("there is no spectrum to take a laser to; Compute Raman was off, "
+    assert ("there is no spectrum to take a laser to; Compute Raman intensities was off, "
             "so the run computed no Raman -- turn it on and run the "
             "vibration again") in said, said
 

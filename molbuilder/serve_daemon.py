@@ -170,7 +170,7 @@ class LogRoll:
 
 def read_pidfile_lines(path: Path) -> Tuple[Optional[int], Optional[str]]:
     """``(pid, bound host)`` -- the pidfile's two lines, :func:`write_pidfile`'s
-    shape.  THE ONE READER (`plan.md` § 5n, J16); :func:`read_pidfile` and
+    shape.  THE ONE READER (`ops/deployment.md` § 1.0a); :func:`read_pidfile` and
     :func:`read_bound_host` are its two halves.  ``None`` for what the file
     does not say: no file, an unreadable or corrupt one, or -- for the host
     -- a pidfile a supervisor older than the second line wrote, or a
@@ -259,7 +259,7 @@ def unverified_ctx():
     public name fails verification on a loopback address anyway, which is
     where a probe of a wildcard or loopback bind goes.
 
-    **ONE HOME, because it is a security knob** (`plan.md` § 5n, J8).  Here because
+    **ONE HOME, because it is a security knob.**  Here because
     this module is the supervisor's own floor -- stdlib only, imported by
     both callers already, and the serve side is not the notebook's to own.
     """

@@ -54,8 +54,7 @@ FAMILY = Family.of(
 
 def _load(path: Path) -> Dict[str, Any]:
     """The record as a dict, or raise — the one reader of this file."""
-    return read_record(path, family=FAMILY, refused=FcSweepRecordError,
-                       what="a displacement sweep's record")
+    return read_record(path, family=FAMILY, refused=FcSweepRecordError)
 
 
 class FcSweepRecordFileParser(FileParser):

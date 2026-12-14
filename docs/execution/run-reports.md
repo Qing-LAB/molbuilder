@@ -759,6 +759,7 @@ the address**, which a failure's own text quotes and which for Slack and Discord
 | `key` | for a molbuilder listener | signs the body and **never travels** (§ 4.1); never sent to Slack or Discord |
 | `kind` | no | `molbuilder`, `slack` or `discord` — which envelope the destination reads (§ 4.1b). Absent, it is read off the URL's host; a misspelt one is said in the log and the host decides |
 | `headers` | no | extra HTTP headers, for a generic endpoint that has no other way to be told who is calling |
+| `tested_ok` · `tested_at` | no | written by the This machine tab's *Test*: whether the last test reached the channel, and when (epoch seconds) — what the tab and Task setup's channel list show; the monitor reads neither |
 
 A name is the person's own label — letters, digits, `-` and `_`, up to 64 — so it is written into a job request
 and read back without quoting. Nothing generates one and nothing has a special meaning.

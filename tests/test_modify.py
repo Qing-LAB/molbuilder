@@ -12,7 +12,7 @@ import pytest
 
 from molbuilder.modify import (
     append_structure,
-    SUPPORTED_FCC_ELEMENTS,
+    fcc_elements,
     add_atom,
     add_slab,
     delete_atoms,
@@ -909,7 +909,7 @@ _VALID_COMBOS = [
 ]
 
 
-@pytest.mark.parametrize("element", SUPPORTED_FCC_ELEMENTS)
+@pytest.mark.parametrize("element", fcc_elements())
 @pytest.mark.parametrize("plane,orthogonal,size,n_expected",
                           _VALID_COMBOS,
                           ids=[f"{p}_{'orth' if o else 'prim'}"
@@ -958,7 +958,7 @@ def test_electrode_rejects_unsupported_element(single_anchor):
     pseudopotentials FOR, not about crystallography, and it must be refused for
     that reason rather than accidentally accepted because the geometry works.
 
-    Contract: `SUPPORTED_FCC_ELEMENTS` (the closed list) +
+    Contract: `modify.fcc_elements` (the lattice table's metals) +
     `science/junction-cell.md`.
     """
     with pytest.raises(ValueError, match="unsupported electrode element"):

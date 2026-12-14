@@ -16,9 +16,10 @@ their own block from ``cfg.kgrid`` would each force the transport axis to 1,
 give one fact two severities, and decide a lead's ``Diag.ParallelOverK`` from
 the template's ``kx ky 1`` while its deck writes ``kx ky 100``.
 
-It imports nothing from the catalogue -- :mod:`molbuilder.template` asks
-:func:`fixed` for its one per-value door (``template.why_not``), so this module
-must not import it back; :func:`check` reaches :mod:`molbuilder.issues`,
+It imports nothing from the catalogue at load -- :mod:`molbuilder.template`
+asks :func:`fixed` for its one per-value door (``template.why_not``) -- and
+asks it inside a function alone (a grid's words, ``template.setting_label``);
+:func:`check` reaches :mod:`molbuilder.issues`,
 numpy for the cell's lengths, and :mod:`molbuilder.cell` for the room the
 atoms leave along each lattice vector, when it runs.  Which rungs are leads
 is the kind table's (`execution/architecture.md` § 3.3): a kind with leads is open along
@@ -67,8 +68,8 @@ def _grid_words(source: str) -> str:
     """A grid as a sentence names it: its item's label (one of
     :data:`ITEMS`, asked of the catalogue), the axes it lists left out;
     ``open``, an axis answering itself, by its own word."""
-    from .template import catalogue, one
-    label = ((one(catalogue(), source).label if source in ITEMS else None)
+    from .template import setting_label
+    label = ((setting_label(source) if source in ITEMS else None)
              or source).split(" (")[0]
     return label[:1].upper() + label[1:]
 

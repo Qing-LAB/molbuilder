@@ -12,12 +12,9 @@ sweep's plan IS a ``STAGE-PLAN.md``, in its ``bench/`` container.
 from __future__ import annotations
 
 
-#: The plan's filename.  A constant so the name has ONE home: spelled at
-#: each call site it is free to drift, which is the same shape the run-file
-#: grammar exists to end, one level up.  Not named on the label, and the
-#: catalogue's (`runfiles.WRITTEN`, `job-contracts.md` § 2.2): every file
-#: molbuilder writes is a row there.
-from ..runfiles import PLAN_FILE as FILENAME  # noqa: E402
+#: The plan's filename is the catalogue's (`runfiles.WRITTEN`,
+#: `job-contracts.md` § 2.2): every file molbuilder writes is a row there.
+from ..runfiles import PLAN_FILE
 from ..identity import JOBSET_PROG
 from .model import KIND_LADDER  # noqa: E402
 
@@ -34,7 +31,7 @@ def path_of(folder) -> Path:
     to a folder, a calculation's root or a benchmark's container
     (`project-layout.md` § 5.1, § 5.5) -- the plan itself,
     ``job-set.json``, is `calcdirs.plan_path`'s."""
-    return Path(folder) / FILENAME
+    return Path(folder) / PLAN_FILE
 
 
 def resources_text(r) -> str:
@@ -57,6 +54,19 @@ def resources_text(r) -> str:
     if r.mem and not r.exclusive:
         bits.append(f"mem={r.mem}")
     return ", ".join(bits) if bits else "(none stated)"
+
+
+def table_lines(hdr, rows) -> List[str]:
+    """A text table, indented two spaces: the header, its rule, the rows,
+    each column as wide as its widest cell -- the written plan's and
+    `status`'s.  Widths come off ``hdr``, never off a literal count,
+    so a column added to the header cannot stop matching it."""
+    w = [max(len(r[k]) for r in [*rows, hdr]) for k in range(len(hdr))]
+
+    def fmt(r):
+        return "  ".join(s.ljust(w[k]) for k, s in enumerate(r))
+    return (["  " + fmt(hdr), "  " + "  ".join("-" * n for n in w)]
+            + ["  " + fmt(r) for r in rows])
 
 
 def render_plan(jobset: JobSet, this_prep: Optional[List[str]] = None) -> str:
@@ -98,14 +108,7 @@ def render_plan(jobset: JobSet, this_prep: Optional[List[str]] = None) -> str:
         mates = ", ".join(m for m in (j.members or ()) if m != j.name) or "-"
         rows.append((refs[j.name].seq_text, j.name, j.script, warm,
                      resources_text(j.resources), mates))
-    # Off `hdr`, not off a literal count -- a hand-written column count stops
-    # matching the header the moment a column is added.
-    w = [max(len(r[k]) for r in rows + [hdr]) for k in range(len(hdr))]
-    def fmt(r):
-        return "  ".join(s.ljust(w[k]) for k, s in enumerate(r))
-    lines.append("  " + fmt(hdr))
-    lines.append("  " + "  ".join("-" * n for n in w))
-    lines += ["  " + fmt(r) for r in rows]
+    lines += table_lines(hdr, rows)
     if this_prep:
         lines.append("")
         lines += [f"This prep: {line}" for line in this_prep]
@@ -116,7 +119,7 @@ def render_plan(jobset: JobSet, this_prep: Optional[List[str]] = None) -> str:
     # refused thing is worse than one that ends without advice.
     lines.append("")
     if js.kind == KIND_LADDER:
-        # A staged ladder declares no edges (P7 unit 2) and that is the design,
+        # A staged ladder declares no edges, and that is the design,
         # not an omission -- so say what to do rather than leaving a reader to
         # infer that unrelated jobs may all be started at once.
         # WHAT EACH BUILDS ON is its kind's -- the stage before it in an
@@ -134,4 +137,4 @@ def render_plan(jobset: JobSet, this_prep: Optional[List[str]] = None) -> str:
     return "\n".join(lines)
 
 
-__all__ = ["FILENAME", "path_of", "render_plan"]
+__all__ = ["path_of", "render_plan"]

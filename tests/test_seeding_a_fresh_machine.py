@@ -92,7 +92,7 @@ def test_the_seeded_file_is_read_by_the_real_reader(fresh):
     from molbuilder.runtime_config import read_config
     initconfig.init_config("conda activate", preamble="module load mamba",
                            probe=True)
-    read_config(fresh / CONFIG_FILENAME)            # refuses -> raises
+    read_config()            # refuses -> raises
     assert _the_gate().env_init == {
         "activation": "conda activate", "preamble": "module load mamba"}
 
@@ -572,7 +572,7 @@ def test_the_seeded_template_loads_and_names_every_section(fresh):
     """
     from molbuilder.runtime_config import read_config
     initconfig.init_config("conda activate", probe=False)
-    cfg = read_config(fresh / CONFIG_FILENAME)      # refuses -> raises
+    cfg = read_config()      # refuses -> raises
     doc = json.loads((fresh / CONFIG_FILENAME).read_text())
 
     assert "auth" not in doc, (

@@ -4455,8 +4455,7 @@ function setMachine(name) {
 /* NO CODEC HERE: what is typed is written as typed, and the save door
  * canonicalises it (`job_request.py`, `scheduler.quantities.canonical_time` /
  * `canonical_mem`) or refuses it by name -- the page marks nothing invalid
- * on a verdict of its own (`task-setup.md` § 6.1).  A JS mirror of the
- * Python parsers, held equal by a parity test, stood here until 2026-10-18. */
+ * on a verdict of its own (`task-setup.md` § 6.1). */
 
 function _queuesOf(machineName) {
     const m = _machines.find((x) => x.name === machineName);
@@ -4793,7 +4792,7 @@ function _kindOf() {
  *
  * WHEN only.  Where to send it is the user's own file on the machine that
  * runs the job, because a description travels and a token must not travel
- * with it (`archive/2026-09-01-bench-and-junction-plan.md` § 2.9).
+ * with it (`execution/run-reports.md` § 3.0).
  *
  * The triggers are independent -- checkboxes, not a picker -- so either,
  * both or neither is a valid answer.  Finish is not among them: a run

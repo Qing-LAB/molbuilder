@@ -43,7 +43,7 @@ from ..constants import BOLTZMANN_EV_K, CONDUCTANCE_QUANTUM_S
 from ..persist import FileRefused, json_safe, written_by
 from ..runpoints import FAILED, NOT_ENDED, NOT_RUN
 from ..runrecord import copied_in_said
-from ..identity import COMPUTES_PRODUCT
+from ..identity import COMPUTES_PRODUCT, TASK
 from ..task import LOW_BIAS_APPROXIMATION, SELF_CONSISTENT, SINGLE_BIAS
 from ..units import volts_words
 from ..runfiles import (CHANNEL_DOWN, CHANNEL_UNPOLARIZED, CHANNEL_UP,
@@ -1319,7 +1319,7 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
         raise RecordError(
             "no transmission point has its transmission yet -- "
             + ("launch the transmission stage, or let it finish:\n"
-               + block(launch_lines("task", window_rung(), base=base_dir))
+               + block(launch_lines(TASK, window_rung(), base=base_dir))
                if opened else
                "run the transmission stage first:\n"
                + block(run_first(window_rung(), calc=calc)))

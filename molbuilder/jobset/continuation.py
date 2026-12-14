@@ -1,5 +1,5 @@
 """What a stage continues from -- which run, and what that run was
-(`execution/job-system.md` § 5.4, plan W37): the stage before it in an
+(`execution/job-system.md` § 5.4): the stage before it in an
 independent ladder; the first stage, for a displacement sweep's later stage,
 whose relaxation it takes over (`engines/vibration.md` § 5.9).
 
@@ -18,7 +18,8 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 from ..calcdirs import RunPlace, where
-from ..runrecord import CONTINUES_FROM, LaunchRecordError
+from ..identity import TASK
+from ..runrecord import CONTINUES_FROM, LaunchRecordError, RunRef
 from .ladder import independent, inputs_of, stage_before
 
 
@@ -421,8 +422,8 @@ def _by_default(calc, stage: str, prev: str
     alone = not mates
 
     def _taking(*typed) -> List[str]:
-        return launch_lines("task", stage, base=base, typed=typed)
-    # THE WAY OUT THAT WORKS HERE (the W37 review's first finding).
+        return launch_lines(TASK, stage, base=base, typed=typed)
+    # THE WAY OUT THAT WORKS HERE.
     clean = (f"or start `{stage}` from the calculation's structure --\n"
              + block(_taking(("--cold", True))) + "\n" if alone else
              f"or choose what `{stage}` starts from -- an earlier run of "
@@ -442,7 +443,7 @@ def _by_default(calc, stage: str, prev: str
                       f"continues from a stage removed.  Prepare it again, "
                       f"which takes what it continues from now --\n"
                       + block(prep_of([stage], calc=calc)
-                              or [command("prep", "task", base=base)])
+                              or [command("prep", TASK, base=base)])
                       + "\n" + clean)
     relation = _relation(task, stage, prev)
     lead = f"`{stage}` continues from {relation}, `{prev}`"
@@ -453,7 +454,7 @@ def _by_default(calc, stage: str, prev: str
     if attempt is None:
         return None, (f"{lead}, which has not run yet.  Run it "
                       f"first --\n{run_prev}\n{clean}")
-    source = str(attempt.relative_to(base))
+    source = str(RunRef.at(base, attempt))
     concluded, state, converged, detail = read_run(calc, prev, attempt)
     if usable(state):
         return Continuation(stage=prev, source=source, by_default=True,
@@ -467,7 +468,7 @@ def _by_default(calc, stage: str, prev: str
     what = f"the newest attempt of `{prev}`, {source},"
     launch_prev = block(launch_pending(prev, g_prev, attempt, base=base)
                         if state == "pending"
-                        else launch_lines("task", prev, base=base))
+                        else launch_lines(TASK, prev, base=base))
     why, first = state_remedy(concluded, state, launch_prev,
                               detail=detail)
     # AN EARLIER RUN THAT CAN STAND IN WHEN ASKED FOR: the newest one to
@@ -493,7 +494,7 @@ def earlier_run(base, home, current, holds) -> Optional[str]:
     for n in reversed(attempts_in(home)):
         a = attempt_dir(home, n)
         if a != Path(current) and holds(a):
-            return str(a.relative_to(base))
+            return str(RunRef.at(base, a))
     return None
 
 
@@ -505,7 +506,7 @@ OWN_LATEST = "its own latest run"
 def _own_said(ran, base) -> str:
     """*its own latest run, 01_coarse/run-1* -- the run a launch again
     continues from, named from the calculation's folder."""
-    return f"{OWN_LATEST}, {Path(ran).relative_to(Path(base))}"
+    return f"{OWN_LATEST}, {RunRef.at(base, ran)}"
 
 
 def _stage_said(task, stage: str, prev: str) -> str:
@@ -621,7 +622,7 @@ def relaunch(calc, job, *, ran, cold: bool = False
     concluded, state, converged, _ = read_run(calc, stage, ran)
     unit = (run_of_points(str(calc.task.calculation),
                           str(calc.task.engine)).unit if points else None)
-    return Continuation(stage=stage, source=str(Path(ran).relative_to(base)),
+    return Continuation(stage=stage, source=str(RunRef.at(base, ran)),
                         by_default=True, concluded=concluded, state=state,
                         converged=converged, points=points, own=True,
                         unit=unit,
@@ -744,7 +745,7 @@ def continue_from_choices(calc, stage: str) -> Optional[dict]:
         if n > attempt_index(newest.name):
             continue
         a = _adir(container, n)
-        source = str(a.relative_to(base))
+        source = str(RunRef.at(base, a))
         c, st, _v, d = read_run(calc, prev, a)
         named, _gather, why = first_launch_takes(calc, stage,
                                                  from_attempt=source)

@@ -33,7 +33,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 try:                                        # inside molbuilder
     from . import siesta_grammar as _G
     from ._section_rules import (
-        CONTINUE, END_BUBBLE, END_SECTION,
+        CONTINUE, END_BUBBLE, END_SECTION, feed_active,
         SectionRule, any_of, compile_rules, contains_ci, matches_regex_ci,
         starts_with_ci,
     )
@@ -44,7 +44,7 @@ try:                                        # inside molbuilder
 except ImportError:                         # beside a job, as the monitor's
     import siesta_grammar as _G
     from _section_rules import (
-        CONTINUE, END_BUBBLE, END_SECTION,
+        CONTINUE, END_BUBBLE, END_SECTION, feed_active,
         SectionRule, any_of, compile_rules, contains_ci, matches_regex_ci,
         starts_with_ci,
     )
@@ -246,23 +246,12 @@ class SiestaReader:
         self._said_before = self._last_said
         if line.strip():
             self._last_said = line
-        # Active multi-line section?  Run its ``consume`` first.  CONTINUE /
-        # END_SECTION skip to the next line; END_BUBBLE leaves the section
-        # AND re-feeds this line through the scan-state rules below.
+        # Active multi-line section?  Run its ``consume`` first; END_BUBBLE
+        # leaves the section AND re-feeds this line through the scan-state
+        # rules below.
         if self._active is not None:
-            sentinel = self._active.consume(line, line_no)
-            if sentinel == CONTINUE:
-                return
-            if sentinel == END_SECTION:
-                self._active = None
-                return
-            if sentinel == END_BUBBLE:
-                self._active = None
-            else:
-                self._warn(line_no, line,
-                           f"section {self._active.name!r} returned "
-                           f"unknown sentinel {sentinel!r}; ending section")
-                self._active = None
+            self._active, rescan = feed_active(self._active, line, line_no)
+            if not rescan:
                 return
         # Runtime-info probes are orthogonal to the section state machine
         # (free-form key/value lines that can appear anywhere); try them

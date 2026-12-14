@@ -230,19 +230,14 @@ def _file_note() -> str:
     A broken file and no file both mean nothing is sent and look identical
     from outside.  Saying which is most of what this page is worth.
     """
-    from ...monitor import read_channels_file
+    from ...monitor import channels_shape_problem, read_channels_file
     try:
         obj = read_channels_file()
     except OSError:
         return ""
     except ValueError as exc:
         return f"{default_notify_path().name}: {exc}"
-    if not isinstance(obj.get("channels"), dict):
-        if isinstance(obj.get("url"), str):
-            return ("this is the old single-destination file — save a "
-                    "channel below and it becomes a named one")
-        return "needs a 'channels' object"
-    return ""
+    return channels_shape_problem(obj)
 
 
 def _why_skipped(name, spec) -> str:
@@ -371,8 +366,8 @@ def save_channel(name: str):
     # carried `url` / `key` / `headers` at the TOP level; once this file has
     # a `channels` map those three are read by nothing, so leaving them is
     # leaving a live credential in a file whose whole point is holding one
-    # deliberately.  It is also what `_file_note` promises -- it tells the
-    # person that saving a channel turns the old file into a named one.
+    # deliberately.  It is also what `_file_note` says, in the monitor's words
+    # (`monitor.channels_shape_problem`): re-save it here.
     #
     # Narrow on purpose: the merge rule above says a field added LATER must
     # survive a page that predates it, and it still does.  These three are

@@ -18,7 +18,7 @@ calculation, reads no plan and walks no run of points -- a view over
 several runs or points is floor 6's (`jobset.runstatus.views_of`), the point
 a folder is floor 4's (`jobset.points.point_of`).
 
-WHY ONE DOOR (plan B11, user 2026-10-04: *"agree to your B11"*).  The label a
+WHY ONE DOOR.  The label a
 run names its files on is the DESCRIPTION's -- a
 benchmark trial's is the description's with its point -- and every name is
 read back with it, through `runfiles`.
@@ -39,7 +39,7 @@ if TYPE_CHECKING:                       # the box's type, for the notes alone
 
 
 # --------------------------------------------------------------------- #
-#  What a folder is, and the description it belongs to (B14)            #
+#  What a folder is, and the description it belongs to                  #
 # --------------------------------------------------------------------- #
 
 @dataclass(frozen=True)
@@ -112,7 +112,7 @@ def _position(place: Place) -> Tuple[str, Optional[str], bool]:
 
 
 # --------------------------------------------------------------------- #
-#  The run, and its files (B11)                                         #
+#  The run, and its files                                               #
 # --------------------------------------------------------------------- #
 
 @dataclass(frozen=True)
@@ -379,7 +379,7 @@ def on_label_at(folder, role: str) -> Optional[Path]:
 
 
 # --------------------------------------------------------------------- #
-#  What a run declared about its atoms (B12)                            #
+#  What a run declared about its atoms                                  #
 # --------------------------------------------------------------------- #
 
 class OrderUnstated(ValueError):
@@ -467,8 +467,8 @@ class Declared:
 def declared(run: Run) -> Declared:
     """WHAT ``run`` DECLARED ABOUT ITS ATOMS -- read from its own deck
     (:attr:`Run.deck`) by the readers of molbuilder's blocks, never from a
-    file looked for beside an output by its name (`model/parse.md` § 5.3,
-    plan B12): :func:`declared_of_deck` of its deck, for its stage."""
+    file looked for beside an output by its name (`model/parse.md` § 5.3):
+    :func:`declared_of_deck` of its deck, for its stage."""
     return declared_of_deck(run.deck, run.place.task, run.stage)
 
 
@@ -980,8 +980,7 @@ def _saved_pair_row(path) -> Optional["tuple[str, str]"]:
     return None
 
 
-def catalogue_row(path, place: Optional[Place] = None
-                  ) -> Optional[_rf.Artifact]:
+def catalogue_row(path) -> Optional[_rf.Artifact]:
     """THE CATALOGUE ROW A FILE'S ATOMS ARE READ BY -- which index it lists
     them by, and which numbering its own text counts them by (`atom_index`,
     `workingcopy_structure`; `model/overview.md` § 2.2b).  In a folder a
@@ -989,11 +988,10 @@ def catalogue_row(path, place: Optional[Place] = None
     files are named on (`runfiles.row_for`, as :func:`about` reads it);
     where no label is known -- a folder no calculation claims, or one whose
     description does not read -- by its name alone
-    (`runfiles.row_without_label`).  ``place``: its folder's, where the
-    caller holds it.  Not :func:`about`'s question -- whether molbuilder
+    (`runfiles.row_without_label`).  Not :func:`about`'s question -- whether molbuilder
     wrote the file -- which a folder no calculation claims answers no."""
     p = Path(path)
-    label = _label_of(p, place if place is not None else place_of(p.parent))
+    label = _label_of(p, place_of(p.parent))
     return _rf.row_for(p, label) if label else _rf.row_without_label(p)
 
 
@@ -1061,7 +1059,7 @@ def older_run(folder, stage: str) -> Optional[str]:
     older = older_named(folder, stage)
     if not older:
         return None
-    return (f"{older[0].path.name}: its files carry the try's number, as "
+    return (f"{older[0].name}: its files carry the try's number, as "
             f"molbuilder named them before {ONE_START_SINCE} -- this "
             f"molbuilder reads the files of a run it names; its files are "
             f"there to read by hand")
@@ -1108,7 +1106,7 @@ def concluded(folder, names, *, base, launched_in=None):
         going, job, _said = going_of(base, where)
         if going is not False or job is None:
             return st
-        return _ended_written(folder, names, st, where, asked_on=job.host,
+        return _ended_written(folder, names, where, asked_on=job.host,
                               said="", what=f"its process on {job.host} "
                                             f"has ended")
     if not launch.get("job_id"):
@@ -1132,17 +1130,17 @@ def concluded(folder, names, *, base, launched_in=None):
                 detail=f"the scheduler lists it: {said}" if said
                 else "the scheduler lists it")
         return st
-    return _ended_written(folder, names, st, where, asked_on=job.cluster,
+    return _ended_written(folder, names, where, asked_on=job.cluster,
                           said=said, what=f"the scheduler no longer lists "
                                           f"job {launch['job_id']}")
 
 
-def _ended_written(folder, names, st, where, *, asked_on, said, what):
+def _ended_written(folder, names, where, *, asked_on, said, what):
     """The answer about a job written once into its run's launch record
     (`runrecord.record_ended`), and the run's state read again; not
     written -- a full disk, a folder not ours -- it is said on the state
-    read again, the run read as its folder says until a look can write it
-    (``st`` is the state as first read).  ``what``: the
+    read again, the run read as its folder says until a look can write it.
+    ``what``: the
     answer, in words.  A run that concluded while its job was asked -- its
     marker written as its process went -- is read as it ended, and nothing
     is written."""

@@ -1,8 +1,9 @@
 """The template — a calculation's parameter catalogue, as one TOML file.
 
 **Module:** L1, floor 1 -- the catalogue and the template format.  Imports
-the standard library and the ground floor alone (``identity``,
-``kind_table``, ``persist``; inside functions ``engine_table``, ``kmesh``);
+the standard library and the ground floor alone (``engine_table``,
+``identity``, ``kind_table``, ``persist``, ``runfiles``; inside functions
+``kmesh``, ``units``);
 imported by the engines' producers, ``validation/task``,
 ``resolve`` and every layer above.  Nothing here touches the filesystem or a
 scheduler: the template FILE's name and read are ``template_file``'s.
@@ -52,7 +53,7 @@ from dataclasses import dataclass, field
 from typing import (Any, Callable, Dict, List, Mapping, NamedTuple,
                     Optional, Sequence, Tuple, Union)
 
-from .engine_table import engine_of_config
+from .engine_table import engine_of_config, engine_words
 from .identity import stage_key
 from . import data_dir, kind_table as _kinds
 from . import persist as _persist
@@ -227,7 +228,7 @@ def _probe_at_its_temperature(_push: Mapping[str, Any],
 
 #: SIESTA'S RAMAN SELECTOR, 2.42.0–2.44.1 (2026-10-26 to 10-27): the PySCF
 #: probe's selector and its window, which chose a SIESTA vibration's Raman
-#: modes until Compute Raman and Raman for said it (2.45.0).
+#: modes until Compute Raman intensities and Raman for said it (2.45.0).
 SIESTA_RAMAN_SELECTOR = "es_mode_selection"
 
 
@@ -318,8 +319,10 @@ def family() -> "_persist.Family":
                 held="a SIESTA vibration's Raman modes chosen by the probe's "
                      "selector (2.42.0-2.44.1)",
                 read=_raman_as_its_selector_said,
-                read_words="read as Compute IR on and Compute Raman and "
-                           "Raman for as it chose them, as 2.100.0 read it"),
+                read_words=f"read as {setting_label('compute_ir')} on and "
+                           f"{setting_label('compute_raman')} and "
+                           f"{setting_label('raman_modes')} as it chose them, "
+                           f"as 2.100.0 read it"),
             _persist.KeyChange(
                 path=f"item.{PROBE_PUSH}", since="2.89.0",
                 held="the orbital probe pushed each mode a fixed length",
@@ -1734,8 +1737,9 @@ def _source_from(name: str, raw) -> Optional[str]:
 def read_template(text: str, *, label: str = "") -> Template:
     """Parse a template, refusing rather than guessing.
 
-    The order is § 3's: the schema string first, so a file from a future major
-    fails saying so instead of failing on whichever key moved.
+    The order is § 3's: the schema string first, so another schema is refused
+    saying so instead of failing on whichever key moved, and a later version
+    is said when reading and refused at acting (`job-contracts.md` § 6.1b).
 
     Every refusal names the item it is about, because a template is a file a
     person is invited to edit (§ 4.1: *"hand-editable — yes"*), and *"missing
@@ -1773,7 +1777,11 @@ def _read_template(text: str, said_as: str,
     raw = _persist.by_key(raw, fam, label=said_as)
 
     # § 3: `engines` is a LIST -- a template describes a CALCULATION and a
-    # calculation may run on more than one engine (§ 6.3).
+    # calculation may run on more than one engine (§ 6.3).  A KEY THE FILE
+    # HOLDS beside these that this reader does not know is said, and refused
+    # at acting (`job-contracts.md` § 6.1b).
+    _REFUSALS.refuse_unknown_keys(
+        raw, ("schema", "engines", _persist.WRITTEN_BY, "item"), where="")
     engines = raw.get("engines")
     if not engines or not isinstance(engines, list) or \
             not all(isinstance(e, str) and e for e in engines):
@@ -2837,7 +2845,7 @@ def active_words(item: "Item", *, names: bool = False) -> Optional[str]:
     def _named(n: str) -> str:
         # Every name an item waits on is an item of the catalogue, which
         # refuses one that is not (:func:`catalogue`).
-        label = one(catalogue(), n).label or ""
+        label = setting_label(n) or ""
         if not label:
             return n
         return f"{label} ({n})" if names else label
@@ -3030,12 +3038,14 @@ def why_not_in(item: "Item", home: str, *, engine: str, kind: str,
         return (", which no prep flag states -- a flag states the launch "
                 "shape alone: ranks, threads, GPUs, the memory cap")
     if home == "run_card" and not run:
-        return (f", which is not an execution setting of {engine}.  A run "
+        return (f", which is not an execution setting of "
+                f"{engine_words(engine)}.  A run "
                 f"card says what the RUN uses -- ranks, threads, the device, "
                 f"the solver.  A physics value belongs in the template, and "
                 f"a per-stage one in that stage's `overrides` in {TASK_FILE}")
     if home == "bench" and not run:
-        return (f", which {engine} does not declare as an `execution` "
+        return (f", which {engine_words(engine)} does not declare as an "
+                f"`execution` "
                 f"parameter -- so sweeping it would measure a different "
                 f"calculation at each point and the comparison would mean "
                 f"nothing")
@@ -3256,6 +3266,33 @@ def default_of(item: "Item", kind: str) -> Any:
     return rec if rec is not None else item.default
 
 
+def run_settings_chosen(template_text: Optional[str], *, engine: str,
+                        kind: str) -> Dict[str, Any]:
+    """THE RUN SETTINGS A TEMPLATE HOLDS THAT THE PERSON CHOSE --
+    ``{name: value}`` in the template's order: each item the catalogue holds
+    for ``engine`` that is a run setting (:func:`is_run_setting`), stated
+    with a value, and not one the template records as the catalogue's
+    default at today's default (a run takes it there still).  Read from the
+    template's text, as its family says them and does not read them
+    (:data:`RUN_SETTING_IN_A_TEMPLATE`): what Task setup proposes on the
+    run card of a description written before 2.27.0
+    (`job_request.before_its_own`)."""
+    if not template_text:
+        return {}
+    settings = run_settings(engine)
+    chosen: Dict[str, Any] = {}
+    for name, body in (tomllib.loads(template_text).get("item") or {}).items():
+        if (name not in settings or not isinstance(body, Mapping)
+                or body.get("value") is None):
+            continue
+        item = one(catalogue(), name, engine=engine)
+        if (body.get("source") == "default"
+                and body["value"] == default_of(item, kind)):
+            continue
+        chosen[name] = body["value"]
+    return chosen
+
+
 def select(t: "Template", *, category=None, engine=None,
            kind=None, read_by=None, allocation=None,
            citation=None, role=None, stages=None,
@@ -3374,6 +3411,13 @@ def one(t: "Template", name: str, *, engine: str = None) -> Optional[Item]:
         f"does not apply here.")
 
 
+def setting_label(name: str) -> str:
+    """WHAT A PERSON CALLS SETTING ``name`` -- its label in the catalogue,
+    the one home of an item's words (§ 2.1a): a sentence that names a
+    setting asks it here."""
+    return one(catalogue(), name).label
+
+
 #: A molbuilder version: three whole numbers.
 _VERSION = re.compile(r"\d+\.\d+\.\d+")
 
@@ -3475,7 +3519,7 @@ def why_not_items(given, fields, *, among=None, note: str = "",
 #: The module's public surface.
 __all__ = ["SCHEMA", "KINDS", "TYPES", "CATEGORIES",
            "Item", "Template",
-           "items_of", "select", "one",
+           "items_of", "select", "one", "setting_label",
            "CATALOGUE", "catalogue", "load_catalogue",
            "template_with_values",
            "read_template", "config_from_template",
@@ -3492,4 +3536,5 @@ __all__ = ["SCHEMA", "KINDS", "TYPES", "CATEGORIES",
            "ZERO_NOT_SET_BEFORE_2_1", "zero_not_set",
            "HOMES", "SAID", "TRIAL_PINS", "GRID_AXES", "is_run_setting",
            "home_of", "items_in", "settings_in", "why_not_in",
-           "accepts", "spell", "shown", "read_text", "default_of"]
+           "accepts", "spell", "shown", "read_text", "default_of",
+           "run_settings_chosen"]

@@ -1,7 +1,8 @@
 """Materialize engine — turn a :class:`JobSet` into on-disk per-job
 directories (docs/execution/job-system.md; naming: job-contracts § 6.3).
 
-Filesystem ONLY: it knows nothing about schedulers or engines.  For each
+It writes folders and files, and decides nothing about schedulers or
+engines (a run's state it asks of `runs.state_of`).  For each
 job it creates the folder `naming.job_dir_names` assigns -- a stage's
 ``<NN>_<name>/``; a trial's run, ``<NN>_<name>/bench/bench-<point>/run-0/``,
 by the one opener (:func:`open_run`) -- and copies in, as real files, the
@@ -253,10 +254,10 @@ def resolve_attempt(stage_dir: Path, *, base: Path
     present and past every run a saved state of the calculation at ``base``
     ever held (`checkpoint.Repo.files_ever_held`) -- a restore to a state
     that never held `run-2` takes that folder away, and the next launch
-    opened `run-2` again (F12's review, C-U3); and an unlaunched run is not
+    opened `run-2` again; and an unlaunched run is not
     reused when a saved state holds it launched -- a redo restores a state
     whose run was prepared, not launched, while a later state holds it
-    launched (F12 fix 3's review).  A record that does not read raises, as
+    launched.  A record that does not read raises, as
     the one door does.
     """
     from ..checkpoint import Repo
@@ -762,7 +763,7 @@ def prepare_attempt(calc, stage_name: str, *,
     jobset, base = calc.jobset, Path(calc.base)
     job = jobset.job(stage_name)
 
-    # WHAT IT CONTINUES FROM, CHECKED BEFORE ANYTHING IS WRITTEN (W52), so a
+    # WHAT IT CONTINUES FROM, CHECKED BEFORE ANYTHING IS WRITTEN, so a
     # refusal leaves no attempt opened or stripped.
     names: List[str] = (
         continuation_files(calc, stage_name, continue_from,

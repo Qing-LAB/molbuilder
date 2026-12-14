@@ -546,7 +546,7 @@ scheduler/
   quantities.py  a wall and a memory, each way they are written:
                  parse_walltime · slurm_time · parse_mem_gb · canonical_*
   fit.py         fit(domain, request) -> Fit
-  place.py       place(routing, request, *, named) -> Placement
+  place.py       place(queues, request, *, named) -> Placement
   emit.py        Directives(...).header_lines(kind)
   kinds.toml     each scheduler kind: its operations, its header's language,
                  its output files' placeholder, what it tells a running job
@@ -725,7 +725,7 @@ sent one after another, a refused one leaving the rest to go
 | **how a job is stopped** | `{cancel} {id}` | `molbuilder jobs stop` |
 | **which cluster answers** | `{cluster} show config` | `scheduler.queue` (a job's address) |
 | **how it says it ended a job** | in the job's error file: `*** JOB <id> ON <node> <its words> ***` (R16) | the run door, through `queue._READERS` |
-| **the header's language** | `#SBATCH` and one directive per value — the list below | `scheduler.emit`, `runwrap.render_sbatch`; `Directives.lines_of`; `Kind.directive_value` |
+| **the header's language** | `#SBATCH` and one directive per value — the list below | `scheduler.emit`, `runwrap.render_sbatch`; `Kind.directive_lines_of`; `Kind.directive_value` |
 | **its output files' placeholder** | `%j`, the job's id | the header's `stdout`, `stderr` |
 | **the value a launch may restate** | the wall, `-t {wall}` | `commands.LAUNCH_FLAGS` |
 | **what it tells a running job** | `MB_JOB_ID` = `SLURM_JOB_ID`, `MB_NTASKS` = `SLURM_NTASKS`, `MB_CPUS_PER_TASK` = `SLURM_CPUS_PER_TASK`, `MB_CPUS_ON_NODE` = `SLURM_CPUS_ON_NODE`, `MB_JOB_GPUS` = `SLURM_JOB_GPUS`, `MB_JOB_NODELIST` = `SLURM_JOB_NODELIST` | the header (`Kind.job_lines`) |
@@ -809,7 +809,7 @@ changes.
 req = Request(ranks=64, cpus_per_task=1, gpus=2,
               mem_gb=390, walltime_s=38 * 60)
 
-placement = place(routing, req, named="htc")
+placement = place(queues, req, named="htc")
 #   -> htc/public          the queue the job names, bound, with its fit:
 #      placement.fit.line  "64 cores · 390 GB · 2 GPUs · 38m fits 9 of 212
 #                           nodes of htc (4%): 64 cores · 503.5 GB ·

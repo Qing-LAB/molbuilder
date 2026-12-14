@@ -316,9 +316,7 @@ finds the two leads, orders them lower first by `sort.electrode_orientation`
 contiguity requirement, the bias-direction convention, and the NEGF literature
 references (Brandbyge PRB 65 165401, Stokbro) — belongs with
 the transport engine and lives in
-[`engines/transport.md`](?doc=engines/transport.md) (the engines wave closed
-this split; the legacy source is archived at
-`archive/old_docs/protocols/region-labels.md`).
+[`engines/transport.md`](?doc=engines/transport.md).
 
 ### 5.1 The `#` suffix — a label molbuilder wrote itself
 

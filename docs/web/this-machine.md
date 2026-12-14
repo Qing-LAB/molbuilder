@@ -121,8 +121,9 @@ a save.
 anything anyone put there: a single-destination file's top-level `url`, `key`
 and `headers`. Once the file has a `channels` map those three are read by
 nothing, so leaving them leaves a live credential in a file whose whole purpose
-is holding one deliberately — and it would make this page's own message
-(*"save a channel below and it becomes a named one"*) false. Keyed by name, not
+is holding one deliberately — and it would make this page's own message,
+the monitor's (`monitor.channels_shape_problem`: *re-save it on the This
+machine tab*), false. Keyed by name, not
 by *"anything that is not `channels`"*, so the merge rule above still holds for
 a field added later.
 

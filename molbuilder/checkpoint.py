@@ -277,6 +277,11 @@ class CalculationNameError(InputError):
     person chooses a name or renames the folder."""
 
 
+class NotACheckpointFolder(InputError):
+    """The folder has no history yet, and `checkpoint init` makes one: the
+    command exits 2, the routes that need a history answer 409."""
+
+
 # --------------------------------------------------------------------- #
 #  Data model                                                           #
 # --------------------------------------------------------------------- #
@@ -395,7 +400,7 @@ def _run_git(argv: List[str], cwd: str, *,
     over the global and system files).  A global ignore holding ``*.log``
     left every small log in no store, never shown unsaved, and a restore
     deleted it; a signing key the web server has no agent for would stop a
-    save (`checkpointing.md` § 2.1; F12's review, C-D1).  The rest of the
+    save (`checkpointing.md` § 2.1).  The rest of the
     person's configuration stands -- ``safe.directory`` for a folder another
     owns among it.
     """
@@ -1253,9 +1258,11 @@ class Repo:
     def initialized(self) -> bool:
         return (self.root / HISTORY_DIR).is_dir()
 
-    def _require_init(self) -> None:
+    def require_init(self) -> None:
+        """Refuse a folder with no history, saying how to give it one -- the
+        one sentence the command line and the page both say."""
         if not self.initialized:
-            raise CheckpointError(
+            raise NotACheckpointFolder(
                 f"{self.path} is not a checkpoint folder; run "
                 f"`{as_typed('checkpoint', 'init')}` first.")
 
@@ -1378,7 +1385,7 @@ class Repo:
         looked at".  The refusal L3 asks for belongs where the name is
         *written into a state*, which is :meth:`save`.
         """
-        self._require_init()
+        self.require_init()
         return self._configured_calculation() or self.root.name
 
     def classification(self) -> Dict[str, object]:
@@ -1486,7 +1493,7 @@ class Repo:
         is measured against it and never against the newest state, which is why
         going back does not make the whole folder read as modified.
         """
-        self._require_init()
+        self.require_init()
         r = _run_git(["rev-parse", "HEAD"], cwd=self.path, check=False)
         sha = r.stdout.strip()
         return self._state_from(sha) if r.returncode == 0 and sha else None
@@ -1499,7 +1506,7 @@ class Repo:
         would print a child above its own parent.  Topology cannot tie: a state
         always follows the state it came from.
         """
-        self._require_init()
+        self.require_init()
         argv = ["log", "--topo-order", "--format=" + self._FORMAT,
                 "--glob=" + _STATE_REF + "*"]
         if limit is not None:
@@ -1529,7 +1536,7 @@ class Repo:
 
     def resolve(self, name: str) -> str:
         """A state id or a tag -> the state's id.  One kind of argument (§ 5)."""
-        self._require_init()
+        self.require_init()
         r = _run_git(["rev-parse", "--verify", "--quiet", f"{name}^{{commit}}"],
                      cwd=self.path, check=False)
         sha = r.stdout.strip()
@@ -1780,7 +1787,7 @@ class Repo:
 
         Returns ``None`` when nothing changed.
         """
-        self._require_init()
+        self.require_init()
         if not (note or "").strip():
             raise InputError(
                 "a state needs a note saying what happened and what you were "
@@ -1903,7 +1910,7 @@ class Repo:
         one state, and returning half of one save and half of another produces
         a folder no save ever held.
         """
-        self._require_init()
+        self.require_init()
         sha = self.resolve(state)                     # refusal 1: unknown
         target = self._state_from(sha)
         if not target.archive:
@@ -2029,7 +2036,7 @@ class Repo:
 
     def tag(self, name: str, note: str, at: Optional[str] = None) -> "Tag":
         """Give a state a name so you can find it again (§ 5, L4)."""
-        self._require_init()
+        self.require_init()
         if not (name or "").strip():
             raise InputError("a tag needs a name.")
         if not (note or "").strip():
@@ -2057,7 +2064,7 @@ class Repo:
         return Tag(name=name, state=sha, note=note)
 
     def tags(self) -> List["Tag"]:
-        self._require_init()
+        self.require_init()
         # ``*objectname`` is the commit an annotated tag points AT; plain
         # ``objectname`` would be the tag object itself, which is not a state.
         #
@@ -2158,8 +2165,7 @@ class Kept:
                 f"({self.state.short}; nothing changed since)")
 
 
-def save_before(path, what: str, *, engine: Optional[str] = None,
-                now: Optional[datetime] = None) -> Kept:
+def save_before(path, what: str, *, engine: Optional[str] = None) -> Kept:
     """**Save the folder's state before** ``what`` **changes it** -- always,
     and said (§ 9; user, 2026-10-03: *"always save through checkpoint, notify
     user, and make sure name of the checkpoint clearly shows timestamp"*).
@@ -2175,7 +2181,7 @@ def save_before(path, what: str, *, engine: Optional[str] = None,
     that state is returned.  Raises :class:`CheckpointError` when the state
     cannot be saved -- the caller stops: that state is the one a redo
     restores."""
-    stamp = (now or datetime.now().astimezone()).strftime("%Y-%m-%d %H:%M:%S")
+    stamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
     note = f"{stamp} · before {what}"
     repo = Repo(str(path))
     if not repo.initialized:

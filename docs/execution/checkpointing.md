@@ -1359,12 +1359,12 @@ binaries are one state; returning half of one save and keeping half of another
 produces a folder no save ever held, and § 1's promise is about *states*. **No
 surface offers a partial restore**: the CLI has no such flag and rejects one, the
 Python `Repo.restore` takes `state` and `force` and nothing else, and the HTTP
-route **refuses** `include_binaries` with 400 rather than dropping it — a caller
-that still sends it believes it is getting a text-only restore. Reading an old
-input without disturbing the present is § 2.2's pair of read commands.
+route reads `path`, `state` and `force` alone. Reading an old input without
+disturbing the present is § 2.2's pair of read commands.
 
 - **Fails as:** exactly S8, offered by molbuilder itself.
-- **Test:** no surface accepts a request for a text-only restore.
+- **Test:** none — no surface has a parameter a partial restore could ride on
+  (§ 12).
 
 **A5 — a restore makes the folder equal the target state exactly, and warns
 first about anything that will be lost.** It does not refuse, and it does not
@@ -1639,7 +1639,7 @@ are § 13.4's.
 | **A1** | build, verify, publish | ✅ | ✅ |
 | **A2** | verify before changing anything | ✅ | ✅ |
 | **A3** | the save precedes the change | ✅ | prep ✅ — a group's first launch and Save owed |
-| **A4** | a restore is whole or does not happen | ✅ | route ✅ — the CLI and the Python surface owed |
+| **A4** | a restore is whole or does not happen | ✅ | none needed — no surface takes a partial restore |
 | **A5** | the folder equals the target; warn, then obey | ✅ | ✅ |
 | **A6** | every state stays listed and restorable | ✅ | ✅ |
 | **I3** | only `restore` changes a file you made | ✅ | ✅ |
@@ -1662,9 +1662,6 @@ Where each owed test stands:
   before the plan's writes in `jobset/ledger.save_then_carry_out`, which
   `submit.send_launch` takes, and before `write_task` in the Save route — with
   no test.
-- **A4, the CLI and the Python surface** — `checkpoint restore` has no
-  partial-restore flag and `Repo.restore(state, force=False)` takes nothing
-  else; no test asserts either, as the route's test does its own.
 - **S1, the untracking** — the save's `_untrack` of what no copy carries, before
   anything is added, exists; no test.
 - **S2, S3, S4, L8** — their surfaces exist (the run folders, `runrecord`'s
@@ -1835,8 +1832,7 @@ take. A test file in no entry is a file nobody maintains against this document.
   send, named though the scheduler then refuses it; `test_prep_from_the_browser.py`:
   Task setup's Prep and Save save first; `test_prep_bench_fold.py`: `prep
   bench`'s save is the ledger's first line.
-- **A4** — `routes`: `include_binaries` is refused, not dropped. The CLI and
-  the Python surface are owed (§ 12).
+- **A4** — no test: no surface has a parameter a partial restore could ride on.
 - **A5** — `states`: an edit, a new file and a deleted one, all named, nothing
   changed by the refusal; `--force` completes; the folder then equals the
   target, no leftovers, no rescue copies.

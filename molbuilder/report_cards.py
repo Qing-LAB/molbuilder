@@ -20,20 +20,21 @@ the shipped file whole on that machine.  A file that does not read is refused
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 try:                                        # inside molbuilder
     from . import data_dir as _data_dir, report_fields as _fields
     from .config_dir import config_dir as _config_dir
-    from .persist import FileRefused, Family, by_key, object_of, read_shipped
+    from .persist import (FileRefused, Family, by_key, check_keys, object_of,
+                          read_shipped)
     _HERE = _data_dir()
 except ImportError:                         # beside the job
     import report_fields as _fields
     from config_dir import config_dir as _config_dir
     from persist import (FileRefused,  # type: ignore[no-redef]
-                         Family, by_key, object_of, read_shipped)
+                         Family, by_key, check_keys, object_of, read_shipped)
     _HERE = Path(__file__).parent
 
 #: The file's name -- spelled here, in the module that owns it
@@ -163,16 +164,12 @@ def shipped_bytes() -> bytes:
     return read_shipped(__loader__, __file__, SHIPPED)  # type: ignore[name-defined]
 
 
-def load(path: Optional[Path] = None) -> Layout:
+def load() -> Layout:
     """The layout in force here: the copy at :func:`layout_path` when there
-    is one, else the shipped file.  ``path`` names a file to read instead.
-    Refused (:class:`LayoutError`) with the path and the reason -- a copy's
-    with its way on (:data:`COPY_WAY`)."""
-    if path is None:
-        copy = layout_path()
-        if copy.is_file():
-            path = copy
-    if path is not None:
+    is one, else the shipped file.  Refused (:class:`LayoutError`) with the
+    path and the reason -- a copy's with its way on (:data:`COPY_WAY`)."""
+    path = layout_path()
+    if path.is_file():
         try:
             data = path.read_bytes()
         except OSError as exc:
@@ -215,6 +212,9 @@ def parse(data: bytes, source: str, *, way: str = "") -> Layout:
             raise refuse(f"colors.{state} is {hexa!r}, not '#RRGGBB'")
         colors[str(state)] = int(hexa[1:], 16)
 
+    # A KEY IT DOES NOT KNOW, at the top or in a receiver's layout, is said
+    # and not read (`job-contracts.md` § 6.1b).
+    check_keys(source, doc, ("schema", "colors", "receivers"), needed=())
     recv_in = doc.get("receivers")
     if not isinstance(recv_in, dict):
         raise refuse("'receivers' must be an object")
@@ -226,8 +226,15 @@ def parse(data: bytes, source: str, *, way: str = "") -> Layout:
         if kind not in RECEIVERS:
             raise refuse(f"{kind!r} is not a receiver; the receivers are "
                          f"{', '.join(RECEIVERS)}")
+        if isinstance(spec, dict):
+            check_keys(f"{source}: receivers.{kind}", spec, _RECEIVER_KEYS,
+                       needed=())
         receivers[kind] = _receiver(kind, spec, refuse)
     return Layout(colors=colors, receivers=receivers, source=source)
+
+
+#: The keys a receiver's layout holds -- the receiver's own fields.
+_RECEIVER_KEYS = tuple(f.name for f in fields(Receiver))
 
 
 def _receiver(kind: str, spec: Any, refuse) -> Receiver:

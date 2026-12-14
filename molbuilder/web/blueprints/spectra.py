@@ -61,9 +61,14 @@ def spectrum_calculation_page():
     Heavy lifting is done by API routes elsewhere; this just hands
     back the template.  On load the tab's JS draws the CATALOGUE's
     vibration form in its parts (the build blueprint's schema routes,
-    `web/spectra.md` § 5) through the shared form renderer.
+    `web/spectra.md` § 5) through the shared form renderer -- its engine
+    strip from the tables (`kind_table.engine_tabs`), the engine that
+    computes in free space selected first, as a molecule's spectrum is.
     """
-    return render_template("spectra.html")
+    from molbuilder.kind_table import engine_tabs
+    engines = engine_tabs("vibration")
+    live = next(e["name"] for e in engines if e["runs"] and e["free_space"])
+    return render_template("spectra.html", engines=engines, live=live)
 
 
 # ===================================================================== #

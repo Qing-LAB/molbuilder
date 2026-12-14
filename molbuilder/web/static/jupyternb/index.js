@@ -16,12 +16,12 @@
  *     message is the whole of what the tab says, so each state's text has to
  *     carry what you can do from here, not just what is true.
  *
- * THE STATES ARE A TABLE, AND WAITING HAS ONE RULE (`plan.md` § 5n, J6/J7):
+ * THE STATES ARE A TABLE, AND WAITING HAS ONE RULE (`web/jupyter.md`):
  * a state is entered, and `STATES` says how long it may last and what it
  * becomes when that runs out.  The table below and `jupyter.md` § 4 are the
  * same list.
  *
- * AND EVERY STATE EITHER POLLS OR OFFERS A BUTTON (`plan.md` § 5n.8).
+ * AND EVERY STATE EITHER POLLS OR OFFERS A BUTTON (`web/jupyter.md`).
  */
 // THE ONE READER of a server's answer (`ui-contract.md` § 12).
 import { ask } from "../lib/server.js";
@@ -390,7 +390,7 @@ const STATES = [
     name: "idle",
     when: () => true,
     // A HEARTBEAT, so a notebook started from a TERMINAL replaces the Start
-    // button without a page reload (`plan.md` § 5n.8).  Cheap here -- with
+    // button without a page reload (`web/jupyter.md`).  Cheap here -- with
     // nothing running, `status` makes no HTTP call at all.
     pollMs: 15000,
     enter: (st) => {
@@ -437,7 +437,7 @@ function unreachable(err) {
 
 /** A way out of any state that has stopped polling.
  *
- *  EVERY GIVE-UP MUST OFFER ONE (`plan.md` § 5n.8): `render` returns right
+ *  EVERY GIVE-UP MUST OFFER ONE (`web/jupyter.md`): `render` returns right
  *  after `expired`, before it schedules anything. */
 function recheckButton(label = "Check again") {
   return button(label, () => {

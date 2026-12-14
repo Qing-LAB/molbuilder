@@ -106,7 +106,7 @@ class Frame:
       elapsed_s    -- Seconds since the run began.  Answers "how far
                       in?", and is the ONLY field a consumer may
                       render as a duration.  No parser fills it from a
-                      file: ``trajectory_result_to_legacy_dict``
+                      file: ``trajectory_payload``
                       derives it from the epoch series -- one
                       derivation, one home (P-T3).  Both stay None for
                       formats that surface no time at all: a SIESTA

@@ -650,7 +650,9 @@ to these or is a bug:
 2. **One gate — one implementation, not one location.** One checker,
    `cell.check` (through `cell.resolve_and_check`), and one raising gate over
    it, `validate_periodicity`. The structure-returning exit
-   (`ok_structure_response`) reports the checker's findings and the cell door
+   (`ok_structure_response`) reports the checker's findings, with the
+   geometry's, as `molbuilder validate` says them
+   (`validation.structure_findings`), and the cell door
    (`apply_edit`) refuses on its errors; the doors that write or emit — the
    save and an upload, the export and the hand-over (`_shared.for_writing`),
    the emit path (`periodicity_checked_for_emit`) — run the gate. The codec's
@@ -1124,7 +1126,8 @@ In code the split is two seams, and neither applies anything — the box rides
 in with the structure, in the envelope or the pair:
 
 - `ok_structure_response` (seam 2) — the loading and modifying doors: it
-  reports what `cell.check` finds, on the way out.
+  reports what `cell.check` finds, through `validation.structure_findings`,
+  on the way out.
 - `periodicity_checked_for_emit(struct)` — checks only. Every emitting door
   uses it; the refusal becomes the door's 400 through one app-level handler.
 

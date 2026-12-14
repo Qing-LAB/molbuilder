@@ -227,8 +227,9 @@ machine answers it, what it expands to — has one home, the catalogue
 config, `items_of(engine=…)`: the settings gate (`validation/metadata.py`),
 the description check (`validation/task.py`), the form's coercion and finding
 placement (`web/blueprints/_shared.py`), the template's membership
-(`template_fields`, `resolve._emitter_fields`). A field's `validate` entry is
-code, not a fact, and stays on the field.
+(`template_fields`, `resolve._emitter_fields`); a sentence naming a setting
+takes its words from `template.setting_label(name)`. A field's `validate`
+entry is code, not a fact, and stays on the field.
 
 **Why.** Two homes for one fact drift: a fix lands in one and the other stays
 wrong, and a test can only compare the keys it knows to compare. A class copy

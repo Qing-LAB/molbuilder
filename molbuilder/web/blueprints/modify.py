@@ -65,7 +65,7 @@ from molbuilder.modify import (
     LATTICE_REFERENCES,
     SLAB_GROWS,
     SLAB_SEQUENCES,
-    SUPPORTED_FCC_ELEMENTS,
+    fcc_elements,
     SUPPORTED_FCC_PLANES,
     FCC_ORTHOGONAL_CHOICES,
     add_atom as _add_atom,
@@ -130,7 +130,7 @@ def api_modify_meta():
     # anti-drift reason as the two lists above.
     return jsonify({
         "ok":              True,
-        "fcc_elements":    list(SUPPORTED_FCC_ELEMENTS),
+        "fcc_elements":    list(fcc_elements()),
         "fcc_planes":      list(SUPPORTED_FCC_PLANES),
         "lattice_table":   lattice_table,
         # THE TABLE'S REFERENCE COLUMNS, each with the word it is shown by,
@@ -205,16 +205,13 @@ def api_modify_spacings():
             f"{', '.join(SUPPORTED_FCC_PLANES)}",
             400)
 
-    # AND THE SAME METALS.  The element list is CLOSED (code) and the lattice
-    # table is data, so the two are not the same question: a metal the table
-    # carries and `/api/modify/slab` refuses would get a spacing for a slab
-    # that cannot be built -- a plausible number with nothing to use it on,
-    # which is worse than a refusal.
-    if element not in SUPPORTED_FCC_ELEMENTS:
+    # AND THE SAME METALS: the lattice table's (`modify.fcc_elements`), the
+    # ones `/api/modify/slab` builds.
+    if element not in fcc_elements():
         return _err(
             f"unsupported electrode element {element!r}; this "
             f"builder makes slabs of "
-            f"{', '.join(SUPPORTED_FCC_ELEMENTS)}",
+            f"{', '.join(fcc_elements())}",
             400)
 
     entry = table.get(element)
@@ -722,12 +719,12 @@ def _seam_notices(struct, element: str, plane: Optional[str]):
 def box_seam_notices(struct) -> list:
     """The seam verdict on a box the Cell page committed
     (`science/junction-cell.md` § 6.1, *what the tab owes you*): for each
-    fcc metal the slab builder makes (`modify.SUPPORTED_FCC_ELEMENTS`) that
+    fcc metal the slab builder makes (`modify.fcc_elements`) that
     the structure holds, what the periodic boundary does to its crystal,
     and the box's own collision once -- the slab build's verdict, the same
     ids and words, on the box that now exists.  The plane is not known
     here, so the too-thin note is the build's alone."""
-    metals = [el for el in SUPPORTED_FCC_ELEMENTS
+    metals = [el for el in fcc_elements()
               if list(struct.elements).count(el) >= 2]
     return ([n for el in metals
              for n in _crystal_seam_notices(struct, el, None)]
@@ -850,8 +847,7 @@ def api_modify_lattice_from_run():
     Body: ``{path, element?}`` -> ``{ok, element, a, d_nn, coordination,
     second_shell_ratio, n_atoms, source, notes}``.
 
-    THE DIVISION OF LABOUR IS THE USER'S OWN (archive/2026-09-01-modify-redesign-plan.md
-    § 3.3): *"the user needs to make sure this setup is correct, and the
+    THE DIVISION OF LABOUR IS THE USER'S OWN: *"the user needs to make sure this setup is correct, and the
     backend just extracts the lattice from that result."*  So **they**
     guarantee the pseudopotential, basis and mesh cutoff; this measures what
     the file says and reports what looks odd, without refusing on their

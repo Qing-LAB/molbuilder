@@ -24,13 +24,14 @@ Module layout:
     :func:`matches_regex_ci`, :func:`any_of`).
   * :class:`SectionRule` dataclass.
   * :class:`CompiledRules` + :func:`compile_rules`.
-  * Sentinels: :data:`CONTINUE`, :data:`END_SECTION`, :data:`END_BUBBLE`.
+  * Sentinels: :data:`CONTINUE`, :data:`END_SECTION`, :data:`END_BUBBLE`,
+    and :func:`feed_active`, the one step they drive.
 """
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Callable, List, Optional, Pattern
+from typing import Callable, List, Optional, Pattern, Tuple
 
 
 # ---------------------------------------------------------------------------
@@ -48,6 +49,23 @@ already malformed).  Subsequent lines go to scan mode."""
 END_BUBBLE = "end_bubble"
 """Leave the section AND re-process the current line in scan mode.
 Used when the section-end signal IS the start of the next section."""
+
+
+def feed_active(active: "SectionRule", line: str,
+                line_no: int) -> Tuple[Optional["SectionRule"], bool]:
+    """One line through the active section: the section still active
+    afterwards (``None`` once it ended) and whether the line goes on to
+    the scan rules (:data:`END_BUBBLE`).  A sentinel outside the three
+    is a programming error in the section's ``consume``."""
+    sentinel = active.consume(line, line_no)
+    if sentinel == CONTINUE:
+        return active, False
+    if sentinel == END_BUBBLE:
+        return None, True
+    if sentinel == END_SECTION:
+        return None, False
+    raise ValueError(f"section {active.name!r} returned unknown sentinel "
+                     f"{sentinel!r}")
 
 
 # ---------------------------------------------------------------------------

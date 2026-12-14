@@ -176,3 +176,26 @@ def test_a_prep_takes_away_a_bundle_no_deck_of_its_carries(tmp_path,
     assert not (stage / VIBRATION_BUNDLE).exists()
     assert not (stage / PYSCF_BUNDLE).exists()
     assert (stage / MONITOR_BUNDLE).is_file()
+
+
+def test_prep_says_the_launch_values_in_the_words_a_person_meets_them_by(
+        tmp_path, monkeypatch):
+    """`configuration.md` § 4 and `scheduler.md` (a job's values: ranks,
+    cores per rank, memory), in the launch values' one table
+    (`placement.LAUNCH_FIELDS`): prep's resources line names each value as
+    the placement line and the refusals do, never by a field's or an old
+    flag's name (`mpi_np`, `omp`)."""
+    tree = road_tree(tmp_path, monkeypatch, H2)
+    folder = tree / "P" / "optimization" / "calc"
+    folder.mkdir(parents=True)
+    write_pseudos(folder, ["H"])
+    calc = described(tree, "P/optimization/calc", name="calc",
+                     execution={"mpi_np": 2, "omp_threads": 1,
+                                "max_memory_mb": 4000})
+    r = jobset("prep", "task", *group_words(calc, "coarse"), "--bundle", calc,
+               "--target", "this")
+    assert r.exit_code == 0, r.output
+    (line,) = [ln.strip() for ln in r.output.splitlines()
+               if ln.strip().startswith("resources:")]
+    assert line == ("resources: ranks 2 | cores per rank 1 | memory cap "
+                    "4000 MB"), line

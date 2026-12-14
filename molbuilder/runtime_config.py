@@ -14,8 +14,8 @@ concerns:
 The reader has zero UI dependencies: it raises a domain-level
 :class:`RuntimeConfigError` on bad input; the CLI / web layer catch
 and translate that into their own user-facing surface (``click.UsageError``,
-HTTP 400, etc.).  Keeping config-reading at L1 means the same code
-serves CLI, web blueprints, and any future Python-API user.
+HTTP 400, etc.).  Keeping config-reading below both surfaces (L2) means
+the same code serves CLI, web blueprints, and any future Python-API user.
 
 Schema (all sections optional)::
 
@@ -48,8 +48,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import (TYPE_CHECKING, Any, Dict, List, Mapping, NamedTuple,
-                    Optional, Tuple)
+from typing import Any, Dict, Mapping, NamedTuple, Optional, Tuple
 
 from .identity import as_typed
 from .config_dir import PRIVATE_FILE_MODE, config_dir
@@ -57,13 +56,6 @@ from .persist import read_object, unknown_keys, write_json
 from .runfiles import (JOB_REQUEST_FILE, PYSCF_CHK, PYSCF_CUBE, SIESTA_DM,
                        SIESTA_HSX, SIESTA_TSHS, TBTRANS_AVTRANS, TBTRANS_CC,
                        TBTRANS_DOS, family)
-
-if TYPE_CHECKING:                      # pragma: no cover - typing only
-    # `get_routing` is annotated `List["Domain"]` and imports the real class
-    # inside its body.  This is the binding static readers read.  It is NOT evaluated at run
-    # time, so `typing.get_type_hints(get_routing)` still raises -- that is
-    # the known cost of the idiom, and nothing calls it.
-    from .scheduler.record import Domain
 
 
 #: A11: the module that owns the FORMAT owns the NAME.  This one validates
@@ -125,7 +117,7 @@ class RuntimeConfigError(Exception):
     """Raised when ``molbuilder.json`` is present but unreadable / malformed.
 
     The CLI layer translates this into ``click.UsageError`` and the
-    web layer into HTTP 400; the L1 reader itself stays UI-agnostic.
+    web layer into HTTP 400; the reader itself stays UI-agnostic.
     """
 
 
@@ -145,9 +137,8 @@ def _naming(path: Path, exc: Exception) -> str:
     return f"{path}: {msg}"
 
 
-def read_config(path: Optional[Path] = None) -> Dict[str, Any]:
-    """Read ``molbuilder.json`` from ``path``, or from the one place the
-    machine scope lives.
+def read_config() -> Dict[str, Any]:
+    """Read ``molbuilder.json`` from the one place the machine scope lives.
 
     **The location is asked of :func:`machine_config_path`, never re-derived.**
 
@@ -156,7 +147,7 @@ def read_config(path: Optional[Path] = None) -> Dict[str, Any]:
     Raises :class:`RuntimeConfigError` when the JSON is malformed or the
     schema is invalid.
     """
-    cfg_path = path if path is not None else machine_config_path()
+    cfg_path = machine_config_path()
     if not cfg_path.is_file():
         return {}
     raw = _load_raw(cfg_path)
@@ -1377,7 +1368,7 @@ def machine_config_path() -> Path:
     display that answers *"which file said this"* and the reader that raises
     about it describe one file.
     """
-    # ONE LOCATION (`archive/2026-09-01-config-access-plan.md` § 3.3).
+    # ONE LOCATION (`configuration.md` § 2.1a).
     return _machine_config_file().resolve()
 
 
@@ -1428,17 +1419,20 @@ def config_provenance(project_dir: Optional[Path] = None, *,
     values of :data:`_PROVENANCE_SECTIONS` plus the names of the target
     record's queues — never the file contents (see the allowlist note above).
 
-    Returns ``{"sources": [...], "effective": {...}, "domains": [...]}``:
-    ``sources`` lists each file consulted as ``{scope, path, found}`` -- this
-    machine's molbuilder.json, then the machine records; ``effective`` maps
-    ``section.key`` to ``{"value": ..., "from": "machine"}``.  ``project_dir``
+    Returns ``{"sources": [...], "effective": {...}, "domains": [...],
+    "shadow": ..., "mode_warning": ...}``: ``sources`` lists each file
+    consulted as ``{scope, path, found}`` -- this machine's molbuilder.json,
+    then the machine records; ``effective`` maps ``section.key`` to
+    ``{"value": ..., "from": "machine"}``; ``shadow`` and ``mode_warning``
+    the one sentence each that another molbuilder.json is skipped (§ 2.1a)
+    and that the file's mode is not private (§ 2.1b), or ``None``.  ``project_dir``
     names the calculation whose own machine record is listed; ``target`` the
     machine a prep names (``--target``), whose record is listed in its
     place among the scopes (`scheduler.record.record_scopes`, the one
     statement of their order) -- so the first found is the one that
     answered.  ``record`` is the record the caller read from them, whose
     queues are listed (`prep` reads it once, at its checkpoint 4); with none
-    they are asked of :func:`get_routing`.
+    the record the one door answers (`scheduler.machine_for`).
     """
     machine_path = machine_config_path()
     sources = [{"scope": "machine", "path": str(machine_path.resolve()),
@@ -1469,27 +1463,27 @@ def config_provenance(project_dir: Optional[Path] = None, *,
                 continue
             effective[f"{section}.{key}"] = {"value": value,
                                              "from": "machine"}
-    # Domains come from the MACHINE RECORD (N4), not from these files, so
+    # Domains come from the MACHINE RECORD, not from these files, so
     # provenance follows them there: the record's own scopes join `sources`,
     # because "which file supplied this" is the question this function exists
     # to answer and environment.json answers part of it (`configuration.md`
     # § 5, M-3).  The scopes, and their order, are the record's OWN list
     # (`record_scopes`) -- a named target's included.
     from .scheduler.record import (AmbiguousTarget, UnknownTarget,
-                                   record_scopes)
+                                   machine_for, queues_of, record_scopes)
     for via, path in record_scopes(project_dir, target):
         sources.append({"scope": "environment", "path": str(path),
                         "found": Path(path).is_file(), "via": via})
-    # The record in hand when there is one -- what answered; else through
-    # `get_routing`, NOT a second resolution: a display whose whole job is to
-    # say where a value came from must ask the reader that answers it.
-    if record is not None:
-        domains = [d.name for d in routing_of(record)]
-    else:
+    # The record in hand when there is one -- what answered; else the one
+    # door's (`machine_for`), NOT a second resolution: a display whose whole
+    # job is to say where a value came from must ask the reader that
+    # answers it.  Its queues are the record's own (`record.queues_of`).
+    if record is None:
         try:
-            domains = [d.name for d in get_routing(project_dir=project_dir)]
+            record = machine_for(project_dir)
         except (AmbiguousTarget, UnknownTarget):
-            domains = []           # which machine is not decided yet: no queues
+            record = None          # which machine is not decided yet: no queues
+    domains = [d.name for d in queues_of(record)]
     return {"sources": sources, "effective": effective, "domains": domains,
             "shadow": shadow, "mode_warning": mode_warning}
 
@@ -1564,42 +1558,6 @@ def get_env_init() -> Dict[str, str]:
     section = read_config().get("env_init") or {}
     return {k: section[k] for k in ENV_INIT_KEYS
             if isinstance(section.get(k), str) and section[k].strip()}
-
-
-def get_routing(project_dir: Optional[Path] = None) -> List["Domain"]:
-    """Return the submission-domain menu: every ``(partition, qos)`` this
-    account may actually reach, with its wall.
-
-    **Sourced from ``environment.json``, not from this file** (N4,
-    2026-08-17).  A domain is a MEASUREMENT -- ``jobset probe`` reads it from
-    live ``sinfo``/``sacctmgr`` -- and `configuration.md` § 5 M-1 puts
-    measurements in the machine record and preferences in ``molbuilder.json``.
-
-    Each entry is a :class:`~molbuilder.scheduler.record.Domain`.
-
-    Returns ``[]`` when there is no record, or on a workstation: no queue to
-    name.  Order is the record's; nothing here chooses among them -- a job
-    names its own (`execution/architecture.md` § 5.2).
-
-    ``project_dir`` selects the calculation scope, so a folder carried to a
-    cluster reads the record `prep` snapshotted beside it (M-3's precedence,
-    through the one door).
-    """
-    from .scheduler import machine_for
-    return routing_of(machine_for(project_dir))
-
-
-def routing_of(env) -> List["Domain"]:
-    """The submission-domain menu OF a machine record in hand -- its probed
-    domains -- for a caller that already holds the record it means (a
-    ``--target`` prep reads the TARGET's, which ``get_routing`` cannot name
-    before the calculation has snapshotted it).  :func:`get_routing` is this,
-    asked of the record ``machine_for`` answers.
-
-    **The record's queues and nothing else** *(user, 2026-10-02)*: a
-    target's queues are probed on that machine and its record copied here
-    (`configuration.md` § 5)."""
-    return list(env.domains) if env is not None else []
 
 
 def write_config_scope(patch: Mapping[str, Any]) -> Path:

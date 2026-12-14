@@ -215,3 +215,34 @@ class TestSpatialAdequacyIsAdvisoryNotBlocking:
         rc = resolve(_thin_box_molecule(), box=np.diag([8.0, 8.0, 0.0]))
         bad = [i for i in check(rc) if i.where == "cell.no_volume"]
         assert bad and bad[0].severity == "error", bad
+
+
+class TestTheEditorSaysWhatValidateSays:
+    """PINS: docs/science/overview.md (*While editing*) and validation.md F4 --
+    the notices beside a structure the editor answers are the structure's own
+    findings, the ones `molbuilder validate` says with no engine named
+    (`validation.structure_findings`): one rule, so the page and the command
+    line cannot answer one structure two ways.
+
+    PREVENTS (to 2.108.1): the hemeC shape, a molecule in 2.5 Å of vacuum,
+    warned of its images by the command line and not by the editor; and a
+    molecule with no box told on the page that the default gap sized it while
+    the command line said nothing."""
+
+    @pytest.mark.parametrize("struct, where", [
+        (_thin_box_molecule(), "cell.image_distance"),
+        (Structure(elements=["O", "H", "H"],
+                   positions=np.array([[0.0, 0.0, 0.0], [0.757, 0.586, 0.0],
+                                       [-0.757, 0.586, 0.0]])),
+         "cell.vacuum_defaulted"),
+    ], ids=["a thin declared box", "no box declared"])
+    def test_an_edit_answers_the_findings_validate_says(self, web_client,
+                                                        struct, where):
+        from molbuilder.validation import structure_findings
+        r = web_client.post("/api/modify/translate", json={
+            "structure": struct.to_dict(), "dx": 1.0, "dy": 0.0, "dz": 0.0})
+        assert r.status_code == 200, r.get_json()
+        page = {n.get("where") for n in r.get_json().get("notices") or []}
+        cli = {i.where for i in structure_findings(struct)}
+        assert where in cli, sorted(cli)
+        assert where in page, sorted(page)

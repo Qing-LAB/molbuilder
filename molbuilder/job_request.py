@@ -700,18 +700,16 @@ def before_its_own(base, description: "Task", template_text: Optional[str],
     none -- and run card, its ``restart`` and ``density_fit`` the stage's
     overrides now (`task.CARD_SCIENCE`); and, onto the calculation's run
     card where it states none, each run setting the template holds that the
-    person chose -- one the template records as the catalogue's default, at
-    today's default, left out: a run takes it there still.  Said; Task
+    person chose (`template.run_settings_chosen`).  Said; Task
     setup proposes it and its Save writes it.  Read by its keys -- the job
     request's keys the description holds (`task.job_request_keys`) --
     never by the description's version: ``None`` for a folder holding no
     description, or a description holding none of them beside a template
     stating no run setting the person chose; ``ValueError`` in its reader's
     words where what it held does not read."""
-    import tomllib
     from .persist import said
     from .task import CARD_SCIENCE, job_request_keys, path_of as description_path
-    from .template import catalogue, default_of, is_run_setting, one
+    from .template import run_settings_chosen
     path = description_path(base)
     if not path.is_file():
         return None
@@ -732,24 +730,12 @@ def before_its_own(base, description: "Task", template_text: Optional[str],
             and not isinstance(group, bool) else int(groups[st.name]),
             **({"execution": own} if own else {})}
     chosen = []
-    items = (tomllib.loads(template_text).get("item") or {}
-             if template_text else {})
-    engine, kind = str(description.engine), str(description.calculation)
-    for name, body in items.items():
-        if not isinstance(body, Mapping) or body.get("value") is None \
-                or name in card:
-            continue
-        try:
-            item = one(catalogue(), name, engine=engine)
-        except KeyError:
-            continue
-        if item is None or not is_run_setting(item):
-            continue
-        if (body.get("source") == "default"
-                and body["value"] == default_of(item, kind)):
-            continue
-        card[name] = body["value"]
-        chosen.append(f"{name} = {json.dumps(body['value'])}")
+    for name, value in run_settings_chosen(
+            template_text, engine=str(description.engine),
+            kind=str(description.calculation)).items():
+        if name not in card:
+            card[name] = value
+            chosen.append(f"{name} = {json.dumps(value)}")
     # NOTHING HELD THERE: a description holding none of the job request's
     # keys -- one 2.0.0-2.6.x wrote may hold none -- and a template stating
     # no run setting the person chose is a fresh job request's to number.

@@ -1,15 +1,17 @@
 """The label and the run id — built from inputs, and normalised exactly once.
 
 **Two names, and only one of them is ever a filename** (`run-identity.md`
-§ 2.0a, decision 26 — 2026-08-09).  :func:`normalise_id` makes the **label**:
+§ 2.0a).  :func:`normalise_id` makes the **label**:
 the ``SystemLabel`` / ``JOB`` literal, the stem of every file, and the thing
 :data:`MAX_LABEL_BYTES` is about.  :func:`run_id`
 attaches the structure's formula to it and makes the **id**, which is a record
 in ``task.json`` and never a name on disk.
 
-**Module:** L1. Imports the standard library and nothing else, which is what
-lets the L1 codec (``task``), the L2 producers and the L3 surfaces all ask the
-same function for a name instead of each spelling the rule again.
+**Module:** L1. Imports the standard library and ``runfiles`` (the name
+characters and the stage ordinal, which travel with it), and inside a function
+``template`` (the catalogue's default ``restart``), which is what lets
+the L1 codec (``task``), the L2 producers and the L3 surfaces all ask the same
+function for a name instead of each spelling the rule again.
 
 **Contract:** [`execution/run-identity.md`](?doc=execution/run-identity.md)
 § 2 (*the id is built from inputs, never from anything a run produced*) · § 2.1
@@ -65,8 +67,7 @@ def continues(cfg) -> bool:
     Reached with a template-shaped object during stage resolution too, which
     may state no ``restart``: then the field's own default decides -- the
     catalogue's (`continue`, `run-identity.md` § 4 rule 3: *nothing computes
-    it*), read from the one home and never spelled here (a second default,
-    ``clean``, stood here until 2026-10-18).
+    it*), read from the one home and never spelled here.
     """
     restart = getattr(cfg, "restart", None)
     if restart is None:
@@ -101,10 +102,9 @@ def _longest_extension() -> str:
     """The longest role the file catalogue composes beside a label -- what
     ``<label>_<stage>`` may be followed by (`runfiles.roles`, the catalogue's
     own and the engines'; the carried engine files of `job-contracts.md`
-    § 4.2 are among them).  Asked of the catalogue, never spelled here: the
-    hand-spelled ``.STRUCT_NEXT_ITER`` (17 bytes) stood here while the
-    catalogue's ``_optimized.molstruct.json`` was 25, so a label the cap
-    admitted could name a file past the limit (2026-10-18)."""
+    § 4.2 are among them).  Asked of the catalogue, never spelled here: a
+    role spelled here and shorter than the catalogue's longest would let a
+    label the cap admitted name a file past the limit."""
     try:                               # inside molbuilder
         from .runfiles import longest_tail
     except ImportError:                # beside a job (runfiles travels too)
@@ -135,8 +135,8 @@ MAX_LABEL_BYTES = _NAME_LIMIT - _STAGE_BUDGET - len(_LONGEST_EXTENSION)
 
 # --------------------------------------------------------------------- #
 #  How a stage is NAMED, and how every surface REFERS to one.            #
-#  Contract: decision 27 (the token) and decision 28 / § 8f (the         #
-#  resolver) in `archive/2026-08-19-staged-runs-implementation-plan.md`  #
+#  Contract: `execution/job-contracts.md` § 6.3 (the token) and          #
+#  `engines/stages.md` § 7.3.                                            #
 # --------------------------------------------------------------------- #
 
 def stage_token(seq: int, name: str) -> str:
@@ -233,6 +233,7 @@ PROG = as_typed()
 #: composer does (`jobset.commands`).
 JOBSET_PROG = as_typed("jobset")
 TASK, BENCH = "task", "bench"
+WORK_KINDS = (TASK, BENCH)
 #: ...and the jobs launched from this machine, by their addresses
 #: (`job-system.md` § 6.0a): ``jobs status``, ``stop <id>``.
 JOBS_PROG = as_typed("jobs")
@@ -334,7 +335,7 @@ def way_back_words(launched: Optional[bool],
     ``launched`` ``None``: the text is read either way, and says both.
     ``change`` is what the person changes on the way -- said AFTER the
     restore, which puts the description back as it was.  The printed lines
-    a verb composes, naming the folder, are `jobset.commands.way_back`'s."""
+    a verb composes, naming the folder, are `jobset.ready.way_back`'s."""
     again = "prepare its group again"
     back = f"go back to {LAUNCHED_WAY_BACK} and prepare its group anew"
     if change:
@@ -432,9 +433,9 @@ class StageRef:
     is the stage's *identity* (``engines/stages.md`` R5) and is what a filename
     can be read back to. The ``seq`` is what **sorts** — with eight stages, a
     listing ordered by name says nothing about the order the work happens in,
-    which is the whole reason decision 27 put the ordinal in the token.
+    which is the whole reason the token carries the ordinal.
 
-    **``seq`` is derived, never stored** (decision 28). Before a produce it
+    **``seq`` is derived, never stored.** Before a produce it
     comes from the ladder's full list; after one it is read back off the
     artifacts -- the description does not carry it (`project-layout.md`
     § 4.1, invariant 4). Constructing this is therefore always someone
@@ -667,7 +668,7 @@ def run_id(label: str, formula: str = "", *,
     regeneration a new identity and therefore a cold start (§ 2).
 
     **The two halves are normalised apart, and that is not a refactor**
-    (§ 2.0a, decision 26, 2026-08-09). The label becomes the ``SystemLabel``
+    (§ 2.0a). The label becomes the ``SystemLabel``
     and the stem of every file, so it carries the **filename cap** — 255 bytes
     less what ``_<NN>_<stage><longest role>`` will occupy. The id goes into
     ``task.json`` and never becomes a filename, so nothing bounds the pair.
@@ -686,7 +687,7 @@ def run_id(label: str, formula: str = "", *,
 
 
 __all__ = ["BENCH", "JOBSET_PROG", "JOBS_PROG", "MODULE", "PROG",
-           "TASK", "as_typed", "run_as",
+           "TASK", "WORK_KINDS", "as_typed", "run_as",
            "words_for",
            "started_by_launch",
            "LAUNCHED_WAY_BACK", "launched_way_back", "LAUNCH_MODE_NOTE",

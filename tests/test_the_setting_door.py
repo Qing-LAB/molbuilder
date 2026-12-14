@@ -57,14 +57,14 @@ ACCEPTS = [
     ("ts_solution_method", "run_card", "optimization", None, "BTD",
      ", which an optimization does not carry"),
     ("mesh_cutoff", "run_card", "optimization", None, 300.0,
-     ", which is not an execution setting of siesta"),
+     ", which is not an execution setting of SIESTA"),
     # A BENCHMARK ROW: a run setting a trial may vary, or the comparison
     # measures another calculation at each point; a point is a value.
     ("block_size", "bench", "optimization", None, 16, None),
     ("block_size", "bench", "optimization", None, None,
      ", but a benchmark row's points are values to try"),
     ("mesh_cutoff", "bench", "optimization", None, 300.0,
-     ", which siesta does not declare as an `execution` parameter"),
+     ", which SIESTA does not declare as an `execution` parameter"),
     ("max_memory_mb", "bench", "optimization", None, 4000,
      ", which a benchmark's grid does not sweep"),
     # A STAGE'S OVERRIDE: what is computed, not shared, not fixed, read by

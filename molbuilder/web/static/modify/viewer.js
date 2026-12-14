@@ -12,7 +12,7 @@
  *   * the state timeline -- "Save state" (``data.save(1)``) / "Retract" (``data.load(-1)``)
  *     and the reload-restore (``data.load(0)``).
  *   * op-tab enablement + anchor readouts, read LIVE off the unified API
- *     (``_elements`` / ``_coords`` -> getElements / getCoordinates).  There is NO local
+ *     (``_elements`` -> getElements).  There is NO local
  *     ``state.*`` structure mirror -- the ``state`` object below is just the in-flight lock.
  *
  * The viewer, click-select, halos, measurement, toggles, and persistence are all the
@@ -118,16 +118,12 @@ export function init(viewer) {
     }
 
     // Structure reads through the unified API -- the SINGLE source (no state.* mirror).
-    // Cheap accessors: getElements/getCoordinates map the store atoms without a full clone.
+    // A cheap accessor: getElements maps the store atoms without a full clone.
     function _elements() {
         const d = _data();
         return (d && typeof d.getElements === "function" && d.getElements()) || [];
     }
     function _nAtoms() { return _elements().length; }
-    function _coords() {
-        const d = _data();
-        return (d && typeof d.getCoordinates === "function" && d.getCoordinates()) || [];
-    }
 
     // The 3Dmol viewer, the render loop, the view chrome, the atom list and
     // click-to-select are the MODULE's (molview.mount, from

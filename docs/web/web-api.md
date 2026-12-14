@@ -41,7 +41,9 @@ There is exactly one error builder and one structure-success builder, both in
   that returns a molecule (`/api/build/load`, `/api/build/molecule`, all
   `/api/modify/*`). **It validates what it is about to send** — being the only
   way out, it is the one place that can be done once, and what the check finds
-  arrives in `notices` (`?doc=model/structure-periodicity.md` § 8.1 seam 2).
+  — the structure's own findings, `validation.structure_findings`, as
+  `molbuilder validate` says them — arrives in `notices`
+  (`?doc=model/structure-periodicity.md` § 8.1 seam 2).
 
 **Every answer may carry what the server read, in `X-Molbuilder-Said`** — a
 JSON list of sentences (`json.dumps`), set by the app for every route
@@ -517,10 +519,10 @@ route changes.
 ## 3. Endpoint index — every route
 
 **Which routes are listed:** every rule in Flask's URL map except Flask's own
-`static`, on an app built with the rate limiter disabled and no notify keys —
-so neither the admin/auth routes rate limiting adds nor the notify listener's
-`POST /api/<segment>`, which registers only on a machine whose key file names a
-route. The route fence's table (`tests/data/path_fence.toml`) holds every API
+`static`, on an app built with no sign-in configured and no notify keys —
+so neither the sign-in routes nor the notify listener's `POST /api/<segment>`,
+which registers only on a machine whose key file names a route. The rate
+limiter's two admin routes register whether it is on or off, and are listed. The route fence's table (`tests/data/path_fence.toml`) holds every API
 route the app serves, and its test names the one a change leaves out or leaves
 behind, so a route added or removed changes its row in § 4 and the table's
 together.
@@ -682,8 +684,9 @@ Each goes through `checkpoint.Repo`, the class the CLI goes through.
 Every route takes the folder as `path` and fences it at the route (§ 2.1,
 `checkpoint._resolve_path`): missing from the body or outside every allowed
 root → **400**; a folder not there → **404**, and a path that is not a folder
-→ **400**, the one must-exist answer (`files._existing`). The four that need a history answer **409** *not a
-checkpoint folder; run init first* for a folder without one. A refusal lands
+→ **400**, the one must-exist answer (`files._existing`). The four that need a history answer **409** for a folder
+without one, in the module's words (`checkpoint.NotACheckpointFolder`, the
+command line's too): the folder, and the command that gives it a history. A refusal lands
 in its bucket by class (§ 1): what a person resolves is an **advisory** — 200,
 `ok: false`, the message as `error` and as one error-severity issue in `issues`
 and `errors_only`, its `where` naming what to answer; a name or tag that names
@@ -705,7 +708,7 @@ an id itself.
 | POST `/api/checkpoint/init` | `{path, engine?, note?, calculation?}` — `note` defaults to `set up`; `engine` is recorded as the folder's engine when the folder records none, on a folder this makes a checkpoint folder or one that already is (checkpointing.md § 4) → `{ok, path, already: false, calculation, state}`, the first state; on a folder that already has a history, `{ok, path, already: true, calculation, standing_at}`, after naming it with `calculation` if it had no name (checkpointing.md L3). Advisories: several independent calculations in the folder (`where: "path"`), a name needing repair (`where: "calculation"`) |
 | POST `/api/checkpoint/save` | `{path, note}` → `{ok, path, changed, state}`; `changed: false` and `state: null` when nothing changed. Advisories: no note, never defaulted (L3; `where: "note"`), a name needing repair (`where: "calculation"`) |
 | POST `/api/checkpoint/tag` | `{path, name, note, at?}` — `at` defaults to where the folder stands → `{ok, tag: {name, state, note}}`. `at` naming no state → 404; git missing → 500; the person's own input refused — no name, no note, a name already in use — is an advisory (`where: "tag"`) |
-| POST `/api/checkpoint/restore` | `{path, state, force?}` — no `state` → 400; a body carrying `include_binaries` → 400, since a restore is whole or does not happen (A4) → `{ok, path, state}`, the state restored. Unsaved work without `force` is an advisory naming every file (`where: "unsaved"`); a state or tag that does not resolve → 404; a target whose archive does not verify → 400, in its words (§ 1) |
+| POST `/api/checkpoint/restore` | `{path, state, force?}` — no `state` → 400; else → `{ok, path, state}`, the state restored. Unsaved work without `force` is an advisory naming every file (`where: "unsaved"`); a state or tag that does not resolve → 404; a target whose archive does not verify → 400, in its words (§ 1) |
 
 **System** — `GET /api/system/load` → `{ ok, data: { cpu_pct, ram_pct, gpus, gpu_error, … } }`,
 the 1 Hz load strip's source. An empty `gpus` list has two causes, so the

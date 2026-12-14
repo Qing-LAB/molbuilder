@@ -51,14 +51,13 @@ def schema_major(schema: str) -> str:
     when there is no ``@`` (so a bare/garbage value never matches a real
     major).
 
-    A dotted version keeps only what precedes the first dot, so ``@1.4``
-    has major ``1`` -- a major names a version of the file's keys, each read
-    by key at any major (`job-contracts.md` § 6.1b).
+    A major names a version of the file's keys, each read by key at any
+    major (`job-contracts.md` § 6.1b).
     """
     s = str(schema or "")
     if "@" not in s:
         return ""
-    return s.rsplit("@", 1)[-1].split(".", 1)[0]
+    return s.rsplit("@", 1)[-1]
 
 
 def schema_name(schema: str) -> str:
@@ -518,7 +517,7 @@ class Family:
                     + f", this molbuilder writes version {self.current}.")
             written = Written(stated=f"version {got}", major=got,
                               current=self.current)
-            _say_version(written, label, error, version_said, whole)
+            _say_version(written, label, version_said, whole)
         else:
             written = check_schema(str(obj.get("schema") or ""), self.schema,
                                    label=label, error=error,
@@ -582,11 +581,11 @@ def check_schema(got: str, want: str, *, label: str = "",
     else:
         major = int(major_text) if major_text.isdigit() else None
     written = Written(stated=got, major=major, current=current)
-    _say_version(written, label, error, version_said, whole)
+    _say_version(written, label, version_said, whole)
     return written
 
 
-def _say_version(written: Written, label: str, error,
+def _say_version(written: Written, label: str,
                  version_said: bool = True, whole: bool = False) -> None:
     """A version that is not the current one: said -- and, acting, a later
     one refused (`job-contracts.md` § 6.1b); not said again where
@@ -740,9 +739,9 @@ def by_key(obj: Mapping[str, Any], family: Family, *, label: str = "",
     return out
 
 
-#: THE THREE KEYS OF A DATA FILE'S OUTLINE (`ncdata._shaped`), a tuple
+#: THE KEYS OF A DATA FILE'S OUTLINE (`ncdata._shaped`), a tuple
 #: path's walk -- named in no note.
-_DATA_GROUPS, _DATA_ATTRS, _DATA_VARIABLES = "groups", "attrs", "variables"
+_DATA_GROUPS, _DATA_ATTRS = "groups", "attrs"
 _PATTERN = frozenset("*?[")
 
 
@@ -1039,15 +1038,21 @@ def read_object(path) -> dict:
 
 
 def read_record(path, family: Family, *, known=None, needed=None,
-                way: str = "", error=SchemaMismatch) -> dict:
+                way: str = "", error=SchemaMismatch,
+                whole: bool = False) -> dict:
     """A RECORD FILE READ BY KEY (`job-contracts.md` § 6.1b): one JSON
     object (:func:`read_object`), by the one door (:func:`by_key`) under
-    whose file it is (:func:`file_label`) -- and, given ``known``, the keys
-    its reader reads, its keys checked (:func:`check_keys`; ``needed`` and
-    ``way`` its own).  Every way it does not read is a
-    :class:`RecordUnreadable`; the reader that asked names the way on."""
+    whose file it is (:func:`file_label`) -- ``whole``, a record handed back
+    whole (`by_key`) -- and, given ``known``, the keys its reader reads, its
+    keys checked (:func:`check_keys`; ``needed`` and ``way`` its own).
+    Every way it does not read is a :class:`RecordUnreadable` naming the
+    file; the reader that asked names the way on."""
     label = file_label(path)
-    got = by_key(read_object(path), family, label=label, error=error)
+    try:
+        obj = read_object(path)
+    except RecordUnreadable as exc:
+        raise RecordUnreadable(f"{label}: {exc}") from None
+    got = by_key(obj, family, label=label, error=error, whole=whole)
     if known is not None:
         check_keys(label, got, known, needed=needed, way=way)
     return got
@@ -1096,7 +1101,7 @@ def stage_bytes(target, data: bytes, *, mode: Optional[int] = None,
 
 
 def write_bytes(target, data: bytes, *, mode: Optional[int] = None,
-                exclusive: bool = False, sync: bool = False,
+                exclusive: bool = False,
                 plan=None) -> Path:
     """Write via a **unique** temp + ``os.replace`` — the one writer
     (`checkpoint._atomic_write_bytes` delegates here).
@@ -1139,22 +1144,19 @@ def write_bytes(target, data: bytes, *, mode: Optional[int] = None,
     cross a filesystem -- and never has to, the temp being beside its
     target.
 
-    ``sync`` flushes the bytes to the disk before the rename
-    (:func:`stage_bytes`) -- a structure's files, which a crash must not
-    leave holding nothing.
-
     ``plan`` -- a `jobset.planned.Plan`: a prep's, or launch's writes --
     takes the bytes instead of the disk: held there, and written by this function when the plan is
-    carried out (`job-contracts.md` § 6.1).  ``exclusive`` and ``sync`` are
-    the disk's: asked with a plan, which can hold neither, they are refused.
+    carried out (`job-contracts.md` § 6.1).  ``exclusive`` is the disk's:
+    asked with a plan, which cannot hold it, it is refused.  A writer that
+    flushes its bytes before the rename stages them itself
+    (:func:`stage_bytes`, ``sync``).
     """
     if plan is not None:
-        if exclusive or sync:
-            raise TypeError("exclusive and sync are the disk's; a plan "
-                            "holds neither")
+        if exclusive:
+            raise TypeError("exclusive is the disk's; a plan cannot hold it")
         return plan.bytes(target, data, mode=mode)
     target = Path(target)
-    tmp = stage_bytes(target, data, mode=mode, sync=sync)
+    tmp = stage_bytes(target, data, mode=mode)
     try:
         if exclusive:
             # CREATES the name or fails; never replaces.  `os.replace` below

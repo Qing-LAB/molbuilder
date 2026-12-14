@@ -338,10 +338,24 @@ def launch_save_note(group: str, inside=None) -> str:
     the job and the sequence, so a state the job took is told from one the
     person's own launch took (the user, 2026-11-01).  Composed here and read
     back here (:func:`names_launch_of`)."""
-    what = f"launch task {group}"
+    what = f"{LAUNCH_NOTE}{group}"
     if inside is not None:
         what += f", in job {inside.job} (sequence {inside.name})"
     return what
+
+
+#: THE WORDS A TASK'S PREP'S AND LAUNCH'S SAVED STATE OPENS WITH -- composed here
+#: and read back here, so a state is told by its own words and never by
+#: the checkpoint's note around them.
+PREP_NOTE, LAUNCH_NOTE = f"prep {TASK} ", f"launch {TASK} "
+
+
+def prep_save_note(members) -> str:
+    """How a prep's saved state names what it prepares (`checkpointing.md`
+    § 9, *The note an act writes*): ``prep task`` and each group in its
+    words (``members``, each `group.named`'s, or :func:`copied_in_note`'s
+    for a member copied in) -- read back by :func:`names_copy_of`."""
+    return PREP_NOTE + ", ".join(members)
 
 
 def copied_in_note(who: str, source: str) -> str:
@@ -354,8 +368,7 @@ def copied_in_note(who: str, source: str) -> str:
 
 def names_copy_of(note: str, who: str) -> bool:
     """Whether a saved state's ``note`` is a prep's that copied ``who`` in."""
-    return ("before prep task" in note
-            and copied_in_note(who, "") in note)
+    return PREP_NOTE in note and copied_in_note(who, "") in note
 
 
 def names_launch_of(note: str, who: str) -> bool:
@@ -363,7 +376,7 @@ def names_launch_of(note: str, who: str) -> bool:
     wrote for the group whose members are ``who`` (``(a, b)``) -- typed, or
     inside a sequence's job.  A stage name holds no comma, so the job's
     words never read as a member."""
-    if "before launch task group" not in note:
+    if f"{LAUNCH_NOTE}group" not in note:
         return False
     group, _sep, _job = note.rstrip().partition(", in job ")
     return group.endswith(who)
@@ -488,7 +501,7 @@ def redo_launched(stage: Optional[str], *, calc) -> str:
                      f"{restore} {state}",
                      *(prep_group_lines([launched_as], base=base)
                        if launched_as is not None
-                       else [command("prep", "task", base=base)])]))
+                       else [command("prep", TASK, base=base)])]))
 
 
 def _state_before(base, matches) -> Optional[str]:
@@ -555,34 +568,6 @@ def relaunch_words(task, *, points: bool, continues: bool,
     return "it starts over, nothing handed on from a run of its own"
 
 
-def way_back(stage: str, *, calc, launched: bool) -> str:
-    """How a prepared stage is made as its records give it now
-    (`job-system.md`, *The task*) -- the one composer of a stage's way back:
-    never launched, its group prepared again; launched, its group prepared
-    again as long as what it computes is unchanged, else
-    :func:`redo_launched` (`execution/job-request.md` § 5) -- and a
-    launched group whose members changed, which prep does not prepare
-    again (R-P5), the group rule's way on (`ready.joined_launched`).
-    ``launched`` is the caller's answer from the one rule
-    (`materialize.ever_launched`)."""
-    request = calc.request
-    g = request.group_of(stage) if request is not None else None
-    if g is not None and not launched:
-        return ("prepare its group again -- it was never launched:\n"
-                + block(prep_of([stage], calc=calc)))
-    if g is not None:
-        from .ready import joined_launched, launched_without
-        hit = launched_without(calc, g)
-        if hit:
-            return joined_launched(calc, g, *hit)
-        return ("prepare its group again -- a launched stage is prepared "
-                "again for its job request, each deck the same calculation "
-                "as its runs ran:\n" + block(prep_of([stage], calc=calc))
-                + "\n  For a change of what it computes, "
-                + redo_launched(stage, calc=calc))
-    return redo_launched(stage, calc=calc)
-
-
 def launch_pending(stage: str, group: Optional[int], attempt,
                    *, base) -> List[str]:
     """The launch that sends ``stage``'s run that is opened and not launched
@@ -617,7 +602,7 @@ def stage_lines(kind: str, *, base, groups=(), stages=(),
                 target: Optional[str] = None, prepared: bool = False
                 ) -> List[str]:
     """What a person types next -- the lines Task setup shows, composed here
-    as the terminal composes its own (`task-setup.md` § 11; W55 B4: the page
+    as the terminal composes its own (`task-setup.md` § 11: the page
     composes none).  For a task's ``groups``: their prep -- the machine --
     unless ``prepared``; then, for one group, its launch, with what a group
     of one continues from (``from_attempt``, ``cold``).  For ``stages``
@@ -654,6 +639,6 @@ __all__ = ["TASK", "BENCH", "words_for", "bundle_flag", "command",
            "prep_sequence_lines",
            "launch_lines", "lines", "run_first", "name_a_stage",
            "block", "said_lines", "reason_of", "with_notes", "rollback",
-           "redo_launched", "ways_to_compute", "way_back", "prep_of",
+           "redo_launched", "ways_to_compute", "prep_of",
            "launch_pending",
            "stage_lines", "takes_a_queue", "target_flags"]

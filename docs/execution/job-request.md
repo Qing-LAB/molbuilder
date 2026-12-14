@@ -800,7 +800,7 @@ setup's run card shows each default in its place before anyone fills it.
   R-L7). What may be done to a
   group now is one answer, `ready.GroupAnswer` — prep's offer and refusals, the
   launch's, `status`'s next step and Task setup's boxes all read it — and every
-  way on is one composer's (`commands.way_back`).
+  way on is one composer's (`ready.way_back`).
 - **A launch sends what prep wrote.** A job request changed since its prep
   reaches a run when its group is prepared again; until then `status` and
   Task setup say the group is *changed since prepared*, each value that

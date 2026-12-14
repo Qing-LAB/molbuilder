@@ -412,7 +412,7 @@ gives:
   `ready.left_the_description`);
 - whether a launch that names no group **may send it now** (`launchable`).
 
-Beside it, a stage's **way on** is composed once (`commands.way_back`): a
+Beside it, a stage's **way on** is composed once (`ready.way_back`): a
 stage never launched, its group's prep; a launched one, its group's prep for
 how it runs, the state saved before its group's first launch for what it
 computes.
@@ -522,7 +522,7 @@ alone.
 
 **A failed group's line**: `launch task --stage S` launches the failed stage
 again — warm from its own latest run, or `--cold` starting it over (§ 5.4).
-Below it comes its way on, to change it first (`commands.way_back`): a run out
+Below it comes its way on, to change it first (`ready.way_back`): a run out
 of memory or wall goes on with its job request changed and its group prepared
 again; a change to what it computes is the three lines.
 
@@ -1046,8 +1046,8 @@ ever continued from a run, it takes that run's `.XV` coordinates and `.DM`
 density matrix — and its `.CG` history only if that run also used CG; being
 the first stage, it continues from no stage's run by default
 (`continues_from: null`) — a `medium` after it would name `coarse`; beside
-its deck travel its run script, its scheduler header and the two helpers the
-run calls; it runs once, with no points.*
+its deck travel its run script, its scheduler header and the helpers the
+catalogue puts beside a deck; it runs once, with no points.*
 **Notice what it does not say: when a stage runs, or which run it takes.**
 
 What the file becomes on disk is
@@ -2812,7 +2812,7 @@ flowchart TB
         RD["ready · continuation · gather"]
         RU["the run doors<br/>materialize.ever_launched · parse.dirs.run_status"]
         GR["group · naming · ladder"]
-        CM["commands<br/>every printed line · way_back"]
+        CM["commands<br/>every printed line"]
     end
     CLI --> PE & LE
     WEB --> PE

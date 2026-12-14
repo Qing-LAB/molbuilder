@@ -98,6 +98,7 @@ try:                                        # inside molbuilder
                                                 FC_STEP_PATTERN,
                                                 fc_step_count)
     from ..parse.engines._run_ending import FAILED, NOT_DONE, NOT_RUN
+    from ..runfiles import ROLE_SPECTRA
 except ImportError:                         # beside a job, in a bundle
     from derived import (  # type: ignore[no-redef]
         DERIVED_MODE_KEYS, THERMAL_KEY, disagreements, free_masses_of,
@@ -126,6 +127,7 @@ except ImportError:                         # beside a job, in a bundle
         CHARGE_PARTITIONS, FC_STEP_PATTERN, fc_step_count)
     from _run_ending import (  # type: ignore[no-redef]
         FAILED, NOT_DONE, NOT_RUN)
+    from runfiles import ROLE_SPECTRA  # type: ignore[no-redef]
 
 
 #: THE ON-DISK JSON SHAPE'S VERSION (`engines/vibration.md` § 6.1): this
@@ -239,7 +241,7 @@ OLDEST_VERSION = 9
 #: (17) and a mode's polarizability change (19), measured, said missing
 #: where an older result states none.
 FAMILY = Family(
-    name=".spectra.json", current=SCHEMA_VERSION, whole_number=True,
+    name=ROLE_SPECTRA, current=SCHEMA_VERSION, whole_number=True,
     written_by_key=RESULT_WRITTEN_BY, oldest=OLDEST_VERSION,
     oldest_way=REFUSED_WAY,
     added={"partial_charges": 11,
@@ -2038,6 +2040,7 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.parse.engines.siesta_grammar",
                 "molbuilder.persist",
                 "molbuilder.parse.engines._run_ending",
+                "molbuilder.runfiles",
                 "molbuilder.spectra.derived",
                 "molbuilder.spectra.normal_modes",
                 "molbuilder.spectra.result_keys",

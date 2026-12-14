@@ -68,8 +68,8 @@ from .model import KIND_LADDER, KIND_SWEEP, Job, JobSet, Resources
 from .continuation import Continuation, relaunch, warm_left
 from .ledger import rel_to
 from .planned import Plan, found
-from ..identity import (JOBS_PROG, checkpoint_as_typed, in_double_quotes,
-                        jobs_as_typed)
+from ..identity import (BENCH, JOBS_PROG, TASK, checkpoint_as_typed,
+                        in_double_quotes, jobs_as_typed)
 from ..runfiles import (GROUP_HEADER, GROUP_LOG, GROUP_RUN_SCRIPT,
                         ROLE_FINISH_SCRIPT, ROLE_RUN_SCRIPT, ROLE_SESSION_LOG,
                         GroupNames,
@@ -146,7 +146,7 @@ class JobResult:
     domain:     Optional[str] = None
     #: THE REQUEST THE LINE SENDS, as the header its prep wrote carries it
     #: -- its directive lines, read back by the header's reader
-    #: (`Directives.lines_of`), the wall the line restates in its place:
+    #: (`Kind.directive_lines_of`), the wall the line restates in its place:
     #: what the question and a dry run show (`submission.md` S4).  ``()``
     #: for a run here.
     request:    Tuple[str, ...] = ()
@@ -365,7 +365,6 @@ def _sbatch_request(*, header: Path, placement: "Optional[_Placed]",
     several members hands each member its own inside that script, and passes
     none here.
     """
-    from ..scheduler.emit import Directives
     from .commands import launch_flag
     kind = machine.kind
     # A MACHINE WITH NO QUEUE HAS NO LINE: asked about, it answers that
@@ -373,7 +372,7 @@ def _sbatch_request(*, header: Path, placement: "Optional[_Placed]",
     # refused first (:func:`_needs_header`).
     if not kind.queue:
         return None, placement, [], None
-    lines = Directives.lines_of(header.read_text(errors="replace"), kind)
+    lines = kind.directive_lines_of(header.read_text(errors="replace"))
     row = launch_flag("--time")
     sent = _Sent(time=(_slurm_time(time_s) if time_s is not None
                        else kind.directive_value("wall", lines)),
@@ -708,16 +707,15 @@ class Submission:
 
     def request(self) -> Tuple[str, ...]:
         """The request the line sends -- its header's directive lines, as
-        its prep wrote them (`Directives.lines_of`), with the wall the line
+        its prep wrote them (`Kind.directive_lines_of`), with the wall the line
         restates in place of the header's, said so: the scheduler takes the
         line's over the header's, so that is the wall sent (`scheduler.md`
         R9); ``()`` for a run here, or a header not written."""
-        from ..scheduler.emit import Directives
         if self.direct or self.header is None or not self.header.is_file():
             return ()
         kind = self.machine.kind
-        lines = Directives.lines_of(self.header.read_text(errors="replace"),
-                                    kind)
+        lines = kind.directive_lines_of(
+            self.header.read_text(errors="replace"))
         if self.sent is not None and self.sent.restated:
             said = kind.directive("wall", wall=self.sent.time)[0]
             for i, line in enumerate(lines):
@@ -910,14 +908,14 @@ def _read_back(folder: Path, base: Path) -> str:
     asked of a folder of the sweep's."""
     from .materialize import bench_stage_of
     stage = bench_stage_of(folder)
-    return (_cmd("summarize", "bench", stage, base=base) if stage
-            else "`summarize bench` on the sweep's stage")
+    return (_cmd("summarize", BENCH, stage, base=base) if stage
+            else f"`summarize {BENCH}` on the sweep's stage")
 
 
 def _redo(calc, job) -> str:
     """How a prepared stage is changed -- the one way back
-    (`commands.way_back`), asked of its runs."""
-    from .commands import way_back
+    (`ready.way_back`), asked of its runs."""
+    from .ready import way_back
     return way_back(job.name, calc=calc, launched=ever_launched(calc, job))
 
 
@@ -1117,7 +1115,7 @@ def _warm_impossible(stage: str, source, why, *, base) -> "SubmitError":
     return SubmitError(
         f"{stage}: launched again warm, it continues from {source} -- which "
         f"is impossible here:\n  {why}\n  Launch it again cold instead:\n"
-        + block(launch_lines("task", stage, base=base,
+        + block(launch_lines(TASK, stage, base=base,
                                   typed=(("--cold", True),))))
 
 
@@ -1266,7 +1264,7 @@ def _carry_the_gather(source: Path, target: Path, writes: Plan, *,
                 f"not there -- launched again, the stage takes the inputs "
                 f"gathered for its run, and they are gone.  Gather them "
                 f"anew, from the newest runs upstream:\n"
-                + block(launch_lines("task", stage, base=base,
+                + block(launch_lines(TASK, stage, base=base,
                                      typed=(("--gather", True),))))
     return gather_into(base, target, took, writes, record_only=record_only)
 
@@ -1593,7 +1591,7 @@ def _the_group(calc, *, group, only,
                 f"{', '.join(f'`{n}`' for n in held if stage_key(n) != stage_key(only))}"
                 f" too -- a group goes whole the first time; a member is "
                 f"launched alone only again:\n"
-                + block(launch_lines("task", base=base, groups=[job.group])))
+                + block(launch_lines(TASK, base=base, groups=[job.group])))
         return None, job.group
     members = jobset.members(group)
     if not members:
@@ -1612,7 +1610,7 @@ def _the_group(calc, *, group, only,
                 f"formed: {named} {'was' if len(described) == 1 else 'were'} "
                 f"prepared as group {', '.join(map(str, sent))}, which "
                 f"launch sends --\n"
-                + block(launch_lines("task", base=base, groups=sent))
+                + block(launch_lines(TASK, base=base, groups=sent))
                 + f"\nor prepare group {group} as the job request groups it "
                 f"now --\n" + block(prep_of(described, calc=calc)))
         raise SubmitError(
@@ -2774,7 +2772,7 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
             raise SubmitError(
                 f"{stage}: {exc}\n  Launch it cold instead, taking nothing "
                 f"from {cont.source}:\n"
-                + block(launch_lines("task", stage, base=base,
+                + block(launch_lines(TASK, stage, base=base,
                                      typed=(("--cold", True),)))) from None
 
     def _done(pt) -> bool:
@@ -2817,7 +2815,7 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
             f"{stage}: {across.refusal()}:\n"
             + block(prep_of([stage], calc=calc))
             + "or, to run them all here instead, launch it cold:\n"
-            + block(launch_lines("task", stage, base=base,
+            + block(launch_lines(TASK, stage, base=base,
                                   typed=(("--cold", True),))))
     if not walked:
         # EVERY POINT DONE: refused, unless the run needs more than its
@@ -3165,10 +3163,10 @@ def _all_done(calc, stage: str, prev: Path, names, record, launch) -> None:
     if state != "finished":
         return
     raise SubmitError(
-        f"{stage}: every {record.unit} of {prev.relative_to(base)} is "
+        f"{stage}: every {record.unit} of {rel_to(base, prev)} is "
         f"done, so a warm launch has nothing to run -- to run them all "
         f"again, launch it cold:\n"
-        + block(launch_lines("task", stage, base=base,
+        + block(launch_lines(TASK, stage, base=base,
                                   typed=(("--cold", True),))))
 
 
@@ -3568,7 +3566,7 @@ def _plan_stage(calc, jobset: JobSet, *, machine, mode: str,
             "a task's launch sends one job -- a group, or one stage "
             "launched again -- and names which; with nothing named, `launch "
             "task` sends the group that can go:\n"
-            + block(launch_lines("task", base=base))
+            + block(launch_lines(TASK, base=base))
             + "\n  Stages do not chain, in direct "
               "mode as much as submit: a stage that builds on another is "
               "launched after you have looked at the one it builds on.")

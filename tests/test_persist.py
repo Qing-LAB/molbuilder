@@ -22,27 +22,6 @@ def test_schema_major_extracts_major_or_empty():
     assert persist.schema_major(None) == ""
 
 
-def test_schema_major_ignores_a_minor_component():
-    """`job-contracts.md` § 6.1: the major is what precedes the first dot --
-    ``@1.4`` is a file of major 1, read as this molbuilder's own version, no
-    note; ``@2.0`` against ``@1`` is a later molbuilder's, said reading
-    (§ 6.1b) and refused acting.
-
-    Until 2026-08-07 the whole post-@ token was compared, so ``@1.4`` was
-    rejected against ``@1`` with a message claiming the major differed when
-    it did not.
-    """
-    assert persist.schema_major("molbuilder/task@1.4") == "1"
-    assert persist.schema_major("molbuilder/task@2.0.1") == "2"
-    with pytest.warns(UserWarning) as said:
-        persist.check_schema("molbuilder/task@1.4", "molbuilder/task@1")
-        persist.check_schema("molbuilder/task@2.0", "molbuilder/task@1")
-    said = [str(w.message) for w in said]
-    assert len(said) == 1 and "written by a later molbuilder" in said[0], said
-    with persist.acting("prep"), pytest.raises(persist.ActingRefused):
-        persist.check_schema("molbuilder/task@2.0", "molbuilder/task@1")
-
-
 def test_check_schema_accepts_same_major():
     # same major -> OK.  Minors aren't encoded in the string: the convention
     # is a single integer major (@1) that STAYS PUT when fields are added, so

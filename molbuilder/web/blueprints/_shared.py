@@ -12,10 +12,8 @@ This module is the SINGLE source of truth for:
   the transport blueprint's record and reuse answers, Task setup's folder
   answer)
 
-If a helper is genuinely blueprint-specific (e.g. Build's
-``/api/build/load`` accepts both multipart and JSON, Modify's body
-parsing always carries the canonical state bundle), it stays in
-the calling blueprint.  Promote here when at least two callers
+If a helper is genuinely blueprint-specific, it stays in the calling
+blueprint.  Promote here when at least two callers
 need the same behaviour and drift would silently break wire
 contracts.
 """
@@ -32,18 +30,11 @@ from molbuilder.structure import (
     Structure,
     title_folded_said,
 )
-from molbuilder.cell import resolve_and_check
 from molbuilder.units import (finite_number, finite_number_in_text,
                               given_words)
-from molbuilder.validation import validate_geometry
+from molbuilder.validation import box_and_geometry
 from molbuilder.periodicity_gate import (notices_for_report,
                                          validate_periodicity)
-
-
-
-# --------------------------------------------------------------------- #
-#  Issues                                                                #
-# --------------------------------------------------------------------- #
 
 
 # --------------------------------------------------------------------- #
@@ -121,19 +112,12 @@ def issues_to_json(issues, cfg=None, *, calculation: str = ""):
                 if cfg is not None else None)
         if card is not None:
             d["card"] = card
-        # The stage label rides BESIDE ``where``, never inside it
-        # (engines/stages.md § 4 R2): the same check produces the same id
-        # whether it fired for a single run or for a stage, and the UI binds
-        # behaviour to the id.  Omitted when absent.
-        if i.stage is not None:
-            d["stage"] = i.stage
         out.append(d)
     return out
 
 
 # --------------------------------------------------------------------- #
-#  JSON <-> Structure  (canonical Modify body shape, also reusable for  #
-#  any future endpoint that takes "xyz + per-atom metadata" arrays)     #
+#  JSON <-> Structure  (the request envelope, every structure door's)   #
 # --------------------------------------------------------------------- #
 
 
@@ -242,20 +226,22 @@ def ok_structure_response(
     impossible.
     """
     said = list((extra or {}).get("notices") or [])
-    # THE ONE LINE (archive/2026-08-20-cell-plan.md § 6a): resolve once, check once, report.
-    #
     # No try/except, because there is nothing to catch: these are the
     # loading/modifying doors, and § 8.2 says they REPORT a bad box rather than
-    # refusing it -- so they ask the checker directly instead of calling the
+    # refusing it -- so they ask the findings directly instead of calling the
     # raising gate and reconstructing a notice from the exception.
-    _rc, issues = resolve_and_check(struct)
-    said.extend(notices_for_report(issues))
+    # THE STRUCTURE'S OWN FINDINGS, the ones `molbuilder validate` says
+    # (`validation.structure_findings`, in its two halves): its box's
+    # conditions, what the door found beyond them (``found``), then THE
+    # GEOMETRY'S ADVICE, WHILE EDITING (`science/overview.md` § 3; the user,
+    # 2026-11-10: "show them while editing") -- atoms closer than they should
+    # be, an unusual hydrogen count -- said beside every structure a person
+    # loads, builds or edits, never blocking (`web/molview.md` § 6.8: the
+    # receipts, the box, the seam, the geometry).
+    box, geometry = box_and_geometry(struct)
+    said.extend(notices_for_report(box))
     said.extend(found)
-    # THE GEOMETRY'S ADVICE, WHILE EDITING (`science/overview.md` § 3; the
-    # user, 2026-11-10: "show them while editing") -- atoms closer than they
-    # should be, an unusual hydrogen count -- said beside every structure a
-    # person loads, builds or edits, never blocking.
-    said.extend(notices_for_report(validate_geometry(struct)))
+    said.extend(notices_for_report(geometry))
     merged = dict(extra or {})
     merged.pop("notices", None)
     return jsonify({"ok": True, **structure_answer(struct), **merged,
@@ -921,18 +907,11 @@ def write_structure(struct: Structure, path, *, overwrite: bool, said=()):
                     "notices": list(said) + list(notices)})
 
 __all__ = [
-    "issues_to_json",
-    "struct_from_body",
-    "ok_structure_response",
-    "structure_answer",
-    "err",
-    "sent_export",
-    "finite_float",
-    "catalogue_to_form_schema",
-    "stated_params",
-    "PeriodicityRefused",
-    "checked_periodicity",
-    "for_writing",
-    "structure_from_text",
-    "write_structure",
+    "cited_pair_said", "card_of_finding", "issues_to_json", "struct_from_body",
+    "structure_answer", "ok_structure_response", "err", "sent_export",
+    "host_and_port", "said_yes", "bounded_int", "finite_float", "control_for",
+    "item_record", "catalogue_to_form_schema", "engine_key_for",
+    "stated_params", "PeriodicityRefused", "for_writing",
+    "checked_periodicity", "periodicity_checked_for_emit",
+    "structure_from_text", "write_structure",
 ]

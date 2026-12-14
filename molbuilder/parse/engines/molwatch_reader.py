@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional
 try:                                        # inside molbuilder
     from . import molwatch_grammar as _MG
     from ._section_rules import (
-        CONTINUE, END_BUBBLE, END_SECTION,
+        CONTINUE, END_BUBBLE, END_SECTION, feed_active,
         SectionRule, compile_rules, matches_regex_ci, starts_with_ci,
     )
     from .transiesta import scf_words as _scf_words
@@ -24,7 +24,7 @@ try:                                        # inside molbuilder
 except ImportError:                         # beside a job, as the monitor's
     import molwatch_grammar as _MG
     from _section_rules import (
-        CONTINUE, END_BUBBLE, END_SECTION,
+        CONTINUE, END_BUBBLE, END_SECTION, feed_active,
         SectionRule, compile_rules, matches_regex_ci, starts_with_ci,
     )
     from transiesta import scf_words as _scf_words
@@ -79,16 +79,8 @@ class MolwatchReader:
         self._line_no = line_no if line_no is not None else self._line_no + 1
         line_no = self._line_no
         if self._active is not None:
-            sentinel = self._active.consume(line, line_no)
-            if sentinel == CONTINUE:
-                return
-            if sentinel == END_SECTION:
-                self._active = None
-                return
-            if sentinel == END_BUBBLE:
-                self._active = None          # fall through to scan dispatch
-            else:
-                self._active = None
+            self._active, rescan = feed_active(self._active, line, line_no)
+            if not rescan:
                 return
         rules = self._in_rules if self._in_block else self._out_rules
         rule = rules.find_match(line)

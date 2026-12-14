@@ -140,24 +140,25 @@ class Resources:
     launch value stated nowhere (`architecture.md` § 5.2; user, 2026-10-02:
     *"explicit job config is the only way allowed"*).
 
-    Field names match the EXCHANGE vocabulary used by the other persisted
-    artifacts (bench-manifest, scheduler config) so the system speaks one
-    language on files: ``mpi_np`` / ``cpus_per_task`` / ``time`` / ``mem`` /
-    ``exclusive`` (NOT ``omp`` / ``walltime``).  ``domain`` is a
+    Field names are the EXCHANGE layer's (`job-contracts.md` § 6.2): the
+    persisted files' -- ``job-set.json``, a benchmark result's knobs -- and
+    the scheduler flags they become: ``mpi_np`` / ``cpus_per_task`` /
+    ``time`` / ``mem`` / ``exclusive`` (NOT ``omp`` / ``walltime``); a run
+    card's ``omp_threads`` is mapped onto them by :data:`AS_RESOURCE`.  ``domain`` is a
     probed domain name (`configuration.md` § 5) the submit engine
     resolves to ``-p``/``-q``; ``gres`` is SLURM's GPU ask, a count
     (``"gpu:1"``; no card -- `scheduler.md` R2a) or None.
 
-    **One field here becomes no scheduler flag at all, and that is not an
-    oversight.**  ``wall_slack`` is baked into the run wrapper at prep
-    (running-a-job.md § 3.6) — it never reaches an ``sbatch`` line.  It rides this class because this is the
-    road every *"field the deck never carries"* already rides
-    (engines/stages.md § 5, the row that groups it with ``mpi_np`` and
-    ``omp_threads``); the alternative was a second, hand-maintained road
-    from a job to its wrapper.  Written here as
-    well as in job-contracts.md § 6.2 because a field sitting in a class
-    called *a per-job scheduler ask* is otherwise an invitation to render
-    it into a directive.  **Do not emit it as one.**
+    **Seven fields here become no scheduler flag at all, and that is not an
+    oversight** (job-contracts.md § 6.2, its riders): ``wall_slack``, for
+    one, is baked into the run wrapper at prep (running-a-job.md § 3.6) and
+    never reaches an ``sbatch`` line.  They ride this class because this is
+    the road every *"field the deck never carries"* already rides
+    (engines/stages.md § 5); the alternative was a second, hand-maintained
+    road from a job to its wrapper.  Written here as well as in § 6.2
+    because a field sitting in a class called *a per-job scheduler ask* is
+    otherwise an invitation to render it into a directive.  **Do not emit
+    one as a directive.**
     """
     domain:        Optional[str]   = None
     time:          Optional[str]   = None    # SLURM -t (D-HH:MM:SS)
@@ -186,7 +187,7 @@ class Resources:
     #: and here for the reason the paragraph above gives: this is the road a
     #: field takes from a job to its wrapper, and the alternative is a second
     #: hand-maintained one.  Set from `job-request.json`'s `notify` block at prep
-    #: (`archive/2026-09-01-bench-and-junction-plan.md` § 2.9).
+    #: (`execution/run-reports.md` § 3.0).
     #:
     #: WHERE to send it is deliberately absent: the destination and its
     #: credential are the user's own file on the machine that runs the job,
@@ -208,7 +209,7 @@ class Resources:
     #: alone.  Baked into the monitor's command line at `prep`, like the
     #: cadence and the channel names -- so a running job's format cannot
     #: change under it because `job-request.json` was edited while it queued.
-    notify_report: Optional[Tuple[str, ...]] = None
+    notify_report: Optional[Tuple[str, ...]] = field(default=None, metadata={"axis": "rider"})
     max_memory_mb:    Optional[int] = None   # NOT a SLURM flag either -- `ulimit -v`
     #  ^ a MACHINE fact (how much memory one rank may take on this node), so
     #  it belongs to the allocation: carried on it, no call site building a

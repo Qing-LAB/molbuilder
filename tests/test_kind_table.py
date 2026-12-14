@@ -530,3 +530,15 @@ def test_an_engine_record_that_does_not_hold_together_is_refused(
         assert words in str(got.value)
     finally:
         engine_table._table.cache_clear()
+
+
+def test_every_kind_the_file_catalogue_names_is_a_kind_of_the_table():
+    """`execution/architecture.md` § 3.3: the kind table is the list of
+    kinds, and a file catalogue row's kinds (`runfiles.WRITTEN`,
+    `Artifact.calculations`) are among them -- a row naming another would
+    say a file is written by runs of a kind nothing runs."""
+    from molbuilder.runfiles import WRITTEN
+    kinds = set(kind_table.kinds())
+    stray = {row.role: [k for k in row.calculations if k not in kinds]
+             for row in WRITTEN}
+    assert not {role: k for role, k in stray.items() if k}, stray

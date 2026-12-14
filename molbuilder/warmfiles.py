@@ -1,18 +1,19 @@
 """The warm-file rules loader — an engine's warm-state vocabulary, as data.
 
-Contract: `docs/execution/job-contracts.md` § 4.2a (settled 2026-08-13).
+Contract: `docs/execution/job-contracts.md` § 4.2a.
 Each engine ships ONE schema-stamped ``<engine>/warm-files.toml``:
 ``[base]`` — what every calculation of that engine shares — plus one
 section per calculation type, extending it.  This module is the ONE
 reader; every consumer (the declaration builder, the wrapper inventory,
-validation, the guards) derives from what it returns.
+the launch's carry, the checkpoint's classification) derives from what it
+returns.
 
 LAYER.  L1: stdlib (``tomllib``) plus ``persist`` for the schema gate —
 the same leaf posture as ``task``, and load-bearing the same way: the
-jobset seam, the wrapper generator and validation must all reach ONE
+jobset seam, the wrapper generator and the launch must all reach ONE
 loader or the vocabulary forks again.
 
-ONE DOOR, :func:`warm_list` (§ 4.2a, plan W36 ⑧) -- the list in effect
+ONE DOOR, :func:`warm_list` (§ 4.2a) -- the list in effect
 for a calculation: its own copy beside ``task.json`` first, else the
 engine's file; for a kind's section over ``[base]`` (*"what does THIS
 calculation carry, and what does its deck honour?"*, refusing an unknown
@@ -292,22 +293,23 @@ def _load(engine: str, base_dir=None) -> WarmFilesDoc:
     # the kind every door that reads the vocabulary says as the person's
     # (a launch's among them), never a parser's own exception.  Its
     # version, any, read and said (`job-contracts.md` § 6.1b).
+    label = file_label(path)
     try:
         with open(path, "rb") as fh:
             parsed = tomllib.load(fh)
     except tomllib.TOMLDecodeError as exc:
         raise WarmFilesError(
-            f"{file_label(path)}: not valid TOML -- {exc}") from None
+            f"{label}: not valid TOML -- {exc}") from None
     try:
-        raw = by_key(parsed, FAMILY, label=file_label(path))
+        raw = by_key(parsed, FAMILY, label=label)
         raw.pop("schema")
     except ValueError as exc:
         # THE FILE NAMED ONCE (`persist.named_once`).
-        raise WarmFilesError(named_once(file_label(path), exc)) from None
+        raise WarmFilesError(named_once(label, exc)) from None
     file_engine = raw.pop("engine", None)
     if file_engine != engine:
         raise WarmFilesError(
-            f"{path}: engine = {file_engine!r} but the file sits in "
+            f"{label}: engine = {file_engine!r} but the file sits in "
             f"{engine!r}'s package -- the two must agree.")
     sections: List[Tuple[str, Tuple[WarmRule, ...]]] = []
     resumes: List[Tuple[str, bool]] = []
@@ -318,16 +320,16 @@ def _load(engine: str, base_dir=None) -> WarmFilesDoc:
     for name, body in raw.items():
         if not isinstance(body, dict):
             raise WarmFilesError(
-                f"{path}: section [{name}] must hold only [[{name}.file]] "
+                f"{label}: section [{name}] must hold only [[{name}.file]] "
                 f"rows and the section-level facts, `resumes`, `along`, "
                 f"`scratch` and `scratch_dir`.")
         said = unknown_keys(body, ("file", "resumes", "along", "scratch",
                                    "scratch_dir"))
         if said:
-            raise WarmFilesError(f"{path}: [{name}]: {said}.")
+            raise WarmFilesError(f"{label}: [{name}]: {said}.")
         if "scratch_dir" in body and "scratch" not in body:
             raise WarmFilesError(
-                f"{path}: [{name}] states scratch_dir without scratch -- a "
+                f"{label}: [{name}] states scratch_dir without scratch -- a "
                 f"folder of the run's own for the engine's scratch is stated "
                 f"with the scratch it holds; scratch alone lies beside the "
                 f"run's own files.")
@@ -337,7 +339,7 @@ def _load(engine: str, base_dir=None) -> WarmFilesDoc:
                     or not all(isinstance(x, str) and x.startswith(".")
                                for x in said)):
                 raise WarmFilesError(
-                    f"{path}: [{name}] scratch = {said!r} -- a list of "
+                    f"{label}: [{name}] scratch = {said!r} -- a list of "
                     f"suffixes, the engine's scratch at a run of this kind: "
                     f"never carried, never taken over"
                     f".")
@@ -347,24 +349,24 @@ def _load(engine: str, base_dir=None) -> WarmFilesDoc:
             if (not isinstance(where, str) or not where
                     or "/" in where or where in (".", "..")):
                 raise WarmFilesError(
-                    f"{path}: [{name}] scratch_dir = {where!r} -- one folder "
+                    f"{label}: [{name}] scratch_dir = {where!r} -- one folder "
                     f"name, the folder of the run's own the scratch lives in"
                     f".")
             scratch_dir.append((name, where))
         if "resumes" in body:
             if not isinstance(body["resumes"], bool):
                 raise WarmFilesError(
-                    f"{path}: [{name}] resumes = {body['resumes']!r} -- a "
+                    f"{label}: [{name}] resumes = {body['resumes']!r} -- a "
                     f"true or a false, whether a re-run of this kind of run "
                     f"continues from what the last one left.")
             resumes.append((name, body["resumes"]))
         rows = []
         for i, row in enumerate(body.get("file", ())):
-            rule = _parse_row(row, where=f"{path} [{name}] row {i}")
+            rule = _parse_row(row, where=f"{label} [{name}] row {i}")
             prior = seen_suffixes.get(rule.suffix)
             if prior is not None:
                 raise WarmFilesError(
-                    f"{path}: suffix {rule.suffix!r} appears in [{name}] "
+                    f"{label}: suffix {rule.suffix!r} appears in [{name}] "
                     f"and [{prior}] -- one row per file, one section per "
                     f"row.")
             seen_suffixes[rule.suffix] = name
@@ -376,14 +378,14 @@ def _load(engine: str, base_dir=None) -> WarmFilesDoc:
                     or not all(isinstance(x, str) and x in own_rows
                                for x in said)):
                 raise WarmFilesError(
-                    f"{path}: [{name}] along = {said!r} -- a list of this "
+                    f"{label}: [{name}] along = {said!r} -- a list of this "
                     f"section's own suffixes, what a sweep hands from point "
                     f"to point.")
             along.append((name, tuple(said)))
         sections.append((name, tuple(rows)))
     if not any(name == "base" for name, _ in sections):
         raise WarmFilesError(
-            f"{path}: no [base] section.  Every engine has one -- it may "
+            f"{label}: no [base] section.  Every engine has one -- it may "
             f"be empty, but its absence reads as a truncated file.")
     if path == _rules_path(engine):
         # THE SHIPPED VOCABULARY'S SECTIONS ARE THE TABLES' NAMES
@@ -397,7 +399,7 @@ def _load(engine: str, base_dir=None) -> WarmFilesDoc:
                  if name != "base" and name not in known]
         if stray:
             raise WarmFilesError(
-                f"{path}: section(s) {', '.join(stray)} name no kind "
+                f"{label}: section(s) {', '.join(stray)} name no kind "
                 f"{engine} runs and no role of one (the kind table: "
                 f"{', '.join(sorted(known))}) -- a section nothing asks.")
         # EVERY FILE THE SHIPPED LIST NAMES IS ONE MOLBUILDER NAMES
@@ -410,7 +412,7 @@ def _load(engine: str, base_dir=None) -> WarmFilesDoc:
                           if r.suffix not in ours})
         if unnamed:
             raise WarmFilesError(
-                f"{path}: {', '.join(unnamed)} -- no file of "
+                f"{label}: {', '.join(unnamed)} -- no file of "
                 f"`runfiles.ENGINE_FILES` for {engine}: a file molbuilder's "
                 f"own list carries is one it names, a row there first.")
     return WarmFilesDoc(engine=engine, sections=tuple(sections),

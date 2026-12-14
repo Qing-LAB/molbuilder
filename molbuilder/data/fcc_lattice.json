@@ -55,6 +55,5 @@
             "a_experimental": 3.8907,
             "a_pbe": 3.942
         }
-    },
-    "_note_v3": "v3 (2026-08-30) DROPS a_pbe_siesta_psml. It was null for every metal and nothing in the codebase could write it: its only homes were this packaged file and a machine-wide MOLBUILDER_DATA_DIR override, so the 'Your bulk run' control it fed greyed itself out -- correctly -- from the day it shipped. A lattice constant measured in the user's own SIESTA+PSML setup belongs to ONE optimization run, not to a table shared by every project, so it is read from that run's result instead: POST /api/modify/lattice-from-run. This table keeps the two LITERATURE references, which is what a shared table is for. Loaders accept v2 and v3 alike -- a v2 file simply carries a column that is now ignored."
+    }
 }

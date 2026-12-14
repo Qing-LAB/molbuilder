@@ -1131,7 +1131,7 @@ what the edit did to the box, which is the definition of a receipt.
 
 Every condition `cell.check` states is answered by the check every structure
 leaving for the browser runs (`ok_structure_response`, through
-`cell.resolve_and_check`), so they arrive on load, after any modify op, and on
+`validation.box_and_geometry`), so they arrive on load, after any modify op, and on
 the way out of every structure-returning route alike — a derived box reports
 like any other, and a flat molecule is told about its gap on load, before
 Generate.

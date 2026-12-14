@@ -31,6 +31,7 @@ from __future__ import annotations
 from ..persist import acting as _acting  # an acting verb (`job-contracts.md` § 6.1b)
 
 from .model import KIND_LADDER, KIND_SWEEP
+from ..identity import BENCH, TASK
 
 import contextlib
 import dataclasses
@@ -52,7 +53,7 @@ from ..issues import calling as _calling
 from .model import FILENAME as JOBSET_FILENAME, Job, JobSet, Resources
 from .model import warm_for
 from ..engine_table import read_deck, relabelled
-from .plan import FILENAME as _PLAN_FILE, path_of as _plan_path
+from .plan import path_of as _plan_path
 from . import prepared_with
 from ..runfiles import (GROUP_HEADER, ROLE_HEADER, ROLE_MOLWATCH,
                         ROLE_VALIDATION, RunNames, beside_the_deck,
@@ -291,7 +292,7 @@ def prep_jobset(jobset: JobSet, base_dir, *, calculation: str, plan,
                   stage_plan_text(jobset, None, base=base,
                                   provenance=provenance, plan=plan))
         if log is not None:
-            log.produced(_PLAN_FILE, str(_plan_path(plan_dir)))
+            log.produced(_plan_path(plan_dir).name, str(_plan_path(plan_dir)))
     return dirs
 
 
@@ -869,7 +870,7 @@ def _plan_calculation(calc, stage: Optional[str], resolved: "Resolved",
                      "written" if seam.sibling_artifacts is not None
                      else "nothing (W5)")
         log.produced("trajectory log",
-                     "seeded" if getattr(cfg, "write_molwatch_log", False)
+                     "seeded" if cfg.write_molwatch_log
                      else "not asked for")
         # A BENCHMARK TRIAL IS NOT FINISHED: it measures how long a
         # setting takes under capped SCFs, and modes derived from those
@@ -1170,12 +1171,11 @@ def prepared_differs(calc, plan, prepared, planned) -> List[str]:
 def _shipped_code_changed(base, plan, answer, calc) -> Optional[str]:
     """WHAT A LAUNCHED STAGE'S NEXT RUN RUNS BESIDE ITS DECK THAT ITS LAST
     DID NOT -- each bundle this prep writes for it (`runwrap.BUNDLES`)
-    whose bytes differ from a copy its newest launched run
-    (`materialize.newest_launched`) holds of its own: any folder of it --
-    a point's, a container's, a planned call's -- but a point it took over,
-    whose copy is the run's that computed it (`runpoints.taken_from`).
-    One release's copies are one bytes (fixed member times), so the first
-    answers.  Said as one sentence naming the release that prepared that
+    whose bytes differ from the copy its newest launched run
+    (`materialize.newest_launched`) holds at the same place under the
+    stage's folder -- the run mirrors its stage's folders (`runs-of-points.md`
+    § 2.4) -- but a point it took over, whose copy is the run's that
+    computed it (`runpoints.taken_from`).  Said as one sentence naming the release that prepared that
     run (the run script beside that copy, `deck_record.written_by`) and
     this one; ``None`` when none differs.
     The decks are the same calculation (:func:`_computes_else`), and what
@@ -1194,7 +1194,11 @@ def _shipped_code_changed(base, plan, answer, calc) -> Optional[str]:
     if last is None:
         return None
     names = run_names(calc.jobset, answer.job)
-    written: Dict[str, bytes] = {}
+    # EACH BUNDLE PREP WRITES, by its place under the stage's folder -- its
+    # copy in the last run at the same place, the run mirroring its stage's
+    # folders (`runs-of-points.md` § 2.4) -- never globbed for
+    # (`project-layout.md` § 4.5).
+    written: Dict[Path, bytes] = {}
     for p in plan.writes():
         if p.name not in BUNDLES:
             continue
@@ -1203,15 +1207,15 @@ def _shipped_code_changed(base, plan, answer, calc) -> Optional[str]:
         except ValueError:
             continue
         if not any(attempt_index(part) is not None for part in rel.parts):
-            written.setdefault(p.name, plan.read_bytes(p))
+            written.setdefault(rel, plan.read_bytes(p))
     changed: Dict[str, Path] = {}
-    for name, now in written.items():
-        for copy in sorted(last.rglob(name)):
-            if taken_from(last, str(copy.parent.relative_to(last))):
-                continue
-            if copy.read_bytes() != now:
-                changed[name] = copy.parent
-            break
+    for rel, now in written.items():
+        copy = last / rel
+        if (rel.name in changed or not copy.is_file()
+                or taken_from(last, str(copy.parent.relative_to(last)))):
+            continue
+        if copy.read_bytes() != now:
+            changed[rel.name] = copy.parent
     if not changed:
         return None
     script = next(iter(changed.values())) / names.run_script
@@ -1370,7 +1374,7 @@ def _launch_as_written(plan, header, script, kind) -> dict:
     never worked out again."""
     from ..runwrap import stated_counts
     from ..scheduler.emit import Directives
-    lines = (Directives.lines_of(plan.read_text(header), kind)
+    lines = (kind.directive_lines_of(plan.read_text(header))
              if plan.is_file(header) else [])
     return {"header": lines,
             "said": Directives.said(lines) if lines else "",
@@ -1385,7 +1389,7 @@ def _walk_said(walk, kind) -> dict:
     from ..scheduler.emit import Directives
     if walk is None:
         return {"header": [], "said": "", "fit": ""}
-    lines = Directives.lines_of(walk.text, kind)
+    lines = kind.directive_lines_of(walk.text)
     return {"header": lines, "said": Directives.said(lines), "fit": walk.fit}
 
 
@@ -1553,7 +1557,7 @@ def _seed_trajectory_log(struct, cfg, base: Path, *, engine: str,
     record -- the engine column alone for a structure of its own (an
     electrode cell, `kind_table.own_structure`).
     """
-    if not getattr(cfg, "write_molwatch_log", False):
+    if not cfg.write_molwatch_log:
         return
     from ..trajectory_log import write_initial_preview
     # The stage is the names': nothing here re-derives one.
@@ -1905,7 +1909,7 @@ class PrepAnswer:
         notes = [n for n in self.notes if n not in above]
         log = ([f"pipeline log: {rel_to(base, self.pipeline_log)}"]
                if self.pipeline_log is not None and not self.preview else [])
-        if self.kind == "bench":
+        if self.kind == BENCH:
             # WHAT THE INPUTS SAID, each line as its grid lays it out, THEN
             # THE TRIALS: the path from the calculation's folder, every
             # trial's dir ending in its run-<n>; each shelf as its header
@@ -1980,13 +1984,18 @@ class PrepAnswer:
         # WHAT ITS REQUEST MEANS, said where a value can still change, and
         # what a rendering says and does not refuse (`gpu.md` G6).
         out += ["  " + note for note in notes]
-        # WHAT IS STATED, and nothing else: a PySCF run has no rank count.
+        # WHAT IS STATED, and nothing else: a PySCF run has no rank count --
+        # each value in the words a person meets it by (`placement.
+        # LAUNCH_FIELDS`), the cap in its item's unit.
+        from ..template import catalogue, one
+        from .placement import LAUNCH_FIELDS
         r = self.resources or {}
-        asks = [f"{word} {r[key]}" for word, key in (("mpi_np", "mpi_np"),
-                                                     ("omp", "cpus_per_task"))
-                if r.get(key)]
+        asks = [f"{LAUNCH_FIELDS[key].words} {r[key]}"
+                for key in ("mpi_np", "cpus_per_task") if r.get(key)]
         if r.get("max_memory_mb"):
-            asks.append(f"memory cap {r['max_memory_mb']} MB")
+            asks.append(f"{LAUNCH_FIELDS['max_memory_mb'].words} "
+                        f"{r['max_memory_mb']} "
+                        f"{one(catalogue(), 'max_memory_mb').unit}")
         if asks:
             out.append(f"  resources: {' | '.join(asks)}")
         out += log
@@ -2182,23 +2191,22 @@ def checked(described: Described, *, target) -> Described:
     4 · THE MACHINE, READ ONCE (`script-preparation.md` § 3.0, step 1): the
     calculation's copy of its record -- at its first prep, the named
     machine's -- which says how a shell enters an environment there, or the
-    prep is refused before anything is written (W52); and WHICH FILES
+    prep is refused before anything is written (`script-preparation.md`
+    § 3.0); and WHICH FILES
     ANSWERED, as they were read -- what STAGE-PLAN.md, the pipeline log and
     the ledger's *prepared* line each say (`configuration.md` § 2.2)."""
     from ..runtime_config import config_provenance
-    from ..validation.task import preflight
+    from ..validation.task import PreflightRefused, preflight, refuse_on_error
     base = described.calc.base
     issues = preflight(described.task,
                        template_text=described.calc.template_text,
                        request=described.calc.request)
     described.findings[:] = ([i for i in issues if i.severity != "error"]
                              + _order_said(described.task, base))
-    errors = [i for i in issues if i.severity == "error"]
-    if errors:
-        raise PrepError(
-            "the description or its job request fails its own preflight"
-            ":\n  - "
-            + "\n  - ".join(i.message for i in errors))
+    try:
+        refuse_on_error(issues)
+    except PreflightRefused as exc:
+        raise PrepError(str(exc)) from None
     described.environment = machine_record(base, target)
     require_activation(target, described.environment, base=base)
     described.provenance = config_provenance(
@@ -2249,7 +2257,7 @@ def _planned_stage(described: Described, kind: str, stage: str, *,
     from .prep_inputs import bench_inputs, prep_run_inputs
     from .placement import launch_refusal, placed
     from ..engine_table import engine as _engine_rec
-    from ..runtime_config import routing_of
+    from ..scheduler.record import queues_of
     base = described.calc.base
     task, environment = described.task, described.environment
     notes = [] if notes is None else notes
@@ -2268,7 +2276,7 @@ def _planned_stage(described: Described, kind: str, stage: str, *,
     def stated_or_refused(allocation, asked, *, shape: bool) -> None:
         why = launch_refusal(
             allocation, engine=task.engine, shape=shape, stage=stage,
-            header=header, queues=routing_of(environment), asked=asked,
+            header=header, queues=queues_of(environment), asked=asked,
             base=base, target=target)
         if why:
             raise PrepError(why)
@@ -2288,7 +2296,7 @@ def _planned_stage(described: Described, kind: str, stage: str, *,
     #     first.
     sweep = pins = translation = None
     chosen: dict = {}
-    if kind == "bench":
+    if kind == BENCH:
         from .prep_inputs import fold_allocation
         from ..resolve import card_settings
         ask = fold_allocation(allocation, described.calc.request.allocation)[0]
@@ -2312,7 +2320,7 @@ def _planned_stage(described: Described, kind: str, stage: str, *,
         run_settings=run_settings,
         translation=translation, home=stage_home(base, task, stage),
         target=target)
-    if kind == "task":
+    if kind == TASK:
         #  ...AND ITS GPU REQUEST AGREES WITH ITSELF (`execution/gpu.md`
         #  G5): a run on the GPU states how many, a run on the CPU none --
         #  asked of the job this prep will write, before anything is.
@@ -2323,9 +2331,9 @@ def _planned_stage(described: Described, kind: str, stage: str, *,
             raise PrepError(f"stage {stage!r}: {exc}") from None
     #     WHAT THE WORK ASKS OF ITS QUEUE: a run's whole request -- cores,
     #     GPUs, memory and wall -- with the whole assembly in hand.
-    asked = (resolved.pset.elements[0].resources if kind == "task"
+    asked = (resolved.pset.elements[0].resources if kind == TASK
              else bench_asks(resolved.allocation))
-    if kind == "task":
+    if kind == TASK:
         stated_or_refused(resolved.allocation, asked, shape=True)
     #     ...AND THE WORK IS PLACED ON THE QUEUE IT NAMES, recorded on its
     #     jobs with where each value came from -- the one decision launch
@@ -2341,11 +2349,11 @@ def _planned_stage(described: Described, kind: str, stage: str, *,
             raise PrepError(why)
         resolved = dataclasses.replace(
             resolved, placement=placed_on,
-            fit=fit if kind == "task" else "")
+            fit=fit if kind == TASK else "")
     #     ...AND WHAT A RUN'S GPUs MEAN, said here where the count can still
     #     change -- its ranks over its devices (`ask.gpu_share_notes`); a
     #     benchmark's grid says its own (`prep_inputs.bench_inputs`).
-    if kind == "task":
+    if kind == TASK:
         from .ask import gpu_share_notes
         from .model import gpu_request
         _r = resolved.pset.elements[0].resources
@@ -2399,9 +2407,9 @@ def _planned_stage(described: Described, kind: str, stage: str, *,
     out.sources = resolved.sources
     out.writes = [str(Path(w).relative_to(base))
                   for w in plan.writes() if w not in had]
-    if kind == "bench":
+    if kind == BENCH:
         # EACH SHELF AS ITS HEADER CARRIES IT, read back from the text the
-        # plan holds (`Directives.lines_of`), in the order they are sent.
+        # plan holds (`Kind.directive_lines_of`), in the order they are sent.
         from ..runfiles import GroupNames
         from ..scheduler.emit import Directives
         shelf_dir = GroupNames.of_trials().path(resolved.record_dir(base))
@@ -2409,12 +2417,12 @@ def _planned_stage(described: Described, kind: str, stage: str, *,
         for w in plan.writes():
             shelf = fixed_fields(GROUP_HEADER, w.name)
             if w.parent == shelf_dir and shelf is not None:
-                lines = Directives.lines_of(plan.read_text(w),
-                                            environment.kind)
+                lines = environment.kind.directive_lines_of(
+                    plan.read_text(w))
                 out.shelves.append({"name": shelf["group"], "header": lines,
                                     "said": Directives.said(lines),
                                     "fit": walks.get(w, "")})
-    if kind != "task":
+    if kind != TASK:
         return out
     # THE PLAN AS THIS PREP LEFT IT -- its own row now in it.
     pcalc = described.calc.as_planned(plan)
@@ -2527,11 +2535,11 @@ def prep_bench(calc, stage: Optional[str], *, target: Optional[str] = None,
         # WHAT WAS FOUND RIDES WITH THE REFUSAL: a sentence that points at
         # "the cells left out" is honest only if the list is shown
         # -- and the refusal is a decision too, written down in a described
-        # calculation (W52); a preview records nothing.
+        # calculation; a preview records nothing.
         findings = described.findings if described is not None else []
         if not preview and calcdirs.described(base):
             _record_preflight(base, findings, stage=stage)
-            ledger(base, "prep", "refused", kind="bench", stage=stage,
+            ledger(base, "prep", "refused", kind=BENCH, stage=stage,
                    reason=str(exc))
         exc.findings, exc.notes = tuple(findings), tuple(notes)
         return exc
@@ -2540,20 +2548,20 @@ def prep_bench(calc, stage: Optional[str], *, target: Optional[str] = None,
         described = Described(calc)
         task = described.task
         # A CALCULATION THAT HAS NO BENCHMARK says so before it is asked
-        # which stage's -- or the stage offered is refused next (W52).
+        # which stage's -- or the stage offered is refused next.
         why = bench_refusal(str(task.engine), str(task.calculation))
         if why:
             raise PrepError(why)
         if stage is None:
             # ITS ONE STAGE, named -- before anything is read of the
-            # machine or written (W52).  THE STAGES IT TAKES are offered: one
+            # machine or written.  THE STAGES IT TAKES are offered: one
             # it refuses is not (2a).
             from .commands import name_a_stage
             takes = [r for r in described_refs(base, task)
                      if not prepared_already(described.calc, r.name)]
             raise PrepError(
                 "`prep bench` names the stage it measures; "
-                + (name_a_stage("prep", "bench", takes, base=base) if takes
+                + (name_a_stage("prep", BENCH, takes, base=base) if takes
                    else "every stage is prepared already, and a prepared "
                         "benchmark is not prepared again."))
         # 2 · THE STAGE GRAMMAR (user-settled 2026-08-21): named by its
@@ -2571,7 +2579,7 @@ def prep_bench(calc, stage: Optional[str], *, target: Optional[str] = None,
             on_found(described.findings)
         plan = Plan()
         with _each_warning_once():
-            out = plan_stage(described, "bench", stage, target=target,
+            out = plan_stage(described, BENCH, stage, target=target,
                              allocation=allocation, env=env,
                              emit_sbatch=emit_sbatch, plan=plan, notes=notes)
         identity = plan.identity()
@@ -2597,7 +2605,7 @@ def prep_bench(calc, stage: Optional[str], *, target: Optional[str] = None,
     #     way back (§ 5.0, checkpoint 6).
     from .ledger import save_then_carry_out
     kept = save_then_carry_out(
-        plan, base, f"prep bench {stage}", engine=str(task.engine),
+        plan, base, f"prep {BENCH} {stage}", engine=str(task.engine),
         say=lambda decision, **facts: ledger(
             base, "prep", decision, stage=stage, **facts),
         refuse=lambda why: _refused(PrepError(why)), stopped=PrepStopped,
@@ -2639,7 +2647,7 @@ def prep_task(calc, kind: str, *, groups: Sequence[int] = (),
     template_read_first(calc)
     with _one_prep_at_a_time(calc, preview=preview, kind=kind,
                              groups=groups, stage=stage):
-        if kind == "bench":
+        if kind == BENCH:
             return [prep_bench(calc, stage, target=target,
                                allocation=allocation,
                                env=env, emit_sbatch=emit_sbatch,
@@ -2682,7 +2690,7 @@ def _one_prep_at_a_time(calc, *, preview: bool, kind: str, groups, stage):
                      f"then try again.")
             if not preview and calcdirs.described(base):
                 ledger(base, "prep", "refused", kind=kind,
-                       **({"stage": stage} if kind == "bench"
+                       **({"stage": stage} if kind == BENCH
                           else {"groups": list(groups)}),
                        reason=words)
             raise PrepError(words) from None
@@ -2781,21 +2789,24 @@ def sequence_header(base, task, request, numbers: Sequence[int], jobs_of,
     except GroupError as exc:
         raise PrepError(f"groups {words} as one job: {exc}") from None
     less = []
+    # IN THE LAUNCH VALUES' WORDS (`placement.LAUNCH_FIELDS`).
+    from .placement import LAUNCH_FIELDS
+    ranks, cores = (LAUNCH_FIELDS[k].words for k in ("mpi_np", "cpus_per_task"))
     for n, r in requests:
         short = [w for w, mine, all_ in (
-            ("ranks", r.mpi_np, shared.mpi_np),
-            ("cores per rank", r.cpus_per_task, shared.cpus_per_task))
+            (ranks, r.mpi_np, shared.mpi_np),
+            (cores, r.cpus_per_task, shared.cpus_per_task))
             if mine is not None and all_ is not None and mine < all_]
         from .model import gpu_request
         if gpu_request(shared).uses and not gpu_request(r).uses:
             short.append("no GPU")
         if short:
             less.append(f"group {n} runs with its own card inside it -- "
-                        + ", ".join(f"{r.mpi_np} of {shared.mpi_np} ranks"
-                                    if w == "ranks" else
+                        + ", ".join(f"{r.mpi_np} of {shared.mpi_np} {ranks}"
+                                    if w == ranks else
                                     f"{r.cpus_per_task} of "
-                                    f"{shared.cpus_per_task} cores per rank"
-                                    if w == "cores per rank" else w
+                                    f"{shared.cpus_per_task} {cores}"
+                                    if w == cores else w
                                     for w in short)
                         + "; the rest of the allocation idle meanwhile")
     walk = walk_header_of(
@@ -2835,8 +2846,7 @@ def _prep_groups(calc, numbers: List[int], *, target, allocation,
     differs.  Then the folder is saved ONCE, the plan is written as it was
     made -- deciding nothing, refusing nothing (§ 5.0, rule 3) -- and each
     member's record and each group's written down after it."""
-    from .ledger import save_then_carry_out
-    from .ledger import record as ledger
+    from .ledger import record as ledger, rel_to, save_then_carry_out
     base = Path(calc.base).resolve()
 
     def _asked():
@@ -2856,7 +2866,7 @@ def _prep_groups(calc, numbers: List[int], *, target, allocation,
         if not preview and calcdirs.described(base):
             _asked()
             _record_preflight(base, found, groups=numbers)
-            ledger(base, "prep", "refused", kind="task", groups=numbers,
+            ledger(base, "prep", "refused", kind=TASK, groups=numbers,
                    reason=why)
         exc = PrepError(why)
         exc.findings = tuple(found)
@@ -3032,7 +3042,7 @@ def _prep_groups(calc, numbers: List[int], *, target, allocation,
                         f".")
             for n in numbers:
                 previews[n] = [plan_stage(
-                    description, "task", at, target=target,
+                    description, TASK, at, target=target,
                     allocation=allocation,
                     env=env, emit_sbatch=emit_sbatch, plan=the_plan,
                     copied=reuse is not None and reuse.copied(n),
@@ -3267,7 +3277,7 @@ def _prep_groups(calc, numbers: List[int], *, target, allocation,
     if stands:
         # ...ITS DESCRIPTION'S NOTES KEPT, as every answer carries them.
         kept_as_is = [PrepAnswer(
-            kind="task", stage=a.stage, machine=a.machine, preview=preview,
+            kind=TASK, stage=a.stage, machine=a.machine, preview=preview,
             findings=list(a.findings), deck_findings=list(a.deck_findings),
             unchanged=(f"{a.stage} ({stage_home(base, task, a.stage).dir.name}"
                        f"): prepared, never launched, and already as this "
@@ -3370,10 +3380,10 @@ def _prep_groups(calc, numbers: List[int], *, target, allocation,
     #     WRITTEN as it was made -- every member, every header -- deciding
     #     nothing and refusing nothing (§ 5.0, rule 3); a write that stops
     #     it said, and how far it got recorded.
-    from .commands import copied_in_note
+    from .commands import copied_in_note, prep_save_note
     from .group import named
     kept = save_then_carry_out(
-        the_plan, base, "prep task " + ", ".join(
+        the_plan, base, prep_save_note(
             copied_in_note(named(request, n), reuse.name)
             if reuse is not None and reuse.copied(n)
             else named(request, n)
@@ -3400,7 +3410,7 @@ def _prep_groups(calc, numbers: List[int], *, target, allocation,
     for d in (reuse.groups if reuse is not None else ()):
         for c in d.copies:
             ledger(base, "prep", "copied in", group=d.number, stage=c.stage,
-                   run=str(c.run.relative_to(base)), source=c.shown,
+                   run=rel_to(base, c.run), source=c.shown,
                    copied_from=c.copied_from, ended=c.ended, size=c.size,
                    left=list(c.left))
     return answers

@@ -250,7 +250,9 @@ def api_transport_describe_attempt() -> Any:
     c = (record or {}).get("contract") or {}
     bits = [str(c["basis_size"])] if c.get("basis_size") else []
     if c.get("mesh_cutoff"):
-        bits.append(f"{c['mesh_cutoff']:g} Ry")
+        from molbuilder.template import catalogue, one
+        bits.append(f"{c['mesh_cutoff']:g} "
+                    f"{one(catalogue(), 'mesh_cutoff').unit}")
     if c.get("xc_functional") and c.get("xc_authors"):
         bits.append(f"{c['xc_functional']}/{c['xc_authors']}".upper())
     if c.get("kgrid"):

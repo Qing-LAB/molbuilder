@@ -116,7 +116,7 @@ if set(PARTITION_LABELS) != {REGION_LEFT_ELECTRODE, REGION_RIGHT_ELECTRODE,
         f"transport kind reads {', '.join(PARTITION_LABELS)}")
 
 #: The transport axis is the THIRD cell axis (z) -- the one home is
-#: `kmesh.TRANSPORT_AXIS` (a copy stood here until 2026-10-18, K3).
+#: `kmesh.TRANSPORT_AXIS`.
 from ..kmesh import TRANSPORT_AXIS  # noqa: E402
 
 #: How the two electrode blocks sit along transport, as one word.

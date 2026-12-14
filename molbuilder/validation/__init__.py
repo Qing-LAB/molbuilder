@@ -68,8 +68,10 @@ def _structure_declares_a_box(struct: Structure) -> bool:
 
     A box is declared by an explicit ``cell``, a vacuum the structure STATES
     (any value, including all-zero), or a non-isolated axis kind (periodic /
-    transport).  Anything else is a molecule in free space, and the
-    cell-dependent checks have nothing to say about it."""
+    transport).  Anything else is a molecule in free space: the geometry's
+    cell-dependent checks have nothing to say about it, and of its box the
+    one checker says one thing, that the default sized it
+    (`cell.vacuum_defaulted`, `science/validation.md` F4)."""
     if struct.cell is not None:
         return True
     if struct.vacuum is not None:
@@ -85,15 +87,28 @@ def structure_findings(struct: Structure, *,
                        engine: Optional[str] = None) -> List[Issue]:
     """THE STRUCTURE'S OWN FINDINGS (:func:`_the_structure`'s) -- what
     `molbuilder validate` says with no engine named, and :func:`validate`
-    first."""
-    return _the_structure(struct, cell=cell, engine=engine)[1]
+    first: the box's, then the geometry's (:func:`box_and_geometry`)."""
+    _, box, geometry = _the_structure(struct, cell=cell, engine=engine)
+    return box + geometry
+
+
+def box_and_geometry(struct: Structure
+                     ) -> "Tuple[List[Issue], List[Issue]]":
+    """:func:`structure_findings` in its two halves, ``(the box's, the
+    geometry's)`` -- for a surface that says something of its own between
+    them: the editor's answer says the cell door's seam verdict after the
+    box's conditions and before the geometry's advice (`web/molview.md`
+    § 6.8)."""
+    _, box, geometry = _the_structure(struct, cell=None, engine=None)
+    return box, geometry
 
 
 def _the_structure(struct: Structure, *, cell: Optional[np.ndarray],
                    engine: Optional[str]
-                   ) -> "Tuple[Optional[np.ndarray], List[Issue]]":
-    """``(box, findings)`` -- THE STRUCTURE'S OWN FINDINGS -- its box's facts (`cell.check`) and its
-    geometry's (:func:`validate_geometry`) -- the structural half of
+                   ) -> "Tuple[Optional[np.ndarray], List[Issue], List[Issue]]":
+    """``(box, its findings, the geometry's)`` -- THE STRUCTURE'S OWN
+    FINDINGS -- its box's facts (`cell.check`) and its geometry's
+    (:func:`validate_geometry`) -- the structural half of
     :func:`validate`, which asks it first.  ``engine`` names who will
     compute on it, and so which of the box's findings it hears
     (`cell.box_findings_for`); ``None`` -- `molbuilder validate` with no
@@ -106,7 +121,7 @@ def _the_structure(struct: Structure, *, cell: Optional[np.ndarray],
     engine that computes in no box."""
     issues: List[Issue] = []
     # WHETHER THE ENGINE COMPUTES IN THE BOX (`model/structure-periodicity.md`
-    # § 2.1, plan § 5w K8): PySCF builds a molecule in free space, so the
+    # § 2.1): PySCF builds a molecule in free space, so the
     # box's advice about a calculation in it -- vacuum, images, faces -- is
     # not its.
     # What binds every engine it still hears (`cell.box_findings_for`).
@@ -128,28 +143,26 @@ def _the_structure(struct: Structure, *, cell: Optional[np.ndarray],
                 f"were skipped: this structure has no resolvable cell ({exc})",
                 "cell.unresolved"))
 
-    # THE STRUCTURAL CELL FACTS, from the one checker.  As Issues they reach
-    # the preflight panel and the CLI alike, and `report()` turns the
+    # THE STRUCTURAL CELL FACTS, from the one checker, as the engine hears
+    # them (`cell.box_findings_for`).  As Issues they reach the editor, the
+    # preflight panel and the CLI alike, and `report()` turns the
     # error-severity ones into the refusal the emit doors already promise.
-    #
-    # Only when the structure DECLARES a box, for the same reason the block
-    # above is gated: `resolve_cell` hands back a bounding box for a gas-phase
-    # molecule that never asked for one, and judging that box would invent
-    # findings about a cell the calculation does not have.
+    # A box the structure does not declare is the default's, and that is the
+    # one fact the checker states of it (`cell.vacuum_defaulted`): a number
+    # the person did not choose sizes the box an engine computing in one
+    # uses, and an engine in free space does not hear it.
     # ``cell`` here is the box that will actually be EMITTED -- a generator may
     # have chosen one that differs from the structure's, and judging the
     # structure's instead would answer about a box nobody runs.
-    if cell is not None or _structure_declares_a_box(struct):
-        from ..cell import check as _check_cell, resolve as _resolve_cell
-        issues += box_findings_for(
-            engine, _check_cell(_resolve_cell(struct, box=cell)))
+    from ..cell import check as _check_cell, resolve as _resolve_cell
+    issues += box_findings_for(
+        engine, _check_cell(_resolve_cell(struct, box=cell)))
 
     # ...and the geometry's own measurements of the box (images, volume) are
     # a calculation in a cell's too.
     if not in_cell:
         cell = None
-    issues += validate_geometry(struct, cell)
-    return cell, issues
+    return cell, issues, validate_geometry(struct, cell)
 
 
 def validate(struct: Structure, cfg, *,
@@ -228,7 +241,8 @@ def validate(struct: Structure, cfg, *,
     kind = _kind(calculation)
     # THE BOX, worked out once with the structure's findings, and the one
     # every check below reads.
-    cell, issues = _the_structure(struct, cell=cell, engine=engine)
+    cell, issues, geometry = _the_structure(struct, cell=cell, engine=engine)
+    issues += geometry
     # THE ELECTRONIC STATE THE DECK WILL BE WRITTEN FROM, once
     # (`science/chemistry-correctness.md` § 2a) -- ``None`` where a species
     # label names no element: the state is an electron count, and the label
@@ -406,4 +420,4 @@ def report(issues: List[Issue], *,
         raise ValidationError(issues)
 
 
-__all__ = ["validate", "report", "structure_findings"]
+__all__ = ["validate", "report", "structure_findings", "box_and_geometry"]

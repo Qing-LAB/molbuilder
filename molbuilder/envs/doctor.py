@@ -216,6 +216,11 @@ def _read_conda_meta(env_prefix: Path) -> Dict[str, Tuple[str, str, str]]:
 BUILT_WITH_FILE = "molbuilder-built-with.txt"
 
 
+def _built_with_path(env_prefix) -> Path:
+    """Where ``env_prefix`` keeps its record."""
+    return Path(env_prefix) / "conda-meta" / BUILT_WITH_FILE
+
+
 def _built_with_text(env_prefix: Path, when: str) -> str:
     """The record's text: the env's conda packages by URL, as `conda list
     --explicit` prints them -- the file `conda create --file` rebuilds them
@@ -252,7 +257,7 @@ def write_built_with(env_prefix: Path, *,
     that installed something; ``only_where_none``, where it keeps none yet
     (an env `bootstrap` finds with nothing to install)."""
     from datetime import datetime
-    record = Path(env_prefix) / "conda-meta" / BUILT_WITH_FILE
+    record = _built_with_path(env_prefix)
     try:
         kept = record.read_text(encoding="utf-8")
     except OSError:
@@ -283,8 +288,7 @@ def built_with_changes(env_prefix: Path) -> Optional[BuiltWithChanges]:
     """What changed in ``env_prefix`` since its record, by name; ``None``
     where it has none."""
     try:
-        kept = (Path(env_prefix) / "conda-meta"
-                / BUILT_WITH_FILE).read_text(encoding="utf-8")
+        kept = _built_with_path(env_prefix).read_text(encoding="utf-8")
     except OSError:
         return None
     when = next((line[len(_WRITTEN):] for line in kept.splitlines()

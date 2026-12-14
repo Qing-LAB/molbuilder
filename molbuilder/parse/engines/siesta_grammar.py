@@ -379,12 +379,8 @@ def scf_floats_by_columns(
     return floats
 
 
-def scf_floats(
-    rest: str,
-    *,
-    line: Optional[str] = None,
-    data_start: Optional[int] = None,
-) -> Optional[List[float]]:
+def scf_floats(rest: str, *, line: str,
+               data_start: int) -> Optional[List[float]]:
     """Tokenize the post-``scf: <iscf>`` part of an SCF line into
     floats.  Returns the list, or None if both recovery layers fail.
 
@@ -405,9 +401,9 @@ def scf_floats(
          (i.e. a glue pattern the regex didn't catch),
          ``scf_floats_by_columns`` slices the line at the
          known Fortran F-format boundaries (3 × F16.6 + 3..4 ×
-         F10.6) and parses each field independently.  Requires the
-         caller to pass ``line=`` + ``data_start=`` (the position
-         immediately after the iscf integer).  This is the robust
+         F10.6) and parses each field independently, ``data_start``
+         being the position in ``line`` immediately after the iscf
+         integer.  This is the robust
          answer to any future format glitch we haven't characterised:
          column widths are stable across SIESTA versions back to v3.
 
@@ -422,14 +418,10 @@ def scf_floats(
         vals = None
     if vals is not None and len(vals) in _SCF_VALID_VALUE_COUNTS:
         return vals
-    # Layer 2: column-position fallback.  Optional context lets
-    # legacy callers (tests with synthetic ``rest`` strings) still
-    # use the regex path alone; callers that have the full line
-    # get the more robust slicing.
-    if line is not None and data_start is not None:
-        cols = scf_floats_by_columns(line, data_start)
-        if cols is not None:
-            return cols
+    # Layer 2: column-position fallback.
+    cols = scf_floats_by_columns(line, data_start)
+    if cols is not None:
+        return cols
     # Layer 1 may have produced an unusual count (e.g. 5 or 8) --
     # return None so the caller emits a ParseWarning rather than
     # passing through garbage.

@@ -25,7 +25,7 @@ import click
 from .. import repo_root
 from ..config_dir import config_dir, user_bin_dir
 from ..identity import as_typed
-from ..diagnostics import DEFAULT_ENV_NAMES, get_capabilities
+from ..diagnostics import get_capabilities
 from ..runfiles import MACHINE_RECORD_FILE
 from ..runtime_config import (ACTIVATION_FORMS, ACTIVATION_ROWS,
                                activation_form)
@@ -1407,19 +1407,6 @@ def cmd_install(name: str, dry_run: bool, check: bool,
         valid = ("all", "none") + tuple(
             c.name for c in recipe.build_spec.components
         )
-        # ELSI is a SIESTA submodule (built inside SIESTA's cmake, not
-        # as a separately-listable component) -- accept the alias and
-        # remap so users coming from SIESTA 5.4 INSTALL.md vocabulary
-        # don't trip.  This is the single source of truth for the rename.
-        if (rebuild == "elsi"
-                and name == DEFAULT_ENV_NAMES["siesta-gpu"]
-                and "siesta" in valid):
-            click.echo(
-                "Note: ELSI is a SIESTA submodule -- rebuilding 'siesta' "
-                "(which compiles ELSI as part of SIESTA's cmake).",
-                err=True,
-            )
-            rebuild = "siesta"
         if rebuild not in valid:
             raise click.UsageError(
                 f"--rebuild={rebuild!r} unknown; choices: {', '.join(valid)}"
@@ -1694,8 +1681,6 @@ def _install_one(recipe, effective: str, caps, *,
         if paths_for_state.root.exists():
             artifact_root = paths_for_state.root
     if artifact_root is not None:
-        stale = _builds.detect_stale_artifact_dirs(recipe.build_spec,
-                                                   state.prefix)
         click.echo("")
         click.echo("Existing artifact directory detected:")
         click.echo(f"  {artifact_root}")
@@ -1713,9 +1698,6 @@ def _install_one(recipe, effective: str, caps, *,
                        "--clean to wipe everything, or "
                        "--rebuild=<component> to force one component "
                        "+ everything downstream to rebuild.")
-        if stale:
-            click.echo(f"  ⚠ stale entries (from a prior recipe "
-                       f"version or failed install): {', '.join(stale)}")
 
     # --clean ASKS here and does nothing else.  The removal is a step at the
     # front of the plan (`remove_step_for`), through the one door, with an

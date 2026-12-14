@@ -563,11 +563,10 @@ def check(rc: ResolvedCell) -> List[Issue]:
     return out
 
 
-def resolve_and_check(struct: Structure, *,
-                      box: Optional[np.ndarray] = None
+def resolve_and_check(struct: Structure
                       ) -> Tuple[ResolvedCell, List[Issue]]:
     """The whole line in one call — what almost every caller wants."""
-    rc = resolve(struct, box=box)
+    rc = resolve(struct)
     return rc, check(rc)
 
 
@@ -1126,10 +1125,6 @@ class SeamVerdict:
     z_room: float
     #: Å — the lateral offset across the boundary, shortest representative.
     seam_step: Tuple[float, float]
-    #: Å — the same measurement between the top two layers INSIDE the slab.
-    #: Reported for diagnosis only: the verdict is NOT reached by comparing
-    #: these two vectors (see :func:`classify_seam` for why that fails).
-    slab_step: Tuple[float, float]
     #: One sentence naming what is wrong, or ``None`` when it continues.
     message: Optional[str] = None
     #: Layers per stacking period, MEASURED from this structure -- not taken
@@ -1234,7 +1229,7 @@ def classify_seam(positions, cell) -> SeamVerdict:
 
     def unknown(why):
         return SeamVerdict("unknown", float("nan"), float("nan"),
-                            (0.0, 0.0), (0.0, 0.0), why)
+                            (0.0, 0.0), why)
 
     if pos.shape[0] < 2:
         return unknown("fewer than two atoms: there is no seam to classify")
@@ -1264,21 +1259,19 @@ def classify_seam(positions, cell) -> SeamVerdict:
     # fcc(110) boundary, 2.04 Å of reach across a 1.44 Å spacing).  So room is
     # measured up, and `gap` is reported as the closest approach it is.
     z_room = float(up[:, 2].min() - top[:, 2].max())
-    seam = _shortest_lateral(top[:, :2], up[:, :2])
-    slab = _shortest_lateral(sets[-2][:, :2], top[:, :2])
-    pair = (tuple(float(v) for v in seam), tuple(float(v) for v in slab))
+    seam_step = tuple(float(v) for v in _shortest_lateral(top[:, :2], up[:, :2]))
 
     spacing = float(np.median(np.diff(layers))) if len(layers) >= 2 else 0.0
 
     if z_room < SEAM_COLLISION_ANG:
         return SeamVerdict(
-"collision", gap, z_room, *pair, period=None,
+"collision", gap, z_room, seam_step, period=None,
             message=(f"the boundary leaves {z_room:.2f} Å of room -- the box is "
                      f"not padded, and no engine can use it"))
 
     if spacing > 0 and z_room > SEAM_VACUUM_FACTOR * spacing:
         return SeamVerdict(
-"vacuum", gap, z_room, *pair, period=None,
+"vacuum", gap, z_room, seam_step, period=None,
             message=(f"the boundary is {z_room:.2f} Å of vacuum, against a "
                      f"{spacing:.2f} Å layer spacing -- a free surface, not a "
                      f"seam.  Nothing continues across it, and for a slab "
@@ -1305,10 +1298,10 @@ def classify_seam(positions, cell) -> SeamVerdict:
             and _coincide(stack[N - period][:, :2], up[:, :2]) \
             < SEAM_STEP_TOL_ANG:
         return SeamVerdict(
-"continues", gap, z_room, *pair, period=period)
+"continues", gap, z_room, seam_step, period=period)
     if _coincide(top[:, :2], up[:, :2]) < SEAM_STEP_TOL_ANG:
         return SeamVerdict(
-"eclipsed", gap, z_room, *pair, period=period,
+"eclipsed", gap, z_room, seam_step, period=period,
             message=("the layers across the boundary sit on the same sites, "
                      "so the stacking repeats where it should advance.  "
                      + _failing_condition(N, period) +
@@ -1316,13 +1309,13 @@ def classify_seam(positions, cell) -> SeamVerdict:
                      "relaxation whose outer layers are frozen"))
     if N >= 2 and _coincide(sets[-2][:, :2], up[:, :2]) < SEAM_STEP_TOL_ANG:
         return SeamVerdict(
-"twin", gap, z_room, *pair, period=period,
+"twin", gap, z_room, seam_step, period=period,
             message=("the boundary is a mirror twin: the bond length is right "
                      "but the stacking reverses there, so the crystal does "
                      "not continue.  " + _failing_condition(N, period) +
                      ".  Change the layer count or the starting registry"))
     return SeamVerdict(
-"unknown", gap, z_room, *pair, period=period,
+"unknown", gap, z_room, seam_step, period=period,
         message=("the layer across the boundary matches none of this slab's "
                  "own layers, so the boundary is neither a continuation, a "
                  "twin, nor an eclipse"))

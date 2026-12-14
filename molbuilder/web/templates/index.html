@@ -61,15 +61,14 @@
   <section class="card" id="generate-card">
       <h2>3. Calculation parameters</h2>
 
+      {#- THE ENGINE STRIP from the tables (`kind_table.engine_tabs`): one
+          tab per engine that runs an optimization, in its word. -#}
       <div class="tabs" role="tablist" aria-label="Calculation engine">
-        <button class="tab-btn" role="tab" aria-controls="tab-siesta"
-                aria-selected="true" data-tab="siesta">
-          SIESTA <code>.fdf</code>
-        </button>
-        <button class="tab-btn" role="tab" aria-controls="tab-pyscf"
-                aria-selected="false" data-tab="pyscf">
-          PySCF script
-        </button>
+        {%- for e in engines if e.runs %}
+        <button class="tab-btn" role="tab" aria-controls="tab-{{ e.name }}"
+                aria-selected="{{ 'true' if loop.first else 'false' }}"
+                data-tab="{{ e.name }}">{{ e.label }}</button>
+        {%- endfor %}
       </div>
 
       <!-- ============ SIESTA tab panel ============ -->

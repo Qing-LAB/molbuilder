@@ -263,7 +263,7 @@ def test_the_next_stage_builds_on_the_newest_run_of_the_stage_before_it(
     first launch continues from `coarse`'s newest run, which finished (the
     cold one), saying so and what it copied (`job-system.md` § 5.0, § 6.0
     step 1)."""
-    from molbuilder.jobset.plan import FILENAME as PLAN_FILE
+    from molbuilder.runfiles import PLAN_FILE
     b = real_h2_layered.bundle
     _said(real_h2_layered, "prep medium",
           "at launch: continues from `coarse`'s newest run, which must have "

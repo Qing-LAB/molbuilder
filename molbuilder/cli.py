@@ -237,8 +237,8 @@ def _build(kind: str, sequence: str, **asked) -> Structure:
     context_settings={"help_option_names": ["-h", "--help"]},
 )
 def cli() -> None:
-    """Build a 3-D molecule from a sequence / SMILES / name and turn
-    it into SIESTA / PySCF / ASE input."""
+    """Build a 3-D molecule from a sequence / SMILES / name, edit it, and
+    describe, prepare and follow its calculations."""
 
 
 # `molbuilder envs ...`  (doctor / install / list).  Recipe registry +
@@ -497,13 +497,13 @@ def cmd_validate(input_path, engine, calculation, exit_on_error, pretty):
         # the file's box handed over where the engine computes in the
         # structure's cell (the engine table's ``computes_in``); one
         # computing in free space is judged on the structure's own.
-        from .engine_table import config_class, engine as _engine
+        from .cell import computes_in_cell
+        from .engine_table import config_class
         from .template import stated_config
         cfg, _ = stated_config(config_class(engine), calculation)
         issues = validate(struct, cfg,
                           calculation=calculation,
-                          cell=(_cell if _engine(engine).computes_in == "cell"
-                                else None))
+                          cell=_cell if computes_in_cell(engine) else None)
     else:
         # NO ENGINE: the structure's own findings, its box's included -- a
         # box that is no box is an error whatever runs on it
@@ -624,23 +624,20 @@ def _struct_for_validate(path, *, editing: bool = False):
 # --------------------------------------------------------------------- #
 
 
-def _parse_index_csv(values, flag):
-    """``--delete 12,13 --delete 7`` -> ``[12, 13, 7]``.  Flag is the
-    name used in error messages."""
-    out: list = []
-    for v in values or ():
-        for tok in v.split(","):
-            tok = tok.strip()
-            if not tok:
-                continue
-            try:
-                out.append(int(tok))
-            except ValueError:
-                raise click.BadParameter(
-                    f"{flag} expects comma-separated integers; "
-                    f"got {tok!r}"
-                )
-    return out
+def _atom_indices(values, flag):
+    """Atom indices as typed: whole numbers from 0, comma-separated, a flag
+    given more than once read in order -- ``--delete 12,13 --delete 7`` ->
+    ``[12, 13, 7]``.  ``flag`` names what was typed in the refusal."""
+    if isinstance(values, str):
+        values = (values,)
+    tokens = [t.strip() for v in values or () for t in v.split(",")
+              if t.strip()]
+    try:
+        return [int(t) for t in tokens]
+    except ValueError:
+        raise click.BadParameter(
+            f"{flag}: atom indices, from 0, comma-separated (0,5); got "
+            f"{','.join(values)!r}") from None
 
 
 def _parse_xy_csv(value, flag):
@@ -655,40 +652,6 @@ def _parse_xy_csv(value, flag):
     except ValueError:
         raise click.BadParameter(
             f"{flag} entries must be floats; got {value!r}"
-        )
-
-
-def _parse_two_ints_csv(value, flag):
-    """``"3,5"`` -> ``(3, 5)``."""
-    parts = value.split(",")
-    if len(parts) != 2:
-        raise click.BadParameter(
-            f"{flag} expects two comma-separated integers; got {value!r}"
-        )
-    try:
-        return int(parts[0].strip()), int(parts[1].strip())
-    except ValueError:
-        raise click.BadParameter(
-            f"{flag} entries must be integers; got {value!r}"
-        )
-
-
-def _parse_ints_csv(value, flag):
-    """``"3,0,7"`` -> ``[3, 0, 7]`` (one or more integers).  Used for the
-    electrode centre-index list (the atoms whose centroid the slab centres
-    on).  Rejects an empty list -- callers who want origin-centring omit the
-    field entirely at the API level."""
-    parts = [p.strip() for p in value.split(",") if p.strip() != ""]
-    if not parts:
-        raise click.BadParameter(
-            f"{flag} expects one or more comma-separated atom indices; "
-            f"got {value!r}"
-        )
-    try:
-        return [int(p) for p in parts]
-    except ValueError:
-        raise click.BadParameter(
-            f"{flag} entries must be integers; got {value!r}"
         )
 
 
@@ -853,7 +816,12 @@ def _parse_electrode_spec(spec):
                 f"--electrode {spec!r}: 'registry=' comes BEFORE the side, "
                 f"as '@contact=NUM:registry=A:+z=I' -- written after it, it "
                 f"is read as part of the centre-index list")
-        center_indices = _parse_ints_csv(idx_str, f"--electrode {spec!r}")
+        center_indices = _atom_indices(idx_str, f"--electrode {spec!r}")
+        if not center_indices:
+            # Origin-centring is the field left out, not an empty list.
+            raise click.BadParameter(
+                f"--electrode {spec!r}: one or more atom indices after the "
+                f"side, as '+z=0,5'")
         return {
             "mode": "single",
             "element": element, "plane": plane, "size": size,
@@ -916,7 +884,7 @@ def _struct_to_text(struct):
                    "Optional ':registry=A|B|C' after contact picks the "
                    "stacking layer this slab starts on; the two sides of a "
                    "junction need DIFFERENT registries for the seam to "
-                   "continue the crystal (default A on both, as before).")
+                   "continue the crystal (default A on both).")
 # Sub-options for --orient-axis
 @click.option("--axis", default=_ORIENT_DEFAULTS["axis"], show_default=True,
               type=click.Choice(list(_AXES)),
@@ -977,8 +945,8 @@ def cmd_modify(input_path, output_path,
               --electrode Au:111:3x3x2@contact=2.4:registry=A:-z=0
 
         # the two registries differ on purpose: with both slabs on the same
-        # one the boundary twins instead of continuing the crystal
-        #.  Omit `registry=` and both stay on A.
+        # one the boundary twins instead of continuing the crystal.
+        # Omit `registry=` and both stay on A.
 
     Stepped 3×3 + 4×4 contact on the same side:
 
@@ -1076,10 +1044,14 @@ def cmd_modify(input_path, output_path,
     # THE ATOM INDICES TYPED, read once and agreed before anything acts.
     typed: list = []
     if op_types["--delete"]:
-        indices = _parse_index_csv(delete, "--delete")
+        indices = _atom_indices(delete, "--delete")
         typed = list(indices)
     elif op_types["--orient-axis"]:
-        anchors = _parse_two_ints_csv(orient_axis, "--orient-axis")
+        anchors = _atom_indices(orient_axis, "--orient-axis")
+        if len(anchors) != 2:
+            raise click.BadParameter(
+                f"--orient-axis: two atom indices, comma-separated (3,5); "
+                f"got {orient_axis!r}")
         typed = list(anchors)
     elif op_types["--electrode"]:
         specs = [_parse_electrode_spec(s) for s in electrode]
@@ -1881,15 +1853,6 @@ def cmd_auth_setup(provider, asurite, google_email, hosted_domain, force):
         )
 
 
-def _indices(text: str):
-    """A comma list of atom indices, as typed: whole numbers from 0."""
-    try:
-        return [int(t) for t in text.split(",") if t.strip()]
-    except ValueError:
-        raise click.BadParameter(f"{text!r}: atom indices, from 0, "
-                                 f"comma-separated (0,5)")
-
-
 @cli.command("examples",
              short_help="molbuilder's example notebooks, written into the "
                         "projects tree's notebooks/examples")
@@ -1957,12 +1920,14 @@ def cmd_atom_index(path, to_engine, to_user):
         click.echo(f"note: {atoms.said}")
     try:
         if to_engine is not None:
-            got = atoms.map_to_engine_index(_indices(to_engine))
+            got = atoms.map_to_engine_index(
+                _atom_indices(to_engine, "--to-engine"))
             click.echo(f"user index {to_engine} -> engine index "
                        f"{','.join(str(i) for i in got)}")
             return
         if to_user is not None:
-            got = atoms.map_to_user_index(_indices(to_user))
+            got = atoms.map_to_user_index(
+                _atom_indices(to_user, "--to-user"))
             click.echo(f"engine index {to_user} -> user index "
                        f"{','.join(str(i) for i in got)}")
             return
@@ -2186,7 +2151,7 @@ def _supervise_forever() -> int:
     start another when that one asks.  That is what makes it robust -- the
     parent cannot be broken by the code it restarts.
 
-    The watcher is deliberately absent (docs/archive/2026-08-19-server-reload-plan.md § 3.1).
+    The watcher is deliberately absent (`ops/deployment.md`).
     Werkzeug's reloader stat-polls every imported module once a second and
     fires on ANY mtime change, so a chunked editor write or a `git checkout`
     touching fifty files reloads against a momentarily inconsistent tree and
@@ -2266,16 +2231,11 @@ def cmd_notify_token(user, host, route, channel, replace):
       * THE CLUSTER gets `notify`, holding the named channels the monitor
         reads beside a running job.  This adds one to it.
 
-    Both are mode 0600 and neither is ever placed in `molbuilder.json`:
-    the config carries PATHS.  It carried
-    `notify_keys_file` and `notify_route` until 2026-08-31, which was one
-    fact in two places -- a path to a file molbuilder had itself written,
-    and a copy of a segment molbuilder had itself issued.  Both are retired
-    and both are now refused.
+    Both are mode 0600 and neither is ever placed in `molbuilder.json`.
 
-    **The key signs the body and never travels.**  A bearer token -- what
-    this issued until 2026-08-27 -- is on the wire on every report, so one
-    capture yields a credential good forever and for any body.  A signature
+    **The key signs the body and never travels.**  A bearer token is on
+    the wire on every report, so one capture yields a credential good
+    forever and for any body.  A signature
     is valid for one exact body: it cannot be altered and cannot mint a new
     report.
 
@@ -2345,8 +2305,8 @@ def cmd_notify_token(user, host, route, channel, replace):
                     "in that run's")
         click.echo( "                             monitor log ([NOTIFY] ... not "
                     "delivered).")
-        click.echo( "                             -- molbuilder's `serve "
-                    "restart --port`, the")
+        click.echo( "                             -- "
+                   f"`{as_typed('serve', 'restart', '--port')}`, the")
         click.echo( "                             server's port after it.")
     if route and existing_route and route != existing_route:
         click.echo(f"\n  MOVED the route from {existing_route} to {seg} "
@@ -2421,7 +2381,7 @@ _DEFAULT_SERVE_HOST = "127.0.0.1"
 
 def _serve_port_flag(f):
     """``--port`` for a verb that ACTS ON a running molbuilder -- one
-    decorator, so the verbs cannot drift apart about it (`plan.md` § 5n, J9).
+    decorator, so the verbs cannot drift apart about it.
     """
     return click.option(
         "--port", type=int, default=_DEFAULT_SERVE_PORT, show_default=True,
@@ -2436,8 +2396,8 @@ def _serve_port_filter(f):
     Distinct from `_serve_port_flag` on purpose: an acting verb must be told
     exactly which server to stop, while a reporting one defaulting to 8000
     would tell somebody running on 8888 that nothing was running, with the
-    port sitting on disk the whole time (`plan.md` § 5n, J14, the user's
-    own).
+    port sitting on disk the whole time (`ops/deployment.md` § 1.0c, the
+    user's own).
     """
     return click.option(
         "--port", type=int, default=None,
@@ -2712,7 +2672,7 @@ def cmd_serve_start(host, port, cert, key, allow_insecure_binding, no_auth,
             f"`{as_typed('serve', 'restart', '--port', port)}` to recycle "
             f"it.")
     # AND IS THE PORT ACTUALLY FREE?  The pidfile answers "is a supervisor of
-    # mine there", which is not the same question (`plan.md` § 5n.8).
+    # mine there", which is not the same question.
     #
     # `kill -9` of a supervisor leaves the server CHILD reparented and still
     # holding the port -- the child has no PDEATHSIG, and the supervisor's
@@ -2888,7 +2848,7 @@ def _runtime_dir_dies_at_logout() -> str:
     and the tab shows the no-supervisor state while a notebook with live
     kernels is up.  Reconciliation cannot find them either: it reads the
     pidfile that is gone.  The kernels can then only be killed by hand,
-    which on a GPU box holds a device (`plan.md` § 5n.8).
+    which on a GPU box holds a device.
 
     Quiet when lingering is on, because then the directory survives and
     there is nothing to say.  Quiet too when `loginctl` is absent -- a
@@ -2924,8 +2884,7 @@ def _jupyter_signal(port: int, verb: str) -> None:
     for the delivery; the handler runs in another process and, if that
     supervisor holds no notebook argv, writes *"notebook: not configured for
     this server"* into the SERVE log and returns.  So a start is followed by
-    :data:`_PREDATES_NOTE`, which says where that is written (`plan.md`
-    § 5n.8).
+    :data:`_PREDATES_NOTE`, which says where that is written.
 
     A START reads molbuilder.json first, as the notebook's shepherd will
     (`jupyter.ask_start`): a broken file is refused here, `Error: ...`
@@ -3040,8 +2999,7 @@ def cmd_jupyter_status(port):
         # person needs them, and they hold DIFFERENT failures.  Everything
         # `_start_jupyter` cannot do (no argv, the log would not open, the
         # spawn raised) is in the SERVE log; everything jupyter-server itself
-        # refuses -- a taken port above all -- is in the NOTEBOOK log
-        # (`plan.md` § 5n.8).
+        # refuses -- a taken port above all -- is in the NOTEBOOK log.
         from .config_dir import serve_log
         nb_log = jupyter_log(port)
         if nb_log.exists():
@@ -3056,7 +3014,7 @@ def cmd_jupyter_status(port):
                                 "NO -- it is up but not serving; see the log"))
     click.echo(f"log        {jupyter_log(port)}")
     # WHAT IS OPEN: `status` asks Jupyter for its sessions whenever
-    # `include_private` is on; the tab shows the same fact (`plan.md` § 5n.8).
+    # `include_private` is on; the tab shows the same fact (`web/jupyter.md`).
     for _nb in (st["open"] or []):
         click.echo(f"open       {_nb.get('path', '?')}"
                    f"   ({_nb.get('state') or 'unknown'})")
@@ -3098,8 +3056,9 @@ def _survey_notebooks() -> int:
     ports = _live_notebook_ports()
     if not ports:
         click.echo("no notebook server is running.")
-        click.echo("  start one: molbuilder's `jupyter start --port`, the "
-                   "server's port after it (or the JupyterNB tab's button)")
+        click.echo(f"  start one: `{as_typed('jupyter', 'start', '--port')}`, "
+                   "the server's port after it (or the JupyterNB tab's "
+                   "button)")
         return 1
     answered = False
     for p in ports:
@@ -3259,7 +3218,7 @@ def cmd_serve_status(port):
                    f"it.")
     # A SUPERSET OF THE SURVEY ROW THAT SENT YOU HERE.  The survey prints
     # `notebook: yes|no` and the port-clash note and then says "detail on
-    # one: ... --port <port>" (`plan.md` § 5n.8).
+    # one: ... --port <port>" (`ops/deployment.md` § 1.0c).
     from .jupyter import pid_state as nb_state, port_clash
     from .jupyter import read_pid as nb_pid
     nb_up = nb_state(nb_pid(port)) == "ours"
@@ -3279,7 +3238,7 @@ def cmd_serve_status(port):
 def _say_where_else(missing_port: int) -> None:
     """After a miss on one port, name the servers that ARE there.
 
-    The whole of J14 in one line: being told *"not running"* while another
+    In one line: being told *"not running"* while another
     molbuilder serves happily two ports away is the answer that sends a
     person looking for a bug in the server.
     """
@@ -3424,11 +3383,12 @@ def _resolve_repo_path(path: Optional[str]) -> str:
 
 
 def _repo_or_exit(path):
-    from molbuilder.checkpoint import Repo
+    from molbuilder.checkpoint import NotACheckpointFolder, Repo
     repo = Repo(_resolve_repo_path(path))
-    if not repo.initialized:
-        click.echo(f"Error: {repo.path} is not a checkpoint folder.  "
-                   f"Run `{as_typed('checkpoint', 'init')}` first.", err=True)
+    try:
+        repo.require_init()
+    except NotACheckpointFolder as exc:
+        click.echo(f"Error: {exc}", err=True)
         sys.exit(2)
     return repo
 
@@ -3741,13 +3701,13 @@ def cmd_checkpoint_config(path):
 
 
 # --------------------------------------------------------------------- #
-#  Watch group (live trajectory viewer)                                #
+#  Watch group (a trajectory, parsed to JSON)                           #
 # --------------------------------------------------------------------- #
 
 
-@cli.group("watch", short_help="live trajectory viewer (Flask + 3Dmol.js)")
+@cli.group("watch", short_help="a trajectory parsed to JSON / NDJSON")
 def cmd_watch():
-    """Live trajectory viewer for SIESTA / PySCF / .molwatch.log."""
+    """A SIESTA / PySCF / .molwatch.log trajectory, parsed to JSON."""
 
 
 @cmd_watch.command("parse",
@@ -3763,14 +3723,14 @@ def cmd_watch_parse(input_path, frames_only, pretty):
     trajectory -- frames, energies, how the run ended -- as JSON to stdout.  One-shot, parses to EOF then exits.
 
     Same parser the watch web UI uses internally; this is the
-    shell-friendly surface of it (issue #81).  Pipeable:
+    shell-friendly surface of it.  Pipeable:
 
         molbuilder watch parse run.molwatch.log | jq '.frames[-1]'
         molbuilder watch parse - < run.out --frames-only | grep error
     """
     from .parse import ParseError
     detect_parser = _trajectory_parser_for
-    from .parse.engines._helpers import trajectory_result_to_legacy_dict
+    from .parse.engines._helpers import trajectory_payload
 
     with _resolve_input_path(input_path) as resolved:
         try:
@@ -3784,7 +3744,7 @@ def cmd_watch_parse(input_path, frames_only, pretty):
             sys.exit(2)
     _say_a_file_is_not_its_run(input_path)
 
-    payload = trajectory_result_to_legacy_dict(traj)
+    payload = trajectory_payload(traj)
     # WHICH INDEX ITS ATOMS ARE LISTED BY (`model/overview.md` § 2.2b).
     atoms = _file_atoms(input_path, traj)
     if atoms is not None:
@@ -3817,7 +3777,7 @@ def cmd_watch_parse(input_path, frames_only, pretty):
 def cmd_watch_tail(input_path, poll_ms):
     """Poll a still-growing trajectory; emit one JSON line per new
     frame as it lands.  The watch web UI does the same on a 15s
-    timer; this is the shell-line surface of it (issue #81).
+    timer; this is the shell-line surface of it.
 
     The output is newline-delimited JSON (NDJSON): each line is a
     self-contained JSON object describing one frame.  Pipeable:
@@ -3833,7 +3793,7 @@ def cmd_watch_tail(input_path, poll_ms):
     import time
     from .parse import ParseError
     detect_parser = _trajectory_parser_for
-    from .parse.engines._helpers import trajectory_result_to_legacy_dict
+    from .parse.engines._helpers import trajectory_payload
     from .parse.engines._run_ending import CONCLUDED
 
     if input_path == "-":
@@ -3868,7 +3828,7 @@ def cmd_watch_tail(input_path, poll_ms):
                 time.sleep(poll_s)
                 continue
 
-            payload = trajectory_result_to_legacy_dict(traj)
+            payload = trajectory_payload(traj)
             n = len(payload["frames"])
             for i in range(last_n, n):
                 line = {

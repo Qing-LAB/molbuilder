@@ -1,11 +1,11 @@
-"""Selection blueprint -- rule evaluator (L2).
+"""Selection blueprint -- rule evaluator (L3).
 
 The selection system is layered:
 
   * L1 (:mod:`molbuilder.selection`) -- pure-Python rule dataclasses
     + evaluator + its reader of JSON.  Independent of Flask, used by
     engines + tests + this blueprint.
-  * **L2 (this module)** -- HTTP endpoint that turns a JSON rule
+  * **L3 (this module)** -- HTTP endpoint that turns a JSON rule
     tree into a list of selected atom indices.  Stateless:
     every request is self-contained, the server stores no per-user
     selection state.
@@ -93,7 +93,7 @@ def _struct_from_atoms(atoms: list) -> Structure:
 def selection_eval():
     """Evaluate a rule against the workspace and return the selected indices.
 
-    Preferred body (Modify): ``{atoms: [...store atoms...], rule}`` -- evaluate
+    Body: ``{atoms: [...store atoms...], rule}`` -- evaluate
     against the IN-MEMORY workspace (`web/molview.md` § 9.5), so filters
     reflect unsaved edits."""
     if not request.is_json:

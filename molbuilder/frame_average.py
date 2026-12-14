@@ -145,13 +145,13 @@ def average_block(n_frames: Optional[int], frame_set,
     from .transport.stages import voltages_once
     voltages = voltages_once((p["bias_v"] for p in list(points) + list(missing)),
                              same_volts)
-    block["at"] = [at_voltage(v, n_frames, weights, points, missing,
-                              same_volts) for v in voltages]
+    block["at"] = [at_voltage(v, n_frames, weights, points, same_volts)
+                   for v in voltages]
     return block
 
 
 def at_voltage(v: float, n: int, weights: List[float],
-                points: List[Dict], missing: List[Dict],
+                points: List[Dict],
                 same_volts: Callable[[float, float], bool]) -> Dict:
     """One voltage's entry of :func:`average_block`."""
     import numpy as np
@@ -550,7 +550,7 @@ def averaged_at(data_file, weights: Sequence[float]) -> Dict[str, Any]:
         # EACH VOLTAGE BY THE RECORD'S RULE, with these weights: no value
         # where it has none, its reason said -- the file's own axis, so a
         # voltage is its own index.
-        at = at_voltage(v, n, given, points, [], same_volts)
+        at = at_voltage(v, n, given, points, same_volts)
         for why in (at["why"], at["conductance_why"]):
             if why:
                 said.append(f"at {volts_words(v)}: {why}")

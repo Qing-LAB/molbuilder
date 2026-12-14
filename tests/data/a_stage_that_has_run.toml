@@ -30,7 +30,7 @@ kept = ["01_coarse/run-0/H2_01_coarse.fdf", "01_coarse/run-0/run.json", "01_coar
 # ...and no progress log left beside the stage's deck, which no run writes:
 # a log with no closing line reads as a run still going.
 made_lacks = ["01_coarse/run-3", "01_coarse/H2_01_coarse.molwatch.log"]
-said = ["prepared coarse again: launched -- its runs are kept", "mpi_np 4",
+said = ["prepared coarse again: launched -- its runs are kept", "ranks 4",
         "at its next launch: launched again, it continues from its own latest run, or `--cold` starts it over"]
 # ...and its runs ran this release's code beside their decks: nothing said of it.
 said_lacks = ["the code molbuilder ships beside its decks changed"]

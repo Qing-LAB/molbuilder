@@ -198,8 +198,8 @@ def projects_root_with_source(base: Optional[Path] = None) -> ProjectsRoot:
     # Lazy: runtime_config is not needed to answer 1 or 2, and importing it
     # at module scope would tie the tree API to the config reader.
     from . import repo_root
-    # NOTHING IS CAUGHT.  `runtime_config` imports only `config_dir`, so there
-    # is no cycle to guard, and a RuntimeConfigError -- a typo in `paths` --
+    # NOTHING IS CAUGHT.  `runtime_config` does not import this module, so
+    # there is no cycle to guard, and a RuntimeConfigError -- a typo in `paths` --
     # reaches the caller as the refusal it is, with the known keys named
     # (architecture.md § 8.2a).
     from .runtime_config import get_paths

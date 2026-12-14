@@ -275,6 +275,32 @@ def test_a_copy_that_does_not_read_is_refused_by_its_reason(
     assert str(C.layout_path()) in str(err.value)
 
 
+def test_a_key_the_copy_holds_that_no_reader_knows_is_said_and_the_rest_laid_out(
+        tmp_path, monkeypatch):
+    """§ 4.1c with `job-contracts.md` § 6.1b: a key the layout's reader does
+    not know -- at its top, or in a receiver's block -- is said by name and
+    not read, and the copy lays the card out as it does without it.  THE
+    SILENT FAILURE: a later molbuilder's key dropped without a word, its
+    versions frozen, so nothing else would tell."""
+    import warnings
+    monkeypatch.setenv("MOLBUILDER_CONFIG_DIR", str(tmp_path))
+    from molbuilder import report_cards as C
+    doc = json.loads(C.shipped_bytes())
+    doc["theme"] = "dark"
+    doc["receivers"]["discord"]["width"] = 3
+    C.layout_path().write_text(json.dumps(doc))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        lay = C.load()
+    said = " ".join(str(w.message) for w in caught)
+    assert "unknown key 'theme'" in said, said
+    assert "receivers.discord: unknown key 'width'" in said, said
+    # ...and the card laid out as the copy says without them.
+    del doc["theme"], doc["receivers"]["discord"]["width"]
+    C.layout_path().write_text(json.dumps(doc))
+    assert C.load() == lay
+
+
 def test_a_copy_in_the_config_dir_lays_the_card_out(tmp_path, monkeypatch):
     """§ 4.1c: this machine's copy replaces the shipped layout whole -- its
     order, its colours, its summary switch -- and is read through the one

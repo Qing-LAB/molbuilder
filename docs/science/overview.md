@@ -92,9 +92,11 @@ flowchart LR
     end
 ```
 
-- **While editing** — `validate_geometry(struct)` runs on every answer that
+- **While editing** — the structure's own findings, the ones `molbuilder
+  validate` says with no engine named (`validation.structure_findings`: the
+  box's conditions and `validate_geometry`'s), run on every answer that
   carries a structure a person loads, builds or edits (`ok_structure_response`:
-  `/api/build/*`, `/api/modify/*`, the cell door), and its findings — two atoms
+  `/api/build/*`, `/api/modify/*`, the cell door), and they — two atoms
   closer than they should be, an unusual hydrogen count — arrive as `notices`
   beside the structure, shown on the page, and **never block**, so a
   half-built structure isn't nagged into a dead end *(the user, 2026-11-10:

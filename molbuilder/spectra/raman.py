@@ -459,8 +459,9 @@ def _way_on_without_a_spectrum(result) -> str:
     calls are not cited, the run again; a SIESTA run whose *Raman for* kept
     no mode, that choice; a run whose Raman is still to come, that."""
     if result.phase_raman == PHASE_NOT_REQUESTED:
-        return ("Compute Raman was off, so the run computed no Raman -- turn "
-                "it on and run the vibration again")
+        from ..template import setting_label
+        return (f"{setting_label('compute_raman')} was off, so the run "
+                f"computed no Raman -- turn it on and run the vibration again")
     if result.raman_route == ROUTE_FINITE_DIFFERENCE:
         return ("its Raman activities, computed at no laser, are stored with "
                 "its modes (each mode's raman_activity_a4_amu, "
@@ -468,8 +469,10 @@ def _way_on_without_a_spectrum(result) -> str:
     if result.raman_route == ROUTE_OPTICAL:
         return "its optical calls are not cited -- run the vibration again"
     if result.phase_raman == PHASE_COMPLETE:
-        return ("its Raman for kept no mode, so the run made no optical call "
-                "-- pick modes in Raman for and run the vibration again")
+        from ..template import setting_label
+        modes = setting_label("raman_modes")
+        return (f"its {modes} kept no mode, so the run made no optical call "
+                f"-- pick modes in {modes} and run the vibration again")
     return "the run has not computed its Raman yet"
 
 

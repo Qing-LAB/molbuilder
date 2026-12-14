@@ -85,7 +85,7 @@ Two naming tiers:
   (`--accent`), the severities (`--success`, `--error`, `--warning`), the chart
   series palette (`--series-1…5`, a chart's n-th curve the n-th colour —
   [`results.md`](?doc=web/results.md) § 2.5), and the
-  layout/spacing/type scales (`--radius`, `--gap`, `--space-xs…xl`,
+  layout/spacing/type scales (`--radius`, `--space-xs…xl`,
   `--text-2xs…xl`).
 - **Module-private (prefixed)** — a module's own tokens, kept out of the shared
   namespace: `--ps-*` (projects sidebar), `--ts-*` (task setup), and so on.

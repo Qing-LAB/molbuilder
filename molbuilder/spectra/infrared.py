@@ -292,7 +292,9 @@ def no_charges_reason(result: SpectraResults) -> str:
     if result.phase_ir in (PHASE_EMPTY, PHASE_RUNNING):
         return "the run has not computed its infrared yet"
     if not asked(result):
-        return ("Compute IR was off, so the run computed no infrared")
+        from ..template import setting_label
+        return (f"{setting_label('compute_ir')} was off, so the run computed "
+                f"no infrared")
     return "the run recorded none -- its log says why"
 
 

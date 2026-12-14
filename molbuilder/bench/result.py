@@ -268,7 +268,7 @@ class BenchPoint:
     #: The trial's sweep coordinate, read from `job-set.json`'s per-trial
     #: ``point`` (data, never parsed from the label -- job-contracts.md
     #: § 6.3).  Carries the VALUE coordinates a 2β sweep declared
-    #: (`generator.md` § 4.3a); ``{}`` for pre-2β records.
+    #: (`generator.md` § 4.3a); ``{}`` where a record states none.
     point:   Dict = field(default_factory=dict)
     #: What kind of node was under the run -- the monitor's ``[MACHINE]``
     #: line (`parse/instruments/monitor.py`, `scheduler.md` R12).  Part of the

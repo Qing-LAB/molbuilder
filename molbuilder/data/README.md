@@ -33,10 +33,8 @@ reviewer can check without reading code.
 **Why it exists.** The direction of flow is **template → per-engine config →
 that engine's input file** ([`template.md`](../../docs/engines/template.md)
 § 2.1). A parameter is *defined* here; a config class only *carries* it on the
-way out. Until 2026-08-14 the catalogue lived as metadata on the dataclass
-fields and this file was generated *from* them — the inverted direction, which
-meant enriching the catalogue required editing Python and two engines' items
-could never share one file.
+way out, so two engines' items share one file and enriching the catalogue
+needs no Python.
 
 **Values here are DEFAULTS.** A calculation carries its own template with its
 own values; this is what one starts from.
@@ -52,23 +50,26 @@ calculation.
 
 | File | Schema | Read by | Status |
 |---|---|---|---|
-| `fcc_lattice.json` | v3 | `molbuilder.modify.load_fcc_lattice_full` (and `_load_fcc_lattice`, the default reference — `LATTICE_REFERENCES`'s first — `add_slab`'s constant when none is stated) | live |
-| `contact_distance.json` | — | `molbuilder.modify` | live |
-| `catalogue.template.toml` | `molbuilder/template@3` | `molbuilder.template.read_template` | **new 2026-08-14 — the parameter catalogue** |
-| `jupyter.toml` | `molbuilder/jupyter@1` | `molbuilder.jupyter.load_rules` | **new 2026-09-15 — the framed notebook's settings** |
-| `report-cards.json` | `molbuilder/report-cards@1` | `molbuilder.report_cards.load` — and the monitor beside a job, from its bundle | **2026-10-19 — the chat card's layout per receiver**. Its override is `<config dir>/report-cards.json`: the config dir travels with the monitor (`run-reports.md` § 4.1c) |
-| `chart_table.toml` | — (a rule table) | `molbuilder.chartdata.table` | **new 2026-11-17 — what each chart on the Results page draws, as a data file holds it** (`model/datafiles.md` § 5b, § 9.7) |
-| `jupyter_server_config.py` | — (executed Python) | **nothing imports it** — `molbuilder.jupyter.prepare_lab_home` COPIES it into the Lab home at every notebook start | **new 2026-09-15** |
+| `fcc_lattice.json` | v3 | `molbuilder.modify.load_fcc_lattice_full` — `fcc_elements`, the metals the slab builder makes, is its keys (and `_load_fcc_lattice`, the default reference — `LATTICE_REFERENCES`'s first — `add_slab`'s constant when none is stated) | live |
+| `contact_distance.json` | — | no Python reader: the measurement's reference distances, mirrored by the MolView panel (`lib/molview/ui.js`'s `CONTACT_REFERENCE`, kept in line by review — `web/molview.md` § 11.6) | live |
+| `catalogue.template.toml` | `molbuilder/template@3` | `molbuilder.template.read_catalogue`, through `catalogue()` | the parameter catalogue |
+| `jupyter.toml` | `molbuilder/jupyter@1` | `molbuilder.jupyter.load_rules` | the framed notebook's settings |
+| `report-cards.json` | `molbuilder/report-cards@1` | `molbuilder.report_cards.load` — and the monitor beside a job, from its bundle | the chat card's layout per receiver. Its override is `<config dir>/report-cards.json`: the config dir travels with the monitor (`run-reports.md` § 4.1c) |
+| `chart_table.toml` | — (a rule table) | `molbuilder.chartdata.table` | what each chart on the Results page draws, as a data file holds it (`model/datafiles.md` § 5b, § 9.7) |
+| `kind_table.toml` | — (a rule table) | `molbuilder.kind_table` | the calculation kinds: each one's stages, parts and words (`execution/architecture.md` § 3.3) |
+| `engine_table.toml` | — (a rule table) | `molbuilder.engine_table` | the engines: what each computes in, its words, its config class (§ 3.3) |
+| `item_history.toml` | — (a rule table) | `molbuilder.template.item_history` | every template item a release renamed or retired (`execution/job-contracts.md` § 6.1b) |
+| `jupyter_server_config.py` | — (executed Python) | **nothing imports it** — `molbuilder.jupyter.prepare_lab_home` COPIES it into the Lab home at every notebook start | the framed Lab's server settings, copied |
 
-> **Four of these are not "fundamental physical data", and that is deliberate.**
-> This directory is also where molbuilder keeps an authored RULE TABLE it ships
-> (`catalogue.template.toml`, `jupyter.toml`, `chart_table.toml`) and one file of real Python that
+> **Not all of these are "fundamental physical data", and that is deliberate.**
+> This directory is also where molbuilder keeps the authored RULE TABLES it ships
+> (`catalogue.template.toml`, `jupyter.toml`, `chart_table.toml`, `kind_table.toml`,
+> `engine_table.toml`, `item_history.toml`) and one file of real Python that
 > is copied rather than imported — `jupyter_server_config.py` subclasses a
 > jupyter-server class the host env does not have, so it must never be
 > importable, and a directory with no `__init__.py` is what guarantees that.
 > All are carried into a wheel by `pyproject.toml`'s `data/*.toml` and
-> `data/*.py`. *(The table above listed neither, nor `contact_distance.json`,
-> until 2026-09-15.)*
+> `data/*.py`.
 
 ---
 

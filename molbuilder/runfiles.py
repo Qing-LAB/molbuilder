@@ -227,7 +227,7 @@ OUR_LEADS: "tuple[str, str]" = ("L", "R")
 
 #: Every declared FIELD, in ONE place.
 #:
-#: **A field is the bounded flexibility** (`plans/plan.md` § 5l.1). A role names
+#: **A field is the bounded flexibility.** A role names
 #: what a file IS; a field carries a value that varies per file and belongs to
 #: the NAME rather than to the vocabulary.
 @dataclass(frozen=True)
@@ -817,58 +817,19 @@ def find_on_label(directory, label: str, role: str) -> "list[Path]":
 #: the try's number (:func:`older_named`).
 ONE_START_SINCE = "2.60.0"
 
-#: WHAT WAS NAMED BY THE TRY AND ITS ENGINE NAMES SINCE 2.60.0:
-#: SIESTA's history, appended to ``<SystemLabel><role>`` -- the label alone
-#: -- which those run scripts pointed at the run's numbered file while the
-#: engine ran (2.59's ``pointed_roles``).
-_ENGINE_NAMED_SINCE = (SIESTA_MD_NC, SIESTA_MD, SIESTA_MDE, SIESTA_ANI)
-
-
-@dataclass(frozen=True)
-class OlderName:
-    """A run's file as molbuilder named it before :data:`ONE_START_SINCE`
-    (:func:`older_named`): its ``path``; the try's number its name carried
-    (``-run<N>``), ``None`` for a start's session log, which carried the
-    clock; the ``label`` it is named on; the ``role`` it is now; and, for
-    an older file an earlier migration kept beside its rewrite
-    (:data:`KEPT_FILE`), the rule it was kept under (``kept``)."""
-    path: Path
-    tried: Optional[int]
-    label: str
-    role: str
-    kept: Optional[str] = None
-
-    @property
-    def staged(self) -> bool:
-        """Whether its name now carries the stage -- not for a file its
-        engine names (SIESTA's history)."""
-        return self.role not in _ENGINE_NAMED_SINCE
-
-    def anew(self, stage: str) -> str:
-        """Its name now, by the one composer (:func:`compose`), on the
-        label it carries and the stage token ``stage`` -- a kept file's
-        under its rule."""
-        name = compose(self.label, self.role, stage if self.staged else None,
-                       roles=(self.role,) if self.kept else ())
-        return (fixed_name(KEPT_FILE, kept=name, rule=self.kept)
-                if self.kept else name)
-
-
-def older_named(directory, stage: str) -> "list[OlderName]":
+def older_named(directory, stage: str) -> "list[Path]":
     """THE FILES OF ``directory`` AN OLDER GRAMMAR NAMED -- molbuilder's
     before :data:`ONE_START_SINCE`, when a run could start more than once
     (`project-layout.md` § 1.6.1): the try's number after the stage token
     ``stage`` (``<label>_<stage>-run<N><role>``) and a session log per
     start stamped with the clock (``<label>_<stage>.runwrap-<YYYYMMDD-
-    HHMMSS>.log``) -- each also kept beside a rewrite by an earlier
-    migration (:data:`KEPT_FILE`) -- sorted by name; ``[]`` for a folder
-    that cannot be listed.  Read by the run door, which says a run holding
-    them is not read."""
+    HHMMSS>.log``), either kept beside a rewrite (:data:`KEPT_FILE`) or
+    not -- sorted by name; ``[]`` for a folder that cannot be listed.  Read
+    by the run door, which says a run holding them is not read."""
     label = NAME_TOKEN.pattern
-    tried = re.compile(rf"^(?P<label>{label})_" + re.escape(stage)
-                       + r"-run(?P<n>[0-9]+)(?P<role>\..+)$")
+    tried = re.compile(rf"^{label}_" + re.escape(stage) + r"-run[0-9]+\..+$")
     # THE CLOCK THOSE RUN SCRIPTS STAMPED, `date +%Y%m%d-%H%M%S`.
-    logged = re.compile(rf"^(?P<label>{label})_" + re.escape(stage)
+    logged = re.compile(rf"^{label}_" + re.escape(stage)
                         + r"\.runwrap-[0-9]{8}-[0-9]{6}\.log$")
     try:
         entries = sorted(Path(directory).iterdir())
@@ -880,16 +841,8 @@ def older_named(directory, stage: str) -> "list[OlderName]":
             continue
         kept = fixed_fields(KEPT_FILE, f.name)
         name = kept["kept"] if kept else f.name
-        rule = kept["rule"] if kept else None
-        m = tried.match(name)
-        if m:
-            out.append(OlderName(f, int(m["n"]), m["label"], m["role"],
-                                 rule))
-            continue
-        m = logged.match(name)
-        if m:
-            out.append(OlderName(f, None, m["label"], ROLE_SESSION_LOG,
-                                 rule))
+        if tried.match(name) or logged.match(name):
+            out.append(f)
     return out
 
 
@@ -1036,7 +989,7 @@ class Artifact:
     role: str = ""
     what: str = ""
     #: The FIELDS this role's template carries, if any -- the bounded
-    #: flexibility (`plans/plan.md` § 5l.1).  A role naming ``{tbt}`` is a
+    #: flexibility.  A role naming ``{tbt}`` is a
     #: family of names, and the field is what tells them apart; the shape of
     #: each is declared once in :data:`FIELDS`.
     fields: "tuple[str, ...]" = ()
@@ -1788,7 +1741,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
                   "a run, a run's scratch folder, or a transmission point's "
                   "shared energies — and where the calculation is",
              when="prep", level="stage", kind="record",
-             writer="prep and launch, as they make the folder: a stage's run, a bias point's, a benchmark trial's and the folders above each; a submission's `launch/`, `pseudos/` and a point's folder below its stage; a device run's folder of the electrodes' Green's functions, `tsgf/`; a transmission point's shared energies, `shared/`",
+             writer="prep and launch, as they make the folder: a stage's run, a bias point's, a benchmark trial's and the folders above each; a submission's `launch/`, `pseudos/`, a point's folder below its stage and a run's folder of the points its job plans; a device run's folder of the electrodes' Green's functions, `tsgf/`; a transmission point's shared energies, `shared/`",
              door="calcdirs.where"),
     Artifact(name=MONITOR_BUNDLE,
              what="the monitor, and the readers it runs on — one file",
@@ -2468,8 +2421,8 @@ def roles(*, engines: bool = True) -> "tuple[str, ...]":
     (:data:`ENGINE_FILES`) unless ``engines=False``: what :func:`declared`
     checks every role against, which makes an undeclared role a catalogue
     question rather than something a caller can slip past by spelling it
-    (`plans/plan.md` § 5l.2: extensibility is a catalogue row, never a new
-    function).
+    (`execution/architecture.md` § 3.3: extensibility is a catalogue row,
+    never a new function).
 
     Ordered and de-duplicated, so it is stable to compare against.
     """

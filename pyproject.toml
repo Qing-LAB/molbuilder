@@ -211,8 +211,8 @@ molbuilder = [
     # wrong again; a recursive glob cannot be.  Vendor licence texts are
     # covered by it too, and they must ship with every wheel.
     "web/static/**/*",
-    # Fundamental-data tables loaded at import time.  See
-    # molbuilder/data/README.md for citations + the override mechanism.
+    # Fundamental-data tables loaded at runtime.  See
+    # molbuilder/data/README.md for what each holds and its citations.
     "data/*.json", "data/*.md",
     # The parameter catalogue (data/catalogue.template.toml) and the per-engine
     # warm-file rules (siesta/, pyscf/) are TOML loaded at runtime.  No .toml

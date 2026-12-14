@@ -563,6 +563,7 @@ def validate_siesta(struct: Structure, cfg,
     is derived through the same door.  ``refused`` names the items the one
     per-value door refused: a mesh built from one is not judged.
     """
+    from ..template import setting_label
     issues: List[Issue] = []
     # ONE FACT, ONE FINDING (science/validation.md § 7): the vibration kind
     # states the held atoms itself, from the rank rule, so this validator
@@ -639,11 +640,13 @@ def validate_siesta(struct: Structure, cfg,
             and abs(float(cfg.dm_energy_tolerance) - _tol_default) > 1e-12):
         issues.append(Issue(
             "warn",
-            f"SCF free-energy tolerance (DM.EnergyTolerance) is set to "
+            f"{setting_label('dm_energy_tolerance')} (DM.EnergyTolerance) is set "
+            f"to "
             f"{cfg.dm_energy_tolerance:g} eV, away from its default, but "
             f"free-energy convergence is switched off -- so SIESTA reads the "
-            f"value and never uses it. Turn on 'Also require the free energy "
-            f"to settle' (SCF.FreeE.Converge) to make this tolerance apply, or "
+            f"value and never uses it. Turn on "
+            f"'{setting_label('scf_energy_converge')}' "
+            f"(SCF.FreeE.Converge) to make this tolerance apply, or "
             f"leave it at its default",
             "config.dm_energy_tolerance",
         ))

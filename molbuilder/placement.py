@@ -74,10 +74,8 @@ class Place:
 def places() -> Tuple[Place, ...]:
     """THE TABLE -- every entry `configuration.md` § 3.1 draws.
 
-    The owners are imported here rather than at module scope: `runtime_config`,
-    `monitor` and `scheduler.record` all import `config_dir`, so a module-level
-    import of them would close a cycle.  They are each asked for their own
-    path, which is the point of the table.
+    The owners are imported where the table is drawn, and each is asked for
+    its own path, which is the point of the table.
     """
     from .monitor import default_notify_path, notify_keys_path
     from .runtime_config import OAUTH_KINDS, machine_config_path
@@ -155,7 +153,7 @@ def places() -> Tuple[Place, ...]:
               "the state root, where the default umask is not good enough"),
         Place("a serve pidfile", runtime_dir, False, None,
               "an address, not a secret", pidfile_pattern(SERVE_PIDFILES)),
-        # THE NOTEBOOK'S FOUR (`plan.md` § 5n.8): the newest credential in the
+        # THE NOTEBOOK'S FOUR: the newest credential in the
         # tree lives in two of them, and the audit exists because a file
         # "ARRIVES loose in ways no writer controls".
         Place("a notebook log", logs_dir, False, PRIVATE_FILE_MODE,

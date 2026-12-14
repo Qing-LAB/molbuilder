@@ -277,6 +277,9 @@ def test_describes_own_check_refuses_a_stage_the_schema_does_not_know(
     _a_ladder_of(monkeypatch, mesh_cutof=300.0)
     r = _typed(**{"stage-strategy": "publishable"})
     assert r.exit_code != 0, r.output
+    # IN THE PREFLIGHT'S ONE REFUSAL, the words prep and Save say it in.
+    assert ("the description or its job request fails its own preflight:"
+            in r.output), r.output
     assert "mesh_cutof" in r.output, r.output
     assert not (tree / "P" / "optimization" / "JOB").exists()
 

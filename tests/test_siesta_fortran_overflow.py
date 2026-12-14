@@ -167,7 +167,7 @@ class TestJsonSafe:
     def test_json_safe_handles_numpy_ndarray(self):
         """A numpy ndarray that contains NaN must serialise to a
         nested list with None in place of NaN.  Catches the
-        ``trajectory_result_to_legacy_dict`` lattice path if a parser
+        ``trajectory_payload`` lattice path if a parser
         ever forgets to call ``.tolist()`` before assigning."""
         import json
         import numpy as np

@@ -146,10 +146,10 @@ body {
 /* ---- Main layout container -------------------------------------- */
 
 main {
-    padding: var(--gap) var(--space-lg2) var(--space-lg2);
+    padding: var(--space-md) var(--space-lg2) var(--space-lg2);
     display: flex;
     flex-direction: column;
-    gap: var(--gap);
+    gap: var(--space-md);
 }
 
 /* ---- App shell — page frame + sidebar rail ---------------------------------
@@ -688,7 +688,7 @@ button.danger:disabled {
 .card-row {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--card-row-gap, var(--gap, 1rem));
+    gap: var(--card-row-gap, var(--space-md, 1rem));
     align-items: flex-start;
     width: 100%;
 }

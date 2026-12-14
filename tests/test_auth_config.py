@@ -226,7 +226,7 @@ MALFORMED_AUTH = [
 @pytest.mark.parametrize("raw,must_say",
                          [(r, m) for _, r, m in MALFORMED_AUTH],
                          ids=[i for i, _, _ in MALFORMED_AUTH])
-def test_a_malformed_auth_config_is_refused_at_the_door(tmp_path, raw, must_say):
+def test_a_malformed_auth_config_is_refused_at_the_door(config_root, raw, must_say):
     """Every malformed `molbuilder.json` auth section is refused, through the
     door the server uses, from a real file.
 
@@ -246,10 +246,10 @@ def test_a_malformed_auth_config_is_refused_at_the_door(tmp_path, raw, must_say)
     validation), `access-control.md` § 3.1 (`allowed_users` is per provider),
     `configuration.md` § 2.1e (the retired `secret_key_file`).
     """
-    cfg = tmp_path / "molbuilder.json"
+    cfg = config_root / "molbuilder.json"
     cfg.write_text(json.dumps(raw), encoding="utf-8")
     with pytest.raises(RuntimeConfigError) as exc:
-        read_config(cfg)
+        read_config()
     msg = str(exc.value)
     for frag in ([must_say] if isinstance(must_say, str) else must_say):
         assert frag in msg, f"refusal does not say {frag!r}: {msg}"
@@ -284,7 +284,7 @@ class TestTheConfigFileIsRefusedAtTheDoor:
     @pytest.mark.parametrize("text,must_say", BAD,
                              ids=[t[:34] for t, _ in BAD])
     def test_a_broken_config_file_is_refused_and_the_message_names_it(
-            self, tmp_path, text, must_say):
+            self, config_root, text, must_say):
         """A hand-edited `molbuilder.json` that is wrong is refused, and the
         refusal says BOTH what is wrong and which file it was.
 
@@ -294,10 +294,10 @@ class TestTheConfigFileIsRefusedAtTheDoor:
         a malformed file shows it (`process/testing.md` § 3b) -- an editor's
         encoding is the next test's.
         """
-        cfg = tmp_path / "molbuilder.json"
+        cfg = config_root / "molbuilder.json"
         cfg.write_text(text, encoding="utf-8")
         with pytest.raises(RuntimeConfigError) as exc:
-            read_config(cfg)
+            read_config()
         msg = str(exc.value)
         for frag in must_say:
             assert frag in msg, f"refusal does not say {frag!r}: {msg}"
@@ -319,26 +319,26 @@ class TestTheConfigFileIsRefusedAtTheDoor:
     @pytest.mark.parametrize("data,must_say", SAVED,
                              ids=["a byte-order mark", "not UTF-8"])
     def test_a_config_file_an_editor_saved_reads_or_is_refused_by_name(
-            self, tmp_path, data, must_say):
+            self, config_root, data, must_say):
         """`molbuilder.json` is the person's own file, edited by hand; an
         editor decides how its bytes are saved.  The mark it may add is read
         past; text that is not UTF-8 is refused naming the file, never a
         traceback.  THE SILENT FAILURE: a server that will not start over an
         invisible character, or that dies with no word of which file."""
-        cfg = tmp_path / "molbuilder.json"
+        cfg = config_root / "molbuilder.json"
         cfg.write_bytes(data)
         if must_say is None:
-            read_config(cfg)
+            read_config()
             return
         with pytest.raises(RuntimeConfigError) as exc:
-            read_config(cfg)
+            read_config()
         msg = str(exc.value)
         for frag in must_say:
             assert frag in msg, f"refusal does not say {frag!r}: {msg}"
         assert str(cfg) in msg, msg
 
     def test_a_config_with_no_auth_section_is_accepted_with_auth_off(
-            self, tmp_path):
+            self, config_root):
         """No `auth` section means no login -- the right shape for a personal
         machine -- and another section must not switch one on as a side effect.
 
@@ -349,9 +349,9 @@ class TestTheConfigFileIsRefusedAtTheDoor:
         for text in ('{}',
                      '{"tls": {"cert": "/tmp/c", "key": "/tmp/k"},'
                      ' "envs": {"siesta": "molbuilder-siesta"}}'):
-            cfg = tmp_path / "molbuilder.json"
+            cfg = config_root / "molbuilder.json"
             cfg.write_text(text, encoding="utf-8")
-            got = read_config(cfg)
+            got = read_config()
             assert get_auth(got) == {}, text
             assert get_providers(got) == [], text
 

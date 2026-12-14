@@ -490,7 +490,7 @@ import { outcome } from "../validation-findings.js";
 
     // Per-frame in-progress filter (contract § 4 Invariant 2).
     // The parser tags partial frames with in_progress=true
-    // (parse/engines/_helpers.py::trajectory_result_to_legacy_dict
+    // (parse/engines/_helpers.py::trajectory_payload
     // emits a per-frame bool array; collapses
     // to [] when no frame is in-progress).  Plot trace builders
     // call plottableFrames() to omit partial frames -- the energy
