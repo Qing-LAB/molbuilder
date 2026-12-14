@@ -11,9 +11,9 @@ listed in [`archive/README.md`](?doc=archive/README.md); the plan as it stood at
 
 ---
 
-## ▶ Where we are *(2026-12-13)*
+## ▶ Where we are *(2026-12-14)*
 
-**2.108.1.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
+**2.108.2.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
 roads in the browser on real runs). Of the finish plan's five releases
 *(the user, 2026-11-19: "a consolidated plan to get things finished, not to
 drag things along")*, R1–R3 are done (2.77.13–2.98.4) and R4 is under way (the
@@ -30,7 +30,9 @@ one door to every label (2.106.0) and then to all its data — the deck's record
 read through it, the box an engine places the atoms in one copying door, the
 wire read by the codec, the pages' reads through the translator (2.107.0); and
 every file read by key, its version a note, the versions frozen (2.108.0), and
-the milestone review of it (2.108.1). What each release
+the milestone review of it (2.108.1), and solid ground under it — the
+configuration, the reading framework, the run folder and the doors reviewed,
+residue cleared, one API for each question (2.108.2). What each release
 built is its row in [`process/changelog.md`](?doc=process/changelog.md); how it
 was reviewed, its record in `archive/audits/`.
 
@@ -237,7 +239,8 @@ developer table, `status` naming the next point and its weight with it. Open bes
   70 of its 84 left (11 done, 3 refuted: B-U2, I-U7, MB-U3) — most with no
   code; G-U4 and P-U1 (projects) need a code change and D-U3, E-U5, D-U8,
   I-U4 may; H-U6 picks one layer scheme (`architecture.md` and
-  `execution/architecture.md` now use two). With them `r2-1` F2's CLI sentence,
+  `execution/architecture.md` now use two; 2.108.2's ground review, B5: the L1
+  index omits `runpoints`, `runrecord` and `joblist`). With them `r2-1` F2's CLI sentence,
   F3 (SIESTA keywords in a shared refusal, only a typed `--from`) and F14,
   `r2-9` #22, `r2-5` #14 (the two readers of a printed bias, each chapter
   naming the other), `r2-7` #15; § 7 step 4 of the document survey — what
@@ -292,7 +295,9 @@ one program: developers keep the checkout and `bootstrap`; a person `pip install
 - **`.runtime_info.json` states no schema** (the audit, L1): read and written by hand, outside the families. One
   family, its keys declared, or the file named as a cache no reader keeps.
 - **Two version numbers nothing reads** (the audit, L2): the trajectory log's `v1`, `parse/types.SCHEMA_VERSION` —
-  each removed, or read by its family.
+  each removed, or read by its family. With them the stamps nothing reads (2.108.2's ground review, A8/B8; the
+  person, 2026-12-13: left for this item): the machine record's `tool` and `site.partition`, the bench result's
+  `tool` — dropping a key makes every existing record say "not read", so they go together, with that note decided.
 - **The spectra page imports a parser class** (the audit, L3): `web/blueprints/spectra.py` asks the parse layer's
   class where `postprocess` or the result's reader is the door.
 - **Readers only tests call** (the audit, L4): `bench.result.BenchResult.from_dict`, `template.with_values_set` —
