@@ -5820,7 +5820,7 @@ one loss-free serialiser, read back by `Structure.from_dict`
 | the labels | as the run was given them: the two reserved held labels, `frozen_atoms` and `frozen_for_spectrum`, whose union is **the atoms this calculation held**, the partial Hessian's fixed set ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 1) — the transport partition, every other label |
 | the box | the cell, the axis kinds, the stated engine offset and whose it is, the vacuum — the run's |
 | the identity columns and channels | as the run was given them |
-| `info` | the structure's notes, as the run was given them, on both engines — **except the input's own run records, which are removed**: its `relaxation` and `calculation` describe the run the input came out of, at the input's coordinates, not these (the one filter both decks apply, `parse.dirs.run_info.info_without_run_records`) |
+| `info` | the structure's notes, as the run was given them, on both engines — **except the input's own run records, which are removed**: its `relaxation` and `calculation` describe the run the input came out of, at the input's coordinates, not these — and its `record_history` with them (the one filter both decks apply, `parse.dirs.run_info.info_without_run_records`) — so the result's structure carries none; a structure opened from the run holds the record history, written by the run's view with the input's records in it ([`model/structure.md`](?doc=model/structure.md) § 2.2a) |
 
 **What is not in it, and where it is.** The masses the analysis weighted by
 stay the result's own, `equilibrium.masses_amu` (§ 6.2): they are the

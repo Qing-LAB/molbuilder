@@ -72,6 +72,131 @@ def test_the_run_door_names_a_records_deck_by_its_place_in_the_tree(
         f"The level of theory SIESTA ran with, as {deck} states it."), record
 
 
+def test_a_runs_structure_starts_with_the_records_the_structure_it_ran_on_carried(
+        tmp_path, monkeypatch):
+    """`model/structure.md` § 2.2a: a structure saved from a run carries that
+    run's record; a calculation
+    described on it, and its run's structure holds that record in its record
+    history, *left when it entered* the run, beside the run's own -- and a
+    third calculation on the pair the second left carries the first's entry
+    on, then the second's.  The road: three calculations, each described on
+    the pair its predecessor's run left (`support.road.carried_into_runs`).
+    THE SILENT FAILURE: a run's structure holding its own record alone, how
+    the geometry was made gone from every pair saved from it."""
+    from molbuilder.projects import address
+    from support.road import carried_into_runs, road_tree
+    tree = road_tree(tmp_path, monkeypatch)
+    (_, _, first, _), (_, run2, second, _), (_, run3, third, _) = (
+        carried_into_runs(tree, runs=3))
+    entered = lambda run, record: {
+        "record": "calculation", "value": record,
+        "why": f"left when it entered {address(run.folder)}", "left_at": None}
+    assert second.info.get("record_history") == [
+        entered(run2, first.info["calculation"])], second.info.get(
+            "record_history")
+    assert second.info["calculation"]["source"] != first.info["calculation"][
+        "source"], "the run's own record is the first run's"
+    assert third.info.get("record_history") == [
+        entered(run2, first.info["calculation"]),
+        entered(run3, second.info["calculation"])], third.info.get(
+            "record_history")
+
+
+def test_a_run_launched_again_from_a_run_of_points_starts_with_what_it_started_from(
+        tmp_path, monkeypatch):
+    """`model/structure.md` § 2.2a: a run that continued from a run of points
+    -- a vibration launched again warm, its run folder's record naming the
+    run of points before -- starts with what that run started from: the pair
+    the calculation is of, its records *left when it entered* this run at its
+    launch.  The road: CO2 described and prepped, the structure its run's view
+    gives written as the shipped CO2 vibration's own pair, that run of points
+    launched (its record by the launch record's one writer), then launched
+    again from it.  THE SILENT FAILURE: every call of the run launched again
+    holding no record of how its geometry was made."""
+    import shutil
+    from molbuilder.projects import address
+    from molbuilder.runrecord import RunRef, write_launch
+    from molbuilder.runs import run_of, view_of
+    from molbuilder.workingcopy_structure import StructureCodec
+    from support.real_runs import carried
+    from support.road import carried_into_runs, road_tree
+    co2 = {"elements": ["C", "O", "O"],
+           "positions": [[5.0, 5.0, 5.0], [5.0, 5.0, 6.16], [5.0, 5.0, 3.84]],
+           "cell": [10.0, 10.0, 10.0]}
+    tree = road_tree(tmp_path, monkeypatch, structure=co2)
+    (_, _, came_out, _), = carried_into_runs(tree, runs=1, row=co2, name="CO2")
+    calc = carried(tree, "CO2")
+    StructureCodec().write(came_out, calc / "CO2.source.xyz")
+    first = calc / "01_freq" / "run-0"
+    write_launch(first, mode="here", command=["bash", "run.sh"],
+                 launched_at="2026-12-11T02:52:00Z")
+    again = calc / "01_freq" / "run-1"
+    shutil.copytree(first, again)
+    write_launch(again, mode="here", command=["bash", "run.sh"],
+                 continued_from=RunRef.read("01_freq/run-0"),
+                 launched_at="2026-12-12T09:00:00Z")
+    fc = run_of(again / "fc" / "CO2_01_freq.fdf")
+    assert (view_of(fc).info or {}).get("record_history") == [{
+        "record": "calculation", "value": came_out.info["calculation"],
+        "why": f"left when it entered {address(fc.folder)}",
+        "left_at": "2026-12-12T09:00:00Z"}]
+
+
+def test_a_transport_runs_structure_starts_with_what_its_junction_carried(
+        tmp_path, monkeypatch):
+    """`model/structure.md` § 2.2a: a transport calculation cites its junction,
+    and its runs start from the junction its prep composed -- which carries
+    what the cited pair carried -- so a run's structure holds the cited pair's
+    run record, *left when it entered* the run.  The road: the bridged chain
+    described as an optimization and prepped, the structure its run's view
+    gives saved, a transport calculation described citing that pair and its
+    first group prepped.  THE SILENT FAILURE: the junction's relaxation and
+    level of theory nowhere on a transport run's structure."""
+    from molbuilder.projects import address
+    from molbuilder.runs import run_of, view_of
+    from support.junction import bridged_chain
+    from support.road import carried_into_runs, described, prep_groups, road_tree
+    tree = road_tree(tmp_path, monkeypatch, structure=bridged_chain())
+    (_, _, came_out, at), = carried_into_runs(tree, runs=1, row=bridged_chain(),
+                                              name="J")
+    calc = described(tree, calculation="transport", name="T",
+                     structure=str(at.relative_to(tree)))
+    prep_groups(calc, 1)
+    deck = sorted(p for p in calc.rglob("*.fdf") if "run-0" in p.parts)[0]
+    run = run_of(deck)
+    assert (view_of(run).info or {}).get("record_history") == [{
+        "record": "calculation", "value": came_out.info["calculation"],
+        "why": f"left when it entered {address(run.folder)}",
+        "left_at": None}]
+
+
+def test_a_vibration_deck_leaves_the_record_history_behind(tmp_path, monkeypatch):
+    """`model/structure.md` § 2.2a, `engines/vibration.md` § 6.10: a deck
+    carries its structure's notes but never its run records, present or past
+    -- the one filter both engines' decks apply leaves the record history out
+    with them, and a structure opened from the run holds it, written again by
+    the run's view.  The road: two calculations, each on the pair the one
+    before's run left (`support.road.carried_into_runs`), then a SIESTA
+    vibration described on the second pair and prepped: its deck's
+    `vibration` block holds neither.  THE SILENT FAILURE: a vibration result
+    carrying its input's history as if it were its own."""
+    from molbuilder.deck_record import extract_vibration_record
+    from support.road import carried_into_runs, described, prep_groups, road_tree
+    tree = road_tree(tmp_path, monkeypatch)
+    _, (_, _, came_out, at) = carried_into_runs(tree, runs=2)
+    assert came_out.info.get("record_history"), "the pair carries a history"
+    calc = described(tree, name="V", calculation="vibration",
+                     structure=str(at.relative_to(tree)))
+    prep_groups(calc, 1)
+    blocks = [b for b in (extract_vibration_record(d.read_text())
+                          for d in sorted(calc.rglob("*.fdf"))
+                          if "run-0" in d.parts) if b is not None]
+    assert blocks, "the vibration's decks hold no vibration block"
+    for block in blocks:
+        info = block.get("info") or {}
+        assert "record_history" not in info and "calculation" not in info, info
+
+
 # --------------------------------------------------------------------- #
 #  4. The browser -- the store rides in, and out                         #
 # --------------------------------------------------------------------- #

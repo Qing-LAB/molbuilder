@@ -133,27 +133,19 @@ CHANNELS = {"spin_up": ("tag", [0, 2], {"color": "#f00"}),
 def recorded(tmp_path, monkeypatch):
     """THE ROAD'S H2 CARRYING THE RECORD A RUN OF IT LEAVES (`web/molview.md`
     § 8.4a): the calculation described on the road and its first stage
-    prepped (`jobset prep`), and the record a run of that deck answers for
-    itself (`run_info`, `info.calculation`: the contract the deck states, and
-    its `source`) put on the structure by the run's own view (`view_of`,
-    `RunView.onto`); the pair saved in the calculation's
-    tree, which the app serves for this test (`live_server.serve`: the root
-    is read at call time).  NOT RUN: a basic test reaches no engine (the
-    suite's tripwire), and the record is the deck's, which prep writes -- a
-    run's output would add the `relaxation` block, which these tests do not
-    read.  Its path."""
-    from support.road import (described, jobset, road_structure, road_tree,
-                              stage_file)
+    prepped, and the record a run of that deck answers for itself
+    (`run_info`, `info.calculation`: the contract the deck states, and its
+    `source`) put on the structure by the run's own view, the pair saved in
+    the calculation's tree (`support.road.carried_into_runs`), which the app
+    serves for this test (`live_server.serve`: the root is read at call
+    time).  NOT RUN: a basic test reaches no engine (the suite's tripwire),
+    and the record is the deck's, which prep writes -- a run's output would
+    add the `relaxation` block, which these tests do not read.  Its path."""
+    from support.road import carried_into_runs, road_tree
     tree = road_tree(tmp_path, monkeypatch)
-    bundle = described(tree, stage_strategy="")
-    r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
-               "--target", "this")
-    assert r.exit_code == 0, r.output
-    from molbuilder.runs import run_of, view_of
-    s = view_of(run_of(stage_file(bundle, "coarse", ".fdf"))).onto(
-        road_structure(H2))
+    (_, _, s, saved), = carried_into_runs(tree, runs=1)
     assert s.info["calculation"]["contract"], s.info
-    return saved_by_name(tree, {"recorded": s})["recorded"]
+    return str(saved)
 
 
 #: This file's own page script, after MolView's page (`support.
@@ -2464,6 +2456,44 @@ def test_a_persons_metadata_edit_is_an_edit_and_a_hosts_write_is_not(
                                  "note": "the run's"}, (
         f"a read-only viewer's store is not the run's and the host's: "
         f"{out['ro']['info']}")
+
+
+def test_the_edit_that_first_outdates_a_run_record_says_so(
+        app_at, pairs, recorded):
+    """`web/molview.md` § 8.4a *(the user, 2026-12-09: "the user should be
+    notified")*: the edit that first marks the run's record outdated says
+    so -- a geometry edit in its answer's notice (`structure.record_outdated`,
+    the server's), a label write in the browser, where `labels_modified` is
+    decided -- and the next edit, the record already marked, says nothing of
+    it.  The road's H2 carrying its run's record, open for editing: a
+    translate, a second, a label written, a second.  THE SILENT FAILURE: the
+    record outdated by an edit and the person never told."""
+    out = _run(app_at, dict(pairs, recorded=recorded), """
+        const m = await loaded("recorded");
+        // The notices as the panel reads them (§ 6.8), the one about the
+        // run's record by the record it names.
+        const source = m.info.get().calculation.source;
+        const said = () => (m.getNotices() || [])
+            .map((n) => n.message).filter((t) => t.includes(source));
+        await m.applyOp("translate", { dx: 0.1, dy: 0, dz: 0 });
+        const moved = said();
+        await m.applyOp("translate", { dx: 0.1, dy: 0, dz: 0 });
+        const movedAgain = said();
+        m.selection.writeLabel("device", "replace", [0]);
+        const labelled = said();
+        m.selection.writeLabel("device", "replace", [1]);
+        const labelledAgain = said();
+        console.log(JSON.stringify({ moved, movedAgain, labelled,
+                                     labelledAgain }));
+    """)
+    assert len(out["moved"]) == 1, (
+        f"the edit that outdated the record did not say so: {out['moved']}")
+    assert out["movedAgain"] == [], (
+        f"an edit said it again of a record already marked: {out}")
+    assert len(out["labelled"]) == 1, (
+        f"the label write that outdated the record did not say so: {out}")
+    assert out["labelledAgain"] == [], (
+        f"a label write said it again of a record already marked: {out}")
 
 
 def test_clear_is_the_door_that_means_start_empty(app_at, pairs):

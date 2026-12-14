@@ -1667,6 +1667,60 @@ class TestEveryOpIsChecked:
             f"_shared.ok_structure_response; this one found another way out.")
 
 
+    @pytest.fixture
+    def run_record(self, tmp_path, monkeypatch):
+        """The record a run leaves on its structure, as the road makes it --
+        H2 described and prepped, its run's view (`support.road.
+        carried_into_runs`; NOT RUN: the deck's record)."""
+        from support.road import carried_into_runs, road_tree
+        (_, _, came_out, _), = carried_into_runs(
+            road_tree(tmp_path, monkeypatch), runs=1)
+        return came_out.info["calculation"]
+
+    @pytest.mark.parametrize("route", sorted(OPS))
+    def test_every_op_says_the_record_it_first_outdates(self, client, route,
+                                                        run_record):
+        """`web/molview.md` § 8.4a (the user, 2026-12-09: "the user should be
+        notified"): every edit leaves through the one exit, and the edit that
+        first marks a run's record outdated says so there, naming the record
+        -- each op handed a structure carrying a run's contract, its answer
+        carrying `structure.record_outdated` once.  THE SILENT FAILURE: an op
+        that outdates the record without a word, because its route never
+        handed the exit the structure it was given."""
+        source = run_record["source"]
+        stranded = self._stranded()
+        stranded.set_info("calculation", run_record)
+        body = dict(self.OPS[route])
+        body["structure"] = stranded.to_dict()
+        r = client.post(route, json=body)
+        assert r.status_code == 200, f"{route}: {r.get_json()}"
+        said = [n["message"] for n in r.get_json().get("notices") or []
+                if n["where"] == "structure.record_outdated"]
+        assert len(said) == 1 and source in said[0], (route, said)
+
+
+    def test_a_cell_edit_says_the_record_it_first_outdates(self, client,
+                                                           run_record):
+        """The Cell page's door leaves through the same exit (§ 8.4a): a
+        vacuum committed on a structure carrying a run's contract says it
+        outdates the record, once -- and committed again on the answer, the
+        record already marked, says nothing of it."""
+        source = run_record["source"]
+        stranded = self._stranded()
+        stranded.set_info("calculation", run_record)
+        said = lambda answer: [
+            n["message"] for n in answer.get("notices") or []
+            if n["where"] == "structure.record_outdated"]
+        first = client.post("/api/structure/periodicity", json={
+            "structure": stranded.to_dict(), "op": "vacuum",
+            "payload": [5.0, 5.0, 5.0]}).get_json()
+        again = client.post("/api/structure/periodicity", json={
+            "structure": first["structure"], "op": "vacuum",
+            "payload": [6.0, 6.0, 6.0]}).get_json()
+        assert len(said(first)) == 1 and source in said(first)[0], first
+        assert said(again) == [], again
+
+
 class TestARefusedCellIsA400:
     """A cell the gate REFUSES is the user's to fix, so the door has to say so.
 

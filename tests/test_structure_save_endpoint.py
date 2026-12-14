@@ -273,3 +273,47 @@ def test_a_saves_notices_match_an_exports_for_the_same_structure(web):
     assert any(n["where"] == "cell.atoms_outside" for n in exp["notices"]), \
         "precondition: the gate must have something to say"
     assert sav["notices"] == exp["notices"]
+
+
+def test_a_save_names_the_run_records_the_pair_carries(tmp_path, monkeypatch):
+    """`web/tabs.md` § 6, `model/structure.md` § 2.2a (the user, 2026-12-09:
+    "the user should be notified"): a structure carrying its run's record and
+    the record its input carried into the run (its record history), the
+    record then outdated by an edit, is saved -- and the save names the
+    record the pair carries, says it is outdated, and how many earlier
+    records its history holds; the export of the same structure says the
+    same.  The same pair with its run's record removed by hand still says its
+    history.  The road: two calculations, the second described on the pair
+    the first's run left (`support.road.carried_into_runs`), the structure
+    the second's run gives moved by the translate a person presses.  THE
+    SILENT FAILURE: a pair written with records nobody sees until the
+    Metadata page is opened."""
+    from molbuilder.modify import translate
+    from molbuilder.web.app import create_app
+    from support.road import carried_into_runs, road_tree
+    tree = road_tree(tmp_path, monkeypatch)
+    _, (_, _, came_out, _) = carried_into_runs(tree, runs=2)
+    moved = translate(came_out, [0.1, 0.0, 0.0])
+    client = create_app(config={}).test_client()
+
+    def saved(struct, stem):
+        body = {"structure": struct.to_dict()}
+        sav = client.post("/api/structure/save", json=dict(
+            body, path=str(tree / "P" / "structure" / f"{stem}.xyz"))).get_json()
+        exp = client.post("/api/structure/export",
+                          json=dict(body, name=stem)).get_json()
+        assert sav["ok"] and exp["ok"], (sav, exp)
+        assert sav["notices"] == exp["notices"]
+        said = [n["message"] for n in sav["notices"]
+                if n["where"] == "structure.records"]
+        assert len(said) == 1, sav["notices"]
+        return said[0]
+
+    said = saved(moved, "carried")
+    assert (moved.info["calculation"]["source"] in said and "outdated" in said
+            and "1 earlier record" in said), said
+    history_only = moved.copy()
+    history_only.apply_info_dict(
+        {"record_history": moved.info["record_history"]})
+    said = saved(history_only, "history-only")
+    assert "1 earlier record" in said, said

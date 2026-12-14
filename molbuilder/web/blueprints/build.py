@@ -345,7 +345,7 @@ def api_periodicity():
     # answer.  Receipts first (what the edit did), then what is now true:
     # the box's conditions, the seam's verdict, the geometry's advice.
     from ._shared import ok_structure_response
-    return ok_structure_response(new_struct,
+    return ok_structure_response(new_struct, before=struct,
                                  extra={"notices": list(receipts)},
                                  found=seam)
 

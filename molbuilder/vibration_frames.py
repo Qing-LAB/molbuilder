@@ -17,7 +17,7 @@ MODULE  vibration_frames (L2, the host's; no floor of `execution/
         its files' roles (`runfiles`), the one refusal of an unknown key
         (`persist`), and for the run a folder names the run door (`runs`,
         floor 2), the layout's doors (`identity`, `jobset.naming`,
-        `jobset.rung`, `jobset.materialize`, `jobset.ledger`'s spelling of
+        `jobset.materialize`, `jobset.ledger`'s spelling of
         a folder, `jobset.errors`), the one door for a run's state
         (`jobset.continuation`, `calculation`, `parse.dirs.job`), the
         kinds' words (`kind_table`), the displacement sweep's one rule
@@ -699,8 +699,7 @@ def _relaxation_record(relaxed_by, run, res
     description as it stands now, which may have changed since, nor a
     SIESTA deck's block, which a PySCF deck has none of."""
     from .identity import as_typed
-    from .jobset.rung import structure_path
-    from .runs import view_of
+    from .runs import structure_path, view_of
     from .workingcopy_structure import StructureCodec
     if not (res.relaxation or {}).get("already_relaxed"):
         own = ((view_of(relaxed_by).info or {}).get("calculation")

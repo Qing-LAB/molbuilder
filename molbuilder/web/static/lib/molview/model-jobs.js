@@ -5,9 +5,12 @@
  *           work to), § 11.1 (geometry edits go to the server), § 9.3.
  * Owns:     three jobs, each doing only its own — load, write out, edits — and
  *           the inbound/outbound translation they share.
- * Called by: model.js -- and the entry (index.js), which exports `geometryOf`
- *           alone: the translator's read of a structure, for a page outside
- *           MolView (§ 4). Nothing else here is reachable from outside.
+ * Called by: model.js, the panel (ui.js: the labels offered, and the record
+ *           history's key and lines, `recordHistoryOf` / `historyCleared`),
+ *           the drawing (render-engine.js: `effectiveCell`) -- and the entry
+ *           (index.js), which exports `geometryOf` alone: the
+ *           translator's read of a structure, for a page outside MolView
+ *           (§ 4). Nothing else here is reachable from outside.
  *
  * THE RULE THAT MAKES THESE HELPERS (§ 7.3): "When the central file builds a
  * helper, it hands over exactly the functions that helper is allowed to call."
@@ -870,6 +873,43 @@ export const OPERATIONS = {
                              wholeStructure: true, group: null,
                              checkpoint: true },
 };
+
+/* WHERE A STRUCTURE KEEPS THE RUN RECORDS IT CARRIED INTO A RUN -- one key of
+ * its `info`, composed by the structure module for a run's view
+ * (`model/structure.md` § 2.2a, `structure.RECORD_HISTORY`); the server's
+ * name and its entries' fields held here once, for the Metadata page that
+ * draws the record history apart and clears its lines (§ 8.4a). */
+export const RECORD_HISTORY = "record_history";
+
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** THE RECORD HISTORY A STORE HOLDS, as the Metadata page draws it: `null`
+ *  when it holds none -- or its key holds something else, which the page
+ *  shows as the entry it is -- else its lines, oldest first,
+ *  `{record, why, leftAt, source, value}`: each entry's fields read here
+ *  once, `value` the record as it was. */
+export function recordHistoryOf(store) {
+    const held = store ? store[RECORD_HISTORY] : null;
+    if (!Array.isArray(held) || !held.length) return null;
+    return held.map((e) => {
+        const entry = isObject(e) ? e : {};
+        const value = isObject(entry.value) ? entry.value : null;
+        return { record: entry.record || null, why: entry.why || null,
+                 leftAt: entry.left_at || null,
+                 source: value && value.source ? value.source : null,
+                 value: value };
+    });
+}
+
+/** The record history of `store` with line `at` cleared -- the list the
+ *  person's Clear leaves, or `null` when none is left: the key then leaves
+ *  the store, as the structure module composes it (§ 2.2a). */
+export function historyCleared(store, at) {
+    const held = store && Array.isArray(store[RECORD_HISTORY])
+        ? store[RECORD_HISTORY] : [];
+    const kept = held.filter((_, i) => i !== at);
+    return kept.length ? kept : null;
+}
 
 /**
  * `applyOp(name)` — post to the matching server route and apply the structure

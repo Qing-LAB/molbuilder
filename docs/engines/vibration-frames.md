@@ -357,7 +357,7 @@ result's own `spectra.derived` and `spectra.normal_modes` (the check on
 read's rule of two frequencies), the structure, its pair and its codec,
 `frameset`, the units table, the result's reader (`sidecars.spectra`), and
 for the run a folder names the run door (`runs`), the layout's doors
-(`identity`, `jobset.naming`, `jobset.rung`, `jobset.materialize`,
+(`identity`, `jobset.naming`, `jobset.materialize`,
 `jobset.ledger`'s spelling of a folder), the one door for a run's state
 (`jobset.continuation`, `calculation`), the kinds' words (`kind_table`),
 the displacement sweep's one rule (`spectra.displacement_sweep`), the

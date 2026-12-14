@@ -1161,7 +1161,8 @@ def cmd_modify(input_path, output_path,
               help=f"Take what the run that wrote input{SIESTA_XV} declared "
                    f"about its atoms -- its own deck's labels, held atoms and "
                    f"axis kinds -- and what it says about itself, its "
-                   f"info.calculation and info.relaxation (a pair a "
+                   f"info.calculation and info.relaxation, with the record "
+                   f"history the structure it ran on carried in (a pair a "
                    f"transport calculation can cite).  Refused for a "
                    f"{SIESTA_XV} no run of ours holds.")
 def cmd_xv2xyz(xv_path: Path, xyz_path: Path, from_run: bool) -> int:
@@ -1181,8 +1182,9 @@ def cmd_xv2xyz(xv_path: Path, xyz_path: Path, from_run: bool) -> int:
     ``--from-run`` says the ``.XV`` is a run of ours: what that run declared
     about its atoms -- the labels, the held atoms, the axis kinds -- is
     taken from its own deck, through the run door, and what it says about
-    itself -- ``info.calculation``, ``info.relaxation`` -- from the one
-    composer the Results tab asks (:func:`_apply_run_metadata`).
+    itself -- ``info.calculation``, ``info.relaxation``, with the record
+    history the structure it ran on carried in -- from the one composer the
+    Results tab asks (:func:`_apply_run_metadata`).
 
     A FLAG, NOT A SNIFF: picking metadata out of a directory because it
     looked like a run is hard to notice when it is wrong.
@@ -1302,7 +1304,8 @@ def _apply_run_metadata(struct, xv_path: Path):
     run that holds the ``.XV`` (`runs.run_of`), what its deck declared --
     labels, held atoms, axis kinds -- and what it says about itself, its
     ``info.calculation`` and ``info.relaxation`` (its own output,
-    `Run.stdout`), so the pair saved here is the one a Results export saves.
+    `Run.stdout`) with the record history it starts with, so the pair saved
+    here is the one a Results export saves.
     Nothing is looked for beside the ``.XV`` by its name.
 
     THE ``.XV``'s CELL AND THE ENGINE'S ORIGIN: these coordinates are the

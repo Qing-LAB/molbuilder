@@ -294,7 +294,7 @@ def api_modify_delete():
     # No selection_remap: the client CLEARS the selection on any atom-count
     # change (molview.md § 11.1, "Effect on atom count") -- a cleared selection
     # can never mis-point at a shifted index, so the server computes no remap.
-    return _ok_response(new_struct)
+    return _ok_response(new_struct, before=struct)
 
 
 # --------------------------------------------------------------------- #
@@ -363,7 +363,7 @@ def api_modify_add_atom():
         return _err(f"add_atom failed: {exc}", 400)
     # No selection_remap: the client CLEARS the selection on any atom-count
     # change (molview.md § 11.1, "Effect on atom count").
-    return _ok_response(new_struct)
+    return _ok_response(new_struct, before=struct)
 
 
 # --------------------------------------------------------------------- #
@@ -406,7 +406,7 @@ def api_modify_append():
     # notice: `level` is validated by `issues.Issue` on the way and `about` is
     # derived from `where`.
     from ...periodicity_gate import receipt_notice
-    return _ok_response(new_struct, extra={"notices": [
+    return _ok_response(new_struct, before=struct, extra={"notices": [
         receipt_notice("info", m, "append.merge") for m in notes
     ]})
 
@@ -454,7 +454,7 @@ def api_modify_orient():
             struct, (a0, a1), angle=angle_f, **_words(body, "axis", "center"))
     except ValueError as exc:
         return _err(f"orient_along_axis failed: {exc}", 400)
-    return _ok_response(new_struct)
+    return _ok_response(new_struct, before=struct)
 
 
 # --------------------------------------------------------------------- #
@@ -502,7 +502,7 @@ def api_modify_rotate():
             **_words(body, "axis", "center"))
     except ValueError as exc:
         return _err(f"rotate_around_axis failed: {exc}", 400)
-    return _ok_response(new_struct)
+    return _ok_response(new_struct, before=struct)
 
 
 # --------------------------------------------------------------------- #
@@ -577,7 +577,7 @@ def api_modify_translate():
                                     indices=group)
         except (ValueError, IndexError) as exc:
             return _err(f"recenter failed: {exc}", 400)
-        return _ok_response(new_struct)
+        return _ok_response(new_struct, before=struct)
     try:
         dx = _finite_float("dx", body.get("dx", 0.0))
         dy = _finite_float("dy", body.get("dy", 0.0))
@@ -588,7 +588,7 @@ def api_modify_translate():
         new_struct = _translate(struct, (dx, dy, dz), indices=indices)
     except ValueError as exc:
         return _err(f"translate failed: {exc}", 400)
-    return _ok_response(new_struct)
+    return _ok_response(new_struct, before=struct)
 
 
 # --------------------------------------------------------------------- #
@@ -672,7 +672,7 @@ def api_modify_slab():
         return _err(f"add_slab failed ({type(exc).__name__}): {exc}", 500)
     # No selection_remap: the client CLEARS the selection on any atom-count
     # change (molview.md § 11.1, "Effect on atom count").
-    return _ok_response(new_struct,
+    return _ok_response(new_struct, before=struct,
                         extra={"notices": _seam_notices(new_struct, element,
                                                         plane)})
 

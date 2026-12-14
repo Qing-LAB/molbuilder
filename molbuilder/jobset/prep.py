@@ -62,7 +62,8 @@ from .errors import (PrepError, PrepStopped, as_prep_error, step_errors,
                      user_error_as_prep)
 from .machine import machine_record, require_activation, set_machine
 from .engines import EngineSeam, engine_seam
-from .rung import cited_pair_path, described_rung, structure_path
+from ..runs import structure_path
+from .rung import cited_pair_path, described_rung
 
 #: A SAVE AGAINST A PREVIEW THAT NO LONGER HOLDS (`job-system.md` § 5.0):
 #: what prep would write now is not the plan the person was shown.

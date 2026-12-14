@@ -706,3 +706,34 @@ def test_a_relaxation_out_of_moves_launched_again_continues_warm(capped):
     assert not np.allclose(saved, first_geometry(first), atol=1e-4), saved
     assert np.allclose(first_geometry(again), saved, atol=1e-4), (
         first_geometry(again), saved)
+
+
+def test_a_stage_that_continued_from_another_holds_its_records(real_h2_layered,
+                                                              monkeypatch):
+    """`model/structure.md` § 2.2a: a stage that
+    continued from an earlier stage's run starts with what that run's
+    structure said of itself -- the structure the medium stage's run gives
+    holds the coarse run's records in its record history, each *left when it
+    entered* the medium run, at its launch.  The road's H2, its coarse stage
+    run with the engine, then its medium stage launched from it
+    (``real_h2_layered``), read in the tree it was made in.  THE SILENT
+    FAILURE: the relaxation the medium stage's geometry came from nowhere on
+    the structure it gives."""
+    from conftest import point_the_one_door_at
+    from molbuilder.projects import address
+    from molbuilder.runrecord import launch_record, read_continued_from
+    from molbuilder.runs import openable, run_of, view_of
+    point_the_one_door_at(real_h2_layered.tree.parent, monkeypatch.setenv)
+    medium = real_h2_layered.attempt("medium")
+    coarse = read_continued_from(medium).path(real_h2_layered.bundle)
+    earlier = run_of(coarse)
+    said = view_of(earlier, output=openable(coarse)[0]).info
+    run = run_of(medium)
+    history = (view_of(run, output=openable(medium)[0]).info or {}).get(
+        "record_history") or []
+    entered = (f"left when it entered {address(medium)}",
+               launch_record(medium)["launched_at"])
+    carried = [(e["record"], e["value"]) for e in history
+               if (e["why"], e["left_at"]) == entered]
+    assert carried == [(key, said[key]) for key in ("calculation", "relaxation")
+                       if key in said] and carried, history

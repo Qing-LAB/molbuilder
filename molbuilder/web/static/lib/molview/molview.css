@@ -2152,7 +2152,8 @@
 .molviewer-info-custom {
     padding: 0 var(--molviewer-space-sm) var(--molviewer-space-sm);
 }
-.molviewer-info-entry {
+.molviewer-info-entry,
+.molviewer-info-history-item {
     border-bottom: 1px solid var(--molviewer-color-edge-soft);
     padding: var(--molviewer-space-xs) 0;
 }
@@ -2231,6 +2232,9 @@
 }
 .molviewer-info-input { width: 100%; }
 .molviewer-info-actions { margin-top: var(--molviewer-space-xs); }
+/* A record history line and its Clear are divided from the next as entries
+ * are -- the `.molviewer-info-entry` rule above (§ 8.4a). */
+.molviewer-info-history-item:last-child { border-bottom: 0; }
 .molviewer-info-ask {
     display: inline-flex;
     gap: var(--molviewer-space-xs);

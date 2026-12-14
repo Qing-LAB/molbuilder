@@ -671,7 +671,12 @@ things and no more: **what** (the viewer's export) and **a suggested stem**.
    door confirms through `confirmOverwrite`, naming what a yes replaces, and
    retries with `overwrite: true`. On success
    the sidebar refreshes and the periodicity gate's `notices` come back
-   verbatim — and the panel's line says them after *Saved water.xyz.*, in the
+   verbatim, with one more where the pair carries a run's record or a
+   record history: the
+   records it carries, which of them are marked outdated, and how many
+   earlier records its record history holds (`Structure.records_said`, info;
+   [`model/structure.md`](?doc=model/structure.md) § 2.2a) *(the user,
+   2026-12-09: "the user should be notified")* — and the panel's line says them after *Saved water.xyz.*, in the
    tone of the most severe — a warning's amber, a note the outcome's own
    ([`science/validation.md`](?doc=science/validation.md) R4) — composed by the
    one composer every save, load and upload line asks

@@ -1088,11 +1088,12 @@ drawn one way everywhere — an error never in the tone of a remark.
 > MolView's sheet sets the row's type scale
 > for this panel's density and owns nothing about the severity.
 
-Every one of them is worded by the server — the conditions by `cell.check`, the
-receipts by `periodicity_gate`, and what a read says about the file by the load
+Every one but one is worded by the server — the conditions by `cell.check`, the
+receipts by `periodicity_gate` and the structure module (`Structure.outdated_since`),
+and what a read says about the file by the load
 door: a lone `.xyz` read as atoms and coordinates, its comment line quoted
-(`structure.lone_file`, `model/structure.md` § 2.3), a receipt of the read — MolView writes none and
-rewords none, because the numbers in them (determinants, per-axis clearances)
+(`structure.lone_file`, `model/structure.md` § 2.3), a receipt of the read — MolView rewords
+none, because the numbers in them (determinants, per-axis clearances)
 were computed there and a second author would be writing a sentence only one of
 them can. They reach it through three doors:
 
@@ -1117,6 +1118,9 @@ table, never written into prose beside it.)
 (`/api/structure/export` returns them too, but MolView does not call it — bytes
 leave through the `files` door, § 6.7.)
 
+The one MolView writes is the label write's: a label write makes no request,
+so it says in the browser that it first outdated the run's record (§ 8.4a).
+
 **Two kinds, and the difference decides everything about their lifetime.**
 
 | Kind | Example | What it describes |
@@ -1127,7 +1131,9 @@ leave through the `files` door, § 6.7.)
 The conditions are `cell.check`'s — the full set is
 `model/structure-periodicity.md` § 6.1a, table B — and the receipts are the
 periodicity gate's, one per Cell-page edit plus the regime-change line. That line reads like a condition and is not one: it says
-what the edit did to the box, which is the definition of a receipt.
+what the edit did to the box, which is the definition of a receipt. One more
+receipt is the structure module's: the one every edit's exit adds when it
+first outdates a run's record (`Structure.outdated_since`, § 8.4a).
 
 Every condition `cell.check` states is answered by the check every structure
 leaving for the browser runs (`ok_structure_response`, through
@@ -1231,8 +1237,9 @@ return path, so the conditions are worked out on the **result**:
 ```
 new_struct, receipts = apply_edit(struct, op, payload)   # what the edit DID; a box nothing can be done with is refused here
 seam = box_seam_notices(new_struct)                      # what the boundary does to the crystal
-ok_structure_response(new_struct, extra={"notices": receipts}, found=seam)
-    # receipts, then cell.check on the result, then the seam, then the geometry's advice
+ok_structure_response(new_struct, before=struct, extra={"notices": receipts}, found=seam)
+    # receipts (a first outdated record's among them), then cell.check on the
+    # result, then the seam, then the geometry's advice
 ```
 
 **Receipts first, then conditions** — what you did, then what holds.
@@ -1651,8 +1658,9 @@ recorded.
 **Which keys exist is the host tabs' business**, through the host's
 doors (`viewer.data.info` — § 9.3): a run's file opened on the Results tab
 arrives carrying the finished run's electronic contract
-(`info.calculation`) and what the run did to the geometry it left
-(`info.relaxation`), the server's one read of it
+(`info.calculation`), what the run did to the geometry it left
+(`info.relaxation`) and the run records its structure carried in
+(`info.record_history`, below), the server's one read of it
 ([`model/parse.md` § 5b.1](?doc=model/parse.md)) — each naming the run it
 came from, in its `source` and in its own words, `said`, which the tree shows
 as it shows every field: the page composes no sentence of its own; a future
@@ -1704,7 +1712,26 @@ word, not the run's — the relaxation check does
 (`validation/sidecar.py::check_relaxation_record`,
 [`engines/vibration.md`](?doc=engines/vibration.md) § 2.2).  Nothing
 refuses it: the person may state what they know; the reader says whose
-statement it is.
+statement it is.  A hand edit is the person's, and keeps no copy of what it
+was (`model/structure.md` § 2.2a, *A hand edit makes none*).
+
+**The record history — the run records a structure carried into a run**
+*(the user, 2026-12-09, 2026-12-14; `model/structure.md`
+§ 2.2a)*.  A structure opened from a run holds, in `info.record_history`, the
+run records the structure it started from carried — each *left when it
+entered* that run.  The page shows it as a section of its own, below the
+entries and above Customized — never as an entry of the tree: one line per
+record, oldest first — why it left, when, and the run it came from (its
+`source`), the whole line its hover — each opening to the record as it was,
+read only; a line whose own words hold the filter shows its record whole.
+On a viewer that saves its structure each line has **Clear**, naming its
+record, asked first, in place: it takes the line out through the person's
+doors (`data.info.edit` / `drop`), an edit like any other — the history is
+the person's file to clean.  A read-only viewer reads only.  The key's name
+and its entries' fields are the server's, held once in the translator
+(`RECORD_HISTORY`, `recordHistoryOf`, `historyCleared` in `model-jobs.js`),
+as the shaped metadata keys are (§ 6.2); the raw JSON shows the store as it
+is, the history in it.
 
 **A Customized section — the structure's named values, and the displayed
 frame's** *(W39, user 2026-09-27; `archive/2026-10-09-plan-consolidation.md` § 5z.8 F, 2026-10-09)*.  Below the
@@ -1760,7 +1787,10 @@ describes the run on screen, and never looks.  The tab a viewer sits in
 does — and for a run directory that is ONE server-side composer,
 `parse.dirs.run_info.run_info`, so the doors that ask cannot
 come to disagree.  **A new metadata category is a new KEY in the block
-there, and nowhere else.**  That is the whole reason `info` is a free
+there**, listed among the run's records in `structure.RUN_INFO_KEYS` so a
+deck leaves it behind and the record history keeps it; the run door's view
+adds the record history beside them (`structure.info_entering`,
+`model/structure.md` § 2.2a).  That is the whole reason `info` is a free
 dict rather than a field per category: the labels and the box BECOME
 the structure, while `info` only describes it.
 
@@ -1779,7 +1809,14 @@ beside the contract, inside the edit's own change — before its point is
 laid, so the point and the draft carry it; a read-only viewer or a failed edit
 never flags.  Neither
 flag is ever cleared by the viewer (Retract is how an edit is un-done)
-and both ride the pair like everything in the store.
+and both ride the pair like everything in the store.  **The edit that first
+sets a flag says so** *(the user, 2026-12-09: "the user should be
+notified")*: its answer carries the notice `structure.record_outdated`
+(info), naming the record and its run — the one answer every edit leaves
+through asks the structure the edit made whether it marks a record the
+structure it was given did not (`Structure.outdated_since`; § 6.8: cleared
+at the next change, so it is said once).  A label write, which makes no
+request, says it in the browser, where `labels_modified` is decided.
 
 **WHO DECIDES IT, IN ONE LANGUAGE** *(2026-09-21)*.  The edit itself
 decides, and every geometry and cell edit runs in **Python**:
@@ -2050,7 +2087,7 @@ read answers `null`** — "there is nothing here", which is a different answer f
 | `getElements()` · `getCoordinates()` | — | the elements; `{frames, forcesPerFrame}` |
 | `getRegions()` | — | `{label: [atom…]}` |
 | `getLabelsOffered()` | — | the labels a calculation kind reads that the structure arrived with, `[{name, description}]` (*The viewer does hold the SPELLINGS*) — **`[]` with nothing loaded**, not `null`: a list the choosers read |
-| `getNotices()` | — | what the server said about the answer now showing, `[{severity, message, about}]`, or `null` (§ 6.8) |
+| `getNotices()` | — | what the server said about the answer now showing — or the label write's own notice (§ 6.8) — `[{severity, message, about}]`, or `null` |
 | `getFrameAllAtoms(i)` | `i` — frame index, 0-based | every atom of that frame, original order |
 | `getUnitCellInfo()` | — | the cell **as it will be used** — `{cell, box_corner, axis_kind, vacuum, outside}`, each `null` where there is nothing; `box_corner` is the server's, where the box is drawn (`structure-periodicity.md` § 6.0), never worked out here; `outside`, the box's own findings that atoms lie outside the cell or past a face, `[]` when every atom is inside — the server's, for this structure as it stands (`web-api.md` § 1). **Never `null` itself** |
 | `getUnitCell()` · `getUnitCellOrigin()` · `getAxisKind()` · `getVacuum()` | — | what the structure itself states, `null` where it states nothing — `getUnitCellOrigin()` is the STATED origin — the person's, or an engine's — `null` for *Automatic* |

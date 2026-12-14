@@ -33,7 +33,7 @@ from molbuilder.structure import (
 from molbuilder.units import (finite_number, finite_number_in_text,
                               given_words)
 from molbuilder.validation import box_and_geometry
-from molbuilder.periodicity_gate import (notices_for_report,
+from molbuilder.periodicity_gate import (notices_for_report, receipt_notice,
                                          validate_periodicity)
 
 
@@ -191,6 +191,7 @@ def ok_structure_response(
     *,
     extra: Optional[Dict[str, Any]] = None,
     found: Sequence[Dict[str, Any]] = (),
+    before: Optional[Structure] = None,
 ):
     """Build a Flask jsonify response for any Structure-returning
     endpoint: ``{"ok": True}``, the structure in its one shape
@@ -206,7 +207,10 @@ def ok_structure_response(
     was taken) and ``backend_used`` (``/api/build/molecule``).  The
     ``/api/modify/<op>`` routes add none -- the client CLEARS the selection on
     any atom-count change (molview.md § 11.1, "Effect on atom count"), so no
-    per-op selection remap is emitted.
+    per-op selection remap is emitted.  ``before``: the structure an edit
+    was given -- what it outdated is said among the receipts
+    (``Structure.outdated_since``, `web/molview.md` § 8.4a), once, by the
+    edit that first marks the record.
 
     EVERY STRUCTURE LEAVING FOR THE BROWSER IS CHECKED HERE, and this is the
     only place it can be done once (structure-periodicity.md § 8.1).
@@ -226,6 +230,10 @@ def ok_structure_response(
     impossible.
     """
     said = list((extra or {}).get("notices") or [])
+    outdated = struct.outdated_since(before)
+    if outdated is not None:
+        said.append(receipt_notice("info", outdated,
+                                   "structure.record_outdated"))
     # No try/except, because there is nothing to catch: these are the
     # loading/modifying doors, and § 8.2 says they REPORT a bad box rather than
     # refusing it -- so they ask the findings directly instead of calling the
@@ -806,7 +814,9 @@ def for_writing(struct: Structure, *, engine=None):
     said to (`cell.box_findings_for`).  A title
     holding a line break is said to be written on one line
     (`structure.title_folded_said`; the user, 2026-12-04: "Fold to a space,
-    say so")."""
+    say so").  The run records the pair carries are said last
+    (``Structure.records_said``: the records, the outdated ones, its record
+    history's count -- `web/tabs.md` § 6)."""
     struct, said = struct.in_user_order("the structure")
     said_first = []
     if said is not None:
@@ -818,6 +828,10 @@ def for_writing(struct: Structure, *, engine=None):
         said_first += notices_for_report([Issue("info", folded,
                                                 "structure.title_folded")])
     _judged, notices = checked_periodicity(struct, engine=engine)
+    carried = struct.records_said()
+    if carried is not None:
+        notices = list(notices) + [receipt_notice("info", carried,
+                                                  "structure.records")]
     return struct, said_first + notices
 
 

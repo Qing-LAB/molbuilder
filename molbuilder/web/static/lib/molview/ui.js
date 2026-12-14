@@ -28,7 +28,7 @@ import { dialogActions, dialogField, dialogTitle, newDialog, openDialog,
          settleDialog } from "../dialog.js";
 import { render as renderFindings } from "../validation-findings.js";
 import { fromDisplay, toDisplay } from "./_atom.js";
-import { offeredLabels }
+import { offeredLabels, RECORD_HISTORY, historyCleared, recordHistoryOf }
     from "./model-jobs.js";
 
 
@@ -1893,6 +1893,11 @@ function mountPanel(doc, card, model) {
      * are gated and recorded (model.js).  A read-only viewer reads only,
      * and says where to edit: its store is rebuilt at every load.
      *
+     * THE RECORD HISTORY -- the run records a structure carried into the run
+     * it came out of (`model/structure.md` § 2.2a) -- is drawn apart, below
+     * the entries: one line each, read only, and on an editable viewer a
+     * Clear asked in place, through the same person's doors.
+     *
      * Every choice the person makes here -- what is folded, the filter, an
      * edit in progress -- is this page's state, kept across the repaints a
      * model change brings; the store itself is only ever read off the
@@ -1902,6 +1907,7 @@ function mountPanel(doc, card, model) {
     const infoClosed = new Set();     // paths of blocks the person folded
     const infoOpenLists = new Set();  // paths of long lists the person opened
     let infoRawShown = false;
+    const infoHistoryOpen = new Set(); // record history entries opened
     let infoEdit = null;        // {kind: field|entry|raw|add, ...} or null
     const infoEditable = () => model.mode !== "readonly";
 
@@ -2128,7 +2134,7 @@ function mountPanel(doc, card, model) {
         const value = el("span", "molviewer-info-value");
         value.textContent = infoCut(full);
         if (full.length > INFO_CUT) value.title = full;
-        if (infoEditable() && !Array.isArray(v)) {
+        if (infoEditable() && top != null && !Array.isArray(v)) {
             value.setAttribute("data-editable", "");
             value.setAttribute("role", "button");
             value.tabIndex = 0;
@@ -2195,24 +2201,105 @@ function mountPanel(doc, card, model) {
             infoSay("");
             drawInfo();
         }));
-        const remove = infoButton("Remove", () => {
-            remove.replaceWith(ask);
-        });
-        const ask = el("span", "molviewer-info-ask");
-        ask.appendChild(doc.createTextNode("Remove “" + key + "”? "));
-        ask.appendChild(infoButton("Yes", () => {
+        row.appendChild(infoAsked("Remove", "Remove “" + key + "”?", () => {
             model.info.drop(key);
             infoSay("");
         }));
+        return row;
+    }
+
+    /** A control asked once, in place, never through a browser dialog: the
+     *  button `label` becomes `question` with Yes and No. */
+    function infoAsked(label, question, yes) {
+        const button = infoButton(label, () => button.replaceWith(ask));
+        const ask = el("span", "molviewer-info-ask");
+        ask.appendChild(doc.createTextNode(question + " "));
+        ask.appendChild(infoButton("Yes", yes));
         ask.appendChild(infoButton("No", () => drawInfo()));
-        row.appendChild(remove);
+        return button;
+    }
+
+    /** A section's heading, the page's own: its name and what it holds. */
+    function infoHeading(name, holds) {
+        const head = el("div", "molviewer-info-head");
+        const key = el("span", "molviewer-info-key");
+        key.textContent = name;
+        const sum = el("span", "molviewer-info-sum");
+        sum.textContent = holds;
+        head.appendChild(key);
+        head.appendChild(sum);
+        return head;
+    }
+
+    /** THE RECORD HISTORY (§ 8.4a; `model/structure.md` § 2.2a): the run
+     *  records the structure carried into the run it came out of, drawn
+     *  apart from the entries -- one line each, oldest first (`lines`, the
+     *  translator's read): which record, why it left and when, from which
+     *  run (the whole line its hover), opening to the record as it was, read
+     *  only; on an editable viewer a Clear naming its record, asked in
+     *  place.  A line whose own words hold the filter shows its record
+     *  whole; what the filter opens is not the person's folding. */
+    function infoHistory(lines, q, editable) {
+        const box = el("div", "molviewer-info-entry");
+        box.setAttribute("data-info-history", "");
+        box.appendChild(infoHeading("Record history",
+                                    "the run records it carried into a run"));
+        lines.forEach((line, at) => {
+            const segs = [RECORD_HISTORY, String(at)];
+            const words = [line.why, line.leftAt, line.source]
+                .filter(Boolean).join(" · ");
+            const ownHit = !!q && ((line.record || "") + " " + words)
+                .toLowerCase().includes(q);
+            if (q && !ownHit && !(line.value && infoHit(segs, line.value, q))) {
+                return;
+            }
+            const block = infoBlock(segs, line.record || "record",
+                                    line.value || {}, ownHit ? "" : q, null);
+            // Folded until opened: a record is long, its line says enough.
+            const k = infoKey(segs);
+            block.open = !!q || infoHistoryOpen.has(k);
+            block.addEventListener("toggle", () => {
+                if (q) return;
+                if (block.open) infoHistoryOpen.add(k);
+                else infoHistoryOpen.delete(k);
+            });
+            const said = block.querySelector(".molviewer-info-sum");
+            said.textContent = words;
+            said.title = words;
+            // Its Clear under its line, outside the fold.
+            const item = el("div", "molviewer-info-history-item");
+            item.setAttribute("data-history-at", String(at));
+            item.appendChild(block);
+            if (editable) item.appendChild(infoHistoryActions(line, at));
+            box.appendChild(item);
+        });
+        return box;
+    }
+
+    function infoHistoryActions(line, at) {
+        const row = el("div", "molviewer-selection-actions-row molviewer-info-actions");
+        row.appendChild(infoAsked(
+            "Clear", "Clear “" + (line.record || "record") + "” from the history?",
+            () => {
+                const kept = historyCleared(model.info.get(), at);
+                // Every line folded again: what was open sat at a place
+                // the clearing moved.
+                infoHistoryOpen.clear();
+                if (kept) model.info.edit(RECORD_HISTORY, kept);
+                else model.info.drop(RECORD_HISTORY);
+                infoSay("");
+            }));
         return row;
     }
 
     function drawInfo() {
         const store = (model.info && typeof model.info.get === "function")
             ? model.info.get() : {};
-        const keys = Object.keys(store).sort();
+        // The record history has a section of its own; a store whose key
+        // holds something else shows it as the entry it is.
+        const history = recordHistoryOf(store);
+        const keys = Object.keys(store)
+            .filter((k) => !(history && k === RECORD_HISTORY)).sort();
         drawCustomized();
         /* The presence dot, the Cell tab's own idiom (data-has-content
          * shares the notice dot's drawing): something IS recorded here --
@@ -2220,7 +2307,7 @@ function mountPanel(doc, card, model) {
          * you are on. */
         const tab = tabInputs.info && tabInputs.info.parentNode;
         if (tab) {
-            if (keys.length || custHasRows()) {
+            if (keys.length || history || custHasRows()) {
                 tab.setAttribute("data-has-content", "1");
             } else tab.removeAttribute("data-has-content");
         }
@@ -2237,7 +2324,8 @@ function mountPanel(doc, card, model) {
         infoButtons.expand.hidden = infoButtons.collapse.hidden = infoRawShown;
         infoFilter.hidden = infoRawShown;
         infoButtons.raw.setAttribute("aria-pressed", infoRawShown ? "true" : "false");
-        infoEmpty.hidden = keys.length > 0 || !!infoEdit || custHasRows();
+        infoEmpty.hidden = keys.length > 0 || !!history || !!infoEdit
+            || custHasRows();
         infoTree.textContent = "";
 
         if (infoEdit && infoEdit.kind === "add") {
@@ -2335,6 +2423,13 @@ function mountPanel(doc, card, model) {
             if (editable) block.appendChild(infoEntryActions(key, store[key]));
             infoTree.appendChild(block);
         }
+        if (history) {
+            const drawn = infoHistory(history, q, editable);
+            if (drawn.querySelector("[data-history-at]")) {
+                shown += 1;
+                infoTree.appendChild(drawn);
+            }
+        }
         if (q && !shown) {
             const none = el("p", "molviewer-info-empty");
             none.textContent = "No field or value holds “" + q + "”.";
@@ -2352,6 +2447,14 @@ function mountPanel(doc, card, model) {
             }
         };
         for (const k of Object.keys(store)) lists([k], store[k]);
+        // The record history's lines, and the lists inside their records.
+        (recordHistoryOf(store) || []).forEach((line, at) => {
+            const segs = [RECORD_HISTORY, String(at)];
+            infoHistoryOpen.add(infoKey(segs));
+            for (const f of Object.keys(line.value || {})) {
+                lists(segs.concat(f), line.value[f]);
+            }
+        });
         drawInfo();
     });
     infoButtons.collapse.addEventListener("click", () => {
@@ -2366,6 +2469,10 @@ function mountPanel(doc, card, model) {
             infoClosed.add(infoKey([k]));
             blocks([k], store[k]);
         }
+        infoHistoryOpen.clear();
+        (recordHistoryOf(store) || []).forEach((line, at) => {
+            if (line.value) blocks([RECORD_HISTORY, String(at)], line.value);
+        });
         drawInfo();
     });
     infoButtons.raw.addEventListener("click", () => {
@@ -2522,14 +2629,8 @@ function mountPanel(doc, card, model) {
         if (!own.length && !mine.length && !editable) return;
 
         const block = el("div", "molviewer-info-entry");
-        const head = el("div", "molviewer-info-head");
-        const key = el("span", "molviewer-info-key");
-        key.textContent = "Customized";
-        const sum = el("span", "molviewer-info-sum");
-        sum.textContent = "named values this structure carries";
-        head.appendChild(key);
-        head.appendChild(sum);
-        block.appendChild(head);
+        block.appendChild(infoHeading("Customized",
+                                      "named values this structure carries"));
         if (own.length) block.appendChild(custRows(own, undefined, editable));
         if (mine.length || count > 1) {
             const sub = el("div", "molviewer-info-head");

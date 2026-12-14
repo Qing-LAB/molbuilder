@@ -2046,3 +2046,74 @@ def test_a_picture_saved_under_a_name_taken_leaves_the_first_alone(
     until(lambda: len(list(where.glob("picture*.png"))) == 2, within=30,
           what="the second picture written beside the first")
     assert (first.read_bytes(), first.stat().st_mtime_ns) == kept
+
+
+@pytest.fixture
+def carried_xyz(tmp_path, monkeypatch):
+    """A pair saved from a run that carried two records in
+    (`model/structure.md` § 2.2a): three calculations on the road, each
+    described on the pair the one before's run left, and the structure the
+    third's run gives saved -- its own run's record, and in its record
+    history the first's and the second's (`support.road.carried_into_runs`).
+    Served from that tree: the live server reads the projects root at call
+    time.  Answers the pair's path, the second and third runs, and the
+    first run's record's source."""
+    from support.road import carried_into_runs, road_tree
+    tree = road_tree(tmp_path, monkeypatch)
+    (_, _, first, _), (_, second, _, _), (_, third, _, saved) = (
+        carried_into_runs(tree, runs=3))
+    return saved, second, third, first.info["calculation"]["source"]
+
+
+def test_the_record_history_a_run_left_is_shown_and_cleared_when_asked(
+        page, flask_server, carried_xyz):
+    """`web/molview.md` § 8.4a, `model/structure.md` § 2.2a (the user,
+    2026-12-09: "only remove that when user confirms"): on the Molbuilder
+    tab, a pair saved from a run that carried two records in is opened, and
+    the Metadata page's Record history shows each -- which record, why it
+    left and for which run, read only, never an entry of the tree; the
+    filter on a record's name shows its record whole; Clear asks first,
+    naming its record: No keeps the line, Yes takes that line alone out, and
+    the last line's Clear takes the section.  THE SILENT FAILURE: the records
+    the structure carried into its runs nowhere on the page, editable as an
+    entry, or gone at one click -- all of them."""
+    from playwright.sync_api import expect
+    from molbuilder.projects import address
+    path, second, third, source = carried_xyz
+    errors = _open(page, flask_server)
+    _load(page, path)
+    page.locator(f"{_CARD} .molviewer-panel-tab-option",
+                 has_text="Metadata").first.click()
+    history = page.locator(f"{_CARD} [data-info-history]")
+    lines = history.locator("[data-history-at]")
+    expect(lines).to_have_count(2)
+    first = history.locator('[data-history-at="0"]')
+    expect(first.locator(".molviewer-info-key").first).to_have_text("calculation")
+    expect(first.locator(".molviewer-info-sum").first).to_contain_text(
+        f"left when it entered {address(second.folder)}")
+    expect(first.locator(".molviewer-info-sum").first).to_have_attribute(
+        "title", re.compile(re.escape(source)))
+    # Read only, and never an entry of the tree.
+    expect(history.locator("[data-editable]")).to_have_count(0)
+    expect(page.locator(
+        f'{_CARD} .molviewer-info-entry[data-path="record_history"]')
+    ).to_have_count(0)
+    # The filter on the record's name shows the record whole.
+    page.locator(f"{_CARD} .molviewer-info-filter").fill("calculation")
+    expect(first.locator(".molviewer-info-row").first).to_be_visible()
+    page.locator(f"{_CARD} .molviewer-info-filter").fill("")
+    first.get_by_role("button", name="Clear").click()
+    expect(first).to_contain_text("Clear “calculation” from the history?")
+    first.get_by_role("button", name="No").click()
+    expect(lines).to_have_count(2)
+    first.get_by_role("button", name="Clear").click()
+    first.get_by_role("button", name="Yes").click()
+    expect(lines).to_have_count(1)
+    expect(history.locator('[data-history-at="0"] .molviewer-info-sum').first
+           ).to_contain_text(f"left when it entered {address(third.folder)}")
+    history.locator('[data-history-at="0"]').get_by_role(
+        "button", name="Clear").click()
+    history.locator('[data-history-at="0"]').get_by_role(
+        "button", name="Yes").click()
+    expect(history).to_have_count(0)
+    assert errors == [], errors

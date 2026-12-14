@@ -285,10 +285,12 @@ export function createModel(opts) {
      */
     /* WHAT THE SERVER SAID ABOUT THE LAST ANSWER (§ 6.8).
      *
-     * A flat list of the server's `{severity, message, where, stage?, about}`
+     * A flat list of notices `{severity, message, where, stage?, about}` --
+     * the server's, and the label write's one
      * -- `about` decides where MolView draws one (under a Cell-page row, or at
      * the top of the panel, § 6.8), `where` is the finding's own id. Verbatim:
-     * MolView neither writes nor rewords them.
+     * MolView rewords none, and writes one -- the label write's, which makes
+     * no request (`labelsOutdatedNotice`, § 8.4a).
      *
      * NOT STORED, not saved, not restored: they describe one exchange. Any
      * change to the structure clears them, because a condition is a fact about
@@ -459,6 +461,7 @@ export function createModel(opts) {
     const writeLabel = changes(function (name, atoms, verb) {
         if (!structure || !name) return false;
         const wanted = new Set(atoms);
+        const said = labelsOutdatedNotice();
         // A label changes what an atom IS, not what is drawn (§ 6.6): the panel
         // redraws because the structure changed, and the drawing has nothing to
         // do.
@@ -478,7 +481,7 @@ export function createModel(opts) {
                 facts.labels = labels;
             });
             markLabelsModified();
-        }, { redraw: "none" });
+        }, { redraw: "none", notices: said });
         // A LABEL IS WORTH COMING BACK FROM.  It changes what an atom IS
         // (§ 6.6), and a region written onto the wrong atoms is exactly the
         // kind of mistake Retract exists for -- so this gate checkpoints like
@@ -503,6 +506,24 @@ export function createModel(opts) {
     function markLabelsModified() {
         const c = structure && structure.info && structure.info.calculation;
         if (c && typeof c === "object") c.labels_modified = true;
+    }
+
+    /* THE LABEL WRITE THAT FIRST MARKS IT SAYS SO (§ 8.4a; the user,
+     * 2026-12-09: "the user should be notified"): the notice of that one
+     * change, cleared at the next (§ 6.8) -- the one notice MolView words
+     * itself, here, where `labels_modified` is decided, since a label write
+     * makes no request; every other edit's is the server's
+     * (`Structure.outdated_since`).  `null` when the store holds no
+     * contract, or it is marked already. */
+    function labelsOutdatedNotice() {
+        const c = structure && structure.info && structure.info.calculation;
+        if (!c || typeof c !== "object" || c.labels_modified) return null;
+        return [{ severity: "info", where: "structure.record_outdated",
+                  about: "structure",
+                  message: "This label edit outdates the calculation record"
+                      + (c.source ? " of " + c.source : "") + ": the atoms "
+                      + "a region names may no longer be the ones the run "
+                      + "held. Retract takes the edit back." }];
     }
 
     /* ── The same-atoms rule, at the doors that could break it (§ 10.8) ────
@@ -822,7 +843,8 @@ export function createModel(opts) {
         },
         // "Which atoms are the electrodes" is a real question, and this is a CUT
         // OF THE LABELS — not a second place where groups of atoms are stored.
-        /* WHAT THE SERVER SAID about the answer now showing (§ 6.8), or null.
+        /* WHAT THE SERVER SAID about the answer now showing -- or the label
+         * write's own notice (§ 6.8) -- or null.
          *
          * A flat list. Each notice carries its own subject in `about`, which is
          * what decides where it is drawn -- a message about the box belongs

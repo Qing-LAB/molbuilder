@@ -64,6 +64,7 @@ nothing names a field of a structure's dict or record, writes a field of a
 |---|---|---|
 | **the object's fields** | its attributes, and the doors below | construction; **`replace`**, a copy with the fields it names, every other carried and the whole checked by the one validator — the periodicity gate's every edit of the box ([`structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.2); the module's own operations. Never a field assigned, nor the validator run, outside the module |
 | **the labels** | `label`, `labels`; their meaning `held_atoms` ([`structure-annotations.md`](?doc=model/structure-annotations.md) § 2–3) | `set_label`, `relabelled`, `labels_apart_from`, `labels_only`; a whole store at construction |
+| **`info`**, the open store beside the fields (§ 2.2a) | `info`; a pair's through the codec (`StructureCodec().load(path).info`); the words of its run records, `records_said`, `outdated_since` | `set_info`, `apply_info_dict`, `replace(info=…)`; an edit's mark, `mark_contract_outdated`; a run's view, `info_entering`, the one composer of its `record_history` (the person may clean it on the Metadata page) |
 | **the box an engine had**, for coordinates in its frame | — | **`in_engine_box(cell, axis_kind)`**, the one place its rule is spelled: a copy in that cell, those axis kinds, the engine's origin `(0,0,0)` recorded as the engine's (§ 6.0 there) — asked by every door that makes such coordinates: the run door, the SIESTA finish, the `.XV` reader, the validators' subject and PySCF's own pairs. The deck's box record (ENGINE-OFFSET) is its owner's format, read by `deck_record.engine_box_in(record, lattice)` → the cell, the axis kinds and the offset prep applied |
 | **a record** — a sidecar's payload; a deck's ATOM-METADATA block, the same shape | the structure module's reads: `structure.labels_in`, `held_atoms_in`, `atom_count_in`, `order_record_in` (the order record, read by `atom_permutation.Permutation` over the record's own atom count) and `order_stated_in` (whether it states one at all, `null` included — the run door's I9 question) | built by `molstruct`: the sidecar by `to_dict`, a deck's block by `atom_metadata_record(struct, …)` ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.4) |
 | **the wire envelope** | **`Structure.from_wire(envelope)`**: its keys checked against the dict's own (`_DICT_KEYS`, beside the wire's own two, `_WIRE_ONLY_KEYS`) and its coordinates, then `from_dict` — the web's one door (`_shared.struct_from_body`) asks it | `to_dict`, `to_wire` |
@@ -310,7 +311,7 @@ part of the structure:
   sidecar payload, for every pair it saves and its result; a SIESTA
   force-constant deck's `vibration` block, for its result
   ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.10, part 1) — its
-  earlier runs' records left behind.
+  earlier runs' records and its record history left behind.
 - **Not in the hash.** `geometry_hash` is computed without it, so
   recording or removing a key never changes the identity of the
   coordinates (`structure-molstruct.md`).
@@ -340,12 +341,13 @@ carries only the identity columns and title; the two that add atoms join
 them through `chemistry.with_atoms` (`concat` and `take`), which carries the
 rest.
 
-Two clusters ship today, both recorded by the Results tab from the run
+Two run records ship today, both recorded by the Results tab from the run
 directory ([`model/parse.md` § 5b, § 5b.1](?doc=model/parse.md)):
 `calculation`, the level of theory the deck stated, and `relaxation`, what
 the run did to the geometry it left — with a fingerprint of that geometry
 (`Structure.geometry_fingerprint()`), so a consumer can tell whether the
-coordinates it holds are the ones the record describes.
+coordinates it holds are the ones the record describes — and beside them the
+record history, the run records the structure carried into the run (below).
 
 Why the distinction is load-bearing rather than tidy: a structure whose
 recorded contract vanished cannot be told apart from one that never had
@@ -355,6 +357,105 @@ were converged for a cell that is no longer there"* reads
 deletes it, and the citation then looks clean. An edit is meant to
 OUTDATE the record (`structure_modified` / `labels_modified`), which is a
 MARK ON IT; a record that is gone cannot carry a mark.
+
+**The run records a structure carried into a run are kept —
+`info.record_history`** *(the user, 2026-12-09: "we consider reserve a
+"historical record" when meta data is wiped or updated … they will not enter
+the fingerprint calculation of the meta data/structure … make sure this is
+all handled through the unified module/api"; 2026-12-14: a run's records
+only, the history following a structure through its calculations; "hand edit
+should be kept because it means user intentionally wanted to clean/edit
+things, and that is the freedom")*. A
+structure a run starts from may carry the records of the runs that made it —
+its relaxation, the contract it ran with. The structure the run leaves holds
+that run's own records under the same keys, so the ones it carried in would
+be gone, and with them how the geometry was made. A run's structure keeps
+them, in its `info`, under one key: `record_history`, a list, oldest first,
+of the run records it carried in, as they were.
+
+- **What is kept: a run's records, and only those** — the keys a run writes
+  about the structure it leaves, `structure.RUN_INFO_KEYS` (`calculation`,
+  `relaxation`), the one list: the run's composer, `parse/dirs/run_info.py`,
+  writes those keys, a deck leaves them behind, the history keeps them. A
+  person's own statements — the labels, the cell, the named rows — are not
+  run records.
+- **An entry** is `{record, why, left_at, value}`: the key it was under, why
+  it left in words — *left when it entered `<run>`*, the run by its place in
+  the projects tree (`projects.address`) — when (the run's launch record's
+  `launched_at`, `null` for a run not launched), and the block exactly as it
+  was, its `source` and `said` among it.
+- **One thing makes entries: a structure enters a run.** The structure a run's
+  view builds (`runs.view_of`: what the run says about the structure it ran
+  on) starts with the record history of the structure the run started from,
+  then that structure's own run records as entries. **The structure a run
+  started from** is the run its run folder's launch record says it continued
+  from (`runrecord.read_continued_from`,
+  [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4) —
+  a stage's run, through that run's own view, so a chain of stages carries
+  each in turn; a run of points, what that run started from in turn; every
+  point of a run of points shares what its run started from — or, where it
+  continued from no run, the pair its calculation is of, read through the
+  codec: its own (`runs.structure_path`: beside it, or at the path its
+  description records), or the junction a citing kind's prep composed beside
+  its description, which carries the cited pair's or run's records (§ 2.2f).
+  So a structure saved from a vibration's run — its first launch or one
+  launched again — still holds the relaxation record its input pair carried.
+  Reading that pair says what its read says of it, as every read does — an
+  older pair's version note among them
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b);
+  an earlier stage's run is read once a process (below), so what its read
+  says is said the first time.
+  A file no run of ours holds starts with none.
+- **A hand edit makes none.** A record a person removes or changes on the
+  Metadata page is what they meant, and keeps no copy of what it was: while
+  they work, Retract brings it back ([`web/molview.md`](?doc=web/molview.md)
+  § 11.2), and the file they opened still holds it. Nor do the outdated mark
+  (the record stays, marked), the records of a structure merged in (§ 2.2b),
+  or a load, which replaces the structure whole.
+- **It decides nothing.** It is in `info`, so it never enters `geometry_hash`
+  nor the relaxation fingerprint, which is of the geometry. No check reads
+  it: the relaxation check reads `info.relaxation` alone
+  ([`engines/vibration.md`](?doc=engines/vibration.md) § 2.2). No deck
+  carries it: the one filter a deck applies to its structure's `info`,
+  `info_without_run_records`, leaves it out with the run records it holds;
+  a structure opened from the run holds it, written again by the run's view.
+- **It is the person's to clean** — on the Metadata page
+  ([`web/molview.md`](?doc=web/molview.md) § 8.4a).
+- **What a person is told.** The edit that first marks a record outdated
+  says so, in its answer's notices (`structure.record_outdated`, info,
+  naming the record and its run); a label write, which makes no request,
+  says it in the browser ([`web/molview.md`](?doc=web/molview.md) § 8.4a).
+  The save, the export and the hand-over to Task setup name the run records
+  the pair carries, which of them are marked outdated, and how many earlier
+  records its history holds ([`web/tabs.md`](?doc=web/tabs.md) § 6).
+
+**For developers — on the structure module's own doors.** `info` is a field
+of `Structure`, read as `info` and written by the module's doors beside
+`set_info`, `apply_info_dict` and `mark_contract_outdated`; the record
+history is composed by the module alone. Outside it, the deck filter
+(`info_without_run_records`) leaves the key out, and the browser's
+translator holds the key and its entries' fields for the Metadata page that
+draws and clears them (`RECORD_HISTORY`, `recordHistoryOf`, `historyCleared`
+in `model-jobs.js`):
+
+| door | asked by | what it answers |
+|---|---|---|
+| `info_entering(info, started_from, entered, left_at)` | `runs.view_of` | the run's `info` whole, with the record history it starts with: the started-from `info`'s, then its run records as entries — `None` when there is nothing to hold |
+| `Structure.records_said()` | the one sequence a web door writes a structure for a person through (`_shared.for_writing`: the save, the export, the hand-over to Task setup) | the words naming the run records the structure carries, the outdated ones and its history's count, or `None` |
+| `Structure.outdated_since(before)` | the one answer every edit leaves through (`_shared.ok_structure_response`, handed the structure the edit was given) | the words naming a record this structure marks outdated and `before` did not, or `None` |
+
+`runs.view_of` asks `info_entering` with the structure the run started
+from, read once: an earlier stage's view in turn, remembered while its
+output and its deck stand as they were read and the projects tree is where
+it was, as its records name files by their place in the tree
+(`runs._earlier_info`, by `_run_ending.version_of` and `projects_root`), so
+every point of a run of points reads the run its run continued from once,
+and a file changed, or the tree pointed elsewhere, is read again. Where a
+calculation's own pair lies — beside it, or at the path its description
+records — is the run door's answer, `runs.structure_path` (floor 2), which
+prep's structure step asks too; a citing kind's junction is read by its
+catalogue name, `runfiles.JUNCTION_FILE`, as the run door sits below the
+junction's own reader (`transport.compose.recorded_junction`).
 
 ### 2.2b Merging two structures — who supplies each non-atom field
 
@@ -932,9 +1033,10 @@ copy of any of them:
    cell and axis kinds its deck recorded and the engine's origin, a stated 0,
    because `structure-periodicity.md` § 6.0 asks it of every door that makes
    a structure from an engine's output — its deck's labels and order record,
-   and what it says about itself, whole: its contract from its deck and its
+   and what it says about itself, whole: its contract from its deck, its
    relaxation record from the output a viewer opens in its folder
-   (`runs.openable`; `model/parse.md` § 5b.1). A file molbuilder writes, or
+   (`runs.openable`; `model/parse.md` § 5b.1), and the record history its
+   structure starts with (§ 2.2a). A file molbuilder writes, or
    one in a folder no calculation marks, reads as before. **Not** a periodicity gate: reading does not judge
    (`structure-periodicity.md` § 8.2) — see the `load` docstring below.
 

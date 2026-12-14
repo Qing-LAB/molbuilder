@@ -196,7 +196,7 @@ them (`jobset`'s own verbs as `molbuilder/jobset/_cli.py` registers them):
 | `frameset` | a vibration mode as one multi-frame structure pair a transport calculation cites | |
 | `examples` | molbuilder's example notebooks written into the projects tree's `notebooks/examples/`, as every installation writes them | ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.6) |
 | `envs` `pseudo` `checkpoint` `watch` | conda envs · pseudopotential screening · run checkpoints · trajectory parse | |
-| `xv2xyz` `runtime-info` `monitor` | SIESTA `.XV`→the structure **pair** (`--from-run` also takes what the run declared — its labels, held atoms and axes — from its own deck, and what it says about itself, its `info.calculation` and `info.relaxation`) · dump a runtime-info sidecar · watch a job | |
+| `xv2xyz` `runtime-info` `monitor` | SIESTA `.XV`→the structure **pair** (`--from-run` also takes what the run declared — its labels, held atoms and axes — from its own deck, and what it says about itself, its `info.calculation` and `info.relaxation`, with the record history the structure it ran on carried in) · dump a runtime-info sidecar · watch a job | |
 | `auth-setup` `notify-token` `serve` `jupyter` | the auth config · a run-report key · the web UI · its notebook | ([`ops/deployment.md`](?doc=ops/deployment.md)) |
 
 **No engine has a verb either.** A ladder is N decks, written by `jobset prep`

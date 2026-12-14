@@ -174,6 +174,14 @@ empty list for a frame with no rows. Their meanings live in
 `structure-periodicity.md` and `structure-annotations.md`; the codec authority
 is `structure.md § 2.2`.
 
+**`info`** (v9, `model/structure.md` § 2.2a) is the open store beside the
+fields, written whole. The run records a structure carried into a run are one key
+inside it, `record_history` — no field of the file, and **no version**: a
+key inside the open store is read by every release that reads `info`
+*(the user, 2026-12-11: "why do we need to pump up version when this is just
+a new meta key that is record but not realted to calculation?")*; like the
+rest of `info`, it is outside `geometry_hash` (§ 3).
+
 > **`vacuum` has three states, and all three are honoured.** `null` means
 > *nobody chose one* — which is what earns an isolated axis the default 3 Å gap
 > — while `[0, 0, 0]` means *no gap, deliberately*, and is used verbatim

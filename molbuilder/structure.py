@@ -311,6 +311,57 @@ def held_atoms_in(metadata: Optional[Mapping[str, Any]], *,
     return _held_in(labels_in(metadata), for_spectrum=for_spectrum)
 
 
+#: THE RECORDS A RUN WRITES INTO A STRUCTURE'S ``info`` about the structure
+#: it leaves (`model/structure.md` § 2.2a): its stated contract and what it
+#: did to the geometry.  The one list -- the run's composer
+#: (`parse.dirs.run_info`) writes these keys, a deck's filter leaves them
+#: out, and the record history keeps them when they leave.
+RUN_INFO_KEYS = ("calculation", "relaxation")
+
+#: WHERE A STRUCTURE KEEPS THE RUN RECORDS IT CARRIED INTO A RUN
+#: (`model/structure.md` § 2.2a): one key of ``info``, a list, oldest first,
+#: of ``{record, why, left_at, value}`` -- composed by this module alone
+#: (:func:`info_entering`); the person may clean it on the Metadata page.
+RECORD_HISTORY = "record_history"
+
+
+def _record_entry(key: str, why: str, left_at: Optional[str], value) -> dict:
+    """One entry of the record history: the run record under ``key`` as it
+    was, why it left, and when."""
+    return {"record": key, "why": why, "left_at": left_at,
+            "value": _copy.deepcopy(value)}
+
+
+def _record_named(key: str, block) -> str:
+    """A run record in words -- its key and the file of the run it names
+    (its ``source``): *the relaxation record of
+    P/optimization/CO2/01_coarse/run-0/CO2_01_coarse.out*."""
+    source = block.get("source") if isinstance(block, Mapping) else None
+    return f"the {key} record" + (f" of {source}" if source else "")
+
+
+def info_entering(info: Optional[Mapping[str, Any]],
+                  started_from: Optional[Mapping[str, Any]], entered: str,
+                  left_at: Optional[str]) -> Optional[Dict[str, Any]]:
+    """WHAT A RUN'S STRUCTURE HOLDS IN ``info`` (`model/structure.md`
+    § 2.2a): ``info`` -- the records the run writes about itself -- with the
+    record history it starts with: that of ``started_from``, the ``info`` of
+    the structure the run started from, then each run record that structure
+    carried, *left when it entered* ``entered`` (the run, by its place) at
+    ``left_at``, the run's launch.  ``None`` when there is nothing to hold.
+    Asked by the run door's view (`runs.view_of`), which names no key of it."""
+    carried = started_from or {}
+    history = [dict(e) for e in (carried.get(RECORD_HISTORY) or [])
+               if isinstance(e, Mapping)]
+    history += [_record_entry(key, f"left when it entered {entered}", left_at,
+                              carried[key])
+                for key in RUN_INFO_KEYS if isinstance(carried.get(key), Mapping)]
+    out = dict(info or {})
+    if history:
+        out[RECORD_HISTORY] = history
+    return out or None
+
+
 def atom_metadata_has_something(payload: Optional[Mapping[str, Any]]) -> bool:
     """THE ONE PREDICATE for the ATOM-METADATA block (`job-contracts.md`
     § 3.4; `model/overview.md` § 2.2a): it has something to say when any
@@ -2851,6 +2902,54 @@ class Structure:
         block = self.info.get("calculation") if self.info else None
         if isinstance(block, dict) and not block.get("structure_modified"):
             block["structure_modified"] = True
+
+    # ---- the run records a structure carries (§ 2.2a) ------------------ #
+
+    def records_said(self) -> Optional[str]:
+        """THE RUN RECORDS THIS STRUCTURE CARRIES, in words, for the save's
+        receipt (`web/tabs.md` § 6): each, the ones marked outdated, and how
+        many earlier records its record history holds -- or ``None`` when it
+        carries none."""
+        info = self.info or {}
+        carried = [(key, info[key]) for key in RUN_INFO_KEYS
+                   if isinstance(info.get(key), Mapping)]
+        earlier = len(info.get(RECORD_HISTORY) or [])
+        if not carried and not earlier:
+            return None
+        parts = []
+        for key, block in carried:
+            marked = [w for w, flag in (("the structure was edited",
+                                         "structure_modified"),
+                                        ("its labels were changed",
+                                         "labels_modified"))
+                      if block.get(flag)]
+            parts.append(_record_named(key, block)
+                         + (f" (outdated: {' and '.join(marked)})"
+                            if marked else ""))
+        words = ("It carries " + "; ".join(parts) + "."
+                 if parts else "It carries no run record.")
+        if earlier:
+            words += (f" Its record history holds {earlier} earlier "
+                      f"record{'' if earlier == 1 else 's'}.")
+        return words
+
+    def outdated_since(self, before: Optional["Structure"]) -> Optional[str]:
+        """WHAT AN EDIT OUTDATED (`web/molview.md` § 8.4a): the words naming
+        the run record this structure marks outdated and ``before`` -- the
+        structure the edit was given -- did not, or ``None``.  Asked by the
+        one answer every edit leaves through."""
+        if before is None:
+            return None
+        now = (self.info or {}).get("calculation")
+        was = (before.info or {}).get("calculation")
+        if not (isinstance(now, Mapping) and now.get("structure_modified")):
+            return None
+        if isinstance(was, Mapping) and was.get("structure_modified"):
+            return None
+        return (f"This edit outdates {_record_named('calculation', now)}: "
+                f"the settings it records were converged for a geometry and "
+                f"a cell that are no longer there. Retract takes the edit "
+                f"back.")
 
     def copy(self) -> "Structure":
         """Return a deep-ish copy: all metadata lists are duplicated;

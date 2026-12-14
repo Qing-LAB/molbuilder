@@ -5,8 +5,9 @@ rung's builder starts from.
 **What every builder shares, on floor 3, so no builder imports the
 conductor** (`execution/architecture.md` § 3.3): the :class:`Rung` a
 builder answers, the structure a calculation is *of* (:func:`structure_for`,
-:func:`structure_path`, a citing kind's cited pair :func:`cited_pair_path`)
-and the builder of a kind with no steps of its own (:func:`described_rung`).
+read where the run door finds it -- `runs.structure_path` -- and a citing
+kind's cited pair :func:`cited_pair_path`) and the builder of a kind with no
+steps of its own (:func:`described_rung`).
 A pair with steps of its own names its builder in the kind table (its
 ``rung`` part), in its kind's own package -- `transport/rung.py`,
 `spectra/siesta_rung.py` -- and the conductor (`jobset.prep`) resolves it.
@@ -17,25 +18,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional, Tuple
 
+from ..runs import structure_path
 from .errors import PrepError
-
-
-def structure_path(task, base: Path) -> Optional[Path]:
-    """Where the structure this calculation is *of* is -- beside the
-    calculation first, at the recorded path second (`stages.md` § 6.3); the
-    renamed candidate is the codec's own naming rule
-    (`StructureCodec.named`: a .pdb source travels as <stem>.xyz).  ``None`` when it is in neither place, and for
-    a calculation of no structure of its own -- a transport calculation,
-    which cites its junction."""
-    from ..workingcopy_structure import StructureCodec
-    if task.structure is None:
-        return None
-    src = Path(task.structure.source)
-    for candidate in (base / src.name, StructureCodec.named(base / src.name),
-                      src):
-        if candidate.is_file():
-            return candidate
-    return None
 
 
 def citation_of(task) -> Optional[str]:
@@ -232,4 +216,4 @@ def described_rung(calc, pset, *, seam, sweep, log, plan,
 
 
 __all__ = ["Rung", "citation_of", "described_rung", "structure_for",
-           "structure_path", "cited_pair_path"]
+           "cited_pair_path"]

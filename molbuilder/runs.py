@@ -16,7 +16,12 @@ reading only that folder, the folder its run's launch record lies in, the
 stage's folder prep wrote its deck in and the description: it opens no
 calculation, reads no plan and walks no run of points -- a view over
 several runs or points is floor 6's (`jobset.runstatus.views_of`), the point
-a folder is floor 4's (`jobset.points.point_of`).
+a folder is floor 4's (`jobset.points.point_of`).  One read reaches past it:
+the record history a run's structure starts with (`model/structure.md`
+§ 2.2a) is the structure its run started from -- the run its run folder's
+launch record says it continued from, through that run's own view (a run of
+points, what that run started from), or the pair its calculation is of: its
+own, or the junction a citing kind's prep composed.
 
 WHY ONE DOOR.  The label a
 run names its files on is the DESCRIPTION's -- a
@@ -25,6 +30,8 @@ read back with it, through `runfiles`.
 """
 from __future__ import annotations
 
+import functools
+import json
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
@@ -591,8 +598,10 @@ class RunView:
     citation.  ``atom_metadata``, its deck's label block for these atoms
     (:meth:`Declared.atom_metadata_for`); ``engine_box``, the box the engine
     had (:meth:`Declared.engine_box`); ``info``, what the run says about itself
-    (`parse.dirs.run_info`: ``calculation``, ``relaxation``).  Each ``None``
-    when the run says nothing of it."""
+    (`parse.dirs.run_info`: ``calculation``, ``relaxation``) and the record
+    history its structure starts with (`structure.info_entering`,
+    `model/structure.md` § 2.2a).  Each ``None`` when the run says nothing of
+    it."""
     atom_metadata: Optional[Dict[str, Any]] = None
     engine_box: Optional["EngineBox"] = None
     info: Optional[Dict[str, Any]] = None
@@ -660,30 +669,121 @@ def view_of(run: Optional[Run], *, output=None, traj: Any = None,
     structure of ``n_atoms``), the box from ``lattice`` -- its output's -- or
     its deck's record, and what it says about itself from ``run_info`` of
     its deck and ``output``, the file read (``traj`` its parse, so it is not
-    parsed again; ``said`` what the deck declared, where the caller holds it).
+    parsed again; ``said`` what the deck declared, where the caller holds it),
+    with the record history its structure starts with (:func:`_info_of`).
     ``run`` ``None`` -- a file no run of ours holds -- is a view of the output
     alone: its lattice and its own record, the engine asked of its folder."""
-    from molbuilder.parse.dirs.run_info import run_info
-    from molbuilder.projects import address
     said = said if said is not None else (
         declared(run) if run is not None else Declared())
     return RunView(atom_metadata=said.atom_metadata_for(n_atoms),
                    engine_box=said.engine_box(lattice),
-                   # A RECORD NAMES ITS RUN (`model/parse.md` § 5b.1): a
-                   # run's file as :meth:`Run.record_name` names it, a file
-                   # no run of ours holds by its place in the projects tree.
-                   # WHICH ENGINE RAN is the run door's (:func:`engine_at`):
-                   # the run's folder, or the output's where no run of ours
-                   # holds it.
-                   info=run_info(named=(run.record_name if run is not None
-                                        else address),
-                                 deck=said.deck,
-                                 output=output, traj=traj,
-                                 engine=(engine_at(run.folder, run.place)
-                                         if run is not None else
-                                         engine_at(Path(output).parent)
-                                         if output is not None else None)),
+                   info=_info_of(run, output=output, traj=traj, said=said),
                    declared=said)
+
+
+def _info_of(run: Optional[Run], *, output, traj: Any,
+             said: "Declared") -> Optional[Dict[str, Any]]:
+    """WHAT THE RUN SAYS ABOUT ITSELF, for :func:`view_of`: its records
+    (``run_info`` of its deck and ``output``) with the record history its
+    structure starts with -- the structure module's answer
+    (`structure.info_entering`, `model/structure.md` § 2.2a) of the
+    structure the run started from (:func:`_start_of`) and its launch."""
+    from molbuilder.parse.dirs.run_info import run_info
+    from molbuilder.projects import address
+    from molbuilder.runrecord import launch_record
+    from molbuilder.structure import info_entering
+    # A RECORD NAMES ITS RUN (`model/parse.md` § 5b.1): a run's file as
+    # :meth:`Run.record_name` names it, a file no run of ours holds by its
+    # place in the projects tree.  WHICH ENGINE RAN is the run door's
+    # (:func:`engine_at`): the run's folder, or the output's where no run of
+    # ours holds it.
+    info = run_info(named=(run.record_name if run is not None else address),
+                    deck=said.deck, output=output, traj=traj,
+                    engine=(engine_at(run.folder, run.place)
+                            if run is not None else
+                            engine_at(Path(output).parent)
+                            if output is not None else None))
+    if run is None:
+        return info
+    # WHAT ITS RUN FOLDER STARTED FROM: every point of a run shares it.
+    return info_entering(
+        info, _start_of(run.launched_in, run.place), address(run.folder),
+        (launch_record(run.launched_in) or {}).get("launched_at"))
+
+
+def structure_path(task, base: Path) -> Optional[Path]:
+    """WHERE A CALCULATION'S OWN PAIR LIES -- beside the calculation first,
+    at the path its description records second (`stages.md` § 6.3); the
+    renamed candidate is the codec's own naming rule
+    (`StructureCodec.named`: a .pdb source travels as <stem>.xyz).  ``None`` when it is in neither place, and for
+    a calculation of no structure of its own -- a transport calculation,
+    which cites its junction."""
+    from molbuilder.workingcopy_structure import StructureCodec
+    if task.structure is None:
+        return None
+    src = Path(task.structure.source)
+    for candidate in (base / src.name, StructureCodec.named(base / src.name),
+                      src):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+@functools.lru_cache(maxsize=256)
+def _earlier_info(folder: str, output: Optional[str], versions,
+                  tree: str) -> str:
+    """WHAT A RUN ANOTHER CONTINUED FROM SAYS ABOUT ITSELF (:func:`_info_of`),
+    read once while the files it is read from stand as ``versions`` say --
+    its output's and its deck's versions (`_run_ending.version_of`) -- and
+    the projects tree is ``tree``, as its records name its files by their
+    place in the tree (:meth:`Run.record_name`): every point of a run starts
+    from what its run started from, so a run of points reads the run before
+    it once, not once a point; a file changed, or the tree pointed elsewhere,
+    is read again.  As JSON, so no caller holds another's copy."""
+    run = run_of(folder)
+    return json.dumps(_info_of(run, output=output, traj=None,
+                               said=declared(run)) if run is not None
+                      else None)
+
+
+def _start_of(launched_in: Path, place: Place) -> Optional[Dict[str, Any]]:
+    """WHAT THE RUN FOLDER ``launched_in`` STARTED FROM, as ``info``: the run
+    its launch record says it continued from (`runrecord.read_continued_from`)
+    -- a stage's run, as that run's own view says it, so a chain of stages
+    carries each in turn; a run of points, what that run started from in turn
+    -- or, continuing from none, the pair its calculation is of, read through
+    the codec: its own (:func:`structure_path`), or the junction a citing
+    kind's prep composed beside its description (`runfiles.JUNCTION_FILE`),
+    which carries what the cited pair or run did.  A pair that cannot be read
+    gives none: the history decides nothing, and a file that cannot be read
+    is a run with nothing to say (``run_info``'s rule)."""
+    from molbuilder.parse.engines._run_ending import version_of
+    from molbuilder.projects import projects_root
+    from molbuilder.runrecord import read_continued_from
+    from molbuilder.workingcopy_structure import StructureCodec
+    root = place.root
+    source = read_continued_from(launched_in)
+    if source is not None:
+        folder = source.path(root)
+        earlier = run_of(folder)
+        if earlier is None:
+            # A RUN OF POINTS' ROOT holds no run of its own: what it started
+            # from is what its points started from.
+            return _start_of(folder, place)
+        output, _trail = openable(earlier.folder)
+        versions = tuple(version_of(p) if p is not None else None
+                         for p in (output, earlier.deck))
+        return json.loads(_earlier_info(str(earlier.folder), output, versions,
+                                        str(projects_root())))
+    task = place.task
+    path = (structure_path(task, root) if task.structure is not None
+            else root / _rf.JUNCTION_FILE)
+    if path is None or not path.is_file():
+        return None
+    try:
+        return StructureCodec().load(path).info
+    except (OSError, ValueError):
+        return None
 
 
 class RunStepsError(ValueError):
@@ -697,7 +797,8 @@ class RunSteps:
     """A run's geometry, IN THE USER ORDER (:func:`steps_of`): the ``first`` and
     ``last`` geometry steps of its output -- where it started and where it
     ended -- each with what the run says about it (its labels, its box, its
-    ``info``: the deck's ``calculation``, the output's ``relaxation``),
+    ``info``: the deck's ``calculation``, the output's ``relaxation``, the
+    record history),
     restored through the run's own order record; and the ``lattice`` its
     last step had."""
     first: Any
@@ -1641,4 +1742,4 @@ __all__ = ["Place", "place_of", "Run", "run_of", "points_index_of",
            "openable", "engine_at", "folder_answer", "concluded", "older_run",
            "ended_before_a_point",
            "state_of",
-           "record_of", "on_label_at", "catalogue_row"]
+           "record_of", "on_label_at", "catalogue_row", "structure_path"]

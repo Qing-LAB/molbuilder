@@ -400,8 +400,9 @@ class StructureCodec:
             # I5); what the run says about itself, whole -- its contract
             # from its deck and its relaxation record from the output a
             # viewer opens in its folder (`runs.openable`; `model/parse.md`
-            # § 5b.1), the one read of the run's record a person's view of
-            # this file carries.
+            # § 5b.1), with the record history its structure starts with --
+            # the one read of the run's record a person's view of this file
+            # carries.
             from .runs import openable, run_of, view_of
             run = run_of(src)
             output, _trail = openable(run.folder)

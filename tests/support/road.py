@@ -442,6 +442,36 @@ def handed_over(client, folder: Path, body: dict):
             template_path(folder, out["label"]).read_text())
 
 
+def carried_into_runs(tree: Path, runs: int = 2, *, row=None,
+                      name: str = "H2") -> list:
+    """THE ROAD A STRUCTURE'S RUN RECORDS TRAVEL (`model/structure.md`
+    § 2.2a): ``row`` -- :data:`H2` unless given, the structure
+    :func:`road_tree` saved -- described in ``tree`` as an optimization and
+    its first stage prepped, the structure its run's view gives saved in the
+    tree as a person saves one from the Results tab, and a calculation
+    described on that pair and prepped -- ``runs`` calculations in all, each
+    on the pair the one before left.  Returns, for each, ``(its folder, its
+    run, the structure its run's view gives, the path that structure was
+    saved at)``: the first carries its run's record, each later one the
+    records the pair it was described on carried, in its record history.
+    NOT RUN: the record is the deck's, which prep writes (the suite reaches
+    no engine)."""
+    from molbuilder.runs import run_of, view_of
+    out, at = [], STRUCTURE
+    for n in range(runs):
+        bundle = described(tree, name=f"{name}-{n + 1}", structure=at,
+                           stage_strategy="")
+        r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
+                   "--target", "this")
+        assert r.exit_code == 0, r.output
+        run = run_of(stage_file(bundle, "coarse", ".fdf"))
+        came_out = view_of(run).onto(road_structure(row or H2))
+        at = structure_saved(
+            tree, came_out, at=f"P/structure/{name.lower()}-from-run-{n + 1}.xyz")
+        out.append((bundle, run, came_out, tree / at))
+    return out
+
+
 def described_and_prepared(tmp_path, monkeypatch, struct, engine, *,
                            calculation="optimization", template=None,
                            overrides=None, hand_edit=None, refused=False,

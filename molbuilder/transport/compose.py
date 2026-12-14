@@ -1023,7 +1023,10 @@ def recorded_junction(base_dir) -> Optional[RecordedJunction]:
     reader's words, :class:`ComposeError`; to an acting verb, a junction a
     later molbuilder composed is `persist.ActingRefused`, never composed
     again over (`job-contracts.md` § 6.1b).  Asked by every reader of the
-    composed junction, each catching `rung.compose_refusals`."""
+    composed junction, each catching `rung.compose_refusals` -- but one: the
+    run door, which sits below this module, reads the pair's ``info`` through
+    the codec for the record history a run's structure starts with
+    (`runs._start_of`, `model/structure.md` § 2.2a)."""
     from ..identity import checkpoint_words
     from ..persist import ActingRefused
     from ..structure_pair import GeometryChangedError

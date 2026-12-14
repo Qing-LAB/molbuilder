@@ -7,11 +7,13 @@ is always the tab it resides in that provides that information"*), and
 every such tab asks the same question — **what does this run directory
 say about itself?**  This is that question's one answer.
 
-**A new metadata category is a new KEY here, and nowhere else.**  That is
-the whole reason ``info`` is a free dict rather than a field per
-category: it rides ``installMolecule`` in and ``exportFile`` out already
-(§ 8.4a), so a key added here reaches the viewer, the Metadata pane and
-the exported ``.molstruct.json`` pair without another line changing.
+**A new metadata category is a new KEY here, listed among a run's records
+in ``structure.RUN_INFO_KEYS``** -- so a deck leaves it behind and the record
+history keeps it (`model/structure.md` § 2.2a).  That is the whole reason
+``info`` is a free dict rather than a field per category: it rides
+``installMolecule`` in and ``exportFile`` out already (§ 8.4a), so a key
+added here reaches the viewer, the Metadata pane and the exported
+``.molstruct.json`` pair without another line changing.
 
 **And a run a structure enters leaves these behind**
 (:func:`info_without_run_records`): they describe the run the structure
@@ -48,19 +50,22 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional, Union
 
-#: The keys of a structure's ``info`` that :func:`run_info` writes -- what
-#: the run the structure came out of says about itself.
-RUN_INFO_KEYS = ("calculation", "relaxation")
+# THE KEYS :func:`run_info` WRITES, and where the ones that left a structure
+# are kept, are the structure module's (`model/structure.md` § 2.2a).
+from molbuilder.structure import RECORD_HISTORY, RUN_INFO_KEYS
 
 
 def info_without_run_records(info: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
     """A structure's ``info`` as a run it enters keeps it: every note but
-    :data:`RUN_INFO_KEYS` -- those describe the run the structure came out
-    of, its tolerance, its force, its level of theory, at its coordinates;
-    the new run's are read from its own output when it is exported
-    (`model/parse.md` § 5b).  The one filter both engines' decks apply
-    (`engines/vibration.md` § 6.10, part 1)."""
-    return {k: v for k, v in (info or {}).items() if k not in RUN_INFO_KEYS}
+    the run records, present and past -- :data:`RUN_INFO_KEYS` describe the
+    run the structure came out of, its tolerance, its force, its level of
+    theory, at its coordinates; the new run's are read from its own output
+    when it is exported (`model/parse.md` § 5b), and the run's view writes
+    the record history again from what the run started from
+    (:data:`RECORD_HISTORY`, `model/structure.md` § 2.2a).  The one filter
+    both engines' decks apply (`engines/vibration.md` § 6.10, part 1)."""
+    return {k: v for k, v in (info or {}).items()
+            if k not in RUN_INFO_KEYS and k != RECORD_HISTORY}
 
 
 def run_info(*, named, deck: Union[str, Path, None] = None,
