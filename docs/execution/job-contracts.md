@@ -1798,8 +1798,17 @@ is refused for acting and read for reading.
 another version is never edited in place — it is read by key and written
 current (prep merging `job-set.json` per stage, Task setup's Save).
 
-**The versions are frozen** *(the user, 2026-12-11)*. Each family's number
-stands as the registry above states it on 2026-12-11. No file is renumbered —
+**The versions are frozen** *(the user, 2026-12-11; every configuration file
+with them, 2026-12-13: "version of all config files is frozen")*. Each
+family's number stands as the registry above states it on 2026-12-11 — the
+configuration files' among them: the machine record @3, the card layouts @1,
+the notebook settings @1, the warm-file vocabulary @1. **The person's own
+files carry no version, by design**: `molbuilder.json` is validated whole as
+it is read, every key it may not hold refused
+([`configuration.md`](?doc=configuration.md) § 4), and a file in `secrets/`
+is a credential itself or the channels map, checked by its shape each time
+([`run-reports.md`](?doc=execution/run-reports.md) § 3) — there is no older
+form of either to tell apart. No file is renumbered —
 an older file's number keeps what it meant — and every past version of a
 family is read as one: the rows below are the only place a number matters.
 **A version moves only when a key keeps its name and changes what it means**

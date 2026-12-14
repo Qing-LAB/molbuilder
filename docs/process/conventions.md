@@ -61,6 +61,21 @@ item says so:
   presence, or carries its own words for an older file
   ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b,
   *The words*, *The three answers*, *Declare, never handcraft*).
+- **A new feature or requirement is first fitted to the framework and the API
+  that exist**, held by review *(the user, 2026-12-13: "new features/added
+  requirements need to be first analyzed to see if it can be fit into the
+  existing framework and api")*. Before anything is designed, the analysis
+  names the owner the requirement extends — the door, the file's family, the
+  table or data file, the page's module — and how it fits there: a key
+  added and declared as one of its family's four kinds, a row, a value in a
+  table. A new door, table, file format or family only where no existing one
+  can take it, said with the reason and decided before the code. The
+  versions are frozen, the configuration files' with every family's: a
+  requirement moves none, unless a key keeps its name and changes what it
+  means with no other way to say it
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b,
+  *The versions are frozen*, *A key added is declared as one of four
+  kinds*).
 - **The tests a change touched gate its commit** — run through
   `tools/testrun.py`, chosen by what the change touched, e2e included; the whole
   suite only when that set cannot bound what could break
