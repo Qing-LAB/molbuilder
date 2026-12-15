@@ -11,9 +11,9 @@ listed in [`archive/README.md`](?doc=archive/README.md); the plan as it stood at
 
 ---
 
-## ▶ Where we are *(2026-12-14)*
+## ▶ Where we are *(2026-12-15)*
 
-**2.109.1.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
+**2.109.2.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
 roads in the browser on real runs). Of the finish plan's five releases
 *(the user, 2026-11-19: "a consolidated plan to get things finished, not to
 drag things along")*, R1–R3 are done (2.77.13–2.98.4) and R4 is under way (the
@@ -38,7 +38,9 @@ its calculations, the person told when an edit first outdates a record and
 which records a pair written for them carries (2.109.0); and the jobs verbs
 named where a person looks — the next step names the job holding a run still
 going and how to stop it, and a launch again that would take nothing is said
-cold (2.109.1). What each release
+cold (2.109.1); and the Raman step's default half of each mode's zero-point
+amplitude, with what a stage was prepared with made what it reads and a note
+that a value does nothing asking who stated it (2.109.2). What each release
 built is its row in [`process/changelog.md`](?doc=process/changelog.md); how it
 was reviewed, its record in `archive/audits/`.
 
@@ -59,7 +61,7 @@ closes*). The order is the person's (2026-12-05, 2026-12-09, 2026-12-10, 2026-12
 ### 1. Raman in steps — § 4b part 2, before R4 (the person's choice, 2026-12-14)
 
 *(the person, 2026-12-14: "maybe we should finish the Raman work before the milestone review and disciplined
-review?")* — R4's one review then reads its code; the Raman step's default first, its own release.
+review?")* — R4's one review then reads its code; the Raman step's default shipped first, its own release (2.109.2).
 
 `engines/vibration.md` § 5.12 (its item 4 shipped as 2.100.0): the rest built by § 5.12's
 developer table, `status` naming the next point and its weight with it. **Its design disciplined to what exists**
@@ -85,20 +87,6 @@ the lower cuts, the gap, the order file and the next point. Open beside it:
   at 10 Ry against 3 Ry through one jobset run of the carried calculation at 10 Ry, its spectra cut at 3 Ry (§ 3.1a;
   the carried run itself is at 20 eV since 2.101.1), the person's yes first, and state it in
   `science/vibrational-optical-response.md` § 3.1a's table.
-- **The Raman step's default: half of each mode's zero-point amplitude** *(the person, 2026-12-07: "Change it"; the
-  share ½ theirs since 2026-11-29; "i believe we have fully measured this a long time ago" — § 3.2b's 500 Ry CO₂ under
-  both rules, the symmetric stretch 45.385 and 45.323 Å⁴/amu, measured again at 20 eV, 2026-12-09)* — the first release of this item: the catalogue's `raman_step`
-  default `zero_point_fraction`, f ½ as now, an imaginary mode keeping the force-constant displacement; the contract
-  (`engines/vibration.md` § 5.11 part 9), § 3.2b's *The default is* paragraph and its reason (every mode pushed the
-  same share of its own zero-point motion, where the force-constant displacement pushes methanol's torsion a ninth of
-  its and CO₂'s stretches a whole one; the gold junction's ring mode 0.0253 Å at ½ against 0.0212 today, 2026-11-29),
-  the tests that pin the default, the shipped CO₂ and methanol runs made on it; Figure 3-1's one typed number
-  (`scripts/science_figures.py`'s `_CO2_STRETCH_AT_HALF_QZP_A4_AMU`, the half-zero-point strength): once the carried
-  CO₂ is made at that step its band is the half step's own, 45.3231 typed against 45.323102… run, and
-  `fig_vor_step_errors` draws ℓ ≈ 45 Å with no error — the typed number becomes the force-constant step's, measured
-  beside it, and the function takes the carried band as the half step's, rel = (typed − band)/band; and the leftover's
-  line and its crossing placed at that mode's own half-step push (`co2[RAMAN_STEPS[1]][k]`), not δ, Figure 3-1's
-  caption (0.0212 and 0.0040 Å) with them (the 2.101.1 readers).
 
 ### 2. R4 — one home per fact, the pages and the tests
 
