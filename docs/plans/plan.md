@@ -13,7 +13,7 @@ listed in [`archive/README.md`](?doc=archive/README.md); the plan as it stood at
 
 ## ▶ Where we are *(2026-12-14)*
 
-**2.109.0.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
+**2.109.1.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
 roads in the browser on real runs). Of the finish plan's five releases
 *(the user, 2026-11-19: "a consolidated plan to get things finished, not to
 drag things along")*, R1–R3 are done (2.77.13–2.98.4) and R4 is under way (the
@@ -35,7 +35,10 @@ configuration, the reading framework, the run folder and the doors reviewed,
 residue cleared, one API for each question (2.108.2); and a structure's record
 history — the run records a structure carried into a run kept as it follows
 its calculations, the person told when an edit first outdates a record and
-which records a pair written for them carries (2.109.0). What each release
+which records a pair written for them carries (2.109.0); and the jobs verbs
+named where a person looks — the next step names the job holding a run still
+going and how to stop it, and a launch again that would take nothing is said
+cold (2.109.1). What each release
 built is its row in [`process/changelog.md`](?doc=process/changelog.md); how it
 was reviewed, its record in `archive/audits/`.
 
@@ -53,31 +56,13 @@ person's yes, the code, each new test seen failing on the last release at its
 assertion, the review rounds, the fixes, one e2e run, last (*How a release
 closes*). The order is the person's (2026-12-05, 2026-12-09, 2026-12-10, 2026-12-11).
 
-### 1. The jobs verbs named where a person looks — the user's request (2026-12-06), its own small release
-
-*(the person, 2026-12-06: "i think we should provide message in the returned jobset status or launch so that the user
-knows the jobs verbe for the other operation. i don't think we need another add to jobset which would be duplicated
-work")* — no `jobset stop`: stopping stays `molbuilder jobs stop <id>` alone (`execution/job-system.md` § 6.0a). What
-is missing is the pointer from the calculation's own verbs:
-
-- `jobset status`: beside a stage whose job is still going, that job's id and the two lines that act on it —
-  `molbuilder jobs status` and `molbuilder jobs stop <id>` (today it names `jobs status` only when a run's end cannot be
-  read);
-- `jobset launch`: every job it leaves going names the same two lines — a run here in the background says *to stop it:
-  `jobs stop <id>`* already (`submit.py`); a queue job's line and a walk's to be checked and made the same;
-- the contract first: `execution/job-system.md` § 5.3 (the printed commands) and § 6.0a; the lines composed by
-  `identity.jobs_as_typed`, the one spelling.
-- *(the user, 2026-12-09: later, after 2.102.0; the round-5 reader's note f)* a run of points with a call that
-  continues (a SIESTA vibration's relaxation) whose job ended before it left any file to continue from — failed at
-  start, cancelled in the queue: `jobset status` prints the plain launch, and launch refuses it naming `--cold`
-  (R-L17). The step prints the `--cold` launch where the run would take nothing from its last run, asked by the walk's
-  own test.
-
-### 2. R4 — one home per fact, the pages and the tests
+### 1. R4 — one home per fact, the pages and the tests
 
 In five releases by area, the user's order (2026-12-05): the describe pages
 (shipped, 2.99.3, 2.100.1–2.100.2), the Results and Transport result pages,
-MolView, the vibration and spectrum viewers, the test harness. Sources: the
+MolView, the vibration and spectrum viewers, the test harness — the four
+left built as one release, reviewed once at its end *(the person, 2026-12-14)*.
+Sources: the
 findings files in
 [`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md)
 (`r2-<n>-*.md`), named per item as `<file> <row>`; where each sat in the code at
@@ -153,7 +138,7 @@ read again in the code before the item is worked.
   `test_task_setup_save_bar_js.py`; the third found at the release; the save
   door's page went with T1 in 2.100.2) — and the installer's repair audit.
 
-### 3. Raman in steps — § 4b part 2, after R4 (the person's choice, 2026-12-09)
+### 2. Raman in steps — § 4b part 2, after R4 (the person's choice, 2026-12-09)
 
 `engines/vibration.md` § 5.12 (its item 4 shipped as 2.100.0): the rest built by § 5.12's
 developer table, `status` naming the next point and its weight with it. Open beside it:
@@ -184,7 +169,7 @@ developer table, `status` naming the next point and its weight with it. Open bes
   line and its crossing placed at that mode's own half-step push (`co2[RAMAN_STEPS[1]][k]`), not δ, Figure 3-1's
   caption (0.0212 and 0.0040 Å) with them (the 2.101.1 readers).
 
-### 4. R5 — the documents and the proof
+### 3. R5 — the documents and the proof
 
 - **One docs pass, no version**: `TRIAGE-round1.md` § I's chapter sentences —
   70 of its 84 left (11 done, 3 refuted: B-U2, I-U7, MB-U3) — most with no
@@ -204,7 +189,7 @@ developer table, `status` naming the next point and its weight with it. Open bes
 
 ---
 
-### 5. molbuilder on PyPI — the user's (2026-12-10), its place in the order the person's to give
+### 4. molbuilder on PyPI — the user's (2026-12-10), its place in the order the person's to give
 
 *(the user, 2026-12-10: "I want to prepare this project for PYPI so help me figure out the correct way to set up this
 project, not only for an integrated GitHub project but also helped to develop into a PYPI project")* — two roads to
