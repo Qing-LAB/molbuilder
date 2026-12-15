@@ -144,6 +144,13 @@ class Job:
     #: The file it was read from -- not written.
     path: Optional[Path] = field(default=None, compare=False)
 
+    @property
+    def waited_on(self) -> bool:
+        """A run here waited on at its terminal: stopped there, with Ctrl-C,
+        never by `molbuilder jobs stop` (`job-system.md` § 6.0a) -- which
+        refuses it, and which the next step does not offer for it."""
+        return self.how == "here" and not self.background
+
     def to_dict(self) -> dict:
         from .persist import written_by
         body = {"id": self.id, "how": self.how, "host": self.host,
@@ -521,7 +528,8 @@ def holding(base, run) -> List[Job]:
     """THE JOBS LAUNCHED FROM THIS MACHINE THAT HOLD ``run`` of the
     calculation in ``base`` (:func:`every`) -- a member of each runs in it,
     or in a point of it (`paths.run_folder_of`): those :func:`going_of`
-    asks whether a job holding the run is still going."""
+    asks whether a job holding the run is still going, and the job `status`
+    names beside a run still going (`runstatus`, *The next step*)."""
     from .paths import run_folder_of
     from .runrecord import RunRef
     want, here = str(RunRef.at(base, run)), Path(base).resolve()

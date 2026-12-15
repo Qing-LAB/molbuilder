@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import subprocess
 
+import pytest
+
 
 def test_a_point_whose_start_cannot_be_copied_is_not_run(tmp_path):
     """`engines/transport.md` § 2a.11 -- each walked point starts from the
@@ -78,29 +80,45 @@ def test_a_walk_started_again_runs_no_point(tmp_path, monkeypatch):
     assert (relax / log).read_bytes() == first and not (fc / log).exists()
 
 
-def test_a_warm_launch_with_nothing_to_take_is_refused_naming_cold(
-        tmp_path, monkeypatch):
+@pytest.mark.parametrize("calculation, stage", [
+    ("vibration", "freq"),          # a run of points
+    ("optimization", "coarse"),     # a run of one
+])
+def test_a_warm_launch_with_nothing_to_take_is_refused_and_status_says_cold(
+        calculation, stage, tmp_path, monkeypatch):
     """`job-system.md` R-L17, for a run of points as for a run of one: a
     stage launched again warm continues from its newest launched run, so a
-    run that left nothing it takes -- no point done, no point's warm files
-    -- is refused before anything is written, naming the cold launch.
-    THE SILENT FAILURE: a new run recorded as continuing from one it took
-    nothing from.  The road: H2's vibration launched here, its relaxation
-    ending in its activation before it wrote anything, then launched again
+    run that left nothing it takes -- no point done, no point's warm files;
+    none of the files a run of one continues from -- is refused before
+    anything is written, naming the cold launch; and `status`'s step for
+    its group (*The next step*, a failed group's line) is that cold launch,
+    line for line.  THE SILENT FAILURE: a new run recorded as continuing
+    from one it took nothing from; `status` printing the warm launch its own
+    launch refuses.  The road: H2 launched here, its run ending in its
+    activation before it wrote anything, then `status`, then launched again
     warm."""
     from support.road import jobset, prepared_here
     bundle, run, _names = prepared_here(tmp_path, monkeypatch, "false",
-                                        name="H2vib",
-                                        calculation="vibration",
-                                        stage="freq")
-    r = jobset("launch", "task", "--bundle", bundle, "--mode", "direct",
-               "--foreground", "--yes")
+                                        name="H2here",
+                                        calculation=calculation,
+                                        stage=stage)
+    r = jobset("launch", "task", "--stage", stage, "--bundle", bundle,
+               "--mode", "direct", "--foreground", "--yes")
     assert r.exit_code == 1, r.output
-    again = jobset("launch", "task", "--stage", "freq", "--bundle", bundle,
+    status = jobset("status", "--bundle", bundle)
+    assert status.exit_code == 0, status.output
+    step = status.output.split("each group, and what is next:\n", 1)[1]
+    again = jobset("launch", "task", "--stage", stage, "--bundle", bundle,
                    "--mode", "direct", "--foreground", "--yes")
     assert again.exit_code != 0, again.output
     assert "which is impossible here" in again.output, again.output
-    assert "--cold" in again.output, again.output
+    launches = lambda said: [ln.strip() for ln in said.splitlines()
+                             if "jobset launch" in ln]
+    cold = launches(again.output)
+    assert cold and all("--cold" in ln for ln in cold), again.output
+    assert launches(step) == cold, (step, again.output)
+    assert ("its latest run left nothing a warm launch takes, so `--cold` "
+            "starts it over") in " ".join(step.split()), step
     assert not (run.parent / "run-1").exists()
 
 

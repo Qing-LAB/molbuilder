@@ -1828,6 +1828,13 @@ def _same_folder(plan: LaunchPlan) -> None:
         f"  Nothing was sent.  Launch again to see the new plan.")
 
 
+def _to_stop_it(line: str) -> str:
+    """HOW TO STOP A JOB A LAUNCH LEAVES GOING, said on its line -- a run
+    left in the background and a queue job alike (`job-system.md` § 6.0a):
+    ``line``, the command that stops it."""
+    return f"to stop it: {line}"
+
+
 def _go(s: Submission, record, *, background: bool = False,
         inside: Optional[Inside] = None) -> List[JobResult]:
     """THE ONE SENDER (`job-system.md` § 6.0, step 4) -- a stage, a shelf,
@@ -1902,10 +1909,10 @@ def _go(s: Submission, record, *, background: bool = False,
             # § 6.0a).
             return ([JobResult(s.name, s.command, "started",
                                said="started in the background",
-                               detail=f"pid {proc.pid}; to stop it: "
-                                      + (jobs_as_typed("stop", job.id)
-                                         if unkept is None else
-                                         f"kill -- -{proc.pid} ({unkept})"))]
+                               detail=f"pid {proc.pid}; " + _to_stop_it(
+                                   jobs_as_typed("stop", job.id)
+                                   if unkept is None else
+                                   f"kill -- -{proc.pid} ({unkept})"))]
                     + ([JobResult(m.name, [], "rides", said=s.rides)
                         for m in s.members] if s.rides else []))
         try:
@@ -1976,10 +1983,13 @@ def _go(s: Submission, record, *, background: bool = False,
            **({"sequence": [g["number"] for g in s.sequence["groups"]]}
               if s.sequence else {}),
            **({"record_unwritten": unsent} if unsent else {}))
+    # HOW TO STOP IT, said with it, as a run left in the background says it
+    # (`job-system.md` § 6.0a): its address on file, `molbuilder jobs stop`.
+    stop = _to_stop_it(jobs_as_typed("stop", job.id)) if kept else None
     return ([JobResult(s.name, s.command, "submitted", job_id=jid,
                        domain=s.domain,
-                       detail="; ".join(w for w in (unread, unkept, unsent)
-                                        if w) or None)]
+                       detail="; ".join(w for w in (stop, unread, unkept,
+                                                    unsent) if w) or None)]
             + ([JobResult(m.name, [], "rides", said=s.rides, job_id=jid)
                 for m in s.members] if s.rides else []))
 
@@ -2726,7 +2736,7 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     from ..runpoints import (CONTINUE, add_point, empty_index, entry_of,
                              index_at, index_path, planned_by, write_index)
     from ..runrecord import launch_record
-    from .continuation import point_done
+    from .continuation import point_done, warm_takes_nothing
     from .materialize import bring_files, open_run, take_over
     from .points import points_of, record_of
     base, task = Path(calc.base), calc.task
@@ -3091,12 +3101,10 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     source = (RunRef.read(cont.source) if cont is not None
               else RunRef.at(base, prev) if own else None)
     takes = takes_points or warmed
-    # A WALKED POINT THAT WOULD TAKE ITS WARM FILES -- one whose relaunch
-    # is *continue*; a point that starts over takes nothing from a run.
-    would_take = job.warm and any(
-        declared.relaunch_of(pt) == CONTINUE
-        for _p, pt in walked if pt.rel not in is_planned)
-    if own and not takes and would_take:
+    # WARM, AND NOTHING TO TAKE FROM ITS OWN NEWEST RUN while a point would
+    # continue from it (R-L17) -- the one question `status` asks too, so its
+    # line is this refusal's way on.
+    if own and warm_takes_nothing(calc, stage, prev):
         raise _warm_impossible(
             stage, source, f"no {record.unit} of it is done, and none left "
                            f"a file a {record.unit} takes", base=base)

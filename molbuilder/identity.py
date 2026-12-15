@@ -241,8 +241,8 @@ JOBS_PROG = as_typed("jobs")
 
 def jobs_as_typed(verb: str, *words) -> str:
     """``jobs <verb> <words>``, as typed -- the one spelling of a line on
-    the jobs launched from this machine, which a refusal and a launch's
-    line print (`job-system.md` § 6.0a)."""
+    the jobs launched from this machine, which a refusal, a launch's line
+    and the next step print (`job-system.md` § 6.0a)."""
     return " ".join([JOBS_PROG, verb, *(str(w) for w in words)])
 
 

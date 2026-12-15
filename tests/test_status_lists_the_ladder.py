@@ -22,6 +22,9 @@ Nothing here launches an engine.
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
+
+import pytest
 
 
 
@@ -105,6 +108,88 @@ def test_status_ends_with_each_groups_next_step(tmp_path, monkeypatch):
     assert "launch task --group 1" in first, steps
     assert rest and all("not prepared" in g and "jobset" not in g
                         for g in rest), steps
+
+
+@contextmanager
+def _sent_to_a_queue(calc, run, *, from_here: bool = True):
+    """``run`` of ``calc`` recorded as sent to a queue, job 4242, as the one
+    sender writes it for a job its scheduler took (`submit._go`): the run's
+    launch record (`runrecord.write_launch`) and the job's address
+    (`joblist.queue_job`, `write`) -- or, sent from another machine
+    (``from_here`` false), the launch record alone, and ``None``.  The road
+    to a queue is refused in the basic suite -- no scheduler text is
+    fabricated -- so the product's own writers write the records the doors
+    read, as `test_a_sent_run_the_scheduler_forgot.py` does."""
+    from molbuilder import joblist
+    from molbuilder.runrecord import RunRef, write_launch
+    write_launch(run, mode="submit", command=["sbatch", "x.sbatch"],
+                 job_id="4242",
+                 placed_on={"domain": "public", "partition": "public",
+                            "qos": "public", "time": "0-00:05:00",
+                            "mem": None},
+                 scheduler={"kind": "slurm", "stderr": None})
+    if not from_here:
+        yield None
+        return
+    job = joblist.queue_job(job_id="4242", cluster=None, calculation=calc,
+                            members={"coarse": {"run": str(RunRef.at(calc,
+                                                                     run))}})
+    joblist.write(job)
+    yield job
+
+
+#: How the stage's run goes, and whether `molbuilder jobs stop` stops it
+#: (`job-system.md` § 6.0a): left in the background, or a queue job, yes;
+#: waited on at its terminal, stopped there; a job no address on this
+#: machine names, ``None`` -- none to name.
+_GOING = {
+    "left in the background": (
+        lambda road, calc, run: road.left_in_the_background(
+            "task", "--stage", "coarse", "--bundle", calc), True),
+    "waited on at a terminal": (
+        lambda road, calc, run: road.waited_on_at_a_terminal(
+            "task", "--stage", "coarse", "--bundle", calc), False),
+    "sent to a queue": (
+        lambda road, calc, run: _sent_to_a_queue(calc, run), True),
+    "sent from another machine": (
+        lambda road, calc, run: _sent_to_a_queue(calc, run, from_here=False),
+        None),
+}
+
+
+@pytest.mark.parametrize("how", list(_GOING))
+def test_a_group_whose_job_is_going_names_its_job_and_the_lines_that_act_on_it(
+        how, tmp_path, monkeypatch):
+    """`job-system.md`, *The next step* (a run queued or running) and § 6.0a:
+    a group whose job, launched from this machine, holds its run says *in
+    job N, let it finish* -- N the id on file -- the lines under it
+    `molbuilder jobs status` and, for a run left in the background or a
+    queue job, `molbuilder jobs stop N`; a run waited on at its terminal is
+    stopped there, so `jobs status` alone; a job no address here names, the
+    words alone and `status`.  The road: `coarse` prepared here and
+    launched, left going or waited on at a terminal of its own while
+    `status` is asked from another (no engine runs); or recorded as sent to
+    a queue, from here or from another machine.  THE SILENT FAILURE: a person told only to ask `status` again,
+    with nothing naming the job or the verb that stops it -- or offered a
+    stop that verb refuses."""
+    import support.road as road
+    going, stops_here = _GOING[how]
+    calc, run, _names = road.prepared_here(tmp_path, monkeypatch,
+                                           "sleep 60;")
+    with going(road, calc, run) as job:
+        r = road.jobset("status", "--bundle", calc)
+    assert r.exit_code == 0, r.output
+    first = _steps(r.output)[0]
+    head, *lines = [ln.strip() for ln in first.splitlines()]
+    if job is None:
+        assert head.endswith("queued, let it finish -- next:") \
+            and "in job" not in head, first
+        assert [ln.split(" --bundle")[0] for ln in lines] == [
+            f"{road.TYPED} jobset status"], first
+        return
+    assert head.endswith(f"in job {job.id}, let it finish -- next:"), first
+    assert lines == [f"{road.TYPED} jobs status"] + (
+        [f"{road.TYPED} jobs stop {job.id}"] if stops_here else []), first
 
 
 def test_a_stage_put_into_a_group_that_has_run_is_offered_no_prep_refused(

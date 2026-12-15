@@ -493,7 +493,11 @@ again: takes over every call done in its own latest run, 02_freq/run-0*, in
 its kind's unit, taking none where none is done, and each call not done
 there that its walk continues from the warm files it left, named after it —
 *; the relaxation, not done, continues from it* (`continuation.resumed_in`) *(the person,
-2026-12-09)*; or *no run* where its kind does not resume. The sentences
+2026-12-09)*; or *no run* where its kind does not resume; where warm would take
+nothing from that run — a job that ended before it wrote a file a launch again
+takes (R-L17) — the sentence the Prep card's next step says, *launched again:
+its latest run left nothing a warm launch takes, so `--cold` starts it over*
+(`continuation.relaunch_said`). The sentences
 are the server's, of the records as edited (§ 2.3; `continuation.
 continues_said`, each row's `continues` in the group answer); the page
 composes none. Which run a launch takes is chosen on the stage's *Continue

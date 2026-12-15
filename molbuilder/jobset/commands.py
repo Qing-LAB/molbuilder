@@ -544,10 +544,14 @@ def resumed_from_it(resumes, *, verb: str = "continues") -> str:
 
 
 def relaunch_words(task, *, points: bool, continues: bool,
-                   resumes=()) -> str:
+                   resumes=(), takes_nothing: bool) -> str:
     """What a launched stage's next launch takes (`job-system.md` § 5.4), in
-    the one sentence prep and `status` say it in: a run of points
-    (``points``) takes over each of its points done, in the unit of
+    the one sentence prep and `status` say it in -- Task setup's *Continues
+    from* says its cold launch alone (`continuation.continues_said`): where
+    warm would take nothing from its latest run and that run has ended
+    (``takes_nothing``, `continuation.relaunch_said`, R-L17), the cold
+    launch; a run of
+    points (``points``) takes over each of its points done, in the unit of
     ``task``'s (`task.Task`) pair (*point*, *call*: the kind table's record,
     `kind_table.run_of_points`), each call not done there that its walk
     continues from the warm files it left (``resumes``,
@@ -556,6 +560,9 @@ def relaunch_words(task, *, points: bool, continues: bool,
     (`Job.relaunch_continues`)."""
     from ..kind_table import run_of_points
     from ..runrecord import took_over_said
+    if takes_nothing:
+        return ("its latest run left nothing a warm launch takes, so "
+                "`--cold` starts it over")
     if points:
         unit = run_of_points(str(task.calculation), str(task.engine)).unit
         said = took_over_said([every_done_in(unit, "its own latest run")])

@@ -2462,18 +2462,13 @@ def _planned_stage(described: Described, kind: str, stage: str, *,
     # WHAT ITS FIRST LAUNCH WILL TAKE, said before any run is read
     # (`job-system.md` § 5.0, *a preview*) -- a launched stage's next
     # launch is a launch again, from its own runs (§ 5.4).
-    from .commands import relaunch_words
-    from .continuation import resumed_in
+    from .continuation import relaunch_said
     from .materialize import launched_run
     from .ready import at_launch
     out.takes = ([{"from": stage, "files": [],
                    "line": "at its next launch: launched again, "
-                           + relaunch_words(
-                               task, points=bool(_rung_pts),
-                               continues=job.relaunch_continues,
-                               resumes=resumed_in(
-                                   pcalc, stage, launched_run(pcalc, job))
-                               if _rung_pts else ())}]
+                           + relaunch_said(pcalc, stage,
+                                           launched_run(pcalc, job))[0]}]
                  if out.launched
                  else at_launch(pcalc, stage))
     if job is not None and run_dir is not None:

@@ -837,7 +837,9 @@ def continuation_files(calc, stage_name: str, continue_from: str, *,
 
     ONE CHECK, asked by :func:`prepare_attempt` before it writes anything
     and by `launch` before it shows what it will send -- so a run that
-    cannot be continued is refused before the question, not after the yes.
+    cannot be continued is refused before the question, not after the yes
+    -- and by `continuation.warm_takes_nothing`, so `status`'s line and
+    prep's preview say the cold launch that refusal names.
     ``calc`` is the calculation as the verb read it (A16): the stage's row
     and the one the run came from are both its plan's.
     """

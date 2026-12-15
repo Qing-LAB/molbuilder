@@ -480,7 +480,8 @@ flowchart TD
   is launched, and not said to continue from the last.
 - **Nothing to continue from.** Warm, a run whose points would continue from their warm files (relaunch
   *continue*) and none of which is done or left them is refused naming `--cold`, as a run of one is
-  ([`job-system.md`](?doc=execution/job-system.md) R-L17).
+  ([`job-system.md`](?doc=execution/job-system.md) R-L17) — one question, `continuation.warm_takes_nothing`, which
+  `status`'s line asks too, so it names that cold launch.
 - **Another stage's points.** A run that **continues from another stage's run** — a first launch's default, or a run
   named by `--from` — takes over the points its kind carries, done there (`continuation.carried_points`), each file
   named for this stage (`runfiles.RunNames.restaged`), its entry what that run knew of it, and nothing of its own
@@ -663,7 +664,7 @@ Every file has one reader; every side asks it.
 | `calcdirs` | 1, travels | the folders (§ 2.4): `where`, `read_with`, `RunPlace`, `prepared_folder` (below) |
 | `jobset.points` | 4 | `PointsOf`, `points_of(task)`, `record_of(task)`, `rung_points_of`, `carried_of` (the points a stage takes over from the run it continues from), `walls_of`, `point_of(calc, folder)` (the point a folder is) |
 | `jobset.submit` | 5 | `_points_walk` — the one walk; `_all_done`, `_walk_script` |
-| `jobset.continuation` | 4 | the run's one reading, `read_points` → `PointsReading` (below); `point_done`, `point_rows`, `points_state`, `points_verdict`, `never_reached`; `carried_points` — what a run continuing from another stage's takes over |
+| `jobset.continuation` | 4 | the run's one reading, `read_points` → `PointsReading` (below); `point_done`, `point_rows`, `points_state`, `points_verdict`, `never_reached`; `carried_points` — what a run continuing from another stage's takes over; `warm_takes_nothing` — whether a launch again warm would take nothing (R-L17), which the walk refuses on |
 | `jobset.runstatus` | 6 | a run of points as a reader sees it: `points_view`, `every_run`, `views_of`, `run_answer` (below) |
 | `monitor` | travels | `point started`, `point ended`, `point finish` (the run's end alone, § 3, op. 17), `notify`; a member's line |
 | `runwrap` | 3 | each point's run script: its monitor a member, its report steps, the kind's steps as their arguments — rendered by SIESTA's launch block, the engine every run of points runs on; the finish script, the run's end alone when every point was taken over (§ 3, op. 17), sent with this prep's bundles beside it |

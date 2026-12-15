@@ -491,7 +491,8 @@ unclear about the follow up".)*
 of the stages not prepared), with its stages, a few words for where it stands, and the
 line that moves it — or what it waits for, when no line can. The words are
 read off its members' rows, the same rows `status` prints, so the two cannot
-disagree; every line is composed by `commands`. Its wire form, which the
+disagree; every line is composed by `commands`, a `molbuilder jobs` line by
+`identity.jobs_as_typed`. Its wire form, which the
 Results tab reads, is `steps: [{group, stages, state, words, lines, next}]`.
 A group's row is the first of these that applies, read top to bottom:
 
@@ -503,9 +504,9 @@ A group's row is the first of these that applies, read top to bottom:
 | held by a sequence still going that has not launched it yet | **goes in job N** — after group K | `molbuilder jobs status` |
 | never launched, what each member takes there | **ready to launch** — and which molbuilder prepared it, when another did | `launch task --group N`, one line per mode the machine takes |
 | never launched, a member waiting | **waits for** the run it takes — its stage, its group, where it stands | —; a member prepared to continue from a stage removed, its group's prep, which takes what it continues from now; one an older molbuilder prepared, its group's prep ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *Refused at acting*) |
-| launched, a run queued or running | **queued** or **running**, *let it finish* | `status` |
+| launched, a run queued or running | **queued** or **running** *in job N*, *let it finish* — N the job launched from this machine that holds the run (`joblist.holding`, § 6.0a); none on its list (sent from another machine, its id never printed, or its address not written), the words alone | `molbuilder jobs status` and `molbuilder jobs stop N`, each a line — a run waited on at its terminal, `jobs status` alone: it is stopped there (§ 6.0a); no job on the list, `status` |
 | launched, a launch record that does not read | **unreadable**, naming the stage, in its reader's words | — |
-| launched, a run failed — ended with an error, or stopped before its end | **failed**, naming the stage | `launch task --stage S`, warm or `--cold`; or its way on first (below) — a job an older molbuilder prepared, its group's prep ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *Refused at acting*) |
+| launched, a run failed — ended with an error, or stopped before its end | **failed**, naming the stage | `launch task --stage S`, warm or `--cold` — `--cold` alone where warm would take nothing from its latest run (R-L17); or its way on first (below) — a job an older molbuilder prepared, its group's prep ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *Refused at acting*) |
 | launched, a pending run — a refused send's `run-N`, or a first run prepared again in a launched group | the stage, *opened by a launch whose send was refused* — or prep's words | the launch that fills it (`commands.launch_pending`) — a job an older molbuilder prepared, its group's prep (§ 6.1b there) |
 | every member's newest run finished | **finished** | — |
 | any other state | that state, naming the stage | — |
@@ -522,6 +523,15 @@ alone.
 
 **A failed group's line**: `launch task --stage S` launches the failed stage
 again — warm from its own latest run, or `--cold` starting it over (§ 5.4).
+**Where warm would take nothing from that run, the line is the `--cold`
+launch**, as the launch's own refusal names it (R-L17) — one question, which
+the launch asks too (`continuation.warm_takes_nothing`): a run of one whose
+latest run holds none of the files it continues from (the opener's check,
+`materialize.continuation_files`); a run of points whose points would
+continue from their warm files (relaunch *continue*, a SIESTA vibration's
+relaxation), none of its points done there and none of those left them — a
+job that ended before such a point wrote one, failed at its start or
+cancelled in the queue.
 Below it comes its way on, to change it first (`ready.way_back`): a run out
 of memory or wall goes on with its job request changed and its group prepared
 again; a change to what it computes is the three lines.
@@ -551,8 +561,9 @@ For a transport calculation, its device just sent:
 ```text
 each group, and what is next:
   group 1  seed, electrode_L, electrode_R  finished
-  group 2  device                          running, let it finish -- next:
-           molbuilder jobset status --bundle AuBDTAu/transport/lowbias_local
+  group 2  device                          running in job qlabsrv-312877, let it finish -- next:
+           molbuilder jobs status
+           molbuilder jobs stop qlabsrv-312877
   group 3  transmission                    waits for: the transmission stage consumes lowbias_local.TS.HSX from device's newest run, 04_device/run-0, which is running.  Let it finish
 ```
 
@@ -620,7 +631,7 @@ name no refusal.
 | **R-L12** | `--from` or `--cold` at the first launch of a vibration stage that continues from none — it builds on the calculation's structure ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) | launch it; `--cold` is a launch again's ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 6) | `continuation.cannot_be_named` |
 | **R-L13** | `--from` on a transport rung, or `--cold` at its first launch — but a rung of points of a calculation that reuses a finished one, where `--cold` takes none of its points over ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) | `--gather` or `--cold`, launched again | `continuation.cannot_be_named`, `ready.first_launch_takes` |
 | **R-L14** | `--gather` at a first launch, on a stage that is not a transport rung, on a rung that gathers nothing (the seed, a lead), or with `--from`; `--from` with `--cold` | the flag that does it, or none | `submit._plan_member`, `continuation.cannot_be_named` |
-| **R-L17** | launched again warm, and its newest launched run left none of the files it takes — a run of points: no point done, and none that would continue from its warm files left them | `--cold` | `submit._launch_again`; a run of points, `submit._points_walk` |
+| **R-L17** | launched again warm, and its newest launched run left none of the files it takes — a run of points whose points would continue from their warm files (relaunch *continue*): no point done, and none of those left them | `--cold` | `submit._launch_again` (`materialize.continuation_files`); a run of points, `submit._points_walk` (`continuation.warm_takes_nothing`) |
 | **R-L18** | a run of points launched again warm with every point done and nothing more needed (a vibration's finish done too); or, at its first launch over a reused finished calculation, nothing left to walk | warm: `--cold`; over a finished calculation: its group prepared again, which copies it in, or `--cold` | `submit._points_walk` (`_all_done`, `PointsOf.also_needs`; [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3) |
 | **R-L21** | a record the plan reads does not read, or a job of the plan no file can be named for (below) | the record's own words; a run of points' index, `--cold` beside them (a cold launch reads none) | each reader (`runrecord.LaunchRecordError`, `naming.NamingError`, `warmfiles.WarmFilesError`), refused once by `submit.plan_launch` (`_refusal_kinds`); a run of points' index, by `submit._points_walk` |
 | **R-L22** | at the send, the folder is not what it was when planned — the plan made again from it now differs, or is refused | launch again, to see the new plan | `submit.send_launch` (`_same_folder`) |
@@ -2062,7 +2073,7 @@ nothing taken over. No other word says any of these.
 | a point's start, or a point continued from its own last run | `started from 01_freq/run-1/fc` — a point of the same run; `continued from 01_freq/run-0/relax` — its own last run's point (relaunch *continue*); both from its `.continued-from` | `runrecord.point_source` |
 | a point with no start of its own | `from what it gathered` (a transport rung's point), `from what prep wrote` | `runrecord.own_start_said` — read by `status <stage>`'s point rows and the transport record's chain (`continuation.point_rows`' `came_from`) |
 | a run copied in | `copied in from P/transport/O/01_seed/run-0` — the finished calculation's run, tree-relative; said of the run, and of its stage, never of its points | `runrecord.copied_in_said` — read by `status`, the Results ladder, the transport record and Task setup |
-| what a launched stage's next launch will take | `launch it again -- it takes over every call done in its own latest run, or --cold runs them all again` — in the kind's unit (*call*, *point*); each call not done there that its walk continues from the warm files it left after it, `…latest run, the relaxation, not done, continuing from it, or --cold …` (`continuation.resumed_in`); a kind that does not resume, `it starts over` | `jobset/commands.relaunch_words`, in the kind's unit (`kind_table.run_of_points`) |
+| what a launched stage's next launch will take | `launch it again -- it takes over every call done in its own latest run, or --cold runs them all again` — in the kind's unit (*call*, *point*); each call not done there that its walk continues from the warm files it left after it, `…latest run, the relaxation, not done, continuing from it, or --cold …` (`continuation.resumed_in`); a kind that does not resume, `it starts over`; where warm would take nothing from its latest run and that run has ended (R-L17), `its latest run left nothing a warm launch takes, so --cold starts it over` (`continuation.warm_takes_nothing`) — a run still going is said in its kind's words | `jobset/commands.relaunch_words`, in the kind's unit (`kind_table.run_of_points`), its facts asked once by `continuation.relaunch_said`, which prep, `status` and Task setup's *Continues from* (`continuation.continues_said`) ask |
 | a gathered input | `T.DM from 01_seed/run-0` — one spelling | `runrecord.gathered_said` — read by `status`, `status <stage>`, `launch`, the Run panel and the transport record |
 | the count | a call or point taken over counted so: `relax taken over · fc taken over · optical 7 of 11 done (4 taken over)`; `7 of 12 points done, 3 taken over (3 frames × 4 voltages)` | each kind's count (`siesta/vibration_phases.count_words`, `transport/run_words.count_words`), one tally (`runpoints.tally`), the word `runrecord.TAKEN_OVER` |
 | a structure stated relaxed | *Structure is already relaxed*, the catalogue's label — quoted as the catalogue writes it wherever it is said, as a form's other labels are (*Compute IR*, *Raman for*); the relaxation phase's state stays *not requested* ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9) | the catalogue |
@@ -2258,7 +2269,8 @@ process exists, the ledger's `launched` line carrying `background` and its pid.
 - **What it says**: shown, *about to start here, in the background:* (or
   *about to run here, waited on:*); a dry run, *WOULD start in the background*
   (or *WOULD run*); sent, *started in the background*, its pid, and **how to
-  stop it** — `molbuilder jobs stop <id>` (§ 6.0a). The run leads its own
+  stop it** — `molbuilder jobs stop <id>` (§ 6.0a), as a queue job's line says
+  it beside its id. The run leads its own
   process group, so a signal to that group reaches the engine; to the run
   script alone it would wait for the engine to end.
 - **Nothing it prints is lost**: the run script copies everything it prints
@@ -2482,7 +2494,11 @@ and § 6a's.
 
 *(user, 2026-10-16: "can we keep the status of running jobs the same way as we
 keep status of running server? … and we can use similar verb to stop a task if
-we need to")*
+we need to"; the person, 2026-12-06: "i think we should provide message in the
+returned jobset status or launch so that the user knows the jobs verbe for the
+other operation. i don't think we need another add to jobset which would be
+duplicated work" — no `jobset stop`: the calculation's verbs name the jobs
+verbs, below)*
 
 **Every launch leaves an address, the way a server leaves its pidfile**
 (`molbuilder serve status`, [`ops/deployment.md`](?doc=ops/deployment.md)).
@@ -2496,8 +2512,12 @@ A run here's is named `<host>-<pid>.json`, a queue job's `<cluster>-<id>.json`
 *(the user, 2026-10-22)* — or by its number alone where its cluster was not
 read (`joblist._file_of`); every file is read by what it says, never by its
 name (`joblist.find`, `address_of`). The ledger's `launched` line names it
-(`job`). A file that could not be written is said on the launch's line, and a
-run left in the background is then named by its pid, `kill -- -<pid>`.
+(`job`). **The launch's line names it with its stop**, `molbuilder jobs stop
+<id>`, for a run left in the background and a queue job alike, and so does
+the next step for a group whose job is one of those and going (*The next
+step*); a run waited on is stopped at its terminal. A file that
+could not be written is said on the launch's line instead, and a run left in
+the background is then named by its pid, `kill -- -<pid>`.
 
 **It holds an address, never a state.** Its format is
 [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1's
@@ -2584,8 +2604,9 @@ qlabsrv-312877  run here on qlabsrv, in the background, pid 312877 -- its proces
   and never removed or signalled here; a file that does not read is said, with
   its path, and kept.
 
-**`molbuilder jobs stop <id>`** — the line a launch prints beside a run it left
-in the background — shows what it will stop (the calculation, its members, the
+**`molbuilder jobs stop <id>`** — the line a launch prints beside each job it
+leaves going, a run in the background or a queue job, and the next step beside
+a group whose job, one of those, is going — shows what it will stop (the calculation, its members, the
 pid or the job id) and asks *stop it? [y/N]*; `--yes` answers in advance, and
 with nobody to ask nothing is stopped. The question and its answer are written
 in the calculation's ledger, a *no* too. A file named for the id that does not

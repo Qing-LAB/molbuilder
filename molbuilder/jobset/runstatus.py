@@ -43,7 +43,7 @@ from ..runrecord import (CONTINUED_FROM, COPIED_IN_FROM, LaunchRecordError,
 from .commands import (block, command, launch_lines, launch_pending,
                        prep_group_lines, prep_of)
 from .continuation import (PointsReading, gathered_lines, pending_words,
-                           read_points, resumed_in, stage_run_state)
+                           read_points, relaunch_said, stage_run_state)
 from .plan import resources_text, table_lines
 from .ready import ITS_PREP_CLEARS, ready_words
 
@@ -100,11 +100,6 @@ class StageStatus:
     #: ``tsgf/`` holds, or the size each lead's will have
     #: (`engines/transport.md` § 2a.11); ``None`` for every other rung.
     scratch: Optional[str] = None
-    #: Whether this stage, launched again, continues from its own latest run
-    #: -- the job's one fact (`Job.relaunch_continues`), which `launch`
-    #: asks too, so the status says what launching it again will do
-    #: (`job-system.md` § 5.4, *A stage launched again*).
-    relaunch_continues: bool = True
     #: Its group's number in the description (`engines/stages.md` § 2), or
     #: ``None`` for a job set with no description beside it.
     group: Optional[int] = None
@@ -646,7 +641,6 @@ def _job_status(calc, job, *, dirs, refs) -> StageStatus:
     # row's, whatever its run says, read per stage by `status <stage>`
     # (`job-system.md` § 5.3).
     columns = dict(ref=refs[job.name], dir=d.name, attempts=attempts_in(d),
-                   relaunch_continues=job.relaunch_continues,
                    script=str(job.script),
                    carries=[w.name for w in job.warm],
                    resources=resources_text(job.resources))
@@ -891,7 +885,8 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
     (:func:`_noted`).  The first group not finished is the next step; with
     every group finished, the last names `summarize task` where the task's
     result gathers its stages (`summarize.task_summary`)."""
-    from .commands import reason_of, relaunch_words, said_lines
+    from ..joblist import holding
+    from .commands import reason_of, said_lines
     from .ready import way_back
     from .summarize import task_summary
     base, task = Path(calc.base), calc.task
@@ -958,8 +953,22 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
             opened = next((r for r in members if r.state == "pending"), None)
             odd = next((r for r in members if r.state != _DONE), None)
             if live is not None:
-                step = (live.state, f"{live.state}, let it finish",
-                        [command("status", base=base)])
+                # THE JOB THAT HOLDS ITS RUN, launched from this machine
+                # (`joblist.holding`), named with the lines that act on it
+                # (`job-system.md` § 6.0a) -- its stop, but for a run waited
+                # on at its terminal, stopped there; one sent from elsewhere,
+                # the words alone.
+                ran = launched_run(calc, calc.job(live.name))
+                holder = next(iter(holding(base, ran) if ran is not None
+                                   else ()), None)
+                step = (live.state,
+                        f"{live.state}"
+                        + (f" in job {holder.id}" if holder else "")
+                        + ", let it finish",
+                        ([jobs_as_typed("status")]
+                         + ([] if holder.waited_on
+                            else [jobs_as_typed("stop", holder.id)]))
+                        if holder else [command("status", base=base)])
             elif bad is not None and bad.state == "unreadable":
                 # A RECORD THAT DOES NOT READ, in its reader's words.
                 step = (bad.state, f"{bad.name}: " + reason_of(bad.detail),
@@ -977,11 +986,12 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
                 # `engines/vibration.md` § 5.11, part 6); any other stage
                 # continues from its own latest run or starts over -- its
                 # job's one fact (`Job.relaunch_continues`).
-                again = relaunch_words(
-                    calc.task, points=bool(bad.points),
-                    continues=bad.relaunch_continues,
-                    resumes=resumed_in(calc, bad.name, launched_run(
-                        calc, calc.job(bad.name))) if bad.points else ())
+                # WARM WOULD TAKE NOTHING FROM ITS LATEST RUN (``cold``):
+                # the cold launch, which the launch's refusal names (R-L17),
+                # asked as the launch asks it.
+                again, cold = relaunch_said(
+                    calc, bad.name, launched_run(calc, calc.job(bad.name)),
+                    state=bad.state)
                 # ...OR CHANGED FIRST, its way on the one composer's, whole
                 # (`ready.way_back`) -- said once: a regrouped note after
                 # the step that holds it says it (:func:`_noted`).
@@ -989,7 +999,9 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
                 step = (bad.state,
                         f"{bad.state}: {bad.name} -- launch it again -- "
                         f"{again}; or, to change it first, as below",
-                        launch_lines(TASK, bad.name, base=base)
+                        launch_lines(TASK, bad.name, base=base,
+                                     typed=(("--cold", True),) if cold
+                                     else ())
                         + ([] if g.regrouped and back in g.regrouped
                            else said_lines(back)))
             elif opened is not None and _older_prep(calc, opened.name):

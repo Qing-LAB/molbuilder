@@ -42,7 +42,7 @@ def _shown(job, said: str) -> list:
     from .jobset.commands import command
     how = (f"queue job {job.job_id}" if job.how == "queue" else
            f"run here on {job.host}, "
-           f"{'in the background' if job.background else 'waited on'}, "
+           f"{'waited on' if job.waited_on else 'in the background'}, "
            f"pid {job.pid}")
     seq = (f", a sequence of groups "
            f"{', '.join(str(g['number']) for g in job.sequence['groups'])}"
@@ -129,7 +129,7 @@ def cmd_jobs_stop(job_id: str, yes: bool) -> None:
     if going is False:
         raise click.ClickException(
             f"{job.id} has ended -- `{jobs_as_typed('status')}` says how")
-    if job.how == "here" and not job.background:
+    if job.waited_on:
         raise click.ClickException(
             f"{job.id} is waited on at its terminal: stop it there, with "
             f"Ctrl-C")

@@ -199,10 +199,11 @@ def test_each_row_says_what_its_stage_continues_from(
     Prep card's to compare, never the column's; the first stage, launched,
     what a launch again continues from: its own latest run.  The
     calculation is prepared on the road, both groups, and its first launched
-    and left going (no engine runs).  THE SILENT FAILURE: no place on Task
-    setup saying what a stage builds on."""
-    from support.road import group_words, jobset
-    calc, run, _names = prepared_here(tmp_path, monkeypatch, "sleep 60;")
+    and left going once it left its first files (no engine runs).  THE
+    SILENT FAILURE: no place on Task setup saying what a stage builds on."""
+    from support.road import group_words, jobset, until
+    calc, run, _names = prepared_here(tmp_path, monkeypatch,
+                                      RUN_LEFT_ITS_FILES)
     r = jobset("prep", "task", *group_words(calc, "medium"), "--bundle",
                calc, "--target", "this")
     assert r.exit_code == 0, r.output
@@ -214,7 +215,8 @@ def test_each_row_says_what_its_stage_continues_from(
     assert rows["medium"] == ["the stage before it, coarse"], rows
     with left_in_the_background("task", "--stage", "coarse", "--bundle",
                                 calc):
-        pass
+        until(lambda: (run / "H2here.DM").is_file(), within=15,
+              what="the run's first files")
     medium = next(st for st in task["stages"] if st["name"] == "medium")
     medium.setdefault("overrides", {})["restart"] = "clean"
     task["varies"] = sorted(set(task["varies"]) | {"restart"})
@@ -232,43 +234,57 @@ def test_each_row_says_what_its_stage_continues_from(
 #: in its folder, then the wait the launch is killed in.
 RELAXATION_LEFT_ITS_FILES = ": > H2vib.XV; : > H2vib.DM; sleep 60;"
 
+#: ...and so a run of one, the road's H2 (`support.road.prepared_here`).
+RUN_LEFT_ITS_FILES = ": > H2here.XV; : > H2here.DM; sleep 60;"
 
-@pytest.mark.parametrize("left", [True, False],
+
+@pytest.mark.parametrize("left, going", [(True, False), (False, False),
+                                         (False, True)],
                          ids=["the relaxation left its files",
-                              "the job ended before any file"])
+                              "the job ended before any file",
+                              "still going, no file yet"])
 def test_a_vibration_launched_says_a_launch_again_takes_its_latest_run(
-        web_client, tmp_path, monkeypatch, left):
+        web_client, tmp_path, monkeypatch, left, going):
     """§ 5 and § 11 (`job-system.md` § 5.4, *A stage launched again*): a
     SIESTA vibration launched -- a run of calls -- launched again takes
     over each call done in its own latest run (`runs-of-points.md` § 3),
     and continues its relaxation, not done, from the files it left there:
     the column says what its walk takes, in the kind's unit.  A job that
     ended before the relaxation left a file -- failed at its start,
-    cancelled in the queue -- leaves nothing to continue from, and the
-    relaxation is not said to continue.  Prepared on the road and its
-    launch left going (no engine runs).  THE SILENT FAILURES: the column
-    saying *no run* while the launch takes over every call done; or the
-    relaxation said to continue from a run that left it nothing."""
+    cancelled in the queue -- left nothing a warm launch takes: the column
+    says so, the sentence the Prep card's next step says, `--cold` its way
+    on (R-L17).  A job still going that has written nothing yet has not
+    ended: the column says what its walk takes.  Prepared on the road and
+    its launch left going, asked while it goes or once it ended (no engine
+    runs).  THE SILENT FAILURES: the column saying *no run* while the launch
+    takes over every call done; a warm launch again promised from a run
+    that left it nothing; or a run still going told to start over cold."""
     from support.road import until
     calc, run, _names = prepared_here(
         tmp_path, monkeypatch,
         RELAXATION_LEFT_ITS_FILES if left else "sleep 60;",
         name="H2vib", calculation="vibration", stage="freq", engine="siesta")
+
+    def column():
+        task, request = _records(calc)
+        status, said = _judged(web_client, calc, task, request)
+        assert status == 200, said
+        return {r["stage"]: r.get("continues") for r in said["groups"]}
     with left_in_the_background("task", "--stage", "freq", "--bundle",
                                 calc):
         if left:
             until(lambda: (run / "relax" / "H2vib.DM").is_file(),
                   within=15, what="the relaxation's first files")
-    task, request = _records(calc)
-    status, said = _judged(web_client, calc, task, request)
-    assert status == 200, said
-    rows = {r["stage"]: r.get("continues") for r in said["groups"]}
+        rows = column() if going else None
+    rows = rows or column()
+    took = (f"launched again: takes over every call done in its own latest "
+            f"run, {run.relative_to(calc).as_posix()}")
     assert rows["freq"] == [
         "no run -- the calculation's structure",
-        f"launched again: takes over every call done in its own latest "
-        f"run, {run.relative_to(calc).as_posix()}"
-        + ("; the relaxation, not done, continues from it" if left
-           else "")], rows
+        took + "; the relaxation, not done, continues from it" if left
+        else took if going else
+        "launched again: its latest run left nothing a warm launch takes, "
+        "so `--cold` starts it over"], rows
 
 
 def test_a_vibration_launched_prepared_again_says_its_relaxation_continues(
@@ -296,6 +312,79 @@ def test_a_vibration_launched_prepared_again_says_its_relaxation_continues(
     assert ("at its next launch: launched again, it takes over every call "
             "done in its own latest run, the relaxation, not done, "
             "continuing from it, or `--cold` runs them all again"
+            in " ".join(r.output.split())), r.output
+
+
+#: WHAT PREP'S PREVIEW SAYS A LAUNCH AGAIN TAKES (`job-system.md` § 5.4, the
+#: words row; R-L17): (calculation, stage, its run, the sentence after *at its
+#: next launch: launched again,*).  A run that failed at its start left
+#: nothing a warm launch takes; one still going has left nothing yet, and is
+#: said as its kind's launch again; a stage set `restart: clean` starts over.
+_PREP_AGAIN = {
+    "a run of points that failed at its start": (
+        "vibration", "freq", "failed",
+        "its latest run left nothing a warm launch takes, so `--cold` "
+        "starts it over"),
+    "a run of one that failed at its start": (
+        "optimization", "coarse", "failed",
+        "its latest run left nothing a warm launch takes, so `--cold` "
+        "starts it over"),
+    "a run of points still going": (
+        "vibration", "freq", "going",
+        "it takes over every call done in its own latest run, or `--cold` "
+        "runs them all again"),
+    "a run of one still going": (
+        "optimization", "coarse", "going",
+        "it continues from its own latest run, or `--cold` starts it over"),
+    "a stage set restart: clean that failed at its start": (
+        "optimization", "coarse", "clean",
+        "it starts over, nothing handed on from a run of its own"),
+}
+
+
+@pytest.mark.parametrize("case", list(_PREP_AGAIN))
+def test_prep_again_says_what_a_launch_again_takes(case, tmp_path,
+                                                   monkeypatch):
+    """`job-system.md` § 5.4 (*what a launched stage's next launch will
+    take*, `commands.relaunch_words`; R-L17): a launched stage's group
+    prepared again -- prep's preview says what its launch again takes, the
+    sentence `status` says: nothing warm from a run that failed at its start,
+    so `--cold` starts it over; its kind's launch again for a run still going,
+    which has left nothing yet; a stage set `restart: clean`, it starts over.
+    On the road, no engine runs (a run's activation `false`, or `sleep 60;`
+    left going).  THE SILENT FAILURES: prep promising a warm launch its
+    launch refuses; prep telling a person to throw away a run still going."""
+    from support.road import group_words, jobset, save_both
+    calculation, stage, run_is, said = _PREP_AGAIN[case]
+    calc, _run, _names = prepared_here(
+        tmp_path, monkeypatch, "sleep 60;" if run_is == "going" else "false",
+        name="H2here", calculation=calculation, stage=stage)
+    if run_is == "clean":
+        task, request = _records(calc)
+        task["varies"] = sorted({*task.get("varies", []), "restart"})
+        next(st for st in task["stages"] if st["name"] == stage).setdefault(
+            "overrides", {})["restart"] = "clean"
+        saved = save_both(calc, task, request)
+        assert saved.status_code == 200, saved.get_json()
+        r = jobset("prep", "task", *group_words(calc, stage), "--bundle",
+                   calc, "--target", "this")
+        assert r.exit_code == 0, r.output
+
+    def prepared_again():
+        r = jobset("prep", "task", *group_words(calc, stage), "--bundle",
+                   calc, "--target", "this")
+        assert r.exit_code == 0, r.output
+        return r
+    if run_is == "going":
+        with left_in_the_background("task", "--stage", stage, "--bundle",
+                                    calc):
+            r = prepared_again()
+    else:
+        launched = jobset("launch", "task", "--stage", stage, "--bundle",
+                          calc, "--mode", "direct", "--foreground", "--yes")
+        assert launched.exit_code == 1, launched.output
+        r = prepared_again()
+    assert (f"at its next launch: launched again, {said}"
             in " ".join(r.output.split())), r.output
 
 

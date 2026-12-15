@@ -666,6 +666,37 @@ def left_in_the_background(*words):
                 pass
 
 
+@contextmanager
+def waited_on_at_a_terminal(*words):
+    """`jobset launch <words> --mode direct --foreground --yes`, waited on
+    at a terminal of its own -- the real command in a process of its own,
+    as every test that runs it in its own process starts it -- while the
+    test asks from another: its one job's address once it is on file, the
+    launch's process group killed outright and reaped on the way out --
+    no run outlives its test."""
+    import signal
+    import subprocess
+    import sys
+    from molbuilder.joblist import every
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "molbuilder.cli", "jobset", "launch",
+         *map(str, words), "--mode", "direct", "--foreground", "--yes"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        start_new_session=True, cwd=Path(__file__).resolve().parents[2])
+    jobs = []
+    try:
+        jobs = until(every, within=60, what="the launch's address on file")
+        assert len(jobs) == 1, jobs
+        yield jobs[0]
+    finally:
+        for pid in [proc.pid] + [job.pid for job in jobs]:
+            try:
+                os.killpg(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        proc.wait()
+
+
 def killed_outright(job) -> None:
     """A run here's process group sent SIGKILL -- which no shell can catch
     -- and the run gone, as `molbuilder jobs` asks it."""
