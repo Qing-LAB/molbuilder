@@ -54,9 +54,43 @@ env present, verified and audited by `doctor`, the host env's path file naming
 Each release: its owning chapters first, the design written there for the
 person's yes, the code, each new test seen failing on the last release at its
 assertion, the review rounds, the fixes, one e2e run, last (*How a release
-closes*). The order is the person's (2026-12-05, 2026-12-09, 2026-12-10, 2026-12-11).
+closes*). The order is the person's (2026-12-05, 2026-12-09, 2026-12-10, 2026-12-11, 2026-12-14).
 
-### 1. R4 — one home per fact, the pages and the tests
+### 1. Raman in steps — § 4b part 2, before R4 (the person's choice, 2026-12-14)
+
+*(the person, 2026-12-14: "maybe we should finish the Raman work before the milestone review and disciplined
+review?")* — R4's one review then reads its code; the Raman step's default first, its own release.
+
+`engines/vibration.md` § 5.12 (its item 4 shipped as 2.100.0): the rest built by § 5.12's
+developer table, `status` naming the next point and its weight with it. Open beside it:
+
+- **The junction's check of the ladder** (no new run; the person's leave given 2026-12-06): the AuBDTAu vibration's
+  (`spectrum/siesta-vib-updated`, 3 Ry, 16 ranks, 8.1 h a point) finished modes' ±δQ spectra cut at 5–30 eV against
+  3 Ry. Mode 26 (243 cm⁻¹), the first: its Raman strength 0.45 % off at 5 eV, 0.10 % at 10 eV, 0.02 % at 20 eV at
+  633 nm (0.30, 0.07, 0.01 % at 785 nm); a cutoff swept ±0.5 eV spreads the change up to 1 % at 5 eV. To read again as
+  more modes finish (the script: the session's scratch `order/cutcheck.py`, to be put where it is kept) — it checks the
+  steps' cutoffs.
+- **CO₂'s active stretch at 10 Ry against 3 Ry** (`2026-12-06-optical-cutoff-review.md` R-2): the chapter's small-cell
+  row "CO₂, ∂α/∂Q, 1250 cm⁻¹" is likely the inactive antisymmetric stretch; measure the symmetric stretch's Raman change
+  at 10 Ry against 3 Ry through one jobset run of the carried calculation at 10 Ry, its spectra cut at 3 Ry (§ 3.1a;
+  the carried run itself is at 20 eV since 2.101.1), the person's yes first, and state it in
+  `science/vibrational-optical-response.md` § 3.1a's table.
+- **The Raman step's default: half of each mode's zero-point amplitude** *(the person, 2026-12-07: "Change it"; the
+  share ½ theirs since 2026-11-29; "i believe we have fully measured this a long time ago" — § 3.2b's 500 Ry CO₂ under
+  both rules, the symmetric stretch 45.385 and 45.323 Å⁴/amu, measured again at 20 eV, 2026-12-09)* — the first release of this item: the catalogue's `raman_step`
+  default `zero_point_fraction`, f ½ as now, an imaginary mode keeping the force-constant displacement; the contract
+  (`engines/vibration.md` § 5.11 part 9), § 3.2b's *The default is* paragraph and its reason (every mode pushed the
+  same share of its own zero-point motion, where the force-constant displacement pushes methanol's torsion a ninth of
+  its and CO₂'s stretches a whole one; the gold junction's ring mode 0.0253 Å at ½ against 0.0212 today, 2026-11-29),
+  the tests that pin the default, the shipped CO₂ and methanol runs made on it; Figure 3-1's one typed number
+  (`scripts/science_figures.py`'s `_CO2_STRETCH_AT_HALF_QZP_A4_AMU`, the half-zero-point strength): once the carried
+  CO₂ is made at that step its band is the half step's own, 45.3231 typed against 45.323102… run, and
+  `fig_vor_step_errors` draws ℓ ≈ 45 Å with no error — the typed number becomes the force-constant step's, measured
+  beside it, and the function takes the carried band as the half step's, rel = (typed − band)/band; and the leftover's
+  line and its crossing placed at that mode's own half-step push (`co2[RAMAN_STEPS[1]][k]`), not δ, Figure 3-1's
+  caption (0.0212 and 0.0040 Å) with them (the 2.101.1 readers).
+
+### 2. R4 — one home per fact, the pages and the tests
 
 In five releases by area, the user's order (2026-12-05): the describe pages
 (shipped, 2.99.3, 2.100.1–2.100.2), the Results and Transport result pages,
@@ -137,37 +171,6 @@ read again in the code before the item is worked.
   door's answers (the first two in `test_checkpoint_sensor_js.py`,
   `test_task_setup_save_bar_js.py`; the third found at the release; the save
   door's page went with T1 in 2.100.2) — and the installer's repair audit.
-
-### 2. Raman in steps — § 4b part 2, after R4 (the person's choice, 2026-12-09)
-
-`engines/vibration.md` § 5.12 (its item 4 shipped as 2.100.0): the rest built by § 5.12's
-developer table, `status` naming the next point and its weight with it. Open beside it:
-
-- **The junction's check of the ladder** (no new run; the person's leave given 2026-12-06): the AuBDTAu vibration's
-  (`spectrum/siesta-vib-updated`, 3 Ry, 16 ranks, 8.1 h a point) finished modes' ±δQ spectra cut at 5–30 eV against
-  3 Ry. Mode 26 (243 cm⁻¹), the first: its Raman strength 0.45 % off at 5 eV, 0.10 % at 10 eV, 0.02 % at 20 eV at
-  633 nm (0.30, 0.07, 0.01 % at 785 nm); a cutoff swept ±0.5 eV spreads the change up to 1 % at 5 eV. To read again as
-  more modes finish (the script: the session's scratch `order/cutcheck.py`, to be put where it is kept) — it checks the
-  steps' cutoffs.
-- **CO₂'s active stretch at 10 Ry against 3 Ry** (`2026-12-06-optical-cutoff-review.md` R-2): the chapter's small-cell
-  row "CO₂, ∂α/∂Q, 1250 cm⁻¹" is likely the inactive antisymmetric stretch; measure the symmetric stretch's Raman change
-  at 10 Ry against 3 Ry through one jobset run of the carried calculation at 10 Ry, its spectra cut at 3 Ry (§ 3.1a;
-  the carried run itself is at 20 eV since 2.101.1), the person's yes first, and state it in
-  `science/vibrational-optical-response.md` § 3.1a's table.
-- **The Raman step's default: half of each mode's zero-point amplitude** *(the person, 2026-12-07: "Change it"; the
-  share ½ theirs since 2026-11-29; "i believe we have fully measured this a long time ago" — § 3.2b's 500 Ry CO₂ under
-  both rules, the symmetric stretch 45.385 and 45.323 Å⁴/amu, measured again at 20 eV, 2026-12-09)* — its own release after 2.101.0: the catalogue's `raman_step`
-  default `zero_point_fraction`, f ½ as now, an imaginary mode keeping the force-constant displacement; the contract
-  (`engines/vibration.md` § 5.11 part 9), § 3.2b's *The default is* paragraph and its reason (every mode pushed the
-  same share of its own zero-point motion, where the force-constant displacement pushes methanol's torsion a ninth of
-  its and CO₂'s stretches a whole one; the gold junction's ring mode 0.0253 Å at ½ against 0.0212 today, 2026-11-29),
-  the tests that pin the default, the shipped CO₂ and methanol runs made on it; Figure 3-1's one typed number
-  (`scripts/science_figures.py`'s `_CO2_STRETCH_AT_HALF_QZP_A4_AMU`, the half-zero-point strength): once the carried
-  CO₂ is made at that step its band is the half step's own, 45.3231 typed against 45.323102… run, and
-  `fig_vor_step_errors` draws ℓ ≈ 45 Å with no error — the typed number becomes the force-constant step's, measured
-  beside it, and the function takes the carried band as the half step's, rel = (typed − band)/band; and the leftover's
-  line and its crossing placed at that mode's own half-step push (`co2[RAMAN_STEPS[1]][k]`), not δ, Figure 3-1's
-  caption (0.0212 and 0.0040 Å) with them (the 2.101.1 readers).
 
 ### 3. R5 — the documents and the proof
 
