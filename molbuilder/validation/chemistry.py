@@ -103,7 +103,7 @@ def _check_peptide_protonation(struct: Structure, charge) -> List[Issue]:
 
 
 def check_electronic_state(struct: Structure, cfg, *, calculation: str,
-                           engine: str, state) -> List[Issue]:
+                           engine: str, state, stated) -> List[Issue]:
     """The electronic state's findings -- ONE family, for every engine and
     every kind (`science/chemistry-correctness.md` § 2a, ES3-ES9).
 
@@ -137,12 +137,14 @@ def check_electronic_state(struct: Structure, cfg, *, calculation: str,
     ``state`` is the one the settings gate worked out (``validate``); the
     spin's findings stand down where it is ``None`` -- a label naming no
     element: the state is an electron count, and ``check_species_labels``
-    owns that finding.
+    owns that finding.  ``stated`` the settings whose value the person
+    stated (``validate``'s): ES7 says a charge the person stated.
     """
     from ..kind_table import kind as _kind
 
     fixed = _kind(calculation).charge
-    out = _charge_fixed(cfg, _kind(calculation)) if fixed is not None else []
+    out = (_charge_fixed(cfg, _kind(calculation), stated=stated)
+           if fixed is not None else [])
     if state is None:
         return out
     # The charge's own advisory is a separate fact from the spin's, so it
@@ -206,7 +208,7 @@ def _spin_hint(cfg, st) -> List[Issue]:
     return [Issue("info", words, f"config.{item}")]
 
 
-def _charge_fixed(cfg, kind) -> List[Issue]:
+def _charge_fixed(cfg, kind, *, stated) -> List[Issue]:
     """ES7: a kind that fixes its charge carries no other -- a transport
     calculation is neutral (the kind table's ``charge``).
 
@@ -222,9 +224,9 @@ def _charge_fixed(cfg, kind) -> List[Issue]:
     charge = getattr(cfg, "net_charge", None)
     if charge is None or int(charge) == fixed.value:
         return []
-    return check_inactive(cfg, kind.name,
-                          {"net_charge": f"{fixed.why}; the run takes "
-                                         f"{fixed.value}"})
+    return check_inactive(cfg, {"net_charge": f"{fixed.why}; the run takes "
+                                              f"{fixed.value}"},
+                          stated=stated)
 
 
 def _spin_findings(struct: Structure, st, engine: str,

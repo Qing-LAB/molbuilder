@@ -2,8 +2,8 @@
   "schema_version": 19,
   "engine": "siesta",
   "engine_version": "5.4.2",
-  "molbuilder_version": "2.105.0",
-  "timestamp": "2026-12-11T02:55:55Z",
+  "molbuilder_version": "2.109.2",
+  "timestamp": "2026-12-15T05:16:41Z",
   "n_atoms_total": 3,
   "free_atom_idxs": [
     0,
@@ -698,7 +698,7 @@
     "stage": "freq",
     "deck": {
       "name": "CO2_01_freq.fdf",
-      "sha256": "0980b81ee6317f7950b9a35bd56717c1987dbf94a6af43f1aac5d616cd6b486c",
+      "sha256": "22e51212a2e980c65bc051b8d5481c877223fe4d8301472a214fce7bc08f5a35",
       "keywords": {
         "SystemName": "CO2",
         "SystemLabel": "CO2",
@@ -764,7 +764,7 @@
       ]
     }
   },
-  "methods_text": "## Methods\n\nHarmonic force constants were obtained by central finite differences of the analytic forces (SIESTA 5.4.2): each of the 2 free atoms was displaced by ±0.04 Bohr along x, y and z (`MD.TypeOfRun FC`). 1 atom(s) were held fixed and no force constant was taken with respect to them -- partial Hessian vibrational analysis [Head1997, LiJensen2002], the block taken from the forces of the full system [Besley2008]. The resulting partial Hessian was mass-weighted with isotope-averaged masses and diagonalised. The 2 whole-body motion(s) the held geometry permits were projected out before diagonalisation [Ghysels2007]. Hirshfeld [Hirshfeld1977] and Voronoi [FonsecaGuerra2004] atomic charges were recorded at every displacement, from which the free atoms' infrared is derived. Raman strengths are derived on request, at a laser the reader names, from SIESTA's optical calculation (independent states, no local field) at ±δQ along each picked mode, pushed by the force-constant displacement.\n",
+  "methods_text": "## Methods\n\nHarmonic force constants were obtained by central finite differences of the analytic forces (SIESTA 5.4.2): each of the 2 free atoms was displaced by ±0.04 Bohr along x, y and z (`MD.TypeOfRun FC`). 1 atom(s) were held fixed and no force constant was taken with respect to them -- partial Hessian vibrational analysis [Head1997, LiJensen2002], the block taken from the forces of the full system [Besley2008]. The resulting partial Hessian was mass-weighted with isotope-averaged masses and diagonalised. The 2 whole-body motion(s) the held geometry permits were projected out before diagonalisation [Ghysels2007]. Hirshfeld [Hirshfeld1977] and Voronoi [FonsecaGuerra2004] atomic charges were recorded at every displacement, from which the free atoms' infrared is derived. Raman strengths are derived on request, at a laser the reader names, from SIESTA's optical calculation (independent states, no local field) at ±δQ along each picked mode, pushed by half of each mode's zero-point amplitude.\n",
   "bibliography_keys": [
     "Head1997",
     "LiJensen2002",
@@ -1057,7 +1057,7 @@
   "ir_route": "charges",
   "ir_fd_step_ang": null,
   "raman_route": "optical",
-  "raman_fd_step_ang": 0.02116708843612,
+  "raman_fd_step_ang": null,
   "phase_raman": "complete",
   "phase_ir": "complete",
   "phase_es": "not requested",
@@ -1294,7 +1294,7 @@
   },
   "optical": {
     "data_file": "CO2.optical.nc",
-    "data_sha256": "b46929d2bf9309260bf89c58e05434806ef732688fbfd83146ae39a93fd9614f",
+    "data_sha256": "33f7e3ecbc2bc13d01551c36c761c2921fe55824ee76a2d90550258aff638ffa",
     "direction": [
       0.0,
       0.0,
@@ -1302,8 +1302,8 @@
     ],
     "displacement_ang": 0.02116708843612,
     "step": {
-      "rule": "force_constant_step",
-      "zero_point_fraction": null
+      "rule": "zero_point_fraction",
+      "zero_point_fraction": 0.5
     },
     "selection": {
       "asked": {
@@ -1323,28 +1323,28 @@
       {
         "mode": 1,
         "frequency_cm1": 324.7025892258602,
-        "dq_amu12_ang": 0.11972756787515652,
+        "dq_amu12_ang": 0.11392666300979454,
         "plus": "finished",
         "minus": "finished"
       },
       {
         "mode": 2,
         "frequency_cm1": 324.7025934948065,
-        "dq_amu12_ang": 0.11972756787515651,
+        "dq_amu12_ang": 0.11392666226088335,
         "plus": "finished",
         "minus": "finished"
       },
       {
         "mode": 3,
         "frequency_cm1": 1244.6154290282764,
-        "dq_amu12_ang": 0.11950605856944498,
+        "dq_amu12_ang": 0.05819030887388796,
         "plus": "finished",
         "minus": "finished"
       },
       {
         "mode": 4,
         "frequency_cm1": 1305.3071526090073,
-        "dq_amu12_ang": 0.119506058569445,
+        "dq_amu12_ang": 0.056821395268948166,
         "plus": "finished",
         "minus": "finished"
       }

@@ -56,7 +56,7 @@ Three typed boundaries:
 |---|---|---|
 | `analyze_structure(struct)` | `chemistry.py` | `Structure` → `ChemistryAnalysis` — facts, no decision |
 | `electronic_state(struct, cfg, *, kind)` | `electronic_state.py` | `Structure` + a config's four state items → `ElectronicState` |
-| `check_electronic_state(struct, cfg, *, calculation, engine, state)` | `validation/chemistry.py` | the state `validate()` worked out → `List[Issue]`, one finding per fact |
+| `check_electronic_state(struct, cfg, *, calculation, engine, state, stated)` | `validation/chemistry.py` | the state `validate()` worked out, and the settings the person stated → `List[Issue]`, one finding per fact |
 
 ### 1.1 Three kinds of question, one door *(framework, 2026-09-03)*
 
@@ -190,7 +190,8 @@ explicit Kondo / spin-orbit physics), state the spin.
 # REVERSE — a closed shell stated on the open-shell Fe system:
 >>> cfg = PySCFConfig(spin_treatment="restricted")
 >>> check_electronic_state(fe_porphyrin, cfg, calculation="optimization", engine="pyscf",
-...                        state=electronic_state(fe_porphyrin, cfg, kind="optimization"))
+...                        state=electronic_state(fe_porphyrin, cfg, kind="optimization"),
+...                        stated={"spin_treatment"})
 [Issue(severity='warn', message='The spin treatment is restricted (stated), and the
        structure implies unrestricted, 2S = 2: … converges to a fictitious state …',
        where='config.spin_treatment')]
@@ -495,8 +496,11 @@ gains a cross-module caller** (e.g. `check_electronic_state` is public; the
 others stay private until a PR forces the promotion, no back-compat shim). An
 engine's checks are the part its entry in the engine table names
 (`validator`), a kind's own science the part its entry in the kind table names
-(`validator`) — `validate(struct, cfg, calculation=…)` is the one gate, and
-the caller always states the kind. **The gate works out once what every check
+(`validator`) — `validate(struct, cfg, calculation=…, stated=…)` is the one
+gate, and the caller always states the kind and which settings the person
+stated (`stated`: a rung's from `resolve`, a form's from
+`template.stated_config`) — a value said to enter nothing is said of a
+statement, never of a default. **The gate works out once what every check
 reads**: the config's engine (`engine_table.engine_of_config`), the box, and
 the electronic state the deck will be written from (`None` where a species
 label names no element — the label check owns that finding); each is handed

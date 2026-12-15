@@ -193,7 +193,7 @@ class TestTheGateNamesTheRealPlace:
         found = [i for i in validate(
             self._struct(),
             SiestaConfig(system_label="x", psml_lib="pseudopotential"),
-            calculation="optimization", dest_dir=calc)
+            calculation="optimization", dest_dir=calc, stated=frozenset())
             if i.severity == "error" and i.where == "config.psml_lib"]
         assert found, "a library that is not there refuses at the gate"
         msg = found[0].message

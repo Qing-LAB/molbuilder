@@ -98,6 +98,6 @@ def test_it_reaches_a_real_siesta_preflight_where_the_deck_relaxes(
     from molbuilder.validation import validate
     issues = validate(_junction(frozen=[0, 1]),
                       SiestaConfig(system_label="j"),
-                      calculation=calculation)
+                      calculation=calculation, stated=frozenset())
     assert any(i.where == "structure.electrode_frozen"
                for i in issues) is warned, [i.where for i in issues]

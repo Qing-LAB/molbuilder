@@ -480,6 +480,17 @@ def _template_2_88(path: Path) -> None:
     _with_item(path, (_OLDER / "template_2_88_0_probe_push.toml").read_text())
 
 
+def _template_2_91(path: Path) -> None:
+    """A SIESTA vibration's template as molbuilder 2.91.0 wrote it
+    (`template@2`, its optical values in Ry, as 2.100.0's): no Raman step
+    -- a choice since 2.92.0 -- nor its share of the zero-point
+    amplitude."""
+    _template_2_100(path)
+    _toml_set(path, None, "written_by", '"2.91.0"')
+    _without_item(path, "raman_step")
+    _without_item(path, "raman_step_zero_point_fraction")
+
+
 def _without_item(path: Path, name: str) -> None:
     """The item ``name``'s table taken out of the template."""
     text = path.read_text()
@@ -599,10 +610,13 @@ def _described_by(release: Optional[str], edit: Callable[[dict], Any]):
 
 def _co2_override_in_ry(case: Case) -> None:
     """The carried CO2 as 2.100.0 described it: its template's optical
-    values in Ry, and its stage's cutoff overridden in Ry beside it."""
+    values in Ry, and its stage's cutoff overridden in Ry beside it -- the
+    description stating no writer, as no description did before 2.108.0
+    (`execution/job-contracts.md` § 6.1b), so it is dated by its template."""
     _template_2_100(case.calc / "CO2.template.toml")
 
     def edit(task):
+        task.pop("written_by", None)
         task["stages"][0]["overrides"]["optical_energy_max"] = 3.0
     _json_edit(case.calc / "task.json", edit)
 
@@ -1162,6 +1176,15 @@ _ROWS: Dict[str, Row] = {
     "template: 2.88.0's probe push, prepared on": Row(
         _h2_pyscf_vibration, _template_2_88, _PREP,
         noted=("item.displacement_amplitude_ang: before molbuilder 2.89.0",)),
+    "template: 2.91.0's SIESTA vibration, its Raman step no choice yet, "
+    "read as the force-constant step, not chosen": Row(
+        _co2_described, _template_2_91, _script(_read_template),
+        noted=("item.raman_step: before molbuilder 2.92.0",
+               "the Raman step was the force-constant step, the only rule "
+               "there was", "read as the force-constant step"),
+        read=((lambda met: [(it.value, it.source) for it in met.answer.items
+                            if it.name == "raman_step"],
+               [("force_constant_step", "default")]),)),
     "template: SIESTA's total spin under its name before M6, read as "
     "today's": Row(
         _h2, _spin_total_before_m6, _script(_read_template),

@@ -84,8 +84,8 @@ names its run:
   every run of the SIESTA end-to-end tests
   (`tests/test_siesta_vibration_e2e.py`), whose numbers are the tests';
 - **the carried CO₂ made again**, and beside it **the same calculation
-  pushed by the other Raman step** (half of each mode's zero-point
-  amplitude) — both made by `tests/test_siesta_raman_step_e2e.py` to hold
+  pushed by the other Raman step** (the force-constant displacement) — both
+  made by `tests/test_siesta_raman_step_e2e.py` to hold
   the Raman step's two rules (§ 5.11, part 13), their numbers in
   [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
   § 3.2b;
@@ -589,7 +589,7 @@ some exist on one engine only; the form says which:
 | `raman_freq_min_cm1` · `raman_freq_max_cm1` | both | the range `range` keeps, either bound blank for none | unset | live under `range` with Raman on; with Raman on and a range asked, a minimum above the maximum is refused at prep — two ends that conflict |
 | `compute_ir` | both | PySCF: `COMPUTE_IR` — dipole derivatives (§ 4.6). SIESTA: every atom's Hirshfeld and Voronoi charge at every force-constant step (`Charge.Hirshfeld`, `Charge.Voronoi`), from which the free atoms' infrared is derived after the run (§ 5.10 ②) | `true` | on PySCF nearly free when it is the only strength asked for and no atom is held, otherwise its own dipole sweep or the Raman sweep's; on SIESTA a grid integration per step, no extra SCF |
 | `temperature_K` | both | the thermochemistry's temperature (§ 4.7): `THERMO_T_K` in the PySCF deck; on SIESTA the deck's `vibration` block, which the finish sums at (§ 5.3, § 5.5) | 298.15 K | greater than 0 by rule, on both engines — PySCF's thermochemistry divides by kT, and what 0 K would leave on the harmonic sums, the zero-point energy, every record carries at any temperature (`template.md` § 5.3) |
-| `pressure_atm` | pyscf | `THERMO_P_ATM` — the pressure of the gas-phase translational term, which only the full RRHO regime has (PySCF, nothing held; § 4.7) | 1 atm | not on SIESTA's form: no SIESTA result has a translational term for it to enter. With atoms held it enters nothing either, and a value other than the default is **warned about** — kept on the form, so the form's shape does not follow the structure; greater than 0 by rule — its entropy takes a logarithm of kT/P (`template.md` § 5.3) |
+| `pressure_atm` | pyscf | `THERMO_P_ATM` — the pressure of the gas-phase translational term, which only the full RRHO regime has (PySCF, nothing held; § 4.7) | 1 atm | not on SIESTA's form: no SIESTA result has a translational term for it to enter. With atoms held it enters nothing either, and a value the person stated is **warned about**, whatever it holds — kept on the form, so the form's shape does not follow the structure; greater than 0 by rule — its entropy takes a logarithm of kT/P (`template.md` § 5.3) |
 | `probe_temperature_K` | pyscf | `PROBE_TEMPERATURE_K` — the temperature of the thermal state whose nodes the probe computes at (§ 4.8, § 6.11, part 4) | 298.15 K | from 0 to 5000 K: at 0 K the state is the zero-point motion |
 | `probe_nodes` | pyscf | `PROBE_NODES` — how many **nodes** the probe computes at: the geometries along a mode, placed by its thermal state's own rule, where the probe runs an SCF (§ 4.8) | 3 | 3, 5 or 7 — the counts a mode's frame set offers too, one list in the code (`OFFERED_NODES`); what each costs per mode is § 4.8's |
 | `es_mode_selection` | pyscf | `ES_MODE_SELECTION` — which modes get the probe (§ 4.8) | `skip` | three choices — `skip` · `all` · `explicit`; none ranks modes by Raman activity (§ 4.8 says why) |
@@ -1972,7 +1972,7 @@ derivation (R6), equal to the run's by construction. **The level of theory is th
 answer `PySCFConfig.is_dft`** — asked by the deck's SCF construction, its
 header, its constants and line spellings, the grid advisory and this
 paragraph alike: under Hartree–Fock (RHF, UHF) the paragraph names the method
-and the basis, never a functional, and a functional changed from its default
+and the basis, never a functional, and a functional the person stated
 under Hartree–Fock is warned about, since it enters nothing (§ 3.1). **The
 dispersion correction is not a DFT question**: Hartree–Fock has no electron
 correlation, so it misses London dispersion entirely; D3 and D4 carry damping
@@ -2212,7 +2212,7 @@ holds it (the version that prepared it left out):
 #   "temperature_K":298.15,
 #   "masses_amu":[12.011,15.999,15.999],
 #   "molbuilder_version":"…",
-#   "raman":{"modes":"all","freq_min_cm1":null,"freq_max_cm1":null,"step_rule":"force_constant_step","zero_point_fraction":null},
+#   "raman":{"modes":"all","freq_min_cm1":null,"freq_max_cm1":null,"step_rule":"zero_point_fraction","zero_point_fraction":0.5},
 #   "title":"Built by molbuilder",
 #   "identity":{"atom_names":["C","O","O"],"residue_ids":[1,1,1],"residue_names":["MOL","MOL","MOL"],"chain_ids":["A","A","A"]},
 #   "info":{}
@@ -2678,17 +2678,21 @@ one fact, one finding
 ([`science/validation.md`](?doc=science/validation.md) § 7).
 
 **On the carried CO₂** (§ 0) — the same function `prep` calls, given the
-calculation's settings for its stage and the structure its result states,
-its carbon held and the box unticked:
+calculation's settings for its stage, which of them its template records
+the person stated, and the structure its result states, its carbon held and the
+box unticked:
 
 ```python
 >>> from pathlib import Path
 >>> from molbuilder.task import of as task_of
 >>> from molbuilder.jobset.ladder import stage_config
+>>> from molbuilder.template import read_template, stated_items
 >>> from molbuilder.validation import validate
 >>> from molbuilder.postprocess import vibration
->>> settings = stage_config(task_of(Path("CO2")), "freq", Path("CO2/CO2.template.toml").read_text())
->>> found = validate(vibration("CO2/01_freq/run-0").structure, settings, calculation="vibration")
+>>> text = Path("CO2/CO2.template.toml").read_text()
+>>> settings = stage_config(task_of(Path("CO2")), "freq", text)
+>>> stated = stated_items(read_template(text))
+>>> found = validate(vibration("CO2/01_freq/run-0").structure, settings, calculation="vibration", stated=stated)
 >>> for finding in found:
 ...     if finding.where in ("structure.regions", "config.already_relaxed"):
 ...         print(finding.severity, "|", finding.message)
@@ -4023,8 +4027,8 @@ is *Why two rules*, below.
 
 | rule (`raman_step`) | on the form | $\delta Q$ for each picked mode |
 |---|---|---|
-| `force_constant_step`, the default | *The force-constant displacement* | $\delta Q = \delta/\max_A\lvert L_A\rvert$: the mode's most-moving atom pushed by $\delta$, the force-constant run's own step (`fc_displacement`, 0.04 Bohr = 0.02117 Å by default), read from the `.FC` file's header |
-| `zero_point_fraction` | *A fraction of each mode's zero-point amplitude* | $\delta Q = f\,Q_{\mathrm{zp}}$, with $Q_{\mathrm{zp}} = \sqrt{\hbar/2\omega}$ at the mode's own frequency and $f$ the item `raman_step_zero_point_fraction` (*Zero-point fraction*): ½ by default, above 0, warned outside 0.1–1 on every surface. **An imaginary mode** has no zero-point amplitude: it takes the force-constant displacement, and the words name it |
+| `force_constant_step` | *The force-constant displacement* | $\delta Q = \delta/\max_A\lvert L_A\rvert$: the mode's most-moving atom pushed by $\delta$, the force-constant run's own step (`fc_displacement`, 0.04 Bohr = 0.02117 Å by default), read from the `.FC` file's header |
+| `zero_point_fraction`, the default | *A fraction of each mode's zero-point amplitude* | $\delta Q = f\,Q_{\mathrm{zp}}$, with $Q_{\mathrm{zp}} = \sqrt{\hbar/2\omega}$ at the mode's own frequency and $f$ the item `raman_step_zero_point_fraction` (*Zero-point fraction*): ½ by default, above 0, warned outside 0.1–1 on every surface. **An imaginary mode** has no zero-point amplitude: it takes the force-constant displacement, and the words name it |
 
 **Why two rules.** The central difference carries two errors that pull
 opposite ways:
@@ -4051,8 +4055,8 @@ at 150 Ry, is
 ```mermaid
 flowchart TD
   A["the fc deck's vibration block:<br/>the Raman step, and its fraction f"] --> B{"which Raman step?"}
-  B -->|"The force-constant displacement, the default"| FC["δQ = δ / max over atoms of ‖L_A‖:<br/>the most-moving atom pushed δ,<br/>the force-constant run's own step"]
-  B -->|"A fraction of each mode's zero-point amplitude"| Z{"is the mode imaginary?"}
+  B -->|"The force-constant displacement"| FC["δQ = δ / max over atoms of ‖L_A‖:<br/>the most-moving atom pushed δ,<br/>the force-constant run's own step"]
+  B -->|"A fraction of each mode's zero-point amplitude, the default"| Z{"is the mode imaginary?"}
   Z -->|"no"| ZP["δQ = f · Q_zp,<br/>Q_zp = √(ħ/2ω) at the mode's frequency"]
   Z -->|"yes: it has no zero-point amplitude"| FC
   FC --> OUT["two optical calls, at R₀ + δQ·L and R₀ − δQ·L,<br/>the rule each mode took recorded"]
@@ -4140,16 +4144,16 @@ Traceback (most recent call last):
 ValueError: the Raman step is one of force_constant_step, zero_point_fraction, not 'half'
 >>> r = raman_view("CO2/01_freq/run-0", laser_nm=633)        # the carried CO₂'s own step
 >>> r.step, r.delta_ang
-({'rule': 'force_constant_step', 'zero_point_fraction': None}, 0.02116708843612)
+({'rule': 'zero_point_fraction', 'zero_point_fraction': 0.5}, 0.02116708843612)
 >>> m = vibration("CO2/01_freq/run-0").mode(4)               # its symmetric stretch
 >>> m.eigenvector_canonical_per_amu12.shape, m.eigenvector_canonical_over_atoms_per_amu12.shape
 ((2, 3), (3, 3))
 >>> [round(raman_step_q(r.step["rule"], rows, delta_ang=r.delta_ang, frequency_cm1=m.frequency_cm1,
-...                     has_imag=m.has_imag)[0], 6)
+...                     has_imag=m.has_imag, zero_point_fraction=r.step["zero_point_fraction"])[0], 6)
 ...  for rows in (m.eigenvector_canonical_per_amu12, m.eigenvector_canonical_over_atoms_per_amu12)]
-[0.119506, 0.119506]
+[0.056821, 0.056821]
 >>> round(r.modes[3].dq_amu12_ang, 6), round(r.modes[3].largest_move_ang, 6)
-(0.119506, 0.021167)
+(0.056821, 0.010064)
 ```
 
 **Prep states the run's count and sizes** beside its time limit, on the
@@ -4159,7 +4163,7 @@ prep prints:
 
 ```text
   one job walking its calls -- 2 prepared, the rest planned by the job (one time limit for the whole run)
-  the run: relax up to 100 geometry steps · fc 13 SCFs (1 + 6 × 2 free atoms) · optical 9 calls (1 + 2 × 4 modes, each mode's two pushed by the force-constant displacement, 0.02117 Å for each mode's most-moving atom), each .EPSIMG about 383.4 KiB (7,408 photon energies, one spin channel; 188.1 KiB more with two)
+  the run: relax up to 100 geometry steps · fc 13 SCFs (1 + 6 × 2 free atoms) · optical 9 calls (1 + 2 × 4 modes, each mode's two pushed by half of each mode's zero-point amplitude), each .EPSIMG about 383.4 KiB (7,408 photon energies, one spin channel; 188.1 KiB more with two)
 ```
 
 - **2 prepared**: the `relax` and `fc` calls, opened by prep; the optical
@@ -4369,7 +4373,7 @@ taken.
 molecule's centre of inversion, so only a mode symmetric under it can be
 Raman-active: mode 4, the symmetric stretch (§ 1.5). Mode 3, the
 antisymmetric stretch, and the two bends, modes 1 and 2, are forbidden:
-what they read is residue. The antisymmetric stretch keeps 3.6·10⁻⁶ of the
+what they read is residue. The antisymmetric stretch keeps 3.7·10⁻⁶ of the
 symmetric one's strength: the 500 Ry mesh mixes the two stretches a little.
 Below: the photon's energy $hc/\lambda$;
 the run's own width; each mode's strength at the laser and static (the
@@ -4386,19 +4390,19 @@ is the person's to judge:
 >>> for m in r.modes:                                        # Å⁴/amu at the laser, and static
 ...     print(m.index_1based, round(m.frequency_cm1, 2), f"{m.strength_laser_a4_amu:.3g}",
 ...           f"{m.strength_static_a4_amu:.3g}", m.raman_active, m.state)
-1 324.7 4.67e-18 3.31e-18 False finished
-2 324.7 2e-17 2.14e-17 False finished
-3 1244.62 0.000163 0.000131 False finished
-4 1305.31 45.4 36.7 True finished
+1 324.7 7.08e-18 5.03e-18 False finished
+2 324.7 6.63e-16 5.37e-16 False finished
+3 1244.62 0.000168 0.000136 False finished
+4 1305.31 45.3 36.6 True finished
 >>> r.cut["words"]
-'Raman-active above 0.00454 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 12.9 decades, lies between 0.000163 and 2.00e-17 Å⁴/amu'
+'Raman-active above 0.00453 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 11.4 decades, lies between 0.000168 and 6.63e-16 Å⁴/amu'
 >>> r.band
 {'holds_a_band': True, 'found': 'gap'}
 >>> [n["name"] for n in r.derived_from]
 ['CO2.spectra.json', 'CO2.optical.nc']
 >>> loose = raman_view("CO2/01_freq/run-0", laser_nm=633, activity_share=1e-6)
 >>> [m.raman_active for m in loose.modes], loose.cut["words"]
-([False, False, True, True], 'Raman-active above 4.54e-05 Å⁴/amu, 1e-06 of the strongest; the widest gap among the strengths, 12.9 decades, lies between 0.000163 and 2.00e-17 Å⁴/amu')
+([False, False, True, True], 'Raman-active above 4.53e-05 Å⁴/amu, 1e-06 of the strongest; the widest gap among the strengths, 11.4 decades, lies between 0.000168 and 6.63e-16 Å⁴/amu')
 ```
 
 **Where it is asked** — one derivation, four ways:
@@ -5757,7 +5761,7 @@ a NetCDF-4 file any reader opens, with molbuilder or without:
 (19, 'pyscf')
 >>> o = read_optical_data("CO2/01_freq/run-0/CO2.optical.nc")             # every optical call
 >>> len(o["frames"]), len(o["photon_energy_ev"]), o["settings"]["step"]
-(9, 7408, {'rule': 'force_constant_step', 'zero_point_fraction': None})
+(9, 7408, {'rule': 'zero_point_fraction', 'zero_point_fraction': 0.5})
 >>> import xarray as xr                                                   # no molbuilder needed
 >>> frames = xr.open_dataset("CO2/01_freq/run-0/CO2.optical.nc", group="frames")
 >>> frames.sizes["frame"], frames.eps2.sel(frame=0).sum("spin").shape

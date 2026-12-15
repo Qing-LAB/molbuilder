@@ -26,7 +26,8 @@ def _sentence(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
-def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
+def spectra_render_checks(struct: Structure, cfg, *,
+                          stated) -> List[Issue]:
     """PySCF SCIENTIFIC advisories — THE render gate for a vibration
     deck (grid / the mode selection / the frozen set / what the asked
     phases cost).  The charge and the spin are the electronic state's one
@@ -34,7 +35,8 @@ def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
 
     Called from ``validation/__init__.py``'s vibration arm, over the
     deck's config view -- an ADAPTER over PySCFConfig, so ``cfg`` is
-    duck-typed to the spectra vocabulary."""
+    duck-typed to the spectra vocabulary.  ``stated`` the settings whose
+    value the person stated (`validation.validate`)."""
     from ..template import setting_label
     issues: List[Issue] = []
 
@@ -232,14 +234,12 @@ def spectra_render_checks(struct: Structure, cfg) -> List[Issue]:
     # A SETTING THAT ENTERS NOTHING IS NOT LEFT SILENT (engines/vibration.md
     # § 3.1; user, 2026-09-28).  The pressure enters only the free molecule's
     # gas-phase translation; with atoms held the thermochemistry is the
-    # vibrational sums alone and records no pressure (§ 4.7).  A value the
-    # person set is said to do nothing -- warned, not hidden, so the form's
-    # shape does not follow the structure.
-    from ..template import catalogue, default_of, one
+    # vibrational sums alone and records no pressure (§ 4.7).  A value
+    # the person stated (``stated``, `validation.validate`) is said to do
+    # nothing -- warned, not hidden, so the form's shape does not follow the
+    # structure; one nobody chose is nobody's statement, whatever it holds.
     _p_set = getattr(cfg, "pressure_atm", None)
-    _p_default = default_of(one(catalogue(), "pressure_atm", engine="pyscf"),
-                            "vibration")
-    if _frozen_idx and _p_set is not None and float(_p_set) != float(_p_default):
+    if _frozen_idx and _p_set is not None and "pressure_atm" in stated:
         issues.append(Issue(
             severity="warn",
             message=(
@@ -709,7 +709,8 @@ def held_words(struct: Structure) -> str:
 
 # The render-time checks are the module's public door.
 def validate_vibration_kind(struct: Structure, cfg, cell, *, engine: str,
-                            state, design=None, **_) -> List[Issue]:
+                            state, stated, design=None,
+                            **_) -> List[Issue]:
     """The vibration kind's science (grid / frozen atoms / what it costs /
     the relaxation record), over the deck's own config view -- the part its
     record in the kind table names (``validator``), run by the settings gate
@@ -720,7 +721,8 @@ def validate_vibration_kind(struct: Structure, cfg, cell, *, engine: str,
     if engine == "pyscf":
         from ..pyscf.vibration_deck import VibrationConfigView
         return list(spectra_render_checks(struct,
-                                          VibrationConfigView(cfg, struct)))
+                                          VibrationConfigView(cfg, struct),
+                                          stated=stated))
     if engine == "siesta":
         return list(siesta_vibration_checks(struct, cfg, state=state,
                                             design=design))

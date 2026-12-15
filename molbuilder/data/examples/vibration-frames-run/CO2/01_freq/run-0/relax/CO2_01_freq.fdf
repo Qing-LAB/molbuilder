@@ -939,8 +939,8 @@ SaveHS             .false.
 
 # === molbuilder provenance BEGIN ===
 #   engine               siesta
-#   generator-version    2.105.0 (git 972b36813)
-#   generated-at         2026-12-10T19:52:23-07:00
+#   generator-version    2.109.2 (git 81ae47b42)
+#   generated-at         2026-12-14T22:13:08-07:00
 #   parameters:          who set each value this deck is rendered from
 #     write_coor_step         the stage's role
 #     write_forces            the stage's role
@@ -1008,7 +1008,7 @@ SaveHS             .false.
 #   "customized":null,
 #   "atom_order":{"key":"held-first","sorted_to_original":[2,0,1],"original_to_sorted":[1,2,0]},
 #   "created_by":"molbuilder jobset prep",
-#   "created_at":"2026-12-10T19:52:23-07:00"
+#   "created_at":"2026-12-14T22:13:08-07:00"
 # }
 # === molbuilder atom-metadata END ===
 

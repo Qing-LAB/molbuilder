@@ -545,7 +545,7 @@ def _bias_window_points(cfg) -> List[Issue]:
 
 def validate_siesta(struct: Structure, cfg,
                     cell: Optional[np.ndarray],
-                    *, calculation: str, engine: str, state,
+                    *, calculation: str, engine: str, state, stated,
                     dest_dir=None, k_meshes=None, refused=frozenset(),
                     rung: Optional[str] = None,
                     **_) -> List[Issue]:
@@ -562,6 +562,8 @@ def validate_siesta(struct: Structure, cfg,
     them (`kmesh.mesh_for`); without them the one this configuration writes
     is derived through the same door.  ``refused`` names the items the one
     per-value door refused: a mesh built from one is not judged.
+    ``stated`` the settings whose value the person stated (`validation.
+    validate`): a value said to do nothing is a statement.
     """
     from ..template import setting_label
     issues: List[Issue] = []
@@ -628,26 +630,23 @@ def validate_siesta(struct: Structure, cfg,
     # loaded by SIESTA either way and installed as a criterion only when
     # `SCF.FreeE.Converge` is on (read_options.F90 / siesta_forces.F90).  A user
     # who tightens the tolerance to chase a convergence problem, with the switch
-    # off, changes nothing and has no way to discover that from the run.
-    # "Away from its default" is the catalogue's one default for this
-    # calculation, asked of the default door.
-    from ..template import catalogue as _catalogue, default_of, one as _one
-    _tol_default = default_of(
-        _one(_catalogue(), "dm_energy_tolerance", engine="siesta"),
-        calculation)
+    # off, changes nothing and has no way to discover that from the run.  Said
+    # of a tolerance the person stated (``stated``, `validation.validate`):
+    # a default -- not chosen, or the cited run's -- is nobody's statement,
+    # whatever it holds.
     if (not getattr(cfg, "scf_energy_converge", False)
             and cfg.dm_energy_tolerance is not None
-            and abs(float(cfg.dm_energy_tolerance) - _tol_default) > 1e-12):
+            and "dm_energy_tolerance" in stated):
         issues.append(Issue(
             "warn",
             f"{setting_label('dm_energy_tolerance')} (DM.EnergyTolerance) is set "
             f"to "
-            f"{cfg.dm_energy_tolerance:g} eV, away from its default, but "
+            f"{cfg.dm_energy_tolerance:g} eV, but "
             f"free-energy convergence is switched off -- so SIESTA reads the "
             f"value and never uses it. Turn on "
             f"'{setting_label('scf_energy_converge')}' "
             f"(SCF.FreeE.Converge) to make this tolerance apply, or "
-            f"leave it at its default",
+            f"clear it, leaving it not chosen",
             "config.dm_energy_tolerance",
         ))
 

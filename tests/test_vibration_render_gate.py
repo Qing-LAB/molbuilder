@@ -150,7 +150,7 @@ def test_the_kind_gate_refuses_an_engine_it_has_no_science_for():
                                           [0.0, -0.757, -0.477]]))
     for kind in ("vibration", "optimization"):
         with pytest.raises(EngineTableError, match="no engine's config"):
-            validate(water, OtherEngineConfig(), calculation=kind)
+            validate(water, OtherEngineConfig(), calculation=kind, stated=frozenset())
     with pytest.raises(TypeError, match="vibration kind has no science"):
         validate_vibration_kind(water, OtherEngineConfig(), None,
-                                engine="orca", state=None)
+                                engine="orca", state=None, stated=frozenset())

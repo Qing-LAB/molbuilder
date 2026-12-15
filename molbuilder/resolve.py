@@ -144,6 +144,15 @@ class ResolvedConfig:
     #: is its deck items' rows): what the pipeline log says beside each value
     #: (`engines/template.md` § 5.4, one vocabulary).
     said: Mapping[str, str] = field(default_factory=dict)
+    #: THE VALUES THE PERSON STATED -- in the template (*you set this*, or
+    #: written in by hand: `template.stated_items`), a stage's override, a
+    #: run card, a benchmark's row -- composed once with :attr:`said`:
+    #: every field but one a layer that states nobody's value sets
+    #: (:data:`NOBODYS_LAYERS`), and a template value that is a default --
+    #: not chosen, or the cited run's -- or one the template does not hold.
+    #: What the settings gate asks before it says a value enters nothing
+    #: (`validation.validate`'s ``stated``).
+    stated: frozenset = frozenset()
 
     @property
     def is_trial(self) -> bool:
@@ -416,6 +425,23 @@ def _deck_sources(values, provenance: Mapping[str, str],
     return tuple(rows)
 
 
+#: THE LAYERS THAT STATE NOBODY'S VALUE (`template.SAID`): the catalogue's
+#: default and the rung's own answer.  A pin is a benchmark's -- its row's
+#: one point, or what every trial fixes -- and stated, as a sweep point is.
+NOBODYS_LAYERS = frozenset({"default", "role"})
+
+
+def _stated(provenance: Mapping[str, str], in_template) -> frozenset:
+    """The fields whose value the person stated (:attr:`ResolvedConfig.
+    stated`): set by a layer that states someone's value, or by the
+    template where its record says the person stated it (``in_template``,
+    `template.stated_items`)."""
+    return frozenset(
+        name for name, src in provenance.items()
+        if src not in NOBODYS_LAYERS
+        and (src != "template" or name in in_template))
+
+
 def said_by(sources, name: str, who: str) -> Tuple[Tuple[str, str], ...]:
     """``sources`` with ``name``'s row saying ``who`` -- for a value a step
     after ``resolve`` sets (:data:`SET_AFTER`), so the deck's table names
@@ -491,7 +517,7 @@ def resolve(template_text: str, task, *,
     names something the schema does not have.
     """
     from .engine_table import config_class
-    from .template import config_from_template, read_template
+    from .template import config_from_template, read_template, stated_items
     config_cls = config_class(str(task.engine))
 
     # THE TEMPLATE'S OWN REFUSALS ARE RESOLVE'S -- an item the schema does
@@ -536,6 +562,7 @@ def resolve(template_text: str, task, *,
     # this rung's deck is rendered from: the deck's PROVENANCE table says,
     # per value, who set it (`job-contracts.md` § 3.2).
     origins = {it.name: it.source for it in _parsed.items}
+    in_template = stated_items(_parsed)
     deck_items = _deck_items(_engine, _kind, stage_obj.name)
     # WHO SET EACH VALUE is said of what this kind carries: an item of
     # another kind (a transport rung's electrode on an optimization) is no
@@ -763,7 +790,7 @@ def resolve(template_text: str, task, *,
         elements.append(dataclasses.replace(
             element,
             deck_sources=tuple((n, w) for n, w in said if n in deck_items),
-            said=dict(said)))
+            said=dict(said), stated=_stated(prov, in_template)))
 
     # Two points may render ONE label -- the token drops out-of-set
     # characters (`job-contracts.md` § 6.3), so "ELPA-1" and "ELPA1" would

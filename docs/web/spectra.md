@@ -820,18 +820,18 @@ reads the smoothed spectrum and no laser. On the carried CO₂ (500 Ry,
 ```python
 >>> r = load("CO2")["results"]
 >>> r["raman_step_words"], "raman" in r, r["bands"]
-("the force-constant displacement, 0.02117 Å for each mode's most-moving atom", False, {'ir': None, 'raman': None})
+("half of each mode's zero-point amplitude", False, {'ir': None, 'raman': None})
 >>> rv = load("CO2", raman={"laser_nm": 633})["results"]["raman"]
 >>> rv["broaden_words"], rv["run_broaden_words"], rv["direction_words"]
 ('0.027', '0.027', 'z')
 >>> for m in rv["modes"]:
 ...     print(m["index_1based"], m["strength_laser_a4_amu_words"], m["strength_static_a4_amu_words"], m["raman_active"], m["state"])
-1 4.67e-18 3.31e-18 False finished
-2 2.00e-17 2.14e-17 False finished
-3 0.000163 0.000131 False finished
-4 45.4 36.7 True finished
+1 7.08e-18 5.03e-18 False finished
+2 6.63e-16 5.37e-16 False finished
+3 0.000168 0.000136 False finished
+4 45.3 36.6 True finished
 >>> rv["cut"]["words"]
-'Raman-active above 0.00454 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 12.9 decades, lies between 0.000163 and 2.00e-17 Å⁴/amu'
+'Raman-active above 0.00453 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 11.4 decades, lies between 0.000168 and 6.63e-16 Å⁴/amu'
 >>> rv["band"]
 {'found': 'gap', 'holds_a_band': True}
 >>> load("CO2", raman={"laser_nm": 633, "broaden_ev": 0.001})["results"]["raman_said"]
@@ -841,8 +841,8 @@ reads the smoothed spectrum and no laser. On the carried CO₂ (500 Ry,
 Before a laser the result loads with its step's words and no view; the file
 stores no SIESTA strength, so neither channel has a band of its own
 (`bands`) — the views bring theirs. At 633 nm only mode 4, the symmetric
-stretch (both C–O bonds lengthening together), scatters: 45.4 Å⁴/amu (36.7
-static). Mode 3's 0.000163 — the antisymmetric stretch, one bond shortening
+stretch (both C–O bonds lengthening together), scatters: 45.3 Å⁴/amu (36.6
+static). Mode 3's 0.000168 — the antisymmetric stretch, one bond shortening
 as the other lengthens — is the slight mixing of the two stretches, under
 the cut; the centre of inversion leaves the bends nothing. The table's two notes read, composed by
 the page around the words served above:
@@ -850,11 +850,11 @@ the page around the words served above:
 > ‡ **Raman strength** — how strongly this vibration scatters laser light of
 > 633 nm polarized along z. It is the square of how much the structure's
 > polarizability along z changes as the vibration moves it, from SIESTA's
-> optical calculation with the atoms pushed slightly each way — by the
-> force-constant displacement, 0.02117 Å for each mode's most-moving atom —
-> the absorption spectrum smoothed by 0.027 eV. Raman-active above
-> 0.00454 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the
-> strengths, 12.9 decades, lies between 0.000163 and 2.00e-17 Å⁴/amu — a
+> optical calculation with the atoms pushed slightly each way — by half of
+> each mode's zero-point amplitude — the absorption spectrum smoothed by
+> 0.027 eV. Raman-active above 0.00453 Å⁴/amu, a ten-thousandth of the
+> strongest; the widest gap among the strengths, 11.4 decades, lies between
+> 0.000168 and 6.63e-16 Å⁴/amu — a
 > mode below the cut reads inactive beside its number.
 >
 > § **Raman strength, static** — the same, in the limit of zero light
@@ -1474,9 +1474,9 @@ On `/spectrum-calculation` the page is a short vertical workflow:
      and the *Force-constant displacement*; under *Raman*, *Light along*, the
      optical calculation's settings (*Optical k-point grid*, *Optical
      resolution*, *Optical spectrum cutoff*, *Optical bands*) and **the Raman
-     step** — *Raman step*: *The force-constant displacement* (the default:
-     every picked mode's most-moving atom pushed by that length) or *A
-     fraction of each mode's zero-point amplitude*, with its *Zero-point
+     step** — *Raman step*: *The force-constant displacement* (every picked
+     mode's most-moving atom pushed by that length) or *A fraction of each
+     mode's zero-point amplitude* (the default), with its *Zero-point
      fraction* (½ by default, 0.1 to 1; greyed under the first). How far
      each optical call pushes along its mode, and why it matters for the
      verdicts, is [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11,
@@ -1989,7 +1989,8 @@ CO₂ in `test_siesta_vibration_e2e.py`, of the carried CO₂ made again in
   the summary's step before a laser and after, and the ‡ note's, on a run
   under the zero-point step;
 - `tests/test_siesta_raman_step_e2e.py::test_the_page_shows_each_inactive_modes_number_and_its_verdict`
-  — § 3.3, on the carried CO₂ made again, at its 500 Ry: its three inactive modes,
+  — § 3.3, on the 500 Ry CO₂ under the force-constant displacement, the
+  carried calculation's other step: its three inactive modes,
   each cell its served number and *inactive*, the band its number alone,
   and the table's CSV each number unrounded, the verdict and the push as
   served.

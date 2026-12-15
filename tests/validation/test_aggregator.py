@@ -113,9 +113,9 @@ INACTIVE_ROWS = [
                  "functional", "method", 1, id="a-functional-under-hartree-fock"),
     pytest.param("pyscf", "optimization", {"method": "HF", "grid_level": 3},
                  "grid_level", "method", 1, id="a-grid-under-hartree-fock"),
-    # ...and a value at the kind's default is nobody's statement: nothing.
+    # ...and a value nobody stated is nobody's statement: nothing.
     pytest.param("pyscf", "vibration", {}, "solvent_method", "solvent", 0,
-                 id="solvent-model-at-its-default-says-nothing"),
+                 id="solvent-model-nobody-stated-says-nothing"),
 ]
 
 
@@ -135,7 +135,9 @@ def test_a_setting_waiting_on_another_is_said_once_never_refused(
     from molbuilder.config.siesta import SiestaConfig
     from molbuilder.validation import validate
     cfg = (PySCFConfig if engine == "pyscf" else SiestaConfig)(**given)
-    issues = validate(water_structure, cfg, calculation=calculation)
+    # WHAT THE ROW STATES is what it gives: every value it sets.
+    issues = validate(water_structure, cfg, calculation=calculation,
+                      stated=frozenset(given))
     about = [i for i in issues if i.where == f"config.{name}"]
     assert [i.severity for i in about] == ["warn"] * said, about
     # ...naming the setting it waits on, in the why after the value.
@@ -166,7 +168,9 @@ def test_a_refused_value_draws_its_refusal_alone(
     from molbuilder.config.siesta import SiestaConfig
     from molbuilder.validation import validate
     cfg = (PySCFConfig if engine == "pyscf" else SiestaConfig)(**given)
-    issues = validate(water_structure, cfg, calculation=calculation)
+    # WHAT THE ROW STATES is what it gives: every value it sets.
+    issues = validate(water_structure, cfg, calculation=calculation,
+                      stated=frozenset(given))
     assert [i.severity for i in issues
             if i.where == f"config.{refused}"] == ["error"], issues
     assert not [i for i in issues if i.where == f"config.{waiting}"

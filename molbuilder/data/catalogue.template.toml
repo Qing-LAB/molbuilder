@@ -3230,7 +3230,8 @@ How many bands, counted from the lowest, enter the optical sum.  Left unset ever
 
 # ---- The Raman step: how far each optical call pushes along its mode ----
 # molbuilder's own (engines/vibration.md § 5.11, part 9; the user, 2026-11-22
-# and 2026-11-29): the force-constant deck's `vibration` block states it (v7),
+# and 2026-11-29; the default half of each mode's zero-point amplitude, the
+# user, 2026-12-07): the force-constant deck's `vibration` block states it (v7),
 # and that call's record step reads it as it plans the optical calls.  The
 # choice `zero_point_fraction` and the item `raman_step_zero_point_fraction`
 # are keys the decks and results store; the words a person reads name each
@@ -3247,8 +3248,8 @@ engine_key = "(molbuilder: how far each optical call pushes along its mode)"
 type = "enum"
 choices = ["force_constant_step", "zero_point_fraction"]
 choice_labels = { force_constant_step = "The force-constant displacement", zero_point_fraction = "A fraction of each mode's zero-point amplitude" }
-value = "force_constant_step"
-default = "force_constant_step"
+value = "zero_point_fraction"
+default = "zero_point_fraction"
 active_when = { compute_raman = [true] }
 result = { vibration = "raman" }
 group = "stage"
@@ -3256,8 +3257,8 @@ label = "Raman step"
 tier = "advanced"
 help = """
 How far each optical call pushes the molecule along its mode: the Raman strength is the change of the polarizability between the two pushes, forward and back.
-  The force-constant displacement (the default) -- every picked mode's most-moving atom pushed by the same length, the force-constant displacement (its own setting): the step the modes themselves were measured with.
-  A fraction of each mode's zero-point amplitude -- every mode pushed the same share of its own zero-point motion (Zero-point fraction, below): a stiff mode less, a softer one further.  A mode with an imaginary frequency has no zero-point amplitude and takes the force-constant displacement; the Raman view's words name it.
+  The force-constant displacement -- every picked mode's most-moving atom pushed by the same length, the force-constant displacement (its own setting): the step the modes themselves were measured with.
+  A fraction of each mode's zero-point amplitude (the default) -- every mode pushed the same share of its own zero-point motion (Zero-point fraction, below): a stiff mode less, a softer one further.  A mode with an imaginary frequency has no zero-point amplitude and takes the force-constant displacement; the Raman view's words name it.
 A smaller push brings a symmetry-forbidden mode's numerical leftover up as one over the push squared, while an allowed mode's strength stays; the result states the step, and the Raman view each mode's verdict with the widest gap among the strengths beside it, so a leftover come near the bands shows.  How far each rule pushes real modes: science/vibrational-optical-response.md section 3.2b.
 """
 

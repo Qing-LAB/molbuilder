@@ -46,7 +46,7 @@ class TestF4GateDerivesWhatChecksNeed:
         """THE bug: every web caller omitted ``cell``, so the volume /
         determinant / image-distance checks silently never ran."""
         issues = validate(_thin_box_molecule(), SiestaConfig(),
-                          calculation="optimization")
+                          calculation="optimization", stated=frozenset())
         wheres = {i.where for i in issues}
         assert "cell.image_distance" in wheres, (
             "the image-distance check did not run -- a caller must not be able "
@@ -58,7 +58,7 @@ class TestF4GateDerivesWhatChecksNeed:
         s = _thin_box_molecule()
         roomy = np.eye(3) * 60.0
         wheres = {i.where for i in validate(s, SiestaConfig(), cell=roomy,
-                                                calculation="optimization")}
+                                                calculation="optimization", stated=frozenset())}
         assert "cell.image_distance" not in wheres
 
     def test_an_unresolvable_cell_is_reported_not_skipped_silently(self):
@@ -68,7 +68,7 @@ class TestF4GateDerivesWhatChecksNeed:
                       positions=np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 0.8]]))
         # no lattice
         s = s.replace(axis_kind=("periodic", "isolated", "isolated"))
-        issues = validate(s, SiestaConfig(), calculation="optimization")
+        issues = validate(s, SiestaConfig(), calculation="optimization", stated=frozenset())
         assert any(i.where == "cell.unresolved" and i.severity == "info"
                    for i in issues), [i.where for i in issues]
 
@@ -100,7 +100,7 @@ class TestF4GateDerivesWhatChecksNeed:
                                 [0.0, 2.9, 0.0], [2.9, 2.9, 0.0],
                                 [0.0, 0.0, 3.5]]),
             vacuum=(12.0, 12.0, 12.0))
-        issues = validate(s, cfg, calculation=kind)      # must not raise
+        issues = validate(s, cfg, calculation=kind, stated=frozenset())      # must not raise
         named = [i for i in issues
                  if i.where == "chemistry.species_label"
                  and i.severity == "error"]
@@ -153,7 +153,7 @@ class TestF4DerivesOnlyABoxTheStructureAskedFor:
                                 [0.757, 0.586, 0.0],
                                 [-0.757, 0.586, 0.0]]))
         wheres = {i.where for i in validate(water, PySCFConfig(),
-                                                calculation="optimization")}
+                                                calculation="optimization", stated=frozenset())}
         # ANY cell finding means a box was invented -- the least it would say
         # is `cell.vacuum_defaulted`.
         assert not any(w.startswith("cell.") for w in wheres), (
@@ -164,13 +164,13 @@ class TestF4DerivesOnlyABoxTheStructureAskedFor:
         """The hemeC case: asking for vacuum IS asking for a box."""
         s = _thin_box_molecule()
         assert {"cell.image_distance", "cell.vacuum_thin"} <= {
-            i.where for i in validate(s, SiestaConfig(), calculation="optimization")}
+            i.where for i in validate(s, SiestaConfig(), calculation="optimization", stated=frozenset())}
 
     def test_an_explicit_cell_declares_a_box_even_with_no_vacuum(self):
         s = Structure(elements=["C"] * 2,
                       positions=np.array([[0.0, 0.0, 0.0], [1.4, 0.0, 0.0]]))
         s = s.replace(cell=np.eye(3) * 3.0)
-        wheres = {i.where for i in validate(s, SiestaConfig(), calculation="optimization")}
+        wheres = {i.where for i in validate(s, SiestaConfig(), calculation="optimization", stated=frozenset())}
         assert "cell.image_distance" in wheres
 
 
@@ -197,7 +197,7 @@ class TestSpatialAdequacyIsAdvisoryNotBlocking:
 
     def test_every_adequacy_finding_is_a_warning(self):
         s = _thin_box_molecule()          # 2.5 Å/side: trips all three
-        found = {i.where: i.severity for i in validate(s, SiestaConfig(), calculation="optimization")
+        found = {i.where: i.severity for i in validate(s, SiestaConfig(), calculation="optimization", stated=frozenset())
                  if i.where in self._ADEQUACY}
         assert found, "expected at least one adequacy finding for a 2.5 Å box"
         for where, severity in found.items():

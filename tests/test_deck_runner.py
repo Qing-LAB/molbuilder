@@ -92,7 +92,7 @@ def test_the_engine_never_sees_a_bare_value_so_the_reason_travels_with_it():
     through it -- so the catalogue's note is written above the value by the
     framework, and an engine cannot emit one without the other.
     """
-    out = se.render_deck(_spec(), _struct(), _cfg())
+    out = se.render_deck(_spec(), _struct(), _cfg(), stated=frozenset())
     assert "MeshCutoff 250.0" in out.text
     note = se.parameter("mesh_cutoff", "siesta").note()
     assert note, "the catalogue declares a note for mesh_cutoff"
@@ -102,14 +102,14 @@ def test_the_engine_never_sees_a_bare_value_so_the_reason_travels_with_it():
 
 def test_a_section_whose_parameters_all_decline_gets_no_heading():
     """A heading over nothing is the block lying — the BENCH-MARKS rule."""
-    out = se.render_deck(_spec(), _struct(), _cfg())
+    out = se.render_deck(_spec(), _struct(), _cfg(), stated=frozenset())
     assert "--- Grid ---" in out.text
     assert "--- Convergence ---" not in out.text
     assert not any("MD.Steps" in l for l in out.emitted)
 
 
 def test_the_record_sits_below_the_banner_and_the_science_above_it():
-    out = se.render_deck(_spec(), _struct(), _cfg())
+    out = se.render_deck(_spec(), _struct(), _cfg(), stated=frozenset())
     banner = out.text.index("MOLBUILDER RECORD")
     assert out.text.index("MeshCutoff 250.0") < banner
     assert banner < out.text.index(dr.begin_marker(dr.BLOCK_PROVENANCE))
@@ -129,7 +129,7 @@ def test_rendering_touches_no_disk(tmp_path, monkeypatch):
     """
     monkeypatch.chdir(tmp_path)
     before = set(tmp_path.rglob("*"))
-    out = se.render_deck(_spec(), _struct(), _cfg())
+    out = se.render_deck(_spec(), _struct(), _cfg(), stated=frozenset())
     assert isinstance(out, str) and out.strip(), "no text came back"
     assert set(tmp_path.rglob("*")) == before, (
         f"rendering wrote to disk: "
@@ -145,7 +145,7 @@ def test_check_catches_a_value_that_never_reached_the_file(tmp_path):
     trusted the string it was handed would pass this one.
     """
     spec, struct, cfg = _spec(), _struct(), _cfg()
-    out = se.render_deck(spec, struct, cfg)
+    out = se.render_deck(spec, struct, cfg, stated=frozenset())
     broken = out.text.replace("MeshCutoff 250.0", "")
     p = se.write_script(tmp_path / "lost.fdf", broken)
     issues = se.check_deck(p, spec, out, struct, cfg)
@@ -172,7 +172,7 @@ def test_a_parameter_that_writes_a_PAIR_still_closes_the_loop(tmp_path):
                                  "Spin.Total        2.0")
                  if p.name == "scf_must_converge" else _line(p))
     struct, cfg = _struct(), _cfg()
-    out = se.render_deck(spec, struct, cfg)
+    out = se.render_deck(spec, struct, cfg, stated=frozenset())
     good = se.write_script(tmp_path / "pair.fdf", out.text)
     assert se.check_deck(good, spec, out, struct, cfg) == [], \
         "a correct deck whose parameter wrote a pair was refused"
@@ -187,7 +187,7 @@ def test_a_parameter_that_writes_a_PAIR_still_closes_the_loop(tmp_path):
 
 def test_check_catches_a_missing_reader_section(tmp_path):
     spec, struct, cfg = _spec(), _struct(), _cfg()
-    out = se.render_deck(spec, struct, cfg)
+    out = se.render_deck(spec, struct, cfg, stated=frozenset())
     broken = out.text.replace(dr.begin_marker(dr.BLOCK_USER_CUSTOM), "")
     p = tmp_path / "nouser.fdf"
     p.write_text(broken, encoding="utf-8")
@@ -206,7 +206,7 @@ def test_check_runs_the_engines_own_rules_too(tmp_path):
     spec = _spec(check_rules=rules,
                  layout=(se.Block("Atoms", lambda s, c: "# nothing"),))
     struct, cfg = _struct(), _cfg()
-    out = se.render_deck(spec, struct, cfg)
+    out = se.render_deck(spec, struct, cfg, stated=frozenset())
     p = se.write_script(tmp_path / "noatoms.fdf", out.text)
     assert [i.message for i in se.check_deck(p, spec, out, struct, cfg)] == \
         ["no atom count"]
@@ -215,7 +215,7 @@ def test_check_runs_the_engines_own_rules_too(tmp_path):
 # ----------------------------------------------------------- the spine ---
 
 def test_prepare_deck_runs_the_sub_steps_in_order(tmp_path):
-    p = se.prepare_deck(_spec(), _struct(), _cfg(), tmp_path / "run.fdf")
+    p = se.prepare_deck(_spec(), _struct(), _cfg(), tmp_path / "run.fdf", stated=frozenset())
     text = p.read_text(encoding="utf-8")
     assert text.index("NumberOfAtoms 3") < text.index("MeshCutoff 250.0")
     assert text.index("MeshCutoff 250.0") < text.index("MOLBUILDER RECORD")
@@ -228,19 +228,19 @@ def test_prepare_deck_refuses_a_broken_engine_rather_than_shipping_it(tmp_path):
     spec = _spec(check_rules=lambda t, s, c: [
         Issue("error", "this deck is wrong", where="deck.stub")])
     with pytest.raises(ValidationError):
-        se.prepare_deck(spec, _struct(), _cfg(), tmp_path / "bad.fdf")
+        se.prepare_deck(spec, _struct(), _cfg(), tmp_path / "bad.fdf", stated=frozenset())
 
 
 def test_prepare_deck_keeps_what_a_reader_put_in_their_own_section(tmp_path):
     """**W4** — one deck is written by one writer, and the writer keeps what
     the reader put in their own section (`script-preparation.md` § 3.2)."""
     path = tmp_path / "keep.fdf"
-    se.prepare_deck(_spec(), _struct(), _cfg(), path)
+    se.prepare_deck(_spec(), _struct(), _cfg(), path, stated=frozenset())
     edited = path.read_text(encoding="utf-8").replace(
         dr.end_marker(dr.BLOCK_USER_CUSTOM),
         "MyOwnKeyword 7\n" + dr.end_marker(dr.BLOCK_USER_CUSTOM))
     path.write_text(edited, encoding="utf-8")
-    se.prepare_deck(_spec(), _struct(), _cfg(), path)
+    se.prepare_deck(_spec(), _struct(), _cfg(), path, stated=frozenset())
     assert "MyOwnKeyword 7" in path.read_text(encoding="utf-8")
 
 
@@ -288,7 +288,7 @@ def test_a_real_engine_reports_the_keywords_its_deck_writes(engine):
     """
     seam, struct, cfg = _real(engine)
     deck = se.render_deck(seam.spec_for(struct, cfg, names=_names(cfg), calculation="optimization"),
-                          struct, cfg)
+                          struct, cfg, stated=frozenset())
     assert len(deck.emitted) >= 10, (
         f"{engine}: the deck reports {len(deck.emitted)} written lines for "
         f"{len(str(deck).splitlines())} lines. An empty or near-empty list "
@@ -312,7 +312,7 @@ def test_one_write_states_one_moment(monkeypatch):
     reads during one render."""
     ticks = iter(f"2026-11-20T10:00:{s:02d}-07:00" for s in range(60))
     monkeypatch.setattr(se, "generated_at_now", lambda: next(ticks))
-    out = se.render_deck(_spec(), _struct(), _cfg())
+    out = se.render_deck(_spec(), _struct(), _cfg(), stated=frozenset())
     generated = dr.read_provenance_block(out.text)["generated-at"]
     created = dr.extract_atom_metadata(out.text)["created_at"]
     assert generated == created, (generated, created)

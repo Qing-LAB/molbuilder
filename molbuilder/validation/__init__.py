@@ -167,6 +167,7 @@ def _the_structure(struct: Structure, *, cell: Optional[np.ndarray],
 
 def validate(struct: Structure, cfg, *,
              calculation: str,
+             stated,
              cell: Optional[np.ndarray] = None,
              dest_dir: "Optional[object]" = None,
              design: "Optional[Structure]" = None,
@@ -189,6 +190,13 @@ def validate(struct: Structure, cfg, *,
         the pipeline, not a hook a caller may forget: the deck conductor
         reads the kind off the spec (a declared fact) and every calculation
         type flows through this one function.
+    stated
+        The settings whose value the person stated (a form's from
+        `template.stated_config`, a rung's from `resolve`,
+        ``ResolvedConfig.stated``; `template.stated_items`) -- always
+        given: a value that enters nothing here is said only where the
+        person stated it, and a default -- not chosen, or the cited run's --
+        whatever it holds, is nobody's statement.
     cell
         Optional pre-computed (3, 3) lattice the generator is going
         to use.  **Omit it and the gate resolves the structure's own
@@ -227,8 +235,8 @@ def validate(struct: Structure, cfg, *,
     This is THE single validation gate: an engine's checks are the part its
     record in the engine table names (``validator``), a kind's science the
     part its record in the kind table names, so a caller runs
-    ``validate(struct, cfg, calculation=...)`` once instead of hand-
-    concatenating a separate engine ``preflight()`` (the cross-tab
+    ``validate(struct, cfg, calculation=..., stated=...)`` once instead of
+    hand-concatenating a separate engine ``preflight()`` (the cross-tab
     silent-skip class the backend-architecture review flagged; V1/V2).
     What every check reads is worked out HERE, once -- the config's engine,
     the box, the electronic state -- and handed to each.
@@ -272,11 +280,12 @@ def validate(struct: Structure, cfg, *,
     issues += check_fixed_on_every_rung(cfg, calculation, engine)
     issues += refusals
     # A VALUE THAT ENTERS NOTHING HERE: said once.
-    issues += check_inactive(cfg, calculation, inactive)
+    issues += check_inactive(cfg, inactive, stated=stated)
     # THE ELECTRONIC STATE, judged by its one family of findings, for every
     # engine and every kind.
     issues += check_electronic_state(struct, cfg, calculation=calculation,
-                                     engine=engine, state=state)
+                                     engine=engine, state=state,
+                                     stated=stated)
     # A JUNCTION, WHERE THE KIND'S DECK RELAXES IT (`science/validation.md`
     # § 7; the kind table's ``relaxes``): a lead must come through the
     # relaxation unmoved, and its transport boundary keeps a layer's room.
@@ -319,6 +328,9 @@ def validate(struct: Structure, cfg, *,
     # refusal alone (`engines/template.md` § 5.3).
     engine_kw["refused"] = refused
     engine_kw["inactive"] = frozenset(inactive)
+    # ...AND WHICH VALUES THE PERSON STATED: a check that says a value does
+    # nothing says it of a statement, never of a default.
+    engine_kw["stated"] = frozenset(stated)
     # The KIND rides along so an engine validator can defer a family the
     # kind's own science owns (the double-fire dedup, ruled 2026-08-21:
     # one fact, one finding -- on a vibration deck the grid and frozen-atom

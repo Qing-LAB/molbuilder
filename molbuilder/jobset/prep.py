@@ -827,6 +827,7 @@ def _plan_calculation(calc, stage: Optional[str], resolved: "Resolved",
                 if rung.beside is not None:
                     rung.beside(_point, _spec, _out, plan)
                 _sc.prepare_deck(_spec, _struct, _at, _out / script,
+                                 stated=element.stated,
                                  log=log, dest_dir=base,
                                  findings=findings, plan=plan,
                                  sources=_rows_read(

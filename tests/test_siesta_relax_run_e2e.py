@@ -241,7 +241,7 @@ def _record_findings(struct, cfg):
     """What the gate says on the box's card, beside the statement's own
     finding (the ticked warning, the unticked info of § 5.8)."""
     from molbuilder.validation import validate
-    return [i for i in validate(struct, cfg, calculation="vibration")
+    return [i for i in validate(struct, cfg, calculation="vibration", stated=frozenset())
             if i.where == "config.already_relaxed"
             and not i.message.startswith(
                 ("Structure is already relaxed is on, so",

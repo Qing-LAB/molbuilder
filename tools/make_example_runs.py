@@ -120,7 +120,7 @@ METHANOL = Example(
 #: its two stretches are the symmetric pair, so every Raman and infrared
 #: verdict is the centre of inversion's (a coarser mesh mixes them and reads
 #: both stretches active in both channels), Raman for all four modes at the
-#: default step -- the force-constant displacement -- the optical sum at
+#: default step -- half of each mode's zero-point amplitude -- the optical sum at
 #: Gamma alone, a molecule's box: `tests/test_siesta_raman_step_e2e.py`'s
 #: run, on its eight ranks of one thread.
 CO2 = Example(

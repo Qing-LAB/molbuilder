@@ -170,12 +170,12 @@ def test_the_raman_steps_offered_are_the_rules():
     """`engines/vibration.md` § 5.11, part 9: the Raman step's two rules have
     one home, `vibration.RAMAN_STEPS`, which the record step plans each optical
     call by beside the job -- the catalogue's `raman_step` offers exactly
-    those, its default the force-constant displacement, as the config
-    class's is.  THE SILENT FAILURE: a rule renamed on one side alone -- the
+    those, its default half of each mode's zero-point amplitude (the user,
+    2026-12-07), as the config class's is.  THE SILENT FAILURE: a rule renamed on one side alone -- the
     form offers a name the record step refuses, found after the force
     constants' hours of SCF."""
-    from molbuilder.vibration import RAMAN_STEP_FORCE_CONSTANT, RAMAN_STEPS
+    from molbuilder.vibration import RAMAN_STEP_ZERO_POINT, RAMAN_STEPS
     item = _catalogue()["raman_step"]
     assert _same(item.choices, RAMAN_STEPS), item.choices
-    assert item.default == RAMAN_STEP_FORCE_CONSTANT == \
+    assert item.default == RAMAN_STEP_ZERO_POINT == \
         SiestaConfig().raman_step

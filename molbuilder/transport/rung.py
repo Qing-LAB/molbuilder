@@ -208,9 +208,11 @@ def transport_parts(task, stage: str, composed, config):
     # once folded into the rungs' configs, every rung's gate would call a
     # recorded or detected value *stated*.
     from ..validation.chemistry import check_electronic_state
+    # Its refusals alone are read here, and none asks who stated a value:
+    # what the person stated is each rung's gate's to say.
     refused = [i for i in check_electronic_state(
         composed.junction, labelled(config), calculation=task.calculation,
-        engine=task.engine, state=state)
+        engine=task.engine, state=state, stated=frozenset())
         if i.severity == "error"]
     if refused:
         raise PrepError(refused[0].message)

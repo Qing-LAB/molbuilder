@@ -20,10 +20,10 @@ Each figure is drawn one of three ways, and its function says which:
   most-moving atom, and the activity rule's default share and Raman band
   floor (`spectra.activity.DEFAULT_ACTIVITY_SHARE`,
   ``CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU``).  One number is typed: the
-  carried CO2's band strength at half its zero-point amplitude, from the
+  carried CO2's band strength at the force-constant step, from the
   same calculation made under the other step rule by
   `tests/test_siesta_raman_step_e2e.py`, not carried
-  (:data:`_CO2_STRETCH_AT_HALF_QZP_A4_AMU`);
+  (:data:`_CO2_STRETCH_AT_FC_STEP_A4_AMU`);
 - from a person's run that is not carried, its numbers typed
   (:data:`_JUNCTION_CUTS`): a gold-BDT-gold junction's equilibrium optical
   call, its pairs counted from its ``.EIG`` by SIESTA's own rule and its
@@ -652,14 +652,14 @@ def fig_probe_reweighted():
 # ---------------------------------------------------------------------- #
 #  vibrational-optical-response.md § 3.2b: the Raman step and the verdict  #
 # ---------------------------------------------------------------------- #
-#: THE RAMAN-ACTIVE STRETCH OF THE CARRIED CO2 AT HALF ITS ZERO-POINT
-#: AMPLITUDE, Å⁴/amu at 633 nm -- the same calculation made under the other
-#: step rule by `tests/test_siesta_raman_step_e2e.py`, not carried (science
-#: § 3.2b, measured 2026-12-09); beside the carried run's own strength at
-#: the force-constant step it measures the curve's term, (d/l)^2/3 of R at
-#: a push d -- the two 0.14 % apart, so typed to the digits that difference
-#: needs.
-_CO2_STRETCH_AT_HALF_QZP_A4_AMU = 45.3231
+#: THE RAMAN-ACTIVE STRETCH OF THE CARRIED CO2 AT THE FORCE-CONSTANT STEP,
+#: Å⁴/amu at 633 nm -- the same calculation made under the other step rule
+#: by `tests/test_siesta_raman_step_e2e.py`, not carried (science § 3.2b,
+#: measured 2026-12-14); beside the carried run's own strength at half its
+#: zero-point amplitude, the default, it measures the curve's term,
+#: (d/l)^2/3 of R at a push d -- the two 0.14 % apart, so typed to the
+#: digits that difference needs.
+_CO2_STRETCH_AT_FC_STEP_A4_AMU = 45.3846
 
 
 def _raman_pushes(run, laser_nm=633.0):
@@ -697,7 +697,9 @@ def fig_vor_step_errors():
     large as the largest leftover the carried CO2 holds, as if it were such
     a leftover; a mixing of two modes, the same at every push; the default
     share.  Under them, the pushes of the carried runs' modes under the two
-    rules (the methanol's as a SIESTA run would push them)."""
+    rules (the methanol's as a SIESTA run would push them).  The carried
+    CO2 is run at half its zero-point amplitude, so its band and its
+    leftover are that rule's, each at its own mode's push."""
     from molbuilder.postprocess import RAMAN_STEPS, vibration
     from molbuilder.spectra.activity import DEFAULT_ACTIVITY_SHARE
     rv, co2 = _raman_pushes(carried_run("CO2"))
@@ -705,17 +707,20 @@ def fig_vor_step_errors():
     meoh = _pushes(vibration(carried_run("methanol")), delta)
     band = max(rv.modes, key=lambda m: m.strength_laser_a4_amu)
     d_half = co2[RAMAN_STEPS[1]][band.index_1based - 1]
-    rel = (band.strength_laser_a4_amu - _CO2_STRETCH_AT_HALF_QZP_A4_AMU) \
-        / _CO2_STRETCH_AT_HALF_QZP_A4_AMU
+    rel = (_CO2_STRETCH_AT_FC_STEP_A4_AMU - band.strength_laser_a4_amu) \
+        / band.strength_laser_a4_amu
     ell = np.sqrt((delta ** 2 - d_half ** 2) / (3.0 * rel))
-    leftover = sorted(m.relative for m in rv.modes)[-2]   # the largest under the band
+    # THE LARGEST UNDER THE BAND, at its own mode's push under the run's rule.
+    under = sorted(rv.modes, key=lambda m: m.relative)[-2]
+    leftover = under.relative
+    d_left = co2[RAMAN_STEPS[1]][under.index_1based - 1]
 
     d = np.logspace(-3, np.log10(0.3), 400)
     fig, ax = plt.subplots(figsize=(7.2, 4.2))
     ax.loglog(d, (d / ell) ** 2 / 3.0, color=C[0], lw=2,
               label=rf"the curve: $(d/\ell)^2/3$ of an allowed mode's $R$, "
                     rf"$\ell$ = {ell:.2f} Å")
-    ax.loglog(d, leftover * (delta / d) ** 2, color=C[1], lw=2, ls="--",
+    ax.loglog(d, leftover * (d_left / d) ** 2, color=C[1], lw=2, ls="--",
               label=r"a leftover that does not shrink with the step: "
                     r"$\propto 1/\delta Q^2$")
     ax.axhline(leftover, color=C[1], lw=1.2, ls=":",
@@ -741,7 +746,7 @@ def fig_vor_step_errors():
             label="the carried CO₂'s modes, pushed by each rule")
     ax.plot([], [], "|", color=C[4], ms=9, mew=1.5,
             label="the carried methanol's modes, as a SIESTA run would push them")
-    cross = delta * np.sqrt(leftover / DEFAULT_ACTIVITY_SHARE)
+    cross = d_left * np.sqrt(leftover / DEFAULT_ACTIVITY_SHARE)
     ax.annotate(f"such a leftover crosses the share\nat a push of {cross:.4f} Å",
                 xy=(cross, DEFAULT_ACTIVITY_SHARE), xytext=(1.6e-3, 2e-2),
                 fontsize=7.8, color=C[1],

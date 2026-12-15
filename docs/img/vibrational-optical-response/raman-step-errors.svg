@@ -370,20 +370,20 @@ L -3.5 0
     </g>
    </g>
    <g id="line2d_27">
-    <path d="M 51.700781 161.083913 
-L 453.460781 32.907751 
-L 453.460781 32.907751 
+    <path d="M 51.700781 161.080855 
+L 453.460781 32.904693 
+L 453.460781 32.904693 
 " clip-path="url(#p1ba6a5f1a8)" style="fill: none; stroke: #2563eb; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_28">
-    <path d="M 51.700781 93.467431 
-L 453.460781 221.643594 
-L 453.460781 221.643594 
+    <path d="M 51.700781 109.26215 
+L 453.460781 237.438313 
+L 453.460781 237.438313 
 " clip-path="url(#p1ba6a5f1a8)" style="fill: none; stroke-dasharray: 7.4,3.2; stroke-dashoffset: 0; stroke: #dc2626; stroke-width: 2"/>
    </g>
    <g id="line2d_29">
-    <path d="M 51.700781 162.062441 
-L 453.460781 162.062441 
+    <path d="M 51.700781 161.685128 
+L 453.460781 161.685128 
 " clip-path="url(#p1ba6a5f1a8)" style="fill: none; stroke-dasharray: 1.2,1.98; stroke-dashoffset: 0; stroke: #dc2626; stroke-width: 1.2"/>
    </g>
    <g id="line2d_30">
@@ -437,7 +437,7 @@ L 0 -4.5
     <g clip-path="url(#p1ba6a5f1a8)">
      <use xlink:href="#m7687f59d93" x="372.879751" y="217.592375" style="fill: #7c3aed; stroke: #7c3aed; stroke-width: 1.5"/>
      <use xlink:href="#m7687f59d93" x="303.634659" y="217.592375" style="fill: #7c3aed; stroke: #7c3aed; stroke-width: 1.5"/>
-     <use xlink:href="#m7687f59d93" x="249.185934" y="217.592375" style="fill: #7c3aed; stroke: #7c3aed; stroke-width: 1.5"/>
+     <use xlink:href="#m7687f59d93" x="249.185932" y="217.592375" style="fill: #7c3aed; stroke: #7c3aed; stroke-width: 1.5"/>
      <use xlink:href="#m7687f59d93" x="302.736483" y="217.592375" style="fill: #7c3aed; stroke: #7c3aed; stroke-width: 1.5"/>
      <use xlink:href="#m7687f59d93" x="309.770127" y="217.592375" style="fill: #7c3aed; stroke: #7c3aed; stroke-width: 1.5"/>
      <use xlink:href="#m7687f59d93" x="307.287216" y="217.592375" style="fill: #7c3aed; stroke: #7c3aed; stroke-width: 1.5"/>
@@ -468,17 +468,17 @@ L 453.460781 254.026359
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #1f2933" x="55.137437" y="224.351634" transform="rotate(-0 55.137437 224.351634)">half the zero-point amplitude</text>
    </g>
    <g id="patch_5">
-    <path d="M 149.325141 71.785806 
-Q 149.405337 97.227149 149.482008 121.550463 
+    <path d="M 139.23723 71.399231 
+Q 120.203723 97.228131 101.833472 122.15698 
 " style="fill: none; stroke: #dc2626; stroke-linecap: round"/>
-    <path d="M 151.032166 118.425561 
-L 149.482008 121.550463 
-L 147.912181 118.435396 
+    <path d="M 104.940207 120.570727 
+L 101.833472 122.15698 
+L 102.428511 118.71984 
 " style="fill: none; stroke: #dc2626; stroke-linecap: round"/>
    </g>
    <g id="text_13">
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; fill: #dc2626" transform="translate(84.806647 54.458166)">such a leftover crosses the share</text>
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; fill: #dc2626" transform="translate(84.806647 65.134111)">at a push of 0.0040 Å</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; fill: #dc2626" transform="translate(84.806647 65.134111)">at a push of 0.0020 Å</text>
    </g>
    <g id="text_14">
     <text style="font-size: 10.5px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start" x="51.700781" y="15.178359" transform="rotate(-0 51.700781 15.178359)">What the Raman step does to a central difference</text>
@@ -624,7 +624,7 @@ L 74.320781 323.053517
 " style="fill: none; stroke-dasharray: 1.2,1.98; stroke-dashoffset: 0; stroke: #dc2626; stroke-width: 1.2"/>
     </g>
     <g id="text_17">
-     <text style="font-size: 7.8px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start" x="80.560781" y="325.783517" transform="rotate(-0 80.560781 325.783517)">a mixing of two modes, the same at every push (3.6e-06)</text>
+     <text style="font-size: 7.8px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start" x="80.560781" y="325.783517" transform="rotate(-0 80.560781 325.783517)">a mixing of two modes, the same at every push (3.7e-06)</text>
     </g>
     <g id="line2d_40">
      <path d="M 58.720781 334.754126 

@@ -739,9 +739,9 @@ def api_build_preflight():
     struct = periodicity_checked_for_emit(struct)
 
     try:
-        cfg, _ = stated_config(config_class(engine), calculation,
-                               (_stated_params(config_class(engine), params),
-                                "person"))
+        cfg, sources = stated_config(config_class(engine), calculation,
+                                     (_stated_params(config_class(engine),
+                                                     params), "person"))
     except Exception as exc:
         # The "bad params" branch returns ``ok: False`` to match the
         # web-api.md envelope contract; the UI's ``!body.ok`` gate then
@@ -763,7 +763,7 @@ def api_build_preflight():
         "ok": True,
         "issues": _issues_to_json(
             validate(struct, cfg, calculation=calculation,
-                     dest_dir=dest_dir), cfg=cfg,
+                     stated=frozenset(sources), dest_dir=dest_dir), cfg=cfg,
             calculation=calculation),
     })
 

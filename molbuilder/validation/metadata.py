@@ -220,20 +220,22 @@ def inactive_settings(cfg, calculation: str, engine: str, *,
                         for other, _ in one(cat, name).active_when)}
 
 
-def check_inactive(cfg, calculation: str,
-                    inactive: Mapping[str, str]) -> List[Issue]:
-    """A value given to a setting that enters nothing here (``inactive``,
-    :func:`inactive_settings`): said once, never refused for it, since nothing it
-    holds is run.  The form draws the same field greyed out, keeping its
-    value, which is how the hand-over carries it; a value at the kind's
-    default is nobody's statement and says nothing."""
-    from ..template import catalogue, choice_words, default_of, one
+def check_inactive(cfg, inactive: Mapping[str, str], *,
+                   stated) -> List[Issue]:
+    """A value the person stated (``stated``, `validation.validate`) for a
+    setting that enters nothing here (``inactive``,
+    :func:`inactive_settings`): said once, never refused for it, since
+    nothing it holds is run.  The form draws the same field greyed out,
+    keeping its value, which is how the hand-over carries it; a value
+    nobody stated -- a default, not chosen or the cited run's, whatever it
+    holds -- is nobody's statement and says nothing."""
+    from ..template import catalogue, choice_words, one
     cat = catalogue()
     issues: List[Issue] = []
     for name, why in inactive.items():
         it = one(cat, name)
         have = getattr(cfg, name, None)
-        if have is None or have == default_of(it, calculation):
+        if have is None or name not in stated:
             continue
         # The value in the words every "has no effect here" says it.
         said = (f"{float(have):g}" if isinstance(have, (int, float))

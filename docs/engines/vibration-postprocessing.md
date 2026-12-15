@@ -787,17 +787,17 @@ made at $\pm\delta Q$ along each mode, at the laser's photon energy
 >>> round(raman.photon_energy_ev, 5), round(raman.broaden_ev, 4), raman.direction_name
 (1.95868, 0.027, 'z')
 >>> raman.step
-{'rule': 'force_constant_step', 'zero_point_fraction': None}
+{'rule': 'zero_point_fraction', 'zero_point_fraction': 0.5}
 >>> raman.step_words
-"the force-constant displacement, 0.02117 Å for each mode's most-moving atom"
+"half of each mode's zero-point amplitude"
 >>> raman.cut["words"]
-'Raman-active above 0.00454 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 12.9 decades, lies between 0.000163 and 2.00e-17 Å⁴/amu'
+'Raman-active above 0.00453 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 11.4 decades, lies between 0.000168 and 6.63e-16 Å⁴/amu'
 >>> raman.band
 {'holds_a_band': True, 'found': 'gap'}
 >>> [(k.index_1based, f"{k.strength_laser_a4_amu:.3g}", k.raman_active) for k in raman.modes]
-[(1, '4.67e-18', False), (2, '2e-17', False), (3, '0.000163', False), (4, '45.4', True)]
+[(1, '7.08e-18', False), (2, '6.63e-16', False), (3, '0.000168', False), (4, '45.3', True)]
 >>> [round(k.dq_amu12_ang, 4) for k in raman.modes], round(raman.modes[0].largest_move_ang, 5)
-([0.1197, 0.1197, 0.1195, 0.1195], 0.02117)
+([0.1139, 0.1139, 0.0582, 0.0568], 0.02014)
 >>> loose = raman_view(co2, laser_nm=633, activity_share=1e-6)
 >>> [k.raman_active for k in loose.modes]
 [False, False, True, True]
@@ -846,12 +846,12 @@ mark is false ([`web/spectra.md`](?doc=web/spectra.md) § 2.1, § 3).
 
 **SIESTA's Raman step** — the push $\delta Q$, how far each optical call
 moves along its mode. It follows one of two rules, which the run's
-description chooses: `force_constant_step` (the default) and
-`zero_point_fraction`. What each pushes, and why there are two, are
+description chooses: `force_constant_step` and `zero_point_fraction` (the
+default, at a half). What each pushes, and why there are two, are
 [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9 (*The
 Raman step*, and its *Why two rules*); the measurements behind it,
 [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
-§ 3.2b. On the carried CO₂'s modes, the first rule is what the run took:
+§ 3.2b. On the carried CO₂'s modes, the second rule is what the run took:
 
 ```python
 >>> RAMAN_STEPS
@@ -872,8 +872,8 @@ Raman step*, and its *Why two rules*); the measurements behind it,
 the Raman step is one of force_constant_step, zero_point_fraction, not 'half'
 ```
 
-`raman_step_q` returns the push and the rule it took; the first list
-equals the view's `dq_amu12_ang` above. A rule that is neither of the two
+`raman_step_q` returns the push and the rule it took; the second list,
+the run's rule's, equals the view's `dq_amu12_ang` above. A rule that is neither of the two
 is refused by name, by `raman_step_q` and `raman_step_words` alike — the
 last lines.
 
@@ -1006,12 +1006,12 @@ and the geometry it computed at:
 9
 >>> call = optical["frames"][1]
 >>> {k: call[k] for k in ("mode", "side", "dq_amu12_ang")}
-{'mode': 1, 'side': 1, 'dq_amu12_ang': 0.11972756787515652}
+{'mode': 1, 'side': 1, 'dq_amu12_ang': 0.11392666300979454}
 >>> reference = np.asarray(optical["frames"][0]["position_ang"])
 >>> moved = np.asarray(call["position_ang"]) - reference
 >>> moved
-array([[0.0067, 0.0201, 0.    ],
-       [0.0067, 0.0201, 0.    ],
+array([[0.0064, 0.0191, 0.    ],
+       [0.0064, 0.0191, 0.    ],
        [0.    , 0.    , 0.    ]])
 ```
 
@@ -1114,7 +1114,7 @@ result file — with the Raman view at 633 nm:
 no CO2.steps.nc: it is made from the runs' own output files, and none of CO2's runs has one with a step in it
 >>> r = read_raman_data(w.path / "CO2.raman.nc")
 >>> r["laser_nm"], r["cut"]["share"], r["step"]["rule"]
-(633.0, 0.0001, 'force_constant_step')
+(633.0, 0.0001, 'zero_point_fraction')
 >>> [(k["index_1based"], k["raman_active"], k["state"]) for k in r["modes"]]
 [(1, False, 'finished'), (2, False, 'finished'), (3, False, 'finished'), (4, True, 'finished')]
 >>> try:

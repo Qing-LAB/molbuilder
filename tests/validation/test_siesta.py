@@ -30,7 +30,7 @@ def test_siesta_mesh_cutoff_below_range_warns(water_structure):
     config.mesh_cutoff warn, and it must name BOTH the meaning and the
     keyword — see the sweep below for why that is a rule and not a taste."""
     cfg = SiestaConfig(mesh_cutoff=5.0)
-    issues = validate(water_structure, cfg, calculation="optimization")
+    issues = validate(water_structure, cfg, calculation="optimization", stated=frozenset())
     out_of_range = [i for i in issues if i.where == "config.mesh_cutoff"]
     assert len(out_of_range) == 1
     assert "MeshCutoff" in out_of_range[0].message
@@ -80,7 +80,7 @@ def test_every_range_warning_names_the_engine_keyword(water_structure):
             continue
         cfg = dataclasses.replace(
             SiestaConfig(), **{f.name: type(lo)(hi) * 10 + 1})
-        hits = [i for i in validate(water_structure, cfg, calculation="optimization")
+        hits = [i for i in validate(water_structure, cfg, calculation="optimization", stated=frozenset())
                 if i.where == f"config.{f.name}" and "outside" in i.message]
         if not hits:
             continue
@@ -117,13 +117,13 @@ GPU_SOLVER_ROWS = [
 def test_the_settings_check_says_nothing_of_a_solver_and_the_gpu(
         water_structure, use_gpu, algorithm):
     cfg = SiestaConfig(use_gpu=use_gpu, diag_algorithm=algorithm)
-    issues = validate(water_structure, cfg, calculation="optimization")
+    issues = validate(water_structure, cfg, calculation="optimization", stated=frozenset())
     assert [i for i in issues if i.where == "config.use_gpu"] == [], issues
 
 
 def test_siesta_mesh_cutoff_in_range_no_warn(water_structure):
     cfg = SiestaConfig(mesh_cutoff=300.0)
-    issues = validate(water_structure, cfg, calculation="optimization")
+    issues = validate(water_structure, cfg, calculation="optimization", stated=frozenset())
     assert [i for i in issues if i.where == "config.mesh_cutoff"] == []
 
 
@@ -137,7 +137,7 @@ def test_siesta_mesh_cutoff_below_production_floor_warns(water_structure):
     the user benefits from a soft nudge.
     """
     cfg = SiestaConfig(mesh_cutoff=120.0)
-    issues = validate(water_structure, cfg, calculation="optimization")
+    issues = validate(water_structure, cfg, calculation="optimization", stated=frozenset())
     mc_issues = [i for i in issues if i.where == "config.mesh_cutoff"]
     assert len(mc_issues) == 1, (
         f"expected exactly one mesh_cutoff issue; got "
@@ -158,7 +158,7 @@ def test_siesta_mesh_cutoff_below_production_floor_warns(water_structure):
 def test_siesta_mesh_cutoff_exactly_at_production_floor_no_warn(water_structure):
     """Boundary: 150 Ry is the threshold; >= 150 is silent."""
     cfg = SiestaConfig(mesh_cutoff=150.0)
-    issues = validate(water_structure, cfg, calculation="optimization")
+    issues = validate(water_structure, cfg, calculation="optimization", stated=frozenset())
     assert [i for i in issues if i.where == "config.mesh_cutoff"] == []
 
 
@@ -171,7 +171,7 @@ def test_siesta_mesh_cutoff_at_slider_floor_warns_only_via_production_rule(
     Net: exactly one warn from the production rule.
     """
     cfg = SiestaConfig(mesh_cutoff=100.0)
-    issues = validate(water_structure, cfg, calculation="optimization")
+    issues = validate(water_structure, cfg, calculation="optimization", stated=frozenset())
     mc_issues = [i for i in issues if i.where == "config.mesh_cutoff"]
     assert len(mc_issues) == 1
     # Must be the production-floor message (not the range-out message).
@@ -189,7 +189,7 @@ def test_siesta_charged_system_emits_makov_payne_notice(water_structure):
     NOT auto-apply the correction.  Surfacing > implementing here.
     """
     cfg = SiestaConfig(net_charge=+1)
-    issues = validate(water_structure, cfg, calculation="optimization")
+    issues = validate(water_structure, cfg, calculation="optimization", stated=frozenset())
     mp = [i for i in issues if i.where == "config.net_charge.makov_payne"]
     assert len(mp) == 1
     assert mp[0].severity == "warn"
@@ -210,7 +210,7 @@ def test_siesta_neutral_system_no_makov_payne_notice(water_structure):
     """net_charge == 0 (default, or user-set explicitly) -- the
     image-charge artefact doesn't apply, no notice."""
     cfg = SiestaConfig()   # default net_charge None -> auto-detect 0
-    issues = validate(water_structure, cfg, calculation="optimization")
+    issues = validate(water_structure, cfg, calculation="optimization", stated=frozenset())
     assert [i for i in issues
             if i.where == "config.net_charge.makov_payne"] == []
 
@@ -219,7 +219,7 @@ def test_siesta_negative_charge_also_emits_notice(water_structure):
     """The Makov-Payne bias scales as q^2 -- both signs of charge
     trigger it equally."""
     cfg = SiestaConfig(net_charge=-2)
-    issues = validate(water_structure, cfg, calculation="optimization")
+    issues = validate(water_structure, cfg, calculation="optimization", stated=frozenset())
     mp = [i for i in issues if i.where == "config.net_charge.makov_payne"]
     assert len(mp) == 1
     # The warn quotes the actual charge value for context.
@@ -234,7 +234,7 @@ def test_siesta_mesh_cutoff_below_slider_floor_emits_only_one_warning(
     _check_siesta_mesh_cutoff gates at >= 100 Ry.
     """
     cfg = SiestaConfig(mesh_cutoff=50.0)
-    issues = validate(water_structure, cfg, calculation="optimization")
+    issues = validate(water_structure, cfg, calculation="optimization", stated=frozenset())
     mc_issues = [i for i in issues if i.where == "config.mesh_cutoff"]
     assert len(mc_issues) == 1, (
         f"expected exactly one mesh_cutoff issue; got "
@@ -247,7 +247,7 @@ def test_siesta_peptide_protonation_warn(water_structure):
     independent property of the structure + charge config)."""
     s = _peptide_struct(["ALA","LYS","ASP","ASP","GLY"])  # +1 -2 = -1
     cfg = SiestaConfig(net_charge=None)   # auto -> 0 for non-nucleic
-    issues = validate(s, cfg, calculation="optimization")
+    issues = validate(s, cfg, calculation="optimization", stated=frozenset())
     msgs = [i for i in issues if i.where == "config.net_charge"]
     assert len(msgs) == 1
     assert "-1" in msgs[0].message
@@ -285,7 +285,7 @@ class TestSiestaPseudoCoverageInPreflight:
         """
         from molbuilder.config.siesta import SiestaConfig
         from molbuilder.validation import validate
-        issues = validate(self._water(), SiestaConfig(), calculation="optimization")
+        issues = validate(self._water(), SiestaConfig(), calculation="optimization", stated=frozenset())
         psml_issues = [i for i in issues if i.where == "config.psml_lib"]
         assert psml_issues
         assert psml_issues[0].severity == "warn"
@@ -345,7 +345,7 @@ class TestSiestaPseudoCoverageInPreflight:
         from molbuilder.validation import validate
         issues = validate(self._water(),
                            SiestaConfig(psml_lib="/no/such/dir"),
-                           calculation="optimization")
+                           calculation="optimization", stated=frozenset())
         errs = [i for i in issues if i.where == "config.psml_lib"
                 and i.severity == "error"]
         assert errs
@@ -361,7 +361,7 @@ class TestSiestaPseudoCoverageInPreflight:
         from molbuilder.validation import validate
         issues = validate(self._water(),
                            SiestaConfig(psml_lib=str(lib), xc_authors="PBE"),
-                           calculation="optimization")
+                           calculation="optimization", stated=frozenset())
         psml_issues = [i for i in issues if "psml" in i.where.lower()]
         assert psml_issues == []
 
@@ -373,7 +373,7 @@ class TestSiestaPseudoCoverageInPreflight:
         from molbuilder.validation import validate
         issues = validate(self._water(),
                            SiestaConfig(psml_lib=str(lib)),
-                           calculation="optimization")
+                           calculation="optimization", stated=frozenset())
         h_issues = [i for i in issues
                     if i.where == "config.psml_lib.H"]
         assert h_issues
@@ -402,7 +402,7 @@ class TestSiestaPseudoCoverageInPreflight:
                           SiestaConfig(psml_lib=str(lib),
                                        xc_functional=xc_functional,
                                        xc_authors=xc_authors),
-                          calculation="optimization")
+                          calculation="optimization", stated=frozenset())
         said = [i for i in issues if i.where.startswith("config.psml_lib")]
         assert len(said) == (2 if mismatch else 0), said
         assert all("another XC family" in i.message for i in said), said

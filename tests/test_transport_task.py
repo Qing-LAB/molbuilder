@@ -476,6 +476,63 @@ def test_a_voltage_removed_after_prep_leaves_the_points_prep_wrote(
             "0.1 V") in st.output, st.output
 
 
+def test_a_setting_only_the_device_reads_changed_after_prep_changes_the_device_alone(
+        tmp_path, monkeypatch):
+    """`execution/job-system.md`, *Changed since prepared*: prep records
+    the settings each stage reads, and only what the person changed is a
+    difference.  The electrodes and the device prepared; then the
+    equilibrium contour's pole energy -- a setting the device alone reads
+    -- changed in the template: `status` says the device changed, naming
+    the value was and now, and says nothing of the electrodes.  THE SILENT
+    FAILURE: the electrodes said changed for a value their decks never read,
+    and a launched electrode offered a redo for nothing."""
+    from support.road import group_words, jobset, set_by_the_person
+    bundle = _a_junction_described(tmp_path, monkeypatch, "0")
+    r = jobset("prep", "task", *group_words(bundle, "electrode_L",
+                                            "electrode_R"),
+               "--bundle", bundle, "--target", "this")
+    assert r.exit_code == 0, r.output
+    set_by_the_person(bundle, {"negf_eq_pole_ev": 12.0})
+    st = jobset("status", "--bundle", bundle)
+    assert st.exit_code == 0, st.output
+    # SAID ON THE DEVICE'S ROW AND ITS GROUP'S LINE, and on no other.
+    lines = st.output.splitlines()
+    said = [ln for ln in lines if "negf_eq_pole_ev" in ln]
+    assert said and all("device" in ln and "negf_eq_pole_ev: 10.0 → 12.0"
+                        in ln for ln in said), st.output
+    assert not any("changed since prepared" in ln for ln in lines
+                   if "electrode" in ln), st.output
+
+
+def test_a_cited_runs_settings_are_its_defaults_and_say_nothing_at_prep(
+        tmp_path, monkeypatch):
+    """`engines/transport.md` § 2a.7 (the cited run defaults the settings,
+    and the person may change them); `validation.validate`'s ``stated``: a
+    junction cited from a run whose record holds the SCF settings every
+    molbuilder SIESTA deck writes -- the free-energy tolerance at 1e-4 eV,
+    free-energy convergence off, neither chosen by anyone -- is described
+    with them *from the junction you cited*, and its leads' prep says
+    nothing of the tolerance going unused: a cited value is a default, no
+    statement of the person's.  THE FAILURE: every transport prep warning,
+    on every rung, of a tolerance nobody typed."""
+    from molbuilder.template import one, read_template
+    from support.junction import bridged_chain
+    from support.road import described, group_words, jobset, road_tree
+    junction = {**bridged_chain(), "info": {"calculation": {"contract": {
+        "dm_energy_tolerance": 1.0e-4, "scf_energy_converge": False}}}}
+    tree = road_tree(tmp_path, monkeypatch, structure=junction)
+    bundle = described(tree, calculation="transport", name="T", bias="0")
+    cited = read_template((bundle / "T.template.toml").read_text())
+    assert [one(cited, n).source for n in
+            ("dm_energy_tolerance", "scf_energy_converge")] == \
+        ["cited", "cited"]
+    r = jobset("prep", "task", *group_words(bundle, "electrode_L",
+                                            "electrode_R"),
+               "--bundle", bundle, "--target", "this")
+    assert r.exit_code == 0, r.output
+    assert "DM.EnergyTolerance) is set to" not in r.output, r.output
+
+
 def test_a_rung_prepared_to_run_once_keeps_running_once_when_voltages_are_added(
         tmp_path, monkeypatch):
     """`execution/job-system.md` § 3 (``point_folders``: *null for a rung

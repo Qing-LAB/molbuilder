@@ -62,7 +62,17 @@ closes*). The order is the person's (2026-12-05, 2026-12-09, 2026-12-10, 2026-12
 review?")* — R4's one review then reads its code; the Raman step's default first, its own release.
 
 `engines/vibration.md` § 5.12 (its item 4 shipped as 2.100.0): the rest built by § 5.12's
-developer table, `status` naming the next point and its weight with it. Open beside it:
+developer table, `status` naming the next point and its weight with it. **Its design disciplined to what exists**
+*(the person, 2026-12-14: "discipline your design work on Raman, make sure it is based on existing framework and jobset
+design, instead of reinventing wheels unnecessarily"; "make sure parser would be updated to provide api and support for
+the extended Raman work")*: every piece on the door that already answers it — the table across stages read through the
+doors the displacement sweep reads by (each stage's newest attempt, what it was prepared with, its result) and each
+stage's strengths by the one-result Raman view; the lower cuts that view on the run's own ε₂ cut lower; the walk's
+per-call record step extended to a taken-over `fc` call — and the reading side designed with it, as rows of § 5.12's
+developer table and `engines/vibration-postprocessing.md`, for the person's yes before the build: the `.EIG` reader for
+a molecule's gap in the parse framework (`model/parse.md`, one reader per question), and `molbuilder.postprocess`
+giving a script what the Results tab and the export read — the stages' table, each stage's strengths with its cutoff,
+the lower cuts, the gap, the order file and the next point. Open beside it:
 
 - **The junction's check of the ladder** (no new run; the person's leave given 2026-12-06): the AuBDTAu vibration's
   (`spectrum/siesta-vib-updated`, 3 Ry, 16 ranks, 8.1 h a point) finished modes' ±δQ spectra cut at 5–30 eV against
@@ -158,6 +168,14 @@ read again in the code before the item is worked.
   sidebar; the scratch-env maker written twice in the tests
   (`test_envs_install.py`'s `scratch_host_env`, the M6 file's
   `real_manager`/`_made_env`) made one suite door (`fix15-review.md`).
+- **A default's two homes** (2.109.2's review of settings and whose each value is, the person's choice, 2026-12-15:
+  with R4): the catalogue's (`default`, `recommended`; `template.default_of`, the one default) and the configuration
+  classes' field defaults (`config/siesta.py`, `config/pyscf.py`), held equal by
+  `tests/test_catalogue_agreement.py::test_the_DEFAULT_agrees`. The class default still answers where nothing else
+  does: an item a template does not hold (`template.config_from_template`, said only where a dated row reads it), and
+  a deck writer called without a configuration (`siesta/input.py`, `pyscf/input.py`: `config or SiestaConfig()`),
+  which takes the item's general default, not the kind's recommended one. One home: the classes' defaults from the
+  catalogue's one default.
 - **The user's question**: the selection route onto the structure envelope,
   with MolView's atom filter — one question (`r2-9` #4, `r2-12` A8).
 - **The readers' proposed deletions**, each shown to the user before it goes:

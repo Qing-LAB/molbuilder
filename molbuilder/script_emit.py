@@ -1199,7 +1199,7 @@ def _render_sections(spec: "DeckSpec", cfg, *, verbose: bool = True,
     return out, emitted
 
 
-def render_deck(spec: "DeckSpec", struct, cfg, *,
+def render_deck(spec: "DeckSpec", struct, cfg, *, stated,
                 log=None, dest_dir=None,
                 sources: Optional[Sequence[Tuple[str, str]]] = None
                 ) -> "RenderedDeck":
@@ -1220,6 +1220,8 @@ def render_deck(spec: "DeckSpec", struct, cfg, *,
     ``dest_dir`` is the calculation folder the deck is prepared into, when
     there is one.  The settings gate reads from it what the run will open
     beside the deck -- the pseudopotentials -- rather than guessing at them.
+    ``stated`` is the settings whose value the person stated, the gate's
+    (`validation.validate`): a rung's ``ResolvedConfig.stated``.
     """
     # THE PERSON'S CHOICE, from the one config the deck is written from
     # (``verbose_comments``): the notes the framework writes follow it as
@@ -1235,7 +1237,7 @@ def render_deck(spec: "DeckSpec", struct, cfg, *,
         _subject, _kw = ((spec.validate_subject(struct, cfg))
                          if spec.validate_subject else (struct, {}))
     _issues = _validate(_subject, cfg, calculation=spec.calculation,
-                        dest_dir=dest_dir, **_kw)
+                        stated=stated, dest_dir=dest_dir, **_kw)
     if log is not None:
         log.step("STEP 3.3 · VALIDATE — the settings gate")
         log.received("subject", ("the spec's own subject" if spec.validate_subject
@@ -1530,7 +1532,7 @@ def check_deck(path, spec: "DeckSpec", rendered: "RenderedDeck",
     return out
 
 
-def prepare_deck(spec: "DeckSpec", struct, cfg, path, *,
+def prepare_deck(spec: "DeckSpec", struct, cfg, path, *, stated,
                  log=None, dest_dir=None,
                  findings: "Optional[list]" = None, plan=None,
                  sources: Optional[Sequence[Tuple[str, str]]] = None):
@@ -1558,14 +1560,15 @@ def prepare_deck(spec: "DeckSpec", struct, cfg, path, *,
 
     ``sources`` is who set each value the deck is rendered from --
     ``ResolvedConfig.deck_sources`` -- written into its PROVENANCE block
-    (`job-contracts.md` § 3.2).
+    (`job-contracts.md` § 3.2); ``stated`` which of them the person stated,
+    the settings gate's (:func:`render_deck`).
     """
     from .validation import report
     if log is not None:
         _log_spec(spec, log)
     # 3.3 validate runs inside `render_deck`, on the subject the SPEC names --
     # one owner for the step.
-    rendered = render_deck(spec, struct, cfg, log=log,
+    rendered = render_deck(spec, struct, cfg, stated=stated, log=log,
                            dest_dir=dest_dir, sources=sources)
     written = write_script(path, rendered.text, plan=plan)     # 3.10 write
     # THE DECK AS THE ENGINE WILL READ IT: where its settings are keywords,

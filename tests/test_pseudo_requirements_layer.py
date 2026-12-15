@@ -102,7 +102,7 @@ def test_it_is_said_and_never_stops_the_run(isolated_projects_root):
     shutil.copy(S_V05, lib / "S.psml")
     sulfur = Structure(elements=["S"], positions=np.zeros((1, 3)))
     issues = validate(sulfur, SiestaConfig(psml_lib=str(lib)),
-                      calculation="optimization")
+                      calculation="optimization", stated=frozenset())
     said = [i for i in issues if i.where == "config.psml_lib.S"]
     assert [i.severity for i in said] == ["warn"], said
     assert not [i for i in issues if i.severity == "error"], issues

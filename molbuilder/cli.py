@@ -500,9 +500,10 @@ def cmd_validate(input_path, engine, calculation, exit_on_error, pretty):
         from .cell import computes_in_cell
         from .engine_table import config_class
         from .template import stated_config
-        cfg, _ = stated_config(config_class(engine), calculation)
+        cfg, sources = stated_config(config_class(engine), calculation)
         issues = validate(struct, cfg,
                           calculation=calculation,
+                          stated=frozenset(sources),
                           cell=_cell if computes_in_cell(engine) else None)
     else:
         # NO ENGINE: the structure's own findings, its box's included -- a

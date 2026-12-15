@@ -196,8 +196,8 @@ draws it greyed out while any named field holds another value — its words
 muted, its control disabled, and a line beside it saying what it waits on
 (`active_words`) — and follows each change; the field keeps its value and
 the form still sends it, and the
-settings gate says once that a value given to it enters nothing (a value at
-the kind's default says nothing). A named field is looked for in the
+settings gate says once that a value the person gave it enters nothing (a
+value nobody stated says nothing, whatever it holds). A named field is looked for in the
 field's own part and then in the parts the page draws with it
 (`renderForm(…, {alongside})`): SIESTA's optical settings, in its own part,
 wait on *Compute Raman* in the shared part. A name no part draws is an error,

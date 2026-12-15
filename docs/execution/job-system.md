@@ -219,9 +219,11 @@ it ran*).
 
 *(the user, 2026-10-25)* **A stage is *changed since prepared* when its
 records no longer give what it was prepared with.** Prep records, for each
-stage it prepares, the values it prepared it with — every setting as resolved
-for it (the template ⊕ the stage's overrides; a run setting is its run
-card's, `template.run_settings`), its points (a rung of points' frames and
+stage it prepares, the values it prepared it with — every setting the stage
+reads, as resolved for it (the template ⊕ the stage's overrides; a setting
+its kind does not carry or its rung does not read is no value of its deck,
+`template.reads`; a run setting is its run card's, `template.run_settings`),
+its points (a rung of points' frames and
 voltages) and its run card (the job request's values that reach it) — in
 `prepared-with.json` at the calculation's root, merged per stage as
 `job-set.json` is. `status`, Task setup and the Results ladder resolve the
@@ -248,7 +250,10 @@ writes nothing — and name each that differs: `mesh_cutoff: 300 → 400`.
   They are read from the row, never recorded a second time.
 - **Only what the person changed is a difference.** A deck a newer molbuilder
   words otherwise is none, nor an item a newer molbuilder added or retired, nor
-  a point it words otherwise: points are compared by their folders. A run-card
+  one a stage did not read when prepared or does not read now — a default a
+  release moves for another kind or another rung is no change of this
+  stage's — nor a point it words otherwise: points are compared by their
+  folders. A run-card
   value stated or taken away is one: *run card mpi_np: not stated → 4*.
 - **A value prep's command line gave is said with it.** Prep records beside a
   stage's values the ones its flags gave (`--np`, `--time`, …; the record's

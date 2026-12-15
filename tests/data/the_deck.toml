@@ -178,6 +178,19 @@ template = { kgrid = [4, 4, 4], diag_algorithm = "ELPA-1STAGE", parallel_over_k 
 deck_says = { "Diag.ParallelOverK" = ".true." }
 said = "SIESTA's manual says ELPA is not compatible with Diag.ParallelOverK"
 
+# A TOLERANCE THE RUN NEVER USES IS SAID (`validation/siesta.py`; SIESTA reads
+# DM.EnergyTolerance and installs it only with SCF.FreeE.Converge on): of a
+# value the person stated, whatever it holds -- here the default typed -- and
+# never of one nobody chose (`validation.validate`'s `stated`).
+[[case]]
+name = "a free-energy tolerance the person states with free-energy convergence off is said to go unused, at its default too"
+template = { dm_energy_tolerance = 0.0001 }
+said = ["is set to 0.0001 eV, but free-energy convergence is switched off", "leaving it not chosen"]
+
+[[case]]
+name = "...and one nobody chose says nothing"
+said_lacks = ["DM.EnergyTolerance) is set to"]
+
 # The labels are the person's: the deck's record carries every one of them,
 # as the structure holds it (`model/structure-annotations.md`).
 [[case]]
@@ -536,6 +549,14 @@ calculation = "vibration"
 stage = "freq"
 template = { pressure_atm = 10.0, freq_min_cm1 = 500.0 }
 said = ["pressure_atm = 10 atm has no effect here", "freq_min_cm1 = 500 cm⁻¹ has no effect here"]
+
+[[case]]
+name = "...a pressure the person states at its default too"
+engine = "pyscf"
+calculation = "vibration"
+stage = "freq"
+template = { pressure_atm = 1.0 }
+said = ["pressure_atm = 1 atm has no effect here"]
 
 [[case]]
 name = "...and on the free molecule, under `all`, neither is said"

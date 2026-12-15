@@ -739,9 +739,12 @@ CO2_SETTINGS = {"mixing_weight": 0.25, "mesh_cutoff": 150.0}
 #: (`spectra.selection.select_modes`), so the Raman view can be held to
 #: CO2's symmetry; the bends sit near 281 cm-1 at this mesh, so the run's
 #: optical calls are five, the equilibrium and each mode's two sides; the
-#: optical mesh the one point an isolated molecule's box needs.
+#: optical mesh the one point an isolated molecule's box needs; its Raman step
+#: the force-constant displacement, set -- the suite's run of that rule (the
+#: default's is the carried CO2, `tests/test_siesta_raman_step_e2e.py`).
 CO2_OPTICAL = {"compute_raman": True, "raman_modes": "range",
-               "raman_freq_min_cm1": 1000.0, "optical_mesh": [1, 1, 1]}
+               "raman_freq_min_cm1": 1000.0, "optical_mesh": [1, 1, 1],
+               "raman_step": "force_constant_step"}
 
 
 #: THE ROAD'S CO2 HELD TWICE (`engines/vibration.md` § 2.3a): its carbon

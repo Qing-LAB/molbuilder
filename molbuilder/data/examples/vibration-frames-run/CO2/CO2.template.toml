@@ -1,6 +1,6 @@
 schema      = "molbuilder/template@3"
 engines     = ["siesta"]
-written_by  = "2.105.0"
+written_by  = "2.109.2"
 
 [item.system_label]
 kind = "engine"
@@ -627,17 +627,17 @@ engine_key = "(molbuilder: how far each optical call pushes along its mode)"
 expands = ["SIESTA: the Raman step of the force-constant deck's vibration block, by which its record step pushes each picked mode's optical calls"]
 type = "enum"
 choices = ["force_constant_step", "zero_point_fraction"]
-value = "force_constant_step"
+value = "zero_point_fraction"
 source = "default"
-default = "force_constant_step"
+default = "zero_point_fraction"
 stages = ["force_constants"]
 tier = "advanced"
 group = "stage"
 label = "Raman step"
 help = """
 How far each optical call pushes the molecule along its mode: the Raman strength is the change of the polarizability between the two pushes, forward and back.
-  The force-constant displacement (the default) -- every picked mode's most-moving atom pushed by the same length, the force-constant displacement (its own setting): the step the modes themselves were measured with.
-  A fraction of each mode's zero-point amplitude -- every mode pushed the same share of its own zero-point motion (Zero-point fraction, below): a stiff mode less, a softer one further.  A mode with an imaginary frequency has no zero-point amplitude and takes the force-constant displacement; the Raman view's words name it.
+  The force-constant displacement -- every picked mode's most-moving atom pushed by the same length, the force-constant displacement (its own setting): the step the modes themselves were measured with.
+  A fraction of each mode's zero-point amplitude (the default) -- every mode pushed the same share of its own zero-point motion (Zero-point fraction, below): a stiff mode less, a softer one further.  A mode with an imaginary frequency has no zero-point amplitude and takes the force-constant displacement; the Raman view's words name it.
 A smaller push brings a symmetry-forbidden mode's numerical leftover up as one over the push squared, while an allowed mode's strength stays; the result states the step, and the Raman view each mode's verdict with the widest gap among the strengths beside it, so a leftover come near the bands shows.  How far each rule pushes real modes: science/vibrational-optical-response.md section 3.2b.
 """
 

@@ -4,9 +4,9 @@ it (`job-system.md`, *The task*, *Changed since prepared*; the user,
 
 One record, ``prepared-with.json`` at the calculation's root, merged per
 stage as ``job-set.json`` is: for each stage a prep prepares, the values it
-prepared the stage with -- every setting as resolved for it (the template ⊕
-the stage's overrides, `resolve.resolved_ladder`), its points (a rung of
-points') and its run card (the job request's values that reach it).
+prepared the stage with -- every setting it reads, as resolved for it (the
+template ⊕ the stage's overrides, `resolve.resolved_ladder`), its points (a
+rung of points') and its run card (the job request's values that reach it).
 :func:`values_of` is the one function that reads them from a calculation's
 records: prep records what it gives (:func:`record`), and `status`, Task
 setup, the Results ladder and the launch's own note ask it again of the
@@ -63,8 +63,9 @@ def _plain(value: Any) -> Any:
 
 def values_of(calc, stage: str, *, read=None) -> Dict[str, Any]:
     """THE VALUES ``stage`` IS PREPARED WITH, from ``calc``'s records --
-    ``settings``: every field of its configuration as resolved for it, but
-    the run settings, which are its run card's (`template.run_settings`);
+    ``settings``: every setting the stage reads (`template.reads`: its
+    kind carries it, and its rung reads it), as resolved for it, but the
+    run settings, which are its run card's (`template.run_settings`);
     ``points``: a rung of points' points, in words, else ``None`` -- what a
     difference in them is said with; they are compared by their folders,
     the row's (:func:`_points_moved`);
@@ -74,17 +75,23 @@ def values_of(calc, stage: str, *, read=None) -> Dict[str, Any]:
     ``read`` reads a path's text where a record is this prep's plan's, not
     yet on disk (a rung of points' record, `points.PointsOf.rung_points`).
     Raises ``ValueError`` when the template does not resolve."""
-    from ..template import run_settings
+    from ..template import catalogue, reads, run_settings, select
     from .ladder import stage_config
     from .points import points_of
     task = calc.task
+    engine, kind = str(task.engine), str(task.calculation)
     cfg = stage_config(task, stage, calc.template_text or "")
-    # A RUN SETTING IS THE RUN CARD'S: the resolved configuration holds it
-    # at its default, which says nothing the person stated.
-    on_the_card = run_settings(task.engine)
-    settings = {f.name: _plain(getattr(cfg, f.name))
-                for f in dataclasses.fields(cfg)
-                if f.name not in on_the_card}
+    # WHAT THE STAGE READS, and nothing else: a setting another kind
+    # carries sits in the configuration at its default, and one another
+    # rung reads at the value set for that rung -- neither a value this
+    # stage's deck reads.  A RUN SETTING IS THE RUN CARD'S: the resolved
+    # configuration holds it at its default, which says nothing the person
+    # stated.
+    on_the_card = run_settings(engine)
+    settings = {it.name: _plain(getattr(cfg, it.name))
+                for it in select(catalogue(), engine=engine, calculation=kind)
+                if it.name not in on_the_card
+                and reads(it, engine, kind, stage)}
     points = None
     declared = points_of(task)
     if declared is not None:
@@ -249,11 +256,12 @@ def differences(was: Dict[str, Any], now: Dict[str, Any]
     as their list.  **Only what the person changed is a difference**: a
     setting or an allocation field one side holds and the other does not
     is the catalogue's or the request's change between two molbuilders --
-    an item added or retired since -- never the person's, and is not
-    compared; in a block that holds only what is stated (:data:`_STATED`)
-    a key one side lacks is the person's, *run card mpi_np: not stated →
-    4*; a run card value prep's command line gave instead is said with it,
-    *run card mpi_np: 4 → 6 (prepared with --np 8)* (:data:`FLAGS`).
+    an item added or retired since, or one the stage did not read then or
+    does not now -- never the person's, and is not compared; in a block
+    that holds only what is stated (:data:`_STATED`) a key one side lacks
+    is the person's, *run card mpi_np: not stated → 4*; a run card value
+    prep's command line gave instead is said with it, *run card mpi_np:
+    4 → 6 (prepared with --np 8)* (:data:`FLAGS`).
     A rung's points are compared off its row (:func:`_points_moved`)."""
     out: List[Difference] = []
     flagged = was.get(FLAGS) or {}
@@ -372,27 +380,8 @@ def changes(calc, stage: str) -> Comparison:
         moved = _points_moved(calc, stage, was, now)
     except ValueError as exc:
         return Comparison([], f"{UNCOMPARED_SAID}: {exc}")
-    return Comparison(differences(_as_its_kind_reads(calc, was), now) + moved
+    return Comparison(differences(was, now) + moved
                       + _continuation_moved(calc, stage))
-
-
-def _as_its_kind_reads(calc, was: Dict[str, Any]) -> Dict[str, Any]:
-    """``was``, a stage's record, without the optical values no template of
-    its calculation's kind holds (`template.IN_RY_BEFORE_2_101`): their
-    default moved at 2.101.0, from 3 Ry to 20 eV, and a record written
-    before holds the old one for every stage -- a value that stage's deck
-    never read, so no difference (`job-contracts.md` § 6.1b, the
-    prepared-with row).  For a calculation described today, both sides
-    hold today's default there: nothing it compares changes."""
-    from ..template import IN_RY_BEFORE_2_101, catalogue, select
-    task = calc.task
-    held = {it.name for it in select(catalogue(), engine=str(task.engine),
-                                     calculation=str(task.calculation))}
-    unread = {n for n in IN_RY_BEFORE_2_101 if n not in held}
-    if not unread:
-        return was
-    return {**was, SETTINGS: {k: v for k, v in (was.get(SETTINGS) or {}).items()
-                              if k not in unread}}
 
 
 def _points_moved(calc, stage: str, was: Dict[str, Any],

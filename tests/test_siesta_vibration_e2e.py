@@ -1242,7 +1242,7 @@ def test_the_optical_calls_are_one_data_file_the_result_cites(
                            atol=1e-5), (f["mode"], f["side"], move)
         assert np.linalg.norm(move, axis=1).max() == pytest.approx(
             delta, abs=1e-5), move
-    # THE RAMAN STEP STATED (§ 5.11, part 8, § 6.2): the run's, the default --
+    # THE RAMAN STEP STATED (§ 5.11, part 8, § 6.2): the run's, as set --
     # the force-constant displacement -- and the one step of the difference
     # its `.FC` header's.
     assert d["optical"]["step"] == {"rule": "force_constant_step",

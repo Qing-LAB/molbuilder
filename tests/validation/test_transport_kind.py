@@ -63,8 +63,8 @@ class TestANetChargeIsSaidRatherThanDropped:
         never refused (`engines/transport.md` § 0.4, row 3a; the user,
         2026-12-04: "they're all advisory")."""
         cfg = SiestaConfig(system_label="j", kgrid=(2, 2, 1), net_charge=-2)
-        found = _find(validate(junction, cfg, calculation="transport"),
-                      "config.net_charge")
+        found = _find(validate(junction, cfg, calculation="transport",
+                               stated={"net_charge"}), "config.net_charge")
         assert [i.severity for i in found] == ["warn"], found
         assert "has no effect here" in found[0].message, found[0].message
         assert "chemical potentials" in found[0].message, (
@@ -76,13 +76,15 @@ class TestANetChargeIsSaidRatherThanDropped:
         for charge in (None, 0):
             cfg = SiestaConfig(system_label="j", kgrid=(2, 2, 1),
                                net_charge=charge)
-            assert not _find(validate(junction, cfg, calculation="transport"),
+            assert not _find(validate(junction, cfg, calculation="transport",
+                                      stated={"net_charge"}),
                              "config.net_charge"), f"net_charge={charge!r}"
 
     def test_an_optimization_still_honours_a_charge(self, junction):
         """The keyword is real; it is this KIND that cannot carry it."""
         cfg = SiestaConfig(system_label="j", net_charge=-2)
-        assert not _find(validate(junction, cfg, calculation="optimization"),
+        assert not _find(validate(junction, cfg, calculation="optimization",
+                                  stated={"net_charge"}),
                          "config.net_charge")
 
 
@@ -111,7 +113,7 @@ class TestThePoleEnergyIsTiedToTheTemperature:
             self, junction, pole, temp, poles):
         cfg = SiestaConfig(system_label="j", kgrid=(2, 2, 1),
                            negf_eq_pole_ev=pole, electronic_temperature=temp)
-        issues = validate(junction, cfg, calculation="transport")
+        issues = validate(junction, cfg, calculation="transport", stated=frozenset())
         found = _find(issues, "config.negf_eq_pole_ev", "info")
         assert found, f"{pole} eV at {temp} K is {poles} poles, under 20"
         assert f"{poles} poles" in found[0].message, (
@@ -129,7 +131,7 @@ class TestThePoleEnergyIsTiedToTheTemperature:
         """
         cfg = SiestaConfig(system_label="j", kgrid=(2, 2, 1),
                            negf_eq_pole_ev=pole, electronic_temperature=temp)
-        assert not _find(validate(junction, cfg, calculation="transport"),
+        assert not _find(validate(junction, cfg, calculation="transport", stated=frozenset()),
                          "config.negf_eq_pole_ev", "info")
 
     @pytest.mark.parametrize("rung,said", [("device", True),
@@ -144,7 +146,7 @@ class TestThePoleEnergyIsTiedToTheTemperature:
         cfg = SiestaConfig(system_label="j", kgrid=(2, 2, 1),
                            negf_eq_pole_ev=1.5, electronic_temperature=300.0)
         found = _find(validate(junction, cfg, calculation="transport",
-                               rung=rung), "config.negf_eq_pole_ev", "info")
+                               rung=rung, stated=frozenset()), "config.negf_eq_pole_ev", "info")
         assert bool(found) is said, (rung, found)
 
 
@@ -175,7 +177,7 @@ def test_transiestas_own_stops_are_said_never_refused(
     The silent failure: each refused at prep, a calculation the engine's own
     words would have answered never run."""
     cfg = SiestaConfig(system_label="j", kgrid=(2, 2, 1), **{name: value})
-    issues = validate(junction, cfg, calculation="transport", rung=rung)
+    issues = validate(junction, cfg, calculation="transport", rung=rung, stated=frozenset())
     found = _find(issues, f"config.{name}", "info")
     assert bool(found) is said, (name, value, rung, found)
     assert all(words in i.message for i in found), found
@@ -208,7 +210,7 @@ class TestTheCellWrapsAlongTransport:
                      - junction.positions[:, 2].min())
         s = self._with_c(junction, span + 2.36)      # one interlayer spacing
         assert not _find(validate(s, SiestaConfig(system_label="j"),
-                                  calculation="transport"),
+                                  calculation="transport", stated=frozenset()),
                          "cell.transport_vacuum")
 
     @pytest.mark.parametrize("c_sign", [1.0, -1.0], ids=["c-up", "c-down"])
@@ -227,12 +229,12 @@ class TestTheCellWrapsAlongTransport:
                      - junction.positions[:, 2].min())
         s = self._with_c(junction, c_sign * span)
         said = _find(validate(s, SiestaConfig(system_label="j"),
-                              calculation="transport"),
+                              calculation="transport", stated=frozenset()),
                      "cell.transport_collision")
         assert said and said[0].severity == "warn"
         assert f"{span + 2.36:.3f}"[:4] in said[0].message
         warned = _find(validate(s, SiestaConfig(system_label="j"),
-                                calculation="optimization"),
+                                calculation="optimization", stated=frozenset()),
                        "cell.transport_collision")
         assert warned and warned[0].severity == "warn"
 
@@ -244,7 +246,7 @@ class TestTheCellWrapsAlongTransport:
                      - junction.positions[:, 2].min())
         s = self._with_c(junction, span + 9.0)
         assert not _find(validate(s, SiestaConfig(system_label="j"),
-                                  calculation="optimization"),
+                                  calculation="optimization", stated=frozenset()),
                          "cell.transport_vacuum")
 
 
@@ -267,7 +269,7 @@ def test_a_transmission_window_short_of_the_bias_window_is_said(junction):
                            transmission_emin_ev=-emax,
                            transmission_emax_ev=emax,
                            transmission_n_points=n)
-        return validate(junction, cfg, calculation="transport", rung=rung)
+        return validate(junction, cfg, calculation="transport", rung=rung, stated=frozenset())
 
     short = _find(issues(0.3, "transmission"), "config.transmission_emax_ev",
                   "warn")

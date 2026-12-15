@@ -45,7 +45,7 @@ a metal surface); [`engines/vibration-postprocessing.md`](?doc=engines/vibration
 > - **On the carried CO₂** (carbon held, 500 Ry): along z only mode 3, the
 >   antisymmetric stretch (one C–O shortens as the other lengthens), absorbs
 >   (216 km/mol); at 633 nm only mode 4, the symmetric stretch (both
->   lengthen together), scatters (45.4 Å⁴/amu) — a centre of inversion's
+>   lengthen together), scatters (45.3 Å⁴/amu) — a centre of inversion's
 >   mutual exclusion, read from the numbers.
 
 ---
@@ -1143,11 +1143,11 @@ the range is how far the Raman derivative moves when the cutoff is raised.
 - **The step is one of two rules, the person's choice before the run, and
   stated in the result either way.** Every free atom is moved by
   $\pm\delta Q_\nu\,\mathbf L_k^{(\nu)}$, and the rule — *Raman step* —
-  gives $\delta Q_\nu$: **the force-constant displacement**, the default,
-  which moves every mode's most-moving atom by the force-constant run's own
-  step $\delta$; or **a fraction $f$ of each mode's zero-point amplitude**
-  $Q_{\mathrm{zp},\nu}$ (§ 4), every mode pushed the same share of its own
-  zero-point motion. The two rules' formulas and defaults, what an
+  gives $\delta Q_\nu$: **the force-constant displacement**, which moves
+  every mode's most-moving atom by the force-constant run's own step
+  $\delta$; or **a fraction $f$ of each mode's zero-point amplitude**
+  $Q_{\mathrm{zp},\nu}$ (§ 4), the default at $f = ½$, every mode pushed
+  the same share of its own zero-point motion. The two rules' formulas and defaults, what an
   imaginary mode takes, and why there are two are the contract's
   ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9,
   *The Raman step*); how far each pushes, and the two errors a step trades,
@@ -1221,15 +1221,15 @@ and `largest_move_ang`; the rule itself, for any mode, by
 `molbuilder.postprocess.raman_step_q(rule, mode_rows, delta_ang=,
 frequency_cm1=, has_imag=, zero_point_fraction=)` — `(δQ, the rule it
 took)` — its words by `raman_step_words`, the two rules' names
-`RAMAN_STEPS`. On the carried CO₂, run at the force-constant step, with what
-half the zero-point amplitude would have pushed beside it:
+`RAMAN_STEPS`. On the carried CO₂, run at half the zero-point amplitude, with
+what the force-constant step would have pushed beside it:
 
 ```python
 >>> from molbuilder.postprocess import vibration, raman_step_q, raman_step_words, RAMAN_STEPS
 >>> RAMAN_STEPS
 ('force_constant_step', 'zero_point_fraction')
 >>> rv.step, rv.step_words
-({'rule': 'force_constant_step', 'zero_point_fraction': None}, "the force-constant displacement, 0.02117 Å for each mode's most-moving atom")
+({'rule': 'zero_point_fraction', 'zero_point_fraction': 0.5}, "half of each mode's zero-point amplitude")
 >>> v = vibration(run)
 >>> for m in v.modes:
 ...     L = m.eigenvector_canonical_over_atoms_per_amu12
@@ -1238,17 +1238,18 @@ half the zero-point amplitude would have pushed beside it:
 ...     r = rv.modes[m.index_1based - 1]
 ...     print(m.index_1based, round(r.dq_amu12_ang, 4), round(r.largest_move_ang, 5), "| rules:", round(fc, 4), round(zp, 4))
 ...
-1 0.1197 0.02117 | rules: 0.1197 0.1139
-2 0.1197 0.02117 | rules: 0.1197 0.1139
-3 0.1195 0.02117 | rules: 0.1195 0.0582
-4 0.1195 0.02117 | rules: 0.1195 0.0568
+1 0.1139 0.02014 | rules: 0.1197 0.1139
+2 0.1139 0.02014 | rules: 0.1197 0.1139
+3 0.0582 0.01031 | rules: 0.1195 0.0582
+4 0.0568 0.01006 | rules: 0.1195 0.0568
 >>> raman_step_words("zero_point_fraction", zero_point_fraction=0.5, imaginary_modes=[1])   # as if mode 1 were imaginary
 "half of each mode's zero-point amplitude (mode 1, imaginary, with no zero-point amplitude: the force-constant displacement)"
 ```
 
-Under the force-constant step every mode's most-moving atom moves the same
-0.02117 Å; under half the zero-point amplitude the bends would be pushed
-about as far and the two stiff stretches half as far. The last line asks
+Under half the zero-point amplitude, the run's step, the bends are pushed
+about as far as the force-constant step would push them and the two stiff
+stretches half as far; the force-constant step would move every mode's
+most-moving atom the same 0.02117 Å. The last line asks
 for the step's words as if mode 1 were imaginary — on the carried CO₂ it is
 not — to show what they say of one.
 
@@ -1327,14 +1328,14 @@ a laser changed on the page is a new number in a second
 >>> for m in rv.modes:
 ...     print(m.index_1based, round(m.frequency_cm1, 1), f"{m.strength_laser_a4_amu:.3g}", f"{m.strength_static_a4_amu:.3g}", f"{m.relative:.2g}", m.raman_active, m.state)
 ...
-1 324.7 4.67e-18 3.31e-18 1e-19 False finished
-2 324.7 2e-17 2.14e-17 4.4e-19 False finished
-3 1244.6 0.000163 0.000131 3.6e-06 False finished
-4 1305.3 45.4 36.7 1 True finished
+1 324.7 7.08e-18 5.03e-18 1.6e-19 False finished
+2 324.7 6.63e-16 5.37e-16 1.5e-17 False finished
+3 1244.6 0.000168 0.000136 3.7e-06 False finished
+4 1305.3 45.3 36.6 1 True finished
 ```
 
-The symmetric stretch (mode 4) is the one band: 45.4 Å⁴/amu at
-633 nm against 36.7 static — the laser's pre-resonance weight (§ 3.1)
+The symmetric stretch (mode 4) is the one band: 45.3 Å⁴/amu at
+633 nm against 36.6 static — the laser's pre-resonance weight (§ 3.1)
 raises it a quarter where it raised the polarizability itself 5 %. The other
 three lie at a few millionths of it and far below; what each is, § 3.2b
 says.
@@ -1359,7 +1360,7 @@ share everything except which pairs of states weigh most:
 | $R$, Å⁴/amu | its square | its real part's square plus its imaginary part's |
 
 On a molecule with a gap the two are close: the carried CO₂'s symmetric
-stretch, 36.7 and 45.4 Å⁴/amu (above). Beside a metal, the smallest gaps
+stretch, 36.6 and 45.3 Å⁴/amu (above). Beside a metal, the smallest gaps
 are the gold's pairs at the Fermi level, a hundredth of an eV and more
 apart: SIESTA keeps none closer than 10⁻³ Ry, 0.0136 eV (§ 3.1), and the
 junction below has its lowest at 0.014 eV, its strongest at 0.027 eV.
@@ -1427,10 +1428,10 @@ Two errors, pulling opposite ways:
   $(d/\ell)^2/6$ for a push $d$ of the most-moving atom, $\ell$ the length
   over which the slope of the polarizability changes — and twice that,
   $(d/\ell)^2/3$, relative to $R = \alpha'^2$. Measured on the symmetric
-  stretch, from the carried CO₂'s strength at the force-constant step and
-  that of a 500 Ry CO₂ pushed by the other Raman step, half the zero-point
+  stretch, from a 500 Ry CO₂'s strength at the force-constant step and the
+  carried CO₂'s, pushed by the other Raman step, half the zero-point
   amplitude (below: 45.385 and 45.323 Å⁴/amu at pushes of 0.0212 and
-  0.0101 Å):
+  0.0101 Å, the second the carried run's):
   $8.8\times10^{-4}$ of $\alpha'$ at 0.0212 Å, so $\ell \approx$ 0.29 Å, and
   about 1 % of $R$ at 0.05 Å — small at either rule's pushes on the stiff
   modes;
@@ -1456,9 +1457,9 @@ Two errors, pulling opposite ways:
 the most-moving atom, relative to the band's strength. The curve's term
 (blue) grows as the push squared. A leftover that does not shrink with the
 step (red dashed) grows as one over it — drawn here as large as the largest
-leftover the carried CO₂ holds, $3.6\times10^{-6}$ of its band at
-0.0212 Å, as if it were one; it would cross the default share (black) at a
-push of 0.0040 Å. That leftover is in fact a mixing of the two stretches,
+leftover the carried CO₂ holds, $3.7\times10^{-6}$ of its band at its push
+of 0.0103 Å, as if it were one; it would cross the default share (black) at
+a push of 0.0020 Å. That leftover is in fact a mixing of the two stretches,
 the same at every push (red dotted; below). Under the curves, the pushes
 the two rules give the carried runs' modes. Drawn by
 `scripts/science_figures.py` from the carried runs.*
@@ -1514,9 +1515,14 @@ frequency range is what leaves such modes out
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1), and every
 mode's push is stated beside its strength.
 
-**The default is the force-constant displacement**: the step the modes
-themselves were measured with, the same length for every mode, never
-beyond it.
+**The default is half of each mode's zero-point amplitude** *(the person,
+2026-12-07: "Change it")*: every mode pushed the same share of its own
+zero-point motion, where the force-constant displacement pushes methanol's
+torsion a ninth of its and CO₂'s stretches a whole one (the table above). An
+imaginary mode, which has no zero-point amplitude, keeps the force-constant
+displacement. The force-constant displacement stays the other rule, the
+step the modes themselves were measured with, the same length for every
+mode.
 
 **Computed by** — `raman_step_q` under each rule and
 `molbuilder.vibration.largest_move` ($\max_k\lvert\mathbf L_k\rvert$), on the
@@ -1574,9 +1580,10 @@ built so:
 move with the step (45.385 and 45.323 Å⁴/amu under the two rules, below), so
 there the share stands against a forbidden mode's leftover as a fixed cut
 would: at a small enough step the leftover, growing as $1/\delta Q^2$,
-crosses it — $f$ = 0.1 on CO₂'s stretch would raise a leftover some
-111-fold, 2.0 decades, against the share's 1.44 decades above the largest
-leftover measured, $3.6\times10^{-6}$ of the band. What shows it is the
+crosses it — $f$ = 0.1 on CO₂'s stretch would raise a leftover 25-fold
+from the run's half, 1.40 decades, against the share's 1.43 decades above
+the largest leftover the carried CO₂ holds, $3.7\times10^{-6}$ of the band:
+it crosses near $f \approx 0.1$, at a push of 0.0020 Å (Figure 3-1). What shows it is the
 stated widest gap, which shrinks as the leftover climbs — a step that
 brought the leftover near the bands shows as a narrow gap, or as none two
 decades wide.
@@ -1594,9 +1601,10 @@ stretch's 0.5 % of the band (0.231 against 44.8) is the mesh mixing the two
 stretches (§ 7), not the step: no step removes it, and the verdict reads
 the run as it is, not the symmetry the mesh blurred.
 
-**The carried CO₂ (500 Ry), Raman for all four modes**, beside a 500 Ry CO₂
-pushed by the other Raman step, half the zero-point amplitude (the carried
-calculation made again and the second, both by
+**The carried CO₂ (500 Ry), Raman for all four modes**, at half the
+zero-point amplitude, beside a 500 Ry CO₂ pushed by the other Raman step, the
+force-constant displacement (the carried calculation made again and the
+second, both by
 `tests/test_siesta_raman_step_e2e.py`, the second not carried; eight ranks,
 about 3.6 minutes a run):
 
@@ -1642,7 +1650,7 @@ both engines' classes take. On the carried CO₂:
 
 ```python
 >>> rv.cut["words"]
-'Raman-active above 0.00454 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 12.9 decades, lies between 0.000163 and 2.00e-17 Å⁴/amu'
+'Raman-active above 0.00453 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 11.4 decades, lies between 0.000168 and 6.63e-16 Å⁴/amu'
 >>> rv.band
 {'holds_a_band': True, 'found': 'gap'}
 >>> [(m.index_1based, m.raman_active) for m in raman_view(run, laser_nm=633, activity_share=1e-6).modes]
@@ -1650,7 +1658,7 @@ both engines' classes take. On the carried CO₂:
 >>> z = v.mode(3).eigenvector_canonical_over_atoms_per_amu12[:2, 2]   # the two oxygens' z in mode 3, the antisymmetric stretch
 >>> eta = float((z[1] - z[0]) / (z[0] + z[1]))                       # the two stretches' mixing, η
 >>> round(eta, 5), f"{eta * eta:.2g}", f"{rv.modes[2].relative:.2g}"
-(0.00192, '3.7e-06', '3.6e-06')
+(0.00192, '3.7e-06', '3.7e-06')
 ```
 
 ### 3.3 What the optical calculation is, and is not
@@ -1921,7 +1929,7 @@ nothing beyond reading what the runs wrote.
 | $\delta$ (`FC.Displacement`) | the run's own, 0.0212 Å by default | where the person runs a displacement sweep (`engines/vibration.md` § 5.9), each stage's result keeps its own charges: its infrared, opened stage by stage, is compared by the person — the sweep's summary compares the frequencies and the force constants only |
 | the charges' grain | Hirshfeld or Voronoi charges are integrated on SIESTA's real-space mesh, so an atom moved by $\delta$ against the mesh changes its charge a little even with no physics behind it | the same sweep, where it is run |
 | `MeshCutoff` | the vibration's own: its force constants and its charges are both taken on the mesh | a coarse mesh tells two equivalent atoms apart, so their modes mix and a symmetry-forbidden mode borrows strength: in CO₂'s infrared, 0.5 % of the band on the test suite's CO₂ (150 Ry), and far less on two 500 Ry runs (§ 7) |
-| $\delta Q$ for Raman | the person's rule (§ 3.2): the force-constant displacement, the default, or a fraction of each mode's zero-point amplitude; stated with the strengths, each mode's push beside it | the verdict's stated gap (§ 3.2b): a forbidden mode's leftover grows as $1/\delta Q^2$, so a step that brought it near the bands shows as a narrow gap or none two decades wide; an allowed mode's strength is the same at two steps but for the curve's $\delta Q^2$ term — the person's check, the run made again under the other rule |
+| $\delta Q$ for Raman | the person's rule (§ 3.2): the force-constant displacement, or a fraction of each mode's zero-point amplitude, the default at a half; stated with the strengths, each mode's push beside it | the verdict's stated gap (§ 3.2b): a forbidden mode's leftover grows as $1/\delta Q^2$, so a step that brought it near the bands shows as a narrow gap or none two decades wide; an allowed mode's strength is the same at two steps but for the curve's $\delta Q^2$ term — the person's check, the run made again under the other rule |
 | which modes are infrared- and Raman-active | the one rule both channels and both engines take ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6), at the share the person asks — a ten-thousandth of the strongest real mode's strength by default, the stored classes always at it — on the infrared strengths along $\hat e$ and the Raman strengths at the laser of the modes the run computed; no real mode's strength, no verdict | the cut, and the widest gap beside it, stated with every view (§ 2.3, § 3.2b); the same strengths judged at another share, asked after the run |
 | `Optical.Mesh`, `Optical.Broaden`, `Optical.NumberOfBands`, `Optical.Energy.Maximum` | the person's, stated with every value; a broadening above zero | the mesh: the mode ratios hold when it is refined [Gillet2013]; the broadening: 0.1–0.2 eV in published work, at least the spacing between transitions [Gillet2013]; the bands: the f-sum near 1 for a molecule; the cutoff: the derivatives measured on small cells move 0.34 % or less from 3 to 10 Ry (CO₂'s row likely its inactive stretch; its active one's Raman change at 633 nm 0.35 % from 20.4 eV to 3 Ry), and its check is read from a finished run's spectra (§ 3.1a) |
 | the laser's wavelength | the person's, entered after the run | none needed: a parameter of the integral, not of the runs |
@@ -1984,7 +1992,7 @@ never corrected (§ 6, the charges' grain).
 **CO₂'s Raman at 633 nm** is the infrared's mirror — the centre of
 symmetry's mutual exclusion — up to the same mesh mixing: on the test
 suite's CO₂ the antisymmetric stretch keeps 0.5 % of the symmetric one's
-strength, on the carried one $3.6\times10^{-6}$ — both measured in § 3.2b,
+strength, on the carried one $3.7\times10^{-6}$ — both measured in § 3.2b,
 beside a 500 Ry CO₂ pushed by the other Raman step.
 
 **The route of § 3, end to end on H₂** (a 10 Å box, SIESTA 5.4.2, run by

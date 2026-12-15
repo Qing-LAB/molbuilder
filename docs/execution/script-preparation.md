@@ -503,7 +503,7 @@ two doors; the rows are in the order the sub-steps run:
 | sub-step | who | how |
 |:--:|---|---|
 | 3.4 **identity** | engine, as data | its record — `deck_role`, `relabelled` — a deck is named by the calculation's label; a benchmark trial's identity line carries the trial's label |
-| 3.3 **validate** | **shared** | `validation.validate(struct, cfg, calculation=spec.calculation)` — on the subject the spec names (`validate_subject`), inside `render_deck` |
+| 3.3 **validate** | **shared** | `validation.validate(struct, cfg, calculation=spec.calculation, stated=…)` — on the subject the spec names (`validate_subject`), inside `render_deck`, with the settings the person stated (the rung's `ResolvedConfig.stated`) |
 | 3.5 **structure** | engine | a `Block` in `spec.layout` — door 1 |
 | 3.6 **parameters** | **shared walk**, engine syntax | `Section`s in `spec.layout` + `spec.line` — doors 1 and 2 |
 | 3.7 **engine body** | engine | a `Block` in `spec.layout` — door 1 |

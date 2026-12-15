@@ -26,7 +26,7 @@ def test_peptide_with_asp_glu_warns_on_zero_charge():
     (default) should warn."""
     s = _peptide_struct(["ALA","ARG","ASN","ASP","CYS","GLU","GLN","GLY","HIS","ILE"])
     cfg = PySCFConfig()  # net_charge default = None -> auto-detect -> 0 for non-nucleic
-    issues = validate(s, cfg, calculation="optimization")
+    issues = validate(s, cfg, calculation="optimization", stated=frozenset())
     msgs = [i for i in issues if i.where == "config.net_charge"]
     assert len(msgs) == 1
     assert "(estimated -1)" in msgs[0].message
@@ -48,7 +48,7 @@ def test_a_phosphopeptide_is_noted_at_ph_7_4(sequence, said):
     from molbuilder.builders import build
     msgs = [i.message for i in validate(build("peptide", sequence).structure,
                                         PySCFConfig(),
-                                        calculation="optimization")
+                                        calculation="optimization", stated=frozenset())
             if i.where == "config.net_charge"]
     assert len(msgs) == (1 if said else 0), msgs
     if said:
@@ -60,7 +60,7 @@ def test_peptide_with_explicit_charge_no_warn():
     treats them as having opted in and stays silent."""
     s = _peptide_struct(["ALA","ARG","ASP","GLU","GLY"])
     cfg = PySCFConfig(net_charge=-1)
-    issues = validate(s, cfg, calculation="optimization")
+    issues = validate(s, cfg, calculation="optimization", stated=frozenset())
     assert [i for i in issues if i.where == "config.net_charge"] == []
 
 
@@ -69,7 +69,7 @@ def test_peptide_neutral_residues_no_warn():
     estimated pH-7 charge = 0.  No warning."""
     s = _peptide_struct(["GLY","ALA","VAL","LEU","ILE"])
     cfg = PySCFConfig()
-    issues = validate(s, cfg, calculation="optimization")
+    issues = validate(s, cfg, calculation="optimization", stated=frozenset())
     assert [i for i in issues if i.where == "config.net_charge"] == []
 
 
@@ -83,7 +83,7 @@ def test_non_peptide_skips_protonation_check():
                   residue_names=["DA","DT","DG","DC","DA"],
                   residue_ids=list(range(1, n + 1)))
     cfg = PySCFConfig()
-    issues = validate(s, cfg, calculation="optimization")
+    issues = validate(s, cfg, calculation="optimization", stated=frozenset())
     assert [i for i in issues if i.where == "config.net_charge"] == []
 
 
@@ -107,7 +107,7 @@ def _pt_complex():
 
 def _ecp_findings(struct, **kw):
     cfg = PySCFConfig(job_name="pt", **kw)
-    return [i for i in validate(struct, cfg, calculation="optimization")
+    return [i for i in validate(struct, cfg, calculation="optimization", stated=frozenset())
             if getattr(i, "where", "") == "config.ecp"]
 
 
@@ -174,7 +174,7 @@ def test_a_stated_count_on_an_unrestricted_transport_rung_is_said_not_refused():
         return [(i.severity, i.message) for i in validate(
             chain, SiestaConfig(system_label="J", spin_treatment=treatment,
                                 unpaired_electrons=2),
-            calculation="transport")
+            calculation="transport", stated=frozenset())
             if i.where in ("config.unpaired_electrons",
                            "config.spin_treatment")]
     (severity, message), = said("unrestricted")

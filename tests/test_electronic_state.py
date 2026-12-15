@@ -158,7 +158,7 @@ def test_a_quaternary_ammonium_is_one_charge_finding(sequence, net_charge,
     struct = build("peptide", sequence).structure
     said = [i.message for i in validate(
                 struct, PySCFConfig(net_charge=net_charge),
-                calculation="optimization")
+                calculation="optimization", stated=frozenset())
             if i.where == "config.net_charge"]
     assert len(said) == (1 if says else 0), said
     if says:
@@ -246,7 +246,7 @@ def test_the_charge_note_names_each_group_a_blank_charge_does_not_count(
     assert formal_charge_from_phosphates(struct) == charge
     config = (SiestaConfig if repeating else PySCFConfig)(net_charge=net_charge)
     words = [i.message for i in validate(struct, config,
-                                         calculation="optimization")
+                                         calculation="optimization", stated=frozenset())
              if i.where == "config.net_charge"]
     assert len(words) == (1 if said else 0), words
     if said:
@@ -287,7 +287,7 @@ def test_a_quaternary_ammonium_and_a_phosphates_metal_are_both_named():
                        positions=np.vstack([pos, pos[o] + 2.3 * away
                                             / np.linalg.norm(away)]))
     words = [i.message for i in validate(struct, PySCFConfig(),
-                                         calculation="optimization")
+                                         calculation="optimization", stated=frozenset())
              if i.where == "config.net_charge"]
     assert len(words) == 1, words
     assert (f"quaternary ammonium, {_METAL}, {_TOUCHED} --" in words[0]), \

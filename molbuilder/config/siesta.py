@@ -217,11 +217,11 @@ class SiestaConfig:
     optical_energy_max: float = 20.0
     optical_bands: Optional[int] = None
     # THE RAMAN STEP (`engines/vibration.md` § 5.11, part 9): how far each
-    # optical call pushes along its mode -- the force-constant displacement for
-    # every mode, or a fraction of each mode's zero-point amplitude -- stated
-    # in the force-constant deck's `vibration` block (v7), whose record step
-    # plans the calls.
-    raman_step: str = "force_constant_step"
+    # optical call pushes along its mode -- a fraction of each mode's
+    # zero-point amplitude, half by default, or the force-constant
+    # displacement for every mode -- stated in the force-constant deck's
+    # `vibration` block (v7), whose record step plans the calls.
+    raman_step: str = "zero_point_fraction"
     raman_step_zero_point_fraction: float = 0.5
 
     #: ``wall_slack`` -- how many seconds before its wall the engine stops

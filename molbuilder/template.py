@@ -290,13 +290,43 @@ def _engines_of_template(file: Mapping[str, Any]) -> Sequence[str]:
     return list(file.get("engines") or ())
 
 
+#: SIESTA'S RAMAN STEP, a choice since 2.92.0 (`engines/vibration.md`
+#: § 5.11, part 9): a SIESTA vibration described before took its optical
+#: calls at the force-constant step, the only rule there was -- the
+#: catalogue's choice ``force_constant_step`` (`[item.raman_step]`).
+RAMAN_STEP = "raman_step"
+RAMAN_STEP_BEFORE_ITS_CHOICE = "force_constant_step"
+
+
+def _a_siesta_vibration(file: Mapping[str, Any]) -> bool:
+    """Whether ``file`` is a SIESTA vibration's template: SIESTA's alone,
+    holding Compute Raman intensities, an item no other kind carries."""
+    items = file.get("item")
+    return (list(_engines_of_template(file)) == ["siesta"]
+            and isinstance(items, Mapping)
+            and isinstance(items.get("compute_raman"), Mapping))
+
+
+def _raman_step_as_it_was(_absent, _file) -> Dict[str, Any]:
+    """The Raman step item a SIESTA vibration described before 2.92.0
+    states no value of: the force-constant step
+    (:data:`RAMAN_STEP_BEFORE_ITS_CHOICE`), not chosen -- nobody chose a
+    rule that was the only one."""
+    table = _item_payload(one(catalogue(), RAMAN_STEP, engine="siesta"))
+    table["value"] = RAMAN_STEP_BEFORE_ITS_CHOICE
+    table["source"] = "default"
+    return table
+
+
 @functools.lru_cache(maxsize=1)
 def family() -> "_persist.Family":
     """WHAT THE TEMPLATE'S READER DECLARES OF ITS FILE (`execution/
     job-contracts.md` § 6.1b), read by the one door, `persist.by_key`: its
     version and since when it states its writer; the items the item history
     renamed and retired; an item's catalogue declarations no reader takes
-    from the file; and the values whose meaning changed."""
+    from the file; and the values whose meaning changed, or that a file
+    written before an item was a choice leaves out (a SIESTA vibration's
+    Raman step)."""
     return _persist.Family.of(
         SCHEMA, written_by_key=_persist.WRITTEN_BY, written_by_since="2.1.0",
         renamed=items_renamed(lambda n: f"item.{n}"),
@@ -330,7 +360,14 @@ def family() -> "_persist.Family":
                 read_words="read as the probe at the nodes of each mode's "
                            "thermal state at the thermochemistry's "
                            "temperature_K, its push not read (the person's "
-                           "decision, 2026-11-22)"),)
+                           "decision, 2026-11-22)"),
+            _persist.KeyChange(
+                path=f"item.{RAMAN_STEP}", since="2.92.0", absent=True,
+                when=_a_siesta_vibration,
+                held="the Raman step was the force-constant step, the only "
+                     "rule there was",
+                read=_raman_step_as_it_was,
+                read_words="read as the force-constant step, not chosen"),)
         + tuple(
             _persist.KeyChange(
                 path=f"item.{name}", since=3,
@@ -2169,6 +2206,18 @@ def recommended_for(item: "Item", calculation: str) -> Any:
         if kind == calculation:
             return v
     return None
+
+
+def stated_items(t: "Template") -> frozenset:
+    """THE ITEMS WHOSE VALUE THE PERSON STATED, as the template records it
+    (``source``, § 6.6 obligation 2): *you set this*, or no record -- an
+    item written in by hand.  A value *not chosen* is the one default, and
+    one *from the junction you cited* the citation's default, which the
+    person may change (`engines/transport.md` § 2a.7): neither is a
+    statement.  What `resolve` lays under each rung's stated values, which
+    the settings gate asks (`validation.validate`'s ``stated``)."""
+    return frozenset(it.name for it in t.items
+                     if it.is_set and it.source in ("person", None))
 
 
 def stated_config(cls, calculation: str, *layers):

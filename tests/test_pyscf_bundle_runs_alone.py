@@ -160,7 +160,7 @@ def test_the_script_imports_from_exactly_the_bundles_starting_modules():
         spec = engine_seam("pyscf").spec_for(
             water, config, names=RunNames("w", "01_coarse"),
             calculation=calculation)
-        deck = str(script_emit.render_deck(spec, water, config))
+        deck = str(script_emit.render_deck(spec, water, config, stated=frozenset()))
         imported |= {a or b for a, b in re.findall(
             r"^(?:from (\w+) import \w+|import (\w+)) as _mb_\w+$", deck,
             re.M)} - set(sys.stdlib_module_names)

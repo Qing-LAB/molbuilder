@@ -560,7 +560,7 @@ class TestSpeciesLabel:
         bad = Structure(elements=[label], positions=np.zeros((1, 3)))
         errors = [i.where for i in validate(bad, SiestaConfig(),
                                             calculation="optimization",
-                                            dest_dir=tmp_path)
+                                            dest_dir=tmp_path, stated=frozenset())
                   if i.severity == "error"]
         assert "chemistry.species_label" in errors
         assert "config.psml_lib" not in errors, errors

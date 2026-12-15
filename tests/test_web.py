@@ -119,6 +119,27 @@ def test_preflight_returns_issues_for_siesta(web_client, peptide_xyz):
         assert set(i.keys()) >= {"severity", "message", "where"}
 
 
+@pytest.mark.parametrize("params,said", [
+    ({"method": "HF", "functional": "B3LYP"}, 1),
+    ({"method": "HF"}, 0)], ids=["the-functional-typed", "left-blank"])
+def test_preflight_says_a_typed_value_enters_nothing(
+        web_client, peptide_xyz, params, said):
+    """`web/form-schema.md` § 1.3, `validation.validate`'s ``stated``: the
+    form's live check says once that a value the person typed enters
+    nothing -- a functional under Hartree-Fock, typed at its default -- and
+    says nothing of a field left blank, which is not chosen.  THE SILENT
+    FAILURE: the form's check told nobody stated anything, so a greyed
+    value the person typed is never said to do nothing."""
+    r = web_client.post("/api/build/preflight", json={
+        "structure": _env(peptide_xyz),
+        "engine": "pyscf", "calculation": "optimization", "params": params})
+    assert r.status_code == 200, r.get_json()
+    about = [i for i in r.get_json()["issues"]
+             if i["where"] == "config.functional"]
+    assert [("has no effect here" in i["message"]) for i in about] \
+        == [True] * said, about
+
+
 def test_preflight_rejects_bad_engine(web_client, peptide_xyz):
     r = web_client.post("/api/build/preflight", json={
         "structure": _env(peptide_xyz),

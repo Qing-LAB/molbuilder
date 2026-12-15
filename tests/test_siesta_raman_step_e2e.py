@@ -66,15 +66,17 @@ def _co2_at_500(tmp_path_factory, name: str, step: dict) -> RealRun:
 
 @makes_a_real_run("module", "molbuilder-siesta")
 def by_the_force_constant_step(tmp_path_factory):
-    """The 500 Ry CO2 under the force-constant displacement, the default."""
-    return _co2_at_500(tmp_path_factory, "co2-500-fc", {})
+    """The 500 Ry CO2 under the force-constant displacement, the person's
+    choice."""
+    return _co2_at_500(tmp_path_factory, "co2-500-fc",
+                       {"raman_step": "force_constant_step"})
 
 
 @makes_a_real_run("module", "molbuilder-siesta")
 def by_half_the_zero_point_amplitude(tmp_path_factory):
-    """The same calculation under half of each mode's zero-point amplitude."""
-    return _co2_at_500(tmp_path_factory, "co2-500-zp",
-                       {"raman_step": "zero_point_fraction"})
+    """The same calculation under half of each mode's zero-point amplitude,
+    the default -- the carried CO2's run (`tools/make_example_runs.py`)."""
+    return _co2_at_500(tmp_path_factory, "co2-500-zp", {})
 
 
 def _viewed(run):

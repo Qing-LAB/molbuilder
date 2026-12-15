@@ -1485,7 +1485,7 @@ def test_a_vibration_of_the_relaxed_pair_is_judged_by_what_it_held(
         assert s.map_from_user_index([_FREED]) != [_FREED]
     cfg = SiestaConfig(system_label="J", psml_lib="pseudopotential",
                        already_relaxed=True, **RELAXED_WITH)
-    found = [i for i in validate(s, cfg, calculation="vibration")
+    found = [i for i in validate(s, cfg, calculation="vibration", stated=frozenset())
              if i.message.startswith("The relaxation held")]
     assert [(i.severity, words in i.message) for i in found] == [
         (severity, True)], found

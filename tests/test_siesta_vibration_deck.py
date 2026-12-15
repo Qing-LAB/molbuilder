@@ -206,14 +206,15 @@ def test_the_optical_cutoff_and_resolution_reach_the_deck_in_ev(
 #: (the person's values, the Raman step the fc deck's `vibration` block
 #: states -- its rule and fraction -- and the words prep's count line says
 #: it in) -- `engines/vibration.md` § 5.3, § 5.11, part 9 (the user, 2026-11-22
-#: and 2026-11-29: the step a choice, the fraction ½ unless set).
+#: and 2026-11-29: the step a choice, the fraction ½ unless set; 2026-12-07:
+#: half of each mode's zero-point amplitude the default).
 _STEP_ROWS = [
-    ({"compute_raman": True}, ("force_constant_step", None),
+    ({"compute_raman": True}, ("zero_point_fraction", 0.5),
+     "pushed by half of each mode's zero-point amplitude"),
+    ({"compute_raman": True, "raman_step": "force_constant_step"},
+     ("force_constant_step", None),
      "pushed by the force-constant displacement, 0.02117 Å for each mode's "
      "most-moving atom"),
-    ({"compute_raman": True, "raman_step": "zero_point_fraction"},
-     ("zero_point_fraction", 0.5),
-     "pushed by half of each mode's zero-point amplitude"),
     ({"compute_raman": True, "raman_step": "zero_point_fraction",
       "raman_step_zero_point_fraction": 0.25},
      ("zero_point_fraction", 0.25),
@@ -259,6 +260,40 @@ def test_the_raman_step_set_reaches_the_force_constant_deck(
         return
     assert (raman["step_rule"], raman["zero_point_fraction"]) == step, raman
     assert words in r.output, r.output
+
+
+@pytest.mark.parametrize("source,today,said", [
+    ("default", False, False), ("person", True, True)],
+    ids=["nobody-chose-another-rule", "the-person-states-the-default"])
+def test_a_raman_step_with_raman_off_is_said_where_someone_stated_it(
+        tmp_path, monkeypatch, source, today, said):
+    """`engines/vibration.md` § 3.1; `validation.validate`'s ``stated``:
+    with Compute Raman off the step enters nothing, and prep says so of a
+    step someone stated, whatever it holds -- the person's, at today's
+    default -- and never of one nobody chose, whatever it holds -- *not
+    chosen* at the other rule, as a template written while that rule was
+    the default holds it.  THE FAILURE: the gate judging who set it by
+    today's default -- a step the person never set said to do nothing, one
+    they set at the default left unsaid."""
+    from molbuilder.calculation import open as open_calculation
+    from molbuilder.engine_table import config_class
+    from molbuilder.template import catalogue, one, with_values_set
+    from support.road import CO2, described, group_words, jobset, road_tree
+    item = one(catalogue(), "raman_step", engine="siesta")
+    value = (item.default if today
+             else next(c for c in item.choices if c != item.default))
+    bundle = described(road_tree(tmp_path, monkeypatch, CO2), name="CO2",
+                       calculation="vibration")
+    calc = open_calculation(bundle)
+    calc.template.path.write_text(with_values_set(
+        calc.template_text, config_class("siesta"), calculation="vibration",
+        values={"raman_step": value}, source=source))
+    r = jobset("prep", "task", *group_words(bundle, "freq"),
+               "--bundle", bundle, "--target", "this")
+    assert r.exit_code == 0, r.output
+    line = [ln for ln in r.output.splitlines() if "raman_step =" in ln]
+    assert [("has no effect here" in ln) for ln in line] == \
+        ([True] if said else []), r.output
 
 
 #: The person's statement of the structure (`engines/vibration.md` § 2.2):
