@@ -13,7 +13,7 @@ listed in [`archive/README.md`](?doc=archive/README.md); the plan as it stood at
 
 ## ▶ Where we are *(2026-12-15)*
 
-**2.109.2.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
+**2.110.0.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
 roads in the browser on real runs). Of the finish plan's five releases
 *(the user, 2026-11-19: "a consolidated plan to get things finished, not to
 drag things along")*, R1–R3 are done (2.77.13–2.98.4) and R4 is under way (the
@@ -40,7 +40,11 @@ named where a person looks — the next step names the job holding a run still
 going and how to stop it, and a launch again that would take nothing is said
 cold (2.109.1); and the Raman step's default half of each mode's zero-point
 amplitude, with what a stage was prepared with made what it reads and a note
-that a value does nothing asking who stated it (2.109.2). What each release
+that a value does nothing asking who stated it (2.109.2); and Raman in steps —
+a *Refine Raman* stage taking the first stage's force constants over and
+computing its own optical calls at its own cutoff, the Raman read across the
+stages, each optical call's HOMO–LUMO gap recorded and the spectra cut lower
+(2.110.0). What each release
 built is its row in [`process/changelog.md`](?doc=process/changelog.md); how it
 was reviewed, its record in `archive/audits/`.
 
@@ -63,18 +67,7 @@ closes*). The order is the person's (2026-12-05, 2026-12-09, 2026-12-10, 2026-12
 *(the person, 2026-12-14: "maybe we should finish the Raman work before the milestone review and disciplined
 review?")* — R4's one review then reads its code; the Raman step's default shipped first, its own release (2.109.2).
 
-`engines/vibration.md` § 5.12 (its item 4 shipped as 2.100.0): the rest built by § 5.12's
-developer table, `status` naming the next point and its weight with it. **Its design disciplined to what exists**
-*(the person, 2026-12-14: "discipline your design work on Raman, make sure it is based on existing framework and jobset
-design, instead of reinventing wheels unnecessarily"; "make sure parser would be updated to provide api and support for
-the extended Raman work")*: every piece on the door that already answers it — the table across stages read through the
-doors the displacement sweep reads by (each stage's newest attempt, what it was prepared with, its result) and each
-stage's strengths by the one-result Raman view; the lower cuts that view on the run's own ε₂ cut lower; the walk's
-per-call record step extended to a taken-over `fc` call — and the reading side designed with it, as rows of § 5.12's
-developer table and `engines/vibration-postprocessing.md`, for the person's yes before the build: the `.EIG` reader for
-a molecule's gap in the parse framework (`model/parse.md`, one reader per question), and `molbuilder.postprocess`
-giving a script what the Results tab and the export read — the stages' table, each stage's strengths with its cutoff,
-the lower cuts, the gap, the order file and the next point. Open beside it:
+`engines/vibration.md` § 5.12 built: its item 4 in 2.100.0, the rest in 2.110.0 (the changelog's row; [`archive/audits/2026-12-15-raman-in-steps-review.md`](?doc=archive/audits/2026-12-15-raman-in-steps-review.md)). Open beside it:
 
 - **The junction's check of the ladder** (no new run; the person's leave given 2026-12-06): the AuBDTAu vibration's
   (`spectrum/siesta-vib-updated`, 3 Ry, 16 ranks, 8.1 h a point) finished modes' ±δQ spectra cut at 5–30 eV against
