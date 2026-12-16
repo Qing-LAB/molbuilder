@@ -321,6 +321,23 @@ def _the_optical_record(run, computed_in, n: int = 0):
             len(last.get("scf_history") or ()), c.rel
         assert np.allclose(ds["drude_wp2_eh2"].values[k],
                            got.drude_wp2_ha2), c.rel
+        # ITS KOHN-SHAM HOMO-LUMO GAP (`engines/vibration.md` § 5.12): the
+        # call's own `.EIG` read by sisl -- another reader of SIESTA's file
+        # than molbuilder's -- each channel's lowest level above the frame's
+        # Fermi level less its highest below, positive on a molecule; and
+        # the registry reads the file as eigenvalues.  THE SILENT FAILURE: a
+        # gap no one can trace to the call's own states, or none recorded.
+        import sisl
+        eig = run_of(folder / c.rel).on_label(".EIG")
+        sile = sisl.get_sile(str(eig))
+        levels = sile.read_data() + sile.read_fermi_level()
+        expect = [float(lv[lv > ef].min() - lv[lv < ef].max())
+                  for lv, ef in zip(levels, f["fermi_level_ev"])]
+        assert all(g > 0 for g in expect) and f["homo_lumo_gap_ev"] == \
+            pytest.approx(expect, abs=1e-9), (c.rel, f["homo_lumo_gap_ev"],
+                                              expect)
+        assert through_the_registry(eig).result_kind == "eigenvalues", c.rel
+    assert ds["homo_lumo_gap_ev"].dims == ("frame", "spin")
     # THE ENGINE THAT COMPUTED THE CALLS, said once (`model/datafiles.md`
     # § 3a): the version every call's own output states, in the file's
     # `engine_version` and its source.  THE SILENT FAILURE: a file naming
@@ -697,8 +714,10 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
                       d["relaxation"]["converged"]]
     assert (f"-- {stationary} at this level of theory; {n} optical calls "
             f"planned)") in after_fc, after_fc
-    assert f"| the run: relax done · fc done · optical 0 of {n} done |" \
-        in after_fc, after_fc
+    # ...ENDING WITH THE CALL THE PLANNING PICKED NEXT and its weight, no
+    # raman-order written: every weight 0, name order (§ 5.12, item 4).
+    assert (f"| the run: relax done · fc done · optical 0 of {n} done · "
+            f"next the equilibrium (weight 0) |") in after_fc, after_fc
     # HOW IT WAS COMPUTED, the force-constant deck cited (§ 6.2): by its
     # sha256, every keyword and block as the engine read them but the
     # geometry, and each species' pseudopotential SIESTA opened beside it.
@@ -2245,7 +2264,7 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
         assert _shown(page, "#view-bar")
         assert _shown(page, "#raman-laser") and _shown(page, "#raman-broaden")
         assert page.inner_text("#raman-col-head") == "Raman strength (Å⁴/amu)"
-        assert set(column(".raman-col:not(.raman-static-col)")) == {"—"}
+        assert set(column(".raman-col:not(.raman-static-col):not(.raman-stages-col)")) == {"—"}
         assert not _shown(page, "#raman-static-col-head")
         assert not _shown(page, "#note-raman")
         assert page.inner_text("#view-status") == (
@@ -2306,7 +2325,7 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
             f"spectrum smoothed by {width} eV). When this limit is "
             "meaningful: the method."), \
             page.inner_text("#note-raman-static")
-        laser = column(".raman-col:not(.raman-static-col)")
+        laser = column(".raman-col:not(.raman-static-col):not(.raman-stages-col)")
         static = column(".raman-static-col")
         assert _shown(page, "#raman-static-col-head")
         picked = [m["index_1based"] in _PICKED_MODES for m in d["modes"]]
@@ -2362,7 +2381,7 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
             timeout=20000)
         apart, together = _stretches(d)
         assert [c.endswith(" inactive") for c in column(
-            ".raman-col:not(.raman-static-col)")] == [
+            ".raman-col:not(.raman-static-col):not(.raman-stages-col)")] == [
             m["index_1based"] == together for m in d["modes"]]
         assert column(".ir-col") == ir_cells(1e-2)
         assert (ir_cells(1e-4)[apart - 1].endswith(" inactive"),
@@ -3056,10 +3075,14 @@ def test_a_failed_part_is_said_at_once_and_once_per_reason(failed_parts):
         assert (p["detail"].startswith("stopped before its end: ")
                 and p["detail"].endswith("OUT_OF_TIME: Time is up.")), p
     said, = told(run, "part_failed", "freq", n=2)
-    assert said.startswith(
-        f"running ({first['words']}: failed -- {first['why']}) | the "
-        f"run: relax taken over · fc taken over · optical {len(taken)} of "
-        f"{len(optical)} done ({len(taken)} taken over, 1 failed) |"), said
+    head = (f"running ({first['words']}: failed -- {first['why']}) | the "
+            f"run: relax taken over · fc taken over · optical {len(taken)} of "
+            f"{len(optical)} done ({len(taken)} taken over, 1 failed) · next ")
+    assert said.startswith(head), said
+    # ...the next call one still to run, in its own words (§ 5.12, item 4).
+    assert any(said[len(head):].startswith(f"{r['words']} (weight 0) |")
+               for r in rows if not r["done"] and r["rel"] != first["rel"]), \
+        said
     left = [r for r in rows if not r["done"]]
     finish, = told(run, "finish", "freq", n=2)
     assert finish.startswith(

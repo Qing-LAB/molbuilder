@@ -1033,9 +1033,9 @@ def computed_on(engine: str, structure) -> Tuple[Tuple[str, str, str],
     alone, never a job's: the reader's (`engines/vibration.md` § 6.6), and
     the count `prep` states before the run (`validation.spectra.modes_of`),
     so the two count on one answer."""
-    from ..cell import engine_axis_kinds
+    from ..cell import computes_a_molecule, engine_axis_kinds
     kinds = tuple(str(k) for k in engine_axis_kinds(engine, structure))
-    if all(k == "isolated" for k in kinds):
+    if computes_a_molecule(engine, structure):
         return kinds, None  # type: ignore[return-value]
     return kinds, np.asarray(structure.resolve_cell(), dtype=float)  # type: ignore[return-value]
 

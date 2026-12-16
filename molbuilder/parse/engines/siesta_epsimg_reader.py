@@ -58,12 +58,6 @@ SPIN_TITLE = "number of spin components"
 FSUM_TITLE = "f-sum rule"
 DRUDE_TITLE = "wp^2 in ha^2 for drude"
 
-#: THE SPIN CHANNELS a file's columns are, in the SIESTA family's names
-#: (`siesta_grammar.TBT_CHANNELS`, the transport data file's `spin`): one
-#: column unpolarized; two, up then down (`Src/optical.F`, ``ispin`` 1..2).
-_NAMES = tuple(name for name, _tag in _G.TBT_CHANNELS)
-CHANNELS: Dict[int, Tuple[str, ...]] = {1: _NAMES[:1], 2: _NAMES[1:]}
-
 #: Half the header's printed decimal (``f10.4``): the rows' first and last
 #: energies agree with the header's range within it.
 _HEADER_HALF_DECIMAL_EV = 0.5e-4
@@ -78,7 +72,8 @@ class EpsImg:
     #: ε₂ for each spin channel at each energy, ``(spin, energy)``,
     #: dimensionless.
     eps2: np.ndarray
-    #: The spin channels the columns are (:data:`CHANNELS`).
+    #: The spin channels the columns are
+    #: (`siesta_grammar.CHANNELS_BY_SPIN_COMPONENTS`).
     spin: Tuple[str, ...]
     #: The header's energy range, eV, as printed.
     energy_range_ev: Tuple[float, float]
@@ -140,7 +135,7 @@ def read_epsimg(path) -> EpsImg:
                 f"SIESTA optical spectrum (Src/optical.F)")
     n_spin = int(_number(header[SPIN_TITLE][0], what="the spin count",
                          name=name))
-    if n_spin not in CHANNELS:
+    if n_spin not in _G.CHANNELS_BY_SPIN_COMPONENTS:
         raise FileUnreadable(
             f"{name}: {n_spin} spin components; SIESTA's "
             f"optical spectrum has 1 or 2")
@@ -181,7 +176,8 @@ def read_epsimg(path) -> EpsImg:
             f"cut short (the call stopped while writing it)")
     return EpsImg(path=str(p), energy_ev=energy,
                   eps2=np.ascontiguousarray(table[:, 1:].T),
-                  spin=CHANNELS[n_spin], energy_range_ev=(lo, hi),
+                  spin=_G.CHANNELS_BY_SPIN_COMPONENTS[n_spin],
+                  energy_range_ev=(lo, hi),
                   f_sum=f_sum, drude_wp2_ha2=drude)
 
 
@@ -198,7 +194,7 @@ def is_epsimg(path) -> bool:
     return first.startswith("##") and first[2:].strip().lower() == RANGE_TITLE
 
 
-__all__ = ["EpsImg", "read_epsimg", "is_epsimg", "CHANNELS",
+__all__ = ["EpsImg", "read_epsimg", "is_epsimg",
            "RANGE_TITLE", "SPIN_TITLE", "FSUM_TITLE", "DRUDE_TITLE"]
 
 

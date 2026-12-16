@@ -72,7 +72,9 @@ Its result is in the folder of the run that made it, `01_freq/run-<n>/`.
 |---|---|---|---|
 | the run's folder, its `<label>.spectra.json` or `<label>.spectra.nc` | `vibration(path)` | the modes to compute with: each mode's frequency, shape and mechanics, its states and frames | [vibration](?doc=engines/vibration-postprocessing.md) § 2a |
 | the same | `infrared_view(path, …)` | the infrared the Results tab draws, each mode marked | [vibration](?doc=engines/vibration-postprocessing.md) § 3 |
-| the same, of a SIESTA run with optical calls | `raman_view(path, laser_nm=…)` | the Raman at a laser, each mode marked | [vibration](?doc=engines/vibration-postprocessing.md) § 3 |
+| the same, of a SIESTA run with optical calls | `raman_view(path, laser_nm=…)` | the Raman at a laser, each mode marked; with `cut_ev=…`, its spectra cut lower | [vibration](?doc=engines/vibration-postprocessing.md) § 3 |
+| a SIESTA vibration with *Refine Raman* stages — its folder, or any folder or file inside it | `raman_stages(calculation, laser_nm=…)` | the Raman across its stages, each mode from the finest cutoff that computed it | [vibration](?doc=engines/vibration-postprocessing.md) § 1 |
+| a stage's folder; a run's folder — or any folder or file inside it | `read_raman_order(stage)` · `next_optical_call(run)` | the weights its `raman-order` gives; the optical call its run walks next | [vibration](?doc=engines/vibration-postprocessing.md) § 1 |
 | `<label>.spectra.nc` | `read_spectra_data(path)` | the whole result as data | [vibration](?doc=engines/vibration-postprocessing.md) § 2; [`model/datafiles.md`](?doc=model/datafiles.md) § 9.2 |
 | `<label>.optical.nc` | `read_optical_data(path)` | the optical calls, each frame's ε₂ | [vibration](?doc=engines/vibration-postprocessing.md) § 6; [`model/datafiles.md`](?doc=model/datafiles.md) § 9.3 |
 | a SIESTA run's `relax` or `fc` folder, a PySCF run | `read_steps(path)` | its steps, in your order | [vibration](?doc=engines/vibration-postprocessing.md) § 7 |

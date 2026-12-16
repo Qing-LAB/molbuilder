@@ -136,12 +136,13 @@ class PointsOf:
     #: nothing, else why not: a vibration's finish step, which writes the
     #: result once no call is left (`engines/vibration.md` § 5.11, part 7).
     also_needs: Callable = lambda calc, stage, run, index: None
-    #: ``(point) -> bool``: whether a stage that continues from another
-    #: (`ladder.stage_before`) takes ``point`` over from that stage's run
-    #: -- never computing it itself -- where that run has it done: a
-    #: displacement sweep's later stage, the relaxation
-    #: (`engines/vibration.md` § 5.9).
-    carried: Callable = lambda point: False
+    #: ``(calc, stage, point) -> bool``: whether ``stage``, continuing from
+    #: another (`ladder.stage_before`), takes ``point`` over from that
+    #: stage's run -- never computing it itself -- where that run has it
+    #: done: a displacement sweep's later stage, the relaxation; a *Refine
+    #: Raman* stage, the force constants too (`engines/vibration.md` § 5.9,
+    #: § 5.12) -- as its prep recorded it (`model.Job.carried`).
+    carried: Callable = lambda calc, stage, point: False
     #: ``(calc, stage) -> bool``: whether ``stage`` runs as a run of points,
     #: asked before any prep as after: a kind whose rungs' points are known
     #: only once prepared says so here.
@@ -155,7 +156,9 @@ class PointsOf:
     #: ``(run_dir, index) -> folder name or None``: the planned point to run
     #: next by the kind's own rule (`runs-of-points.md` § 1.2, *the next
     #: point*) -- asked by launch for the first, written into each
-    #: container's :attr:`Container.next`; ``None``, name order.
+    #: container's :attr:`Container.next`; ``None``, name order.  The rule
+    #: records its pick in ``index``'s facts, which launch writes with the
+    #: index (a SIESTA vibration's ``next``: its call, mode and weight).
     next_point: Callable = lambda run_dir, index: None
 
 
@@ -186,11 +189,13 @@ def walls_of(task, n: int) -> int:
 
 def carried_of(calc, stage: str) -> tuple:
     """The points ``stage``'s run takes over from the run it continues from
-    -- its prepared points its kind carries (:attr:`PointsOf.carried`: a
-    displacement sweep's later stage, the relaxation) -- ``()`` for a kind
-    with none, or a stage not prepared."""
+    -- its prepared points its kind carries for it (:attr:`PointsOf.carried`:
+    a displacement sweep's later stage, the relaxation; a *Refine Raman*
+    stage, the force constants too) -- ``()`` for a kind with none, or a
+    stage not prepared."""
     pts = points_of(calc.task)
-    return (tuple(pt for pt in pts.rung_points(calc, stage) if pts.carried(pt))
+    return (tuple(pt for pt in pts.rung_points(calc, stage)
+                  if pts.carried(calc, stage, pt))
             if pts is not None else ())
 
 

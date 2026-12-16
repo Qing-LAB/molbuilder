@@ -15,7 +15,8 @@ ROLE    :func:`write_optical_data` -- the optical calls' payload, composed by
 USED-BY the record step of each optical call and the run's finish
         (`spectra.siesta_vibration`); the Raman view
         (`spectra.raman`: the file read, δ's and dQ's definitions, the Raman
-        step's variable and attribute for its own file); the export
+        step's variable and attribute for its own file, the equilibrium's
+        gap its lower cuts are read against); the export
         (`spectra.export`: the file read and copied); `postprocess`
         (``read_optical_data``)
 
@@ -29,7 +30,8 @@ and sha256; ``/structure`` the reference geometry -- the result's own
 layout (`ncdata.write_structure_group`), its atom axis listed by
 user index; ``/frames`` one row per optical call: its mode, frequency, side
 and ``δQ``, the geometry it computed at, its state and the run that computed
-it, its output's SCF facts -- the Fermi level per spin channel -- its
+it, its output's SCF facts -- the Fermi level per spin channel -- the
+Kohn-Sham HOMO-LUMO gap per spin channel from its ``<label>.EIG``, its
 ``.EPSIMG`` header's, and ε₂ over ``frame × photon_energy_ev × spin``; the
 spin channels the optical deck's spin computes.
 
@@ -55,7 +57,7 @@ try:                                        # inside molbuilder
                           write_group)
     from ..persist import (FLOOR, RESULT_WRITTEN_BY, Family, FileRefused,
                            unknown_keys, write_bytes)
-    from ..runfiles import ROLE_SIESTA_OUT, SIESTA_EPSIMG, compose
+    from ..runfiles import ROLE_SIESTA_OUT, SIESTA_EIG, SIESTA_EPSIMG, compose
     from ..structure import Structure as _Structure
     from ..ncdata import read_structure_group, write_structure_group
     from .datafile import UNSTATED
@@ -74,7 +76,7 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
                          RESULT_WRITTEN_BY, Family, FileRefused,
                          unknown_keys, write_bytes)
     from runfiles import (  # type: ignore[no-redef]
-        ROLE_SIESTA_OUT, SIESTA_EPSIMG, compose)
+        ROLE_SIESTA_OUT, SIESTA_EIG, SIESTA_EPSIMG, compose)
     from structure import Structure as _Structure  # type: ignore[no-redef]
     from ncdata import (  # type: ignore[no-redef]
         read_structure_group, write_structure_group)
@@ -116,8 +118,8 @@ RECORD_ATTRS = ("keywords", "direction", "selection")
 #: where the record holds it by spin then photon energy, is the writer's.
 _FROM_FRAME = ("call", "mode", "frequency_cm1", "side", "dq_amu12_ang",
                "position_ang", "state", "computed_in", "scf_cycles",
-               "total_energy_ev", "fermi_level_ev", "engine_elapsed_s",
-               "f_sum", "drude_wp2_eh2")
+               "total_energy_ev", "fermi_level_ev", "homo_lumo_gap_ev",
+               "engine_elapsed_s", "f_sum", "drude_wp2_eh2")
 
 
 class OpticalDataError(ValueError):
@@ -169,12 +171,16 @@ STEP_RULE_ATTR = "step_rule"
 
 #: WHAT THE FILE'S READER DECLARES OF IT (`execution/job-contracts.md`
 #: § 6.1b), read by the one door (`ncdata.checked`): the result files'
-#: floor, its version and its writer stated in its root's attributes, and
-#: the Raman step of a file that states no rule -- dated, the vibration
-#: result's row (`spectra.results.dated_step_row`), read from version 6.
+#: floor, its version and its writer stated in its root's attributes; the
+#: Raman step of a file that states no rule -- dated, the vibration
+#: result's row (`spectra.results.dated_step_row`), read from version 6;
+#: and each frame's HOMO-LUMO gap, a variable added at 2.110.0 with no
+#: version moved, said missing in a file written before (its frames' gaps
+#: not recorded).
 FAMILY = Family.of(
     DATA_SCHEMA, stated_in="attrs", written_by_key=RESULT_WRITTEN_BY,
     oldest=FLOOR, oldest_way=REFUSED_WAY,
+    added={("groups", "frames", "variables", "homo_lumo_gap_ev"): "2.110.0"},
     changes=(dated_step_row(("groups", "settings", "attrs", STEP_RULE_ATTR),
                             6, DATED_STEP["rule"]),))
 
@@ -196,6 +202,7 @@ def step_of(attrs: Mapping[str, Any],
 
 def _frame_vars(label: str) -> Tuple[Var, ...]:
     epsimg = compose(label, SIESTA_EPSIMG)
+    eig = compose(label, SIESTA_EIG)
     out = f"the call's output, {label}_<stage>{ROLE_SIESTA_OUT}"
     return (
         coordinate("frame", more=(
@@ -251,6 +258,14 @@ def _frame_vars(label: str) -> Tuple[Var, ...]:
             "the channel's Fermi level at the call's last SCF cycle: its own "
             "(Ef_up, Ef_dn) under Spin.Fix, else the one Ef every channel "
             "shares (Src/write_subs.F)", source=out),
+        Var("homo_lumo_gap_ev", ("frame", "spin"), "derived", "eV",
+            "the Kohn-Sham HOMO-LUMO gap",
+            "the channel's lowest eigenvalue above its Fermi level "
+            "(fermi_level_ev), over the call's k-points, less the highest "
+            "below -- where the optical sum's pairs of states begin, SIESTA "
+            "summing independent Kohn-Sham states; on a metal the level "
+            "spacing at the Fermi level (engines/vibration.md § 5.12); NaN "
+            "where the call left no eigenvalues", source=eig),
         Var("engine_elapsed_s", ("frame",), "raw", "s",
             "the engine's wall time",
             "SIESTA, launch to exit, as the call's session log measured it",
@@ -434,6 +449,10 @@ def read_optical_data(path, *, data=None) -> Dict[str, Any]:
             eps2 = np.asarray(fv["eps2"]["data"][k], dtype=float).T
             f_sum = np.asarray(fv["f_sum"]["data"][k], dtype=float)
             fermi = np.asarray(fv["fermi_level_ev"]["data"][k], dtype=float)
+            # THE GAP, read by key: a file written before it holds none --
+            # each frame's gap not recorded.
+            gap = (np.asarray(fv["homo_lumo_gap_ev"]["data"][k], dtype=float)
+                   if "homo_lumo_gap_ev" in fv else np.empty(0))
             drude = np.asarray(fv["drude_wp2_eh2"]["data"][k], dtype=float)
             iters = int(fv["scf_cycles"]["data"][k])
             frames.append({
@@ -451,6 +470,11 @@ def read_optical_data(path, *, data=None) -> Dict[str, Any]:
                    for name in ("total_energy_ev", "engine_elapsed_s")},
                 "fermi_level_ev": (fermi.tolist() if fermi.size
                                    and np.isfinite(fermi).all() else None),
+                # EACH CHANNEL'S GAP, or None where that channel has no
+                # state on one side; None whole where none was recorded.
+                "homo_lumo_gap_ev": ([float(g) if np.isfinite(g) else None
+                                      for g in gap]
+                                     if np.isfinite(gap).any() else None),
                 "f_sum": (f_sum.tolist() if f_sum.size
                           and np.isfinite(f_sum).all() else None),
                 key_of(FRAME["drude_wp2_eh2"]): (

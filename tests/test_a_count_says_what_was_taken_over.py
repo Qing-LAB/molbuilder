@@ -56,3 +56,54 @@ def test_a_vibration_count_says_the_calls_taken_over(tmp_path):
         ("fc", "fc", {}, "01_freq/run-0/fc")])
     said = vibration_phases.count_words(rows, {"phases": ["relax", "fc"]})
     assert said.startswith("relax taken over · fc taken over"), said
+
+
+def _refinement_rows(tmp_path, step_error=None):
+    """The job's rows of a Refine Raman stage's run whose relaxation and
+    force constants were taken over from the first stage's run, as launch
+    writes its index -- the force constants' planning failed where
+    ``step_error`` says so, stamped as the monitor's ``point planned``
+    stamps it."""
+    index = runpoints.empty_index(
+        stage="refine", record=run_of_points("vibration", "siesta"),
+        facts={"phases": ["relax", "fc", "optical"]})
+    for rel in ("relax", "fc"):
+        runpoints.add_point(index, rel=rel, words=rel, phase=rel, round=rel,
+                            taken_from=f"01_freq/run-0/{rel}", facts={})
+    if step_error:
+        runpoints.stamp_step_error(index, "fc", step_error)
+    run = tmp_path / "02_refine" / "run-0"
+    run.mkdir(parents=True)
+    return runpoints.rows_of(index, run)
+
+
+def test_a_taken_over_planner_whose_planning_failed_is_counted_failed(
+        tmp_path):
+    """`docs/execution/runs-of-points.md` § 4.1: a point taken over ran,
+    unless its kind's step run on it again here failed -- a Refine Raman
+    stage's force constants, whose planning failed, read failed in that
+    step's words (`docs/engines/vibration.md` § 5.12, item 2).  PREVENTS: a
+    refinement that planned nothing read as having its force constants."""
+    rows = _refinement_rows(tmp_path, "mb_vibration.pyz record exited 1")
+    fc = next(r for r in rows if r["rel"] == "fc")
+    assert (fc["ran"], fc["state"], fc["why"]) == (
+        False, "failed", "mb_vibration.pyz record exited 1"), fc
+    said = vibration_phases.count_words(rows, {"phases": ["relax", "fc",
+                                                          "optical"]})
+    assert said == "relax taken over · fc failed · optical: after fc", said
+
+
+def test_no_mode_picked_is_said_once_the_planning_is_recorded(tmp_path):
+    """`docs/engines/vibration.md` § 5.11, part 7, *the count*: before a
+    taken-over planner plans, the optical calls are *after fc*; *no mode
+    picked* once its planning is recorded (the index's ``selection``) and
+    planned none.  PREVENTS: a refinement waiting to plan said to have
+    picked no mode."""
+    rows = _refinement_rows(tmp_path)
+    facts = {"phases": ["relax", "fc", "optical"]}
+    said = vibration_phases.count_words(rows, facts)
+    assert said == "relax taken over · fc taken over · optical: after fc", \
+        said
+    planned = vibration_phases.count_words(rows, {**facts,
+                                                  "selection": {"applied": []}})
+    assert planned.endswith("optical: no mode picked"), planned

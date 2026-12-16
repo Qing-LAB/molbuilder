@@ -528,14 +528,19 @@ group's members are compared by **who they are**, never by the number: removing
 a stage above shifts the numbers below it, and that is no change to any job.
 
 **The defaults** `molbuilder describe` and Task setup write repeat the number
-above wherever that is allowed — the stage builds on none of that group, and its
-run card states what theirs do on what a job shares (`group.may_join`):
+above wherever that is allowed — the stage builds on none of that group, its
+kind makes neither it nor a member of that group a job of its own (the kind
+table's `own_job`: a SIESTA vibration's *Refine Raman* stage, launched, read
+and stopped alone, [`engines/vibration.md`](?doc=engines/vibration.md)
+§ 5.12), and its run card
+states what theirs do on what a job shares (`group.may_join`):
 
 | ladder | groups |
 |---|---|
 | transport: seed, electrode_L, electrode_R, device, transmission | 1 1 1 2 3 |
 | optimization: coarse, medium, tight | 1 2 3 |
 | SIESTA displacement sweep — each later stage builds on the first ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) | 1 2 2 |
+| SIESTA vibration and two *Refine Raman* stages — each a job of its own (§ 5.12 there) | 1 2 3 |
 | stages set `restart: clean`, building on nothing | 1 1 1 |
 
 **What a group's members share — one job's request** (`group.envelope`):

@@ -314,13 +314,22 @@ def _co2_written(*, by: Optional[str] = None, schema: Optional[str] = None):
 
 
 def _co2_optical_written(*, by: Optional[str] = None,
-                         schema: Optional[str] = None):
+                         schema: Optional[str] = None,
+                         without_gap: bool = False):
     """The carried CO2's optical calls written again by their one writer
     (`spectra.optical_data.write_optical_data`) from what their reader
-    gives back, as another release wrote them (:func:`_co2_written`)."""
+    gives back, as another release wrote them (:func:`_co2_written`);
+    ``without_gap``, as a release before 2.110.0 wrote them, its frames
+    stating no HOMO-LUMO gap."""
     def make(tmp_path, monkeypatch) -> Case:
         from molbuilder.spectra import optical_data
         case = _co2(tmp_path, monkeypatch)
+        if without_gap:
+            stated = optical_data._frame_vars
+            monkeypatch.setattr(
+                optical_data, "_frame_vars", lambda label: tuple(
+                    v for v in stated(label)
+                    if v.name != "homo_lumo_gap_ev"))
         path = case.calc / "01_freq" / "run-0" / "CO2.optical.nc"
         result = json.loads(path.with_name("CO2.spectra.json").read_text())
         payload = {**optical_data.read_optical_data(path),
@@ -629,8 +638,18 @@ def _plan_2_100(path: Path) -> None:
         plan.pop("written_by", None)
         for job in plan["jobs"]:
             for key in ("group", "continues_from", "beside_deck",
-                        "point_folders"):
+                        "point_folders", "carried"):
                 job.pop(key)
+    _json_edit(path, edit)
+
+
+def _plan_2_109(path: Path) -> None:
+    """A plan as molbuilder 2.109.2 prepared it: each job without the phases
+    it takes over, which a job records since Refine Raman (2.110.0)."""
+    def edit(plan):
+        plan["written_by"] = "2.109.2"
+        for job in plan["jobs"]:
+            job.pop("carried")
     _json_edit(path, edit)
 
 
@@ -1386,6 +1405,17 @@ _ROWS.update({
         _h2_prepared, _plan_2_100, _LAUNCH, file=_PLAN,
         refused=("not stated before version 2: jobs[].group",
                  "prepare it again (`molbuilder jobset prep`)")),
+    "plan: 2.109.2's SIESTA vibration, what a stage takes over read as the "
+    "relaxation alone, said": Row(
+        _co2_prepared, _plan_2_109,
+        _script(lambda c: _opened(c).job("freq").carried), file=_PLAN,
+        noted=("jobs[].carried",
+               "read as the relaxation alone"),
+        read=((lambda met: met.answer, ["relax"]),)),
+    "plan: 2.109.2's of no run in phases, what a stage takes over read as "
+    "none, unsaid": Row(
+        _h2_prepared, _plan_2_109, _STATUS, file=_PLAN,
+        not_noted=("jobs[].carried", "prepare it again")),
     "plan: 2.56's, the warm retry in its jobs, said and prepared on": Row(
         _h2_prepared, _plan_2_56, _PREP, file=_PLAN,
         noted=("jobs[].resources.continue_retries is not read",
@@ -1768,6 +1798,14 @@ _ROWS.update({
         file=_run_file("CO2.optical.nc"),
         refused=("written by molbuilder 2.70.0", "2.72.3",
                  "run the vibration again")),
+    "optical calls: 2.109.2's, before the HOMO-LUMO gap, read": Row(
+        _co2_optical_written(by="2.109.2", without_gap=True), None,
+        _script(_read_with("read_optical_data")),
+        file=_run_file("CO2.optical.nc"),
+        noted=("not stated before molbuilder 2.110.0",
+               "/frames/homo_lumo_gap_ev"),
+        read=((lambda met: all(f["homo_lumo_gap_ev"] is None
+                               for f in met.answer["frames"]), True),)),
     "optical calls: a later molbuilder's, read": Row(
         _co2_optical_written(schema="molbuilder/optical-data@7"), None,
         _script(_read_with("read_optical_data")),

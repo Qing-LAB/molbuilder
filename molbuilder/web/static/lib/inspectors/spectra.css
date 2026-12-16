@@ -209,9 +209,21 @@
  * headers.  Within a route an absent value stays a "—" in its cell. */
 .modes-table.route-no-raman .raman-col,
 .modes-table.route-no-raman-static .raman-static-col,
+.modes-table.route-no-raman-stages .raman-stages-col,
 .modes-table.route-no-ir .ir-col,
 .modes-table.route-no-charge .charge-col,
 .modes-table.route-no-es .es-col { display: none; }
+
+/* A STRENGTH'S CELL SHADED BY ITS SHARE OF THE STRONGEST of its column
+ * (web/spectra.md § 3): its channel's hue (tokens.css), mixed in by the
+ * share the view serves, `--level` -- light to dark, never past 40 %, so the
+ * cell's text keeps 4.5:1 on every shade, the picked row's included. */
+.modes-table td.shaded {
+    background: color-mix(in srgb, var(--shade-hue) calc(var(--level) * 40%),
+                          transparent);
+}
+.modes-table td.raman-col.shaded { --shade-hue: var(--channel-raman); }
+.modes-table td.ir-col.shaded    { --shade-hue: var(--channel-ir); }
 
 /* THE BAR ABOVE THE CHART (web/spectra.md § 2.1): what the strengths are
  * computed with, in one wrapping row -- Update at its end -- and its one

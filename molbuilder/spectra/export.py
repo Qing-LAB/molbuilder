@@ -102,9 +102,12 @@ def export(calc, fmt: str, *, folder=None, spell=str,
     tables and ``README.txt`` in a folder of its own.  ``said``, a
     sentence each, says which run it read where ``folder`` named no run
     (:func:`result_path`); on a SIESTA result with optical calls and no
-    laser named, that the view is not in it; which runs give no step, and
-    why; and, where no run's output holds a step, that the steps file is
-    not in it, and why (`stepsdata.data_file_bytes`'s words).  The form is
+    laser named, that the view is not in it; of a calculation with *Refine
+    Raman* stages, that it exports one stage's run and where the
+    calculation's Raman across its stages is (`raman_stages.refining`);
+    which runs give no step, and why; and, where no run's output holds a
+    step, that the steps file is not in it, and why
+    (`stepsdata.data_file_bytes`'s words).  The form is
     the export's one composition's to read (`calculation_export.asked_export`)
     and the shape's (`ncdata.exported`).  :class:`ncdata.ExportError`
     names what :func:`result_path` refuses, and -- after it, each led by
@@ -215,6 +218,18 @@ def export(calc, fmt: str, *, folder=None, spell=str,
             raise ExportError(str(exc)) from exc
         # WHICH RUN WAS READ, said first where the folder named none.
         said = list(run_read.said)
+        # A CALCULATION WITH REFINE RAMAN STAGES: each stage's run is
+        # exported alone, as any run is -- no file of the table across them,
+        # which a script reads over the calculation (`engines/vibration.md`
+        # § 5.12, item 5).
+        from .raman_stages import refining
+        refined_by = refining(calc)
+        if refined_by:
+            said.append(f"this exports one stage's run; the calculation's "
+                        f"Raman across its stages -- "
+                        f"{calc.task.stages[0].name}'s, refined by "
+                        f"{', '.join(refined_by)} -- is "
+                        f"postprocess.raman_stages over the calculation")
         if asked is not None:
             try:
                 view = raman_view_of(

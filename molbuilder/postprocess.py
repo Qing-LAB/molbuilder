@@ -30,7 +30,11 @@ ROLE    ``parse`` -- an engine's file, a run's file → its result (the
         result's free atoms from their charges, a PySCF result's whole
         system from the dipole change it stored (`spectra.infrared`);
         ``raman_view`` -- a SIESTA vibration's Raman at a laser, from its
-        optical calls (`spectra.raman`); ``RAMAN_STEPS``, ``raman_step_q``,
+        optical calls, its spectra cut lower where asked (`spectra.raman`);
+        ``raman_stages`` -- its Raman across its *Refine Raman* stages
+        (`spectra.raman_stages`); ``read_raman_order``,
+        ``next_optical_call`` -- a stage's weights and the optical call its
+        run walks next (`siesta.vibration_phases`); ``RAMAN_STEPS``, ``raman_step_q``,
         ``raman_step_words`` -- SIESTA's Raman step: its two rules, each
         mode's push by a rule, and the step in its one wording
         (`vibration`); ``activity_classes`` -- each mode's
@@ -225,7 +229,10 @@ def read_optical_data(path) -> Dict[str, Any]:
     """A SIESTA vibration's optical calls, ``<label>.optical.nc``, back as
     the payload it was written from (`spectra.optical_data.
     read_optical_data`): each frame's eps2 over the photon energies and
-    spin, its state, mode and side, the optical deck's settings and text,
+    spin, its state, mode and side, its Fermi level and a molecule's
+    HOMO-LUMO gap per spin channel (``fermi_level_ev``,
+    ``homo_lumo_gap_ev``, ``None`` where not recorded), the optical deck's
+    settings and text,
     the reference structure -- and ``atom_index_map``, its atoms listed by
     user index (`engines/vibration.md` § 5.11, part 8)."""
     from .spectra.optical_data import read_optical_data as _read
@@ -268,7 +275,8 @@ def read_raman_data(path) -> Dict[str, Any]:
 
 
 def raman_view(path, *, laser_nm: float, broaden_ev: "float | None" = None,
-               activity_share: "float | None" = None):
+               activity_share: "float | None" = None,
+               cut_ev: "float | None" = None):
     """THE RAMAN of a SIESTA vibration at a laser, as the spectrum viewer
     asks it (`spectra.raman.raman_view_of`): ``path`` a folder of the
     vibration calculation -- its run's, read as that run, or another, read
@@ -281,7 +289,10 @@ def raman_view(path, *, laser_nm: float, broaden_ev: "float | None" = None,
     broadening -- the run's own when unsaid, never below it;
     ``activity_share`` the share of the strongest real mode's strength each
     mode's verdict is taken at -- read by the one reader
-    (`spectra.activity.read_share`), its default when unsaid; from the
+    (`spectra.activity.read_share`), its default when unsaid; ``cut_ev``
+    the energy the run's spectra are cut at -- what a lower cutoff would have
+    given, read from the run itself -- the whole spectra when unsaid, never
+    above the run's own cutoff (`engines/vibration.md` § 5.12); from the
     optical calls' data file beside the result, both files named with their
     sha256 in ``derived_from``."""
     from dataclasses import replace
@@ -291,8 +302,80 @@ def raman_view(path, *, laser_nm: float, broaden_ev: "float | None" = None,
     with named.refusals_name_the_run():
         view = raman_view_of(named.path, laser_nm=laser_nm,
                              broaden_ev=broaden_ev,
-                             activity_share=activity_share)
+                             activity_share=activity_share, cut_ev=cut_ev)
     return replace(view, said=(*named.said, *view.said))
+
+
+def raman_stages(calculation, *, laser_nm: float,
+                 broaden_ev: "float | None" = None,
+                 activity_share: "float | None" = None):
+    """A SIESTA VIBRATION'S RAMAN ACROSS ITS STAGES, as the Spectra page
+    shows it beside a result (`spectra.raman_stages.raman_stages`;
+    `engines/vibration.md` § 5.12, item 5): each stage's run, the run its
+    force constants were taken from, its cutoff, a molecule's HOMO-LUMO gap
+    and its three cuts; each picked mode's strength at ``laser_nm`` from the
+    merged stage with the finest cutoff that computed it, the others
+    beside; a stage whose force constants are not the first stage's shown
+    run's listed apart, saying why.  ``calculation`` is the calculation's
+    folder, or any folder or file inside it -- the calculation it lies in,
+    refused as :func:`export` refuses a path (`calculation.at`);
+    ``broaden_ev`` and ``activity_share`` as :func:`raman_view` takes them.
+    ``.to_wire()`` gives it as data."""
+    from .calculation import at
+    from .spectra.raman_stages import raman_stages as _stages
+    return _stages(at(calculation), laser_nm=laser_nm,
+                   broaden_ev=broaden_ev, activity_share=activity_share)
+
+
+def next_optical_call(run):
+    """THE OPTICAL CALL A SIESTA VIBRATION'S RUN WALKS NEXT, as its last pick
+    recorded it in the run's index (`siesta.vibration_phases.next_point`;
+    `engines/vibration.md` § 5.12, item 4): ``{call, mode, weight}`` -- the
+    call's folder name below ``optical/``, its mode (``None`` the
+    equilibrium) and the weight the stage's ``raman-order`` gave it then --
+    or ``None`` when none is left, or the path lies in no run of points.
+    ``run`` is the run's folder, or any folder or file inside it: the run
+    it lies in (`calcdirs.where`'s ``run_folder``), its index at its root
+    (`runs.points_index_of`).  A path that is not there, or in no
+    calculation, is refused as :func:`export` refuses it
+    (`calculation.at`)."""
+    from pathlib import Path
+    from .calcdirs import where
+    from .calculation import at
+    from .runpoints import read_index
+    from .runs import points_index_of
+    from .siesta.vibration_phases import recorded_next
+    at(run)
+    folder = Path(run) if Path(run).is_dir() else Path(run).parent
+    run_folder = where(folder).run_folder
+    found = points_index_of(run_folder) if run_folder is not None else None
+    return (recorded_next(read_index(found).get("facts"))
+            if found is not None else None)
+
+
+def read_raman_order(stage):
+    """THE WEIGHTS A SIESTA VIBRATION STAGE'S ``raman-order`` GIVES ITS
+    MODES, as its run reads them before each optical call
+    (`siesta.vibration_phases.stage_weights`; `engines/vibration.md` § 5.12,
+    item 4): ``(weights, skipped)`` -- ``{mode: weight}``, the equilibrium
+    mode 0, and the lines read wrong, each as written; ``({}, [])`` with no
+    file, the listing order.  ``stage`` is the stage's folder, or any
+    folder or file inside it -- a run's, a call's: the stage it lies in
+    (`calcdirs.where`'s ``stage``).  A path that is not there, or in no
+    calculation, is refused as :func:`export` refuses it
+    (`calculation.at`); one in its calculation but in no stage -- the
+    calculation's own folder -- is refused by name (``ValueError``)."""
+    from pathlib import Path
+    from .calcdirs import where
+    from .calculation import at
+    from .siesta.vibration_phases import stage_weights
+    at(stage)
+    folder = Path(stage) if Path(stage).is_dir() else Path(stage).parent
+    w = where(folder)
+    if w.stage is None:
+        raise ValueError(f"{stage} lies in no stage of its calculation: name "
+                         f"a stage's folder, or a folder or file inside it")
+    return stage_weights(w.root / w.stage)
 
 
 def export(calculation, to, *, fmt: str = "netcdf", **asks):
@@ -500,7 +583,7 @@ def vibration(path):
     (`engines/vibration.md` § 6.11, part 6) -- a folder of the vibration
     calculation, read through the run door as the run it names
     (`vibration_frames.vibration_of_run`: a folder in a run that run, a
-    stage's folder its newest run, the calculation's its one stage's
+    stage's folder its newest run, the calculation's its first stage's
     newest; its run, its result's sha256 and frame 0's relaxation record
     with it, and ``v.said`` which run was read where the folder was not
     its own, said first too in what that run then refuses), or
@@ -568,7 +651,9 @@ def read_frame_set(path, *, vibration=None):
 __all__ = ["AtomIndexMap", "AtomIndexUnknown", "RunStepsError", "atom_index_map",
            "activity_classes", "export", "RAMAN_STEPS", "raman_step_q",
            "raman_step_words", "degenerate_set_totals",
-           "infrared_view", "list_runs", "openable", "parse", "raman_view", "read_optical_data",
+           "infrared_view", "list_runs", "openable", "parse", "raman_view",
+           "next_optical_call", "raman_stages", "read_optical_data",
+           "read_raman_order",
            "read_steps_data", "read_raman_data", "read_spectra_data", "read_steps",
            "read_chart_data",
            "read_structure", "read_transport_data", "read_xv", "read_xv_cell", "reaveraged",

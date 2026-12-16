@@ -246,3 +246,169 @@ def test_points_finished_in_any_order_read_back_by_mode_and_side(
     assert rows[3].why == "the −δQ side not ended", rows[3]
     assert got.alpha_static_a3 is None and got.alpha_laser_real_a3 is None
     assert rows[4].raman_active is True
+
+
+def _carried_co2_optical(root):
+    """The carried CO2's result and its optical calls' data, read back."""
+    from molbuilder.sidecars.spectra import read_vibration_result
+    from molbuilder.spectra.optical_data import read_optical_data
+    from support.real_runs import carried
+    run = carried(root, "CO2") / "01_freq" / "run-0"
+    return (read_vibration_result(run / "CO2.spectra.json"),
+            read_optical_data(run / "CO2.optical.nc"))
+
+
+def test_each_frames_homo_lumo_gap_is_read_back_as_written(
+        isolated_projects_root, tmp_path):
+    """`model/datafiles.md` § 9.3; `engines/vibration.md` § 5.12, *a
+    molecule's gap*: each frame's HOMO-LUMO gap, per spin channel, written
+    by the optical calls' one writer and read back by its one reader -- the
+    equilibrium's number as written, a frame whose channel had no state on
+    one side and a frame with none recorded each ``None``, every frame its
+    own.  The carried CO2's optical calls, written again with those gaps.
+    THE SILENT FAILURE: a gap read back on another frame, or a channel with
+    no gap read as a number."""
+    from molbuilder.spectra.optical_data import (read_optical_data,
+                                                 write_optical_data)
+    result, whole = _carried_co2_optical(isolated_projects_root)
+    frames = whole["frames"]
+    eq = next(k for k, f in enumerate(frames) if f["mode"] is None)
+    other = next(k for k in range(len(frames)) if k != eq)
+    gaps = [None] * len(frames)
+    gaps[eq], gaps[other] = [7.9], [None]
+    for f, g in zip(frames, gaps):
+        f["homo_lumo_gap_ev"] = g
+    path = write_optical_data({**whole, "engine": result.engine},
+                              tmp_path / "CO2.optical.nc")
+    back = [f.get("homo_lumo_gap_ev")
+            for f in read_optical_data(path)["frames"]]
+    expect = [None] * len(frames)
+    expect[eq] = [pytest.approx(7.9)]
+    assert back == expect, back
+
+
+@pytest.mark.parametrize("cut_ev", [9.5, 14.0, 20.0],
+                         ids=["near-the-gap", "mid-range", "the-runs-own"])
+def test_the_spectra_cut_lower_are_the_runs_own_cut_there(
+        isolated_projects_root, cut_ev):
+    """`engines/vibration.md` § 5.12, the lower cuts;
+    `science/vibrational-optical-response.md` § 3.1a: the view with its
+    spectra cut at an energy is the run's own data with every frame's eps2
+    truncated there -- what a lower cutoff would have given, read from the
+    run -- and cut at the run's own cutoff (20 eV) the view itself.  On the
+    carried CO2, every mode's strength at the laser and static, and the
+    equilibrium's polarizability.  THE SILENT FAILURE: a cut read by hand
+    in one place and by the view in another, each its own arithmetic."""
+    import copy
+    from molbuilder.spectra.raman import raman_view
+    result, whole = _carried_co2_optical(isolated_projects_root)
+    grid = np.asarray(whole["photon_energy_ev"])
+    kept = int(np.searchsorted(grid, cut_ev, side="right"))
+    by_hand = copy.deepcopy(whole)
+    by_hand["photon_energy_ev"] = list(grid[:kept])
+    for f in by_hand["frames"]:
+        if f.get("eps2") is not None:
+            f["eps2"] = np.asarray(f["eps2"])[:, :kept]
+    cut = raman_view(result, whole, laser_nm=633.0, cut_ev=cut_ev)
+    truncated = raman_view(result, by_hand, laser_nm=633.0)
+    assert cut.spectra_cut_ev == cut_ev
+    assert [(m.strength_laser_a4_amu, m.strength_static_a4_amu)
+            for m in cut.modes] == \
+        [(m.strength_laser_a4_amu, m.strength_static_a4_amu)
+         for m in truncated.modes]
+    assert (cut.alpha_static_a3, cut.alpha_laser_real_a3) == \
+        (truncated.alpha_static_a3, truncated.alpha_laser_real_a3)
+
+
+def test_a_cut_above_the_runs_own_cutoff_is_refused_naming_it(
+        isolated_projects_root):
+    """`engines/vibration.md` § 5.12: nothing lies above the run's cutoff
+    to cut -- a cut there is refused, naming the run's cutoff and the ask
+    it refuses (``cut_ev``), never read as the whole spectrum."""
+    from molbuilder.spectra.raman import RamanError, raman_view
+    result, whole = _carried_co2_optical(isolated_projects_root)
+    with pytest.raises(RamanError) as refused:
+        raman_view(result, whole, laser_nm=633.0, cut_ev=25.0)
+    assert refused.value.key == "cut_ev"
+    assert "above the run's own cutoff, 20 eV (Optical.Energy.Maximum)" in \
+        str(refused.value), refused.value
+
+
+@pytest.mark.parametrize("gap_ev,laser_nm,why,pending", [
+    (None, 633.0, "records no HOMO-LUMO gap at the equilibrium", False),
+    (7.9, 633.0, "", False),
+    (12.0, 633.0, "is not above the molecule's HOMO-LUMO gap, 12 eV", False),
+    (7.9, 248.0, "is not above twice the laser's photon energy, 10 eV",
+     False),
+    (None, 633.0, "its optical call at the equilibrium is not ended", True),
+], ids=["no-gap-recorded", "every-cut-above-both", "a-cut-below-the-gap",
+        "a-cut-below-twice-a-uv-laser", "the-equilibrium-not-finished"])
+def test_the_three_cuts_say_how_far_a_strength_moves_only_above_the_gap_and_twice_the_laser(
+        isolated_projects_root, gap_ev, laser_nm, why, pending):
+    """`science/vibrational-optical-response.md` § 3.1a, *Where the
+    estimate says something* (the person, 2026-12-09); `engines/vibration.md`
+    § 5.12: the carried CO2 read again with its spectra cut at 0.45, 0.50
+    and 0.55 of its 20 eV cutoff -- 9, 10 and 11 eV -- each active mode's
+    largest relative move at the laser, and only where every cut lies above
+    the molecule's HOMO-LUMO gap at the equilibrium and above twice the
+    laser's photon energy; else why, naming what the lowest cut is not
+    above.  A leftover's move means nothing (§ 3.2b there), so the bends
+    and the mixed stretch get none.  The gap is set on the equilibrium
+    frame for each case (the carried run's own is 8.37 eV), none where the
+    case says so.  An equilibrium whose optical call has not
+    ended -- a ``raman-order`` that puts it after the modes, the job stopped
+    once they are done -- is said so in the word a side's row says it by,
+    never as a file that records no gap."""
+    import copy
+    from molbuilder.spectra.raman import cut_estimate, raman_view
+    from molbuilder.spectra.results import OPTICAL_PENDING
+    result, whole = _carried_co2_optical(isolated_projects_root)
+    optical = copy.deepcopy(whole)
+    for f in optical["frames"]:
+        if f["mode"] is None:
+            f["homo_lumo_gap_ev"] = None if gap_ev is None else [gap_ev]
+            if pending:
+                f.update(state=OPTICAL_PENDING, eps2=None)
+    view = raman_view(result, optical, laser_nm=laser_nm)
+    got = cut_estimate(result, optical, view)
+    assert got.cuts_ev == pytest.approx((9.0, 10.0, 11.0))
+    assert (why in got.why) and bool(got.why) == bool(why), got.why
+    if why:
+        assert got.moves == {}
+        return
+    cuts = [raman_view(result, optical, laser_nm=laser_nm, cut_ev=c)
+            for c in (9.0, 10.0, 11.0)]
+    expect = {}
+    for k, m in enumerate(view.modes):
+        moves = [(c.modes[k].strength_laser_a4_amu - m.strength_laser_a4_amu)
+                 / m.strength_laser_a4_amu for c in cuts]
+        expect[m.index_1based] = (max(moves, key=abs) if m.raman_active
+                                  else None)
+    assert [m.index_1based for m in view.modes if m.raman_active] == [4]
+    assert got.moves == pytest.approx(expect)
+
+
+def test_a_stage_in_the_table_across_the_stages_is_cut_lower_by_its_columns_verdicts(
+        isolated_projects_root):
+    """`engines/vibration.md` § 5.12, item 5 (the person, 2026-12-15): a
+    stage read into the table across the stages gives a move for each mode
+    the merged column marks Raman-active -- the column the person reads --
+    never by its own view's verdicts, so no row reads inactive with a move
+    beside it, or active with none.  The carried CO2 at 633 nm, its gap
+    set to 7.9 eV: its own view marks the symmetric stretch (mode 4) alone
+    active; a merged column judged otherwise -- the antisymmetric stretch
+    (mode 3) active, the symmetric not -- moves the one and not the
+    other."""
+    import copy
+    from molbuilder.spectra.raman import cut_estimate, raman_view
+    result, whole = _carried_co2_optical(isolated_projects_root)
+    optical = copy.deepcopy(whole)
+    for f in optical["frames"]:
+        if f["mode"] is None:
+            f["homo_lumo_gap_ev"] = [7.9]
+    view = raman_view(result, optical, laser_nm=633.0)
+    assert [m.index_1based for m in view.modes if m.raman_active] == [4]
+    column = {1: False, 2: False, 3: True, 4: False}
+    got = cut_estimate(result, optical, view, active=column)
+    assert {k for k, v in got.moves.items() if v is not None} == {3}, \
+        got.moves

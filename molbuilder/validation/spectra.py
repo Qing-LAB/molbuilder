@@ -739,3 +739,78 @@ def validate_vibration_kind(struct: Structure, cfg, cell, *, engine: str,
 __all__ = ["validate_vibration_kind", "spectra_render_checks",
            "siesta_vibration_checks", "selector_issues", "raman_issues",
            "modes_of"]
+
+
+def check_vibration_description(task, ladder, *,
+                                refused=frozenset()) -> List[Issue]:
+    """A VIBRATION DESCRIPTION'S OWN CHECKS, before any deck is written --
+    the kind table's ``description_checks``, run by the description's check
+    (`validation.task.preflight`): a *Refine Raman* stage's notes
+    (`engines/vibration.md` § 5.12, item 3).  A stage that takes the first
+    stage's force constants over (the kind table's ``carried`` part,
+    `kind_table.part_of`; none on an engine that names none) is told
+    each level-of-theory setting (`parse.contract.contract_fields_of`) and
+    k-point setting it states otherwise than the first stage, compared as a
+    record's settings are (`sidecar.same_setting`) -- the modes it takes over were
+    computed at the first stage's, so its Raman is not its own model's --
+    and a light's direction it states otherwise -- it would refine another
+    quantity; the first stage with the switch on is told it takes nothing
+    over.  ``ladder`` is the resolved ladder, ``[(stage, config)]``, empty
+    where no template is in hand.  Notes, never refusals: the run goes as
+    set.  ``refused`` is the description check's, unread here -- the
+    switch and the settings it compares are no override the setting door
+    refuses."""
+    from ..kind_table import part_of
+    carried_phases = part_of(str(task.calculation), str(task.engine),
+                             "carried")
+    if carried_phases is None or not ladder:
+        return []
+    from ..parse.contract import K_MESH_RECORD_KEYS, contract_fields_of
+    from ..siesta.vibration_phases import FC
+    from ..template import setting_label, shown
+    from .sidecar import same_setting
+    switch = setting_label("raman_refine")
+
+    def level(cfg) -> dict:
+        # THE MODEL THE MODES WERE COMPUTED AT, and the k-point grid as set:
+        # the stages compute one structure, so each deck's grid follows from
+        # its setting alike.
+        out = contract_fields_of(cfg, kind="vibration")
+        out.update({k: getattr(cfg, k) for k in K_MESH_RECORD_KEYS
+                    if getattr(cfg, k, None) is not None})
+        return out
+    (first, cfg0), later = ladder[0], ladder[1:]
+    out: List[Issue] = []
+    if FC in carried_phases(cfg0):
+        out.append(Issue(
+            "warn", f"{switch} is on, and `{first}` is the first stage: there "
+                    f"is nothing before it to take over, so it computes its "
+                    f"own force constants", where="config.raman_refine",
+            stage=first))
+    model = level(cfg0)
+    for name, cfg in later:
+        if FC not in carried_phases(cfg):
+            continue
+        mine = level(cfg)
+        for key in sorted(set(model) | set(mine)):
+            theirs, own = model.get(key), mine.get(key)
+            if (theirs is None) == (own is None) and (
+                    own is None or same_setting(theirs, own)):
+                continue
+            out.append(Issue(
+                "warn", f"`{name}` takes `{first}`'s force constants over "
+                        f"({switch}) and states {setting_label(key)} = "
+                        f"{shown(own)} where `{first}` states "
+                        f"{shown(theirs)}: its modes were computed at "
+                        f"`{first}`'s, so its Raman is not its own "
+                        f"model's", where=f"config.{key}", stage=name))
+        if (tuple(getattr(cfg, "optical_direction", ()))
+                != tuple(getattr(cfg0, "optical_direction", ()))):
+            out.append(Issue(
+                "warn", f"`{name}` takes `{first}`'s force constants over "
+                        f"({switch}) and states "
+                        f"{setting_label('optical_direction')} otherwise: "
+                        f"it refines the Raman for another light than "
+                        f"`{first}` computed, not the same quantity",
+                where="config.optical_direction", stage=name))
+    return out

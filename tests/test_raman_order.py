@@ -84,13 +84,16 @@ def test_a_launch_again_writes_the_first_pick_beside_its_index(
     """`runs-of-points.md` § 1.2 and § 3, op. 7: a launch again of a SIESTA
     vibration whose force constants and one optical call it takes over
     writes, with the run's index, the call the stage's weights put first --
-    the walk it writes reads that file.  The road's H2 vibration, prepared
+    the walk it writes reads that file -- and records the pick in that
+    index, which `status` says.  The road's H2 vibration, prepared
     with Raman on and launched once; its first run then stands as a run
     whose force constants planned the three optical calls its one mode has
     -- the equilibrium and the mode's two sides -- and ran the mode's +
     side (the done door answering so); the next launch is planned, not
     sent.  Its weights put mode 1 before the equilibrium, so the first pick
-    is mode 1's - side, where name order would run the equilibrium."""
+    is mode 1's - side, where name order would run the equilibrium.  The
+    run's own record step records its pick alike, which a script reads by
+    the run's folder, or a file or folder in it."""
     from conftest import write_machine_record
     from support.road import (SHELL_CARRIED, described, group_words, jobset,
                               road_tree, set_by_the_person)
@@ -147,4 +150,103 @@ def test_a_launch_again_writes_the_first_pick_beside_its_index(
     first = home.dir / "run-1" / "optical" / "next-point"
     assert plan.writes.is_file(first), [str(p) for p in plan.writes.writes()]
     assert plan.writes.read_text(first) == "f002\n"
+    # ...THE PICK RECORDED in the index it writes, which `status` reads.
+    import json
+    written = json.loads(plan.writes.read_text(
+        index_path(home.dir / "run-1", names)))
+    assert written["facts"]["next"] == {"call": "f002", "mode": 1,
+                                        "weight": 5.0}, written["facts"]
+    # ...AND THE RECORD STEP'S PICK IN THE RUN'S OWN INDEX, which a script
+    # reads by the run's folder, or any folder or file inside it
+    # (`postprocess.next_optical_call`).
+    from molbuilder.postprocess import next_optical_call
+    from molbuilder.spectra.vibration_points import POINTS
+    assert POINTS.next_point(run0, index) == "f002"
+    write_index(path, index)
+    for asked in (run0, path, run0 / "optical"):
+        assert next_optical_call(asked) == {"call": "f002", "mode": 1,
+                                            "weight": 5.0}, asked
+    # ...AND THE STAGE'S WEIGHTS, read in the stage the path lies in -- its
+    # folder, its run's, a file in the run -- as the run reads them
+    # (`postprocess.read_raman_order`); the calculation's own folder, in no
+    # stage, refused by name; a path that is not there refused by both,
+    # never answered as no file or no run.
+    import pytest
+    from molbuilder.postprocess import read_raman_order
+    for asked in (home.dir, run0, path):
+        assert read_raman_order(asked) == ({1: 5.0, 0: -1.0}, []), asked
+    with pytest.raises(ValueError, match="lies in no stage"):
+        read_raman_order(bundle)
+    for door in (read_raman_order, next_optical_call):
+        with pytest.raises(FileNotFoundError):
+            door(run0 / "not-there")
 
+
+def test_a_stages_weights_are_read_as_written_and_the_pick_follows_them(
+        tmp_path):
+    """`engines/vibration.md` § 5.12, item 4: the stage's ``raman-order``
+    read as the run reads it before each pick -- the weights, a mode listed
+    twice its last line, and each line read wrong as written -- and the
+    next pick follows those weights; no file, no weight and the listing
+    order."""
+    from molbuilder.siesta.vibration_phases import stage_weights
+    stage = tmp_path / "01_freq"
+    run = stage / "run-1"
+    run.mkdir(parents=True)
+    assert stage_weights(stage) == ({}, [])
+    (stage / "raman-order").write_text(
+        "# mode weight\n3 2\n2 5\nhalf a line\n3 4\n", encoding="utf-8")
+    weights, skipped = stage_weights(stage)
+    assert (weights, skipped) == ({3: 4.0, 2: 5.0}, ["half a line"])
+    assert _next(run, _index()) == "f004"
+
+
+def test_the_pick_and_its_weight_are_recorded_in_the_index_and_said(tmp_path):
+    """`engines/vibration.md` § 5.12, item 4, *what status says*: the next
+    optical call is recorded once, in the run's index -- its call, its mode
+    and the weight the stage's file gave it -- with the index the picker
+    writes; the count says it in the call's own words while that call has
+    neither started nor runs, as the job's rows and `status`'s rows each
+    say it.  THE SILENT FAILURE: status naming a pick the walk will not
+    take, or one already at work."""
+    from molbuilder.kind_table import run_of_points
+    from molbuilder.runpoints import add_point, empty_index, rows_of
+    from molbuilder.siesta.vibration_phases import (OPTICAL, Call,
+                                                    count_words, point_entry)
+    stage = tmp_path / "01_freq"
+    run = stage / "run-1"
+    run.mkdir(parents=True)
+    (stage / "raman-order").write_text("2 5\n", encoding="utf-8")
+    # THE RUN'S INDEX AS LAUNCH WRITES IT -- its record, each call by the one
+    # writer, in its own words -- holding the calls of :func:`_index`.
+    index = empty_index(stage="freq",
+                        record=run_of_points("vibration", "siesta"),
+                        facts={"phases": ["relax", "fc", "optical"]})
+    for e in _index()["points"]:
+        f = e["facts"]
+        words = (point_entry(Call(OPTICAL, f["name"], mode=f["mode"],
+                                  side=f["side"],
+                                  frequency_cm1=100.0 * (f["mode"] or 0),
+                                  dq_amu12_ang=0.1), "CO2")["words"]
+                 if e["phase"] == "optical" else e["rel"])
+        add_point(index, rel=e["rel"], words=words, phase=e["phase"],
+                  round=e["phase"], facts=e["facts"],
+                  planned_by="fc" if e["phase"] == "optical" else None,
+                  taken_from=e.get("taken_from"))
+        index["points"][-1].update({k: e[k] for k in ("ended",) if k in e})
+    assert _next(run, index) == "f004"
+    assert index["facts"]["next"] == {"call": "f004", "mode": 2,
+                                      "weight": 5.0}
+    rows = rows_of(index, run)
+    said = count_words(rows, index["facts"])
+    assert said.endswith("next mode 2 (200 cm⁻¹), −δQ (weight 5)"), said
+    # ...NOT ONCE IT HAS STARTED, by the job's rows (its start stamped) or
+    # by `status`'s (its folder's state, running).
+    started = dict(index, points=[dict(p, started="t")
+                                  if p["rel"] == "optical/f004" else p
+                                  for p in index["points"]])
+    assert "weight" not in count_words(rows_of(started, run),
+                                       index["facts"])
+    running = [dict(r, state="running") if r["rel"] == "optical/f004"
+               else r for r in rows]
+    assert "weight" not in count_words(running, index["facts"])

@@ -94,7 +94,7 @@ def test_a_scripts_export_writes_the_files_the_command_writes(co2, tmp_path):
     # stage's newest (the user, 2026-12-02: "it has to be explicit").
     assert isinstance(written.said, tuple) and len(written.said) == 2 \
         and written.said[0] == ("read CO2/01_freq/run-0, the newest run of "
-                                "CO2's one stage") \
+                                "CO2's first stage") \
         and written.said[1].startswith("no CO2.steps.nc"), written.said
     assert _notes(said.output) == [f"note: {s}" for s in written.said], (
         said.output)
@@ -176,10 +176,10 @@ _WHICH_RUN = {
         "read CO2/01_freq/run-1, the stage's newest run"),
     "the calculation's folder, by a script": (
         "script", ".", "run-1",
-        "read CO2/01_freq/run-1, the newest run of CO2's one stage"),
+        "read CO2/01_freq/run-1, the newest run of CO2's first stage"),
     "the calculation's folder, by the command": (
         "command", ".", "run-1",
-        "read CO2/01_freq/run-1, the newest run of CO2's one stage"),
+        "read CO2/01_freq/run-1, the newest run of CO2's first stage"),
     "a run's result, by the Results tab": (
         "route", "01_freq/run-0/CO2.spectra.json", "run-0", None),
     "a file of a run's force-constant call, by the Results tab": (
@@ -303,10 +303,10 @@ def test_a_run_read_with_no_result_is_refused_never_another_exported(
 _READ_THEN_REFUSED = {
     "the calculation's folder, by a script": (
         "script", ".",
-        "read CO2/01_freq/run-0, the newest run of CO2's one stage"),
+        "read CO2/01_freq/run-0, the newest run of CO2's first stage"),
     "the calculation's folder, by the command": (
         "command", ".",
-        "read CO2/01_freq/run-0, the newest run of CO2's one stage"),
+        "read CO2/01_freq/run-0, the newest run of CO2's first stage"),
     "the stage's folder, by the Results tab": (
         "route", "01_freq", "read CO2/01_freq/run-0, the stage's newest run"),
     "the run's own folder, by a script": ("script", "01_freq/run-0", None),
@@ -440,7 +440,7 @@ def test_what_an_export_holds_without_is_a_sentence_each_named_by_its_door(
     assert said.exit_code == 0, said.output
     assert len(written.said) == 3, written.said
     which, view, steps = written.said
-    assert which == ("read CO2/01_freq/run-0, the newest run of CO2's one "
+    assert which == ("read CO2/01_freq/run-0, the newest run of CO2's first "
                      "stage"), which
     assert "the Raman view is not in it" in view and "(laser_nm)" in view \
         and "--laser-nm" not in view, view

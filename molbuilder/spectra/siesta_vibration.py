@@ -66,8 +66,11 @@ import numpy as np
 try:                                        # inside molbuilder
     from ..atom_permutation import (Permutation, map_rows_to_user_order,
                                     map_to_user_index)
-    from ..parse.engines.siesta_epsimg_reader import CHANNELS, read_epsimg
-    from ..parse.engines.siesta_grammar import (CHARGE_PARTITIONS,
+    from ..parse.engines.siesta_eig_reader import read_eig
+    from ..parse.errors import FileUnreadable
+    from ..parse.engines.siesta_epsimg_reader import read_epsimg
+    from ..parse.engines.siesta_grammar import (CHANNELS_BY_SPIN_COMPONENTS,
+                                                CHARGE_PARTITIONS,
                                                 FC_STEP_PATTERN, fc_step_count,
                                                 fermi_levels)
     from ..constants import BOHR_ANGSTROM, HARTREE_BOHR_EV_ANGSTROM_ASE
@@ -106,7 +109,7 @@ try:                                        # inside molbuilder
     from .optical_data import write_optical_data
     from ..runfiles import (CALCDIR_FILE, COORDINATES_FILE,
                             PSEUDO_FILE, ROLE_OPTICAL, ROLE_SPECTRA,
-                            VIBRATION_BUNDLE,
+                            SIESTA_EIG, VIBRATION_BUNDLE,
                             RunNames, beside_the_deck, files_in,
                             pseudo_package,
                             fixed_name, parse)
@@ -126,9 +129,12 @@ try:                                        # inside molbuilder
                              raman_step_words)
     from .selection import select_modes
 except ImportError:                         # beside a job, in mb_vibration.pyz
-    from siesta_epsimg_reader import CHANNELS, read_epsimg  # type: ignore[no-redef]
+    from siesta_eig_reader import read_eig  # type: ignore[no-redef]
+    from errors import FileUnreadable  # type: ignore[no-redef]
+    from siesta_epsimg_reader import read_epsimg  # type: ignore[no-redef]
     from siesta_grammar import (  # type: ignore[no-redef]
-        CHARGE_PARTITIONS, FC_STEP_PATTERN, fc_step_count, fermi_levels)
+        CHANNELS_BY_SPIN_COMPONENTS, CHARGE_PARTITIONS, FC_STEP_PATTERN,
+        fc_step_count, fermi_levels)
     from optical_data import write_optical_data  # type: ignore[no-redef]
     from atom_permutation import (Permutation,  # type: ignore[no-redef]
                                   map_rows_to_user_order, map_to_user_index)
@@ -167,8 +173,9 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
     from persist import sha256_of, write_bytes  # type: ignore[no-redef]
     from runfiles import (CALCDIR_FILE,  # type: ignore[no-redef]
                           COORDINATES_FILE,
-                          PSEUDO_FILE, ROLE_OPTICAL,
-                          ROLE_SPECTRA, VIBRATION_BUNDLE, RunNames, beside_the_deck,
+                          PSEUDO_FILE, ROLE_OPTICAL, ROLE_SPECTRA,
+                          SIESTA_EIG, VIBRATION_BUNDLE, RunNames,
+                          beside_the_deck,
                           files_in, fixed_name, parse, pseudo_package)
     from paths import frame_token, run_folder_of  # type: ignore[no-redef]
     from runrecord import (RunRef,  # type: ignore[no-redef]
@@ -1123,8 +1130,8 @@ def _optical_payload(here: _CallHere, index: dict, res: SpectraResults
     """THE OPTICAL CALLS AS THEIR DATA FILE STATES THEM (§ 5.11, part 8),
     composed from the run's own records -- the index (each call's mode,
     side, frequency and ``δQ``; its state by the run's one done rule), each
-    call's own files (:func:`_call_facts`, its ``.EPSIMG`` through its one
-    reader) and the result (the reference structure, its atom index map,
+    call's own files (:func:`_call_facts`, its ``.EPSIMG`` and its ``.EIG``
+    through their one readers) and the result (the reference structure, its atom index map,
     the masses).  ``None`` where the run planned no optical call.  Every
     frame's geometry is put in the user order through the result's map; a
     frame whose spectrum is on another grid than the others', or on other
@@ -1137,8 +1144,9 @@ def _optical_payload(here: _CallHere, index: dict, res: SpectraResults
     # (`Src/optical.F`: one, or up and down; none for a spin it stops on):
     # every frame's row is on them, its spectrum among it.
     deck = _optical_deck(here)
-    spins = CHANNELS.get(SPIN_COMPONENTS.get(parse_fdf_params(
-        read_deck(deck), source=deck.name).spin_treatment), ())
+    spins = CHANNELS_BY_SPIN_COMPONENTS.get(SPIN_COMPONENTS.get(
+        parse_fdf_params(read_deck(deck),
+                         source=deck.name).spin_treatment), ())
     # EACH FRAME'S STATE by the run's one rule (`runs-of-points.md`
     # § 1.3): finished where the call is DONE -- its spectrum stands --
     # not done where it ran to its end without, failed where it ended
@@ -1195,6 +1203,26 @@ def _optical_payload(here: _CallHere, index: dict, res: SpectraResults
                     f"other calls' -- the calls share one deck, so one grid")
             f.update(f_sum=list(e.f_sum), drude_wp2_ha2=list(e.drude_wp2_ha2),
                      eps2=e.eps2)
+        # THE GAP, from the call's own eigenvalues about each channel's Fermi
+        # level its output stated (`siesta_eig_reader.Eig.homo_lumo_gap_ev`;
+        # `engines/vibration.md` § 5.12): where its optical sum's pairs of
+        # states begin.  A call that left no eigenvalues, or ones that do not
+        # read, records none -- said in the session log, never the call's
+        # failure: the spectrum stands without it.
+        eig = folder / compose(here.label, SIESTA_EIG)
+        if state == OPTICAL_FINISHED and f.get("fermi_level_ev") is not None:
+            # WHY NONE, in words naming the file once -- the reader's own
+            # refusals begin with its name.
+            why = None if eig.is_file() else f"{eig.name}: the call left none"
+            if why is None:
+                try:
+                    f["homo_lumo_gap_ev"] = list(
+                        read_eig(eig).homo_lumo_gap_ev(f["fermi_level_ev"]))
+                except (FileUnreadable, ValueError) as exc:
+                    why = str(exc)
+            if why is not None:
+                say("WARN", f"vibration: {c.rel}/{why} -- its HOMO-LUMO gap "
+                    f"is not recorded")
         frames.append(f)
     masses = res.equilibrium_masses_amu
     return {"label": here.label, "run": run_rel, "engine": res.engine,
@@ -1262,6 +1290,15 @@ def _force_constants(here: _CallHere, index: dict
     if fc_out is None:
         return None
     run = read_force_constant_run(fc_dir / here.deck.name, fc_out)
+    # A STAGE THAT TOOK THE FORCE CONSTANTS OVER (§ 5.12): its own
+    # `vibration` block, which launch handed the run in its facts
+    # (`vibration_points._run_facts`) -- what it plans its optical calls by
+    # and writes its result by -- in place of the block of the deck the
+    # call was computed with; the force constants, the geometry and the
+    # atoms that call's.
+    own = (index.get("facts") or {}).get("vibration")
+    if own is not None:
+        run = replace(run, record=own)
     return run, result_of(run, **_relaxation_of(index))
 
 
@@ -1313,6 +1350,9 @@ def _write_next(here: _CallHere, index: dict) -> None:
         for line in skipped:
             say("WARN", f"vibration: raman-order: {line!r} is not a mode and "
                 f"a weight -- skipped")
+        # THE PICK, recorded in the index's facts (`next_point`), written
+        # with it; the walk's line written from it.
+        _rp.write_index(here.index, index)
         write_next_point(here.run_dir, name)
         if name:
             say("INFO", f"vibration: the next optical call: {name}")
@@ -1497,11 +1537,13 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.identity",
                 "molbuilder.jobset.planned",
                 "molbuilder.parse.contract",
+                "molbuilder.parse.engines.siesta_eig_reader",
                 "molbuilder.parse.engines.siesta_epsimg_reader",
                 "molbuilder.parse.engines.siesta_fc",
                 "molbuilder.parse.engines.siesta_frames",
                 "molbuilder.parse.engines.siesta_grammar",
                 "molbuilder.parse.engines.siesta_reader",
+                "molbuilder.parse.errors",
                 "molbuilder.parse.fdf",
                 "molbuilder.parse.types",
                 "molbuilder.references",

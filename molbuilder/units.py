@@ -95,6 +95,7 @@ __all__ = [
     "UNITS", "UNIT_IN_NAME", "UNIT_ON_A_PAGE",
     "UnknownUnit", "convert", "energy_ev", "energy_ry", "length_ang",
     "temperature_k", "unit_of_name", "unit_spelled", "force_words",
+    "energy_words",
     "finite_number", "finite_number_in_text", "whole_number", "given_words",
 ]
 
@@ -191,6 +192,15 @@ def volts_words(v: float) -> str:
     the one spelling every sentence about a voltage uses; a table's aligned
     column keeps its own width (`frame_average.summary_lines`)."""
     return f"{float(v):g} V"
+
+
+def energy_words(*ev: float) -> str:
+    """Energies as a person reads them -- ``20 eV``, ``9, 10, 11 eV`` --
+    three significant digits each, the unit once after the last, as a page
+    shows it: a run's cutoff, its spectra's cuts, a molecule's HOMO-LUMO gap
+    and the floor a cut is read against (`engines/vibration.md` § 5.12)."""
+    return (", ".join(f"{float(x):.3g}" for x in ev)
+            + f" {UNIT_ON_A_PAGE['eV']}")
 
 
 def convert(value: float, unit: Optional[str], table: Mapping[str, float], *,

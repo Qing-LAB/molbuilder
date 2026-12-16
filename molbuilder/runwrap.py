@@ -3747,24 +3747,41 @@ def job_environment(engine: str, eng, gpus, env: Optional[str]):
     return category, target_env, recipe, caps
 
 
-def render_finish_script(names, *, script_name: str, engine: str,
-                         resources: "Resources", env: Optional[str],
-                         machine_record, finish: str, verb: str) -> str:
-    """THE RUN'S END ALONE (`execution/runs-of-points.md` § 3, op. 17): the
-    script a run of points' walk runs, in place of any point, in the run's
-    last point's folder, when a launch again takes every point over --
-    the job's environment entered as its run script enters it
-    (:func:`env_bootstrap`, :func:`job_environment`), the job's python
+def render_step_alone(names, *, report: str, script_name: str, engine: str,
+                      resources: "Resources", env: Optional[str],
+                      machine_record, bundle: str,
+                      after: Optional[str] = None,
+                      finish: Optional[str] = None) -> str:
+    """ONE OF THE KIND'S STEPS ALONE, no engine (`execution/runs-of-points.md`
+    § 3, op. 17 and op. 11 alone): the script a run of points' walk runs in a
+    point's folder -- the job's environment entered as its run script enters
+    it (:func:`env_bootstrap`, :func:`job_environment`), the job's python
     checked and the run's notification policy exported as its run script
     exports it (:func:`notify_policy_exports`), then the monitor's ``point
-    finish``: the run's index closed, the kind's finish step (``finish``
-    ``verb``) run and stamped, the run's `finish` sent.  ``script_name`` is
-    the point's deck, the step's
-    argument.  Exits with the finish step's code."""
+    <report>``:
+
+    * ``finish`` -- THE RUN'S END ALONE, in the run's last point's folder
+      (op. 17): the run's index closed, the kind's finish step (``bundle``
+      ``finish``) run and stamped, the run's `finish` sent;
+    * ``planned`` -- A PLANNER'S STEP AFTER THE ENGINE ALONE, in the
+      planner's folder, where the walk plans its points again (§ 1.2): the
+      kind's step after it (``bundle`` ``after``) run on the point as
+      computed, told its output, which plans this stage's points; where it
+      failed or planned no point left to run, the run's end, its finish step
+      (``finish``) run as a point's end with none left runs it.
+
+    Its header is the script's row of the catalogue (`runfiles.row_of`),
+    the one description the Results tab and the manifest give.
+    ``script_name`` is the point's deck, the step's argument.  Exits with
+    the step's code."""
     from .engine_table import EngineTableError, engine as _engine
     from .jobset.model import GpuRequestError, gpu_request
-    from .monitor import POINT_FINISH, POINT_VERB
-    from .runfiles import ROLE_FINISH_SCRIPT
+    from .monitor import POINT_FINISH, POINT_PLANNED, POINT_VERB
+    from .runfiles import ROLE_FINISH_SCRIPT, ROLE_PLAN_SCRIPT, row_of
+    if report not in (POINT_FINISH, POINT_PLANNED) or not (
+            finish if report == POINT_FINISH else after):
+        raise WrapperError(f"`{script_name}`: no step runs alone as "
+                           f"{report!r} with the steps given")
     try:
         eng = _engine(engine)
         gpus = gpu_request(resources)
@@ -3773,30 +3790,35 @@ def render_finish_script(names, *, script_name: str, engine: str,
     _category, target_env, recipe, _caps = job_environment(engine, eng,
                                                            gpus, env)
     env_name = _env_name(target_env)
+    role, rule = ((ROLE_FINISH_SCRIPT, "3, op. 17")
+                  if report == POINT_FINISH else (ROLE_PLAN_SCRIPT, "1.2"))
+    head = _wrapped(f"{names.name(role)} -- {row_of(role).what} "
+                    f"(execution/runs-of-points.md {rule}). The notification "
+                    f"settings are exported below, as the run script exports "
+                    f"them.", "# ", width=78)
+    if report == POINT_FINISH:
+        args, refused = f'--finish "{finish}"', "The finish was not run."
+    else:
+        args = (f'--after "{after}" '
+                f'--output "{names.name(_stdout_role_of(engine))}"'
+                + (f' --finish "{finish}"' if finish else ""))
+        refused = "Its points were not planned."
     return (
         "#!/usr/bin/env bash\n"
-        f"# {names.name(ROLE_FINISH_SCRIPT)} -- the run's end alone "
-        f"(execution/runs-of-points.md 3, op. 17).\n"
-        "# Every point of its run taken over, the walk runs this in place of\n"
-        "# any point, in the run's last point's folder: the job's environment\n"
-        "# entered as the run script enters it, then the run's report step\n"
-        f"# `{POINT_VERB} {POINT_FINISH}` -- the run's index closed, the kind's "
-        f"finish step\n"
-        f"# ({finish} {verb}) run and stamped, the run's `finish` sent, by the\n"
-        "# notification settings exported below, as the run script exports them.\n"
-        "# Regenerated at each prep.\n"
+        + head
+        + "# Regenerated at each prep.\n"
         "set -e\n"
         + LOG_FUNCTION
         + env_bootstrap(machine_record, target_env)
         + env_python_check(env_name)
-        + no_env_python_echo(env_name, recipe, "The finish was not run.")
+        + no_env_python_echo(env_name, recipe, refused)
         + "    exit 1\n"
         "fi\n"
         + notify_policy_exports(resources.notify_channels,
                                 resources.notify_report)
-        + f'exec {_bundle_python()} {MONITOR_BUNDLE} {POINT_VERB} {POINT_FINISH} '
+        + f'exec {_bundle_python()} {MONITOR_BUNDLE} {POINT_VERB} {report} '
         f'--label "{names.label}" --stage "{names.stage}" '
-        f'--deck "{script_name}" --bundle "{finish}" --finish "{verb}"\n')
+        f'--deck "{script_name}" --bundle "{bundle}" {args}\n')
 
 
 def render_wrappers(script_path: Path, *,
@@ -3880,14 +3902,30 @@ def render_wrappers(script_path: Path, *,
     # run's end alone, which a launch again taking every point over runs
     # (`execution/runs-of-points.md` § 3, op. 17).
     if point is not None and point.step("finish"):
+        from .monitor import POINT_FINISH
         from .runfiles import ROLE_FINISH_SCRIPT
-        fin = render_finish_script(
-            names, script_name=script_path.name, engine=engine,
-            resources=r, env=env, machine_record=machine_record,
-            finish=finish, verb=point.step("finish"))
+        fin = render_step_alone(
+            names, report=POINT_FINISH, script_name=script_path.name,
+            engine=engine, resources=r, env=env,
+            machine_record=machine_record, bundle=finish,
+            finish=point.step("finish"))
         _validate_rendered_wrapper(fin, script_path)
         files.append((names.name(ROLE_FINISH_SCRIPT), fin))
         executable.append(names.name(ROLE_FINISH_SCRIPT))
+    # A POINT WHOSE KIND HAS A STEP AFTER THE ENGINE: beside its run script,
+    # that step alone, as its finish is -- run where the walk plans its
+    # points again (`runs-of-points.md` § 1.2).
+    if point is not None and point.step("after"):
+        from .monitor import POINT_PLANNED
+        from .runfiles import ROLE_PLAN_SCRIPT
+        plan_text = render_step_alone(
+            names, report=POINT_PLANNED, script_name=script_path.name,
+            engine=engine, resources=r, env=env,
+            machine_record=machine_record, bundle=finish,
+            after=point.step("after"), finish=point.step("finish"))
+        _validate_rendered_wrapper(plan_text, script_path)
+        files.append((names.name(ROLE_PLAN_SCRIPT), plan_text))
+        executable.append(names.name(ROLE_PLAN_SCRIPT))
 
     # THE MONITOR TRAVELS WITH EVERY JOB, and the framework it reads the run
     # through with it: it runs under the job's own python

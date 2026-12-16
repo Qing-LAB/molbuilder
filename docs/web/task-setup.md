@@ -453,9 +453,11 @@ role, for every kind.
 group number or add one")*. Beside each stage's name, its **group** — the job
 it runs in ([`job-request.md`](?doc=execution/job-request.md) § 3.3) — with two choices on
 every row but the first: *same as above* (repeat the number) or *new group*
-(add one). A row that may not repeat — it builds on a stage in the group
-above, or states other values than that group on what a job shares — says why
-beside it and offers only *new group*: the
+(add one). A row that may not repeat — its kind makes it, or a stage in the
+group above, a job of its own (a *Refine Raman* stage,
+[`engines/vibration.md`](?doc=engines/vibration.md) § 5.12), it builds on a
+stage in the group above, or states other values than that group on what a
+job shares — says why beside it and offers only *new group*: the
 sentence is the server's, of the records as edited (§ 2.3; `group.why_not_join`,
 the one home of the rule `group.may_join` asks; the page composes none,
 2026-10-18) — so a row added or renamed says it before it is saved — and Save's
@@ -482,7 +484,7 @@ read only ([`job-system.md`](?doc=execution/job-system.md) § 5.4, *How a
 continuation is said*): the stage's relation as the records stand, edited —
 *the stage before it, coarse*; *the first stage, freq* (a displacement
 sweep's later stage, [`engines/vibration.md`](?doc=engines/vibration.md)
-§ 5.9); *no run -- the calculation's structure* (the first stage, a stage set
+§ 5.9, or a *Refine Raman* stage, § 5.12); *no run -- the calculation's structure* (the first stage, a stage set
 `restart: clean`); a transport rung, what it takes and from which rung
 (*takes T.DM from seed*). What its prep recorded is the Prep card's to
 compare (*changed since prepared*, `prepared_with`), never this column's.
@@ -682,8 +684,11 @@ that comes out as `use_gpu` · `diag_algorithm` · `block_size` · … on the
 first row and `mpi_np` · `omp_threads` · `gpu_count` · `max_memory_mb` on the second — but those are what
 the answer *is* right now, not what it is defined as.
 
-**`restart` is in the group and on neither row**: it says what a stage builds
-on, which is the description's, and it is the stage table's column
+**`restart` and `raman_refine` are in the group and on neither row**: each
+says what a stage builds on — `restart` whether it continues, *Refine Raman*
+whether a SIESTA vibration's later stage takes the first stage's force
+constants over ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12)
+— which is the description's, and each is a stage table's column
 ([`stages.md § 6.2`](?doc=engines/stages.md); [`job-request.md`](?doc=execution/job-request.md) § 2).
 
 **The vocabularies are the engine's.** The columns, the sweepable set, the
@@ -1726,7 +1731,8 @@ goes on its **launch** line — shows a **Continue from** choice. **Before its
 first launch**: the run it continues from by default, the stage named by its
 relation (*the stage before it*; *the first stage*, for a displacement sweep's
 later stage, whose relaxation it takes over,
-[`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) — its newest run;
+[`engines/vibration.md`](?doc=engines/vibration.md) § 5.9, and a *Refine
+Raman* stage, whose force constants too, § 5.12) — its newest run;
 each launched run of that stage with what it was; or the calculation's
 structure (`--cold`). **Once it has run**: its own latest run, the default of a
 launch again (§ 5.4, *A stage launched again*); each launched run of the stage

@@ -17,14 +17,21 @@ ROLE    :func:`raman_view` -- the one derivation: each frame's eps2, the spin
         and per picked mode dalpha/dQ and R(e) = |dalpha/dQ|^2, ranked, each
         mode's verdict by the one relative rule (`activity.channel_cut`) at
         the share asked and the cut it took, the step each mode was pushed
-        by and how far it moved its most-moving atom; :func:`raman_view_of`
+        by and how far it moved its most-moving atom -- of the run's whole
+        spectra, or cut lower; :func:`judged_raman` -- a Raman column judged
+        once, the view's and the table across the stages'; :func:`cut_estimate`
+        -- each mode's strength read again with the spectra cut at three
+        shares of the run's cutoff, or why that says nothing
+        (`engines/vibration.md` § 5.12);
+        :func:`raman_view_of`
         -- the same from a result on disk and the data file it cites, the
         files named with their sha256; :func:`read_ask` -- what a page or a script asks;
         :func:`raman_data_bytes` / :func:`read_raman_data` -- the view as
         ``<label>.raman.nc``, an export's (`model/datafiles.md` § 1)
 USED-BY the load door (`web/blueprints/spectra.py`), the export
-        (`spectra.export`), `postprocess`, the Methods paragraph's width
-        (`spectra.methods`)
+        (`spectra.export`), the table across the stages
+        (`spectra.raman_stages`), `postprocess`, the Methods paragraph's
+        width (`spectra.methods`)
 
 **Nothing derived is written into the calculation**: the result keeps a
 SIESTA mode's Raman activity null, and the view is served beside it.
@@ -54,7 +61,8 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 import numpy as np
 
 from ..constants import HC_EV_NM
-from ..units import UNIT_ON_A_PAGE, finite_number, given_words
+from ..units import (UNIT_ON_A_PAGE, energy_words, finite_number,
+                     given_words)
 from ..persist import RESULT_WRITTEN_BY, Family, FileRefused, KeyChange
 from ..runpoints import FAILED, NOT_DONE, NOT_ENDED, NOT_RUN
 from ..siesta.vibration_phases import SIDE_WORDS
@@ -128,9 +136,10 @@ WHAT = ("the Raman strengths of a SIESTA vibration's picked modes at a "
 class RamanError(ValueError):
     """The view cannot be derived -- the message names what the result or
     the ask lacks, ready to surface verbatim.  ``key`` names the value of
-    the ask it refuses, as an ask sends it -- ``laser_nm`` or
-    ``broaden_ev`` -- so the load route says which one it was and the page
-    puts that one back alone (`web/spectra.md` § 7); ``None`` for a refusal
+    the ask it refuses, as an ask sends it -- ``laser_nm``, ``broaden_ev``
+    or a script's ``cut_ev`` -- so the load route says which one it was and
+    the page puts that one back alone (`web/spectra.md` § 7); ``None`` for a
+    refusal
     of no one value: an ask refused whole, a result or a file the view
     cannot read."""
 
@@ -364,6 +373,9 @@ class RamanView:
     #: the result's degenerate sets (§ 4.5) -- what
     #: :attr:`degenerate_set_totals` sums over; not on the wire
     degenerate_sets: Tuple[DegenerateSet, ...] = ()
+    #: the energy the run's spectra were cut at, eV (:func:`raman_view`'s
+    #: ``cut_ev``); ``None``, the run's own spectrum, uncut
+    spectra_cut_ev: Optional[float] = None
 
     @property
     def degenerate_set_totals(self) -> Tuple[Tuple[Tuple[int, ...], float],
@@ -396,6 +408,7 @@ class RamanView:
                 "run": self.run, "engine_version": self.engine_version,
                 "derived_from": [dict(d) for d in self.derived_from],
                 "step": dict(self.step), "step_words": self.step_words,
+                "spectra_cut_ev": self.spectra_cut_ev,
                 "cut": dict(self.cut),
                 "band": None if self.band is None else dict(self.band),
                 # EACH STRENGTH AS SHOWN, by the one wording the cut's
@@ -406,28 +419,45 @@ class RamanView:
                           for m in self.modes]}
 
 
-def run_broaden_ev(optical: Mapping[str, Any]) -> float:
-    """The run's own width, eV: the optical deck's ``Optical.Broaden``, as
-    the data file's ``/settings`` keeps every optical keyword its writer read
-    off the deck, read again by the deck's reader
-    (`parse.fdf.parse_fdf_params`) with its rule for an energy's unit.  The
-    deck's own text is not re-read: its coordinates come from a file beside
-    it (``%block ... < coordinates.fdf``), which text alone cannot give.  A
-    deck stating none is refused -- every optical deck molbuilder writes
-    states it, and the width cannot be said otherwise."""
+def _run_optical_ev(optical: Mapping[str, Any], field: str, keyword: str,
+                    what: str) -> float:
+    """AN OPTICAL SETTING THE RUN COMPUTED WITH, eV: the optical deck's
+    ``keyword``, as the data file's ``/settings`` keeps every optical
+    keyword its writer read off the deck, read again by the deck's reader
+    (`parse.fdf.parse_fdf_params`, its ``field``) with its rule for an
+    energy's unit.  The deck's own text is not re-read: its coordinates come
+    from a file beside it (``%block ... < coordinates.fdf``), which text
+    alone cannot give.  A deck stating none is refused -- every optical deck
+    molbuilder writes states it, and ``what`` cannot be said otherwise."""
     from ..parse.fdf import parse_fdf_params
     from ..units import energy_ev
     settings = optical.get("settings") or {}
     stated = "\n".join(f"{key} {value}" for key, value
                        in (settings.get("keywords") or {}).items()
                        if isinstance(value, str))
-    ry = parse_fdf_params(stated, source="the optical data file's "
-                          "settings").optical_broaden_ry
+    ry = getattr(parse_fdf_params(stated, source="the optical data file's "
+                                  "settings"), field)
     if ry is None:
         raise RamanDataUnreadable(
-            "the optical deck the data file keeps states no Optical.Broaden "
-            "-- the run's width cannot be said")
+            f"the optical deck the data file keeps states no {keyword} "
+            f"-- {what} cannot be said")
     return energy_ev(ry, "Ry")
+
+
+def run_broaden_ev(optical: Mapping[str, Any]) -> float:
+    """The run's own width, eV: the optical deck's ``Optical.Broaden``
+    (:func:`_run_optical_ev`)."""
+    return _run_optical_ev(optical, "optical_broaden_ry", "Optical.Broaden",
+                           "the run's width")
+
+
+def run_cutoff_ev(optical: Mapping[str, Any]) -> float:
+    """The run's own cutoff, eV -- the largest gap its optical calls summed a
+    pair of states to: the optical deck's ``Optical.Energy.Maximum``
+    (:func:`_run_optical_ev`), what a view's spectra may be cut below
+    (:func:`raman_view`'s ``cut_ev``; `engines/vibration.md` § 5.12)."""
+    return _run_optical_ev(optical, "optical_energy_max_ry",
+                           "Optical.Energy.Maximum", "the run's cutoff")
 
 
 def _cell_volume_a3(optical: Mapping[str, Any]) -> float:
@@ -443,6 +473,62 @@ def _cell_volume_a3(optical: Mapping[str, Any]) -> float:
             f"({box.unresolvable or 'a box of zero volume'}) -- the "
             f"polarizability needs it")
     return float(box.volume)
+
+
+def _state_said(frame: Optional[Mapping[str, Any]]) -> str:
+    """AN OPTICAL CALL'S STATE AS A READER SAYS IT: *not ended* where it has
+    no result (`execution/runs-of-points.md` § 1.3) -- `pending` is the data
+    file's word for it (`results.OPTICAL_PENDING`), kept there -- else the
+    frame's own, ``not done`` or ``failed``.  A view's row and its cuts
+    lower say a call's state by it."""
+    said = (frame or {}).get("state")
+    return NOT_ENDED if said in (None, OPTICAL_PENDING) else said
+
+
+def _reference_frame(optical: Mapping[str, Any]) -> Dict[str, Any]:
+    """The data file's frame of the reference geometry -- the equilibrium,
+    the one frame of no mode (`model/datafiles.md` § 9.3) -- or ``{}``
+    where it lists none yet."""
+    return next((f for f in optical.get("frames") or ()
+                 if f.get("mode") is None), {})
+
+
+@dataclass(frozen=True)
+class RamanJudged:
+    """A RAMAN COLUMN JUDGED by the one relative rule (`activity.channel_cut`)
+    at the Raman channel's floor: each mode's share of the strongest real
+    mode's strength and its verdict, by its 1-based index, the cut stated
+    and the band -- what :func:`judged_raman` answers."""
+    relative: Dict[int, Optional[float]]
+    active: Dict[int, Optional[bool]]
+    cut: Dict[str, Any]
+    band: Optional[Dict[str, Any]]
+
+
+def judged_raman(result, strengths: Mapping[int, Optional[float]],
+                 activity_share: Optional[float] = None) -> RamanJudged:
+    """THE RAMAN COLUMN ``strengths`` -- each mode's strength at the laser,
+    Å⁴/amu, by its 1-based index, ``None`` for one not computed -- JUDGED
+    ONCE, by the rule PySCF's stored classes take (`activity.channel_cut`,
+    `engines/vibration.md` § 6.6): the strongest taken among the modes
+    ``result`` states real (each mode real where ``result`` is ``None``),
+    each verdict at ``activity_share`` of it (`activity.read_share`, its
+    default when ``None``), the cut stated in the view's words.  Asked by
+    the one-result view (:func:`raman_view`) and by the table across the
+    stages (`spectra.raman_stages`), so a column's cut stated and the cut
+    it was judged by are one."""
+    real = ({} if result is None else
+            {int(m.index_1based): not m.has_imag for m in result.modes})
+    keys = list(strengths)
+    values = [strengths[k] for k in keys]
+    c = channel_cut(values, [real.get(k, True) for k in keys],
+                    present_floor=CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU,
+                    activity_share=read_share(activity_share))
+    return RamanJudged(
+        relative=dict(zip(keys, c.relative(values))),
+        active=dict(zip(keys, c.active)),
+        cut=c.stated("a4_amu", unit=UNIT_WORDS, active_word=ACTIVE_WORD),
+        band=c.band())
 
 
 def has_optical_route(result) -> bool:
@@ -505,17 +591,24 @@ def _positive(key: str, value: Any, what: str, *, spell=str) -> float:
 def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
                broaden_ev: Optional[float] = None,
                activity_share: Optional[float] = None,
-               derived_from: Sequence[Mapping[str, str]] = ()) -> RamanView:
+               derived_from: Sequence[Mapping[str, str]] = (),
+               cut_ev: Optional[float] = None) -> RamanView:
     """THE RAMAN OF ``result`` (a `SpectraResults` whose Raman route is
     ``optical``) from its optical calls' data file read back
     (`spectra.optical_data.read_optical_data`): at ``laser_nm``, broadened
     to ``broaden_ev`` -- the run's own width when ``None`` -- each mode's
     verdict at ``activity_share`` of the strongest, read by the one reader
-    (`activity.read_share`, its default when ``None``).  Refused by
-    name: a result whose Raman is not the optical route, a data file with
-    no optical call finished yet, whose deck states no width or whose
-    structure no cell, a width below the run's, a laser outside the stored
-    spectrum, a share that is not one."""
+    (`activity.read_share`, its default when ``None``).  ``cut_ev``: the
+    same view of the run's spectra CUT THERE -- each frame's stored eps2 kept
+    up to it, then spread, integrated and squared as the whole spectrum is:
+    what a lower cutoff would have given, read from the run itself
+    (`science/vibrational-optical-response.md` § 3.1a; `engines/vibration.md`
+    § 5.12); ``None``, the run's own spectrum, uncut.  Refused by name: a
+    result whose Raman is not the optical route, a data file with no
+    optical call finished yet, whose deck states no width or whose structure
+    no cell, a width below the run's, a laser outside the stored spectrum, a
+    share that is not one, a cut above the run's own cutoff -- nothing lies
+    there to cut."""
     require_optical_route(result)
     laser = _positive("laser_nm", laser_nm, "the laser's wavelength in nm")
     share = read_share(activity_share)
@@ -532,6 +625,20 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
         raise RamanError("no optical call has finished yet -- the spectrum "
                          "the Raman is derived from is stored once the "
                          "first one does")
+    # THE SPECTRA CUT LOWER: the stored grid kept up to the cut, every
+    # frame's eps2 with it -- the rest of the view as for the whole spectrum.
+    kept = slice(None)
+    if cut_ev is not None:
+        cut = _positive("cut_ev", cut_ev, "the energy the spectra are cut at, "
+                        "in eV")
+        top = run_cutoff_ev(optical)
+        if cut > top:
+            raise RamanError(
+                f"a cut at {cut:g} eV is above the run's own cutoff, "
+                f"{energy_words(top)} (Optical.Energy.Maximum) -- nothing "
+                f"lies there to cut", key="cut_ev")
+        kept = slice(0, int(np.searchsorted(grid, cut, side="right")))
+        grid = grid[kept]
     spread = spreader(grid, run_ev, width)
 
     def alphas(frame) -> Optional[Tuple[float, complex]]:
@@ -540,16 +647,14 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
         if frame is None or frame.get("state") != OPTICAL_FINISHED \
                 or frame.get("eps2") is None:
             return None
-        y = spread(np.asarray(frame["eps2"]).sum(axis=0))
+        y = spread(np.asarray(frame["eps2"])[:, kept].sum(axis=0))
         return (polarizability_a3(volume, eps1_minus_one(grid, y, 0.0)),
                 complex(polarizability_a3(volume,
                                           eps1_minus_one(grid, y, omega)),
                         polarizability_a3(volume, eps2_at(grid, y, omega))))
 
     frames = list(optical.get("frames") or ())
-    reference = next((f for f in frames if f.get("mode") is None), None)
-    eq = alphas(reference)
-    real = {r.index_1based: not r.has_imag for r in result.modes}
+    eq = alphas(_reference_frame(optical) or None)
     rows = []
     for m in result.optical["modes"]:
         sides = {f.get("side"): f for f in frames if f.get("mode") == m["mode"]}
@@ -557,13 +662,8 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
         dq = float(m["dq_amu12_ang"])
         if plus is None or minus is None:
             # A SIDE NOT DONE: the row names it and its state -- never a
-            # number from one side.  A side with no result is *not ended*
-            # (`execution/runs-of-points.md` § 1.3); `pending` is the data
-            # file's word for it (`results.OPTICAL_PENDING`), kept there.
-            def shown(side):
-                said = (sides.get(side) or {}).get("state")
-                return NOT_ENDED if said in (None, OPTICAL_PENDING) else said
-            states = {SIDE_WORDS[s]: shown(s)
+            # number from one side.
+            states = {SIDE_WORDS[s]: _state_said(sides.get(s))
                       for s, a in ((1, plus), (-1, minus)) if a is None}
             said = set(states.values())
             rows.append((m, None, None,
@@ -575,17 +675,13 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
         d_static = (plus[0] - minus[0]) / (2.0 * dq)
         d_laser = (plus[1] - minus[1]) / (2.0 * dq)
         rows.append((m, d_static, d_laser, OPTICAL_FINISHED, ""))
-    strengths = [None if dl is None else abs(dl) ** 2
-                 for _m, _s, dl, _st, _w in rows]
-    reals = [real.get(m["mode"], True) for m, *_ in rows]
     # EACH MODE'S VERDICT, by the rule PySCF's stored classes take, on the
     # strengths at the laser -- the cut it took, stated, and each mode's
     # rank against the same strongest real mode, from that one cut
-    # (`engines/vibration.md` § 6.6; the user, 2026-11-22).
-    c = channel_cut(strengths, reals,
-                    present_floor=CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU,
-                    activity_share=share)
-    relative = c.relative(strengths)
+    # (:func:`judged_raman`; the user, 2026-11-22).
+    j = judged_raman(result, {int(m["mode"]): None if dl is None
+                              else abs(dl) ** 2
+                              for m, _s, dl, _st, _w in rows}, share)
     by_index = {int(md.index_1based): md for md in result.modes}
     step = dict(result.optical["step"])
     modes = tuple(RamanMode(
@@ -596,15 +692,14 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
         dalpha_dq_laser_imag_a2_per_amu12=None if dl is None else dl.imag,
         strength_static_a4_amu=None if ds is None else ds * ds,
         strength_laser_a4_amu=None if dl is None else abs(dl) ** 2,
-        relative=rel, state=st, why=why,
+        relative=j.relative[int(m["mode"])], state=st, why=why,
         # HOW FAR ITS FRAMES PUSH ITS MOST-MOVING ATOM -- the outermost
         # move's one formula (`vibration.outermost_move_ang`) at +-dQ.
         largest_move_ang=outermost_move_ang(
             float(m["dq_amu12_ang"]),
             by_index[int(m["mode"])].eigenvector_canonical),
-        raman_active=active)
-        for (m, ds, dl, st, why), rel, active
-        in zip(rows, relative, c.active))
+        raman_active=j.active[int(m["mode"])])
+        for m, ds, dl, st, why in rows)
     from .infrared import direction_name, direction_words
     direction = tuple(float(x) for x in result.optical["direction"])
     return RamanView(
@@ -622,9 +717,120 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
         engine_version=str(optical.get("engine_version") or ""),
         derived_from=tuple(dict(d) for d in derived_from),
         step=step, step_words=step_words_of(result),
-        cut=c.stated("a4_amu", unit=UNIT_WORDS, active_word=ACTIVE_WORD),
-        band=c.band(),
-        degenerate_sets=DegenerateSet.of_rows(result.degenerate_sets))
+        cut=j.cut, band=j.band,
+        degenerate_sets=DegenerateSet.of_rows(result.degenerate_sets),
+        spectra_cut_ev=None if cut_ev is None else cut)
+
+
+#: THE CUTS A RUN'S SPECTRA ARE READ AT, as shares of its own cutoff
+#: (`science/vibrational-optical-response.md` § 3.1a, the person's decision
+#: 2026-12-09): three, the largest move taken -- one cut landing on a line
+#: that moves between the two pushes misleads.
+CUT_SHARES = (0.45, 0.50, 0.55)
+
+
+@dataclass(frozen=True)
+class CutEstimate:
+    """HOW FAR EACH MODE'S STRENGTH MOVES WHEN THE RUN'S SPECTRA ARE CUT
+    LOWER -- an estimate of the size of what its cutoff still leaves out,
+    never a bound (`science/vibrational-optical-response.md` § 3.1a) -- or
+    why the cuts say nothing (:func:`cut_estimate`)."""
+    #: the energies the spectra were cut at, eV (:data:`CUT_SHARES` of the
+    #: run's cutoff)
+    cuts_ev: Tuple[float, ...]
+    #: each picked mode's largest move at the laser over the cuts, relative
+    #: to its strength uncut and signed, by its 1-based index; ``None`` for a
+    #: mode the move says nothing of -- a side not done, or a leftover
+    #: (§ 3.2b there), whose move means nothing.  Empty where :attr:`why`
+    #: says why
+    moves: Dict[int, Optional[float]]
+    #: why the cuts say nothing of the run, in a sentence; ``""`` where they
+    #: say something
+    why: str
+    #: the molecule's Kohn-Sham HOMO-LUMO gap the cuts were read against --
+    #: its equilibrium's smallest channel's (the data file's
+    #: ``homo_lumo_gap_ev``), eV; ``None`` for a structure that is no
+    #: molecule, or a gap not recorded
+    gap_ev: Optional[float] = None
+
+    def to_wire(self) -> Dict[str, Any]:
+        # EACH NUMBER WITH ITS WORDS, as the page shows it -- the energies
+        # as the ``why`` sentence writes them, a move as a signed per cent.
+        return {"cuts_ev": list(self.cuts_ev),
+                "cuts_words": energy_words(*self.cuts_ev),
+                "moves": {str(k): v for k, v in self.moves.items()},
+                "moves_words": {str(k): (None if v is None
+                                         else f"{100 * v:+.3g} %")
+                                for k, v in self.moves.items()},
+                "gap_ev": self.gap_ev,
+                "gap_words": (energy_words(self.gap_ev)
+                              if self.gap_ev is not None else None),
+                "why": self.why}
+
+
+def cut_estimate(result, optical: Mapping[str, Any], view: RamanView, *,
+                 active: Optional[Mapping[int, Optional[bool]]] = None
+                 ) -> CutEstimate:
+    """THE RUN'S STRENGTHS READ AGAIN WITH ITS SPECTRA CUT LOWER -- at
+    :data:`CUT_SHARES` of its own cutoff (:func:`run_cutoff_ev`), each the
+    same view cut there (:func:`raman_view`'s ``cut_ev``) at ``view``'s laser
+    and width -- each mode's largest relative move, by the science chapter's
+    rule (`science/vibrational-optical-response.md` § 3.1a): said only where
+    every cut lies above twice the laser's photon energy and, on a molecule
+    (`cell.computes_a_molecule`), above its HOMO-LUMO gap at the equilibrium
+    (the data file's ``homo_lumo_gap_ev``, its smallest channel's) -- below
+    either the pairs a cut drops weigh most, and the move says nothing of
+    what the cutoff leaves out; else why, in a sentence.  ``view`` is the
+    run's own, uncut: its strengths are what the cuts move from.  A move is
+    given for each mode judged Raman-active -- by ``active``, each mode's
+    verdict by its 1-based index, where the column shown was judged apart
+    from ``view`` (the table across the stages, its merged column's), else
+    by ``view``'s own -- a leftover's move meaning nothing (§ 3.2b there)."""
+    from ..cell import computes_a_molecule
+    from ..structure import Structure
+    cuts = tuple(share * run_cutoff_ev(optical) for share in CUT_SHARES)
+    floor = 2.0 * view.photon_energy_ev
+    floor_words = f"twice the laser's photon energy, {energy_words(floor)}"
+    gap = None
+    if computes_a_molecule(str(result.engine),
+                           Structure.from_dict(optical["structure"])):
+        equilibrium = _reference_frame(optical)
+        if equilibrium.get("state") != OPTICAL_FINISHED:
+            return CutEstimate(
+                cuts, {}, f"its optical call at the equilibrium is "
+                f"{_state_said(equilibrium)}, and a molecule's cuts are "
+                f"read against the HOMO-LUMO gap it records")
+        gaps = [g for g in (equilibrium.get("homo_lumo_gap_ev") or ())
+                if g is not None]
+        if not gaps:
+            return CutEstimate(
+                cuts, {}, "its data file records no HOMO-LUMO gap at the "
+                "equilibrium, and a molecule's cuts are read against it")
+        gap = min(gaps)
+        if gap > floor:
+            floor = gap
+            floor_words = ("the molecule's HOMO-LUMO gap, "
+                           + energy_words(floor))
+    if cuts[0] <= floor:
+        return CutEstimate(
+            cuts, {}, f"its lowest cut, {energy_words(cuts[0])} "
+            f"({CUT_SHARES[0]:g} of its cutoff), is not above {floor_words}: "
+            f"below it the pairs a cut drops weigh most, and the move says "
+            f"nothing of what the cutoff leaves out", gap_ev=gap)
+    cut_views = [raman_view(result, optical, laser_nm=view.laser_nm,
+                            broaden_ev=view.broaden_ev, cut_ev=cut)
+                 for cut in cuts]
+    verdicts = (active if active is not None else
+                {m.index_1based: m.raman_active for m in view.modes})
+    moves: Dict[int, Optional[float]] = {}
+    for k, mode in enumerate(view.modes):
+        whole = mode.strength_laser_a4_amu
+        cut_strengths = [v.modes[k].strength_laser_a4_amu for v in cut_views]
+        moves[mode.index_1based] = (
+            None if whole is None or not verdicts.get(mode.index_1based)
+            or None in cut_strengths
+            else max(((s - whole) / whole for s in cut_strengths), key=abs))
+    return CutEstimate(cuts, moves, "", gap_ev=gap)
 
 
 def step_words_of(result) -> str:
@@ -658,7 +864,8 @@ def raman_view_of(result_path, *, laser_nm: float,
                   broaden_ev: Optional[float] = None,
                   activity_share: Optional[float] = None, result=None,
                   result_bytes: Optional[bytes] = None,
-                  optical_bytes: Optional[bytes] = None) -> RamanView:
+                  optical_bytes: Optional[bytes] = None,
+                  cut_ev: Optional[float] = None) -> RamanView:
     """The view of the result at ``result_path`` -- ``<label>.spectra.json``
     or its data file ``<label>.spectra.nc``, read through the result's own
     reader (`sidecars.spectra.read_vibration_result`) -- and the optical
@@ -669,8 +876,10 @@ def raman_view_of(result_path, *, laser_nm: float,
     mode's verdict at ``activity_share`` (:func:`raman_view`).  ``result``
     is the result file already read, where the caller holds it, and
     ``result_bytes`` the bytes it was read from (an export, which copies
-    them).  Nothing else is read whole into memory (`model/datafiles.md`
-    § 4).  The one door the load door, the export and `postprocess` ask."""
+    them).  ``cut_ev`` the energy the run's spectra are cut at
+    (:func:`raman_view`), ``None`` uncut.  Nothing else is read whole into
+    memory (`model/datafiles.md` § 4).  The one door the load door, the
+    export and `postprocess` ask."""
     from ..persist import sha256_of, sha256_of_bytes
     from ..sidecars.spectra import read_vibration_result
     from .optical_data import read_optical_data
@@ -685,7 +894,7 @@ def raman_view_of(result_path, *, laser_nm: float,
         data_sha = sha256_of_bytes(optical_bytes)
     return raman_view(result, optical,
                       laser_nm=laser_nm, broaden_ev=broaden_ev,
-                      activity_share=activity_share,
+                      activity_share=activity_share, cut_ev=cut_ev,
                       derived_from=({"name": path.name,
                                      "sha256": (sha256_of(path)
                                                 if result_bytes is None else
@@ -1000,10 +1209,11 @@ def read_raman_data(path) -> Dict[str, Any]:
 
 __all__ = ["ASK_KEYS", "FAMILY", "RAMAN_SCHEMA", "RamanError",
            "RAMAN_FILE", "RamanMode", "RamanView", "WHAT",
-           "width_words",
+           "width_words", "RamanJudged", "judged_raman",
            "eps1_minus_one", "eps2_at", "has_optical_route",
            "optical_data_of", "spreader",
            "photon_energy_ev", "polarizability_a3", "raman_data_bytes",
            "require_optical_route",
            "raman_view", "raman_view_of", "read_ask", "read_raman_data",
-           "run_broaden_ev", "step_words_of"]
+           "run_broaden_ev", "run_cutoff_ev", "step_words_of",
+           "CUT_SHARES", "CutEstimate", "cut_estimate"]

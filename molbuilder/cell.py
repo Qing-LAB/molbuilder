@@ -12,7 +12,8 @@ USED-BY periodicity_gate (the hand-over gate + the edit door), validation/
         (the deck's ENGINE-OFFSET record), transport/compose.py + wizard.py,
         modify.py, trajectory_log/format.py, Structure.to_wire, and
         web/blueprints (_shared, modify); the engine's axes:
-        electronic_state, validation/ (siesta, spectra), and
+        electronic_state, validation/ (siesta, spectra), spectra/results
+        (``computed_on``) and spectra/raman (``cut_estimate``), and
         pyscf/vibration_deck.py's view; the room along each lattice vector
         (``ResolvedCell.empty_span``): kmesh and transport/transiesta
 
@@ -752,6 +753,16 @@ def engine_axis_kinds(engine: str, struct: Structure) -> Tuple[str, str, str]:
     if not computes_in_cell(engine):
         return _CLUSTER
     return tuple(struct.axis_kind)
+
+
+def computes_a_molecule(engine: str, struct: Structure) -> bool:
+    """Whether ``engine`` computes ``struct`` as a molecule -- every axis it
+    computes on isolated (:func:`engine_axis_kinds`): the electronic state's
+    *finite* (`electronic_state`), a result's modes computed with no box
+    (`spectra.results.computed_on`), and what a Raman view's lower cuts are
+    read against a gap for (`spectra.raman.cut_estimate`;
+    `engines/vibration.md` § 5.12)."""
+    return all(k == "isolated" for k in engine_axis_kinds(engine, struct))
 
 
 def computes_in_cell(engine: str) -> bool:

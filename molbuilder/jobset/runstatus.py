@@ -889,7 +889,7 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
     from .commands import reason_of, said_lines
     from .ready import way_back
     from .summarize import task_summary
-    base, task = Path(calc.base), calc.task
+    base = Path(calc.base)
     from ..identity import stage_key
     by = {stage_key(s.name): s for s in rows}
     out: List[GroupStep] = []
@@ -1030,7 +1030,7 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
     first = next((i for i, s in enumerate(out) if s.state != _DONE), None)
     if first is not None:
         out[first] = dataclasses.replace(out[first], next=True)
-    elif _every_group_finished(out) and task_summary(task) is not None:
+    elif _every_group_finished(out) and task_summary(calc) is not None:
         out[-1] = dataclasses.replace(
             out[-1], next=True,
             words="finished -- every group has; gather the results",

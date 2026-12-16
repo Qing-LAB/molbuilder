@@ -252,6 +252,11 @@ class FdfParams:
     #: view composes its own width from (`spectra.raman`).  ``None`` where
     #: the deck states none.
     optical_broaden_ry: Optional[float] = None
+    #: THE LARGEST GAP AN OPTICAL CALL SUMMED A PAIR OF STATES TO, in Ry --
+    #: ``Optical.Energy.Maximum`` (`Src/optical.F`), the run's own cutoff:
+    #: what a Raman view's spectra may be cut below (`spectra.raman`,
+    #: `engines/vibration.md` § 5.12).  ``None`` where the deck states none.
+    optical_energy_max_ry: Optional[float] = None
 
 
 #: fdf's words for a logical, compared case-blind -- libfdf's own
@@ -388,6 +393,10 @@ def parse_fdf_params(text: str, *, source: str = "the deck") -> FdfParams:
     if "opticalbroaden" in sc:
         p.optical_broaden_ry = _ry(sc["opticalbroaden"],
                                    what="Optical.Broaden", source=source)
+    if "opticalenergymaximum" in sc:
+        p.optical_energy_max_ry = _ry(sc["opticalenergymaximum"],
+                                      what="Optical.Energy.Maximum",
+                                      source=source)
 
     # ElectronicTemperature is an energy-OR-temperature scalar; SIESTA
     # means the same physics by either, so `units.TEMPERATURE_K` carries

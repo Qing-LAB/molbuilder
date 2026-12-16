@@ -308,6 +308,7 @@ right:
 | a role, in code | its constant, `runfiles.ROLE_*`; a deck's, `deck_role(engine)` |
 | an engine's file, in code | its constant, a row of `ENGINE_FILES` (`SIESTA_XV`, `PYSCF_CHK`, …) |
 | a role → the code that reads it | `reader(role, question)` — the row's `reads`, resolved (`reads_of` its name) |
+| a role → its catalogue row: what a file of it is, as the Results tab, the manifest and a generated script's header say it | `row_of(role)` |
 | a new kind of file | a row in `WRITTEN` and its constant; an engine's file, a row in `ENGINE_FILES`; never its suffix spelled at the call |
 
 **Never do these**, each of which has cost a defect: build a name with
@@ -1524,7 +1525,13 @@ is none:
   § 3); `group` `null` for a trial;
 - `continues_from` — the stage its first launch continues from by default,
   as its prep resolved it, `null` for none
-  ([`job-system.md`](?doc=execution/job-system.md) § 3);
+  ([`job-system.md`](?doc=execution/job-system.md) § 3); `carried` — the
+  phases its run takes over from that stage's, as its prep resolved them (a
+  SIESTA vibration's: the relaxation, a *Refine Raman* stage's the force
+  constants too, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12),
+  `null` for a stage of no run in phases. A plan before 2.110.0 states none:
+  one run in phases reads it as the relaxation alone, said; any other, as
+  `null`, unsaid;
 - `beside_deck` — the files that travel beside its deck, by name, as its prep
   listed them: what every launch copies into a run with the deck
   ([`job-system.md`](?doc=execution/job-system.md) § 3);
@@ -1871,6 +1878,7 @@ those files are not read.
 | machine record | `scheduler` | @3 | a word, its kind | that kind's block |
 | plan | `jobs[].group`, a list; `jobs[].resources.program` | @2 | a job's members (before 2.7.0); its program (before 2.27.0) | its `members`; its `program` |
 | plan | `jobs[].members`, `scratch_dir`, `phases`, `program`, absent | @2 | a job prepared alone (before 2026-10-07); no scratch folder (before 2.22.0); no run in phases (before 2.42.0); no program of its own (before 2.27.0) | none, each — as 2.100.0's migration read them |
+| plan | `jobs[].carried`, absent, in a plan run in phases | molbuilder 2.110.0 — the plan's writer | a later stage took over the relaxation alone, the one phase carried before *Refine Raman* | the relaxation alone; in any other plan, none, unsaid |
 | prepared-with | `stages.<s>.flags`, absent | — | a stage prepared before 2.101.0 recorded no command-line values | none recorded |
 | vibration result | `atom_index_map`, absent | `.spectra.json` v10 (2.32.0) | none stated: the result was in the user order | listed by user index, its engine index its stages' deck's — as 2.32.0's reader made it |
 | vibration result | an optical call's `failed` | `.spectra.json` v14 (2.56.0) | any call that ended without its spectrum, not only one that ended in an error | read as written, said |

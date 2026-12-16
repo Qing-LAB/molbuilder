@@ -572,6 +572,46 @@ def test_a_views_sentence_names_the_light_as_the_page_does(direction, words,
     assert f"for light polarized along {words}: atoms are held" in said, said
 
 
+def test_the_raman_sentence_names_each_stages_width_where_they_differ(
+        tmp_path):
+    """`engines/vibration.md` § 5.12, items 3 and 5; `web/spectra.md` § 3.3:
+    where the column shown is the table across the stages and a refinement
+    broadened its spectra to another width -- or pushed its calls by another
+    step -- the Methods sentence names each stage's, never the opened run's
+    alone for strengths another stage computed; one wording where they
+    agree.  The carried CO₂ at 633 nm read twice into the table's stage
+    rows as its wire serves them (`raman_stages.StageRaman`), the second at
+    twice its run's width, as a refinement that set its own Optical
+    resolution is read.  THE SILENT FAILURE: a write-up stating one width
+    for strengths broadened to two."""
+    from molbuilder.spectra.methods import raman_view_sentence
+    from molbuilder.spectra.raman import raman_view_of, width_words
+    from molbuilder.spectra.raman_stages import StageRaman
+    from support.real_runs import carried
+    path = (carried(tmp_path, "CO2") / "01_freq" / "run-0"
+            / "CO2.spectra.json")
+    own = raman_view_of(path, laser_nm=633.0)
+    wider = raman_view_of(path, laser_nm=633.0,
+                          broaden_ev=2 * own.run_broaden_ev)
+
+    def table(*views):
+        return {"cut": own.to_wire()["cut"], "stages": [
+            StageRaman(stage=name, run=f"0{k}_{name}/run-0",
+                       force_constants_from=None, merged=True, apart="",
+                       cutoff_ev=20.0, view=v).to_wire()
+            for k, (name, v) in enumerate(zip(("freq", "refine"), views),
+                                          start=1)]}
+    view = own.to_wire()
+    differ = raman_view_sentence(view, table(own, wider))
+    assert (f"of each stage's own s -- freq: s = "
+            f"{width_words(own.broaden_ev)} eV, the run's own "
+            f"{width_words(own.run_broaden_ev)} eV; refine: s = "
+            f"{width_words(wider.broaden_ev)} eV") in differ, differ
+    assert f"(pushed by {own.step_words})" in differ, differ
+    assert raman_view_sentence(view, table(own, own)) == \
+        raman_view_sentence(view)
+
+
 #: THE RUN'S RAMAN SENTENCE, a row per step (`engines/vibration.md` § 5.11,
 #: part 10, *The Methods paragraph*): the deck's `vibration` block's `raman`
 #: (§ 5.3) as the record step reads it,

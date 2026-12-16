@@ -276,7 +276,7 @@ _FORTRAN_OVERFLOW = re.compile(r"^\*{2,}$")
 def fortran_number(tok: str) -> float:
     """A number as Fortran writes it: ``float``, with Fortran's ``D`` (or
     ``d``) exponent read as ``E`` -- THE ONE EXPONENT READER of the SIESTA
-    family's files (the ``.out``'s rows, a ``.FC``, an ``.EPSIMG``).  A
+    family's files (the ``.out``'s rows, a ``.FC``, an ``.EPSIMG``, an ``.EIG``).  A
     field overflow (asterisks) is refused here like any token that is no
     number; :func:`fortran_float` reads it as NaN where a row must survive
     it."""
@@ -1458,6 +1458,13 @@ except ImportError:  # pragma: no cover -- shipped flat beside the job
     import runfiles as _rf  # type: ignore[no-redef]  # noqa: E402
 TBT_CHANNELS: Tuple[Tuple[str, str], ...] = tuple(
     _rf.TBT_CHANNEL_TAGS.items())
+#: THE SPIN CHANNELS A SIESTA FILE'S SPIN COMPONENTS ARE, by their count, in
+#: the family's names (:data:`TBT_CHANNELS`): one, unpolarized; two, up then
+#: down -- the columns of an optical call's ``.EPSIMG`` (`Src/optical.F`,
+#: ``ispin`` 1..2) and the blocks of an SCF's ``.EIG``.  Asked by both
+#: files' readers and by the optical calls' record, of the deck's spin.
+CHANNELS_BY_SPIN_COMPONENTS: Dict[int, Tuple[str, ...]] = {
+    1: (_rf.CHANNEL_UNPOLARIZED,), 2: (_rf.CHANNEL_UP, _rf.CHANNEL_DOWN)}
 
 
 def tbt_channels(line: str) -> Optional[Tuple[str, ...]]:
@@ -1482,19 +1489,19 @@ def tbt_channel_of(name: str) -> Optional[str]:
 
 
 #: THE FERMI LEVEL A SPIN CHANNEL HAS OF ITS OWN -- an SCF row's column
-#: (:data:`SCF_COLUMN_KEYS`) for each of :data:`TBT_CHANNELS`' two polarized
-#: channels.  SIESTA prints them only under ``Spin.Fix``, which holds each
+#: (:data:`SCF_COLUMN_KEYS`) for each of the two polarized channels
+#: (:data:`CHANNELS_BY_SPIN_COMPONENTS`).  SIESTA prints them only under ``Spin.Fix``, which holds each
 #: channel's electron count, so each its own chemical potential; otherwise
 #: one ``Ef`` -- the one every channel shares, a polarized run's floating
 #: moment included (``Src/write_subs.F``).
-_OWN_FERMI = dict(zip((ch for ch, _tag in TBT_CHANNELS[1:]),
-                      ("ef_up", "ef_dn")))
+_OWN_FERMI = dict(zip(CHANNELS_BY_SPIN_COMPONENTS[2], ("ef_up", "ef_dn")))
 
 
 def fermi_levels(cycle: Dict[str, Any],
                  channels: Iterable[str]) -> Tuple[Optional[float], ...]:
-    """The Fermi level of each spin channel in ``channels`` (:data:`TBT_CHANNELS`'
-    names), as the SCF row ``cycle`` states it: a channel's own column where
+    """The Fermi level of each spin channel in ``channels``
+    (:data:`CHANNELS_BY_SPIN_COMPONENTS`' names), as the SCF row ``cycle``
+    states it: a channel's own column where
     SIESTA prints one per channel, else the one level every channel shares;
     ``None`` where the row states neither."""
     return tuple(cycle[own] if (own := _OWN_FERMI.get(ch)) in cycle

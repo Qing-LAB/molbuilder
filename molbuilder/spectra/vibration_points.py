@@ -7,8 +7,10 @@ MODULE  spectra.vibration_points (floor 4, the declaration
         `jobset.points` reads): the phases, the calls and a call's entry are
         `siesta.vibration_phases`'s, which travels beside the job and holds
         no part of a higher floor; what a reader of the run's points asks is
-        answered here, from the phases table (`PHASES`) -- no phase is
-        named.
+        answered here, from the phases table (`PHASES`) and the stage's job
+        (`Job.carried`, what it takes over) -- one phase named: the force
+        constants, whose deck's `vibration` block a stage taking them over
+        reads its own (:func:`_run_facts`).
 """
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ from ..calcdirs import RunPlace
 from ..runfiles import (COORDINATES_FILE, NEXT_POINT_FILE, ROLE_SPECTRA,
                         compose)
 from ..runpoints import index_at
-from ..siesta.vibration_phases import (Call, calls_of, must_hold,
+from ..siesta.vibration_phases import (FC, Call, calls_of, must_hold,
                                        next_point, phase, point_entry)
 from ..jobset.points import Container, PointsOf, Start
 
@@ -105,11 +107,37 @@ def _run_facts(calc, stage: str, *, carried, deck) -> dict:
     """The run's facts, for its index: the phases it walks (its job's row,
     `Job.phases`) -- what the count's words read -- and, where a launch
     again took the force constants over, the selection they applied, which
-    the optical calls taken with them are its (§ 5.11, part 7)."""
+    the optical calls taken with them are its (§ 5.11, part 7).  AND A STAGE
+    THAT TAKES THE FORCE CONSTANTS OVER (`Job.carried`; § 5.12) its own
+    force-constant deck's `vibration` block, read off its prepared deck by
+    the block's one reader (`deck_record.extract_vibration_record`): what
+    its record step plans its optical calls by and its finish writes the
+    result by -- its own *Raman for*, *Raman step*, stage and temperature --
+    never the block of the deck the call was computed with, which the
+    folder taken over keeps as it ran.  ``deck`` is a prepared point's deck,
+    its name the stage's."""
     facts = {"phases": list(_job_phases(calc, stage))}
     if carried and carried.get("selection") is not None:
         facts["selection"] = carried["selection"]
+    job = calc.job(stage)
+    if job is not None and FC in (job.carried or ()):
+        from ..calcdirs import prepared_folder
+        from ..deck_record import extract_vibration_record
+        from ..parse.fdf import read_deck
+        own = (prepared_folder(calc.home(stage).dir, Call(FC, FC).prepared)
+               / Path(deck).name)
+        facts["vibration"] = extract_vibration_record(read_deck(own))
     return facts
+
+
+def _carried(calc, stage: str, point) -> bool:
+    """Whether ``stage`` takes ``point`` over from the stage it continues
+    from: its phase among those its prep recorded it takes over
+    (`model.Job.carried`, `vibration_phases.carried_phases`) -- the
+    relaxation for every later stage, the force constants for a *Refine
+    Raman* stage (§ 5.9, § 5.12).  A stage not prepared takes nothing."""
+    job = calc.job(stage)
+    return job is not None and point.phase in (job.carried or ())
 
 
 def _also_needs(calc, stage: str, run, index: dict):
@@ -142,7 +170,7 @@ POINTS = PointsOf(rung_points=_declared_rung_points,
                   runs_points=lambda calc, stage: True,
                   run_facts=_run_facts,
                   also_needs=_also_needs,
-                  carried=lambda point: phase(point.phase).carried,
+                  carried=_carried,
                   # THE OPTICAL CALL TO RUN NEXT, by the stage's weights
                   # (§ 5.12) -- the record step's own rule, asked by launch.
                   next_point=lambda run_dir, index: next_point(

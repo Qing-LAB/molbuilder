@@ -244,35 +244,63 @@ def with_infrared_view(methods_md: str, view: Mapping[str, Any]) -> str:
     return _with_sentence(methods_md, infrared_view_sentence(view))
 
 
-def raman_view_sentence(view: Mapping[str, Any]) -> str:
+def _each_stage(judged: Optional[Mapping[str, Any]], words) -> Optional[str]:
+    """ONE THING SAID STAGE BY STAGE -- each merged stage's ``words(stage)``,
+    ``"freq: …; refine: …"`` -- where the column shown is the table across
+    the stages (`spectra.raman_stages`) and its stages say it differently; a
+    *Refine Raman* stage may set its own Raman step and Optical resolution
+    (`engines/vibration.md` § 5.12, item 3).  ``None`` where one wording
+    holds for every stage, or no table is shown."""
+    said = [(s["stage"], words(s)) for s in (judged or {}).get("stages") or ()
+            if s.get("merged") and s.get("broaden_ev") is not None]
+    if len({w for _n, w in said}) < 2:
+        return None
+    return "; ".join(f"{n}: {w}" for n, w in said)
+
+
+def raman_view_sentence(view: Mapping[str, Any],
+                        judged: Optional[Mapping[str, Any]] = None) -> str:
     """The sentence naming the Raman a page shows of a SIESTA result
     (`engines/vibration.md` § 5.11, part 10): the route, the light's direction,
     the step each mode was pushed by, the laser, the width, that the
     dielectric function is of independent states with no local field
     (`science/vibrational-optical-response.md` § 3.3), and the cut each
     mode's verdict took with the widest gap beside it (§ 3.2b), in the
-    view's words -- or, with no real mode's strength to draw a cut from,
-    that no verdict is taken."""
+    words of the column shown -- ``judged``, where it was judged apart from
+    ``view`` (the table across the stages, `spectra.raman_stages`; § 5.12,
+    item 5), else ``view`` itself -- or, with no real mode's strength to
+    draw a cut from, that no verdict is taken.  Where that table's stages
+    were pushed by different steps or broadened to different widths, each
+    stage's is named (:func:`_each_stage`)."""
     from .raman import width_words
+    cut = (judged or view)["cut"]
+    steps = _each_stage(judged, lambda s: s["step_words"])
+    widths = _each_stage(
+        judged, lambda s: (f"s = {s['broaden_words']} eV, the run's own "
+                           f"{s['run_broaden_words']} eV"))
+    step = (f"each stage's own step -- {steps}" if steps
+            else view["step_words"])
+    width = (f"each stage's own s -- {widths}" if widths else
+             f"s = {width_words(view['broaden_ev'])} eV, the run's own s "
+             f"being {width_words(view['run_broaden_ev'])} eV")
     return (f"The Raman strengths shown are R = |∂α/∂Q|², the squared "
             f"modulus of the polarizability's change along each mode for "
             f"light polarized along {_direction_words(view)} [Gillet2013]: "
             f"α from SIESTA's "
             f"dielectric function of independent states, with no local "
             f"field, at ±δQ along each mode (pushed by "
-            f"{view['step_words']}), complex at the laser's "
+            f"{step}), complex at the laser's "
             f"{float(view['laser_nm']):g} nm "
             f"({float(view['photon_energy_ev']):.4f} eV) -- its real part by "
             f"Kramers–Kronig, its imaginary part the absorption there -- "
             f"the spectrum broadened as SIESTA's Optical.Broaden, a Gaussian "
-            f"exp(-(E/s)²) of s = {width_words(view['broaden_ev'])} eV, the "
-            f"run's own s being {width_words(view['run_broaden_ev'])} eV. "
+            f"exp(-(E/s)²) of {width}. "
             f"They are strengths, not intensities: no laser-frequency or "
             f"temperature factor is applied. "
             + (f"Each mode's verdict is taken against the strongest real "
-               f"mode's strength: {view['cut']['words']}."
-               if view["cut"]["cut_a4_amu"] is not None else
-               f"No mode's verdict is taken: {view['cut']['words']}."))
+               f"mode's strength: {cut['words']}."
+               if cut["cut_a4_amu"] is not None else
+               f"No mode's verdict is taken: {cut['words']}."))
 
 
 def siesta_raman_sentence(raman_route: str, raman=None, *,
@@ -316,10 +344,12 @@ def with_siesta_raman_route(methods_md: str, raman_route: str,
                               imaginary_modes=imaginary_modes))
 
 
-def with_raman_view(methods_md: str, view: Mapping[str, Any]) -> str:
+def with_raman_view(methods_md: str, view: Mapping[str, Any],
+                    judged: Optional[Mapping[str, Any]] = None) -> str:
     """``methods_md`` with :func:`raman_view_sentence` placed in the
-    paragraph -- composed at load, as the view is."""
-    return _with_sentence(methods_md, raman_view_sentence(view))
+    paragraph -- composed at load, as the view is, its cut the column's
+    shown (``judged``)."""
+    return _with_sentence(methods_md, raman_view_sentence(view, judged))
 
 
 #: Each partition the force-constant run's charges may be taken by, as the

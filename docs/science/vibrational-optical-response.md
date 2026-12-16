@@ -941,8 +941,10 @@ for it (`Src/transition_rate.F`) — and the spectrum is written up to it. So
 the integral ends there, and **a run with a lower cutoff gives what the full
 run's spectrum gives cut at that energy**: the same pairs below it, with the
 same couplings. What any lower cutoff would give is read from a finished
-run's `.EPSIMG` files, with no new calculation — by hand today: molbuilder's
-view does not cut the spectrum. The one difference is the tails, below the
+run's `.EPSIMG` files, with no new calculation: `postprocess.raman_view`'s
+`cut_ev` cuts the run's spectra there (`spectra.raman.raman_view`;
+[`engines/vibration.md`](?doc=engines/vibration.md) § 5.12). The one
+difference is the tails, below the
 cutoff, of the pairs just above it: SIESTA spreads each pair over ±20
 broadenings (`Src/optical.F`), at most about 0.2 % of such a pair.
 
@@ -964,9 +966,12 @@ else.
   laser: twice the laser's energy is too near — cut at 4 eV, the junction's
   α at 633 nm is 23 % off; cut at 3 eV, its α at 785 nm 14 % (the figure
   below).
-- **The gap.** A molecule's pairs start at its gap — below it there is
-  nothing to absorb — so for a molecule the cutoff is set against the gap,
-  read free from the run's own states (`<label>.EIG`). The carried CO₂
+- **The gap.** A molecule's pairs start at its gap — its Kohn–Sham
+  HOMO–LUMO gap, the energy between its highest filled state and its
+  lowest empty one; below it there is nothing to absorb — so for a
+  molecule the cutoff is set against the gap, read free from the run's own
+  states (`<label>.EIG`; what it is and where molbuilder reads it,
+  [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, item 6). The carried CO₂
   first absorbs light along $z$ at 8.4 eV: against the same run computed to 3 Ry, its
   symmetric stretch's Raman change at 633 nm is 18 % off cut at 10.2 eV and
   0.35 % off at 20.4 eV. A junction has no gap — the gold's states run through the
@@ -1095,11 +1100,13 @@ taken — one cut landing on a line that moves between the two pushes misleads
 above twice the laser's photon energy**: below either, the pairs a cut drops
 weigh most (*the gap* and *the laser*, above), and the move says nothing of
 what the cutoff leaves out; there the table of
-[`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, item 5 (designed,
-not built) says why.
+[`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, item 5 says why.
 
-molbuilder's view does not compute it today: it is read by hand, from the
-data file or the `.EPSIMG` files.
+molbuilder's view computes it from the run's data file
+(`spectra.raman.cut_estimate`): the same Raman view with every frame's
+spectrum cut at each of the three energies (`postprocess.raman_view`'s
+`cut_ev`), shown in the Results tab's table across a calculation's stages and
+by `postprocess.raman_stages`.
 
 On the small cells, read through molbuilder's own reader and its
 Kramers–Kronig integral (`spectra.raman.eps1_minus_one`), the spectrum cut at

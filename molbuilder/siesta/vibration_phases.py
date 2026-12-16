@@ -18,21 +18,28 @@ ROLE    the one table of the phases (:data:`PHASES`): what each phase's
         one shape launch and the force constants' step write; and the
         count in the vibration's words (:func:`count_words`, the kind
         table's ``count`` part); the phases a stage runs, by name
-        (:func:`phase_names`, the kind table's ``phases`` part); the
-        stage a displacement sweep's later stage continues from
-        (:func:`continues_from`, the kind table's ``continues``); the
-        optical call to run next by the stage's
+        (:func:`phase_names`, the kind table's ``phases`` part), and those
+        it takes over (:func:`carried_phases`, ``carried``); the stage a
+        displacement sweep's or a *Refine Raman* stage continues from
+        (:func:`continues_from`, the kind table's ``continues``); why a
+        *Refine Raman* stage is a job of its own (:func:`own_job_words`,
+        ``own_job``); the optical call to run next by the stage's
         ``raman-order`` and its file (:func:`next_point`,
-        :func:`write_next_point`).  The index itself, its stamps and its rules are
-        every run of points' (`runpoints`).
+        :func:`stage_weights`, :func:`write_next_point`), recorded in the
+        run's index (:func:`recorded_next`).  The index itself, its stamps
+        and its rules are every run of points' (`runpoints`).
 USED-BY prep, through the rung (`spectra.siesta_rung`) and the engine's seam
         (`siesta.seam`: the phase a deck plays); `siesta.vibration_deck`;
         `spectra.vibration_points`; `spectra.siesta_vibration`;
-        `spectra.raman` (a side's words); `spectra.displacement_sweep` and
-        `vibration_frames` (a run's force-constant call, and its relaxation
-        call), `tools/make_example_runs.py` (the calls a carried example
-        keeps); the kind table's
-        ``phases`` and ``continues`` (the ladder, of a description's stages
+        `spectra.raman` (a side's words); `spectra.displacement_sweep`,
+        `spectra.raman_stages` and `vibration_frames` (a run's
+        force-constant call, and its relaxation call);
+        `validation.spectra` (what a *Refine Raman* stage takes over);
+        `postprocess` (the stage's weights, the next pick);
+        `jobset.model` (the relaxation, an older plan's reading);
+        `tools/make_example_runs.py` (the calls a carried example keeps);
+        the kind table's ``phases``, ``carried``, ``continues`` and
+        ``own_job`` (the ladder and the grouping, of a description's stages
         and of a plan's rows) and ``count`` (the monitor and `status`,
         through the index's part)
 """
@@ -51,7 +58,7 @@ try:                                       # inside molbuilder
     from ..runfiles import (NEXT_POINT_FILE, RAMAN_ORDER_FILE, SIESTA_DM,
                             SIESTA_EPSIMG, SIESTA_FC, compose)
     from ..runpoints import AGAIN, CONTINUE
-    from ..spectra.selection import next_optical, read_order
+    from ..spectra.selection import call_weight, next_optical, read_order
     from ..units import UNIT_ON_A_PAGE, size_words
     from ..parse.engines.siesta_grammar import (FC_STEP_PATTERN,
                                                 fc_step_count)
@@ -64,7 +71,7 @@ except ImportError:                        # beside a job
         SIESTA_FC, compose)
     from runpoints import AGAIN, CONTINUE  # type: ignore[no-redef]
     from mode_selection import (  # type: ignore[no-redef]
-        next_optical, read_order)
+        call_weight, next_optical, read_order)
     from units import UNIT_ON_A_PAGE, size_words  # type: ignore[no-redef]
     from siesta_grammar import (  # type: ignore[no-redef]
         FC_STEP_PATTERN, fc_step_count)
@@ -133,8 +140,14 @@ class PhaseRule:
     #: over from that stage's run rather than computing it -- the
     #: relaxation a displacement sweep's later stage measures at, so every
     #: stage's force constants are taken at one geometry (§ 5.9; § 5.11,
-    #: part 6).
+    #: part 6); and the force constants a *Refine Raman* stage plans its own
+    #: optical calls on (§ 5.12).
     carried: bool = False
+    #: The catalogue item that makes a continuing stage take it over, and
+    #: the value that does, as :attr:`switch` turns a phase off: ``None``
+    #: for every stage that continues -- the relaxation; ``("raman_refine",
+    #: True)`` -- the force constants, a *Refine Raman* stage's alone.
+    carried_when: Optional[Tuple[str, Any]] = None
 
     @property
     def planned(self) -> bool:
@@ -153,7 +166,8 @@ PHASES: Tuple[PhaseRule, ...] = (
     PhaseRule(FC, part="fc", role="force_constants", switch=None,
               coordinates=RELAX, seed=(RELAX, SIESTA_DM), energy_step=0,
               products=(SIESTA_FC,),
-              verdict_counts=True, warm_kind="vibration", needs=(RELAX,)),
+              verdict_counts=True, warm_kind="vibration", needs=(RELAX,),
+              carried=True, carried_when=("raman_refine", True)),
     PhaseRule(OPTICAL, part="optical", role="optical",
               switch=("compute_raman", False),
               coordinates=FC, seed=(FC, SIESTA_DM), energy_step=-1,
@@ -195,24 +209,59 @@ def phase_names(cfg) -> Tuple[str, ...]:
     return tuple(p.name for p in phases_on(cfg))
 
 
-def continues_from(stages, stage: str) -> Optional[str]:
-    """THE STAGE A DISPLACEMENT SWEEP'S LATER STAGE CONTINUES FROM (§ 5.9;
-    § 5.11, part 6) -- the kind table's ``continues`` part -- with
-    ``stages``, ``[(name, the phases it runs, by name)]`` in ladder order:
-    as a config switches them on (:func:`phase_names`, asked by the ladder,
-    `jobset.ladder.stage_before`) or as the plan's rows record them
-    (`model.Job.phases`, `continuation.source_stage`).  The first stage,
-    where both run every carried phase -- the relaxation -- so the later
-    stage takes its call over and measures at the first stage's geometry;
-    ``None`` for the first stage, and for a stage that, or whose first
-    stage, runs no carried phase (stated relaxed)."""
-    names = [n for n, _p in stages]
-    carried = {p.name for p in PHASES if p.carried}
-    if stage not in names or names.index(stage) == 0 or not carried:
+def carried_phases(cfg) -> Tuple[str, ...]:
+    """THE PHASES A STAGE TAKES OVER from the stage it continues from, by
+    name, read off its resolved config ``cfg`` as :func:`phases_on` reads
+    the phases it runs: each it runs whose row is carried, and whose
+    :attr:`PhaseRule.carried_when` its config holds -- the relaxation for
+    every later stage, the force constants for a *Refine Raman* stage
+    (§ 5.9, § 5.12) -- a planner only where the phase it plans runs: its
+    calls are taken over to plan this stage's, and a stage that runs no
+    optical phase plans none.  The kind table's ``carried`` part: what prep
+    records on the stage's job (`model.Job.carried`), and what the stage a
+    stage continues from is asked of (:func:`continues_from`)."""
+    on = phases_on(cfg)
+    plans = {p.planned_by for p in on if p.planned}
+    planners = {p.planned_by for p in PHASES if p.planned}
+    return tuple(p.name for p in on
+                 if p.carried and (p.carried_when is None
+                                   or getattr(cfg, p.carried_when[0], None)
+                                   == p.carried_when[1])
+                 and (p.name not in planners or p.name in plans))
+
+
+def own_job_words(cfg) -> Optional[str]:
+    """WHY A STAGE IS A JOB OF ITS OWN, read off its resolved config, or
+    ``None`` -- the kind table's ``own_job`` part (`jobset.group.
+    why_not_join`): a *Refine Raman* stage, which takes the force
+    constants over (:func:`carried_phases`), so it is launched, read and
+    stopped alone -- a person stops its job once the modes they care about
+    are done (§ 5.12, item 2)."""
+    if FC not in carried_phases(cfg):
         return None
-    runs = [set(phases) for _n, phases in stages]
-    return (names[0] if carried <= runs[names.index(stage)]
-            and carried <= runs[0] else None)
+    return ("refines the Raman on the force constants it takes over -- a "
+            "job of its own, so it is launched, read and stopped alone "
+            "(engines/vibration.md 5.12)")
+
+
+def continues_from(stages, stage: str) -> Optional[str]:
+    """THE STAGE A LATER STAGE CONTINUES FROM -- a displacement sweep's
+    (§ 5.9) or a *Refine Raman* stage's (§ 5.12); the kind table's
+    ``continues`` part -- with ``stages``, ``[(name, the phases it runs,
+    the phases it takes over)]`` in ladder order, as its config switches
+    them on (:func:`phase_names`, :func:`carried_phases`, asked by the
+    ladder, `jobset.ladder.stage_before`).  The first stage, where it runs
+    a phase the later stage takes over -- the relaxation, so a sweep's
+    later stage measures at the first stage's geometry; the force
+    constants, which a *Refine Raman* stage plans its optical calls on;
+    ``None`` for the first stage, and for a stage that takes over nothing
+    its first stage runs (a sweep's, both stated relaxed)."""
+    names = [n for n, _p, _c in stages]
+    if stage not in names or names.index(stage) == 0:
+        return None
+    _n, _runs, takes = stages[names.index(stage)]
+    first_runs = set(stages[0][1])
+    return names[0] if set(takes) & first_runs else None
 
 
 @dataclass(frozen=True)
@@ -324,17 +373,36 @@ def next_point(run_dir: Path, index: Dict[str, Any]
     (`spectra.selection.next_optical`), with the lines of that file read
     wrong, for the caller to say.  ``None`` when none is left; every weight
     0, no file, the listing order.  Asked by launch for the first and by
-    the record step after each call."""
+    the record step after each call.  THE PICK IS RECORDED ONCE, in
+    ``index``'s facts (``next``: its call, its mode -- ``None`` the
+    equilibrium -- and its weight, the equilibrium weighing as mode 0), which
+    the caller writes with the index: what the count says (:func:`count_words`)
+    and a script reads (`postprocess.next_optical_call`); the shell's
+    ``next-point`` line is written from it."""
     still = [(c.name, c.mode) for c, e in
              ((c, next((r for r in index.get("points") or []
                         if r.get("rel") == c.rel), {}))
               for c in calls_of(index) if c.phase == OPTICAL)
              if e.get("ended") is None and not e.get("taken_from")]
-    order = RunPlace.of(run_dir).stage_dir / RAMAN_ORDER_FILE
-    weights, skipped = (read_order(order.read_text(encoding="utf-8",
-                                                   errors="replace"))
-                        if order.is_file() else ({}, []))
-    return next_optical(still, weights), skipped
+    weights, skipped = stage_weights(RunPlace.of(run_dir).stage_dir)
+    name = next_optical(still, weights)
+    mode = dict(still).get(name) if name else None
+    index.setdefault("facts", {})["next"] = (
+        {"call": name, "mode": mode, "weight": call_weight(mode, weights)}
+        if name else None)
+    return name, skipped
+
+
+def stage_weights(stage_dir: Path) -> Tuple[Dict[int, float], List[str]]:
+    """THE WEIGHTS A STAGE'S ``raman-order`` GIVES ITS MODES (§ 5.12, item
+    4), with the lines of it read wrong (`spectra.selection.read_order`):
+    the file in the stage's folder, on the machine the job runs on, read
+    again each time it is asked -- ``({}, [])`` with no file, the listing
+    order.  Asked by :func:`next_point` and by a script
+    (`postprocess.read_raman_order`)."""
+    order = Path(stage_dir) / RAMAN_ORDER_FILE
+    return (read_order(order.read_text(encoding="utf-8", errors="replace"))
+            if order.is_file() else ({}, []))
 
 
 def write_next_point(run_dir: Path, name: Optional[str]) -> Path:
@@ -374,9 +442,12 @@ def count_words(rows, facts) -> str:
     over · optical 7 of 11 done (4 taken over, 2 failed)* -- the calls taken over,
     and those that ended without being done, each said where there are any;
     a planned phase with no call yet, where the run walks it (``facts``'
-    ``phases``), *after fc* -- or, its planner done, *no mode picked*.
-    ``rows`` are the job's (`runpoints.rows_of`) or `status`'s
-    (`continuation.point_rows`): one shape."""
+    ``phases``), *after fc* -- or, its planning done and recorded
+    (``facts``' ``selection``), *no mode picked*; and the next call the last
+    pick recorded (:func:`recorded_next`) with its weight, while that call
+    has neither started nor ended.  ``rows`` are the job's
+    (`runpoints.rows_of`, which stamp ``started``) or `status`'s
+    (`continuation.point_rows`, which say a call running in ``state``)."""
     phases = tuple((facts or {}).get("phases") or ())
     try:                                   # inside molbuilder
         from ..runpoints import (DONE, FAILED, NOT_DONE, NOT_RUN,
@@ -393,10 +464,13 @@ def count_words(rows, facts) -> str:
         if not got:
             if p.planned and by and p.name in phases:
                 # BEFORE THE CALL THAT PLANS IT, or after it with no mode
-                # picked -- the selection's answer (§ 5.11, part 7).
-                planner_done = any(r["done"] for r in by.get(p.planned_by)
-                                   or [])
-                parts.append(f"{p.name}: no mode picked" if planner_done
+                # picked -- the selection's answer, recorded by the planning
+                # (§ 5.11, part 7): a planner taken over that has not
+                # planned this run's calls yet is still before it (§ 5.12).
+                planned = (any(r["done"] for r in by.get(p.planned_by)
+                               or [])
+                           and (facts or {}).get("selection") is not None)
+                parts.append(f"{p.name}: no mode picked" if planned
                              else f"{p.name}: after {p.planned_by}")
             continue
         n_done = sum(bool(r["done"]) for r in got)
@@ -413,7 +487,28 @@ def count_words(rows, facts) -> str:
                 [f"{not_done} {NOT_DONE}"] if not_done else [])
             parts.append(f"{p.name} {n_done} of {len(got)} {DONE}"
                          + (f" ({', '.join(notes)})" if notes else ""))
+    # THE NEXT POINT AND ITS WEIGHT, as the last pick recorded it
+    # (:func:`recorded_next`) -- its row found by the call's own folder and
+    # said in its own words, while that call has neither started nor ended
+    # (§ 5.12, item 4).
+    nxt = recorded_next(facts)
+    rel = Call(OPTICAL, nxt["call"]).rel if nxt else None
+    row = next((r for r in rows if r.get("rel") == rel), None)
+    if (row is not None and not row.get("ended") and not row.get("started")
+            and row.get("state") != "running"):
+        parts.append(f"next {row.get('words') or nxt['call']} (weight "
+                     f"{float(nxt.get('weight') or 0.0):g})")
     return " · ".join(parts) if parts else "no call yet"
+
+
+def recorded_next(facts) -> Optional[Dict[str, Any]]:
+    """THE PICK THE RUN'S INDEX RECORDS (:func:`next_point`, its facts'
+    ``next``): ``{call, mode, weight}`` -- the optical call's folder name
+    below ``optical/``, its mode (``None`` the equilibrium) and the weight
+    the stage's ``raman-order`` gave it -- or ``None``.  Read by the count
+    (:func:`count_words`) and by a script (`postprocess.next_optical_call`)."""
+    got = (facts or {}).get("next")
+    return dict(got) if got else None
 
 
 #: AN .EPSIMG ROW'S BYTES PER COLUMN, as SIESTA writes it list-directed:
@@ -427,10 +522,13 @@ def run_size_words(cfg, n_free: int, n_modes: int, *,
                    takes_over_from: Optional[str] = None) -> str:
     """THE COUNT AND THE SIZES OF THE RUN the stage's settings make, in
     words -- what prep says beside the wall (`engines/vibration.md` § 5.11,
-    part 9): the relaxation up to ``relax_steps`` geometry steps -- taken
-    over from the stage ``takes_over_from`` names where its launch takes it
-    over (§ 5.9), run only by a launch ``--cold``; the force
-    constants ``1 + 6·n_free`` SCFs;
+    part 9): the relaxation up to ``relax_steps`` geometry steps; the force
+    constants ``1 + 6·n_free`` SCFs -- each a phase the stage takes over
+    (:func:`carried_phases`) said taken over from the stage
+    ``takes_over_from`` names, where its launch takes it (the relaxation of
+    a displacement sweep's later stage, § 5.9; the force constants too of a
+    *Refine Raman* stage, § 5.12), and counted only as a launch ``--cold``
+    would run it;
     Raman ``1 + 2·N`` calls, ``N`` every one of the ``n_modes`` the
     run reports under *Raman for* ``all`` (prep's count, the rank rule,
     `validation.spectra.modes_of`), at most that within a range, which only
@@ -443,18 +541,23 @@ def run_size_words(cfg, n_free: int, n_modes: int, *,
     def _n(k: int, word: str) -> str:
         return f"{k} {word}{'s' if k != 1 else ''}"
     on = {p.name for p in phases_on(cfg)}
+    # WHAT THE STAGE TAKES OVER from the stage its launch continues from
+    # (§ 5.9, § 5.12), in the one composer's words -- said at prep, inside
+    # molbuilder only -- each phase counted as a launch --cold would run it.
+    from ..runrecord import took_over_said
+    taken = set(carried_phases(cfg)) if takes_over_from else set()
+
+    def _said(name: str, own: str) -> str:
+        return (took_over_said([name], f"`{takes_over_from}`", would=True)
+                + f" (with --cold, {own})" if name in taken
+                else f"{name} {own}")
     parts = []
     if RELAX in on:
-        steps = f"up to {int(cfg.relax_steps)} geometry steps"
-        # A DISPLACEMENT SWEEP'S LATER STAGE takes the relaxation over from
-        # the first (§ 5.9), in the one composer's words -- said at prep,
-        # inside molbuilder only.
-        from ..runrecord import took_over_said
-        parts.append(took_over_said([RELAX], f"`{takes_over_from}`",
-                                    would=True) + f" (with --cold, {steps})"
-                     if takes_over_from else f"relax {steps}")
-    parts.append(f"fc {_n(fc_step_count(n_free), 'SCF')} "
-                 f"(1 + {len(FC_STEP_PATTERN)} × {_n(n_free, 'free atom')})")
+        parts.append(_said(RELAX, f"up to {int(cfg.relax_steps)} geometry "
+                                  f"steps"))
+    parts.append(_said(FC, f"{_n(fc_step_count(n_free), 'SCF')} (1 + "
+                           f"{len(FC_STEP_PATTERN)} × "
+                           f"{_n(n_free, 'free atom')})"))
     if OPTICAL in on:
         # THE RAMAN STEP, in its one wording (`vibration.raman_step_words`,
         # which reads the fraction under its own rule alone) -- on the host,
@@ -509,10 +612,13 @@ def relaxation_call(run_dir) -> Path:
 
 __all__ = ["RELAX", "FC", "OPTICAL", "SIDE_WORDS", "PhaseRule", "PHASES",
            "phase",
-           "phases_on", "phase_names", "continues_from", "Call", "calls_of",
+           "phases_on", "phase_names", "carried_phases", "own_job_words",
+           "continues_from",
+           "Call", "calls_of",
            "must_hold",
            "point_entry", "count_words", "run_size_words",
-           "force_constants_call", "relaxation_call", "next_point", "write_next_point"]
+           "force_constants_call", "relaxation_call", "next_point",
+           "recorded_next", "stage_weights", "write_next_point"]
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it

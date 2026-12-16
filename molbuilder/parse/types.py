@@ -245,6 +245,22 @@ class DielectricResult(ParseResult):
     result_kind: str = "dielectric"
 
 
+@dataclass(frozen=True)
+class EigenvaluesResult(ParseResult):
+    """An SCF's Kohn-Sham eigenvalues -- `parse.md` § 5g: SIESTA's ``.EIG``,
+    as the file states them.  ``fermi_ev`` the Fermi level it states, eV;
+    ``eigenvalues_ev`` ``(spin, k-point, band)``, eV; ``spin`` the channels
+    the blocks are (``("unpolarized",)``, or ``("up", "down")``);
+    ``homo_lumo_gap_ev`` each channel's Kohn-Sham HOMO-LUMO gap about the
+    file's Fermi level, ``None`` for a channel with no state on one side
+    (`siesta_eig_reader.Eig.homo_lumo_gap_ev`)."""
+    fermi_ev: float = 0.0
+    eigenvalues_ev: Any = None
+    spin: Tuple[str, ...] = ()
+    homo_lumo_gap_ev: Tuple[Optional[float], ...] = ()
+    result_kind: str = "eigenvalues"
+
+
 def answers_a_trajectory(parser_cls) -> bool:
     """Whether this parser's own declared ``output`` is a trajectory.
 

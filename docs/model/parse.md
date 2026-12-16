@@ -136,6 +136,11 @@ classDiagram
         f_sum · drude_wp2_ha2
         result_kind = "dielectric"
     }
+    class EigenvaluesResult {
+        fermi_ev · eigenvalues_ev · spin ·
+        homo_lumo_gap_ev
+        result_kind = "eigenvalues"
+    }
     ParseResult <|-- TrajectoryResult
     ParseResult <|-- StructureResult
     ParseResult <|-- SidecarResult
@@ -143,6 +148,7 @@ classDiagram
     ParseResult <|-- EngineParamsResult
     ParseResult <|-- TransmissionResult
     ParseResult <|-- DielectricResult
+    ParseResult <|-- EigenvaluesResult
 ```
 
 **The four envelope fields are built in ONE place** —
@@ -160,8 +166,8 @@ is the last step's, or else the trajectory's (`runs.steps_of`).
 
 - **The discriminator.** Each concrete subclass sets `result_kind` to a fixed
   string (`"trajectory"`, `"structure"`, `"sidecar"`, `"instrument"`,
-  `"engine-params"` — § 5d.3 — `"transmission"` — § 5e — and
-  `"dielectric"` — § 5f).
+  `"engine-params"` — § 5d.3 — `"transmission"` — § 5e —
+  `"dielectric"` — § 5f — and `"eigenvalues"` — § 5g).
   A consumer narrows on it (`atom_index.parsed` does); no reader rebuilds a
   result from JSON. Adding a kind =
   a new subclass + a new discriminator value (rule below).
@@ -408,8 +414,9 @@ TranSIESTA's own check of a lead, as the device starts
 
 `molbuilder/parse/__init__.py` re-exports the ABC, the registry, the errors and
 five results (`TrajectoryResult`, `StructureResult`, `SidecarResult`,
-`InstrumentResult`, `EngineParamsResult`); `TransmissionResult` and
-`DielectricResult` are imported from `molbuilder.parse.types`. The dispatch
+`InstrumentResult`, `EngineParamsResult`); `TransmissionResult`,
+`DielectricResult` and `EigenvaluesResult` are imported from
+`molbuilder.parse.types`. The dispatch
 lives in `registry.py`.
 
 ```mermaid
@@ -451,7 +458,9 @@ gathers what is already there, one import for a person's script:
 | `read_steps_data(path)` | `stepsdata`'s (`stepsdata.read_data_file`): a calculation's runs and their steps — an optimization's `<label>.optimization.nc`, a vibration's `<label>.steps.nc`, what an export writes — its groups `/runs`, `/steps`, `/steps/scf` ([`model/datafiles.md`](?doc=model/datafiles.md) § 9.5), with its atom index map |
 | `infrared_view(path, *, direction=None, partition=None, activity_share=None)` | from a folder of the vibration calculation — its run's, or another read as the run it names, said first in the view's `said` and in what that run then refuses (`NamedResult.refusals_name_the_run`) — or either result file (`vibration_frames.result_file_of`, [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1): the infrared the spectrum viewer derives: on a SIESTA result, the free atoms' — the atoms the vibration moved — from their charges, by partition (Hirshfeld when unsaid); on a PySCF result, the whole system's, from the dipole change it stored — along the direction where atoms are held, its orientation average where none is — no partition named (`spectra.infrared`, [`engines/vibration.md`](?doc=engines/vibration.md) § 4.6, § 5.10 ②) |
 | `read_optical_data(path)` | a SIESTA vibration's optical calls' data file, `<label>.optical.nc` (`spectra.optical_data.read_optical_data`), with its atom index map |
-| `raman_view(path, *, laser_nm, broaden_ev=None, activity_share=None)` | from a folder of the vibration calculation or either result file, as `infrared_view` (`vibration_frames.result_file_of`): the Raman of a SIESTA vibration at a laser, from its optical calls' data file: the spectrum viewer's one derivation (`spectra.raman.raman_view_of`, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10) |
+| `raman_view(path, *, laser_nm, broaden_ev=None, activity_share=None, cut_ev=None)` | from a folder of the vibration calculation or either result file, as `infrared_view` (`vibration_frames.result_file_of`): the Raman of a SIESTA vibration at a laser, from its optical calls' data file: the spectrum viewer's one derivation (`spectra.raman.raman_view_of`, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10); with `cut_ev`, its spectra cut there (§ 5.12) |
+| `raman_stages(calculation, *, laser_nm, broaden_ev=None, activity_share=None)` | a SIESTA vibration's calculation, named by its folder or any folder or file inside it (`calculation.at`): its Raman across its *Refine Raman* stages, the Results tab's table (`spectra.raman_stages.raman_stages`, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, item 5) |
+| `read_raman_order(stage)`, `next_optical_call(run)` | a stage's `raman-order` weights as its run reads them (`siesta.vibration_phases.stage_weights`), and the optical call a run walks next -- each named by its folder or any folder or file inside it, a path not there refused -- as its index records it (`vibration_phases.recorded_next`; § 5.12, item 4 there) |
 | `read_raman_data(path)` | an exported Raman view, `<label>.raman.nc` (`spectra.raman.read_raman_data`): its numbers, each mode's row, the Raman step and the cut |
 | `read_chart_data(path)` | what one chart drew, `<label>.<chart>.nc` — the chart's own Export's file (`chartdata.read_data_file`, [`model/datafiles.md`](?doc=model/datafiles.md) § 9.7): its attributes, `chosen` the record of what was chosen, and every group by its path, a row per curve |
 | `export(calculation, to, *, fmt="netcdf", **asks)` | the one road to an export on disk (`calculation_export.export_into`), as `molbuilder jobset export` and the Results tab's Export make it: `calculation` its folder or any file or folder inside it — a vibration's export of the run the path names, said ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10) — `to` a folder outside it, `asks` its kind's by their names in the kind table; answered as a `WrittenExport` (`path`, `files`, `size`, `said`), nothing written into the calculation ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a); a path in no calculation — a result file copied out of its run — refused by name in the calculation door's words, the command's and the page's too (`calculation.at`, `NotACalculation`): a file is read alone, by its own reader |
@@ -579,7 +588,7 @@ read_provenance_block(fdf_text)   # the PROVENANCE block, or None
 ```
 molbuilder/parse/
 ├── base.py        # the ABC                   (FileParser)
-├── types.py       # ParseResult + 7 subclasses + ParseWarning
+├── types.py       # ParseResult + 8 subclasses + ParseWarning
 ├── registry.py    # _FILE_PARSERS, detect/parse/register
 ├── errors.py      # ParseError, FileUnreadable, UnknownFormatError, AmbiguousFormatError
 ├── contract.py    # what a DIRECTORY records about itself:
@@ -606,6 +615,8 @@ molbuilder/parse/
 │   ├── tbtrans_nc.py          # registered: a TBtrans data file → TransmissionResult, its reading kept beside it (§ 5e)
 │   ├── siesta_epsimg_reader.py # SIESTA's .EPSIMG, its one reader — numpy; travels in mb_vibration.pyz (§ 5f)
 │   ├── siesta_epsimg.py       # registered: an optical calculation's spectrum → DielectricResult (§ 5f)
+│   ├── siesta_eig_reader.py   # SIESTA's .EIG, its one reader — numpy; travels in mb_vibration.pyz (§ 5g)
+│   ├── siesta_eig.py          # registered: an SCF's eigenvalues → EigenvaluesResult (§ 5g)
 │   ├── transiesta.py          # where a run is, in words (§ 2b `doing`) — not registered; travels
 │   ├── siesta_contract.py     # a SIESTA deck's settings, for the recorded contract (§ 5b)
 │   ├── siesta_record.py       # the `.out`'s record fields: build, launch, solver, pseudopotentials, TBtrans's loop (§ 5d.1b)
@@ -2212,7 +2223,7 @@ engine's scratch ([`execution/job-contracts.md`](?doc=execution/job-contracts.md
 
 | file | its reader | answers |
 |---|---|---|
-| `<label>.EPSIMG` | `siesta_epsimg_reader.read_epsimg(path)` — numpy and its siblings; it travels in `mb_vibration.pyz` (`runwrap.members`) | the photon energies, ascending; ε₂ over `(spin, energy)`; the spin channels, in the SIESTA family's names (`siesta_grammar.TBT_CHANNELS`: `unpolarized`; `up`, `down`); the header's range, f-sum and Drude term per channel |
+| `<label>.EPSIMG` | `siesta_epsimg_reader.read_epsimg(path)` — numpy and its siblings; it travels in `mb_vibration.pyz` (`runwrap.members`) | the photon energies, ascending; ε₂ over `(spin, energy)`; the spin channels, in the SIESTA family's names (`siesta_grammar.CHANNELS_BY_SPIN_COMPONENTS`: `unpolarized`; `up`, `down`); the header's range, f-sum and Drude term per channel |
 
 The registered parser, `siesta-epsimg` → `DielectricResult` (`result_kind`
 `dielectric`), answers through it — a person's script through
@@ -2229,6 +2240,37 @@ it wrote, which read whole would end the spectrum early with nothing said.
 **Its reading is not kept**: a file is a few megabytes of text, read in a
 fraction of a second (50,001 rows, 0.15 s, measured on the CO₂ end-to-end
 run's frames).
+
+## 5g. An SCF's eigenvalues — SIESTA's `.EIG`
+
+**What SIESTA writes.** Every SCF leaves `<label>.EIG`, the Kohn–Sham
+eigenvalues it ended with, as sisl reads it too (`sisl.io.siesta.eigSileSiesta`):
+the Fermi level in eV alone on the first line; the number of bands, of spin
+components and of k-points on the second; then each k-point — its index,
+then its eigenvalues in eV, every band of the first spin component and then
+of the second, running on over the lines after it. A listed file of the
+run's ([`execution/job-contracts.md`](?doc=execution/job-contracts.md)
+§ 4.2a): never carried to the next SCF, kept with a call taken over.
+
+**One reader, every caller:**
+
+| file | its reader | answers |
+|---|---|---|
+| `<label>.EIG` | `siesta_eig_reader.read_eig(path)` — numpy and its siblings; it travels in `mb_vibration.pyz` (`runwrap.members`) | the Fermi level; every eigenvalue over `(spin, k-point, band)`; the spin channels (`siesta_grammar.CHANNELS_BY_SPIN_COMPONENTS`); and `Eig.homo_lumo_gap_ev(fermi_by_channel_ev)`, each channel's Kohn–Sham HOMO–LUMO gap about its Fermi level — the lowest eigenvalue above it, over the k-points, less the highest below; on a metal the spacing of the levels there |
+
+The registered parser, `siesta-eig` → `EigenvaluesResult` (`result_kind`
+`eigenvalues`, the gap taken about the file's own Fermi level), answers
+through it — a person's script through `postprocess.parse`, the Results
+tab's file card — and an optical call's record step reads the file with the
+same function beside the job, its gap taken about each channel's Fermi level
+the call's output states, kept in the optical data file
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12). **It is
+claimed by its name and its first two lines.** **Refused by name**: a first
+or second line not shaped so, a spin count other than one or two (a
+non-collinear or spin-orbit run; an optical deck molbuilder writes computes
+one channel or two), a value that is not a number, and a k-point holding
+fewer eigenvalues than the counts make, or fewer k-points — a file cut
+short.
 
 ## 6. Adding a parser
 

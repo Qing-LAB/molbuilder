@@ -223,6 +223,12 @@ class SiestaConfig:
     # `vibration` block (v7), whose record step plans the calls.
     raman_step: str = "zero_point_fraction"
     raman_step_zero_point_fraction: float = 0.5
+    # *REFINE RAMAN* (`engines/vibration.md` § 5.12): a later stage that
+    # takes the first stage's force-constant call over -- and its
+    # relaxation, where it ran one -- and runs its own optical calls on
+    # them; read off the stage's resolved config with the phases it runs
+    # (`siesta.vibration_phases.carried_phases`).
+    raman_refine: bool = False
 
     #: ``wall_slack`` -- how many seconds before its wall the engine stops
     #: itself, saving its restart state whole (`running-a-job.md` § 3.6).

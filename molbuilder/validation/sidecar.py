@@ -250,15 +250,17 @@ def _held_sets_compared(struct: Structure, rec: Mapping[str, Any], *,
     return len(keys_then), len(held_now), freed
 
 
-def _same_setting(theirs, mine) -> bool:
+def same_setting(theirs, mine) -> bool:
     """One recorded setting against the one about to run: a word as typed,
     case aside; a number within round-off; a list of numbers -- the k-point
-    grid's counts or offset -- each against its own."""
+    grid's counts or offset -- each against its own.  The one comparison
+    of a setting, asked by the record check here and by a vibration
+    description's notes (`validation.spectra.check_vibration_description`)."""
     if isinstance(theirs, (list, tuple)) or isinstance(mine, (list, tuple)):
         return (isinstance(theirs, (list, tuple))
                 and isinstance(mine, (list, tuple))
                 and len(theirs) == len(mine)
-                and all(_same_setting(a, b) for a, b in zip(theirs, mine)))
+                and all(same_setting(a, b) for a, b in zip(theirs, mine)))
     if isinstance(theirs, str) or isinstance(mine, str):
         return str(theirs).strip().lower() == str(mine).strip().lower()
     return abs(float(theirs) - float(mine)) <= 1e-9 * max(1.0,
@@ -440,7 +442,7 @@ def check_relaxation_record(struct: Structure, *, calculation: str,
             theirs = recorded.get(key)
             if theirs is None or mine is None:
                 continue
-            if not _same_setting(theirs, mine):
+            if not same_setting(theirs, mine):
                 differing.append(f"{key}: relaxed with {theirs}, this run {mine}")
         if differing:
             disagreed = True

@@ -134,6 +134,10 @@ holds_for_spectrum = true
 # Its science: the grid, the amplitude, the held atoms, the relaxation
 # record (engines/vibration.md § 3).
 validator = "molbuilder.validation.spectra:validate_vibration_kind"
+# Its description's own checks, before any deck: a Refine Raman stage's
+# notes -- a model or a light's direction that differs from the first
+# stage's, the switch on a first stage (engines/vibration.md § 5.12).
+description_checks = "molbuilder.validation.spectra:check_vibration_description"
 export = "molbuilder.spectra.export"
 export_doc = "engines/vibration-postprocessing.md"
 roles = [
@@ -182,11 +186,16 @@ relaxation = "The run's own relaxation (its `relax` phase)"
 presets = "molbuilder.config.siesta:SIESTA_VIBRATION_PRESETS"
 rung = "molbuilder.spectra.siesta_rung:siesta_vibration_rung_of"
 # A displacement sweep's later stage continues from the first, whose
-# relaxation it takes over (`engines/vibration.md` § 5.9) -- asked of the
-# phases each stage runs: as its config switches them on (`phases`), or as
-# its prepared job records them.
+# relaxation it takes over (`engines/vibration.md` § 5.9), and a Refine Raman
+# stage, whose force constants it takes over (§ 5.12) -- asked of the phases
+# each stage runs (`phases`) and takes over (`carried`), as its config
+# switches them on; its prepared job records both.
 continues = "molbuilder.siesta.vibration_phases:continues_from"
 phases = "molbuilder.siesta.vibration_phases:phase_names"
+carried = "molbuilder.siesta.vibration_phases:carried_phases"
+# A Refine Raman stage is a job of its own, so it is launched, read and
+# stopped alone (`engines/vibration.md` § 5.12; `job-request.md` § 3.3).
+own_job = "molbuilder.siesta.vibration_phases:own_job_words"
 # Its stages' force constants compared, where it has two or more
 # (`engines/vibration.md` § 5.9).
 sum = "molbuilder.spectra.vibration_sum:SUM"

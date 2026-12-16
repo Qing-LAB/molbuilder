@@ -9,7 +9,8 @@ stage builds on what its kind says -- the inputs its pair names, taken from
 the rungs upstream (a transport rung's), or the stage its pair's rule says
 it continues from (the kind table's ``continues``: a SIESTA displacement
 sweep's later stage, the first, whose relaxation it takes over,
-`engines/vibration.md` § 5.9), else nothing of another stage.  Read off
+`engines/vibration.md` § 5.9; a *Refine Raman* stage, the first, whose force
+constants it takes over, § 5.12), else nothing of another stage.  Read off
 the description and its template (:func:`stage_before`) -- by prep, which
 records it on the stage's job (`Job.continues_from`); a prepared stage's
 is what its prep recorded (`continuation.source_stage`).  Which RUN of that
@@ -46,7 +47,7 @@ def upstream_of(task, stage: str,
     rungs its inputs come from (:func:`inputs_of`); else the stage it
     continues from (:func:`stage_before` -- an independent stage's stage
     before it, none for one set `restart: clean` or the first; a sweep's
-    later stage's first).  What a job's members may not do to each other
+    later stage's, or a *Refine Raman* stage's, first).  What a job's members may not do to each other
     (`group`) asks it."""
     inputs = inputs_of(task)
     if inputs is not None:
@@ -89,8 +90,9 @@ def stage_before(task, stage: str,
     before it in the ladder, resolved as `prep` resolves it (template ⊕
     stage overrides, so an override's ``restart: clean`` is read); a
     linked kind's stage, the one its pair's rule names (the kind table's
-    ``continues``: a displacement sweep's later stage, its first,
-    `engines/vibration.md` § 5.9) -- or ``None``: any other
+    ``continues``: a displacement sweep's later stage and a *Refine Raman*
+    stage, its first, `engines/vibration.md` § 5.9, § 5.12) -- or
+    ``None``: any other
     linked stage, the first stage, one that starts clean, one the
     description does not hold (which prep refuses at its checkpoint 2).
     The rule from the description: prep resolves it once and records it on
@@ -101,14 +103,16 @@ def stage_before(task, stage: str,
     if not independent(task):
         # THE PAIR'S RULE (its kind-table ``continues``), resolved here as
         # `inputs_of` resolves its part and asked of the phases each stage
-        # runs as prep resolves it (its ``phases`` part).
+        # runs and takes over as prep resolves it (its ``phases`` and
+        # ``carried`` parts).
         from ..kind_table import part_of
         kind_, engine = str(task.calculation), str(task.engine)
         rule = part_of(kind_, engine, "continues")
         if rule is None:
             return None
         phases = part_of(kind_, engine, "phases")
-        return rule([(n, phases(c))
+        carried = part_of(kind_, engine, "carried")
+        return rule([(n, phases(c), carried(c))
                      for n, c in resolved_stages(task, template_text)],
                     stage)
     ladder = resolved_stages(task, template_text)

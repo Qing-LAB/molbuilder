@@ -118,6 +118,7 @@ ROLE_SPECTRA_DATA  = ".spectra.nc"         # the same result as structured data
 ROLE_OPTICAL       = ".optical.nc"         # a SIESTA vibration's optical calls, as data
 ROLE_RUN_SCRIPT    = ".run.sh"             # the run script
 ROLE_FINISH_SCRIPT = ".finish.sh"          # a run of points' end, alone
+ROLE_PLAN_SCRIPT   = ".plan.sh"            # a planner's after-step alone
 ROLE_HEADER        = ".sbatch"             # its queue header
 ROLE_MOLWATCH      = ".molwatch.log"       # the run as it happens, every engine
 ROLE_SIESTA_OUT    = ".out"                # the SIESTA family's stdout
@@ -157,6 +158,7 @@ SIESTA_CG          = ".CG"                 # the conjugate-gradient optimizer's 
 SIESTA_HSX         = ".HSX"                # the Hamiltonian and overlap
 SIESTA_FC          = ".FC"                 # a force-constant run's forces
 SIESTA_EPSIMG      = ".EPSIMG"             # an optical call's dielectric function
+SIESTA_EIG         = ".EIG"                # an SCF's Kohn-Sham eigenvalues
 SIESTA_ORB_INDX    = ".ORB_INDX"           # the orbitals each atom carries
 SIESTA_MD_NC       = ".MD.nc"              # a run's steps, NetCDF
 SIESTA_MD          = ".MD"
@@ -657,6 +659,16 @@ def role_of(name) -> Optional[str]:
     a name: a pure function of the name, and every reader of a folder asks
     it of each of its files."""
     return _role_of(str(name).rsplit("/", 1)[-1])
+
+
+def row_of(role: str) -> Artifact:
+    """THE CATALOGUE'S ROW OF ``role`` on the label (:data:`ON_THE_LABEL`)
+    -- what a file of it is, as the Results tab, the manifest and a script's
+    own header say it; refused where no row names it."""
+    row = next((a for a in ON_THE_LABEL if a.role == role), None)
+    if row is None:
+        raise RunFileError(f"row_of({role!r}): no row names it on the label.")
+    return row
 
 
 def row_without_label(path) -> Optional[Artifact]:
@@ -1350,6 +1362,23 @@ WRITTEN: "tuple[Artifact, ...]" = (
              engine="siesta", calculation="vibration",
              when="prep", level="stage", kind="derived", travels=True,
              writer="prep, beside each call's run script; a copy in each call"),
+    # A CALL'S STEP AFTER THE ENGINE, ALONE -- its description the one the
+    # Results tab, the manifest and the script's own header give; when the
+    # walk runs it is the shared walk's rule (`execution/runs-of-points.md`
+    # § 1.2), decided at launch (`submit._points_walk`).
+    Artifact(ROLE_PLAN_SCRIPT, "the force-constant call's record step "
+                               "alone, planning this stage's optical calls "
+                               "— run by the job in that call's folder when "
+                               "its force constants were taken over from "
+                               "an earlier run, another stage's or its own, "
+                               "and this stage's optical calls are not "
+                               "planned yet; enters the environment, then "
+                               "runs the step, ending the run where it "
+                               "fails or plans none",
+             engine="siesta", calculation="vibration",
+             when="prep", level="stage", kind="derived", travels=True,
+             writer="prep, beside each call's run script, as the finish "
+                    "script; a copy in each call"),
     # ON A MACHINE WITH A QUEUE, whether the run is then submitted or not --
     # unless prep is told `--no-sbatch`, and never for a run of points, which
     # its walk's header sends (`jobset.prep`).
@@ -1725,7 +1754,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
              when="run", level="stage", kind="source", engine="siesta",
              calculation="vibration",
              writer="the person, any time -- molbuilder only reads it",
-             door="siesta.vibration_phases.next_point",
+             door="siesta.vibration_phases.stage_weights",
              only="a person writes it"),
     Artifact(name=CONTINUED_FROM_FILE,
              what="a point's start -- the point of its run it starts from "
@@ -2067,7 +2096,8 @@ ENGINE_FILES: "tuple[EngineFile, ...]" = (
     EngineFile("siesta", ".ZM", what="the Z-matrix"),
     EngineFile("siesta", ".BONDS", what="the bonds SIESTA found"),
     EngineFile("siesta", ".PARTIAL", what="a partial charge density"),
-    EngineFile("siesta", ".EIG", what="the eigenvalues"),
+    EngineFile("siesta", SIESTA_EIG, what="the eigenvalues",
+               door="parse.engines.siesta_eig.SiestaEigFileParser"),
     EngineFile("siesta", SIESTA_HSX, what="the Hamiltonian and overlap"),
     EngineFile("siesta", ".WFSX", what="the wavefunctions"),
     EngineFile("siesta", ".STRUCT_NEXT_ITER",

@@ -795,8 +795,8 @@ def at_launch(calc, stage: str) -> List[dict]:
     *: would copy H2.XV, H2.DM*; ``files`` ``None`` before, *its restart
     files*; a run of points, the points its
     kind carries (`points.PointsOf.carried`: a displacement sweep's later
-    stage, the first stage's relaxation): *: would take over the
-    relaxation*; a stage that builds on no run, *at launch: continues from
+    stage, the first stage's relaxation; a *Refine Raman* stage, its force
+    constants too): *: would take over the relaxation*; a stage that builds on no run, *at launch: continues from
     no run -- the calculation's structure* (`runrecord.no_run_said`),
     ``from`` ``None``."""
     from .continuation import source_stage

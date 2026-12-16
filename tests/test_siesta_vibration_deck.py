@@ -468,7 +468,9 @@ def test_prep_writes_the_runs_finish_script_beside_each_calls_run_script(
     an error, and handing the run's `finish` the notification policy the
     run script hands its events (`run-reports.md` § 2.4).  THE SILENT
     FAILURES: a launch again running the last call's engine to reach the
-    finish; the finish alone sent to no channel the person set up."""
+    finish; the finish alone sent to no channel the person set up.  Beside
+    the force-constant call, its plan script likewise (§ 1.2): a launch
+    taking that call over plans again from it."""
     import os
     import subprocess
     from support.road import (CO2, described, group_words, jobset,
@@ -490,19 +492,25 @@ def test_prep_writes_the_runs_finish_script_beside_each_calls_run_script(
                if "run-" not in p.parent.name]
     assert {p.parent.name for p in scripts} >= {FC_PART, "optical"}, scripts
     for run_script in scripts:
-        finish = run_script.parent / "CO2_01_freq.finish.sh"
-        assert finish.is_file(), f"no {finish.name} beside {run_script}"
-        assert os.access(finish, os.X_OK), finish
-        read = subprocess.run(["bash", "-n", str(finish)],
-                              capture_output=True, text=True, timeout=60)
-        assert read.returncode == 0, read.stderr
-        # THE NOTIFICATION POLICY, in the environment each script exports
-        # for the run's own python to send its events with.
-        policy = [[ln for ln in s.read_text().splitlines()
-                   if ln.startswith(("export MB_NOTIFY_CHANNELS=",
-                                     "export MB_NOTIFY_REPORT="))]
-                  for s in (run_script, finish)]
-        assert len(policy[0]) == 2 and policy[1] == policy[0], policy
+        alone = [run_script.parent / "CO2_01_freq.finish.sh"]
+        # ...AND BESIDE THE FORCE CONSTANTS, THEIR STEP AFTER THE ENGINE ALONE
+        # (the plan script, `runs-of-points.md` § 1.2): what a launch that
+        # takes the call over runs to plan the stage's optical calls again.
+        if run_script.parent.name == FC_PART:
+            alone.append(run_script.parent / "CO2_01_freq.plan.sh")
+        for script in alone:
+            assert script.is_file(), f"no {script.name} beside {run_script}"
+            assert os.access(script, os.X_OK), script
+            read = subprocess.run(["bash", "-n", str(script)],
+                                  capture_output=True, text=True, timeout=60)
+            assert read.returncode == 0, read.stderr
+            # THE NOTIFICATION POLICY, in the environment each script
+            # exports for the run's own python to send its events with.
+            policy = [[ln for ln in s.read_text().splitlines()
+                       if ln.startswith(("export MB_NOTIFY_CHANNELS=",
+                                         "export MB_NOTIFY_REPORT="))]
+                      for s in (run_script, script)]
+            assert len(policy[0]) == 2 and policy[1] == policy[0], policy
 
 
 #: THE COMMON ROAD'S STRUCTURE, small: the road's CO2 -- O O C -- its carbon

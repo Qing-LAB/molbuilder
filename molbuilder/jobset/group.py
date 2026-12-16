@@ -133,11 +133,24 @@ def why_not_join(task, request, stage: str, members: Sequence[str],
     """Why ``stage`` may not share the job ``members`` make -- the sentence
     the Task setup page shows beside its row (`web/task-setup.md` § 5),
     said here and nowhere else -- or ``None`` where :func:`may_join` says
-    it may.  The two conditions, each in words; :func:`may_join` is this
-    answering none."""
+    it may.  The three conditions, each in words -- a job of its own, a
+    stage that builds on the group above, a run card sharing otherwise;
+    :func:`may_join` is this answering none."""
     if not members:
         return None
-    from .ladder import upstream_of
+    # A STAGE ITS KIND MAKES A JOB OF ITS OWN (the kind table's
+    # ``own_job``, asked of its resolved config): a Refine Raman stage --
+    # joining no group, and joined by none.
+    from ..kind_table import part_of
+    from .ladder import stage_config, upstream_of
+    own = part_of(str(task.calculation), str(task.engine), "own_job")
+    for name in ((stage, *members) if own is not None else ()):
+        words = own(stage_config(task, name, template_text))
+        if words and name == stage:
+            return f"`{stage}` {words}: give it a new group"
+        if words:
+            return (f"`{name}`, in the group above, {words}: give `{stage}` "
+                    f"a new group")
     fed = upstream_of(task, stage, template_text) & set(members)
     if fed:
         named_ = ", ".join(f"`{n}`" for n in members if n in fed)

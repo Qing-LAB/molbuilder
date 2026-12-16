@@ -307,7 +307,13 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     (`spectra.raman.raman_view_of`), over the optical calls' data file
     beside the result at ``path``; a view the result cannot give -- no
     optical route, a width below the run's -- ``results.raman_said``, and
-    the result still loads.
+    the result still loads.  Where that view is given and the result's run
+    is one the calculation's table across its stages merges,
+    ``results.raman_stages``, that table at the same ask
+    (`spectra.raman_stages.raman_stages_of`; `engines/vibration.md` § 5.12,
+    item 5) -- the marks, the lane's band and the Methods paragraph's cut
+    then the table's; a table that cannot be composed,
+    ``results.raman_stages_said``, the result still loading.
 
     ``activity_share`` is the share of the strongest real mode's strength
     the tab asks its verdicts at (`engines/vibration.md` § 6.6, read by
@@ -482,10 +488,12 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     # THE RAMAN AT THE LASER ASKED, from the optical calls' data file beside
     # the result -- one opened from its folder (`engines/vibration.md`
     # § 5.11, part 10).
+    raman_column = None
     if raman is not None:
         from molbuilder.spectra.methods import with_raman_view
         from molbuilder.spectra.raman import (raman_view_of,
                                               require_optical_route)
+        from molbuilder.spectra.raman_stages import raman_stages_of
         try:
             require_optical_route(results)
             payload["raman"] = raman_view_of(
@@ -494,9 +502,32 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
         except (ValueError, OSError) as exc:
             payload["raman_said"] = str(exc)
         else:
+            # THE RAMAN ACROSS THE CALCULATION'S STAGES, where it holds a
+            # Refine Raman stage and the run shown is one the table merges
+            # -- the first stage's shown run or a refinement's taking its
+            # force constants (`engines/vibration.md` § 5.12, item 5; the
+            # person, 2026-12-15): at the laser asked, beside the one
+            # result's view, by the one door (`raman_stages.raman_stages_of`);
+            # a run listed apart keeps its own view.  The page draws it and
+            # computes nothing; a table that cannot be composed says why
+            # (`raman_stages_said`).
+            try:
+                table = raman_stages_of(path, activity_share=activity_share,
+                                        **raman)
+            except (ValueError, OSError) as exc:
+                payload["raman_stages_said"] = str(exc)
+            else:
+                if table is not None:
+                    payload["raman_stages"] = table.to_wire()
+            # THE RAMAN COLUMN SHOWN, chosen once: the table's where it is
+            # served, else the opened run's view -- the column whose cut the
+            # write-up states (`web/spectra.md` § 9b.3) and whose verdicts
+            # mark each mode (below).
+            raman_column = payload.get("raman_stages") or payload["raman"]
             if payload.get("methods_text"):
                 payload["methods_text"] = with_raman_view(
-                    payload["methods_text"], payload["raman"])
+                    payload["methods_text"], payload["raman"],
+                    judged=raman_column)
     # THE KEYS ARE THE PARAGRAPH'S, read ONCE after its last rewrite (the
     # route, the infrared view, the Raman view): a citation any of them adds
     # is in its bibliography (`references.cited_keys`).
@@ -509,15 +540,15 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     # one it was not -- else the mode's own, the class the two make by the
     # one rule (`activity.marks_and_class`): the rug's colours follow the
     # cells' marks.
-    shown = {"ir_active": payload.get("infrared"),
-             "raman_active": payload.get("raman")}
-    for key, view in shown.items():
+    marking = {"ir_active": payload.get("infrared"),
+               "raman_active": raman_column}
+    for key, view in marking.items():
         if view is None:
             continue
         marks = {m["index_1based"]: m[key] for m in view["modes"]}
         for mode in modes:
             mode[key] = marks.get(mode["index_1based"])
-    if any(view is not None for view in shown.values()):
+    if any(view is not None for view in marking.values()):
         for mode in modes:
             mode.update(marks_and_class(mode["ir_active"],
                                         mode["raman_active"]))

@@ -2873,11 +2873,12 @@ def _deck_main(args) -> int:
 
 #: A POINT'S TWO REPORT STEPS (`execution/runs-of-points.md` § 3,
 #: operations 9 and 10): the verb and its two words, as every point's run
-#: script renders them (`runwrap._point_block`) -- and the run's end alone,
-#: every point taken over (op. 17), as its finish script renders it
-#: (`runwrap.render_finish_script`).
+#: script renders them (`runwrap._point_block`) -- and the kind's steps
+#: alone, as their scripts render them (`runwrap.render_step_alone`): the
+#: run's end, every point taken over (op. 17), and a planner's step after
+#: the engine, where the walk plans its points again (§ 1.2).
 POINT_VERB, POINT_STARTED, POINT_ENDED = "point", "started", "ended"
-POINT_FINISH = "finish"
+POINT_FINISH, POINT_PLANNED = "finish", "planned"
 
 def _point_of(folder: Path) -> "Tuple[Optional[Path], Optional[str]]":
     """THE RUN A POINT'S FOLDER LIES IN, AND WHICH POINT IT IS -- its path
@@ -2914,10 +2915,12 @@ def _kind_step(bundle: Optional[str], verb: str, *args: str) -> int:
 
 
 def _point_main(argv) -> int:
-    """``mb_monitor.pyz point started|ended|finish --label L --stage S --deck D
-    [--exit RC --output OUT] [--bundle B --before V --after V --finish V]``
-    -- ONE OF A POINT'S TWO REPORT STEPS, run in the point's folder by its
-    run script, or the run's end alone, run by its finish script -- the one
+    """``mb_monitor.pyz point started|ended|finish|planned --label L --stage S
+    --deck D [--exit RC --output OUT] [--bundle B --before V --after V
+    --finish V]`` -- ONE OF A POINT'S TWO REPORT STEPS, run in the point's
+    folder by its run script, or a kind's step alone, run by its script --
+    the run's end (its finish script) or a planner's step after the engine
+    (its plan script) -- the one
     report path of every run of points (`execution/runs-of-points.md` § 3,
     operations 9, 10 and 17; `run-reports.md`
     § 2.4, § 2.9).  The run is found by the folders' records
@@ -2946,13 +2949,21 @@ def _point_main(argv) -> int:
     run in the run's last point's folder by its finish script.  Exits with
     the finish step's code.
 
+    ``planned``, where the walk plans a planner's points again (§ 1.2; op.
+    11 alone): its kind's step after the engine (``--after``) run alone on
+    the point as computed, told its output and a clean exit -- nothing of
+    the point stamped again, its failure the point's, a ``step_error``
+    stamped; then, where it failed or planned no point left to run, the
+    run's end as ``ended`` ends it.  Run in the planner's folder by its plan
+    script.  Exits with the step's code.
+
     **The report never fails a point**: what it cannot do -- an index that
     does not read, a message not sent -- is said in the point's session
     log."""
     import argparse
     p = argparse.ArgumentParser(prog=f"{_rf.MONITOR_BUNDLE} {POINT_VERB}")
     p.add_argument("verb", choices=(POINT_STARTED, POINT_ENDED,
-                                    POINT_FINISH))
+                                    POINT_FINISH, POINT_PLANNED))
     p.add_argument("--label", required=True)
     p.add_argument("--stage", required=True)
     p.add_argument("--deck", required=True)
@@ -3013,6 +3024,17 @@ def _point_main(argv) -> int:
         _notify_main(["finish"] + said_as + ["--state", state]
                      + (["--detail", words] if words else []))
         return fin
+
+    def _own_step(verb: str, *args: str, counts: bool = True) -> int:
+        # THE KIND'S OWN STEP ``verb`` -- its before or after step -- by its
+        # bundle; where it fails and the failure is the point's
+        # (``counts``), said as the step's, in the index
+        # (`runs-of-points.md` § 2.3, ``step_error``).
+        rc = _kind_step(a.bundle, verb, *args)
+        if rc != 0 and counts:
+            _write(lambda index: _rp.stamp_step_error(
+                index, rel, f"{a.bundle} {verb} exited {rc}"))
+        return rc
     if a.verb == POINT_FINISH:
         # THE RUN'S END ALONE (`runs-of-points.md` § 3, op. 17).
         if said_as is None:
@@ -3024,15 +3046,32 @@ def _point_main(argv) -> int:
             say("ERROR", f"report step: the run's index not read -- {exc}")
             return 1
         return _the_run_ends(index, rows, None)
+    if a.verb == POINT_PLANNED:
+        # A PLANNER TAKEN OVER, ITS STAGE PLANNING AGAIN: its step after the
+        # engine alone, the engine's exit the one its run stamped -- clean,
+        # or the call would not have been taken over (`runs-of-points.md`
+        # § 3; `engines/vibration.md` § 5.12).
+        rc = (_own_step(a.after, a.deck, a.output or "", "--exit", "0")
+              if a.after else 0)
+        if said_as is None:
+            return rc
+        try:
+            index = _rp.read_index(path)
+            rows = _rp.rows_of(index, run_dir)
+        except (OSError, ValueError, KeyError) as exc:
+            say("WARN", f"report step: the run's index not read -- {exc}")
+            return rc
+        if rc != 0 or not _rp.still_to_run(rows):
+            # IT FAILED, OR PLANNED NOTHING LEFT TO RUN -- a Raman for that
+            # keeps no mode: the run's end, as a point's end with none left;
+            # the walk runs no step that needs this one.
+            _the_run_ends(index, rows, None)
+        return rc
     if a.verb == POINT_STARTED:
         _write(lambda index: _rp.stamp_start(index, rel, _rr.stamp()))
-        rc = (_kind_step(a.bundle, a.before, a.deck) if a.before else 0)
-        if rc != 0:
-            # ITS OWN STEP COULD NOT RUN: said as the step's, in the index
-            # (`runs-of-points.md` § 2.3, ``step_error``) -- the engine never
-            # runs, and the run script tells `point ended` this exit.
-            _write(lambda index: _rp.stamp_step_error(
-                index, rel, f"{a.bundle} {a.before} exited {rc}"))
+        # ITS OWN STEP COULD NOT RUN: the step's failure -- the engine never
+        # runs, and the run script tells `point ended` this exit.
+        rc = _own_step(a.before, a.deck) if a.before else 0
         if said_as is not None:
             _notify_main(["start"] + said_as)
         return rc
@@ -3054,14 +3093,11 @@ def _point_main(argv) -> int:
     if a.after:
         say("INFO", f"{FINISH_STARTED} {a.bundle} {a.after} {a.deck} "
             f"{a.output or ''}")
-        rc = _kind_step(a.bundle, a.after, a.deck, a.output or "", "--exit",
-                        str(a.exit_code))
-        if rc != 0 and a.exit_code == 0:
-            # AFTER A CLEAN ENGINE, the step's failure is the point's; after
-            # a failed one, the engine's is, and the step's is logged
-            # (`runs-of-points.md` § 3, op. 10).
-            _write(lambda index: _rp.stamp_step_error(
-                index, rel, f"{a.bundle} {a.after} exited {rc}"))
+        # AFTER A CLEAN ENGINE, the step's failure is the point's; after a
+        # failed one, the engine's is, and the step's is logged
+        # (`runs-of-points.md` § 3, op. 10).
+        rc = _own_step(a.after, a.deck, a.output or "", "--exit",
+                       str(a.exit_code), counts=a.exit_code == 0)
     back = rc if a.exit_code == 0 else 0
     if said_as is None:
         return back

@@ -184,13 +184,15 @@ launch again a new run, `run-1`, `run-2`, …
 | `vibration(path)` | the run's folder — or a folder inside it (a call's), its stage's or its calculation's, read as the run it names, said in `v.said` and first in what reading that run refuses — or its `.spectra.json` or `.spectra.nc` | the modes to compute with (§ 2a): each mode's frequency, shape and mechanics, its states and frames, the modes at other masses, PySCF's probe |
 | `read_spectra_data(path)` | `<label>.spectra.nc` | the whole result as data, with its atom index map (§ 2) |
 | `infrared_view(path, direction=, partition=, activity_share=)` | the run's folder (another folder of the calculation read as the run it names, said first in its `said` and in what it refuses) or either result file | the infrared the Results tab draws, each mode marked at the share asked (§ 3) |
-| `raman_view(path, laser_nm=, broaden_ev=, activity_share=)` | the same, of a SIESTA run with optical calls | the Raman at a laser, each mode marked at the share asked (§ 3) |
+| `raman_view(path, laser_nm=, broaden_ev=, activity_share=, cut_ev=)` | the same, of a SIESTA run with optical calls | the Raman at a laser, each mode marked at the share asked; with `cut_ev`, the run's spectra cut there — what a lower cutoff would have given, read from the run itself (§ 3; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12) |
+| `raman_stages(calculation, laser_nm=, broaden_ev=, activity_share=)` | a SIESTA vibration's calculation folder, or any folder or file inside it | the Raman across its stages, as the Results tab shows it: each picked mode's strength from the merged stage — the first, or a *Refine Raman* stage taking its force constants — with the finest cutoff that computed it, the others beside, the column's shares and marks judged once; each stage's run, cutoff, a molecule's HOMO–LUMO gap and its three cuts lower; `.to_wire()` as data ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, item 5) |
+| `read_raman_order(stage)`, `next_optical_call(run)` | a stage's folder; a run's folder — or any folder or file inside it; a path not there refused | the weights its `raman-order` gives, and the lines read wrong; the optical call its run walks next, its mode and weight ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, item 4) |
 | `activity_classes(modes, activity_share=)` | a result's rows of modes (its JSON's `modes`) | each mode's infrared and Raman marks and its class at another share (§ 3) |
 | `degenerate_set_totals(values, sets)` | `{mode number: a number}` and a vibration's `degenerate_sets` | each degenerate set's total of that number, the same in every turn of the set (§ 3) |
 | `RAMAN_STEPS`, `raman_step_q(...)`, `raman_step_words(...)` | a rule and a mode | SIESTA's Raman step: its two rules, a mode's push by a rule, the step in words (§ 3) |
 | `m.bind(state)`, `v.motion(state)`, `outermost_move(path, mode=, chain_or_distribution=, nodes=None)` | a mode and a state — `outermost_move`'s path the run's own folder or a result file, since a number cannot say which run it read | frames, draws and snapshots; how far a set moves its most-moving atom (§ 2b) |
 | `write_frame_set(path, frames)`, `read_frame_set(path)`, `weights_for_set(rows, state)` | a set and a file name | a frame set written and read back; its weights for another state (§ 2b) |
-| `read_optical_data(path)` | `<label>.optical.nc` | the optical calls, each frame's ε₂ (§ 6) |
+| `read_optical_data(path)` | `<label>.optical.nc` | the optical calls, each frame's ε₂ and its Kohn–Sham HOMO–LUMO gap beside its Fermi level (§ 6) |
 | `read_steps(path)` | a run's folder (`relax`, `fc`, or a PySCF run) | its steps, in your atoms' order (§ 7) |
 | `atom_index_map(path)` | any file of a run | which index its atoms are listed by, and both indices of each (§ 8) |
 | `export(calculation, to, *, fmt="netcdf", **asks)` | the calculation, a folder outside it, and the export's asks — each as [`model/datafiles.md`](?doc=model/datafiles.md) § 5a says | the files the Results tab's Export writes (§ 9) |
@@ -274,7 +276,7 @@ array([-0.007, -0.15 ,  0.   ])
 sha256 and the settings the geometry was relaxed with — or the result file
 itself, either one. Another folder of the calculation is read as the run
 it names — a folder inside a run that run, the stage's folder its newest
-run, the calculation's its one stage's newest — and `v.said` says which
+run, the calculation's its first stage's newest — and `v.said` says which
 run was read, *read CO2/01_freq/run-0, the stage's newest run*; the
 run's own folder says nothing
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1,
@@ -1013,10 +1015,16 @@ and the geometry it computed at:
 array([[0.0064, 0.0191, 0.    ],
        [0.0064, 0.0191, 0.    ],
        [0.    , 0.    , 0.    ]])
+>>> [round(g, 2) for g in optical["frames"][0]["homo_lumo_gap_ev"]]
+[8.37]
 ```
 
 Nine calls: the reference, then each of the four modes at $+\delta Q$ and
-$-\delta Q$. Each frame's geometry is every atom in your order; a call's
+$-\delta Q$. Each frame states its Fermi level and its Kohn–Sham HOMO–LUMO
+gap per spin channel, `call["homo_lumo_gap_ev"]` (`None` where it was not
+recorded) — where the optical sum's pairs of states begin
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, item 6): the
+carried CO₂'s reference 8.37 eV, its one channel. Each frame's geometry is every atom in your order; a call's
 move from the reference is its side times $\delta Q$ times the mode's
 eigenvector — here both oxygens move by mode 1's bend, the held carbon not
 at all. Each frame's ε₂ is `call["eps2"]` on the `photon_energy_ev` grid.
@@ -1151,11 +1159,11 @@ export writes too:
 ```console
 $ molbuilder jobset export --bundle P/spectrum/CO2 --format netcdf --to exports --laser-nm 633 --activity-share 1e-4
 wrote …/exports/CO2.vibration-netcdf (1.2 MiB, 3 files)
-note: read CO2/01_freq/run-0, the newest run of CO2's one stage
+note: read CO2/01_freq/run-0, the newest run of CO2's first stage
 note: no CO2.steps.nc: it is made from the runs' own output files, and none of CO2's runs has one with a step in it
 $ molbuilder jobset export --bundle mine/spectrum/CO2 --format netcdf --to exports-mine --laser-nm 633
 wrote …/exports-mine/CO2.vibration-netcdf (1.4 MiB, 4 files)
-note: read CO2/01_freq/run-0, the newest run of CO2's one stage
+note: read CO2/01_freq/run-0, the newest run of CO2's first stage
 ```
 
 The steps file the second line wrote, read back by `read_steps_data` —

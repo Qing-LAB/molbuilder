@@ -90,8 +90,8 @@ def siesta_vibration_rung_of(calc, pset, *, seam, sweep, log, plan,
     report steps and the kind's own steps are every run of points'
     (`PointOfRun`, the kind table's ``steps``)."""
     from ..siesta.vibration_phases import (FC, PHASES, RELAX, Call, phase,
-                                           phase_names, phases_on,
-                                           run_size_words)
+                                           carried_phases, phase_names,
+                                           phases_on, run_size_words)
     from ..kind_table import atom_order, kind as _kind
     from ..transport.sort import sort_by
     from ..warmfiles import warm_list
@@ -186,8 +186,12 @@ def siesta_vibration_rung_of(calc, pset, *, seam, sweep, log, plan,
         # stage starts clean (`_job_for` gave it none).
         from ..jobset.model import warm_declaration
         relaxes = any(p.name == RELAX for p in on)
+        # AND WHAT IT TAKES OVER from the stage it continues from (§ 5.9,
+        # § 5.12; `Job.carried`): the relaxation, and a Refine Raman stage's
+        # force constants -- what launch asks of each point it would take.
         return dataclasses.replace(
             job, phases=list(phase_names(cfg0)),
+            carried=list(carried_phases(cfg0)),
             warm=(warm_declaration(task.engine, task.label,
                                    phase(RELAX).warm_kind, base)
                   if relaxes and job.warm else []))

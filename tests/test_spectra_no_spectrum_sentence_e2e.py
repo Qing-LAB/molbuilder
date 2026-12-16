@@ -120,7 +120,8 @@ def _headings(files):
     src = "\n".join(
         [lifted(_CORE, "    let _chartModule = null;", "\n    /*")]
         + [lifted(_CORE, f"    function {n}(", "\n    function ")
-           for n in ("_irModeOf", "_irOf", "_ramanModeOf", "_ramanOf",
+           for n in ("_irModeOf", "_irOf", "_ramanColumn", "_ramanModeOf",
+                     "_ramanOf",
                      "_ramanOptical", "_asked", "_ramanAsked", "_irAsked",
                      "_running", "_ramanNoneComputed", "_irFromCharges",
                      "_noSpectrumSentence", "_renderHeading", "_headingFor")]

@@ -688,7 +688,8 @@ What the longer rows hold:
   a run never launched, the pending run this launch fills among them; a run
   holding none of the files the stage takes (a stage whose override says
   `restart: clean` takes none); a run of points holding none of the points its
-  kind carries done (a displacement sweep's later stage: the relaxation);
+  kind carries done (a displacement sweep's later stage: the relaxation; a
+  *Refine Raman* stage: the force constants too);
   `--from` or `--cold` at the first launch of a vibration stage that
   continues from none.
 - **R-L21, a record that does not read**: a run's launch record,
@@ -973,10 +974,11 @@ that launch reads, never an order the plan keeps.
 | `group` | **the number of the group it was prepared in** (`job-request.md` § 3.3) — with `members`, the job prep formed: what `launch task --group N` sends and `status` shows, never the job request again; the job request grouping it otherwise since is a note (*Changed since prepared*). Every job one number: at each prep, a job prepared before that is still one of the job request's groups whole takes that group's number now; one the job request has grouped otherwise since keeps its own, unless a job prep forms now takes it — then the next number no job holds. `null` for a benchmark's trial |
 | `members` | the stages of the group it was prepared in, in ladder order; `null` for a group of one |
 | `phases` | a SIESTA vibration stage's phases, by name, in the order its run walks them; `null` otherwise |
+| `carried` | the phases its run takes over from the stage it continues from, by name, as its prep resolved them — a SIESTA vibration's later stage the relaxation, a *Refine Raman* stage the force constants too ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12); `null` for a stage of no run in phases |
 | `point_folders` | **a transport rung's points**, by their folders (`f001/v0.2`), in the listing order — frames outer, each frame's voltages as its prep listed them: what launch opens and walks, and every reader of its runs' points reads — never the description's frames and voltages again ([`engines/transport.md`](?doc=engines/transport.md) § 2a.11); `null` for a rung that runs once and every other kind's stage |
 | `program` | which program the job runs when not the engine's own — a transport ladder's transmission is `tbtrans`; `null` otherwise |
 | `beside_deck` | **the files that travel beside its deck**, by name, as its prep listed them (`runfiles.beside_the_deck`: the catalogue's travelling rows by the stage's names — the bundles, a charged SIESTA deck's post-run script, the run script, the header, a call's coordinates file — then its `finish`): what every launch copies into a run with the deck (`materialize.bring_files`), never worked out again |
-| `continues_from` | **the stage whose run its first launch continues from by default**, as its prep resolved the description: an independent stage's stage before it, unless it starts clean; a displacement sweep's later stage, its first (§ 5.4). What that launch, and every page that says what it will take, reads — never the description again (`continuation.source_stage`). `null` when it builds on no stage's run: the first stage, one set `restart: clean`, a linked stage that continues from none, a rung whose inputs its kind gathers, a benchmark's trial |
+| `continues_from` | **the stage whose run its first launch continues from by default**, as its prep resolved the description: an independent stage's stage before it, unless it starts clean; a displacement sweep's later stage and a *Refine Raman* stage, its first (§ 5.4). What that launch, and every page that says what it will take, reads — never the description again (`continuation.source_stage`). `null` when it builds on no stage's run: the first stage, one set `restart: clean`, a linked stage that continues from none, a rung whose inputs its kind gathers, a benchmark's trial |
 
 **It says WHAT, and from which stage by default — never FROM WHICH RUN**,
 and that is the whole design of `warm` and `continues_from`. Which run a job
@@ -1828,7 +1830,7 @@ reads when it starts: an optimization ladder's restart files (SIESTA's `.XV`,
 `.DM`, the optimiser's history; PySCF's `_optimized.xyz` and `.chk`), a
 transport rung's inputs (the seed's `.DM`, the leads' `.TSHS`, the device's
 `.TS.HSX`); a stage of points that continues from another stage takes calls over
-whole instead — a displacement sweep's later stage the first stage's `relax` call ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2). **No stage's deck
+whole instead — a displacement sweep's later stage the first stage's `relax` call, a *Refine Raman* stage its `fc` call too, which plans the stage's own optical calls again ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2). **No stage's deck
 depends on another stage's run**, so every stage is prepared any time and what
 it takes is copied when the run it comes from exists.
 
@@ -1860,7 +1862,12 @@ it takes is copied when the run it comes from exists.
   `relax` call taken over from the first stage's newest run, which must have
   finished — as an independent stage takes the stage before it's: `--from` a
   run whose relaxation it takes over, `--cold` none, the stage then relaxing on
-  its own ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9).
+  its own ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9);
+- **a *Refine Raman* stage** — the first stage's force constants, and its
+  relaxation where it ran one, from the same run, by the same rule: its own
+  optical calls planned on them at its own optical settings, `--cold` taking
+  nothing and computing its own ([`engines/vibration.md`](?doc=engines/vibration.md)
+  § 5.12).
 
 **What crosses between stages when a deck is a reordered copy.** A call that
 takes another's geometry — a SIESTA vibration's force-constant call taking its

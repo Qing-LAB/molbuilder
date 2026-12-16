@@ -5,7 +5,8 @@ Dataclasses + JSON (de)serialization + structural validation, and the
 plan's own two doors to its file -- `JobSet.of(folder)` reads it, `write`
 writes it (`architecture.md` A16).  NO scheduler, NO engine knowledge --
 those live in the materialize / submit engines and the producers
-respectively.  Keeping this layer to the plan alone is what lets the bench
+respectively; an older plan's dated reading names what it meant from its
+home, asked when such a plan is read.  Keeping this layer to the plan alone is what lets the bench
 sweep and the SIESTA stage ladder share one execution core without either
 knowing about the other.
 
@@ -65,6 +66,21 @@ def _jobs_as_now(jobs, _file):
     return jobs
 
 
+def _runs_in_phases(file) -> bool:
+    """Whether a plan's jobs run in phases -- a SIESTA vibration's, the
+    one kind whose later stage took a phase over before 2.110.0."""
+    return any(isinstance(job, dict) and job.get("phases")
+               for job in file.get("jobs") or ())
+
+
+def _relaxation_alone(_absent, _file) -> list:
+    """What a later stage of a plan before 2.110.0 took over: the
+    relaxation alone, a displacement sweep's, the one phase carried then
+    (`siesta.vibration_phases.RELAX`, its name's home)."""
+    from ..siesta.vibration_phases import RELAX
+    return [RELAX]
+
+
 def _holds_older_names(file) -> bool:
     return any(isinstance(job, dict)
                and (isinstance(job.get("group"), list)
@@ -100,7 +116,18 @@ FAMILY = Family.of(
                   read_words="read as its members and its program"),
         *(KeyChange(path=f"jobs[].{key}", since=2, absent=True, held=held,
                     read=None, read_words="read as none")
-          for key, held in _ABSENT_BEFORE_2.items())),
+          for key, held in _ABSENT_BEFORE_2.items()),
+        # WHAT A LATER STAGE TAKES OVER, recorded since Refine Raman
+        # (`engines/vibration.md` § 5.12): before it, in a plan run in
+        # phases, the relaxation alone -- a displacement sweep's later
+        # stage's, the one phase carried; in any other plan, none, unsaid
+        # (:data:`_JOB_OPTIONAL`).
+        KeyChange(path="jobs[].carried", since="2.110.0", absent=True,
+                  when=_runs_in_phases,
+                  held="a later stage took over the relaxation alone, the "
+                       "one phase carried before Refine Raman",
+                  read=_relaxation_alone,
+                  read_words="read as the relaxation alone")),
     retired={
         "jobs[].asked": "what a prep was asked, retired at 2.41.0: the "
                         "prepared-with record says it",
@@ -473,6 +500,15 @@ class Job:
     #: ``.fdf``); a transport ladder's transmission is ``tbtrans``
     #: (`engines/transport.md` § 6.1b).  The wrapper is told it.
     program:    Optional[str] = None
+    #: THE PHASES IT TAKES OVER from the stage it continues from, by name,
+    #: as its prep resolved them (`siesta.vibration_phases.carried_phases`,
+    #: the kind table's ``carried``): a displacement sweep's later stage the
+    #: relaxation, a *Refine Raman* stage the force constants too
+    #: (`engines/vibration.md` § 5.9, § 5.12) -- what its kind's
+    #: declaration asks of each point it would take over
+    #: (`points.PointsOf.carried`).  ``None`` for a stage of no run in
+    #: phases.
+    carried:    Optional[List[str]] = None
     #: THE STAGE ITS FIRST LAUNCH CONTINUES FROM BY DEFAULT, as its prep
     #: resolved the description (`ladder.stage_before`: an independent
     #: stage's stage before it, unless it starts clean; a displacement
@@ -537,6 +573,8 @@ class Job:
                         else None),
             "phases": (list(self.phases) if self.phases is not None
                        else None),
+            "carried": (list(self.carried) if self.carried is not None
+                        else None),
             "program": self.program,
             "continues_from": self.continues_from,
             # NOT STATED -- a job an older molbuilder prepared, kept in a
@@ -606,6 +644,7 @@ class Job:
                        else None),
             members=names("members"),
             phases=names("phases"),
+            carried=names("carried"),
             program=text("program"),
             continues_from=text("continues_from"),
             group=(int(d["group"]) if d.get("group") is not None else None),
@@ -706,10 +745,15 @@ def warm_carry(job: "Job", source: Optional["Job"]) -> List[str]:
 #: § 6.1) -- its writer's own (:meth:`Job.to_dict`), which the reader checks
 #: a job against.
 JOB_KEYS = tuple(Job(name="", script="").to_dict())
+#: A JOB'S KEY AN OLDER PLAN OF NO RUN IN PHASES LEAVES OUT, meaning none:
+#: what a stage takes over, which only a run in phases records (one in
+#: phases reads it by :data:`FAMILY`'s dated row).
+_JOB_OPTIONAL = ("carried",)
 #: WHAT EVERY JOB OF EVERY VERSION STATES -- the keys added since are the
 #: plan's family's (:data:`FAMILY`), said where an older plan lacks them.
 _JOB_NEEDED = tuple(k for k in JOB_KEYS
-                    if f"jobs[].{k}" not in FAMILY.added)
+                    if f"jobs[].{k}" not in FAMILY.added
+                    and k not in _JOB_OPTIONAL)
 
 
 def _warm_of(d: Dict[str, Any], whose: str = "") -> "List[WarmFile]":

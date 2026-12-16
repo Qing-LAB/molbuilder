@@ -939,8 +939,8 @@ SaveHS             .false.
 
 # === molbuilder provenance BEGIN ===
 #   engine               siesta
-#   generator-version    2.109.2 (git 81ae47b42)
-#   generated-at         2026-12-14T22:13:08-07:00
+#   generator-version    2.110.0 (git 1da4599c1)
+#   generated-at         2026-12-15T21:41:04-07:00
 #   parameters:          who set each value this deck is rendered from
 #     write_coor_step         the stage's role
 #     write_forces            the stage's role
@@ -963,6 +963,7 @@ SaveHS             .false.
 #     raman_freq_max_cm1      the template · not chosen · no upper end
 #     raman_freq_min_cm1      the template · not chosen · no lower end
 #     raman_modes             the template · you set this
+#     raman_refine            the template · not chosen
 #     relax_force_tol         the template · not chosen
 #     relax_max_displ         the template · not chosen
 #     relax_steps             the template · not chosen
@@ -1008,7 +1009,7 @@ SaveHS             .false.
 #   "customized":null,
 #   "atom_order":{"key":"held-first","sorted_to_original":[2,0,1],"original_to_sorted":[1,2,0]},
 #   "created_by":"molbuilder jobset prep",
-#   "created_at":"2026-12-14T22:13:08-07:00"
+#   "created_at":"2026-12-15T21:41:04-07:00"
 # }
 # === molbuilder atom-metadata END ===
 

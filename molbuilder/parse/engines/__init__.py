@@ -5,12 +5,15 @@ engine's trajectory (a :class:`TrajectoryResult`), or -- ``siesta_fdflog`` --
 the engine's own record of the settings it used (an
 :class:`EngineParamsResult`, `model/parse.md` § 5d.3), or -- ``siesta_epsimg``
 -- an optical calculation's spectrum (a :class:`DielectricResult`, § 5f), or
+-- ``siesta_eig`` -- an SCF's eigenvalues (an :class:`EigenvaluesResult`,
+§ 5g), or
 -- ``xyz`` -- any XYZ no other reader is for, read alone (§ 4).  Adding a new engine is
 two steps: new module here, import + ``register`` below.  The rest define no
 parser and are imported by the ones that read with them: ``siesta_grammar``,
 the SIESTA family's one table of output lines (§ 5d.5); ``tbtrans``, the
 transmission rung's loop and its k-averaged text files (§ 5e);
 ``siesta_epsimg_reader``, the ``.EPSIMG``'s one reader, which travels (§ 5f);
+``siesta_eig_reader``, the ``.EIG``'s, which travels too (§ 5g);
 ``_run_ending`` and ``_helpers``.
 
 Order confers nothing: ``registry.detect`` asks every parser and refuses
@@ -26,6 +29,7 @@ from .xyz import XyzFileParser
 from .siesta_fdflog import SiestaFdfLogParser
 from .tbtrans_nc import TBTransNcFileParser
 from .siesta_epsimg import SiestaEpsimgFileParser
+from .siesta_eig import SiestaEigFileParser
 
 
 register(MolwatchLogFileParser)
@@ -40,6 +44,9 @@ register(TBTransNcFileParser)
 # By its first line, its name shared with SIESTA's scratch beside it
 # (`model/parse.md` § 5f): an optical call's spectrum.
 register(SiestaEpsimgFileParser)
+# By its name and its first two lines (`model/parse.md` § 5g): an SCF's
+# eigenvalues.
+register(SiestaEigFileParser)
 register(SiestaOutFileParser)
 register(PySCFOutFileParser)
 # EACH XYZ BY THE READER THAT IS FOR IT, by its name (`model/parse.md` § 4):
@@ -53,6 +60,7 @@ __all__ = [
     "SiestaMdNcFileParser",
     "TBTransNcFileParser",
     "SiestaEpsimgFileParser",
+    "SiestaEigFileParser",
     "SiestaOutFileParser",
     "PySCFOutFileParser",
     "XyzFileParser",

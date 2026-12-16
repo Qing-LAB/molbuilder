@@ -680,12 +680,13 @@ class TaskSum:
     **options)`` reads what has landed in ``calc`` and writes its files in
     ``base``, the folder as typed, saying each reading as it goes through
     ``say``; ``options``, the verb's options it reads; ``why_none``, why a
-    description of the pair has nothing to add up -- ``None`` when it has
-    something, which every description has unless the pair says."""
+    calculation of the pair has nothing to add up -- asked of the
+    calculation (its description and template) -- ``None`` when it has
+    something, which every calculation has unless the pair says."""
     event: str
     run: Callable[..., Summed]
     options: Tuple[str, ...] = ()
-    why_none: Callable[[Any], Optional[str]] = lambda task: None
+    why_none: Callable[[Any], Optional[str]] = lambda calc: None
 
 
 def sum_of(task) -> Optional[TaskSum]:
@@ -701,13 +702,13 @@ def sum_of(task) -> Optional[TaskSum]:
     return part_of(task.calculation, task.engine, "sum")
 
 
-def task_summary(task) -> Optional[TaskSum]:
-    """What `summarize task` adds up for this description -- its pair's
-    summary (:func:`sum_of`), or ``None`` when there is none or it has
-    nothing to add up (``why_none``): the task's next step
+def task_summary(calc) -> Optional[TaskSum]:
+    """What `summarize task` adds up for the calculation ``calc`` -- its
+    pair's summary (:func:`sum_of`), or ``None`` when there is none or it
+    has nothing to add up (``why_none``): the task's next step
     (`runstatus.jobset_status`, `job-system.md`, *The task*)."""
-    got = sum_of(task)
-    return got if got is not None and got.why_none(task) is None else None
+    got = sum_of(calc.task)
+    return got if got is not None and got.why_none(calc) is None else None
 
 
 __all__ = [

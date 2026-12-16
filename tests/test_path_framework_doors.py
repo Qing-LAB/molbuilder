@@ -105,6 +105,7 @@ _NAMES = runfiles.RunNames("h2", "01_coarse")
     ("pyscf", "vibration", (runfiles.PYSCF_BUNDLE,)),
     ("siesta", "vibration", (runfiles.MAKOV_PAYNE_SCRIPT,
                              "h2_01_coarse.finish.sh",
+                             "h2_01_coarse.plan.sh",
                              runfiles.COORDINATES_FILE)),
 ], ids=["a-PySCF-deck", "a-SIESTA-relaxation", "a-PySCF-vibration",
         "a-SIESTA-vibration"])

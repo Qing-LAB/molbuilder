@@ -1809,7 +1809,7 @@ _FOLDERS = {
     "the stage's folder": ("01_freq", (
         "read CO2/01_freq/run-0, the stage's newest run",)),
     "the calculation's folder": ("", (
-        "read CO2/01_freq/run-0, the newest run of CO2's one stage",)),
+        "read CO2/01_freq/run-0, the newest run of CO2's first stage",)),
 }
 
 
@@ -1818,7 +1818,7 @@ def test_a_folder_of_a_vibration_calculation_is_read_as_the_run_it_names(
         isolated_projects_root, folder):
     """§ 1, *Which paths it reads*: a folder of a vibration calculation is
     read as the run it names -- a folder inside a run that run, a stage's
-    folder its newest run, the calculation's its one stage's newest run --
+    folder its newest run, the calculation's its first stage's newest run --
     and every door says which run it read where the folder is not the
     run's own: `vibration` (``v.said``, ``v.run`` the run's folder,
     ``v.read_path`` the path as given), the views (their ``said``) and the
@@ -1984,7 +1984,7 @@ def test_a_refusal_after_a_folder_is_read_as_its_run_names_that_run_first(
     assert refused(calc / "01_freq" / "run-0") == words
     for below, said in (
             ("01_freq", "read CO2/01_freq/run-0, the stage's newest run"),
-            ("", "read CO2/01_freq/run-0, the newest run of CO2's one stage"),
+            ("", "read CO2/01_freq/run-0, the newest run of CO2's first stage"),
             ("01_freq/run-0/fc", "read CO2/01_freq/run-0, the run "
                                  "CO2/01_freq/run-0/fc lies in")):
         assert refused(calc / below if below else calc) == \

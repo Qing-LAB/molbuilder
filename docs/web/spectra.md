@@ -440,6 +440,15 @@ The **Modes table** is a table of every vibrational mode, one row each:
   each mode as its `ir_active` and `raman_active`, the marks its rug class
   is made of too (§ 2.1), which the cells, the filter and the CSV read:
   the page chooses and judges nothing;
+- **each strength's cell shaded by its share of the strongest of its
+  column** *(the person, 2026-12-15)*: an infrared or Raman cell of a view — the infrared
+  view (§ 3.2), the Raman view or the table across the stages (§ 3.3) — is
+  tinted with its channel's hue by the share served with its number
+  (`relative`), light to dark, never past 40 % of the hue, so its text
+  keeps 4.5:1 on every shade, the picked row's included; a cell with no
+  view is not tinted. The hues are the page's (`--channel-raman`,
+  `--channel-ir`, `tokens.css`); the chart holds the same two in its own
+  stylesheet ([`spectrumchart.md`](?doc=web/spectrumchart.md));
 - **the CSV** writes each number a mark stands beside as served,
   unrounded — a value is a value — and its channel's mark beside it,
   `true`, `false` or empty where none was given, its column named as the
@@ -956,8 +965,10 @@ vibration's export holds,
 [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10. Beside
 the buttons the server's sentences say what the export holds without — the
 Raman view, where no laser is applied ("… name one (the Laser wavelength
-(nm) box) to add CO2.raman.nc"); the steps, where no run's steps are there —
-or a refusal in its words. A sentence that names a box names it by its label
+(nm) box) to add CO2.raman.nc"); the steps, where no run's steps are there;
+for a calculation with *Refine Raman* stages, that it exports one stage's
+run and where the calculation's Raman across its stages is
+(`postprocess.raman_stages`, below) — or a refusal in its words. A sentence that names a box names it by its label
 on the page (§ 2.1). On the carried CO₂ at 633 nm and a hundredth (the route
 the bar asks, § 6):
 
@@ -981,6 +992,44 @@ as `<label>.<chart>.nc` or CSV, through `POST /api/export/chart`
 ([`results.md`](?doc=web/results.md) § 1.2;
 [`model/datafiles.md`](?doc=model/datafiles.md) § 5b). A spectrum drawn as
 mode positions draws no value, and its *Data* says so.
+
+**A calculation read across its stages** *(the person, 2026-12-09;
+[`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, item
+5)*. A result that is the first stage's shown run of a SIESTA vibration
+with *Refine Raman* stages, or a refinement's run whose force constants are
+that run's, is shown with the Raman of the whole calculation at the laser
+applied: the load door answers the table beside the result's own view
+(`raman_stages`, composed by `spectra.raman_stages`), and each picked mode's
+row is the one of the stage with the finest cutoff that computed it, in the
+view's own shape — so the chart, the cells, the marks and the CSV read it as
+they read a view. Any other result — a refinement that computed its own
+force constants, an older run of the first stage — keeps its own view. **The
+merged column is judged once**, by the judgement a view judges its own by
+(`raman.judged_raman`): each mode's share of the strongest real mode across
+the stages and its mark at the share applied; the run summary's Raman line,
+the ‡ note and the Methods paragraph state the table's cut, and the lane
+draws its band; the ‡ note says each stage was pushed by its own step and
+smoothed by its own width, the note under the table naming them, and where
+the stages differ in either, the Methods paragraph names each stage's. A table that cannot be composed is said on the bar's
+line. Two columns appear beside the Raman ones, and only
+then:
+
+- **Raman from** — the stage and its cutoff each strength is from, every
+  other stage's value on hover;
+- **Cut lower** — how far that strength moves with its stage's spectra cut
+  at 0.45, 0.50 and 0.55 of its cutoff, the largest move, an estimate of
+  what the cutoff still leaves out and never a bound, given for each mode the
+  merged column marks Raman-active; where the cuts lie at
+  or below the molecule's HOMO–LUMO gap or twice the laser's photon energy,
+  the server's sentence why on hover (`raman.cut_estimate`).
+
+A note under the table says the stages in words: each stage's run, what it
+computed to, its step and its width, a refinement's force constants and the run they
+came from, a stage listed apart and why (its force constants not the first
+stage's shown run's), a molecule's gap, each stage's cuts, and a stage not
+shown yet, in the sweep's words (its state said once). The page draws the server's words and numbers — its sentences as
+the server's (`dom.codeWords`) — and computes nothing. The CSV carries
+`raman_from_stage`, `raman_from_cutoff_ev` and `raman_cut_move`.
 
 ## 4. Clicking a mode — the 3D animation
 
@@ -1877,6 +1926,16 @@ the end-to-end runs on both engines — are mapped in
 the frame set's rules are the toolkit's rows, `tests/test_vibration_frames.py`
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 8).
 This tab's, by what each shows:
+
+**The Raman across a calculation's stages** (§ 3.3) —
+`tests/test_refine_raman_e2e.py::test_the_spectra_page_serves_the_table_beside_the_result`:
+on a real CO₂ with a *Refine Raman* stage, the load door serves the table
+beside the first stage's view, each mode's row in the view's shape with its
+stage, each mode's Raman mark the table's and the Methods paragraph stating
+the table's cut; the stages not shown yet in the sweep's words, on the
+carried CO₂ with a refinement not prepared
+(`tests/test_refine_raman.py`). The two columns and
+the shading drawn in a browser are untested; the page's load is checked.
 
 **The run summary's held atoms** — `tests/test_the_run_summary_names_each_held_label_e2e.py`:
 the carried CO₂'s *Free / frozen 2 / 1 (1 frozen_atoms)*; and

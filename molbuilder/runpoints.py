@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import importlib
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 # TWO WAYS, because this module travels beside a job, where the package is
 # not installed.
@@ -330,18 +330,34 @@ def note(index: Dict[str, Any], rel: str, *, outcome: Optional[str] = None,
 #  The rules (`runs-of-points.md` § 4)                                   #
 # --------------------------------------------------------------------- #
 
-def _step_words(err) -> Optional[str]:
+def step_error_words(err) -> Optional[str]:
+    """What a point's own step could not do (its index entry's
+    ``step_error``), in words; ``None`` where it did all it had to -- the
+    one reading, :func:`rows_of`'s and the status door's
+    (`continuation.point_rows`)."""
     if not err:
         return None
     return (f"{err['what']}: {err['error']}" if err.get("error")
             else str(err["what"]))
 
 
+def taken_over_failed(entry: Mapping[str, Any]) -> Optional[str]:
+    """WHY A POINT TAKEN OVER FAILED HERE (`runs-of-points.md` § 4.1): a
+    point taken over ran where it was computed, unless its kind's step, run
+    on it again in this run, failed -- a planner planning again, `point
+    planned` (§ 1.2) -- that step's words; ``None`` for a point not taken
+    over, or one whose step did not fail.  The one rule the job's rows
+    (:func:`rows_of`) and this machine's (`continuation.point_rows`) read."""
+    if entry.get("taken_from") is None:
+        return None
+    return step_error_words(entry.get("step_error"))
+
+
 def rows_of(index: Dict[str, Any], run_dir) -> List[Dict[str, Any]]:
     """EACH POINT THE INDEX LISTS, JUDGED (`runs-of-points.md` § 4.1, § 4.2)
     -- in the listing order, each row the point's facts and its judgement,
-    one shape on both sides: ``ran`` -- taken over, or its engine exited 0
-    with no failure of its own step; ``done`` -- it ran, and the one rule
+    one shape on both sides: ``ran`` -- taken over, or its engine exited 0,
+    with no failure of its own step either way; ``done`` -- it ran, and the one rule
     (`_run_ending.not_done_why`) says nothing against its verdict where it
     counts and the files it must hold; ``ended`` -- it ran, failed, was
     taken over, or the walk never ran it; ``state`` its run's, as the
@@ -361,12 +377,13 @@ def rows_of(index: Dict[str, Any], run_dir) -> List[Dict[str, Any]]:
         if never is not None:
             ran, why = False, never
         elif taken:
-            ran = True
-            why = not_done_why(None, counts=False, missing=missing)
+            failed = taken_over_failed(e)
+            ran = not failed
+            why = failed or not_done_why(None, counts=False, missing=missing)
         elif stamped:
             failed = "; ".join(w for w in (
                 f"exit {e.get('exit')}" if int(e.get("exit") or 0) != 0
-                else None, _step_words(e.get("step_error"))) if w)
+                else None, step_error_words(e.get("step_error"))) if w)
             ran = not failed
             said = e.get("verdict")
             why = failed or not_done_why(
@@ -640,7 +657,9 @@ __all__ = ["SCHEMA", "DONE", "RAN", "FAILED", "NOT_DONE", "ENDED_WORDS",
            "index_of", "read_index", "index_at", "write_index",
            "taken_from", "point_taken_from",
            "empty_index", "add_point", "entry_of", "planned_by", "why_not_run",
+           "taken_over_failed",
            "stamp_start", "stamp_end", "stamp_step_error", "stamp_finish",
+           "step_error_words",
            "note", "rows_of", "still_to_run", "close", "state_word",
            "not_done_words",
            "run_state", "reason", "round_ended", "round_outcome", "said",

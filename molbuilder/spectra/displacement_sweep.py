@@ -46,6 +46,7 @@ from typing import Any, Dict, List, Mapping, Optional
 
 import numpy as np
 
+from ..jobset.ledger import rel_to
 from ..structure import SAME_PLACE_ANG, farthest_apart
 from ..units import UNIT_ON_A_PAGE
 
@@ -155,23 +156,44 @@ def _set_positions(result) -> List[List[int]]:
             for g in DegenerateSet.of_rows(result.degenerate_sets)]
 
 
-def sweep_stages(task) -> List[str]:
-    """The stages of a vibration description, in ladder order -- on SIESTA
-    each one run of points, its force constants among its calls
-    (`engines/vibration.md` § 5.11); two or more are a displacement sweep
-    (§ 5.9)."""
-    return [s.name for s in task.stages]
+def sweep_stages(calc) -> List[str]:
+    """The stages of the vibration calculation ``calc`` that compute their
+    own force constants, in ladder order -- on SIESTA each one run of
+    points, its force constants among its calls (`engines/vibration.md`
+    § 5.11); two or more are a displacement sweep (§ 5.9).  A *Refine
+    Raman* stage, which takes the first stage's over (§ 5.12), is none of
+    them: it takes the force constants over -- a prepared stage as its prep
+    recorded on its job (`Job.carried`; after prep a stage is read from
+    prep's records alone, `execution/job-system.md` § 3), one not prepared
+    by its resolved config (`ladder.resolved_stages`, as prep resolves it;
+    the kind table's ``carried`` part, `kind_table.part_of` -- none on an
+    engine that names none, each stage then computing its own) -- the first
+    stage never, there being nothing before it to take."""
+    from ..jobset.ladder import resolved_stages
+    from ..kind_table import part_of
+    from ..siesta.vibration_phases import FC
+    names = [s.name for s in calc.task.stages]
+    carried = {n: job.carried for n in names
+               if (job := calc.job(n)) is not None}
+    carried_phases = part_of(str(calc.task.calculation),
+                             str(calc.task.engine), "carried")
+    if len(carried) < len(names) and carried_phases is not None:
+        resolved = dict(resolved_stages(calc.task, calc.template_text))
+        carried.update((n, carried_phases(resolved[n])) for n in names
+                       if n not in carried and n in resolved)
+    return [n for k, n in enumerate(names)
+            if k == 0 or FC not in (carried.get(n) or ())]
 
 
-def why_no_sweep(task) -> Optional[str]:
-    """Why ``task`` -- a vibration's description -- has no displacement
-    sweep to compare, in the sentence `summarize task` refuses with, or
-    ``None`` when it has one (`engines/vibration.md` § 5.9): fewer than two
+def why_no_sweep(calc) -> Optional[str]:
+    """Why ``calc`` -- a vibration calculation -- has no displacement sweep
+    to compare, in the sentence `summarize task` refuses with, or ``None``
+    when it has one (`engines/vibration.md` § 5.9): fewer than two
     force-constant stages.  THE ONE RULE, asked by the sweep
     (:func:`collect_sweep`) and,
     as the vibration's summary's ``why_none`` (`spectra/vibration_sum.py`),
     by the verb and the task's next step."""
-    names = sweep_stages(task)
+    names = sweep_stages(calc)
     if len(names) < 2:
         return (f"this vibration has {len(names)} force-constant stage(s) "
                 f"({', '.join(names) or 'none'}): a sweep compares two or "
@@ -197,74 +219,42 @@ def _varies(stage, prepared) -> Dict[str, Any]:
     return {k: settings.get(k, v) for k, v in own.items()}
 
 
-def collect_sweep(calc, *,
-                  tolerance_cm1: Optional[float] = None) -> Dict[str, Any]:
-    """The sweep record of the calculation ``calc`` (as the verb opened it,
-    A16): every force-constant stage's newest attempt, read where its
-    run wrote it, and the comparison.  Raises :class:`SweepError` when there
-    is nothing a sweep can be: fewer than two force-constant stages, no stage with a result yet, or stages that describe different atoms or were
-    measured at different geometries."""
-    from ..parse.sidecars.fc_sweep import SWEEP_SCHEMA
-    from .. import __version__ as _mb_version
-    from ..runrecord import stamp
-    from ..engine_atom_index import convert_from_engine_numbering
-    from ..identity import TASK
-    from ..jobset.commands import block, launch_lines, rollback
-    from ..jobset.materialize import newest_on_label
+def stage_results(calc, names) -> "tuple":
+    """EACH STAGE'S NEWEST RESULT, or the words for why none -- the one loop
+    the sweep (:func:`collect_sweep`) and the Raman across stages
+    (`spectra.raman_stages`) read a calculation's stages by:
+    ``(loaded, pending, failed)``, ``loaded`` ``[(stage, attempt, result
+    path, result)]`` for each stage of ``names`` whose newest attempt holds
+    its result (`materialize.newest_on_label`, read by
+    `sidecars.spectra.parse_spectra_json`); a stage with none in
+    ``pending`` -- not prepared, in the ready door's words
+    (`jobset.ready.readiness`), or a run not ended -- or ``failed`` -- a run
+    that ended without one, whose state does not read, or whose result does
+    not -- each ``{stage, state, detail}``, with its ``attempt`` from the
+    calculation root where it has one, in the words the run door gives
+    (`continuation.stage_run_state`, `vibration_frames.no_result_words`)."""
     from ..jobset.continuation import stage_run_state
-    from ..constants import (EV_PER_ANG2_TO_HARTREE_PER_BOHR2,
-                             HARTREE_BOHR_EV_ANGSTROM_ASE)
-    from ..parse.engines.siesta_fc import hessian_from_fc, read_fc
-    from ..parse.errors import ParseError
+    from ..jobset.materialize import newest_on_label
+    from ..jobset.ready import readiness
+    from ..parse.dirs.job import NOT_ENDED_STATES
     from ..runfiles import ROLE_SPECTRA, compose
-    from ..runs import on_label_at
-    from ..siesta.vibration_phases import FC, force_constants_call, phase
     from ..sidecars.spectra import SpectraJsonError, parse_spectra_json
-    from ..template import catalogue, setting_label, one
+    from ..vibration_frames import no_result_words
+    base = Path(calc.base)
 
-    base, task = Path(calc.base), calc.task
-    why = why_no_sweep(task)
-    if why:
-        raise SweepError(why)
-    names = sweep_stages(task)
-    by_name = {s.name: s for s in task.stages}
-    # WHAT EACH STAGE WAS PREPARED WITH (`job-system.md`, *Changed after it
-    # ran*): a value its runs computed, never the description's since.
-    from ..jobset import prepared_with
-    try:
-        prepared = prepared_with.read(base)
-    except ValueError as exc:
-        raise SweepError(str(exc)) from exc
-
-    def rel(p: Path) -> str:
-        return str(Path(p).resolve().relative_to(base.resolve()))
-
-    # WHAT A STAGE VARIES, with the unit the catalogue gives it -- the
-    # value alone (`fc_displacement = 0.02`) reads as the Å beside it.
-    _items = catalogue()
-
-    def _unit(item: str) -> Optional[str]:
-        it = one(_items, item, engine=task.engine)
-        return getattr(it, "unit", None) or None
-
-    spectrum_name = compose(task.label, ROLE_SPECTRA)
-    stages: List[Dict[str, Any]] = []
-    # A STAGE WITHOUT A RESULT, in the words its attempt's `run_status`
-    # gives: still to come is pending, never a failure; a run that failed,
-    # or ended without the result, is failed -- and says which.
+    spectrum_name = compose(calc.task.label, ROLE_SPECTRA)
+    loaded: List[tuple] = []
     pending: List[Dict[str, Any]] = []
     failed: List[Dict[str, Any]] = []
-    loaded = []
     for name in names:
         home = calc.home(name)
         # THE RUN'S OWN RESULT, at its root, through the one door for a
-        # stage's result (`materialize.newest_on_label`): a run of points'
-        # root (`engines/vibration.md` § 5.11, part 2).
+        # stage's result: a run of points' root (`engines/vibration.md`
+        # § 5.11, part 2).
         attempt, spectrum = newest_on_label(home.dir, ROLE_SPECTRA)
         if attempt is None:
             # NOT PREPARED, in the ready door's words: ready, and what it
             # takes, or waiting, and what for (`jobset.ready`).
-            from ..jobset.ready import readiness
             r = readiness(calc, name)
             pending.append({"stage": name, "state": r.state,
                             "detail": r.detail})
@@ -278,21 +268,71 @@ def collect_sweep(calc, *,
             # state (`vibration_frames.no_result_words`): its finish writes
             # it, it ended without one, or its state cannot be read.  Not
             # ended is pending; any other -- ended, or unreadable -- failed.
-            from ..parse.dirs.job import NOT_ENDED_STATES
-            from ..vibration_frames import no_result_words
             state, detail = stage_run_state(calc, name, attempt)
-            entry = {"stage": name, "attempt": rel(attempt), "state": state,
+            entry = {"stage": name, "attempt": rel_to(base, attempt),
+                     "state": state,
                      "detail": no_result_words(calc, attempt, state, detail)}
             (pending if state in NOT_ENDED_STATES else failed).append(entry)
             continue
         try:
             res = parse_spectra_json(spectrum)
         except SpectraJsonError as exc:
-            failed.append({"stage": name, "attempt": rel(attempt),
+            failed.append({"stage": name, "attempt": rel_to(base, attempt),
                            "state": "unreadable",
                            "detail": f"{spectrum_name} could not be read: "
                                      f"{exc}"})
             continue
+        loaded.append((name, attempt, spectrum, res))
+    return loaded, pending, failed
+
+
+def collect_sweep(calc, *,
+                  tolerance_cm1: Optional[float] = None) -> Dict[str, Any]:
+    """The sweep record of the calculation ``calc`` (as the verb opened it,
+    A16): every force-constant stage's newest attempt, read where its
+    run wrote it, and the comparison.  Raises :class:`SweepError` when there
+    is nothing a sweep can be: fewer than two force-constant stages, no stage with a result yet, or stages that describe different atoms or were
+    measured at different geometries."""
+    from ..parse.sidecars.fc_sweep import SWEEP_SCHEMA
+    from .. import __version__ as _mb_version
+    from ..runrecord import stamp
+    from ..engine_atom_index import convert_from_engine_numbering
+    from ..identity import TASK
+    from ..jobset.commands import block, launch_lines, rollback
+    from ..constants import (EV_PER_ANG2_TO_HARTREE_PER_BOHR2,
+                             HARTREE_BOHR_EV_ANGSTROM_ASE)
+    from ..parse.engines.siesta_fc import hessian_from_fc, read_fc
+    from ..parse.errors import ParseError
+    from ..runs import on_label_at
+    from ..siesta.vibration_phases import FC, force_constants_call, phase
+    from ..template import catalogue, setting_label, one
+
+    base, task = Path(calc.base), calc.task
+    why = why_no_sweep(calc)
+    if why:
+        raise SweepError(why)
+    names = sweep_stages(calc)
+    by_name = {s.name: s for s in task.stages}
+    # WHAT EACH STAGE WAS PREPARED WITH (`job-system.md`, *Changed after it
+    # ran*): a value its runs computed, never the description's since.
+    from ..jobset import prepared_with
+    try:
+        prepared = prepared_with.read(base)
+    except ValueError as exc:
+        raise SweepError(str(exc)) from exc
+
+    # WHAT A STAGE VARIES, with the unit the catalogue gives it -- the
+    # value alone (`fc_displacement = 0.02`) reads as the Å beside it.
+    _items = catalogue()
+
+    def _unit(item: str) -> Optional[str]:
+        it = one(_items, item, engine=task.engine)
+        return getattr(it, "unit", None) or None
+
+    stages: List[Dict[str, Any]] = []
+    loaded = []
+    got, pending, failed = stage_results(calc, names)
+    for name, attempt, spectrum, res in got:
         meta = dict(res.engine_metadata or {})
         # THE FORCE CONSTANTS the engine left: the `fc` call's, in its
         # folder below the run (`vibration_phases.force_constants_call`).
@@ -303,9 +343,10 @@ def collect_sweep(calc, *,
         overrides = _varies(by_name[name], prepared)
         stages.append({
             "name": name,
-            "attempt": rel(attempt),
-            "spectrum": rel(spectrum),
-            "fc_file": rel(fc_file) if fc_file is not None else None,
+            "attempt": rel_to(base, attempt),
+            "spectrum": rel_to(base, spectrum),
+            "fc_file": (rel_to(base, fc_file) if fc_file is not None
+                        else None),
             # WHAT THIS STAGE VARIES -- the stage's own overrides of the
             # calculation's template, each at the value it was prepared with
             # (:func:`_varies`) -- and the unit each value is in, the
@@ -409,7 +450,8 @@ def collect_sweep(calc, *,
             H_ref = (hessian_from_fc(read_fc(ref_fc_file), displaced)
                      / EV_PER_ANG2_TO_HARTREE_PER_BOHR2)
         except (ParseError, OSError) as exc:
-            ref_why = f"{rel(ref_fc_file)} could not be read: {exc}"
+            ref_why = (f"{rel_to(base, ref_fc_file)} could not be read: "
+                       f"{exc}")
     for name, res, fc_file, meta in loaded[1:]:
         entry: Dict[str, Any] = {"stage": name, "against": ref_name,
                                  "max_abs_change_ev_ang2": None,
@@ -425,7 +467,8 @@ def collect_sweep(calc, *,
                 H = (hessian_from_fc(read_fc(fc_file), displaced)
                      / EV_PER_ANG2_TO_HARTREE_PER_BOHR2)
             except (ParseError, OSError) as exc:
-                entry["why"] = f"{rel(fc_file)} could not be read: {exc}"
+                entry["why"] = (f"{rel_to(base, fc_file)} could not be "
+                                f"read: {exc}")
                 constants.append(entry)
                 continue
             ix = np.ix_(displaced, displaced)

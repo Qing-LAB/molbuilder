@@ -173,6 +173,7 @@ computes on):
 | the question | asked by |
 |---|---|
 | is the system finite — does the electron count's parity bind, may a moment float ([`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md) § 2a) | the electronic state |
+| is it a molecule — every axis it is computed on isolated: `cell.computes_a_molecule(engine, struct)`, this door's answer in one word | the electronic state's *finite*, a vibration result's modes computed with no box (`spectra.results.computed_on`), and the Raman's lower cuts, read against a molecule's HOMO–LUMO gap ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12) |
 | which whole-body motions a vibration removes, so how many modes it reports ([`engines/vibration.md`](?doc=engines/vibration.md) R7) | the deck, the Methods count and the settings check's note — one count: on PySCF, the vibration deck's view (`axis_kind`) |
 | does a polar molecule sit in a box of vacuum whose images shift its energy | SIESTA's dipole advisory — the electronic state's *finite*, the row above, never the k-point count: a crystal or a junction sampled at Γ alone carries its images by design |
 | does the box's advice apply — its vacuum, its images, its faces (§ 6.1a, table B) | the settings gate, for an engine that computes in a cell (`cell.box_findings_for`) |

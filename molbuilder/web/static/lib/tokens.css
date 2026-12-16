@@ -21,6 +21,14 @@
     --bg-fieldset:    #1f242c;
     --bg-code:        #0f1217;     /* fdf / py preview block */
 
+    /* ---- A vibration's two channels ----
+     * Raman and infrared, one hue each: the mode table's shading
+     * (inspectors/spectra.css).  The spectrum chart's lanes and rug hold the
+     * same two in its own stylesheet (spectrumchart/_style.css), its
+     * contract inheriting nothing from the page. */
+    --channel-raman: #7aa6d2;
+    --channel-ir:    #d2a06a;
+
     /* ---- Borders ---- */
     --border-strong: #3a3f48;
     --border-soft:   #2c313a;

@@ -82,14 +82,14 @@ _KIND_KEYS = ("noun", "topic", "roles", "results", "description",
               "export_doc", "regions",
               "description_checks", "on")
 _PART_KEYS = ("words", "stage_roles", "points", "rung",
-              "inputs", "gather", "continues", "phases", "sum", "retired",
-              "ladder",
+              "inputs", "gather", "continues", "phases", "carried",
+              "own_job", "sum", "retired", "ladder",
               "presets", "relaxation", "atom_order", "scratch_status")
 
 #: The parts a pair may name, each ``module:NAME`` (:func:`part_of`) --
 #: ``points`` its run of points' declaration (:attr:`RunOfPoints.declaration`).
 PART_REFS = ("points", "rung", "inputs", "gather", "continues", "phases",
-             "sum",
+             "carried", "own_job", "sum",
              "scratch_status", "presets")
 
 #: The parts a kind's description may name for the shared doors that ask of
@@ -330,15 +330,25 @@ class KindOnEngine:
     gather: Optional[str] = None
     #: ``module:NAME`` of ``(stages, stage) -> Optional[str]``, the stage a
     #: stage of a linked kind continues from -- ``stages`` ``[(name, the
-    #: phases it runs, by name)]`` in ladder order (floor 3,
-    #: `jobset.ladder`, `jobset.continuation`) -- or ``None`` where none
-    #: continues from another (a displacement sweep's later stage, the
-    #: first, `engines/vibration.md` § 5.9).
+    #: phases it runs, the phases it takes over)]`` in ladder order (floor
+    #: 3, `jobset.ladder`) -- or ``None`` where none continues from another
+    #: (a displacement sweep's later stage and a *Refine Raman* stage, the
+    #: first, `engines/vibration.md` § 5.9, § 5.12).
     continues: Optional[str] = None
     #: With ``continues``: ``module:NAME`` of ``(resolved config) -> the
     #: phases it runs, by name`` -- what a prepared job records
-    #: (`model.Job.phases`), so the rule reads a description and a plan alike.
+    #: (`model.Job.phases`).
     phases: Optional[str] = None
+    #: With ``continues``: ``module:NAME`` of ``(resolved config) -> the
+    #: phases it takes over from the stage it continues from, by name`` --
+    #: what a prepared job records (`model.Job.carried`).
+    carried: Optional[str] = None
+    #: ``module:NAME`` of ``(resolved config) -> why the stage is a job of
+    #: its own, or None`` -- a stage the default grouping puts in no group
+    #: above it (`jobset.group.why_not_join`; `job-request.md` § 3.3): a
+    #: *Refine Raman* stage, launched, read and stopped alone
+    #: (`engines/vibration.md` § 5.12).  ``None`` where every stage may join.
+    own_job: Optional[str] = None
     #: ``module:NAME`` of what ``summarize task`` adds up for it -- a
     #: `jobset.summarize.TaskSum` (floor 6) -- or ``None``: its stages each
     #: write their own result.
@@ -601,9 +611,10 @@ def _part(kind: str, engine: str, body: object,
     if "continues" in body and not roles:
         _refuse(where, "continues on a kind without roles -- its stages "
                        "continue from the one before")
-    if ("continues" in body) != ("phases" in body):
-        _refuse(where, "the stage a stage continues from and the phases it "
-                       "is asked of come together")
+    if not ("continues" in body) == ("phases" in body) == (
+            "carried" in body):
+        _refuse(where, "the stage a stage continues from, the phases it "
+                       "runs and the phases it takes over come together")
     retired = body.get("retired")
     if retired is not None:
         if (not isinstance(retired, dict)
@@ -645,6 +656,8 @@ def _part(kind: str, engine: str, body: object,
                         inputs=body.get("inputs"), gather=body.get("gather"),
                         continues=body.get("continues"),
                         phases=body.get("phases"),
+                        carried=body.get("carried"),
+                        own_job=body.get("own_job"),
                         sum=body.get("sum"), retired=retired,
                         relaxation=relaxation, atom_order=atom_order,
                         scratch_status=body.get("scratch_status"))

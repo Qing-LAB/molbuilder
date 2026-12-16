@@ -591,7 +591,9 @@ def carried_points(calc, stage: str, cont: Continuation) -> list:
     ones (`points.carried_of`), that is DONE by the one done door,
     with its folder, ``[(folder, point)]`` in the listing order -- what a
     displacement sweep's later stage measures at (`engines/vibration.md`
-    § 5.9).  ``[]`` for a kind whose run carries no point."""
+    § 5.9), and the force constants a *Refine Raman* stage plans its own
+    optical calls on (§ 5.12) -- never what a planner planned there.  ``[]``
+    for a kind whose run carries no point."""
     from .points import points_of
     base, task = Path(calc.base), calc.task
     from .points import carried_of
@@ -902,7 +904,7 @@ def point_rows(calc, stage: str, run, names, *, index=None):
     running."""
     from ..parse.dirs.job import FINAL_STATES
     from ..parse.engines._run_ending import verdict_words
-    from ..runpoints import entry_of, index_at
+    from ..runpoints import entry_of, index_at, taken_over_failed
     from ..runs import concluded
     from ..runrecord import (CONTINUED_FROM, STARTED_FROM, RunRef,
                              copied_of, own_start_said, point_source,
@@ -926,6 +928,12 @@ def point_rows(calc, stage: str, run, names, *, index=None):
         ok, why = point_done(calc, stage, run, pdir, pt, names, st=st)
         state = ("finished" if ok else st.state if st is not None
                  else "pending")
+        entry = entry_of(index, pt.rel) or {}
+        failed = taken_over_failed(entry)
+        if failed:
+            # A POINT TAKEN OVER WHOSE KIND'S STEP, run on it again here,
+            # failed: failed, by the job's own rule.
+            ok, state, why = False, "failed", failed
         if state == "failed" and not st.started:
             # A POINT ITS WALK NEVER BEGAN -- no start of its own in its
             # folder, no session log -- whatever its run's job came to (a
@@ -949,7 +957,6 @@ def point_rows(calc, stage: str, run, names, *, index=None):
         except LaunchRecordError as exc:
             copied, unread = None, str(exc)
         took = [g for g in gathered_lines(pdir) if g not in gathered]
-        entry = entry_of(index, pt.rel) or {}
         # WHERE IT CAME FROM, by the one composer: taken over, started
         # from a point of this run, or continued from its own last run's.
         came = point_source(RunRef.at(base, pdir), src,
@@ -1083,7 +1090,10 @@ def points_state(calc, stage: str, run, names, *, launch
     job launched from this machine that holds the run is going
     (`joblist.going_of`); ``queued`` while nothing the run walks itself has
     started (a run that walks none -- a run copied in whole -- is read by
-    its points); else the points' verdict (:func:`points_verdict`) --
+    its points; one that walks none yet, every point taken over, while the
+    job that holds it is going -- its finish, or its planner's step, still
+    to run: the walk not begun, `runpoints.walk_began`); else the points'
+    verdict (:func:`points_verdict`) --
     ``finished``, or ``failed`` naming the first point not done, a chain
     that stopped among them: a point the ended walk never began is *not
     run* (:func:`never_reached`), no point queued.
@@ -1091,7 +1101,7 @@ def points_state(calc, stage: str, run, names, *, launch
     by its points alone: its walk has returned, and the job, the reader's
     own, is still going (`job-system.md` § 6.0, *A sequence of groups*)."""
     from ..joblist import going_of
-    from ..runpoints import index_at
+    from ..runpoints import index_at, walk_began
     from ..runs import ended_before_a_point
     from .points import points_of, record_of
     base, task = Path(calc.base), calc.task
@@ -1101,6 +1111,10 @@ def points_state(calc, stage: str, run, names, *, launch
     summary = count_of(task, pts, index)
     if running:
         return "running", summary, pts
+    # QUEUED, in its words: the job's id where a queue gave one.
+    jid = (launch or {}).get("job_id")
+    queued = (f"queued as job {jid}" if jid
+              else "launched, nothing run yet")
     walked = _walked_here(pts)
     if walked and all(p["opened"] and p["state"] in ("pending", "queued")
                       for p in walked):
@@ -1110,9 +1124,7 @@ def points_state(calc, stage: str, run, names, *, launch
         # that died before its first point.
         own = _own_job_s(launch)
         if not own and not ended_before_a_point(base, run, names):
-            jid = (launch or {}).get("job_id")
-            return "queued", (f"queued as job {jid}" if jid
-                              else "launched, nothing run yet"), pts
+            return "queued", queued, pts
         pts = never_reached(pts)
         state, detail = points_verdict(pts, count_of(task, pts, index),
                                        record=record, index=index)
@@ -1136,6 +1148,10 @@ def points_state(calc, stage: str, run, names, *, launch
         why = declared.also_needs(calc, stage, run, index)
         if why:
             if not _own_job_s(launch) and going_of(base, run)[0] is True:
+                # ...ITS WALK NOT BEGUN: every point taken over, the job
+                # waits to run its finish or plan the points again.
+                if not walk_began(index):
+                    return "queued", queued, pts
                 return "running", summary + " (after its last point)", pts
             return "failed", f"{detail}; {why}", pts
     return state, detail, pts

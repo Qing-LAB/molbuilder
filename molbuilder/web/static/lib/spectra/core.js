@@ -1737,14 +1737,54 @@
         return _ramanAsked(r) && r.phase_raman === "complete"
             && r.raman_route === "none";
     }
+    /* THE RAMAN COLUMN SHOWN, chosen once (web/spectra.md § 3.3): the
+     * calculation read across its stages where the load door served it --
+     * each mode's row from the stage with the finest cutoff that computed
+     * it, in the one-result view's own shape (engines/vibration.md § 5.12,
+     * item 5) -- else the opened run's view; null with neither.  Its modes,
+     * its cut and its band are what the cells, the ‡ note, the run summary
+     * and the lane read, as the load door's marks and Methods read it. */
+    function _ramanColumn(r) {
+        return (r && (r.raman_stages || r.raman)) || null;
+    }
     /* A MODE'S RAMAN, ONE ACCESSOR (web/spectra.md § 3.3): the strength at
      * the laser the load door derived from a SIESTA result's optical calls,
      * where it answered one; otherwise the activity the file states
      * (PySCF's).  The page computes neither -- `_irOf`'s pattern. */
     function _ramanModeOf(m, r) {
-        const view = r && r.raman;
+        const view = _ramanColumn(r);
         if (!view || !Array.isArray(view.modes)) return null;
         return view.modes.find(x => x.index_1based === m.index_1based) || null;
+    }
+    /* A MODE ACROSS THE STAGES: where its strength is from -- the stage and
+     * its cutoff -- and how far it moves with that stage's spectra cut
+     * lower, as the load door served them (spectra.raman_stages); null
+     * without the table. */
+    function _ramanStageOf(m) {
+        const table = state.results && state.results.raman_stages;
+        if (!table) return null;
+        const row = _ramanModeOf(m, state.results);
+        if (!row) return null;
+        const stageOf = (name) => (table.stages || [])
+            .find(s => s.stage === name) || null;
+        const stage = stageOf(row.stage);
+        const cuts = stage && stage.cuts;
+        const key = String(m.index_1based);
+        const move = cuts && cuts.moves ? cuts.moves[key] : null;
+        // EACH NUMBER IN THE SERVER'S WORDS: the cell's, the hover's.
+        return { row, stage, move: move == null ? null : move,
+                 moveWords: cuts && cuts.moves_words
+                     ? cuts.moves_words[key] || null : null,
+                 from: row.stage && stage
+                     ? row.stage + " · " + stage.cutoff_words : null,
+                 others: (row.others || []).map(o => {
+                     const at = stageOf(o.stage);
+                     return o.stage + (at && at.cutoff_words
+                         ? " at " + at.cutoff_words : "") + ": "
+                         + (o.strength_laser_a4_amu_words
+                            || o.why || o.state);
+                 }),
+                 why: cuts && cuts.why ? cuts.why : "" };
     }
     function _ramanOf(m, r) {
         r = r || state.results;
@@ -1998,24 +2038,76 @@
                 + view.partition_words + " charges). Positive: "
                 + "they lose electrons. Negative: they gain electrons."];
     }
-    function _ramanNote(view) {
-        // THE STEP AND THE CUT ARE THE DOOR'S WORDS, shown as served
-        // (web/spectra.md § 3.3).
-        const cut = view.cut && view.cut.words ? view.cut.words : "";
+    function _ramanNote(r) {
+        // THE STEP, THE WIDTH AND THE CUT ARE THE DOOR'S WORDS, shown as
+        // served (web/spectra.md § 3.3) -- the cut the column shown was
+        // judged by, each stage's step and width in its own note where the
+        // table is served.
+        const view = r.raman, stages = r.raman_stages;
+        const judged = _ramanColumn(r);
+        const cut = judged.cut && judged.cut.words ? judged.cut.words : "";
         // ...THE TAIL ONLY WHERE A CUT WAS DRAWN: with no real strength
         // to judge by there is none, and no mode reads inactive.
-        const drawn = view.cut && view.cut.cut_a4_amu != null;
+        const drawn = judged.cut && judged.cut.cut_a4_amu != null;
         return [" — how strongly this vibration scatters laser light of "
                 + view.laser_nm + " nm polarized along " + view.direction_words
                 + ". It is the square of how much the structure's "
                 + "polarizability along " + view.direction_words + " changes as "
                 + "the vibration moves it, from SIESTA's optical calculation "
-                + "with the atoms pushed slightly each way — by "
-                + view.step_words + " — the absorption spectrum smoothed by "
-                + view.broaden_words + " eV."
+                + "with the atoms pushed slightly each way — "
+                + (stages ? "each stage by its own step (Raman from, below)"
+                   : "by " + view.step_words)
+                + " — the absorption spectrum smoothed by "
+                + (stages ? "each stage's own width (below)"
+                   : view.broaden_words + " eV") + "."
                 + (cut ? " " + cut.charAt(0).toUpperCase() + cut.slice(1)
                    + (drawn ? " — a mode below the cut reads inactive "
                       + "beside its number." : ".") : "")];
+    }
+    /* THE RAMAN ACROSS THE STAGES, in words (web/spectra.md § 3.3;
+     * engines/vibration.md § 5.12, item 5): each stage's run, what it
+     * computed to, its step and its width -- a refinement's force constants and where
+     * they came from, a stage listed apart and why -- a molecule's
+     * HOMO-LUMO gap, and what the cuts lower say of each stage, or why they
+     * say nothing.  The server's words and numbers, its sentences drawn as
+     * the server's (`dom.codeWords`); the page composes the sentence. */
+    function _ramanStagesNote(stages) {
+        const said = (text) => window.molbuilder.dom.codeWords(text);
+        const parts = [" — each mode's strength at " + stages.laser_nm
+            + " nm from the stage with the finest cutoff that computed it, "
+            + "the others on hover; the move is an estimate of what that "
+            + "stage's cutoff still leaves out, never a bound."];
+        for (const s of stages.stages || []) {
+            parts.push(" " + s.stage + " (" + s.run
+                + (s.cutoff_words ? ", spectra to " + s.cutoff_words : "")
+                + (s.step_words ? ", pushed by " + s.step_words : "")
+                + (s.broaden_words ? ", smoothed by " + s.broaden_words
+                   + " eV" : "")
+                + (s.force_constants_from && s.merged
+                   ? ", its force constants from " + s.force_constants_from
+                   : "")
+                + ")");
+            if (s.apart) parts.push(" — ", said(s.apart));
+            if (s.said) parts.push(" — ", said(s.said));
+            if (s.cuts && s.cuts.gap_words)
+                parts.push("; HOMO–LUMO gap " + s.cuts.gap_words);
+            if (s.cuts && s.cuts.why) {
+                parts.push("; its cuts at " + s.cuts.cuts_words
+                           + " say nothing: ", said(s.cuts.why));
+            } else if (s.cuts) {
+                parts.push("; cut lower at " + s.cuts.cuts_words
+                           + ", the largest move each mode makes");
+            }
+            parts.push(".");
+        }
+        const waiting = (stages.pending || []).concat(stages.failed || []);
+        if (waiting.length) parts.push(" Not shown yet:");
+        // EACH IN THE SWEEP'S WORDS, its state said once, as the server
+        // serves them (`displacement_sweep.row_words`).
+        waiting.forEach((p, k) => parts.push(
+            (k ? "; " : " ") + p.stage + ": ", said(p.words)));
+        if (waiting.length) parts.push(".");
+        return parts;
     }
     function _ramanStaticNote(view) {
         const link = document.createElement("a");
@@ -2088,10 +2180,11 @@
      * it computed anything. */
     function _ramanRouteLabel(r) {
         // SIESTA'S OPTICAL CALLS (web/spectra.md § 3.3): the route, the
-        // step, and the view at the laser and width asked with its cut --
-        // or why none.
+        // step, and the view at the laser and width asked with the cut the
+        // column shown was judged by, as the ‡ note's -- or why none.
         if (_ramanOptical(r)) {
             const v = r.raman;
+            const judged = _ramanColumn(r);
             // THE STEP, in its one wording as the load door serves it, a
             // view shown or not (`raman_step_words`).
             const head = "SIESTA's optical calculation at \u00b1\u03b4Q "
@@ -2101,7 +2194,8 @@
             if (v) return head + "; at " + v.laser_nm + " nm, broadened to "
                 + v.broaden_words + " eV (the run's "
                 + v.run_broaden_words + " eV)"
-                + (v.cut && v.cut.words ? "; " + v.cut.words : "");
+                + (judged.cut && judged.cut.words
+                   ? "; " + judged.cut.words : "");
             if (r.phase_raman !== "complete" && !r.raman_said)
                 return head + " \u2014 " + r.phase_raman;
             return head + " \u2014 " + _ramanWait(r).words;
@@ -2160,8 +2254,14 @@
     function _renderRamanColumns(results) {
         const optical = _ramanOptical(results);
         const view = results && results.raman;
-        if (els.modesTable) els.modesTable.classList.toggle(
-            "route-no-raman-static", !view);
+        const stages = results && results.raman_stages;
+        if (els.modesTable) {
+            els.modesTable.classList.toggle("route-no-raman-static", !view);
+            // THE STAGES' COLUMNS where the load door served the Raman
+            // across them (web/spectra.md § 3.3).
+            els.modesTable.classList.toggle("route-no-raman-stages",
+                                            !stages);
+        }
         // THE QUANTITY NAMED AS WHAT IT IS: SIESTA's strength at a laser,
         // PySCF's tumbling-molecule activity -- never one name for both.
         _nameColumn(els.ramanColHead, view
@@ -2171,9 +2271,11 @@
             ? "Raman strength, static§ (Å⁴/amu)"
             : "Raman strength, static (Å⁴/amu)");
         _setNote(els.noteRaman, "‡", "Raman strength",
-                 view ? _ramanNote(view) : null);
+                 view ? _ramanNote(results) : null);
         _setNote(els.noteRamanStatic, "§", "Raman strength, static",
                  view ? _ramanStaticNote(view) : null);
+        _setNote(els.noteRamanStages, "", "Raman from",
+                 stages ? _ramanStagesNote(stages) : null);
         _renderNotes();
     }
 
@@ -2224,6 +2326,11 @@
                 : "the run's own broadening: "
                   + results.raman.run_broaden_words + " eV"));
             if (wait && wait.kind === "warn") kind = "warn";
+        }
+        if (results && results.raman_stages_said) {
+            parts.push("Raman across the stages not given: "
+                       + results.raman_stages_said);
+            kind = "warn";
         }
         setStatus(els.viewStatus, parts.join(" · "), kind);
     }
@@ -2311,6 +2418,8 @@
             held.infrared_said = body.results.infrared_said || null;
             held.raman = body.results.raman || null;
             held.raman_said = body.results.raman_said || null;
+            held.raman_stages = body.results.raman_stages || null;
+            held.raman_stages_said = body.results.raman_stages_said || null;
             // EACH MODE'S MARKS AND CLASS AS SHOWN, the door's -- the rug's
             // colours -- and the share said back (web/spectra.md § 2.1).
             held.activity_share = body.results.activity_share;
@@ -2694,6 +2803,20 @@
                     .join(",")
                 : "",
             results.raman_said || "",
+            // ...AND THE TABLE ACROSS THE STAGES, where served: a stage
+            // finished or failed is another row and another note, and a
+            // waiting stage's words -- its count -- another note.
+            results.raman_stages
+                ? results.raman_stages.modes.map(m => m.stage + ":"
+                      + m.state + ":" + m.strength_laser_a4_amu).join(",")
+                  + "/" + results.raman_stages.stages.map(s => s.stage + ":"
+                      + s.run).join(",")
+                  + "/" + (results.raman_stages.pending || [])
+                      .concat(results.raman_stages.failed || [])
+                      .map(p => p.stage + ":" + p.state + ":" + p.words)
+                      .join(",")
+                : "",
+            results.raman_stages_said || "",
             // THE SHARE THE VERDICTS WERE TAKEN AT (web/spectra.md § 2.1):
             // another share is another rug and other verdicts.
             String(results.activity_share),
@@ -2819,6 +2942,9 @@
             _ramanShown(m) ?? "",
             _ramanShown(m, false) ?? "",
             _irShown(m) ?? "",
+            // ...THE STAGE AND THE MOVE ACROSS THE STAGES, as shown.
+            (_ramanStageOf(m) || {}).from ?? "",
+            (_ramanStageOf(m) || {}).moveWords ?? "",
             // ...AND EACH SHOWN MARK'S WORD (web/spectra.md § 3).
             _ramanActiveOf(m) === false || _irActiveOf(m) === false
                 ? "inactive" : "",
@@ -2841,6 +2967,14 @@
             case "frequency_cm1":         return m.frequency_cm1;
             case "raman_activity_a4_amu": return _ramanOf(m);
             case "raman_static":          return _ramanStaticOf(m);
+            case "raman_stage": {
+                const s = _ramanStageOf(m);
+                return s && s.row.stage ? s.row.stage : null;
+            }
+            case "raman_cut_move": {
+                const s = _ramanStageOf(m);
+                return s && s.move != null ? Math.abs(s.move) : null;
+            }
             case "ir_intensity_km_mol":   return _irOf(m);
             case "charge_moved":          return _chargeMovedOf(m);
             case "has_imag":              return m.has_imag ? 1 : 0;
@@ -2921,9 +3055,25 @@
         addCell(Number(m.frequency_cm1).toFixed(1));
         addCell(raman, "raman-col");
         if (notGiven) tr.lastChild.title = notGiven.why;
+        _shade(tr.lastChild, (_ramanModeOf(m, state.results) || {}).relative);
         addCell(ramanStatic, "raman-col raman-static-col");
         if (notGiven) tr.lastChild.title = notGiven.why;
+        // ACROSS THE STAGES (web/spectra.md § 3.3): the stage and cutoff the
+        // strength is from, the others on hover; its move cut lower, or why
+        // the cuts say nothing, on hover.
+        const across = _ramanStageOf(m);
+        addCell(across && across.from ? across.from : "—",
+                "raman-col raman-stages-col");
+        if (across && across.others.length) {
+            tr.lastChild.title = "also " + across.others.join("; ");
+        }
+        addCell(across && across.moveWords ? across.moveWords : "—",
+                "raman-col raman-stages-col");
+        if (across && across.move == null && across.why) {
+            tr.lastChild.title = window.molbuilder.dom.wordsText(across.why);
+        }
         addCell(ir, "ir-col");
+        _shade(tr.lastChild, (_irModeOf(m, state.results) || {}).relative);
         addCell(moved, "charge-col");
         addCell(m.has_imag ? "✓" : "");
         addCell(m.electronic_structure ? "✓" : "", "es-col");
@@ -2938,6 +3088,16 @@
         addCell(anyES ? fmt(_gapEq(m),  3)  : "", "es-col");
         addCell(anyES ? fmt(_gapShift(m), 2) : "", "es-col");
         return tr;
+    }
+
+    /* A STRENGTH'S CELL SHADED BY ITS SHARE OF THE STRONGEST of its column,
+     * as the view serves it (`relative`): one hue each, light to dark, the
+     * hue the stylesheet's (web/spectra.md § 3) -- the page computes no
+     * share. */
+    function _shade(td, level) {
+        if (typeof level !== "number" || !isFinite(level) || level < 0) return;
+        td.classList.add("shaded");
+        td.style.setProperty("--level", String(Math.min(1, level)));
     }
 
     function _highlightActiveRow(scroll = false) {
@@ -3080,8 +3240,13 @@
                 : _ramanOptical(state.results) ? ["raman_strength_a4_amu"]
                 : ["raman_activity_a4_amu",
                    "raman_active_" + shareOf(null)];
+        // ACROSS THE STAGES, where the load door served the table: the
+        // stage and cutoff each strength is from, and its move cut lower.
+        const stagesHeads = state.results.raman_stages
+            ? ["raman_from_stage", "raman_from_cutoff_ev", "raman_cut_move"]
+            : [];
         const headers = ["index_1based", "frequency_cm1"]
-            .concat(ramanHeads)
+            .concat(ramanHeads).concat(stagesHeads)
             .concat(hasIr ? [irHead, irMarkHead] : [])
             .concat(hasCharge ? [view
                 ? "charge_moved_e_per_amu12_ang_" + view.partition
@@ -3106,6 +3271,13 @@
                 row.push(v ? String(v.largest_move_ang) : "");
             } else if (ramanMark) {
                 row.push(mark(_ramanActiveOf(m)));
+            }
+            if (stagesHeads.length) {
+                const s = _ramanStageOf(m);
+                row.push(s && s.row.stage ? s.row.stage : "",
+                         s && s.row.cutoff_ev != null
+                             ? String(s.row.cutoff_ev) : "",
+                         s && s.move != null ? String(s.move) : "");
             }
             if (hasIr) {
                 row.push(_irOf(m) == null ? "" : String(_irOf(m)));
@@ -4784,16 +4956,17 @@
             // its lane says so, or the door's reason -- the line's words.
             const wait = _ramanWait(state.results);
             // ...AND A LANE WITH NO BAND says the rule's word for why, as
-            // the load door answered it for what the lane draws -- a
-            // view's, else the file's own channel (`band`, `bands`;
+            // the load door answered it for what the lane draws -- the
+            // column shown, else the file's own channel (`band`, `bands`;
             // web/spectra.md § 3): the page judges no floor.
             const r = state.results || {};
+            const column = _ramanColumn(r);
             const bandless = (band) => band && !band.holds_a_band
                 ? band.found : null;
             // The laser asked for, or why the server gave no view for
             // what was asked: drawn to be seen (spectrumchart.md § 6.2).
             handle.setAbsentWords("raman", wait ? wait.words
-                : bandless(r.raman ? r.raman.band : (r.bands || {}).raman),
+                : bandless(column ? column.band : (r.bands || {}).raman),
                 wait ? "attention" : null);
             // ...AND THE LASER A VIEW IS DRAWN AT, in the lane's corner
             // (web/spectra.md § 3.3).
@@ -4919,6 +5092,7 @@
         els.noteCharge          = $("note-charge");
         els.noteRaman           = $("note-raman");
         els.noteRamanStatic     = $("note-raman-static");
+        els.noteRamanStages     = $("note-raman-stages");
         // THE INFRARED'S DEFAULTS ARE THE SERVER'S: the options its partial
         // rendered selected (`spectra.infrared`, web/spectra.md § 3.2),
         // taken into the bucket itself, no save.

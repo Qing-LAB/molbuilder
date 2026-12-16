@@ -417,7 +417,7 @@ def result_file_of(path) -> NamedResult:
     vibration calculation, the result of the run it names
     (:func:`_result_in_folder`) -- a folder inside a run, that run; a
     stage's folder, the stage's newest run; the calculation's folder, its
-    one stage's newest run -- the run said where it is not the folder named;
+    first stage's newest run -- the run said where it is not the folder named;
     a result file -- either of its two (`sidecars.spectra.result_role_of`)
     -- itself.  A path that is neither is refused naming both
     (:data:`TWO_FORMS`), as :func:`vibration_of` says; what a folder is
@@ -520,8 +520,8 @@ def _result_in_folder(folder, *, both_forms: bool) -> NamedResult:
     names*): a folder inside a run -- its own, a call's or a point's --
     that run (`calcdirs.where`'s ``run_folder``); a stage's folder or one
     inside it outside its runs, the stage's newest run; the calculation's
-    folder, or one of its own, its one stage's newest run
-    (`materialize.newest_on_label`) -- each run's result through the one
+    folder, or one of its own, its first stage's newest run -- a stage alone,
+    or one its *Refine Raman* stages refine (`materialize.newest_on_label`) -- each run's result through the one
     door for a result on the label (`runs.on_label_at`: a run's own folder,
     or a run of points' root, `engines/vibration.md` § 5.11, part 2).
     ``said``, which run was read, where it is not the folder named.
@@ -588,13 +588,18 @@ def _result_in_folder(folder, *, both_forms: bool) -> NamedResult:
         if at.stage is not None:
             stage = stage_name(at.stage)
         else:
-            # THE CALCULATION'S FOLDER, or one of its own: its one stage --
+            # THE CALCULATION'S FOLDER, or one of its own: its first stage --
             # a displacement sweep, by the sweep's one rule, names no one
             # result: its stages each a run of its own
             # (`engines/vibration.md` § 5.9).
+            # Its stages that compute their own force constants, asked of
+            # the calculation as prep resolves it -- a Refine Raman stage
+            # takes the first stage's over and is none of them (§ 5.12).
+            from .calculation import open as open_calculation
             from .spectra.displacement_sweep import sweep_stages, why_no_sweep
-            stages = sweep_stages(task)
-            if why_no_sweep(task) is None:
+            calc = open_calculation(calculation)
+            stages = sweep_stages(calc)
+            if why_no_sweep(calc) is None:
                 # THE FACT, true before any stage has run: several stages,
                 # each a run of its own -- so no one result is the folder's.
                 fact = (f"{calculation.name} sweeps the displacement over "
@@ -621,7 +626,7 @@ def _result_in_folder(folder, *, both_forms: bool) -> NamedResult:
                else f"the newest run of the stage "
                     f"{_run_words(calculation, here)} lies in"
                if at.stage is not None
-               else f"the newest run of {calculation.name}'s one stage")
+               else f"the newest run of {calculation.name}'s first stage")
     if result is None:
         raise FrameSetError(_no_result_at(calculation, task.label, run,
                                           *_state_of(calculation, stage,

@@ -1458,7 +1458,7 @@ def summarize_cmd(kind: str, words, bundle: str,
                 f".  A benchmark's sweep is "
                 f"`summarize bench`.")
         # A DESCRIPTION WITH NOTHING TO ADD UP, said in its summary's words.
-        _why = _sum.why_none(_tt)
+        _why = _sum.why_none(_calc)
         if _why is not None:
             raise click.ClickException(_why)
         try:

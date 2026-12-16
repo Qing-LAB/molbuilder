@@ -71,7 +71,8 @@ from .planned import Plan, found
 from ..identity import (BENCH, JOBS_PROG, TASK, checkpoint_as_typed,
                         in_double_quotes, jobs_as_typed)
 from ..runfiles import (GROUP_HEADER, GROUP_LOG, GROUP_RUN_SCRIPT,
-                        ROLE_FINISH_SCRIPT, ROLE_RUN_SCRIPT, ROLE_SESSION_LOG,
+                        ROLE_FINISH_SCRIPT, ROLE_PLAN_SCRIPT, ROLE_RUN_SCRIPT,
+                        ROLE_SESSION_LOG,
                         GroupNames,
                         RunNames)
 from .materialize import (CONTINUED, GATHERED, HandOver, ever_launched,
@@ -2298,7 +2299,9 @@ def _walk_script(name: str, steps, *, where: str, log: str,
     ``tag`` heads every line of its log, ``[<tag>]`` -- ``walk`` for a run
     of points' walk, whose members are its points, not a group's stages.
     ``started``: the session logs of the points a run of points' walk runs,
-    each by its path from the folder the walk runs in: **the walk starts
+    and the next-point file of each container whose planner plans again
+    (its planning is the walk begun), each by its path from the folder the
+    walk runs in: **the walk starts
     once**, as every run does (`project-layout.md` § 1.6.1), so a walk that
     finds any of them refuses before it starts a point -- a job its
     scheduler requeued ends so, without running -- naming ``again``, the
@@ -2827,7 +2830,26 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
             + "or, to run them all here instead, launch it cold:\n"
             + block(launch_lines(TASK, stage, base=base,
                                   typed=(("--cold", True),))))
-    if not walked:
+    # A PLANNER CARRIED FROM ANOTHER STAGE'S RUN PLANS THIS STAGE'S POINTS
+    # AGAIN (`runs-of-points.md` § 1.2, § 3; `engines/vibration.md` § 5.12):
+    # what it planned there belongs to that run's computation and is never
+    # carried, so this walk plans its own -- a Refine Raman stage's
+    # force-constant call, its optical calls.  So does a planner taken over
+    # from the stage's own run that took it over too (its ``taken_from``)
+    # and lists no point it planned: that run's planning never ran, or
+    # failed.
+    def _plans_again(c) -> bool:
+        if c.planner.rel in carried_in:
+            return True
+        if prev_index is None or not done.get(c.planner.rel):
+            return False
+        return bool((entry_of(prev_index, c.planner.rel) or {})
+                    .get("taken_from")
+                    and not planned_by(prev_index, [c.planner.rel]))
+    plans_again = [c for c in containers if _plans_again(c)]
+    planned_from = (cont.source if cont is not None
+                    else rel_to(base, prev) if prev is not None else None)
+    if not walked and not plans_again:
         # EVERY POINT DONE: refused, unless the run needs more than its
         # points -- then every point is taken over and the walk's one step
         # is the run's end, its finish script in the last point's folder
@@ -2946,6 +2968,10 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     # one is there already: a run starts once (`_walk_script`).
     started = [place.walked(pt.rel, names.name(ROLE_SESSION_LOG))
                for _p, pt in walked if pt.rel in is_planned]
+    # ...AND A PLANNER PLANNING AGAIN, its next point written: what it
+    # planned is this run's walk begun.
+    started += [place.walked(c.point.rel, c.next) for c in plans_again
+                if c.next]
     step_of: Dict[str, int] = {}
     needs_of: Dict[str, List[str]] = {}
     #: Whether a walked point is given its warm files from its last run.
@@ -2997,38 +3023,59 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         said.append(pt.words() + words)
         plan.reads += [_as_found(place.prepared(pt.prepared) / f, base)
                        for f in (job.script, names.run_script)]
-    # THE RUN'S END ALONE, every point taken over: its finish script, this
-    # prep's, run in the last point's folder (§ 3, op. 17) -- with this
-    # prep's bundles beside it, never the copies the point was taken over
-    # with: what prep wrote is what runs.
-    if finish_alone is not None:
-        pdir, pt = finish_alone
-        script = names.name(ROLE_FINISH_SCRIPT)
-        mine = place.prepared(pt.prepared) / script
+    def step_alone(prepared, pdir, rel, script, refused, words):
+        # A STEP ALONE IN A POINT'S FOLDER, from this prep's script copied
+        # there with this prep's bundles beside it -- never the copies the
+        # point was taken over with: what prep wrote is what runs.  A script
+        # prep did not write is an earlier molbuilder's: ``refused``, its way
+        # on preparing the group again.
+        mine = place.prepared(prepared) / script
         if not mine.is_file():
             from .commands import prep_of
-            raise SubmitError(
-                f"{stage}: every {record.unit} of {rel_to(base, prev)} is "
-                f"done and its finish is not, which a launch runs alone "
-                f"from {script} -- not among the files {stage}'s prep "
-                f"wrote, an earlier molbuilder's: prepare its group again, "
-                f"then launch it again --\n"
-                + block(prep_of([stage], calc=calc)))
+            raise SubmitError(f"{stage}: {refused} -- not among the files "
+                              f"{stage}'s prep wrote, an earlier "
+                              f"molbuilder's: prepare its group again, then "
+                              f"launch it again --\n"
+                              + block(prep_of([stage], calc=calc)))
         from ..runwrap import BUNDLES
         for f in (script, *sorted(BUNDLES)):
             if f == script or (mine.parent / f).is_file():
                 plan.writes.copy(mine.parent / f, pdir / f)
         needs.append(())
-        steps.append((f"{stage}@{pt.rel}", place.walked(pt.rel), script,
-                      "", ()))
-        said.append("its finish alone")
+        steps.append((f"{stage}@{rel}", place.walked(rel), script, "", ()))
+        said.append(words)
+    # THE RUN'S END ALONE, every point taken over: its finish script, run in
+    # the last point's folder (§ 3, op. 17).
+    if finish_alone is not None:
+        pdir, pt = finish_alone
+        script = names.name(ROLE_FINISH_SCRIPT)
+        step_alone(pt.prepared, pdir, pt.rel, script,
+                   f"every {record.unit} of {rel_to(base, prev)} is done and "
+                   f"its finish is not, which a launch runs alone from "
+                   f"{script}", "its finish alone")
+    # EACH PLANNER TAKEN OVER THAT PLANS AGAIN: its step after the engine
+    # alone, from its plan script -- a step before its container's loop
+    # step, which needs it.
+    for c in plans_again:
+        script = names.name(ROLE_PLAN_SCRIPT)
+        step_of[c.planner.rel] = len(steps)
+        step_alone(c.planner.prepared, place.point(c.planner.rel),
+                   c.planner.rel, script,
+                   f"{c.planner.words()} is taken over from {planned_from} "
+                   f"and plans this stage's {record.unit}s again from "
+                   f"{script}",
+                   f"{c.planner.words()} taken over, planning this stage's "
+                   f"{record.unit}s again")
     # A LOOP STEP PER CONTAINER whose planned points or planner this walk
-    # runs: the folders there when it runs, each seeded just before it
-    # runs, the ones taken over passed by name (§ 3, op. 2).
+    # runs -- or whose planner, carried, plans them again: the folders there
+    # when it runs, each seeded just before it runs, the ones taken over
+    # passed by name (§ 3, op. 2).
+    again_planned = {c.planner.rel for c in plans_again}
     for c in containers:
         again = [pt for _p, pt in walked if pt.rel in is_planned
                  and entries[pt.rel]["planned_by"] == c.planner.rel]
-        if c.planner.rel not in walked_rels and not again:
+        if (c.planner.rel not in walked_rels and not again
+                and c.planner.rel not in again_planned):
             continue
         start = declared.start_of(calc, stage, c.point, every)
         needs.append(tuple(step_of[n.rel] for n in start.needs
@@ -3071,12 +3118,15 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
                   planned_by=e.get("planned_by"),
                   taken_from=taken_from.get(pt.rel), facts=e["facts"],
                   outcome=e.get("outcome"))
-    write_index(index_path(run, names), index, plan=plan.writes)
     # THE FIRST PLANNED POINT TO RUN, by the kind's own rule, where a
-    # container names its next-point file (§ 1.2, *the next point*): the
-    # kind's after-step writes each one after it.
+    # container names its next-point file (§ 1.2, *the next point*) -- the
+    # rule recording its pick in the index's facts, written with it below;
+    # the kind's after-step writes each one after it.
+    firsts = {c.point.rel: declared.next_point(run, index)
+              for c in containers if c.next}
+    write_index(index_path(run, names), index, plan=plan.writes)
     for c in containers:
-        first = declared.next_point(run, index) if c.next else None
+        first = firsts.get(c.point.rel)
         if first:
             plan.writes.text(place.point(c.point.rel) / c.next, f"{first}\n")
     # WHAT IT TAKES OVER, by the one composer (`runrecord.took_over_said`),

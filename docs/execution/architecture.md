@@ -209,7 +209,7 @@ assumed is that reach.
 - **Floor 3 — plan & render.** `calculation` (`open`, `at`, `Calculation.job`, `home`, `homes`) · `resolve` · `jobset/model` (`JobSet.of`, `write`, `validate`, `gpu_request`) · `jobset/naming` (`stage_home`, `prepared_home`, `job_dir_names`, `stage_refs`, `run_names`, `open_container`) · `jobset/ladder` (`independent`, `inputs_of`, `inputs_by_upstream`, `upstream_of`, `stage_before`, `fresh_stages`, `tiers_of`, `fresh_varies`) · `jobset/engines` (`engine_seam`) and each engine's seam (`siesta/seam`, `pyscf/seam`) · `jobset/placement` (`placed`, `queue_table`, `launch_refusal`) · `jobset/group` · `jobset/shelves` · `jobset/rung` (`Rung`, `described_rung`, `structure_for`, `citation_of`) and the SIESTA vibration's rung builder (`spectra/siesta_rung`) · `transport/stages` · `describe` (§ 4) · `jobset/plan` · `jobset/commands` · `jobset/sweep_reader` · `siesta/stages` · `pyscf/stages` · `siesta/input` · `pyscf/input` · `script_emit` (`render_deck`, `prepare_deck`) · `runwrap` (`render_wrappers`, `write_run_wrapper`, `render_sbatch`).
 - **Floor 4 — layout.** `jobset/materialize` (`open_run`, `prepare_attempt`, `hand_over`, `gather_into`, `take_over`, `latest_attempt`, `newest_launched`, `runs_launched`, `ever_launched`, `job_folder`, `scratch_in`) · `jobset/continuation` (`source_stage`, `continuation_answer`, `usable`, `relaunch`, `warm_takes_nothing`, `relaunch_said`, `point_rows`, `points_state`) · the transport calculation's gather (`transport/gather`: `gather_sources`, `prepared_deck`, `composed_for_prep`) and rung builder (`transport/rung`), on this floor by what they hold — the composed junction and a launched rung's records · `jobset/ready` (`task_state`, `readiness`, `first_launch_takes`, `formed_groups`, `listed_groups`, `left_the_description`, `launched_without`, `regrouped`, `held_by_sequence`, `way_back`) · the transport calculation's reuse of a finished one (`transport/reuse`: the doors `kind_table.REUSE_DOORS` lists, and the writer of an extension, `write_reusing`) and the one way it is described (`transport/describe`: the doors `kind_table.DESCRIBE_DOORS` lists) · `jobset/points` (`points_of`, `point_of`, `rung_points_of`) and each kind's declaration (`transport/points`, `spectra/vibration_points`) · `jobset/prepared_with` (what a stage was prepared with, and what changed since: `values_of`, `changes`, `changed_note`).
 - **Floor 5 — launch.** `jobset/submit` (the one sender, `_go`; launch's entry, `plan_launch` and `send_launch`, lives in this module and is a conductor, § 2.2) · `jobset/agreement` (`check_trial_starts_cold`) · `jobset/ask`.
-- **Floor 6 — observe.** `jobset/runstatus` (`jobset_status`, `every_run`, `points_view`, `views_of`, `run_answer`, `render_status`, `render_stage_status`, `job_members`, `run_folders`, `scratch_answer`) · `jobset/summarize` (`run_summarize_jobset`) · `jobset/memory` (`need`, `largest`) · each kind's sum (`transport/sum`, `spectra/vibration_sum`) · a calculation's export, the kind's export asked and nothing a run or a prep reads written (`calculation_export`: `asked_export`, the one composition `jobset export`, `postprocess.export` and `GET /api/export` take, A12; `export_into`, written into a folder outside the calculation, for the command and a script).
+- **Floor 6 — observe.** `jobset/runstatus` (`jobset_status`, `every_run`, `points_view`, `views_of`, `run_answer`, `render_status`, `render_stage_status`, `job_members`, `run_folders`, `scratch_answer`) · `jobset/summarize` (`run_summarize_jobset`) · `jobset/memory` (`need`, `largest`) · each kind's sum (`transport/sum`, `spectra/vibration_sum`) · a SIESTA vibration's Raman across its stages (`spectra/raman_stages`: `raman_stages`, `raman_stages_of`, `refining`; each stage's result by the sweep's `displacement_sweep.stage_results`) · a calculation's export, the kind's export asked and nothing a run or a prep reads written (`calculation_export`: `asked_export`, the one composition `jobset export`, `postprocess.export` and `GET /api/export` take, A12; `export_into`, written into a folder outside the calculation, for the command and a script).
 - **Floor 7 — surfaces.** `cli` · `jobset/_cli` · `jobset/prep_process` (the page's prep in a process of its own, [`web/task-setup.md`](?doc=web/task-setup.md) § 11.2) · `jobs_cli` · `web` · `cli_edge` (the one `click.Group` the command line is made of, `cli`, inside whose edge every group added to it runs, which says a file a command cannot read as a refusal, `GroupSayingFileRefusals`; [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1). The verbs: `molbuilder describe`, `molbuilder jobset {prep, launch, status, summarize, scratch, export, probe, machines}`, `molbuilder jobs {status, stop}`, and the web blueprints. Each appends its verb's decisions to the ledger, but prep's and launch's, whose entries append them.
 
 **What floor 2's run door must never do.** It answers the one folder it is
@@ -243,7 +243,7 @@ a job — a SIESTA vibration's phases (`siesta/vibration_phases`), a run of poin
 index (`runpoints`), its words (`transport/run_words`) — is floor 1's; an
 engine's deck modules and `transport/deck` are floor 3's; what a kind's sum
 composes — `transport/record`, `tbtnc`, `datafile`,
-`spectra/displacement_sweep` — floor 6's. **`parse/` is floor 1**: a reader turns a file, or a run folder's files,
+`spectra/displacement_sweep`, `spectra/raman_stages` — floor 6's. **`parse/` is floor 1**: a reader turns a file, or a run folder's files,
 into facts and knows no calculation, which is what lets launch and the layout
 ask how a run ended without reaching up. The readers of a calculation's own
 records — a transport calculation's `task.json`, a benchmark's `job-set.json` —
@@ -565,6 +565,7 @@ One line per fact; the detail is in the linked chapter.
 | a calculation's electronic state — its charge, spin treatment, unpaired electrons and method, and whether its system is finite | `electronic_state.electronic_state(struct, cfg, kind=)` → `ElectronicState` (`finite` among its fields: the settings gate's dipole advisory reads it, works out no axes of its own); the charge a kind fixes is its record's (`kind_table.kind(k).charge`, a value and why), which the state's rule, the settings gate and the transport citation's warning read | 1 | [`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md) § 2a |
 | what a number is, as every door reads one — a value, a count, text a request or a command line carries | `units.finite_number(raw)` — one finite real, Python's or numpy's, a 0-d array too, never a truth value, a text, NaN or an infinity, `None` else; `units.whole_number(raw, what, least)` — an integer, never `2.0` or a truth value, refused by name; `units.finite_number_in_text(text)` — text that spells a finite number, `None` else; each door refuses its `None` in its own words, quoting what it was given by `units.given_words(raw)` — a numpy number as the plain number it holds; numpy-free, as `units` travels in the monitor's bundle | 1 | [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1, *Four facts* |
 | a voltage, in words — a bias point's, a round's, a refusal's | `units.volts_words` — `0 V`, `0.2 V`, its number as a bias point's folder spells it (`task.bias_token`); a table's aligned column keeps its width | 1 | [`engines/transport.md`](?doc=engines/transport.md) § 2a.16 |
+| an energy, in words — a run's cutoff, its spectra's cuts, a molecule's HOMO–LUMO gap, the floor a cut is read against | `units.energy_words` — `20 eV`, `9, 10, 11 eV`: three significant digits each, the unit once after the last, as a page shows it | 1 | [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12 |
 | the unit a quantity's name carries; the units molbuilder writes, as a name spells each and as a page shows it | `units.unit_of_name` — the longest ending after an underscore, an inverse none; `units.UNITS`, `UNIT_IN_NAME`, `UNIT_ON_A_PAGE`, the columns of one row per unit | 1 | [`model/datafiles.md`](?doc=model/datafiles.md) § 2c |
 | a structure's row in its one form, and its unit said in one place where a row is made | `structure.made_row` — the rule, asked by `Structure.set_customized` and MolView's Info page at Apply (`/api/structure/row`); `with_frames`' frame rows pass the same validator, `structure._customized_row`, which every reader passes too: a row read as written, the same unit beside its name and a text's `1` not kept | 1 | [`model/structure.md`](?doc=model/structure.md) § 2.2d |
 | a unit given in the table's spelling or as a page shows it, as the table spells it | `units.unit_spelled` (`Å` is `angstrom`) | 1 | [`model/datafiles.md`](?doc=model/datafiles.md) § 2c |
@@ -624,11 +625,11 @@ own.
   continuing from the one before (an optimization's); a kind with roles is
   **linked**, the kind deciding what each stage builds on — the inputs its
   rungs take from the rungs its kind names (a transport calculation's), the
-  stage a stage continues from (a SIESTA displacement sweep's later stage,
-  `continues`, asked of each stage's phases, which `phases` reads off its
-  configuration — so a plan's rows, which record each stage's phases, answer
-  it as the description does), or nothing of another stage (a vibration's
-  first);
+  stage a stage continues from (a SIESTA displacement sweep's later stage, or
+  a *Refine Raman* stage, `continues`, asked of each stage's phases and the
+  phases it takes over, which `phases` and `carried` read off its
+  configuration — so a plan's rows, which record both, answer it as the
+  description does), or nothing of another stage (a vibration's first);
 - **a role may be a lead**, named by the region of the junction it is cut
   from — a transport calculation's `electrode_L` is `L-electrode`'s crystal:
   its files are on that region's name, `<label>_L-electrode`
@@ -757,7 +758,9 @@ own.
 - for a linked kind whose rungs take inputs, which rung hands which file to
   which, and the gather that takes them at a first launch (parts); for one
   whose stage continues from another, which stage (`continues`, with
-  `phases`, the facts it is asked of, read off a stage's configuration);
+  `phases` and `carried`, the facts it is asked of, read off a stage's
+  configuration); a stage its kind makes a job of its own, and why
+  (`own_job`, the default grouping's, [`job-request.md`](?doc=execution/job-request.md) § 3.3);
 - the builder of its rung, for a pair with steps of its own (`rung`, a part
   in the kind's own package — `transport/rung.py`, `spectra/siesta_rung.py`;
   what every builder shares, the `Rung` and the structure step, is

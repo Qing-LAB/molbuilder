@@ -262,8 +262,11 @@ def run_node(files, snippet: str, *, globals_js: str = "", static_root=None,
             folder = stack.enter_context(tempfile.TemporaryDirectory())
             flags = ["--experimental-webstorage",
                      f"--localstorage-file={Path(folder) / 'local.db'}"]
+        # THE PROGRAM ON NODE'S STANDARD INPUT, never one argument: an
+        # argument is capped (128 KiB on Linux), and a harness that carries
+        # a served payload outgrows it.
         proc = subprocess.run(
-            [node(), *flags, "--input-type=module", "-e", program],
+            [node(), *flags, "--input-type=module"], input=program,
             capture_output=True, text=True, timeout=timeout,
         )
     if proc.returncode != 0:

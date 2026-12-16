@@ -131,6 +131,14 @@ def read_order(text: str) -> Tuple[Dict[int, float], List[str]]:
     return weights, skipped
 
 
+def call_weight(mode: Optional[int], weights: Mapping[int, float]) -> float:
+    """THE WEIGHT AN OPTICAL CALL OF ``mode`` HAS (`engines/vibration.md`
+    § 5.12, item 4): its mode's in ``weights`` -- the equilibrium (``None``)
+    counting as mode 0 -- and 0 for a mode not listed.  What the pick ranks
+    by (:func:`next_optical`) and what the run's index records beside it."""
+    return float(weights.get(0 if mode is None else int(mode), 0.0))
+
+
 def next_optical(points: Sequence[Tuple[str, Optional[int]]],
                  weights: Mapping[int, float]) -> Optional[str]:
     """THE CALL TO RUN NEXT (`engines/vibration.md` § 5.12, item 4): among
@@ -145,13 +153,14 @@ def next_optical(points: Sequence[Tuple[str, Optional[int]]],
 
     def rank(item):
         k, (_name, mode) = item
-        m = 0 if mode is None else int(mode)
-        return (-float(weights.get(m, 0.0)), m, k)
+        return (-call_weight(mode, weights),
+                0 if mode is None else int(mode), k)
 
     return min(enumerate(points), key=rank)[1][0]
 
 
-__all__ = ["frequency_range_words", "listed_modes", "next_optical",
+__all__ = ["call_weight", "frequency_range_words", "listed_modes",
+           "next_optical",
            "read_order", "select_modes"]
 
 

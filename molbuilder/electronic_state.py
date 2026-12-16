@@ -206,8 +206,8 @@ def electronic_state(struct: Structure, cfg: Any, *, kind: str,
     # (`cell.engine_axis_kinds`): judged by the structure's alone, a periodic
     # structure handed to PySCF would be told to float an iron moment PySCF
     # cannot float, and an odd count would skip the parity `gto.M` enforces.
-    from .cell import engine_axis_kinds
-    finite = all(k == "isolated" for k in engine_axis_kinds(engine, struct))
+    from .cell import computes_a_molecule
+    finite = computes_a_molecule(engine, struct)
     rec = recommend(struct, facts, n_electrons=n_electrons, finite=finite)
     treatment, count = _spin(cfg, rec, finite, recorded, engine, kind)
     return ElectronicState(
